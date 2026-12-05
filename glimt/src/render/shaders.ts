@@ -337,6 +337,22 @@ void main(){
     // soft disc glow (antenna tips, blocker aura): vP.x = strength
     float g = exp(-d * d * 5.) * vP.x;
     col = vC.rgb * g; a = 0.;
+  } else if (vType == 6) {
+    // aim path dot: vP.x = strength, vP.y = distance along the path (a shimmer runs toward the end)
+    float k = vP.x * (.75 + .25 * sin(vP.y - uTime * 7.));
+    col = (mix(vC.rgb, vec3(1.), .45) * smoothstep(.38, .14, d) * 1.9 + vC.rgb * exp(-d * d * 6.) * .6) * k; a = 0.;
+  } else if (vType == 7) {
+    // aim path end: vP.x = 1 a warning X in a pulsing ring (bedrock, death), 0 a soft ring (job done)
+    float pulse = .5 + .5 * sin(uTime * 5.);
+    if (vP.x > .5) {
+      vec2 r = abs(mat2(.7071, -.7071, .7071, .7071) * q);
+      float x = smoothstep(.12, .03, min(r.x, r.y)) * smoothstep(.55, .42, max(r.x, r.y));
+      float rr = ring(d, .78, .06 + .04 * pulse);
+      col = vC.rgb * (x * 2.2 + rr * (1. + pulse) + exp(-d * d * 4.) * .3);
+    } else {
+      col = vC.rgb * (ring(d, .55, .12) * (1.6 + .6 * pulse) + exp(-d * d * 6.) * .5);
+    }
+    a = 0.;
   }
   o = vec4(col, a * .0);
 }

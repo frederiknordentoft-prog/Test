@@ -15,6 +15,8 @@ const sk = (o: Partial<Record<'climb' | 'float' | 'jump' | 'block' | 'build' | '
 ];
 // Cave shell: walls left and right, a ceiling crust.
 const shell = (w: number, h: number): Shape[] => [R(0, 0, w, 26, 5), R(0, 0, 24, h, 2), R(w - 24, 0, 24, h, 2)];
+// Bedrock inside the side walls, so a Borer or Skråborer sent the wrong way clangs instead of leaving the world.
+const guard = (w: number, h: number): Shape[] => [ST(0, 26, 10, h - 26), ST(w - 10, 26, 10, h - 26)];
 
 export const LEVELS: LevelDef[] = [
   // ---------------- World 1: Grotten ----------------
@@ -35,7 +37,14 @@ export const LEVELS: LevelDef[] = [
     start: [{ x: 90, y: 170 }],
     exits: [{ x: 470, y: 219 }],
     lamps: [{ x: 150, y: 60 }, { x: 400, y: 70, c: 1 }],
-    shapes: [...shell(560, 300), R(0, 220, 560, 80), P(262, 222, 268, 132, 300, 112, 332, 132, 338, 222)],
+    shapes: [
+      ...shell(560, 300),
+      // Flat ground up to the hill: a bump would give a Borer something to bore too early, so closer is always better.
+      R(0, 220, 340, 80, 0),
+      R(334, 220, 226, 80),
+      P(262, 222, 268, 132, 300, 112, 332, 132, 338, 222),
+      ...guard(560, 300),
+    ],
     solution: [{ w: 0, s: SK_BASH, x: 230 }],
   },
   {
@@ -55,7 +64,15 @@ export const LEVELS: LevelDef[] = [
     start: [{ x: 70, y: 150 }],
     exits: [{ x: 330, y: 257 }],
     lamps: [{ x: 300, y: 236, c: 1 }],
-    shapes: [R(0, 0, 520, 24, 5), R(0, 0, 24, 320, 2), R(24, 200, 416, 30), R(0, 258, 420, 62), R(396, 222, 24, 40, 1)],
+    shapes: [
+      R(0, 0, 520, 24, 5),
+      R(0, 0, 24, 320, 2),
+      R(24, 200, 416, 30),
+      // Bedrock just under where the walkers land: a shaft there would drop every later walker much too far.
+      ST(56, 204, 28, 26),
+      R(0, 258, 420, 62),
+      R(396, 222, 24, 40, 1),
+    ],
     solution: [{ w: 0, s: SK_DIG, x: 110 }],
   },
   {
@@ -74,9 +91,9 @@ export const LEVELS: LevelDef[] = [
     skills: sk({ build: 3 }),
     start: [{ x: 80, y: 150 }],
     exits: [{ x: 470, y: 195 }],
-    hazards: [{ x: 240, y: 290, w: 40, h: 30, kind: 'water' }],
-    shapes: [...shell(560, 320), R(0, 200, 246, 120), R(272, 196, 288, 124), R(236, 306, 48, 14)],
-    solution: [{ w: 0, s: SK_BUILD, x: 232 }],
+    hazards: [{ x: 240, y: 290, w: 26, h: 30, kind: 'water' }],
+    shapes: [...shell(560, 320), R(0, 200, 246, 120), R(260, 196, 300, 124), R(236, 306, 34, 14)],
+    solution: [{ w: 0, s: SK_BUILD, x: 228 }],
   },
   {
     id: '1-4',
@@ -165,7 +182,7 @@ export const LEVELS: LevelDef[] = [
     id: '2-2',
     name: 'Skråt ned',
     world: 1,
-    hint: 'Grundfjeldet kan ikke graves. En Skråborer går ned under det på skrå.',
+    hint: 'Giv Skråboreren til et glimt på vej mod grundfjeldet: den graver skråt ned under fjeldet og ind i hulen.',
     w: 560,
     h: 340,
     seed: 22,
@@ -174,36 +191,51 @@ export const LEVELS: LevelDef[] = [
     good: 9,
     best: 10,
     rate: 30,
-    skills: sk({ mine: 2, dig: 2 }),
-    start: [{ x: 80, y: 130 }],
-    exits: [{ x: 420, y: 309 }],
-    lamps: [{ x: 400, y: 280, c: 2 }],
-    shapes: [...shell(560, 340), R(0, 180, 560, 160), CUT(E(400, 272, 112, 40)), ST(280, 182, 256, 26)],
-    solution: [{ w: 0, s: SK_MINE, x: 190 }],
+    skills: sk({ mine: 2 }),
+    start: [{ x: 172, y: 130 }],
+    exits: [{ x: 470, y: 307 }],
+    lamps: [{ x: 430, y: 284, c: 2 }],
+    shapes: [
+      ...shell(560, 340),
+      R(0, 180, 560, 160),
+      // Earth wedge under the overhang, where the walkers turn.
+      P(292, 184, 294, 170, 300, 160, 372, 206, 372, 184),
+      // The bedrock massif. Its underside slopes like a tunnel, so a tunnel started at its foot slips under it.
+      STP(300, 162, 304, 128, 316, 96, 338, 70, 372, 50, 420, 34, 470, 22, 536, 18, 536, 200, 356, 200),
+      CUT(R(318, 252, 200, 56, 3)),
+      CUT(E(470, 262, 52, 34)),
+      // Bedrock floor: a tunnel dug the wrong way clangs here instead of leaving the map.
+      STP(0, 236, 330, 314, 560, 314, 560, 340, 0, 340),
+      ST(0, 176, 12, 164),
+      // Bedrock on the left keeps every walker far enough out that a tunnel toward the cave reaches it.
+      STP(0, 20, 84, 20, 104, 50, 116, 96, 120, 140, 128, 156, 128, 192, 0, 192),
+    ],
+    solution: [{ w: 0, s: SK_MINE, x: 210 }],
   },
   {
     id: '2-3',
     name: 'Vent på broen',
     world: 1,
-    hint: 'Broen tager tid. Hold flokken tilbage med en Stopper, mens den bygges.',
+    hint: 'Hold flokken tilbage med en Stopper, mens broen bygges, og giv så Stopperen en Bygger for at sætte den fri.',
     w: 600,
     h: 320,
     seed: 23,
     total: 12,
-    need: 8,
-    good: 10,
+    need: 10,
+    good: 11,
     best: 12,
-    rate: 30,
+    // A tight line and a wide gap: without a Stopper too many walk off the half-built bridge.
+    rate: 10,
     skills: sk({ block: 2, build: 2 }),
     start: [{ x: 80, y: 160 }],
-    exits: [{ x: 520, y: 189 }],
-    hazards: [{ x: 300, y: 280, w: 40, h: 40, kind: 'lava' }],
-    lamps: [{ x: 320, y: 270, c: 3 }],
-    shapes: [...shell(600, 320), R(0, 210, 300, 110), R(330, 190, 270, 130), R(290, 300, 50, 20)],
+    exits: [{ x: 520, y: 209 }],
+    hazards: [{ x: 298, y: 280, w: 23, h: 40, kind: 'lava' }],
+    lamps: [{ x: 309, y: 270, c: 3 }],
+    shapes: [...shell(600, 320), R(0, 210, 300, 110), R(319, 210, 281, 110), R(290, 300, 39, 20)],
     solution: [
-      { w: 0, s: SK_BUILD, x: 284 },
+      { w: 0, s: SK_BUILD, x: 290 },
       { w: 1, s: SK_BLOCK, x: 240 },
-      { w: 1, s: SK_BUILD, t: 470 },
+      { w: 1, s: SK_BUILD, t: 520 },
     ],
   },
   {
@@ -219,20 +251,24 @@ export const LEVELS: LevelDef[] = [
     good: 10,
     best: 12,
     rate: 30,
-    skills: sk({ block: 1, bash: 2, dig: 1 }),
+    skills: sk({ bash: 2, dig: 2 }),
     start: [{ x: 80, y: 100 }],
     exits: [{ x: 600, y: 207 }],
     lamps: [{ x: 355, y: 50, c: 2 }, { x: 600, y: 190, c: 1 }],
     shapes: [
       ...shell(640, 340),
-      R(0, 150, 640, 30),
+      // A flat walkway: bumps would set a Borer off early, so a closer tap is always the better one.
+      R(0, 150, 640, 30, 0),
       R(330, 26, 50, 154, 2),
       ST(326, 26, 58, 100),
-      ST(380, 166, 72, 14),
-      ST(520, 166, 96, 14),
-      R(424, 208, 216, 132),
-      R(424, 176, 16, 34, 1),
+      // Bedrock right under a thin skin of earth: a Graver in the wrong place stops in a dip anyone can step out of.
+      ST(24, 154, 428, 26),
+      ST(520, 154, 96, 26),
+      R(424, 208, 216, 132, 0),
+      ST(424, 213, 216, 127),
+      ST(424, 176, 16, 34),
       P(540, 210, 544, 186, 596, 186, 600, 210),
+      ...guard(640, 340),
     ],
     solution: [
       { w: 0, s: SK_BASH, x: 300 },
@@ -255,12 +291,12 @@ export const LEVELS: LevelDef[] = [
     good: 7,
     best: 8,
     rate: 45,
-    skills: sk({ float: 8, block: 1, build: 2 }),
+    skills: sk({ float: 8, block: 1, build: 3 }),
     start: [{ x: 70, y: 70 }],
     exits: [{ x: 560, y: 279 }],
     hazards: [{ x: 0, y: 326, w: 640, h: 34, kind: 'lava' }],
     lamps: [{ x: 300, y: 300, c: 3 }, { x: 520, y: 120, c: 3 }],
-    shapes: [...shell(640, 360), R(0, 120, 200, 30), R(176, 290, 104, 70), R(170, 258, 14, 40, 1), R(310, 280, 330, 80), R(0, 344, 640, 16)],
+    shapes: [...shell(640, 360), R(0, 120, 200, 30), R(176, 290, 104, 70), R(170, 258, 14, 40, 1), R(298, 280, 342, 80), R(0, 344, 640, 16)],
     solution: [
       ...[0, 1, 2, 3, 4, 5, 6, 7].map((w) => ({ w, s: SK_FLOAT, x: 120 })),
       { w: 0, s: SK_BUILD, x: 266, y: 280 },
@@ -281,29 +317,30 @@ export const LEVELS: LevelDef[] = [
     good: 12,
     best: 14,
     rate: 30,
-    skills: sk({ climb: 1, float: 1, block: 1, build: 2, bash: 1, mine: 1, dig: 1 }),
+    // Spares: a bridge that falls short can be built on, and the first Skråborer often lands on the bridge top,
+    // where the tunnel has nothing under it.
+    skills: sk({ block: 1, build: 3, bash: 1, mine: 2 }),
     start: [{ x: 80, y: 150 }],
-    exits: [{ x: 690, y: 339 }],
-    hazards: [{ x: 336, y: 360, w: 40, h: 40, kind: 'lava' }],
-    lamps: [{ x: 356, y: 330, c: 3 }, { x: 680, y: 300, c: 1 }, { x: 150, y: 90, c: 3 }],
+    exits: [{ x: 690, y: 309 }],
+    hazards: [{ x: 336, y: 360, w: 24, h: 40, kind: 'lava' }],
+    lamps: [{ x: 348, y: 330, c: 3 }, { x: 680, y: 270, c: 1 }, { x: 150, y: 90, c: 3 }],
     shapes: [
       ...shell(760, 400),
-      R(0, 200, 340, 200),
+      // Flat up to the pillar, as in 1-1: bumps would set the Borer off early.
+      R(0, 200, 340, 200, 0),
       R(230, 92, 70, 110, 2),
       ST(226, 90, 78, 70),
-      R(372, 196, 148, 204),
-      R(520, 340, 240, 60),
-      R(330, 384, 52, 16),
+      R(356, 196, 164, 204),
+      R(520, 310, 240, 90),
+      R(330, 384, 36, 16),
+      ...guard(760, 400),
     ],
     solution: [
       { w: 0, s: SK_BASH, x: 190 },
-      { w: 0, s: SK_BUILD, x: 328 },
+      { w: 0, s: SK_BUILD, x: 324 },
       { w: 1, s: SK_BLOCK, x: 302 },
       { w: 0, s: SK_MINE, x: 382, y: 190 },
       { w: 1, s: SK_BUILD, t: 600 },
     ],
   },
 ];
-
-void [STP];
-

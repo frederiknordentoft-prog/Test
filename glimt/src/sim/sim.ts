@@ -83,6 +83,7 @@ export class Sim {
   events: SimEvent[] = [];
   silent = false;
   private keys: Keyframe[] = [];
+  private history = true; // keyframes for rewind; a look-ahead copy goes without
 
   constructor(def: LevelDef, baseMask?: Uint8Array) {
     this.def = def;
@@ -160,7 +161,7 @@ export class Sim {
   }
 
   step(): void {
-    if (this.tick % KEYFRAME_EVERY === 0) {
+    if (this.history && this.tick % KEYFRAME_EVERY === 0) {
       const last = this.keys[this.keys.length - 1];
       if (!last || last.tick < this.tick) this.keys.push(this.snapshot());
     }
@@ -208,6 +209,26 @@ export class Sim {
   commitRewind(): void {
     if (this.inputs.length > this.inputPtr) this.inputs.length = this.inputPtr;
     while (this.keys.length && this.keys[this.keys.length - 1].tick > this.tick) this.keys.pop();
+  }
+
+  /** Becomes an independent copy of `o` at its current tick, without history or pending inputs, and keeps none. For look-ahead. */
+  copyFrom(o: Sim): this {
+    if (o.def !== this.def) throw new Error('copyFrom: different level');
+    this.terrain.mask.set(o.terrain.mask);
+    this.terrain.logLen = 0;
+    this.terrain.clearDirty();
+    this.walkers = o.walkers.map((w) => new Walker().copy(w));
+    this.tick = o.tick;
+    this.spawned = o.spawned;
+    this.saved = o.saved;
+    this.lost = o.lost;
+    this.skills = o.skills.slice();
+    this.inputs = [];
+    this.inputPtr = 0;
+    this.events.length = 0;
+    this.keys = [];
+    this.history = false;
+    return this;
   }
 
   /** FNV-1a over terrain and walkers; equal hashes mean equal states. */

@@ -2,6 +2,7 @@ import type { AudioEngine } from './audio/audio';
 import { S_SPLAT, SKILL_COUNT, TICK_HZ } from './sim/constants';
 import { buildMask, type LevelDef, type PlanStep } from './sim/level';
 import { planTick } from './sim/plan';
+import { previewPath, type PathPreview } from './sim/preview';
 import { START_DELAY, Sim, type Walker } from './sim/sim';
 import { Renderer, type View } from './render/renderer';
 import { skillRGB, THEMES } from './render/theme';
@@ -17,6 +18,7 @@ export interface Result {
 }
 
 const DT = 1 / TICK_HZ;
+const PATH_EVERY = 2; // ticks between look-ahead refreshes at fast-forward
 const masks = new Map<string, Uint8Array>();
 const maskOf = (def: LevelDef) => {
   let m = masks.get(def.id);
@@ -41,6 +43,8 @@ export class Game {
   phase: Phase = 'demo';
   view: View = { x: 0, y: 0, scale: 2 };
   selected = 0;
+  /** Player setting: show the look-ahead path for the aimed walker. */
+  showPath = true;
   speed = 1;
   paused = false;
   rewinding = false;
@@ -64,6 +68,8 @@ export class Game {
   private mode: 'none' | 'aim' | 'pan' | 'pinch' = 'none';
   private aimId = -1;
   private hoverId = -1;
+  private path: PathPreview | null = null;
+  private pathKey = '';
   private panStart = { x: 0, y: 0, vx: 0, vy: 0 };
   private pinch = { d: 1, mx: 0, my: 0, scale: 1, wx: 0, wy: 0 };
   private cssW = 1;
@@ -93,6 +99,11 @@ export class Game {
     this.selected = this.firstSkill();
     this.demoPlan = phase === 'demo' ? (def.solution ?? []).slice() : [];
     this.demoEnd = -1;
+    this.ptrs.clear();
+    this.mode = 'none';
+    this.aimId = -1;
+    this.hoverId = -1;
+    this.pathKey = '';
     this.fade = 1;
     this.fadeTo = 0;
     this.fitCamera(true);
@@ -148,6 +159,7 @@ export class Game {
     if (this.sim.tick <= this.sim.minTick) return;
     this.rewinding = true;
     this.rwTime = 0;
+    this.pathKey = '';
     this.endTimer = -1;
     if (this.phase === 'over') this.phase = 'play';
     this.renderer.particles.n = 0;
@@ -166,6 +178,7 @@ export class Game {
   rewindBy(seconds: number): void {
     this.sim.rewindTo(Math.max(this.sim.minTick, this.sim.tick - Math.round(seconds * TICK_HZ)));
     this.sim.commitRewind();
+    this.pathKey = '';
     this.phase = 'play';
     this.endTimer = -1;
     this.paused = true;
@@ -542,6 +555,7 @@ export class Game {
         y: aimW.py + (aimW.y - aimW.py) * a,
         color: ok ? skillRGB(this.selected) : [1, 0.35, 0.3],
         strength: ok ? 1 : 0.7,
+        path: ok && this.showPath ? this.aimPath(aimW) : null,
       };
     }
     const open = Math.min(1, Math.max(0, (sim.tick - 4) / (START_DELAY - 8)));
@@ -561,6 +575,18 @@ export class Game {
       dt,
     );
     this.adaptResolution(dt);
+  }
+
+  /** Look-ahead for the aimed walker, refreshed only when target, skill, moment or inputs change. */
+  private aimPath(w: Walker): PathPreview | null {
+    const s = this.sim;
+    const tick = this.speed > 1 && !this.paused ? s.tick - (s.tick % PATH_EVERY) : s.tick;
+    const key = `${w.id}:${this.selected}:${tick}:${s.inputs.length}`;
+    if (key !== this.pathKey) {
+      this.pathKey = key;
+      this.path = previewPath(s, w, this.selected);
+    }
+    return this.path;
   }
 
   private adaptResolution(dt: number): void {

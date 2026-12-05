@@ -288,6 +288,7 @@ export class UI {
         <div class="menu-list">
           <button class="toggle ${this.save.music ? 'on' : ''}" id="mu"><span>Musik</span><span class="sw"></span></button>
           <button class="toggle ${this.save.sfx ? 'on' : ''}" id="fx"><span>Lydeffekter</span><span class="sw"></span></button>
+          <button class="toggle ${this.save.aimPath ? 'on' : ''}" id="ap"><span>Sigtelinje</span><span class="sw"></span></button>
         </div>
         <p>Tryk på et glimt for at give det den valgte evne. Hold uret nede for at spole tilbage. Tastatur: 1 til 8 vælger evne, mellemrum er pause, F er fart, R spoler.</p>
         <div class="actions">
@@ -297,7 +298,7 @@ export class UI {
         </div>
       </div></div>`),
     );
-    const flip = (id: string, key: 'music' | 'sfx') =>
+    const flip = (id: string, key: 'music' | 'sfx' | 'aimPath') =>
       this.on(el, id, () => {
         this.save[key] = !this.save[key];
         el.querySelector(id)!.classList.toggle('on', this.save[key]);
@@ -307,6 +308,7 @@ export class UI {
       });
     flip('#mu', 'music');
     flip('#fx', 'sfx');
+    flip('#ap', 'aimPath');
     this.on(el, '#go', () => {
       this.clear();
       if (!wasPaused && g.paused) g.togglePause();
@@ -373,6 +375,7 @@ export class UI {
   applySound(): void {
     this.audio.setMusicVolume(this.save.music ? 0.7 : 0);
     this.audio.setSfxVolume(this.save.sfx ? 0.9 : 0);
+    this.game.showPath = this.save.aimPath;
   }
 
   // ---------------- per frame ----------------

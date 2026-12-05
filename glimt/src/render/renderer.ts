@@ -2,8 +2,9 @@ import {
   BUILD_PERIOD, EXIT_TICKS, MINE_PERIOD, S_BASH, S_BLOCK, S_BUILD, S_BURN, S_CLIMB, S_DEAD, S_DIG, S_EXIT, S_FALL,
   S_FLOAT, S_HOIST, S_JUMP, S_MINE, S_SAVED, S_SHRUG, S_SPLAT, S_WALK, HOIST_TICKS,
 } from '../sim/constants';
+import type { PathPreview } from '../sim/preview';
 import type { Sim, Walker } from '../sim/sim';
-import { ANCHOR_X, ANCHOR_Y, ANIMS, CELL, buildAtlas } from './atlas';
+import { ANCHOR_X, ANCHOR_Y, ANIMS, CELL, TIPS, buildAtlas } from './atlas';
 import { batch, bindTarget, caps, drawBatch, freeTarget, fullscreen, program, target, texture, type Batch, type GL, type Program, type Target } from './gl';
 import { Particles } from './particles';
 import * as SH from './shaders';
@@ -20,6 +21,7 @@ export interface Aim {
   y: number;
   color: number[];
   strength: number;
+  path: PathPreview | null; // where the aimed walker would go with the selected skill
 }
 
 export interface FrameInput {
@@ -52,6 +54,11 @@ interface TRing {
   life: number;
   max: number;
 }
+
+const WARN = [1, 0.38, 0.16]; // look-ahead ends in bedrock or death
+const DOT_START = 8; // first path dot, clear of the aim ring
+const DOT_GAP = 6;
+type PushF = (x: number, y: number, size: number, type: number, p4: number[], c: number[]) => void;
 
 function frameOf(w: Walker): number {
   const a = (name: string, i: number) => {
@@ -248,6 +255,30 @@ export class Renderer {
     if (this.rings.length < 80) this.rings.push({ x, y, size, c, life, max: life });
   }
 
+  /** Aim look-ahead: a dot every few units along the path, fading toward its end marker. */
+  private pushPath(path: PathPreview, c: number[], pushF: PushF): void {
+    const P = path.points;
+    let len = 0;
+    for (let i = 2; i < P.length; i += 2) len += Math.hypot(P[i] - P[i - 2], P[i + 1] - P[i - 1]);
+    const fadeTo = path.end.kind === 'open' ? 0.1 : 0.4;
+    let s = 0;
+    let next = DOT_START;
+    for (let i = 2; i < P.length && next <= len; i += 2) {
+      const dx = P[i] - P[i - 2];
+      const dy = P[i + 1] - P[i - 1];
+      const seg = Math.hypot(dx, dy);
+      for (; seg > 0 && next <= s + seg; next += DOT_GAP) {
+        const k = (next - s) / seg;
+        const u = next / len;
+        pushF(P[i - 2] + dx * k, P[i - 1] + dy * k - 1.5, 2.8, 6, [1 - (1 - fadeTo) * u, next * 0.22, 0, 0], c);
+      }
+      s += seg;
+    }
+    const e = path.end;
+    if (e.kind === 'clang' || e.kind === 'die') pushF(e.x, e.y - 2, 6.5, 7, [1, 0, 0, 0], WARN);
+    else if (e.kind === 'done') pushF(P[P.length - 2], P[P.length - 1] - 1.5, 7.5, 7, [0, 0, 0, 0], c);
+  }
+
   /** R = smoothed coverage (3x3 tent) for soft, round edges; G = material id for texelFetch. */
   private fillRG(sim: Sim, x0: number, y0: number, x1: number, y1: number): void {
     const T = sim.terrain;
@@ -356,6 +387,8 @@ export class Renderer {
       for (let x = z.x + 10; x < z.x + z.w; x += 34) pushL(x, z.y + 4, lava ? 80 : 50, lava ? [1, 0.38, 0.1] : [0.2, 0.6, 0.8], lava ? 1.3 : 0.4);
     }
     for (const l of this.lights) pushL(l.x, l.y, l.r, l.c, l.i * (l.life / l.max));
+    const pe = f.aim?.path?.end;
+    if (pe && (pe.kind === 'clang' || pe.kind === 'die')) pushL(pe.x, pe.y - 2, 30, WARN, 0.6);
     L.count = n;
     bindTarget(gl, this.light);
     gl.clearColor(0, 0, 0, 1);
@@ -391,7 +424,7 @@ export class Renderer {
     // fx behind terrain: lamps and portals sit in the cave air
     const F = this.bFx;
     let nf = 0;
-    const pushF = (x: number, y: number, size: number, type: number, p4: number[], c: number[]) => {
+    const pushF: PushF = (x, y, size, type, p4, c) => {
       if (nf >= 512) return;
       const o = nf++ * 12;
       F.data[o] = x;
@@ -463,6 +496,12 @@ export class Renderer {
       const pulse = f.exitPulse[i] ?? 0;
       pushF(e.x, e.y - 13, 19 + pulse * 3, 0, [pulse, th.portalRim[0], th.portalRim[1], th.portalRim[2]], th.portal);
     });
+    // blocker auras go under the sprites so the Stopper's spread arms stay readable
+    for (const w of sim.walkers) {
+      if (w.st !== S_BLOCK) continue;
+      const [x, y] = lerp(w);
+      pushF(x, y - 6, 16 + Math.sin(t * 4 + w.id) * 1.5, 3, [0.35 + 0.15 * Math.sin(t * 3 + w.id), 0, 0, 0], [1, 0.45, 0.4, 1]);
+    }
     F.count = nf;
     gl.useProgram(this.pFx.p);
     drawBatch(gl, F);
@@ -470,8 +509,9 @@ export class Renderer {
     // walkers
     const B = this.bSprite;
     let ns = 0;
-    for (const w of sim.walkers) {
-      if (w.st === S_DEAD || w.st === S_SAVED || ns >= 512) continue;
+    // two passes: Stoppers last, so walkers turning at them never cover the spread arms
+    for (let pass = 0; pass < 2; pass++) for (const w of sim.walkers) {
+      if (w.st === S_DEAD || w.st === S_SAVED || ns >= 512 || (w.st === S_BLOCK) !== (pass === 1)) continue;
       const [x, y] = lerp(w);
       const o = ns++ * 10;
       const fl = f.flash.get(w.id) ?? 0;
@@ -497,19 +537,22 @@ export class Renderer {
     gl.uniform1i(p.u.uTex, 0);
     drawBatch(gl, B);
 
-    // glows on top: antenna tips, blocker auras, rings, aim
+    // glows on top: antenna tips, rings, aim
     nf = 0;
     for (const w of sim.walkers) {
       if (w.st >= S_SPLAT) continue;
       const [x, y] = lerp(w);
-      const tipX = x - w.dir * 0.9;
-      const tipY = y - 13.2;
+      const [tx, ty] = TIPS[frameOf(w)] ?? [-1.5, -13];
+      const tipX = x + w.dir * tx;
+      const tipY = y + 1 + ty;
       const tip = w.climber && w.floater ? [0.6, 1, 0.9] : w.climber ? [0.55, 1, 0.5] : w.floater ? [0.55, 0.85, 1] : [1, 0.95, 0.7];
       pushF(tipX, tipY, w.climber || w.floater ? 5 : 3.5, 5, [w.climber || w.floater ? 1.3 : 0.8, 0, 0, 0], tip);
-      if (w.st === S_BLOCK) pushF(x, y - 6, 16 + Math.sin(t * 4 + w.id) * 1.5, 3, [0.35 + 0.15 * Math.sin(t * 3 + w.id), 0, 0, 0], [1, 0.45, 0.4, 1]);
     }
     for (const r of this.rings) pushF(r.x, r.y, r.size, 3, [1 - r.life / r.max, 0, 0, 0], r.c);
-    if (f.aim) pushF(f.aim.x, f.aim.y - 6, 11, 4, [0, 0, 0, 0], [f.aim.color[0], f.aim.color[1], f.aim.color[2], f.aim.strength]);
+    if (f.aim) {
+      if (f.aim.path) this.pushPath(f.aim.path, f.aim.color, pushF);
+      pushF(f.aim.x, f.aim.y - 6, 11, 4, [0, 0, 0, 0], [f.aim.color[0], f.aim.color[1], f.aim.color[2], f.aim.strength]);
+    }
     F.count = nf;
     gl.useProgram(this.pFx.p);
     gl.uniform4fv(this.pFx.u.uCam, cam);

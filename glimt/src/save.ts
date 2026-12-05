@@ -3,11 +3,13 @@ export interface SaveData {
   stars: Record<string, number>;
   music: boolean;
   sfx: boolean;
+  /** Draw the aim path (where the walker will go with the chosen skill). */
+  aimPath: boolean;
   seenHelp: boolean;
 }
 
 const KEY = 'glimt.v1';
-const fresh = (): SaveData => ({ stars: {}, music: true, sfx: true, seenHelp: false });
+const fresh = (): SaveData => ({ stars: {}, music: true, sfx: true, aimPath: true, seenHelp: false });
 
 export function load(): SaveData {
   try {
