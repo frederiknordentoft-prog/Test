@@ -131,26 +131,32 @@ export class UI {
     this.hud?.remove();
     this.hud = null;
     const next = this.nextIndex();
-    const worlds = [0, 1, 2, 3]
-      .map((wi) => {
-        const th = THEMES[wi];
-        const items = LEVELS.map((l, i) => ({ l, i }))
-          .filter(({ l }) => l.world === wi)
-          .map(({ l, i }) => {
-            const st = this.save.stars[l.id] ?? 0;
-            const open = this.unlocked(i);
-            const stars = [0, 1, 2].map((k) => STAR.replace('<svg', `<svg class="${k < st ? 'on' : ''}"`)).join('');
-            return `<button class="lvl ${open ? '' : 'locked'} ${i === next && open ? 'next' : ''}" data-i="${i}" ${open ? '' : 'aria-disabled="true"'}>
+    const worlds = WORLD_NAMES.map((name, wi) => {
+      const th = THEMES[wi];
+      const levels = LEVELS.map((l, i) => ({ l, i })).filter(({ l }) => l.world === wi);
+      if (!levels.length) return '';
+      const items = levels
+        .map(({ l, i }) => {
+          const st = this.save.stars[l.id] ?? 0;
+          const open = this.unlocked(i);
+          const stars = [0, 1, 2].map((k) => STAR.replace('<svg', `<svg class="${k < st ? 'on' : ''}"`)).join('');
+          // A locked level that opens from elsewhere says where (e.g. a whole world waiting on 1-2).
+          const when = !open && l.unlockAfter ? `<span class="when">Åbner efter ${esc(l.unlockAfter)}</span>` : '';
+          // The first level of a world that has just opened and not been played yet wears a "Ny" badge.
+          const fresh = wi > 0 && open && st === 0 && i === levels[0].i;
+          return `<button class="lvl ${open ? '' : 'locked'} ${when ? 'waits' : ''} ${i === next && open ? 'next' : ''}" data-i="${i}" ${open ? '' : 'aria-disabled="true"'}>
+              ${fresh ? '<span class="new">Ny</span>' : ''}
               <span class="no">${open ? esc(l.id) : ICON.lock}</span>
               <span class="nm">${esc(l.name)}</span>
-              <span class="st">${stars}</span>
+              ${when || `<span class="st">${stars}</span>`}
             </button>`;
-          })
-          .join('');
-        return `<section class="world" style="--w1:${rgb(th.bgBot.map((v) => v * 1.4))};--w2:${rgb(th.bgTop)}">
-          <h3>${WORLD_NAMES[wi]} <small>${WORLD_LINES[wi]}</small></h3>${items}</section>`;
-      })
-      .join('');
+        })
+        .join('');
+      const [c1, c2] = th.card ?? [th.bgBot.map((v) => v * 1.4), th.bgTop];
+      const shut = levels.every(({ i }) => !this.unlocked(i));
+      return `<section class="world${shut ? ' shut' : ''}" style="--w1:${rgb(c1)};--w2:${rgb(c2)}">
+          <h3>${name} <small>${WORLD_LINES[wi]}</small></h3>${items}</section>`;
+    }).join('');
     const el = this.show(
       h(`<div class="levels">
         <header>
@@ -329,10 +335,15 @@ export class UI {
   showResult(r: Result): void {
     const def = this.game.def;
     const prev = this.save.stars[def.id] ?? 0;
+    const wasOpen = LEVELS.map((_, i) => this.unlocked(i));
     if (r.stars > prev) {
       this.save.stars[def.id] = r.stars;
       store(this.save);
     }
+    // First level of another world that this result just opened (e.g. Guldminen after 1-2).
+    const opened = LEVELS.findIndex(
+      (l, i) => !wasOpen[i] && this.unlocked(i) && l.world !== def.world && (i === 0 || LEVELS[i - 1].world !== l.world),
+    );
     const hasNext = this.levelIndex + 1 < LEVELS.length;
     const title = !r.won ? 'Ikke helt' : r.stars === 3 ? 'Alle hjemme' : r.stars === 2 ? 'Flot klaret' : 'Klaret';
     const line = !r.won
@@ -344,11 +355,12 @@ export class UI {
           : 'Bedre bliver det ikke på denne bane.';
     const stars = [0, 1, 2].map((k) => `<span class="star ${k < r.stars ? 'on' : ''}" style="animation-delay:${0.25 + k * 0.28}s">${STAR}</span>`).join('');
     const el = this.show(
-      h(`<div class="scrim"><div class="card glass">
+      h(`<div class="scrim"><div class="card glass${opened >= 0 ? ' opens' : ''}">
         <div class="kicker">Bane ${esc(def.id)} · ${esc(def.name)}</div>
         <h2>${title}</h2>
         <div class="stars">${stars}</div>
         <div class="result-num">${r.saved} af ${r.total} i mål<small>${esc(line)}</small></div>
+        ${opened >= 0 ? `<button class="opened" id="nw">${ICON.unlock}<span>Ny verden er åben: <b>${WORLD_NAMES[LEVELS[opened].world]}</b></span>${ICON.play}</button>` : ''}
         <div class="actions">
           ${r.won && hasNext ? `<button class="btn primary" id="nx">${ICON.play}<span>Næste bane</span></button>` : ''}
           <button class="btn ${r.won ? 'ghost' : 'primary'}" id="rw">${ICON.rewind}<span>Spol 8 s tilbage</span></button>
@@ -359,6 +371,7 @@ export class UI {
     );
     for (let k = 0; k < r.stars; k++) setTimeout(() => this.audio.sfx('star', { pitch: k }), 250 + k * 280);
     this.on(el, '#nx', () => this.startLevel(this.levelIndex + 1));
+    this.on(el, '#nw', () => this.startLevel(opened));
     this.on(el, '#rw', () => {
       this.clear();
       this.game.rewindBy(8);

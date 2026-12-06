@@ -414,6 +414,8 @@ export class Renderer {
     gl.uniform3fv(p.u.uFar, th.far);
     gl.uniform3fv(p.u.uFog, th.fog);
     gl.uniform3fv(p.u.uMote, th.mote);
+    gl.uniform3fv(p.u.uTimber, th.timber ?? th.far);
+    gl.uniform1f(p.u.uTimberAmt, th.timber ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.light.tex);
     gl.uniform1i(p.u.uLight, 0);
@@ -440,7 +442,22 @@ export class Renderer {
       F.data[o + 10] = c[2];
       F.data[o + 11] = c[3] ?? 1;
     };
-    (def.lamps ?? []).forEach((l, i) => pushF(l.x, l.y + Math.sin(t * 0.9 + i) * 1.5, 14, 2, [i, 0, 0, 0], th.lamp[l.c ?? 0]));
+    // crystals bob in the air; lanterns hang still and swing in the shader
+    const lantern = th.lantern ? 1 : 0;
+    (def.lamps ?? []).forEach((l, i) => pushF(l.x, l.y + (lantern ? 0 : Math.sin(t * 0.9 + i) * 1.5), lantern ? 17 : 14, 2, [i, lantern, 0, 0], th.lamp[l.c ?? 0]));
+    if (lantern) {
+      // each lantern hangs on a chain from the rock above its hook; the terrain drawn next hides the top end
+      for (const l of def.lamps ?? []) {
+        const x = Math.round(l.x);
+        const hook = l.y - 9.8;
+        let y = Math.floor(hook);
+        while (y > 0 && hook - y < 220 && !sim.terrain.solid(x, y - 1)) y--;
+        if (!sim.terrain.solid(x, y - 1)) continue; // nothing above to hang from
+        const top = y - 3;
+        const len = hook - top;
+        for (let s = top + 6; s - 6 < hook; s += 12) pushF(l.x, s, 6, 8, [s, hook, len, 0], th.lamp[l.c ?? 0]);
+      }
+    }
     for (const s of def.start) pushF(s.x, s.y - 6, 16, 1, [f.entranceOpen, 0, 0, 0], th.entrance);
     F.count = nf;
     p = this.pFx;

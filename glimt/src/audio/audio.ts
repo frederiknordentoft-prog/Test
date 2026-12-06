@@ -13,7 +13,8 @@
  * 120 ms ahead on ctx.currentTime) drives a 4-voice gliding pad, sparse FM bells
  * picked by a seeded random walk on a pentatonic scale, an intensity-driven arp,
  * a soft bass on chord roots, plus a high shimmer (crystal halls) or noise rumble
- * and lava bubbles (the deep).
+ * and lava bubbles (the deep). The gold mine adds a bouncy, lightly swung groove for
+ * children: an oom-pah bass with chord stabs, little pickaxe clinks and a soft shaker.
  *
  * iOS: call unlock() from every pointerdown. It is idempotent and cheap once running.
  */
@@ -64,7 +65,7 @@ export interface AudioEngine {
 
 // ───────────────────────────── constants & helpers ─────────────────────────────
 
-type ThemeId = 0 | 1 | 2;
+type ThemeId = 0 | 1 | 2 | 3;
 type ACtor = new (options?: AudioContextOptions) => AudioContext;
 
 const EPS = 0.0001; // "silence" target for exponential ramps (-80 dB)
@@ -483,6 +484,8 @@ interface ThemeDef {
   delayBeats: number;
   shimmer: boolean;
   rumble: boolean;
+  /** Bouncy groove (the gold mine): oom-pah bass + chord stabs, pickaxe clinks, shaker, swing. */
+  bounce?: { bass: number; stab: number; clink: number; shaker: number; swing: number };
 }
 
 const THEMES: Record<ThemeId, ThemeDef> = {
@@ -568,6 +571,39 @@ const THEMES: Record<ThemeId, ThemeDef> = {
     delayBeats: 0.75,
     shimmer: false,
     rumble: true,
+  },
+  // The gold mine: C major, bright and bouncy for children. Short marimba-like bells over a light pad,
+  // an oom-pah bass (root and fifth on 1 and 3, chord stabs on 2 and 4) and pickaxe clinks on the off-beats.
+  3: {
+    key: 60,
+    bpm: 100,
+    chords: [
+      { pad: [55, 60, 64, 67], bass: 48, beats: 4 }, // C
+      { pad: [57, 60, 64, 69], bass: 45, beats: 4 }, // Am
+      { pad: [57, 60, 65, 69], bass: 41, beats: 4 }, // F
+      { pad: [55, 59, 62, 67], bass: 43, beats: 4 }, // G
+      { pad: [55, 60, 64, 67], bass: 48, beats: 4 }, // C
+      { pad: [55, 59, 64, 67], bass: 40, beats: 4 }, // Em
+      { pad: [57, 60, 65, 69], bass: 41, beats: 4 }, // F
+      { pad: [55, 60, 62, 67], bass: 43, beats: 4 }, // Gsus4
+    ],
+    scale: [67, 69, 72, 74, 76, 79, 81, 84, 86],
+    padTypes: ['triangle', 'sine'],
+    padRatioB: 2,
+    padDetune: 4,
+    padLevel: 0.055,
+    cut: [1300, 2800],
+    padQ: 0.7,
+    lfoRate: 0.11,
+    bell: { ratio: 4, index: 0.55, md: 0.06, d: 0.55, p: 0.14 },
+    bellP: [0.3, 0.55],
+    arpEvery: [2, 1],
+    arpLevel: 0.028,
+    bassLevel: 0.07,
+    delayBeats: 0.75,
+    shimmer: false,
+    rumble: false,
+    bounce: { bass: 0.15, stab: 0.035, clink: 0.04, shaker: 0.03, swing: 0.16 },
   },
 };
 
@@ -790,6 +826,8 @@ class Theme {
     const rng = this.rng;
     if (this.inChord === 0) this.onChord(t, ch, this.count === 0);
     const pos = this.inChord % 8;
+    const bo = d.bounce;
+    const tt = bo && pos & 1 ? t + this.stepDur * bo.swing : t; // swung off-beats (bouncy themes only)
 
     // Sparse bells: random walk on the pentatonic pool, phrased with rests.
     let p = d.bellP[0] + (d.bellP[1] - d.bellP[0]) * x;
@@ -802,7 +840,7 @@ class Theme {
       const strong = pos === 0 || pos === 4;
       const m = this.pickBell(ch, strong);
       const vel = (strong ? 0.85 : 0.6) + rng() * 0.3;
-      this.bell(t + rng() * 0.012, m, vel, (rng() - 0.5) * 0.9);
+      this.bell(tt + rng() * 0.012, m, vel, (rng() - 0.5) * 0.9);
       if (++this.phrase >= this.phraseLen) {
         this.phrase = 0;
         this.phraseLen = 3 + Math.floor(rng() * 4);
@@ -817,7 +855,7 @@ class Theme {
       if (this.count % every === 0) {
         const tones = [...ch.pad].sort((a, b) => a - b);
         const m = tones[ARP[this.arpI++ % ARP.length]] + 12;
-        this.pluck(t, m, arp * (pos === 0 ? 1 : 0.75));
+        this.pluck(tt, m, arp * (pos === 0 ? 1 : 0.75));
       }
     }
 
@@ -828,6 +866,25 @@ class Theme {
       const f = mtof(m);
       tone(v, t, { f, detune: -6, a: 0.7, d: 2.2, p: 0.02, link: true });
       tone(v, t + 0.05, { f, detune: 6, a: 0.7, d: 2.2, p: 0.02, link: true });
+    }
+
+    // The gold mine: oom-pah on the beats, pickaxe clinks and a shaker on the eighths.
+    if (bo) {
+      const beat = pos >> 1;
+      if (!(pos & 1)) {
+        if (beat === 0) this.thump(t, ch.bass, bo.bass);
+        else if (beat === 2) this.thump(t, ch.bass + 7, bo.bass * 0.8);
+        else this.stab(t, ch, bo.stab * (0.75 + 0.25 * rng()));
+      }
+      if (pos & 1 && rng() < 0.22 + 0.3 * x) {
+        // tink (sometimes tink-tink) on a chord tone, from a miner somewhere left or right
+        const m = ch.pad[1 + Math.floor(rng() * 3)] + 24;
+        const pan = (rng() - 0.5) * 1.4;
+        this.clink(tt, m, bo.clink, pan);
+        if (rng() < 0.3) this.clink(tt + this.stepDur * 0.5, m, bo.clink * 0.7, pan);
+      }
+      const v = new Voice(this.host.kit, this.out, 1, 0, NO_SENDS, noop);
+      noise(v, tt, { filter: 'highpass', f: 7000, q: 0.8, a: 0.004, d: 0.045, p: bo.shaker * (pos & 1 ? 1 : 0.55) * (0.45 + 0.55 * x) });
     }
 
     // The deep: occasional lava bubble.
@@ -928,6 +985,26 @@ class Theme {
     const b = this.def.bell;
     const v = new Voice(this.host.kit, this.bellOut, 1, pan, NO_SENDS, noop);
     fm(v, t, { f: mtof(m), ratio: b.ratio, index: b.index, md: b.md, d: b.d, p: b.p * vel, link: true });
+  }
+
+  /** Bouncy bass note: a triangle with a short knock an octave up (audible on small speakers). */
+  private thump(t: number, m: number, p: number): void {
+    const v = new Voice(this.host.kit, this.out, 1, 0, NO_SENDS, noop);
+    const f = mtof(m);
+    tone(v, t, { f, type: 'triangle', a: 0.006, h: 0.05, d: 0.3, p, link: true });
+    tone(v, t, { f: f * 2, a: 0.003, d: 0.1, p: p * 0.35, link: true });
+  }
+
+  /** The "pah": a short, soft chord stab an octave above the pad. */
+  private stab(t: number, ch: ChordDef, p: number): void {
+    const v = new Voice(this.host.kit, this.out, 1, (this.rng() - 0.5) * 0.5, NO_SENDS, noop);
+    for (let i = 1; i < 4; i++) fm(v, t + i * 0.004, { f: mtof(ch.pad[i] + 12), ratio: 1, index: 0.8, md: 0.05, d: 0.16, p, link: true });
+  }
+
+  /** Pickaxe on rock: a bright, slightly inharmonic tink. */
+  private clink(t: number, m: number, p: number, pan: number): void {
+    const v = new Voice(this.host.kit, this.bellOut, 1, pan, NO_SENDS, noop);
+    fm(v, t, { f: mtof(m), ratio: 3.17, index: 1.6, md: 0.03, d: 0.13, p, link: true });
   }
 
   private pluck(t: number, m: number, amt: number): void {
@@ -1103,7 +1180,7 @@ class GlimtAudio implements AudioEngine {
   }
 
   startMusic(theme: number): void {
-    const id: ThemeId = theme === 1 || theme === 2 ? theme : 0;
+    const id: ThemeId = theme === 1 || theme === 2 || theme === 3 ? theme : 0;
     this.wantTheme = id;
     const g = this.g;
     if (!g) return; // starts once unlock() creates the context

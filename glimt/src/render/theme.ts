@@ -22,6 +22,12 @@ export interface Theme {
   lamp: number[][]; // lamp colours by index
   grade: number[]; // colour grade multiplier
   mote: number[];
+  /** Mine timber (posts and cap beams) in the background parallax, in this colour. Absent: none. */
+  timber?: number[];
+  /** Draw lamps as hanging lanterns instead of crystal clusters. */
+  lantern?: boolean;
+  /** Level-select card gradient (top, bottom). Absent: derived from bgBot and bgTop. */
+  card?: number[][];
 }
 
 const hex = (h: string): number[] => {
@@ -103,8 +109,40 @@ export const THEMES: Theme[] = [
     mote: hex('#ffb38a'),
   },
 ];
-// Placeholder for world 4 (Guldminen) until it gets its own palette.
-THEMES.push({ ...THEMES[0], name: 'Guldminen' });
+// Guldminen: a warm, lantern-lit gold mine. Deep rust-brown rock shot through with glinting gold veins, lit
+// timber sets in the background and lanterns hanging on chains. The rock is kept dark and red-brown, not golden,
+// on purpose: the plates are thin and every dig spot sits under a lantern, so golden rock lit there matched the
+// cream glimts almost exactly, and a Graver vanished into its own hole. The top-surface rim is dim for the same
+// reason (a hole's floor is a top surface). A high ambient keeps unlit rock from going black. The air is a smoky
+// slate rather than another warm brown, so the timber reads as wood and the world stays apart from Dybet's reds.
+// Bedrock is cold blue-black slate with bright facets, so it never reads as earth. Portals are a cool sky blue.
+THEMES.push({
+  name: 'Guldminen',
+  bgTop: hex('#0a0b0f'),
+  bgBot: hex('#171a22'),
+  far: hex('#1f222c'),
+  fog: hex('#2b2f3c'),
+  ambient: [1.0, 0.84, 0.66],
+  rim: hex('#5a2a18'),
+  earthA: hex('#160905'),
+  earthB: hex('#2c1208'),
+  earthC: hex('#4a2210'),
+  vein: hex('#ffd040'),
+  veinAmt: 0.85,
+  steelA: hex('#121a26'),
+  steelB: hex('#33465e'),
+  steelEdge: hex('#9adcff'),
+  brick: hex('#ffd48a'),
+  portal: hex('#f0fcff'),
+  portalRim: hex('#5ccfff'),
+  entrance: hex('#c4a8ff'),
+  lamp: [hex('#d0a878'), hex('#ffe6c0'), hex('#c87038'), hex('#8fe6ff')],
+  grade: [1.02, 1.0, 0.97],
+  mote: hex('#ffe08a'),
+  timber: hex('#2e1d10'),
+  lantern: true,
+  card: [hex('#4d3816'), hex('#121419')],
+});
 
 // Skill accent colours (HUD and effects), in skill-bar order.
 export const SKILL_COLORS = ['#7ee081', '#8fd3ff', '#b8f36b', '#ff7a6b', '#ffc46b', '#ffa25a', '#e79bff', '#ffe08a'];

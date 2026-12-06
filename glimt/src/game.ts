@@ -1,5 +1,5 @@
 import type { AudioEngine } from './audio/audio';
-import { S_SPLAT, SKILL_COUNT, TICK_HZ } from './sim/constants';
+import { S_BASH, S_BUILD, S_DIG, S_MINE, S_SPLAT, SKILL_COUNT, TICK_HZ } from './sim/constants';
 import { buildMask, type LevelDef, type PlanStep } from './sim/level';
 import { planTick } from './sim/plan';
 import { previewPath, type PathPreview } from './sim/preview';
@@ -276,7 +276,11 @@ export class Game {
       const py = (w.y - 6 - v.y) * v.scale;
       const d = Math.hypot(px - sx, py - sy);
       if (d > r + 4 * v.scale) continue;
-      const score = d - (this.sim.canAssign(w, this.selected) ? 1000 : 0);
+      // Prefer glimts that can take the skill; among those, prefer one that is not already digging or
+      // building, so a tap near a busy worker doesn't cut its job short by accident. A worker alone in
+      // range can still be retasked on purpose.
+      const busy = w.st === S_BUILD || w.st === S_BASH || w.st === S_MINE || w.st === S_DIG;
+      const score = d - (this.sim.canAssign(w, this.selected) ? (busy ? 500 : 1000) : 0);
       if (score < bestD) {
         bestD = score;
         best = w;

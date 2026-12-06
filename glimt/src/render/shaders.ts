@@ -184,15 +184,41 @@ void main(){
 export const FS_BG = `${H}${NOISE}
 in vec2 vUv; out vec4 o;
 uniform vec2 uRes; uniform vec2 uCamPos; uniform float uScale; uniform vec2 uSize; uniform float uTime;
-uniform vec3 uTop, uBot, uFar, uFog, uMote;
+uniform vec3 uTop, uBot, uFar, uFog, uMote, uTimber;
+uniform float uTimberAmt; // 0: no mine timber
 uniform sampler2D uLight;
+float ceil0(float x, float seed){ return 40. + 70. * fbm3(vec2(x * .012, seed)) + 60. * pow(vnoise(vec2(x * .05, seed + 3.)), 4.); }
+float floor0(float x, float seed){ return uSize.y - 30. - 80. * fbm3(vec2(x * .01, seed + 9.)) - 55. * pow(vnoise(vec2(x * .045, seed + 5.)), 5.); }
 float layer(vec2 w, float k, float seed){
   // stalactites from the ceiling and stalagmites from the floor, as a silhouette mask
   float x = w.x;
-  float top = 40. + 70. * fbm3(vec2(x * .012, seed)) + 60. * pow(vnoise(vec2(x * .05, seed + 3.)), 4.);
-  float bot = uSize.y - 30. - 80. * fbm3(vec2(x * .01, seed + 9.)) - 55. * pow(vnoise(vec2(x * .045, seed + 5.)), 5.);
+  float top = ceil0(x, seed);
+  float bot = floor0(x, seed);
   float m = smoothstep(top + 3., top - 3., w.y) + smoothstep(bot - 3., bot + 3., w.y);
   return clamp(m, 0., 1.);
+}
+// Mine timber sets (two posts under a cap beam) standing on a parallax layer's floor; some sets are missing.
+// Under a low roof the cap props the roof; in a tall hall the set stands free at a man-made height, so no post
+// ever runs on through open air or down past the floor.
+float timber(vec2 w, float seed){
+  const float P = 190.;
+  float c = floor(w.x / P);
+  float fx = w.x - c * P;
+  if (h21(vec2(c, seed)) < .3) return 0.;
+  float span = 64. + 34. * h21(vec2(c, seed + 1.));
+  float x0 = 24. + 40. * h21(vec2(c, seed + 2.));
+  float pw = 7.;
+  if (fx < x0 - 10. || fx > x0 + span + pw + 10.) return 0.;
+  float xm = c * P + x0 + span * .5;
+  float cap = max(ceil0(xm, seed) + 10., floor0(xm, seed) - 88. - 30. * h21(vec2(c, seed + 4.)));
+  float px = fx < x0 + span * .5 ? x0 : x0 + span; // the post nearer this pixel stands on its own floor
+  float sill = floor0(c * P + px + pw * .5, seed) + 5.;
+  float post = smoothstep(x0 - .8, x0 + .8, fx) * smoothstep(x0 + pw + .8, x0 + pw - .8, fx)
+             + smoothstep(x0 + span - .8, x0 + span + .8, fx) * smoothstep(x0 + span + pw + .8, x0 + span + pw - .8, fx);
+  post *= smoothstep(cap - 1., cap + 1., w.y) * smoothstep(sill + 1., sill - 1., w.y);
+  float beam = smoothstep(x0 - 9., x0 - 7., fx) * smoothstep(x0 + span + pw + 9., x0 + span + pw + 7., fx)
+             * smoothstep(cap - 1., cap + 1., w.y) * smoothstep(cap + 9., cap + 7., w.y);
+  return clamp(post + beam, 0., 1.);
 }
 void main(){
   vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
@@ -205,9 +231,16 @@ void main(){
   for (int i = 0; i < 3; i++) {
     float k = .35 + .2 * float(i);
     vec2 lw = vec2(uCamPos.x * k + px.x / uScale, w.y) + vec2(float(i) * 311., 0.);
-    float m = layer(lw * (1.25 - float(i) * .12), k, float(i) * 13.1);
+    vec2 lp = lw * (1.25 - float(i) * .12);
+    float m = layer(lp, k, float(i) * 13.1);
     vec3 lc = mix(uFog, uFar, .4 + .3 * float(i)) * (.5 + .25 * float(i));
     lc *= .8 + .3 * fbm3(lw * .04);
+    if (uTimberAmt > 0. && i > 0) {
+      // timber sits behind its layer's rock, hazed by distance
+      float tm = timber(lp, float(i) * 13.1);
+      vec3 tc = mix(uTimber, lc, .55 - .2 * float(i)) + L * .04;
+      col = mix(col, tc, tm * uTimberAmt * (.5 + .2 * float(i)));
+    }
     col = mix(col, lc + L * .05, m * (.55 + .15 * float(i)));
   }
   // drifting motes
@@ -300,6 +333,28 @@ void main(){
     float slit = smoothstep(.06, 0., abs(q.x)) * smoothstep(.9, .3, abs(q.y)) * (1. - open * .7);
     col = vC.rgb * (rim * 2. + inner * (.25 + .8 * sw) + slit * 2.2) + vC.rgb * smoothstep(1., .2, length(q)) * .12;
     a = clamp(rim + inner + slit, 0., 1.);
+  } else if (vType == 2 && vP.y > .5) {
+    // hanging mine lantern, swinging a little from its handle: bright glass between dim frame parts
+    float sw = sin(uTime * 1.3 + vP.x * 2.1) * .12;
+    vec2 pv = vec2(0., -.56);
+    vec2 r = mat2(cos(sw), sin(sw), -sin(sw), cos(sw)) * (q - pv) + pv;
+    vec2 gq = r - vec2(0., -.06);
+    vec2 gb = abs(gq) - vec2(.13, .2);
+    float glassD = length(max(gb, 0.)) + min(max(gb.x, gb.y), 0.) - .05;
+    float glass = smoothstep(.02, -.02, glassD);
+    float bars = smoothstep(.022, .0, abs(abs(r.x) - .085)) * glass;
+    float capW = mix(.12, .24, clamp((r.y + .44) / .12, 0., 1.));
+    float cap = step(abs(r.x), capW) * smoothstep(-.47, -.45, r.y) * smoothstep(-.3, -.32, r.y);
+    float base = step(abs(r.x), .22) * smoothstep(.17, .19, r.y) * smoothstep(.27, .25, r.y);
+    float hook = smoothstep(.03, .0, abs(length(r - vec2(0., -.5)) - .1)) * step(r.y, -.5);
+    float frame = max(max(cap, base), hook);
+    vec2 fq = (r - vec2(0., -.02)) * vec2(1., .7);
+    float flame = smoothstep(.09, .0, length(fq + vec2(0., abs(fq.x) * .8)));
+    float flick = .86 + .09 * sin(uTime * 7.3 + vP.x * 3.) + .05 * sin(uTime * 12.7 + vP.x);
+    float halo = exp(-max(glassD, 0.) * 6.) * .45;
+    float inner = .32 + .8 * exp(-dot(fq, fq) * 16.); // glass glows most around the flame
+    col = vC.rgb * (glass * inner * (1. - bars * .75) * flick + frame * .6 + halo * flick) + vec3(1., .9, .7) * flame * 1.3 * flick;
+    a = 0.;
   } else if (vType == 2) {
     // lamp crystal cluster
     vec2 p = q * 1.6;
@@ -320,6 +375,18 @@ void main(){
     float pulse = .8 + .2 * sin(uTime * 1.7 + vP.x * 6.);
     col = vC.rgb * (body * (1.4 + .8 * (1. - length(p))) + glow) * pulse;
     a = clamp(body + glow * .4, 0., 1.);
+  } else if (vType == 8) {
+    // lantern chain, one 12-unit piece per quad: vP.x = piece centre y, vP.y = chain bottom y (the lantern's
+    // hook), vP.z = chain length. Links alternate face-on rings and edge-on bars, faintly lit by the lantern.
+    vec2 u = q * 6.;
+    float ly = vP.x + u.y;
+    float k = floor(ly / 3.);
+    float fy = ly - k * 3. - 1.5;
+    float link = mod(k, 2.) < .5
+      ? smoothstep(.34, .12, abs(length(vec2(u.x / 1.05, fy / 1.75)) - .78))
+      : smoothstep(.5, .25, abs(u.x)) * smoothstep(1.95, 1.6, abs(fy));
+    float lit = .2 + .3 * exp(-max(vP.y - ly, 0.) / max(vP.z * .5, 8.));
+    col = vC.rgb * link * lit * step(ly, vP.y); a = 0.;
   } else if (vType == 3) {
     // expanding ring: vP.x = progress 0..1
     float t = vP.x;

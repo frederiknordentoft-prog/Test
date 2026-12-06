@@ -135,6 +135,29 @@ const NAIVE: Record<string, (Naive | null)[]> = {
     { tAfter: { ev: 'buildEnd', n: 0, wait: 0 }, why: 'Skråborer the moment the bridge is done' },
     { tAfter: { ev: 'buildEnd', n: 0, wait: 15 }, why: 'Stopper builds as soon as the first bridge ends' },
   ],
+  // World 4: the hints send children to the lamps, so the naive tap is "at the lamp, heading the stored way".
+  '4-1': [180, 330, 475].map((x) => ({ x, why: 'Graver under the lamp' })),
+  '4-2': [118, 236, 362].map((x) => ({ x, why: 'Borer at the lamp, heading for the wall' })),
+  '4-3': [
+    { x: 160, why: 'Borer at the lamp' },
+    { x: 350, why: 'Graver under the lamp' },
+    { x: 420, why: 'Borer at the lamp' },
+    { x: 575, why: 'Graver under the lamp' },
+  ],
+  '4-4': [146, 282, 418].map((x) => ({ x, why: 'Skråborer at the lamp, heading down the ramp' })),
+  '4-5': [
+    { x: 126, why: 'Borer at the lamp' },
+    { x: 480, why: 'Graver under the lamp' },
+    { x: 292, why: 'Skråborer at the lamp' },
+    { x: 168, why: 'Borer at the lamp' },
+  ],
+  '4-6': [
+    { x: 126, why: 'Borer at the lamp' },
+    { x: 352, why: 'Skråborer at the lamp' },
+    { x: 520, why: 'Graver under the lamp' },
+    { x: 388, why: 'Skråborer at the lamp' },
+    { x: 270, why: 'Borer at the lamp' },
+  ],
 };
 
 /** Contiguous stretch of taps around index `mid` that pass `ok`. */
