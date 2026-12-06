@@ -1,22 +1,8 @@
 import { SK_BASH, SK_BLOCK, SK_BUILD, SK_CLIMB, SK_DIG, SK_FLOAT, SK_JUMP, SK_MINE } from '../sim/constants';
-import type { LevelDef, Shape } from '../sim/level';
-
-// Authoring helpers. Rect y is the ground row: walkers stand at y - 1.
-const R = (x: number, y: number, w: number, h: number, r?: number): Shape => ({ k: 'rect', x, y, w, h, r });
-const ST = (x: number, y: number, w: number, h: number): Shape => ({ k: 'rect', x, y, w, h, m: 'steel' });
-const STP = (...p: number[]): Shape => ({ k: 'poly', p, m: 'steel' });
-const P = (...p: number[]): Shape => ({ k: 'poly', p, r: 2 });
-// Smooth-faced rock for walls that climbers must scale (noise would add overhangs).
-const PW = (...p: number[]): Shape => ({ k: 'poly', p, r: 0 });
-const E = (x: number, y: number, rx: number, ry: number, r?: number): Shape => ({ k: 'ell', x, y, rx, ry, r });
-const CUT = (s: Shape): Shape => ({ ...s, op: 'cut' });
-const sk = (o: Partial<Record<'climb' | 'float' | 'jump' | 'block' | 'build' | 'bash' | 'mine' | 'dig', number>>) => [
-  o.climb ?? 0, o.float ?? 0, o.jump ?? 0, o.block ?? 0, o.build ?? 0, o.bash ?? 0, o.mine ?? 0, o.dig ?? 0,
-];
-// Cave shell: walls left and right, a ceiling crust.
-const shell = (w: number, h: number): Shape[] => [R(0, 0, w, 26, 5), R(0, 0, 24, h, 2), R(w - 24, 0, 24, h, 2)];
-// Bedrock inside the side walls, so a Borer or Skråborer sent the wrong way clangs instead of leaving the world.
-const guard = (w: number, h: number): Shape[] => [ST(0, 26, 10, h - 26), ST(w - 10, 26, 10, h - 26)];
+import type { LevelDef } from '../sim/level';
+import { CUT, E, P, PW, R, ST, STP, guard, shell, sk } from './helpers';
+import { W4A } from './world4a';
+import { W4B } from './world4b';
 
 export const LEVELS: LevelDef[] = [
   // ---------------- World 1: Grotten ----------------
@@ -343,4 +329,8 @@ export const LEVELS: LevelDef[] = [
       { w: 1, s: SK_BUILD, t: 600 },
     ],
   },
+
+  // ---------------- World 4: Guldminen (src/levels/world4a.ts, world4b.ts) ----------------
+  ...W4A,
+  ...W4B,
 ];

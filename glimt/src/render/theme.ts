@@ -103,6 +103,8 @@ export const THEMES: Theme[] = [
     mote: hex('#ffb38a'),
   },
 ];
+// Placeholder for world 4 (Guldminen) until it gets its own palette.
+THEMES.push({ ...THEMES[0], name: 'Guldminen' });
 
 // Skill accent colours (HUD and effects), in skill-bar order.
 export const SKILL_COLORS = ['#7ee081', '#8fd3ff', '#b8f36b', '#ff7a6b', '#ffc46b', '#ffa25a', '#e79bff', '#ffe08a'];

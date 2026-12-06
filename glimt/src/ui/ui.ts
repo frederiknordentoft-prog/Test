@@ -7,8 +7,8 @@ import { SKILL_COLORS, THEMES } from '../render/theme';
 import { store, type SaveData } from '../save';
 import { ICON, SKILL_ICONS, STAR } from './icons';
 
-const WORLD_NAMES = ['Grotten', 'Krystalhallerne', 'Dybet'];
-const WORLD_LINES = ['Rav og mos i mørket', 'Lys i glas og fjeld', 'Glød over lavaen'];
+const WORLD_NAMES = ['Grotten', 'Krystalhallerne', 'Dybet', 'Guldminen'];
+const WORLD_LINES = ['Rav og mos i mørket', 'Lys i glas og fjeld', 'Glød over lavaen', 'Grav dig vej til guldet'];
 
 const h = (html: string): HTMLElement => {
   const t = document.createElement('template');
@@ -62,6 +62,8 @@ export class UI {
   private unlocked(i: number): boolean {
     if (i <= 0) return true;
     const s = this.save.stars;
+    const after = LEVELS[i].unlockAfter;
+    if (after && (s[after] ?? 0) > 0) return true;
     return (s[LEVELS[i - 1].id] ?? 0) > 0 || (i >= 2 && (s[LEVELS[i - 2].id] ?? 0) > 0);
   }
 
@@ -129,7 +131,7 @@ export class UI {
     this.hud?.remove();
     this.hud = null;
     const next = this.nextIndex();
-    const worlds = [0, 1, 2]
+    const worlds = [0, 1, 2, 3]
       .map((wi) => {
         const th = THEMES[wi];
         const items = LEVELS.map((l, i) => ({ l, i }))
@@ -181,7 +183,7 @@ export class UI {
     this.levelIndex = i;
     const def = LEVELS[i];
     this.game.load(def, 'intro');
-    this.audio.startMusic(def.world as 0 | 1 | 2);
+    this.audio.startMusic(def.world);
     this.buildHud(def);
     this.showIntro(def);
   }

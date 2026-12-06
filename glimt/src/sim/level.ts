@@ -34,7 +34,9 @@ export interface PlanStep {
 export interface LevelDef {
   id: string;
   name: string;
-  world: 0 | 1 | 2;
+  world: 0 | 1 | 2 | 3;
+  /** Also unlocked once this level has a star (lets a world open before the levels listed before it). */
+  unlockAfter?: string;
   hint: string;
   w: number;
   h: number;

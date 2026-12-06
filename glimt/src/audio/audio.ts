@@ -51,7 +51,7 @@ export interface AudioEngine {
   unlock(): void;
   readonly ready: boolean;
   sfx(name: SfxName, opts?: SfxOpts): void;
-  startMusic(theme: 0 | 1 | 2): void;
+  startMusic(theme: number): void;
   stopMusic(fadeSeconds?: number): void;
   setIntensity(x: number): void;
   setRewinding(on: boolean): void;
@@ -1102,7 +1102,7 @@ class GlimtAudio implements AudioEngine {
     }
   }
 
-  startMusic(theme: 0 | 1 | 2): void {
+  startMusic(theme: number): void {
     const id: ThemeId = theme === 1 || theme === 2 ? theme : 0;
     this.wantTheme = id;
     const g = this.g;

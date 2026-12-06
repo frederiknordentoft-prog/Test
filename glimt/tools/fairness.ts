@@ -10,6 +10,8 @@
 // that is optional, a pure trap); "~~" lines are notes.
 // Build+run: npx rolldown tools/fairness.ts --platform node -f esm -o /tmp/f.mjs && node /tmp/f.mjs [id ...]
 import { LEVELS } from '../src/levels/levels';
+import { W4A_ACCEPTED, W4A_LESSON } from '../src/levels/world4a';
+import { W4B_ACCEPTED, W4B_LESSON } from '../src/levels/world4b';
 import { SKILL_NAMES, SK_BASH, SK_BLOCK, SK_BUILD, SK_CLIMB, SK_DIG, SK_FLOAT, SK_JUMP, SK_MINE } from '../src/sim/constants';
 import { buildMask, type LevelDef, type PlanStep } from '../src/sim/level';
 import { Sim } from '../src/sim/sim';
@@ -27,6 +29,8 @@ const MIN_MISS = 3; // failing stretches shorter than this (ticks) are too brief
 const LESSON: Record<string, number[]> = {
   '1-1': [SK_BASH], '1-2': [SK_DIG], '1-3': [SK_BUILD], '1-4': [SK_BLOCK], '1-5': [SK_CLIMB], '1-6': [SK_FLOAT],
   '2-1': [SK_JUMP], '2-2': [SK_MINE], '2-3': [SK_BLOCK, SK_BUILD], '2-4': [SK_BASH, SK_DIG], '3-1': [SK_FLOAT, SK_BUILD],
+  ...W4A_LESSON,
+  ...W4B_LESSON,
 };
 
 /** Flags looked at and kept on purpose, by level and step, with the reason. */
@@ -34,6 +38,8 @@ const ACCEPTED: Record<string, Record<number, string>> = {
   '2-3': {
     0: 'no spare Bygger on purpose: with a third one, three builders cross without any Stopper (12/12) and the lesson is gone',
   },
+  ...W4A_ACCEPTED,
+  ...W4B_ACCEPTED,
 };
 
 /** A plan step that may also demand a walking direction, or pin the tap to one exact tick. */
