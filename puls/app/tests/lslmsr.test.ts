@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alphaFor, cost, houseByOutcome, maxLoss, prices, probs, rawSell, sellValue, sharesFor } from '../src/engine/lslmsr';
+import { alphaFor, cost, houseByOutcome, MARGIN, maxLoss, prices, probs, rawSell, sellValue, sharesFor } from '../src/engine/lslmsr';
 
 const rnd = (() => {
   let s = 7;
@@ -7,11 +7,11 @@ const rnd = (() => {
 })();
 
 describe('LS-LMSR', () => {
-  it('gives 4.00 % overround at 50/50 for any number of outcomes', () => {
+  it('gives the set overround at 50/50 for any number of outcomes', () => {
     for (const n of [2, 3, 5, 8]) {
       const a = alphaFor(n);
       const p = prices(Array(n).fill(100_000), a);
-      expect(p.reduce((s, x) => s + x, 0)).toBeCloseTo(1.04, 6);
+      expect(p.reduce((s, x) => s + x, 0)).toBeCloseTo(1 + MARGIN, 6);
     }
   });
 
@@ -31,19 +31,19 @@ describe('LS-LMSR', () => {
     expect(p[0] + p[1]).toBeCloseTo(1, 12);
   });
 
-  it('a 1.000 kr buy at 50/50 with q0 = 100.000 moves JA to about 57 %', () => {
+  it('a 1.000 kr buy at 50/50 with q0 = 100.000 moves JA to about 56 %', () => {
     const a = alphaFor(2);
     const q = [100_000, 100_000];
     const s = sharesFor(q, a, 0, 1000);
     expect(cost([q[0] + s, q[1]], a) - cost(q, a)).toBeCloseTo(1000, 6);
-    expect(probs([q[0] + s, q[1]], a)[0]).toBeCloseTo(0.573, 3);
+    expect(probs([q[0] + s, q[1]], a)[0]).toBeCloseTo(0.559, 3);
   });
 
-  it('never loses more than C(q0) − q0 = 4 % of q0, whatever the order flow', () => {
+  it('never loses more than C(q0) − q0 = MARGIN × q0, whatever the order flow', () => {
     const a = alphaFor(2);
     const q0 = [100_000, 100_000];
     const bound = maxLoss(q0, a);
-    expect(bound).toBeCloseTo(4000, 0);
+    expect(bound).toBeCloseTo(MARGIN * 100_000, 0);
     for (let run = 0; run < 20; run++) {
       const q = q0.slice();
       let cash = 0;
@@ -66,6 +66,6 @@ describe('LS-LMSR', () => {
     expect(rawSell(q2, a, 0, s)).toBeCloseTo(500, 6);
     const back = sellValue(q2, a, 0, s);
     expect(back).toBeLessThan(500);
-    expect(back).toBeGreaterThan(500 / 1.05);
+    expect(back).toBeGreaterThan(500 / (1 + MARGIN));
   });
 });

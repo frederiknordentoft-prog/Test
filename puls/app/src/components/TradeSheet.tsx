@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { buy, LIMIT_MARKET, LIMIT_TRADE, positionsIn, Quote, quote, S, sell, stakeIn, useStore, valueOf } from '../state/store';
 import { kr, num, ore, ore1, pct1, signedKr } from '../format';
-import { Icon, Num, Seg } from './ui';
+import { Icon, Roll, Seg } from './ui';
 
 const buzz = () => { try { navigator.vibrate?.(12); } catch { /* not supported */ } };
 
@@ -40,8 +41,9 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
   const tone = binary && side === 1 ? 'no' : 'yes';
 
   if (receipt) {
+    // the form turns over and becomes the receipt
     return (
-      <div className="sheet-body receipt">
+      <motion.div className="sheet-body receipt" initial={{ rotateY: -90, opacity: 0.4 }} animate={{ rotateY: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }} style={{ transformPerspective: 1000 }}>
         <div className={`okmark ${tone}`}><Icon n="check" size={40} /></div>
         {receipt.sold !== undefined ? (
           <>
@@ -57,10 +59,10 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
           </>
         )}
         <div className="two">
-          <button className="ghost" onClick={() => { close(); open(mid); }}>Se markedet</button>
-          <button className="primary" onClick={close}>Færdig</button>
+          <button className="ghost press" onClick={() => { close(); open(mid); }}>Se markedet</button>
+          <button className="primary press" onClick={close}>Færdig</button>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -72,7 +74,7 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
       <div className="sheet-body">
         <header className="sh"><h2>Sælg {m.def.outcomes[i]}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
         <p className="sq">{m.def.q}</p>
-        <div className="amount"><Num value={v} fmt={kr} /></div>
+        <div className="amount"><Roll value={v} fmt={kr} /></div>
         <dl className="qrows">
           <dt>Kontrakter</dt><dd>{num(pos.shares)} {m.def.outcomes[i]}</dd>
           <dt>Købt for</dt><dd>{kr(pos.cost)}</dd>
@@ -90,10 +92,10 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
     <div className="sheet-body">
       <header className="sh"><h2>Køb {binary ? '' : name}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
       <p className="sq">{m.def.q}</p>
-      {binary && <Seg label="Side" value={m.def.outcomes[side]} options={['JA', 'NEJ']} onChange={(v) => setSide(v === 'JA' ? 0 : 1)} />}
-      <div className="amount"><Num value={amt} fmt={kr} /></div>
+      {binary && <Seg label="Side" value={m.def.outcomes[side]} options={['JA', 'NEJ']} onChange={(v) => setSide(v === 'JA' ? 0 : 1)} tone={(o) => (o === 'NEJ' ? 'no' : 'yes')} />}
+      <div className="amount"><Roll value={amt} fmt={kr} /></div>
       <div className="presets">
-        {[100, 250, 500, 1000].map((v) => <button key={v} className={v === amt ? 'on' : ''} onClick={() => setAmt(v)}>{v === 1000 ? 'Maks.' : kr(v)}</button>)}
+        {[100, 250, 500, 1000].map((v) => <button key={v} className={`press ${v === amt ? 'on' : ''}`} onClick={() => setAmt(v)}>{v === 1000 ? 'Maks.' : kr(v)}</button>)}
       </div>
       <input className="range" type="range" min={50} max={LIMIT_TRADE} step={50} value={amt} onChange={(e) => setAmt(+e.target.value)} aria-label="Beløb" />
       <dl className="qrows">
@@ -101,7 +103,7 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
         <dt>Kontrakter</dt><dd>{num(q.shares)}</dd>
         <dt>Gennemsnitspris</dt><dd>{ore1(q.avg)}</dd>
       </dl>
-      <div className="payout"><span>Får du ret</span><b><Num value={q.shares} fmt={kr} /></b><em>{signedKr(q.shares - amt)}</em></div>
+      <div className="payout"><span>Får du ret</span><b><Roll value={q.shares} fmt={kr} /></b><em>{signedKr(q.shares - amt)}</em></div>
       <p className="impact">Du flytter markedet <b>{pct1(q.before)}</b> → <b>{pct1(q.after)}</b></p>
       <p className="limits">Maks. 1.000 kr pr. handel · {kr(left)} tilbage af dit loft på 5.000 kr i dette marked · Saldo {kr(S.balance)}</p>
       {q.error ? <p className="err">{q.error}</p> : null}

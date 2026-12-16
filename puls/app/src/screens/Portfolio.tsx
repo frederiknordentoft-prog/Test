@@ -1,16 +1,16 @@
 import { S, START_BALANCE, useStore, valueOf } from '../state/store';
 import { kr, num, signedKr } from '../format';
-import { Icon, img, Num, Thumb } from '../components/ui';
+import { Icon, Num, Screen } from '../components/ui';
+import { Thumb } from '../components/graphics';
 import { Open } from '../components/cards';
 
-export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: number) => void }) {
+export function Portfolio({ open, sell, explore }: { open: Open; sell: (mid: string, i: number) => void; explore: () => void }) {
   useStore();
   const inPos = S.positions.reduce((s, x) => s + valueOf(x), 0);
   const total = S.balance + inPos;
   const pnl = total - START_BALANCE;
   return (
-    <div className="scroll-y">
-      <h1 className="large">Portefølje</h1>
+    <Screen title="Portefølje">
       <section className="summary">
         <span className="fine">Samlet værdi</span>
         <Num value={total} fmt={kr} className="huge" />
@@ -24,11 +24,13 @@ export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: n
       <h2 className="sec">Åbne positioner</h2>
       {S.positions.length === 0 && (
         <div className="emptystate">
-          <img src={img('tom-portefolje')} width={120} height={102} alt="" />
-          <p className="empty">Ingen kontrakter endnu. Find et spørgsmål, du har en mening om.</p>
+          <span className="emptyicon"><Icon n="wallet" size={28} /></span>
+          <b>Ingen kontrakter endnu</b>
+          <p className="fine">Find et spørgsmål, du har en mening om. Du kan sælge igen når som helst, før det afgøres.</p>
+          <button className="primary press" onClick={explore}>Find et marked</button>
         </div>
       )}
-      <div className="group list">
+      {S.positions.length > 0 && <div className="group list">
         {S.positions.map((x) => {
           const m = S.byId[x.mid];
           const v = valueOf(x);
@@ -37,7 +39,7 @@ export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: n
             <div className="prow" key={`${x.mid}${x.i}`}>
               <Thumb m={m} size={40} />
               <button className="plain pmain" onClick={() => open(x.mid)}>
-                <span className={`side ${two ? (x.i === 0 ? 'ja' : 'nej') : 'ja'}`}>{m.def.outcomes[x.i]}</span>
+                <span className={`sidetag ${two ? (x.i === 0 ? 'ja' : 'nej') : 'ja'}`}>{m.def.outcomes[x.i]}</span>
                 <span className="pq">{m.def.short}</span>
                 <span className="fine">{num(x.shares)} kontrakter · købt for {kr(x.cost)}</span>
               </button>
@@ -45,11 +47,11 @@ export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: n
                 <Num value={v} fmt={kr} />
                 <span className={v >= x.cost ? 'gain' : 'loss'}><Num value={v - x.cost} fmt={signedKr} /></span>
               </div>
-              <button className="ghost small" onClick={() => sell(x.mid, x.i)}>Sælg</button>
+              <button className="ghost small press" onClick={() => sell(x.mid, x.i)}>Sælg</button>
             </div>
           );
         })}
-      </div>
+      </div>}
 
       {S.closed.length > 0 && (
         <>
@@ -81,6 +83,6 @@ export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: n
         <p className="fine">Grænserne sættes ved oprettelse med MitID. Spillepause og ROFUS ligger under Profil.</p>
       </section>
       <p className="legal">18+ · Spil med omtanke · StopSpillet 70 22 28 25</p>
-    </div>
+    </Screen>
   );
 }

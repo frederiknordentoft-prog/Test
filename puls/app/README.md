@@ -18,11 +18,11 @@ node qa/axe.cjs              # axe-core: serious/critical på forside, marked og
 
 ## Motor
 
-- LS-LMSR i `src/engine/lslmsr.ts`. α = 0,04 / (n · ln n) giver 4 % margin, når alle udfald er lige sandsynlige.
-- Huset starter hvert marked med q₀ = 50.000–200.000 pr. udfald. Det maksimale tab på et nyt marked er 4 % af q₀.
+- LS-LMSR i `src/engine/lslmsr.ts`. α = 0,05 / (n · ln n) giver 5 % overround, når alle udfald er lige sandsynlige.
+- Huset starter hvert marked med q₀ = 50.000–200.000 pr. udfald. Det maksimale tab på et nyt marked er 5 % af q₀.
 - Loft: 1.000 kr pr. handel og 5.000 kr pr. kunde pr. marked.
 - Cash-out sælger til sandsynlighed, ikke til pris. Spreadet er lig marginen, så en kunde ikke slipper for den ved at købe og straks sælge.
-- Ren LS-LMSR har lavere margin ved skæve priser. På dette katalog lander margin af omsætning på cirka 3 %, ikke 4 %.
+- Ren LS-LMSR har lavere margin ved skæve priser, og prispåvirkning ved køb og cash-out koster huset. Med 4 % overround landede margin af omsætning på cirka 3 %. Med 5 % lander den på cirka 3,9 %, tæt på målet på 4 %.
 
 ## Demo-flow (står også i panelet)
 
@@ -33,8 +33,13 @@ node qa/axe.cjs              # axe-core: serious/critical på forside, marked og
 5. Se træfsikkerheden under Profil.
 6. Tryk »Simulér en uges handel« i panelet.
 
-## Billeder
+## Grafik
 
-Ligger i `public/img/` som WebP med samme navne som i billedbriefen. Markedsbilleder hedder det samme som markedets id. Alle `tale-*`-markeder bruger `tale-ord`. Ikonerne er `public/favicon-32.png` og `public/apple-touch-icon.png`.
+Appen har ingen fotos eller genererede billeder. Alt er tegnet i kode, så det er skarpt i alle størrelser og ligner resten af produktet:
 
-De nuværende filer er skåret ud af ChatGPT-oversigtsarkene og er kun 180–260 px brede. Når de fulde opløsninger kommer, gemmes de under de samme navne. Koden skal ikke ændres. Masterlogoet ligger i `puls/brand/puls-logo.png`. I appen er det tegnet om som SVG i `Logo` i `src/components/ui.tsx`, i masterfilens egne koordinater, så det er skarpt i alle størrelser. Ordmærket er Archivo i bredde 103 og vægt 600.
+- Piktogrammer pr. marked på kategoriens farve og rigtige flag, hvor et land er emnet: `Thumb` i `src/components/graphics.tsx`.
+- Mærker under Profil: `Badge` samme sted.
+- Logoet er tegnet om som SVG fra masterfilen `puls/brand/puls-logo.png`: `Logo` i `src/components/ui.tsx`. Ordmærket er Archivo i bredde 103 og vægt 600. Resten af appen bruger systemskriften (SF Pro på Apple-enheder, Inter ellers).
+- App-ikon og favicon (`public/apple-touch-icon.png`, `public/favicon-32.png`) er renderet fra samme SVG som `AppIcon`.
+
+Grafernes farver følger udfaldet, ikke placeringen, og er valideret for kontrast og farveblindhed mod den mørke baggrund: `SERIES` i `src/components/charts.tsx`. »Andet« er neutral grå.

@@ -1,6 +1,6 @@
 import { alphaFor, MARGIN } from '../engine/lslmsr';
 import { house, init, S, simulateWeek, Step, useStore } from '../state/store';
-import { kr, mio, pct1, signedKr } from '../format';
+import { kr, mio, pct, pct1, signedKr } from '../format';
 import { Icon, Num } from './ui';
 
 const GUIDE: [Step, string][] = [
@@ -61,7 +61,7 @@ export function HousePanel() {
         <dt>Model</dt><dd>LS-LMSR, huset er modpart</dd>
         <dt>Margin ved 50/50</dt><dd>{pct1(MARGIN)} (α = {alphaFor(2).toFixed(4).replace('.', ',')} ved to udfald)</dd>
         <dt>Startdybde q₀</dt><dd>50.000–200.000 pr. udfald</dd>
-        <dt>Maks. tab pr. nyt marked</dt><dd>4 % af q₀, fx {kr(4000)} ved 100.000</dd>
+        <dt>Maks. tab pr. nyt marked</dt><dd>{pct(MARGIN)} af q₀, fx {kr(MARGIN * 100_000)} ved 100.000</dd>
         <dt>Loft</dt><dd>1.000 kr pr. handel, 5.000 kr pr. kunde pr. marked</dd>
         <dt>Cash-out</dt><dd>Sælges til sandsynlighed; spread = margin</dd>
       </dl>
