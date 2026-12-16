@@ -31,7 +31,7 @@ export function Resolution({ n, close }: { n: Notice; close: () => void }) {
   return (
     <div className={`resolve ${n.won ? 'won' : 'lost'}`} role="dialog" aria-modal="true" aria-label={n.won ? 'Du havde ret' : 'Afgjort'}>
       <span className={`okmark ${n.won ? '' : 'lost'}`} aria-hidden="true"><Icon n={n.won ? 'check' : 'close'} size={34} /></span>
-      <span className="fine">{m.def.short} · afgjort {m.def.outcomes[m.result!]}</span>
+      <span className="fine">{m.def.short} · afgjort {m.def.outcomes[m.result!]}{m.measured ? ` (${m.measured})` : ''}</span>
       <h2>{n.won ? 'Du havde ret.' : `Afgjort ${m.def.outcomes[m.result!]}.`}</h2>
       {n.won ? <Num value={n.payout - n.cost} fmt={signedKr} className="huge gain" /> : <span className="huge loss">{signedKr(-n.cost)}</span>}
       <p className="fine">{n.won ? `${num(n.shares)} kontrakter udbetalt med ${kr(n.payout)} til din saldo.` : `Du købte ${m.def.outcomes[n.i]} til ${Math.round(avg * 100)} øre. Markedet gik den anden vej.`}</p>

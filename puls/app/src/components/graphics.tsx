@@ -27,9 +27,15 @@ const G: Record<string, ReactNode> = {
   trophy: <><path d="M7.5 3.5h9v5.5a4.5 4.5 0 0 1-9 0z" /><path d="M7.5 5.5H4.5a3 3 0 0 0 3 4.5M16.5 5.5h3a3 3 0 0 1-3 4.5M12 13.5v3.5M8 21h8M9.5 17h5" /></>,
   grid: <><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></>,
   stroller: <><path d="M12.5 11V3.5a7.5 7.5 0 0 1 7.5 7.5z" /><path d="M3.5 11H20a8 8 0 0 1-8 7H11.5a8 8 0 0 1-8-7zM3.5 11L2 6.5" /><circle cx="7.5" cy="20.5" r="1.5" /><circle cx="16.5" cy="20.5" r="1.5" /></>,
+  thermo: <><path d="M9.5 13.6V5a2.5 2.5 0 0 1 5 0v8.6a4.5 4.5 0 1 1-5 0z" /><path d="M12 9v7.5M17.5 6h2.5M17.5 9.5h2.5" /></>,
+  bolt: <path d="M13.5 2.5L5 13.5h6.5l-1 8 8.5-11h-6.5z" />,
+  wind: <><circle cx="12" cy="9.5" r="1.4" /><path d="M12 8.1V2.5M13.2 10.2l4.9 2.8M10.8 10.2l-4.9 2.8M12 11v10.5M9 21.5h6" /></>,
+  poll: <path d="M3.5 20.5h17M6.5 17.5v-5M10.5 17.5V6M14.5 17.5v-8.5M18.5 17.5v-3.5" />,
+  percent: <><path d="M18.5 5.5l-13 13" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></>,
 };
 
 const GLYPH: Record<string, string> = {
+  vejr: 'thermo', el: 'bolt', vind: 'wind', voxmeter: 'poll', inflation: 'percent',
   'hvid-jul': 'snow', 'kongens-tale': 'crown', 'regering-27': 'columns', 'parti-ud': 'door',
   'esc-27': 'mic', 'last-christmas': 'note', lmarena: 'trophy', 'app-store': 'grid',
   'oscar-navn': 'stroller', pigenavn: 'stroller',
@@ -47,7 +53,7 @@ const FLAGS: Record<string, string> = { 'esc-dk': 'dk', 'groenland-afst': 'gl', 
 
 export function Thumb({ m, size = 40 }: { m: Market; size?: number }) {
   const flag = FLAGS[m.def.id];
-  const glyph = m.def.tale ? 'speech' : GLYPH[m.def.id] ?? 'speech';
+  const glyph = m.def.tale ? 'speech' : GLYPH[m.def.serie ?? m.def.id] ?? 'speech';
   return (
     <svg className="thumb" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
       <clipPath id={`tc-${m.def.id}-${size}`}><rect width="40" height="40" rx="9" /></clipPath>

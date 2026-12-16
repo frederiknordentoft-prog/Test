@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { change24, Market, positionsIn, price, prob, S, useStore } from '../state/store';
-import { kr, mio, num, ore, pct, pts } from '../format';
+import { change24, demoNow, Market, positionsIn, price, prob, S, Series, useStore } from '../state/store';
+import { CADENCE } from '../data/series';
+import { kr, mio, num, ore, pct, pts, until } from '../format';
 import { Num } from './ui';
 import { CardChip, colorFor, Gauge, Spark } from './charts';
 import { Thumb } from './graphics';
@@ -16,7 +17,7 @@ export const Chg = ({ m, i = 0, suffix = ' i dag' }: { m: Market; i?: number; su
 
 /** Days until the New Year speech, as the hero says it. */
 const untilNewYear = () => {
-  const d = Math.ceil((new Date(2027, 0, 1).getTime() - Date.now()) / 86_400_000);
+  const d = Math.ceil((new Date(2027, 0, 1).getTime() - demoNow()) / 86_400_000);
   return d > 1 ? `Om ${d} dage` : d === 1 ? 'I morgen' : 'I dag';
 };
 
@@ -95,6 +96,47 @@ export function MarketCard({ m, open, trade }: { m: Market; open: Open; trade: T
         <YesNo m={m} trade={trade} />
       )}
       <Foot m={m} />
+    </article>
+  );
+}
+
+/** Time left on the demo clock; the store ticks every second, so this re-renders with it. */
+export function Countdown({ to }: { to: number }) {
+  useStore();
+  return <span className="cd">{until(to - demoNow())}</span>;
+}
+
+/** The last rounds as a strip: JA a bar above the midline, NEJ below, so the outcome never rests on colour alone. */
+export function Streak({ s, n = 7 }: { s: Series; n?: number }) {
+  const last = s.past.slice(-n);
+  const yes = last.filter((r) => r.yes).length;
+  return (
+    <span className="streak" role="img" aria-label={`Seneste ${last.length} runder: ${yes} JA, ${last.length - yes} NEJ`}>
+      {last.map((r) => <i key={r.no} className={r.yes ? 'ja' : 'nej'} />)}
+    </span>
+  );
+}
+
+/** A card in the »Fast rytme« row: the open round of one series. */
+export function RoundCard({ s, open, trade }: { s: Series; open: Open; trade: Trade }) {
+  const m = S.byId[s.cur];
+  const p = prob(m);
+  return (
+    <article className="rcard press" onClick={() => open(m.def.id)}>
+      <div className="rtop">
+        <span className="cad">{CADENCE[s.def.cadence]}</span>
+        <span className="fine">Lukker om <Countdown to={s.close} /></span>
+      </div>
+      <div className="crow">
+        <Thumb m={m} size={34} />
+        <Q m={m} open={open} />
+      </div>
+      <div className="rmid">
+        <Num value={p[0]} fmt={pct} className="rp" />
+        <span className="fine">{m.def.label}</span>
+        <Streak s={s} />
+      </div>
+      <YesNo m={m} trade={trade} />
     </article>
   );
 }

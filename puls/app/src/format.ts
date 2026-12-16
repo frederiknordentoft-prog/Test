@@ -17,3 +17,12 @@ export const ago = (t: number) => {
   return `${Math.round(s / 3600)} t`;
 };
 export const clock = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+/** Countdown: »8:16:22« or »0:36:32« under a day, »3 d 4 t« beyond. */
+export const until = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  if (d >= 1) return `${d} d ${h} t`;
+  return `${h}:${p2(m)}:${p2(sec)}`;
+};

@@ -96,7 +96,7 @@ export default function App() {
             onDragEnd={(_, i) => { if (i.offset.x > W * 0.33 || i.velocity.x > 500) setMarket(null); else animate(px, 0, PUSH); }}
           >
             <div className="edge" onPointerDown={(e) => swipe.start(e)} aria-hidden="true" />
-            <MarketScreen key={market} id={market} back={() => setMarket(null)} trade={trade} sell={sell} />
+            <MarketScreen key={market} id={market} back={() => setMarket(null)} open={open} trade={trade} sell={sell} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -158,7 +158,7 @@ export default function App() {
       <AnimatePresence>
         {notice && (
           <motion.div key={`${notice.mid}${notice.i}`} className="resolvewrap" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-            <Resolution n={notice} close={() => { S.notices.shift(); mark('resolved'); emit(); }} />
+            <Resolution n={notice} close={() => { S.notices.shift(); if (S.byId[notice.mid].def.tale) mark('resolved'); emit(); }} />
           </motion.div>
         )}
       </AnimatePresence>

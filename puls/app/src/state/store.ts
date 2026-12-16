@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { alphaFor, CASHOUT_FEE, houseByOutcome, maxLoss, prices, probs, sellValue, sharesFor } from '../engine/lslmsr';
 import { DEFS, MarketDef, SPEECH_SECONDS, TRADERS } from '../data/markets';
+import { fmtVal, SerieDef, SERIES, shift, tickOf } from '../data/series';
 
 export const LIMIT_TRADE = 1000;
 export const LIMIT_MARKET = 5000; // per customer per market (net stake)
@@ -12,11 +13,15 @@ export interface Trade { id: number; t: number; who: string; i: number; kr: numb
 export interface Market {
   def: MarketDef; a: number; q: number[]; q0: number[]; cash: number; volume: number; traders: number;
   hist: Point[]; trades: Trade[]; result: number | null; belief: number[];
+  measured?: string; // a settled round: the value its source reported
 }
+export interface Round { no: number; close: number; label: string; tick: string; value: number; yes: boolean }
+/** A fixed series: the open round's market id and close, and the rounds already settled. */
+export interface Series { def: SerieDef; cur: string; close: number; past: Round[] }
 export interface Position { mid: string; i: number; shares: number; cost: number; p0: number; t: number; told?: boolean }
 export interface Closed { mid: string; i: number; shares: number; cost: number; payout: number; kind: 'vundet' | 'tabt' | 'solgt'; p0: number; t: number }
 export interface Notice { mid: string; i: number; won: boolean; payout: number; cost: number; shares: number; t: number; p0: number }
-export type Step = 'open' | 'signup' | 'buy' | 'live' | 'resolved' | 'profile' | 'week';
+export type Step = 'open' | 'signup' | 'buy' | 'live' | 'resolved' | 'profile' | 'round' | 'week';
 
 let seed = 20261216;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -43,7 +48,12 @@ export const S = {
   focus: null as string | null, // the market on screen gets more of the simulated flow
   last: null as null | { mid: string; trade: Trade }, // newest trade anywhere, for the activity line
   big: 0, // id of the newest buy of 500 kr or more: the logo's dot pings
+  series: [] as Series[],
+  skew: 0, // ms the demo clock runs ahead of the wall clock: the panel's fast-forward and the simulated week move it
 };
+
+/** The demo's clock for series closes and countdowns. */
+export const demoNow = () => Date.now() + S.skew;
 
 let tid = 0;
 const record = (m: Market, tr: Omit<Trade, 'id'>) => {
@@ -100,7 +110,7 @@ function history(def: MarketDef, now: number, steps: number): Point[] {
   return out.reverse();
 }
 
-function build(def: MarketDef, now: number): Market {
+function build(def: MarketDef, now: number, steps = def.tale ? 360 : 1080): Market {
   const n = def.outcomes.length;
   const a = alphaFor(n);
   const q0 = Array(n).fill(def.seed);
@@ -120,19 +130,104 @@ function build(def: MarketDef, now: number): Market {
     if (def.start[i] - cur[i] < 0.002) break;
     houseBuy(m, i, chunk / 4);
   }
-  m.hist = history(def, now, def.tale ? 360 : 1080);
-  m.hist[m.hist.length - 1] = { t: now, p: p(m) };
-  for (let k = 8; k > 0; k--) record(m, { t: now - k * 47_000 * (1 + rnd()), who: TRADERS[Math.floor(rnd() * TRADERS.length)], i: pickW(m.belief), kr: stake(), sell: rnd() < 0.25 });
-  S.last = null;
-  S.big = 0;
+  if (steps > 0) {
+    m.hist = history(def, now, steps);
+    m.hist[m.hist.length - 1] = { t: now, p: p(m) };
+    for (let k = 8; k > 0; k--) record(m, { t: now - k * 47_000 * (1 + rnd()), who: TRADERS[Math.floor(rnd() * TRADERS.length)], i: pickW(m.belief), kr: stake(), sell: rnd() < 0.25 });
+  } else m.hist = [{ t: now - 60_000, p: p(m) }, { t: now, p: p(m) }]; // a round that just opened
   return m;
 }
+
+/* Fixed series */
+
+const STEPS = { Dag: 30, Uge: 168, Måned: 720 };
+const EPOCH = new Date(2026, 0, 1).getTime();
+const roundNo = (sd: SerieDef, close: Date) =>
+  sd.cadence === 'Måned' ? (close.getFullYear() - 2026) * 12 + close.getMonth() + 1 : Math.round((close.getTime() - EPOCH) / (sd.cadence === 'Uge' ? 7 : 1) / 86_400_000);
+const fmtClose = (d: Date) => `${d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' })} kl. ${d.getHours()}`;
+
+/** A value the source could report, on the side of the line the outcome says. JA means strictly above. */
+function measure(sd: SerieDef, yes: boolean) {
+  const step = 10 ** -sd.dp;
+  const r = (v: number) => +(Math.round(v / step) * step).toFixed(sd.dp);
+  const d = Math.abs(gauss()) * sd.sd * 0.9;
+  const v = yes ? r(Math.max(sd.line + step, sd.line + d)) : r(Math.min(sd.line, sd.line - d));
+  return sd.lo === undefined ? v : Math.max(sd.lo, v);
+}
+
+function openRound(sd: SerieDef, close: Date, chance: number, fresh: boolean) {
+  const label = sd.label(sd.about(close));
+  const no = roundNo(sd, close);
+  const def: MarketDef = {
+    id: `${sd.id}-${no}`, cat: sd.cat, q: sd.q, short: `${sd.short} · ${label}`,
+    outcomes: ['JA', 'NEJ'], start: [chance, 1 - chance], chg: fresh ? 0 : Math.round(gauss() * 4),
+    seed: sd.cadence === 'Dag' ? 50_000 : 100_000,
+    // a fresh round has only the first minutes of trading behind it
+    volume: fresh ? sd.volume * 0.04 : sd.volume, traders: fresh ? Math.round(sd.traders * 0.04) : sd.traders,
+    closes: fmtClose(close), rule: sd.rule(label), source: sd.source, serie: sd.id, round: no, label, closeAt: close.getTime(),
+  };
+  const m = build(def, Date.now(), fresh ? 0 : STEPS[sd.cadence]);
+  S.markets.push(m);
+  S.byId[def.id] = m;
+  return m;
+}
+
+function initSeries(now: number) {
+  S.series = SERIES.map((sd) => {
+    const close = sd.first(new Date(now));
+    const past: Round[] = [];
+    for (let k = 14; k >= 1; k--) {
+      const c = shift(close, sd.cadence, -k);
+      const yes = rnd() < 0.3 + rnd() * 0.4;
+      past.push({ no: roundNo(sd, c), close: c.getTime(), label: sd.label(sd.about(c)), tick: tickOf(sd, c), value: measure(sd, yes), yes });
+    }
+    const m = openRound(sd, close, sd.p, false);
+    return { def: sd, cur: m.def.id, close: close.getTime(), past };
+  });
+}
+
+/** Settle the open round as the crowd's chance says, and open the next one at once. */
+function resolveRound(s: Series) {
+  const m = S.byId[s.cur];
+  const yes = rnd() < p(m)[0];
+  const v = measure(s.def, yes);
+  m.measured = fmtVal(s.def, v);
+  settle(m, yes ? 0 : 1);
+  const c = new Date(s.close);
+  s.past.push({ no: m.def.round!, close: s.close, label: m.def.label!, tick: tickOf(s.def, c), value: v, yes });
+  if (s.past.length > 30) s.past.shift();
+  const next = shift(c, s.def.cadence, 1);
+  s.cur = openRound(s.def, next, 0.3 + rnd() * 0.4, true).def.id;
+  s.close = next.getTime();
+}
+
+/** Every round whose close has passed on the demo clock. Returns how many were settled. */
+export function rollDue() {
+  const now = demoNow();
+  let n = 0;
+  for (const s of S.series) while (s.close <= now) { resolveRound(s); n++; }
+  return n;
+}
+
+/** The panel's fast-forward: move the demo clock to the next close and settle that round. */
+export function skipToNext() {
+  if (!S.series.length || S.week > 0) return;
+  const next = Math.min(...S.series.map((s) => s.close));
+  S.skew += Math.max(0, next - demoNow());
+  rollDue();
+  S.steps.add('round');
+  emit();
+}
+
+export const seriesOf = (m: Market) => (m.def.serie ? S.series.find((s) => s.def.id === m.def.serie) : undefined);
 
 export function init() {
   seed = 20261216;
   const now = Date.now();
+  S.skew = 0;
   S.markets = DEFS.map((d) => build(d, now));
   S.byId = Object.fromEntries(S.markets.map((m) => [m.def.id, m]));
+  initSeries(now);
   S.balance = 0;
   S.user = { signed: false, deposited: 0, limit: 10_000, period: 'Måned' };
   S.funnel = { start: 0, buy: 0 };
@@ -145,6 +240,7 @@ export function init() {
   S.steps = new Set();
   S.week = 0;
   S.last = null;
+  S.big = 0;
   emit();
 }
 
@@ -267,7 +363,7 @@ const houseSell = (m: Market, i: number, kr: number) => {
 
 /** One simulated trade by someone else: mostly buys, about a quarter cash-outs. Beliefs drift; now and then news moves a market. */
 function simTrade(pool: Market[], now: number, quiet = false) {
-  const m = pool[pickW(pool.map((x) => (x.def.id === S.focus ? 30 : x.def.hot ? 3 : 1)))];
+  const m = pool[pickW(pool.map((x) => (x.def.id === S.focus ? 30 : x.def.hot ? 3 : x.def.serie ? 2 : 1)))];
   m.belief = m.belief.map((b) => Math.max(0.01, b * Math.exp(gauss() * 0.012)));
   if (rnd() < 0.004) { const k = Math.floor(rnd() * m.belief.length); m.belief[k] *= rnd() < 0.5 ? 1.35 : 0.75; }
   const bs = m.belief.reduce((s, x) => s + x, 0);
@@ -295,8 +391,10 @@ function simTrade(pool: Market[], now: number, quiet = false) {
 const openPool = () => S.markets.filter((m) => m.result === null && !(m.def.tale && S.live.status === 'running'));
 
 export function tick() {
+  if (S.week > 0) return;
+  const rolled = rollDue();
   const pool = openPool();
-  if (!pool.length || S.week > 0) return;
+  if (!pool.length) { if (rolled) emit(); return; }
   const m = simTrade(pool, Date.now());
   for (const pos of positionsIn(m.def.id)) {
     const moved = Math.round((p(m)[pos.i] - pos.p0) * 100);
@@ -312,14 +410,20 @@ export function tick() {
 export function simulateWeek(done?: () => void) {
   if (S.week > 0) return;
   const total = 6000;
+  const from = S.skew;
+  const WEEK = 7 * 24 * HOUR;
   let n = 0;
   S.week = 0.001;
   const step = () => {
-    const pool = openPool().filter((m) => !m.def.tale);
-    for (let k = 0; k < 300 && n < total; k++, n++) simTrade(pool, Date.now(), true);
-    for (const m of pool) push(m);
+    let pool = openPool().filter((m) => !m.def.tale);
+    for (let k = 0; k < 300 && n < total; k++, n++) {
+      // the demo clock runs through the week, so the fixed series settle and reopen as they go
+      if (n % 100 === 0) { S.skew = from + (n / total) * WEEK; if (rollDue()) pool = openPool().filter((m) => !m.def.tale); }
+      simTrade(pool, Date.now(), n < total - 400); // the last trades are shown, so every list has recent rows
+    }
+    for (const m of pool) if (m.result === null) push(m);
     S.week = n / total;
-    if (n >= total) { S.week = 0; S.steps.add('week'); done?.(); }
+    if (n >= total) { S.skew = from + WEEK; rollDue(); S.week = 0; S.steps.add('week'); done?.(); }
     emit();
     if (n < total) setTimeout(step, 16);
   };

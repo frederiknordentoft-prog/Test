@@ -1,4 +1,4 @@
-// Accessibility check with axe-core on the feed, a market page, each step of account opening and the buy sheet.
+// Accessibility check with axe-core on the feed, a market page, each step of account opening, the buy sheet and a series round.
 const { chromium } = require('playwright');
 const axe = require.resolve('axe-core/axe.min.js');
 (async () => {
@@ -19,5 +19,9 @@ const axe = require.resolve('axe-core/axe.min.js');
   await p.click('.onb .primary'); await p.waitForTimeout(700); await run('signup: deposit');
   await p.click('.onb .primary'); await p.waitForTimeout(2600); await run('signup: done');
   await p.click('.onb .primary'); await p.waitForTimeout(800); await run('sheet');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+  await p.click('.rcard h3'); await p.waitForTimeout(900); await run('series round');
+  await p.getByRole('button', { name: 'Spol til næste afgørelse' }).click(); await p.waitForTimeout(900); await run('series round settled');
   await b.close();
 })();

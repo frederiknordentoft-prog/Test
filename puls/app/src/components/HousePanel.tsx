@@ -1,7 +1,9 @@
 import { alphaFor, CASHOUT_FEE, MARGIN } from '../engine/lslmsr';
-import { house, init, S, simulateWeek, Step, useStore } from '../state/store';
-import { clock, kr, mio, pct, pct1, signedKr } from '../format';
+import { house, init, S, simulateWeek, skipToNext, Step, useStore } from '../state/store';
+import { CADENCE, PER_YEAR } from '../data/series';
+import { clock, kr, mio, num, pct, pct1, signedKr } from '../format';
 import { Icon, Num } from './ui';
+import { Countdown } from './cards';
 
 const GUIDE: [Step, string][] = [
   ['open', 'Åbn »Grønland i nytårstalen« på forsiden'],
@@ -10,6 +12,7 @@ const GUIDE: [Step, string][] = [
   ['live', 'Gå til Live og start talen'],
   ['resolved', 'Se afgørelsen, når ordet bliver sagt'],
   ['profile', 'Se din træfsikkerhed under Profil'],
+  ['round', 'Køb i en fast serie, og spol til afgørelsen herunder'],
   ['week', 'Simulér en uges handel herunder'],
 ];
 
@@ -17,6 +20,10 @@ export function HousePanel() {
   useStore();
   const h = house();
   const top = [...h.rows].filter((r) => r.m.result === null).sort((a, b) => b.m.volume - a.m.volume).slice(0, 6);
+  const next = S.series.length ? S.series.reduce((a, b) => (b.close < a.close ? b : a)) : null;
+  const settled = S.markets.filter((m) => m.def.serie && m.result !== null).length;
+  const yearly = S.series.map((s) => ({ s, n: PER_YEAR[s.def.cadence], v: s.def.volume * PER_YEAR[s.def.cadence] }));
+  const perYear = yearly.reduce((t, r) => t + r.v, 0);
   return (
     <aside className="panel" aria-label="Bag kulissen">
       <h2>Bag kulissen</h2>
@@ -44,6 +51,26 @@ export function HousePanel() {
         {GUIDE.map(([k, t]) => <li key={k} className={S.steps.has(k) ? 'ok' : ''}><span>{S.steps.has(k) ? <Icon n="check" size={14} /> : null}</span>{t}</li>)}
       </ol>
       {S.funnel.buy > 0 && <p className="fine funnel">Fra første tryk på Køb til gennemført køb: <b>{clock((S.funnel.buy - S.funnel.start) / 1000)}</b> min., med oprettelse og indbetaling.</p>}
+
+      <h3>Fast rytme</h3>
+      <p className="fine">Fem serier, der aldrig står stille: tre dagligt, en ugentligt og en månedligt. Runderne lukker, før kilden kan vise svaret, ellers kunne folk handle mod huset med DMI- eller Nord Pool-tallene i hånden.</p>
+      <div className="pbtns">
+        <button className="ghost" disabled={S.week > 0 || !next} onClick={skipToNext}>Spol til næste afgørelse</button>
+      </div>
+      {next && <p className="fine">Næste: {next.def.short} om <Countdown to={next.close} />. Afgjorte runder i demoen: {settled}.</p>}
+      <div className="ptable" role="table" aria-label="Omsætning i de faste serier">
+        <div role="row" className="th"><span role="columnheader">Serie</span><span role="columnheader">Runder/år</span><span role="columnheader">Pr. runde</span><span role="columnheader">Pr. år</span></div>
+        {yearly.map(({ s, n, v }) => (
+          <div role="row" key={s.def.id}>
+            <span role="cell">{s.def.short} <span className="fine">{CADENCE[s.def.cadence].toLowerCase()}</span></span>
+            <span role="cell">{num(n)}</span>
+            <span role="cell">{kr(s.def.volume)}</span>
+            <span role="cell">{mio(v)}</span>
+          </div>
+        ))}
+        <div role="row" className="tsum"><span role="cell">I alt</span><span role="cell" /><span role="cell" /><span role="cell">{mio(perYear)}</span></div>
+      </div>
+      <p className="fine">Omsætning pr. runde er en antagelse, sat i <code>src/data/series.ts</code>. Ved bogens margin på {pct1(h.margin)} giver det {mio(perYear * h.margin)} i bruttospilleindtægt om året, før afgift.</p>
 
       <h3>Største markeder</h3>
       <div className="ptable" role="table">

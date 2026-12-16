@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { Market, Point, Trade } from '../state/store';
+import type { Market, Point, Series, Trade } from '../state/store';
+import { fmtVal } from '../data/series';
 import { kr, pct } from '../format';
 
 /**
@@ -213,13 +214,14 @@ export function Flow({ m }: { m: Market }) {
   const into = Array(n).fill(0);
   let out = 0;
   for (const t of recent) { if (t.sell) out += t.kr; else into[t.i] += t.kr; }
-  const total = into.reduce((s, x) => s + x, 0) || 1;
+  const sum = into.reduce((s, x) => s + x, 0);
+  const total = sum || 1;
   const order = into.map((_, i) => i).filter((i) => into[i] > 0).sort((a, b) => into[b] - into[a]);
   return (
-    <section className="flow" aria-label="Pengestrøm i de seneste 30 handler">
+    <section className="flow" aria-label={`Pengestrøm i de seneste ${recent.length} handler`}>
       <div className="flowhead">
-        <span>Pengestrøm, 30 handler</span>
-        <span className="fine">{kr(total)} ind · {kr(out)} ud</span>
+        <span>Pengestrøm, {recent.length} {recent.length === 1 ? 'handel' : 'handler'}</span>
+        <span className="fine">{recent.length ? `${kr(sum)} ind · ${kr(out)} ud` : 'Ingen handler endnu'}</span>
       </div>
       <div className="flowbar">
         {order.map((i) => <i key={i} style={{ flexGrow: into[i], background: colorFor(m, i) }} />)}
@@ -247,5 +249,56 @@ export function CardChip({ m }: { m: Market }) {
         </motion.span>
       </AnimatePresence>
     </span>
+  );
+}
+
+/**
+ * Past rounds of a series, diverging from the line that decides them: JA rounds rise above it,
+ * NEJ rounds hang below, bar length is the distance from the line. Hover or tap a bar for its value.
+ */
+export function Rounds({ s }: { s: Series }) {
+  const [hi, setHi] = useState<number | null>(null);
+  const past = s.past.slice(-14);
+  const n = past.length;
+  const W = 333, H = 124, TOP = 6, BOT = 20, GAP = 3;
+  const half = (H - TOP - BOT) / 2, mid = TOP + half;
+  const span = Math.max(...past.map((r) => Math.abs(r.value - s.def.line)), 10 ** -s.def.dp);
+  const bw = (W - GAP * (n - 1)) / n;
+  const yes = past.filter((r) => r.yes).length;
+  const at = hi === null ? null : past[hi];
+  const bar = (k: number, up: boolean, v: number) => {
+    const x = k * (bw + GAP);
+    const h = Math.max(3, (Math.abs(v - s.def.line) / span) * (half - 2));
+    const r = Math.min(4, h, bw / 2);
+    const y = up ? mid - h : mid + h, c = up ? y + r : y - r;
+    return `M${x} ${mid}V${c}Q${x} ${y} ${x + r} ${y}H${x + bw - r}Q${x + bw} ${y} ${x + bw} ${c}V${mid}Z`;
+  };
+  const line = fmtVal(s.def, s.def.line);
+  return (
+    <div className="rounds">
+      <div className="rlegend">
+        <span><i className="ja" aria-hidden="true" />JA: over {line}</span>
+        <span><i className="nej" aria-hidden="true" />NEJ: {line} eller under</span>
+      </div>
+      <p className="rcap" aria-live="polite">
+        {at ? <><b>{at.label}</b>: {fmtVal(s.def, at.value)} · {at.yes ? 'JA' : 'NEJ'}</> : <>JA i <b>{yes}</b> af de sidste {n} runder</>}
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" aria-hidden="true" onPointerLeave={() => setHi(null)}>
+        {past.map((r, k) => (
+          <g key={r.no} onPointerEnter={() => setHi(k)} onPointerDown={() => setHi(k)}>
+            <rect x={k * (bw + GAP) - GAP / 2} y={0} width={bw + GAP} height={H - BOT} fill="transparent" />
+            <path d={bar(k, r.yes, r.value)} fill={r.yes ? SERIES[0] : SERIES[1]} opacity={hi === null || hi === k ? 1 : 0.4} />
+          </g>
+        ))}
+        <line x1={0} x2={W} y1={mid} y2={mid} className="rline" />
+        <text x={0} y={H - 5} className="axis">{past[0]?.tick}</text>
+        <text x={W} y={H - 5} className="axis" textAnchor="end">{past[n - 1]?.tick}</text>
+      </svg>
+      <table className="sr-only">
+        <caption>Tidligere runder</caption>
+        <thead><tr><th>Runde</th><th>Målt</th><th>Udfald</th></tr></thead>
+        <tbody>{past.map((r) => <tr key={r.no}><td>{r.label}</td><td>{fmtVal(s.def, r.value)}</td><td>{r.yes ? 'JA' : 'NEJ'}</td></tr>)}</tbody>
+      </table>
+    </div>
   );
 }

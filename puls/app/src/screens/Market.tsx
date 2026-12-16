@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { COMMENTS, NEWS } from '../data/markets';
-import { change24, Point, S, positionsIn, price, prob, useStore, valueOf } from '../state/store';
+import { change24, Point, S, positionsIn, price, prob, seriesOf, useStore, valueOf } from '../state/store';
+import { CADENCE } from '../data/series';
 import { ago, kr, mio, num, ore, pct, pts, signedKr } from '../format';
 import { Icon, Num, Seg, useScrolledPast } from '../components/ui';
-import { Chart, colorFor, Flow, fmtWhen, Range, RANGES } from '../components/charts';
+import { Chart, colorFor, Flow, fmtWhen, Range, RANGES, Rounds } from '../components/charts';
 import { Thumb } from '../components/graphics';
-import { Trade } from '../components/cards';
+import { Countdown, Open, Trade } from '../components/cards';
 
-export function MarketScreen({ id, back, trade, sell }: { id: string; back: () => void; trade: Trade; sell: (mid: string, i: number) => void }) {
+export function MarketScreen({ id, back, open, trade, sell }: { id: string; back: () => void; open: Open; trade: Trade; sell: (mid: string, i: number) => void }) {
   useStore();
   const [range, setRange] = useState<Range>('1D');
   const [star, setStar] = useState(false);
@@ -30,6 +31,8 @@ export function MarketScreen({ id, back, trade, sell }: { id: string; back: () =
   const done = m.result !== null;
   const c = change24(m);
   const shown = at ? at.p : p;
+  const s = seriesOf(m);
+  const next = s && done ? S.byId[s.cur] : null;
   return (
     <div className="scroll-y market">
       <header className={`navbar ${past ? 'solid' : ''}`}>
@@ -46,9 +49,12 @@ export function MarketScreen({ id, back, trade, sell }: { id: string; back: () =
           <div>
             <div className="meta">
               {m.def.tale && <span className="livetag"><i className="live" aria-hidden="true" />Live 1. jan.</span>}
-              <span>{m.def.cat}</span><span>·</span><span>Afgøres {m.def.closes}</span>
+              {s ? (
+                <><span className="cad">{CADENCE[s.def.cadence]}</span><span>Runde {m.def.round}</span><span>·</span><span>{done ? `Lukket ${m.def.closes}` : <>Lukker om <Countdown to={s.close} /></>}</span></>
+              ) : <><span>{m.def.cat}</span><span>·</span><span>Afgøres {m.def.closes}</span></>}
             </div>
             <h1 className="mq-title" ref={title}>{m.def.q}</h1>
+            {m.def.label && <p className="roundof">{m.def.label}</p>}
           </div>
         </div>
         {multi ? (
@@ -62,7 +68,13 @@ export function MarketScreen({ id, back, trade, sell }: { id: string; back: () =
             {!at && <span className={`chg ${c > 0 ? 'up' : c < 0 ? 'dn' : ''}`}>{pts(c)} i dag</span>}
           </div>
         )}
-        <p className="fine when2">{at ? fmtWhen(at.t) : done ? `Afgjort: ${m.def.outcomes[m.result!]}` : 'Nu · opdateres ved hver handel'}</p>
+        <p className="fine when2">{at ? fmtWhen(at.t) : done ? `Afgjort: ${m.def.outcomes[m.result!]}${m.measured ? ` · målt ${m.measured}` : ''}` : 'Nu · opdateres ved hver handel'}</p>
+        {next && (
+          <button className="nextround press" onClick={() => open(next.def.id)}>
+            <span><b>Næste runde er åben</b><span className="fine">{next.def.label} · lukker om <Countdown to={s!.close} /></span></span>
+            <Icon n="chev" size={20} />
+          </button>
+        )}
       </div>
       <Chart m={m} range={range} lines={lines} pins={pins} onScrub={setAt} />
       <div className="pad">
@@ -70,6 +82,13 @@ export function MarketScreen({ id, back, trade, sell }: { id: string; back: () =
       </div>
 
       <Flow m={m} />
+
+      {s && (
+        <section className="group">
+          <h2>Tidligere runder</h2>
+          <Rounds s={s} />
+        </section>
+      )}
 
       {multi && (
         <section className="group">
@@ -106,11 +125,14 @@ export function MarketScreen({ id, back, trade, sell }: { id: string; back: () =
       <section className="stats">
         <div><b>{mio(m.volume)}</b><span>handlet</span></div>
         <div><b>{num(m.traders)}</b><span>handlende</span></div>
-        <div><b>{m.def.closes}</b><span>afgøres</span></div>
+        {s ? (
+          <div><b>kl. {new Date(m.def.closeAt!).getHours()}</b><span>lukker {new Date(m.def.closeAt!).toLocaleDateString('da-DK', { day: 'numeric', month: 'short' })}</span></div>
+        ) : <div><b>{m.def.closes}</b><span>afgøres</span></div>}
       </section>
 
       <section className="group">
         <h2>Seneste handler</h2>
+        {m.trades.length === 0 && <p className="fine">Ingen handler endnu.</p>}
         {[...m.trades].reverse().slice(0, 6).map((t) => (
           <div className={`trow trade ${mounted.current ? 'enter' : ''}`} key={t.id}>
             <span className={`tico ${t.sell ? 'out' : 'in'}`} style={{ ['--c' as string]: colorFor(m, t.i) }}><Icon n={t.sell ? 'out' : 'in'} size={14} /></span>

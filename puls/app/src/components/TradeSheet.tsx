@@ -74,7 +74,7 @@ export function TradeSheet({ mid, i, mode, close, open, topUp }: { mid: string; 
     return (
       <div className="sheet-body">
         <header className="sh"><h2>Sælg {m.def.outcomes[i]}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
-        <p className="sq">{m.def.q}</p>
+        <p className="sq">{m.def.q}{m.def.label && <span className="fine"> · {m.def.label}</span>}</p>
         <div className="amount"><Roll value={v.net} fmt={kr} /></div>
         <dl className="qrows">
           <dt>Kontrakter</dt><dd>{num(pos.shares)} {m.def.outcomes[i]}</dd>
@@ -94,7 +94,7 @@ export function TradeSheet({ mid, i, mode, close, open, topUp }: { mid: string; 
   return (
     <div className="sheet-body">
       <header className="sh"><h2>Køb {binary ? '' : name}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
-      <p className="sq">{m.def.q}</p>
+      <p className="sq">{m.def.q}{m.def.label && <span className="fine"> · {m.def.label}</span>}</p>
       {binary && <Seg label="Side" value={m.def.outcomes[side]} options={['JA', 'NEJ']} onChange={(v) => setSide(v === 'JA' ? 0 : 1)} tone={(o) => (o === 'NEJ' ? 'no' : 'yes')} />}
       <div className="amount"><Roll value={amt} fmt={kr} /></div>
       <div className="presets">

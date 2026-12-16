@@ -39,6 +39,25 @@ Man kan se alle markeder uden konto. Første tryk på Køb åbner oprettelsen: M
 
 Alt er simuleret. Der er ingen felter til CPR, kode eller kortnummer, ingen anmodninger sendes, og MitID og betalingsmetoderne står som tekst uden deres logoer.
 
+## Fast rytme og nyheder
+
+Forsiden har to slags markeder:
+
+- **Fast rytme**: samme spørgsmål på fast skema, og en ny runde åbner, så snart den forrige lukker. Der er altid noget åbent, også på dage uden nyheder.
+  - Hver dag: Over 5 °C i København (DMI), elpris over 2 kr. pr. kWh i Østdanmark (Nord Pool) og vindstrøm over 50 % af forbruget (Energinet).
+  - Hver uge: Socialdemokratiet over 20 % i Voxmeter.
+  - Hver måned: inflation over 2,0 % (Danmarks Statistik).
+- **I nyhederne**: enkeltstående begivenheder som nytårstalen, hvid jul og Eurovision.
+
+Serierne er defineret i `src/data/series.ts`. Hver runde er et almindeligt LS-LMSR-marked, så køb, cash-out, afgørelse og husets bog virker som for alle andre markeder. Rundesiden viser nedtælling og de sidste 14 runder som søjler over eller under grænsen.
+
+Regler for serierne:
+
+- **Kun offentlige tal, der kan afgøres automatisk.** Ingen sport og ingen aktier, indeks eller krypto. Et dagligt »op eller ned« på et finansielt instrument ligner en binær option, og dem må detailkunder i EU ikke tilbydes.
+- **Handlen lukker, før kilden kan vise svaret.** Huset er modpart. Var vejrrunden åben, mens DMI viser dagens målinger, kunne kunderne handle mod huset med svaret i hånden.
+
+Panelet har en knap, der spoler demo-uret til næste lukketid. Ugesimuleringen kører uret en uge frem, så serierne afgøres og genåbner undervejs. Panelet viser også omsætning pr. år ved en antaget omsætning pr. runde. Tallet er en antagelse, ikke et estimat. Ret det i `series.ts`.
+
 ## Demo-flow (står også i panelet)
 
 1. Åbn »Grønland i nytårstalen« på forsiden.
@@ -46,7 +65,8 @@ Alt er simuleret. Der er ingen felter til CPR, kode eller kortnummer, ingen anmo
 3. Gå til Live og start talen. Den afspilles på 75 sekunder.
 4. Når »Grønland« bliver sagt, vises afgørelsen.
 5. Se træfsikkerheden under Profil.
-6. Tryk »Simulér en uges handel« i panelet.
+6. Åbn en runde under »Fast rytme«, køb, og tryk »Spol til næste afgørelse« i panelet. Afgørelsen vises, og næste runde er åben.
+7. Tryk »Simulér en uges handel« i panelet.
 
 ## Grafik
 

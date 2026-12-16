@@ -18,6 +18,10 @@ export interface MarketDef {
   source: string;
   hot?: boolean;
   tale?: { word: string; saidAt: number | null }; // New Year speech mention market
+  serie?: string; // a round in a fixed series (data/series.ts)
+  round?: number;
+  label?: string; // what the round is about, e.g. »Torsdag 17. dec.«
+  closeAt?: number; // a round's close, ms
 }
 
 export const SPEECH_SECONDS = 75; // the 15-minute speech replays in 75 s
