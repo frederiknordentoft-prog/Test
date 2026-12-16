@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PULS demoplan</title>
+<meta name="claude:search" content="Plan for en klikbar UI-demo af PULS, en dansk prediction market-app på LS-LMSR med 4 % husmargin og 1.000 kr pr. handel. Siden samler research om Polymarket, Kalshi og konkurrenter, regulatoriske grænser, en interaktiv prisberegner, markedskatalog, skærmliste, CVI-forslag og åbne spørgsmål. Mørk hero med telefonmockup af et markedskort, blå JA og orange NEJ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#0c0c10);--ink:light-dark(#0c0c10,#f2f2ee);--mute:light-dark(#55555f,#a3a3ad);--line:light-dark(#dcdcd5,#2a2a33);--card:light-dark(#ffffff,#16161c);--volt:#3d5afe;--voltt:light-dark(#2b45e0,#93a3ff);--sig:#ff6a2b;--sigt:light-dark(#b93d0a,#ff9466);--nat:#0c0c10;--paper:#f2f2ee}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+.scroll{overflow-x:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.mark{font-family:Archivo,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 18px;letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.4vw,38px);line-height:1.08;font-weight:800;font-stretch:108%;margin:0 0 14px}
+h3{font-size:19px;line-height:1.2;font-weight:700;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--voltt)}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-top:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--mute);max-width:64ch}
+.small{font-size:13px;color:var(--mute)}
+.hero{background:var(--nat);color:var(--paper);border:0}
+.hero .lead{color:#b8b8c2}
+.hero a{color:#93a3ff}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,56px);align-items:center}
+.mark{font-weight:900;font-stretch:125%;font-size:22px;letter-spacing:.02em;display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--sig);display:inline-block;box-shadow:0 0 0 0 rgba(255,106,43,.6);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,106,43,.55)}70%{box-shadow:0 0 0 10px rgba(255,106,43,0)}100%{box-shadow:0 0 0 0 rgba(255,106,43,0)}}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:26px}
+.facts div{border-top:2px solid #33333d;padding-top:10px}
+.facts b{display:block;font-family:Archivo,sans-serif;font-stretch:115%;font-size:clamp(24px,3vw,34px);font-weight:800;line-height:1.1}
+.facts span{font-size:14px;color:#b8b8c2}
+.phone{width:min(330px,100%);margin:0 auto;background:#121218;border:1px solid #2a2a33;border-radius:38px;padding:14px 14px 18px;box-shadow:0 30px 80px rgba(61,90,254,.18)}
+.ptop{display:flex;justify-content:space-between;align-items:center;padding:4px 8px 10px;font-size:13px;color:#a3a3ad}
+.tick{display:flex;gap:14px;overflow:hidden;white-space:nowrap;font-size:12px;color:#c9c9d2;border-block:1px solid #24242c;padding:7px 4px;margin-bottom:12px}
+.tick b{font-weight:600}.up{color:#93a3ff}.dn{color:#ff9466}
+.mcard{background:#1a1a22;border-radius:22px;padding:16px}
+.cat{font-size:12px;color:#a3a3ad;display:flex;gap:6px;align-items:center}
+.q{font-weight:600;font-size:17px;line-height:1.3;margin:6px 0 10px;color:#f2f2ee}
+.prob{display:flex;align-items:baseline;gap:10px}
+.prob .num{font-size:56px;font-weight:800;font-stretch:118%;line-height:1;color:#f2f2ee}
+.prob .chg{color:#93a3ff;font-weight:600;font-size:14px}
+.spark{width:100%;height:64px;display:block;margin:8px 0 12px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{border:0;border-radius:14px;padding:12px 10px;font:600 15px/1.2 Inter,sans-serif;color:#fff;text-align:center}
+.btn small{display:block;font-weight:500;font-size:12px;opacity:.85}
+.yes{background:var(--volt)}.no{background:#2a1d17;color:#ff9466;border:1px solid #4a2a1c}
+.meta{font-size:12px;color:#8e8e99;margin-top:10px}
+.ladder{background:#1a1a22;border-radius:22px;padding:14px 16px;margin-top:10px}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:13px;color:#d6d6de;margin-top:8px}
+.lbar{grid-column:1/-1;height:4px;background:#26262e;border-radius:4px}
+.lbar i{display:block;height:100%;border-radius:4px;background:var(--volt)}
+nav.scroll{display:flex;gap:6px;padding:12px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;padding:10px 12px;border-radius:999px;border:1px solid var(--line)}
+nav.scroll a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--volt);outline-offset:2px}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px;counter-reset:s}
+.steps li{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;counter-increment:s}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--volt);color:#fff;font:700 14px Archivo,sans-serif;margin-bottom:10px}
+.steps{padding:0}
+.steps b{display:block;margin-bottom:4px}
+.steps span{font-size:15px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.t-keep{background:light-dark(#e6eaff,#1c2350);color:var(--voltt)}
+.t-up{background:var(--volt);color:#fff}
+.t-adapt{background:light-dark(#ececE6,#24242c);color:var(--ink)}
+.t-drop{background:light-dark(#ffe9df,#3a1f14);color:var(--sigt)}
+.risk{display:grid;gap:14px;margin-top:18px}
+.risk div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;padding:16px 0;border-top:1px solid var(--line)}
+.risk h3{font-size:17px}
+.calc{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,3vw,40px);margin-top:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+label:first-child{margin-top:0}
+select,input[type=range]{width:100%;font-size:16px}
+select{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+input[type=range]{accent-color:var(--volt);min-height:44px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button,.pre button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--volt);color:#fff;border-color:var(--volt)}
+.seg button.n[aria-pressed=true]{background:var(--sig);border-color:var(--sig);color:#1a0a03}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pre button{flex:1 1 60px}
+.out .big{font-family:Archivo,sans-serif;font-stretch:115%;font-weight:800;font-size:clamp(34px,5vw,48px);line-height:1}
+.pbar{height:14px;border-radius:8px;background:light-dark(#ffe1d4,#3a1f14);overflow:hidden;margin:12px 0 4px;position:relative}
+.pbar i{position:absolute;inset:0 auto 0 0;background:var(--volt);border-radius:8px 0 0 8px;transition:width .3s}
+.pbar s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin-top:16px;font-size:15px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.bars{margin-top:12px}
+.bars div{display:grid;grid-template-columns:110px minmax(0,1fr) 52px;gap:10px;align-items:center;font-size:14px;padding:5px 0}
+.bars i{display:block;height:12px;border-radius:6px;background:var(--volt)}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.cats section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.cats ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.cats li{margin-bottom:6px}
+.flag{color:var(--sigt);font-weight:600;font-size:13px}
+.screens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:16px}
+.screens ol{padding-left:20px;margin:0}.screens li{margin-bottom:10px}
+.sw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:18px}
+.sw div{border-radius:18px;padding:14px;min-height:120px;display:flex;flex-direction:column;justify-content:flex-end;font-size:13px;border:1px solid var(--line)}
+.sw b{font-size:15px;font-family:Archivo,sans-serif;font-stretch:110%}
+.type{margin-top:22px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:end}
+.spec1{font-family:Archivo,sans-serif;font-weight:900;font-stretch:125%;font-size:clamp(56px,10vw,120px);line-height:.95;letter-spacing:-.01em}
+.spec2{font-family:Archivo,sans-serif;font-weight:800;font-stretch:118%;font-size:clamp(40px,6vw,64px);line-height:1;font-variant-numeric:tabular-nums}
+.voice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+.voice div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.voice small{display:block;color:var(--mute);font-size:13px;margin-bottom:4px}
+.qs{padding-left:22px;margin:16px 0 0}.qs li{margin-bottom:14px;max-width:80ch}
+.qs b{display:block}
+.src{columns:2;column-gap:32px;font-size:14px;padding-left:18px}.src li{margin-bottom:6px;break-inside:avoid}
+@media(max-width:900px){.hgrid,.calc,.grid2,.screens,.type{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.cats{grid-template-columns:repeat(2,minmax(0,1fr))}.sw{grid-template-columns:repeat(3,minmax(0,1fr))}.risk div{grid-template-columns:minmax(0,1fr);gap:4px}.src{columns:1}}
+@media(max-width:600px){.facts{grid-template-columns:minmax(0,1fr)}.steps,.cats,.voice{grid-template-columns:minmax(0,1fr)}.sw{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}.pbar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap hgrid">
+    <div>
+      <p class="mark">PULS <span class="dot" aria-hidden="true"></span></p>
+      <h1>Demoen skal få nyheder til at føles som tal, man kan handle på med ét tryk</h1>
+      <p class="lead">Planen kopierer det, der gør Polymarket og Kalshi vanedannende: sandsynlighed som overskrift, live-bevægelse, køb på én skærm og mention-markeder. Det sker under en dansk bettinglicens og med LS-LMSR som prismotor. Finansielle data er udeladt, fordi EU nu regner dem for binære optioner.</p>
+      <p class="lead">Før byggestart har jeg brug for svar på seks spørgsmål. De står <a href="#spoergsmaal">nederst</a>.</p>
+      <div class="facts">
+        <div><b>1.000 kr</b><span>maks. pr. handel</span></div>
+        <div><b>4,0&nbsp;%</b><span>margin ved 50/50, bygget ind i prisen</span></div>
+        <div><b>4.000 kr</b><span>husets maks. tab pr. marked ved standarddybde</span></div>
+      </div>
+    </div>
+    <div class="phone" aria-label="Mockup af PULS-forsiden med et markedskort">
+      <div class="ptop"><span class="mark" style="font-size:17px;color:#f2f2ee">PULS <span class="dot" aria-hidden="true"></span></span><span>Saldo 2.450 kr</span></div>
+      <div class="tick"><span><b>Eurovision DK</b> <span class="up">▲ 4</span></span><span><b>Hvid jul</b> <span class="dn">▼ 11</span></span><span><b>AI nr. 1</b> <span class="up">▲ 6</span></span></div>
+      <div class="mcard">
+        <div class="cat"><span class="dot" aria-hidden="true"></span> Live · Medier</div>
+        <div class="q">Siger statsministeren »Grønland« i nytårstalen?</div>
+        <div class="prob"><span class="num">64&nbsp;%</span><span class="chg">▲ 8 i dag</span></div>
+        <svg class="spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 L22 44 L40 47 L60 41 L78 43 L96 38 L118 40 L140 35 L158 37 L176 30 L196 33 L214 26 L232 28 L250 19 L268 22 L284 14 L300 12" fill="none" stroke="#3d5afe" stroke-width="2.5" stroke-linejoin="round"/><path d="M0 46 L22 44 L40 47 L60 41 L78 43 L96 38 L118 40 L140 35 L158 37 L176 30 L196 33 L214 26 L232 28 L250 19 L268 22 L284 14 L300 12 L300 64 L0 64Z" fill="#3d5afe" opacity=".14"/></svg>
+        <div class="btns"><div class="btn yes">Køb JA<small>66 øre</small></div><div class="btn no">Køb NEJ<small>37 øre</small></div></div>
+        <div class="meta">1,2 mio. kr handlet · afgøres 31. dec. kl. 18.00</div>
+      </div>
+      <div class="ladder">
+        <div class="cat">Kultur · Eurovision 2027</div>
+        <div class="q" style="font-size:15px;margin-bottom:2px">Hvem vinder Eurovision 2027?</div>
+        <div class="lrow"><span>Sverige</span><b>21&nbsp;%</b><div class="lbar"><i style="width:21%"></i></div></div>
+        <div class="lrow"><span>Ukraine</span><b>14&nbsp;%</b><div class="lbar"><i style="width:14%"></i></div></div>
+        <div class="lrow"><span>Danmark</span><b>6&nbsp;%</b><div class="lbar"><i style="width:6%"></i></div></div>
+      </div>
+      <p class="small" style="color:#8e8e99;text-align:center;margin:10px 0 0">Eksempeldata, priser beregnet med LS-LMSR</p>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sektioner">
+  <a href="#foelelsen">Følelsen</a><a href="#tricks">Tricks</a><a href="#hylden">Hylden</a><a href="#graenser">Grænser</a><a href="#motor">LS-LMSR</a><a href="#katalog">Markeder</a><a href="#skaerme">Skærme</a><a href="#cvi">CVI</a><a href="#teknik">Teknik</a><a href="#spoergsmaal">Spørgsmål</a>
+</nav>
+
+<main>
+<section class="band" id="foelelsen">
+  <div class="wrap">
+    <h2>Følelsen: man ved noget, før de andre gør</h2>
+    <p class="lead">Polymarket-kunden køber ikke et spil. De køber at have ret før alle andre og at kunne bevise det. Demoen skal derfor vise tre ting på tre minutter. Verden bevæger sig live. Din mening har en pris. Din træfsikkerhed er en status.</p>
+    <ol class="steps">
+      <li><b>Pulsen</b><span>Forsiden åbner på de største bevægelser lige nu, og tallene ruller live.</span></li>
+      <li><b>Markedet</b><span>»Grønland i nytårstalen?« viser 64&nbsp;% og en graf med nyhedspins. Reglen for afgørelse står over folden.</span></li>
+      <li><b>Køb</b><span>JA for 500 kr. »Får du ret: 738 kr. Du flytter markedet 64 → 67&nbsp;%.« Hold fingeren nede for at bekræfte.</span></li>
+      <li><b>Live</b><span>Talen kører. Ordene lyser op, mens de bliver sagt, og markedet springer til 99&nbsp;%.</span></li>
+      <li><b>Afgjort</b><span>»Du havde ret. +238 kr.« Et kort i story-format, som kan deles.</span></li>
+      <li><b>Profil</b><span>Træfsikkerhed og en kalibreringskurve: »Du rammer bedre end 82&nbsp;% på PULS.«</span></li>
+      <li><b>Hold</b><span>Din vennegruppe ser hinandens positioner og har en fælles rangliste.</span></li>
+      <li><b>PULS-tallet</b><span>Sandsynligheden vises live i en avisartikel. Det er B2B-sporet.</span></li>
+    </ol>
+    <p class="small" style="margin-top:14px">Trin 3–5: 500 kr giver 738 kontrakter à 1 kr. Hvis JA vinder, er udbetalingen 738 kr og gevinsten 238 kr. Tallene er beregnet med motoren nedenfor.</p>
+  </div>
+</section>
+
+<section class="band" id="tricks">
+  <div class="wrap">
+    <h2>Fjorten tricks: tolv tager vi med, to dropper vi</h2>
+    <p class="lead">Kolonnen »Status« siger, om vi tager tricket direkte, forstærker det, tilpasser det til dansk licens eller dropper det.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Trick</th><th>Hvem gør det</th><th>PULS-versionen</th><th>Status</th></tr></thead>
+      <tbody id="tricksBody"></tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="hylden">
+  <div class="wrap">
+    <h2>Hylden: alle store spillere har skiftet fra odds til sandsynligheder</h2>
+    <p class="lead">Det danske tomrum er tydeligt. Danske Spil udbyder allerede odds på politik, men som odds og uden graf eller mulighed for at handle undervejs. Polymarket er blokeret i Danmark. Jeg har ikke fundet nogen med dansk licens, der viser danske begivenheder som live sandsynligheder.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Aktør</th><th>Det vi kan lære</th><th>Status</th></tr></thead>
+      <tbody id="shelfBody"></tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="graenser">
+  <div class="wrap">
+    <h2>Grænser: bettinglicensen dækker politik og kultur, ikke finans</h2>
+    <p class="lead">Du bad mig ikke fokusere på ansvarlighed, og det gør jeg heller ikke. Fem regler ændrer dog, hvad demoen kan vise, og derfor står de her.</p>
+    <div class="risk" id="riskList"></div>
+  </div>
+</section>
+
+<section class="band" id="motor">
+  <div class="wrap">
+    <h2>LS-LMSR rammer 4&nbsp;% ved 50/50 og bliver dybere, jo mere der handles</h2>
+    <div class="grid2">
+      <div>
+        <p><b>Kort fortalt.</b> Huset er altid modpart og sælger JA og NEJ automatisk. Prisen beregnes ud fra, hvor mange kontrakter der er solgt af hvert udfald. Den liquidity-sensitive variant (Othman m.fl.) tilføjer to egenskaber, vi har brug for. Priserne summerer til lidt over 100&nbsp;%, og det overskud er husets margin. Desuden vokser dybden med volumen, så sene handler flytter prisen mindre.</p>
+        <p><b>α (alfa) styrer marginen.</b> Formlen er α = 0,04 / (n · ln n), hvor n er antal udfald. Det giver 0,0289 ved to udfald, 0,0121 ved tre, 0,0050 ved fem og 0,0024 ved otte.</p>
+        <p><b>q₀ (startbeholdningen) styrer startdybden og husets maksimale tab.</b> Ved to udfald er det maksimale tab 4&nbsp;% af q₀. Med q₀ = 100.000 kan huset højst tabe 4.000 kr på markedet, uanset udfald.</p>
+      </div>
+      <div>
+        <p><b>Marginen falder mod yderpunkterne.</b> Ved 50/50 er den 4,0&nbsp;%. Ved favoritter er den lavere, som søjlerne viser. Vil du have 4&nbsp;% over hele skalaen, skal der et lille gebyr oveni. Det er spørgsmål 2.</p>
+        <div class="bars" id="mBars" aria-label="Margin efter sandsynlighed"></div>
+        <p style="margin-top:14px"><b>Simulering.</b> 3.000 handler à 200 kr fordelt 55/45 giver 600.000 kr i omsætning. Huset tjener 21.900 kr, hvis JA vinder, og 24.200 kr, hvis NEJ vinder, altså 3,7–4,0&nbsp;%. Simuleringen antager uinformerede handlende. Insidere spiser af marginen, men tabet er loftet.</p>
+        <p><b>Cash-out kræver et spread.</b> LS-LMSR er stiuafhængig, så et køb, der straks sælges igen, koster 0 kr. Uden spread slipper aktive handlende helt for marginen. Mit forslag: Køb sker til pris og salg til sandsynlighed. Ved 50/50 køber man til 52 øre og sælger til 50 øre.</p>
+      </div>
+    </div>
+
+    <div class="calc">
+      <div class="panel">
+        <label>Side</label>
+        <div class="seg"><button id="sYes" aria-pressed="true">JA</button><button id="sNo" class="n" aria-pressed="false">NEJ</button></div>
+        <label for="amt">Beløb: <span id="amtV">500 kr</span></label>
+        <input id="amt" type="range" min="50" max="1000" step="50" value="500">
+        <div class="pre" id="pre"></div>
+        <label for="seed">Startdybde q₀ pr. udfald</label>
+        <select id="seed"><option value="50000">50.000 · maks. tab 2.000 kr</option><option value="100000" selected>100.000 · maks. tab 4.000 kr</option><option value="200000">200.000 · maks. tab 8.000 kr</option></select>
+        <label for="vol">Allerede handlet i markedet</label>
+        <select id="vol"><option value="0">0 kr (nyt marked)</option><option value="100000">100.000 kr</option><option value="600000">600.000 kr</option></select>
+      </div>
+      <div class="panel out" aria-live="polite">
+        <div class="small">Sandsynlighed for JA efter din handel</div>
+        <div class="big" id="oProb">57&nbsp;%</div>
+        <div class="pbar"><i id="oBar"></i><s id="oMark" style="left:50%" aria-hidden="true"></s></div>
+        <div class="small">Stregen viser 50&nbsp;% før handlen. Markedet starter i balance.</div>
+        <dl class="kv">
+          <dt>Pris før handlen</dt><dd id="oPrice">52 øre</dd>
+          <dt>Kontrakter (= udbetaling hvis du får ret)</dt><dd id="oShares">–</dd>
+          <dt>Gennemsnitspris</dt><dd id="oAvg">–</dd>
+          <dt>Gevinst hvis du får ret</dt><dd id="oWin">–</dd>
+          <dt>Prissum (100&nbsp;% + margin)</dt><dd id="oSum">–</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="katalog">
+  <div class="wrap">
+    <h2>Markeder: dansk først, data uden finans</h2>
+    <p class="lead">Demoen skal have cirka 20 markeder. Spørgsmålene her er eksempler, og alle tal i demoen bliver mock. Dato- og intervalmarkeder (»hvornår?« og »hvor mange?«) får egne visninger, ikke kun JA/NEJ.</p>
+    <div class="cats" id="cats"></div>
+  </div>
+</section>
+
+<section class="band" id="skaerme">
+  <div class="wrap">
+    <h2>Skærme: syv i første version, syv i anden</h2>
+    <div class="screens">
+      <div><h3>Første version: det, der sælger følelsen</h3><ol id="v1"></ol></div>
+      <div><h3>Anden version: det, der sælger forretningen</h3><ol id="v2"></ol></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="cvi">
+  <div class="wrap">
+    <h2>CVI: ungt i tempo og typografi, ikke i hvem der er på billederne</h2>
+    <p class="lead">Sandsynligheden er hovedpersonen. Mørk først, store tal, én pulserende prik som signatur. JA er blå og NEJ orange. Den kombination kan også farveblinde skelne, hvilket Polymarkets grøn/rød ikke altid kan. Billedsiden er typografi, grafer og abstrakt grafik pr. kategori. Den bruger ingen livsstilsfotos, så kommende reklameregler om personer under 25 år ikke rammer demoen.</p>
+    <div class="sw" id="sw"></div>
+    <div class="type">
+      <div><div class="spec1">PULS</div><p class="small">Archivo Expanded 900 bruges til logo og overskrifter. Archivo har bredde-akse, så samme familie dækker både brede logoer og smalle tal.</p></div>
+      <div><div class="spec2">64&nbsp;% ▲ 8</div><p class="small">Archivo 800 med tabeltal, så tallene ikke hopper, når de ruller. Brødtekst sættes i Inter.</p></div>
+    </div>
+    <div class="voice" id="voice"></div>
+    <p style="margin-top:18px"><b>Bevægelse.</b> Tal ruller på 200–400 ms og springer aldrig. Kurven tegnes fra venstre. Et køb udløser haptik og et kvitteringskort, der vender. Den levende prik pulserer kun på markeder, der faktisk bevæger sig. Det hele slås fra ved reduceret bevægelse.</p>
+    <p><b>Ord.</b> Vi siger kontrakt, pris, sandsynlighed, handel, afgørelse og træfsikkerhed. Vi siger aldrig bet, odds, spil eller gevinstchance. Licensen er betting, men sproget er nyhedsdesk.</p>
+  </div>
+</section>
+
+<section class="band" id="teknik">
+  <div class="wrap">
+    <h2>Teknik: samme stak som Sportsbook X, ny motor</h2>
+    <div class="grid2">
+      <div>
+        <p><b>Format.</b> Klikbar mobil-web-demo i 390 px bredde og med et desktop-layout. Den deles som et link. Der er ingen backend og ingen rigtige penge. Brugeren får 10.000 demo-kr, som gemmes lokalt i browseren.</p>
+        <p><b>Stak.</b> React 19, Vite, TypeScript og Motion, som er de versioner, der allerede er pinnet i <code>sportsbook-x</code>. QA-opsætningen med axe og Playwright genbruges.</p>
+      </div>
+      <div>
+        <p><b>Motor.</b> LS-LMSR skrives som rene funktioner i TypeScript: omkostning, pris, køb, salg og afgørelse. Tests skal vise fem ting: 4,00&nbsp;% margin ved 50/50, tab højst C(q₀) − q₀, afvisning af handler over 1.000 kr, at køb-og-sælg er stiuafhængigt, og at salgsspreadet virker.</p>
+        <p><b>Liv.</b> Simuleret ordreflow med tilfældige handler og nyhedsstød, der flytter markeder synligt. Nytårstalen afspilles som et script, så live-skærmen opfører sig ens hver gang.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="spoergsmaal">
+  <div class="wrap">
+    <h2>Seks spørgsmål før jeg bygger</h2>
+    <ol class="qs" id="qs"></ol>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h3>Kilder</h3>
+    <p class="small">Researchen er lavet 16. december 2026. En del kilder er branchemedier. Juridiske punkter skal tjekkes af en advokat før lancering, ikke før demoen.</p>
+    <ul class="src" id="src"></ul>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const tag={keep:['t-keep','Tag med'],up:['t-up','Forstærk'],adapt:['t-adapt','Tilpas'],drop:['t-drop','Drop']};
+const tricks=[
+ ['Sandsynlighed som overskrift','Polymarket','Kortet viser spørgsmål, stort procenttal, ændring over 24 timer og en lille graf. Forsiden læses som et nyhedsfeed, ikke en ordrebog.','keep'],
+ ['Pris og sandsynlighed side om side','Robinhood (»72¢« og »72&nbsp;% chance«)','Kortet viser »64&nbsp;%« stort, og knappen viser »Køb JA · 66 øre«. Forskellen mellem de to tal er marginen, og den vises ærligt.','keep'],
+ ['Tal, der ruller live','Polymarket, Kalshi','Tal ruller på 200–400 ms. Der står »opdateret for 3 sek. siden«, og en ticker viser de største bevægelser.','keep'],
+ ['Køb på én skærm med udbetaling vist','Kalshi, Robinhood','Hurtigvalg på 100, 250, 500 og 1.000 kr. Linjen »Får du ret: 738 kr« og et hold-for-at-bekræfte-tryk.','keep'],
+ ['Vis brugerens egen påvirkning af prisen','Ingen. Det er LS-LMSR-specifikt','»Du flytter markedet 64 → 67&nbsp;%.« Brugeren kan se, at deres mening rykker noget. Den tidligste handlende får mest bevægelse.','up'],
+ ['Mention-markeder','Kalshi, Polymarket','Nytårstalen, partilederrunden og store DR-udsendelser vises på en live-skærm, hvor ordene lyser op. Det er demoens wow-øjeblik.','up'],
+ ['Kombi (parlays)','Kalshi Combos (over 100 mio. $ første uge), Polymarket','»Kombi« kommer i anden version. Marginen ganges med antallet af ben. Kombien antager uafhængighed mellem markederne, og det skal stå tydeligt.','adapt'],
+ ['Grupper','Polymarket Squads (sep. 2026), OG.com','»Hold«: private grupper, delte positioner og holdets træfsikkerhed.','keep'],
+ ['Træfsikkerhed som status','Profiler og ranglister på flere platforme','Brier-score og kalibreringskurve på profilen. Kommentarer sorteres efter træfsikkerhed. Det er brandets »viden«-kerne.','up'],
+ ['Tydelig afgørelse','Kalshi','Blokken »Sådan afgøres« står over folden med kilde, tidspunkt og eksempel.','keep'],
+ ['Kig først, log ind senere','Polymarket','Man kan se alt uden konto. MitID kommer først ved første køb.','keep'],
+ ['Medieintegration','Kalshi + CNN/CNBC, Kalshi og Polymarket i Google Finance','»PULS-tallet« er en widget, danske medier kan indlejre. Det er B2B-sporet, og markedsføringsreglerne skal afklares.','adapt'],
+ ['Krypto op/ned på 5 minutter','Polymarket (15 min. på Kalshi)','Kryptokursen er et finansielt underliggende, så ESMA vil med stor sandsynlighed regne kontrakten for en binær option, som ikke må tilbydes detailkunder. Erstattes af live-TV-markeder som Eurovision-afstemning og valgaften.','drop'],
+ ['Rente på positioner','Kalshi 3,5&nbsp;% p.a., Polymarket 4&nbsp;% (2025)','Passer ikke til en bettinglicens og ligner et indlånsprodukt.','drop']
+];
+$('tricksBody').innerHTML=tricks.map(t=>`<tr><td><b>${t[0]}</b></td><td>${t[1]}</td><td>${t[2]}</td><td><span class="tag ${tag[t[3]][0]}">${tag[t[3]][1]}</span></td></tr>`).join('');
+
+const shelf=[
+ ['Polymarket','Feed-følelse, fem-minuttersmarkeder, Combos, Squads (sep. 2026) og en ny motor (V2, 2026).','Blokeret i DK, håndhævet 6. aug. 2026'],
+ ['Kalshi','Combos, mention-markeder, tydelige regler, 3,5&nbsp;% rente og data på CNN og CNBC.','Ikke rettet mod DK'],
+ ['Robinhood','Pris som »72¢« ved siden af »72&nbsp;% chance«. Flowet er det samme som at købe en aktie.','Ikke rettet mod DK'],
+ ['OG.com (Crypto.com)','Lanceret feb. 2026. Socialt feed, chat, ranglister og parlays. Får ros for sin app-oplevelse.','Ikke rettet mod DK'],
+ ['FanDuel Predicts','Et sportsbook-brand, der er gået over til prediction markets i alle 50 stater (jan. 2026).','Ikke rettet mod DK'],
+ ['Danske Spil','Odds på folketingsvalget 2026, fx 1,33 ≈ 75&nbsp;% på Frederiksen. Det er odds uden graf, uden handel undervejs og uden social funktion.','Licens i DK']
+];
+$('shelfBody').innerHTML=shelf.map(s=>`<tr><td><b>${s[0]}</b></td><td>${s[1]}</td><td>${s[2]}</td></tr>`).join('');
+
+const risks=[
+ ['Licensen holder','Spillemyndigheden behandler prediction markets som spil. Polymarket blev blokeret efter dom i Frederiksberg Ret 8. juli 2026, og Danske Spil udbyder allerede politik-odds. En dansk bettinglicens er derfor den rigtige indpakning. LS-LMSR, hvor huset er modpart, ligner også en bookmaker mere end en børs.'],
+ ['Finansielle data er udelukket','Ifølge ESMA (3. juli 2026) er en event-kontrakt et finansielt instrument, hvis spørgsmålet handler om aktier, renter, indeks, valuta, råvarer, inflation eller officiel økonomisk statistik, og muligvis også klimavariable. Så rammes den af forbuddet mod binære optioner til detailkunder, uanset hvad produktet kaldes. »Data« i PULS betyder derfor kultur-, tech-, medie- og samfundsdata. Vejr er en gråzone.'],
+ ['»Ungt« og markedsføring','Spilpakke 1 foreslår forbud mod personer under 25 år i spilreklamer, regler for influencere og forbud mod gratis spil i velkomstbonusser. L 127 bortfaldt ved valget, og et nyt lovforslag var til 1. behandling i oktober 2026. Den aktuelle status skal tjekkes. Konsekvens: CVI uden unge ansigter, og kampagnekoder i Kalshi-stil er sandsynligvis udelukket.'],
+ ['Økonomien','Spilleafgiften er 28&nbsp;% af bruttospilleindtægten. 4&nbsp;% margin giver derfor cirka 2,9 øre pr. omsat krone før drift. Negative måneder kan ikke modregnes senere. Spillemyndighedens årsafgift starter ved 73.200 kr.'],
+ ['Fast del af flowet','MitID, ROFUS-tjek, indbetalingsgrænse ved oprettelse, 18+ og StopSpillet skal være der. Demoen viser dem elegant i stedet for at gemme dem, fordi det beviser, at produktet kan være glat og lovligt på samme tid. Markeder om krig, død og katastrofer holdes ude, fordi det er dem, der giver politisk modvind.']
+];
+$('riskList').innerHTML=risks.map(r=>`<div><h3>${r[0]}</h3><p>${r[1]}</p></div>`).join('');
+
+const mb=[['50&nbsp;%',4.0],['70&nbsp;%',3.4],['84&nbsp;%',2.4],['92&nbsp;%',1.4],['97&nbsp;%',0.8]];
+$('mBars').innerHTML=mb.map(m=>`<div><span>JA på ${m[0]}</span><i style="width:${m[1]/4*100}%"></i><b>${m[1].toFixed(1).replace('.',',')} %</b></div>`).join('');
+
+const cats=[
+ ['Politik DK',['Hvilke partier sidder i regeringen 1. juli 2027?','Bliver finansloven for 2028 vedtaget før jul?','Hvor mange mandater får Socialdemokratiet i næste Voxmeter-måling? (interval)']],
+ ['Verden',['Hvem bliver Demokraternes præsidentkandidat i 2028?','Hvem bliver Time Magazines Årets Person 2027?']],
+ ['Medier og mentions',['Siger statsministeren »Grønland« i nytårstalen?','Hvor mange gange siges »AI« i partilederrunden? (interval)']],
+ ['Kultur',['Vinder Danmark Eurovision 2027?','Hvilken film vinder Oscar for bedste film?','Hvad er nr. 1 på Spotify Danmark juleaften?']],
+ ['Tech og AI',['Hvilken model topper LMArena 31. januar?','Lancerer Apple en foldbar iPhone i 2027?','Hvornår flyver Starship med besætning? (datomarked)']],
+ ['Samfundsdata',['Er Noah igen årets mest brugte drengenavn?','Får DMGP 2027 over 1 mio. seere?','Bliver der hvid jul i København? <span class="flag">Gråzone (vejr)</span>']]
+];
+$('cats').innerHTML=cats.map(c=>`<section><h3>${c[0]}</h3><ul>${c[1].map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('');
+
+const v1=['<b>Pulsen (forside).</b> Ticker med største bevægelser, et fremhævet marked, kategorier og live-prik.','<b>Markedsside.</b> JA/NEJ og stige med flere udfald. Graf med tidsvalg (1D, 1U, 1M, alt) og nyhedspins. Afgørelsesregler, største holdere og kommentarer.','<b>Købsark.</b> Hurtigvalg, udbetaling, egen påvirkning af prisen, 1.000 kr-loft og hold-for-at-bekræfte.','<b>Live-mention.</b> Nytårstalen som script, hvor ordene lyser op og markedet springer.','<b>Afgørelse.</b> Animationer for gevinst og tab samt et delekort i story-format.','<b>Portefølje.</b> Live værdi, P&L og cash-out til sandsynlighed.','<b>Profil.</b> Træfsikkerhed, kalibreringskurve og placering.'];
+const v2=['<b>Hold.</b> Grupper med chat og delte positioner.','<b>Kombi.</b> Flere ben, samlet pris og antagelse om uafhængighed.','<b>Onboarding.</b> MitID (mock), indbetalingsgrænse og første kontrakt på under 60 sek.','<b>Notifikationer.</b> Besked når dit marked flytter sig mere end 5 point.','<b>PULS-tallet.</b> Widget i en fiktiv avisartikel.','<b>Søg og kategorier.</b> Inklusive dato- og intervalvisning.','<b>Desktop.</b> Tre kolonner: feed, marked og købsark.'];
+$('v1').innerHTML=v1.map(x=>`<li>${x}</li>`).join('');
+$('v2').innerHTML=v2.map(x=>`<li>${x}</li>`).join('');
+
+const sw=[['Natsort','#0c0c10','#f2f2ee','Grund'],['Papir','#f2f2ee','#0c0c10','Lys grund og tekst'],['Volt','#3d5afe','#ffffff','JA og brand'],['Signal','#ff6a2b','#1a0a03','NEJ og live'],['Grafit','#2a2a33','#f2f2ee','Linjer og flader']];
+$('sw').innerHTML=sw.map(s=>`<div style="background:${s[1]};color:${s[2]}"><b>${s[0]}</b>${s[1]}<br>${s[3]}</div>`).join('');
+
+const voice=[['Knap','Køb JA · 66 øre'],['Udbetaling','Får du ret: 738 kr'],['Gevinst','Du havde ret. +238 kr.'],['Tab','Afgjort NEJ. Markedet sagde 36&nbsp;%.'],['Tom portefølje','Ingen kontrakter endnu. Find et spørgsmål, du har en mening om.'],['Notifikation','Grønland-markedet rykkede 8 point på en time.']];
+$('voice').innerHTML=voice.map(v=>`<div><small>${v[0]}</small>${v[1]}</div>`).join('');
+
+const qs=[
+ ['Hvem skal se demoen?','Investorer, en operatør med licens eller kunder i en brugertest? Svaret afgør, om B2B-sporet (PULS-tallet) og onboarding kommer med i første version.'],
+ ['Margin: ren LS-LMSR eller fast 4&nbsp;%?','Ren LS-LMSR giver 4&nbsp;% ved 50/50 og mindre ved favoritter, og man kan sige »0 kr i gebyr«. Alternativet er α plus et lille gebyr, så marginen er cirka 4&nbsp;% overalt. Jeg anbefaler ren LS-LMSR plus salgsspread.'],
+ ['Loft pr. marked?','1.000 kr pr. handel kan omgås ved at dele handlen op. Jeg foreslår også et loft pr. marked på fx 5.000 kr.'],
+ ['Rigtige navne?','Må markeder nævne rigtige politikere, kunstnere og titler? Det er produktets natur, og jeg anbefaler ja. Medier og brands i mockups bliver fiktive, fx en opdigtet avis i stedet for DR.'],
+ ['Vejr og sport?','»Hvid jul« er en stærk dansk krog, men vejr er en gråzone. Skal sport være helt ude, eller med som en lille kategori?'],
+ ['Form?','Mobil-web i browseren, som jeg anbefaler fordi den er hurtigst og kan deles med et link? Eller skal det ligne en native iOS-app i en telefonramme på desktop?']
+];
+$('qs').innerHTML=qs.map(q=>`<li><b>${q[0]}</b>${q[1]}</li>`).join('');
+
+const src=[
+ ['Polymarket blokeret i DK (SiGMA, aug. 2026)','https://sigma.world/news/denmark-blocks-polymarket-court-ruling/'],
+ ['DK blokerer 98 sider inkl. Polymarket (European Gaming)','https://europeangaming.eu/portal/latest-news/2026/08/20/212965/denmark-blocks-polymarket-and-97-other-sites/'],
+ ['ESMA: binære optioner og event-kontrakter (3. juli 2026)','https://www.esma.europa.eu/press-news/esma-news/esma-reminds-firms-existing-rules-and-obligations-under-binary-option-measures'],
+ ['PwC Legal om ESMA-udmeldingen','https://legal.pwc.de/en/news/articles/esmas-public-statement-confirms-that-existing-binary-options-prohibitions-apply-to-event-contracts'],
+ ['Spilpakke 1 (Skatteministeriet)','https://skm.dk/media/okknobsa/spilpakke-1-et-mere-ansvarligt-spilmarked.pdf'],
+ ['Nyt spillovforslag okt. 2026 (SBC News)','https://sbcnews.co.uk/igaming/2026/10/08/denmark-gambling-bill/'],
+ ['Spilleafgift 28&nbsp;% (TAX.DK, Juridisk vejledning)','https://tax.dk/jv/ea/E_A_9_7.htm'],
+ ['Danske Spil om valget (Ritzau)','https://via.ritzau.dk/pressemeddelelse/14784769/danske-spil-om-naeste-valg-mette-frederiksen-er-favorit-men-det-bliver-ikke-hende'],
+ ['Polymarket Squads (PR Newswire, sep. 2026)','https://www.morningstar.com/news/pr-newswire/20260908ny42557/polymarket-launches-squads-bringing-the-group-chat-to-prediction-markets'],
+ ['Polymarket V2 (Covers)','https://covers.com/industry/polymarket-rebuilds-platform-with-engine-token-smart-contracts-april-6-2026'],
+ ['Kalshi Combos (Cryptopolitan)','https://www.cryptopolitan.com/kalshi-parlay-betting-prediction-markets/'],
+ ['Kalshi APY (Help Center)','https://help.kalshi.com/faq/interest-apy-on-kalshi'],
+ ['Kalshi og CNN (Axios)','https://www.axios.com/2025/12/02/cnn-kalshi-prediction-market-data'],
+ ['Kalshi og CNBC (The Block)','https://www.theblock.co/amp/post/381415/kalshi-exclusive-cnbc-deal-prediction-markets-surge-mainstream-media'],
+ ['Mention-markeder (DeFi Rate)','https://defirate.com/odds/mention-markets/'],
+ ['5-minutters kryptomarkeder (Fortune)','https://fortune.com/2026/03/16/betting-on-5-minute-swings-on-bitcoin-price-are-the-hot-new-thing-on-prediction-markets/'],
+ ['App-sammenligning inkl. OG.com og FanDuel (SI)','https://www.si.com/prediction-markets/usa/apps'],
+ ['Designmønstre for prediction markets (Avark)','https://avark.agency/learn/prediction-market-design-patterns'],
+ ['Nye interfaces til prediction markets (Human Invariant)','https://humaninvariant.substack.com/p/novel-interface-designs-for-prediction']
+];
+$('src').innerHTML=src.map(s=>`<li><a href="${s[1]}">${s[0]}</a></li>`).join('');
+
+/* LS-LMSR, binært marked */
+const N=2,A=0.04/(N*Math.log(N));
+const C=q=>{const b=A*(q[0]+q[1]);const m=Math.max(q[0],q[1])/b;return b*(m+Math.log(Math.exp(q[0]/b-m)+Math.exp(q[1]/b-m)))};
+const P=(q,i)=>{const h=1e-3,r=q.slice();r[i]+=h;return (C(r)-C(q))/h};
+const buy=(q,i,kr)=>{let lo=0,hi=kr*50;const c0=C(q);for(let k=0;k<80;k++){const m=(lo+hi)/2,r=q.slice();r[i]+=m;(C(r)-c0>kr)?hi=m:lo=m}return lo};
+const fmt=n=>Math.round(n).toLocaleString('da-DK');
+const st={side:0};
+const presets=[100,250,500,1000];
+$('pre').innerHTML=presets.map(v=>`<button data-v="${v}">${fmt(v)} kr</button>`).join('');
+function run(){
+  const kr=+$('amt').value,q0=+$('seed').value,V=+$('vol').value;
+  $('amtV').textContent=fmt(kr)+' kr';
+  const qe=q0+V/(1+A*N*Math.log(N));
+  const q=[qe,qe],i=st.side;
+  const pb=P(q,i),s=buy(q,i,kr),q2=q.slice();q2[i]+=s;
+  const y=P(q2,0),n=P(q2,1),pj=y/(y+n);
+  $('oProb').textContent=Math.round(pj*100)+'\u00a0%';
+  $('oBar').style.width=(pj*100).toFixed(1)+'%';
+  $('oPrice').textContent=Math.round(pb*100)+' øre';
+  $('oShares').textContent=fmt(s)+' kr';
+  $('oAvg').textContent=(kr/s*100).toFixed(1).replace('.',',')+' øre';
+  $('oWin').textContent='+'+fmt(s-kr)+' kr';
+  $('oSum').textContent=((P(q,0)+P(q,1))*100).toFixed(1).replace('.',',')+'\u00a0%';
+}
+$('sYes').addEventListener('click',()=>{st.side=0;$('sYes').setAttribute('aria-pressed','true');$('sNo').setAttribute('aria-pressed','false');run()});
+$('sNo').addEventListener('click',()=>{st.side=1;$('sNo').setAttribute('aria-pressed','true');$('sYes').setAttribute('aria-pressed','false');run()});
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('amt').value=b.dataset.v;run()}});
+['amt','seed','vol'].forEach(id=>$(id).addEventListener('input',run));
+run();
+}
+</script>
+</body>
+</html>
