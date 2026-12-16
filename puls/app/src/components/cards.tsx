@@ -1,6 +1,6 @@
 import { change24, Market, positionsIn, price, prob } from '../state/store';
 import { mio, ore, pct, pts } from '../format';
-import { LINE, Num, Spark } from './ui';
+import { img, LINE, Num, Spark, Thumb } from './ui';
 
 export type Open = (id: string) => void;
 export type Trade = (mid: string, i: number) => void;
@@ -32,6 +32,7 @@ export function HeroCard({ m, open, trade }: { m: Market; open: Open; trade: Tra
   const p = prob(m);
   return (
     <article className="card hero" onClick={() => open(m.def.id)}>
+      <div className="heroimg" aria-hidden="true"><img src={img('hero-nytaarstale')} alt="" /></div>
       <Meta m={m} />
       <h3>{m.def.q}</h3>
       <div className="bigp"><Num value={p[0]} fmt={pct} className="huge" /><Chg m={m} /></div>
@@ -50,6 +51,7 @@ export function MarketCard({ m, open, trade }: { m: Market; open: Open; trade: T
     <article className="card" onClick={() => open(m.def.id)}>
       <Meta m={m} />
       <div className="crow">
+        <Thumb m={m} />
         <h3>{m.def.q}</h3>
         {!multi && <div className="cp"><Num value={p[0]} fmt={pct} className="mid" /><Chg m={m} /></div>}
       </div>
@@ -79,7 +81,7 @@ export function MiniCard({ m, open }: { m: Market; open: Open }) {
   const show = m.def.outcomes.length > 2 ? p.reduce((b, x, k) => (m.def.outcomes[k] !== 'Andet' && x > p[b] ? k : b), 0) : 0;
   return (
     <button className="mini" onClick={() => open(m.def.id)}>
-      <span className="mq">{m.def.short}</span>
+      <span className="mtop"><Thumb m={m} size={30} /><span className="mq">{m.def.short}</span></span>
       <span className="mrow">
         <span>{m.def.outcomes.length > 2 ? m.def.outcomes[show] : 'JA'} <Num value={p[show]} fmt={pct} /></span>
         <Chg m={m} i={show} />

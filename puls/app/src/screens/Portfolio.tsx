@@ -1,6 +1,6 @@
 import { S, START_BALANCE, useStore, valueOf } from '../state/store';
 import { kr, num, signedKr } from '../format';
-import { Icon, Num } from '../components/ui';
+import { Icon, img, Num, Thumb } from '../components/ui';
 import { Open } from '../components/cards';
 
 export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: number) => void }) {
@@ -22,7 +22,12 @@ export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: n
       </section>
 
       <h2 className="sec">Åbne positioner</h2>
-      {S.positions.length === 0 && <p className="empty">Ingen kontrakter endnu. Find et spørgsmål, du har en mening om.</p>}
+      {S.positions.length === 0 && (
+        <div className="emptystate">
+          <img src={img('tom-portefolje')} width={120} height={102} alt="" />
+          <p className="empty">Ingen kontrakter endnu. Find et spørgsmål, du har en mening om.</p>
+        </div>
+      )}
       <div className="group list">
         {S.positions.map((x) => {
           const m = S.byId[x.mid];
@@ -30,6 +35,7 @@ export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: n
           const two = m.def.outcomes.length === 2;
           return (
             <div className="prow" key={`${x.mid}${x.i}`}>
+              <Thumb m={m} size={40} />
               <button className="plain pmain" onClick={() => open(x.mid)}>
                 <span className={`side ${two ? (x.i === 0 ? 'ja' : 'nej') : 'ja'}`}>{m.def.outcomes[x.i]}</span>
                 <span className="pq">{m.def.short}</span>
@@ -53,6 +59,7 @@ export function Portfolio({ open, sell }: { open: Open; sell: (mid: string, i: n
               const m = S.byId[c.mid];
               return (
                 <button className="plain prow done" key={k} onClick={() => open(c.mid)}>
+                  <Thumb m={m} size={40} />
                   <span className="pmain">
                     <span className="pq">{m.def.short}</span>
                     <span className="fine">{num(c.shares)} {m.def.outcomes[c.i]} · {c.kind}</span>

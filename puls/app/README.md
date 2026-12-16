@@ -32,3 +32,9 @@ node qa/axe.cjs              # axe-core: serious/critical på forside, marked og
 4. Når »Grønland« bliver sagt, vises afgørelsen.
 5. Se træfsikkerheden under Profil.
 6. Tryk »Simulér en uges handel« i panelet.
+
+## Billeder
+
+Ligger i `public/img/` som WebP med samme navne som i billedbriefen. Markedsbilleder hedder det samme som markedets id. Alle `tale-*`-markeder bruger `tale-ord`. Ikonerne er `public/favicon-32.png` og `public/apple-touch-icon.png`.
+
+De nuværende filer er skåret ud af ChatGPT-oversigtsarkene og er kun 180–260 px brede. Når de fulde opløsninger kommer, gemmes de under de samme navne. Koden skal ikke ændres. Logoet er koncept 1, tegnet som SVG i `Logo` i `src/components/ui.tsx`.

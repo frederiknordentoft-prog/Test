@@ -103,7 +103,26 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
   );
 }
 
-export const Logo = ({ size = 22 }: { size?: number }) => <span className="logo" style={{ fontSize: size }}>PULS<i className="live" aria-hidden="true" /></span>;
+/** Wordmark plus the pulse mark: a heartbeat line that ends in the live dot (logo concept 1). */
+export const Logo = ({ size = 22 }: { size?: number }) => (
+  <span className="logo" style={{ fontSize: size }}>
+    PULS
+    <svg className="mark" viewBox="-2 -3 49 35" aria-hidden="true">
+      <polyline points="0,16.4 13.5,16.4 18.8,0 26.2,28.7 30,15.5 40,15.5" />
+      <circle className="ring" cx="43" cy="15.5" r="4" />
+      <circle cx="43" cy="15.5" r="4" />
+    </svg>
+  </span>
+);
+
+/** Images live in public/img, named as in the image brief. */
+export const img = (name: string) => `${import.meta.env.BASE_URL}img/${name}.webp`;
+export const imgFor = (m: Market) => img(m.def.tale ? 'tale-ord' : m.def.id);
+/** For CSS backgrounds. Absolute, since a relative url() in a custom property resolves against the stylesheet, not the page. */
+export const bgVar = (name: string) => ({ ['--bgimg' as string]: `url("${new URL(img(name), document.baseURI).href}")` });
+export const Thumb = ({ m, size = 44, className = '' }: { m: Market; size?: number; className?: string }) => (
+  <img className={`thumb ${className}`} src={imgFor(m)} width={size} height={size} alt="" loading="lazy" decoding="async" />
+);
 
 const P: Record<string, ReactNode> = {
   pulse: <path d="M2 12h4l3-7 4 14 3-7h6" />,

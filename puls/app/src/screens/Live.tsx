@@ -1,7 +1,7 @@
 import { SPEECH_MINUTES, SPEECH_SECONDS } from '../data/markets';
 import { positionsIn, price, prob, resetLive, S, startLive, useStore } from '../state/store';
 import { clock, num, ore, pct } from '../format';
-import { Num } from '../components/ui';
+import { bgVar, Num } from '../components/ui';
 import { MarketCard, Open, Trade } from '../components/cards';
 
 export function Live({ open, trade }: { open: Open; trade: Trade }) {
@@ -13,7 +13,7 @@ export function Live({ open, trade }: { open: Open; trade: Trade }) {
   return (
     <div className="scroll-y">
       <h1 className="large">Live</h1>
-      <section className={`livecard ${running ? 'on' : ''}`}>
+      <section className={`livecard ${running ? 'on' : ''}`} style={bgVar('hero-nytaarstale')}>
         <div className="stagehead">
           <span className={`livetag ${running ? 'hot' : ''}`}><i className="live" aria-hidden="true" />{running ? 'LIVE' : L.status === 'done' ? 'Slut' : '1. januar'}</span>
           <span className="fine">Statsministerens nytårstale · {words.length} ord-markeder</span>

@@ -1,6 +1,6 @@
 import { Notice, S } from '../state/store';
 import { kr, num, signedKr } from '../format';
-import { Icon, Logo, Num } from './ui';
+import { bgVar, Icon, img, Logo, Num } from './ui';
 
 export function Resolution({ n, close }: { n: Notice; close: () => void }) {
   const m = S.byId[n.mid];
@@ -13,7 +13,7 @@ export function Resolution({ n, close }: { n: Notice; close: () => void }) {
       {n.won ? <Num value={n.payout - n.cost} fmt={signedKr} className="huge gain" /> : <span className="huge loss">{signedKr(-n.cost)}</span>}
       <p className="fine">{n.won ? `${num(n.shares)} kontrakter udbetalt med ${kr(n.payout)} til din saldo.` : `Du købte ${m.def.outcomes[n.i]} til ${Math.round(avg * 100)} øre. Markedet gik den anden vej.`}</p>
       {n.won && (
-        <div className="sharecard" aria-label="Delekort">
+        <div className="sharecard" aria-label="Delekort" style={bgVar('delekort-bg')}>
           <Logo size={16} />
           <p>{m.def.q}</p>
           <b>Jeg købte {m.def.outcomes[n.i]} til {Math.round(avg * 100)} øre.</b>
@@ -31,7 +31,7 @@ export function Resolution({ n, close }: { n: Notice; close: () => void }) {
 export function Banner({ text, onClick }: { text: string; onClick: () => void }) {
   return (
     <button className="banner" onClick={onClick}>
-      <span className="bicon"><Logo size={11} /></span>
+      <img className="bicon" src={img('app-icon')} width={38} height={38} alt="" />
       <span><b>PULS</b><span className="fine"> · nu</span><br />{text}</span>
     </button>
   );

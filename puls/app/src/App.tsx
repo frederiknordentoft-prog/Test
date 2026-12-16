@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { emit, liveTick, mark, S, tick, useStore } from './state/store';
-import { Icon, Logo, Phone } from './components/ui';
+import { bgVar, Icon, img, Logo, Phone } from './components/ui';
 import { TradeSheet } from './components/TradeSheet';
 import { Banner, Resolution } from './components/Overlays';
 import { HousePanel } from './components/HousePanel';
@@ -23,6 +23,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('pulsen');
   const [market, setMarket] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | { mid: string; i: number; mode: 'buy' | 'sell' }>(null);
+  const [boot, setBoot] = useState(true);
+  useEffect(() => { const id = setTimeout(() => setBoot(false), 950); return () => clearTimeout(id); }, []);
 
   useEffect(() => {
     const r = () => setView(fit());
@@ -92,6 +94,16 @@ export default function App() {
         {S.banner && !notice && (
           <motion.div key={S.banner.id} className="bannerwrap" initial={{ y: -120 }} animate={{ y: 0 }} exit={{ y: -120 }}>
             <Banner text={S.banner.text} onClick={() => { const id = S.banner!.mid; S.banner = null; emit(); open(id); }} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {boot && (
+          <motion.div key="launch" className="launch" style={bgVar('splash')} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+            <img src={img('app-icon')} width={92} height={92} alt="" />
+            <Logo size={34} />
+            <span className="fine">Hvad tror Danmark?</span>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,6 +1,13 @@
 import { useEffect } from 'react';
 import { LEADERS } from '../data/markets';
 import { accuracy, mark, useStore } from '../state/store';
+import { img } from '../components/ui';
+
+const BADGES = [
+  ['tidlig', 'Tidlig', 'Købte før et marked flyttede 15 point'],
+  ['kalibreret', 'Kalibreret', 'Ramte inden for 5 point i 30 kontrakter'],
+  ['medier', 'Medier', 'Top 10 % i mention-markeder'],
+] as const;
 
 export function Profile() {
   useStore();
@@ -36,9 +43,9 @@ export function Profile() {
       <section className="group">
         <h2>Mærker</h2>
         <div className="badges">
-          <span className="bdg"><b>Tidlig</b>Købte før et marked flyttede 15 point</span>
-          <span className="bdg"><b>Kalibreret</b>Ramte inden for 5 point i 30 kontrakter</span>
-          <span className="bdg"><b>Medier</b>Top 10 % i mention-markeder</span>
+          {BADGES.map(([k, t, d]) => (
+            <span className="bdg" key={k}><img src={img(`badge-${k}`)} width={52} height={52} alt="" /><span><b>{t}</b>{d}</span></span>
+          ))}
         </div>
       </section>
 

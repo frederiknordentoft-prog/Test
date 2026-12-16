@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { COMMENTS, NEWS } from '../data/markets';
 import { change24, S, positionsIn, price, prob, useStore, valueOf } from '../state/store';
 import { ago, kr, mio, num, ore, pct, pct1, pts, signedKr } from '../format';
-import { Chart, Icon, LINE, Num, Range, Seg } from '../components/ui';
+import { Chart, Icon, LINE, Num, Range, Seg, Thumb } from '../components/ui';
 import { Trade } from '../components/cards';
 
 export function MarketScreen({ id, back, trade, sell }: { id: string; back: () => void; trade: Trade; sell: (mid: string, i: number) => void }) {
@@ -36,7 +36,7 @@ export function MarketScreen({ id, back, trade, sell }: { id: string; back: () =
           {m.def.tale && <span className="livetag"><i className="live" aria-hidden="true" />Live 1. jan.</span>}
           <span>{m.def.cat}</span><span>·</span><span>Afgøres {m.def.closes}</span>
         </div>
-        <h1 className="mq-title">{m.def.q}</h1>
+        <div className="mhead"><Thumb m={m} size={56} /><h1 className="mq-title">{m.def.q}</h1></div>
         {multi ? (
           <div className="legend">
             {lines.map((i, k) => <span key={i}><i style={{ background: LINE[k] }} />{m.def.outcomes[i]} <b>{pct(p[i])}</b></span>)}
