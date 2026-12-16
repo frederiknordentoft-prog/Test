@@ -1,4 +1,4 @@
-// Accessibility check with axe-core on the feed, a market page and the buy sheet.
+// Accessibility check with axe-core on the feed, a market page, each step of account opening and the buy sheet.
 const { chromium } = require('playwright');
 const axe = require.resolve('axe-core/axe.min.js');
 (async () => {
@@ -13,6 +13,11 @@ const axe = require.resolve('axe-core/axe.min.js');
   };
   await run('feed');
   await p.click('.card.hero h3'); await p.waitForTimeout(800); await run('market');
-  await p.click('.dock .yes'); await p.waitForTimeout(800); await run('sheet');
+  await p.click('.dock .yes'); await p.waitForTimeout(800); await run('signup: intro');
+  await p.click('.onb .primary'); await p.waitForTimeout(2800); await run('signup: MitID');
+  await p.click('.onb .primary'); await p.waitForTimeout(700); await run('signup: limit');
+  await p.click('.onb .primary'); await p.waitForTimeout(700); await run('signup: deposit');
+  await p.click('.onb .primary'); await p.waitForTimeout(2600); await run('signup: done');
+  await p.click('.onb .primary'); await p.waitForTimeout(800); await run('sheet');
   await b.close();
 })();

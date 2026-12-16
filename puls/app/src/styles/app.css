@@ -421,8 +421,56 @@ h1, h2, h3, p { margin: 0; }
 .params dt { color: var(--mute); }
 .params dd { margin: 0; }
 
+/* Account opening */
+.joinbtn { background: var(--volt); color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 15px; font-weight: 600; }
+.err { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.funnel { margin-top: 10px; }
+.funnel b { color: var(--ink); }
+.onbwrap { position: absolute; inset: 0; z-index: 85; background: var(--bg); }
+.onb { height: 100%; display: flex; flex-direction: column; padding: 54px 20px 30px; }
+.screen.bare .onb { padding-top: max(10px, env(safe-area-inset-top, 0px)); }
+.onbar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-left: -12px; }
+.onprog { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.onprog span { display: grid; gap: 4px; }
+.onprog i { display: block; height: 4px; border-radius: 2px; background: var(--card2); transition: background-color 0.3s; }
+.onprog em { font-style: normal; font-size: 11px; color: var(--mute); }
+.onprog .on i { background: var(--volt); }
+.onprog .on em { color: var(--ink); }
+.onpage { flex: 1; overflow-y: auto; padding-top: 14px; scrollbar-width: none; }
+.onbody { display: grid; gap: 14px; align-content: start; }
+.onbody h1 { font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.onbody.center { min-height: 100%; align-content: center; justify-items: center; text-align: center; }
+.onbody .wide { margin-top: 4px; }
+.center { text-align: center; }
+.onsteps { list-style: none; padding: 0; margin: 4px 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.onsteps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px; font-size: 15px; }
+.onsteps li + li { border-top: 1px solid var(--line); }
+.onsteps span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); font-size: 14px; font-weight: 700; }
+.onsteps b { font-weight: 600; }
+.onsteps em { font-style: normal; font-size: 13px; color: var(--mute); }
+.idbox { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.idring { position: relative; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--card2); color: var(--voltT); }
+.idbox:not(.ok) .idring::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--voltT); animation: spin 0.9s linear infinite; }
+.idbox.ok .idring { background: var(--volt); color: #fff; animation: pop 0.5s var(--spring); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.checks li { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--mute); opacity: 0.5; transition: opacity 0.3s, color 0.3s; }
+.checks li > span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line2); color: transparent; }
+.checks li.on { opacity: 1; color: var(--ink); }
+.checks li.on > span { background: var(--volt); border-color: var(--volt); color: #fff; animation: pop 0.45s var(--spring); }
+.presets.three { grid-template-columns: repeat(3, 1fr); }
+.methods { display: grid; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.method { display: grid; grid-template-columns: 36px minmax(0, 1fr) 22px; gap: 12px; align-items: center; padding: 11px 14px; min-height: 58px; text-align: left; }
+.method + .method { border-top: 1px solid var(--line); }
+.mico { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; background: var(--card2); }
+.mtxt { display: grid; }
+.mtxt b { font-size: 15px; font-weight: 600; }
+.radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line2); transition: border 0.25s var(--spring); }
+.method.on .radio { border: 7px solid var(--volt); }
+
 @media (prefers-reduced-motion: reduce) {
   .press, .knob, .rd, .hold, .word, .navtitle { transition: none; }
   .tabbar button.on .ti, .livetag.hot .live, .livecard.on .wave i, .word.said, .okmark, .trow.enter, .chart .ln, .chart .area, .chart .halo { animation: none; }
   .logo .ping { display: none; }
+  .idbox:not(.ok) .idring::after, .idbox.ok .idring, .checks li.on > span { animation: none; }
 }

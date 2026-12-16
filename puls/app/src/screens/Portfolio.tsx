@@ -1,20 +1,32 @@
-import { S, START_BALANCE, useStore, valueOf } from '../state/store';
+import { S, useStore, valueOf } from '../state/store';
 import { kr, num, signedKr } from '../format';
 import { Icon, Num, Screen } from '../components/ui';
 import { Thumb } from '../components/graphics';
 import { Open } from '../components/cards';
 
-export function Portfolio({ open, sell, explore }: { open: Open; sell: (mid: string, i: number) => void; explore: () => void }) {
+export function Portfolio({ open, sell, explore, join }: { open: Open; sell: (mid: string, i: number) => void; explore: () => void; join: () => void }) {
   useStore();
   const inPos = S.positions.reduce((s, x) => s + valueOf(x), 0);
   const total = S.balance + inPos;
-  const pnl = total - START_BALANCE;
+  const pnl = total - S.user.deposited;
+  if (!S.user.signed) {
+    return (
+      <Screen title="Portefølje">
+        <div className="emptystate">
+          <span className="emptyicon"><Icon n="person" size={28} /></span>
+          <b>Du har ikke en konto endnu</b>
+          <p className="fine">Det tager under et minut med MitID. Du kan kigge på alle markeder uden konto.</p>
+          <button className="primary press" onClick={join}>Opret konto</button>
+        </div>
+      </Screen>
+    );
+  }
   return (
     <Screen title="Portefølje">
       <section className="summary">
         <span className="fine">Samlet værdi</span>
         <Num value={total} fmt={kr} className="huge" />
-        <span className={pnl >= 0 ? 'gain' : 'loss'}><Num value={pnl} fmt={signedKr} /> siden start</span>
+        <span className={pnl >= 0 ? 'gain' : 'loss'}><Num value={pnl} fmt={signedKr} /> af {kr(S.user.deposited)} indbetalt</span>
         <div className="sumrow">
           <div><span className="fine">Saldo</span><b><Num value={S.balance} fmt={kr} /></b></div>
           <div><span className="fine">I kontrakter</span><b><Num value={inPos} fmt={kr} /></b></div>
@@ -79,8 +91,8 @@ export function Portfolio({ open, sell, explore }: { open: Open; sell: (mid: str
         <h2>Dine grænser</h2>
         <div className="trow"><span>Pr. handel</span><b>1.000 kr</b></div>
         <div className="trow"><span>Pr. marked</span><b>5.000 kr</b></div>
-        <div className="trow"><span>Indbetalingsgrænse</span><b>10.000 kr pr. måned</b></div>
-        <p className="fine">Grænserne sættes ved oprettelse med MitID. Spillepause og ROFUS ligger under Profil.</p>
+        <div className="trow"><span>Indbetalingsgrænse</span><b>{kr(S.user.limit)} pr. {S.user.period.toLowerCase()}</b></div>
+        <p className="fine">Indbetalingsgrænsen satte du ved oprettelsen. Du kan sænke den når som helst. Spillepause og ROFUS ligger under Profil.</p>
       </section>
       <p className="legal">18+ · Spil med omtanke · StopSpillet 70 22 28 25</p>
     </Screen>

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { buy, LIMIT_MARKET, LIMIT_TRADE, positionsIn, Quote, quote, S, sell, stakeIn, useStore, valueOf } from '../state/store';
-import { kr, num, ore, ore1, pct1, signedKr } from '../format';
+import { buy, LIMIT_MARKET, LIMIT_TRADE, positionsIn, Quote, quote, S, sell, sellQuote, stakeIn, useStore } from '../state/store';
+import { CASHOUT_FEE } from '../engine/lslmsr';
+import { kr, num, ore, ore1, pct, pct1, signedKr } from '../format';
 import { Icon, Roll, Seg } from './ui';
 
 const buzz = () => { try { navigator.vibrate?.(12); } catch { /* not supported */ } };
@@ -30,7 +31,7 @@ function Hold({ label, onDone, disabled, tone }: { label: string; onDone: () => 
   );
 }
 
-export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: number; mode: 'buy' | 'sell'; close: () => void; open: (id: string) => void }) {
+export function TradeSheet({ mid, i, mode, close, open, topUp }: { mid: string; i: number; mode: 'buy' | 'sell'; close: () => void; open: (id: string) => void; topUp: () => void }) {
   useStore();
   const m = S.byId[mid];
   const binary = m.def.outcomes.length === 2;
@@ -48,7 +49,7 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
         {receipt.sold !== undefined ? (
           <>
             <h2>Solgt for {kr(receipt.sold)}</h2>
-            <p className="fine">Kontrakterne er solgt til sandsynlighed. Beløbet står på din saldo.</p>
+            <p className="fine">Solgt til sandsynlighed minus {pct(CASHOUT_FEE)} i gebyr. Beløbet står på din saldo.</p>
           </>
         ) : (
           <>
@@ -69,19 +70,21 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
   if (mode === 'sell') {
     const pos = positionsIn(mid).find((x) => x.i === i);
     if (!pos) return <div className="sheet-body"><p>Ingen kontrakter at sælge.</p><button className="primary" onClick={close}>Luk</button></div>;
-    const v = valueOf(pos);
+    const v = sellQuote(pos);
     return (
       <div className="sheet-body">
         <header className="sh"><h2>Sælg {m.def.outcomes[i]}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
         <p className="sq">{m.def.q}</p>
-        <div className="amount"><Roll value={v} fmt={kr} /></div>
+        <div className="amount"><Roll value={v.net} fmt={kr} /></div>
         <dl className="qrows">
           <dt>Kontrakter</dt><dd>{num(pos.shares)} {m.def.outcomes[i]}</dd>
+          <dt>Værdi til sandsynlighed</dt><dd>{kr(v.gross)}</dd>
+          <dt>Salgsgebyr {pct(CASHOUT_FEE)}</dt><dd>−{kr(v.fee)}</dd>
           <dt>Købt for</dt><dd>{kr(pos.cost)}</dd>
-          <dt>Resultat</dt><dd className={v >= pos.cost ? 'gain' : 'loss'}>{signedKr(v - pos.cost)}</dd>
+          <dt>Resultat</dt><dd className={v.net >= pos.cost ? 'gain' : 'loss'}>{signedKr(v.net - pos.cost)}</dd>
         </dl>
-        <p className="limits">Du sælger til sandsynlighed, {ore(v / pos.shares)} pr. kontrakt. Prisen kan ændre sig, mens du holder.</p>
-        <Hold tone="no" label={`Hold for at sælge for ${kr(v)}`} onDone={() => { const got = sell(mid, i); setReceipt({ kr: v, sold: got }); }} />
+        <p className="limits">Du sælger til sandsynlighed, {ore(v.gross / pos.shares)} pr. kontrakt, minus {pct(CASHOUT_FEE)} i gebyr. Holder du kontrakterne til afgørelsen, er der intet gebyr.</p>
+        <Hold tone="no" label={`Hold for at sælge for ${kr(v.net)}`} onDone={() => { const got = sell(mid, i); setReceipt({ kr: v.net, sold: got }); }} />
       </div>
     );
   }
@@ -106,7 +109,7 @@ export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: numb
       <div className="payout"><span>Får du ret</span><b><Roll value={q.shares} fmt={kr} /></b><em>{signedKr(q.shares - amt)}</em></div>
       <p className="impact">Du flytter markedet <b>{pct1(q.before)}</b> → <b>{pct1(q.after)}</b></p>
       <p className="limits">Maks. 1.000 kr pr. handel · {kr(left)} tilbage af dit loft på 5.000 kr i dette marked · Saldo {kr(S.balance)}</p>
-      {q.error ? <p className="err">{q.error}</p> : null}
+      {q.error ? <p className="err">{q.error}{q.error === 'Ikke nok saldo' && <button className="ghost small press topup" onClick={topUp}>Indbetal</button>}</p> : null}
       <Hold tone={tone} disabled={!!q.error} label={`Hold for at købe ${name} for ${kr(amt)}`} onDone={() => { const r = buy(mid, side, amt); if (r) setReceipt({ q: r, kr: amt }); }} />
     </div>
   );

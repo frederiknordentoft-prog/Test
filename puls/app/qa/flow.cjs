@@ -1,4 +1,4 @@
-// Demo flow: open hero market, buy JA, play the speech, see the payout, profile, simulate a week.
+// Demo flow: open hero market, tap Køb JA, open an account, buy JA, play the speech, see the payout, profile, simulate a week.
 const { chromium } = require('playwright');
 const out = process.argv[2] || '.';
 (async () => {
@@ -14,7 +14,23 @@ const out = process.argv[2] || '.';
   await p.waitForTimeout(900);
   await p.screenshot({ path: `${out}/02-market.png` });
   await p.click('.dock .yes');
+  await p.waitForTimeout(800);
+  await p.screenshot({ path: `${out}/03a-signup.png` });
+  await p.click('.onb .primary'); // Fortsæt med MitID
+  await p.waitForTimeout(1000);
+  await p.screenshot({ path: `${out}/03b-mitid.png` });
+  await p.waitForTimeout(1800);
+  await p.click('.onb .primary'); // Fortsæt
   await p.waitForTimeout(700);
+  await p.screenshot({ path: `${out}/03c-limit.png` });
+  await p.click('.onb .primary'); // Sæt grænse
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: `${out}/03d-deposit.png` });
+  await p.click('.onb .primary'); // Indbetal
+  await p.waitForTimeout(2600);
+  await p.screenshot({ path: `${out}/03e-done.png` });
+  await p.click('.onb .primary'); // Fortsæt til dit køb
+  await p.waitForTimeout(800);
   await p.screenshot({ path: `${out}/03-sheet.png` });
   const hold = p.locator('.hold');
   const box = await hold.boundingBox();
@@ -45,6 +61,7 @@ const out = process.argv[2] || '.';
   console.log(kpi.join(' | '));
   const guide = await p.$$eval('.guide li.ok', (d) => d.length);
   console.log('guide steps done:', guide);
+  console.log(await p.$eval('.funnel', (e) => e.innerText).catch(() => 'no funnel line'));
   // phone width, no frame
   const m = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   m.on('pageerror', (e) => errs.push('mobile: ' + e.message));

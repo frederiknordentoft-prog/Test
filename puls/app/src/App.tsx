@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { animate, AnimatePresence, motion, useDragControls, useMotionValue, useTransform } from 'motion/react';
-import { emit, liveTick, mark, S, tick, useStore } from './state/store';
+import { emit, liveTick, mark, S, startFunnel, tick, useStore } from './state/store';
 import { Icon, Logo, Phone } from './components/ui';
 import { TradeSheet } from './components/TradeSheet';
 import { Banner, Resolution } from './components/Overlays';
+import { Onboarding, OnbStep } from './components/Onboarding';
 import { HousePanel } from './components/HousePanel';
 import { Feed } from './screens/Feed';
 import { MarketScreen } from './screens/Market';
@@ -25,6 +26,8 @@ export default function App() {
   const [market, setMarket] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | { mid: string; i: number; mode: 'buy' | 'sell' }>(null);
   const [boot, setBoot] = useState(true);
+  // account opening; `then` is the purchase that sent the visitor there
+  const [onb, setOnb] = useState<null | { from: OnbStep; then?: { mid: string; i: number } }>(null);
   const W = view.framed ? SCREEN_W : view.w;
 
   // The pushed market screen's position drives the screen below it: it slides a third as far and dims, as in UIKit.
@@ -54,13 +57,21 @@ export default function App() {
   }, [S.banner?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (sheet) setSheet(null); else if (market) setMarket(null); } };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (onb) setOnb(null); else if (sheet) setSheet(null); else if (market) setMarket(null); } };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
-  }, [sheet, market]);
+  }, [sheet, market, onb]);
 
   const open = (id: string) => { setMarket(id); mark('open'); };
-  const trade = (mid: string, i: number) => setSheet({ mid, i, mode: 'buy' });
+  // Browsing needs no account; the first tap on Køb opens the account flow and returns to the purchase.
+  const trade = (mid: string, i: number) => {
+    if (S.user.signed) return setSheet({ mid, i, mode: 'buy' });
+    startFunnel();
+    setOnb({ from: 'intro', then: { mid, i } });
+  };
+  const join = () => setOnb({ from: 'intro' });
+  const topUp = () => { if (sheet) { setOnb({ from: 'pay', then: { mid: sheet.mid, i: sheet.i } }); setSheet(null); } };
+  const finish = () => { const t = onb?.then; setOnb(null); if (t) setSheet({ ...t, mode: 'buy' }); };
   const sell = (mid: string, i: number) => setSheet({ mid, i, mode: 'sell' });
   const go = (k: Tab) => { setTab(k); setMarket(null); };
   const notice = S.notices[0];
@@ -69,9 +80,9 @@ export default function App() {
   const app = (
     <div className="app">
       <motion.main className="view" style={{ x: below, opacity: shown }}>
-        {tab === 'pulsen' && <Feed open={open} trade={trade} onLogo={view.framed ? () => {} : toPanel} />}
+        {tab === 'pulsen' && <Feed open={open} trade={trade} join={join} onLogo={view.framed ? () => {} : toPanel} />}
         {tab === 'live' && <Live open={open} trade={trade} />}
-        {tab === 'portefolje' && <Portfolio open={open} sell={sell} explore={() => go('pulsen')} />}
+        {tab === 'portefolje' && <Portfolio open={open} sell={sell} explore={() => go('pulsen')} join={join} />}
         {tab === 'profil' && <Profile />}
       </motion.main>
       <motion.div className="dim" style={{ opacity: dim }} aria-hidden="true" />
@@ -110,9 +121,17 @@ export default function App() {
               onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) setSheet(null); }}
             >
               <div className="grabzone" onPointerDown={(e) => pull.start(e)} aria-hidden="true"><i className="grabber" /></div>
-              <TradeSheet key={`${sheet.mid}${sheet.i}${sheet.mode}`} {...sheet} close={() => setSheet(null)} open={open} />
+              <TradeSheet key={`${sheet.mid}${sheet.i}${sheet.mode}`} {...sheet} close={() => setSheet(null)} open={open} topUp={topUp} />
             </motion.div>
           </>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {onb && (
+          <motion.div key="onb" className="onbwrap" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 34, stiffness: 340 }}>
+            <Onboarding from={onb.from} buying={!!onb.then} finish={finish} close={() => setOnb(null)} />
+          </motion.div>
         )}
       </AnimatePresence>
 

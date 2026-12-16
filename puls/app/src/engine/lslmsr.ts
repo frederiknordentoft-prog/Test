@@ -2,9 +2,13 @@
 // liquidity b = α·Σq grows with volume. Prices sum to 1 + overround; the overround is
 // the house margin. Quantities q include the house's virtual seed q0.
 
-// 5 % at 50/50. Margins shrink at skewed prices and price impact costs the house, so the
-// simulated flow lands at about 4 % of handle. At 4 % overround it landed near 3 %.
+// 5 % at 50/50. Margins shrink at skewed prices and price impact costs the house: with the
+// cash-out fee below, the whole book lands at about 4 % of handle (a week of new flow alone
+// at about 4,8 %). At 4 % overround and no fee the book landed near 3 %.
 export const MARGIN = 0.05;
+
+/** Fee on cash-outs, taken from what the customer receives. Holding to settlement is free. */
+export const CASHOUT_FEE = 0.02;
 
 /** α that gives `margin` overround when all outcomes are equally likely. */
 export const alphaFor = (n: number, margin = MARGIN) => margin / (n * Math.log(n));

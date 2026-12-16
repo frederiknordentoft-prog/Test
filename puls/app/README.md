@@ -21,13 +21,28 @@ node qa/axe.cjs              # axe-core: serious/critical på forside, marked og
 - LS-LMSR i `src/engine/lslmsr.ts`. α = 0,05 / (n · ln n) giver 5 % overround, når alle udfald er lige sandsynlige.
 - Huset starter hvert marked med q₀ = 50.000–200.000 pr. udfald. Det maksimale tab på et nyt marked er 5 % af q₀.
 - Loft: 1.000 kr pr. handel og 5.000 kr pr. kunde pr. marked.
-- Cash-out sælger til sandsynlighed, ikke til pris. Spreadet er lig marginen, så en kunde ikke slipper for den ved at købe og straks sælge.
-- Ren LS-LMSR har lavere margin ved skæve priser, og prispåvirkning ved køb og cash-out koster huset. Med 4 % overround landede margin af omsætning på cirka 3 %. Med 5 % lander den på cirka 3,9 %, tæt på målet på 4 %.
+- Cash-out sælger til sandsynlighed, ikke til pris, og trækker et gebyr på 2 % (`CASHOUT_FEE`). Spreadet er lig marginen, så en kunde ikke slipper for den ved at købe og straks sælge. At holde kontrakten til afgørelsen er gebyrfrit.
+- Ren LS-LMSR har lavere margin ved skæve priser, og prispåvirkning ved køb og cash-out koster huset. Målt med »Simulér en uges handel«:
+
+  | Overround | Cash-out-gebyr | Hele bogen | En uges ny handel |
+  |---|---|---|---|
+  | 4 % | 2 % | 3,2 % | 3,8 % |
+  | 5 % | 0 | 3,9 % | 4,3 % |
+  | 5 % | 2 % | 4,0 % | 4,8 % |
+  | 4,5 % | 2 % | 3,6 % | 4,4 % |
+
+  Demoen kører 5 % og 2 %. Skal den løbende handel ramme 4 %, er 4 % overround med 2 % gebyr det nærmeste (3,8 %). Hele bogen ligger lavere, fordi den også bærer prispåvirkningen fra husets egne startpositioner.
+
+## Kontooprettelse (simuleret)
+
+Man kan se alle markeder uden konto. Første tryk på Køb åbner oprettelsen: MitID, indbetalingsgrænse (lovkrav før første indbetaling) og indbetaling. Bagefter står købet klar. Panelet måler tiden fra første tryk på Køb til gennemført køb.
+
+Alt er simuleret. Der er ingen felter til CPR, kode eller kortnummer, ingen anmodninger sendes, og MitID og betalingsmetoderne står som tekst uden deres logoer.
 
 ## Demo-flow (står også i panelet)
 
 1. Åbn »Grønland i nytårstalen« på forsiden.
-2. Køb JA for 500 kr. Hold knappen nede.
+2. Tryk Køb JA og opret en konto: MitID, grænse, indbetaling. Køb så for 500 kr. Hold knappen nede.
 3. Gå til Live og start talen. Den afspilles på 75 sekunder.
 4. Når »Grønland« bliver sagt, vises afgørelsen.
 5. Se træfsikkerheden under Profil.

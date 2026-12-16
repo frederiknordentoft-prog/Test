@@ -1,10 +1,11 @@
-import { alphaFor, MARGIN } from '../engine/lslmsr';
+import { alphaFor, CASHOUT_FEE, MARGIN } from '../engine/lslmsr';
 import { house, init, S, simulateWeek, Step, useStore } from '../state/store';
-import { kr, mio, pct, pct1, signedKr } from '../format';
+import { clock, kr, mio, pct, pct1, signedKr } from '../format';
 import { Icon, Num } from './ui';
 
 const GUIDE: [Step, string][] = [
   ['open', 'Åbn »Grønland i nytårstalen« på forsiden'],
+  ['signup', 'Tryk Køb JA og opret en konto: MitID, grænse, indbetaling'],
   ['buy', 'Køb JA for 500 kr (hold knappen nede)'],
   ['live', 'Gå til Live og start talen'],
   ['resolved', 'Se afgørelsen, når ordet bliver sagt'],
@@ -42,6 +43,7 @@ export function HousePanel() {
       <ol className="guide">
         {GUIDE.map(([k, t]) => <li key={k} className={S.steps.has(k) ? 'ok' : ''}><span>{S.steps.has(k) ? <Icon n="check" size={14} /> : null}</span>{t}</li>)}
       </ol>
+      {S.funnel.buy > 0 && <p className="fine funnel">Fra første tryk på Køb til gennemført køb: <b>{clock((S.funnel.buy - S.funnel.start) / 1000)}</b> min., med oprettelse og indbetaling.</p>}
 
       <h3>Største markeder</h3>
       <div className="ptable" role="table">
@@ -63,7 +65,7 @@ export function HousePanel() {
         <dt>Startdybde q₀</dt><dd>50.000–200.000 pr. udfald</dd>
         <dt>Maks. tab pr. nyt marked</dt><dd>{pct(MARGIN)} af q₀, fx {kr(MARGIN * 100_000)} ved 100.000</dd>
         <dt>Loft</dt><dd>1.000 kr pr. handel, 5.000 kr pr. kunde pr. marked</dd>
-        <dt>Cash-out</dt><dd>Sælges til sandsynlighed; spread = margin</dd>
+        <dt>Cash-out</dt><dd>Til sandsynlighed minus {pct(CASHOUT_FEE)} gebyr. Intet gebyr, hvis kontrakten holdes til afgørelsen.</dd>
       </dl>
       <p className="fine">Markederne nævner rigtige personer og begivenheder. Priser, handler, handlende og kommentarer er simulerede.</p>
     </aside>

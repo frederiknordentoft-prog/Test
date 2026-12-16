@@ -28,7 +28,7 @@ export function Profile() {
           <p>Du rammer bedre end <b>{a.pct} %</b> på PULS.</p>
         </div>
       </section>
-      <p className="fine pad">Beregnet som 1 minus Brier-score over {a.n} afgjorte kontrakter. Sandsynligheden ved dit køb sammenholdes med udfaldet.</p>
+      <p className="fine pad">Beregnet som 1 minus Brier-score over {a.n} afgjorte kontrakter. Sandsynligheden ved dit køb sammenholdes med udfaldet. I demoen har profilen 42 afgjorte kontrakter fra start.</p>
 
       <section className="group">
         <h2>Kalibrering</h2>

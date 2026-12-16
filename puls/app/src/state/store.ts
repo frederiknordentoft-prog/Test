@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { alphaFor, houseByOutcome, maxLoss, prices, probs, sellValue, sharesFor } from '../engine/lslmsr';
+import { alphaFor, CASHOUT_FEE, houseByOutcome, maxLoss, prices, probs, sellValue, sharesFor } from '../engine/lslmsr';
 import { DEFS, MarketDef, SPEECH_SECONDS, TRADERS } from '../data/markets';
 
 export const LIMIT_TRADE = 1000;
 export const LIMIT_MARKET = 5000; // per customer per market (net stake)
-export const START_BALANCE = 10_000;
+export type Period = 'Dag' | 'Uge' | 'Måned';
 export const TAX = 0.28;
 
 export interface Point { t: number; p: number[] }
@@ -16,7 +16,7 @@ export interface Market {
 export interface Position { mid: string; i: number; shares: number; cost: number; p0: number; t: number; told?: boolean }
 export interface Closed { mid: string; i: number; shares: number; cost: number; payout: number; kind: 'vundet' | 'tabt' | 'solgt'; p0: number; t: number }
 export interface Notice { mid: string; i: number; won: boolean; payout: number; cost: number; shares: number; t: number; p0: number }
-export type Step = 'open' | 'buy' | 'live' | 'resolved' | 'profile' | 'week';
+export type Step = 'open' | 'signup' | 'buy' | 'live' | 'resolved' | 'profile' | 'week';
 
 let seed = 20261216;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -29,7 +29,9 @@ const HOUR = 3_600_000;
 export const S = {
   markets: [] as Market[],
   byId: {} as Record<string, Market>,
-  balance: START_BALANCE,
+  balance: 0,
+  user: { signed: false, deposited: 0, limit: 10_000, period: 'Måned' as Period },
+  funnel: { start: 0, buy: 0 }, // first tap on Køb before an account existed, and the first trade after it
   positions: [] as Position[],
   closed: [] as Closed[],
   realized: 0,
@@ -131,7 +133,9 @@ export function init() {
   const now = Date.now();
   S.markets = DEFS.map((d) => build(d, now));
   S.byId = Object.fromEntries(S.markets.map((m) => [m.def.id, m]));
-  S.balance = START_BALANCE;
+  S.balance = 0;
+  S.user = { signed: false, deposited: 0, limit: 10_000, period: 'Måned' };
+  S.funnel = { start: 0, buy: 0 };
   S.positions = [];
   S.closed = [];
   S.realized = 0;
@@ -141,6 +145,16 @@ export function init() {
   S.steps = new Set();
   S.week = 0;
   S.last = null;
+  emit();
+}
+
+/** Account opening, simulated: MitID, a deposit limit, then money in. */
+export function startFunnel() { if (!S.funnel.start) S.funnel.start = Date.now(); }
+export function signUp(limit: number, period: Period) { S.user = { ...S.user, signed: true, limit, period }; emit(); }
+export function deposit(kr: number) {
+  S.balance += kr;
+  S.user.deposited += kr;
+  S.steps.add('signup');
   emit();
 }
 
@@ -163,6 +177,7 @@ export function quote(mid: string, i: number, kr: number): Quote {
   if (m.result !== null) error = 'Markedet er afgjort';
   else if (kr > LIMIT_TRADE) error = 'Maks. 1.000 kr pr. handel';
   else if (stakeIn(mid) + kr > LIMIT_MARKET) error = 'Loftet på 5.000 kr i dette marked er nået';
+  else if (!S.user.signed) error = 'Opret en konto for at købe';
   else if (kr > S.balance) error = 'Ikke nok saldo';
   const shares = sharesFor(m.q, m.a, i, kr);
   const q2 = m.q.slice();
@@ -188,17 +203,27 @@ export function buy(mid: string, i: number, kr: number): Quote | null {
   record(m, { t: Date.now(), who: 'Dig', i, kr });
   push(m);
   S.steps.add('buy');
+  if (S.funnel.start && !S.funnel.buy) S.funnel.buy = Date.now();
   emit();
   return qt;
 }
 
-export const valueOf = (pos: Position) => { const m = S.byId[pos.mid]; return m.result !== null ? (m.result === pos.i ? pos.shares : 0) : sellValue(m.q, m.a, pos.i, pos.shares); };
+/** What a cash-out pays now: the value at probability, less the fee. */
+export function sellQuote(pos: Position) {
+  const m = S.byId[pos.mid];
+  const gross = sellValue(m.q, m.a, pos.i, pos.shares);
+  const fee = gross * CASHOUT_FEE;
+  return { gross, fee, net: gross - fee };
+}
+
+/** A position's worth: the payout once settled, otherwise what selling now would pay. */
+export const valueOf = (pos: Position) => { const m = S.byId[pos.mid]; return m.result !== null ? (m.result === pos.i ? pos.shares : 0) : sellQuote(pos).net; };
 
 export function sell(mid: string, i: number) {
   const pos = S.positions.find((x) => x.mid === mid && x.i === i);
   const m = S.byId[mid];
   if (!pos || m.result !== null) return 0;
-  const v = sellValue(m.q, m.a, i, pos.shares);
+  const v = sellQuote(pos).net; // the house keeps the fee
   m.q[i] -= pos.shares;
   m.cash -= v;
   S.balance += v;
@@ -234,7 +259,7 @@ const houseSell = (m: Market, i: number, kr: number) => {
   if (pi < 0.05) return 0;
   const shares = Math.min(held(m, i) * 0.05, kr / pi);
   if (shares < 1) return 0;
-  const v = sellValue(m.q, m.a, i, shares);
+  const v = sellValue(m.q, m.a, i, shares) * (1 - CASHOUT_FEE);
   m.q[i] -= shares;
   m.cash -= v;
   return v;

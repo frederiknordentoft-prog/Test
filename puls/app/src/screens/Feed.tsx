@@ -7,7 +7,7 @@ import { Knob, Logo, Num, useKnob } from '../components/ui';
 
 const CATS: ('Alle' | Cat)[] = ['Alle', 'Medier', 'Politik', 'Verden', 'Kultur', 'Tech og AI', 'Samfund'];
 
-export function Feed({ open, trade, onLogo }: { open: Open; trade: Trade; onLogo: () => void }) {
+export function Feed({ open, trade, join, onLogo }: { open: Open; trade: Trade; join: () => void; onLogo: () => void }) {
   useStore();
   const [cat, setCat] = useState<'Alle' | Cat>('Alle');
   const bar = useRef<HTMLElement>(null);
@@ -22,7 +22,7 @@ export function Feed({ open, trade, onLogo }: { open: Open; trade: Trade; onLogo
     <div className="scroll-y feed">
       <header className="feedtop">
         <button className="plain" onClick={onLogo} aria-label="PULS"><Logo beat={S.big} /></button>
-        <span className="balpill"><Num value={S.balance} fmt={kr} /></span>
+        {S.user.signed ? <span className="balpill"><Num value={S.balance} fmt={kr} /></span> : <button className="joinbtn press" onClick={join}>Opret konto</button>}
       </header>
       <div className="stickbar">
         <nav className="cats" aria-label="Kategorier" ref={bar}>
