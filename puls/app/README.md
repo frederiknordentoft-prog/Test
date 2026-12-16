@@ -37,4 +37,4 @@ node qa/axe.cjs              # axe-core: serious/critical på forside, marked og
 
 Ligger i `public/img/` som WebP med samme navne som i billedbriefen. Markedsbilleder hedder det samme som markedets id. Alle `tale-*`-markeder bruger `tale-ord`. Ikonerne er `public/favicon-32.png` og `public/apple-touch-icon.png`.
 
-De nuværende filer er skåret ud af ChatGPT-oversigtsarkene og er kun 180–260 px brede. Når de fulde opløsninger kommer, gemmes de under de samme navne. Koden skal ikke ændres. Logoet er koncept 1, tegnet som SVG i `Logo` i `src/components/ui.tsx`.
+De nuværende filer er skåret ud af ChatGPT-oversigtsarkene og er kun 180–260 px brede. Når de fulde opløsninger kommer, gemmes de under de samme navne. Koden skal ikke ændres. Masterlogoet ligger i `puls/brand/puls-logo.png`. I appen er det tegnet om som SVG i `Logo` i `src/components/ui.tsx`, i masterfilens egne koordinater, så det er skarpt i alle størrelser. Ordmærket er Archivo i bredde 103 og vægt 600.

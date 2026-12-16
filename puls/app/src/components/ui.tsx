@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useId, useRef, useState } from 'react';
 import type { Market } from '../state/store';
 import { pct } from '../format';
 
@@ -103,17 +103,37 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
   );
 }
 
-/** Wordmark plus the pulse mark: a heartbeat line that ends in the live dot (logo concept 1). */
-export const Logo = ({ size = 22 }: { size?: number }) => (
-  <span className="logo" style={{ fontSize: size }}>
-    PULS
-    <svg className="mark" viewBox="-2 -3 49 35" aria-hidden="true">
-      <polyline points="0,16.4 13.5,16.4 18.8,0 26.2,28.7 30,15.5 40,15.5" />
-      <circle className="ring" cx="43" cy="15.5" r="4" />
-      <circle cx="43" cy="15.5" r="4" />
+/**
+ * The PULS lockup, redrawn from the master logo (puls/brand/puls-logo.png) in that
+ * image's own pixel coordinates: heartbeat line into the orange dot, two rings, wordmark.
+ * `size` is the old font size, so the caps stay as tall as before.
+ */
+export function Logo({ size = 22 }: { size?: number }) {
+  const u = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const h = size * 1.144;
+  return (
+    <svg className="logo" viewBox="214 372 1100 240" width={(h * 1100) / 240} height={h} role="img" aria-label="PULS">
+      <defs>
+        <linearGradient id={`${u}l`} gradientUnits="userSpaceOnUse" x1="233" y1="0" x2="568" y2="0">
+          <stop offset="0" stopColor="#2563ff" /><stop offset=".72" stopColor="#2d6cff" /><stop offset=".86" stopColor="#c866a0" /><stop offset=".95" stopColor="#ff7a1a" />
+        </linearGradient>
+        <radialGradient id={`${u}a`}><stop offset="0" stopColor="#ff6a1a" stopOpacity=".38" /><stop offset=".6" stopColor="#e8420a" stopOpacity=".16" /><stop offset="1" stopColor="#ff5a14" stopOpacity=".34" /></radialGradient>
+        <radialGradient id={`${u}b`}><stop offset=".5" stopColor="#e8420a" stopOpacity=".04" /><stop offset="1" stopColor="#ff5a14" stopOpacity=".2" /></radialGradient>
+        <radialGradient id={`${u}d`} cx=".42" cy=".4"><stop offset="0" stopColor="#ffc06a" /><stop offset=".55" stopColor="#ff8a1e" /><stop offset="1" stopColor="#ff6a12" /></radialGradient>
+        <filter id={`${u}g`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        <filter id={`${u}s`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" /></filter>
+      </defs>
+      <circle cx="552" cy="508" r="182" fill={`url(#${u}b)`} />
+      <circle cx="552" cy="508" r="182" className="edge" filter={`url(#${u}s)`} />
+      <circle cx="552" cy="508" r="104" fill={`url(#${u}a)`} />
+      <circle cx="552" cy="508" r="104" className="edge" filter={`url(#${u}s)`} />
+      <circle cx="568" cy="508" r="28" className="ping" />
+      <polyline className="beat" pathLength={1} points="233,515.5 331,515.5 382,392 437,592 477,513 545,511" stroke={`url(#${u}l)`} filter={`url(#${u}g)`} />
+      <circle cx="568" cy="508" r="28" fill={`url(#${u}d)`} filter={`url(#${u}g)`} />
+      <text x="681" y="578" fontSize="214" textLength="636" lengthAdjust="spacing">PULS</text>
     </svg>
-  </span>
-);
+  );
+}
 
 /** Images live in public/img, named as in the image brief. */
 export const img = (name: string) => `${import.meta.env.BASE_URL}img/${name}.webp`;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { emit, liveTick, mark, S, tick, useStore } from './state/store';
-import { bgVar, Icon, img, Logo, Phone } from './components/ui';
+import { bgVar, Icon, Logo, Phone } from './components/ui';
 import { TradeSheet } from './components/TradeSheet';
 import { Banner, Resolution } from './components/Overlays';
 import { HousePanel } from './components/HousePanel';
@@ -101,8 +101,7 @@ export default function App() {
       <AnimatePresence>
         {boot && (
           <motion.div key="launch" className="launch" style={bgVar('splash')} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-            <img src={img('app-icon')} width={92} height={92} alt="" />
-            <Logo size={34} />
+            <Logo size={46} />
             <span className="fine">Hvad tror Danmark?</span>
           </motion.div>
         )}
