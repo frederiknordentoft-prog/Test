@@ -1,0 +1,344 @@
+import { useSyncExternalStore } from 'react';
+import { alphaFor, houseByOutcome, maxLoss, prices, probs, sellValue, sharesFor } from '../engine/lslmsr';
+import { DEFS, MarketDef, SPEECH_SECONDS, TRADERS } from '../data/markets';
+
+export const LIMIT_TRADE = 1000;
+export const LIMIT_MARKET = 5000; // per customer per market (net stake)
+export const START_BALANCE = 10_000;
+export const TAX = 0.28;
+
+export interface Point { t: number; p: number[] }
+export interface Trade { t: number; who: string; i: number; kr: number; sell?: boolean }
+export interface Market {
+  def: MarketDef; a: number; q: number[]; q0: number[]; cash: number; volume: number; traders: number;
+  hist: Point[]; trades: Trade[]; result: number | null; belief: number[];
+}
+export interface Position { mid: string; i: number; shares: number; cost: number; p0: number; t: number; told?: boolean }
+export interface Closed { mid: string; i: number; shares: number; cost: number; payout: number; kind: 'vundet' | 'tabt' | 'solgt'; p0: number; t: number }
+export interface Notice { mid: string; i: number; won: boolean; payout: number; cost: number; shares: number }
+export type Step = 'open' | 'buy' | 'live' | 'resolved' | 'profile' | 'week';
+
+let seed = 20261216;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+const pickW = (w: number[]) => { let r = rnd() * w.reduce((s, x) => s + x, 0); for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; } return w.length - 1; };
+const STAKES = [50, 100, 100, 150, 200, 250, 250, 500, 500, 1000];
+const stake = () => STAKES[Math.floor(rnd() * STAKES.length)];
+const HOUR = 3_600_000;
+
+export const S = {
+  markets: [] as Market[],
+  byId: {} as Record<string, Market>,
+  balance: START_BALANCE,
+  positions: [] as Position[],
+  closed: [] as Closed[],
+  realized: 0,
+  notices: [] as Notice[],
+  banner: null as null | { text: string; mid: string; id: number },
+  live: { status: 'idle' as 'idle' | 'running' | 'done', start: 0, elapsed: 0, log: [] as { at: number; word: string; said: boolean }[] },
+  steps: new Set<Step>(),
+  week: 0, // progress 0..1 while a week is simulated
+};
+
+let version = 0;
+const subs = new Set<() => void>();
+export const emit = () => { version++; subs.forEach((f) => f()); };
+export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => version);
+export const mark = (s: Step) => { if (!S.steps.has(s)) { S.steps.add(s); emit(); } };
+
+const p = (m: Market) => probs(m.q, m.a);
+const push = (m: Market, now = Date.now()) => {
+  const last = m.hist[m.hist.length - 1];
+  const pt = { t: now, p: p(m) };
+  if (last && now - last.t < 1500) m.hist[m.hist.length - 1] = pt;
+  else m.hist.push(pt);
+};
+const houseBuy = (m: Market, i: number, kr: number) => {
+  m.q[i] += sharesFor(m.q, m.a, i, kr);
+  m.cash += kr;
+  m.volume += kr;
+};
+
+/** History: a random walk in log-odds, back from today, that passes the stated 24 h change. */
+function history(def: MarketDef, now: number, steps: number): Point[] {
+  const n = def.outcomes.length;
+  const lp = def.start.map((x) => Math.log(x));
+  const out: Point[] = [];
+  const target24 = def.start[0] - def.chg / 100;
+  let cur = lp.slice();
+  const walk: number[][] = [];
+  for (let k = 0; k <= steps; k++) {
+    walk.push(cur.slice());
+    cur = cur.map((x) => x + gauss() * (def.tale ? 0.05 : 0.07));
+  }
+  // bend the path so that 24 h ago (8 steps of 3 h) shows the stated change in outcome 0
+  const soft = (v: number[]) => { const e = v.map(Math.exp); const s = e.reduce((a, b) => a + b, 0); return e.map((x) => x / s); };
+  const p8 = soft(walk[8])[0];
+  const shift = Math.log(Math.max(0.01, Math.min(0.99, target24)) / Math.max(0.01, 1 - target24)) - Math.log(p8 / (1 - p8));
+  for (let k = 0; k <= steps; k++) {
+    const w = Math.min(1, k / 8);
+    const v = walk[k].slice();
+    v[0] += shift * w * (n === 2 ? 0.5 : 1);
+    if (n === 2) v[1] -= shift * w * 0.5;
+    out.push({ t: now - k * 3 * HOUR, p: soft(v) });
+  }
+  return out.reverse();
+}
+
+function build(def: MarketDef, now: number): Market {
+  const n = def.outcomes.length;
+  const a = alphaFor(n);
+  const q0 = Array(n).fill(def.seed);
+  const m: Market = { def, a, q: q0.slice(), q0, cash: 0, volume: 0, traders: def.traders, hist: [], trades: [], result: null, belief: def.start.slice() };
+  const chunk = Math.max(200, def.volume / 300);
+  while (m.volume < def.volume) {
+    const cur = p(m);
+    let i = 0;
+    for (let k = 1; k < n; k++) if (def.start[k] - cur[k] > def.start[i] - cur[i]) i = k;
+    if (def.start[i] - cur[i] < 0.003) i = pickW(def.start);
+    houseBuy(m, i, chunk);
+  }
+  for (let k = 0; k < 400; k++) {
+    const cur = p(m);
+    let i = 0;
+    for (let j = 1; j < n; j++) if (def.start[j] - cur[j] > def.start[i] - cur[i]) i = j;
+    if (def.start[i] - cur[i] < 0.002) break;
+    houseBuy(m, i, chunk / 4);
+  }
+  m.hist = history(def, now, def.tale ? 120 : 360);
+  m.hist[m.hist.length - 1] = { t: now, p: p(m) };
+  for (let k = 6; k > 0; k--) m.trades.push({ t: now - k * 47_000 * (1 + rnd()), who: TRADERS[Math.floor(rnd() * TRADERS.length)], i: pickW(m.belief), kr: stake() });
+  return m;
+}
+
+export function init() {
+  seed = 20261216;
+  const now = Date.now();
+  S.markets = DEFS.map((d) => build(d, now));
+  S.byId = Object.fromEntries(S.markets.map((m) => [m.def.id, m]));
+  S.balance = START_BALANCE;
+  S.positions = [];
+  S.closed = [];
+  S.realized = 0;
+  S.notices = [];
+  S.banner = null;
+  S.live = { status: 'idle', start: 0, elapsed: 0, log: [] };
+  S.steps = new Set();
+  S.week = 0;
+  emit();
+}
+
+export const prob = (m: Market) => p(m);
+export const price = (m: Market) => prices(m.q, m.a);
+export const change24 = (m: Market, i = 0) => {
+  const cut = Date.now() - 24 * HOUR;
+  const old = m.hist.find((h) => h.t >= cut) ?? m.hist[0];
+  return Math.round((p(m)[i] - old.p[i]) * 100);
+};
+export const stakeIn = (mid: string) => S.positions.filter((x) => x.mid === mid).reduce((s, x) => s + x.cost, 0);
+export const positionsIn = (mid: string) => S.positions.filter((x) => x.mid === mid);
+
+export interface Quote { shares: number; avg: number; price: number; before: number; after: number; error?: string }
+export function quote(mid: string, i: number, kr: number): Quote {
+  const m = S.byId[mid];
+  const before = p(m)[i];
+  const pr = price(m)[i];
+  let error: string | undefined;
+  if (m.result !== null) error = 'Markedet er afgjort';
+  else if (kr > LIMIT_TRADE) error = 'Maks. 1.000 kr pr. handel';
+  else if (stakeIn(mid) + kr > LIMIT_MARKET) error = 'Loftet på 5.000 kr i dette marked er nået';
+  else if (kr > S.balance) error = 'Ikke nok saldo';
+  const shares = sharesFor(m.q, m.a, i, kr);
+  const q2 = m.q.slice();
+  q2[i] += shares;
+  return { shares, avg: kr / Math.max(shares, 1e-9), price: pr, before, after: probs(q2, m.a)[i], error };
+}
+
+export function buy(mid: string, i: number, kr: number): Quote | null {
+  const qt = quote(mid, i, kr);
+  if (qt.error || kr <= 0) return null;
+  const m = S.byId[mid];
+  if (!positionsIn(mid).length) m.traders++;
+  m.q[i] += qt.shares;
+  m.cash += kr;
+  m.volume += kr;
+  S.balance -= kr;
+  const pos = S.positions.find((x) => x.mid === mid && x.i === i);
+  if (pos) {
+    pos.p0 = (pos.p0 * pos.cost + qt.before * kr) / (pos.cost + kr);
+    pos.shares += qt.shares;
+    pos.cost += kr;
+  } else S.positions.push({ mid, i, shares: qt.shares, cost: kr, p0: qt.before, t: Date.now() });
+  m.trades.push({ t: Date.now(), who: 'Dig', i, kr });
+  push(m);
+  S.steps.add('buy');
+  emit();
+  return qt;
+}
+
+export const valueOf = (pos: Position) => { const m = S.byId[pos.mid]; return m.result !== null ? (m.result === pos.i ? pos.shares : 0) : sellValue(m.q, m.a, pos.i, pos.shares); };
+
+export function sell(mid: string, i: number) {
+  const pos = S.positions.find((x) => x.mid === mid && x.i === i);
+  const m = S.byId[mid];
+  if (!pos || m.result !== null) return 0;
+  const v = sellValue(m.q, m.a, i, pos.shares);
+  m.q[i] -= pos.shares;
+  m.cash -= v;
+  S.balance += v;
+  S.positions = S.positions.filter((x) => x !== pos);
+  S.closed.unshift({ mid, i, shares: pos.shares, cost: pos.cost, payout: v, kind: 'solgt', p0: pos.p0, t: Date.now() });
+  m.trades.push({ t: Date.now(), who: 'Dig', i, kr: v, sell: true });
+  push(m);
+  emit();
+  return v;
+}
+
+export function settle(m: Market, w: number) {
+  if (m.result !== null) return;
+  m.result = w;
+  S.realized += m.cash - (m.q[w] - m.q0[w]);
+  for (const pos of positionsIn(m.def.id)) {
+    const won = pos.i === w;
+    const payout = won ? pos.shares : 0;
+    S.balance += payout;
+    S.closed.unshift({ mid: pos.mid, i: pos.i, shares: pos.shares, cost: pos.cost, payout, kind: won ? 'vundet' : 'tabt', p0: pos.p0, t: Date.now() });
+    S.notices.push({ mid: pos.mid, i: pos.i, won, payout, cost: pos.cost, shares: pos.shares });
+  }
+  S.positions = S.positions.filter((x) => x.mid !== m.def.id);
+  m.hist.push({ t: Date.now(), p: m.def.outcomes.map((_, k) => (k === w ? 1 : 0)) });
+}
+
+/** One simulated trade by someone else. Beliefs drift; now and then news moves one market. */
+function simTrade(pool: Market[], now: number, quiet = false) {
+  const m = pool[pickW(pool.map((x) => (x.def.hot ? 3 : 1)))];
+  m.belief = m.belief.map((b) => Math.max(0.01, b * Math.exp(gauss() * 0.03)));
+  if (rnd() < 0.02) { const k = Math.floor(rnd() * m.belief.length); m.belief[k] *= rnd() < 0.5 ? 1.6 : 0.6; }
+  const bs = m.belief.reduce((s, x) => s + x, 0);
+  m.belief = m.belief.map((b) => b / bs);
+  const i = pickW(m.belief);
+  const kr = stake();
+  houseBuy(m, i, kr);
+  if (rnd() < 0.03) m.traders++;
+  if (!quiet) {
+    m.trades.push({ t: now, who: TRADERS[Math.floor(rnd() * TRADERS.length)], i, kr });
+    if (m.trades.length > 30) m.trades.shift();
+    push(m, now);
+  }
+  return m;
+}
+
+const openPool = () => S.markets.filter((m) => m.result === null && !(m.def.tale && S.live.status === 'running'));
+
+export function tick() {
+  const pool = openPool();
+  if (!pool.length || S.week > 0) return;
+  const m = simTrade(pool, Date.now());
+  for (const pos of positionsIn(m.def.id)) {
+    const moved = Math.round((p(m)[pos.i] - pos.p0) * 100);
+    if (!pos.told && Math.abs(moved) >= 5) {
+      pos.told = true;
+      S.banner = { text: `${m.def.short} rykkede ${moved > 0 ? '+' : '−'}${Math.abs(moved)} point siden dit køb.`, mid: m.def.id, id: Date.now() };
+    }
+  }
+  emit();
+}
+
+/** A week of order flow: about 6.000 trades, run in batches so the page stays responsive. */
+export function simulateWeek(done?: () => void) {
+  if (S.week > 0) return;
+  const total = 6000;
+  let n = 0;
+  S.week = 0.001;
+  const step = () => {
+    const pool = openPool().filter((m) => !m.def.tale);
+    for (let k = 0; k < 300 && n < total; k++, n++) simTrade(pool, Date.now(), true);
+    for (const m of pool) push(m);
+    S.week = n / total;
+    if (n >= total) { S.week = 0; S.steps.add('week'); done?.(); }
+    emit();
+    if (n < total) setTimeout(step, 16);
+  };
+  step();
+}
+
+export function startLive() {
+  if (S.live.status !== 'idle') return;
+  S.live = { status: 'running', start: performance.now(), elapsed: 0, log: [] };
+  S.steps.add('live');
+  emit();
+}
+
+export function liveTick() {
+  if (S.live.status !== 'running') return;
+  const el = (performance.now() - S.live.start) / 1000;
+  S.live.elapsed = Math.min(el, SPEECH_SECONDS);
+  const now = Date.now();
+  for (const m of S.markets) {
+    if (!m.def.tale || m.result !== null) continue;
+    const at = m.def.tale.saidAt;
+    if (at !== null && el >= at) {
+      settle(m, 0);
+      S.live.log.unshift({ at, word: m.def.tale.word, said: true });
+    } else if (el >= SPEECH_SECONDS) {
+      settle(m, 1);
+      S.live.log.unshift({ at: SPEECH_SECONDS, word: m.def.tale.word, said: false });
+    } else {
+      // Time running out pushes unspoken words down; nervous buyers push back now and then.
+      const press = 90 * (1 + el / 25) * (0.5 + rnd());
+      houseBuy(m, 1, press);
+      if (rnd() < 0.15) houseBuy(m, 0, stake());
+      if (rnd() < 0.3) m.trades.push({ t: now, who: TRADERS[Math.floor(rnd() * TRADERS.length)], i: 1, kr: Math.round(press) });
+      push(m, now);
+    }
+  }
+  if (el >= SPEECH_SECONDS) S.live.status = 'done';
+  emit();
+}
+
+export function resetLive() {
+  const now = Date.now();
+  seed = 4242;
+  for (const def of DEFS.filter((d) => d.tale)) {
+    const old = S.byId[def.id];
+    const m = build(def, now);
+    S.markets[S.markets.indexOf(old)] = m;
+    S.byId[def.id] = m;
+  }
+  S.live = { status: 'idle', start: 0, elapsed: 0, log: [] };
+  emit();
+}
+
+export function house() {
+  let handle = 0, open = 0, worst = 0, bound = 0;
+  const rows = S.markets.map((m) => {
+    handle += m.volume;
+    const by = houseByOutcome(m.q, m.q0, m.cash);
+    const pr = p(m);
+    const exp = m.result !== null ? 0 : by.reduce((s, x, i) => s + x * pr[i], 0);
+    if (m.result === null) { open += exp; worst += Math.min(...by); bound += maxLoss(m.q0, m.a); }
+    return { m, exp, worst: Math.min(...by), sum: price(m).reduce((s, x) => s + x, 0), b: m.a * m.q.reduce((s, x) => s + x, 0) };
+  });
+  const ggr = S.realized + open;
+  const tax = Math.max(0, ggr) * TAX;
+  return { handle, ggr, realized: S.realized, open, tax, net: ggr - tax, margin: ggr / handle, worst, bound, rows };
+}
+
+/** Accuracy: Brier score over settled predictions, including a seeded history for the demo user. */
+const PAST: [number, number][] = [];
+{
+  let s = 99;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  for (let k = 0; k < 42; k++) { const p0 = 0.15 + r() * 0.75; PAST.push([p0, r() < p0 + 0.06 ? 1 : 0]); }
+}
+export function accuracy() {
+  const all = [...PAST, ...S.closed.filter((c) => c.kind !== 'solgt').map((c) => [c.p0, c.kind === 'vundet' ? 1 : 0] as [number, number])];
+  const brier = all.reduce((s, [p0, o]) => s + (p0 - o) ** 2, 0) / all.length;
+  const score = Math.round((1 - brier) * 100);
+  const pct = Math.max(1, Math.min(99, Math.round(100 / (1 + Math.exp(-(score - 78) / 4)))));
+  const buckets = [0.2, 0.4, 0.6, 0.8].map((c) => {
+    const inB = all.filter(([p0]) => p0 >= c - 0.1 && p0 < c + 0.1);
+    return { c, n: inB.length, hit: inB.length ? inB.reduce((s, [, o]) => s + o, 0) / inB.length : c };
+  });
+  return { score, pct, n: all.length, buckets };
+}

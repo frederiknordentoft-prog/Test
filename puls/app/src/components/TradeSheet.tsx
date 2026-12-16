@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react';
+import { buy, LIMIT_MARKET, LIMIT_TRADE, positionsIn, Quote, quote, S, sell, stakeIn, useStore, valueOf } from '../state/store';
+import { kr, num, ore, ore1, pct1, signedKr } from '../format';
+import { Icon, Num, Seg } from './ui';
+
+const buzz = () => { try { navigator.vibrate?.(12); } catch { /* not supported */ } };
+
+/** Press and hold to confirm: a fill runs for 650 ms; letting go early cancels. Enter confirms at once. */
+function Hold({ label, onDone, disabled, tone }: { label: string; onDone: () => void; disabled?: boolean; tone: 'yes' | 'no' }) {
+  const [on, setOn] = useState(false);
+  const timer = useRef(0);
+  const stop = () => { clearTimeout(timer.current); setOn(false); };
+  const start = () => {
+    if (disabled) return;
+    setOn(true);
+    timer.current = window.setTimeout(() => { setOn(false); buzz(); onDone(); }, 650);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      className={`hold ${tone} ${on ? 'on' : ''}`} disabled={disabled}
+      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !disabled) { e.preventDefault(); buzz(); onDone(); } }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <i className="fill" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+export function TradeSheet({ mid, i, mode, close, open }: { mid: string; i: number; mode: 'buy' | 'sell'; close: () => void; open: (id: string) => void }) {
+  useStore();
+  const m = S.byId[mid];
+  const binary = m.def.outcomes.length === 2;
+  const [side, setSide] = useState(i);
+  const [amt, setAmt] = useState(500);
+  const [receipt, setReceipt] = useState<null | { q?: Quote; kr: number; sold?: number }>(null);
+  const name = m.def.outcomes[side];
+  const tone = binary && side === 1 ? 'no' : 'yes';
+
+  if (receipt) {
+    return (
+      <div className="sheet-body receipt">
+        <div className={`okmark ${tone}`}><Icon n="check" size={40} /></div>
+        {receipt.sold !== undefined ? (
+          <>
+            <h2>Solgt for {kr(receipt.sold)}</h2>
+            <p className="fine">Kontrakterne er solgt til sandsynlighed. Beløbet står på din saldo.</p>
+          </>
+        ) : (
+          <>
+            <h2>{num(receipt.q!.shares)} {name} købt</h2>
+            <p className="fine">à {ore1(receipt.q!.avg)} · {m.def.short}</p>
+            <div className="payout"><span>Får du ret</span><b>{kr(receipt.q!.shares)}</b><em>{signedKr(receipt.q!.shares - receipt.kr)}</em></div>
+            <p className="impact">Markedet står nu på <b>{pct1(receipt.q!.after)}</b> for {name}. Det var {pct1(receipt.q!.before)} før dit køb.</p>
+          </>
+        )}
+        <div className="two">
+          <button className="ghost" onClick={() => { close(); open(mid); }}>Se markedet</button>
+          <button className="primary" onClick={close}>Færdig</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'sell') {
+    const pos = positionsIn(mid).find((x) => x.i === i);
+    if (!pos) return <div className="sheet-body"><p>Ingen kontrakter at sælge.</p><button className="primary" onClick={close}>Luk</button></div>;
+    const v = valueOf(pos);
+    return (
+      <div className="sheet-body">
+        <header className="sh"><h2>Sælg {m.def.outcomes[i]}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
+        <p className="sq">{m.def.q}</p>
+        <div className="amount"><Num value={v} fmt={kr} /></div>
+        <dl className="qrows">
+          <dt>Kontrakter</dt><dd>{num(pos.shares)} {m.def.outcomes[i]}</dd>
+          <dt>Købt for</dt><dd>{kr(pos.cost)}</dd>
+          <dt>Resultat</dt><dd className={v >= pos.cost ? 'gain' : 'loss'}>{signedKr(v - pos.cost)}</dd>
+        </dl>
+        <p className="limits">Du sælger til sandsynlighed, {ore(v / pos.shares)} pr. kontrakt. Prisen kan ændre sig, mens du holder.</p>
+        <Hold tone="no" label={`Hold for at sælge for ${kr(v)}`} onDone={() => { const got = sell(mid, i); setReceipt({ kr: v, sold: got }); }} />
+      </div>
+    );
+  }
+
+  const q = quote(mid, side, amt);
+  const left = Math.max(0, LIMIT_MARKET - stakeIn(mid));
+  return (
+    <div className="sheet-body">
+      <header className="sh"><h2>Køb {binary ? '' : name}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
+      <p className="sq">{m.def.q}</p>
+      {binary && <Seg label="Side" value={m.def.outcomes[side]} options={['JA', 'NEJ']} onChange={(v) => setSide(v === 'JA' ? 0 : 1)} />}
+      <div className="amount"><Num value={amt} fmt={kr} /></div>
+      <div className="presets">
+        {[100, 250, 500, 1000].map((v) => <button key={v} className={v === amt ? 'on' : ''} onClick={() => setAmt(v)}>{v === 1000 ? 'Maks.' : kr(v)}</button>)}
+      </div>
+      <input className="range" type="range" min={50} max={LIMIT_TRADE} step={50} value={amt} onChange={(e) => setAmt(+e.target.value)} aria-label="Beløb" />
+      <dl className="qrows">
+        <dt>Pris nu</dt><dd>{ore(q.price)}</dd>
+        <dt>Kontrakter</dt><dd>{num(q.shares)}</dd>
+        <dt>Gennemsnitspris</dt><dd>{ore1(q.avg)}</dd>
+      </dl>
+      <div className="payout"><span>Får du ret</span><b><Num value={q.shares} fmt={kr} /></b><em>{signedKr(q.shares - amt)}</em></div>
+      <p className="impact">Du flytter markedet <b>{pct1(q.before)}</b> → <b>{pct1(q.after)}</b></p>
+      <p className="limits">Maks. 1.000 kr pr. handel · {kr(left)} tilbage af dit loft på 5.000 kr i dette marked · Saldo {kr(S.balance)}</p>
+      {q.error ? <p className="err">{q.error}</p> : null}
+      <Hold tone={tone} disabled={!!q.error} label={`Hold for at købe ${name} for ${kr(amt)}`} onDone={() => { const r = buy(mid, side, amt); if (r) setReceipt({ q: r, kr: amt }); }} />
+    </div>
+  );
+}
