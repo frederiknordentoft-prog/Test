@@ -6,6 +6,9 @@ export const signedKr = (n: number) => `${n >= 0 ? '+' : '−'}${kr(Math.abs(n))
 export const ore = (p: number) => `${nf.format(Math.round(p * 100))} øre`;
 export const ore1 = (p: number) => `${nf1.format(p * 100)} øre`;
 export const pct = (p: number) => (p < 0.005 ? '<1 %' : p > 0.995 ? '>99 %' : `${Math.round(p * 100)} %`);
+const nf2 = new Intl.NumberFormat('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Pool odds: what 1 kr pays back, »×1,92«. */
+export const mult = (x: number) => `×${nf2.format(x)}`;
 export const pct1 = (p: number) => `${nf1.format(p * 100)} %`;
 export const num = (n: number) => nf.format(Math.round(n));
 export const mio = (n: number) => (n >= 1e6 ? `${nf1.format(n / 1e6)} mio. kr` : kr(n));

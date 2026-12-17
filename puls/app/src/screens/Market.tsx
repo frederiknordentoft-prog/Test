@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { COMMENTS, NEWS } from '../data/markets';
-import { change24, Point, S, positionsIn, price, prob, seriesOf, useStore, valueOf } from '../state/store';
+import { change24, isPool, odds, Point, POOL_RAKE, poolPayout, S, positionsIn, potTotal, prob, seriesOf, useStore, valueOf } from '../state/store';
 import { CADENCE } from '../data/series';
-import { ago, kr, mio, num, ore, pct, pts, signedKr } from '../format';
+import { ago, kr, mio, mult, num, pct, pts, signedKr } from '../format';
 import { Icon, Num, Seg, useScrolledPast } from '../components/ui';
 import { Chart, colorFor, Flow, fmtWhen, Range, RANGES, Rounds } from '../components/charts';
 import { Thumb } from '../components/graphics';
-import { Countdown, Open, Trade } from '../components/cards';
+import { Countdown, Open, Tag, Trade, verb } from '../components/cards';
 
 export function MarketScreen({ id, back, open, trade, sell }: { id: string; back: () => void; open: Open; trade: Trade; sell: (mid: string, i: number) => void }) {
   useStore();
@@ -19,7 +19,7 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
   useEffect(() => { mounted.current = true; }, []);
   const m = S.byId[id];
   const p = prob(m);
-  const pr = price(m);
+  const pool = isPool(m);
   const n = m.def.outcomes.length;
   const multi = n > 2;
   const order = m.def.outcomes.map((_, i) => i).sort((a, b) => p[b] - p[a]);
@@ -49,9 +49,10 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
           <div>
             <div className="meta">
               {m.def.tale && <span className="livetag"><i className="live" aria-hidden="true" />Live 1. jan.</span>}
+              {pool && <span className="cad">Pulje</span>}
               {s ? (
                 <><span className="cad">{CADENCE[s.def.cadence]}</span><span>Runde {m.def.round}</span><span>·</span><span>{done ? `Lukket ${m.def.closes}` : <>Lukker om <Countdown to={s.close} /></>}</span></>
-              ) : <><span>{m.def.cat}</span><span>·</span><span>Afgøres {m.def.closes}</span></>}
+              ) : pool ? <span>Lukker {m.def.closes}</span> : <><span>{m.def.cat}</span><span>·</span><span>Afgøres {m.def.closes}</span></>}
             </div>
             <h1 className="mq-title" ref={title}>{m.def.q}</h1>
             {m.def.label && <p className="roundof">{m.def.label}</p>}
@@ -64,7 +65,7 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
         ) : (
           <div className="bigp">
             <span className="num huge">{pct(shown[0])}</span>
-            <span className="lbl">chance</span>
+            <span className="lbl">{pool ? 'af puljen' : 'chance'}</span>
             {!at && <span className={`chg ${c > 0 ? 'up' : c < 0 ? 'dn' : ''}`}>{pts(c)} i dag</span>}
           </div>
         )}
@@ -83,6 +84,14 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
 
       <Flow m={m} />
 
+      {pool && (
+        <section className="group pooltxt">
+          <h2>Sådan virker puljen</h2>
+          <p>Alle indsatser lægges i én pulje. Ved lukning deler dem, der fik ret, puljen efter indsats. Huset tager {pct(POOL_RAKE)} og har ingen position, så der er ingen fast pris og ingen modpart at handle imod.</p>
+          <p className="fine">Gangetallet viser, hvad 1 kr giver tilbage, hvis puljen lukkede nu. Det flytter sig med hver indsats. En indsats kan ikke sælges før lukning. Puljen lukker, før perioden, der måles på, begynder.</p>
+        </section>
+      )}
+
       {s && (
         <section className="group">
           <h2>Tidligere runder</h2>
@@ -97,7 +106,7 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
               <i className="dotkey" style={{ background: colorFor(m, i) }} aria-hidden="true" />
               <span className="oname">{m.def.outcomes[i]}</span>
               <Num value={p[i]} fmt={pct} className="op" />
-              <button className="buyo press" disabled={done} onClick={() => trade(id, i)}>Køb <Num value={pr[i]} fmt={ore} /></button>
+              <button className="buyo press" disabled={done} onClick={() => trade(id, i)}>{pool ? 'Sæt' : 'Køb'} <Tag m={m} i={i} /></button>
             </div>
           ))}
         </section>
@@ -108,6 +117,15 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
           <h2>Din position</h2>
           {mine.map((x) => {
             const v = valueOf(x);
+            if (pool) return (
+              <div className="posrow" key={x.i}>
+                <div>
+                  <b>{kr(x.cost)} på {m.def.outcomes[x.i]}</b>
+                  <span className="fine">Får du ret: ca. <Num value={poolPayout(x)} fmt={kr} /> med puljen nu</span>
+                </div>
+                <span className="fine">{mult(odds(m, x.i))}</span>
+              </div>
+            );
             return (
               <div className="posrow" key={x.i}>
                 <div>
@@ -123,11 +141,11 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
       )}
 
       <section className="stats">
-        <div><b>{mio(m.volume)}</b><span>handlet</span></div>
+        <div><b>{mio(pool ? potTotal(m) : m.volume)}</b><span>{pool ? 'i puljen' : 'handlet'}</span></div>
         <div><b>{num(m.traders)}</b><span>handlende</span></div>
         {s ? (
           <div><b>kl. {new Date(m.def.closeAt!).getHours()}</b><span>lukker {new Date(m.def.closeAt!).toLocaleDateString('da-DK', { day: 'numeric', month: 'short' })}</span></div>
-        ) : <div><b>{m.def.closes}</b><span>afgøres</span></div>}
+        ) : <div><b>{m.def.closes.split(' kl.')[0]}</b><span>{pool ? 'lukker' : 'afgøres'}</span></div>}
       </section>
 
       <section className="group">
@@ -136,7 +154,7 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
         {[...m.trades].reverse().slice(0, 6).map((t) => (
           <div className={`trow trade ${mounted.current ? 'enter' : ''}`} key={t.id}>
             <span className={`tico ${t.sell ? 'out' : 'in'}`} style={{ ['--c' as string]: colorFor(m, t.i) }}><Icon n={t.sell ? 'out' : 'in'} size={14} /></span>
-            <span><span className={t.who === 'Dig' ? 'me' : ''}>{t.who}</span> {t.sell ? 'solgte' : 'købte'} <b>{m.def.outcomes[t.i]}</b></span>
+            <span><span className={t.who === 'Dig' ? 'me' : ''}>{t.who}</span> {t.sell ? 'solgte' : pool ? 'satte på' : 'købte'} <b>{m.def.outcomes[t.i]}</b></span>
             <span className="tkr">{t.sell ? '−' : '+'}{kr(t.kr)}</span>
             <span className="fine">{ago(t.t)}</span>
           </div>
@@ -147,6 +165,7 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
         <h2>Sådan afgøres</h2>
         <p>{m.def.rule}</p>
         <p className="fine">Kilde: {m.def.source}</p>
+        {(m.def.auto || s) && <p className="fine">Afgøres automatisk fra kilden, når tallet er offentliggjort, og kan påklages i 48 timer.</p>}
       </section>
 
       <section className="group">
@@ -162,8 +181,8 @@ export function MarketScreen({ id, back, open, trade, sell }: { id: string; back
       <div style={{ height: multi ? 40 : 120 }} />
       {!multi && !done && (
         <div className="dock">
-          <button className="yes press" onClick={() => trade(id, 0)}>Køb JA <small><Num value={pr[0]} fmt={ore} /></small></button>
-          <button className="no press" onClick={() => trade(id, 1)}>Køb NEJ <small><Num value={pr[1]} fmt={ore} /></small></button>
+          <button className="yes press" onClick={() => trade(id, 0)}>{verb(m)} JA <small><Tag m={m} i={0} /></small></button>
+          <button className="no press" onClick={() => trade(id, 1)}>{verb(m)} NEJ <small><Tag m={m} i={1} /></small></button>
         </div>
       )}
     </div>

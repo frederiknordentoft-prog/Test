@@ -33,6 +33,9 @@ node qa/axe.cjs              # axe-core: serious/critical på forside, marked og
 
   Demoen kører 5 % og 2 %. Skal den løbende handel ramme 4 %, er 4 % overround med 2 % gebyr det nærmeste (3,8 %). Hele bogen ligger lavere, fordi den også bærer prispåvirkningen fra husets egne startpositioner.
 
+  Tabellen er målt på det første sæt markeder. Med de 80 markeder af i dag ligger hele bogen på 3,8 % ved start og 3,6 % efter en uges simuleret handel. Flere skæve og flerudfaldsmarkeder trækker ned.
+- Puljer (kurser på krypto, aktier og el) bruger ikke LS-LMSR. Huset tager fast 4 % af puljen, se »Puljer« nedenfor.
+
 ## Kontooprettelse (simuleret)
 
 Man kan se alle markeder uden konto. Første tryk på Køb åbner oprettelsen: MitID, indbetalingsgrænse (lovkrav før første indbetaling) og indbetaling. Bagefter står købet klar. Panelet måler tiden fra første tryk på Køb til gennemført køb.
@@ -44,19 +47,77 @@ Alt er simuleret. Der er ingen felter til CPR, kode eller kortnummer, ingen anmo
 Forsiden har to slags markeder:
 
 - **Fast rytme**: samme spørgsmål på fast skema, og en ny runde åbner, så snart den forrige lukker. Der er altid noget åbent, også på dage uden nyheder.
-  - Hver dag: Over 5 °C i København (DMI), elpris over 2 kr. pr. kWh i Østdanmark (Nord Pool) og vindstrøm over 50 % af forbruget (Energinet).
-  - Hver uge: Socialdemokratiet over 20 % i Voxmeter.
-  - Hver måned: inflation over 2,0 % (Danmarks Statistik).
-- **I nyhederne**: enkeltstående begivenheder som nytårstalen, hvid jul og Eurovision.
+  - Hver dag: Over 5 °C i København (DMI), elpris over 2 kr. pr. kWh i Østdanmark (Nord Pool, som pulje) og vindstrøm over 50 % af forbruget (Energinet).
+  - Hver uge: Socialdemokratiet over 20 % i Voxmeter, og over halvdelen af Hitlistens top 40 er danske numre (IFPI).
+  - Hver måned: over 75 % af nye personbiler er elbiler (Mobility Denmark) og inflation over 2,0 % (Danmarks Statistik).
+- **I nyhederne**: enkeltstående begivenheder som nytårstalen, hvid jul og Eurovision. Listen viser de varme først og derefter efter omsætning.
 
 Serierne er defineret i `src/data/series.ts`. Hver runde er et almindeligt LS-LMSR-marked, så køb, cash-out, afgørelse og husets bog virker som for alle andre markeder. Rundesiden viser nedtælling og de sidste 14 runder som søjler over eller under grænsen.
 
 Regler for serierne:
 
-- **Kun offentlige tal, der kan afgøres automatisk.** Ingen sport og ingen aktier, indeks eller krypto. Et dagligt »op eller ned« på et finansielt instrument ligner en binær option, og dem må detailkunder i EU ikke tilbydes.
+- **Kun offentlige tal, der kan afgøres automatisk.** Ingen sport. Kurser (el) kun som pulje, se nedenfor.
 - **Handlen lukker, før kilden kan vise svaret.** Huset er modpart. Var vejrrunden åben, mens DMI viser dagens målinger, kunne kunderne handle mod huset med svaret i hånden.
 
 Panelet har en knap, der spoler demo-uret til næste lukketid. Ugesimuleringen kører uret en uge frem, så serierne afgøres og genåbner undervejs. Panelet viser også omsætning pr. år ved en antaget omsætning pr. runde. Tallet er en antagelse, ikke et estimat. Ret det i `series.ts`.
+
+## Hvad er et godt væddemål?
+
+Markederne er valgt efter seks krav:
+
+1. **Ét klart svar fra én offentlig kilde**, helst maskinlæsbar, så AI kan afgøre automatisk. Eksempler: DMI, Energinet, Danmarks Statistik, Folketingets åbne data, Kongehusets udskrift af talen, borgerforslag.dk, Wikimedia-statistik, Netflix Top 10, SteamDB, NASA Exoplanet Archive, NSIDC, CoinGecko og blokkæden selv.
+2. **Folk følger allerede tallet.** Nytårstalen, Voxmeter, Hitlisten, elprisen og bitcoin har et publikum i forvejen.
+3. **Reel usikkerhed ved åbning.** Ingen spørgsmål, hvor svaret står 95/5 fra start, og ingen årstal, der næsten er kendt (fx fødsler i 2026 opgjort i december).
+4. **Lukker, før svaret kan kendes.**
+5. **Ingen kan styre udfaldet billigt.** Ingen væddemål på nedbrud, tweets fra én person eller andet, som én spiller kan påvirke.
+6. **Intet usmageligt.** Ingen død, krig, terror, ulykker, sygdom eller børn.
+
+Google Trends er fravalgt: tallene er stikprøver og kan ikke genskabes, så en afgørelse kan ikke efterprøves.
+
+Arbejdsgangen bag (ikke bygget i demoen): AI foreslår spørgsmål og regler ud fra nyheder og datakilder, et menneske godkender, AI afgør fra kilden, og kunden kan klage i 48 timer. Markeder med `auto: true` i `src/data/markets.ts` afgøres sådan.
+
+Demoen har 80 åbne spørgsmål i otte kategorier. To er nye: **Videnskab** og **Krypto og aktier**.
+
+| Kategori | Før | Nu |
+|---|---|---|
+| Medier (med ordene i nytårstalen) | 9 | 19 |
+| Politik | 3 | 8 |
+| Verden | 2 | 6 |
+| Kultur | 3 | 9 |
+| Tech og AI | 2 | 6 |
+| Samfund | 7 | 16 |
+| Videnskab | 0 | 7 |
+| Krypto og aktier | 0 | 9 |
+
+## Puljer: kurser på krypto, aktier og el
+
+Et væddemål med fast pris på en kurs (»slutter bitcoin over X?«) er en binær option. Finanstilsynet har forbudt dem over for detailkunder siden 2019. Spilleloven § 2, stk. 3 holder væddemål på finansielle aktivers fremtidige værdi uden for loven, hvis de er finansielle instrumenter. Skattestyrelsens juridiske vejledning (J.A.2.4) siger, at et væddemål ikke er et derivat, når det udbydes som **puljevæddemål**, og at puljen må afgøres på ét instruments kursudvikling eller på flere instrumenters relative udvikling.
+
+Derfor kører kurserne på en anden motor end resten af appen:
+
+- Alle indsatser går i én pulje pr. marked. Ved lukning deler dem, der fik ret, puljen efter indsats.
+- Huset tager 4 % af puljen (`POOL_RAKE` i `src/state/store.ts`) og har ingen position. Huset kan ikke tabe på en pulje.
+- Kunden ser et gangetal (fx ×1,92): hvad 1 kr giver tilbage, hvis puljen lukkede nu. Det flytter sig med hver indsats og fastsættes først ved lukning.
+- En indsats kan ikke sælges før lukning.
+- Puljen lukker, før perioden, der måles på, begynder.
+
+Krypto-begivenheder uden kurs, fx om ECB beslutter den digitale euro, eller om en dansk bank tilbyder bitcoin, er almindelige markeder med fast pris.
+
+## Lovlig ramme (vores læsning, ikke et responsum)
+
+| Status | Hvad | I demoen |
+|---|---|---|
+| Tilladt | Begivenheder, tal og målinger med fast pris. Spilleloven § 5, nr. 4: væddemål på »resultatet af en fremtidig begivenhed«. | De fleste markeder |
+| Tilladt | Kurser på krypto, aktier og el som puljevæddemål (SKAT J.A.2.4). | 6 puljer |
+| Afklar | Vejr, klima og inflation med fast pris. MiFID II bilag I, afsnit C, nr. 10 nævner derivater på klimavariable og officielle økonomiske statistikker. Danske Spil udbyder hvid jul, men det bør afklares med en advokat. | 9 markeder, listet i `AMBER` i `src/data/markets.ts` |
+| Udeladt | Kurser med fast pris. Død, krig, terror, ulykker, sygdom og børn. Udfald, som én person kan styre. | Ingen |
+
+Kilder:
+
+- Skattestyrelsen, Den juridiske vejledning, J.A.2.4 Væddemål på den fremtidige værdi af finansielle aktiver.
+- Finanstilsynet: permanent forbud mod binære optioner til detailkunder fra 2019.
+- Spilleloven § 2, stk. 3 og § 5.
+- MiFID II (direktiv 2014/65/EU), bilag I, afsnit C.
 
 ## Demo-flow (står også i panelet)
 

@@ -31,6 +31,7 @@ export interface SerieDef {
   volume: number; // kr per round: an assumption, used for the open round and the yearly sum in the panel
   traders: number;
   p: number; // chance of JA in the open round
+  pool?: boolean; // the rounds are pool bets (a price, such as electricity, can only be bet on as a pool)
 }
 
 const daily = (h: number) => (d: Date) => { const x = new Date(d); x.setHours(h, 0, 0, 0); if (x <= d) x.setDate(x.getDate() + 1); return x; };
@@ -78,8 +79,8 @@ export const SERIES: SerieDef[] = [
     q: 'Topper elprisen over 2\u00a0kr. pr. kWh i Østdanmark?', short: 'Elpris over 2\u00a0kr.',
     line: 2, dp: 2, unit: '\u00a0kr.', sd: 0.55,
     first: daily(12), about: nextDay, label: day,
-    rule: (l) => `JA, hvis den højeste spotpris i DK2 ${l.toLowerCase()} er over 2,00\u00a0kr. pr. kWh uden afgifter og moms. Handlen lukker kl. 12, før Nord Pool offentliggør priserne for næste døgn.`,
-    source: 'Nord Pool via Energinets Energi Data Service', volume: 70_000, traders: 980, p: 0.57,
+    rule: (l) => `Pulje. JA, hvis den højeste spotpris i DK2 ${l.toLowerCase()} er over 2,00\u00a0kr. pr. kWh uden afgifter og moms. Puljen lukker kl. 12, før Nord Pool offentliggør priserne for næste døgn.`,
+    source: 'Nord Pool via Energinets Energi Data Service', volume: 70_000, traders: 980, p: 0.57, pool: true,
   },
   {
     id: 'vind', cat: 'Samfund', cadence: 'Dag', glyph: 'wind',
@@ -96,6 +97,22 @@ export const SERIES: SerieDef[] = [
     first: weekly(0, 20), about: nextDay, label: (d) => `Måling ${day(d).toLowerCase()}`,
     rule: (l) => `JA, hvis Socialdemokratiet står til over 20,0\u00a0% i Voxmeters ugentlige måling for Ritzau (${l.toLowerCase()}). Handlen lukker søndag kl. 20.`,
     source: 'Voxmeter for Ritzau', volume: 260_000, traders: 2_310, p: 0.46,
+  },
+  {
+    id: 'hitlisten', cat: 'Kultur', cadence: 'Uge', glyph: 'note',
+    q: 'Er over halvdelen af Hitlistens top 40 danske numre?', short: 'Danske numre på Hitlisten',
+    line: 20, dp: 0, unit: '\u00a0af 40', sd: 3,
+    first: weekly(5, 0), about: (d) => d, label: (d) => `Ugen fra ${day(d).toLowerCase()}`,
+    rule: (l) => `JA, hvis over 20 af de 40 numre på Hitlistens single-liste for ${l.toLowerCase()} er af danske kunstnere. Handlen lukker, når tælleugen begynder.`,
+    source: 'Hitlisten (IFPI Danmark)', volume: 120_000, traders: 1_050, p: 0.55,
+  },
+  {
+    id: 'elbiler', cat: 'Samfund', cadence: 'Måned', glyph: 'car',
+    q: 'Er over 75\u00a0% af nye personbiler elbiler?', short: 'Elbiler over 75\u00a0%',
+    line: 75, dp: 1, unit: '\u00a0%', sd: 4,
+    first: monthly(1, 0), about: (d) => d, label: (d) => `Salget i ${month(d)}`,
+    rule: (l) => `JA, hvis elbiler udgør over 75,0\u00a0% af de nyregistrerede personbiler (${l.toLowerCase()}), som Mobility Denmark opgør det. Handlen lukker, når måneden begynder, fordi indregistreringerne kan følges dag for dag.`,
+    source: 'Mobility Denmark', volume: 210_000, traders: 1_400, p: 0.47,
   },
   {
     id: 'inflation', cat: 'Samfund', cadence: 'Måned', glyph: 'percent',

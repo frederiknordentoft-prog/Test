@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { buy, LIMIT_MARKET, LIMIT_TRADE, positionsIn, Quote, quote, S, sell, sellQuote, stakeIn, useStore } from '../state/store';
+import { buy, isPool, LIMIT_MARKET, LIMIT_TRADE, odds, POOL_RAKE, positionsIn, potTotal, Quote, quote, S, sell, sellQuote, stakeIn, useStore } from '../state/store';
 import { CASHOUT_FEE } from '../engine/lslmsr';
-import { kr, num, ore, ore1, pct, pct1, signedKr } from '../format';
+import { kr, mult, num, ore, ore1, pct, pct1, signedKr } from '../format';
 import { Icon, Roll, Seg } from './ui';
 
 const buzz = () => { try { navigator.vibrate?.(12); } catch { /* not supported */ } };
@@ -40,6 +40,7 @@ export function TradeSheet({ mid, i, mode, close, open, topUp }: { mid: string; 
   const [receipt, setReceipt] = useState<null | { q?: Quote; kr: number; sold?: number }>(null);
   const name = m.def.outcomes[side];
   const tone = binary && side === 1 ? 'no' : 'yes';
+  const pool = isPool(m);
 
   if (receipt) {
     // the form turns over and becomes the receipt
@@ -50,6 +51,13 @@ export function TradeSheet({ mid, i, mode, close, open, topUp }: { mid: string; 
           <>
             <h2>Solgt for {kr(receipt.sold)}</h2>
             <p className="fine">Solgt til sandsynlighed minus {pct(CASHOUT_FEE)} i gebyr. Beløbet står på din saldo.</p>
+          </>
+        ) : pool ? (
+          <>
+            <h2>{kr(receipt.kr)} sat på {name}</h2>
+            <p className="fine">Pulje · {m.def.short}</p>
+            <div className="payout"><span>Får du ret, hvis puljen lukkede nu</span><b>{kr(receipt.q!.shares)}</b><em>{signedKr(receipt.q!.shares - receipt.kr)}</em></div>
+            <p className="impact">Puljen har nu <b>{pct1(receipt.q!.after)}</b> på {name}. Det var {pct1(receipt.q!.before)} før din indsats. Udbetalingen fastsættes ved lukning.</p>
           </>
         ) : (
           <>
@@ -93,7 +101,7 @@ export function TradeSheet({ mid, i, mode, close, open, topUp }: { mid: string; 
   const left = Math.max(0, LIMIT_MARKET - stakeIn(mid));
   return (
     <div className="sheet-body">
-      <header className="sh"><h2>Køb {binary ? '' : name}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
+      <header className="sh"><h2>{pool ? (binary ? 'Sæt på puljen' : `Sæt på ${name}`) : `Køb ${binary ? '' : name}`}</h2><button className="iconbtn" onClick={close} aria-label="Luk"><Icon n="close" size={20} /></button></header>
       <p className="sq">{m.def.q}{m.def.label && <span className="fine"> · {m.def.label}</span>}</p>
       {binary && <Seg label="Side" value={m.def.outcomes[side]} options={['JA', 'NEJ']} onChange={(v) => setSide(v === 'JA' ? 0 : 1)} tone={(o) => (o === 'NEJ' ? 'no' : 'yes')} />}
       <div className="amount"><Roll value={amt} fmt={kr} /></div>
@@ -101,16 +109,24 @@ export function TradeSheet({ mid, i, mode, close, open, topUp }: { mid: string; 
         {[100, 250, 500, 1000].map((v) => <button key={v} className={`press ${v === amt ? 'on' : ''}`} onClick={() => setAmt(v)}>{v === 1000 ? 'Maks.' : kr(v)}</button>)}
       </div>
       <input className="range" type="range" min={50} max={LIMIT_TRADE} step={50} value={amt} onChange={(e) => setAmt(+e.target.value)} aria-label="Beløb" />
-      <dl className="qrows">
-        <dt>Pris nu</dt><dd>{ore(q.price)}</dd>
-        <dt>Kontrakter</dt><dd>{num(q.shares)}</dd>
-        <dt>Gennemsnitspris</dt><dd>{ore1(q.avg)}</dd>
-      </dl>
-      <div className="payout"><span>Får du ret</span><b><Roll value={q.shares} fmt={kr} /></b><em>{signedKr(q.shares - amt)}</em></div>
-      <p className="impact">Du flytter markedet <b>{pct1(q.before)}</b> → <b>{pct1(q.after)}</b></p>
-      <p className="limits">Maks. 1.000 kr pr. handel · {kr(left)} tilbage af dit loft på 5.000 kr i dette marked · Saldo {kr(S.balance)}</p>
+      {pool ? (
+        <dl className="qrows">
+          <dt>Gangetal nu</dt><dd>{mult(odds(m, side))}</dd>
+          <dt>Puljen på {name}</dt><dd>{kr(m.pot![side])}</dd>
+          <dt>Hele puljen</dt><dd>{kr(potTotal(m))}</dd>
+        </dl>
+      ) : (
+        <dl className="qrows">
+          <dt>Pris nu</dt><dd>{ore(q.price)}</dd>
+          <dt>Kontrakter</dt><dd>{num(q.shares)}</dd>
+          <dt>Gennemsnitspris</dt><dd>{ore1(q.avg)}</dd>
+        </dl>
+      )}
+      <div className="payout"><span>{pool ? 'Får du ret, hvis puljen lukkede nu' : 'Får du ret'}</span><b><Roll value={q.shares} fmt={kr} /></b><em>{signedKr(q.shares - amt)}</em></div>
+      <p className="impact">{pool ? 'Puljens fordeling' : 'Du flytter markedet'} <b>{pct1(q.before)}</b> → <b>{pct1(q.after)}</b></p>
+      <p className="limits">{pool && `Huset tager ${pct(POOL_RAKE)} af puljen. Indsatsen kan ikke sælges før lukning. `}Maks. 1.000 kr pr. handel · {kr(left)} tilbage af dit loft på 5.000 kr i dette marked · Saldo {kr(S.balance)}</p>
       {q.error ? <p className="err">{q.error}{q.error === 'Ikke nok saldo' && <button className="ghost small press topup" onClick={topUp}>Indbetal</button>}</p> : null}
-      <Hold tone={tone} disabled={!!q.error} label={`Hold for at købe ${name} for ${kr(amt)}`} onDone={() => { const r = buy(mid, side, amt); if (r) setReceipt({ q: r, kr: amt }); }} />
+      <Hold tone={tone} disabled={!!q.error} label={pool ? `Hold for at sætte ${kr(amt)} på ${name}` : `Hold for at købe ${name} for ${kr(amt)}`} onDone={() => { const r = buy(mid, side, amt); if (r) setReceipt({ q: r, kr: amt }); }} />
     </div>
   );
 }

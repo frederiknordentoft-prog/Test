@@ -20,7 +20,7 @@ function ShareChart({ m, n }: { m: Market; n: Notice }) {
       <path d={`${d} L${X(end)} ${H} L${X(t0)} ${H}Z`} fill={c} opacity=".1" />
       <path d={d} fill="none" stroke={c} strokeWidth="2" strokeLinejoin="round" />
       <circle cx={X(n.t)} cy={Y(n.p0)} r="4" fill={c} className="ring" />
-      <text x={X(n.t) - 9} y={Y(n.p0) + (n.p0 > 0.5 ? 16 : -8)} className="slabel" textAnchor="end">Købt til {Math.round(n.p0 * 100)} %</text>
+      <text x={X(n.t) - 9} y={Y(n.p0) + (n.p0 > 0.5 ? 16 : -8)} className="slabel" textAnchor="end">{m.pot ? 'Sat' : 'Købt'} ved {Math.round(n.p0 * 100)} %</text>
     </svg>
   );
 }
@@ -34,13 +34,15 @@ export function Resolution({ n, close }: { n: Notice; close: () => void }) {
       <span className="fine">{m.def.short} · afgjort {m.def.outcomes[m.result!]}{m.measured ? ` (${m.measured})` : ''}</span>
       <h2>{n.won ? 'Du havde ret.' : `Afgjort ${m.def.outcomes[m.result!]}.`}</h2>
       {n.won ? <Num value={n.payout - n.cost} fmt={signedKr} className="huge gain" /> : <span className="huge loss">{signedKr(-n.cost)}</span>}
-      <p className="fine">{n.won ? `${num(n.shares)} kontrakter udbetalt med ${kr(n.payout)} til din saldo.` : `Du købte ${m.def.outcomes[n.i]} til ${Math.round(avg * 100)} øre. Markedet gik den anden vej.`}</p>
+      <p className="fine">{m.pot
+        ? (n.won ? `Puljen udbetalte ${kr(n.payout)} til din saldo for ${kr(n.cost)} på ${m.def.outcomes[n.i]}.` : `Du satte ${kr(n.cost)} på ${m.def.outcomes[n.i]}. Det gik den anden vej.`)
+        : (n.won ? `${num(n.shares)} kontrakter udbetalt med ${kr(n.payout)} til din saldo.` : `Du købte ${m.def.outcomes[n.i]} til ${Math.round(avg * 100)} øre. Markedet gik den anden vej.`)}</p>
       {n.won && (
         <div className="sharecard" aria-label="Delekort">
           <Logo size={14} />
           <p>{m.def.q}</p>
           <ShareChart m={m} n={n} />
-          <b>Jeg købte {m.def.outcomes[n.i]} til {Math.round(avg * 100)} øre.</b>
+          <b>{m.pot ? `Jeg satte ${kr(n.cost)} på ${m.def.outcomes[n.i]} og fik ${kr(n.payout)}.` : `Jeg købte ${m.def.outcomes[n.i]} til ${Math.round(avg * 100)} øre.`}</b>
           <span className="fine">Det blev {m.def.outcomes[m.result!]}.</span>
         </div>
       )}

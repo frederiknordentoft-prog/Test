@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { CASHOUT_FEE } from '../src/engine/lslmsr';
-import { buy, deposit, init, quote, S, sell, sellQuote, signUp, skipToNext } from '../src/state/store';
+import { buy, deposit, house, init, POOL_RAKE, potTotal, price, prob, quote, S, sell, sellQuote, settle, signUp, skipToNext, valueOf } from '../src/state/store';
 
 describe('account and cash-out', () => {
   test('buying needs an account, then money on it', () => {
@@ -43,13 +43,13 @@ describe('fixed series', () => {
     init();
     signUp(10_000, 'Måned');
     deposit(1000);
-    const s = S.series.reduce((a, b) => (b.close < a.close ? b : a));
+    const s = S.series.filter((x) => !x.def.pool).reduce((a, b) => (b.close < a.close ? b : a));
     const mid = s.cur;
     buy(mid, 0, 200);
     const shares = S.positions[0].shares;
     const before = S.balance;
     const past = s.past.length;
-    skipToNext();
+    for (let k = 0; k < 5 && S.byId[mid].result === null; k++) skipToNext(); // a pool round may close first
     const m = S.byId[mid];
     expect(m.result).not.toBeNull();
     expect(m.measured).toBeTruthy();
@@ -65,5 +65,46 @@ describe('fixed series', () => {
     init();
     for (let k = 0; k < 20; k++) skipToNext();
     for (const s of S.series) for (const r of s.past) expect(r.value > s.def.line).toBe(r.yes);
+  });
+});
+
+describe('pool bets', () => {
+  test('the quote pays the pot less the rake, split by stake', () => {
+    init();
+    signUp(10_000, 'Måned');
+    deposit(2000);
+    const m = S.byId['btc-eth'];
+    const pot = m.pot!.slice();
+    const total = pot.reduce((s, x) => s + x, 0);
+    const q = quote('btc-eth', 0, 500);
+    expect(q.shares).toBeCloseTo((500 / (pot[0] + 500)) * (total + 500) * (1 - POOL_RAKE), 6);
+    expect(q.after).toBeCloseTo((pot[0] + 500) / (total + 500), 9);
+    expect(prob(m)[0]).toBeCloseTo(pot[0] / total, 9);
+    expect(price(m).reduce((s, x) => s + x, 0)).toBeCloseTo(1 / (1 - POOL_RAKE), 9);
+  });
+
+  test('a stake goes into the pot, cannot be sold, and settles at the closing split', () => {
+    init();
+    signUp(10_000, 'Måned');
+    deposit(2000);
+    const m = S.byId['btc-eth'];
+    buy('btc-eth', 1, 400);
+    expect(m.pot![1]).toBeGreaterThan(400);
+    expect(sell('btc-eth', 1)).toBe(0);
+    expect(S.positions[0].shares).toBe(400);
+    expect(valueOf(S.positions[0])).toBeCloseTo(400 * (1 - POOL_RAKE), 6);
+    const total = potTotal(m);
+    const expected = (400 / m.pot![1]) * total * (1 - POOL_RAKE);
+    const before = S.realized;
+    settle(m, 1);
+    expect(S.balance).toBeCloseTo(1600 + expected, 6);
+    expect(S.realized - before).toBeCloseTo(total * POOL_RAKE, 6);
+  });
+
+  test('the house cannot lose on a pool', () => {
+    init();
+    const row = house().rows.find((r) => r.m.def.id === 'c25-bedst')!;
+    expect(row.worst).toBeGreaterThan(0);
+    expect(row.worst).toBeCloseTo(potTotal(row.m) * POOL_RAKE, 6);
   });
 });

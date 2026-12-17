@@ -115,7 +115,7 @@ export default function App() {
           <>
             <motion.div key="bd" className="backdrop" onClick={() => setSheet(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
             <motion.div
-              key="sh" className="sheet" role="dialog" aria-modal="true" aria-label={sheet.mode === 'buy' ? 'Køb kontrakter' : 'Sælg kontrakter'}
+              key="sh" className="sheet" role="dialog" aria-modal="true" aria-label={sheet.mode === 'sell' ? 'Sælg kontrakter' : S.byId[sheet.mid].pot ? 'Sæt på pulje' : 'Køb kontrakter'}
               initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 34, stiffness: 360 }}
               drag="y" dragListener={false} dragControls={pull} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.06, bottom: 1 }}
               onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) setSheet(null); }}

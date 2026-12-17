@@ -7,6 +7,8 @@ export const LIMIT_TRADE = 1000;
 export const LIMIT_MARKET = 5000; // per customer per market (net stake)
 export type Period = 'Dag' | 'Uge' | 'Måned';
 export const TAX = 0.28;
+/** The house's take from a pool bet: stakes share the pot, and winners split it less this. */
+export const POOL_RAKE = 0.04;
 
 export interface Point { t: number; p: number[] }
 export interface Trade { id: number; t: number; who: string; i: number; kr: number; sell?: boolean }
@@ -14,6 +16,7 @@ export interface Market {
   def: MarketDef; a: number; q: number[]; q0: number[]; cash: number; volume: number; traders: number;
   hist: Point[]; trades: Trade[]; result: number | null; belief: number[];
   measured?: string; // a settled round: the value its source reported
+  pot?: number[]; // a pool bet: kroner staked on each outcome
 }
 export interface Round { no: number; close: number; label: string; tick: string; value: number; yes: boolean }
 /** A fixed series: the open round's market id and close, and the rounds already settled. */
@@ -71,7 +74,14 @@ export const emit = () => { version++; subs.forEach((f) => f()); };
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => version);
 export const mark = (s: Step) => { if (!S.steps.has(s)) { S.steps.add(s); emit(); } };
 
-const p = (m: Market) => probs(m.q, m.a);
+/* Pool bets: no price set by the house. The pot's split is the crowd's chance, and the winners share the pot less the rake. */
+export const isPool = (m: Market) => !!m.pot;
+export const potTotal = (m: Market) => m.pot!.reduce((s, x) => s + x, 0);
+/** What 1 kr on outcome i pays if the pool closed now. */
+export const odds = (m: Market, i: number) => (potTotal(m) * (1 - POOL_RAKE)) / m.pot![i];
+const poolPay = (m: Market, units: number, i: number) => (units / m.pot![i]) * potTotal(m) * (1 - POOL_RAKE);
+
+const p = (m: Market) => (m.pot ? m.pot.map((x) => x / potTotal(m)) : probs(m.q, m.a));
 const push = (m: Market, now = Date.now()) => {
   const last = m.hist[m.hist.length - 1];
   const pt = { t: now, p: p(m) };
@@ -79,7 +89,8 @@ const push = (m: Market, now = Date.now()) => {
   else m.hist.push(pt);
 };
 const houseBuy = (m: Market, i: number, kr: number) => {
-  m.q[i] += sharesFor(m.q, m.a, i, kr);
+  if (m.pot) m.pot[i] += kr;
+  else m.q[i] += sharesFor(m.q, m.a, i, kr);
   m.cash += kr;
   m.volume += kr;
 };
@@ -116,6 +127,7 @@ function build(def: MarketDef, now: number, steps = def.tale ? 360 : 1080): Mark
   const q0 = Array(n).fill(def.seed);
   const m: Market = { def, a, q: q0.slice(), q0, cash: 0, volume: 0, traders: def.traders, hist: [], trades: [], result: null, belief: def.start.slice() };
   const chunk = Math.max(200, def.volume / 300);
+  if (def.pool) { m.pot = def.start.map((x) => x * def.volume); m.cash = m.volume = def.volume; }
   while (m.volume < def.volume) {
     const cur = p(m);
     let i = 0;
@@ -123,7 +135,7 @@ function build(def: MarketDef, now: number, steps = def.tale ? 360 : 1080): Mark
     if (def.start[i] - cur[i] < 0.003) i = pickW(def.start);
     houseBuy(m, i, chunk);
   }
-  for (let k = 0; k < 400; k++) {
+  for (let k = 0; k < 400 && !def.pool; k++) {
     const cur = p(m);
     let i = 0;
     for (let j = 1; j < n; j++) if (def.start[j] - cur[j] > def.start[i] - cur[i]) i = j;
@@ -133,7 +145,7 @@ function build(def: MarketDef, now: number, steps = def.tale ? 360 : 1080): Mark
   if (steps > 0) {
     m.hist = history(def, now, steps);
     m.hist[m.hist.length - 1] = { t: now, p: p(m) };
-    for (let k = 8; k > 0; k--) record(m, { t: now - k * 47_000 * (1 + rnd()), who: TRADERS[Math.floor(rnd() * TRADERS.length)], i: pickW(m.belief), kr: stake(), sell: rnd() < 0.25 });
+    for (let k = 8; k > 0; k--) record(m, { t: now - k * 47_000 * (1 + rnd()), who: TRADERS[Math.floor(rnd() * TRADERS.length)], i: pickW(m.belief), kr: stake(), sell: !def.pool && rnd() < 0.25 });
   } else m.hist = [{ t: now - 60_000, p: p(m) }, { t: now, p: p(m) }]; // a round that just opened
   return m;
 }
@@ -164,7 +176,7 @@ function openRound(sd: SerieDef, close: Date, chance: number, fresh: boolean) {
     seed: sd.cadence === 'Dag' ? 50_000 : 100_000,
     // a fresh round has only the first minutes of trading behind it
     volume: fresh ? sd.volume * 0.04 : sd.volume, traders: fresh ? Math.round(sd.traders * 0.04) : sd.traders,
-    closes: fmtClose(close), rule: sd.rule(label), source: sd.source, serie: sd.id, round: no, label, closeAt: close.getTime(),
+    closes: fmtClose(close), rule: sd.rule(label), source: sd.source, serie: sd.id, round: no, label, closeAt: close.getTime(), pool: sd.pool, auto: true,
   };
   const m = build(def, Date.now(), fresh ? 0 : STEPS[sd.cadence]);
   S.markets.push(m);
@@ -255,7 +267,8 @@ export function deposit(kr: number) {
 }
 
 export const prob = (m: Market) => p(m);
-export const price = (m: Market) => prices(m.q, m.a);
+/** Cost of 1 kr of payout. A pool's prices sum to 1/(1 − rake): the rake is its overround. */
+export const price = (m: Market) => (m.pot ? m.pot.map((_, i) => 1 / odds(m, i)) : prices(m.q, m.a));
 export const change24 = (m: Market, i = 0) => {
   const cut = Date.now() - 24 * HOUR;
   const old = m.hist.find((h) => h.t >= cut) ?? m.hist[0];
@@ -275,6 +288,12 @@ export function quote(mid: string, i: number, kr: number): Quote {
   else if (stakeIn(mid) + kr > LIMIT_MARKET) error = 'Loftet på 5.000 kr i dette marked er nået';
   else if (!S.user.signed) error = 'Opret en konto for at købe';
   else if (kr > S.balance) error = 'Ikke nok saldo';
+  if (m.pot) {
+    // shares: the payout if the pool closed right after this stake
+    const pot = m.pot[i] + kr, total = potTotal(m) + kr;
+    const shares = (kr / pot) * total * (1 - POOL_RAKE);
+    return { shares, avg: kr / Math.max(shares, 1e-9), price: pr, before, after: pot / total, error };
+  }
   const shares = sharesFor(m.q, m.a, i, kr);
   const q2 = m.q.slice();
   q2[i] += shares;
@@ -286,16 +305,18 @@ export function buy(mid: string, i: number, kr: number): Quote | null {
   if (qt.error || kr <= 0) return null;
   const m = S.byId[mid];
   if (!positionsIn(mid).length) m.traders++;
-  m.q[i] += qt.shares;
+  const units = m.pot ? kr : qt.shares; // in a pool a position holds its stake, and the payout is set at close
+  if (m.pot) m.pot[i] += kr;
+  else m.q[i] += qt.shares;
   m.cash += kr;
   m.volume += kr;
   S.balance -= kr;
   const pos = S.positions.find((x) => x.mid === mid && x.i === i);
   if (pos) {
     pos.p0 = (pos.p0 * pos.cost + qt.before * kr) / (pos.cost + kr);
-    pos.shares += qt.shares;
+    pos.shares += units;
     pos.cost += kr;
-  } else S.positions.push({ mid, i, shares: qt.shares, cost: kr, p0: qt.before, t: Date.now() });
+  } else S.positions.push({ mid, i, shares: units, cost: kr, p0: qt.before, t: Date.now() });
   record(m, { t: Date.now(), who: 'Dig', i, kr });
   push(m);
   S.steps.add('buy');
@@ -312,13 +333,21 @@ export function sellQuote(pos: Position) {
   return { gross, fee, net: gross - fee };
 }
 
-/** A position's worth: the payout once settled, otherwise what selling now would pay. */
-export const valueOf = (pos: Position) => { const m = S.byId[pos.mid]; return m.result !== null ? (m.result === pos.i ? pos.shares : 0) : sellQuote(pos).net; };
+/** A pool position's payout if the pool closed now and its outcome won. */
+export const poolPayout = (pos: Position) => poolPay(S.byId[pos.mid], pos.shares, pos.i);
+
+/** A position's worth: the payout once settled, otherwise what selling now would pay.
+ *  A pool can't be sold; its worth is the payout weighed by the pot's chance, which is the stake less the rake. */
+export const valueOf = (pos: Position) => {
+  const m = S.byId[pos.mid];
+  if (m.result !== null) return m.result === pos.i ? (m.pot ? poolPay(m, pos.shares, pos.i) : pos.shares) : 0;
+  return m.pot ? pos.cost * (1 - POOL_RAKE) : sellQuote(pos).net;
+};
 
 export function sell(mid: string, i: number) {
   const pos = S.positions.find((x) => x.mid === mid && x.i === i);
   const m = S.byId[mid];
-  if (!pos || m.result !== null) return 0;
+  if (!pos || m.result !== null || m.pot) return 0;
   const v = sellQuote(pos).net; // the house keeps the fee
   m.q[i] -= pos.shares;
   m.cash -= v;
@@ -334,10 +363,10 @@ export function sell(mid: string, i: number) {
 export function settle(m: Market, w: number) {
   if (m.result !== null) return;
   m.result = w;
-  S.realized += m.cash - (m.q[w] - m.q0[w]);
+  S.realized += m.pot ? potTotal(m) * POOL_RAKE : m.cash - (m.q[w] - m.q0[w]);
   for (const pos of positionsIn(m.def.id)) {
     const won = pos.i === w;
-    const payout = won ? pos.shares : 0;
+    const payout = won ? (m.pot ? poolPay(m, pos.shares, w) : pos.shares) : 0;
     S.balance += payout;
     S.closed.unshift({ mid: pos.mid, i: pos.i, shares: pos.shares, cost: pos.cost, payout, kind: won ? 'vundet' : 'tabt', p0: pos.p0, t: Date.now() });
     S.notices.push({ mid: pos.mid, i: pos.i, won, payout, cost: pos.cost, shares: pos.shares, t: pos.t, p0: pos.p0 });
@@ -371,7 +400,7 @@ function simTrade(pool: Market[], now: number, quiet = false) {
   let i = pickW(m.belief);
   let kr = stake();
   let sold = false;
-  if (rnd() < 0.18) {
+  if (!m.pot && rnd() < 0.18) {
     // cash-outs come from holders of a side that now looks overpriced against the crowd's belief
     const pr = p(m);
     const w = m.belief.map((b, k) => (Math.max(0, pr[k] - b) + 0.02) * held(m, k));
@@ -483,6 +512,12 @@ export function house() {
   let handle = 0, open = 0, worst = 0, bound = 0;
   const rows = S.markets.map((m) => {
     handle += m.volume;
+    if (m.pot) {
+      // a pool pays out what it took in, less the rake: the house can't lose
+      const take = potTotal(m) * POOL_RAKE;
+      if (m.result === null) { open += take; worst += take; }
+      return { m, exp: m.result !== null ? 0 : take, worst: take, sum: price(m).reduce((s, x) => s + x, 0), b: 0 };
+    }
     const by = houseByOutcome(m.q, m.q0, m.cash);
     const pr = p(m);
     const exp = m.result !== null ? 0 : by.reduce((s, x, i) => s + x * pr[i], 0);

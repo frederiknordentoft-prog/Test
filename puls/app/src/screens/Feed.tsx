@@ -5,7 +5,7 @@ import { kr } from '../format';
 import { Activity, HeroCard, MarketCard, MiniCard, Open, RoundCard, Trade } from '../components/cards';
 import { Knob, Logo, Num, useKnob } from '../components/ui';
 
-const CATS: ('Alle' | Cat)[] = ['Alle', 'Medier', 'Politik', 'Verden', 'Kultur', 'Tech og AI', 'Samfund'];
+const CATS: ('Alle' | Cat)[] = ['Alle', 'Medier', 'Politik', 'Verden', 'Kultur', 'Tech og AI', 'Samfund', 'Videnskab', 'Krypto og aktier'];
 
 export function Feed({ open, trade, join, onLogo }: { open: Open; trade: Trade; join: () => void; onLogo: () => void }) {
   useStore();
@@ -18,7 +18,9 @@ export function Feed({ open, trade, join, onLogo }: { open: Open; trade: Trade; 
     .map((m) => { const p = prob(m); const i = m.def.outcomes.length > 2 ? p.reduce((b, x, k) => (m.def.outcomes[k] !== 'Andet' && x > p[b] ? k : b), 0) : 0; return { m, c: change24(m, i) }; })
     .sort((a, b) => Math.abs(b.c) - Math.abs(a.c));
   // Under »Alle« the fixed series have their own row; a category shows their open rounds in the list.
-  const list = S.markets.filter((m) => !m.def.tale && (m.def.serie ? cat !== 'Alle' && m.result === null : true) && (cat === 'Alle' || m.def.cat === cat));
+  const list = S.markets
+    .filter((m) => !m.def.tale && (m.def.serie ? cat !== 'Alle' && m.result === null : true) && (cat === 'Alle' || m.def.cat === cat))
+    .sort((a, b) => +!!b.def.hot - +!!a.def.hot || b.def.volume - a.def.volume); // the news first, then the most traded
   return (
     <div className="scroll-y feed">
       <header className="feedtop">

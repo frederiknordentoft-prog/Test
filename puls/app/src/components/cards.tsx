@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { change24, demoNow, Market, positionsIn, price, prob, S, Series, useStore } from '../state/store';
+import { change24, demoNow, isPool, Market, odds, positionsIn, price, prob, S, Series, useStore } from '../state/store';
 import { CADENCE } from '../data/series';
-import { kr, mio, num, ore, pct, pts, until } from '../format';
+import { kr, mio, mult, num, ore, pct, pts, until } from '../format';
 import { Num } from './ui';
 import { CardChip, colorFor, Gauge, Spark } from './charts';
 import { Thumb } from './graphics';
@@ -21,12 +21,16 @@ const untilNewYear = () => {
   return d > 1 ? `Om ${d} dage` : d === 1 ? 'I morgen' : 'I dag';
 };
 
+/** A pool shows what 1 kr pays back now; a priced market shows what a contract costs. */
+export const Tag = ({ m, i }: { m: Market; i: number }) =>
+  isPool(m) ? <Num value={odds(m, i)} fmt={mult} /> : <Num value={price(m)[i]} fmt={ore} />;
+export const verb = (m: Market) => (isPool(m) ? 'Sæt på' : 'Køb');
+
 export function YesNo({ m, trade, big }: { m: Market; trade: Trade; big?: boolean }) {
-  const pr = price(m);
   return (
     <div className={`yn ${big ? 'big' : ''}`}>
-      <button className="yes press" onClick={(e) => { e.stopPropagation(); trade(m.def.id, 0); }}>Køb JA <small><Num value={pr[0]} fmt={ore} /></small></button>
-      <button className="no press" onClick={(e) => { e.stopPropagation(); trade(m.def.id, 1); }}>Køb NEJ <small><Num value={pr[1]} fmt={ore} /></small></button>
+      <button className="yes press" onClick={(e) => { e.stopPropagation(); trade(m.def.id, 0); }}>{verb(m)} JA <small><Tag m={m} i={0} /></small></button>
+      <button className="no press" onClick={(e) => { e.stopPropagation(); trade(m.def.id, 1); }}>{verb(m)} NEJ <small><Tag m={m} i={1} /></small></button>
     </div>
   );
 }
@@ -38,9 +42,9 @@ const Q = ({ m, open }: { m: Market; open: Open }) => (
 
 const Foot = ({ m, left }: { m: Market; left?: string }) => (
   <footer className="cfoot">
-    <span>{left ?? `${mio(m.volume)} handlet`}</span>
+    <span>{left ?? `${mio(m.volume)} ${isPool(m) ? 'i puljen' : 'handlet'}`}</span>
     <CardChip m={m} />
-    {positionsIn(m.def.id).length > 0 ? <span className="mine">Du har kontrakter</span> : <span>{m.def.cat}</span>}
+    {positionsIn(m.def.id).length > 0 ? <span className="mine">{isPool(m) ? 'Du har en indsats' : 'Du har kontrakter'}</span> : <span>{m.def.cat}</span>}
   </footer>
 );
 
@@ -87,7 +91,7 @@ export function MarketCard({ m, open, trade }: { m: Market; open: Open; trade: T
               <i className="dotkey" style={{ background: colorFor(m, i) }} aria-hidden="true" />
               <span className="oname">{m.def.outcomes[i]}</span>
               <Num value={p[i]} fmt={pct} className="op" />
-              <button className="buyo sm press" disabled={done} onClick={(e) => { e.stopPropagation(); trade(m.def.id, i); }} aria-label={`Køb ${m.def.outcomes[i]}`}>Køb</button>
+              <button className="buyo sm press" disabled={done} onClick={(e) => { e.stopPropagation(); trade(m.def.id, i); }} aria-label={`${verb(m)} ${m.def.outcomes[i]}`}>{isPool(m) ? 'Sæt' : 'Køb'}</button>
             </div>
           ))}
           {m.def.outcomes.length > 3 && <p className="fine more">+{m.def.outcomes.length - 3} flere udfald</p>}

@@ -1,4 +1,4 @@
-import { S, useStore, valueOf } from '../state/store';
+import { poolPayout, S, useStore, valueOf } from '../state/store';
 import { kr, num, signedKr } from '../format';
 import { Icon, Num, Screen } from '../components/ui';
 import { Thumb } from '../components/graphics';
@@ -29,7 +29,7 @@ export function Portfolio({ open, sell, explore, join }: { open: Open; sell: (mi
         <span className={pnl >= 0 ? 'gain' : 'loss'}><Num value={pnl} fmt={signedKr} /> af {kr(S.user.deposited)} indbetalt</span>
         <div className="sumrow">
           <div><span className="fine">Saldo</span><b><Num value={S.balance} fmt={kr} /></b></div>
-          <div><span className="fine">I kontrakter</span><b><Num value={inPos} fmt={kr} /></b></div>
+          <div><span className="fine">I markeder</span><b><Num value={inPos} fmt={kr} /></b></div>
         </div>
       </section>
 
@@ -53,13 +53,20 @@ export function Portfolio({ open, sell, explore, join }: { open: Open; sell: (mi
               <button className="plain pmain" onClick={() => open(x.mid)}>
                 <span className={`sidetag ${two ? (x.i === 0 ? 'ja' : 'nej') : 'ja'}`}>{m.def.outcomes[x.i]}</span>
                 <span className="pq">{m.def.short}</span>
-                <span className="fine">{num(x.shares)} kontrakter · købt for {kr(x.cost)}</span>
+                <span className="fine">{m.pot ? `Pulje · indsats ${kr(x.cost)}` : `${num(x.shares)} kontrakter · købt for ${kr(x.cost)}`}</span>
               </button>
-              <div className="pval">
-                <Num value={v} fmt={kr} />
-                <span className={v >= x.cost ? 'gain' : 'loss'}><Num value={v - x.cost} fmt={signedKr} /></span>
-              </div>
-              <button className="ghost small press" onClick={() => sell(x.mid, x.i)}>Sælg</button>
+              {m.pot ? (
+                <div className="pval">
+                  <Num value={poolPayout(x)} fmt={kr} />
+                  <span className="fine">hvis ret</span>
+                </div>
+              ) : (
+                <div className="pval">
+                  <Num value={v} fmt={kr} />
+                  <span className={v >= x.cost ? 'gain' : 'loss'}><Num value={v - x.cost} fmt={signedKr} /></span>
+                </div>
+              )}
+              {m.pot ? <span className="fine nosell">Lukker {m.def.closes.split(' kl.')[0]}</span> : <button className="ghost small press" onClick={() => sell(x.mid, x.i)}>Sælg</button>}
             </div>
           );
         })}
@@ -76,7 +83,7 @@ export function Portfolio({ open, sell, explore, join }: { open: Open; sell: (mi
                   <Thumb m={m} size={40} />
                   <span className="pmain">
                     <span className="pq">{m.def.short}</span>
-                    <span className="fine">{num(c.shares)} {m.def.outcomes[c.i]} · {c.kind}</span>
+                    <span className="fine">{m.pot ? `${kr(c.cost)} på` : num(c.shares)} {m.def.outcomes[c.i]} · {c.kind}</span>
                   </span>
                   <span className={c.payout >= c.cost ? 'gain' : 'loss'}>{signedKr(c.payout - c.cost)}</span>
                   <Icon n="chev" size={18} />

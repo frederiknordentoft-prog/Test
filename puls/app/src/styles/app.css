@@ -510,3 +510,13 @@ h1, h2, h3, p { margin: 0; }
   .logo .ping { display: none; }
   .idbox:not(.ok) .idring::after, .idbox.ok .idring, .checks li.on > span { animation: none; }
 }
+
+/* Pools and the legal frame */
+.nosell { font-size: 11px; text-align: right; width: 52px; line-height: 1.25; }
+.pooltxt p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
+.legal-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; font-size: 13px; line-height: 1.4; color: #d4d4dc; }
+.legal-list li { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 10px; align-items: start; }
+.lg { font-size: 11px; font-weight: 700; padding: 3px 0; border-radius: 6px; text-align: center; }
+.lg.ok { color: #b4bfff; background: rgba(61, 90, 254, 0.18); }
+.lg.amb { color: #f2d06b; background: rgba(242, 208, 107, 0.14); }
+.lg.no { color: var(--sigT); background: rgba(255, 106, 43, 0.15); }
