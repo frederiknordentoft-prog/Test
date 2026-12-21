@@ -23,14 +23,15 @@
 </header>
 
 <main>
-  <output id="win"><b id="amount"></b><span id="sum" role="status"></span></output>
-  <div id="kinds" aria-label="Slags i spil"></div>
+  <div id="win" aria-hidden="true"><b id="amount"></b><span id="sum">Eksempel</span></div>
 </main>
+<div id="space"></div>
 
 <footer>
-  <p id="line">Seks ens, der rører hinanden, tænder.</p>
+  <p id="line" role="status">Seks ens, der rører hinanden, tænder.</p>
   <div id="controls">
-    <div class="money"><span>Saldo</span><b id="balance"></b></div>
+    <div class="money"><span>Saldo</span><b id="balance"></b><small>&nbsp;</small>
+      <div><button class="round" id="sound" aria-label="Lyd">♪</button></div></div>
     <button id="play"><span>Tænd</span></button>
     <div class="money"><span>Indsats</span><b id="stake"></b><small id="unit"></small>
       <div><button class="round" data-step="-1" aria-label="Mindre indsats">−</button><button class="round" data-step="1" aria-label="Større indsats">+</button></div></div>
@@ -39,11 +40,12 @@
 
 <dialog id="sheet" aria-labelledby="sheet-title">
   <form method="dialog"><h2 id="sheet-title">Sådan spiller du</h2><span id="sheet-status" class="quiet"></span><button class="round" aria-label="Luk">×</button></form>
+  <p>18+. Hjælpelinje om spilafhængighed: StopSpillet, <a href="tel:+4570222825">70 22 28 25</a>. Udeluk dig via ROFUS.</p>
   <ol>
     <li>Indsatsen er altid 5 lys.</li>
     <li>Seks ens, der rører hinanden, tænder. Skråt tæller ikke.</li>
-    <li>Hver ny flamme smelter de slukkede naboer om. Bliver de som en flamme ved siden af, eller bliver de seks ens, tænder de også.</li>
-    <li>Når flammerne når ubrudt fra forkant til bagkant, vokser bordet, og den slags med færrest flammer går ud af spillet. Det kan ske to gange.</li>
+    <li>Hver ny flamme smelter de slukkede lys ved siden af, og nye rejser sig. Er et nyt lys magen til en flamme ved siden af, tænder det. Bliver seks ens, tænder de også.</li>
+    <li>Går flammerne ubrudt fra forkant til bagkant, vokser bordet, og den slags med færrest flammer går ud af spillet. Det kan ske to gange. Det største bord hedder Lyshavet.</li>
     <li>Gevinsten er antallet af flammer gange prisen på ét lys. Alle lys er lige meget værd.</li>
   </ol>
   <h2>Gevinst og chance</h2>
@@ -59,17 +61,14 @@
   <table><thead><tr><th>Indsats</th><th>Største gevinst</th></tr></thead><tbody id="limits"></tbody></table>
   <h2>Tæl selv</h2>
   <p>Her kører spillets egen kode 100.000 runder på din enhed.</p>
-  <p id="tally" role="status" hidden></p>
+  <p id="tally" hidden></p>
   <button id="count" class="wide">Tæl 100.000 runder</button>
   <p class="quiet">Tallet svinger et par procentpoint fra gang til gang.</p>
   <h2>Se Lyshavet</h2>
   <p>Et eksempel uden indsats og uden gevinst. Det sker i ca. 1 ud af 185 runder.</p>
   <button id="example" class="wide">Se et eksempel</button>
   <h2>Resultatet</h2>
-  <p>Resultatet trækkes tilfældigt, når du trykker. Alt derefter viser kun, hvad der blev trukket. Tidligere runder påvirker ikke den næste. Afbrydes en runde i demoen, bortfalder den, når siden lukkes.</p>
-  <h2>Ansvarligt spil</h2>
-  <p>Du skal være fyldt 18 år. Hjælpelinje om spilafhængighed: StopSpillet, <a href="tel:+4570222825">70 22 28 25</a>. Du kan udelukke dig selv fra spil via ROFUS. Dette er en demo med legepenge. Intet kan vindes eller tabes.</p>
-  <label><input type="checkbox" id="sound" role="switch"> Lyd</label>
+  <p>Resultatet trækkes tilfældigt, når du trykker. Alt derefter viser kun, hvad der blev trukket. Tidligere runder påvirker ikke den næste. Lukker du siden midt i en runde, bortfalder runden, og saldoen begynder igen på 1.000 kr. Spillet er en demo med legepenge. Du kan hverken vinde eller tabe rigtige penge.</p>
 </dialog>
 <script type="module" src="game.js"></script>
 </body>
