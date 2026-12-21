@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Levende Lys</title>
+<meta name="claude:search" content="Levende Lys is a play-money slot game in Danish without reels. You stake five candles; when six alike touch, they catch fire, the flames spread across a black lacquered table, and every flame is money. Dark blue-hour room, warm candlelight, real-time 3D.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090D">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="table" aria-hidden="true"></canvas>
+
+<header>
+  <div><h1>LEVENDE LYS</h1><small>18+ · Demo med legepenge</small></div>
+  <span id="clock" class="quiet">Spilletid <time>0:00:00</time></span>
+  <button id="info" class="round" aria-label="Regler, chancer og ansvarligt spil">i</button>
+</header>
+
+<main>
+  <output id="win"><b id="amount"></b><span id="sum" role="status"></span></output>
+  <div id="kinds" aria-label="Slags i spil"></div>
+</main>
+
+<footer>
+  <p id="line">Seks ens, der rører hinanden, tænder.</p>
+  <div id="controls">
+    <div class="money"><span>Saldo</span><b id="balance"></b></div>
+    <button id="play"><span>Tænd</span></button>
+    <div class="money"><span>Indsats</span><b id="stake"></b><small id="unit"></small>
+      <div><button class="round" data-step="-1" aria-label="Mindre indsats">−</button><button class="round" data-step="1" aria-label="Større indsats">+</button></div></div>
+  </div>
+</footer>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <form method="dialog"><h2 id="sheet-title">Sådan spiller du</h2><span id="sheet-status" class="quiet"></span><button class="round" aria-label="Luk">×</button></form>
+  <ol>
+    <li>Indsatsen er altid 5 lys.</li>
+    <li>Seks ens, der rører hinanden, tænder. Skråt tæller ikke.</li>
+    <li>Hver ny flamme smelter de slukkede naboer om. Bliver de som en flamme ved siden af, eller bliver de seks ens, tænder de også.</li>
+    <li>Når flammerne når ubrudt fra forkant til bagkant, vokser bordet, og den slags med færrest flammer går ud af spillet. Det kan ske to gange.</li>
+    <li>Gevinsten er antallet af flammer gange prisen på ét lys. Alle lys er lige meget værd.</li>
+  </ol>
+  <h2>Gevinst og chance</h2>
+  <ul>
+    <li>Alle gevinster er større end din indsats. Den mindste er 6 lys for 5.</li>
+    <li>Ca. 31 ud af 100 runder giver gevinst. Resten giver ingenting.</li>
+    <li>Bordet vokser i ca. 1 ud af 13 runder. Lyshavet nås i ca. 1 ud af 185.</li>
+    <li>Alle slags i spil har altid lige stor chance.</li>
+    <li>Største mulige gevinst: 294 lys, 58,8 × indsatsen.</li>
+    <li>Teoretisk tilbagebetalingsandel: 96,0 %</li>
+    <li>Over 100 runder ender ca. 36 ud af 100 spillere foran. De fleste ender bagud.</li>
+  </ul>
+  <table><thead><tr><th>Indsats</th><th>Største gevinst</th></tr></thead><tbody id="limits"></tbody></table>
+  <h2>Tæl selv</h2>
+  <p>Her kører spillets egen kode 100.000 runder på din enhed.</p>
+  <p id="tally" role="status" hidden></p>
+  <button id="count" class="wide">Tæl 100.000 runder</button>
+  <p class="quiet">Tallet svinger et par procentpoint fra gang til gang.</p>
+  <h2>Se Lyshavet</h2>
+  <p>Et eksempel uden indsats og uden gevinst. Det sker i ca. 1 ud af 185 runder.</p>
+  <button id="example" class="wide">Se et eksempel</button>
+  <h2>Resultatet</h2>
+  <p>Resultatet trækkes tilfældigt, når du trykker. Alt derefter viser kun, hvad der blev trukket. Tidligere runder påvirker ikke den næste. Afbrydes en runde i demoen, bortfalder den, når siden lukkes.</p>
+  <h2>Ansvarligt spil</h2>
+  <p>Du skal være fyldt 18 år. Hjælpelinje om spilafhængighed: StopSpillet, <a href="tel:+4570222825">70 22 28 25</a>. Du kan udelukke dig selv fra spil via ROFUS. Dette er en demo med legepenge. Intet kan vindes eller tabes.</p>
+  <label><input type="checkbox" id="sound" role="switch"> Lyd</label>
+</dialog>
+<script type="module" src="game.js"></script>
+</body>
+</html>
