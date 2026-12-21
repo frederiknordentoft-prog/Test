@@ -294,9 +294,9 @@ function tick(ms) {
   // the button's own flame: it lives on the table in front of you, and lights the board
   const button = $('play').getBoundingClientRect()
   const ray = new T.Vector3((button.x + button.width / 2) / innerWidth * 2 - 1, 1 - (button.y + button.height * .56) / innerHeight * 2, .5).unproject(camera).sub(camera.position)
-  const home = ray.multiplyScalar(-camera.position.y / ray.y).add(camera.position), u = ease((clock - 700) / 2300)
+  const home = ray.multiplyScalar((.12 * zoom - camera.position.y) / ray.y).add(camera.position), u = ease((clock - 700) / 2300)
   const path = new T.Vector3(1.7 * sin(u * PI * 2), 1.5, 1 - 6 * sin(u * PI * .75))
-  if (!busy || clock > 3250) burn(home.x, 0, home.z, zoom * 1.25 * ease((clock - ending) / 400), 1)
+  if (!busy || clock > 3250) burn(home.x, home.y, home.z, zoom * 1.25 * (target ? ease((clock - ending) / 400) : 1), 1)
   else {
     const p = home.clone().lerp(path, ease((clock - 60) / 1000)), size = lerp(zoom * 1.25, 1.3, ease(clock / 900))
     if (clock > 3000) target ? p.lerp(new T.Vector3(xOf(target.i), HEIGHT[target.k], zOf(target.i)), ease((clock - 3000) / 250)) : p.lerp(home, ease((clock - 3000) / 250))
