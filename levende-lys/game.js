@@ -59,15 +59,10 @@ for (const [color, power, x, y, z, w, h] of [...[-1, 0, 1].flatMap(i => [0, 1].m
 const reflect = () => scene.environment = new T.PMREMGenerator(renderer).fromScene(room, .03).texture
 reflect(); canvas.addEventListener('webglcontextrestored', reflect)
 scene.environmentIntensity = .85
-let sun
-for (const [color, power, ...at] of [['#A9C4F2', 2.2, -5, 9, -7], ['#DCE6FA', 1.1, 3, 10, 6]]) {
-  const light = new T.DirectionalLight(color, power)
-  light.position.set(...at); scene.add(light)
-  if (at[0] < 0) sun = light
-}
+const sun = new T.DirectionalLight('#A9C4F2'), fill = new T.DirectionalLight('#DCE6FA', 1.1)
+fill.position.set(3, 10, 6); scene.add(sun, sun.target, fill)
 renderer.shadowMap.enabled = sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3; sun.shadow.normalBias = .03; sun.shadow.intensity = .8
-scene.add(sun.target)
 
 // All flames together write one small light map, a texel per square. Six or 294 flames cost the same.
 const MAP = 48, sums = new Float32Array(MAP * MAP), texels = new Uint16Array(MAP * MAP)
@@ -159,7 +154,7 @@ const lacquer = new T.Mesh(new T.PlaneGeometry(400, 400), flat(`void main() {
   vec2 half_ = vec2(table.x, (table.z - table.y) * .5), q = abs(p.xz - vec2(0., -(table.y + table.z) * .5)) - half_ + .25;  // brass inlay round the table in play
   float d = abs(length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .25), px = fwidth(d);
   float inlay = smoothstep(.022 + px, .022 - px * .2, d) * min(1., .05 / px);
-  c = mix(c, vec4(vec3(.80, .43, .12) * (.10 + light * .5), 1.), inlay);
+  c = mix(c, vec4(vec3(.80, .43, .12) * (.10 + light * .5 + table.w), 1.), inlay);
   gl_FragColor = c; }`))
 lacquer.rotation.x = -PI / 2; lacquer.renderOrder = 1
 scene.add(lacquer)
@@ -167,8 +162,8 @@ scene.add(lacquer)
 const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .22, .45, 1)
 renderer.setEffects([bloom])
 
-// ---------------------------------------------------------------- camera: one shot per table, sprung together
-let cap = 2, shots, shot = 0, stiffness = 7, near5 = 1
+// ---------------------------------------------------------------- camera: one shot per table and one for the finale, sprung together
+let cap = 2, shots, shot = 0, stiffness = 7
 const view = [0, 0, 0, 0, 0, 0], speeds = [0, 0, 0, 0, 0, 0]    // distance, pitch, centre, screen shift, half width, back edge
 function place([distance, pitch, centre, shift], sway = 0) {
   camera.position.set(sin(sway) * cos(pitch) * distance, sin(pitch) * distance, centre + cos(sway) * cos(pitch) * distance)
@@ -189,6 +184,8 @@ function resize() {
         return [distance, pitch, centre, ((high + low) / 2 - (top + bottom) / 2) / innerHeight, columns / 2 + .16, rows - .34]
     }
   })
+  const wide = innerWidth > innerHeight * 1.25, [far, , , , side, back] = shots[2]
+  shots.push([far * (wide ? 1.08 : .62), .47, -7, wide ? 0 : .045, side, back])   // the finale: down among the flames
   shots[shot].forEach((v, i) => { view[i] = v; speeds[i] = 0 })
   sharpen()
 }
@@ -200,7 +197,7 @@ function sharpen() {
 
 // ---------------------------------------------------------------- a round is a schedule; every frame is a function of its clock
 // A life is one candle on one square: when it rises, warms, catches, melts and is gone (ms since the press).
-let lives = [], events = [], clock = 0, speed = 1, now = 0, busy = true, ending = 0, target = null, lit = 0, breath = 0, side = 1
+let lives = [], events = [], clock = 0, speed = 1, now = 0, busy = true, ending = 0, target = null, lit = 0, side = 1
 const NEVER = Infinity, life = (i, k, born, pace) => ({ i, k, born, pace, warm: NEVER, lit: NEVER, pulse: NEVER, out: NEVER, melt: NEVER, gone: NEVER })
 const at = (time, run) => events.push({ time, run })
 const RISE = 240                                             // ms between rows; the button's flame leads them up
@@ -224,6 +221,7 @@ function schedule(waves) {
     }
     if (k) at(start, sound.melt)
     if (!wave.lit.length) return
+    if (k === 1 && !wave.table && !taught && !example) at(start, () => say('En flamme tænder naboer af samme slags.'))
     const x = wave.lit.reduce((a, i) => a + xOf(i), 0) / wave.lit.length, z = wave.lit.reduce((a, i) => a + zOf(i), 0) / wave.lit.length
     const from = i => hypot(xOf(i) - x, zOf(i) - z), order = [...wave.lit].sort((a, b) => from(a) - from(b)), first = board.get(order[0])
     if (!k) target = first
@@ -255,14 +253,14 @@ function tick(ms) {
   for (let i = 0; i < 6; i++) {
     const steps = 4, h = dt * min(speed, 3) / steps
     for (let s = 0; s < steps; s++) {
-      speeds[i] += (stiffness ** 2 * (shots[shot][i] * (i ? 1 : near5) - view[i]) - 2 * stiffness * speeds[i]) * h
+      speeds[i] += (stiffness ** 2 * (shots[shot][i] - view[i]) - 2 * stiffness * speeds[i]) * h
       view[i] += speeds[i] * h
     }
     if (calm) view[i] = shots[shot][i]
   }
-  place(view, calm ? 0 : .009 * sin(ms / 1900))
+  place(view, max(0, .77 - view[1]) * 1.5 + (calm ? 0 : .009 * sin(ms / 1900)))   // the lower, the further round to the side
   uniforms.time.value = ms / 1000
-  uniforms.table.value.set(view[4], -.62, view[5], 0)
+  uniforms.table.value.set(view[4], -.62, view[5], calm ? 0 : clamp(speeds[5] * .1))   // the brass glows while the table grows
   const zoom = view[0] / 20, reach = view[5] * .6 + 2, c = sun.shadow.camera
   sun.target.position.set(0, 0, view[2]); sun.position.set(-5, 9, -7).multiplyScalar(zoom * 1.5).add(sun.target.position)
   Object.assign(c, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40 * zoom }).updateProjectionMatrix()
@@ -288,7 +286,7 @@ function tick(ms) {
     q.setFromAxisAngle(up, b * .08 + (calm ? 0 : (1 - clamp(risen)) * 1.4))
     meshes[k][0].instanceMatrix.array.set(m.compose(pos, q, scale.set(wide, tall, wide)).elements, n * 16)
     const age = clock - l.lit, dying = clamp((clock - l.out) / 250)
-    const size = age < 0 ? 0 : (l === target ? 1 : min(1, age / 70)) * (1 + .55 * exp(-(((age - 90) / 80) ** 2))) * (1 - dying ** 2) * (1 + .7 * exp(-(((clock - l.pulse) / 90) ** 2))) * (1 + .2 * breath) * (1 + .4 * uniforms.crowd.value)
+    const size = age < 0 ? 0 : (l === target ? 1 : min(1, age / 70)) * (1 + .55 * exp(-(((age - 90) / 80) ** 2))) * (1 - dying ** 2) * (1 + .7 * exp(-(((clock - l.pulse) / 90) ** 2))) * (.85 + .4 * Math.abs(a)) * (1 + .4 * uniforms.crowd.value)
     const warm = age < 0 ? ease((clock - l.warm) / 200) : exp(-age / 200) * (l.warm < NEVER)
     meshes[k][0].state.setXYZ(n, min(1.25, size), warm, (calm ? ease(s * 2) : 1) * (1 - .3 * slump))
     burn(pos.x, HEIGHT[k] * tall + y + .02, pos.z, size, i * 7.13 % 6.28, dying * .9)
@@ -301,11 +299,11 @@ function tick(ms) {
   // the button's own flame: it lives on the table in front of you, and lights the board
   const button = $('play').getBoundingClientRect()
   const ray = new T.Vector3((button.x + button.width / 2) / innerWidth * 2 - 1, 1 - (button.y + button.height * .56) / innerHeight * 2, .5).unproject(camera).sub(camera.position)
-  const home = ray.multiplyScalar((.12 * zoom - camera.position.y) / ray.y).add(camera.position), u = ease((clock - 300) / 2700)
+  const home = ray.multiplyScalar((.12 * zoom - camera.position.y) / ray.y).add(camera.position), u = ease((clock - 300) / 2700), rest = zoom * 11 * button.height / innerHeight
   const path = new T.Vector3(1.7 * side * sin(u * PI * 2), 1.5, 1 - 6 * sin(u * PI * .75))
-  if (!busy || clock > 3250) burn(home.x, home.y, home.z, zoom * 1.25 * (target ? ease((clock - ending) / 400) : 1), 1)
+  if (!busy || clock > 3250) burn(home.x, home.y, home.z, rest * (target ? ease((clock - ending) / 600) : 1), 1)
   else {
-    const p = home.clone().lerp(path, ease(clock / 800)), strike = clock / 70, size = lerp(zoom * 1.25, 1.3, ease(clock / 900)) * (1 + 1.4 * strike * exp(-strike))
+    const p = home.clone().lerp(path, ease(clock / 800)), strike = clock / 70, size = lerp(rest, 1.3, ease(clock / 900) - !target * ease((clock - 3000) / 250)) * (1 + 1.4 * strike * exp(-strike))
     if (clock > 3000) target ? p.lerp(new T.Vector3(xOf(target.i), HEIGHT[target.k], zOf(target.i)), ease((clock - 3000) / 250)) : p.lerp(home, ease((clock - 3000) / 250))
     burn(p.x, p.y, p.z, size, 1, .5 * side * cos(u * PI * 2) * sin(u * PI))
   }
@@ -317,11 +315,12 @@ function tick(ms) {
   const crowd = uniforms.crowd.value = lerp(uniforms.crowd.value, min(1, lit / 150), 1 - exp(-dt * 3))
   warmth = lerp(warmth, min(1, lit && .35 + lit / 90), 1 - exp(-dt * 4))
   document.documentElement.style.setProperty('--warm', warmth.toFixed(3))
-  breath = clamp(breath - dt / 1.6); kick *= exp(-dt * 9)
+  kick *= exp(-dt * 9)
   $('amount').style.scale = 1 + .3 * warmth + (calm ? 0 : .08 * kick)
   renderer.toneMappingExposure = 1.1 - .12 * crowd
   sun.intensity = 2.2 - 2 * warmth; scene.environmentIntensity = .85 - .55 * warmth
   bloom.strength = .22 + .06 * crowd
+  sun.shadow.autoUpdate = warmth < .95                       // the sun is nearly out, so its shadows can rest
   renderer.render(scene, camera)
 }
 let warmth = 0, kick = 0, slow = 0, pace = 0, before = 0, trial = 0
@@ -355,7 +354,7 @@ function start(showcase = false) {
   if (!showcase && poor()) { balance = 1000; say(RULE); return refresh() }
   side = Math.random() < .5 ? 1 : -1                         // which way the flame flies: decoration, drawn before the result
   sound.wake(); sound.strike(side)
-  example = showcase; busy = true; lit = 0; shot = 0; stiffness = 7; near5 = 1
+  example = showcase; busy = true; lit = 0; shot = 0; stiffness = 7
   if (!example) balance -= stake()
   const { flames, waves } = round(example ? seeded(EXAMPLE) : rnd), x = flames / STAKE
   ending = schedule(waves)
@@ -364,19 +363,19 @@ function start(showcase = false) {
     speed = 1
     if (!flames) return say(taught ? 'Ingen gevinst' : 'Ingen gevinst. Seks ens skal røre hinanden.')
     sound.end(x)
-    if (x >= 5) near5 = .97
-    if (x >= 10) breath = 1
+    for (const l of lives) l.pulse = clock + 60 + (TABLES[shot][1] - row(l.i)) * 60   // the light comes home, from the back edge to you
+    if (x >= 10) { shot = 3; stiffness = 1.7 }
     if (example) return say('Det var et eksempel. Ingen gevinst.')
     taught = true
     say(`5 lys blev til ${flames}. Gevinst ${kr(flames * price)}`)
   })
-  at(ending + (x >= 10 ? 1200 : 0), () => { busy = false; refresh() })
+  at(ending + (x >= 10 ? 1800 : x && 600), () => { busy = false; refresh() })
   events.sort((a, b) => a.time - b.time)
   $('win').className = 'fade'
-  say(example ? 'Eksempel. Ingen indsats, ingen gevinst.' : taught ? '' : RULE)
+  say(example ? 'Eksempel. Ingen indsats, ingen gevinst.' : taught ? 'Går lyset fra ende til anden, vokser bordet.' : RULE)
   refresh()
 }
-const skip = () => { if (clock > 3300) speed = 4 }           // after the result: run the rest faster
+const skip = () => { if (clock > 3300 && clock < ending) speed = 4 }   // hurry the flames, never the win itself
 const press = () => busy ? skip() : start()
 function refresh() {
   const broke = poor() && !busy
@@ -386,7 +385,7 @@ function refresh() {
   $('play').ariaLabel = broke ? 'Start forfra med 1.000 kr.' : 'Tænd'
   if (broke) say('Saldoen rækker ikke til indsatsen.')
   $('example').disabled = busy
-  document.querySelectorAll('[data-step]').forEach(b => b.disabled = busy || !PRICES[PRICES.indexOf(price) + +b.dataset.step])
+  document.querySelectorAll('[data-step]').forEach(b => b.ariaDisabled = busy || !PRICES[PRICES.indexOf(price) + +b.dataset.step])
 }
 function step(by) {
   const next = PRICES[PRICES.indexOf(price) + by]
@@ -396,6 +395,7 @@ function step(by) {
 }
 
 $('play').onclick = press
+$('controls').onmousedown = e => e.preventDefault()           // the mouse takes no focus, so Space still plays
 canvas.onclick = () => { if (busy) skip() }
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => step(+b.dataset.step))
 addEventListener('keydown', e => {
@@ -409,12 +409,12 @@ $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').close() }
 $('example').onclick = () => { $('sheet').close(); start(true) }
 $('sound').ariaPressed = sound.on
 $('sound').onclick = () => { sound.setOn(!sound.on); $('sound').ariaPressed = sound.on }
-$('count').onclick = () => {                                 // the same round() as the game, 8 ms per frame
+$('count').onclick = () => {                                 // the same round() as the game
   const total = 1e5
   let n = 0, wins = 0, paid = 0
   $('count').disabled = true; $('tally').hidden = false
   const run = () => {
-    for (const stop = performance.now() + 10; n < total && performance.now() < stop; n++) { const f = round(secure).flames; paid += f; wins += f > 0 }
+    for (const stop = performance.now() + ($('sheet').open ? 10 : 1); n < total && performance.now() < stop; n++) { const f = round(secure).flames; paid += f; wins += f > 0 }
     $('tally').textContent = `${n.toLocaleString('da-DK')} runder: ${wins.toLocaleString('da-DK')} gav gevinst · ${(paid / n / STAKE * 100).toLocaleString('da-DK', { maximumFractionDigits: 1 })} % betalt tilbage`
     if (n < total) return setTimeout(run)
     $('count').disabled = false; $('tally').role = 'status'
@@ -432,7 +432,7 @@ setInterval(() => {
 const [rule] = round(seeded(430)).waves
 for (const [i, k] of rule.drawn) lives.push(life(i, k, 300 + 120 * row(i), .75))
 rule.lit.forEach((i, j) => lives.find(l => l.i === i).lit = 1700 + 80 * j)
-at(1500, () => { sound.wake(); busy = false; refresh() })
+setTimeout(() => { sound.wake(); busy = false; refresh() }, 1500)
 refresh(); resize()
 addEventListener('resize', resize)
 document.fonts?.ready.then(resize)

@@ -23,7 +23,7 @@
 </header>
 
 <main>
-  <div id="win" aria-hidden="true"><b id="amount"></b><span id="sum">Eksempel</span></div>
+  <div id="win" class="won" aria-hidden="true"><b id="amount">6 lys</b><span id="sum">Eksempel: 5 lys blev til 6</span></div>
 </main>
 <div id="space"></div>
 
@@ -38,16 +38,19 @@
   </div>
 </footer>
 
-<dialog id="sheet" aria-labelledby="sheet-title">
+<dialog id="sheet" aria-labelledby="sheet-title"><div>
   <form method="dialog"><h2 id="sheet-title">Sådan spiller du</h2><span id="sheet-status" class="quiet"></span><button class="round" aria-label="Luk">×</button></form>
-  <p>18+. Hjælpelinje om spilafhængighed: StopSpillet, <a href="tel:+4570222825">70 22 28 25</a>. Udeluk dig via ROFUS.</p>
+  <p>18+. Hjælpelinje om spilafhængighed: StopSpillet, <a href="tel:+4570222825">70&nbsp;22&nbsp;28&nbsp;25</a>. Udeluk dig via ROFUS.</p>
   <ol>
-    <li>Indsatsen er altid 5 lys.</li>
+    <li>Indsatsen er altid 5 lys. På bordet står 28 lys af fire slags.</li>
     <li>Seks ens, der rører hinanden, tænder. Skråt tæller ikke.</li>
-    <li>Hver ny flamme smelter de slukkede lys ved siden af, og nye rejser sig. Er et nyt lys magen til en flamme ved siden af, tænder det. Bliver seks ens, tænder de også.</li>
-    <li>Går flammerne ubrudt fra forkant til bagkant, vokser bordet, og den slags med færrest flammer går ud af spillet. Det kan ske to gange. Det største bord hedder Lyshavet.</li>
+    <li>Hver ny flamme smelter de slukkede lys ved siden af, og nye rejser sig. Rører et lys en flamme af samme slags, tænder det. Rører seks ens hinanden, tænder de også.</li>
+    <li>Går flammerne ubrudt fra forkant til bagkant, vokser bordet, først til 44 pladser og så til Lyshavet med 294. Hver gang går den slags med færrest flammer ud af spillet.</li>
     <li>Gevinsten er antallet af flammer gange prisen på ét lys. Alle lys er lige meget værd.</li>
   </ol>
+  <h2>Se Lyshavet</h2>
+  <p>Et eksempel uden indsats og uden gevinst. Lyshavet nås i ca. 1 ud af 185 runder.</p>
+  <button id="example" class="wide">Se et eksempel</button>
   <h2>Gevinst og chance</h2>
   <ul>
     <li>Alle gevinster er større end din indsats. Den mindste er 6 lys for 5.</li>
@@ -64,12 +67,10 @@
   <p id="tally" hidden></p>
   <button id="count" class="wide">Tæl 100.000 runder</button>
   <p class="quiet">Tallet svinger et par procentpoint fra gang til gang.</p>
-  <h2>Se Lyshavet</h2>
-  <p>Et eksempel uden indsats og uden gevinst. Det sker i ca. 1 ud af 185 runder.</p>
-  <button id="example" class="wide">Se et eksempel</button>
   <h2>Resultatet</h2>
   <p>Resultatet trækkes tilfældigt, når du trykker. Alt derefter viser kun, hvad der blev trukket. Tidligere runder påvirker ikke den næste. Lukker du siden midt i en runde, bortfalder runden, og saldoen begynder igen på 1.000 kr. Spillet er en demo med legepenge. Du kan hverken vinde eller tabe rigtige penge.</p>
-</dialog>
+</div></dialog>
+<script>addEventListener('error', e => e.target.rel || balance.textContent || (line.textContent = 'Spillet kunne ikke starte. Genindlæs siden.'), true)</script>
 <script type="module" src="game.js"></script>
 </body>
 </html>

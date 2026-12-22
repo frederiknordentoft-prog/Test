@@ -1,7 +1,7 @@
 :root {
   --ink: #F4EBDD; --cool: #C3CCDA; --brass: #B88A44; --night: #07090D;
   --warm: 0;                                                /* 0-1: how much of the room is lit; set by the game */
-  font: clamp(14px, min(4.1vw, 1.9dvh), 18px)/1.45 system-ui, sans-serif;
+  font: clamp(14px, min(4.1vw, 1.9dvh), 24px)/1.45 system-ui, sans-serif;
   color: var(--ink); background: var(--night); color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0 }
@@ -19,19 +19,20 @@ time, b { font-variant-numeric: tabular-nums lining-nums }
 .round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #ffffff2e; background: #0b0d1299; font-size: 1.15rem; line-height: 1; transition: background .2s, transform .1s }
 .round:hover { background: #ffffff1f }
 .round:active { transform: scale(.93) }
-.round:disabled { opacity: .35; cursor: default }
+.round[aria-disabled=true] { opacity: .35; cursor: default }
 
 header { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: max(4px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)) }
 h1 { font-size: .95rem; font-weight: 400; letter-spacing: .14em; white-space: nowrap }
 header small { display: block; font-size: max(12px, .72rem); white-space: nowrap }
 #info { justify-self: end; font-family: Fraunces, serif }
 
-main { text-align: center }
+main { text-align: center; container-type: inline-size }
 #win { height: 6rem; transition: opacity .3s }
 #win.won #amount { color: #FFC27A }
 #win.fade { opacity: 0 }
-#amount { display: block; font-size: 3.4rem; line-height: 4.4rem; text-shadow: 0 0 1.4rem rgb(255 150 60 / calc(var(--warm) * .55)) ; white-space: nowrap; transform-origin: 50% 80%; transition: color .25s }
+#amount { display: block; font-size: 3.4rem; line-height: 4.4rem; text-shadow: 0 0 1.4rem rgb(255 150 60 / calc(var(--warm) * .55)) ; white-space: nowrap; transform-origin: 50% 30%; transition: color .25s }
 #sum { display: block; margin-top: .2rem }
+#line, #sum { text-wrap: balance }
 #space { flex: 1 }
 
 footer { padding: 0 max(16px, env(safe-area-inset-right)) max(1.4rem, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) }
@@ -47,7 +48,8 @@ footer { padding: 0 max(16px, env(safe-area-inset-right)) max(1.4rem, env(safe-a
 #play.busy { opacity: .45; cursor: default }
 
 dialog { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 480px; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
-  background: #0E121A; color: var(--ink); border: 0; border-radius: 18px 18px 0 0; padding: 0 20px 32px; font-size: 16px; user-select: text; -webkit-user-select: text }
+  background: #0E121A; color: var(--ink); border: 0; border-radius: 18px 18px 0 0; padding: 0; font-size: 16px; user-select: text; -webkit-user-select: text }
+dialog > div { min-height: 100%; padding: 0 20px 32px }
 dialog[open] { animation: up .35s cubic-bezier(.2, .8, .2, 1) }
 dialog::backdrop { background: #04060ab0 }
 @keyframes up { from { transform: translateY(40%); opacity: 0 } }
@@ -63,11 +65,11 @@ th + th, td + td { text-align: right }
 .wide { display: block; width: 100%; min-height: 48px; border-radius: 24px; border: 1px solid var(--brass); margin: 12px 0 }
 .wide:hover { background: #b88a4426 }
 .wide:disabled { opacity: .4 }
-#sound[aria-pressed=false] { opacity: .45; text-decoration: line-through }
+#sound[aria-pressed=false] { background: linear-gradient(-45deg, #0000 48%, var(--ink) 48% 52%, #0000 52%) }
 @media (min-width: 900px) { dialog { inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: none; border-radius: 0 } }
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { transition-duration: .01s !important; animation: none !important } }
 
-@media (min-aspect-ratio: 1) {                              /* wide: win on the left, table full height, controls on the right */
+@media (min-aspect-ratio: 5/4) {                              /* wide: win on the left, table full height, controls on the right */
   body { display: grid; grid-template: auto 1fr / 1fr 74dvh 1fr }
   header { grid-area: 1 / 1 / 2 / 4 }
   main { grid-area: 2 / 1; align-self: center; margin-top: -4rem }
@@ -75,5 +77,5 @@ th + th, td + td { text-align: right }
   footer { grid-area: 2 / 3; align-self: end; padding-bottom: max(1.6rem, 6dvh) }
   #controls { grid-template-columns: 1fr 1fr }
   #play { grid-area: 1 / 1 / 2 / 3; justify-self: center; margin-bottom: .4rem }
-  #amount { font-size: min(4.2rem, 5vw) }
+  #amount { font-size: min(4.2rem, 19cqw); transform-origin: 50% 80% }
 }

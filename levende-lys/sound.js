@@ -1,7 +1,7 @@
 // Every sound is computed here once, into small buffers. A note is then one buffer played at one speed.
 // One chord, D F A C, runs through the round. Only the bass moves: D, then B flat and C as the table grows, then home to F.
 const { sin, exp, log, sqrt, min, max, round, random, PI } = Math
-let ac, out, mix, duck, tint, swell, bass, table = 0, last = 0, rung = 0, wave = 0
+let ac, out, mix, duck, tint, swell, bass, table = 0, last = 0, rung = 0, wave = 0, floor = 0
 export let on = true
 try { on = localStorage.getItem('lyd') !== '0' } catch {}
 
@@ -24,7 +24,7 @@ const struck = (sec, hz, felt, ...modes) => bake(sec, noise => t => min(1, t * 2
 const glass = struck(2.6, 587.33, .5, [1, .55, .5], [1.0025, .4, .75], [2, .13, .22], [3.01, .05, .1], [4.06, .05, .05])
 const ceramic = struck(.3, 880, 1.5, [1, .5, .045], [2.42, .25, .022], [.5, .3, .03], [4.1, .1, .008])
 const drum = struck(2, 87.31, .3, [1, .7, .4], [2, .5, .35], [3, .25, .25], [4, .1, .15])
-const melting = breath(.22, 250, 900), inhale = breath(.32, 300, 2600, true), exhale = breath(2, 250, 1500)
+const melting = breath(.22, 250, 900), inhale = breath(.22, 300, 2600, true), exhale = breath(2, 250, 1500)
 const match = bake(3.05, (scratch, flare = air(), flame = air(), flutter = air(), grain = .8, spark = 0) => t => {
   const lit = max(0, t - .1)                                 // a scratch, the flare, a few sparks, then the flame that glides over the table
   grain = random() < .012 ? random() : grain * .98
@@ -44,7 +44,7 @@ export function wake(context) {                              // on every press: 
     const echo = bake(2.2, noise => t => noise(300 + 2200 * exp(-t * 3)) * exp(-t * 3.4), ac.sampleRate, 2), quiet = bake(2, noise => t => noise(1200) * sin(PI * t / 2))
     out = node(GainNode, {}, ac.destination)
     const limiter = node(DynamicsCompressorNode, { threshold: -10, knee: 6, ratio: 10, attack: .003, release: .2 }, out)
-    duck = node(GainNode, {}, limiter); mix = node(GainNode, { gain: .6 }, duck)
+    duck = node(GainNode, {}, limiter); mix = node(GainNode, {}, duck)
     mix.connect(node(ConvolverNode, { buffer: echo }, node(GainNode, { gain: .35 }, duck)))
     node(AudioBufferSourceNode, { buffer: quiet, playbackRate: .2, loop: true }, node(GainNode, { gain: .003 }, limiter))
     swell = node(GainNode, { gain: 0 }, mix); tint = node(BiquadFilterNode, { frequency: 300, Q: .3 }, swell)
@@ -74,23 +74,26 @@ function pad(level, sec, root, t = ac.currentTime) {         // the low swell un
   swell.gain.setTargetAtTime(level * .1, t, sec); tint.frequency.setTargetAtTime(280 + 800 * level, t, sec)
   if (root) bass.setTargetAtTime(root, t, .015)
 }
-export const pitch = n => min(6, round(6 * log(n) / log(200)))   // the lowest rung flame n may play; it never falls
 const play = f => (...a) => { if (on && ac && ac.state !== 'interrupted') f(ac.currentTime, ...a) }
 
-export const strike = play((now, side) => { table = 0; pad(0, .1, 146.83); hit(match, .22).setValueCurveAtTime(glide.map(v => v * side), now + .35, 2.65) })
+export const strike = play((now, side) => { table = 0; floor = 4; rung = -1; pad(0, .1, 146.83); hit(match, .22, .95 + .1 * random()).setValueCurveAtTime(glide.map(v => v * side), now + .35, 2.65) })
 export const rise = play((now, r) => { for (let j = 0; j < 3; j++) hit(ceramic, (.17 - r * .01) * (.6 + .4 * random()), note(2 + (r >> 1) + round(random())) * .667, j * .03 + random() * .02, random() - .5) })
-export const melt = play(now => { hit(melting, .12 * min(1, .2 + (now - wave) * 1.5), .9 + .2 * random(), 0, random() - .5); wave = now })
+export const melt = play(now => {                            // every wave starts a little higher, and never below the sixth flame
+  hit(melting, .12 * min(1, .2 + (now - wave) * 1.5), .9 + .2 * random(), 0, random() - .5); wave = now
+  floor = min(7, floor + [1, .6, .25][table]); rung = max(4, round(floor) - 1)
+  if (table > 1) bass.setTargetAtTime([130.81, 116.54, 98, 130.81][floor - 4 | 0], now, .015)
+})
 export const flame = play((now, n) => {                      // sixteen notes a second at most, however fast the waves
-  const t = max(now, last + .06), fresh = now - last > .1, low = pitch(n), skip = n > 9 && round(random())
+  const t = max(now, last + .06), fresh = now - last > .1
   if (t > now + .1) return
-  last = t; rung = fresh || rung > low + 2 ? low + skip : rung + 1 + skip
+  last = t; rung = rung > max(6, floor + 2) ? max(5, rung - 2 - round(random())) : rung + 1
   bell(rung, .11 + .05 * fresh, t - now); pad(min(1, n / 250) ** .6, .3)
 })
 export const hush = play(now => {                            // breath in, silence
-  pad(0, .06); hit(inhale, .3); duck.gain.setTargetAtTime(0, now + .3, .015); duck.gain.setTargetAtTime(1, now + 1, .05)
+  pad(0, .06); hit(inhale, .3); duck.gain.setTargetAtTime(0, now + .2, .012); duck.gain.setTargetAtTime(1, now + 1, .05)
 })
 export const open = play(now => {                            // breath out
-  table = table % 2 + 1; const root = [146.83, 116.54, 130.81][table]
+  table = table % 2 + 1; floor = table + 2; const root = [146.83, 116.54, 130.81][table]
   duck.gain.cancelScheduledValues(now); duck.gain.setTargetAtTime(1, now, .004)
   hit(drum, .1 + .1 * table, root / 174.61); hit(exhale, .1 + .1 * table); pad(.2 + .2 * table, .35, root)
   for (let j = 0; j < 4; j++) bell(j + table, .1, .1 + j * .09)
