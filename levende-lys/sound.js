@@ -89,6 +89,7 @@ export const flame = play((now, n) => {                      // sixteen notes a 
   last = t; rung = rung > max(6, floor + 2) ? max(5, rung - 2 - round(random())) : rung + 1
   bell(rung, .11 + .05 * fresh, t - now); pad(min(1, n / 250) ** .6, .3)
 })
+export const still = play(() => pad(0, .3))
 export const hush = play(now => {                            // breath in, silence
   pad(0, .06); hit(inhale, .3); duck.gain.setTargetAtTime(0, now + .2, .012); duck.gain.setTargetAtTime(1, now + 1, .05)
 })

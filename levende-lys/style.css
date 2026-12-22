@@ -73,7 +73,7 @@ th + th, td + td { text-align: right }
   body { display: grid; grid-template: auto 1fr / 1fr 74dvh 1fr }
   header { grid-area: 1 / 1 / 2 / 4 }
   main { grid-area: 2 / 1; align-self: center; margin-top: -4rem }
-  #space { grid-area: 1 / 2 / 3 / 3 }
+  #space { grid-area: 1 / 2 / 3 / 3; margin-top: 5.5dvh }   /* headroom for a flaring back row */
   footer { grid-area: 2 / 3; align-self: end; padding-bottom: max(1.6rem, 6dvh) }
   #controls { grid-template-columns: 1fr 1fr }
   #play { grid-area: 1 / 1 / 2 / 3; justify-self: center; margin-bottom: .4rem }

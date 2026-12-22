@@ -138,7 +138,7 @@ for (const parent of [scene, mirror]) {
   parent.add(mesh)
 }
 
-const flat = (fragment, vertex = '') => new T.ShaderMaterial({ uniforms, transparent: true, side: T.DoubleSide,
+const flat = fragment => new T.ShaderMaterial({ uniforms, transparent: true, side: T.DoubleSide,
   vertexShader: `varying vec3 p; varying vec2 vUv; void main() { vUv = uv; p = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
   fragmentShader: `${LIGHT} varying vec3 p; varying vec2 vUv; ${fragment}` })
 const windows = new T.Mesh(new T.PlaneGeometry(1, 1), flat(`void main() {
@@ -163,7 +163,7 @@ const bloom = new UnrealBloomPass(new T.Vector2(1, 1), .22, .45, 1)
 renderer.setEffects([bloom])
 
 // ---------------------------------------------------------------- camera: one shot per table and one for the finale, sprung together
-let cap = 2, shots, shot = 0, stiffness = 7
+let cap = 2, shots, shot = 0, stiffness = 7, turn
 const view = [0, 0, 0, 0, 0, 0], speeds = [0, 0, 0, 0, 0, 0]    // distance, pitch, centre, screen shift, half width, back edge
 function place([distance, pitch, centre, shift], sway = 0) {
   camera.position.set(sin(sway) * cos(pitch) * distance, sin(pitch) * distance, centre + cos(sway) * cos(pitch) * distance)
@@ -172,6 +172,7 @@ function place([distance, pitch, centre, shift], sway = 0) {
   camera.updateMatrixWorld()
 }
 function resize() {
+  document.body.style.zoom = min(1, innerWidth / 300, innerHeight / 310)   // a page zoomed far in keeps every button
   camera.aspect = innerWidth / innerHeight
   const { top, bottom, width } = $('space').getBoundingClientRect()
   shots = TABLES.map(([columns, rows], n) => {
@@ -184,10 +185,12 @@ function resize() {
         return [distance, pitch, centre, ((high + low) / 2 - (top + bottom) / 2) / innerHeight, columns / 2 + .16, rows - .34]
     }
   })
-  const wide = innerWidth > innerHeight * 1.25, [far, , , , side, back] = shots[2]
-  shots.push([far * (wide ? 1.08 : .62), .47, -7, wide ? 0 : .045, side, back])   // the finale: down among the flames
+  const wide = innerWidth >= innerHeight * 1.25, [far, , , , side, back] = shots[2]
+  shots.push([far * (wide ? .94 : .62), .47, -7, wide ? .075 : .045, side, back])   // the finale: down among the flames
+  turn = wide ? -1.5 : 1.5                                   // away from the amount
   shots[shot].forEach((v, i) => { view[i] = v; speeds[i] = 0 })
   sharpen()
+  if ($('sheet').open) tick(now)                             // the round waits, but the table must still be there
 }
 function sharpen() {
   const ratio = min(devicePixelRatio, cap)
@@ -205,9 +208,9 @@ const RISE = 240                                             // ms between rows;
 function schedule(waves) {
   for (const l of lives) {                                   // a breath crosses the old table, front to back
     const r = row(l.i)
-    Object.assign(l, { born: -1e6, warm: NEVER, pulse: NEVER, lit: l.lit <= clock ? -1e6 : NEVER, out: 30 + r * 20, melt: 20 + r * 20, gone: 300 + r * 20, sink: true })
+    Object.assign(l, { born: l.born > clock ? NEVER : -1e6, warm: NEVER, pulse: NEVER, lit: l.lit <= clock ? -1e6 : NEVER, out: 30 + r * 20, melt: 20 + r * 20, gone: 300 + r * 20, sink: true })
   }
-  events = []; clock = 0; speed = 1; target = null
+  clock = 0; target = null
   const board = new Map
   let time = 3250, n = 0, beat = 0
   for (let r = 0; r < 7; r++) at(420 + r * RISE, () => sound.rise(r))
@@ -258,7 +261,7 @@ function tick(ms) {
     }
     if (calm) view[i] = shots[shot][i]
   }
-  place(view, max(0, .77 - view[1]) * 1.5 + (calm ? 0 : .009 * sin(ms / 1900)))   // the lower, the further round to the side
+  place(view, max(0, .77 - view[1]) * turn + (calm ? 0 : .009 * sin(ms / 1900)))   // the lower, the further round to the side
   uniforms.time.value = ms / 1000
   uniforms.table.value.set(view[4], -.62, view[5], calm ? 0 : clamp(speeds[5] * .1))   // the brass glows while the table grows
   const zoom = view[0] / 20, reach = view[5] * .6 + 2, c = sun.shadow.camera
@@ -332,7 +335,7 @@ function watch(dt) {                                         // too slow for thi
 
 // ---------------------------------------------------------------- play
 let balance = 1000, price = 2, example = false, taught = false
-const RULE = 'Seks ens, der rører hinanden, tænder.'
+const RULE = 'Når seks ens rører hinanden, tænder de.'
 const kr = n => n.toLocaleString('da-DK') + ' kr.', stake = () => price * STAKE, poor = () => balance < stake()
 const say = text => $('line').textContent = text
 
@@ -346,7 +349,7 @@ function flame(n) {                                          // one flame: one s
 }
 function grow(table) {
   shot = table; stiffness = table === 1 ? 4.6 : 3
-  say(table === 1 ? 'Bordet vokser. Nu er der kun tre slags.' : 'Lyshavet. Nu er der kun to slags.')
+  say(table === 1 ? 'Bordet vokser. Nye lys er kun af tre slags.' : 'Lyshavet. Nye lys er kun af to slags.')
   sound.open()
 }
 function start(showcase = false) {
@@ -390,13 +393,14 @@ function refresh() {
 function step(by) {
   const next = PRICES[PRICES.indexOf(price) + by]
   if (busy || !next) return
+  if (lit) $('win').className = 'fade'                       // the old win was won at the old stake
   price = next; say(`Hver flamme er ${kr(price)} værd.`); refresh()
   sound.wake(); sound.rise(PRICES.indexOf(price))
 }
 
 $('play').onclick = press
 $('controls').onmousedown = e => e.preventDefault()           // the mouse takes no focus, so Space still plays
-canvas.onclick = () => { if (busy) skip() }
+canvas.onclick = skip
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => step(+b.dataset.step))
 addEventListener('keydown', e => {
   if ($('sheet').open) return
@@ -404,7 +408,7 @@ addEventListener('keydown', e => {
   if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest('button:not(#play)')) { e.preventDefault(); if (!e.repeat) press() }
 })
 
-$('info').onclick = () => $('sheet').showModal()
+$('info').onclick = () => { $('sheet').showModal(); sound.still() }
 $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').close() }
 $('example').onclick = () => { $('sheet').close(); start(true) }
 $('sound').ariaPressed = sound.on
