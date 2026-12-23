@@ -14,5 +14,5 @@ swing = 4
 hitstop = 7
 recovery = 14
 impulse_ns = 65.0
-reach_m = 1.9
+reach_m = 2.1
 arc_deg = 110.0

@@ -15,8 +15,8 @@ const THINGS := [
 	[&"potted_plant", Vector3(-2.2, 0.31, -1.2), Vector3(0, 0, 0)],
 	[&"potted_plant", Vector3(3.6, 0.31, -0.8), Vector3(0, 40, 0)],
 	[&"potted_plant", Vector3(0.4, 0.31, 3.4), Vector3(0, 80, 0)],
-	[&"metal_rod", Vector3(6.86, 1.25, -1.2), Vector3(0, -90, 0)],
-	[&"metal_rod", Vector3(-1.6, 1.25, -4.86), Vector3(0, 0, 0)],
+	[&"metal_rod", Vector3(6.86, 1.4, -1.2), Vector3(0, -90, 0)],
+	[&"metal_rod", Vector3(-1.6, 1.4, -4.86), Vector3(0, 0, 0)],
 	[&"fire_extinguisher", Vector3(0.3, 1.15, -4.86), Vector3(0, 0, 0)],
 	[&"bookshelf", Vector3(2.3, 0.95, -4.48), Vector3(0, -90, 0)],
 ]

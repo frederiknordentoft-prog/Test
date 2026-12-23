@@ -22,8 +22,8 @@ static func build(k: PropKit) -> void:
 	k.solid_cyl(0.31, 0.1, Vector3(0, -0.44, 0))
 	k.solid_cyl(0.05, 0.34, Vector3(0, -0.22, 0))
 	k.center_of_mass(Vector3(0, -0.2, 0))
-	k.grip_a(Vector3(-0.27, 0.0, 0.02), Vector3(0, 0.25, -1), Vector3(1, 0, 0))
-	k.grip_b(Vector3(0.27, 0.0, 0.02), Vector3(0, 0.25, -1), Vector3(-1, 0, 0))
+	k.grip_a(Vector3(-0.27, 0.0, -0.12), Vector3(0, 1, 0), Vector3(1, 0, 0))
+	k.grip_b(Vector3(0.27, 0.0, -0.12), Vector3(0, 1, 0), Vector3(-1, 0, 0))
 	k.part(1, Vector3(0, -0.36, 0))
 	k.part(2, Vector3(0, 0.3, -0.22))
 

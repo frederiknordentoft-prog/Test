@@ -20,6 +20,10 @@
 - `one_light` bruger nøgleposen `one_quick` i stedet for `Sword_Attack`: det klip går ned på knæ, uanset hvilket udsnit af det tallene i `data/` vælger. Optrækket er 1 tick kortere og svinget 1 længere. `one_swing` (hårdt) går gennem det lettes optræk og videre: længere om, højere op og 9 cm dybere i hoften ved træffet.
 - I et slag træder den forreste fod i optrækket derhen, hvor den skal stå, når slaget rammer; den bageste bliver og skubber fra, og de sidste 5 ticks flytter ingen fod sig. Før gik benene i stå midt i et skridt, når billedet frøs.
 - En fod, der står, kommer aldrig under gulvet. Når kroppen bøjede sig, sank fødderne op til 28 cm ned og sprang op igen i næste skridt; det var benspringene på over 50°.
+- Stolen holdes bagest på sædets sider og bæres opret foran kroppen på næsten strakte arme, hele vejen fra gulv til slag. Før pegede hjulkrydset ind i maven, og stolen skulle vendes gennem kroppen for at komme derhen.
+- Ting over 8 kg løftes med benene (knæ i stedet for ryg) og bæres med hele overkroppen: hofterne frem under tingen, ryggen væk fra den. En, der ligger ned, får stolen lige ned over sig; blev den tippet, gik krydset gennem spillerens ben.
+- Stangen holdes 8 cm nærmere enden, og hænderne er 25 cm længere fremme i træffet, så bagenden er fri af maven. Den rammer hans side på skrå i stedet for at pege gennem ham; derfor står angriberen længere væk (`reach_m` 1,9 → 2,1, stolens lette slag 1,1 → 1,2). Stængerne hænger 15 cm højere, ellers lænede han hovedet gennem dem, når de blev revet løs.
+- `krop_cm` i `tools/maal` er, hvor dybt den holdte ting går ind i hoved, krop og ben (målt på figurens egen overflade), og i hvor mange ticks det er over 2 cm. Armene tæller ikke med.
 - Modstanderens balancegrænse er løsere under hans eget slag. Ellers læser tilføjelsen hans udfald som et fald.
 
 ## Kamp

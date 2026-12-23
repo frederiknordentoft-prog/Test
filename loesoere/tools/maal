@@ -6,7 +6,7 @@ python3 - "$ud" <<'P'
 import json,glob,sys
 for f in glob.glob(sys.argv[1]+"/maal*.json"):
     for k,v in json.load(open(f)).items():
-        bad=("SLIP " if v["greb_cm"]>3 else "")+("FODGLID " if v["fodglid_cm"]>6 else "")+("LODRET " if v["vandret_andel"]<.7 else "")+("SPRING" if v["stoerste_spring_grader"]>60 else "")
-        print(f'{k:20} glid {v["fodglid_cm"]:6.2f} cm ({v["fodglid_maalt_paa_ticks"]:2} t)  vandret {v["vandret_andel"]:.2f}  greb {v["greb_cm"]:4.1f} cm t{v["greb_tick"]:<3} spring {v["stoerste_spring_grader"]:5.1f} {v["spring_knogle"]} t{v["spring_tick"]}  {bad}')
+        bad=("I KROPPEN " if v["krop_ticks"]>0 else "")+("SLIP " if v["greb_cm"]>3 else "")+("FODGLID " if v["fodglid_cm"]>6 else "")+("LODRET " if v["vandret_andel"]<.7 else "")+("SPRING" if v["stoerste_spring_grader"]>60 else "")
+        print(f'{k:20} glid {v["fodglid_cm"]:6.2f} cm ({v["fodglid_maalt_paa_ticks"]:2} t)  vandret {v["vandret_andel"]:.2f}  greb {v["greb_cm"]:4.1f} cm t{v["greb_tick"]:<3} krop {v["krop_cm"]:4.1f} cm t{v["krop_tick"]:<3} {v["krop_knogle"]:13} ({v["krop_ticks"]:3} t) spring {v["stoerste_spring_grader"]:5.1f} {v["spring_knogle"]} t{v["spring_tick"]}  {bad}')
 P
 rm -rf "$ud"

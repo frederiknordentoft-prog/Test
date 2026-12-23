@@ -34,6 +34,7 @@ var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
 var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (world)
 const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
+const SLAM_M := 0.32               ## how much lower a heavy thing comes down on somebody on the floor, m
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
 var max_turn := deg_to_rad(42.0)
@@ -353,9 +354,14 @@ func _mix(bones: PackedInt32Array, w: float) -> void:
 
 func _carry() -> void:
 	var clip := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left)
-	clip.sample(0.0, _tmp, _body_bones)
+	var hp := clip.sample(0.0, _tmp, _body_bones)
+	var trunk := 0.35
+	if prop.is_heavy():
+		# the whole trunk holds against it: hips under the load, back away from it
+		trunk = lerpf(trunk, 1.0, pick)
+		_hips_pos += (hp - (PoseLib.REST["hips"] as Vector3)) * pick
 	for i in _upper_bones:
-		_rot[i] = _rot[i].slerp(_tmp[i], 0.35 if i in _spine else 0.92)
+		_rot[i] = _rot[i].slerp(_tmp[i], trunk if i in _spine else 0.92)
 	_prop_char = clip.prop(0.0)
 	_prop_char.origin.y += _hips_pos.y - 0.8
 	_prop_valid = true
@@ -459,7 +465,10 @@ func _hands(_delta: float) -> void:
 		var s := pick * pick * (3.0 - 2.0 * pick)
 		prop_world = _swing_between(pick_from, prop_world, s)
 	prop_world.origin += strain
-	if chop != 0.0:
+	if chop != 0.0 and prop.is_heavy():
+		# tipped over it would go through his legs: it is lifted and brought straight down in front of him
+		prop_world.origin += Vector3.DOWN * chop * SLAM_M + global_basis.z * maxf(chop, 0.0) * 0.1
+	elif chop != 0.0:
 		# the whole swing tipped about the shoulders: up in the windup, down at the one on the floor
 		var at := global_transform * ((skeleton.get_bone_global_pose(skeleton.find_bone("LeftUpperArm")).origin
 			+ skeleton.get_bone_global_pose(skeleton.find_bone("RightUpperArm")).origin) * 0.5)

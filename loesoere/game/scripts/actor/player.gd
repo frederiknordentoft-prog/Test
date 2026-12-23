@@ -120,7 +120,7 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	if _grab and _grab_tick >= 0 and intent.move.length() < 0.2:
 		# standing still: step up to the thing instead of stretching for it
 		var to := (_grab.global_transform * _grab.hold_frame().origin - global_position).slide(Vector3.UP)
-		want = to.normalized() * clampf((to.length() - 0.45) * 10.0, 0.0, RUN)
+		want = to.normalized() * clampf((to.length() - (0.5 if _grab.is_heavy() else 0.45)) * 10.0, 0.0, RUN)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var rate := RUN / ACCEL_TICKS if want.length() > flat.length() * 0.6 and want.dot(flat) >= 0.0 else RUN / BRAKE_TICKS
 	flat = flat.move_toward(want, rate)
@@ -319,8 +319,9 @@ func _bow_down() -> void:
 		return
 	var c := float(runner.def.contact_tick())
 	var k := smoothstep(0.0, 1.0, runner.tick / c) if runner.tick <= c else 1.0 - smoothstep(0.0, 1.0, maxi(runner.recovery_tick(), 0) / float(runner.def.recovery))
-	body.lean = Vector2(48.0 * k, 0.0)
-	body.crouch = 0.3 * k
+	var squat := held.is_heavy()      # what fills his arms goes down with him; over it he would bow into it
+	body.lean = Vector2((10.0 if squat else 48.0) * k, 0.0)
+	body.crouch = (0.34 if squat else 0.3) * k
 	# up over the shoulder until the swing begins, then all the way down in the swing
 	var up := smoothstep(0.0, 1.0, runner.tick / float(runner.def.windup))
 	var down := clampf((runner.tick - runner.def.windup) / float(runner.def.swing), 0.0, 1.0)
@@ -506,8 +507,9 @@ func _grab_step() -> void:
 	# down to it with knees and back, there when the hands are, and up again with the thing in them
 	var low := clampf(1.25 - (body.pick_from * _grab.hold_frame().origin).y, 0.0, 1.0) if doing != Do.DODGE else 0.0
 	var bow := low * smoothstep(0.0, 5.0, _grab_tick) * (1.0 - 0.7 * body.pick)
-	body.crouch = bow * 0.4
-	body.lean = Vector2(bow * 75.0, 0.0)
+	var squat := _grab.is_heavy()
+	body.crouch = bow * (0.55 if squat else 0.4)
+	body.lean = Vector2(bow * (20.0 if squat else 75.0), 0.0)
 	if _grab_tick >= GRAB_TICKS:
 		var p := _grab
 		_grab = null

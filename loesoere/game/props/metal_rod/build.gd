@@ -16,8 +16,8 @@ static func build(k: PropKit) -> void:
 		k.box(Vector3(0.016, 0.04, 0.05), Vector3(0.03, y, -0.02), Color(0.2, 0.2, 0.22))
 		k.box(Vector3(0.016, 0.04, 0.05), Vector3(-0.03, y, -0.02), Color(0.2, 0.2, 0.22))
 	k.solid_cyl(0.03, 1.5)
-	k.grip_a(Vector3(0, -0.32, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
-	k.grip_b(Vector3(0, -0.62, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
+	k.grip_a(Vector3(0, -0.4, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
+	k.grip_b(Vector3(0, -0.66, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
 
 static func build_broken(k: PropKit) -> void:
 	k.piece(Vector3(0.035, 0.7, 0.035), Vector3(0, 0.37, 0), STEEL, {"metal": 0.95, "rough": 0.3})

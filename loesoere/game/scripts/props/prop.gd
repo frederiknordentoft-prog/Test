@@ -8,6 +8,7 @@ const GRAZE := 0.12
 const BOUNCE := 0.1
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
+const HEAVY_KG := 8.0
 
 @export var def: PropDef
 
@@ -122,6 +123,11 @@ func can_grab() -> bool:
 	if state == Defs.PropState.THROWN and (freeze_ticks > 0 or _air_ticks < CATCH_AFTER):
 		return false                    # no snatching it back out of its own hit
 	return holder == null and state != Defs.PropState.BROKEN and state != Defs.PropState.HELD
+
+
+## Too heavy to be lifted with the back and carried on the arms alone.
+func is_heavy() -> bool:
+	return def.mass_kg > HEAVY_KG and def.grip != Defs.Grip.PUSH
 
 
 func has_trait(id: StringName) -> bool:

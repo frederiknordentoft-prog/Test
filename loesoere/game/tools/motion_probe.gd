@@ -1,7 +1,8 @@
 class_name MotionProbe
 extends RefCounted
 ## Measures one actor while a scenario runs: sliding feet from the start of an attack to the hit, how level the thing
-## moves in the swing, and how far any bone turns from one tick to the next outside swings.
+## moves in the swing, how far any bone turns from one tick to the next outside swings, and how deep the thing in the
+## hands goes into head, trunk and legs.
 
 var actor: Actor
 var slide_cm := 0.0
@@ -12,6 +13,10 @@ var jump_bone := ""
 var jump_tick := 0
 var gap_cm := 0.0                ## palm to grip, worst of both hands, from the thing first moves until it is let go
 var gap_tick := 0
+var deep_cm := 0.0               ## the thing inside the body, deepest point
+var deep_tick := 0
+var deep_bone := ""
+var deep_ticks := 0              ## how many ticks more than DEEP_CM
 var _start := {}
 var _flat := 0.0
 var _all := 0.0
@@ -62,6 +67,8 @@ func sample(tick: int) -> void:
 		if gap > gap_cm:
 			gap_cm = gap
 			gap_tick = tick
+	if b.prop:
+		_depth(tick)
 	var now: Array[Quaternion] = []
 	for i in b._body_bones:
 		now.append(b._cur[i].basis.get_rotation_quaternion())
@@ -76,6 +83,95 @@ func sample(tick: int) -> void:
 
 
 func result() -> Dictionary:
-	return {"fodglid_maalt_paa_ticks": slide_ticks, "fodglid_cm": snappedf(slide_cm, 0.01), "vandret_andel": snappedf(level, 0.01), "greb_cm": snappedf(gap_cm, 0.1), "greb_tick": gap_tick,
+	return {"krop_cm": snappedf(deep_cm, 0.1), "krop_tick": deep_tick, "krop_knogle": deep_bone, "krop_ticks": deep_ticks,
+		"fodglid_maalt_paa_ticks": slide_ticks, "fodglid_cm": snappedf(slide_cm, 0.01), "vandret_andel": snappedf(level, 0.01), "greb_cm": snappedf(gap_cm, 0.1), "greb_tick": gap_tick,
 		"stoerste_spring_grader": snappedf(jump_deg, 0.1),
 		"spring_knogle": jump_bone, "spring_tick": jump_tick}
+
+
+# --- the thing against the body --------------------------------------------------------------------------------------
+
+const DEEP_CM := 2.0
+const SOLID: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg"]
+const ROWS := 8
+const SECTORS := 12
+static var _limbs := {}          ## bone -> {"from", "to" along the bone, "r": how far out the skin is, by row and sector}
+var _points := {}                ## thing -> points on its surface
+
+
+func _depth(tick: int) -> void:
+	var b := actor.body
+	if _limbs.is_empty():
+		_measure_body(b)
+	if not _points.has(b.prop.def.id):
+		_points[b.prop.def.id] = _surface(b.prop)
+	b.show_tick()
+	var deepest := 0.0
+	for n: String in _limbs:
+		var l: Dictionary = _limbs[n]
+		var from_prop := (b.bone_world(n).affine_inverse() * b.prop_world)
+		for p: Vector3 in _points[b.prop.def.id]:
+			var q := from_prop * p
+			var row := inverse_lerp(l["from"], l["to"], q.y) * ROWS
+			if row < 0.0 or row >= ROWS:
+				continue
+			var d := (float(l["r"][int(row) * SECTORS + _sector(q)]) - Vector2(q.x, q.z).length()) * 100.0
+			if d > deepest:
+				deepest = d
+				if d > deep_cm:
+					deep_cm = d
+					deep_tick = tick
+					deep_bone = n
+	deep_ticks += 1 if deepest > DEEP_CM else 0
+
+
+static func _sector(q: Vector3) -> int:
+	return int((atan2(q.x, q.z) + PI) / TAU * SECTORS) % SECTORS
+
+
+static func _measure_body(b: ActorBody) -> void:
+	var by_bone := {}
+	for n in b.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var each := (a[Mesh.ARRAY_BONES] as PackedInt32Array).size() / verts.size()
+			for v in verts.size():
+				var best := 0
+				for k in each:
+					if a[Mesh.ARRAY_WEIGHTS][v * each + k] > a[Mesh.ARRAY_WEIGHTS][v * each + best]:
+						best = k
+				var bind: int = a[Mesh.ARRAY_BONES][v * each + best]
+				var bone := String(mi.skin.get_bind_name(bind))
+				if bone == "":
+					bone = b.skeleton.get_bone_name(mi.skin.get_bind_bone(bind))
+				if bone in SOLID:
+					by_bone.get_or_add(bone, []).append(mi.skin.get_bind_pose(bind) * verts[v])
+	for bone: String in by_bone:
+		var ys: Array = by_bone[bone].map(func(q: Vector3) -> float: return q.y)
+		var from: float = ys.min()
+		var to: float = ys.max()
+		var r := PackedFloat32Array()
+		r.resize(ROWS * SECTORS)
+		for q: Vector3 in by_bone[bone]:
+			var i := mini(int(inverse_lerp(from, to, q.y) * ROWS), ROWS - 1) * SECTORS + _sector(q)
+			r[i] = maxf(r[i], Vector2(q.x, q.z).length())
+		_limbs[bone] = {"from": from, "to": to, "r": r}
+
+
+## Points no more than 3 cm apart along every edge of what is seen of it.
+static func _surface(p: Prop) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var mi := p.get_node("Mesh") as MeshInstance3D
+	var f := mi.mesh.get_faces()
+	for i in f.size():
+		var a := mi.transform * f[i]
+		var b := mi.transform * f[i + 1 if i % 3 < 2 else i - 2]
+		var n := maxi(ceili(a.distance_to(b) / 0.03), 1)
+		for k in n:
+			out.append(a.lerp(b, k / float(n)).snappedf(0.004))
+	var once := {}
+	for q in out:
+		once[q] = true
+	return PackedVector3Array(once.keys())
