@@ -43,6 +43,13 @@ func _ready() -> void:
 			play("hiss", at, -4.0, 1.0))
 
 
+func _exit_tree() -> void:
+	for v in _voices:
+		v.stop()
+		v.stream = null
+	_banks.clear()
+
+
 func _physics_process(_delta: float) -> void:
 	_creak += 1
 	for p in _strained:

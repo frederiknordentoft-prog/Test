@@ -25,6 +25,8 @@ var opponent: Opponent
 var camera: CameraRig
 var rng_seed := 1
 var knocked_out := 0
+var total_out := 0             ## since the room was opened, over all attempts
+var total_lost := 0
 
 var _next := -1.0
 var _refill: Array[Array] = []
@@ -52,6 +54,8 @@ func _build_shell() -> void:
 	_block(Vector3(0.2, 3.0, SIZE.y), Vector3(-SIZE.x * 0.5 - 0.1, 1.5, 0), wall)
 	_block(Vector3(0.2, 3.0, SIZE.y), Vector3(SIZE.x * 0.5 + 0.1, 1.5, 0), wall)
 	_block(Vector3(SIZE.x + 0.4, 1.0, 0.2), Vector3(0, 0.5, SIZE.y * 0.5 + 0.1), wall)
+	# the low wall towards the camera stops bodies and things all the way up
+	_block(Vector3(SIZE.x + 0.4, 2.0, 0.2), Vector3(0, 2.0, SIZE.y * 0.5 + 0.1), null)
 	# a grid on the floor shows how fast and how far things move
 	var line := _mat(Color(0.44, 0.45, 0.46), 0.95)
 	for i in range(-6, 7):
@@ -103,7 +107,8 @@ func _block(size: Vector3, at: Vector3, m: Material) -> void:
 	b.add_child(c)
 	b.position = at
 	add_child(b)
-	_mesh(size, at, m)
+	if m:
+		_mesh(size, at, m)
 
 
 func _mesh(size: Vector3, at: Vector3, m: Material) -> void:
@@ -134,7 +139,9 @@ func _fill() -> void:
 	player.position = Vector3(-0.4, 0.0, 1.2)
 	player.rotation.y = PI
 	add_child(player)
-	player.died.connect(restart)
+	player.died.connect(func() -> void:
+		total_lost += 1
+		restart())
 	camera.player = player
 	camera.jump_to(player.position)
 	if human:
@@ -167,6 +174,7 @@ func spawn_opponent(at: Vector3) -> Opponent:
 
 func _on_out(o: Opponent) -> void:
 	knocked_out += 1
+	total_out += 1
 	_bodies.append(o)
 	if _bodies.size() > KEEP_OUT:
 		var old := _bodies[0]

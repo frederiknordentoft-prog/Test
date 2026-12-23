@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 		_grab.hold_at(body.prop_world)
 	if runner.active():
 		strike()
-		_after_strike()
+	_after_strike()
 
 
 # --- walking about ---------------------------------------------------------------------------------------------------
@@ -599,6 +599,14 @@ func on_struck(e: HitEvent) -> void:
 		_pending = null
 		freeze_ticks = 4
 		(e.attacker as Actor).parried(self)
+		return
+	if held and held.traits.any(func(t: PropTrait) -> bool: return t.blocks(e, self)):
+		taken_ns -= e.impulse_ns
+		_pending = null
+		_broke = held.wear() or _broke
+		_hurt_push = e.direction * 1.6
+		_hurt_ticks = 8
+		doing = Do.HURT
 		return
 	if body.action == "Punch_Enter" and buffer.held("parry"):
 		taken_ns -= e.impulse_ns * 0.7

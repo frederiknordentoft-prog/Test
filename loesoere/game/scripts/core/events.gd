@@ -18,6 +18,7 @@ signal actor_up(actor: Node3D)
 ## Shared tables let go of their resources, so nothing is left behind at exit.
 func _exit_tree() -> void:
 	ClipLibrary.clear()
+	ActorBody.clear()
 	AttackLib.clear()
 	PropTrait.clear()
 	ImpactFx.clear()

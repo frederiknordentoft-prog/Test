@@ -31,6 +31,7 @@ var crouch := 0.0                ## extra drop of the hips, m
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
+const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
 var max_turn := deg_to_rad(42.0)
 
@@ -112,9 +113,17 @@ func tint(main: Color, joints: Color) -> void:
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		for i in mi.get_surface_override_material_count():
-			var m := mi.get_active_material(i).duplicate() as BaseMaterial3D
-			m.albedo_color = joints if m.resource_name.contains("Joint") else main
-			mi.set_surface_override_material(i, m)
+			var plain := mi.get_active_material(i) as BaseMaterial3D
+			var c := joints if plain.resource_name.contains("Joint") else main
+			if not _dyed.has(c):
+				_dyed[c] = plain.duplicate()
+				(_dyed[c] as BaseMaterial3D).albedo_color = c
+			mi.set_surface_override_material(i, _dyed[c])
+
+static var _dyed := {}
+
+static func clear() -> void:
+	_dyed.clear()
 
 
 ## The next evaluated pose is a different motion: blend into it over `ticks`.
@@ -152,6 +161,8 @@ func evaluate(delta: float) -> void:
 	if frozen:
 		for i in _count:
 			_prev[i] = _cur[i]
+			skeleton.set_bone_pose_rotation(i, _cur[i].basis.get_rotation_quaternion())
+		skeleton.set_bone_pose_position(_hips, _cur[_hips].origin)
 		return
 	if _feet_were_on and not planter.enabled:
 		# the legs leave from where the floor had put them
@@ -182,6 +193,7 @@ func evaluate(delta: float) -> void:
 
 
 func _limit_turning() -> void:
+	var held_back := false
 	# legs that stand on the floor are left alone, or the feet would slide
 	for i in (_upper_bones if planter.enabled else _body_bones):
 		var was := _cur[i].basis.get_rotation_quaternion()
@@ -189,6 +201,11 @@ func _limit_turning() -> void:
 		var a := was.angle_to(now)
 		if a > max_turn:
 			skeleton.set_bone_pose_rotation(i, was.slerp(now, max_turn / a))
+			held_back = true
+	if held_back and prop != null and pick >= 1.0 and prop.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]:
+		# the hand came later than the thing: the thing waits for it
+		var h := LimbIK.grip_from_wrist(hand_world(main_left), main_left)
+		prop_world = (h * prop.grip_a(main_left).affine_inverse()).orthonormalized()
 
 
 func _process(_delta: float) -> void:
@@ -391,9 +408,27 @@ func _hands(_delta: float) -> void:
 	prop_world.origin += strain
 	if reach <= 0.001:
 		return
+	if two and pick >= 1.0:
+		_pull_in(left)
 	_hand_to(left, prop_world * prop.grip_a(left), grip == Defs.Grip.LONG and pick >= 1.0)
 	if two:
 		_hand_to(not left, prop_world * prop.grip_b(left), grip == Defs.Grip.LONG)
+
+
+## Two hands on a thing further away than the arms are long: the thing comes closer, the hands do not let go.
+func _pull_in(left: bool) -> void:
+	for i in 3:
+		for main: bool in [true, false]:
+			var hand_left := left if main else not left
+			var side := "Left" if hand_left else "Right"
+			var grip := global_transform.affine_inverse() * prop_world * (prop.grip_a(left) if main else prop.grip_b(left))
+			if prop.def.grip == Defs.Grip.LONG:
+				grip = _free_grip(grip.origin, grip.basis.y, hand_left)
+			var from := skeleton.get_bone_global_pose(skeleton.find_bone(side + "UpperArm")).origin
+			var to := LimbIK.wrist_from_grip(grip.orthonormalized(), hand_left).origin - from
+			var over := to.length() - ARM_M
+			if over > 0.0:
+				prop_world.origin -= global_basis * (to.normalized() * minf(over, 0.12))
 
 
 func _swing_between(a: Transform3D, b: Transform3D, s: float) -> Transform3D:

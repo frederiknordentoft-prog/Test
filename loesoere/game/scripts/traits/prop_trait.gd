@@ -35,6 +35,8 @@ func on_break(_at: Vector3, _v: Vector3) -> void: pass
 ## True when the trait has dealt with the blow itself.
 func on_struck(_e: HitEvent) -> bool: return false
 func hits_all(_heavy: bool) -> bool: return false
+## Held between a blow and `by`: true when the blow stops at the thing.
+func blocks(_e: HitEvent, _by: Actor) -> bool: return false
 func strike_bonus() -> float: return 1.0
 ## Holding the attack button does something else than a heavy blow. True while it goes on.
 func hold(_by: Actor, _delta: float) -> bool: return false

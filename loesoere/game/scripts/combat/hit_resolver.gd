@@ -78,3 +78,16 @@ static func _reach_out(attacker: Actor, def: AttackDef, sweep: HitSweep, aim: Ve
 		if to.length() - 0.22 > def.reach_m or rad_to_deg(aim.angle_to(to)) > def.arc_deg * 0.5:
 			continue
 		sweep.found[a] = {"bone": &"UpperChest", "point": a.global_position + Vector3.UP * 1.25 - to.normalized() * 0.15, "d": 0.0}
+	if def.id != &"kick" or not sweep.found.is_empty():
+		return
+	# nobody there: the foot finds what lies on the floor in front of him
+	var best: Prop = null
+	var near := def.reach_m + 0.15
+	for n in attacker.get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		var to := (p.global_position - attacker.global_position).slide(Vector3.UP)
+		if p.can_grab() and not p.is_anchored() and to.length() < near and rad_to_deg(aim.angle_to(to)) < 40.0:
+			near = to.length()
+			best = p
+	if best:
+		sweep.found[best] = {"bone": &"", "point": best.global_position, "d": 0.0}

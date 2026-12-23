@@ -1,0 +1,75 @@
+extends TestCase
+## T9: 200 blows from eight directions, 50 of them backwards over the chair. Bodies stay whole, inside the room and
+## slower than 20 m/s, and everybody gets up again or lies still.
+
+const AT := [Vector3(-4.5, 0, -2.5), Vector3(-1.5, 0, -2.5), Vector3(1.5, 0, -2.5), Vector3(4.5, 0, -2.5),
+	Vector3(-4.5, 0, 1.8), Vector3(-1.5, 0, 1.8), Vector3(1.5, 0, 1.8), Vector3(4.5, 0, 1.8)]
+const BONES: Array[StringName] = [&"UpperChest", &"Head", &"Hips", &"Spine", &"LeftUpperArm"]
+var _fastest := 0.0
+var _lowest := INF
+var _who := ""
+var _low := ""
+var _over := 0
+
+
+func run() -> void:
+	var rng := RandomNumberGenerator.new()
+	var still := 0
+	var rose := 0
+	var n := 0
+	var chaired := 0
+	for batch in 25:
+		rng.seed = 7 + batch
+		if not mine(batch):
+			continue
+		await fresh()
+		room.player.global_position = Vector3(0, 0, 4.3)
+		var chairs := batch % 4 == 3
+		var foes: Array[Opponent] = []
+		for i in 8:
+			if n >= 200:
+				break
+			n += 1
+			var o := add_foe((AT[i] as Vector3) - START)
+			o.face(Vector3.BACK)
+			foes.append(o)
+			if chairs:
+				chaired += 1
+				room.put(&"office_chair", (AT[i] as Vector3) + Vector3(0, 0.52, -0.75), Vector3(0, rng.randf() * 360.0, 0))
+		await frame(14)
+		watch(_look.bind(foes))
+		for i in foes.size():
+			var dir := Vector3.FORWARD if chairs else Vector3.FORWARD.rotated(Vector3.UP, (batch + i) % 8 * PI * 0.25)
+			hit(foes[i], room.player, rng.randf_range(60.0, 100.0) if chairs else rng.randf_range(50.0, 240.0), dir, BONES[(batch + i) % 5])
+		await frame(240)
+		var t := 240
+		while t < 840 and foes.any(func(o: Opponent) -> bool: return o.doing != Opponent.Do.FIGHT and not (o.dead and o.ragdoll.hips_speed() < 0.05)):
+			await frame(30)
+			t += 30
+		for o in foes:
+			_over += 1 if chairs and o.tripped > 0 else 0
+			if o.doing == Opponent.Do.FIGHT:
+				rose += 1
+			elif ok(o.ragdoll.hips_speed() < 0.15, "en krop ligger ikke stille efter 14 s (%s, %.2f m/s)" % [Opponent.Do.keys()[o.doing], o.ragdoll.hips_speed()]):
+				still += 1
+			ok(o.doing == Opponent.Do.FIGHT or o.dead, "en modstander kom ikke op igen: %s" % Opponent.Do.keys()[o.doing])
+	ok(_fastest <= 20.0, "en kropsdel når %.1f m/s (højst 20): %s" % [_fastest, _who])
+	ok(_lowest > -0.06, "en kropsdel når %.0f cm under gulvet: %s" % [-_lowest * 100.0, _low])
+	ok(rose + still == n or not fails.is_empty(), "%d af %d er gjort rede for" % [rose + still, n])
+	ok(_over >= chaired * 0.5, "kun %d af %d snublede over stolen bag dem" % [_over, chaired])
+	fact("%d rejste sig, %d blev liggende; hurtigste kropsdel %.1f m/s, laveste %.1f cm, %d faldt over stolen" % [rose, still, _fastest, _lowest * 100.0, _over])
+
+
+func _look(foes: Array[Opponent]) -> void:
+	for o in foes:
+		for pb: PhysicalBone3D in o.ragdoll.bones.values():
+			var at := pb.global_position
+			if not ok(at.is_finite() and pb.linear_velocity.is_finite(), "NaN i en krop"):
+				return
+			if at.y < _lowest:
+				_lowest = at.y
+				_low = "%s, %s, tick %d, z %.1f" % [pb.bone_name, Opponent.Do.keys()[o.doing], o._tick, at.z]
+			if o.is_physical() and pb.linear_velocity.length() > _fastest:
+				_fastest = pb.linear_velocity.length()
+				_who = "%s, %s, tick %d" % [pb.bone_name, Opponent.Do.keys()[o.doing], o._tick]
+			ok(absf(at.x) < TestRoom.SIZE.x * 0.5 + 0.1 and absf(at.z) < TestRoom.SIZE.y * 0.5 + 0.1, "en kropsdel er gået gennem væggen ved %s" % at)

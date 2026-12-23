@@ -1,0 +1,87 @@
+{
+ "bots": [
+  {
+   "afbrudte_greb": 2,
+   "andel_fra_inventar": 0.15,
+   "forskellige_ting": 6,
+   "greb": 22,
+   "laengste_pause_s": 6.6,
+   "mest_brugte": "office_chair",
+   "mest_brugtes_andel": 0.44,
+   "minutter": 5.0,
+   "ms_pr_tick": 0.78,
+   "ns_pr_ting": {
+    "chair_base": 182,
+    "metal_rod": 45,
+    "office_chair": 929,
+    "plant_stem": 13,
+    "pot_shard": 116,
+    "potted_plant": 143
+   },
+   "sekunder_pr_modstander": 14.3,
+   "sekunder_uden_haendelser": 74.3,
+   "slaaet_ud": 21,
+   "spilleren_slaaet_ud": 4,
+   "stil": "RANDOM",
+   "traef": 178,
+   "traef_pr_ting": {
+    "chair_base": 5,
+    "metal_rod": 1,
+    "office_chair": 12,
+    "plant_stem": 2,
+    "pot_shard": 4,
+    "potted_plant": 3
+   }
+  },
+  {
+   "afbrudte_greb": 0,
+   "andel_fra_inventar": 0.0,
+   "forskellige_ting": 0,
+   "greb": 0,
+   "laengste_pause_s": 3.8,
+   "mest_brugte": "",
+   "mest_brugtes_andel": 0.0,
+   "minutter": 5.0,
+   "ms_pr_tick": 0.84,
+   "ns_pr_ting": {},
+   "sekunder_pr_modstander": 7.0,
+   "sekunder_uden_haendelser": 57.2,
+   "slaaet_ud": 43,
+   "spilleren_slaaet_ud": 1,
+   "stil": "FISTS",
+   "traef": 368,
+   "traef_pr_ting": {}
+  },
+  {
+   "afbrudte_greb": 0,
+   "andel_fra_inventar": 0.92,
+   "forskellige_ting": 5,
+   "greb": 356,
+   "laengste_pause_s": 4.5,
+   "mest_brugte": "metal_rod",
+   "mest_brugtes_andel": 0.33,
+   "minutter": 5.0,
+   "ms_pr_tick": 1.04,
+   "ns_pr_ting": {
+    "chair_back": 441,
+    "chair_base": 459,
+    "fire_extinguisher": 549,
+    "metal_rod": 1047,
+    "office_chair": 866
+   },
+   "sekunder_pr_modstander": 25.0,
+   "sekunder_uden_haendelser": 26.1,
+   "slaaet_ud": 12,
+   "spilleren_slaaet_ud": 0,
+   "stil": "FASTEST",
+   "traef": 53,
+   "traef_pr_ting": {
+    "chair_back": 11,
+    "chair_base": 7,
+    "fire_extinguisher": 7,
+    "metal_rod": 16,
+    "office_chair": 8
+   }
+  }
+ ]
+}

@@ -14,9 +14,11 @@ const TRIP_HEIGHT := 0.15
 const DOWN_MIN_S := 0.7
 const RISE_SPEED := 1.35
 const LUNGE_TICKS := 12
+const BONE_MS := 9.0
 const OWN_DRIFT := 0.6
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
+const LOW: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftFoot", &"RightFoot"]
 const RADII := {
 	"UpperChest": 0.15, "Head": 0.12, "LeftUpperArm": 0.06, "RightUpperArm": 0.06, "LeftLowerArm": 0.05, "RightLowerArm": 0.05,
 	"LeftFoot": 0.06, "RightFoot": 0.06,
@@ -270,8 +272,9 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
 	var at := e.point
 	var out := taken_ns >= max_ns
+	var low := e.bone in LOW
 	if doing == Do.OUT or doing == Do.DOWN or doing == Do.RISING:
-		ragdoll.knock(e.bone, hit + Vector3.UP * hit.length() * 0.25)
+		_knock(e.bone, hit + Vector3.UP * hit.length() * 0.25, "fall", at)
 		if out:
 			_knocked_out()
 		elif doing == Do.RISING:
@@ -279,17 +282,36 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		return
 	if out:
 		_go_down()
-		ragdoll.knock(e.bone, hit + Vector3.UP * hit.length() * 0.2, "die", _flat, at)
+		_knock(e.bone, hit + Vector3.UP * hit.length() * 0.2, "die", at)
 		_knocked_out()
 	elif r == Defs.Reaction.KNOCKDOWN:
 		_go_down()
-		ragdoll.knock(e.bone, hit + Vector3.UP * hit.length() * 0.18, "fall", _flat, at)
+		_knock(e.bone, hit + Vector3.UP * hit.length() * 0.18, "fall", at)
 	elif not ragdoll.is_puppet():
 		return
 	elif r == Defs.Reaction.STUMBLE:
-		ragdoll.puppet_hit(e.bone, hit, 1.0, 0.6, 0.3, at)
+		if low:
+			# a leg that is struck away cannot catch him: most of the blow goes on into the hips, and he staggers
+			ragdoll.puppet_hit(e.bone, hit * 0.3, 0.6, 0.3, 0.1, at)
+			ragdoll.puppet_hit(&"Hips", hit * 0.7, 0.9, 0.6, 0.3)
+		else:
+			ragdoll.puppet_hit(e.bone, hit, 1.0, 0.6, 0.3, at)
+	elif low:
+		ragdoll.puppet_hit(e.bone, hit * 0.65, 0.6, 0.25, 0.1, at)
 	else:
 		ragdoll.puppet_hit(e.bone, hit, 0.95, 0.35, 0.1, at)
+
+
+## One bone takes no more than makes it fly off at BONE_MS; the rest of the momentum goes into the whole body.
+func _knock(bone: StringName, impulse: Vector3, how: String, at: Vector3) -> void:
+	var pb := ragdoll.bones.get(String(bone)) as PhysicalBone3D
+	var one := impulse.limit_length((pb.mass if pb else 10.0) * BONE_MS)
+	ragdoll.knock(bone, one, how, _flat, at)
+	var total := 0.0
+	for b: PhysicalBone3D in ragdoll.bones.values():
+		total += b.mass
+	for b: PhysicalBone3D in ragdoll.bones.values():
+		b.linear_velocity += (impulse - one) / total
 
 
 func blind_for(s: float) -> void:
