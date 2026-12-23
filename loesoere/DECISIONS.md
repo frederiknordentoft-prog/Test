@@ -69,6 +69,7 @@
 - Slukkeren hænger til højre for døren i stedet for midt på væggen, for dér kommer modstanderne ind, og den slipper efter 0,45 s i stedet for 0,8. Over fire frø gik den fra 0-6 til 9-41 træf på 5 min hos `FASTEST`; antallet af slåede modstandere er uændret.
 - Botten `FASTEST` sprøjter et halvt sekund, før den slår, og regner sprøjtet med i, hvad slukkeren er værd.
 - Reolen står ved døren med bredsiden mod den, og resten er flyttet ind, hvor kampen foregår. I hjørnet ramte reolen aldrig nogen. Der er nu tre planter og to stænger.
+- Falder han over noget, der når ham til knæene, bliver benene fanget, og hoften går i en bue ind over tingen (0,24 s, 75 cm oppe), mens han tipper bagover; stolens hjul står fast i 0,5 s, så den vælter med ham. Før sank han ned foran den, og den trillede væk: 17 af 36 kom ind over sædet, nu 36 af 36. Hårdere spark eller tungere stol i `data/` hjalp ikke. Står hjulene fast længere, bliver han hængende på sædet. Lave ting vælter ham som før.
 - Ryger en modstander ind i reolen, vælter den ned over ham, altid over bredsiden. Mens den falder, går den gennem kroppe (træffet regnes i `TOPPLE`), for ellers klemte den ham ud gennem væggen. Den går i stykker, når den lander.
 - En modstander, der rejser sig ved en væg, holdes inde i rummet; klippet kunne stille ham på den anden side.
 - Botten `FASTEST` vælger nu efter antal ticks til knockout, regnet med hele tingens levetid og den rest, der bliver i hånden. Før overså den ting med ét slag. `RANDOM` og `FISTS` er uændrede.

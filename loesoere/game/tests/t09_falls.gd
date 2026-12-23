@@ -1,6 +1,6 @@
 extends TestCase
-## T9: 200 blows from eight directions, 50 of them backwards over the chair. Bodies stay whole, inside the room and
-## slower than 20 m/s, and everybody gets up again or lies still.
+## T9: 200 blows from eight directions, 50 of them backwards over the chair: hips in over it, not down in front of it.
+## Bodies stay whole, inside the room and slower than 20 m/s, and everybody gets up again or lies still.
 
 const AT := [Vector3(-4.5, 0, -2.5), Vector3(-1.5, 0, -2.5), Vector3(1.5, 0, -2.5), Vector3(4.5, 0, -2.5),
 	Vector3(-4.5, 0, 1.8), Vector3(-1.5, 0, 1.8), Vector3(1.5, 0, 1.8), Vector3(4.5, 0, 1.8)]
@@ -10,6 +10,8 @@ var _lowest := INF
 var _who := ""
 var _low := ""
 var _over := 0
+var _chairs := {}      ## foe -> the chair behind him
+var _onto := {}        ## foes whose hips came in over it
 
 
 func run() -> void:
@@ -35,7 +37,7 @@ func run() -> void:
 			foes.append(o)
 			if chairs:
 				chaired += 1
-				room.put(&"office_chair", (AT[i] as Vector3) + Vector3(0, 0.52, -0.75), Vector3(0, rng.randf() * 360.0, 0))
+				_chairs[o] = room.put(&"office_chair", (AT[i] as Vector3) + Vector3(0, 0.52, -0.75), Vector3(0, rng.randf() * 360.0, 0))
 		await frame(14)
 		watch(_look.bind(foes))
 		for i in foes.size():
@@ -57,11 +59,15 @@ func run() -> void:
 	ok(_lowest > -0.06, "en kropsdel når %.0f cm under gulvet: %s" % [-_lowest * 100.0, _low])
 	ok(rose + still == n or not fails.is_empty(), "%d af %d er gjort rede for" % [rose + still, n])
 	ok(_over >= chaired * 0.5, "kun %d af %d snublede over stolen bag dem" % [_over, chaired])
-	fact("%d rejste sig, %d blev liggende; hurtigste kropsdel %.1f m/s, laveste %.1f cm, %d faldt over stolen" % [rose, still, _fastest, _lowest * 100.0, _over])
+	ok(_onto.size() >= _over * 0.7, "kun %d af %d kom ind over stolen, de faldt over" % [_onto.size(), _over])
+	fact("%d rejste sig, %d blev liggende; hurtigste kropsdel %.1f m/s, laveste %.1f cm, %d faldt over stolen, %d ind over den" % [rose, still, _fastest, _lowest * 100.0, _over, _onto.size()])
 
 
 func _look(foes: Array[Opponent]) -> void:
 	for o in foes:
+		var chair := _chairs.get(o) as Prop
+		if chair and o.tripped > 0 and o.doing == Opponent.Do.DOWN and o.hips().y > 0.4 and (o.hips() - chair.global_position).slide(Vector3.UP).length() < 0.3:
+			_onto[o] = true
 		for pb: PhysicalBone3D in o.ragdoll.bones.values():
 			var at := pb.global_position
 			if not ok(at.is_finite() and pb.linear_velocity.is_finite(), "NaN i en krop"):

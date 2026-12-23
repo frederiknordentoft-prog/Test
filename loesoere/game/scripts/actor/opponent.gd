@@ -11,6 +11,10 @@ const FAR := 1.6
 const PACE := 1.7
 const BACK_OFF_KG := 8.0
 const TRIP_HEIGHT := 0.15
+const SEAT_HEIGHT := 0.4        ## something this high catches his legs: the rest of him goes on, over and onto it
+const OVER_S := 0.24            ## how long his hips are on the way to the middle of it
+const OVER_ABOVE := 0.75        ## how high they are then, m
+const OVER_SPIN := 2.6          ## how fast he goes over backwards meanwhile, rad/s
 const DOWN_MIN_S := 0.7
 const RISE_SPEED := 1.35
 const LUNGE_TICKS := 12
@@ -385,17 +389,35 @@ func _on_balance_lost() -> void:
 
 
 ## Knocked off his feet by the furniture.
-func fall_over(dir: Vector3, speed: float) -> void:
+func fall_over(dir: Vector3, speed: float, over: Prop) -> void:
 	if is_down():
 		return
 	tripped += 1
 	interrupt()
 	_go_down()
-	ragdoll.knock(&"UpperChest", dir * 75.0 * clampf(speed, 0.8, 2.2) * 0.8, "fall", dir * speed)
-	for side: String in ["Left", "Right"]:
-		(ragdoll.bones[side + "Foot"] as PhysicalBone3D).linear_velocity = Vector3.UP * 1.4 - dir * 0.6
-		(ragdoll.bones[side + "LowerLeg"] as PhysicalBone3D).linear_velocity = Vector3.UP * 1.0
+	if (over.global_transform * over.bounds()).end.y > SEAT_HEIGHT:
+		over.wedge()
+		_fall_onto(dir, over)
+	else:
+		over.apply_impulse(dir * minf(over.mass, 12.0) * 0.9, Vector3.UP * 0.1)
+		ragdoll.knock(&"UpperChest", dir * 75.0 * clampf(speed, 0.8, 2.2) * 0.8, "fall", dir * speed)
+		for side: String in ["Left", "Right"]:
+			(ragdoll.bones[side + "Foot"] as PhysicalBone3D).linear_velocity = Vector3.UP * 1.4 - dir * 0.6
+			(ragdoll.bones[side + "LowerLeg"] as PhysicalBone3D).linear_velocity = Vector3.UP * 1.0
 	Events.actor_tripped.emit(self)
+
+
+## His legs are caught, so he turns about them: the hips go up and over in the arc that ends on top of it.
+func _fall_onto(dir: Vector3, over: Prop) -> void:
+	ragdoll.release("fall")
+	var from := hips()
+	var way := over.global_position - from
+	var v := way.slide(Vector3.UP) / OVER_S
+	v.y = (OVER_ABOVE - from.y) / OVER_S + FALL_G * OVER_S * 0.5
+	var spin := Vector3.UP.cross(dir) * OVER_SPIN
+	for pb: PhysicalBone3D in ragdoll.bones.values():
+		pb.linear_velocity = v + spin.cross(pb.global_position - from)
+		pb.angular_velocity = spin
 
 
 ## Going backwards or being pushed he does not look where he puts his feet.
@@ -417,8 +439,7 @@ func _trip_check() -> void:
 		if p == null or p.freeze or p.linear_velocity.length() > 2.5:
 			continue
 		if p.global_position.y + p.height * 0.35 > TRIP_HEIGHT:
-			p.apply_impulse(v.normalized() * minf(p.mass, 12.0) * 0.9, Vector3.UP * 0.1)
-			fall_over(v.normalized(), speed)
+			fall_over(v.normalized(), speed, p)
 			return
 
 

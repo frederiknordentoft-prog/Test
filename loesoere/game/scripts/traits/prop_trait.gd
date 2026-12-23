@@ -29,6 +29,8 @@ func tick(_delta: float) -> void: pass
 func on_taken(_by: Node3D) -> void: pass
 func on_launched(_v: Vector3) -> void: pass
 func on_rest() -> void: pass
+## Somebody has fallen over it, with his legs against it.
+func on_wedged() -> void: pass
 func on_hit(_e: HitEvent, _victim: Actor, _thrown: bool) -> void: pass
 func on_ground_hit(_point: Vector3, _impulse: float) -> void: pass
 func on_break(_at: Vector3, _v: Vector3) -> void: pass

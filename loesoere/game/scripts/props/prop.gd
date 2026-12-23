@@ -236,6 +236,13 @@ func launch(v: Vector3, by: Node3D) -> void:
 		t.on_launched(v)
 
 
+## Somebody's legs are caught in it: it stands fast and tips instead of getting away under him.
+func wedge() -> void:
+	sleeping = false
+	for t in traits:
+		t.on_wedged()
+
+
 func wear(amount := 1) -> bool:
 	if state == Defs.PropState.BROKEN:
 		return false
