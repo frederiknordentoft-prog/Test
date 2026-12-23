@@ -286,9 +286,24 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	if target:
 		var to := (target.body_at() - global_position).slide(Vector3.UP)
 		var ideal := base.stand_m if base.stand_m > 0.0 else maxf(minf(base.reach_m * 0.78, runner.reach), 0.62) + 0.1
-		runner.glide = to.normalized() * clampf(to.length() - ideal, -0.12, maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK))
+		var far := maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK)
+		var on := clampf(to.length() - ideal, -0.12, far)
+		runner.glide = to - _beside_the_view(to, base.side_deg, to.length() - on, far) * (to.length() - on)
 	else:
 		runner.glide = aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if base.id == &"kick" else 0.12)
+
+
+## From straight below or above him on the screen (the camera looks along -Z) the attacker's own back hides what he hits.
+## He steps out to the side he swings towards until the line between them runs `deg` across it, or as far round as he
+## gets with `far` metres to go and `end` metres left to him when he is there. Reaching him comes first.
+func _beside_the_view(to: Vector3, deg: float, end: float, far: float) -> Vector3:
+	var hand := -1.0 if main_left else 1.0
+	var off := (Vector3.BACK if to.z > 0.0 else Vector3.FORWARD).signed_angle_to(to, Vector3.UP) * -hand
+	var least := deg_to_rad(deg)
+	if absf(off) >= least or to.length() < 0.1:
+		return to.normalized()
+	var most := acos(clampf((to.length_squared() + end * end - far * far) / (2.0 * to.length() * end), -1.0, 1.0))
+	return to.normalized().rotated(Vector3.UP, minf(minf(least - off, least), most) * -hand)
 
 
 ## Soft help: the opponent within the cone who is nearest and best lined up.
@@ -326,7 +341,7 @@ func _attack() -> void:
 		_end_attack()
 		return
 	if runner.tick <= runner.def.windup:
-		face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.35)
+		face((target.body_at() - global_position - runner.glide_left()).slide(Vector3.UP) if target else aim_dir(), 0.35)
 	var g := runner.glide_step() * 60.0
 	if held and runner.def.impulse_ns > 0.0 and runner.tick <= runner.def.contact_tick() and target and not target.is_down():
 		# a heavy thing is long under way: keep the distance the glide was aimed at, also when he moves meanwhile

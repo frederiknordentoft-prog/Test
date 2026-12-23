@@ -33,6 +33,10 @@
 - Reolen skubbes med sin egen nøglepose, `push_over`: ind på bøjede arme, ét ryk, der ikke rækker, så bagfoden langt tilbage og hele kroppen bag næsten strakte arme. Posen følger holdetiden (0,6 s, før 0,8), og reolen svarer: den vipper 1,8° i det første ryk, falder tilbage og går så 4,5° ud over sin fjerneste kant, hvor faldet tager over. Med kun de 1,8° til sidst stod den stadig død i et halvt sekund. Når den giver efter, følger hænderne den i 16 ticks, og han trækkes med, så langt armene mangler (`SHOVE` i stedet for et `wide_light`, der også slog med hænderne gennem reolen).
 - Reolens greb sad byttet om og uden fingerretning; nu er det flade hænder mod forsiden, og de vendes om på den side, han skubber fra.
 - Lange ting har deres eget slag mod en liggende (`clip_down` i angrebet, samme tider og stød): op over den stærke skulder, rundt og ned langs gulvet, så enden lander på ryggen af ham. Før blev det flade sving tippet om skuldrene, og så gik stangen 15 cm ind i hovedet i optrækket og ned i hans skinneben.
+- Kameraet er fast, så ryggen skjulte træffet, når han slog lige op i billedet. Nu træder spilleren i optrækket ud til den side, han slår mod, til linjen mellem de to går skråt over billedet (`side_deg`: 22° for lange ting, 32° for brede). Står han allerede skråt eller vandret, sker intet, så han kredser ikke. Rækkevidden går forud for siden.
+- Stangen rammer med hænderne ude til venstre og enden skråt ind over ham, og stolen rammer med hjørnet, med ryglænet på kant mod kameraet. Derfor holder stolens hårde slag `stand_m` 0,96, ellers standser hjørnet i luften foran ham.
+- Stolen har egne slag mod en liggende (`wide_*_down`): op ved siden af hovedet og ned med hjulene ved siden af egne knæ. I optrækket løftes den først op og til siden, fri af det knæ, der træder frem.
+- Stolens stof er vinrødt i stedet for blåt. Modstanderen er blå, så før kunne man ikke se, hvor stolen holdt op, og han begyndte.
 - Modstanderens balancegrænse er løsere under hans eget slag. Ellers læser tilføjelsen hans udfald som et fald.
 
 ## Kamp

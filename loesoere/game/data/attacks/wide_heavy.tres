@@ -6,6 +6,7 @@
 script = ExtResource("1_nvgs4")
 id = &"wide_heavy"
 clip = &"wide_swing"
+clip_down = &"wide_swing_down"
 clip_swing_s = 0.3
 clip_contact_s = 0.4
 clip_end_s = 1.0
@@ -16,3 +17,5 @@ recovery = 22
 impulse_ns = 130.0
 reach_m = 1.4
 arc_deg = 140.0
+stand_m = 0.96
+side_deg = 32.0

@@ -6,6 +6,7 @@
 script = ExtResource("1_ol6af")
 id = &"wide_light"
 clip = &"wide_shove"
+clip_down = &"wide_shove_down"
 clip_swing_s = 0.17
 clip_contact_s = 0.23
 clip_end_s = 0.6
@@ -15,3 +16,4 @@ hitstop = 7
 recovery = 14
 impulse_ns = 80.0
 reach_m = 1.2
+side_deg = 32.0

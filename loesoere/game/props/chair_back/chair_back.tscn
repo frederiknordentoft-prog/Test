@@ -11,7 +11,7 @@ height = 0.3
 radius = 0.03
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xp1l6"]
-albedo_color = Color(0.16, 0.27, 0.42, 1)
+albedo_color = Color(0.45, 0.13, 0.16, 1)
 roughness = 0.95
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5f5po"]
@@ -40,20 +40,20 @@ _surfaces = [{
 "vertex_data": PackedByteArray("AAAAAIC5DjwWDwO9AJtAPODu5jtoJBG9NNKbPMBqMDtEAza9M9KbPMBqMLtUlmO9AJtAPODu5ruXOoS92bk0IoC5DrxBRYu9AptAvODu5ruXOoS9M9KbvMBqMLtUlmO9M9KbvMBqMDtEAza9AptAvODu5jtqJBG9AAAAAIC5DjwWDwO9AAAAALrMFb4cJDA9AJtAPNuAF77KDiI9NNKbPKf2G77eX/o8M9KbPP15Ib68OZ88AJtAPMnvJb4O+Co82bk0IuqjJ76MReU7AptAvMnvJb4S+Co8M9KbvP15Ib68OZ88M9KbvKf2G77eX/o8AptAvNuAF77IDiI9AAAAALrMFb4cJDA9AAAAAIZCmr6nq/E9AJtAPJYcm779oOo9NNKbPHxXnb6QMdg9M9KbPCgZoL4IaME9AJtAPA5Uor6b+K492bk0Ih4uo77y7ac9AptAvA5Uor6b+K49M9KbvCgZoL4IaME9M9KbvHxXnb6QMdg9AptAvJYcm779oOo9AAAAAIZCmr6nq/E9AAAAAAAAAADMzEy9AAAAAIC5DjwWDwO9AJtAPODu5jtoJBG9NNKbPMBqMDtEAza9M9KbPMBqMLtUlmO9AJtAPODu5ruXOoS92bk0IoC5DrxBRYu9AptAvODu5ruXOoS9M9KbvMBqMLtUlmO9M9KbvMBqMDtEAza9AptAvODu5jtqJBG9AAAAAIC5DjwWDwO9AAAAAFK4nr7MzMw9AAAAAIZCmr6nq/E9AJtAPJYcm779oOo9NNKbPHxXnb6QMdg9M9KbPCgZoL4IaME9AJtAPA5Uor6b+K492bk0Ih4uo77y7ac9AptAvA5Uor6b+K49M9KbvCgZoL4IaME9M9KbvHxXnb6QMdg9AptAvJYcm779oOo9AAAAAIZCmr6nq/E9/3+8qf7//r8XrQebcet6oELZoIxs3oWMXfNCWZIhhYz25BgtjRR6oEHWAAAAAP6/CBsYLQg/RsqhDEJZ82bI0LsmoIwKmcjQ5lIHm/XARsr/f7yp/v/+v/9/vKn+//6/F60Hm3HreqBC2aCMbN6FjF3zQlmSIYWM9uQYLY0UeqBB1gAAAAD+vwgbGC0IP0bKoQxCWfNmyNC7JqCMCpnI0OZSB5v1wEbK/3+8qf7//r//f7yp/v/+vxetB5tx63qgQtmgjGzehYxd80JZkiGFjPbkGC2NFHqgQdYAAAAA/r8IGxgtCD9GyqEMQlnzZsjQuyagjAqZyNDmUgeb9cBGyv9/vKn+//6/vKn///7//r+8qf///v/+v7yp///+//6/vKn///7//r+8qf///v/+v7yp///+//6/vKn///7//r+8qf///v/+v7yp///+//6/vKn///7//r+8qf///v/+v7yp///+//6//3+8Kf7//r//f7wp/v/+v/9/vCn+//6//3+8Kf7//r//f7wp/v/+v/9/vCn+//6//3+8Kf7//r//f7wp/v/+v/9/vCn+//6//3+8Kf7//r//f7wp/v/+v/9/vCn+//6/")
 }]
 
-[node name="ChairBack" type="RigidBody3D" unique_id=1756990473]
+[node name="ChairBack" type="RigidBody3D" unique_id=576172265]
 script = ExtResource("1_jfgqv")
 def = ExtResource("2_ucc6m")
 
-[node name="Shape1" type="CollisionShape3D" parent="." unique_id=1554916920]
+[node name="Shape1" type="CollisionShape3D" parent="." unique_id=2124256042]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
 shape = SubResource("BoxShape3D_8rduj")
 
-[node name="Shape2" type="CollisionShape3D" parent="." unique_id=20759780]
+[node name="Shape2" type="CollisionShape3D" parent="." unique_id=1012304147]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0.02)
 shape = SubResource("CylinderShape3D_4ikx5")
 
-[node name="GripA" type="Marker3D" parent="." unique_id=1778416514]
+[node name="GripA" type="Marker3D" parent="." unique_id=687295320]
 transform = Transform3D(0, 0, 1, 0.09950372, 0.99503714, 0, -0.99503714, 0.09950372, 0, 0, -0.24, 0.06)
 
-[node name="Mesh" type="MeshInstance3D" parent="." unique_id=1990532657]
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=557362465]
 mesh = SubResource("ArrayMesh_q7a2c")

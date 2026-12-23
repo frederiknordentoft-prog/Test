@@ -1,7 +1,7 @@
 extends RefCounted
 const MAT := Defs.Mat.PLASTIC
 const BREAKS: Array[StringName] = [&"chair_base", &"chair_back"]
-const FABRIC := Color(0.16, 0.27, 0.42)
+const FABRIC := Color(0.45, 0.13, 0.16)      ## not the blue of the opponents: where the two meet must show
 const DARK := Color(0.1, 0.1, 0.11)
 const STEEL := Color(0.62, 0.63, 0.65)
 
