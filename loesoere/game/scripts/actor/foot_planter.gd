@@ -11,6 +11,11 @@ const TRAIL := 0.3          ## how far the back foot may be left behind in a blo
 const STRIDE := 0.48        ## a foot is not put down further ahead of the hips than the leg reaches without them sinking, m
 const LAST_STEP := 6        ## ticks before a blow lands after which both feet stay down and carry it
 
+const STAND := 0.55         ## a kicker stands on the foot he has, unless the kick carries him further past it than this, m
+const STAND_TICKS := 4      ## then that foot is put down first, and the other waits on the floor
+const SOLE := 0.04          ## ball of the kicking foot to what the sole is up against, m
+const CLOSING := 0.08       ## it gets there on the tick of the contact: at least this much a tick just before, m
+
 class Foot:
 	var side := ""
 	var upper := -1
@@ -34,6 +39,8 @@ var enabled := true
 ## How far the wish may be from the standing foot before it steps, m.
 var slack := 0.2
 var step_ticks := 8
+var kicker := -1            ## which foot kicks (index), or -1
+var wall := INF             ## how far ahead of the body the kick meets something, m
 var _targets: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _hips := -1
 
@@ -86,6 +93,20 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 		var low := want.y - root.origin.y < LOW
 		var at := want
 		var basis := want_basis
+		var stands := kicker == 1 - i and (until_contact > 0 or not other.planted)
+		if stands:
+			slack = STAND
+			low = true
+			if not f.planted and f.step < 0:
+				# caught in mid-stride: down with it
+				step_ticks = STAND_TICKS
+				f.step = 0
+				f.from = f.ball_world
+				f.from_basis = want_basis
+		elif kicker == i and until_contact > 0 and f.planted:
+			# pushes off from where it is, and not before the other one stands
+			slack = INF
+			low = low or not other.planted
 		if f.step >= 0:
 			f.step += 1
 			var x := clampf(f.step / float(step_ticks), 0.0, 1.0)
@@ -113,8 +134,8 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				f.offset = (f.lock - want).slide(Vector3.UP)
 				at = want + f.offset
 			elif off > slack or (not moving and turned > 0.7):
-				if other.step < 0 and not (attacking and until_contact in range(1, LAST_STEP)):
-					step_ticks = want_ticks
+				if other.step < 0 and not (stands and not other.planted) and not (attacking and until_contact in range(1, LAST_STEP)):
+					step_ticks = STAND_TICKS if stands else want_ticks
 					f.step = 0
 					f.from = f.lock
 					f.from_basis = _with_heading(want_basis, f.yaw)
@@ -136,6 +157,11 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				f.planted = true
 				f.lock = at
 				f.yaw = want_basis
+		if (stands or kicker == i) and f.planted:
+			at.y = minf(at.y, root.origin.y + LOW * 0.5)
+		if kicker == i and not f.planted:
+			# the sole stops on what it meets
+			at -= root.basis.z * maxf((at - root.origin).dot(root.basis.z) - wall + SOLE + CLOSING * until_contact, 0.0)
 		at.y = maxf(at.y, root.origin.y + ON_FLOOR)
 		f.ball_world = at
 		var inv := root.affine_inverse()

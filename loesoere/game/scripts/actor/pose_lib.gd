@@ -30,10 +30,12 @@ static func all() -> Dictionary:
 		# 0.12 / 0.17 / 0.50
 		"kick_front": [
 			_rest(0.0, fists),
-			{"t": 0.12, "e": "out", "hips": Vector3(0.08, 0.86, -0.02), "hr": Vector3(-6, -14, 4), "cr": Vector3(10, -8, 0), "rf": Vector3(-0.1, 0.55, 0.1), "rfr": Vector2(20, -5),
-				"lh": Vector3(0.24, 1.3, 0.24), "rh": Vector3(-0.3, 1.1, 0.05)},
-			{"t": 0.17, "e": "in", "hips": Vector3(0.07, 0.9, 0.1), "hr": Vector3(-24, 14, 6), "cr": Vector3(12, -6, 0), "rf": Vector3(-0.03, 0.78, 0.93), "rfr": Vector2(-62, 0),
-				"lh": Vector3(0.36, 1.2, 0.14), "rh": Vector3(-0.42, 1.0, -0.18)},
+			# the weight goes over the standing foot while the back one still pushes off
+			{"t": 0.04, "hips": Vector3(0.06, 0.83, 0.04), "hr": Vector3(4, -24, 2), "rfr": Vector2(24, -20), "lh": Vector3(0.18, 1.32, 0.28), "rh": Vector3(-0.24, 1.25, 0.1)},
+			{"t": 0.12, "e": "lin", "hips": Vector3(0.1, 0.84, 0.05), "hr": Vector3(-6, -14, 4), "cr": Vector3(10, -8, 0), "rf": Vector3(-0.1, 0.55, 0.14), "rfr": Vector2(20, -5),
+				"lh": Vector3(0.26, 1.3, 0.24), "rh": Vector3(-0.38, 1.08, 0.0), "rp": Vector3(-0.6, -0.3, -1.0)},
+			{"t": 0.17, "e": "in", "hips": Vector3(0.08, 0.9, 0.12), "hr": Vector3(-24, 14, 6), "cr": Vector3(12, -6, 0), "rf": Vector3(-0.03, 0.78, 0.93), "rfr": Vector2(-62, 0),
+				"lh": Vector3(0.36, 1.2, 0.14), "rh": Vector3(-0.46, 1.0, -0.2)},
 			{"t": 0.24, "e": "out", "rf": Vector3(-0.03, 0.76, 0.95)},
 			{"t": 0.36, "hips": Vector3(0.07, 0.87, 0.02), "hr": Vector3(-6, -8, 3), "cr": Vector3(8, -4, 0), "rf": Vector3(-0.1, 0.42, 0.22), "rfr": Vector2(10, -5)},
 			_rest(0.5, fists),

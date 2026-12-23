@@ -6,6 +6,9 @@ extends CharacterBody3D
 const FALL_G := 9.8
 ## From where the held thing gets to in the swing to the reach that puts it against a body, m.
 const BITE := -0.15
+const SOLE_Y := 0.8            ## how high a kick lands, m
+const SOLE_R := 0.07
+const LEG_M := 1.04            ## from the kicker to his sole on a straight leg, m
 
 var body: ActorBody
 var runner := AttackRunner.new()
@@ -96,6 +99,22 @@ func begin_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 func _tell_body() -> void:
 	body.until_contact = maxi(runner.def.contact_tick() - runner.tick, 0) if runner.active() else 0
 	body.ahead = runner.glide_left()
+	var kicks := runner.active() and runner.def.id == &"kick"
+	body.planter.kicker = 1 if kicks else -1
+	body.planter.wall = foot_room(facing()) if kicks and runner.tick >= runner.def.windup else INF
+
+
+## How far it is along `dir` to what a kick will meet, m. INF when nothing is there.
+func foot_room(dir: Vector3) -> float:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = SOLE_R
+	q.shape = ball
+	q.transform.origin = global_position + Vector3.UP * SOLE_Y
+	q.motion = dir * (LEG_M + 0.3)
+	q.collision_mask = Layers.WORLD | Layers.PROPS | Layers.RAGDOLL
+	var way := get_world_3d().direct_space_state.cast_motion(q)
+	return INF if way.is_empty() or way[0] >= 1.0 else way[0] * (LEG_M + 0.3) + SOLE_R
 
 
 ## Which part of the body carries the current attack when nothing is held.

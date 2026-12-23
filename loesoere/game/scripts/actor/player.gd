@@ -235,10 +235,10 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	begin_attack(base, heavy, from_tick)
 	if target:
 		var to := (target.body_at() - global_position).slide(Vector3.UP)
-		var ideal := maxf(minf(base.reach_m * 0.78, runner.reach), 0.62) + 0.1
+		var ideal := base.stand_m if base.stand_m > 0.0 else maxf(minf(base.reach_m * 0.78, runner.reach), 0.62) + 0.1
 		runner.glide = to.normalized() * clampf(to.length() - ideal, -0.12, maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK))
 	else:
-		runner.glide = aim_dir() * 0.12
+		runner.glide = aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if base.id == &"kick" else 0.12)
 
 
 ## Soft help: the opponent within the cone who is nearest and best lined up.

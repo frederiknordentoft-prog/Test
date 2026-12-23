@@ -13,6 +13,7 @@ extends Resource
 @export var cancel_after := 4       ## ticks inde i recovery, hvor undvig/grib må afbryde
 @export var impulse_ns := 15.0
 @export var reach_m := 0.9
+@export var stand_m := 0.0           ## how far from him the attacker stands when it lands, m (0: from the reach)
 @export var arc_deg := 60.0
 
 func contact_tick() -> int:
