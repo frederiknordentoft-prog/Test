@@ -367,6 +367,10 @@ func _bow_down() -> void:
 		_over = target != null and target.is_down()      # one who goes down from this very blow is not bent over
 	if not _over or target == null or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0:
 		return
+	if runner.def.clip_down != &"":
+		if runner.tick <= runner.def.windup and body.action != String(runner.def.clip_down):
+			body.play(String(runner.def.clip_down), runner.clip_time(), false, 4)
+		return
 	var c := float(runner.def.contact_tick())
 	var k := smoothstep(0.0, 1.0, runner.tick / c) if runner.tick <= c else 1.0 - smoothstep(0.0, 1.0, maxi(runner.recovery_tick(), 0) / float(runner.def.recovery))
 	var squat := held.is_heavy()      # what fills his arms goes down with him; over it he would bow into it
@@ -634,7 +638,7 @@ func _strain() -> void:
 		_bend = clampf(_bend - body.short.dot(out) * 60.0, 0.0, 40.0)
 		_sink = clampf(_sink - body.short.y * 0.6, 0.0, 0.32)
 	var spot := p.global_transform * p.hold_frame().origin + out * _stand
-	var step := ((spot - global_position).slide(Vector3.UP) * 11.0).limit_length(3.4)
+	var step := ((spot - global_position).slide(Vector3.UP) * (20.0 if push else 11.0)).limit_length(3.4)
 	velocity.x = step.x
 	velocity.z = step.z
 	var to := (p.global_position - global_position).slide(Vector3.UP)

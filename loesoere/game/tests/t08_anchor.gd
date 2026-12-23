@@ -56,11 +56,13 @@ func _hands_on(side: float) -> void:
 	p.intent.aim = -out
 	p.body.snap()
 	await frame(8)
-	var seen := {"strain": 0, "gap": 0.0, "after": 0}
+	var seen := {"strain": 0, "gap": 0.0, "after": 0, "tip": 0.0}
 	watch(func() -> void:
 		if p.body.prop != pr:
 			return
 		seen["strain"] += 1
+		if pr.is_anchored():
+			seen["tip"] = maxf(seen["tip"], rad_to_deg(pr.global_basis.y.angle_to(Vector3.UP)))
 		if pr.is_anchored() and seen["strain"] <= 8:
 			return
 		seen["gap"] = maxf(seen["gap"], maxf(p.body.hand_gap(), p.body.hand_gap(false)))
@@ -71,6 +73,7 @@ func _hands_on(side: float) -> void:
 	unwatch()
 	fact("reolen skubbes %s: hænderne højst %.1f cm fra den og på den i %d ticks, mens den vælter" % ["forfra" if side > 0.0 else "bagfra", seen["gap"] * 100.0, seen["after"]])
 	ok(seen["gap"] <= 0.03 and seen["after"] >= 12, "reolen: hænderne er %.1f cm fra den (højst 3) og følger den i %d ticks (mindst 12)" % [seen["gap"] * 100.0, seen["after"]])
+	ok(seen["tip"] > 3.0, "reolen giver sig kun %.1f grader, før den vælter" % seen["tip"])
 
 
 ## Ticks of holding before it lets go. With `first` > 0: tries for that long, lets go, and then again.
@@ -95,7 +98,12 @@ func _pull(id: StringName, first: int) -> int:
 	var n := [0]
 	watch(func() -> void: n[0] += 1 if pr.state == Defs.PropState.STRAINING else 0)
 	p.intent.grab = true
-	await frame(90)
+	# no longer than until it lets go: a bookcase that has come down is gone soon after
+	for i in 90:
+		await frame()
+		if not pr.is_anchored():
+			break
+	unwatch()
 	p.intent.grab = false
 	ok(not pr.is_anchored(), "%s slipper aldrig" % id)
 	return n[0]

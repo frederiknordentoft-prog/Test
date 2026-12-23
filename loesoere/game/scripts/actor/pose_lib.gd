@@ -14,6 +14,21 @@ static func _rest(t: float, more := {}) -> Dictionary:
 	return p
 
 
+## A pole at somebody on the floor: up over the strong shoulder, clear of the head, then round and down along the floor
+## with the hips going after it. The same times as the flat blow it stands in for; `big` is how much there is behind it.
+static func _long_down(rest: Dictionary, swing: float, contact: float, end: float, big: float) -> Array:
+	return [
+		_rest(0.0, rest),
+		{"t": swing, "e": "out", "hips": Vector3(-0.07, 0.8, -0.05 - 0.03 * big), "hr": Vector3(-2, -50 - 14 * big, 0), "cr": Vector3(-8, -28 - 10 * big, -4), "hd": Vector3(20, 0, 0), "lf": Vector3(0.16, 0.1, 0.3 + 0.04 * big),
+			"prop": Vector3(-0.42, 1.42 + 0.06 * big, -0.04 - 0.08 * big), "tip": Vector3(-0.4, 0.75, -0.6)},
+		{"t": lerpf(swing, contact, 0.5), "e": "in", "hips": Vector3(0.0, 0.72, 0.06), "hr": Vector3(16, -20, 0), "cr": Vector3(14, -12, 0), "prop": Vector3(-0.42, 1.1, 0.56), "tip": Vector3(-0.9, 0.35, 0.3)},
+		{"t": contact, "e": "lin", "hips": Vector3(0.03, 0.62 - 0.05 * big, 0.14), "hr": Vector3(30, 12, 0), "cr": Vector3(24, 12, 0), "hd": Vector3(34, 0, 0), "rfr": Vector2(24, -20),
+			"prop": Vector3(-0.16, 0.56, 0.86), "tip": Vector3(0.24, -0.37, 1.0)},
+		{"t": lerpf(contact, end, 0.45), "hips": Vector3(0.0, 0.72, 0.04), "hr": Vector3(16, 6, 0), "cr": Vector3(12, 8, 0), "hd": Vector3(16, 0, 0), "rfr": Vector2(0, -25), "prop": Vector3(-0.16, 0.92, 0.62), "tip": Vector3(0.36, 0.3, 0.85)},
+		_rest(end, rest),
+	]
+
+
 static func all() -> Dictionary:
 	var fists := {"lh": Vector3(0.16, 1.34, 0.3), "rh": Vector3(-0.2, 1.3, 0.12)}
 	var long := {"cr": Vector3(6, 4, 0), "prop": Vector3(-0.16, 1.0, 0.3), "tip": Vector3(0.3, 0.75, 0.6)}
@@ -65,6 +80,9 @@ static func all() -> Dictionary:
 			{"t": 0.70, "hips": Vector3(0.02, 0.8, 0.05), "hr": Vector3(6, 16, 0), "cr": Vector3(6, 20, 0), "prop": Vector3(0.18, 1.1, 0.44), "tip": Vector3(0.9, 0.6, 0.1)},
 			_rest(0.85, long),
 		],
+
+		"long_quick_down": _long_down(long, 0.16, 0.24, 0.6, 0.0),
+		"long_swing_down": _long_down(long, 0.25, 0.35, 0.85, 1.0),
 
 		# 0.16 / 0.22 / 0.55 — one hand, short flat slap from the right
 		"one_quick": [

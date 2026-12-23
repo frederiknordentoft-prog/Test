@@ -16,7 +16,37 @@ func run() -> void:
 		await _hands(id)
 	for id: StringName in [&"fire_extinguisher", &"metal_rod"]:
 		await _tear(id)
+	for left: bool in [false, true]:
+		for ticks: int in [3, 40]:
+			await _low(left, ticks)
 	await _part()
+
+
+## The rod at somebody on the floor, light and hard, either hand: it never goes through the one who swings it.
+func _low(left: bool, ticks: int) -> void:
+	await fresh(Vector3(0, 0, -0.9))
+	var p := room.player
+	p.main_left = left
+	p.body.main_left = left
+	await give(&"metal_rod")
+	hit(room.opponent, p, 100.0, Vector3.FORWARD)
+	await frame(55)
+	p.intent.aim = (room.opponent.body_at() - p.global_position).slide(Vector3.UP).normalized()
+	var probe := MotionProbe.new(p)
+	var seen := {"hits": 0, "clip": ""}
+	var note := func(e: HitEvent) -> void: seen["hits"] += 1 if e.victim == room.opponent else 0
+	Events.hit_landed.connect(note)
+	watch(func() -> void:
+		probe.sample(0)
+		if p.runner.at_contact():
+			seen["clip"] = p.body.action)
+	await tap("attack", ticks)
+	await frame(50)
+	unwatch()
+	Events.hit_landed.disconnect(note)
+	var what := "stangen %s mod en liggende (%s)" % ["hårdt" if ticks > 9 else "let", "venstre" if left else "højre"]
+	ok(seen["hits"] == 1 and String(seen["clip"]).ends_with("_down"), "%s: %d træf med %s" % [what, seen["hits"], seen["clip"]])
+	ok(probe.deep_cm <= 2.0, "%s: %.1f cm inde i %s" % [what, probe.deep_cm, probe.deep_bone])
 
 
 func _pick(id: StringName, way: String) -> int:

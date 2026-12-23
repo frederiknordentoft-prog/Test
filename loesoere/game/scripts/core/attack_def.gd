@@ -3,6 +3,7 @@ extends Resource
 ## Alle varigheder er i physics-ticks (60 Hz). Træffet sker på tick windup + swing.
 @export var id: StringName
 @export var clip: StringName
+@export var clip_down: StringName   ## mod en, der ligger ned; samme tider som clip. Tom: clip bøjes ned
 @export var clip_swing_s := 0.10    ## tid i klippet, hvor svinget begynder
 @export var clip_contact_s := 0.20  ## tid i klippet, hvor træffet ser rigtigt ud
 @export var clip_end_s := 0.87

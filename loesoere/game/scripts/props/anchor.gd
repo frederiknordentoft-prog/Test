@@ -4,6 +4,11 @@ extends RefCounted
 
 const RETURN_TICKS := 10
 const GIVE_M := 0.03
+## What stands on the floor rocks: a little way over at the first heave, back again at HEAVE of the pull, then over its
+## edge, ever faster, until it goes by itself. Degrees.
+const HEAVE := 0.42
+const ROCK := 1.8
+const TIP := 4.5
 
 var prop: Prop
 var hold_ticks := 0
@@ -38,18 +43,21 @@ func pull(dir: Vector3) -> bool:
 
 ## Every tick: show the strain, or fall back when nobody pulls.
 func tick() -> void:
+	var off := ticks > 0.0
 	if not pulling and ticks > 0.0:
 		ticks = maxf(ticks - hold_ticks / float(RETURN_TICKS), 0.0)
 	var k := progress()
-	if k > 0.0 or prop.state == Defs.PropState.STRAINING:
+	if off or prop.state == Defs.PropState.STRAINING:
 		var shake := sin(ticks * 2.4) * 0.004 * k
 		var out := pull_dir * (GIVE_M * k * k) + pull_dir.cross(Vector3.UP) * shake
+		if prop.def.grip == Defs.Grip.PUSH:
+			out = pull_dir.cross(Vector3.UP) * shake
 		prop.global_transform = Transform3D(rest.basis * Basis(Vector3.FORWARD, sin(ticks * 1.7) * 0.02 * k), rest.origin + out)
 		if prop.def.grip == Defs.Grip.PUSH:
-			# it stands on the floor: it tips over its far edge, as far at the middle as another thing gives
+			var over := ROCK * sin(minf(k / HEAVE, 1.0) * PI) + TIP * pow(maxf(k - HEAVE, 0.0) / (1.0 - HEAVE), 2.0)
 			var foot := rest.origin - rest.basis.y * prop.height * 0.5 + pull_dir * prop.bounds().size.z * 0.5
-			var tip := Basis(Vector3.UP.cross(pull_dir).normalized(), GIVE_M * 2.0 / prop.height * k * k) if pull_dir != Vector3.ZERO else Basis.IDENTITY
-			prop.global_transform = Transform3D(tip * prop.global_basis, foot + tip * (rest.origin - foot))
+			var tip := Basis(Vector3.UP.cross(pull_dir).normalized(), deg_to_rad(over)) if pull_dir != Vector3.ZERO else Basis.IDENTITY
+			prop.global_transform = Transform3D(tip * prop.global_basis, foot + tip * (prop.global_position - foot))
 		if mount:
 			mount.transform = _mount_rest * Transform3D(Basis(Vector3.RIGHT, 0.25 * k * k), Vector3.ZERO)
 	pulling = false
