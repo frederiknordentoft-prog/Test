@@ -15,6 +15,7 @@ const DOWN_MIN_S := 0.7
 const RISE_SPEED := 1.35
 const LUNGE_TICKS := 12
 const BONE_MS := 9.0
+const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
 const OWN_DRIFT := 0.6
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
@@ -296,6 +297,7 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	elif not ragdoll.is_puppet():
 		return
 	elif r == Defs.Reaction.STUMBLE:
+		_shove += e.direction * e.impulse_ns * STAGGER
 		if low:
 			# a leg that is struck away cannot catch him: most of the blow goes on into the hips, and he staggers
 			ragdoll.puppet_hit(e.bone, hit * 0.3, 0.6, 0.3, 0.1, at)

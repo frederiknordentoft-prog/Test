@@ -25,6 +25,7 @@
 
 - Ting og spark kan ramme en, der ligger ned. Før var det bedste slag en gave til ham: han lå i sikkerhed i 3 sekunder, og næver var hurtigere end alt inventar (7 s mod 25 s pr. modstander).
 - Et træf under 40 N·s afbryder ikke et slag, han er i gang med. Næver bytter slag; en ting i hænderne afgør det.
+- Et slag, der får ham til at snuble, sender ham også baglæns (0,045 m/s pr. N·s). Ellers når han aldrig møblerne bag sig.
 - En kastet ting kan ikke gribes i de første 24 ticks. Ellers snuppes den ud af sit eget træf.
 - Et slag, der er for stort til ét led, fordeles på hele kroppen. Ellers nåede hoften 37 m/s.
 

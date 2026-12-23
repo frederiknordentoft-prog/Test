@@ -1,36 +1,38 @@
 {
  "bots": [
   {
-   "afbrudte_greb": 4,
-   "andel_fra_inventar": 0.19,
-   "forskellige_ting": 6,
-   "greb": 28,
-   "laengste_pause_s": 5.9,
+   "afbrudte_greb": 3,
+   "andel_fra_inventar": 0.14,
+   "forskellige_ting": 7,
+   "greb": 23,
+   "laengste_pause_s": 7.0,
    "mest_brugte": "office_chair",
-   "mest_brugtes_andel": 0.41,
+   "mest_brugtes_andel": 0.43,
    "minutter": 5.0,
-   "ms_pr_tick": 0.8,
+   "ms_pr_tick": 0.73,
    "ns_pr_ting": {
-    "chair_back": 110,
-    "metal_rod": 156,
-    "office_chair": 981,
-    "plant_stem": 68,
-    "pot_shard": 69,
-    "potted_plant": 182
+    "chair_back": 70,
+    "chair_base": 46,
+    "metal_rod": 45,
+    "office_chair": 804,
+    "plant_stem": 35,
+    "pot_shard": 140,
+    "potted_plant": 143
    },
-   "sekunder_pr_modstander": 13.6,
-   "sekunder_uden_haendelser": 68.5,
-   "slaaet_ud": 22,
+   "sekunder_pr_modstander": 14.3,
+   "sekunder_uden_haendelser": 68.7,
+   "slaaet_ud": 21,
    "spilleren_slaaet_ud": 5,
    "stil": "RANDOM",
-   "traef": 175,
+   "traef": 166,
    "traef_pr_ting": {
     "chair_back": 2,
-    "metal_rod": 4,
-    "office_chair": 14,
-    "plant_stem": 4,
-    "pot_shard": 6,
-    "potted_plant": 4
+    "chair_base": 1,
+    "metal_rod": 1,
+    "office_chair": 10,
+    "plant_stem": 2,
+    "pot_shard": 4,
+    "potted_plant": 3
    }
   },
   {
@@ -42,7 +44,7 @@
    "mest_brugte": "",
    "mest_brugtes_andel": 0.0,
    "minutter": 5.0,
-   "ms_pr_tick": 0.82,
+   "ms_pr_tick": 0.77,
    "ns_pr_ting": {},
    "sekunder_pr_modstander": 7.3,
    "sekunder_uden_haendelser": 52.1,
@@ -56,31 +58,31 @@
    "afbrudte_greb": 0,
    "andel_fra_inventar": 0.65,
    "forskellige_ting": 5,
-   "greb": 34,
-   "laengste_pause_s": 4.7,
+   "greb": 36,
+   "laengste_pause_s": 4.4,
    "mest_brugte": "chair_base",
-   "mest_brugtes_andel": 0.3,
+   "mest_brugtes_andel": 0.41,
    "minutter": 5.0,
-   "ms_pr_tick": 1.11,
+   "ms_pr_tick": 1.09,
    "ns_pr_ting": {
-    "chair_back": 807,
-    "chair_base": 2992,
-    "fire_extinguisher": 1389,
-    "metal_rod": 2087,
-    "office_chair": 2687
+    "chair_back": 1335,
+    "chair_base": 3977,
+    "fire_extinguisher": 463,
+    "metal_rod": 400,
+    "office_chair": 3529
    },
    "sekunder_pr_modstander": 6.8,
-   "sekunder_uden_haendelser": 68.5,
+   "sekunder_uden_haendelser": 76.4,
    "slaaet_ud": 44,
    "spilleren_slaaet_ud": 0,
    "stil": "FASTEST",
-   "traef": 205,
+   "traef": 200,
    "traef_pr_ting": {
-    "chair_back": 18,
-    "chair_base": 40,
-    "fire_extinguisher": 18,
-    "metal_rod": 30,
-    "office_chair": 28
+    "chair_back": 29,
+    "chair_base": 53,
+    "fire_extinguisher": 6,
+    "metal_rod": 5,
+    "office_chair": 37
    }
   }
  ]

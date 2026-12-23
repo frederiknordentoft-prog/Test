@@ -18,6 +18,7 @@ var _blind := DisplayServer.get_name() == "headless"   ## measures only, no pict
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
 	var which := args[args.find("--scenario") + 1] if args.has("--scenario") else "alle"
 	var out := args[args.find("--ud") + 1] if args.has("--ud") else "loop/kandidat"
@@ -42,6 +43,7 @@ func _record(n: String, s: Dictionary, out: String) -> void:
 	_room = (load("res://rooms/test_room.tscn") as PackedScene).instantiate() as TestRoom
 	_room.human = false
 	_room.with_opponent = false
+	_room.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_room)
 	await get_tree().physics_frame
 	var run := ScenarioRun.new(_room, s)
@@ -63,6 +65,8 @@ func _record(n: String, s: Dictionary, out: String) -> void:
 		await get_tree().physics_frame
 		probe.sample(tick)
 		while not _blind and shot < ticks.size() and int(ticks[shot]) == tick:
+			# the game stands still while both pictures are taken
+			get_tree().paused = true
 			var mid: Vector3 = run.look_at()
 			_room.camera.jump_to(_room.camera.focus)
 			for view in 2:
@@ -85,6 +89,8 @@ func _record(n: String, s: Dictionary, out: String) -> void:
 				sheet.blit_rect(img, Rect2i(Vector2i.ZERO, CELL), at)
 				_label(sheet, "%d  t%d" % [shot + 1 + view * 12, tick], at - Vector2i(-6, LABEL_H - 4))
 			shot += 1
+			get_tree().paused = false
+			await get_tree().physics_frame      # the tick that was held back
 		tick += 1
 	_label(sheet, "%s  -  1-12 spillets kamera, 13-24 fra siden  -  t er ticks" % n.to_upper(), Vector2i(8, 8))
 	if not _blind:

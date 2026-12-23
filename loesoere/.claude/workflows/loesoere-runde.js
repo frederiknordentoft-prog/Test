@@ -5,7 +5,10 @@ export const meta = {
 
 const { fase, runde, spring = false } = args
 const AKSER = ['kontrol', 'vaegt', 'animation', 'rummet', 'variation', 'laesbarhed']
-const FAELLES = `Projektets regler står i LOESOERE-BUILD-PLAN.md. Læs afsnit 3 (låste beslutninger) og 10 (loopet). Fase ${fase}, runde ${runde}.`
+const FAELLES = `Projektets regler står i LOESOERE-BUILD-PLAN.md. Læs afsnit 3 (låste beslutninger) og 10 (loopet). Fase ${fase}, runde ${runde}.
+Projektmappen er /home/user/Test/loesoere; alle stier regnes herfra. Den ligger i et repo med andre projekter: rør intet uden for loesoere/, og push aldrig.`
+// Til dem, der arbejder i koden. Paneldeltagere og dommere får det ikke.
+const TEKNIK = `Værktøjer: tools/test (alle tests, ca. 45 s; tools/test t05 t03 for enkelte), tools/maal (fodglid, retning og ryk pr. bevægelse, 5 s), tools/optag <mappe> [navn ...] (billedark; alle tager 85 s), tools/spilmaal <fil> (tre bots, 20 s), tools/g --import efter nye scripts med class_name. DECISIONS.md forklarer de valg, der er truffet; skriv nye valg dér på én linje. Giv ikke kommandoer længere end 5 minutter, og stop kun programmer, du selv har startet. Skriv engelsk kode og engelske commits, og lad commits slutte med de to linjer, tidligere commits på grenen slutter med. Ret aldrig i game/tests/god_nok.gd, loop/config.json eller gamle linjer i loop/scores.jsonl.`
 const RAMME = [
   'Fase 0 er et gråt rum med én modstander og fem ting. Grafik og mængde tæller ikke. Variation betyder her: hvor forskelligt opfører de fem ting sig?',
   'Fase 1 er et lagerrum med over 100 ting. Grafik tæller lidt. Variation betyder: føles tingene forskellige i brug? Viser maaling.json færre end 25 ting brugt på 10 minutter, eller står én ting for over 10 % af træfferne, gives højst 60 på variation.',
@@ -58,23 +61,23 @@ const opgaver = panel.flatMap(p => p.problemer)
 log(`Panel: ${AKSER.map(a => `${a} ${akser[a]}`).join(', ')}`)
 
 phase('Ret')
-const fb = await agent(`${FAELLES} Opret grenen runde-${runde} fra bedst. Er der åbne punkter ("- [ ]") i loop/FEEDBACK.md, så løs dem: de er Frederiks og vejer tungere end alt andet. Sæt ikke kryds endnu. Kør testene, og commit. Returnér, hvor mange punkter du løste; 0, hvis der ingen var.`,
+const fb = await agent(`${FAELLES} ${TEKNIK} Opret grenen runde-${runde} fra bedst. Er der åbne punkter ("- [ ]") i loop/FEEDBACK.md, så løs dem: de er Frederiks og vejer tungere end alt andet. Sæt ikke kryds endnu. Kør testene, og commit. Returnér, hvor mange punkter du løste; 0, hvis der ingen var.`,
   { label: 'Frederiks feedback', schema: { type: 'object', required: ['loest'], properties: { loest: { type: 'integer' } } } })
 const hansRunde = Boolean(fb && fb.loest > 0) // hans ønsker prøves alene og kan ikke stemmes ned
 for (const [i, o] of (hansRunde ? [] : opgaver).entries()) {
-  await agent(`${FAELLES} Arbejd på grenen runde-${runde}. Løs dette problem og kun dette:
+  await agent(`${FAELLES} ${TEKNIK} Arbejd på grenen runde-${runde}. Løs dette problem og kun dette:
 [${o.akse}, alvor ${o.alvor}] ${o.problem}
 Bevis: ${o.bevis}
 ${spring ? 'De seneste runder gav intet. Justér ikke tal. Vælg en grundlæggende anden løsning, og læs loop/PROEVET.md for det, der allerede har fejlet.' : 'Prøv tal i data/ før kode. Læs loop/PROEVET.md, og gentag ikke noget, der har fejlet.'}
-Svæk ingen test. Kør testene, og commit med det mål, du forventer at flytte.`,
+Kig selv på arkene før og efter (optag kun de scenarier, du har brug for, til loop/kandidat/). Svæk ingen test, og ret intet, du ikke er blevet bedt om. Kør testene, og commit med det mål, du forventer at flytte.`,
   { label: `ret ${i + 1}: ${o.akse}` })
 }
 
 phase('Afprøv')
 const x = runde % 2 === 0 ? 'kandidat' : 'bedst'
 const y = x === 'kandidat' ? 'bedst' : 'kandidat'
-const proeve = await agent(`${FAELLES} Ret intet. På grenen runde-${runde}: kør alle tests og testbotten, skriv loop/maaling-kandidat.json, og optag alle scenarier til loop/kandidat/ med samme seeds som loop/bedst/.
-Læg derefter blinde kopier: loop/ab/X/ = ${x}, loop/ab/Y/ = ${y}. Ens filnavne, ingen spor af, hvad der er hvad.`,
+const proeve = await agent(`${FAELLES} ${TEKNIK} Ret intet i spillet. På grenen runde-${runde}: kør alle tests og testbotten, skriv loop/maaling-kandidat.json, tøm loop/kandidat/, og optag alle scenarier til loop/kandidat/ med samme seeds som loop/bedst/.
+Læg derefter blinde kopier: loop/ab/X/ = ${x}, loop/ab/Y/ = ${y}. Kopiér kun PNG-arkene (ikke maal.json). Ens filnavne, ingen spor af, hvad der er hvad.`,
   { label: 'afprøv', schema: { type: 'object', required: ['tests', 'fejl'], properties: { tests: { type: 'boolean' }, fejl: { type: 'array', items: { type: 'string' } } } } })
 
 let for_ = 0, imod = 0
@@ -83,7 +86,7 @@ if (proeve && proeve.tests) {
   const stemmer = (await pipeline([1, 2, 3], n =>
     agent(`Sammenlign to udgaver af det samme kampspil: loop/ab/X/ og loop/ab/Y/. Åbn kun de to mapper. Læs ikke git, kode eller andre filer.
 Hvilken vil du helst spille? Se på vægt, klarhed og hvor levende rummet er. Vælg "ens", hvis du ikke kan pege på en forskel.`,
-    { label: `dommer ${n}`, schema: { type: 'object', required: ['valg', 'grund'], properties: { valg: { type: 'string', enum: ['X', 'Y', 'ens'] }, grund: { type: 'string' } } } }))).filter(Boolean)
+    { label: `dommer ${n}`, model: 'sonnet', schema: { type: 'object', required: ['valg', 'grund'], properties: { valg: { type: 'string', enum: ['X', 'Y', 'ens'] }, grund: { type: 'string' } } } }))).filter(Boolean)
   const kandidat = x === 'kandidat' ? 'X' : 'Y'
   for_ = stemmer.filter(s => s.valg === kandidat).length
   imod = stemmer.filter(s => s.valg !== kandidat && s.valg !== 'ens').length
@@ -92,10 +95,11 @@ const beholdt = Boolean(proeve && proeve.tests) && (for_ >= 2 || hansRunde)
 
 phase('Afgør')
 const linje = JSON.stringify({ fase, runde, tests: true, beholdt, spring, ab: [for_, imod], akser })
-await agent(`${FAELLES} Afgørelsen er truffet: ${beholdt ? 'BEHOLD' : 'RUL TILBAGE'}. Omgør den ikke.
+await agent(`${FAELLES} ${TEKNIK} Afgørelsen er truffet: ${beholdt ? 'BEHOLD' : 'RUL TILBAGE'}. Omgør den ikke.
 ${beholdt
-    ? `Flet runde-${runde} ind i bedst. Flyt loop/kandidat/ til loop/bedst/ og loop/maaling-kandidat.json til loop/maaling.json. Sæt kryds ved løste punkter i loop/FEEDBACK.md. Opdatér Frederiks udgave: git -C spilbar checkout --detach bedst, og importér spilbar/game.`
+    ? `Flet runde-${runde} ind i bedst. Flyt loop/kandidat/ til loop/bedst/ og loop/maaling-kandidat.json til loop/maaling.json. Sæt kryds ved løste punkter i loop/FEEDBACK.md. Opdatér Frederiks udgave: git -C spilbar checkout --detach bedst, og importér spilbar/loesoere/game (kør Godot-filen i tools/godot med --headless --path spilbar/loesoere/game --import).`
     : `Slet grenen runde-${runde} og loop/kandidat/. Skriv i loop/PROEVET.md, hvad der blev prøvet, og hvorfor det tabte: ${JSON.stringify(proeve ? proeve.fejl : ['afprøvningen svarede ikke'])}. Lad feedbackpunkter stå åbne.`}
-Føj præcis denne linje til loop/scores.jsonl: ${linje}`, { label: beholdt ? 'behold' : 'rul tilbage' })
+Gå til grenen bedst, føj præcis denne linje til loop/scores.jsonl: ${linje}
+Commit på bedst, og bliv stående på den gren med et rent arbejdstræ.`, { model: 'sonnet', label: beholdt ? 'behold' : 'rul tilbage' })
 
 return { status: beholdt ? 'BEHOLDT' : 'RULLET TILBAGE', runde, akser, ab: `${for_} for, ${imod} imod`, opgaver: hansRunde ? ['Frederiks feedback'] : opgaver.map(o => o.problem) }
