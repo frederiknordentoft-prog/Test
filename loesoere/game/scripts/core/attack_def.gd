@@ -1,0 +1,35 @@
+class_name AttackDef
+extends Resource
+## Alle varigheder er i physics-ticks (60 Hz). Træffet sker på tick windup + swing.
+@export var id: StringName
+@export var clip: StringName
+@export var clip_swing_s := 0.10    ## tid i klippet, hvor svinget begynder
+@export var clip_contact_s := 0.20  ## tid i klippet, hvor træffet ser rigtigt ud
+@export var clip_end_s := 0.87
+@export var windup := 6
+@export var swing := 3
+@export var hitstop := 4
+@export var recovery := 9
+@export var cancel_after := 4       ## ticks inde i recovery, hvor undvig/grib må afbryde
+@export var impulse_ns := 15.0
+@export var reach_m := 0.9
+@export var arc_deg := 60.0
+
+func contact_tick() -> int:
+	return windup + swing
+
+func total_ticks(connected: bool) -> int:
+	return windup + swing + recovery + (hitstop if connected else 0)
+
+## Oversætter spillets tick til tid i klippet, så ethvert klip kan følge frame-tabellen.
+func clip_time(tick: int, connected: bool) -> float:
+	if tick <= windup:
+		return remap(tick, 0, windup, 0.0, clip_swing_s)
+	if tick <= contact_tick():
+		return remap(tick, windup, contact_tick(), clip_swing_s, clip_contact_s)
+	var t := tick - contact_tick()
+	if connected:
+		if t <= hitstop:
+			return clip_contact_s
+		t -= hitstop
+	return remap(mini(t, recovery), 0, recovery, clip_contact_s, clip_end_s)

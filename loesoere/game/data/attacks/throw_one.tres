@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_swovx"]
+
+[resource]
+script = ExtResource("1_swovx")
+id = &"throw_one"
+clip = &"throw_one"
+clip_swing_s = 0.14
+clip_contact_s = 0.21
+clip_end_s = 0.5
+windup = 7
+hitstop = 0
+recovery = 10
+impulse_ns = 0.0
+reach_m = 0.0
+arc_deg = 0.0

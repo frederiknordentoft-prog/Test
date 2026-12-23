@@ -1,0 +1,38 @@
+class_name Scenarios
+## Fixed little plays. "gør": tick -> what the player presses from then on (keys of Intent; "mod" aims at the opponent).
+## "ting": what stands where (relative to the player at the origin, facing north = -Z). "modstander": where he stands.
+
+
+static func _every(from: int, step: int) -> Array:
+	return range(from, from + step * 12, step)
+
+
+static func all() -> Dictionary:
+	var front := Vector3(0, 0, -1.25)
+	return {
+		"gang_loeb_stop": {"goer": {0: {"move": Vector3(0.38, 0, 0)}, 45: {"move": Vector3(1, 0, 0)}, 85: {"move": Vector3.ZERO}}, "billeder": _every(24, 7), "side": Vector3(0, 0.1, 1), "fov": 15.0},
+		"rul": {"goer": {0: {"move": Vector3(1, 0, 0)}, 18: {"dodge": true}, 20: {"dodge": false}}, "billeder": _every(14, 4), "side": Vector3(0, 0.1, 1), "fov": 15.0},
+		"jab_cross": {"modstander": front, "goer": {4: {"attack": true}, 7: {"attack": false}, 17: {"attack": true}, 20: {"attack": false}}, "billeder": [2, 8, 11, 13, 16, 21, 26, 29, 32, 38, 46, 60]},
+		"spark": {"modstander": Vector3(0, 0, -1.35), "goer": {4: {"kick": true}, 7: {"kick": false}}, "billeder": [2, 7, 10, 13, 15, 17, 21, 25, 31, 40, 55, 75]},
+		"stol_let": {"hold": &"office_chair", "modstander": Vector3(0, 0, -1.4), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 8, 12, 15, 17, 18, 22, 26, 32, 40, 55, 80]},
+		"stol_haardt": {"hold": &"office_chair", "modstander": Vector3(0, 0, -1.6), "goer": {4: {"attack": true}, 40: {"attack": false}}, "billeder": [2, 10, 16, 21, 24, 26, 28, 32, 40, 48, 62, 90], "fov": 15.0},
+		"stol_kast": {"hold": &"office_chair", "modstander": Vector3(0, 0, -3.6), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [2, 10, 16, 19, 24, 30, 36, 42, 48, 58, 72, 100], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"stol_spark": {"ting": [[&"office_chair", Vector3(0, 0.52, -0.95), 180.0]], "modstander": Vector3(0, 0, -4.2), "goer": {4: {"kick": true}, 7: {"kick": false}}, "billeder": [2, 10, 15, 17, 20, 28, 36, 44, 50, 58, 74, 100], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.8, -2.2)},
+		"plante_let": {"hold": &"potted_plant", "modstander": Vector3(0, 0, -1.3), "goer": {4: {"attack": true}, 7: {"attack": false}}, "billeder": [2, 8, 11, 13, 14, 15, 18, 22, 30, 42, 60, 90]},
+		"plante_haardt": {"hold": &"potted_plant", "modstander": Vector3(0, 0, -1.4), "goer": {4: {"attack": true}, 40: {"attack": false}}, "billeder": [2, 10, 16, 18, 20, 22, 25, 29, 36, 48, 66, 95]},
+		"plante_kast": {"hold": &"potted_plant", "modstander": Vector3(0, 0, -3.8), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [2, 8, 12, 15, 19, 24, 30, 36, 42, 52, 70, 95], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"stang_let": {"hold": &"metal_rod", "modstander": Vector3(0, 0, -1.7), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 9, 13, 16, 17, 18, 20, 25, 30, 38, 50, 70], "fov": 14.0},
+		"stang_haardt": {"hold": &"metal_rod", "modstander": Vector3(0, 0, -1.7), "goer": {4: {"attack": true}, 40: {"attack": false}}, "billeder": [2, 10, 16, 19, 21, 23, 25, 30, 36, 44, 60, 85], "fov": 15.0},
+		"stang_kast": {"hold": &"metal_rod", "modstander": Vector3(0, 0, -3.8), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [2, 8, 12, 14, 18, 22, 26, 30, 36, 44, 60, 85], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"slukker_haardt_slag": {"hold": &"fire_extinguisher", "modstander": Vector3(0, 0, -1.6), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 9, 14, 18, 20, 23, 26, 31, 38, 48, 64, 90]},
+		"slukker_spray": {"hold": &"fire_extinguisher", "modstander": Vector3(0, 0, -2.2), "goer": {4: {"attack": true}}, "billeder": _every(8, 9), "fov": 22.0},
+		"slukker_kast": {"hold": &"fire_extinguisher", "modstander": Vector3(0, 0, -3.8), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [2, 10, 15, 19, 24, 30, 36, 44, 56, 72, 96, 130], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"slukker_riv_loes": {"ved_vaeg": &"fire_extinguisher", "goer": {4: {"grab": true}, 80: {"grab": false}}, "billeder": [2, 8, 18, 30, 42, 50, 52, 54, 57, 61, 68, 80]},
+		"stang_riv_loes": {"ved_vaeg": &"metal_rod", "goer": {4: {"grab": true}, 60: {"grab": false}}, "billeder": [2, 6, 10, 14, 18, 21, 23, 25, 28, 33, 42, 55]},
+		"reol_vaelt": {"ting": [[&"bookshelf", Vector3(0, 0.95, -0.95), 0.0]], "modstander": Vector3(0, 0, -2.3), "goer": {4: {"grab": true}, 90: {"grab": false}}, "billeder": [2, 14, 30, 48, 56, 68, 78, 86, 92, 100, 115, 150], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.3)},
+		"grib_i_loeb": {"ting": [[&"potted_plant", Vector3(2.0, 0.31, 0), 0.0]], "goer": {0: {"move": Vector3(1, 0, 0)}, 20: {"grab": true}, 24: {"grab": false}}, "billeder": _every(16, 3), "side": Vector3(0, 0.1, 1), "fov": 15.0},
+		"grib_stol": {"ting": [[&"office_chair", Vector3(0, 0.52, -0.9), 160.0]], "goer": {4: {"grab": true}, 8: {"grab": false}}, "billeder": _every(2, 2)},
+		"snubler_over_stol": {"ting": [[&"office_chair", Vector3(0, 0.52, -2.3), 30.0]], "modstander": front, "goer": {4: {"kick": true}, 7: {"kick": false}}, "billeder": [2, 13, 18, 24, 30, 36, 42, 50, 60, 80, 110, 150], "fov": 24.0, "midt": Vector3(0, 0.8, -1.8)},
+		"modstander_slaar": {"modstander": Vector3(0, 0, -1.3), "vred": true, "goer": {}, "billeder": _every(6, 6)},
+		"rejser_sig": {"modstander": front, "slag_ns": 100.0, "goer": {}, "billeder": [4, 14, 24, 40, 60, 80, 100, 115, 130, 150, 170, 200], "fov": 22.0, "midt": Vector3(0, 0.7, -2.0)},
+	}

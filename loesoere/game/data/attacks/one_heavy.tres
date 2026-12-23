@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_m81p1"]
+
+[resource]
+script = ExtResource("1_m81p1")
+id = &"one_heavy"
+clip = &"one_swing"
+clip_swing_s = 0.2
+clip_contact_s = 0.27
+clip_end_s = 0.7
+windup = 12
+swing = 4
+hitstop = 7
+recovery = 15
+impulse_ns = 55.0
+reach_m = 1.2
+arc_deg = 110.0

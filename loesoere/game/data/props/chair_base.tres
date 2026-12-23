@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_smfa3"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_l8h13"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_lw348"]
+
+[resource]
+script = ExtResource("3_lw348")
+id = &"chair_base"
+display_name = "Hjulkryds"
+mass_kg = 4.0
+grip = 1
+material = 1
+durability_hits = 6
+traits = Array[StringName]([&"SWEEP", &"ROLL"])
+light = ExtResource("2_l8h13")
+heavy = ExtResource("1_smfa3")
+throw_speed_ms = 10.8
+price_kr = 300

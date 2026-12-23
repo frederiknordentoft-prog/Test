@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_kqh3h"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_0mdbp"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_j2tqk"]
+
+[resource]
+script = ExtResource("3_j2tqk")
+id = &"shelf_board"
+display_name = "Hyldebræt"
+mass_kg = 4.0
+grip = 1
+durability_hits = 3
+traits = Array[StringName]([&"SPIN", &"DOUBLE"])
+light = ExtResource("2_0mdbp")
+heavy = ExtResource("1_kqh3h")
+throw_speed_ms = 10.8
+price_kr = 120

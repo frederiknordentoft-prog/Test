@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_ol6af"]
+
+[resource]
+script = ExtResource("1_ol6af")
+id = &"wide_light"
+clip = &"wide_shove"
+clip_swing_s = 0.17
+clip_contact_s = 0.23
+clip_end_s = 0.6
+windup = 10
+swing = 4
+hitstop = 7
+recovery = 14
+impulse_ns = 60.0
+reach_m = 1.1

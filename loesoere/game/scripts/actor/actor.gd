@@ -1,0 +1,210 @@
+class_name Actor
+extends CharacterBody3D
+## What the player and the opponents have in common: a body, an attack in progress, a thing in the hands, and what a
+## blow does to them.
+
+const FALL_G := 9.8
+
+var body: ActorBody
+var runner := AttackRunner.new()
+var sweep := HitSweep.new()
+var held: Prop
+var main_left := false
+var yaw := 0.0
+var max_ns := 220.0
+var taken_ns := 0.0
+var dead := false
+var freeze_ticks := 0
+var blind_s := 0.0
+var stun_s := 0.0
+var pin_s := 0.0
+
+var _pending: HitEvent
+var _reaction := Defs.Reaction.FLINCH
+var _shove := Vector3.ZERO
+var _push := Vector3.ZERO
+var _prev_prop := Transform3D.IDENTITY
+var _prev_hand := Vector3.INF
+var _last_hand := Vector3.ZERO
+
+
+func _ready() -> void:
+	add_to_group("actors")
+	collision_layer = Layers.ACTOR
+	collision_mask = Layers.WORLD | Layers.ACTOR
+	floor_snap_length = 0.3
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.25
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	add_child(cs)
+	yaw = rotation.y
+	body = ActorBody.new()
+	add_child(body)
+	Events.hit_landed.connect(_on_hit_landed)
+
+
+func facing() -> Vector3:
+	return Vector3(sin(yaw), 0.0, cos(yaw))
+
+
+func face(dir: Vector3, amount := 1.0) -> void:
+	if dir.length_squared() > 0.001:
+		yaw = lerp_angle(yaw, atan2(dir.x, dir.z), amount)
+		rotation.y = yaw
+
+
+func can_be_hit() -> bool:
+	return not dead
+
+
+func is_down() -> bool:
+	return dead
+
+
+func is_physical() -> bool:
+	return false
+
+
+func bone_at(point: Vector3) -> StringName:
+	return &"Head" if point.y > 1.5 else (&"UpperChest" if point.y > 1.05 else (&"Hips" if point.y > 0.75 else &"LeftLowerLeg"))
+
+
+# --- attacking -------------------------------------------------------------------------------------------------------
+
+func begin_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
+	var d := AttackLib.for_prop(base, held.def) if held and not base.id in [&"kick"] else base
+	runner.start(d, heavy, mini(from_tick, maxi(d.windup - 3, 0)))
+	sweep.reset()
+	_prev_hand = Vector3.INF
+	body.play(String(d.clip), runner.clip_time(), false, 4)
+
+
+func _tell_body() -> void:
+	body.until_contact = maxi(runner.def.contact_tick() - runner.tick, 0) if runner.active() else 0
+
+
+## Which part of the body carries the current attack when nothing is held.
+func _striking_bone() -> StringName:
+	if runner.def.id == &"kick":
+		return &"RightFoot"
+	return &"LeftHand" if runner.def.id == &"jab" else &"RightHand"
+
+
+## After the pose is worked out: sweep, and land the hit on exactly the contact tick.
+func strike() -> void:
+	var uses_prop := held != null and runner.active() and runner.def.id != &"kick"
+	var hand := body.bone_world(_striking_bone()).origin if runner.active() and not uses_prop else Vector3.INF
+	if runner.tick == runner.def.windup + 1 if runner.active() else false:
+		Events.swing_started.emit(self, runner.heavy)
+	if runner.swinging() and runner.def.impulse_ns > 0.0:
+		if uses_prop:
+			sweep.sweep_prop(get_world_3d(), held, _prev_prop, body.prop_world, self)
+		else:
+			sweep.sweep_ball(get_world_3d(), hand if _prev_hand == Vector3.INF else _prev_hand, hand, 0.17 if runner.def.id == &"kick" else 0.13, self)
+	_prev_hand = hand
+	if held:
+		_prev_prop = body.prop_world
+	if runner.at_contact() and runner.def.impulse_ns > 0.0:
+		var n := HitResolver.resolve(self, runner.def, held if uses_prop else null, sweep, facing(), runner.heavy)
+		runner.connected = n > 0 or _hit_wall_thing
+		_hit_wall_thing = false
+		on_contact(n)
+
+var _hit_wall_thing := false
+
+func on_contact(_hits: int) -> void: pass
+
+
+# --- being hit -------------------------------------------------------------------------------------------------------
+
+func _on_hit_landed(e: HitEvent) -> void:
+	if e.attacker == self and e.victim is Prop and e.hitstop > 0:
+		_hit_wall_thing = true
+	if e.victim != self or not can_be_hit():
+		return
+	var r := reaction_for(e.impulse_ns)
+	if _pending == null or r >= _reaction:
+		_reaction = r
+	_pending = e
+	taken_ns += e.impulse_ns
+	freeze_ticks = maxi(e.hitstop, 1)
+	on_struck(e)
+
+
+static func reaction_for(ns: float) -> Defs.Reaction:
+	if ns < 40.0:
+		return Defs.Reaction.FLINCH
+	return Defs.Reaction.STUMBLE if ns <= 90.0 else Defs.Reaction.KNOCKDOWN
+
+
+## Traits can make a blow worse than its weight says.
+func escalate(r: Defs.Reaction) -> void:
+	_reaction = maxi(_reaction, r) as Defs.Reaction
+
+
+## Called every tick. True while the actor is held still by a hit.
+func tick_freeze() -> bool:
+	if freeze_ticks <= 0:
+		return false
+	freeze_ticks -= 1
+	if freeze_ticks == 0 and _pending:
+		var e := _pending
+		_pending = null
+		react(e, _reaction)
+		_reaction = Defs.Reaction.FLINCH
+		return false
+	return true
+
+
+func on_struck(_e: HitEvent) -> void: pass
+func react(_e: HitEvent, _r: Defs.Reaction) -> void: pass
+
+
+## The other one read the blow and turned it aside.
+func parried(_by: Actor) -> void:
+	runner.stop()
+
+
+func blind_for(s: float) -> void:
+	blind_s = maxf(blind_s, s)
+
+
+func stun_for(s: float) -> void:
+	stun_s = maxf(stun_s, s)
+
+
+func pin_for(s: float) -> void:
+	pin_s = maxf(pin_s, s)
+
+
+func interrupt() -> void:
+	runner.stop()
+
+
+func drop_item() -> void:
+	if held:
+		var p := held
+		held = null
+		body.prop = null
+		body.transition(6)
+		p.let_go(facing() * 1.0 + Vector3.UP * 1.0, Vector3(1, 2, 0))
+
+
+## A steady push from a jet, N·s this tick.
+func shove(impulse: Vector3) -> void:
+	_shove += impulse / 75.0
+
+
+## Pushed back by one's own doing (spraying), as a speed.
+func push_back(v: Vector3) -> void:
+	_push = v
+
+
+func _tick_status(delta: float) -> void:
+	blind_s = maxf(blind_s - delta, 0.0)
+	stun_s = maxf(stun_s - delta, 0.0)
+	pin_s = maxf(pin_s - delta, 0.0)
+	_shove = _shove.move_toward(Vector3.ZERO, 4.0 * delta)

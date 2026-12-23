@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_iyrx2"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_xa7dp"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_g2bpt"]
+
+[resource]
+script = ExtResource("3_g2bpt")
+id = &"bookshelf"
+display_name = "Reol"
+mass_kg = 38.0
+grip = 4
+anchor = 3
+anchor_hold_s = 0.8
+anchor_break_ns = 90.0
+traits = Array[StringName]([&"TOPPLE", &"PIN"])
+light = ExtResource("2_xa7dp")
+heavy = ExtResource("1_iyrx2")
+throw_speed_ms = 0.0
+breaks_into = Array[StringName]([&"shelf_board", &"shelf_board"])
+price_kr = 1299

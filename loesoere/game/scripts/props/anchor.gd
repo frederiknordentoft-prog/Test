@@ -1,0 +1,62 @@
+class_name PropAnchor
+extends RefCounted
+## What holds a thing to the building: how long it takes to pull free, and how it shows on the way.
+
+const RETURN_TICKS := 10
+const GIVE_M := 0.03
+
+var prop: Prop
+var hold_ticks := 0
+var ticks := 0.0
+var pulling := false
+var rest := Transform3D.IDENTITY
+var pull_dir := Vector3.ZERO
+var mount: Node3D
+var _mount_rest := Transform3D.IDENTITY
+
+
+func _init(p: Prop) -> void:
+	prop = p
+	rest = p.global_transform
+	hold_ticks = roundi(p.def.anchor_hold_s * Engine.physics_ticks_per_second)
+	mount = p.get_node_or_null("Mount") as Node3D
+	if mount:
+		_mount_rest = mount.transform
+
+
+func progress() -> float:
+	return clampf(ticks / maxf(hold_ticks, 1.0), 0.0, 1.0)
+
+
+## One tick of pulling. True when it lets go.
+func pull(dir: Vector3) -> bool:
+	pulling = true
+	pull_dir = dir
+	ticks += 1.0
+	return ticks >= hold_ticks
+
+
+## Every tick: show the strain, or fall back when nobody pulls.
+func tick() -> void:
+	if not pulling and ticks > 0.0:
+		ticks = maxf(ticks - hold_ticks / float(RETURN_TICKS), 0.0)
+	var k := progress()
+	if k > 0.0 or prop.state == Defs.PropState.STRAINING:
+		var shake := sin(ticks * 2.4) * 0.004 * k
+		var out := pull_dir * (GIVE_M * k * k) + pull_dir.cross(Vector3.UP) * shake
+		prop.global_transform = Transform3D(rest.basis * Basis(Vector3.FORWARD, sin(ticks * 1.7) * 0.02 * k), rest.origin + out)
+		if mount:
+			mount.transform = _mount_rest * Transform3D(Basis(Vector3.RIGHT, 0.25 * k * k), Vector3.ZERO)
+	pulling = false
+
+
+## The bracket stays on the wall, bent.
+func leave_mount(parent: Node3D) -> void:
+	if mount == null:
+		return
+	var at := Transform3D(rest.basis, rest.origin) * _mount_rest
+	mount.get_parent().remove_child(mount)
+	parent.add_child(mount)
+	mount.global_transform = at * Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3.ZERO)
+	mount.reset_physics_interpolation()
+	mount = null

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_s36tq"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_hpa46"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_hmyhu"]
+
+[resource]
+script = ExtResource("3_hmyhu")
+id = &"office_chair"
+display_name = "Kontorstol"
+mass_kg = 12.0
+grip = 2
+material = 4
+durability_hits = 4
+traits = Array[StringName]([&"ROLL", &"SPIN"])
+light = ExtResource("2_hpa46")
+heavy = ExtResource("1_s36tq")
+throw_speed_ms = 7.8
+breaks_into = Array[StringName]([&"chair_base", &"chair_back"])
+price_kr = 1895

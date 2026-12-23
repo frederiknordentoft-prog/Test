@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_6cotm"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_o0fb2"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_ey523"]
+
+[resource]
+script = ExtResource("3_ey523")
+id = &"potted_plant"
+display_name = "Potteplante"
+mass_kg = 4.0
+material = 3
+traits = Array[StringName]([&"SHATTER", &"BLIND"])
+light = ExtResource("2_o0fb2")
+heavy = ExtResource("1_6cotm")
+throw_speed_ms = 10.8
+breaks_into = Array[StringName]([&"plant_stem", &"pot_shard"])
+price_kr = 249

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_jmwn0"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_bsrr3"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_m5d01"]
+
+[resource]
+script = ExtResource("3_m5d01")
+id = &"fire_extinguisher"
+display_name = "Brandslukker"
+mass_kg = 9.0
+grip = 1
+material = 1
+anchor = 3
+anchor_hold_s = 0.8
+anchor_break_ns = 90.0
+durability_hits = 6
+traits = Array[StringName]([&"CLOUD", &"SPRAY"])
+light = ExtResource("2_bsrr3")
+heavy = ExtResource("1_jmwn0")
+throw_speed_ms = 8.6
+price_kr = 749

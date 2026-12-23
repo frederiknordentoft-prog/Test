@@ -1,0 +1,452 @@
+class_name Opponent
+extends Actor
+## Always a physical body that follows its animation (puppet). A blow is momentum into one bone; whether he stays up is
+## decided by the body, not by a table of animations.
+
+enum Do { FIGHT, ATTACK, DOWN, RISING, OUT }
+
+const TOUGHNESS_NS := 260.0
+const NEAR := 1.1
+const FAR := 1.6
+const PACE := 1.7
+const BACK_OFF_KG := 8.0
+const TRIP_HEIGHT := 0.15
+const DOWN_MIN_S := 0.7
+const RISE_SPEED := 1.35
+const LUNGE_TICKS := 12
+const OWN_DRIFT := 0.6
+## How much harder than physics a blow moves the body. A film punch, not a real one.
+const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
+const RADII := {
+	"UpperChest": 0.15, "Head": 0.12, "LeftUpperArm": 0.06, "RightUpperArm": 0.06, "LeftLowerArm": 0.05, "RightLowerArm": 0.05,
+	"LeftFoot": 0.06, "RightFoot": 0.06,
+}
+
+signal gone
+
+var ragdoll: ActiveRagdoll
+var doing := Do.FIGHT
+var enemy: Actor
+var rng := RandomNumberGenerator.new()
+var passive := false             ## stands there; for tests and pictures
+var tripped := 0                 ## how often he fell over something
+var fell_back := 0
+
+var _tick := 0
+var _cool := 60
+var _strafe := 1.0
+var _back_off := 0
+var _down_t := 0.0
+var _settled := false
+var _step_v := Vector3.ZERO
+var _flat := Vector3.ZERO
+var _rise_clip := ""
+var _rise_t := 0.0
+var _rolling := false
+var _held_v := {}
+var _last_seen := Vector3.ZERO
+var _hurt_floor := false
+var _still_ticks := 0
+var _lunge := 0
+var _max_drift := 0.0
+
+
+func _ready() -> void:
+	super()
+	add_to_group("opponents")
+	max_ns = TOUGHNESS_NS
+	body.physical = true
+	body.tint(Color(0.2, 0.3, 0.42), Color(0.75, 0.2, 0.16))
+	var profile := RagdollProfile.humanoid()
+	for bone: String in RADII:
+		profile.bones[bone]["radius"] = RADII[bone]
+	ragdoll = ActiveRagdoll.create(body.skeleton, profile)
+	ragdoll.collision_layer = Layers.RAGDOLL
+	ragdoll.collision_mask = Layers.WORLD | Layers.PROPS
+	ragdoll.lateral_steps = true
+	ragdoll.wall_mask = Layers.WORLD
+	_max_drift = ragdoll.balance_max_drift
+	ragdoll.balance_lost.connect(_on_balance_lost)
+	ragdoll.settled.connect(func() -> void: _settled = true)
+	for pb: PhysicalBone3D in ragdoll.bones.values():
+		pb.set_meta(&"actor", self)
+	Events.prop_state_changed.connect(_on_prop_state)
+	for i in 3:
+		await get_tree().process_frame
+	if doing == Do.FIGHT and not ragdoll.is_running():
+		ragdoll.puppet(true)
+
+
+func is_down() -> bool:
+	return doing == Do.DOWN or doing == Do.OUT or doing == Do.RISING
+
+
+func is_physical() -> bool:
+	return ragdoll != null and ragdoll.is_running()
+
+
+func bone_at(point: Vector3) -> StringName:
+	var best := &"UpperChest"
+	var d := INF
+	for n: String in ragdoll.bones:
+		var x := (ragdoll.bones[n] as Node3D).global_position.distance_squared_to(point)
+		if x < d:
+			d = x
+			best = StringName(n)
+	return best
+
+
+func hips() -> Vector3:
+	return (ragdoll.bones["Hips"] as Node3D).global_position
+
+
+func sees_enemy() -> bool:
+	return enemy != null and not enemy.dead and blind_s <= 0.0 and not Cloud.hides(global_position, enemy.global_position)
+
+
+func _physics_process(delta: float) -> void:
+	_tick += 1
+	_tick_status(delta)
+	if _hold_body():
+		return
+	body.frozen = false
+	if doing in [Do.DOWN, Do.OUT, Do.RISING]:
+		_on_the_floor(delta)
+		return
+	var want := Vector3.ZERO
+	if ragdoll.stumbling():
+		if runner.active():
+			interrupt()
+	elif doing == Do.ATTACK:
+		_attack()
+	elif not passive and stun_s <= 0.0:
+		want = _decide()
+	_flat = _flat.move_toward(want, 9.0 * delta)
+	if ragdoll.stumbling():
+		_flat = ragdoll.stumble_velocity()
+	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
+	# the hips were knocked off the animation: step under them, or the feet stay and the body folds
+	# (his own lunge also leaves the body behind the animation for a moment; that is not losing his balance)
+	_lunge = LUNGE_TICKS if runner.active() else maxi(_lunge - 1, 0)
+	ragdoll.balance_max_drift = OWN_DRIFT if _lunge > 0 else _max_drift
+	var off := Vector3.ZERO if _lunge > 0 else ragdoll.drift()
+	_step_v = (_step_v + off * 18.0 * delta) * exp(-4.0 * delta) if ragdoll.is_puppet() else Vector3.ZERO
+	var move := _flat + _step_v + _shove + (runner.glide_step() * 60.0 if runner.active() else Vector3.ZERO)
+	velocity.x = move.x
+	velocity.z = move.z
+	move_and_slide()
+	body.velocity = Vector3(_flat.x + _step_v.x, 0.0, _flat.z + _step_v.z)
+	if ragdoll.side_stepping():
+		body.velocity = Vector3.ZERO
+	body.guard = 0.0 if stun_s > 0.0 else 1.0
+	body.lean = Vector2(sin(_tick * 0.11) * 12.0, sin(_tick * 0.07) * 14.0) if stun_s > 0.0 else Vector2.ZERO
+	_tell_body()
+	body.max_turn = PI if runner.swinging() else deg_to_rad(42.0)
+	body.evaluate(delta)
+	if runner.active():
+		strike()
+	_trip_check()
+	_tear_things()
+
+
+# --- fighting --------------------------------------------------------------------------------------------------------
+
+func _decide() -> Vector3:
+	if enemy == null or enemy.dead:
+		return Vector3.ZERO
+	var seen := sees_enemy()
+	if seen:
+		_last_seen = enemy.global_position
+	_cool -= 1
+	var to := (_last_seen - global_position).slide(Vector3.UP)
+	if not seen and blind_s > 0.0:
+		# swings at where he thinks somebody is
+		face(to.rotated(Vector3.UP, sin(_tick * 0.05) * 1.2), 0.06)
+		if _cool <= 0:
+			_begin(AttackLib.get_attack(&"foe_swing"))
+		return facing() * 0.4
+	var d := to.length()
+	face(to, 0.12)
+	if _back_off > 0:
+		_back_off -= 1
+		return -to.normalized() * PACE
+	if d > FAR:
+		return _around(to.normalized()) * (PACE if d < 3.0 else PACE * 1.6)
+	if d < NEAR:
+		return -to.normalized() * PACE * 0.7
+	if _cool <= 0 and seen:
+		_begin(AttackLib.get_attack(&"foe_swing" if rng.randf() < 0.45 else &"foe_jab"))
+		return Vector3.ZERO
+	if _tick % 90 == 0:
+		_strafe = 1.0 if rng.randf() < 0.5 else -1.0
+	return to.normalized().cross(Vector3.UP) * _strafe * 0.7
+
+
+## Straight on when nothing is in the way, else the nearest free way round.
+func _around(dir: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+		var d := dir.rotated(Vector3.UP, a * _strafe)
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.35, global_position + Vector3.UP * 0.35 + d * 1.1, Layers.WORLD | Layers.PROPS)
+		if space.intersect_ray(q).is_empty():
+			return d
+	return dir
+
+
+func _begin(d: AttackDef) -> void:
+	doing = Do.ATTACK
+	begin_attack(d)
+	var to := (_last_seen - global_position).slide(Vector3.UP)
+	runner.glide = to.normalized() * clampf(to.length() - 0.95, 0.0, 0.5)
+	for side: String in ["Left", "Right"]:
+		ragdoll.pin_override[side + "UpperArm"] = 0.7
+		ragdoll.pin_override[side + "LowerArm"] = 0.85
+
+
+func _attack() -> void:
+	if not runner.advance():
+		_end_attack()
+		return
+	body.frozen = runner.frozen()
+	body.action_time = runner.clip_time()
+
+
+func _end_attack() -> void:
+	runner.stop()
+	ragdoll.pin_override.clear()
+	if doing == Do.ATTACK:
+		doing = Do.FIGHT
+	body.stop_action(8)
+	_cool = rng.randi_range(45, 100)
+
+
+func interrupt() -> void:
+	if doing == Do.ATTACK:
+		_end_attack()
+
+
+func parried(by: Actor) -> void:
+	interrupt()
+	var dir := (global_position - by.global_position).slide(Vector3.UP).normalized()
+	ragdoll.puppet_hit(&"UpperChest", dir * 62.0, 1.0, 0.6, 0.3)
+	_cool = 90
+
+
+func _on_prop_state(p: Node3D, _from: Defs.PropState, to: Defs.PropState) -> void:
+	if to == Defs.PropState.HELD and (p as Prop).def.mass_kg > BACK_OFF_KG and (p as Prop).holder == enemy:
+		_back_off = 26
+
+
+# --- being hit -------------------------------------------------------------------------------------------------------
+
+## Hit stop: every bone stays exactly where it is, and gets its speed back afterwards.
+func _hold_body() -> bool:
+	if freeze_ticks <= 0:
+		return false
+	if _held_v.is_empty() and ragdoll.is_running():
+		for n: String in ragdoll.bones:
+			var pb := ragdoll.bones[n] as PhysicalBone3D
+			_held_v[n] = [pb.linear_velocity, pb.angular_velocity, pb.gravity_scale]
+			pb.gravity_scale = 0.0
+		ragdoll.set_physics_process(false)
+	for n: String in _held_v:
+		var pb := ragdoll.bones[n] as PhysicalBone3D
+		pb.linear_velocity = Vector3.ZERO
+		pb.angular_velocity = Vector3.ZERO
+	body.frozen = true
+	if freeze_ticks == 1:
+		for n: String in _held_v:
+			var pb := ragdoll.bones[n] as PhysicalBone3D
+			pb.linear_velocity = _held_v[n][0]
+			pb.angular_velocity = _held_v[n][1]
+			pb.gravity_scale = _held_v[n][2]
+		_held_v.clear()
+		ragdoll.set_physics_process(ragdoll.is_running())
+	return tick_freeze()
+
+
+func react(e: HitEvent, r: Defs.Reaction) -> void:
+	interrupt()
+	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
+	var at := e.point
+	var out := taken_ns >= max_ns
+	if doing == Do.OUT or doing == Do.DOWN or doing == Do.RISING:
+		ragdoll.knock(e.bone, hit + Vector3.UP * hit.length() * 0.25)
+		if out:
+			_knocked_out()
+		elif doing == Do.RISING:
+			_go_down()
+		return
+	if out:
+		_go_down()
+		ragdoll.knock(e.bone, hit + Vector3.UP * hit.length() * 0.2, "die", _flat, at)
+		_knocked_out()
+	elif r == Defs.Reaction.KNOCKDOWN:
+		_go_down()
+		ragdoll.knock(e.bone, hit + Vector3.UP * hit.length() * 0.18, "fall", _flat, at)
+	elif not ragdoll.is_puppet():
+		return
+	elif r == Defs.Reaction.STUMBLE:
+		ragdoll.puppet_hit(e.bone, hit, 1.0, 0.6, 0.3, at)
+	else:
+		ragdoll.puppet_hit(e.bone, hit, 0.95, 0.35, 0.1, at)
+
+
+func blind_for(s: float) -> void:
+	super(s)
+	interrupt()
+
+
+func stun_for(s: float) -> void:
+	super(s)
+	interrupt()
+
+
+func _on_balance_lost() -> void:
+	if doing == Do.FIGHT or doing == Do.ATTACK:
+		interrupt()
+		_go_down()
+		ragdoll.release("fall")
+
+
+## Knocked off his feet by the furniture.
+func fall_over(dir: Vector3, speed: float) -> void:
+	if is_down():
+		return
+	tripped += 1
+	interrupt()
+	_go_down()
+	ragdoll.knock(&"UpperChest", dir * 75.0 * clampf(speed, 0.8, 2.2) * 0.8, "fall", dir * speed)
+	for side: String in ["Left", "Right"]:
+		(ragdoll.bones[side + "Foot"] as PhysicalBone3D).linear_velocity = Vector3.UP * 1.4 - dir * 0.6
+		(ragdoll.bones[side + "LowerLeg"] as PhysicalBone3D).linear_velocity = Vector3.UP * 1.0
+	Events.actor_tripped.emit(self)
+
+
+## Going backwards or being pushed he does not look where he puts his feet.
+func _trip_check() -> void:
+	if not ragdoll.is_puppet() or is_down():
+		return
+	var v := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := v.length()
+	if speed < 0.7 or (v.normalized().dot(facing()) > 0.25 and not ragdoll.stumbling()):
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = 0.17
+	q.shape = s
+	q.collision_mask = Layers.PROPS
+	q.transform.origin = global_position + v.normalized() * 0.26 + Vector3.UP * 0.2
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 4):
+		var p := hit["collider"] as Prop
+		if p == null or p.freeze or p.linear_velocity.length() > 2.5:
+			continue
+		if p.global_position.y + p.height * 0.35 > TRIP_HEIGHT:
+			p.apply_impulse(v.normalized() * minf(p.mass, 12.0) * 0.9, Vector3.UP * 0.1)
+			fall_over(v.normalized(), speed)
+			return
+
+
+## A body thrown against something on the wall takes it along.
+func _tear_things() -> void:
+	if _tick % 2 == 1 or not (is_down() or ragdoll.stumbling()):
+		return
+	for n in get_tree().get_nodes_in_group("anchored"):
+		var p := n as Prop
+		if not p.is_anchored() or p.global_position.distance_squared_to(hips()) > 4.0:
+			continue
+		var box := p.bounds().grow(0.1)
+		var inv := p.global_transform.affine_inverse()
+		for b: String in ["UpperChest", "Hips", "Head", "LeftUpperArm", "RightUpperArm"]:
+			var pb := ragdoll.bones[b] as PhysicalBone3D
+			if not box.has_point(inv * pb.global_position) and not box.grow(0.12).has_point(inv * (pb.global_position + pb.linear_velocity / 60.0)):
+				continue
+			var to := (p.global_position - pb.global_position).slide(Vector3.UP).normalized()
+			var ns := 75.0 * maxf(maxf(pb.linear_velocity.dot(to), ragdoll.root_velocity().dot(to)), pb.linear_velocity.length() * 0.8)
+			if ns >= p.def.anchor_break_ns:
+				p.come_loose(pb.linear_velocity.slide(Vector3.UP) * -4.0)
+				Events.prop_torn.emit(p, self)
+				break
+
+
+# --- down and up again -----------------------------------------------------------------------------------------------
+
+func _go_down() -> void:
+	if doing != Do.OUT:
+		doing = Do.DOWN
+	runner.stop()
+	ragdoll.pin_override.clear()
+	ragdoll.strength = 1.0
+	_down_t = 0.0
+	_settled = false
+	_rolling = false
+	_hurt_floor = false
+	_step_v = Vector3.ZERO
+	_flat = Vector3.ZERO
+	collision_layer = 0
+	Events.actor_down.emit(self)
+
+
+func _knocked_out() -> void:
+	if dead:
+		return
+	dead = true
+	doing = Do.OUT
+	gone.emit()
+
+
+func _on_the_floor(delta: float) -> void:
+	velocity = Vector3.ZERO
+	_down_t += delta
+	_tear_things()
+	if not _hurt_floor and hips().y < 0.35:
+		_hurt_floor = true
+		taken_ns += FloorPatch.fall_ns_at(get_tree(), hips())
+		Events.body_landed.emit(self, hips(), ragdoll.hips_speed())
+		if taken_ns >= max_ns and doing != Do.OUT:
+			_knocked_out()
+	match doing:
+		Do.OUT:
+			# lies there; once still, the body costs nothing more
+			_still_ticks = _still_ticks + 1 if ragdoll.is_running() and ragdoll.hips_speed() < 0.05 else 0
+			if _still_ticks == 120:
+				ragdoll.set_physics_process(false)
+		Do.DOWN:
+			if _down_t < DOWN_MIN_S or pin_s > 0.0 or stun_s > 0.0:
+				return
+			if not _settled and _down_t < 2.2:
+				return
+			if not _rolling and not ragdoll.lying_face_down() and not ragdoll.lying_on_back():
+				_rolling = true
+				ragdoll.roll_over()
+			if _rolling and ragdoll.rolling() and _down_t < 4.0:
+				return
+			_rise()
+		Do.RISING:
+			_rise_t += delta
+			var clip := ClipLibrary.get_clip(_rise_clip)
+			body.action_time += delta * RISE_SPEED * lerpf(0.4, 1.0, clampf(_rise_t / 0.45, 0.0, 1.0))
+			body.velocity = Vector3.ZERO
+			body.evaluate(delta)
+			if body.action_time >= clip.length + 0.1:
+				doing = Do.FIGHT
+				collision_layer = Layers.ACTOR
+				body.planter.enabled = true
+				body.stop_action(10)
+				_cool = 40
+				Events.actor_up.emit(self)
+
+
+func _rise() -> void:
+	doing = Do.RISING
+	_rise_t = 0.0
+	_rise_clip = "GetUpFront" if ragdoll.lying_face_down() else "GetUp"
+	var clip := ClipLibrary.get_clip(_rise_clip)
+	global_transform = ragdoll.get_up_transform(self, ActiveRagdoll.clip_pose(body.skeleton, clip.anim, "Hips", 0.0))
+	reset_physics_interpolation()
+	yaw = rotation.y
+	body.planter.enabled = false
+	body.lean = Vector2.ZERO
+	body.play(_rise_clip, 0.0, false, 0)
+	body.snap()
+	ragdoll.get_up(clip.length / RISE_SPEED + 0.6, 0.35)

@@ -1,0 +1,175 @@
+class_name ImpactFx
+## Dust, chips and powder. No flashes: only things that would really be in the air.
+
+const COLOR := {
+	Defs.Mat.WOOD: Color(0.62, 0.45, 0.28), Defs.Mat.METAL: Color(0.45, 0.46, 0.48), Defs.Mat.GLASS: Color(0.75, 0.85, 0.88),
+	Defs.Mat.CERAMIC: Color(0.78, 0.45, 0.32), Defs.Mat.PLASTIC: Color(0.2, 0.21, 0.23), Defs.Mat.PAPER: Color(0.93, 0.92, 0.88),
+	Defs.Mat.FABRIC: Color(0.45, 0.42, 0.4), Defs.Mat.SOIL: Color(0.24, 0.16, 0.1),
+}
+static var _soft: Texture2D
+static var _blind := DisplayServer.get_name() == "headless"
+
+
+static func clear() -> void:
+	_soft = null
+
+
+static func dust(room: Node3D, at: Vector3, size: float, amount: int, color := Color(0.6, 0.58, 0.54, 0.16)) -> void:
+	if _blind or room == null:
+		return
+	var p := _soft_particles(color, size * 0.2, size * 0.6)
+	p.amount = amount
+	p.lifetime = 0.7
+	p.explosiveness = 0.95
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.initial_velocity_min = 0.4 * size
+	p.initial_velocity_max = 1.6 * size
+	p.gravity = Vector3(0, -0.6, 0)
+	p.damping_min = 2.0
+	p.damping_max = 3.0
+	_go(room, p, at)
+
+
+static func chips(room: Node3D, at: Vector3, dir: Vector3, mat: Defs.Mat, amount: int, speed := 3.5) -> void:
+	if _blind or room == null:
+		return
+	var p := CPUParticles3D.new()
+	var m := BoxMesh.new()
+	m.size = Vector3(0.035, 0.012, 0.024)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = COLOR[mat]
+	sm.roughness = 0.8
+	m.material = sm
+	p.mesh = m
+	p.amount = amount
+	p.lifetime = 0.75
+	p.explosiveness = 1.0
+	p.direction = (dir + Vector3.UP * 0.6).normalized()
+	p.spread = 38.0
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -9.8, 0)
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.5
+	p.particle_flag_rotate_y = true
+	_go(room, p, at)
+
+
+static func powder(parent: Node3D, radius: float, seconds: float) -> void:
+	if _blind:
+		return
+	var p := _soft_particles(Color(0.88, 0.88, 0.85, 0.4), radius * 0.7, radius * 1.25)
+	p.amount = 44
+	p.lifetime = seconds
+	p.explosiveness = 0.93
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = radius * 0.35
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 2.6
+	p.gravity = Vector3(0, -0.12, 0)
+	p.damping_min = 1.6
+	p.damping_max = 2.4
+	_go(parent, p, parent.global_position)
+
+
+static func jet(room: Node3D, at: Vector3, dir: Vector3, reach: float) -> void:
+	if _blind:
+		return
+	var p := _soft_particles(Color(0.85, 0.85, 0.83, 0.2), 0.2, 0.75)
+	p.amount = 14
+	p.lifetime = 0.75
+	p.explosiveness = 0.3
+	p.direction = dir
+	p.spread = 9.0
+	p.initial_velocity_min = reach * 1.5
+	p.initial_velocity_max = reach * 2.3
+	p.gravity = Vector3(0, -0.4, 0)
+	p.damping_min = 2.0
+	p.damping_max = 4.0
+	_go(room, p, at)
+
+
+## Something stuck in the face for as long as the victim cannot see.
+static func face_dirt(victim: Actor, mat: Defs.Mat) -> void:
+	if _blind or victim.body == null:
+		return
+	var at := BoneAttachment3D.new()
+	at.bone_name = "Head"
+	victim.body.skeleton.add_child(at)
+	var c: Color = COLOR[Defs.Mat.SOIL if mat == Defs.Mat.CERAMIC else mat]
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = c
+	sm.roughness = 1.0
+	for i in 6:
+		var mi := MeshInstance3D.new()
+		var s := SphereMesh.new()
+		s.radius = 0.055 + 0.012 * (i % 3)
+		s.height = s.radius * 1.3
+		s.radial_segments = 10
+		s.rings = 5
+		s.material = sm
+		mi.mesh = s
+		mi.position = Vector3(sin(i * 2.1) * 0.07, 0.1 + cos(i * 1.7) * 0.07, 0.1)
+		at.add_child(mi)
+	var t := Timer.new()
+	t.wait_time = 2.0
+	t.one_shot = true
+	t.autostart = true
+	t.timeout.connect(at.queue_free)
+	at.add_child(t)
+
+
+static func _soft_particles(color: Color, from: float, to: float) -> CPUParticles3D:
+	if _soft == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(0.98, 0.5)
+		_soft = t
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _soft
+	m.albedo_color = Color.WHITE
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.25
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true   # or unborn particles, scaled to nothing, show as big black squares
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = m
+	p.mesh = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var curve := Curve.new()
+	curve.max_value = 4.0
+	curve.add_point(Vector2(0.0, from))
+	curve.add_point(Vector2(0.25, lerpf(from, to, 0.7)))
+	curve.add_point(Vector2(1.0, to))
+	p.scale_amount_curve = curve
+	var ramp := Gradient.new()
+	ramp.set_color(0, color)
+	ramp.set_color(1, Color(color, 0.0))
+	ramp.add_point(0.6, color)
+	p.color_ramp = ramp
+	return p
+
+
+static func _go(parent: Node3D, p: CPUParticles3D, at: Vector3) -> void:
+	p.one_shot = true
+	p.use_fixed_seed = true
+	p.seed = int(absf(at.x * 971.0 + at.z * 313.0)) + p.amount
+	p.position = parent.global_transform.affine_inverse() * at   # before it enters, or it is interpolated from the middle of the room
+	parent.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)

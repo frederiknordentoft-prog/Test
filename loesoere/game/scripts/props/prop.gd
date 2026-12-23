@@ -1,0 +1,356 @@
+class_name Prop
+extends RigidBody3D
+## A thing. It is anchored, strained, loose, held, thrown or broken; which grip and traits it has comes from its PropDef.
+
+## Less than this share of its momentum lost: only a touch.
+const GRAZE := 0.12
+const BOUNCE := 0.1
+const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
+const HIT_COOLDOWN := 20
+
+@export var def: PropDef
+
+var state := Defs.PropState.LOOSE
+var hp := 1
+var holder: Node3D
+var instigator: Node3D            ## who set it moving
+var anchor: PropAnchor
+var traits: Array[PropTrait] = []
+var freeze_ticks := 0             ## hit stop
+var shapes: Array[CollisionShape3D] = []
+var last_dv := 0.0                ## biggest velocity change of the last flight, for the tests
+var height := 0.3                 ## how high it stands on the floor, m
+
+var _grip_a: Marker3D
+var _grip_b: Marker3D
+var _prev_v := Vector3.ZERO
+var _hits := {}                   ## actor -> tick of the last hit
+var _pending: Array[Dictionary] = []
+var _tick := 0
+var _air_ticks := 0
+var _stored_v := Vector3.ZERO
+var _stored_w := Vector3.ZERO
+var _calm := 0
+
+
+func _ready() -> void:
+	add_to_group("props")
+	_grip_a = get_node_or_null("GripA") as Marker3D
+	_grip_b = get_node_or_null("GripB") as Marker3D
+	for c in find_children("*", "CollisionShape3D", false):
+		shapes.append(c as CollisionShape3D)
+	mass = def.mass_kg
+	hp = def.durability_hits
+	contact_monitor = true
+	max_contacts_reported = 6
+	continuous_cd = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	for id in def.traits:
+		var t := PropTrait.make(id)
+		if t:
+			t.prop = self
+			traits.append(t)
+			t.setup()
+	height = bounds().size.y
+	_solid(true)
+	if def.anchor != Defs.Anchor.NONE:
+		state = Defs.PropState.ANCHORED
+		freeze = true
+		anchor = PropAnchor.new(self)
+		add_to_group("anchored")
+	_show_wear()
+
+
+# --- shape and grips -------------------------------------------------------------------------------------------------
+
+func bounds() -> AABB:
+	var out := AABB()
+	for i in shapes.size():
+		var b := shapes[i].transform * shapes[i].shape.get_debug_mesh().get_aabb()
+		out = b if i == 0 else out.merge(b)
+	return out
+
+
+func grip_a(left: bool) -> Transform3D:
+	return (_grip_b if left and _sided() else _grip_a).transform
+
+
+func grip_b(left: bool) -> Transform3D:
+	if _grip_b == null:
+		return _grip_a.transform
+	return (_grip_a if left and _sided() else _grip_b).transform
+
+
+## Things with a left and a right side; poles have an upper and a lower grip instead.
+func _sided() -> bool:
+	return def.grip != Defs.Grip.ONE_HAND and def.grip != Defs.Grip.LONG and _grip_b != null
+
+
+## Frame between the two hands: +X from right to left hand, +Y the way the thumbs point, +Z away from the carrier.
+func hold_frame() -> Transform3D:
+	if _grip_b == null:
+		return _grip_a.transform
+	var x := (_grip_b.position - _grip_a.position).normalized()
+	var y := (_grip_a.basis.y + _grip_b.basis.y).slide(x).normalized()
+	return Transform3D(Basis(x, y, x.cross(y)), (_grip_a.position + _grip_b.position) * 0.5)
+
+
+## Which way it comes off the wall: towards whoever pulls, along the bracket's own axis.
+func pull_dir(from: Vector3) -> Vector3:
+	var n := (anchor.rest.basis.z if anchor else global_basis.z).slide(Vector3.UP).normalized()
+	return n * (1.0 if n.dot(from - global_position) >= 0.0 else -1.0)
+
+
+func is_anchored() -> bool:
+	return state == Defs.PropState.ANCHORED or state == Defs.PropState.STRAINING
+
+
+func can_grab() -> bool:
+	return holder == null and state != Defs.PropState.BROKEN and state != Defs.PropState.HELD
+
+
+func has_trait(id: StringName) -> bool:
+	return id in def.traits
+
+
+func get_trait(id: StringName) -> PropTrait:
+	for t in traits:
+		if t.id == id:
+			return t
+	return null
+
+
+# --- states ----------------------------------------------------------------------------------------------------------
+
+func set_state(to: Defs.PropState) -> void:
+	if state == to:
+		return
+	var from := state
+	state = to
+	Events.prop_state_changed.emit(self, from, to)
+
+
+func _solid(on: bool) -> void:
+	collision_layer = Layers.PROPS if on else 0
+	collision_mask = (Layers.WORLD | Layers.PROPS | Layers.RAGDOLL) if on else 0
+
+
+## Off the wall by itself or by force.
+func come_loose(push := Vector3.ZERO) -> void:
+	if not is_anchored():
+		return
+	anchor.leave_mount(get_parent() as Node3D)
+	freeze = false
+	sleeping = false
+	set_state(Defs.PropState.LOOSE)
+	linear_velocity = push / mass
+	angular_velocity = push.cross(Vector3.UP).limit_length(2.0) * -0.5
+
+
+func strain_start() -> void:
+	if state == Defs.PropState.ANCHORED:
+		set_state(Defs.PropState.STRAINING)
+
+
+func strain_stop() -> void:
+	if state == Defs.PropState.STRAINING:
+		set_state(Defs.PropState.ANCHORED)
+
+
+func take(by: Node3D) -> void:
+	if anchor and is_anchored():
+		anchor.leave_mount(get_parent() as Node3D)
+	holder = by
+	instigator = by
+	freeze = true
+	_solid(false)
+	set_state(Defs.PropState.HELD)
+	for t in traits:
+		t.on_taken(by)
+
+
+## Placed by the hands, once per tick.
+func hold_at(xf: Transform3D) -> void:
+	global_transform = xf
+
+
+func let_go(v := Vector3.ZERO, w := Vector3.ZERO, thrown := false) -> void:
+	holder = null
+	freeze = false
+	sleeping = false
+	_solid(true)
+	linear_velocity = v
+	angular_velocity = w
+	_prev_v = v
+	_air_ticks = 0
+	last_dv = 0.0
+	_hits.clear()
+	set_state(Defs.PropState.THROWN if thrown else Defs.PropState.LOOSE)
+
+
+## Kicked or struck: off along `v`.
+func launch(v: Vector3, by: Node3D) -> void:
+	instigator = by
+	sleeping = false
+	linear_velocity = v
+	_prev_v = v
+	_air_ticks = 0
+	_hits.clear()
+	set_state(Defs.PropState.THROWN)
+	for t in traits:
+		t.on_launched(v)
+
+
+func wear(amount := 1) -> bool:
+	if state == Defs.PropState.BROKEN:
+		return false
+	hp -= amount
+	_show_wear()
+	return hp <= 0
+
+
+## Blows with this thing are this much harder right now.
+func strike_bonus() -> float:
+	var k := 1.0
+	for t in traits:
+		k *= t.strike_bonus()
+	return k
+
+
+## Worn out by a hit in flight: goes to pieces when the freeze is over.
+func break_after(ticks: int) -> void:
+	_break_in = maxi(ticks, 1)
+
+var _break_in := -1
+var _graze := {}
+## A trait deals out this thing's blows itself for now (a falling bookcase).
+var owns_hits := false
+
+
+func _show_wear() -> void:
+	var w := get_node_or_null("Wear") as Node3D
+	if w:
+		w.visible = hp <= 1 and def.durability_hits > 1
+
+
+## Struck by a weapon, a foot or a body.
+func struck(e: HitEvent) -> void:
+	if is_anchored():
+		if e.impulse_ns >= def.anchor_break_ns:
+			come_loose(e.direction * e.impulse_ns)
+			for t in traits:
+				t.on_struck(e)
+		return
+	if state == Defs.PropState.HELD or state == Defs.PropState.BROKEN:
+		return
+	for t in traits:
+		if t.on_struck(e):
+			return
+	var speed := clampf(e.impulse_ns * 1.3 / mass, 0.6, 9.0)
+	var up := 0.0 if height > 0.6 else 0.12
+	launch(e.direction * speed + Vector3.UP * speed * up, e.attacker)
+
+
+# --- flight and collisions -------------------------------------------------------------------------------------------
+
+func hold_still(ticks: int) -> void:
+	if ticks <= 0 or freeze_ticks > 0:
+		return
+	freeze_ticks = ticks
+	_stored_v = linear_velocity
+	_stored_w = angular_velocity
+	freeze = true
+
+
+func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
+	var v := s.linear_velocity
+	var dv := v - _prev_v - s.total_gravity * s.step
+	var n := s.get_contact_count()
+	if n > 0:
+		var impulse := dv.length() * mass
+		if state == Defs.PropState.THROWN and _prev_v.length() > THROWN_MIN_SPEED:
+			for i in n:
+				var other := s.get_contact_collider_object(i)
+				if other is PhysicalBone3D and other.has_meta(&"actor"):
+					_pending.append({"actor": other.get_meta(&"actor"), "bone": other.get("bone_name"),
+						"point": s.get_contact_collider_position(i), "impulse": impulse, "dir": _prev_v.normalized(), "v": _prev_v})
+					break
+				elif not (other is PhysicalBone3D) and impulse > mass * 2.2 and absf(_prev_v.y) + _prev_v.length() > 3.0:
+					_pending.append({"actor": null, "other": other, "point": s.get_contact_collider_position(i), "impulse": impulse,
+						"dir": _prev_v.normalized(), "v": _prev_v})
+					break
+	_prev_v = v
+
+
+func _physics_process(delta: float) -> void:
+	_tick += 1
+	if freeze_ticks > 0:
+		freeze_ticks -= 1
+		if freeze_ticks == 0 and holder == null and state != Defs.PropState.BROKEN:
+			freeze = false
+			linear_velocity = _stored_v
+			angular_velocity = _stored_w
+			_prev_v = _stored_v
+	if _break_in > 0:
+		_break_in -= 1
+		if _break_in == 0 and holder == null:
+			PropBreaker.shatter(self, _stored_v * 0.25, instigator)
+			return
+	if anchor and is_anchored():
+		anchor.tick()
+	for t in traits:
+		t.tick(delta)
+	if not _pending.is_empty():
+		var p := _pending[0]
+		_pending.clear()
+		_collided(p)
+	if state == Defs.PropState.THROWN and freeze_ticks == 0:
+		_air_ticks += 1
+		_calm = _calm + 1 if linear_velocity.length() < THROWN_MIN_SPEED and angular_velocity.length() < 1.0 else 0
+		if _calm > 12:
+			_calm = 0
+			set_state(Defs.PropState.LOOSE)
+			for t in traits:
+				t.on_rest()
+	if global_position.y < -5.0:
+		queue_free()
+
+
+func _collided(p: Dictionary) -> void:
+	if state == Defs.PropState.BROKEN:
+		return
+	var actor := p["actor"] as Node3D
+	if actor == null:
+		Events.prop_bumped.emit(self, p["point"], p["impulse"])
+		for t in traits:
+			t.on_ground_hit(p["point"], p["impulse"])
+		if p["impulse"] > mass * 4.0 and wear():
+			PropBreaker.shatter(self, p["v"] * 0.3, instigator)
+		return
+	if owns_hits or _hits.has(actor) and _tick - int(_hits[actor]) < HIT_COOLDOWN:
+		return
+	var g: Array = _graze.get(actor, [-100, Vector3.ZERO])
+	var before: Vector3 = g[1] if _tick - int(g[0]) <= 6 else p["v"]
+	if p["impulse"] < GRAZE * mass * before.length():
+		# a castor brushing a toe: not the blow itself, which comes a tick or two later
+		_graze[actor] = [_tick, before]
+		return
+	_graze.erase(actor)
+	# The body stops the thing. Left to the solver, a chair spends its momentum on a forearm here and a thigh there
+	# over six ticks, and how hard it hits is down to chance.
+	var after := Vector3(before.x * -BOUNCE, minf(before.y, 0.0) * 0.3, before.z * -BOUNCE)
+	last_dv = (before - after).length()
+	linear_velocity = after
+	angular_velocity *= 0.5
+	_hits[actor] = _tick
+	var e := HitEvent.new()
+	e.attacker = instigator
+	e.victim = actor
+	e.prop = self
+	e.bone = p["bone"]
+	e.point = p["point"]
+	e.direction = (p["dir"] as Vector3).slide(Vector3.UP).normalized()
+	e.impulse_ns = mass * last_dv
+	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, 8)
+	hold_still(e.hitstop)
+	HitResolver.land_prop(e)

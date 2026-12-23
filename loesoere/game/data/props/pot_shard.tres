@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_ldft5"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_rr1ko"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_ytkdl"]
+
+[resource]
+script = ExtResource("3_ytkdl")
+id = &"pot_shard"
+display_name = "Potteskår"
+mass_kg = 0.5
+material = 3
+durability_hits = 2
+traits = Array[StringName]([&"FAST", &"STUN"])
+light = ExtResource("2_rr1ko")
+heavy = ExtResource("1_ldft5")
+throw_speed_ms = 14.0
+price_kr = 20

@@ -1,0 +1,660 @@
+class_name Player
+extends Actor
+## The one you play. Animation and code all the way: never a ragdoll, never pushed about by forces.
+
+enum Do { FREE, ATTACK, DODGE, HURT, SPRAY, STRAIN, YANK, DEAD }
+
+const WALK := 1.6
+const RUN := 4.2
+const ACCEL_TICKS := 7.0
+const BRAKE_TICKS := 5.0
+const DODGE_TICKS := 26
+const DODGE_M := 3.2
+const DODGE_SAFE := Vector2i(3, 14)
+const DODGE_CLIP := Vector2(0.03, 0.93)
+const GRAB_TICKS := 12
+const GRAB_RANGE := 1.35
+const PARRY_TICKS := 8
+const HEAVY_AFTER := 9
+const AIM_CONE := 35.0
+const GLIDE_M := 0.5
+const SLOW_PER_KG := 0.015
+const SLOW_MAX := 0.35
+const YANK_TICKS := 14
+const YANK_NS := 45.0
+
+signal died
+
+var intent := Intent.new()
+var buffer := InputBuffer.new()
+var source: RefCounted                 ## HumanInput, a bot, or nothing (a test fills in the intent)
+var doing := Do.FREE
+var target: Actor
+var combo := 0
+
+var _dodge_tick := 0
+var _dodge_dir := Vector3.ZERO
+var _hurt_ticks := 0
+var _hurt_push := Vector3.ZERO
+var _grab: Prop
+var _grab_tick := -1
+var _yank_tick := 0
+var _dead_ticks := 0
+var _since_attack := 99
+var _broke := false
+var _sprayed := Vector3.ZERO
+var parry_ticks := 0
+var _tick := 0
+
+
+func _ready() -> void:
+	super()
+	add_to_group("player")
+	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.PROPS
+
+
+func can_be_hit() -> bool:
+	return not dead and not (doing == Do.DODGE and _dodge_tick >= DODGE_SAFE.x and _dodge_tick <= DODGE_SAFE.y)
+
+
+func _physics_process(delta: float) -> void:
+	_tick += 1
+	if source and source.has_method("read"):
+		source.call("read", intent, global_position)
+	buffer.update(intent)
+	_tick_status(delta)
+	if doing == Do.DEAD:
+		_dead_tick(delta)
+		return
+	if tick_freeze():
+		body.frozen = true
+		body.evaluate(delta)
+		return
+	body.frozen = false
+	_since_attack += 1
+	parry_ticks += 1
+	_grab_step()
+	match doing:
+		Do.FREE: _free()
+		Do.ATTACK: _attack()
+		Do.DODGE: _dodge()
+		Do.HURT: _hurt()
+		Do.SPRAY: _spray(delta)
+		Do.STRAIN: _strain()
+		Do.YANK: _yank()
+	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
+	move_and_slide()
+	_nudge_things()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	_tell_body()
+	body.max_turn = PI if runner.swinging() else deg_to_rad(55.0 if doing == Do.DODGE else 42.0)
+	body.velocity = flat if doing in [Do.FREE, Do.SPRAY, Do.STRAIN] else Vector3.ZERO
+	body.guard = 1.0 if held == null and (_near_enemy(4.0) != null or _since_attack < 40) else 0.0
+	body.evaluate(delta)
+	if held:
+		held.hold_at(body.prop_world)
+	elif _grab and _grab_tick > 3 and not _grab.is_anchored():
+		_grab.hold_at(body.prop_world)
+	if runner.active():
+		strike()
+		_after_strike()
+
+
+# --- walking about ---------------------------------------------------------------------------------------------------
+
+func speed_factor() -> float:
+	return 1.0 - minf(held.def.mass_kg * SLOW_PER_KG, SLOW_MAX) if held else 1.0
+
+
+func _walk(max_speed := RUN, turn := 0.38) -> void:
+	var want := intent.move * max_speed * speed_factor()
+	if _grab and _grab_tick >= 0 and intent.move.length() < 0.2:
+		# standing still: step up to the thing instead of stretching for it
+		var to := (_grab.global_position - global_position).slide(Vector3.UP)
+		want = to.normalized() * clampf((to.length() - 0.6) * 7.0, 0.0, 3.0)
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var rate := RUN / ACCEL_TICKS if want.length() > flat.length() * 0.6 and want.dot(flat) >= 0.0 else RUN / BRAKE_TICKS
+	flat = flat.move_toward(want, rate)
+	velocity.x = flat.x
+	velocity.z = flat.z
+	face(aim_dir(), turn)
+
+
+func aim_dir() -> Vector3:
+	if intent.aim.length_squared() > 0.01:
+		return intent.aim.normalized()
+	return intent.move.normalized() if intent.move.length_squared() > 0.01 else facing()
+
+
+func _free() -> void:
+	_walk()
+	if _push != Vector3.ZERO:
+		_push = Vector3.ZERO
+	if buffer.take("dodge"):
+		_start_dodge()
+	elif buffer.has("grab") and _grab == null:
+		buffer.take("grab")
+		if held:
+			_throw()
+		else:
+			_start_grab()
+	elif buffer.take("kick"):
+		_start_attack(AttackLib.get_attack(&"kick"))
+	elif buffer.has("attack") and (_grab == null):
+		buffer.take("attack")
+		_start_attack(_light())
+	elif buffer.take("parry"):
+		parry_ticks = 0
+		body.play("Punch_Enter", 0.5, true, 3)
+	elif body.action == "Punch_Enter" and not buffer.held("parry") and parry_ticks > 14:
+		body.stop_action(6)
+
+
+func _nudge_things() -> void:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var p := c.get_collider() as Prop
+		if p and not p.freeze:
+			var push := -c.get_normal().slide(Vector3.UP).normalized()
+			var closing := maxf(push.dot(velocity) + 1.0 - push.dot(p.linear_velocity), 0.0)
+			p.apply_impulse(push * minf(closing * minf(p.mass, 10.0) * 0.35, 9.0), Vector3.UP * 0.1)
+
+
+func _near_enemy(within: float) -> Actor:
+	var best: Actor = null
+	var bd := within
+	for n in get_tree().get_nodes_in_group("actors"):
+		var a := n as Actor
+		if a == self or a.is_down():
+			continue
+		var d := a.global_position.distance_to(global_position)
+		if d < bd:
+			bd = d
+			best = a
+	return best
+
+
+# --- dodge -----------------------------------------------------------------------------------------------------------
+
+func _start_dodge() -> void:
+	runner.stop()
+	doing = Do.DODGE
+	_dodge_tick = 0
+	body.planter.enabled = false
+	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -facing()
+	body.play("Roll", DODGE_CLIP.x, false, 9)
+
+
+## Metres covered after `t` ticks: off quickly, easing out.
+func _dodge_way(t: float) -> float:
+	var x := clampf(t / DODGE_TICKS, 0.0, 1.0)
+	return DODGE_M * (1.55 * x - 0.55 * x * x * x)
+
+
+func _dodge() -> void:
+	_dodge_tick += 1
+	face(_dodge_dir, 0.5)
+	var step := _dodge_way(_dodge_tick) - _dodge_way(_dodge_tick - 1)
+	velocity.x = _dodge_dir.x * step * 60.0
+	velocity.z = _dodge_dir.z * step * 60.0
+	body.action_time = lerpf(DODGE_CLIP.x, DODGE_CLIP.y, _dodge_tick / float(DODGE_TICKS))
+	body.planter.enabled = false
+	if buffer.has("grab") and _grab == null and held == null:
+		buffer.take("grab")
+		_start_grab()
+	if _dodge_tick >= DODGE_TICKS:
+		body.planter.enabled = true
+		doing = Do.FREE
+		body.stop_action(8)
+
+
+# --- attacks ---------------------------------------------------------------------------------------------------------
+
+func _light() -> AttackDef:
+	if held:
+		return held.def.light
+	return AttackLib.get_attack(&"cross" if combo % 2 == 1 else &"jab")
+
+
+func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
+	if _grab:
+		return
+	if _since_attack > 30:
+		combo = 0
+	doing = Do.ATTACK
+	target = _pick_target(base)
+	begin_attack(base, heavy, from_tick)
+	if target:
+		var to := (target.global_position - global_position).slide(Vector3.UP)
+		var ideal := maxf(base.reach_m * 0.78, 0.62) + 0.1
+		runner.glide = to.normalized() * clampf(to.length() - ideal, -0.12, GLIDE_M)
+	else:
+		runner.glide = aim_dir() * 0.12
+
+
+## Soft help: the opponent within the cone who is nearest and best lined up.
+func _pick_target(d: AttackDef) -> Actor:
+	var best: Actor = null
+	var score := INF
+	var dir := aim_dir()
+	for n in get_tree().get_nodes_in_group("actors"):
+		var a := n as Actor
+		if a == self or a.dead:
+			continue
+		var to := (a.global_position - global_position).slide(Vector3.UP)
+		var ang := rad_to_deg(dir.angle_to(to))
+		if ang > AIM_CONE and to.length() > 0.7 or to.length() > d.reach_m + GLIDE_M + 0.35:
+			continue
+		var s := to.length() + ang / 40.0 + (3.0 if a.is_down() else 0.0)
+		if s < score:
+			score = s
+			best = a
+	return best
+
+
+func _attack() -> void:
+	var throwing := runner.def and runner.def.impulse_ns <= 0.0
+	if not runner.heavy and not throwing and held and runner.def.id != &"kick" and buffer.held("attack") \
+			and runner.tick >= maxi(mini(runner.def.windup, HEAVY_AFTER), 3) - 1 and runner.tick < runner.def.windup:
+		for t in held.traits:
+			if t.can_hold():
+				runner.stop()
+				doing = Do.SPRAY
+				body.stop_action(5)
+				return
+		_start_attack(held.def.heavy, true, runner.tick)
+	if not runner.advance():
+		_end_attack()
+		return
+	if runner.tick <= runner.def.windup:
+		face((target.global_position - global_position).slide(Vector3.UP) if target else aim_dir(), 0.35)
+	var g := runner.glide_step() * 60.0
+	velocity.x = g.x
+	velocity.z = g.z
+	if runner.tick < 5:
+		var keep := (5 - runner.tick) / 5.0 * 0.25
+		velocity += intent.move * RUN * keep * speed_factor()
+	body.frozen = runner.frozen() and runner.tick > runner.def.contact_tick()
+	body.action_time = runner.clip_time()
+	if runner.can_cancel():
+		if buffer.take("dodge"):
+			_start_dodge()
+			return
+		if buffer.has("grab") and _grab == null:
+			buffer.take("grab")
+			_end_attack()
+			if held:
+				_throw()
+			else:
+				_start_grab()
+			return
+	if runner.can_chain():
+		if buffer.has("attack"):
+			buffer.take("attack")
+			combo += 1
+			_since_attack = 0
+			_start_attack(_light())
+		elif buffer.take("kick"):
+			_start_attack(AttackLib.get_attack(&"kick"))
+
+
+func _end_attack() -> void:
+	runner.stop()
+	doing = Do.FREE
+	combo += 1
+	_since_attack = 0
+	body.frozen = false
+	body.stop_action(8)
+
+
+func on_contact(hits: int) -> void:
+	if held and hits > 0 and runner.def.id != &"kick" and held.wear():
+		_broke = true
+
+
+## The worn-out thing goes to pieces when the freeze is over, and the best part stays in the hand.
+func _after_strike() -> void:
+	if runner.active() and runner.at_contact() and runner.def.impulse_ns <= 0.0:
+		_release()
+	if _broke and not runner.frozen() and (not runner.active() or runner.tick > runner.def.contact_tick()):
+		_broke = false
+		var old := held
+		held = null
+		body.prop = null
+		var part := PropBreaker.shatter(old, facing() * 2.5, self)
+		if part:
+			_hold(part)
+			body.pick_from = part.global_transform
+			body.pick = 0.4
+		body.transition(8)
+
+
+# --- throwing --------------------------------------------------------------------------------------------------------
+
+func _throw() -> void:
+	var one := held.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]
+	_start_attack(AttackLib.get_attack(&"throw_one" if one else &"throw_two"))
+	target = _pick_throw_target()
+	runner.glide = aim_dir() * 0.2
+
+
+func _pick_throw_target() -> Actor:
+	var best: Actor = null
+	var score := INF
+	for n in get_tree().get_nodes_in_group("actors"):
+		var a := n as Actor
+		if a == self or a.dead:
+			continue
+		var to := (a.global_position - global_position).slide(Vector3.UP)
+		var ang := rad_to_deg(aim_dir().angle_to(to))
+		if ang < 22.0 and to.length() < 12.0 and to.length() + ang * 0.2 < score:
+			score = to.length() + ang * 0.2
+			best = a
+	return best
+
+
+func _release() -> void:
+	var p := held
+	if p == null:
+		return
+	held = null
+	body.prop = null
+	body.transition(6)
+	var from := p.global_position
+	var dir := aim_dir()
+	var speed := p.def.throw_speed_ms
+	var dist := 6.0
+	var aim_y := 0.3
+	if target and not target.dead:
+		var at := target.global_position + target.velocity * 0.12
+		var to := (at - from).slide(Vector3.UP)
+		dir = to.normalized()
+		dist = maxf(to.length() - 0.2, 0.4)
+		aim_y = 0.35 if target.is_down() else 1.1
+	var t := dist / speed
+	var up := clampf((aim_y - from.y) / t + 0.5 * FALL_G * t, -3.0, speed * 0.6)
+	var spin := Vector3.UP.cross(dir) * 5.0
+	if p.def.grip == Defs.Grip.LONG:
+		spin = Vector3.UP * (-14.0 if main_left else 14.0)
+	elif p.def.grip != Defs.Grip.ONE_HAND:
+		spin = Vector3.UP.cross(dir) * 3.0 + Vector3.UP * 2.0
+	p.let_go(dir * speed + Vector3.UP * up, spin, true)
+	p.instigator = self
+	Events.prop_thrown.emit(p, self)
+
+
+# --- picking up and tearing loose ------------------------------------------------------------------------------------
+
+func _best_prop() -> Prop:
+	var best: Prop = null
+	var score := INF
+	var dir := aim_dir()
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if not p.can_grab():
+			continue
+		var g := p.global_transform * p.hold_frame().origin
+		var to := (g - global_position).slide(Vector3.UP)
+		var d := to.length()
+		if p.is_anchored() or p.def.grip == Defs.Grip.PUSH:
+			var b := (p.global_transform.affine_inverse() * (global_position + Vector3.UP * 0.9)).clamp(p.bounds().position, p.bounds().end)
+			d = (p.global_transform * b - global_position).slide(Vector3.UP).length() + 0.15
+		if d > GRAB_RANGE or g.y > 2.6:
+			continue
+		var s := d - dir.dot(to.normalized()) * 0.45 + (0.5 if p.linear_velocity.length() > 3.0 else 0.0)
+		if s < score:
+			score = s
+			best = p
+	return best
+
+
+func _start_grab() -> void:
+	var p := _best_prop()
+	if p == null:
+		return
+	if p.is_anchored():
+		if doing == Do.DODGE:
+			return
+		_grab = p
+		doing = Do.STRAIN
+		p.strain_start()
+		body.prop = p
+		body.pick_from = p.global_transform
+		body.pick = 0.0
+		body.reach = 0.0
+		body.transition(5)
+		return
+	if p.def.grip == Defs.Grip.PUSH:
+		_shove_over(p)
+		return
+	_grab = p
+	_grab_tick = 0
+	p.holder = self
+	p.freeze = true
+	p._solid(false)
+	body.prop = p
+	body.pick_from = p.global_transform
+	body.pick = 0.0
+	body.reach = 0.0
+	body.transition(5)
+	var to := (p.global_position - global_position).slide(Vector3.UP)
+	if doing == Do.FREE and velocity.length() < 1.0 and to.length() > 0.3:
+		face(to, 0.6)
+
+
+## From the press to the thing sitting in the hands: GRAB_TICKS, whatever the legs are doing.
+func _grab_step() -> void:
+	if _grab == null or doing == Do.STRAIN or _grab_tick < 0:
+		body.crouch = move_toward(body.crouch, 0.0, 0.03)
+		return
+	_grab_tick += 1
+	body.reach = clampf(_grab_tick / 4.0, 0.0, 1.0)
+	body.pick = clampf((_grab_tick - 3) / float(GRAB_TICKS - 3), 0.0, 1.0)
+	var low := clampf(0.8 - body.pick_from.origin.y, 0.0, 0.7)
+	var bow := sin(clampf(_grab_tick / float(GRAB_TICKS), 0.0, 1.0) * PI) * low
+	body.crouch = bow * 0.5
+	body.lean = Vector2(bow * 60.0, 0.0)
+	if _grab_tick >= GRAB_TICKS:
+		var p := _grab
+		_grab = null
+		_grab_tick = -1
+		body.lean = Vector2.ZERO
+		_hold(p)
+
+
+func _hold(p: Prop) -> void:
+	held = p
+	body.prop = p
+	body.pick = 1.0
+	body.reach = 1.0
+	p.take(self)
+
+
+func _strain() -> void:
+	var p := _grab
+	var spot := p.global_transform * p.hold_frame().origin + p.pull_dir(global_position) * (0.47 if p.def.grip != Defs.Grip.PUSH else p.bounds().size.z * 0.5 + 0.42)
+	var step := ((spot - global_position).slide(Vector3.UP) * 11.0).limit_length(2.6)
+	velocity.x = step.x
+	velocity.z = step.z
+	var to := (p.global_position - global_position).slide(Vector3.UP)
+	face(to, 0.3)
+	body.reach = minf(body.reach + 0.25, 1.0)
+	if p.def.grip == Defs.Grip.PUSH:
+		# shoulder to it
+		if not buffer.held("grab"):
+			_stop_strain()
+		elif p.anchor.pull(to.normalized()):
+			_stop_strain()
+			p.come_loose()
+			_shove_over(p)
+		else:
+			body.lean = Vector2(14.0 * p.anchor.progress(), 0.0)
+			body.pick_from = p.global_transform
+		return
+	if not buffer.held("grab") or not p.is_anchored():
+		_stop_strain()
+		return
+	var out := p.pull_dir(global_position)
+	var done := p.anchor.pull(out)
+	var k := p.anchor.progress()
+	body.lean = Vector2(-15.0 * k, 0.0)
+	body.crouch = 0.12 * k
+	body.pick_from = p.global_transform
+	if done:
+		_grab = null
+		doing = Do.YANK
+		_yank_tick = 0
+		p.take(self)
+		held = p
+		body.pick = 0.0
+		Events.prop_torn.emit(p, self)
+		_elbow_behind(p)
+
+
+func _stop_strain() -> void:
+	if _grab:
+		_grab.strain_stop()
+	_grab = null
+	_grab_tick = -1
+	doing = Do.FREE
+	body.prop = null
+	body.lean = Vector2.ZERO
+	body.transition(7)
+
+
+## It lets go all at once: half a step back, and the arm flies out behind.
+func _yank() -> void:
+	_yank_tick += 1
+	var x := _yank_tick / float(YANK_TICKS)
+	var back := -facing() * (1.0 - x) * (1.0 - x) * 0.38 * 3.0 / YANK_TICKS * 60.0
+	velocity.x = back.x
+	velocity.z = back.z
+	body.pick = clampf(_yank_tick / 7.0, 0.0, 1.0)
+	body.lean = Vector2(-26.0 * (1.0 - x), -30.0 * sin(x * PI))
+	body.crouch = 0.12 * (1.0 - x)
+	if _yank_tick >= YANK_TICKS or (_yank_tick > 8 and (buffer.has("attack") or buffer.has("dodge"))):
+		body.lean = Vector2.ZERO
+		body.pick = 1.0
+		doing = Do.FREE
+		body.transition(5)
+
+
+func _elbow_behind(p: Prop) -> void:
+	for n in get_tree().get_nodes_in_group("actors"):
+		var a := n as Actor
+		if a == self or not a.can_be_hit() or a.is_down():
+			continue
+		var to := (a.global_position - global_position).slide(Vector3.UP)
+		if to.length() < 1.3 and (-facing()).dot(to.normalized()) > 0.5:
+			var e := HitEvent.new()
+			e.attacker = self
+			e.victim = a
+			e.prop = p
+			e.bone = &"UpperChest"
+			e.point = a.global_position + Vector3.UP * 1.25
+			e.direction = to.normalized()
+			e.impulse_ns = YANK_NS
+			e.hitstop = 5
+			Events.hit_landed.emit(e)
+
+
+func _shove_over(p: Prop) -> void:
+	var t := p.get_trait(&"TOPPLE")
+	var dir := (p.global_position - global_position).slide(Vector3.UP)
+	# flat against its broad side, not off at a slant
+	var n := p.global_basis.z.slide(Vector3.UP).normalized()
+	if absf(n.dot(dir.normalized())) > 0.4:
+		dir = n * signf(n.dot(dir))
+	face(dir, 1.0)
+	_start_attack(AttackLib.get_attack(&"wide_light"))
+	runner.glide = Vector3.ZERO
+	if t:
+		t.call("push_over", dir, self)
+	else:
+		p.launch(dir.normalized() * clampf(100.0 / p.mass, 1.5, 6.0), self)
+
+
+# --- spraying --------------------------------------------------------------------------------------------------------
+
+func _spray(delta: float) -> void:
+	velocity -= _sprayed
+	_walk(WALK, 0.2)
+	var on := false
+	if held and buffer.held("attack"):
+		for t in held.traits:
+			on = t.hold(self, delta) or on
+	_sprayed = _push
+	velocity += _sprayed
+	_push = Vector3.ZERO
+	if not on:
+		_sprayed = Vector3.ZERO
+		doing = Do.FREE
+
+
+# --- being hit -------------------------------------------------------------------------------------------------------
+
+func on_struck(e: HitEvent) -> void:
+	if parry_ticks <= PARRY_TICKS and e.attacker is Actor and facing().dot(-e.direction) > 0.2:
+		taken_ns -= e.impulse_ns
+		_pending = null
+		freeze_ticks = 4
+		(e.attacker as Actor).parried(self)
+		return
+	if body.action == "Punch_Enter" and buffer.held("parry"):
+		taken_ns -= e.impulse_ns * 0.7
+		_reaction = Defs.Reaction.FLINCH
+
+
+func react(e: HitEvent, r: Defs.Reaction) -> void:
+	if taken_ns >= max_ns:
+		_die(e)
+		return
+	if doing == Do.STRAIN:
+		_stop_strain()
+	if _grab:
+		var g := _grab
+		_grab = null
+		_grab_tick = -1
+		body.prop = null
+		g.let_go(Vector3.ZERO)
+	runner.stop()
+	_broke = false
+	doing = Do.HURT
+	_hurt_ticks = [10, 18, 28][r]
+	_hurt_push = e.direction * [1.0, 2.6, 4.2][r]
+	body.lean = Vector2.ZERO
+	body.planter.enabled = true
+	body.play("Hit_Head" if e.point.y > global_position.y + 1.45 else "Hit_Chest", 0.0, false, 2)
+
+
+func _hurt() -> void:
+	_hurt_ticks -= 1
+	_hurt_push = _hurt_push.move_toward(Vector3.ZERO, 0.22)
+	velocity.x = _hurt_push.x
+	velocity.z = _hurt_push.z
+	body.action_time += 1.0 / 60.0
+	if _hurt_ticks <= 0 or (_hurt_ticks < 6 and buffer.has("dodge")):
+		doing = Do.FREE
+		body.stop_action(7)
+
+
+func _die(e: HitEvent) -> void:
+	dead = true
+	doing = Do.DEAD
+	_dead_ticks = 0
+	runner.stop()
+	drop_item()
+	face(-e.direction, 1.0)
+	body.lean = Vector2.ZERO
+	body.play("Death01", 0.0, false, 4)
+	Events.actor_down.emit(self)
+
+
+func _dead_tick(delta: float) -> void:
+	_dead_ticks += 1
+	body.frozen = false
+	body.velocity = Vector3.ZERO
+	body.action_time += delta * 1.9
+	body.evaluate(delta)
+	if _dead_ticks == 56:
+		died.emit()

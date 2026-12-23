@@ -1,0 +1,28 @@
+class_name PropDef
+extends Resource
+@export var id: StringName
+@export var display_name := ""
+@export var mass_kg := 1.0
+@export var grip := Defs.Grip.ONE_HAND
+@export var material := Defs.Mat.WOOD
+@export var anchor := Defs.Anchor.NONE
+@export var anchor_hold_s := 0.0     ## holdetid før den slipper; 0 når anchor er NONE
+@export var anchor_break_ns := 0.0   ## stød, der river den løs uden holdetid
+@export var durability_hits := 1
+@export var traits: Array[StringName] = []  ## id'er fra bilag B
+@export var light: AttackDef
+@export var heavy: AttackDef
+@export var throw_speed_ms := 8.0
+@export var breaks_into: Array[StringName] = []  ## id'er i PropRegistry, aldrig PackedScene
+@export var price_kr := 0
+
+func validate() -> PackedStringArray:
+	var e := PackedStringArray()
+	if id.is_empty(): e.append("id mangler")
+	if display_name.is_empty(): e.append("display_name mangler")
+	if mass_kg <= 0.0: e.append("mass_kg skal være > 0")
+	if traits.size() < 2: e.append("mindst to træk: ellers er tingen pynt")
+	if (anchor == Defs.Anchor.NONE) != is_zero_approx(anchor_hold_s): e.append("anchor og anchor_hold_s passer ikke sammen")
+	if durability_hits < 1: e.append("durability_hits skal være >= 1")
+	if price_kr <= 0: e.append("price_kr skal være > 0")
+	return e

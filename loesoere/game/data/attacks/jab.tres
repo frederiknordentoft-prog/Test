@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_48381"]
+
+[resource]
+script = ExtResource("1_48381")
+id = &"jab"
+clip = &"Punch_Jab"
+arc_deg = 50.0

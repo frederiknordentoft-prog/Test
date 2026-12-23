@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_n4rhc"]
+
+[resource]
+script = ExtResource("1_n4rhc")
+id = &"kick"
+clip = &"kick_front"
+clip_swing_s = 0.12
+clip_contact_s = 0.17
+clip_end_s = 0.5
+windup = 9
+hitstop = 6
+recovery = 13
+impulse_ns = 60.0
+reach_m = 1.1
+arc_deg = 50.0

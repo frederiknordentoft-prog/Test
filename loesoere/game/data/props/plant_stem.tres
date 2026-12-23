@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_sq5jf"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_1u30f"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_hn65m"]
+
+[resource]
+script = ExtResource("3_hn65m")
+id = &"plant_stem"
+display_name = "Stængel"
+mass_kg = 0.8
+material = 7
+durability_hits = 3
+traits = Array[StringName]([&"FAST", &"BLIND"])
+light = ExtResource("2_1u30f")
+heavy = ExtResource("1_sq5jf")
+throw_speed_ms = 13.0
+price_kr = 60

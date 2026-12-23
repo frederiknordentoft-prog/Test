@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_itqy6"]
+
+[resource]
+script = ExtResource("1_itqy6")
+id = &"cross"
+clip = &"Punch_Cross"
+clip_swing_s = 0.13
+clip_contact_s = 0.3
+clip_end_s = 0.95
+windup = 8
+hitstop = 5
+recovery = 12
+impulse_ns = 30.0
+arc_deg = 50.0

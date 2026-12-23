@@ -1,0 +1,118 @@
+class_name PoseLib
+## Every key pose in the game, right-handed. Blocked in like an animator would and tuned from contact sheets.
+## Character space: +Z ahead, +X to the character's left. In an AttackDef the swing starts at clip_swing_s and lands at
+## clip_contact_s; those times are the second and third column of the comments here.
+
+const REST := {"hips": Vector3(0.0, 0.84, -0.03), "hr": Vector3(6, -28, 0), "cr": Vector3(6, -4, 0), "hd": Vector3(4, 0, 0),
+	"lf": Vector3(0.14, 0.1, 0.13), "lfr": Vector2(0, 12), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)}
+
+
+static func _rest(t: float, more := {}) -> Dictionary:
+	var p := REST.duplicate()
+	p["t"] = t
+	p.merge(more, true)
+	return p
+
+
+static func all() -> Dictionary:
+	var fists := {"lh": Vector3(0.16, 1.34, 0.3), "rh": Vector3(-0.2, 1.3, 0.12)}
+	var long := {"cr": Vector3(6, 4, 0), "prop": Vector3(-0.16, 1.0, 0.3), "tip": Vector3(0.3, 0.75, 0.6)}
+	var one := {"cr": Vector3(4, -4, 0), "prop": Vector3(-0.3, 1.08, 0.3), "tip": Vector3(0.05, 1.0, 0.15), "lh": Vector3(0.26, 1.15, 0.24)}
+	var wide := {"hr": Vector3(2, -10, 0), "cr": Vector3(0, 0, 0), "prop": Vector3(0.0, 1.02, 0.42), "pr": Vector3(-12, 0, 0)}
+	return {
+		"carry_one": [_rest(0.0, one), _rest(0.1)],
+		"carry_long": [_rest(0.0, long), _rest(0.1)],
+		"carry_wide": [_rest(0.0, wide), _rest(0.1)],
+		"carry_overhead": [_rest(0.0, {"hr": Vector3(0, -8, 0), "cr": Vector3(-6, 0, 0), "prop": Vector3(0.0, 1.98, 0.08), "pr": Vector3.ZERO}), _rest(0.1)],
+		"carry_shield": [_rest(0.0, {"prop": Vector3(0.0, 1.1, 0.4), "pr": Vector3.ZERO}), _rest(0.1)],
+
+		# 0.12 / 0.17 / 0.50
+		"kick_front": [
+			_rest(0.0, fists),
+			{"t": 0.12, "e": "out", "hips": Vector3(0.08, 0.86, -0.02), "hr": Vector3(-6, -14, 4), "cr": Vector3(10, -8, 0), "rf": Vector3(-0.1, 0.55, 0.1), "rfr": Vector2(20, -5),
+				"lh": Vector3(0.24, 1.3, 0.24), "rh": Vector3(-0.3, 1.1, 0.05)},
+			{"t": 0.17, "e": "in", "hips": Vector3(0.07, 0.9, 0.1), "hr": Vector3(-24, 14, 6), "cr": Vector3(12, -6, 0), "rf": Vector3(-0.03, 0.78, 0.93), "rfr": Vector2(-62, 0),
+				"lh": Vector3(0.36, 1.2, 0.14), "rh": Vector3(-0.42, 1.0, -0.18)},
+			{"t": 0.24, "e": "out", "rf": Vector3(-0.03, 0.76, 0.95)},
+			{"t": 0.36, "hips": Vector3(0.07, 0.87, 0.02), "hr": Vector3(-6, -8, 3), "cr": Vector3(8, -4, 0), "rf": Vector3(-0.1, 0.42, 0.22), "rfr": Vector2(10, -5)},
+			_rest(0.5, fists),
+		],
+
+		# 0.16 / 0.24 / 0.60 — pole, flat cut from the right
+		"long_quick": [
+			_rest(0.0, long),
+			{"t": 0.16, "e": "out", "hips": Vector3(-0.05, 0.81, -0.09), "hr": Vector3(4, -58, 0), "cr": Vector3(0, -30, -4), "prop": Vector3(-0.36, 1.2, 0.02), "tip": Vector3(-0.6, 0.4, -0.7)},
+			{"t": 0.20, "e": "in", "hips": Vector3(0.0, 0.79, 0.02), "hr": Vector3(8, -22, 0), "cr": Vector3(6, -8, 0), "lf": Vector3(0.16, 0.1, 0.28), "prop": Vector3(-0.32, 1.14, 0.34), "tip": Vector3(-1.0, 0.1, 0.15)},
+			{"t": 0.24, "e": "lin", "hips": Vector3(0.03, 0.79, 0.08), "hr": Vector3(8, 14, 0), "cr": Vector3(8, 14, 0), "prop": Vector3(-0.04, 1.12, 0.5), "tip": Vector3(-0.12, 0.02, 1.0)},
+			{"t": 0.32, "e": "out", "hr": Vector3(8, 34, 0), "cr": Vector3(6, 28, 0), "prop": Vector3(0.26, 1.08, 0.38), "tip": Vector3(1.0, 0.05, 0.1)},
+			{"t": 0.40, "e": "out", "hr": Vector3(8, 36, 0), "cr": Vector3(6, 32, 0), "prop": Vector3(0.3, 1.08, 0.3), "tip": Vector3(0.85, 0.2, -0.5)},
+			_rest(0.6, long),
+		],
+		# 0.25 / 0.35 / 0.85 — pole, everything behind it
+		"long_swing": [
+			_rest(0.0, long),
+			{"t": 0.25, "e": "out", "hips": Vector3(-0.1, 0.78, -0.14), "hr": Vector3(4, -74, 0), "cr": Vector3(-4, -44, -6), "hd": Vector3(4, -10, 0), "prop": Vector3(-0.4, 1.28, -0.12), "tip": Vector3(-0.25, 0.35, -0.95), "rfr": Vector2(0, -50)},
+			{"t": 0.30, "e": "in", "hips": Vector3(0.0, 0.76, 0.02), "hr": Vector3(8, -26, 0), "cr": Vector3(6, -14, 0), "hd": Vector3(4, 0, 0), "lf": Vector3(0.18, 0.1, 0.36), "prop": Vector3(-0.38, 1.14, 0.3), "tip": Vector3(-1.0, 0.05, 0.1)},
+			{"t": 0.35, "e": "lin", "hips": Vector3(0.05, 0.75, 0.13), "hr": Vector3(10, 24, 0), "cr": Vector3(10, 18, 0), "prop": Vector3(0.0, 1.1, 0.54), "tip": Vector3(0.0, 0.0, 1.0)},
+			{"t": 0.44, "e": "out", "hr": Vector3(8, 52, 0), "cr": Vector3(6, 40, 0), "prop": Vector3(0.34, 1.08, 0.32), "tip": Vector3(1.0, 0.1, -0.15), "rf": Vector3(-0.16, 0.1, -0.1), "rfr": Vector2(25, 10)},
+			{"t": 0.56, "e": "out", "hr": Vector3(6, 60, 0), "cr": Vector3(4, 46, 0), "prop": Vector3(0.36, 1.14, 0.14), "tip": Vector3(0.5, 0.35, -0.9)},
+			_rest(0.85, long),
+		],
+
+		# 0.20 / 0.27 / 0.70 — one hand, wide slap from the right
+		"one_swing": [
+			_rest(0.0, one),
+			{"t": 0.20, "e": "out", "hips": Vector3(-0.07, 0.8, -0.1), "hr": Vector3(2, -62, 0), "cr": Vector3(-4, -36, -4), "prop": Vector3(-0.62, 1.32, -0.28), "tip": Vector3(-0.35, 0.9, -0.3), "lh": Vector3(0.12, 1.25, 0.4)},
+			{"t": 0.235, "e": "in", "hips": Vector3(0.0, 0.79, 0.03), "hr": Vector3(8, -20, 0), "cr": Vector3(6, -8, 0), "lf": Vector3(0.17, 0.1, 0.32), "prop": Vector3(-0.66, 1.24, 0.3), "tip": Vector3(-0.8, 0.45, 0.4), "lh": Vector3(0.36, 1.15, 0.2)},
+			{"t": 0.27, "e": "lin", "hips": Vector3(0.05, 0.78, 0.12), "hr": Vector3(10, 22, 0), "cr": Vector3(10, 18, 0), "prop": Vector3(-0.08, 1.2, 0.68), "tip": Vector3(-0.1, 0.35, 1.0), "lh": Vector3(0.46, 1.1, -0.06)},
+			{"t": 0.36, "e": "out", "hr": Vector3(8, 46, 0), "cr": Vector3(6, 34, 0), "prop": Vector3(0.42, 1.14, 0.42), "tip": Vector3(0.9, 0.4, 0.3), "lh": Vector3(0.42, 1.0, -0.26)},
+			_rest(0.7, one),
+		],
+
+		# 0.17 / 0.23 / 0.60 — chest thing, straight out
+		"wide_shove": [
+			_rest(0.0, wide),
+			{"t": 0.17, "e": "out", "hips": Vector3(-0.02, 0.8, -0.14), "hr": Vector3(-6, -20, 0), "cr": Vector3(-6, -6, 0), "prop": Vector3(-0.04, 1.12, 0.3), "pr": Vector3(-35, -8, 0)},
+			{"t": 0.23, "e": "in", "hips": Vector3(0.03, 0.8, 0.14), "hr": Vector3(16, 4, 0), "cr": Vector3(10, 4, 0), "lf": Vector3(0.15, 0.1, 0.4), "prop": Vector3(0.0, 1.16, 0.78), "pr": Vector3(-65, 0, 0)},
+			{"t": 0.32, "e": "out", "prop": Vector3(0.0, 1.14, 0.8), "pr": Vector3(-68, 2, 0)},
+			_rest(0.6, wide),
+		],
+		# 0.30 / 0.40 / 1.00 — chest thing, whole body turning with it
+		"wide_swing": [
+			_rest(0.0, wide),
+			{"t": 0.14, "e": "io", "hips": Vector3(-0.04, 0.8, -0.05), "hr": Vector3(6, -44, 0), "cr": Vector3(6, -24, 0), "prop": Vector3(-0.34, 0.98, 0.26), "pr": Vector3(-35, -50, 0)},
+			{"t": 0.30, "e": "out", "hips": Vector3(-0.12, 0.77, -0.12), "hr": Vector3(2, -84, 0), "cr": Vector3(0, -46, -6), "hd": Vector3(4, -14, 0), "prop": Vector3(-0.62, 1.12, -0.16), "pr": Vector3(-68, -108, 0), "rfr": Vector2(0, -60)},
+			{"t": 0.35, "e": "in", "hips": Vector3(-0.02, 0.76, 0.02), "hr": Vector3(8, -34, 0), "cr": Vector3(6, -18, 0), "hd": Vector3(4, 0, 0), "lf": Vector3(0.18, 0.1, 0.38), "prop": Vector3(-0.5, 1.12, 0.44), "pr": Vector3(-74, -50, 0)},
+			{"t": 0.40, "e": "lin", "hips": Vector3(0.05, 0.76, 0.13), "hr": Vector3(10, 18, 0), "cr": Vector3(8, 14, 0), "prop": Vector3(0.05, 1.12, 0.7), "pr": Vector3(-76, 8, 0)},
+			{"t": 0.50, "e": "out", "hr": Vector3(8, 56, 0), "cr": Vector3(6, 36, 0), "prop": Vector3(0.58, 1.06, 0.36), "pr": Vector3(-70, 66, 0), "rf": Vector3(-0.16, 0.1, -0.06), "rfr": Vector2(25, 15)},
+			{"t": 0.64, "e": "out", "hr": Vector3(8, 66, 0), "cr": Vector3(6, 40, 0), "prop": Vector3(0.62, 0.96, 0.1), "pr": Vector3(-55, 90, 0)},
+			_rest(1.0, wide),
+		],
+
+		# 0.14 / 0.21 / 0.50 — over the shoulder with one hand
+		"throw_one": [
+			_rest(0.0, one),
+			{"t": 0.14, "e": "out", "hips": Vector3(-0.05, 0.83, -0.12), "hr": Vector3(-6, -56, 0), "cr": Vector3(-10, -28, -6), "prop": Vector3(-0.42, 1.6, -0.3), "tip": Vector3(-0.1, 0.9, -0.5), "lh": Vector3(0.16, 1.4, 0.46)},
+			{"t": 0.21, "e": "in", "hips": Vector3(0.04, 0.82, 0.13), "hr": Vector3(12, 16, 0), "cr": Vector3(12, 14, 0), "lf": Vector3(0.16, 0.1, 0.36), "prop": Vector3(-0.16, 1.52, 0.6), "tip": Vector3(0.0, 0.7, 0.8), "lh": Vector3(0.4, 1.1, 0.0)},
+			{"t": 0.30, "e": "out", "hr": Vector3(14, 34, 0), "cr": Vector3(16, 26, 0), "prop": Vector3(0.12, 1.1, 0.52), "tip": Vector3(0.2, 0.0, 1.0)},
+			_rest(0.5, one),
+		],
+		# 0.20 / 0.27 / 0.60 — two hands from the hip, turning
+		"throw_two": [
+			_rest(0.0, wide),
+			{"t": 0.20, "e": "out", "hips": Vector3(-0.08, 0.77, -0.14), "hr": Vector3(0, -60, 0), "cr": Vector3(-6, -30, -4), "prop": Vector3(-0.44, 1.12, 0.02), "pr": Vector3(-20, -60, 0)},
+			{"t": 0.27, "e": "in", "hips": Vector3(0.04, 0.82, 0.14), "hr": Vector3(8, 14, 0), "cr": Vector3(4, 12, 0), "lf": Vector3(0.16, 0.1, 0.38), "prop": Vector3(0.02, 1.3, 0.72), "pr": Vector3(-34, 4, 0)},
+			{"t": 0.36, "e": "out", "hr": Vector3(12, 26, 0), "cr": Vector3(10, 18, 0), "prop": Vector3(0.08, 1.3, 0.62)},
+			_rest(0.6, wide),
+		],
+
+		# 0.36 / 0.46 / 0.95 — the opponent's big one, readable from above
+		"haymaker": [
+			_rest(0.0, fists),
+			{"t": 0.36, "e": "out", "hips": Vector3(-0.1, 0.8, -0.16), "hr": Vector3(-4, -70, 0), "cr": Vector3(-10, -40, -8), "lh": Vector3(0.06, 1.35, 0.42), "rh": Vector3(-0.62, 1.5, -0.42), "rp": Vector3(-1, -0.3, -0.4)},
+			{"t": 0.42, "e": "in", "hips": Vector3(0.0, 0.79, 0.04), "hr": Vector3(8, -18, 0), "cr": Vector3(8, -6, 0), "lf": Vector3(0.18, 0.1, 0.34), "rh": Vector3(-0.62, 1.4, 0.36), "lh": Vector3(0.3, 1.2, 0.2)},
+			{"t": 0.46, "e": "lin", "hips": Vector3(0.05, 0.78, 0.14), "hr": Vector3(12, 30, 0), "cr": Vector3(10, 24, 0), "rh": Vector3(-0.02, 1.42, 0.72), "lh": Vector3(0.44, 1.1, -0.02)},
+			{"t": 0.58, "e": "out", "hr": Vector3(12, 52, 0), "cr": Vector3(10, 34, 0), "rh": Vector3(0.44, 1.2, 0.42), "lh": Vector3(0.4, 1.0, -0.2)},
+			_rest(0.95, fists),
+		],
+	}

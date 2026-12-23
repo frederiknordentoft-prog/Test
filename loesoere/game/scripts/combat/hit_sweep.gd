@@ -1,0 +1,53 @@
+class_name HitSweep
+extends RefCounted
+## Finds what a swing passes through. Held things have no collision of their own; their shapes are swept between where
+## they were and where they are, so a fast swing cannot jump past anybody.
+
+const STEPS := 4
+const FAT := 1.12              ## things hit a little wider than they look
+
+## actor or prop -> {"bone", "point"}, collected over the ticks of one swing
+var found := {}
+var _params := PhysicsShapeQueryParameters3D.new()
+var _ball := SphereShape3D.new()
+
+
+func reset() -> void:
+	found.clear()
+
+
+func sweep_prop(world: World3D, prop: Prop, from: Transform3D, to: Transform3D, attacker: Node3D) -> void:
+	for c in prop.shapes:
+		_params.shape = c.shape
+		for i in range(1, STEPS + 1):
+			var xf := _between(from, to, i / float(STEPS)) * c.transform
+			xf.basis = xf.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * FAT)
+			_query(world, xf, attacker, prop)
+
+
+func sweep_ball(world: World3D, from: Vector3, to: Vector3, radius: float, attacker: Node3D) -> void:
+	_ball.radius = radius
+	_params.shape = _ball
+	for i in range(1, STEPS + 1):
+		_query(world, Transform3D(Basis.IDENTITY, from.lerp(to, i / float(STEPS))), attacker, null)
+
+
+func _between(a: Transform3D, b: Transform3D, x: float) -> Transform3D:
+	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), x)), a.origin.lerp(b.origin, x))
+
+
+func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop) -> void:
+	_params.transform = xf
+	_params.collision_mask = Layers.RAGDOLL | Layers.ACTOR | Layers.PROPS
+	for hit in world.direct_space_state.intersect_shape(_params, 24):
+		var c := hit["collider"] as Node3D
+		var who: Node3D = c.get_meta(&"actor") if c is PhysicalBone3D and c.has_meta(&"actor") else c
+		if who == null or who == attacker or who == own:
+			continue
+		var bone: StringName = c.get("bone_name") if c is PhysicalBone3D else &""
+		if who is CharacterBody3D and bone == &"" and (who as Node).has_method("is_physical") and who.call("is_physical"):
+			continue          # an opponent is hit on the body, not on the capsule it walks with
+		var at := c.global_position
+		var d := at.distance_squared_to(xf.origin)
+		if not found.has(who) or d < float(found[who]["d"]):
+			found[who] = {"bone": bone, "point": at.lerp(xf.origin, 0.4), "d": d}

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_m4uie"]
+
+[resource]
+script = ExtResource("1_m4uie")
+id = &"foe_jab"
+clip = &"Punch_Cross"
+clip_swing_s = 0.13
+clip_contact_s = 0.3
+clip_end_s = 0.95
+windup = 18
+recovery = 16
+impulse_ns = 26.0
+reach_m = 1.05

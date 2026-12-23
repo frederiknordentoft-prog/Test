@@ -1,0 +1,433 @@
+class_name ActorBody
+extends Node3D
+## The visible body of a player or an opponent. Every physics tick it works out one pose, in this order:
+## locomotion or an action clip → carry pose → blend out of the previous pose → feet on the floor → hands on the thing.
+## Nothing here decides anything; the actor tells it what is going on.
+
+const MODEL := preload("res://assets/mannequin/mannequin.glb")
+const UPPER: Array[String] = ["Spine", "Chest", "UpperChest", "Neck", "Head", "LeftShoulder", "LeftUpperArm", "LeftLowerArm",
+	"LeftHand", "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand"]
+const CARRY := {
+	Defs.Grip.ONE_HAND: "carry_one", Defs.Grip.LONG: "carry_long", Defs.Grip.WIDE: "carry_wide",
+	Defs.Grip.OVERHEAD: "carry_overhead", Defs.Grip.SHIELD: "carry_shield", Defs.Grip.PUSH: "carry_wide",
+}
+## Stance-foot travel per cycle of the two gaits, m (measured on the clips), used to match cadence to speed.
+const WALK_STRIDE := 1.47
+const JOG_STRIDE := 5.6
+
+var skeleton: Skeleton3D
+var planter: FootPlanter
+var main_left := false
+## True when a ragdoll shows the final pose: then no render interpolation here.
+var physical := false
+
+# what the actor sets every tick
+var velocity := Vector3.ZERO
+var action := ""
+var action_time := 0.0
+var action_upper := false        ## the action only takes the upper body; the legs keep walking
+var guard := 0.0                 ## 0 relaxed, 1 fists up
+var crouch := 0.0                ## extra drop of the hips, m
+var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
+var frozen := false
+var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
+## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
+var max_turn := deg_to_rad(42.0)
+
+# the thing in the hands
+var prop: Prop
+var pick_from := Transform3D.IDENTITY   ## where the thing was when it was grabbed (world)
+var pick := 1.0                  ## 0 where it lay, 1 in the hands
+var reach := 1.0                 ## how far the hands have got to the grips
+var strain := Vector3.ZERO       ## how far the hands pull an anchored thing out (world)
+
+var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
+var phase := 0.0
+
+var _count := 0
+var _body_bones := PackedInt32Array()
+var _upper_bones := PackedInt32Array()
+var _finger_bones := PackedInt32Array()
+var _hips := 0
+var _spine: Array[int] = []
+var _chest := 0
+var _rot: Array[Quaternion] = []
+var _tmp: Array[Quaternion] = []
+var _hips_pos := Vector3.ZERO
+var _prop_char := Transform3D.IDENTITY
+var _prop_valid := false
+var _prop_from_hand := false
+var _leg_yaw := 0.0
+var _out_rot: Array[Quaternion] = []
+var _out_hips := Vector3.ZERO
+var _out_prop := Transform3D.IDENTITY
+var _off_rot: Array[Quaternion] = []
+var _off_hips := Vector3.ZERO
+var _off_prop := Transform3D.IDENTITY
+var _off_left := 0
+var _off_total := 1
+var _want_transition := 0
+var _off_prop_on := false
+var _prev: Array[Transform3D] = []
+var _cur: Array[Transform3D] = []
+var _grip_w := [0.0, 0.0]
+var _guard_now := 0.0
+var _speed_now := 0.0
+
+
+func _ready() -> void:
+	var model := MODEL.instantiate()
+	add_child(model)
+	skeleton = model.find_child("GeneralSkeleton", true, false) as Skeleton3D
+	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	player.active = false
+	ClipLibrary.ready(skeleton, player)
+	planter = FootPlanter.new(skeleton)
+	_count = skeleton.get_bone_count()
+	_hips = skeleton.find_bone("Hips")
+	_chest = skeleton.find_bone("UpperChest")
+	for n: String in ["Spine", "Chest", "UpperChest"]:
+		_spine.append(skeleton.find_bone(n))
+	for i in _count:
+		var n := skeleton.get_bone_name(i)
+		if n.contains("Thumb") or n.contains("Index") or n.contains("Middle") or n.contains("Ring") or n.contains("Little"):
+			_finger_bones.append(i)
+		elif n != "Root":
+			_body_bones.append(i)
+		if n in UPPER:
+			_upper_bones.append(i)
+		var q := skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
+		_rot.append(q)
+		_tmp.append(q)
+		_out_rot.append(q)
+		_off_rot.append(Quaternion.IDENTITY)
+		_prev.append(skeleton.get_bone_pose(i))
+		_cur.append(skeleton.get_bone_pose(i))
+	evaluate(1.0 / 60.0)
+	snap()
+
+
+## Same mannequin, other clothes.
+func tint(main: Color, joints: Color) -> void:
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_active_material(i).duplicate() as BaseMaterial3D
+			m.albedo_color = joints if m.resource_name.contains("Joint") else main
+			mi.set_surface_override_material(i, m)
+
+
+## The next evaluated pose is a different motion: blend into it over `ticks`.
+func transition(ticks := 6) -> void:
+	_want_transition = maxi(_want_transition, ticks)
+
+
+## Forget the previous pose (teleport, new round).
+func snap() -> void:
+	planter.reset()
+	_off_left = 0
+	_want_transition = 0
+	var was := max_turn
+	max_turn = TAU
+	evaluate(1.0 / 60.0)
+	max_turn = was
+	for i in _count:
+		_prev[i] = _cur[i]
+
+
+func play(clip: String, time := 0.0, upper := false, blend := 4) -> void:
+	action = clip
+	action_time = time
+	action_upper = upper
+	transition(blend)
+
+
+func stop_action(blend := 7) -> void:
+	if action != "":
+		action = ""
+		transition(blend)
+
+
+func evaluate(delta: float) -> void:
+	if frozen:
+		for i in _count:
+			_prev[i] = _cur[i]
+		return
+	if _feet_were_on and not planter.enabled:
+		# the legs leave from where the floor had put them
+		for i in _body_bones:
+			if not _upper_bones.has(i):
+				_out_rot[i] = _cur[i].basis.get_rotation_quaternion()
+		_out_hips = _cur[_hips].origin
+		transition(5)
+	_feet_were_on = planter.enabled
+	_locomotion(delta)
+	_prop_valid = false
+	_prop_from_hand = false
+	if prop != null:
+		_carry()
+	if action != "":
+		_apply_action()
+	_torso_extras()
+	_blend_out()
+	for i in _count:
+		skeleton.set_bone_pose_rotation(i, _rot[i])
+	skeleton.set_bone_pose_position(_hips, _hips_pos)
+	planter.apply(skeleton, global_transform, velocity.length() > 0.3, action != "" and not action_upper, until_contact)
+	_hands(delta)
+	_limit_turning()
+	for i in _count:
+		_prev[i] = _cur[i]
+		_cur[i] = skeleton.get_bone_pose(i)
+
+
+func _limit_turning() -> void:
+	# legs that stand on the floor are left alone, or the feet would slide
+	for i in (_upper_bones if planter.enabled else _body_bones):
+		var was := _cur[i].basis.get_rotation_quaternion()
+		var now := skeleton.get_bone_pose_rotation(i)
+		var a := was.angle_to(now)
+		if a > max_turn:
+			skeleton.set_bone_pose_rotation(i, was.slerp(now, max_turn / a))
+
+
+func _process(_delta: float) -> void:
+	if physical or not is_inside_tree():
+		return
+	var f := Engine.get_physics_interpolation_fraction()
+	for i in _body_bones:
+		skeleton.set_bone_pose_rotation(i, _prev[i].basis.get_rotation_quaternion().slerp(_cur[i].basis.get_rotation_quaternion(), f))
+	skeleton.set_bone_pose_position(_hips, _prev[_hips].origin.lerp(_cur[_hips].origin, f))
+
+
+## World transform of a bone in the pose of this tick.
+func bone_world(bone: StringName) -> Transform3D:
+	return global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))
+
+
+func hand_world(left: bool) -> Transform3D:
+	return bone_world(&"LeftHand" if left else &"RightHand")
+
+
+# --- sources ---------------------------------------------------------------------------------------------------------
+
+func _locomotion(delta: float) -> void:
+	var local := global_basis.inverse() * velocity
+	local.y = 0.0
+	var speed := local.length()
+	_speed_now = lerpf(_speed_now, speed, 0.45)
+	_guard_now = move_toward(_guard_now, guard, 0.12)
+	var idle := ClipLibrary.get_clip("Idle")
+	phase = fposmod(phase, 1.0)
+	_idle_t += delta
+	_hips_pos = idle.sample(_idle_t, _rot, _body_bones)
+	if _guard_now > 0.01:
+		var gp := ClipLibrary.get_clip("Punch_Enter").sample(0.85, _tmp, _body_bones)
+		gp.y += sin(_idle_t * 5.0) * 0.008
+		_mix(_body_bones, _guard_now)
+		_hips_pos = _hips_pos.lerp(gp, _guard_now)
+	var want_yaw := 0.0
+	var back := false
+	if speed > 0.25:
+		want_yaw = atan2(local.x, local.z)
+		back = absf(want_yaw) > deg_to_rad(105.0)
+		if back:
+			want_yaw = wrapf(want_yaw + PI, -PI, PI)
+	_leg_yaw = lerp_angle(_leg_yaw, want_yaw, 0.3)
+	if _speed_now > 0.08:
+		var run := clampf((speed - 1.6) / 2.6, 0.0, 1.0)
+		var cadence := lerpf(0.95, 1.55, run)
+		var stride := maxf(speed / cadence, WALK_STRIDE)
+		var jog := clampf((stride - WALK_STRIDE) / (JOG_STRIDE - WALK_STRIDE), 0.0, 1.0)
+		phase = fposmod(phase + speed / stride * delta * (-1.0 if back else 1.0), 1.0)
+		var walk := ClipLibrary.get_clip("Walk")
+		var w := clampf(_speed_now / 0.9, 0.0, 1.0)
+		var wp := walk.sample(phase * walk.length, _tmp, _body_bones)
+		var arms := _tmp.duplicate()
+		if jog > 0.01:
+			var jc := ClipLibrary.get_clip("Jog_Fwd")
+			var jp := jc.sample(phase * jc.length, _tmp2(), _body_bones)
+			for i in _body_bones:
+				_tmp[i] = (arms[i] as Quaternion).slerp(_second[i], jog)
+			wp = wp.lerp(jp, jog)
+		var keep := _guard_now * 0.75
+		for i in _body_bones:
+			var k := w * (1.0 - keep) if _upper_bones.has(i) else w
+			_rot[i] = _rot[i].slerp(_tmp[i], k)
+		_hips_pos = _hips_pos.lerp(wp, w)
+		var turn := Quaternion(Vector3.UP, _leg_yaw * w)
+		_rot[_hips] = turn * _rot[_hips]
+		_hips_pos = turn * Vector3(_hips_pos.x, 0.0, _hips_pos.z) + Vector3.UP * _hips_pos.y
+		var undo := Quaternion(Vector3.UP, -_leg_yaw * w / 3.0)
+		for b in _spine:
+			_rot[b] = undo * _rot[b]
+	else:
+		phase = 0.0
+	var fingers := ClipLibrary.fist if (_guard_now > 0.5 or prop != null) else ClipLibrary.open_hand
+	for i in _finger_bones:
+		_rot[i] = _rot[i].slerp(fingers[i], 0.3)
+
+var _idle_t := 0.0
+var _second: Array[Quaternion] = []
+
+func _tmp2() -> Array[Quaternion]:
+	if _second.is_empty():
+		_second = _tmp.duplicate()
+	return _second
+
+
+func _mix(bones: PackedInt32Array, w: float) -> void:
+	for i in bones:
+		_rot[i] = _rot[i].slerp(_tmp[i], w)
+
+
+func _carry() -> void:
+	var clip := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left)
+	clip.sample(0.0, _tmp, _body_bones)
+	for i in _upper_bones:
+		_rot[i] = _rot[i].slerp(_tmp[i], 0.35 if i in _spine else 0.92)
+	_prop_char = clip.prop(0.0)
+	_prop_char.origin.y += _hips_pos.y - 0.8
+	_prop_valid = true
+	_prop_chest_bound = 0.0
+
+var _prop_chest_bound := 0.0
+
+func _apply_action() -> void:
+	var clip := ClipLibrary.get_clip(action, main_left)
+	var hp := clip.sample(action_time, _tmp, _body_bones)
+	if action_upper:
+		for i in _upper_bones:
+			_rot[i] = _tmp[i]
+	else:
+		for i in _body_bones:
+			_rot[i] = _tmp[i]
+		_hips_pos = hp
+	if prop != null:
+		if clip.has_prop():
+			_prop_char = clip.prop(action_time)
+			_prop_valid = true
+		elif action == "Roll" or action.begins_with("Hit") or action == "Death01":
+			# the thing follows the chest through the roll
+			var carry := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left).prop(0.0)
+			for i in _body_bones:
+				skeleton.set_bone_pose_rotation(i, _rot[i])
+			skeleton.set_bone_pose_position(_hips, _hips_pos)
+			var chest := skeleton.get_bone_global_pose(_chest)
+			_prop_char = chest * Transform3D(Basis.IDENTITY, Vector3(0.0, -1.3, 0.0)) * carry
+			_prop_char.origin.y = maxf(_prop_char.origin.y, 0.35)
+		else:
+			_prop_from_hand = true
+
+
+func _torso_extras() -> void:
+	if crouch > 0.001:
+		_hips_pos.y = maxf(_hips_pos.y - crouch, 0.42)
+		_hips_pos.z -= crouch * 0.25
+	if lean != Vector2.ZERO:
+		var q := Quaternion(Vector3.UP, deg_to_rad(lean.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(lean.x) / 3.0)
+		for b in _spine:
+			_rot[b] = q * _rot[b]
+
+
+## Inertial blending: remember how far the last pose was from the new motion, and let that difference fade.
+func _blend_out() -> void:
+	if _want_transition > 0:
+		for i in _count:
+			_off_rot[i] = (_out_rot[i] * _rot[i].inverse()).normalized()
+		_off_hips = _out_hips - _hips_pos
+		_off_prop_on = _prop_valid and _had_prop
+		if _off_prop_on:
+			_off_prop.origin = _out_prop.origin - _prop_char.origin
+			_off_prop.basis = Basis((_out_prop.basis.get_rotation_quaternion() * _prop_char.basis.get_rotation_quaternion().inverse()).normalized())
+		_off_left = _want_transition
+		_off_total = _want_transition
+		_want_transition = 0
+	if _off_left > 0:
+		var x := _off_left / float(_off_total + 1)
+		var w := x * x * (3.0 - 2.0 * x)
+		for i in _count:
+			_rot[i] = (Quaternion.IDENTITY.slerp(_off_rot[i], w) * _rot[i]).normalized()
+		_hips_pos += _off_hips * w
+		if _off_prop_on and _prop_valid:
+			_prop_char.origin += _off_prop.origin * w
+			_prop_char.basis = Basis(Quaternion.IDENTITY.slerp(_off_prop.basis.get_rotation_quaternion(), w)) * _prop_char.basis
+		_off_left -= 1
+	for i in _count:
+		_out_rot[i] = _rot[i]
+	_out_hips = _hips_pos
+	_had_prop = prop != null and _prop_valid
+
+var _had_prop := false
+var _feet_were_on := true
+
+
+# --- hands -----------------------------------------------------------------------------------------------------------
+
+func _hands(_delta: float) -> void:
+	if prop == null:
+		return
+	var grip := prop.def.grip
+	var left := main_left
+	var two := grip != Defs.Grip.ONE_HAND
+	if _prop_from_hand:
+		var h := LimbIK.grip_from_wrist(global_transform * skeleton.get_bone_global_pose(_hand(left)), left)
+		prop_world = h * prop.grip_a(left).affine_inverse()
+		_out_prop = Transform3D((global_transform.affine_inverse() * h).basis.orthonormalized(), (global_transform.affine_inverse() * h).origin)
+		_had_prop = true
+		return
+	var target := _prop_char
+	_out_prop = _prop_char
+	if grip == Defs.Grip.ONE_HAND or grip == Defs.Grip.LONG:
+		# the pose gives the hand's place and where the far end points; the wrist finds its own roll
+		var main := _free_grip(target.origin, target.basis.y, left)
+		prop_world = global_transform * main * prop.grip_a(left).affine_inverse()
+	else:
+		prop_world = global_transform * target * prop.hold_frame().affine_inverse()
+	prop_world.basis = prop_world.basis.orthonormalized()
+	if pick < 1.0:
+		var s := pick * pick * (3.0 - 2.0 * pick)
+		prop_world = _swing_between(pick_from, prop_world, s)
+	prop_world.origin += strain
+	if reach <= 0.001:
+		return
+	_hand_to(left, prop_world * prop.grip_a(left), grip == Defs.Grip.LONG and pick >= 1.0)
+	if two:
+		_hand_to(not left, prop_world * prop.grip_b(left), grip == Defs.Grip.LONG)
+
+
+func _swing_between(a: Transform3D, b: Transform3D, s: float) -> Transform3D:
+	var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), s)
+	return Transform3D(Basis(q), a.origin.lerp(b.origin, s))
+
+
+func _hand(left: bool) -> int:
+	return skeleton.find_bone("LeftHand" if left else "RightHand")
+
+
+## A grip frame round a handle through `at` along `tip` (character space) with the wrist in line with the arm.
+func _free_grip(at: Vector3, tip: Vector3, left: bool) -> Transform3D:
+	var side := "Left" if left else "Right"
+	var shoulder := skeleton.get_bone_global_pose(skeleton.find_bone(side + "UpperArm")).origin
+	var elbow_hint := shoulder + Vector3(0.1 if left else -0.1, -0.22, -0.02)
+	var fingers := (at - elbow_hint).slide(tip.normalized())
+	if fingers.length_squared() < 1e-5:
+		fingers = Vector3.BACK.slide(tip.normalized()) + Vector3(0.001, 0.0, 0.0)
+	fingers = fingers.normalized()
+	var x := -tip.normalized() if left else tip.normalized()
+	var palm := x.cross(fingers)
+	return Transform3D(Basis(tip.normalized().cross(palm), tip.normalized(), palm), at)
+
+
+func _hand_to(left: bool, grip_world: Transform3D, round_handle: bool) -> void:
+	var side := "Left" if left else "Right"
+	var local := global_transform.affine_inverse() * grip_world
+	if round_handle:
+		local = _free_grip(local.origin, local.basis.y, left)
+	var wrist := LimbIK.wrist_from_grip(local.orthonormalized(), left)
+	var out := 1.0 if left else -1.0
+	var chest := skeleton.get_bone_global_pose(_chest).basis
+	var pole := chest * Vector3(0.7 * out, -1.0, -0.35)
+	LimbIK.solve(skeleton, skeleton.find_bone(side + "UpperArm"), skeleton.find_bone(side + "LowerArm"), _hand(left), wrist.origin,
+		pole, wrist.basis, reach)
+

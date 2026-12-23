@@ -1,0 +1,61 @@
+class_name RoomFeel
+extends Node
+## The room answers: dust off the floor, chips off the thing, loose things jump, and the controller shakes.
+
+const JUMP_M := 1.4
+
+
+func _ready() -> void:
+	Events.hit_landed.connect(_on_hit)
+	Events.prop_broken.connect(_on_broken)
+	Events.prop_bumped.connect(_on_bump)
+	Events.prop_torn.connect(_on_torn)
+	Events.body_landed.connect(_on_body)
+	Events.prop_state_changed.connect(_on_state)
+
+
+func _room() -> Node3D:
+	return get_parent() as Node3D
+
+
+func _on_hit(e: HitEvent) -> void:
+	var heavy := clampf(e.impulse_ns / 110.0, 0.0, 1.0)
+	var human := e.attacker is Player or e.victim is Player
+	if human and Input.get_connected_joypads().size() > 0:
+		Input.start_joy_vibration(0, 0.25 + 0.4 * heavy, 0.2 + 0.8 * heavy, 0.08 + 0.12 * heavy)
+	if e.prop:
+		ImpactFx.chips(_room(), e.point, e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
+	if e.victim is Actor and e.impulse_ns > 40.0:
+		ImpactFx.dust(_room(), e.victim.global_position + Vector3.UP * 0.08, 0.6 + 0.5 * heavy, 5 + int(7.0 * heavy))
+	if e.impulse_ns < 60.0:
+		return
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		var d := p.global_position.distance_to(e.point)
+		if p != e.prop and p != e.victim and not p.freeze and d < JUMP_M:
+			p.apply_central_impulse(Vector3.UP * p.mass * 0.7 * heavy * (1.0 - d / JUMP_M))
+
+
+func _on_broken(p: Node3D, _by: Node3D) -> void:
+	ImpactFx.chips(_room(), p.global_position, Vector3.UP, (p as Prop).def.material, 18, 4.5)
+	ImpactFx.dust(_room(), p.global_position, 0.9, 10)
+
+
+func _on_bump(p: Node3D, at: Vector3, ns: float) -> void:
+	if ns > 25.0:
+		ImpactFx.dust(_room(), at, clampf(ns / 90.0, 0.35, 1.2), 5)
+
+
+func _on_torn(p: Node3D, _by: Node3D) -> void:
+	var at := (p as Prop).anchor.rest.origin if (p as Prop).anchor else p.global_position
+	ImpactFx.dust(_room(), at, 0.9, 14, Color(0.72, 0.71, 0.68, 0.2))
+	ImpactFx.chips(_room(), at, Vector3.BACK, Defs.Mat.PAPER, 16, 3.0)
+
+
+func _on_body(_a: Node3D, at: Vector3, speed: float) -> void:
+	ImpactFx.dust(_room(), Vector3(at.x, 0.06, at.z), clampf(0.5 + speed * 0.2, 0.5, 1.3), 10)
+
+
+func _on_state(p: Node3D, _from: Defs.PropState, to: Defs.PropState) -> void:
+	if to == Defs.PropState.STRAINING:
+		ImpactFx.dust(_room(), p.global_position + Vector3.UP * 0.1, 0.3, 5, Color(0.72, 0.71, 0.68, 0.2))

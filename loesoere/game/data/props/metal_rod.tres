@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_rm7df"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_naiqf"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_6j17n"]
+
+[resource]
+script = ExtResource("3_6j17n")
+id = &"metal_rod"
+display_name = "Metalstang"
+mass_kg = 2.5
+grip = 1
+material = 1
+anchor = 1
+anchor_hold_s = 0.3
+anchor_break_ns = 40.0
+durability_hits = 8
+traits = Array[StringName]([&"SWEEP", &"DISARM"])
+light = ExtResource("2_naiqf")
+heavy = ExtResource("1_rm7df")
+throw_speed_ms = 12.0
+price_kr = 399
