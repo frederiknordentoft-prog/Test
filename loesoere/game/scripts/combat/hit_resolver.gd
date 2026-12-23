@@ -72,12 +72,15 @@ static func _score(a: Actor, from: Vector3, aim: Vector3) -> float:
 static func _reach_out(attacker: Actor, def: AttackDef, sweep: HitSweep, aim: Vector3) -> void:
 	for n in attacker.get_tree().get_nodes_in_group("actors"):
 		var a := n as Actor
-		if a == attacker or sweep.found.has(a) or a.is_down():
+		if a == attacker or sweep.found.has(a):
 			continue
-		var to := (a.global_position - attacker.global_position).slide(Vector3.UP)
+		var low := a.is_down()
+		if low and (a.dead or attacker.held == null and def.id != &"kick"):
+			continue                      # fists do not reach the floor
+		var to := (a.body_at() - attacker.global_position).slide(Vector3.UP)
 		if to.length() - 0.22 > def.reach_m or rad_to_deg(aim.angle_to(to)) > def.arc_deg * 0.5:
 			continue
-		sweep.found[a] = {"bone": &"UpperChest", "point": a.global_position + Vector3.UP * 1.25 - to.normalized() * 0.15, "d": 0.0}
+		sweep.found[a] = {"bone": &"UpperChest", "point": a.body_at() + Vector3.UP * (0.25 if low else 1.25) - to.normalized() * 0.15, "d": 0.0}
 	if def.id != &"kick" or not sweep.found.is_empty():
 		return
 	# nobody there: the foot finds what lies on the floor in front of him

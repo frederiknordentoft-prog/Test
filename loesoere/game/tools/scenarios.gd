@@ -33,6 +33,8 @@ static func all() -> Dictionary:
 		"grib_i_loeb": {"ting": [[&"potted_plant", Vector3(2.0, 0.31, 0), 0.0]], "goer": {0: {"move": Vector3(1, 0, 0)}, 20: {"grab": true}, 24: {"grab": false}}, "billeder": _every(16, 3), "side": Vector3(0, 0.1, 1), "fov": 15.0},
 		"grib_stol": {"ting": [[&"office_chair", Vector3(0, 0.52, -0.9), 160.0]], "goer": {4: {"grab": true}, 8: {"grab": false}}, "billeder": _every(2, 2)},
 		"snubler_over_stol": {"ting": [[&"office_chair", Vector3(0, 0.52, -2.3), 30.0]], "modstander": front, "goer": {4: {"kick": true}, 7: {"kick": false}}, "billeder": [2, 13, 18, 24, 30, 36, 42, 50, 60, 80, 110, 150], "fov": 24.0, "midt": Vector3(0, 0.8, -1.8)},
+		"stang_mod_liggende": {"hold": &"metal_rod", "modstander": Vector3(0, 0, -0.9), "slag_ns": 100.0, "goer": {66: {"mod": true, "attack": true}, 110: {"attack": false}}, "billeder": [50, 66, 72, 77, 80, 83, 86, 90, 96, 104, 116, 130], "fov": 20.0, "midt": Vector3(0, 0.7, -1.2)},
+		"stol_mod_liggende": {"hold": &"office_chair", "modstander": Vector3(0, 0, -0.9), "slag_ns": 100.0, "goer": {66: {"mod": true, "attack": true}, 110: {"attack": false}}, "billeder": [50, 66, 74, 80, 84, 88, 92, 98, 106, 114, 124, 140], "fov": 20.0, "midt": Vector3(0, 0.7, -1.2)},
 		"modstander_slaar": {"modstander": Vector3(0, 0, -1.3), "vred": true, "goer": {}, "billeder": _every(6, 6)},
 		"rejser_sig": {"modstander": front, "slag_ns": 100.0, "goer": {}, "billeder": [4, 14, 24, 40, 60, 80, 100, 115, 130, 150, 170, 200], "fov": 22.0, "midt": Vector3(0, 0.7, -2.0)},
 	}

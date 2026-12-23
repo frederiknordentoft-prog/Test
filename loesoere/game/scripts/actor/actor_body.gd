@@ -28,9 +28,11 @@ var action_time := 0.0
 var action_upper := false        ## the action only takes the upper body; the legs keep walking
 var guard := 0.0                 ## 0 relaxed, 1 fists up
 var crouch := 0.0                ## extra drop of the hips, m
+var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
+const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
 var max_turn := deg_to_rad(42.0)
@@ -202,6 +204,15 @@ func _limit_turning() -> void:
 		if a > max_turn:
 			skeleton.set_bone_pose_rotation(i, was.slerp(now, max_turn / a))
 			held_back = true
+	if planter.enabled:
+		for f in planter.feet:
+			var most := MAX_LEG_TURN * (1.1 if f.planted else 1.0)
+			for i: int in [f.upper, f.lower, f.ankle]:
+				var was := _cur[i].basis.get_rotation_quaternion()
+				var now := skeleton.get_bone_pose_rotation(i)
+				var a := was.angle_to(now)
+				if a > most:
+					skeleton.set_bone_pose_rotation(i, was.slerp(now, most / a))
 	if held_back and prop != null and pick >= 1.0 and prop.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]:
 		# the hand came later than the thing: the thing waits for it
 		var h := LimbIK.grip_from_wrist(hand_world(main_left), main_left)
@@ -406,6 +417,12 @@ func _hands(_delta: float) -> void:
 		var s := pick * pick * (3.0 - 2.0 * pick)
 		prop_world = _swing_between(pick_from, prop_world, s)
 	prop_world.origin += strain
+	if chop != 0.0:
+		# the whole swing tipped about the shoulders: up in the windup, down at the one on the floor
+		var at := global_transform * ((skeleton.get_bone_global_pose(skeleton.find_bone("LeftUpperArm")).origin
+			+ skeleton.get_bone_global_pose(skeleton.find_bone("RightUpperArm")).origin) * 0.5)
+		var q := Basis(global_basis.x.normalized(), chop)
+		prop_world = Transform3D(q * prop_world.basis, at + q * (prop_world.origin - at))
 	if reach <= 0.001:
 		return
 	if two and pick >= 1.0:

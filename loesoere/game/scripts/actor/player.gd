@@ -225,7 +225,7 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	target = _pick_target(base)
 	begin_attack(base, heavy, from_tick)
 	if target:
-		var to := (target.global_position - global_position).slide(Vector3.UP)
+		var to := (target.body_at() - global_position).slide(Vector3.UP)
 		var ideal := maxf(base.reach_m * 0.78, 0.62) + 0.1
 		runner.glide = to.normalized() * clampf(to.length() - ideal, -0.12, GLIDE_M)
 	else:
@@ -241,7 +241,7 @@ func _pick_target(d: AttackDef) -> Actor:
 		var a := n as Actor
 		if a == self or a.dead:
 			continue
-		var to := (a.global_position - global_position).slide(Vector3.UP)
+		var to := (a.body_at() - global_position).slide(Vector3.UP)
 		var ang := rad_to_deg(dir.angle_to(to))
 		if ang > AIM_CONE and to.length() > 0.7 or to.length() > d.reach_m + GLIDE_M + 0.35:
 			continue
@@ -267,13 +267,14 @@ func _attack() -> void:
 		_end_attack()
 		return
 	if runner.tick <= runner.def.windup:
-		face((target.global_position - global_position).slide(Vector3.UP) if target else aim_dir(), 0.35)
+		face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.35)
 	var g := runner.glide_step() * 60.0
 	velocity.x = g.x
 	velocity.z = g.z
 	if runner.tick < 5:
 		var keep := (5 - runner.tick) / 5.0 * 0.25
 		velocity += intent.move * RUN * keep * speed_factor()
+	_bow_down()
 	body.frozen = runner.frozen() and runner.tick > runner.def.contact_tick()
 	body.action_time = runner.clip_time()
 	if runner.can_cancel():
@@ -298,8 +299,25 @@ func _attack() -> void:
 			_start_attack(AttackLib.get_attack(&"kick"))
 
 
+## A blow at somebody on the floor: down in the knees and over him.
+func _bow_down() -> void:
+	if target == null or not target.is_down() or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0:
+		return
+	var c := float(runner.def.contact_tick())
+	var k := smoothstep(0.0, 1.0, runner.tick / c) if runner.tick <= c else 1.0 - smoothstep(0.0, 1.0, maxi(runner.recovery_tick(), 0) / float(runner.def.recovery))
+	body.lean = Vector2(48.0 * k, 0.0)
+	body.crouch = 0.3 * k
+	# up over the shoulder until the swing begins, then all the way down in the swing
+	var up := smoothstep(0.0, 1.0, runner.tick / float(runner.def.windup))
+	var down := clampf((runner.tick - runner.def.windup) / float(runner.def.swing), 0.0, 1.0)
+	body.chop = lerpf(-0.45 * up, 1.0, down) if runner.tick <= c else k
+
+
 func _end_attack() -> void:
 	runner.stop()
+	body.lean = Vector2.ZERO
+	body.crouch = 0.0
+	body.chop = 0.0
 	doing = Do.FREE
 	combo += 1
 	_since_attack = 0
@@ -366,7 +384,7 @@ func _release() -> void:
 	var dist := 6.0
 	var aim_y := 0.3
 	if target and not target.dead:
-		var at := target.global_position + target.velocity * 0.12
+		var at := target.body_at() + target.velocity * 0.12
 		var to := (at - from).slide(Vector3.UP)
 		dir = to.normalized()
 		dist = maxf(to.length() - 0.2, 0.4)

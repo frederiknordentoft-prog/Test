@@ -56,6 +56,11 @@ func face(dir: Vector3, amount := 1.0) -> void:
 		rotation.y = yaw
 
 
+## Where on the floor plan the body is: a body that lies down is not where the actor stands.
+func body_at() -> Vector3:
+	return global_position
+
+
 func can_be_hit() -> bool:
 	return not dead
 

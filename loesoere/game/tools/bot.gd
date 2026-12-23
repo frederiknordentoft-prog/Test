@@ -103,7 +103,7 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 	# throw when that ends it, or when it is worth more than hitting; else walk up and swing
 	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns if blow else 0.0) * 1.3 or p.held.hp <= 1):
 		_press("grab")
-	elif to.length() > (blow.reach_m if blow else 1.0) * 0.9 + 0.3:
+	elif to.length() > (blow.reach_m if blow else 1.0) * 0.8 + 0.25:
 		i.move = to.normalized()
 	elif _t % 6 == 0 and not p.runner.active():
 		_press("attack", 18 if left > 60.0 and not p.held.has_trait(&"SPRAY") else 3)
@@ -116,7 +116,7 @@ func _fists_better(p: Player, foe: Opponent, away: float) -> bool:
 		return true
 	# ticks: walking there and picking up, against punching at about 2.2 N·s a tick
 	var with_thing := (t.global_position - p.global_position).slide(Vector3.UP).length() / Player.RUN * 60.0 + 40.0
-	return left / 2.2 + away / Player.RUN * 60.0 < with_thing
+	return left / 2.2 + away / Player.RUN * 60.0 < with_thing + left / 3.0
 
 
 func _best_thing(p: Player, near: Vector3) -> Prop:

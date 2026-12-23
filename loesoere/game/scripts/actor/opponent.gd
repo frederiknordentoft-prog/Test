@@ -98,6 +98,10 @@ func bone_at(point: Vector3) -> StringName:
 	return best
 
 
+func body_at() -> Vector3:
+	return hips().slide(Vector3.UP) if doing == Do.DOWN or doing == Do.OUT else global_position
+
+
 func hips() -> Vector3:
 	return (ragdoll.bones["Hips"] as Node3D).global_position
 
@@ -268,7 +272,9 @@ func _hold_body() -> bool:
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
-	interrupt()
+	# a light blow does not stop a blow he has already begun: bare fists trade, a thing in the hands decides
+	if r != Defs.Reaction.FLINCH or taken_ns >= max_ns:
+		interrupt()
 	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
 	var at := e.point
 	var out := taken_ns >= max_ns
