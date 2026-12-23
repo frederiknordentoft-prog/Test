@@ -9,6 +9,8 @@ const KICK_S := 0.25
 
 var player: Player
 var focus := Vector3.ZERO
+## How far from the middle of the room the camera may look; past that it would mostly show what lies outside.
+var limit := Vector2(INF, INF)
 var _kick := Vector3.ZERO
 var _kick_t := 1.0
 
@@ -26,7 +28,7 @@ func _ready() -> void:
 
 
 func jump_to(at: Vector3) -> void:
-	focus = at
+	focus = _inside(at)
 	_place()
 
 
@@ -44,9 +46,13 @@ func _process(delta: float) -> void:
 	if player:
 		var lead := player.intent.aim * LEAD_M if not player.dead else Vector3.ZERO
 		var want := player.get_global_transform_interpolated().origin + lead
-		focus = focus.lerp(want, 1.0 - exp(-5.0 * delta))
+		focus = focus.lerp(_inside(want), 1.0 - exp(-5.0 * delta))
 	_kick_t += delta
 	_place()
+
+
+func _inside(at: Vector3) -> Vector3:
+	return Vector3(clampf(at.x, -limit.x, limit.x), at.y, clampf(at.z, -limit.y, limit.y))
 
 
 func _place() -> void:

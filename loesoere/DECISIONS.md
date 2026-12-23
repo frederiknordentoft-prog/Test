@@ -23,6 +23,11 @@
 - Slag flytter kroppen 1,25 til 1,8 gange hårdere end fysikken siger. Tærsklerne regnes på det rigtige stød.
 - Modstanderens egne angreb hedder `foe_jab` og `foe_swing`.
 
+- Ting og spark kan ramme en, der ligger ned. Før var det bedste slag en gave til ham: han lå i sikkerhed i 3 sekunder, og næver var hurtigere end alt inventar (7 s mod 25 s pr. modstander).
+- Et træf under 40 N·s afbryder ikke et slag, han er i gang med. Næver bytter slag; en ting i hænderne afgør det.
+- En kastet ting kan ikke gribes i de første 24 ticks. Ellers snuppes den ud af sit eget træf.
+- Et slag, der er for stort til ét led, fordeles på hele kroppen. Ellers nåede hoften 37 m/s.
+
 ## Rum
 - Når en ting går i stykker i hånden, bliver den bedste del siddende.
 - Ødelagte ting kommer igen efter 12 s, så rummet ikke løber tomt.

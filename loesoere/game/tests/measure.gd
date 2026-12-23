@@ -62,6 +62,11 @@ func _ready() -> void:
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string(JSON.stringify(r))
 	f.close()
+	remove_child(_room)
+	_room.free()
+	for i in 3:                        # cut-off sounds let go on their own thread
+		await get_tree().process_frame
+		OS.delay_msec(60)
 	get_tree().quit(0)
 
 

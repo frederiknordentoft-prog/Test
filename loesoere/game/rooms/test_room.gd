@@ -41,6 +41,8 @@ func _ready() -> void:
 	add_child(ImpactAudio.new())
 	add_child(RoomFeel.new())
 	camera = CameraRig.new()
+	if human:
+		camera.limit = Vector2(maxf(SIZE.x * 0.5 - 5.5, 0.0), maxf(SIZE.y * 0.5 - 3.5, 0.0))
 	add_child(camera)
 	Events.prop_broken.connect(_on_broken)
 	_fill()
