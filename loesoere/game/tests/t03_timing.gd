@@ -1,5 +1,6 @@
 extends TestCase
 ## T3: the hit lands exactly on windup + swing for every attack, and a miss freezes nobody.
+## A heavy thing that lands is seen to touch him.
 
 var _hits: Array[int] = []
 var _start := -1
@@ -18,6 +19,9 @@ func run() -> void:
 				await _swing(id, "heavy" if heavy else "attack", &"", near)
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		await _foe(id)
+	for a: Array in [[&"fire_extinguisher", false], [&"chair_base", true], [&"office_chair", false], [&"office_chair", true]]:
+		for away: float in [1.2, 1.6]:
+			await _touch(a[0], a[1], away)
 	Events.hit_landed.disconnect(_note)
 
 
@@ -62,6 +66,23 @@ func _swing(thing: StringName, button: String, want: StringName, near: bool) -> 
 		ok(_hits.is_empty(), "%s rammer luften" % name_)
 		ok(frozen[0] == 0, "%s fryser %d ticks ved et miss" % [name_, frozen[0]])
 		ok(last[0] - _start == d.total_ticks(false), "%s varer %d ticks ved et miss, skal være %d" % [name_, last[0] - _start, d.total_ticks(false)])
+
+
+## Where the thing stands still in the freeze, it is up against him.
+func _touch(thing: StringName, heavy: bool, away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	await give(thing)
+	_hits.clear()
+	var there := HitSweep.new()
+	watch(func() -> void:
+		if p.runner.active() and p.runner.at_contact():
+			there.sweep_prop(p.get_world_3d(), p.held, p.body.prop_world, p.body.prop_world, p))
+	await tap("attack", 40 if heavy else 3)
+	await frame(30)
+	var name_ := "%s %s på %.1f m" % [thing, "hårdt" if heavy else "let", away]
+	ok(_hits.size() == 1, "%s rammer %d gange" % [name_, _hits.size()])
+	ok(there.found.has(room.opponent), "%s står i luften foran ham, når det rammer" % name_)
 
 
 func p_heavy(thing: StringName) -> StringName:

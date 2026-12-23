@@ -28,6 +28,8 @@
 - Et slag, der får ham til at snuble, sender ham også baglæns (0,045 m/s pr. N·s). Ellers når han aldrig møblerne bag sig.
 - En kastet ting kan ikke gribes i de første 24 ticks. Ellers snuppes den ud af sit eget træf.
 - Et slag, der er for stort til ét led, fordeles på hele kroppen. Ellers nåede hoften 37 m/s.
+- En tung ting rammer der, hvor den når ud i nøgleposen: angriberen går så tæt på, at den ligger mod kroppen, og følger ham, hvis han flytter sig undervejs. Rækkevidden i tabellen er kun et loft, for slukkeren er 60 cm kortere end stangen med samme angreb.
+- Skridtet ind i et slag må være 3,5 cm pr. tick (mindst 0,5 m), så de langsomme slag beholder deres rækkevidde.
 
 ## Rum
 - Når en ting går i stykker i hånden, bliver den bedste del siddende.

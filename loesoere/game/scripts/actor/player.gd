@@ -18,6 +18,8 @@ const PARRY_TICKS := 8
 const HEAVY_AFTER := 9
 const AIM_CONE := 35.0
 const GLIDE_M := 0.5
+const FOLLOW := 1.7                    ## as fast as he can walk, m/s
+const GLIDE_PER_TICK := 0.035          ## a slow blow has the time to carry him further, m
 const SLOW_PER_KG := 0.015
 const SLOW_MAX := 0.35
 const YANK_TICKS := 14
@@ -226,8 +228,8 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	begin_attack(base, heavy, from_tick)
 	if target:
 		var to := (target.body_at() - global_position).slide(Vector3.UP)
-		var ideal := maxf(base.reach_m * 0.78, 0.62) + 0.1
-		runner.glide = to.normalized() * clampf(to.length() - ideal, -0.12, GLIDE_M)
+		var ideal := maxf(minf(base.reach_m * 0.78, runner.reach), 0.62) + 0.1
+		runner.glide = to.normalized() * clampf(to.length() - ideal, -0.12, maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK))
 	else:
 		runner.glide = aim_dir() * 0.12
 
@@ -269,6 +271,9 @@ func _attack() -> void:
 	if runner.tick <= runner.def.windup:
 		face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.35)
 	var g := runner.glide_step() * 60.0
+	if held and runner.def.impulse_ns > 0.0 and runner.tick <= runner.def.contact_tick() and target and not target.is_down():
+		# a heavy thing is long under way: keep the distance the glide was aimed at, also when he moves meanwhile
+		g += target.velocity.slide(Vector3.UP).limit_length(FOLLOW)
 	velocity.x = g.x
 	velocity.z = g.z
 	if runner.tick < 5:

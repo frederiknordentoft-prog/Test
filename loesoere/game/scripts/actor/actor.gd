@@ -4,6 +4,8 @@ extends CharacterBody3D
 ## blow does to them.
 
 const FALL_G := 9.8
+## From where the held thing gets to in the swing to the reach that puts it against a body, m.
+const BITE := -0.15
 
 var body: ActorBody
 var runner := AttackRunner.new()
@@ -82,6 +84,10 @@ func bone_at(point: Vector3) -> StringName:
 func begin_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	var d := AttackLib.for_prop(base, held.def) if held and not base.id in [&"kick"] else base
 	runner.start(d, heavy, mini(from_tick, maxi(d.windup - 3, 0)))
+	if d.impulse_ns > 0.0 and held and base.id != &"kick":
+		var clip := ClipLibrary.get_clip(String(d.clip), main_left)
+		if clip.has_prop():
+			runner.reach = minf(d.reach_m, held.front(clip.prop(d.clip_contact_s), main_left) + BITE)
 	sweep.reset()
 	_prev_hand = Vector3.INF
 	body.play(String(d.clip), runner.clip_time(), false, 4)

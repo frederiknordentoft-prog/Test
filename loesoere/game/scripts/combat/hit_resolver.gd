@@ -78,7 +78,7 @@ static func _reach_out(attacker: Actor, def: AttackDef, sweep: HitSweep, aim: Ve
 		if low and (a.dead or attacker.held == null and def.id != &"kick"):
 			continue                      # fists do not reach the floor
 		var to := (a.body_at() - attacker.global_position).slide(Vector3.UP)
-		if to.length() - 0.22 > def.reach_m or rad_to_deg(aim.angle_to(to)) > def.arc_deg * 0.5:
+		if to.length() - 0.22 > attacker.runner.reach or rad_to_deg(aim.angle_to(to)) > def.arc_deg * 0.5:
 			continue
 		sweep.found[a] = {"bone": &"UpperChest", "point": a.body_at() + Vector3.UP * (0.25 if low else 1.25) - to.normalized() * 0.15, "d": 0.0}
 	if def.id != &"kick" or not sweep.found.is_empty():

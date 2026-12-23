@@ -7,6 +7,8 @@ var tick := 0
 var connected := false
 var heavy := false
 var glide := Vector3.ZERO      ## how far the attack carries the attacker, spread over windup and swing
+var reach := 0.0               ## def.reach_m, or less when the thing in the hands is shorter than that
+var _from := 0
 
 
 func start(d: AttackDef, is_heavy := false, from_tick := 0) -> void:
@@ -15,6 +17,8 @@ func start(d: AttackDef, is_heavy := false, from_tick := 0) -> void:
 	connected = false
 	heavy = is_heavy
 	glide = Vector3.ZERO
+	reach = d.reach_m
+	_from = from_tick
 
 
 func stop() -> void:
@@ -71,7 +75,8 @@ func clip_time() -> float:
 func glide_step() -> Vector3:
 	if def == null or tick > def.contact_tick() or tick < 1:
 		return Vector3.ZERO
-	var n := float(def.contact_tick())
-	var a := (tick - 1) / n
-	var b := tick / n
-	return glide * (b * b * (3.0 - 2.0 * b) - a * a * (3.0 - 2.0 * a))
+	return glide * (_eased(tick) - _eased(tick - 1)) / (1.0 - _eased(_from))
+
+
+func _eased(t: int) -> float:
+	return smoothstep(0.0, 1.0, t / float(def.contact_tick()))

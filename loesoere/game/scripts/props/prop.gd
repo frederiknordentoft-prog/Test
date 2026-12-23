@@ -96,6 +96,18 @@ func hold_frame() -> Transform3D:
 	return Transform3D(Basis(x, y, x.cross(y)), (_grip_a.position + _grip_b.position) * 0.5)
 
 
+## How far ahead (+Z) it gets when it is carried in `hold`: the frame an attack's key pose gives, see ActorBody._hands.
+func front(hold: Transform3D, left: bool) -> float:
+	var grip := grip_a(left) if def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG] else hold_frame()
+	var xf := hold * grip.affine_inverse()
+	var out := -INF
+	for c in shapes:
+		var b := c.shape.get_debug_mesh().get_aabb()
+		for i in 8:
+			out = maxf(out, (xf * c.transform * b.get_endpoint(i)).z)
+	return out
+
+
 ## Which way it comes off the wall: towards whoever pulls, along the bracket's own axis.
 func pull_dir(from: Vector3) -> Vector3:
 	var n := (anchor.rest.basis.z if anchor else global_basis.z).slide(Vector3.UP).normalized()
