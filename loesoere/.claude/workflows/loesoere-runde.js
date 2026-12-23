@@ -1,0 +1,101 @@
+export const meta = {
+  name: 'loesoere-runde',
+  description: 'Én forbedringsrunde: bedøm, ret, afprøv, blind A/B, behold eller rul tilbage',
+}
+
+const { fase, runde, spring = false } = args
+const AKSER = ['kontrol', 'vaegt', 'animation', 'rummet', 'variation', 'laesbarhed']
+const FAELLES = `Projektets regler står i LOESOERE-BUILD-PLAN.md. Læs afsnit 3 (låste beslutninger) og 10 (loopet). Fase ${fase}, runde ${runde}.`
+const RAMME = [
+  'Fase 0 er et gråt rum med én modstander og fem ting. Grafik og mængde tæller ikke. Variation betyder her: hvor forskelligt opfører de fem ting sig?',
+  'Fase 1 er et lagerrum med over 100 ting. Grafik tæller lidt. Variation betyder: føles tingene forskellige i brug? Viser maaling.json færre end 25 ting brugt på 10 minutter, eller står én ting for over 10 % af træfferne, gives højst 60 på variation.',
+  'Fase 2 er en færdig bane. Alt tæller.',
+][fase]
+const tal = { type: 'number', minimum: 0, maximum: 100 }
+const KRITIK = {
+  type: 'object',
+  required: ['akser', 'problemer'],
+  properties: {
+    akser: { type: 'object', required: AKSER, properties: Object.fromEntries(AKSER.map(a => [a, tal])) },
+    problemer: {
+      type: 'array',
+      maxItems: 4,
+      items: {
+        type: 'object',
+        required: ['akse', 'alvor', 'bevis', 'problem'],
+        properties: {
+          akse: { type: 'string', enum: AKSER },
+          alvor: { type: 'integer', minimum: 1, maximum: 5 },
+          bevis: { type: 'string' },
+          problem: { type: 'string' },
+        },
+      },
+    },
+  },
+}
+
+phase('Bedøm')
+const linser = [
+  { id: 'krop', blik: 'Du er animator på kampspil. Se på vægt, optræk, hofter, fødder og fald.' },
+  { id: 'rum', blik: 'Du er banedesigner. Se på, om inventaret inviterer til at blive brugt, og om rummet svarer igen.' },
+  { id: 'spiller', blik: 'Du er en utålmodig spiller, der har set alt før. Se på gentagelser, døde sekunder og uklare træf.' },
+]
+const panel = (await pipeline(linser, l =>
+  agent(`${FAELLES} ${l.blik} Du har ikke lavet spillet og må ikke læse kode eller tidligere bedømmelser.
+Åbn alle ark i loop/bedst/ og loop/maaling.json. loop/anker/ er fasens første build og er pr. definition 40 på alle akser.
+${RAMME}
+Giv point 0-100 på hver akse. 80 betyder "ville ikke skille sig negativt ud i et købt spil". Uden bevis i et bestemt ark eller tal gives højst 60.
+Nævn højst fire problemer, de værste først, hver med filnavn og billednummer eller måltal som bevis.`,
+  { label: `panel ${l.id}`, schema: KRITIK }))).filter(Boolean)
+if (panel.length < 2) return { status: 'AFBRUDT', grund: 'panelet svarede ikke' }
+
+const median = xs => { const s = [...xs].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2 }
+const akser = Object.fromEntries(AKSER.map(a => [a, median(panel.map(p => p.akser[a]))]))
+const svagest = [...AKSER].sort((a, b) => akser[a] - akser[b])
+const opgaver = panel.flatMap(p => p.problemer)
+  .sort((a, b) => b.alvor - a.alvor || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
+  .slice(0, spring ? 1 : 2)
+log(`Panel: ${AKSER.map(a => `${a} ${akser[a]}`).join(', ')}`)
+
+phase('Ret')
+const fb = await agent(`${FAELLES} Opret grenen runde-${runde} fra bedst. Er der åbne punkter ("- [ ]") i loop/FEEDBACK.md, så løs dem: de er Frederiks og vejer tungere end alt andet. Sæt ikke kryds endnu. Kør testene, og commit. Returnér, hvor mange punkter du løste; 0, hvis der ingen var.`,
+  { label: 'Frederiks feedback', schema: { type: 'object', required: ['loest'], properties: { loest: { type: 'integer' } } } })
+const hansRunde = Boolean(fb && fb.loest > 0) // hans ønsker prøves alene og kan ikke stemmes ned
+for (const [i, o] of (hansRunde ? [] : opgaver).entries()) {
+  await agent(`${FAELLES} Arbejd på grenen runde-${runde}. Løs dette problem og kun dette:
+[${o.akse}, alvor ${o.alvor}] ${o.problem}
+Bevis: ${o.bevis}
+${spring ? 'De seneste runder gav intet. Justér ikke tal. Vælg en grundlæggende anden løsning, og læs loop/PROEVET.md for det, der allerede har fejlet.' : 'Prøv tal i data/ før kode. Læs loop/PROEVET.md, og gentag ikke noget, der har fejlet.'}
+Svæk ingen test. Kør testene, og commit med det mål, du forventer at flytte.`,
+  { label: `ret ${i + 1}: ${o.akse}` })
+}
+
+phase('Afprøv')
+const x = runde % 2 === 0 ? 'kandidat' : 'bedst'
+const y = x === 'kandidat' ? 'bedst' : 'kandidat'
+const proeve = await agent(`${FAELLES} Ret intet. På grenen runde-${runde}: kør alle tests og testbotten, skriv loop/maaling-kandidat.json, og optag alle scenarier til loop/kandidat/ med samme seeds som loop/bedst/.
+Læg derefter blinde kopier: loop/ab/X/ = ${x}, loop/ab/Y/ = ${y}. Ens filnavne, ingen spor af, hvad der er hvad.`,
+  { label: 'afprøv', schema: { type: 'object', required: ['tests', 'fejl'], properties: { tests: { type: 'boolean' }, fejl: { type: 'array', items: { type: 'string' } } } } })
+
+let for_ = 0, imod = 0
+if (proeve && proeve.tests) {
+  phase('Blind A/B')
+  const stemmer = (await pipeline([1, 2, 3], n =>
+    agent(`Sammenlign to udgaver af det samme kampspil: loop/ab/X/ og loop/ab/Y/. Åbn kun de to mapper. Læs ikke git, kode eller andre filer.
+Hvilken vil du helst spille? Se på vægt, klarhed og hvor levende rummet er. Vælg "ens", hvis du ikke kan pege på en forskel.`,
+    { label: `dommer ${n}`, schema: { type: 'object', required: ['valg', 'grund'], properties: { valg: { type: 'string', enum: ['X', 'Y', 'ens'] }, grund: { type: 'string' } } } }))).filter(Boolean)
+  const kandidat = x === 'kandidat' ? 'X' : 'Y'
+  for_ = stemmer.filter(s => s.valg === kandidat).length
+  imod = stemmer.filter(s => s.valg !== kandidat && s.valg !== 'ens').length
+}
+const beholdt = Boolean(proeve && proeve.tests) && (for_ >= 2 || hansRunde)
+
+phase('Afgør')
+const linje = JSON.stringify({ fase, runde, tests: true, beholdt, spring, ab: [for_, imod], akser })
+await agent(`${FAELLES} Afgørelsen er truffet: ${beholdt ? 'BEHOLD' : 'RUL TILBAGE'}. Omgør den ikke.
+${beholdt
+    ? `Flet runde-${runde} ind i bedst. Flyt loop/kandidat/ til loop/bedst/ og loop/maaling-kandidat.json til loop/maaling.json. Sæt kryds ved løste punkter i loop/FEEDBACK.md. Opdatér Frederiks udgave: git -C spilbar checkout --detach bedst, og importér spilbar/game.`
+    : `Slet grenen runde-${runde} og loop/kandidat/. Skriv i loop/PROEVET.md, hvad der blev prøvet, og hvorfor det tabte: ${JSON.stringify(proeve ? proeve.fejl : ['afprøvningen svarede ikke'])}. Lad feedbackpunkter stå åbne.`}
+Føj præcis denne linje til loop/scores.jsonl: ${linje}`, { label: beholdt ? 'behold' : 'rul tilbage' })
+
+return { status: beholdt ? 'BEHOLDT' : 'RULLET TILBAGE', runde, akser, ab: `${for_} for, ${imod} imod`, opgaver: hansRunde ? ['Frederiks feedback'] : opgaver.map(o => o.problem) }

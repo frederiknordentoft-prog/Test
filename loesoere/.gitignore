@@ -1,0 +1,13 @@
+_incoming/
+spilbar/
+tools/godot/
+loop/anker/
+loop/bedst/
+loop/kandidat/
+loop/ab/
+loop/genkend/
+loop/maaling-kandidat.json
+game/.godot/
+build/
+*.tmp
+*.log
