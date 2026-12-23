@@ -8,7 +8,7 @@ static func build(k: PropKit) -> void:
 	Plant.foliage(k, Vector3(0, -0.1, 0))
 	k.solid_cyl(0.08, 0.14, Vector3(0, -0.13, 0))
 	k.solid_cyl(0.1, 0.34, Vector3(0, 0.11, 0))
-	k.grip_a(Vector3(0, -0.05, 0), Vector3(0, -1, 0), Vector3(1, 0, 0))
+	k.grip_a(Vector3(0, -0.05, 0), Vector3(0, 1, 0), Vector3(1, 0, 0))
 
 static func build_broken(k: PropKit) -> void:
 	for i in 5:

@@ -15,11 +15,14 @@ const SEAT_HEIGHT := 0.4        ## something this high catches his legs: the res
 const OVER_S := 0.24            ## how long his hips are on the way to the middle of it
 const OVER_ABOVE := 0.75        ## how high they are then, m
 const OVER_SPIN := 2.6          ## how fast he goes over backwards meanwhile, rad/s
+const HEAD_LOW := 0.06          ## no lower than this with the middle of his head, m (it is 0.12 thick)
+const HEAD_UP := 20.0           ## how fast it is brought back, m/s per m
 const DOWN_MIN_S := 0.7
 const RISE_SPEED := 1.35
 const LUNGE_TICKS := 12
 const BONE_MS := 9.0
 const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
+const STRUCK_NS := 90.0         ## a blow this hard bends him all the way
 const OWN_DRIFT := 0.6
 const REEL := 1.3               ## how fast he backs out of a jet he cannot see through, m/s
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
@@ -286,21 +289,25 @@ func _on_prop_state(p: Node3D, _from: Defs.PropState, to: Defs.PropState) -> voi
 
 # --- being hit -------------------------------------------------------------------------------------------------------
 
-## Hit stop: every bone stays exactly where it is, and gets its speed back afterwards.
+## Hit stop: every bone stays exactly where the blow put it, and gets its speed back afterwards.
 func _hold_body() -> bool:
 	if freeze_ticks <= 0:
 		return false
 	if _held_v.is_empty() and ragdoll.is_running():
 		for n: String in ragdoll.bones:
 			var pb := ragdoll.bones[n] as PhysicalBone3D
-			_held_v[n] = [pb.linear_velocity, pb.angular_velocity, pb.gravity_scale]
+			_held_v[n] = [pb.linear_velocity, pb.angular_velocity, pb.gravity_scale, pb.global_transform]
 			pb.gravity_scale = 0.0
 		ragdoll.set_physics_process(false)
 	for n: String in _held_v:
 		var pb := ragdoll.bones[n] as PhysicalBone3D
+		pb.global_transform = _held_v[n][3]
 		pb.linear_velocity = Vector3.ZERO
 		pb.angular_velocity = Vector3.ZERO
 	body.frozen = true
+	if freeze_ticks <= 2 and not ragdoll.kinematic.is_empty():
+		ragdoll.kinematic.clear()
+		body.show_tick()
 	if freeze_ticks == 1:
 		for n: String in _held_v:
 			var pb := ragdoll.bones[n] as PhysicalBone3D
@@ -310,6 +317,16 @@ func _hold_body() -> bool:
 		_held_v.clear()
 		ragdoll.set_physics_process(ragdoll.is_running())
 	return tick_freeze()
+
+
+## He is in the pose of the hit from the tick it lands, and the hit stop holds him there.
+func on_struck(e: HitEvent) -> void:
+	if e.jet or not ragdoll.is_puppet() or is_down() or not _held_v.is_empty():
+		return
+	StruckPose.apply(ragdoll, e, clampf(remap(e.impulse_ns, 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0))
+	# what is drawn of a physical bone comes a tick late: this once he is drawn straight from the pose
+	for n: String in ragdoll.bones:
+		ragdoll.kinematic[n] = true
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
@@ -497,6 +514,11 @@ func _on_the_floor(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_down_t += delta
 	_tear_things()
+	# a head with the whole body coming after it is pressed into the floor: up with it
+	var head := ragdoll.bones["Head"] as PhysicalBone3D
+	var deep := global_position.y + HEAD_LOW - head.global_position.y
+	if deep > 0.0:
+		head.linear_velocity.y = maxf(head.linear_velocity.y, deep * HEAD_UP)
 	if not _hurt_floor and hips().y < 0.35:
 		_hurt_floor = true
 		taken_ns += FloorPatch.fall_ns_at(get_tree(), hips())

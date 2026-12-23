@@ -37,6 +37,10 @@
 - Stangen rammer med hænderne ude til venstre og enden skråt ind over ham, og stolen rammer med hjørnet, med ryglænet på kant mod kameraet. Derfor holder stolens hårde slag `stand_m` 0,96, ellers standser hjørnet i luften foran ham.
 - Stolen har egne slag mod en liggende (`wide_*_down`): op ved siden af hovedet og ned med hjulene ved siden af egne knæ. I optrækket løftes den først op og til siden, fri af det knæ, der træder frem.
 - Stolens stof er vinrødt i stedet for blåt. Modstanderen er blå, så før kunne man ikke se, hvor stolen holdt op, og han begyndte.
+- Offeret står i træffets positur fra selve kontakttikket (`StruckPose`): det ramte sted skubbes 13-14 cm væk, resten følger efter, fødderne står. Når tingen op foran brystet, bøjes han bagover med armene slået ud; et spark i maven eller et slag bagfra bøjer ham ind over det. Pausen holder posituren, og faldet går videre fra den. Ingen tal i `data/` kunne gøre det: `hitstop` ændrer kun, hvor længe garden blev holdt. Knoglerne tegnes ellers ét tick for sent, så i pausen tegnes de direkte fra posituren.
+- Posituren bøjer ikke bryst og ryg længere ind over slaget: garden har allerede de led forbi deres grænse, og så skød leddene kroppen skævt af sted, så færre landede på stolen, de faldt over.
+- Et hoved, der presses under gulvet af kroppen bag det, løftes op igen. Det skete også før (ned til 6 cm under), og T9 bestod kun på nogle frø; målt over 6 frø med den nye positur er laveste punkt -1,7 cm med løftet og -7,7 uden.
+- Stænglen fra planten holdes med bladene opad, som da den sad i potten. Før vendte den sig i hånden, og bladene gik 10 cm ind i maven. Stolen løftes op og til siden først i kastets optræk, som i slagene, fri af låret.
 - Modstanderens balancegrænse er løsere under hans eget slag. Ellers læser tilføjelsen hans udfald som et fald.
 
 ## Kamp

@@ -36,7 +36,7 @@ static func _wide_down(rest: Dictionary, swing: float, contact: float, end: floa
 		{"t": swing * 0.2, "hips": Vector3(-0.01, 0.8, -0.03), "hr": Vector3(-4, -14, 0), "prop": Vector3(-0.12, 1.24, 0.46), "pr": Vector3(-34, -18, 0)},
 		{"t": swing * 0.5, "hips": Vector3(-0.02, 0.79, -0.02), "hr": Vector3(-2, -26, 0), "cr": Vector3(-12, -10, 0), "lf": Vector3(0.18, 0.1, 0.34), "prop": Vector3(-0.26, 1.2, 0.44), "pr": Vector3(-16, -42, 0)},
 		{"t": swing, "e": "out", "hips": Vector3(-0.02, 0.8, -0.08), "hr": Vector3(-4, -40, 0), "cr": Vector3(-14, -14, 0), "hd": Vector3(16, 0, 0), "prop": Vector3(-0.46, 1.32, 0.24), "pr": Vector3(-16, -84, 0)},
-		{"t": contact, "e": "in", "hips": Vector3(0.05, 0.58, 0.02), "hr": Vector3(6, -4, 0), "cr": Vector3(-2, -4, 0), "hd": Vector3(22, 0, 0), "prop": Vector3(-0.2, 0.84, 0.58), "pr": Vector3(-6, -44, 0)},
+		{"t": contact, "e": "in", "hips": Vector3(0.05, 0.58, 0.02), "hr": Vector3(6, -4, 0), "cr": Vector3(-2, -4, 0), "hd": Vector3(22, 0, 0), "prop": Vector3(-0.22, 0.85, 0.6), "pr": Vector3(-6, -44, 0)},
 		{"t": lerpf(contact, end, 0.35), "hips": Vector3(0.0, 0.72, 0.03), "hr": Vector3(2, -10, 0), "cr": Vector3(-10, -2, 0), "hd": Vector3(10, 0, 0), "prop": Vector3(-0.16, 1.06, 0.5), "pr": Vector3(-14, -30, 0)},
 		{"t": lerpf(contact, end, 0.7), "hips": Vector3(0.0, 0.78, 0.04), "hr": Vector3(-2, -10, 0), "cr": Vector3(-14, 0, 0), "prop": Vector3(-0.1, 1.22, 0.48), "pr": Vector3(-28, -18, 0)},
 		_rest(end, rest),
@@ -176,6 +176,7 @@ static func all() -> Dictionary:
 		# 0.20 / 0.27 / 0.60 — two hands from the hip, turning
 		"throw_two": [
 			_rest(0.0, wide),
+			{"t": 0.06, "hips": Vector3(-0.02, 0.8, -0.04), "hr": Vector3(-1, -22, 0), "cr": Vector3(-12, -8, 0), "prop": Vector3(-0.2, 1.2, 0.42), "pr": Vector3(-28, -32, 0)},
 			{"t": 0.20, "e": "out", "hips": Vector3(-0.08, 0.77, -0.14), "hr": Vector3(0, -60, 0), "cr": Vector3(-6, -30, -4), "lf": Vector3(0.16, 0.1, 0.38), "prop": Vector3(-0.42, 1.08, 0.12), "pr": Vector3(-12, -64, 0)},
 			{"t": 0.27, "e": "in", "hips": Vector3(0.04, 0.82, 0.14), "hr": Vector3(8, 14, 0), "cr": Vector3(4, 12, 0), "prop": Vector3(0.02, 1.26, 0.64), "pr": Vector3(18, 4, 0)},
 			{"t": 0.36, "e": "out", "hr": Vector3(12, 26, 0), "cr": Vector3(10, 18, 0), "prop": Vector3(0.08, 1.26, 0.56)},
