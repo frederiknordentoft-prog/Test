@@ -95,6 +95,7 @@ func begin_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 
 func _tell_body() -> void:
 	body.until_contact = maxi(runner.def.contact_tick() - runner.tick, 0) if runner.active() else 0
+	body.ahead = runner.glide_left()
 
 
 ## Which part of the body carries the current attack when nothing is held.

@@ -32,6 +32,7 @@ var chop := 0.0                  ## the held thing tipped down about the shoulde
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
+var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (world)
 const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
@@ -188,7 +189,7 @@ func evaluate(delta: float) -> void:
 	for i in _count:
 		skeleton.set_bone_pose_rotation(i, _rot[i])
 	skeleton.set_bone_pose_position(_hips, _hips_pos)
-	planter.apply(skeleton, global_transform, velocity.length() > 0.3, action != "" and not action_upper, until_contact)
+	planter.apply(skeleton, global_transform, velocity.length() > 0.3, action != "" and not action_upper, until_contact, ahead)
 	_hands(delta)
 	for i in 2:           # a hand moved over to its grip may turn too far again
 		_limit_turning()

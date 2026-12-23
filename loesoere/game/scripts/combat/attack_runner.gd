@@ -78,5 +78,10 @@ func glide_step() -> Vector3:
 	return glide * (_eased(tick) - _eased(tick - 1)) / (1.0 - _eased(_from))
 
 
+## What is left of it after this tick, m.
+func glide_left() -> Vector3:
+	return glide * (1.0 - _eased(tick)) / (1.0 - _eased(_from)) if def and tick < def.contact_tick() else Vector3.ZERO
+
+
 func _eased(t: int) -> float:
 	return smoothstep(0.0, 1.0, t / float(def.contact_tick()))

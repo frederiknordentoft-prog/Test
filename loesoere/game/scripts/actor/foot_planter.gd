@@ -5,7 +5,11 @@ extends RefCounted
 
 const LOW := 0.075          ## ball of the foot this close to the floor counts as standing, m
 const HEEL_MAX := 0.9
-const HEEL_SPEED := 0.2
+const HEEL_SPEED := 0.3
+const ON_FLOOR := 0.015     ## ball of a foot that stands, m; a body bent low must not push it under the floor
+const TRAIL := 0.3          ## how far the back foot may be left behind in a blow before it follows, m
+const STRIDE := 0.48        ## a foot is not put down further ahead of the hips than the leg reaches without them sinking, m
+const LAST_STEP := 6        ## ticks before a blow lands after which both feet stay down and carry it
 
 class Foot:
 	var side := ""
@@ -54,14 +58,20 @@ func reset() -> void:
 		f.last_want = Vector3.INF
 
 
-## `root`: the actor's world transform this tick. `floor_y`: height of the floor under it.
-func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, until_contact := 0) -> void:
-	slack = 0.13 if attacking else 0.2
-	var want_ticks := clampi(until_contact, 3, 5) if attacking else 8
+## `root`: the actor's world transform this tick. `ahead`: how far a blow will still carry the body (world); a step is
+## taken to where the foot must stand when it lands, the front foot first.
+func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, until_contact := 0, ahead := Vector3.ZERO) -> void:
+	var want_ticks := 8
+	if attacking:
+		want_ticks = clampi(until_contact - 2, 3, 6) if until_contact > 0 else 6
 	for i in feet.size():
 		var f := feet[i]
 		var other := feet[1 - i]
+		var back := until_contact > 0 and (sk.get_bone_global_pose(f.ankle).origin - sk.get_bone_global_pose(other.ankle).origin).z < 0.0
+		slack = (TRAIL if back else 0.13) if attacking else 0.2
 		var ankle := sk.get_bone_global_pose(f.ankle)
+		var out := root.basis * (ankle.origin - sk.get_bone_global_pose(_hips).origin)
+		var on := ahead.limit_length(maxf(STRIDE - out.dot(ahead.normalized()), 0.0))
 		var ball := sk.get_bone_global_pose(f.ball)
 		var want := root * ball.origin
 		var want_basis := (root.basis * ankle.basis).orthonormalized()
@@ -80,16 +90,18 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 			f.step += 1
 			var x := clampf(f.step / float(step_ticks), 0.0, 1.0)
 			var s := x * x * (3.0 - 2.0 * x)
-			at = f.from.lerp(want, s)
-			at.y = maxf(want.y, root.origin.y + 0.015) + sin(x * PI) * clampf(f.from.distance_to(want) * 0.3, 0.03, 0.1)
+			var goal := want + on
+			at = f.from.lerp(goal, s)
+			at.y = maxf(at.y, root.origin.y + ON_FLOOR) + sin(x * PI) * clampf(f.from.distance_to(goal) * 0.3, 0.03, 0.1)
 			basis = f.from_basis.slerp(want_basis, s)
 			if f.step >= step_ticks:
 				f.step = -1
 				f.planted = low
-				f.lock = want
+				f.lock = goal
+				f.offset = on
 				f.yaw = want_basis
 		elif f.planted:
-			var off := (want - f.lock).slide(Vector3.UP).length()
+			var off := (want + on - f.lock).slide(Vector3.UP).length()
 			var turned := f.yaw.y.angle_to(want_basis.y)
 			if not low:
 				f.planted = false
@@ -101,7 +113,7 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				f.offset = (f.lock - want).slide(Vector3.UP)
 				at = want + f.offset
 			elif off > slack or (not moving and turned > 0.7):
-				if other.step < 0:
+				if other.step < 0 and not (attacking and until_contact in range(1, LAST_STEP)):
 					step_ticks = want_ticks
 					f.step = 0
 					f.from = f.lock
@@ -109,10 +121,10 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 					f.planted = false
 				at = Vector3(f.lock.x, want.y, f.lock.z)
 				basis = _with_heading(want_basis, f.yaw)
-				if off > (0.7 if attacking else 0.45):
+				var pull := (want - f.lock).slide(Vector3.UP)
+				if pull.length() > (0.7 if attacking else 0.45):
 					# out of reach: let the foot be dragged instead of stretching the leg
-					var pull := (want - f.lock).slide(Vector3.UP)
-					f.lock += pull.normalized() * (off - (0.7 if attacking else 0.45))
+					f.lock += pull.normalized() * (pull.length() - (0.7 if attacking else 0.45))
 			else:
 				at = Vector3(f.lock.x, want.y, f.lock.z)
 				# heel lift and toe roll come from the clip, direction from where the foot was put down
@@ -124,6 +136,7 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				f.planted = true
 				f.lock = at
 				f.yaw = want_basis
+		at.y = maxf(at.y, root.origin.y + ON_FLOOR)
 		f.ball_world = at
 		var inv := root.affine_inverse()
 		var new_basis := (inv.basis * basis).orthonormalized()
@@ -165,7 +178,7 @@ func _lift_heel(sk: Skeleton3D, f: Foot, i: int) -> void:
 	var ahead := t.basis.y.slide(Vector3.UP)
 	var ball := t.origin + t.basis * sk.get_bone_pose_position(f.ball)
 	var want := 0.0
-	if ahead.length() > 0.2 and f.planted:
+	if ahead.length() > 0.2 and (f.planted or f.step >= 0):
 		var axis := Vector3.UP.cross(ahead.normalized())
 		var most := HEEL_MAX - maxf(asin(clampf(-t.basis.y.normalized().y, -1.0, 1.0)) - 0.6, 0.0)
 		while want < most and (ball + Basis(axis, want) * (t.origin - ball)).distance_to(hip) > leg:

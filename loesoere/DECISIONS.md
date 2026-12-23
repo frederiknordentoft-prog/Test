@@ -17,6 +17,9 @@
 - Ved samling op flytter tingen sig først, når hånden er der, dog senest efter 8 ticks, for grebet må højst tage 15. Rækker armene ikke, kommer tingen det sidste stykke (op til ca. 30 cm på 2 ticks).
 - Mellem to ticks tegnes tingen langs korden, mens armen drejer i en bue. Hænderne låses derfor igen, når billedet tegnes.
 - Arkene viste tingen ét tick foran kroppen, op til 1 m i det hurtigste sving. Optageren tegner nu begge fra samme tick, så ark fra før denne rettelse overdriver afstanden.
+- `one_light` bruger nøgleposen `one_quick` i stedet for `Sword_Attack`: det klip går ned på knæ, uanset hvilket udsnit af det tallene i `data/` vælger. Optrækket er 1 tick kortere og svinget 1 længere. `one_swing` (hårdt) går gennem det lettes optræk og videre: længere om, højere op og 9 cm dybere i hoften ved træffet.
+- I et slag træder den forreste fod i optrækket derhen, hvor den skal stå, når slaget rammer; den bageste bliver og skubber fra, og de sidste 5 ticks flytter ingen fod sig. Før gik benene i stå midt i et skridt, når billedet frøs.
+- En fod, der står, kommer aldrig under gulvet. Når kroppen bøjede sig, sank fødderne op til 28 cm ned og sprang op igen i næste skridt; det var benspringene på over 50°.
 - Modstanderens balancegrænse er løsere under hans eget slag. Ellers læser tilføjelsen hans udfald som et fald.
 
 ## Kamp
