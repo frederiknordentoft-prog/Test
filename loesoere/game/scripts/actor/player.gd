@@ -22,7 +22,20 @@ const FOLLOW := 1.7                    ## as fast as he can walk, m/s
 const GLIDE_PER_TICK := 0.035          ## a slow blow has the time to carry him further, m
 const SLOW_PER_KG := 0.015
 const SLOW_MAX := 0.35
-const REACH_TICKS := 8                 ## by then the hands have the thing, or it comes the last bit to them
+const REACH_TICKS := 10                ## by then the hands have the thing, or it comes the last bit to them
+const DOWN_TICKS := 9.0                ## to get down to something on the floor, braking into it
+const LIFT_TICKS := 15.0               ## from the hands close on it until it is carried; he has it (HELD) long before
+const REACH_TURN := 25.0               ## the shoulder of the reaching arm turns down to it, degrees
+const SCOOP := 0.45                    ## how fast he still runs while his hand is on the floor, share of full speed
+const SCOOP_BRAKE := 0.6               ## off his speed a tick on the way there, m/s
+## How he bends for something on the floor: hips down (m), hips tipped and back bent (degrees). With one hand he folds
+## over it; something heavy he takes from the knees, close in, with his back straight.
+const BEND := Vector3(0.36, 38.0, 57.0)
+const SQUAT := Vector3(0.57, 12.0, -8.0)
+const SQUAT_UP_M := 0.4                ## as STEP_UP_M, for something he fills both arms with
+const STEP_UP_M := 0.45                ## how far ahead of him the grip is when he picks it up, m
+const SIDESTEP := 2.5                  ## and gets over to that side no faster than this, m/s
+const BESIDE_M := 0.2                  ## he runs past it on the side of his strong hand, not over it
 const TOUCH_M := 0.04
 const YANK_TICKS := 14
 const YANK_NS := 45.0
@@ -44,6 +57,8 @@ var _grab: Prop
 var _grab_tick := -1
 var _yank_tick := 0
 var _touch_tick := -1
+var _askew := 0.0                      ## how much the shoulders turn to have both hands as near, degrees
+var _bow := 0.0                        ## how far down the thing in his hands was picked up from, 0 at the hip, 1 on the floor
 var _stand := 0.47                     ## how far from an anchored thing he stands, m
 var _sink := 0.0                       ## how far down in the knees to have both hands on it, m
 var _bend := 0.0                       ## and how far over towards it, degrees
@@ -117,16 +132,43 @@ func speed_factor() -> float:
 
 func _walk(max_speed := RUN, turn := 0.38) -> void:
 	var want := intent.move * max_speed * speed_factor()
-	if _grab and _grab_tick >= 0 and intent.move.length() < 0.2:
+	var scooping := _bow > 0.0 and intent.move.length() >= 0.2
+	if scooping:
+		want *= lerpf(SCOOP, 1.0, smoothstep(0.2, 1.0, body.pick))
+		if _grab and _touch_tick < 0:
+			want = _run_up(want)
+	elif _grab and _grab_tick >= 0:
 		# standing still: step up to the thing instead of stretching for it
 		var to := (_grab.global_transform * _grab.hold_frame().origin - global_position).slide(Vector3.UP)
-		want = to.normalized() * clampf((to.length() - (0.5 if _grab.is_heavy() else 0.45)) * 10.0, 0.0, RUN)
+		var one := _grab.def.grip == Defs.Grip.ONE_HAND
+		var way := facing() if one and to.dot(facing()) > to.length() * 0.5 else to.normalized()
+		to += _beside(way) - way * (SQUAT_UP_M if _grab.def.grip == Defs.Grip.WIDE else STEP_UP_M)
+		want = to.normalized() * minf(sqrt(to.length() * 50.0), RUN)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var rate := RUN / ACCEL_TICKS if want.length() > flat.length() * 0.6 and want.dot(flat) >= 0.0 else RUN / BRAKE_TICKS
+	if _grab:
+		rate = SCOOP_BRAKE if scooping else RUN / BRAKE_TICKS
 	flat = flat.move_toward(want, rate)
 	velocity.x = flat.x
 	velocity.z = flat.z
 	face(aim_dir(), turn)
+
+
+## Running at a thing on the floor: along the way he runs, past it on his strong side, there when the hand is down.
+func _run_up(least: Vector3) -> Vector3:
+	var way := intent.move.normalized()
+	var to := (_grab.global_transform * _grab.hold_frame().origin - global_position).slide(Vector3.UP)
+	if to.dot(way) < 0.0:
+		return least
+	var off := to + _beside(way)
+	var left := maxf(REACH_TICKS - _grab_tick, 3.0) / 60.0
+	var on := clampf((off.dot(way) - STEP_UP_M) / left, least.length(), RUN * speed_factor())
+	return way * on + (off - way * off.dot(way)).limit_length(SIDESTEP * left) / left
+
+
+## What one hand takes from the floor he has beside him, not under his chest.
+func _beside(way: Vector3) -> Vector3:
+	return Vector3.UP.cross(way) * BESIDE_M * (-1.0 if main_left else 1.0) if _grab.def.grip == Defs.Grip.ONE_HAND else Vector3.ZERO
 
 
 func aim_dir() -> Vector3:
@@ -473,6 +515,7 @@ func _start_grab() -> void:
 	_grab = p
 	_grab_tick = 0
 	_touch_tick = -1
+	p.grip_from(-facing())
 	body.grasp = 0.0
 	p.holder = self
 	p.freeze = true
@@ -487,34 +530,73 @@ func _start_grab() -> void:
 		face(to, 0.6)
 
 
-## From the press to the thing sitting in the hands: GRAB_TICKS, whatever the legs are doing.
+## From the press to the thing sitting in the hands: GRAB_TICKS, whatever the legs are doing. The body comes up later.
 func _grab_step() -> void:
+	if _grab == null and _bow > 0.0 and held and body.pick < 1.0 and doing == Do.FREE:
+		_lift()
+		return
 	if _grab == null or doing == Do.STRAIN or _grab_tick < 0:
-		body.crouch = move_toward(body.crouch, 0.0, 0.03)
-		body.lean = body.lean.move_toward(Vector2.ZERO, 5.0)
+		_straighten()
 		if held and body.pick < 1.0 and doing != Do.YANK:
 			body.pick = minf(body.pick + 0.1, 1.0)
 		return
 	_grab_tick += 1
-	body.reach = clampf(_grab_tick / 4.0, 0.0, 1.0)
+	body.reach = smoothstep(0.0, 7.0, _grab_tick)
 	# nothing moves before a hand is on it
 	if _touch_tick < 0 and _grab_tick > 4 and (body.hand_gap() < TOUCH_M or _grab_tick >= REACH_TICKS):
 		_touch_tick = _grab_tick - 1
 		body.grasp = 1.0 if body.hand_gap() < TOUCH_M else 0.0
-	if _touch_tick >= 0:
-		body.grasp = minf(body.grasp + 0.34, 1.0)
-		body.pick = clampf(inverse_lerp(_touch_tick, GRAB_TICKS, _grab_tick), 0.0, 1.0)
-	# down to it with knees and back, there when the hands are, and up again with the thing in them
-	var low := clampf(1.25 - (body.pick_from * _grab.hold_frame().origin).y, 0.0, 1.0) if doing != Do.DODGE else 0.0
-	var bow := low * smoothstep(0.0, 5.0, _grab_tick) * (1.0 - 0.7 * body.pick)
-	var squat := _grab.is_heavy()
-	body.crouch = bow * (0.55 if squat else 0.4)
-	body.lean = Vector2(bow * (20.0 if squat else 75.0), 0.0)
+	if doing == Do.DODGE:
+		_straighten()
+		if _touch_tick >= 0:
+			body.grasp = minf(body.grasp + 0.34, 1.0)
+			body.pick = clampf(inverse_lerp(_touch_tick, GRAB_TICKS, _grab_tick), 0.0, 1.0)
+	else:
+		if _touch_tick < 0:
+			_askew = _square_up(_askew) if _grab.is_heavy() else 0.0
+		_bow = clampf(1.25 - (body.pick_from * _grab.hold_frame().origin).y, 0.01, 1.0)
+		_lift()
 	if _grab_tick >= GRAB_TICKS:
 		var p := _grab
+		var pick := body.pick
 		_grab = null
 		_grab_tick = -1
 		_hold(p)
+		body.pick = pick
+
+
+func _straighten() -> void:
+	_bow = 0.0
+	body.aside = move_toward(body.aside, 0.0, 0.18)
+	body.stoop = move_toward(body.stoop, 0.0, 4.0)
+	body.crouch = move_toward(body.crouch, 0.0, 0.03)
+	body.lean = body.lean.move_toward(Vector2.ZERO, 5.0)
+
+
+## Turns the shoulders until they stand along the line between the two grips, so neither arm comes up short.
+func _square_up(now: float) -> float:
+	var line := body.bone_world(&"LeftUpperArm").origin - body.bone_world(&"RightUpperArm").origin
+	var grips := _grab.global_basis * (_grab.grip_b(main_left).origin - _grab.grip_a(main_left).origin) * (-1.0 if main_left else 1.0)
+	var off := rad_to_deg(line.slide(Vector3.UP).signed_angle_to(grips.slide(Vector3.UP), Vector3.UP))
+	return clampf(now + off * 0.4, -45.0, 45.0) if absf(off) < 90.0 else now
+
+
+## Down to it with knees and back, there when the hands are; up again legs first, the thing hanging from the arms.
+func _lift() -> void:
+	var p := _grab if _grab else held
+	if _touch_tick >= 0:
+		body.grasp = minf(body.grasp + 0.34, 1.0)
+		body.pick = minf(body.pick + 1.0 / LIFT_TICKS, 1.0)
+		# it comes along with him as the arms take the weight
+		body.pick_from.origin += velocity.slide(Vector3.UP) / 60.0 * minf(body.pick * 4.0, 1.0)
+	var down := _bow * (smoothstep(0.0, DOWN_TICKS, _grab_tick) if _grab else 1.0)
+	var legs := down * (1.0 - smoothstep(0.1, 0.8, body.pick))
+	var back := down * (1.0 - smoothstep(0.25, 1.0, body.pick))
+	var squat := p.is_heavy()
+	body.aside = move_toward(body.aside, 0.0 if squat or _touch_tick < 0 or body.pick > 0.6 else 1.0, 0.18)
+	body.crouch = legs * (SQUAT.x if squat else BEND.x)
+	body.stoop = back * (SQUAT.y if squat else BEND.y)
+	body.lean = Vector2(back * (SQUAT.z if squat else BEND.z), _askew * (1.0 - smoothstep(0.25, 1.0, body.pick)) if squat else back * (-REACH_TURN if main_left else REACH_TURN))
 
 
 func _hold(p: Prop) -> void:
@@ -720,6 +802,7 @@ func _die(e: HitEvent) -> void:
 	drop_item()
 	face(-e.direction, 1.0)
 	body.lean = Vector2.ZERO
+	body.stoop = 0.0
 	body.play("Death01", 0.0, false, 4)
 	Events.actor_down.emit(self)
 

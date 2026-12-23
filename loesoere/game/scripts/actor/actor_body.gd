@@ -28,6 +28,7 @@ var action_time := 0.0
 var action_upper := false        ## the action only takes the upper body; the legs keep walking
 var guard := 0.0                 ## 0 relaxed, 1 fists up
 var crouch := 0.0                ## extra drop of the hips, m
+var stoop := 0.0                 ## the hips tipped forward over the legs, degrees
 var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
 var frozen := false
@@ -35,6 +36,7 @@ var until_contact := 0            ## ticks left before the blow lands; a step ta
 var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (world)
 const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
 const SLAM_M := 0.32               ## how much lower a heavy thing comes down on somebody on the floor, m
+const ASIDE := Vector4(0.5, 0.3, 0.06, 0.06)   ## top outwards and forwards (radians), hand outwards and forwards (m)
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
 var max_turn := deg_to_rad(42.0)
@@ -46,6 +48,7 @@ var pick := 1.0                  ## 0 where it lay, 1 in the hands
 var reach := 1.0                 ## how far the hands have got to the grips
 var strain := Vector3.ZERO       ## how far the hands pull an anchored thing out (world)
 var grasp := 1.0                 ## 1: the thing goes where the hands go. 0: the hands go where the thing is
+var aside := 0.0                 ## 1: something one hand is lifting swings out past the chest, its top away from him
 var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
@@ -399,7 +402,15 @@ func _apply_action() -> void:
 func _torso_extras() -> void:
 	if crouch > 0.001:
 		_hips_pos.y = maxf(_hips_pos.y - crouch, 0.42)
-		_hips_pos.z -= crouch * 0.25
+		# back over the heels, but in under something heavy that is to be lifted
+		if prop == null or pick >= 1.0 or not prop.is_heavy():
+			_hips_pos.z -= crouch * 0.25
+	if stoop > 0.0:
+		var tip := Quaternion(Vector3.RIGHT, deg_to_rad(stoop))
+		var stay := (tip * _rot[_hips]).inverse() * _rot[_hips]
+		_rot[_hips] = tip * _rot[_hips]
+		for f in planter.feet:
+			_rot[f.upper] = stay * _rot[f.upper]
 	if lean != Vector2.ZERO:
 		var q := Quaternion(Vector3.UP, deg_to_rad(lean.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(lean.x) / 3.0)
 		for b in _spine:
@@ -464,6 +475,12 @@ func _hands(_delta: float) -> void:
 	if pick < 1.0:
 		var s := pick * pick * (3.0 - 2.0 * pick)
 		prop_world = _swing_between(pick_from, prop_world, s)
+	if aside > 0.0:
+		var out := -1.0 if left else 1.0
+		var hold := prop_world * prop.grip_a(left).origin
+		var top := global_basis.orthonormalized() * (Basis(Vector3.BACK, ASIDE.x * out * aside) * Basis(Vector3.RIGHT, ASIDE.y * aside)) * global_basis.orthonormalized().inverse()
+		prop_world = Transform3D(top * prop_world.basis, hold + top * (prop_world.origin - hold))
+		prop_world.origin += global_basis * Vector3(-out * ASIDE.z, 0.0, ASIDE.w) * aside
 	prop_world.origin += strain
 	if chop != 0.0 and prop.is_heavy():
 		# tipped over it would go through his legs: it is lifted and brought straight down in front of him
@@ -478,9 +495,9 @@ func _hands(_delta: float) -> void:
 		return
 	short = _pull_in(left, two, grasp)
 	var handle := grip == Defs.Grip.LONG
-	_hand_to(left, prop_world * prop.grip_a(left), handle)
+	_hand_to(left, prop_world * _grip(left, true), handle)
 	if two:
-		_hand_to(not left, prop_world * prop.grip_b(left), handle)
+		_hand_to(not left, prop_world * _grip(left, false), handle)
 
 
 ## Hands on a thing further away than the arms are long: the thing comes closer, the hands do not let go.
@@ -491,7 +508,7 @@ func _pull_in(left: bool, two: bool, amount: float) -> Vector3:
 		for main: bool in ([true, false] if two else [true]):
 			var hand_left := left if main else not left
 			var side := "Left" if hand_left else "Right"
-			var grip := global_transform.affine_inverse() * prop_world * (prop.grip_a(left) if main else prop.grip_b(left))
+			var grip := global_transform.affine_inverse() * prop_world * _grip(left, main)
 			if prop.def.grip == Defs.Grip.LONG:
 				grip = _free_grip(grip.origin, grip.basis.y, hand_left)
 			var from := skeleton.get_bone_global_pose(skeleton.find_bone(side + "UpperArm")).origin
@@ -514,7 +531,7 @@ func _follow_hands() -> void:
 	if _prop_from_hand:
 		prop_world = (hand * prop.grip_a(left).affine_inverse()).orthonormalized()
 		return
-	var grip := prop_world * prop.grip_a(left)
+	var grip := prop_world * _grip(left, true)
 	var from := grip.basis.y
 	var to := hand.basis.y
 	var at := grip.origin
@@ -563,6 +580,24 @@ func hand_gap(main := true) -> float:
 func _swing_between(a: Transform3D, b: Transform3D, s: float) -> Transform3D:
 	var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), s)
 	return Transform3D(Basis(q), a.origin.lerp(b.origin, s))
+
+
+## Where the main or the other hand takes hold (thing space). Of something on the floor the fingers point down along the
+## arm, not ahead as when it is carried: the wrist stays over the thing, and turns as it comes up.
+func _grip(left: bool, main: bool) -> Transform3D:
+	var g := prop.grip_a(left) if main else prop.grip_b(left)
+	if pick >= 1.0 or prop.is_anchored() or prop.def.grip == Defs.Grip.LONG:
+		return g
+	var hand_left := left if main else not left
+	var arm := skeleton.find_bone("LeftUpperArm" if hand_left else "RightUpperArm")
+	var shoulder := prop_world.affine_inverse() * global_transform * skeleton.get_bone_global_pose(arm).origin
+	var palm := g.basis.z.normalized()
+	var fingers := (g.origin - shoulder).slide(palm)
+	if fingers.length_squared() < 1e-4:
+		return g
+	var thumb := fingers.normalized().cross(palm) * (-1.0 if hand_left else 1.0)
+	var along := Basis(thumb.cross(palm), thumb, palm)
+	return Transform3D(g.basis.orthonormalized().slerp(along, 1.0 - smoothstep(0.2, 1.0, pick)), g.origin)
 
 
 func _hand(left: bool) -> int:

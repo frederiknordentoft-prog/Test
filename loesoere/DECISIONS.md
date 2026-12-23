@@ -14,7 +14,11 @@
 - Led i overkroppen drejer højst 42° pr. tick uden for et sving (rul: 55°). Det fjerner ryk ved skift mellem klip.
 - Fra første kontakt til slip er det hænderne, der bestemmer: positur → arme (med loft over drejning) → tingen lægges i håndfladerne → anden hånd rettes til. Tingen har ingen egen bane. `greb_cm` i `tools/maal` viser største afstand.
 - En fastgjort ting kan ikke flytte sig, så dér går kroppen til den: afstand, knæ og ryg indstilles hvert tick efter, hvor langt armene mangler. Ved løsrivning trækker kroppen først på strakte arme; armene bøjes to ticks senere.
-- Ved samling op flytter tingen sig først, når hånden er der, dog senest efter 8 ticks, for grebet må højst tage 15. Rækker armene ikke, kommer tingen det sidste stykke (op til ca. 30 cm på 2 ticks).
+- Ved samling op flytter tingen sig først, når hånden er der, dog senest efter 10 ticks, for grebet må højst tage 15. Rækker armene ikke, kommer tingen det sidste stykke.
+- Tingen er hans (`HELD`) efter 12 ticks, men kroppen er 15 ticks om at rejse sig fra første kontakt: benene først, så ryggen, med tingen hængende i armene. Før skulle ned og op nås på 12 ticks, og så faldt hofterne 13 cm pr. tick; nu højst 7-8. Et slag eller et rul kan stadig afbryde løftet.
+- I løb bremser han til 45 % fart, mens hånden er nede, og løber forbi tingen med den på sin stærke side; stående træder han også til siden for den. Tages den lige foran, går planten op gennem brystet.
+- Hofterne kan tippe (`stoop`), ikke kun ryggen, og fingrene peger nedad langs armen på gulvet. Ellers manglede hånden 20 cm ned til potten. Tunge ting tages fra knæene med ret ryg, helt tæt på og med skuldrene drejet efter grebene.
+- `round_grip` i `PropDef` (kun potteplanten): en rund ting gribes på den side, hånden kommer fra, ikke på den fjerne.
 - Mellem to ticks tegnes tingen langs korden, mens armen drejer i en bue. Hænderne låses derfor igen, når billedet tegnes.
 - Arkene viste tingen ét tick foran kroppen, op til 1 m i det hurtigste sving. Optageren tegner nu begge fra samme tick, så ark fra før denne rettelse overdriver afstanden.
 - `one_light` bruger nøgleposen `one_quick` i stedet for `Sword_Attack`: det klip går ned på knæ, uanset hvilket udsnit af det tallene i `data/` vælger. Optrækket er 1 tick kortere og svinget 1 længere. `one_swing` (hårdt) går gennem det lettes optræk og videre: længere om, højere op og 9 cm dybere i hoften ved træffet.

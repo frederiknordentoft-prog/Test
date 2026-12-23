@@ -9,6 +9,7 @@ script = ExtResource("3_ey523")
 id = &"potted_plant"
 display_name = "Potteplante"
 mass_kg = 4.0
+round_grip = true
 material = 3
 traits = Array[StringName]([&"SHATTER", &"BLIND"])
 light = ExtResource("2_o0fb2")
