@@ -1,6 +1,6 @@
 extends RefCounted
 const MAT := Defs.Mat.METAL
-const DATA := {"navn": "Hjulkryds", "kg": 4.0, "greb": "LONG", "faeste": "NONE", "slag": 6, "kast_ms": 10.8, "traek": "SWEEP+ROLL", "pris_kr": 300}
+const DATA := {"navn": "Hjulkryds", "kg": 4.0, "greb": "LONG", "faeste": "NONE", "slag": 4, "kast_ms": 10.8, "traek": "SWEEP+ROLL", "pris_kr": 300}
 const Chair := preload("res://props/office_chair/build.gd")
 
 static func build(k: PropKit) -> void:

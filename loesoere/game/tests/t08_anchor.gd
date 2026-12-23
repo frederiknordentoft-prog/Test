@@ -12,6 +12,32 @@ func run() -> void:
 		fact("%s: slipper efter %d ticks, og %d efter et afbrudt forsøg" % [id, t, again])
 	await _body(1.5, true)
 	await _body(0.6, false)
+	await _bookcase()
+
+
+## A man thrown into the foot of the bookcase brings it down over himself, and it goes to pieces.
+func _bookcase() -> void:
+	await fresh(Vector3.INF, true)
+	var pr: Prop
+	for n in tree.get_nodes_in_group("anchored"):
+		if (n as Prop).def.id == &"bookshelf":
+			pr = n
+	var out := pr.pull_dir(Vector3.ZERO)
+	var o := add_foe((pr.global_position + out * 0.8).slide(Vector3.UP) - START)
+	await frame(14)
+	var under: Array[Node3D] = []
+	var note := func(e: HitEvent) -> void:
+		if e.prop == pr:
+			under.append(e.victim)
+	Events.hit_landed.connect(note)
+	o._go_down()
+	o.ragdoll.release("limp")
+	for pb: PhysicalBone3D in o.ragdoll.bones.values():
+		pb.linear_velocity = -out * 2.5
+	await frame(150)
+	Events.hit_landed.disconnect(note)
+	ok(under.size() == 1 and under[0] == o, "reolen vælter ikke over ham, der ryger ind i den (%d ramt)" % under.size())
+	ok(not is_instance_valid(pr) or pr.is_queued_for_deletion(), "den væltede reol går ikke i stykker")
 
 
 ## Ticks of holding before it lets go. With `first` > 0: tries for that long, lets go, and then again.

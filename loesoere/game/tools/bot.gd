@@ -4,6 +4,8 @@ extends RefCounted
 ## FASTEST always takes the quickest way to put the opponent on the floor for good.
 
 enum Style { RANDOM, FISTS, FASTEST }
+const FIST_RATE := 0.8      ## N·s a tick bare hands get done, as measured with FISTS
+const BLOW_TICKS := 65.0     ## from one blow with a thing to the next, walking after him included
 var room: TestRoom
 var style: Style
 var rng := RandomNumberGenerator.new()
@@ -101,7 +103,7 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 	var fly := d.mass_kg * d.throw_speed_ms
 	var blow := AttackLib.for_prop(d.heavy, d) if d.heavy else null
 	# throw when that ends it, or when it is worth more than hitting; else walk up and swing
-	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns if blow else 0.0) * 1.3 or p.held.hp <= 1):
+	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
 		_press("grab")
 	elif to.length() > (blow.reach_m if blow else 1.0) * 0.8 + 0.25:
 		i.move = to.normalized()
@@ -109,26 +111,46 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 		_press("attack", 18 if left > 60.0 and not p.held.has_trait(&"SPRAY") else 3)
 
 
+## Ticks to knock him out with bare hands from here.
+func _by_hand(left: float) -> float:
+	return left / FIST_RATE
+
+
+## Ticks to fetch `t` and knock him out with it, the rest by hand once it is worn out.
+func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
+	var walk := (t.global_position - p.global_position).slide(Vector3.UP).length() + (t.global_position - near).slide(Vector3.UP).length()
+	var ticks := walk / Player.RUN * 60.0 + 15.0 + (t.def.anchor_hold_s * 60.0 if t.is_anchored() else 0.0)
+	var blow := _worth(t.def) * t.strike_bonus()
+	var blows := mini(ceili(left / blow), t.hp)
+	left -= blows * blow
+	if left > 0.0 and not t.def.breaks_into.is_empty():        # its best part stays in the hand
+		var part := PropRegistry.get_def(t.def.breaks_into[0])
+		var more := mini(ceili(left / _worth(part)), part.durability_hits)
+		blows += more
+		left -= more * _worth(part)
+	return ticks + blows * BLOW_TICKS + _by_hand(maxf(left, 0.0))
+
+
+## Its best blow or its throw, whichever is harder. What sprays when held down has no heavy blow.
+func _worth(d: PropDef) -> float:
+	var a := d.light if &"SPRAY" in d.traits else d.heavy
+	return maxf(AttackLib.for_prop(a, d).impulse_ns if a else 0.0, d.mass_kg * d.throw_speed_ms)
+
+
 func _fists_better(p: Player, foe: Opponent, away: float) -> bool:
 	var left := foe.max_ns - foe.taken_ns
-	var t := _best_thing(p, foe.global_position)
-	if t == null:
-		return true
-	# ticks: walking there and picking up, against punching at about 2.2 N·s a tick
-	var with_thing := (t.global_position - p.global_position).slide(Vector3.UP).length() / Player.RUN * 60.0 + 40.0
-	return left / 2.2 + away / Player.RUN * 60.0 < with_thing + left / 3.0
+	var t := _best_thing(p, foe.global_position, left)
+	return t == null or away / Player.RUN * 60.0 + _by_hand(left) < _with(t, p, foe.global_position, left)
 
 
-func _best_thing(p: Player, near: Vector3) -> Prop:
+func _best_thing(p: Player, near: Vector3, left := Opponent.TOUGHNESS_NS) -> Prop:
 	var best: Prop = null
 	var score := INF
 	for n in p.get_tree().get_nodes_in_group("props"):
 		var t := n as Prop
 		if not t.can_grab() or t.def.grip == Defs.Grip.PUSH or int(_sour.get(t.get_instance_id(), 0)) > _t or t.linear_velocity.length() > 2.0:
 			continue
-		var walk := (t.global_position - p.global_position).slide(Vector3.UP).length() + (t.global_position - near).slide(Vector3.UP).length()
-		var worth := t.def.mass_kg * t.def.throw_speed_ms + (t.def.heavy.impulse_ns if t.def.heavy else 0.0) * minf(t.hp - 1, 3)
-		var s := walk / Player.RUN + t.def.anchor_hold_s * (1.0 if t.is_anchored() else 0.0) + 260.0 / maxf(worth, 1.0) * 1.2
+		var s := _with(t, p, near, left)
 		if s < score:
 			score = s
 			best = t

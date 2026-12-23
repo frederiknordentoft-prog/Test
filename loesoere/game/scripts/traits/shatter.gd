@@ -2,9 +2,15 @@ extends PropTrait
 ## Goes to pieces on the first hard hit. The shards stay on the floor, and falling on them hurts.
 
 const SHARD_NS := 30.0
+const ALL_AT_ONCE := 1.5         ## harder than a thing of its weight that holds together
 
 
-func on_hit(e: HitEvent, _victim: Actor, _thrown: bool) -> void:
+func strike_bonus() -> float:
+	return ALL_AT_ONCE
+
+
+func on_hit(e: HitEvent, victim: Actor, _thrown: bool) -> void:
+	victim.escalate(Defs.Reaction.KNOCKDOWN)       # one use, so it counts: he goes down, into the shards
 	fired(e.point)
 
 

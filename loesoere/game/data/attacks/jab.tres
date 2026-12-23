@@ -7,3 +7,4 @@ script = ExtResource("1_48381")
 id = &"jab"
 clip = &"Punch_Jab"
 arc_deg = 50.0
+impulse_ns = 10.0

@@ -7,7 +7,9 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 	_reach_out(attacker, def, sweep, aim)
 	var actors: Array[Actor] = []
 	var things: Array[Prop] = []
-	for who: Node3D in sweep.found:
+	for who: Variant in sweep.found:
+		if not is_instance_valid(who):
+			continue                      # went to pieces between the swing and the contact
 		if who is Actor and (who as Actor).can_be_hit():
 			actors.append(who)
 		elif who is Prop:

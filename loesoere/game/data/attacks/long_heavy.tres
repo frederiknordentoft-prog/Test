@@ -13,6 +13,6 @@ windup = 15
 swing = 5
 hitstop = 10
 recovery = 19
-impulse_ns = 80.0
+impulse_ns = 100.0
 reach_m = 1.9
 arc_deg = 150.0

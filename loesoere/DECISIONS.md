@@ -29,6 +29,11 @@
 - Modstanderens egne angreb hedder `foe_jab` og `foe_swing`.
 
 - Ting og spark kan ramme en, der ligger ned. Før var det bedste slag en gave til ham: han lå i sikkerhed i 3 sekunder, og næver var hurtigere end alt inventar (7 s mod 25 s pr. modstander).
+- Næver er til at skabe plads, ting er til at vinde med: `jab` 10, `cross` 20 og `kick` 45 N·s (længere opfølgning), mens tingenes slag er hævet (hårdt: 75 en hånd, 100 lang, 130 bred). To slag med stolen slår en mand ud. Planens tabel er startværdier. Målt over 20 min: næver 7,3 → 10,1 s pr. modstander, den hurtigste brug af ting 7,1 → 6,0 s.
+- Sparket sender stadig stolen af sted med 6,5 m/s; omregningen fra stød til fart for løse ting er hævet tilsvarende (1,73), og reolen vælter ved 45 N·s.
+- `SHATTER` slår 1,5 gange hårdere og lægger ham altid ned: tingen kan kun bruges én gang, og han skal lande i skårene.
+- Kun et slag mod en, der allerede ligger, bøjer spilleren ned. Den, der vælter af selve slaget, fik ham før til at dykke midt i opfølgningen.
+- Hjulkrydset holder til 4 slag i stedet for 6. Ellers var resten af stolen bedre end stangen.
 - Et træf under 40 N·s afbryder ikke et slag, han er i gang med. Næver bytter slag; en ting i hænderne afgør det.
 - Et slag, der får ham til at snuble, sender ham også baglæns (0,045 m/s pr. N·s). Ellers når han aldrig møblerne bag sig.
 - En kastet ting kan ikke gribes i de første 24 ticks. Ellers snuppes den ud af sit eget træf.
@@ -38,5 +43,9 @@
 
 ## Rum
 - Når en ting går i stykker i hånden, bliver den bedste del siddende.
+- Reolen står ved døren med bredsiden mod den, og resten er flyttet ind, hvor kampen foregår. I hjørnet ramte reolen aldrig nogen. Der er nu tre planter og to stænger.
+- Ryger en modstander ind i reolen, vælter den ned over ham, altid over bredsiden. Mens den falder, går den gennem kroppe (træffet regnes i `TOPPLE`), for ellers klemte den ham ud gennem væggen. Den går i stykker, når den lander.
+- En modstander, der rejser sig ved en væg, holdes inde i rummet; klippet kunne stille ham på den anden side.
+- Botten `FASTEST` vælger nu efter antal ticks til knockout, regnet med hele tingens levetid og den rest, der bliver i hånden. Før overså den ting med ét slag. `RANDOM` og `FISTS` er uændrede.
 - Ødelagte ting kommer igen efter 12 s, så rummet ikke løber tomt.
 - Fire slåede modstandere bliver liggende; derefter fjernes den ældste.

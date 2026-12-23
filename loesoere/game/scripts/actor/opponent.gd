@@ -395,6 +395,8 @@ func _tear_things() -> void:
 			var ns := 75.0 * maxf(maxf(pb.linear_velocity.dot(to), ragdoll.root_velocity().dot(to)), pb.linear_velocity.length() * 0.8)
 			if ns >= p.def.anchor_break_ns:
 				p.come_loose(pb.linear_velocity.slide(Vector3.UP) * -4.0)
+				for t in p.traits:
+					t.on_bumped(to, enemy)
 				Events.prop_torn.emit(p, self)
 				break
 
@@ -473,6 +475,7 @@ func _rise() -> void:
 	_rise_clip = "GetUpFront" if ragdoll.lying_face_down() else "GetUp"
 	var clip := ClipLibrary.get_clip(_rise_clip)
 	global_transform = ragdoll.get_up_transform(self, ActiveRagdoll.clip_pose(body.skeleton, clip.anim, "Hips", 0.0))
+	_stay_inside()
 	reset_physics_interpolation()
 	yaw = rotation.y
 	body.planter.enabled = false
@@ -480,3 +483,13 @@ func _rise() -> void:
 	body.play(_rise_clip, 0.0, false, 0)
 	body.snap()
 	ragdoll.get_up(clip.length / RISE_SPEED + 0.6, 0.35)
+
+
+## The clip stands him up a little way from his hips: not on the far side of a wall he lies against.
+func _stay_inside() -> void:
+	var from := Vector3(hips().x, 0.6, hips().z)
+	var to := Vector3(global_position.x, 0.6, global_position.z)
+	var way := (to - from).normalized() * 0.3
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to + way, Layers.WORLD))
+	if not hit.is_empty():
+		global_position += (hit["position"] as Vector3) - way - to

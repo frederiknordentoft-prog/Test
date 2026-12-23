@@ -261,7 +261,7 @@ func struck(e: HitEvent) -> void:
 	for t in traits:
 		if t.on_struck(e):
 			return
-	var speed := clampf(e.impulse_ns * 1.3 / mass, 0.6, 9.0)
+	var speed := clampf(e.impulse_ns * 1.73 / mass, 0.6, 9.0)
 	var up := 0.0 if height > 0.6 else 0.12
 	launch(e.direction * speed + Vector3.UP * speed * up, e.attacker)
 

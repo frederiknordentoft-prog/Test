@@ -12,5 +12,5 @@ clip_end_s = 0.95
 windup = 8
 hitstop = 5
 recovery = 12
-impulse_ns = 30.0
+impulse_ns = 20.0
 arc_deg = 50.0

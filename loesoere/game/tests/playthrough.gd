@@ -170,6 +170,10 @@ func _nearest(id: StringName) -> Prop:
 
 
 func _fetch(id: StringName) -> void:
+	for i in 3:                        # empty hands first: a blow can stop the throw before it leaves them
+		if room.player.held:
+			await _tap("grab")
+			await _ticks(50)
 	var p := _nearest(id)
 	for i in 400:
 		if not is_instance_valid(p) or _towards(p.global_position, 0.95):

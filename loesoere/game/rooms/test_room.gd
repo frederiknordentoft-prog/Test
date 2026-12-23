@@ -8,14 +8,17 @@ const NEXT_S := 3.0
 const REFILL_S := 12.0
 const KEEP_OUT := 4               ## knocked-out opponents left lying about
 ## id, place, rotation in degrees. Things on the wall hang with their back (-Z) to it.
+## Of two alike on the wall, the last is the one the recordings use; it hangs on the far wall.
 const THINGS := [
 	[&"office_chair", Vector3(1.6, 0.52, 0.6), Vector3(0, 200, 0)],
 	[&"office_chair", Vector3(-1.9, 0.52, 2.2), Vector3(0, 70, 0)],
-	[&"potted_plant", Vector3(-3.6, 0.31, -1.6), Vector3(0, 0, 0)],
-	[&"potted_plant", Vector3(5.6, 0.31, 1.4), Vector3(0, 40, 0)],
-	[&"metal_rod", Vector3(0.9, 1.25, -4.86), Vector3(0, 0, 0)],
-	[&"fire_extinguisher", Vector3(-1.7, 1.15, -4.86), Vector3(0, 0, 0)],
-	[&"bookshelf", Vector3(-6.48, 0.95, 0.2), Vector3(0, 0, 0)],
+	[&"potted_plant", Vector3(-2.2, 0.31, -1.2), Vector3(0, 0, 0)],
+	[&"potted_plant", Vector3(3.6, 0.31, -0.8), Vector3(0, 40, 0)],
+	[&"potted_plant", Vector3(0.4, 0.31, 3.4), Vector3(0, 80, 0)],
+	[&"metal_rod", Vector3(6.86, 1.25, -1.2), Vector3(0, -90, 0)],
+	[&"metal_rod", Vector3(-1.6, 1.25, -4.86), Vector3(0, 0, 0)],
+	[&"fire_extinguisher", Vector3(0.3, 1.15, -4.86), Vector3(0, 0, 0)],
+	[&"bookshelf", Vector3(2.3, 0.95, -4.48), Vector3(0, -90, 0)],
 ]
 
 @export var with_opponent := true

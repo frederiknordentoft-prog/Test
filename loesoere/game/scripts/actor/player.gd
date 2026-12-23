@@ -50,6 +50,7 @@ var _bend := 0.0                       ## and how far over towards it, degrees
 var _dead_ticks := 0
 var _since_attack := 99
 var _broke := false
+var _over := false                     ## this blow is for somebody on the floor
 var _sprayed := Vector3.ZERO
 var parry_ticks := 0
 var _tick := 0
@@ -312,7 +313,9 @@ func _attack() -> void:
 
 ## A blow at somebody on the floor: down in the knees and over him.
 func _bow_down() -> void:
-	if target == null or not target.is_down() or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0:
+	if runner.tick <= runner.def.contact_tick():
+		_over = target != null and target.is_down()      # one who goes down from this very blow is not bent over
+	if not _over or target == null or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0:
 		return
 	var c := float(runner.def.contact_tick())
 	var k := smoothstep(0.0, 1.0, runner.tick / c) if runner.tick <= c else 1.0 - smoothstep(0.0, 1.0, maxi(runner.recovery_tick(), 0) / float(runner.def.recovery))
@@ -623,10 +626,9 @@ func _elbow_behind(p: Prop) -> void:
 func _shove_over(p: Prop) -> void:
 	var t := p.get_trait(&"TOPPLE")
 	var dir := (p.global_position - global_position).slide(Vector3.UP)
-	# flat against its broad side, not off at a slant
+	# flat against its broad side, not off at a slant or into the wall it stands against
 	var n := p.global_basis.z.slide(Vector3.UP).normalized()
-	if absf(n.dot(dir.normalized())) > 0.4:
-		dir = n * signf(n.dot(dir))
+	dir = n * (1.0 if n.dot(dir) >= 0.0 else -1.0)
 	face(dir, 1.0)
 	_start_attack(AttackLib.get_attack(&"wide_light"))
 	runner.glide = Vector3.ZERO
