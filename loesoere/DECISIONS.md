@@ -67,3 +67,4 @@
 - Botten `FASTEST` vælger nu efter antal ticks til knockout, regnet med hele tingens levetid og den rest, der bliver i hånden. Før overså den ting med ét slag. `RANDOM` og `FISTS` er uændrede.
 - Ødelagte ting kommer igen efter 12 s, så rummet ikke løber tomt.
 - Fire slåede modstandere bliver liggende; derefter fjernes den ældste.
+- **Kendt fejl, ikke løst:** motoren går en sjælden gang ned (set 1 gang i 390 testprocesser under debugger, og to gange før det). Hovedtråden kalder et objekt, der ikke længere er gyldigt. Valgrind fandt intet i fire lange kørsler, og 160 kørsler under pres, halvdelen med én fysiktråd, gav ingen nedbrud, så årsagen er ukendt. `tools/test` og `tools/spilmaal` kører en nedbrudt proces om én gang og skriver `NEDBRUD`; en fejlet test køres aldrig om.
