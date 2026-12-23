@@ -23,7 +23,7 @@ func _on_hit(e: HitEvent) -> void:
 	var human := e.attacker is Player or e.victim is Player
 	if human and Input.get_connected_joypads().size() > 0:
 		Input.start_joy_vibration(0, 0.25 + 0.4 * heavy, 0.2 + 0.8 * heavy, 0.08 + 0.12 * heavy)
-	if e.prop:
+	if e.prop and not e.jet:
 		ImpactFx.chips(_room(), e.point, e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
 	if e.victim is Actor and e.impulse_ns > 40.0:
 		ImpactFx.dust(_room(), e.victim.global_position + Vector3.UP * 0.08, 0.6 + 0.5 * heavy, 5 + int(7.0 * heavy))

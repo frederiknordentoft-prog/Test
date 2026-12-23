@@ -64,7 +64,7 @@ func _on_hit(e: HitEvent) -> void:
 		play("heavy" if e.impulse_ns >= 60.0 else "body", e.point, lerpf(-6.0, 4.0, w), lerpf(1.2, 0.85, w))
 	elif e.victim is Prop:
 		_material(e.victim as Prop, e.point, lerpf(-6.0, 2.0, w), 1.0)
-	if e.prop:
+	if e.prop and not e.jet:
 		_material(e.prop as Prop, e.point, lerpf(-7.0, 2.0, w), 1.0)
 
 

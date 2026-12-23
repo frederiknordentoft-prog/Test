@@ -20,6 +20,9 @@ static func all() -> Dictionary:
 	var one := {"cr": Vector3(4, -4, 0), "prop": Vector3(-0.3, 1.08, 0.3), "tip": Vector3(0.05, 1.0, 0.15), "lh": Vector3(0.26, 1.15, 0.24)}
 	# upright before him on all but straight arms, hips under it and the back leaning away from it
 	var wide := {"hips": Vector3(0.0, 0.8, 0.04), "hr": Vector3(-2, -10, 0), "cr": Vector3(-14, 4, 0), "prop": Vector3(0.0, 1.07, 0.41), "pr": Vector3(-14, 0, 0)}
+	# the elbow stands out to the side, so the arm over the eyes also shows from above
+	var away := {"cr": Vector3(-8, 34, 4), "hd": Vector3(14, 40, 0), "lh": Vector3(-0.1, 1.6, 0.16), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.16, 1.42, 0.58), "rp": Vector3(-1.0, -0.4, 0.0)}
+	var grope := {"cr": Vector3(6, 14, 0), "hd": Vector3(6, 0, 0), "lh": Vector3(-0.06, 1.6, 0.2), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.45, 1.35, 0.5), "rp": Vector3(-1.0, -0.4, 0.0)}
 	return {
 		"carry_one": [_rest(0.0, one), _rest(0.1)],
 		"carry_long": [_rest(0.0, long), _rest(0.1)],
@@ -133,5 +136,25 @@ static func all() -> Dictionary:
 			{"t": 0.46, "e": "lin", "hips": Vector3(0.05, 0.78, 0.14), "hr": Vector3(12, 30, 0), "cr": Vector3(10, 24, 0), "rh": Vector3(-0.02, 1.42, 0.72), "lh": Vector3(0.44, 1.1, -0.02)},
 			{"t": 0.58, "e": "out", "hr": Vector3(12, 52, 0), "cr": Vector3(10, 34, 0), "rh": Vector3(0.44, 1.2, 0.42), "lh": Vector3(0.4, 1.0, -0.2)},
 			_rest(0.95, fists),
+		],
+
+		# loops, upper body only: turned away with the forearm over the eyes, the other hand up against the jet
+		"sprayed": [
+			_rest(0.0, away),
+			{"t": 0.2, "rh": Vector3(-0.3, 1.5, 0.5), "cr": Vector3(-2, 38, 6)},
+			{"t": 0.4, "rh": Vector3(-0.08, 1.3, 0.56), "cr": Vector3(-10, 28, 2)},
+			_rest(0.55, away),
+		],
+		# two coughs that fold him up, then the free hand feels its way round
+		"blinded": [
+			_rest(0.0, grope),
+			{"t": 0.22, "e": "in", "cr": Vector3(56, 14, 0), "hd": Vector3(62, 6, 0), "lh": Vector3(0.0, 1.2, 0.56), "rh": Vector3(-0.26, 0.95, 0.3)},
+			{"t": 0.34, "e": "out", "cr": Vector3(50, 14, 0)},
+			{"t": 0.50, "cr": Vector3(28, 14, 0), "hd": Vector3(28, 6, 0), "lh": Vector3(-0.04, 1.46, 0.42)},
+			{"t": 0.68, "e": "in", "cr": Vector3(66, 12, 0), "hd": Vector3(72, 4, 0), "lh": Vector3(0.02, 1.08, 0.62), "rh": Vector3(-0.26, 0.85, 0.34)},
+			{"t": 0.84, "e": "out", "cr": Vector3(58, 12, 0)},
+			{"t": 1.2, "cr": Vector3(8, 26, 0), "hd": Vector3(4, 20, 0), "lh": Vector3(-0.06, 1.6, 0.2), "rh": Vector3(-0.7, 1.35, 0.2)},
+			{"t": 1.6, "cr": Vector3(4, 10, 0), "hd": Vector3(0, -10, 0), "rh": Vector3(0.02, 1.4, 0.62)},
+			_rest(1.9, grope),
 		],
 	}

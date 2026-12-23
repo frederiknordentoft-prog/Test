@@ -1,5 +1,6 @@
 extends TestCase
-## T6: a throw or a kick deals mass * delta_v, within 10 %, and the reaction follows the thresholds.
+## T6: a throw or a kick deals mass * delta_v, within 10 %, and the reaction follows the thresholds. A jet in the face
+## counts as one hit and takes his sight.
 
 var _got: HitEvent
 
@@ -13,6 +14,27 @@ func run() -> void:
 		await _flight(id, 2.6, false)
 	Events.hit_landed.disconnect(_note)
 	await _reactions()
+	await _jet()
+
+
+func _jet() -> void:
+	await fresh(Vector3(0, 0, -2.0))
+	await give(&"fire_extinguisher")
+	var o := room.opponent
+	var hits := [0]
+	var note := func(e: HitEvent) -> void: hits[0] += 1 if e.victim == o and e.jet else 0
+	Events.hit_landed.connect(note)
+	var from := o.global_position
+	var fends := [0]
+	watch(func() -> void: fends[0] += 1 if o.body.action == "sprayed" else 0)
+	await tap("attack", 60)
+	unwatch()
+	ok(fends[0] > 15, "han værger sig ikke mod strålen")
+	await frame(30)
+	Events.hit_landed.disconnect(note)
+	ok(hits[0] == 1, "et langt sprøjt tæller som %d træf, skal være 1" % hits[0])
+	ok(o.blind_s > 1.0 and o.body.action == "blinded", "han hoster ikke, når strålen er væk")
+	ok(from.z - o.global_position.z > 0.6, "strålen driver ham kun %.1f m" % (from.z - o.global_position.z))
 
 
 func _note(e: HitEvent) -> void:

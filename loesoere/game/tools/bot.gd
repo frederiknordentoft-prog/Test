@@ -6,6 +6,8 @@ extends RefCounted
 enum Style { RANDOM, FISTS, FASTEST }
 const FIST_RATE := 0.8      ## N·s a tick bare hands get done, as measured with FISTS
 const BLOW_TICKS := 65.0     ## from one blow with a thing to the next, walking after him included
+const SPRAY := preload("res://scripts/traits/spray.gd")
+const SPRAY_TICKS := 30      ## held down for this long he cannot see for long enough to be hit
 var room: TestRoom
 var style: Style
 var rng := RandomNumberGenerator.new()
@@ -102,6 +104,11 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 	var left := foe.max_ns - foe.taken_ns
 	var fly := d.mass_kg * d.throw_speed_ms
 	var blow := AttackLib.for_prop(d.heavy, d) if d.heavy else null
+	var jet := p.held.get_trait(&"SPRAY")
+	if jet and jet.can_hold() and foe.blind_s <= 0.0 and not foe.is_down() and left > fly and to.length() < SPRAY.RANGE_M * 0.8:
+		if p.doing == Player.Do.FREE:
+			_press("attack", SPRAY_TICKS)
+		return
 	# throw when that ends it, or when it is worth more than hitting; else walk up and swing
 	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
 		_press("grab")
@@ -121,6 +128,9 @@ func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
 	var walk := (t.global_position - p.global_position).slide(Vector3.UP).length() + (t.global_position - near).slide(Vector3.UP).length()
 	var ticks := walk / Player.RUN * 60.0 + 15.0 + (t.def.anchor_hold_s * 60.0 if t.is_anchored() else 0.0)
 	var blow := _worth(t.def) * t.strike_bonus()
+	if &"SPRAY" in t.def.traits:
+		left -= SPRAY.BURST_NS
+		ticks += SPRAY_TICKS
 	var blows := mini(ceili(left / blow), t.hp)
 	left -= blows * blow
 	if left > 0.0 and not t.def.breaks_into.is_empty():        # its best part stays in the hand

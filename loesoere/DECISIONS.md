@@ -32,6 +32,8 @@
 - `long_light` bruger sin egen nøglepose, `long_quick`, fordi `Sword_Attack` går lodret og forsvinder i kameravinklen.
 - Lige før et let slag slår til, bliver det til et hårdt, hvis knappen holdes i ca. 9 ticks.
 - `SPRAY` erstatter det hårde slag, mens knappen holdes.
+- Strålens første tick er et rigtigt træf på 55 N·s, men kun mod en, der kan se: to slag bagefter slår ham ud, og korte tryk i træk giver intet ekstra. Uden det var slukkeren aldrig pengene værd.
+- En, der ikke kan se, har armen over øjnene og famler: i strålen bakker han væk, bagefter hoster han dobbelt bøjet og vakler rundt (blind i 2,5 s i stedet for 1,5). Det gælder al blændning, også jord fra planten.
 - En kastet ting afleverer hele sit stød ved første rigtige kontakt med en krop (masse × hastighedsændring) og springer 10 % tilbage. Overladt til fysikken bruges stødet på en underarm her og et lår dér over seks ticks, og resultatet bliver tilfældigt.
 - Strejf på under 12 % af stødet tæller ikke som træf.
 - Slag flytter kroppen 1,25 til 1,8 gange hårdere end fysikken siger. Tærsklerne regnes på det rigtige stød.
@@ -52,6 +54,8 @@
 
 ## Rum
 - Når en ting går i stykker i hånden, bliver den bedste del siddende.
+- Slukkeren hænger til højre for døren i stedet for midt på væggen, for dér kommer modstanderne ind, og den slipper efter 0,45 s i stedet for 0,8. Over fire frø gik den fra 0-6 til 9-41 træf på 5 min hos `FASTEST`; antallet af slåede modstandere er uændret.
+- Botten `FASTEST` sprøjter et halvt sekund, før den slår, og regner sprøjtet med i, hvad slukkeren er værd.
 - Reolen står ved døren med bredsiden mod den, og resten er flyttet ind, hvor kampen foregår. I hjørnet ramte reolen aldrig nogen. Der er nu tre planter og to stænger.
 - Ryger en modstander ind i reolen, vælter den ned over ham, altid over bredsiden. Mens den falder, går den gennem kroppe (træffet regnes i `TOPPLE`), for ellers klemte den ham ud gennem væggen. Den går i stykker, når den lander.
 - En modstander, der rejser sig ved en væg, holdes inde i rummet; klippet kunne stille ham på den anden side.

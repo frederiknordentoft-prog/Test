@@ -116,10 +116,11 @@ static func face_dirt(victim: Actor, mat: Defs.Mat) -> void:
 		mi.position = Vector3(sin(i * 2.1) * 0.07, 0.1 + cos(i * 1.7) * 0.07, 0.1)
 		at.add_child(mi)
 	var t := Timer.new()
-	t.wait_time = 2.0
-	t.one_shot = true
+	t.wait_time = 0.1
 	t.autostart = true
-	t.timeout.connect(at.queue_free)
+	t.timeout.connect(func() -> void:
+		if victim.blind_s <= 0.0:
+			at.queue_free())
 	at.add_child(t)
 
 

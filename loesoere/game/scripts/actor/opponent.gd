@@ -17,6 +17,7 @@ const LUNGE_TICKS := 12
 const BONE_MS := 9.0
 const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
 const OWN_DRIFT := 0.6
+const REEL := 1.3               ## how fast he backs out of a jet he cannot see through, m/s
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
 const LOW: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftFoot", &"RightFoot"]
@@ -52,6 +53,8 @@ var _hurt_floor := false
 var _still_ticks := 0
 var _lunge := 0
 var _max_drift := 0.0
+var _jet := 0                    ## ticks he still counts as standing in the jet
+var _reel := Vector3.ZERO        ## the way he staggers while he cannot see
 
 
 func _ready() -> void:
@@ -121,13 +124,19 @@ func _physics_process(delta: float) -> void:
 		_on_the_floor(delta)
 		return
 	var want := Vector3.ZERO
+	if doing == Do.FIGHT:
+		_cannot_see(delta)
 	if ragdoll.stumbling():
 		if runner.active():
 			interrupt()
 	elif doing == Do.ATTACK:
 		_attack()
+	elif _jet > 0:
+		want = _reel * REEL + _reel.cross(Vector3.UP) * sin(_tick * 0.13) * 0.5
 	elif not passive and stun_s <= 0.0:
 		want = _decide()
+	if blind_s > 0.0 and _jet == 0 and doing == Do.FIGHT and stun_s <= 0.0:
+		want = _stagger_about()
 	_flat = _flat.move_toward(want, 9.0 * delta)
 	if ragdoll.stumbling():
 		_flat = ragdoll.stumble_velocity()
@@ -171,7 +180,7 @@ func _decide() -> Vector3:
 		face(to.rotated(Vector3.UP, sin(_tick * 0.05) * 1.2), 0.06)
 		if _cool <= 0:
 			_begin(AttackLib.get_attack(&"foe_swing"))
-		return facing() * 0.4
+		return Vector3.ZERO
 	var d := to.length()
 	face(to, 0.12)
 	if _back_off > 0:
@@ -205,9 +214,36 @@ func _begin(d: AttackDef) -> void:
 	begin_attack(d)
 	var to := (_last_seen - global_position).slide(Vector3.UP)
 	runner.glide = to.normalized() * clampf(to.length() - 0.95, 0.0, 0.5)
+	_hold_arms()
+
+
+## The arms go where the animation has them, not loosely after it.
+func _hold_arms() -> void:
 	for side: String in ["Left", "Right"]:
 		ragdoll.pin_override[side + "UpperArm"] = 0.7
 		ragdoll.pin_override[side + "LowerArm"] = 0.85
+
+
+## An arm over the eyes, the other out in front: fending the jet off while it is on him, coughing when it is not.
+func _cannot_see(delta: float) -> void:
+	_jet = maxi(_jet - 1, 0)
+	if blind_s <= 0.0:
+		if body.action in ["sprayed", "blinded"]:
+			body.stop_action(12)
+			ragdoll.pin_override.clear()
+		return
+	var clip := "sprayed" if _jet > 0 else "blinded"
+	if body.action != clip:
+		body.play(clip, 0.0, true, 7)
+	body.action_time = fposmod(body.action_time + delta, ClipLibrary.get_clip(clip).length)
+	_hold_arms()
+	for b: String in ["Spine", "Chest", "UpperChest"]:
+		ragdoll.pin_override[b] = 0.8
+
+
+## This way and that without looking where he goes, and on until he trips or can see again.
+func _stagger_about() -> Vector3:
+	return _reel.rotated(Vector3.UP, sin(_tick * 0.047) * 1.3) * (0.55 + 0.35 * sin(_tick * 0.11))
 
 
 func _attack() -> void:
@@ -323,8 +359,17 @@ func _knock(bone: StringName, impulse: Vector3, how: String, at: Vector3) -> voi
 
 
 func blind_for(s: float) -> void:
+	if blind_s <= 0.0:
+		_reel = -facing()
 	super(s)
 	interrupt()
+
+
+func shove(impulse: Vector3) -> void:
+	super(impulse)
+	_jet = 4
+	_reel = impulse.normalized()
+	_cool = maxi(_cool, 50)
 
 
 func stun_for(s: float) -> void:
