@@ -1,0 +1,10 @@
+#!/bin/bash
+# Godot fra kommandolinjen: tools/g <argumenter>. "tools/g vindue ..." åbner et rigtigt vindue (Xvfb på en maskine uden skærm).
+here="$(cd "$(dirname "$0")" && pwd)"
+bin="${GODOT:-$(ls "$here"/godot/Godot_v4.8-stable_linux.x86_64 2>/dev/null)}"
+if [ "$1" = vindue ]; then
+  shift
+  if [ -z "$DISPLAY" ]; then exec xvfb-run -a -s "-screen 0 1920x1080x24" "$bin" --path "$here/../game" --audio-driver Dummy "$@"; fi
+  exec "$bin" --path "$here/../game" "$@"
+fi
+exec "$bin" --headless --path "$here/../game" "$@"

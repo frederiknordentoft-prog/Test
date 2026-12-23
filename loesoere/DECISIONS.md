@@ -1,0 +1,29 @@
+# Beslutninger
+
+Én linje pr. valg: hvad og hvorfor.
+
+## Miljø
+- Projektet ligger i `loesoere/`, fordi repoet i forvejen rummer andre projekter. Alle stier i planen regnes herfra.
+- Bygget på Linux uden grafikkort. Ark optages i et rigtigt vindue med softwaregrafik (lavapipe). 60 fps og `SPIL.bat` på Frederiks maskine er derfor ikke bevist her.
+- Intet pushes til fjern-repo (planens afsnit 14).
+- Arkenes kamera er spillets vinkel (52°, 14 m), men med smallere linse, så panelet kan se kroppen.
+
+## Krop
+- Egen `LimbIK` i stedet for `TwoBoneIK3D`: hænderne skal beregnes i samme tick som træffet, ikke i den tegnede positur.
+- Fødder, der står, er låst til gulvet og flyttes i skridt. Kun sådan bliver fodglid 0 i målingen.
+- Led i overkroppen drejer højst 42° pr. tick uden for et sving (rul: 55°). Det fjerner ryk ved skift mellem klip.
+- Modstanderens balancegrænse er løsere under hans eget slag. Ellers læser tilføjelsen hans udfald som et fald.
+
+## Kamp
+- `long_light` bruger sin egen nøglepose, `long_quick`, fordi `Sword_Attack` går lodret og forsvinder i kameravinklen.
+- Lige før et let slag slår til, bliver det til et hårdt, hvis knappen holdes i ca. 9 ticks.
+- `SPRAY` erstatter det hårde slag, mens knappen holdes.
+- En kastet ting afleverer hele sit stød ved første rigtige kontakt med en krop (masse × hastighedsændring) og springer 10 % tilbage. Overladt til fysikken bruges stødet på en underarm her og et lår dér over seks ticks, og resultatet bliver tilfældigt.
+- Strejf på under 12 % af stødet tæller ikke som træf.
+- Slag flytter kroppen 1,25 til 1,8 gange hårdere end fysikken siger. Tærsklerne regnes på det rigtige stød.
+- Modstanderens egne angreb hedder `foe_jab` og `foe_swing`.
+
+## Rum
+- Når en ting går i stykker i hånden, bliver den bedste del siddende.
+- Ødelagte ting kommer igen efter 12 s, så rummet ikke løber tomt.
+- Fire slåede modstandere bliver liggende; derefter fjernes den ældste.

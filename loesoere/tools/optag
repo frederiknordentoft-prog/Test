@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Records all scenarios (or the named ones) with four Godot windows at a time and gathers the measures in maal.json.
+#   tools/optag <mappe> [navn ...]
+set -u
+cd "$(dirname "$0")/.."
+ud="$1"; shift
+mkdir -p "$ud"; rm -f "$ud"/maal*.json
+names=("$@")
+[ ${#names[@]} -eq 0 ] && mapfile -t names < <(grep -oP '^\t\t"\K[a-z_]+(?=": \{)' game/tools/scenarios.gd)
+n=${#names[@]}; jobs=4; pids=()
+for j in $(seq 0 $((jobs-1))); do
+  part=""
+  for ((i=j; i<n; i+=jobs)); do part+="${part:+,}${names[$i]}"; done
+  [ -z "$part" ] && continue
+  LP_NUM_THREADS=1 tools/g vindue --fixed-fps 60 --resolution 960x540 res://tools/capture.tscn -- --scenario "$part" --ud "$ud" > "$ud/log_$j.txt" 2>&1 &
+  pids+=($!)
+done
+fail=0; for p in "${pids[@]}"; do wait "$p" || fail=1; done
+grep -h "OPTAGET" "$ud"/log_*.txt | sort
+grep -hE "SCRIPT ERROR|^ERROR|ukendt" -A2 "$ud"/log_*.txt | sort | uniq -c | sort -rn | head -20
+python3 - "$ud" <<'P'
+import json,glob,sys,os
+d={}
+for f in glob.glob(sys.argv[1]+"/maal_*.json"):
+    d.update(json.load(open(f))); os.remove(f)
+json.dump(d,open(sys.argv[1]+"/maal.json","w"),indent=1,sort_keys=True)
+P
+rm -f "$ud"/log_*.txt; exit $fail
