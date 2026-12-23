@@ -301,16 +301,23 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	if n > 0:
 		var impulse := dv.length() * mass
 		if state == Defs.PropState.THROWN and _prev_v.length() > THROWN_MIN_SPEED:
+			# a body before the floor: they can be touched on the same tick, in any order, and only one of them counts
+			var at := -1
 			for i in n:
-				var other := s.get_contact_collider_object(i)
-				if other is PhysicalBone3D and other.has_meta(&"actor"):
-					_pending.append({"actor": other.get_meta(&"actor"), "bone": other.get("bone_name"),
-						"point": s.get_contact_collider_position(i), "impulse": impulse, "dir": _prev_v.normalized(), "v": _prev_v})
+				var it := s.get_contact_collider_object(i)
+				if it is PhysicalBone3D and it.has_meta(&"actor"):
+					at = i
 					break
-				elif not (other is PhysicalBone3D) and impulse > mass * 2.2 and absf(_prev_v.y) + _prev_v.length() > 3.0:
-					_pending.append({"actor": null, "other": other, "point": s.get_contact_collider_position(i), "impulse": impulse,
-						"dir": _prev_v.normalized(), "v": _prev_v})
-					break
+				if at < 0 and not (it is PhysicalBone3D) and impulse > mass * 2.2 and absf(_prev_v.y) + _prev_v.length() > 3.0:
+					at = i
+			if at >= 0:
+				var other := s.get_contact_collider_object(at)
+				var hit := {"actor": null, "other": other, "point": s.get_contact_collider_position(at), "impulse": impulse,
+					"dir": _prev_v.normalized(), "v": _prev_v}
+				if other is PhysicalBone3D:
+					hit["actor"] = other.get_meta(&"actor")
+					hit["bone"] = other.get("bone_name")
+				_pending.append(hit)
 	_prev_v = v
 
 

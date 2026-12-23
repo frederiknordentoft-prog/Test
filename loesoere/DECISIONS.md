@@ -39,6 +39,7 @@
 - Strålens første tick er et rigtigt træf på 55 N·s, men kun mod en, der kan se: to slag bagefter slår ham ud, og korte tryk i træk giver intet ekstra. Uden det var slukkeren aldrig pengene værd.
 - En, der ikke kan se, har armen over øjnene og famler: i strålen bakker han væk, bagefter hoster han dobbelt bøjet og vakler rundt (blind i 2,5 s i stedet for 1,5). Det gælder al blændning, også jord fra planten.
 - En kastet ting afleverer hele sit stød ved første rigtige kontakt med en krop (masse × hastighedsændring) og springer 10 % tilbage. Overladt til fysikken bruges stødet på en underarm her og et lår dér over seks ticks, og resultatet bliver tilfældigt.
+- Rører den gulvet og en krop på samme tick, tæller kroppen. Før talte den kontakt, der stod først i fysikkens liste, og rækkefølgen skifter: i 6 % af sparkene (20 af 320) blev træffet udskudt 4 ticks. Nu falder 480 af 480 på samme tick.
 - Strejf på under 12 % af stødet tæller ikke som træf.
 - Slag flytter kroppen 1,25 til 1,8 gange hårdere end fysikken siger. Tærsklerne regnes på det rigtige stød.
 - Modstanderens egne angreb hedder `foe_jab` og `foe_swing`.
