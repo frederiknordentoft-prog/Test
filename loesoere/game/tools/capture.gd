@@ -67,6 +67,8 @@ func _record(n: String, s: Dictionary, out: String) -> void:
 		while not _blind and shot < ticks.size() and int(ticks[shot]) == tick:
 			# the game stands still while both pictures are taken
 			get_tree().paused = true
+			# the thing is drawn where it is this tick, so the body must be too (it stops one tick behind)
+			_room.player.body.show_tick()
 			var mid: Vector3 = run.look_at()
 			_room.camera.jump_to(_room.camera.focus)
 			for view in 2:

@@ -43,6 +43,8 @@ var pick_from := Transform3D.IDENTITY   ## where the thing was when it was grabb
 var pick := 1.0                  ## 0 where it lay, 1 in the hands
 var reach := 1.0                 ## how far the hands have got to the grips
 var strain := Vector3.ZERO       ## how far the hands pull an anchored thing out (world)
+var grasp := 1.0                 ## 1: the thing goes where the hands go. 0: the hands go where the thing is
+var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
 var phase := 0.0
@@ -163,8 +165,8 @@ func evaluate(delta: float) -> void:
 	if frozen:
 		for i in _count:
 			_prev[i] = _cur[i]
-			skeleton.set_bone_pose_rotation(i, _cur[i].basis.get_rotation_quaternion())
-		skeleton.set_bone_pose_position(_hips, _cur[_hips].origin)
+		show_tick()
+		_on_before = _on
 		return
 	if _feet_were_on and not planter.enabled:
 		# the legs leave from where the floor had put them
@@ -188,14 +190,16 @@ func evaluate(delta: float) -> void:
 	skeleton.set_bone_pose_position(_hips, _hips_pos)
 	planter.apply(skeleton, global_transform, velocity.length() > 0.3, action != "" and not action_upper, until_contact)
 	_hands(delta)
-	_limit_turning()
+	for i in 2:           # a hand moved over to its grip may turn too far again
+		_limit_turning()
+		_follow_hands()
 	for i in _count:
 		_prev[i] = _cur[i]
 		_cur[i] = skeleton.get_bone_pose(i)
+	_note_hands()
 
 
 func _limit_turning() -> void:
-	var held_back := false
 	# legs that stand on the floor are left alone, or the feet would slide
 	for i in (_upper_bones if planter.enabled else _body_bones):
 		var was := _cur[i].basis.get_rotation_quaternion()
@@ -203,7 +207,6 @@ func _limit_turning() -> void:
 		var a := was.angle_to(now)
 		if a > max_turn:
 			skeleton.set_bone_pose_rotation(i, was.slerp(now, max_turn / a))
-			held_back = true
 	if planter.enabled:
 		for f in planter.feet:
 			var most := MAX_LEG_TURN * (1.1 if f.planted else 1.0)
@@ -213,19 +216,57 @@ func _limit_turning() -> void:
 				var a := was.angle_to(now)
 				if a > most:
 					skeleton.set_bone_pose_rotation(i, was.slerp(now, most / a))
-	if held_back and prop != null and pick >= 1.0 and prop.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]:
-		# the hand came later than the thing: the thing waits for it
-		var h := LimbIK.grip_from_wrist(hand_world(main_left), main_left)
-		prop_world = (h * prop.grip_a(main_left).affine_inverse()).orthonormalized()
 
 
 func _process(_delta: float) -> void:
 	if physical or not is_inside_tree():
 		return
-	var f := Engine.get_physics_interpolation_fraction()
+	draw_pose(Engine.get_physics_interpolation_fraction())
+
+
+## The pose of this tick, not one on the way to it.
+func show_tick() -> void:
+	for i in _count:
+		skeleton.set_bone_pose_rotation(i, _cur[i].basis.get_rotation_quaternion())
+	skeleton.set_bone_pose_position(_hips, _cur[_hips].origin)
+
+
+## The pose as it is drawn, `f` of the way from the previous tick to this one.
+func draw_pose(f: float) -> void:
 	for i in _body_bones:
 		skeleton.set_bone_pose_rotation(i, _prev[i].basis.get_rotation_quaternion().slerp(_cur[i].basis.get_rotation_quaternion(), f))
 	skeleton.set_bone_pose_position(_hips, _prev[_hips].origin.lerp(_cur[_hips].origin, f))
+	if prop == null or prop != _on_prop or _on.is_empty() or _on.size() != _on_before.size():
+		return
+	# between ticks an arm turns in an arc and the thing is drawn along the chord: the hands stay on the thing
+	var to_body := get_global_transform_interpolated().affine_inverse() * prop.get_global_transform_interpolated()
+	for left: bool in _on:
+		if not _on_before.has(left):
+			continue
+		var side := "Left" if left else "Right"
+		var upper := skeleton.find_bone(side + "UpperArm")
+		var lower := skeleton.find_bone(side + "LowerArm")
+		var wrist := to_body * (_on_before[left] as Transform3D).interpolate_with(_on[left], f)
+		var elbow := skeleton.get_bone_global_pose(lower).origin - skeleton.get_bone_global_pose(upper).origin
+		LimbIK.solve(skeleton, upper, lower, _hand(left), wrist.origin, elbow, wrist.basis.orthonormalized())
+
+
+var _on := {}            ## left? -> where that hand sits on the thing (thing space), while it does
+var _on_before := {}
+var _on_prop: Prop
+
+func _note_hands() -> void:
+	_on_before = _on
+	_on = {}
+	if prop != _on_prop:
+		_on_before = {}
+	_on_prop = prop
+	if prop == null or grasp < 1.0:
+		return
+	var from := prop_world.affine_inverse()
+	_on[main_left] = from * hand_world(main_left)
+	if prop.def.grip != Defs.Grip.ONE_HAND and not _prop_from_hand:
+		_on[not main_left] = from * hand_world(not main_left)
 
 
 ## World transform of a bone in the pose of this tick.
@@ -425,17 +466,19 @@ func _hands(_delta: float) -> void:
 		prop_world = Transform3D(q * prop_world.basis, at + q * (prop_world.origin - at))
 	if reach <= 0.001:
 		return
-	if two and pick >= 1.0:
-		_pull_in(left)
-	_hand_to(left, prop_world * prop.grip_a(left), grip == Defs.Grip.LONG and pick >= 1.0)
+	short = _pull_in(left, two, grasp)
+	var handle := grip == Defs.Grip.LONG
+	_hand_to(left, prop_world * prop.grip_a(left), handle)
 	if two:
-		_hand_to(not left, prop_world * prop.grip_b(left), grip == Defs.Grip.LONG)
+		_hand_to(not left, prop_world * prop.grip_b(left), handle)
 
 
-## Two hands on a thing further away than the arms are long: the thing comes closer, the hands do not let go.
-func _pull_in(left: bool) -> void:
+## Hands on a thing further away than the arms are long: the thing comes closer, the hands do not let go.
+## Gives how far it was out of reach.
+func _pull_in(left: bool, two: bool, amount: float) -> Vector3:
+	var was := prop_world.origin
 	for i in 3:
-		for main: bool in [true, false]:
+		for main: bool in ([true, false] if two else [true]):
 			var hand_left := left if main else not left
 			var side := "Left" if hand_left else "Right"
 			var grip := global_transform.affine_inverse() * prop_world * (prop.grip_a(left) if main else prop.grip_b(left))
@@ -446,6 +489,65 @@ func _pull_in(left: bool) -> void:
 			var over := to.length() - ARM_M
 			if over > 0.0:
 				prop_world.origin -= global_basis * (to.normalized() * minf(over, 0.12))
+	var over_all := was - prop_world.origin
+	prop_world.origin = was - over_all * amount
+	return over_all
+
+
+## The arms are where they got to this tick; the thing is where the hands are, not where it would like to be.
+func _follow_hands() -> void:
+	if prop == null or grasp <= 0.0 or reach < 1.0:
+		return
+	var left := main_left
+	var two := prop.def.grip != Defs.Grip.ONE_HAND
+	var hand := LimbIK.grip_from_wrist(hand_world(left), left)
+	if _prop_from_hand:
+		prop_world = (hand * prop.grip_a(left).affine_inverse()).orthonormalized()
+		return
+	var grip := prop_world * prop.grip_a(left)
+	var from := grip.basis.y
+	var to := hand.basis.y
+	var at := grip.origin
+	var goal := hand.origin
+	if two and prop.def.grip != Defs.Grip.LONG:
+		# held from both sides: level with the line between the hands
+		var hand_b := LimbIK.grip_from_wrist(hand_world(not left), not left)
+		var grip_b := prop_world * prop.grip_b(left)
+		from = grip_b.origin - at
+		to = hand_b.origin - goal
+		at = (at + grip_b.origin) * 0.5
+		goal = (goal + hand_b.origin) * 0.5
+	elif two and grip.origin.distance_to((prop_world * prop.grip_b(left)).origin) > 0.2:
+		# hands far apart on a pole aim it between them
+		from = grip.origin - (prop_world * prop.grip_b(left)).origin
+		to = hand.origin - LimbIK.grip_from_wrist(hand_world(not left), not left).origin
+	var turn := Quaternion.IDENTITY.slerp(Quaternion(from.normalized(), to.normalized()), grasp)
+	prop_world = Transform3D((Basis(turn) * prop_world.basis).orthonormalized(), at.lerp(goal, grasp) + turn * (prop_world.origin - at))
+	if two:
+		_settle_hand(left, prop_world * prop.grip_a(left).origin)
+		_settle_hand(not left, prop_world * prop.grip_b(left).origin)
+
+
+## The palm the last bit over to its grip, turned as it is.
+func _settle_hand(left: bool, at: Vector3) -> void:
+	var side := "Left" if left else "Right"
+	var upper := skeleton.find_bone(side + "UpperArm")
+	var lower := skeleton.find_bone(side + "LowerArm")
+	var wrist := hand_world(left)
+	var goal := global_transform.affine_inverse() * (wrist.origin + at - LimbIK.grip_from_wrist(wrist, left).origin)
+	var elbow := skeleton.get_bone_global_pose(lower).origin - skeleton.get_bone_global_pose(upper).origin
+	LimbIK.solve(skeleton, upper, lower, _hand(left), goal, elbow, skeleton.get_bone_global_pose(_hand(left)).basis.orthonormalized())
+
+
+## How far a palm is from its grip, m. The other hand counts as there when it has no grip to hold.
+func hand_gap(main := true) -> float:
+	if prop == null:
+		return INF
+	if not main and (prop.def.grip == Defs.Grip.ONE_HAND or _prop_from_hand):
+		return 0.0
+	var left := main_left if main else not main_left
+	var grip := prop.grip_a(main_left) if main else prop.grip_b(main_left)
+	return LimbIK.grip_from_wrist(hand_world(left), left).origin.distance_to((prop.global_transform * grip).origin)
 
 
 func _swing_between(a: Transform3D, b: Transform3D, s: float) -> Transform3D:

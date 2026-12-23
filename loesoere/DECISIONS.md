@@ -12,6 +12,11 @@
 - Egen `LimbIK` i stedet for `TwoBoneIK3D`: hænderne skal beregnes i samme tick som træffet, ikke i den tegnede positur.
 - Fødder, der står, er låst til gulvet og flyttes i skridt. Kun sådan bliver fodglid 0 i målingen.
 - Led i overkroppen drejer højst 42° pr. tick uden for et sving (rul: 55°). Det fjerner ryk ved skift mellem klip.
+- Fra første kontakt til slip er det hænderne, der bestemmer: positur → arme (med loft over drejning) → tingen lægges i håndfladerne → anden hånd rettes til. Tingen har ingen egen bane. `greb_cm` i `tools/maal` viser største afstand.
+- En fastgjort ting kan ikke flytte sig, så dér går kroppen til den: afstand, knæ og ryg indstilles hvert tick efter, hvor langt armene mangler. Ved løsrivning trækker kroppen først på strakte arme; armene bøjes to ticks senere.
+- Ved samling op flytter tingen sig først, når hånden er der, dog senest efter 8 ticks, for grebet må højst tage 15. Rækker armene ikke, kommer tingen det sidste stykke (op til ca. 30 cm på 2 ticks).
+- Mellem to ticks tegnes tingen langs korden, mens armen drejer i en bue. Hænderne låses derfor igen, når billedet tegnes.
+- Arkene viste tingen ét tick foran kroppen, op til 1 m i det hurtigste sving. Optageren tegner nu begge fra samme tick, så ark fra før denne rettelse overdriver afstanden.
 - Modstanderens balancegrænse er løsere under hans eget slag. Ellers læser tilføjelsen hans udfald som et fald.
 
 ## Kamp

@@ -14,6 +14,9 @@ func run() -> void:
 	fact("langsomste greb: %d ticks" % worst)
 	for id in THINGS:
 		await _hands(id)
+	for id: StringName in [&"fire_extinguisher", &"metal_rod"]:
+		await _tear(id)
+	await _part()
 
 
 func _pick(id: StringName, way: String) -> int:
@@ -72,6 +75,50 @@ func _hands(id: StringName) -> void:
 	var p95 := off[int(off.size() * 0.95)]
 	fact("%s: 95 %% af tiden højst %.1f cm fra grebet, værst %.1f" % [id, p95 * 100.0, off[-1] * 100.0])
 	ok(p95 <= 0.03, "%s: hånden er %.1f cm fra grebet (højst 3 i 95 %% af tiden)" % [id, p95 * 100.0])
+
+
+## Both hands stay on it from the moment they have got to it on the wall until it is carried.
+func _tear(id: StringName) -> void:
+	await fresh(Vector3.INF, true)
+	var p := room.player
+	var pr: Prop
+	for n in tree.get_nodes_in_group("anchored"):
+		if (n as Prop).def.id == id:
+			pr = n
+	var out := pr.pull_dir(Vector3.ZERO)
+	p.global_position = (pr.global_position + out * 0.75).slide(Vector3.UP)
+	p.face(-out)
+	p.intent.aim = -out
+	p.body.snap()
+	await frame(8)
+	var worst := [0.0]
+	var on := [0]
+	watch(func() -> void:
+		on[0] += 1 if pr.state == Defs.PropState.STRAINING else 0
+		if on[0] > 8 and p.body.prop == pr:
+			worst[0] = maxf(worst[0], maxf(p.body.hand_gap(), p.body.hand_gap(false))))
+	p.intent.grab = true
+	await frame(80)
+	p.intent.grab = false
+	unwatch()
+	fact("%s rives løs: hænderne højst %.1f cm fra grebet" % [id, worst[0] * 100.0])
+	ok(p.held == pr and worst[0] <= 0.03, "%s rives løs med hænderne %.1f cm fra grebet (højst 3)" % [id, worst[0] * 100.0])
+
+
+## The pot breaks in a blow: what is left of it is in the hand from the first tick.
+func _part() -> void:
+	await fresh(Vector3(0, 0, -1.2))
+	var p := room.player
+	var pr := await give(&"potted_plant")
+	pr.hp = 1
+	var worst := [0.0]
+	watch(func() -> void:
+		if p.held and p.held.def.id != &"potted_plant":
+			worst[0] = maxf(worst[0], p.body.hand_gap()))
+	await tap("attack")
+	await frame(60)
+	unwatch()
+	ok(p.held != null and p.held.def.id == &"plant_stem" and worst[0] <= 0.03, "resten af potten er %.1f cm fra hånden (højst 3)" % (worst[0] * 100.0))
 
 
 ## From the palm (not the wrist) to the grip.

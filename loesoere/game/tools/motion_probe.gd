@@ -10,13 +10,16 @@ var level := 1.0
 var jump_deg := 0.0
 var jump_bone := ""
 var jump_tick := 0
+var gap_cm := 0.0                ## palm to grip, worst of both hands, from the thing first moves until it is let go
+var gap_tick := 0
 var _start := {}
 var _flat := 0.0
 var _all := 0.0
 var _prev_prop := Vector3.INF
 var _prev: Array[Quaternion] = []
 var _runner_tick := -1
-
+const REACH_TICKS := 8           ## to get the hands up to a thing on the wall
+var _strain := 0
 
 func _init(a: Actor) -> void:
 	actor = a
@@ -52,6 +55,13 @@ func sample(tick: int) -> void:
 		_prev_prop = p
 	else:
 		_prev_prop = Vector3.INF
+	_strain = _strain + 1 if b.prop and b.prop.state == Defs.PropState.STRAINING else 0
+	if b.prop and (actor.held or b.pick > 0.0 or _strain > REACH_TICKS):
+		b.show_tick()
+		var gap := maxf(b.hand_gap(), b.hand_gap(false)) * 100.0
+		if gap > gap_cm:
+			gap_cm = gap
+			gap_tick = tick
 	var now: Array[Quaternion] = []
 	for i in b._body_bones:
 		now.append(b._cur[i].basis.get_rotation_quaternion())
@@ -66,5 +76,6 @@ func sample(tick: int) -> void:
 
 
 func result() -> Dictionary:
-	return {"fodglid_maalt_paa_ticks": slide_ticks, "fodglid_cm": snappedf(slide_cm, 0.01), "vandret_andel": snappedf(level, 0.01), "stoerste_spring_grader": snappedf(jump_deg, 0.1),
+	return {"fodglid_maalt_paa_ticks": slide_ticks, "fodglid_cm": snappedf(slide_cm, 0.01), "vandret_andel": snappedf(level, 0.01), "greb_cm": snappedf(gap_cm, 0.1), "greb_tick": gap_tick,
+		"stoerste_spring_grader": snappedf(jump_deg, 0.1),
 		"spring_knogle": jump_bone, "spring_tick": jump_tick}
