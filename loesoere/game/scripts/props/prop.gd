@@ -24,7 +24,7 @@ var last_dv := 0.0                ## biggest velocity change of the last flight,
 var height := 0.3                 ## how high it stands on the floor, m
 
 var _grip_a: Marker3D
-var _grip_turn := Transform3D.IDENTITY   ## which side of a round thing is held
+var _grip_turn := Transform3D.IDENTITY   ## which side of a round thing is held, or of one that is pushed from both sides
 var _grip_b: Marker3D
 var _prev_v := Vector3.ZERO
 var _hits := {}                   ## actor -> tick of the last hit
@@ -81,11 +81,14 @@ func grip_a(left: bool) -> Transform3D:
 func grip_b(left: bool) -> Transform3D:
 	if _grip_b == null:
 		return _grip_a.transform
-	return (_grip_a if left and _sided() else _grip_b).transform
+	return _grip_turn * (_grip_a if left and _sided() else _grip_b).transform
 
 
 ## The hand comes from `side` (world): something round is taken there, not on the far side of it.
 func grip_from(side: Vector3) -> void:
+	if def.grip == Defs.Grip.PUSH:
+		_grip_turn = Transform3D(Basis(Vector3.UP, PI if global_basis.z.dot(side) < 0.0 else 0.0), Vector3.ZERO)
+		return
 	if not def.round_grip:
 		return
 	var to := (global_basis.inverse() * side).slide(Vector3.UP)
@@ -105,7 +108,7 @@ func hold_frame() -> Transform3D:
 		return _grip_turn * _grip_a.transform
 	var x := (_grip_b.position - _grip_a.position).normalized()
 	var y := (_grip_a.basis.y + _grip_b.basis.y).slide(x).normalized()
-	return Transform3D(Basis(x, y, x.cross(y)), (_grip_a.position + _grip_b.position) * 0.5)
+	return _grip_turn * Transform3D(Basis(x, y, x.cross(y)), (_grip_a.position + _grip_b.position) * 0.5)
 
 
 ## How far ahead (+Z) it gets when it is carried in `hold`: the frame an attack's key pose gives, see ActorBody._hands.

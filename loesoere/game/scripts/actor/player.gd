@@ -2,7 +2,7 @@ class_name Player
 extends Actor
 ## The one you play. Animation and code all the way: never a ragdoll, never pushed about by forces.
 
-enum Do { FREE, ATTACK, DODGE, HURT, SPRAY, STRAIN, YANK, DEAD }
+enum Do { FREE, ATTACK, DODGE, HURT, SPRAY, STRAIN, YANK, SHOVE, DEAD }
 
 const WALK := 1.6
 const RUN := 4.2
@@ -39,6 +39,13 @@ const BESIDE_M := 0.2                  ## he runs past it on the side of his str
 const TOUCH_M := 0.04
 const YANK_TICKS := 14
 const YANK_NS := 45.0
+const PUSH_STAND_M := 0.62             ## from him to what he leans his weight against, m
+const PUSH_CLIP_S := 0.8               ## this far into "push_over" it gives way; until then the clip follows the strain
+const SHOVE_TICKS := 42
+const SHOVE_FREE := 18                 ## he can dodge or strike from here on
+const SHOVE_M := 0.1                   ## how far he goes after it of his own accord, m; the rest his arms pull him
+const SHOVE_GO := 16                   ## and for how many ticks
+const LET_GO_M := 0.05                 ## further than this beyond his arms: the hands leave it
 
 signal died
 
@@ -106,13 +113,14 @@ func _physics_process(delta: float) -> void:
 		Do.SPRAY: _spray(delta)
 		Do.STRAIN: _strain()
 		Do.YANK: _yank()
+		Do.SHOVE: _shove_on()
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	move_and_slide()
 	_nudge_things()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_tell_body()
 	body.max_turn = PI if runner.swinging() else deg_to_rad(55.0 if doing == Do.DODGE else 42.0)
-	body.velocity = flat if doing in [Do.FREE, Do.SPRAY, Do.STRAIN] else Vector3.ZERO
+	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] or doing == Do.STRAIN and body.action != "push_over" else Vector3.ZERO
 	body.guard = 1.0 if held == null and (_near_enemy(4.0) != null or _since_attack < 40) else 0.0
 	body.evaluate(delta)
 	if held:
@@ -507,6 +515,9 @@ func _start_grab() -> void:
 		_stand = 0.47
 		_sink = clampf(0.95 - (p.global_transform * p.grip_b(main_left).origin).y, 0.0, 0.32)
 		_bend = 0.0
+		if p.def.grip == Defs.Grip.PUSH:
+			p.grip_from(p.pull_dir(global_position))
+			body.play("push_over", 0.0, false, 8)
 		body.transition(5)
 		return
 	if p.def.grip == Defs.Grip.PUSH:
@@ -612,13 +623,16 @@ func _strain() -> void:
 	var p := _grab
 	var out := p.pull_dir(global_position)
 	var push := p.def.grip == Defs.Grip.PUSH
+	if push:
+		_stand = PUSH_STAND_M
 	# as close and as low as the arms need, however he leans; and no closer, so he pulls on straight arms
-	if body.reach >= 1.0 and body.short.length() < 0.005:
+	elif body.reach >= 1.0 and body.short.length() < 0.005:
 		_stand += 0.012
 		_bend -= 1.0
-	_stand = clampf(_stand + body.short.dot(out) * 0.6, 0.25 if push else 0.3, 0.55)
-	_bend = clampf(_bend - body.short.dot(out) * 60.0, 0.0, 15.0 if push else 40.0)
-	_sink = clampf(_sink - body.short.y * 0.6, 0.0, 0.32)
+	if not push:
+		_stand = clampf(_stand + body.short.dot(out) * 0.6, 0.3, 0.55)
+		_bend = clampf(_bend - body.short.dot(out) * 60.0, 0.0, 40.0)
+		_sink = clampf(_sink - body.short.y * 0.6, 0.0, 0.32)
 	var spot := p.global_transform * p.hold_frame().origin + out * _stand
 	var step := ((spot - global_position).slide(Vector3.UP) * 11.0).limit_length(3.4)
 	velocity.x = step.x
@@ -627,7 +641,7 @@ func _strain() -> void:
 	face(to, 0.3)
 	body.reach = minf(body.reach + 0.25, 1.0)
 	if push:
-		# shoulder to it
+		# his whole weight against it, lower and longer the harder it holds
 		if not buffer.held("grab"):
 			_stop_strain()
 		elif p.anchor.pull(to.normalized()):
@@ -635,8 +649,7 @@ func _strain() -> void:
 			p.come_loose()
 			_shove_over(p)
 		else:
-			body.lean = Vector2(_bend + 14.0 * p.anchor.progress(), 0.0)
-			body.crouch = _sink
+			body.action_time = PUSH_CLIP_S * p.anchor.progress()
 			body.pick_from = p.global_transform
 		return
 	if not buffer.held("grab") or not p.is_anchored():
@@ -667,6 +680,8 @@ func _stop_strain() -> void:
 	doing = Do.FREE
 	body.prop = null
 	body.lean = Vector2.ZERO
+	if body.action == "push_over":
+		body.stop_action(7)
 	body.transition(7)
 
 
@@ -714,12 +729,44 @@ func _shove_over(p: Prop) -> void:
 	var n := p.global_basis.z.slide(Vector3.UP).normalized()
 	dir = n * (1.0 if n.dot(dir) >= 0.0 else -1.0)
 	face(dir, 1.0)
-	_start_attack(AttackLib.get_attack(&"wide_light"))
-	runner.glide = Vector3.ZERO
+	doing = Do.SHOVE
+	_yank_tick = 0
+	p.grip_from(-dir)
+	body.prop = p
+	body.pick_from = p.global_transform
+	body.pick = 0.0
+	body.grasp = 0.0
+	body.play("push_over", PUSH_CLIP_S, false, 4)
 	if t:
 		t.call("push_over", dir, self)
 	else:
 		p.launch(dir.normalized() * clampf(100.0 / p.mass, 1.5, 6.0), self)
+
+
+## It goes, and he goes after it: the back foot drives, the hips come in under him, and the arms stay straight on it
+## for as long as they reach.
+func _shove_on() -> void:
+	_yank_tick += 1
+	if not is_instance_valid(body.prop):
+		body.prop = null
+	var on := facing() * (SHOVE_M / SHOVE_GO * 60.0 if _yank_tick <= SHOVE_GO else 0.0)
+	if body.prop and _yank_tick > 1:
+		on += body.short.slide(Vector3.UP) * 0.5 * 60.0
+	velocity.x = on.x
+	velocity.z = on.z
+	body.action_time = PUSH_CLIP_S + _yank_tick / 60.0
+	if body.prop:
+		if body.prop.state == Defs.PropState.BROKEN or _yank_tick > SHOVE_GO or _yank_tick > 1 and body.short.length() > LET_GO_M:
+			body.prop = null
+			body.transition(6)
+		else:
+			body.pick_from = body.prop.global_transform
+			body.reach = minf(body.reach + 0.25, 1.0)
+	if _yank_tick >= SHOVE_TICKS or _yank_tick >= SHOVE_FREE and (buffer.has("attack") or buffer.has("dodge") or buffer.has("kick")):
+		body.prop = null
+		_since_attack = 0
+		doing = Do.FREE
+		body.stop_action(8)
 
 
 # --- spraying --------------------------------------------------------------------------------------------------------
@@ -767,6 +814,8 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		return
 	if doing == Do.STRAIN:
 		_stop_strain()
+	elif doing == Do.SHOVE:
+		body.prop = null
 	if _grab:
 		var g := _grab
 		_grab = null
@@ -800,6 +849,7 @@ func _die(e: HitEvent) -> void:
 	_dead_ticks = 0
 	runner.stop()
 	drop_item()
+	body.prop = null
 	face(-e.direction, 1.0)
 	body.lean = Vector2.ZERO
 	body.stoop = 0.0

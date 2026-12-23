@@ -131,10 +131,10 @@ def = ExtResource("2_ymc4u")
 shape = SubResource("BoxShape3D_dj8ak")
 
 [node name="GripA" type="Marker3D" parent="." unique_id=535390811]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.3, 0.3, 0.15)
+transform = Transform3D(-0.4472136, -0.8944272, 0, -0.8944272, 0.4472136, 0, 0, 0, -1, 0.27, 0.3, 0.15)
 
 [node name="GripB" type="Marker3D" parent="." unique_id=1706268226]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.3, 0.3, 0.15)
+transform = Transform3D(-0.4472136, 0.8944272, 0, 0.8944272, 0.4472136, 0, 0, 0, -1, -0.27, 0.3, 0.15)
 
 [node name="Part1" type="Marker3D" parent="." unique_id=142564968]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.43, 0, 0)

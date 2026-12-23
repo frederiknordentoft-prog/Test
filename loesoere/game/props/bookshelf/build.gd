@@ -26,8 +26,9 @@ static func build(k: PropKit) -> void:
 	k.box(Vector3(0.12, 0.012, 0.05), Vector3(-0.42, 0.97, 0), Color(0.55, 0.56, 0.58), {"metal": 0.7})
 	k.solid_box(Vector3(0.9, 1.9, 0.3))
 	k.center_of_mass(Vector3(0, -0.1, 0))
-	k.grip_a(Vector3(-0.3, 0.3, 0.15), Vector3(0, 1, 0), Vector3(0, 0, -1))
-	k.grip_b(Vector3(0.3, 0.3, 0.15), Vector3(0, 1, 0), Vector3(0, 0, -1))
+	# flat palms against the front, fingers up and a little out
+	k.grip_a(Vector3(0.27, 0.3, 0.15), Vector3(-1, 0.5, 0), Vector3(0, 0, -1))
+	k.grip_b(Vector3(-0.27, 0.3, 0.15), Vector3(1, 0.5, 0), Vector3(0, 0, -1))
 	k.part(1, Vector3(0.43, 0, 0))
 	k.part(2, Vector3(-0.43, 0, 0))
 

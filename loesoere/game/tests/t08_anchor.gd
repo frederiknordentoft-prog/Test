@@ -13,6 +13,8 @@ func run() -> void:
 	await _body(1.5, true)
 	await _body(0.6, false)
 	await _bookcase()
+	await _hands_on(1.0)
+	await _hands_on(-1.0)
 
 
 ## A man thrown into the foot of the bookcase brings it down over himself, and it goes to pieces.
@@ -38,6 +40,37 @@ func _bookcase() -> void:
 	Events.hit_landed.disconnect(note)
 	ok(under.size() == 1 and under[0] == o, "reolen vælter ikke over ham, der ryger ind i den (%d ramt)" % under.size())
 	ok(not is_instance_valid(pr) or pr.is_queued_for_deletion(), "den væltede reol går ikke i stykker")
+
+
+## Pushed over from either side: the palms are on it while it holds and follow it down.
+func _hands_on(side: float) -> void:
+	await fresh(Vector3.INF, true)
+	var p := room.player
+	var pr: Prop
+	for n in tree.get_nodes_in_group("anchored"):
+		if (n as Prop).def.id == &"bookshelf":
+			pr = n
+	var out := pr.global_basis.z * side
+	p.global_position = (pr.global_position + out * 0.95).slide(Vector3.UP)
+	p.face(-out)
+	p.intent.aim = -out
+	p.body.snap()
+	await frame(8)
+	var seen := {"strain": 0, "gap": 0.0, "after": 0}
+	watch(func() -> void:
+		if p.body.prop != pr:
+			return
+		seen["strain"] += 1
+		if pr.is_anchored() and seen["strain"] <= 8:
+			return
+		seen["gap"] = maxf(seen["gap"], maxf(p.body.hand_gap(), p.body.hand_gap(false)))
+		seen["after"] += 0 if pr.is_anchored() else 1)
+	p.intent.grab = true
+	await frame(80)
+	p.intent.grab = false
+	unwatch()
+	fact("reolen skubbes %s: hænderne højst %.1f cm fra den og på den i %d ticks, mens den vælter" % ["forfra" if side > 0.0 else "bagfra", seen["gap"] * 100.0, seen["after"]])
+	ok(seen["gap"] <= 0.03 and seen["after"] >= 12, "reolen: hænderne er %.1f cm fra den (højst 3) og følger den i %d ticks (mindst 12)" % [seen["gap"] * 100.0, seen["after"]])
 
 
 ## Ticks of holding before it lets go. With `first` > 0: tries for that long, lets go, and then again.

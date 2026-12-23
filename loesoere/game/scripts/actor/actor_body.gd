@@ -337,7 +337,7 @@ func _locomotion(delta: float) -> void:
 			_rot[b] = undo * _rot[b]
 	else:
 		phase = 0.0
-	var fingers := ClipLibrary.fist if (_guard_now > 0.5 or prop != null) else ClipLibrary.open_hand
+	var fingers := ClipLibrary.fist if (prop != null and prop.def.grip != Defs.Grip.PUSH or prop == null and _guard_now > 0.5) else ClipLibrary.open_hand
 	for i in _finger_bones:
 		_rot[i] = _rot[i].slerp(fingers[i], 0.3)
 
@@ -395,7 +395,7 @@ func _apply_action() -> void:
 			var chest := skeleton.get_bone_global_pose(_chest)
 			_prop_char = chest * Transform3D(Basis.IDENTITY, Vector3(0.0, -1.3, 0.0)) * carry
 			_prop_char.origin.y = maxf(_prop_char.origin.y, 0.35)
-		else:
+		elif prop.def.grip != Defs.Grip.PUSH:       # what is pushed stands where it stands
 			_prop_from_hand = true
 
 

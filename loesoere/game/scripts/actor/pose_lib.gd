@@ -111,6 +111,23 @@ static func all() -> Dictionary:
 			_rest(1.0, wide),
 		],
 
+		# gives way at 0.80 — against something taller than he is: gathered on bent arms, heaving once, then all the way
+		# down behind straight arms on the back leg; it goes, the hips come through under him and the back foot follows
+		"push_over": [
+			{"t": 0.0, "hips": Vector3(0.0, 0.8, 0.0), "hr": Vector3(10, -14, 0), "cr": Vector3(10, 8, 0), "hd": Vector3(6, 0, 0), "lf": Vector3(0.14, 0.1, 0.18), "lfr": Vector2(0, 8),
+				"rf": Vector3(-0.15, 0.1, -0.34), "rfr": Vector2(6, -20), "lh": Vector3(0.24, 1.18, 0.56), "rh": Vector3(-0.24, 1.18, 0.56), "lp": Vector3(0.8, -1, -0.2), "rp": Vector3(-0.8, -1, -0.2)},
+			{"t": 0.20, "e": "out", "hips": Vector3(0.0, 0.77, 0.06), "hr": Vector3(18, -10, 0), "cr": Vector3(14, 8, 0), "hd": Vector3(16, 0, 0)},
+			{"t": 0.34, "hips": Vector3(0.0, 0.79, 0.0), "hr": Vector3(13, -12, 0), "cr": Vector3(10, 8, 0), "hd": Vector3(8, 0, 0)},
+			{"t": 0.50, "hips": Vector3(0.0, 0.72, -0.18), "hr": Vector3(28, -8, 0), "cr": Vector3(12, 6, 0), "hd": Vector3(20, 0, 0), "rf": Vector3(-0.16, 0.15, -0.74), "rfr": Vector2(28, -12)},
+			{"t": 0.80, "e": "out", "hips": Vector3(0.0, 0.67, -0.24), "hr": Vector3(38, -4, 0), "cr": Vector3(12, 4, 0), "hd": Vector3(36, 0, 0), "rfr": Vector2(38, -10)},
+			{"t": 0.92, "e": "lin", "hips": Vector3(0.0, 0.76, -0.09), "hr": Vector3(36, 4, 0), "cr": Vector3(12, 0, 0), "hd": Vector3(24, 0, 0), "lf": Vector3(0.14, 0.1, 0.08), "rf": Vector3(-0.16, 0.3, -0.66), "rfr": Vector2(56, -8),
+				"lh": Vector3(0.24, 1.18, 0.7), "rh": Vector3(-0.24, 1.18, 0.7)},
+			{"t": 1.08, "e": "lin", "hips": Vector3(0.0, 0.8, 0.03), "hr": Vector3(32, 6, 0), "cr": Vector3(12, 0, 0), "hd": Vector3(10, 0, 0), "lf": Vector3(0.14, 0.1, -0.02), "rf": Vector3(-0.15, 0.16, -0.4), "rfr": Vector2(28, -10),
+				"lh": Vector3(0.23, 1.12, 0.92), "rh": Vector3(-0.23, 1.12, 0.92)},
+			{"t": 1.22, "e": "out", "hips": Vector3(0.0, 0.77, 0.1), "hr": Vector3(24, 0, 0), "rf": Vector3(-0.15, 0.1, -0.24), "rfr": Vector2(0, -20), "lh": Vector3(0.22, 1.02, 0.84), "rh": Vector3(-0.22, 1.02, 0.84)},
+			_rest(1.5, fists),
+		],
+
 		# 0.14 / 0.21 / 0.50 — over the shoulder with one hand
 		"throw_one": [
 			_rest(0.0, one),

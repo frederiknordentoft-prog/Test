@@ -45,6 +45,11 @@ func tick() -> void:
 		var shake := sin(ticks * 2.4) * 0.004 * k
 		var out := pull_dir * (GIVE_M * k * k) + pull_dir.cross(Vector3.UP) * shake
 		prop.global_transform = Transform3D(rest.basis * Basis(Vector3.FORWARD, sin(ticks * 1.7) * 0.02 * k), rest.origin + out)
+		if prop.def.grip == Defs.Grip.PUSH:
+			# it stands on the floor: it tips over its far edge, as far at the middle as another thing gives
+			var foot := rest.origin - rest.basis.y * prop.height * 0.5 + pull_dir * prop.bounds().size.z * 0.5
+			var tip := Basis(Vector3.UP.cross(pull_dir).normalized(), GIVE_M * 2.0 / prop.height * k * k) if pull_dir != Vector3.ZERO else Basis.IDENTITY
+			prop.global_transform = Transform3D(tip * prop.global_basis, foot + tip * (rest.origin - foot))
 		if mount:
 			mount.transform = _mount_rest * Transform3D(Basis(Vector3.RIGHT, 0.25 * k * k), Vector3.ZERO)
 	pulling = false
