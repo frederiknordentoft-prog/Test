@@ -17,3 +17,11 @@ Det, der står her, prøves ikke igen.
 - Hvorfor det tabte: slaget. Oprejst og samlet lignede det mest en armbevægelse og føltes lettere. Dommerne kunne lide det gamle: hele kroppen går med, dybt udfald, overkroppen lænet ind, den frie arm svinger ud bagud og et synligt eftersving, så slaget har vægt og er let at aflæse, både i spillets kamera og fra siden.
 - Balancen blev rullet tilbage sammen med slaget og er ikke afgjort: dommerne så kun stillbilleder og næsten ingen forskel (lidt større støvskyer ved hårde slag, andre faldpositurer, i enkelte ark længere kast, hvilket talte svagt for det nye).
 - Balancen må derfor gerne prøves igen: den ligger som commit 5264bae (mærket `forsoeg-r18-balance`). Målt over flere frø gik stolens andel af tingenes stød hos `FASTEST` fra 55 til 29 % og stangens fra 7 til 26 %, og `RANDOM` kom fra 3,2 til 1,1 s efter `FISTS` pr. modstander (gentagne målinger svinger over 1 s).
+
+## Runde 20 (rullet tilbage, blind A/B 0 mod 3)
+
+- Prøvet, vægt: stolens optræk 22 ticks hårdt (før 16) og 14 let (før 10, sving 6 i stedet for 4) med nye nøglepositurer: han synker under den, den hænger lavt ved knæene og slæbes rundt langs gulvet, kroppen læner sig til den modsatte side, og fødderne skubbes i stedet for at løftes (også med slukkeren).
+- Prøvet, animation: modstanderens bagfod bliver på gulvet gennem hans slag, og den forreste træder tilbage til en bred stilling.
+- Hvorfor det tabte: stolen, på vægt og tempo. Det gamle optræk svinger den helt bagud og ud fra kroppen eller op over hovedet, så truslen er let at aflæse og slaget tungt; det nye samlede den foran eller tæt ved kroppen og så tøvende ud. Det gamle rammer også tidligere (let ca. tick 17 mod 22-26, hårdt 32 mod 40) og følger mere igennem, så det virker kontant.
+- Ved det nye kunne dommerne lide det længere hold: lidt mere tilløb (én), og at stolen trukket tilbage varsler slaget tydeligere (én).
+- Dommerne så kun stillbilleder. Modstanderens bagfod afgjorde intet (kun små forskelle i `modstander_slaar`) og må gerne prøves igen: commit 7ae59ca. Det hele ligger på mærket `forsoeg-r20-stol`.
