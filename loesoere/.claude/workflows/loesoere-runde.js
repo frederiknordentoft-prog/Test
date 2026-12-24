@@ -92,7 +92,7 @@ const proeve = await agent(`${FAELLES} ${TEKNIK} Ret intet i spillet. På grenen
 Læg derefter blinde kopier: loop/ab/X/ = ${x}, loop/ab/Y/ = ${y}. Kopiér kun PNG-arkene (ikke maal.json). Ens filnavne, ingen spor af, hvad der er hvad.`,
   { label: 'afprøv', schema: { type: 'object', required: ['tests', 'fejl'], properties: { tests: { type: 'boolean' }, fejl: { type: 'array', items: { type: 'string' } } } } })
 
-let for_ = 0, imod = 0
+let for_ = 0, imod = 0, grunde = []
 if (proeve && proeve.tests) {
   phase('Blind A/B')
   const stemmer = (await pipeline([1, 2, 3], n =>
@@ -102,6 +102,7 @@ Hvilken vil du helst spille? Se på vægt, klarhed og hvor levende rummet er. V�
   const kandidat = x === 'kandidat' ? 'X' : 'Y'
   for_ = stemmer.filter(s => s.valg === kandidat).length
   imod = stemmer.filter(s => s.valg !== kandidat && s.valg !== 'ens').length
+  grunde = stemmer.map(s => `(det nye var ${kandidat}, han valgte ${s.valg}) ${s.grund}`)
 }
 const beholdt = Boolean(proeve && proeve.tests) && (for_ >= 2 || hansRunde)
 
@@ -110,7 +111,7 @@ const linje = JSON.stringify({ fase, runde, tests: true, beholdt, spring, ab: [f
 await agent(`${FAELLES} ${TEKNIK} Afgørelsen er truffet: ${beholdt ? 'BEHOLD' : 'RUL TILBAGE'}. Omgør den ikke.
 ${beholdt
     ? `Flet runde-${runde} ind i bedst. Flyt loop/kandidat/ til loop/bedst/ og loop/maaling-kandidat.json til loop/maaling.json. Sæt kryds ved løste punkter i loop/FEEDBACK.md. Opdatér Frederiks udgave: git -C spilbar checkout --detach bedst, og importér spilbar/loesoere/game (kør Godot-filen i tools/godot med --headless --path spilbar/loesoere/game --import).`
-    : `Slet grenen runde-${runde} og loop/kandidat/. Skriv i loop/PROEVET.md, hvad der blev prøvet, og hvorfor det tabte: ${JSON.stringify(proeve ? proeve.fejl : ['afprøvningen svarede ikke'])}. Lad feedbackpunkter stå åbne.`}
+    : `Slet grenen runde-${runde} og loop/kandidat/. Skriv i loop/PROEVET.md, hvad der blev prøvet, og hvorfor det tabte: ${JSON.stringify(proeve ? proeve.fejl : ['afprøvningen svarede ikke'])}.${grunde.length ? ` Dommernes grunde: ${JSON.stringify(grunde)} Skriv kort, hvilken af ændringerne der tabte og på hvad, og hvad ved den dommerne kunne lide.` : ''} Lad feedbackpunkter stå åbne.`}
 Gå til grenen bedst, føj præcis denne linje til loop/scores.jsonl: ${linje}
 Commit på bedst, og bliv stående på den gren med et rent arbejdstræ.`, { model: 'sonnet', label: beholdt ? 'behold' : 'rul tilbage' })
 
