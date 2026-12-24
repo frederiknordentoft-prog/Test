@@ -131,3 +131,4 @@
 - Ødelagte ting kommer igen efter 12 s, så rummet ikke løber tomt.
 - Fire slåede modstandere bliver liggende; derefter fjernes den ældste.
 - **Kendt fejl, ikke løst:** motoren går en sjælden gang ned (set 1 gang i 390 testprocesser under debugger, og to gange før det). Hovedtråden kalder et objekt, der ikke længere er gyldigt. Valgrind fandt intet i fire lange kørsler, og 160 kørsler under pres, halvdelen med én fysiktråd, gav ingen nedbrud, så årsagen er ukendt. `tools/test` og `tools/spilmaal` kører en nedbrudt proces om én gang og skriver `NEDBRUD`; en fejlet test køres aldrig om.
+- Fra runde 16 vælger loopet problemer efter alvor plus én for hver ekstra paneldeltager, der ser den samme fejl. Før valgte det kun efter alvor, og fejl, som to eller tre nævnte runde efter runde med alvor 3, blev aldrig rettet. Panelets og dommernes opgaver, medianen, `god_nok` og højst to problemer pr. runde er uændret.

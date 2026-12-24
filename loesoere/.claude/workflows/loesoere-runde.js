@@ -55,8 +55,20 @@ if (panel.length < 2) return { status: 'AFBRUDT', grund: 'panelet svarede ikke' 
 const median = xs => { const s = [...xs].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2 }
 const akser = Object.fromEntries(AKSER.map(a => [a, median(panel.map(p => p.akser[a]))]))
 const svagest = [...AKSER].sort((a, b) => akser[a] - akser[b])
-const opgaver = panel.flatMap(p => p.problemer)
-  .sort((a, b) => b.alvor - a.alvor || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
+// Det samme problem set af flere vejer tungere end et, kun én har set: alvor plus én for hver ekstra paneldeltager.
+const alle = panel.flatMap((p, hvem) => p.problemer.map(o => ({ ...o, hvem })))
+const samlet = await agent(`Her er ${alle.length} problemer fra ${panel.length} bedømmere af det samme kampspil. Saml dem, der handler om præcis samme fejl i spillet, så én rettelse ville løse dem alle. Samme akse eller samme scenarie er ikke nok; er du i tvivl, så hold dem adskilt. Bedøm dem ikke, og læs ingen filer. Hvert nummer skal stå i netop én gruppe.
+${alle.map((o, i) => `${i}: [${o.akse}] ${o.problem}`).join('\n')}`,
+  { label: 'saml ens problemer', model: 'sonnet', schema: { type: 'object', required: ['grupper'], properties: { grupper: { type: 'array', items: { type: 'array', items: { type: 'integer', minimum: 0, maximum: alle.length - 1 } } } } } })
+const set = new Set()
+const grupper = [...((samlet && samlet.grupper) || []), ...alle.map((_, i) => [i])]
+  .map(g => g.filter(i => alle[i] && !set.has(i) && set.add(i))).filter(g => g.length)
+const opgaver = grupper.map(g => {
+  const os = g.map(i => alle[i]).sort((a, b) => b.alvor - a.alvor || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
+  const antal = new Set(os.map(o => o.hvem)).size
+  return { ...os[0], antal, vaegt: os[0].alvor + antal - 1, bevis: os.map(o => o.bevis).join(' | '), ogsaa: os.slice(1).map(o => o.problem) }
+})
+  .sort((a, b) => b.vaegt - a.vaegt || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
   .slice(0, spring ? 1 : 2)
 log(`Panel: ${AKSER.map(a => `${a} ${akser[a]}`).join(', ')}`)
 
@@ -66,7 +78,7 @@ const fb = await agent(`${FAELLES} ${TEKNIK} Opret grenen runde-${runde} fra bed
 const hansRunde = Boolean(fb && fb.loest > 0) // hans ønsker prøves alene og kan ikke stemmes ned
 for (const [i, o] of (hansRunde ? [] : opgaver).entries()) {
   await agent(`${FAELLES} ${TEKNIK} Arbejd på grenen runde-${runde}. Løs dette problem og kun dette:
-[${o.akse}, alvor ${o.alvor}] ${o.problem}
+[${o.akse}, alvor ${o.alvor}, set af ${o.antal} af ${panel.length}] ${o.problem}${o.ogsaa.length ? `\nDe andre beskrev det sådan: ${o.ogsaa.join(' / ')}` : ''}
 Bevis: ${o.bevis}
 ${spring ? 'De seneste runder gav intet. Justér ikke tal. Vælg en grundlæggende anden løsning, og læs loop/PROEVET.md for det, der allerede har fejlet.' : 'Prøv tal i data/ før kode. Læs loop/PROEVET.md, og gentag ikke noget, der har fejlet.'}
 Kig selv på arkene før og efter (optag kun de scenarier, du har brug for, til loop/kandidat/). Svæk ingen test, og ret intet, du ikke er blevet bedt om. Kør testene, og commit med det mål, du forventer at flytte.`,
@@ -102,4 +114,4 @@ ${beholdt
 Gå til grenen bedst, føj præcis denne linje til loop/scores.jsonl: ${linje}
 Commit på bedst, og bliv stående på den gren med et rent arbejdstræ.`, { model: 'sonnet', label: beholdt ? 'behold' : 'rul tilbage' })
 
-return { status: beholdt ? 'BEHOLDT' : 'RULLET TILBAGE', runde, akser, ab: `${for_} for, ${imod} imod`, opgaver: hansRunde ? ['Frederiks feedback'] : opgaver.map(o => o.problem) }
+return { status: beholdt ? 'BEHOLDT' : 'RULLET TILBAGE', runde, akser, ab: `${for_} for, ${imod} imod`, opgaver: hansRunde ? ['Frederiks feedback'] : opgaver.map(o => `(${o.antal} af ${panel.length}) ${o.problem}`) }
