@@ -27,13 +27,17 @@ const BONE_MS := 9.0
 const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
 const STRUCK_NS := 90.0         ## a blow this hard bends him all the way
 const OWN_DRIFT := 0.6
+## How firmly his legs are held to the animation while he stands on them: loose, they trail after the hips and hang.
+const FIRM := {"UpperLeg": 0.6, "LowerLeg": 0.7, "Foot": 0.95}
+const SINK := 0.08              ## how far the hips go down over the feet after his own blow, m
+const SINK_STEP := 0.01         ## m a tick, down; up again at a third of it
 const REEL := 1.3               ## how fast he backs out of a jet he cannot see through, m/s
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
 const LOW: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftFoot", &"RightFoot"]
 const RADII := {
 	"UpperChest": 0.15, "Head": 0.12, "LeftUpperArm": 0.06, "RightUpperArm": 0.06, "LeftLowerArm": 0.05, "RightLowerArm": 0.05,
-	"LeftFoot": 0.06, "RightFoot": 0.06,
+	"LeftFoot": 0.03, "RightFoot": 0.03,          # any thicker and the floor holds the ball of the foot up, toes hanging
 }
 
 signal gone
@@ -173,7 +177,9 @@ func _physics_process(delta: float) -> void:
 	if ragdoll.side_stepping():
 		body.velocity = Vector3.ZERO
 	body.guard = 0.0 if stun_s > 0.0 else 1.0
+	body.footwork = blind_s <= 0.0 and stun_s <= 0.0 and not ragdoll.stumbling()
 	body.lean = Vector2(sin(_tick * 0.11) * 12.0, sin(_tick * 0.07) * 14.0) if stun_s > 0.0 else Vector2.ZERO
+	_catch_himself()
 	_tell_body()
 	body.max_turn = PI if runner.swinging() else deg_to_rad(42.0)
 	body.evaluate(delta)
@@ -287,6 +293,18 @@ func _attack() -> void:
 		var arm := ragdoll.bones["RightLowerArm"] as PhysicalBone3D
 		if (arm.global_transform * arm.body_offset.affine_inverse()).origin.distance_to(body.bone_world(&"RightLowerArm").origin) < CAUGHT_UP_M:
 			ragdoll.kinematic.clear()
+
+
+## His own blow carried him in: the hips sink over both feet until he has it again, and then come up.
+func _catch_himself() -> void:
+	var sinks := runner.recovery_tick() > 0 or (_lunge > 0 and not runner.active())
+	body.crouch = move_toward(body.crouch, SINK if sinks else 0.0, SINK_STEP if sinks else SINK_STEP / 3.0)
+	for part: String in FIRM:
+		for side: String in ["Left", "Right"]:
+			if ragdoll.stumbling():
+				ragdoll.pin_override.erase(side + part)
+			else:
+				ragdoll.pin_override[side + part] = FIRM[part]
 
 
 func _end_attack() -> void:
@@ -542,6 +560,7 @@ func _go_down() -> void:
 	ragdoll.kinematic.clear()
 	body.fist = 0.0
 	ragdoll.strength = 1.0
+	body.crouch = 0.0
 	_down_t = 0.0
 	_settled = false
 	_rolling = false

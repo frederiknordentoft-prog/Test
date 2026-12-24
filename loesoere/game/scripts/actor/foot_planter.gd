@@ -11,6 +11,9 @@ const TRAIL := 0.3          ## how far the back foot may be left behind in a blo
 const STRIDE := 0.48        ## a foot is not put down further ahead of the hips than the leg reaches without them sinking, m
 const LAST_STEP := 6        ## ticks before a blow lands after which both feet stay down and carry it
 
+const FIRST := 0.08         ## in footwork the foot on the side he goes to steps first, already this far off, m
+const SHUFFLE_TICKS := 10
+
 const STAND := 0.55         ## a kicker stands on the foot he has, unless the kick carries him further past it than this, m
 const STAND_TICKS := 4      ## then that foot is put down first, and the other waits on the floor
 const SOLE := 0.04          ## ball of the kicking foot to what the sole is up against, m
@@ -69,6 +72,9 @@ func reset() -> void:
 ## taken to where the foot must stand when it lands, the front foot first.
 func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, until_contact := 0, ahead := Vector3.ZERO) -> void:
 	var want_ticks := 8
+	var footwork := not attacking and ahead.length() > 0.04
+	if footwork:
+		want_ticks = SHUFFLE_TICKS
 	if attacking:
 		want_ticks = clampi(until_contact - 2, 3, 6) if until_contact > 0 else 6
 	for i in feet.size():
@@ -76,9 +82,11 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 		var other := feet[1 - i]
 		var back := until_contact > 0 and (sk.get_bone_global_pose(f.ankle).origin - sk.get_bone_global_pose(other.ankle).origin).z < 0.0
 		slack = (TRAIL if back else 0.13) if attacking else 0.2
+		var first := footwork and other.planted and (f.lock - other.lock).dot(ahead) > 0.0
+		if first:
+			slack = FIRST
 		var ankle := sk.get_bone_global_pose(f.ankle)
-		var out := root.basis * (ankle.origin - sk.get_bone_global_pose(_hips).origin)
-		var on := ahead.limit_length(maxf(STRIDE - out.dot(ahead.normalized()), 0.0))
+		var on := _on(sk, root, f, ahead)
 		var ball := sk.get_bone_global_pose(f.ball)
 		var want := root * ball.origin
 		var want_basis := (root.basis * ankle.basis).orthonormalized()
@@ -113,7 +121,7 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 			var s := x * x * (3.0 - 2.0 * x)
 			var goal := want + on
 			at = f.from.lerp(goal, s)
-			at.y = maxf(at.y, root.origin.y + ON_FLOOR) + sin(x * PI) * clampf(f.from.distance_to(goal) * 0.3, 0.03, 0.1)
+			at.y = maxf(at.y, root.origin.y + ON_FLOOR) + sin(x * PI) * clampf(f.from.distance_to(goal) * 0.3, 0.03, 0.1) * (0.5 if footwork else 1.0)
 			basis = f.from_basis.slerp(want_basis, s)
 			if f.step >= step_ticks:
 				f.step = -1
@@ -134,7 +142,10 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				f.offset = (f.lock - want).slide(Vector3.UP)
 				at = want + f.offset
 			elif off > slack or (not moving and turned > 0.7):
-				if other.step < 0 and not (stands and not other.planted) and not (attacking and until_contact in range(1, LAST_STEP)):
+				# or the feet would cross
+				var waits := footwork and not first and other.planted \
+					and (root * sk.get_bone_global_pose(other.ball).origin + _on(sk, root, other, ahead) - other.lock).slide(Vector3.UP).length() > FIRST
+				if other.step < 0 and not waits and not (stands and not other.planted) and not (attacking and until_contact in range(1, LAST_STEP)):
 					step_ticks = STAND_TICKS if stands else want_ticks
 					f.step = 0
 					f.from = f.lock
@@ -193,6 +204,12 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 		var pole := (knee - straight) + Vector3(0.0, 0.02, 0.06) + _targets[i].basis.y * 0.08
 		LimbIK.solve(sk, f.upper, f.lower, f.ankle, _targets[i].origin, pole, _targets[i].basis)
 		f.actual = root * sk.get_bone_global_pose(f.ball).origin
+
+
+## How far ahead of where the pose has it a foot is put down.
+func _on(sk: Skeleton3D, root: Transform3D, f: Foot, ahead: Vector3) -> Vector3:
+	var out := root.basis * (sk.get_bone_global_pose(f.ankle).origin - sk.get_bone_global_pose(_hips).origin)
+	return ahead.limit_length(maxf(STRIDE - out.dot(ahead.normalized()), 0.0))
 
 
 func _lift_heel(sk: Skeleton3D, f: Foot, i: int) -> void:

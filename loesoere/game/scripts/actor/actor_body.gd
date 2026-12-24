@@ -14,6 +14,9 @@ const CARRY := {
 ## Stance-foot travel per cycle of the two gaits, m (measured on the clips), used to match cadence to speed.
 const WALK_STRIDE := 1.47
 const JOG_STRIDE := 5.6
+## In footwork he walks only when faster than this, m/s; and a foot is put down as far ahead as he gets in LEAD_S.
+const SHUFFLE := 1.3
+const LEAD_S := 0.2
 
 var skeleton: Skeleton3D
 var planter: FootPlanter
@@ -27,6 +30,7 @@ var action := ""
 var action_time := 0.0
 var action_upper := false        ## the action only takes the upper body; the legs keep walking
 var guard := 0.0                 ## 0 relaxed, 1 fists up
+var footwork := false            ## slow moves are made in the stance with short steps, not with a slow walk
 var crouch := 0.0                ## extra drop of the hips, m
 var stoop := 0.0                 ## the hips tipped forward over the legs, degrees
 var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
@@ -89,6 +93,7 @@ var _cur: Array[Transform3D] = []
 var _grip_w := [0.0, 0.0]
 var _guard_now := 0.0
 var _speed_now := 0.0
+var _strides := 1.0              ## 0: footwork, 1: the walk
 
 
 func _ready() -> void:
@@ -199,7 +204,9 @@ func evaluate(delta: float) -> void:
 	for i in _count:
 		skeleton.set_bone_pose_rotation(i, _rot[i])
 	skeleton.set_bone_pose_position(_hips, _hips_pos)
-	planter.apply(skeleton, global_transform, velocity.length() > 0.3, action != "" and not action_upper, until_contact, ahead)
+	var steps := _strides < 0.5
+	planter.apply(skeleton, global_transform, velocity.length() > 0.3 and not steps, action != "" and not action_upper, until_contact,
+		velocity * LEAD_S if steps and action == "" else ahead)
 	_hands(delta)
 	_punch()
 	for i in 2:           # a hand moved over to its grip may turn too far again
@@ -307,6 +314,7 @@ func _locomotion(delta: float) -> void:
 		gp.y += sin(_idle_t * 5.0) * 0.008
 		_mix(_body_bones, _guard_now)
 		_hips_pos = _hips_pos.lerp(gp, _guard_now)
+	_strides = move_toward(_strides, 0.0 if footwork and speed < SHUFFLE else 1.0, 0.12)
 	var want_yaw := 0.0
 	var back := false
 	if speed > 0.25:
@@ -315,14 +323,14 @@ func _locomotion(delta: float) -> void:
 		if back:
 			want_yaw = wrapf(want_yaw + PI, -PI, PI)
 	_leg_yaw = lerp_angle(_leg_yaw, want_yaw, 0.3)
-	if _speed_now > 0.08:
+	if _speed_now > 0.08 and _strides > 0.0:
 		var run := clampf((speed - 1.6) / 2.6, 0.0, 1.0)
 		var cadence := lerpf(0.95, 1.55, run)
 		var stride := maxf(speed / cadence, WALK_STRIDE)
 		var jog := clampf((stride - WALK_STRIDE) / (JOG_STRIDE - WALK_STRIDE), 0.0, 1.0)
 		phase = fposmod(phase + speed / stride * delta * (-1.0 if back else 1.0), 1.0)
 		var walk := ClipLibrary.get_clip("Walk")
-		var w := clampf(_speed_now / 0.9, 0.0, 1.0)
+		var w := clampf(_speed_now / 0.9, 0.0, 1.0) * _strides
 		var wp := walk.sample(phase * walk.length, _tmp, _body_bones)
 		var arms := _tmp.duplicate()
 		if jog > 0.01:

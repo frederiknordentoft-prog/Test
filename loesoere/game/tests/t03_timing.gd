@@ -35,6 +35,7 @@ func run() -> void:
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		for away: float in [1.1, 1.25, 1.4]:
 			await _fist(id, away)
+		await _stands(id)
 	for away: float in [1.0, 1.1, 1.25]:
 		var jab := await _punch(&"jab", away)
 		var cross := await _punch(&"cross", away)
@@ -222,6 +223,37 @@ func _fist(id: StringName, away: float) -> void:
 	ok(seen["drawn"] == 0.0, "%s: armen tegnes ikke, hvor slaget er" % name_)
 	ok(seen["gone"] > 0.06, "%s: hovedet giver sig kun %.0f cm" % [name_, seen["gone"] * 100.0])
 	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0])
+
+
+const FLAT_M := 0.125          ## ankle of a foot that stands on the whole sole, m; at most
+
+
+## After his own blow he has his weight on a foot, sinks over it, and then moves on in short steps. Seen on the body, not
+## on the animation it follows.
+func _stands(id: StringName) -> void:
+	await fresh(Vector3(0, 0, -1.25))
+	var o := room.opponent
+	o.passive = false
+	o._last_seen = room.player.global_position
+	o.face(Vector3.BACK, 1.0)
+	var seen := {"ticks": 0, "stood": 0, "from": o.hips().y, "low": INF}
+	watch(func() -> void:
+		if o.runner.active() and o.runner.recovery_tick() <= 0:
+			return
+		seen["ticks"] += 1
+		seen["low"] = minf(seen["low"], o.hips().y)
+		for side: String in ["Left", "Right"]:
+			var pb := o.ragdoll.bones[side + "Foot"] as PhysicalBone3D
+			if (pb.global_transform * pb.body_offset.affine_inverse()).origin.y < FLAT_M:
+				seen["stood"] += 1
+				break)
+	o._begin(AttackLib.get_attack(id))
+	await frame(85)
+	var stood: float = seen["stood"] / float(maxi(seen["ticks"], 1))
+	var sank: float = seen["from"] - seen["low"]
+	ok(stood > 0.85, "%s: bagefter står han kun på en hel fod %.0f %% af tiden" % [id, stood * 100.0])
+	ok(sank > 0.06, "%s: hoften synker kun %.0f cm bagefter" % [id, sank * 100.0])
+	fact("%s: står på en hel fod %.0f %% af tiden bagefter, hoften synker %.0f cm" % [id, stood * 100.0, sank * 100.0])
 
 
 ## The player's own fists the same: at the head, which goes. Gives how far, m.

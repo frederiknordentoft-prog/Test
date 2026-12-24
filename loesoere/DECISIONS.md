@@ -55,6 +55,9 @@
 - Slag med stangen og slukkeren har kroppen bag sig: hoften over det forreste ben, overkroppen lænet frem mod den anden (`_behind` i `PoseLib`: med hældning alene bukker en vredet krop til siden), og videre rundt efter træffet. Det hårde er et dybt udfald med strakt bagben, det lette er kort og på bøjede arme. Tal i `data/` flytter kun, hvilket billede af klippet træffet standser på: med `clip_contact_s` 0,40 var han lige så ret, og stangen gik 10 cm ind i brystet.
 - Slukkeren har sit eget slag, `heave_light`, med samme tal som `long_light`: 9 kg hentes lavt bag hoften og trækker ham med rundt og ned bagefter. Før svingede han den som stangen.
 - T3 kræver, at over 60 % af vægten er på det forreste ben, når slaget holdes, at hovedet er mindst 15 cm foran hoften, og at det er 8 cm længere fremme i stangens hårde slag end i det lette. Før: 53-57 % og 8-10 cm.
+- Under 1,3 m/s går modstanderen ikke, men flytter fødderne i korte skridt i garden (`footwork`), den fod først, der er på den side, han skal til. Gangklippet strakt ud til 0,65 m/s tog over 2 s for to skridt, så foden hang i luften, og det bøjede ryg og hoved 20° længere frem.
+- Hans ben holdes fastere til animationen, mens han står på dem (`FIRM`), og føddernes kapsel er 3 cm tyk i stedet for 6: gulvet skubbede forfoden op, og tæerne hang. Snubler han, er benene løse som før.
+- Efter sit eget slag bliver han stående på begge fødder, og hoften synker (`SINK`, 8 cm); den forreste fod går først tilbage bagefter. T3 måler det på kroppen, ikke på animationen: på en hel fod mindst 85 % af tiden (før 43 % efter det store slag, 73 % efter det lille), og hoften mindst 6 cm ned.
 
 ## Kamp
 - `long_light` bruger sin egen nøglepose, `long_quick`, fordi `Sword_Attack` går lodret og forsvinder i kameravinklen.

@@ -275,7 +275,8 @@ static func all() -> Dictionary:
 			{"t": 0.42, "e": "in", "hips": Vector3(0.0, 0.79, 0.04), "hr": Vector3(8, -18, 0), "cr": Vector3(8, -6, 0), "rh": Vector3(-0.62, 1.4, 0.36), "lh": Vector3(0.3, 1.2, 0.2)},
 			{"t": 0.46, "e": "lin", "hips": Vector3(0.05, 0.78, 0.14), "hr": Vector3(12, 30, 0), "cr": Vector3(10, 24, 0), "rh": Vector3(-0.02, 1.42, 0.72), "lh": Vector3(0.44, 1.1, -0.02)},
 			{"t": 0.58, "e": "out", "hr": Vector3(12, 52, 0), "cr": Vector3(10, 34, 0), "rh": Vector3(0.44, 1.2, 0.42), "lh": Vector3(0.4, 1.0, -0.2)},
-			_rest(0.95, fists),
+			# still on both feet, wide: the front one goes back in a step of its own once he has his weight again
+			_rest(0.95, _with({"hips": Vector3(0.0, 0.8, 0.05), "lf": Vector3(0.18, 0.1, 0.34)}, fists)),
 		],
 
 		# loops, upper body only: turned away with the forearm over the eyes, the other hand up against the jet
