@@ -1,98 +1,104 @@
 {
  "bots": [
   {
-   "afbrudte_greb": 11,
+   "afbrudte_greb": 12,
    "andel_fra_inventar": 0.35,
    "forskellige_ting": 8,
-   "greb": 57,
-   "laengste_pause_s": 5.5,
-   "mest_brugte": "pot_shard",
-   "mest_brugtes_andel": 0.19,
+   "greb": 55,
+   "laengste_pause_s": 7.7,
+   "mest_brugte": "plant_stem",
+   "mest_brugtes_andel": 0.2,
    "minutter": 5.0,
-   "ms_pr_tick": 1.0,
-   "ns_pr_ting": {
-    "bookshelf": 260,
-    "fire_extinguisher": 674,
-    "metal_rod": 376,
-    "office_chair": 781,
-    "plant_stem": 363,
-    "pot_shard": 405,
-    "potted_plant": 508,
-    "shelf_board": 530
-   },
-   "sekunder_pr_modstander": 12.0,
-   "sekunder_uden_haendelser": 39.2,
-   "slaaet_ud": 25,
-   "spilleren_slaaet_ud": 4,
-   "stil": "RANDOM",
-   "traef": 192,
-   "traef_pr_ting": {
-    "bookshelf": 2,
-    "fire_extinguisher": 8,
-    "metal_rod": 6,
-    "office_chair": 8,
-    "plant_stem": 12,
-    "pot_shard": 13,
-    "potted_plant": 9,
-    "shelf_board": 9
-   }
-  },
-  {
-   "afbrudte_greb": 0,
-   "andel_fra_inventar": 0.01,
-   "forskellige_ting": 1,
-   "greb": 0,
-   "laengste_pause_s": 4.7,
-   "mest_brugte": "bookshelf",
-   "mest_brugtes_andel": 1.0,
-   "minutter": 5.0,
-   "ms_pr_tick": 1.02,
-   "ns_pr_ting": {
-    "bookshelf": 520
-   },
-   "sekunder_pr_modstander": 10.0,
-   "sekunder_uden_haendelser": 17.8,
-   "slaaet_ud": 30,
-   "spilleren_slaaet_ud": 4,
-   "stil": "FISTS",
-   "traef": 312,
-   "traef_pr_ting": {
-    "bookshelf": 4
-   }
-  },
-  {
-   "afbrudte_greb": 0,
-   "andel_fra_inventar": 0.85,
-   "forskellige_ting": 7,
-   "greb": 39,
-   "laengste_pause_s": 3.7,
-   "mest_brugte": "fire_extinguisher",
-   "mest_brugtes_andel": 0.26,
-   "minutter": 5.0,
-   "ms_pr_tick": 1.45,
+   "ms_pr_tick": 1.26,
    "ns_pr_ting": {
     "bookshelf": 520,
-    "chair_back": 1575,
-    "chair_base": 3680,
-    "fire_extinguisher": 4624,
-    "metal_rod": 1425,
-    "office_chair": 4160,
-    "shelf_board": 4717
+    "fire_extinguisher": 104,
+    "metal_rod": 197,
+    "office_chair": 753,
+    "plant_stem": 463,
+    "pot_shard": 193,
+    "potted_plant": 790,
+    "shelf_board": 1054
    },
-   "sekunder_pr_modstander": 4.1,
-   "sekunder_uden_haendelser": 10.4,
-   "slaaet_ud": 74,
-   "spilleren_slaaet_ud": 0,
-   "stil": "FASTEST",
-   "traef": 238,
+   "sekunder_pr_modstander": 13.0,
+   "sekunder_uden_haendelser": 43.6,
+   "slaaet_ud": 23,
+   "spilleren_slaaet_ud": 4,
+   "stil": "RANDOM",
+   "traef": 197,
    "traef_pr_ting": {
     "bookshelf": 4,
-    "chair_back": 23,
-    "chair_base": 32,
-    "fire_extinguisher": 52,
+    "fire_extinguisher": 1,
+    "metal_rod": 7,
+    "office_chair": 8,
+    "plant_stem": 14,
+    "pot_shard": 12,
+    "potted_plant": 9,
+    "shelf_board": 14
+   }
+  },
+  {
+   "afbrudte_greb": 0,
+   "andel_fra_inventar": 0.02,
+   "forskellige_ting": 2,
+   "greb": 0,
+   "laengste_pause_s": 3.5,
+   "mest_brugte": "bookshelf",
+   "mest_brugtes_andel": 0.8,
+   "minutter": 5.0,
+   "ms_pr_tick": 1.22,
+   "ns_pr_ting": {
+    "bookshelf": 520,
+    "shelf_board": 39
+   },
+   "sekunder_pr_modstander": 12.5,
+   "sekunder_uden_haendelser": 18.8,
+   "slaaet_ud": 24,
+   "spilleren_slaaet_ud": 7,
+   "stil": "FISTS",
+   "traef": 272,
+   "traef_pr_ting": {
+    "bookshelf": 4,
+    "shelf_board": 1
+   }
+  },
+  {
+   "afbrudte_greb": 0,
+   "andel_fra_inventar": 0.83,
+   "forskellige_ting": 9,
+   "greb": 34,
+   "laengste_pause_s": 7.1,
+   "mest_brugte": "fire_extinguisher",
+   "mest_brugtes_andel": 0.29,
+   "minutter": 5.0,
+   "ms_pr_tick": 1.61,
+   "ns_pr_ting": {
+    "chair_back": 1175,
+    "chair_base": 3516,
+    "fire_extinguisher": 4550,
+    "metal_rod": 1460,
+    "office_chair": 4420,
+    "plant_stem": 543,
+    "pot_shard": 272,
+    "potted_plant": 390,
+    "shelf_board": 1380
+   },
+   "sekunder_pr_modstander": 4.5,
+   "sekunder_uden_haendelser": 18.5,
+   "slaaet_ud": 66,
+   "spilleren_slaaet_ud": 3,
+   "stil": "FASTEST",
+   "traef": 212,
+   "traef_pr_ting": {
+    "chair_back": 17,
+    "chair_base": 30,
+    "fire_extinguisher": 51,
     "metal_rod": 16,
-    "office_chair": 32,
-    "shelf_board": 43
+    "office_chair": 34,
+    "plant_stem": 9,
+    "pot_shard": 4,
+    "potted_plant": 3,
+    "shelf_board": 12
    }
   }
  ]
