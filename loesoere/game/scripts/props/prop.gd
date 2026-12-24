@@ -6,6 +6,7 @@ extends RigidBody3D
 const CATCH_AFTER := 24
 const GRAZE := 0.12
 const BOUNCE := 0.1
+const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
 const HEAVY_KG := 8.0
@@ -401,10 +402,14 @@ func _collided(p: Dictionary) -> void:
 	_graze.erase(actor)
 	# The body stops the thing. Left to the solver, a chair spends its momentum on a forearm here and a thigh there
 	# over six ticks, and how hard it hits is down to chance.
-	var after := Vector3(before.x * -BOUNCE, minf(before.y, 0.0) * 0.3, before.z * -BOUNCE)
+	var long := def.grip == Defs.Grip.LONG and not is_heavy()
+	var bounce := BOUNCE_LONG if long else BOUNCE
+	var after := Vector3(before.x * -bounce, minf(before.y, 0.0) * 0.3, before.z * -bounce)
 	last_dv = (before - after).length()
 	linear_velocity = after
-	angular_velocity *= 0.5
+	# the end that struck him is thrown back too; turning on, a pole would lay itself round him and hang there
+	var on := angular_velocity.cross((p["point"] as Vector3) - global_position).dot(before)
+	angular_velocity *= -0.5 if long and on > 0.0 else 0.5
 	_hits[actor] = _tick
 	var e := HitEvent.new()
 	e.attacker = instigator

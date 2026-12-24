@@ -4,6 +4,7 @@ extends Resource
 @export var id: StringName
 @export var clip: StringName
 @export var clip_down: StringName   ## mod en, der ligger ned; samme tider som clip. Tom: clip bøjes ned
+@export var clip_on: StringName     ## when it has landed on somebody standing, from the contact on in place of clip; same times. Empty: clip
 @export var clip_swing_s := 0.10    ## tid i klippet, hvor svinget begynder
 @export var clip_contact_s := 0.20  ## tid i klippet, hvor træffet ser rigtigt ud
 @export var clip_end_s := 0.87
@@ -16,6 +17,7 @@ extends Resource
 @export var reach_m := 0.9
 @export var stand_m := 0.0           ## how far from him the attacker stands when it lands, m (0: from the reach)
 @export var side_deg := 0.0          ## at least this far off the camera's own line he strikes from, so his back does not cover the blow
+@export var blocked := false         ## once it has landed the thing gets no further than the body it struck lets it
 @export var hook_deg := 0.0          ## how far round the side of his head a fist comes, from straight ahead
 @export var drives_m := 0.17         ## how far a fist has driven his head when the hit stop holds them, m
 @export var sinks_m := 0.0           ## and how far down it has gone by then, m

@@ -22,7 +22,7 @@ const PARRY_TICKS := 8
 const HEAVY_AFTER := 9
 const AIM_CONE := 35.0
 const GLIDE_M := 0.5
-const BACK_M := 0.35                   ## how far he backs off to get something big between them, m
+const BACK_M := 0.35                   ## how far he backs off to get something big or long between them, m
 const FOLLOW := 1.7                    ## as fast as he can walk, m/s
 const LEAN_DEG := 220.0                ## how far he leans and turns into a punch for each metre he stands short of him
 const LEAN_MAX := 35.0
@@ -60,6 +60,10 @@ const SPRAY_LEAST := 20                ## once he has begun he takes aim and giv
 const SPRAY_AT := Vector2(3.2, 1.5)    ## straight ahead at face height, as far off as the other one or at most this, m
 const SPRAY_READY_S := 0.133           ## this far into "spray" the horn is out and the powder comes
 const SPRAY_LOOP := Vector2(0.35, 0.51)   ## from here to here "spray" goes round for as long as it lasts, s
+const CATCH_UP := 1.5                  ## a blow held up by the body it struck goes on at most this much faster than its clip afterwards
+const BLOCK_STEPS := 8                 ## in how many steps a tick it is looked for where he stops it
+const BLOCK_M := 0.05                  ## and how far from the bones of his trunk: there is a chest and an arm round them
+const FLAT_ON_S := 0.02                ## what is thrown lands this long after it could have been there
 const KICK_TICKS := Vector2(3.0, 11.0)     ## until the jet has thrown his hands back, and until he has them out again
 
 const BURST_TICKS := 3                 ## so long a pot is seen whole against his head before it goes to pieces
@@ -98,6 +102,7 @@ var _since_attack := 99
 var _broke := false
 var _burst_v := Vector3.ZERO
 var _over := false                     ## this blow is for somebody on the floor
+var _in_the_way: Opponent              ## who the thing in his hands has just struck and cannot go through
 var _sprayed := Vector3.ZERO
 var _spray_tick := 0
 var _jet_tick := 0                     ## since the powder came
@@ -347,7 +352,7 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 		var to := (target.body_at() - global_position).slide(Vector3.UP)
 		var ideal := base.stand_m if base.stand_m > 0.0 else maxf(minf(base.reach_m * 0.78, runner.reach), 0.62) + 0.1
 		var far := maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK)
-		var room := BACK_M if held and held.is_heavy() and base.id != &"kick" else 0.12
+		var room := BACK_M if held and (held.is_heavy() or base.blocked) and base.id != &"kick" else 0.12
 		var on := clampf(to.length() - ideal, -room, far)
 		runner.glide = to - _beside_the_view(to, base.side_deg, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
 		if base.id == &"kick":
@@ -405,7 +410,7 @@ func _attack() -> void:
 		velocity += intent.move * RUN * keep * speed_factor()
 	_bow_down()
 	body.frozen = runner.frozen() and runner.tick > runner.def.contact_tick()
-	body.action_time = runner.clip_time()
+	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.recovery_tick() > 0 and _in_the_way and held else runner.clip_time()
 	if held == null:
 		body.lean = Vector2.ZERO
 		if runner.def.id != &"kick" and target and not target.is_down():
@@ -433,6 +438,36 @@ func _attack() -> void:
 			_start_attack(_light())
 		elif buffer.take("kick"):
 			_start_attack(AttackLib.get_attack(&"kick"))
+
+
+## How far on in the clip he gets towards `time` before the thing in his hands is stopped by the one it struck. Held up, he
+## makes up for it afterwards, but no faster than CATCH_UP times the clip.
+func _as_far_as_he_lets_it(time: float) -> float:
+	var d := runner.def
+	var clip := ClipLibrary.get_clip(body.action, main_left)
+	var from := body.action_time
+	var step := minf(time - from, (d.clip_end_s - d.clip_contact_s) / d.recovery * CATCH_UP) / BLOCK_STEPS
+	var grip := held.grip_a(main_left)
+	# the clip says where the thing goes from here; where it is and which side up, the hands say
+	var now := body.prop_world * grip
+	var was := global_transform * clip.prop(from)
+	var turn := Basis(Quaternion(was.basis.y.normalized(), now.basis.y.normalized()))
+	var roll := (turn * was.basis).inverse() * now.basis
+	var off := now.origin - was.origin - _in_the_way.ragdoll.root_velocity() / 60.0      # he is that much further off when it gets there
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Layers.RAGDOLL
+	q.margin = BLOCK_M
+	for i in BLOCK_STEPS:
+		var next := global_transform * clip.prop(from + step * (i + 1))
+		var at := Transform3D(turn * next.basis * roll, next.origin + off) * grip.affine_inverse()
+		for c in held.shapes:
+			q.shape = c.shape
+			q.transform = at * c.transform
+			for hit in get_world_3d().direct_space_state.intersect_shape(q, 16):
+				var pb := hit["collider"] as PhysicalBone3D
+				if pb.get_meta(&"actor") == _in_the_way and not "Arm" in pb.bone_name:
+					return from + step * i
+	return from + step * BLOCK_STEPS
 
 
 ## A blow at somebody on the floor: down in the knees and over him.
@@ -469,6 +504,12 @@ func _end_attack() -> void:
 
 
 func on_contact(hits: int) -> void:
+	_in_the_way = null
+	for who: Variant in sweep.found if runner.def.blocked and not _over else {}:
+		if who is Opponent:
+			_in_the_way = who
+	if hits > 0 and runner.def.clip_on != &"" and body.action == String(runner.def.clip):
+		body.action = String(runner.def.clip_on)
 	if held and hits > 0 and runner.def.id != &"kick" and held.wear():
 		_broke = true
 		_burst_v = facing() * BURST_MS
@@ -550,7 +591,15 @@ func _release() -> void:
 		aim_y = 0.35 if target.is_down() else 1.1
 	var t := dist / speed
 	var up := clampf((aim_y - from.y) / t + 0.5 * FALL_G * t, -3.0, speed * 0.6)
-	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * runner.def.spin.y * (-1.0 if main_left else 1.0)
+	var round := runner.def.spin.y * (-1.0 if main_left else 1.0)
+	if round != 0.0:
+		# it turns so fast that it comes flat on when it gets there, not end first; too close for that it turns as it will
+		var there := t + FLAT_ON_S
+		var left := fposmod(PI * 0.5 - (-dir).signed_angle_to(p.global_basis.y.slide(Vector3.UP), Vector3.UP) * signf(round), PI)
+		var flat := (left + PI * maxf(roundf((absf(round) * there - left) / PI), 0.0)) / there
+		if flat < absf(round) * 2.0:
+			round = signf(round) * flat
+	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * round
 	p.let_go(dir * speed + Vector3.UP * up, spin, true)
 	p.instigator = self
 	Events.prop_thrown.emit(p, self)

@@ -18,3 +18,4 @@ impulse_ns = 65.0
 reach_m = 2.1
 arc_deg = 110.0
 side_deg = 22.0
+blocked = true

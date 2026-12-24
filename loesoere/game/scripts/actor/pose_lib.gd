@@ -183,6 +183,17 @@ static func all() -> Dictionary:
 			_rest(0.85, long),
 		],
 
+		# the same from 0.35 on, when it has landed: it does not go through him but takes him along, pressed on with the hips
+		# and at last on straight arms, until he falls away from it and it comes free
+		"long_swing_on": [
+			_with(_behind(40, 28, 30, 18), {"t": 0.0, "hips": Vector3(0.1, 0.7, 0.28), "hd": Vector3(10, 0, 0), "lf": Vector3(0.18, 0.1, 0.48), "rfr": Vector2(38, -10), "prop": Vector3(0.28, 1.12, 0.84), "tip": Vector3(-0.5, 0.05, 0.88)}),
+			_with(_behind(40, 28, 30, 18), {"t": 0.35}),
+			_with(_behind(52, 31, 33, 20), {"t": 0.455, "e": "in", "hips": Vector3(0.12, 0.69, 0.34), "prop": Vector3(0.36, 1.1, 0.9), "tip": Vector3(-0.24, 0.02, 0.97)}),
+			_with(_behind(62, 32, 36, 20), {"t": 0.534, "e": "lin", "hips": Vector3(0.13, 0.68, 0.37), "hd": Vector3(14, 12, 0), "prop": Vector3(0.46, 1.04, 0.88), "tip": Vector3(0.12, -0.02, 1.0)}),
+			_with(_behind(80, 28, 42, 16), {"t": 0.65, "e": "out", "hips": Vector3(0.13, 0.7, 0.33), "hd": Vector3(14, 28, 0), "rfr": Vector2(34, 10), "prop": Vector3(0.74, 0.94, 0.62), "tip": Vector3(0.95, 0.05, 0.25)}),
+			_with(_behind(38, 12, 26, 8), {"t": 0.76, "hips": Vector3(0.05, 0.78, 0.15), "hd": Vector3(4, 0, 0), "rfr": Vector2(12, 0), "prop": Vector3(0.36, 1.04, 0.54), "tip": Vector3(0.75, 0.5, 0.4)}),
+			_rest(0.85, long),
+		],
 		"long_quick_down": _long_down(long, 0.16, 0.24, 0.6, 0.0),
 		"long_swing_down": _long_down(long, 0.25, 0.35, 0.85, 1.0),
 		"wide_shove_down": _wide_down(wide, 0.17, 0.23, 0.6),

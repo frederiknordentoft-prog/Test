@@ -2,6 +2,7 @@ extends TestCase
 ## T3: the hit lands exactly on windup + swing for every attack, and a miss freezes nobody.
 ## What lands is seen to touch him: a heavy thing, a pot with its clay and not only its leaves, and an opponent's fist.
 ## A quick and a hard blow with a pot are two things, and so are the throws.
+## A pole does not go through the one it hits: it takes him along, or springs off him.
 
 var _hits: Array[int] = []
 var _start := -1
@@ -37,6 +38,11 @@ func run() -> void:
 	ok(chair["behind"] < 0.35, "stolen er %.0f %% rundt, når hoften er halvvejs: den slæber ikke efter" % (chair["behind"] * 100.0))
 	await _ways()
 	await _throws()
+	for heavy: bool in [false, true]:
+		for away: float in [1.0, 1.4, 1.7, 2.1]:
+			await _not_through(heavy, away)
+	for away: float in [2.0, 3.0, 3.8, 5.0]:
+		await _springs_off(away)
 	for id: StringName in [&"kick", &"foe_jab", &"foe_swing"]:
 		for z: float in [-1.0, 1.0]:
 			await _beside(id, z * 1.25)
@@ -263,6 +269,85 @@ func _throws() -> void:
 		await frame(30)
 		ok(seen["y"] > a[1] and seen["y"] < a[2], "%s kastes fra %.2f m over gulvet, skal være %.2f til %.2f" % [a[0], seen["y"], a[1], a[2]])
 		fact("%s kastes fra %.2f m over gulvet" % [a[0], seen["y"]])
+
+
+## How near the middle of the pole's length comes to the line up through his trunk from one tick to the next, m, in between too:
+## it can be on one side of him in one tick and on the other in the next.
+func _near_trunk(pole: Array[Vector3], trunk: Array[Vector3], pole_was: Array[Vector3], trunk_was: Array[Vector3]) -> float:
+	var least := INF
+	for i in 8:
+		var f := (i + 1) / 8.0
+		var n := Geometry3D.get_closest_points_between_segments(pole_was[0].lerp(pole[0], f), pole_was[1].lerp(pole[1], f), trunk_was[0].lerp(trunk[0], f), trunk_was[1].lerp(trunk[1], f))
+		least = minf(least, n[0].distance_to(n[1]))
+	return least
+
+
+func _pole_ends(p: Player, rod: Prop) -> Array[Vector3]:
+	var at := p.body.prop_world if p.held == rod else rod.global_transform
+	return [at * Vector3(0, -rod.height * 0.5, 0), at * Vector3(0, rod.height * 0.5, 0)]
+
+
+func _trunk() -> Array[Vector3]:
+	var bones := room.opponent.ragdoll.bones
+	return [(bones["Hips"] as Node3D).global_position, (bones["UpperChest"] as Node3D).global_position]
+
+
+func _not_through(heavy: bool, away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	var rod := await give(&"metal_rod")
+	var from := room.opponent.hips()
+	var was := {"pole": _pole_ends(p, rod), "trunk": _trunk()}
+	var seen := {"near": INF, "moved": 0.0}
+	watch(func() -> void:
+		var pole := _pole_ends(p, rod)
+		var trunk := _trunk()
+		if p.runner.active() and p.runner.recovery_tick() > 0:
+			seen["near"] = minf(seen["near"], _near_trunk(pole, trunk, was["pole"], was["trunk"]))
+			if p.runner.recovery_tick() == 8:
+				seen["moved"] = (room.opponent.hips() - from).slide(Vector3.UP).length()
+		was["pole"] = pole
+		was["trunk"] = trunk)
+	await tap("attack", 40 if heavy else 3)
+	await frame(50)
+	var name_ := "stangen %s på %.1f m" % ["hårdt" if heavy else "let", away]
+	ok(seen["near"] > 0.08, "%s går gennem ham: %.0f cm fra midten af kroppen" % [name_, seen["near"] * 100.0])
+	if heavy:
+		ok(seen["moved"] > 0.3, "%s tager ham kun %.0f cm med på 8 ticks" % [name_, seen["moved"] * 100.0])
+	fact("%s: mindst %.0f cm fra midten af kroppen, han er %.0f cm væk efter 8 ticks" % [name_, seen["near"] * 100.0, seen["moved"] * 100.0])
+
+
+## Thrown it lands flat across him and is off him again before he has folded over it.
+func _springs_off(away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	var rod := await give(&"metal_rod")
+	_hits.clear()
+	var was := {"pole": _pole_ends(p, rod), "trunk": _trunk()}
+	var seen := {"near": INF, "across": -1.0, "off": -1}
+	watch(func() -> void:
+		var pole := _pole_ends(p, rod)
+		var trunk := _trunk()
+		if not _hits.is_empty() and rod.freeze_ticks == 0:
+			var near := _near_trunk(pole, trunk, was["pole"], was["trunk"])
+			seen["near"] = minf(seen["near"], near)
+			if seen["across"] < 0.0:
+				seen["across"] = rad_to_deg((pole[1] - pole[0]).slide(Vector3.UP).angle_to(Vector3.RIGHT))
+				seen["across"] = minf(seen["across"], 180.0 - seen["across"])
+			if seen["off"] < 0 and near > 0.35:
+				seen["off"] = now() - _hits[0]
+		was["pole"] = pole
+		was["trunk"] = trunk)
+	await tap("grab")
+	await frame(90)
+	var name_ := "stangen kastet på %.1f m" % away
+	if not ok(_hits.size() == 1, "%s rammer %d gange" % [name_, _hits.size()]):
+		return
+	ok(seen["near"] > 0.08, "%s går gennem ham: %.0f cm fra midten af kroppen" % [name_, seen["near"] * 100.0])
+	ok(seen["off"] > 0 and seen["off"] <= 9, "%s hænger på ham i %d ticks" % [name_, seen["off"]])
+	if away >= 3.0:      # closer than that it has no time to come round
+		ok(seen["across"] < 25.0, "%s ligger %.0f grader skævt på ham" % [name_, seen["across"]])
+	fact("%s: ligger %.0f grader skævt på ham, %.0f cm fra midten af kroppen, fri efter %d ticks" % [name_, seen["across"], seen["near"] * 100.0, seen["off"]])
 
 
 const BESIDE_DEG := 15.0       ## at least this far off the camera's own line, or a back hides the blow

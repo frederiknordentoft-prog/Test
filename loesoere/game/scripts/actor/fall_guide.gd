@@ -16,14 +16,14 @@ enum Why {
 const KEYS := {
 	Why.HURLED: [[0.08, 0.36, 0.79, 10.0, 0.35, 8.0], [0.18, 0.8, 0.72, 24.0, 0.75, 2.0], [0.3, 1.2, 0.47, 46.0, 1.0, -8.0], [0.39, 1.42, 0.22, 60.0, 1.0, -14.0]],
 	Why.DRIVEN: [[0.1, 0.22, 0.78, 14.0, 0.4, 8.0], [0.2, 0.44, 0.7, 14.0, 0.8, -10.0], [0.32, 0.68, 0.46, 12.0, 1.0, -26.0], [0.43, 0.84, 0.2, 32.0, 1.0, -24.0]],
-	Why.SPUN: [[0.1, 0.18, 0.78, 16.0, 0.55, 8.0], [0.2, 0.42, 0.66, 24.0, 0.95, 4.0], [0.36, 0.78, 0.32, 60.0, 1.0, 0.0]],
+	Why.SPUN: [[0.07, 0.24, 0.79, 18.0, 0.4, 10.0], [0.17, 0.6, 0.66, 32.0, 0.9, 4.0], [0.31, 1.0, 0.3, 62.0, 1.0, 0.0]],
 	Why.DROPPED: [[0.07, 0.02, 0.72, 10.0, 0.1, -2.0], [0.2, -0.02, 0.47, 2.0, 0.5, -22.0], [0.32, 0.02, 0.43, 12.0, 0.8, -26.0], [0.5, 0.16, 0.28, 52.0, 1.0, -14.0]],
 	Why.PRESSED: [[0.07, 0.0, 0.7, 6.0, 0.0, -14.0], [0.17, 0.02, 0.4, 28.0, 0.5, -16.0], [0.29, 0.06, 0.14, 72.0, 1.0, -8.0]],
 }
 const STEP := {Why.HURLED: 0.72, Why.DRIVEN: 0.66, Why.SPUN: 0.58}     ## how far along the way the foot that should catch him lands, m
 const STEP_S := 0.19
 const LAG := 0.05               ## the blow reaches his hips this long after his head, s
-const LAG_HURLED := 0.015       ## something heavy has them already
+const LAG_HURLED := 0.015       ## something heavy or a pole that takes him along has them already
 const TRAIL := Vector2(0.62, 0.4)       ## hurled, a foot is pulled along when the hips are this far past it: the one left standing, the one that stepped, m
 const TRAIL_LIFT := Vector2(0.3, 0.06) ## and comes this far off the floor
 const REACH := Vector2(0.08, 0.25)     ## from when to when his arms turn from flying out to reaching for the floor, s
@@ -79,7 +79,7 @@ func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float, struck: StruckPose 
 	_floor = floor_y
 	why = reason(e, floor_y)
 	_struck = struck if why != Why.PRESSED else null
-	_lag = LAG_HURLED if why == Why.HURLED else LAG
+	_lag = LAG_HURLED if why in [Why.HURLED, Why.SPUN] else LAG
 	_t = -_lag if _struck else 0.0
 	var push := (e.swing.slide(Vector3.UP).normalized() + e.direction * 0.4).normalized()
 	_way = push
