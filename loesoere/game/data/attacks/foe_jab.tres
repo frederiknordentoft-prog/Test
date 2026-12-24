@@ -5,15 +5,15 @@
 [resource]
 script = ExtResource("1_m4uie")
 id = &"foe_jab"
-clip = &"Punch_Cross"
-clip_swing_s = 0.13
-clip_contact_s = 0.3
-clip_end_s = 0.95
+clip = &"cross_drive"
+clip_swing_s = 0.16
+clip_contact_s = 0.22
+clip_end_s = 0.6
 windup = 18
 recovery = 16
 impulse_ns = 26.0
-reach_m = 0.76
-stand_m = 0.7
+reach_m = 1.14
+stand_m = 1.08
 hook_deg = 15.0
 side_deg = 35.0
 bends = 0.6

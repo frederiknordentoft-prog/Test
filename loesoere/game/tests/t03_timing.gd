@@ -43,6 +43,7 @@ func run() -> void:
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		for away: float in [1.1, 1.25, 1.4]:
 			await _fist(id, away)
+		await _drives(id)
 		await _stands(id)
 		await _takes(id)
 	for away: float in [1.0, 1.1, 1.25]:
@@ -323,6 +324,44 @@ func _fist(id: StringName, away: float) -> void:
 	ok(seen["drawn"] == 0.0, "%s: armen tegnes ikke, hvor slaget er" % name_)
 	ok(seen["gone"] > 0.06, "%s: hovedet giver sig kun %.0f cm" % [name_, seen["gone"] * 100.0])
 	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0])
+
+
+## His whole body is in it, seen on the body he is drawn with: back over the back leg in the windup, then the hips come
+## round and on to the front leg with the head ahead of them.
+func _drives(id: StringName) -> void:
+	await fresh(Vector3(0, 0, -1.25))
+	var o := room.opponent
+	var p := room.player
+	o._last_seen = p.global_position
+	o.face(Vector3.BACK, 1.0)
+	var at := func(b: String) -> Vector3:
+		if o.ragdoll.kinematic.has(b):
+			return o.body.bone_world(StringName(b)).origin      # drawn where the blow is, not where the body has got to
+		var pb := o.ragdoll.bones[b] as PhysicalBone3D
+		return (pb.global_transform * pb.body_offset.affine_inverse()).origin
+	var ahead := func(b: String) -> float: return (at.call(b) as Vector3).dot(o.facing())
+	var on := func() -> float: return inverse_lerp(ahead.call("RightFoot"), ahead.call("LeftFoot"), ahead.call("Hips"))
+	var turned := func() -> float:
+		return rad_to_deg(o.global_basis.x.signed_angle_to((at.call("LeftUpperLeg") - at.call("RightUpperLeg")).slide(Vector3.UP), Vector3.UP))
+	var seen := {"back": INF, "wound": INF, "on": 0.0, "round": 0.0, "head": 0.0, "chest": 0.0}
+	watch(func() -> void:
+		if not o.runner.active():
+			return
+		if o.runner.tick == o.runner.def.windup:
+			seen["back"] = on.call()
+			seen["wound"] = turned.call()
+		elif o.runner.frozen() and p.freeze_ticks == 2:
+			seen["on"] = on.call()
+			seen["round"] = turned.call() - seen["wound"]
+			seen["head"] = ahead.call("Head") - ahead.call("Hips")
+			seen["chest"] = (at.call("UpperChest") - p.body.bone_world(&"UpperChest").origin).slide(Vector3.UP).length())
+	o._begin(AttackLib.get_attack(id))
+	await frame(45)
+	ok(seen["back"] < 0.5, "%s: %.0f %% af vægten er på forreste ben, før han slår" % [id, seen["back"] * 100.0])
+	ok(seen["on"] > 0.75, "%s: kun %.0f %% af vægten er på forreste ben, når det rammer" % [id, seen["on"] * 100.0])
+	ok(seen["round"] > 45.0, "%s: hoften drejer kun %.0f grader med" % [id, seen["round"]])
+	ok(seen["head"] > 0.15, "%s: hovedet er kun %.0f cm foran hoften" % [id, seen["head"] * 100.0])
+	fact("%s: vægten går fra %.0f til %.0f %% på forreste ben, hoften drejer %.0f grader, hovedet er %.0f cm foran hoften, brysterne %.0f cm fra hinanden" % [id, seen["back"] * 100.0, seen["on"] * 100.0, seen["round"], seen["head"] * 100.0, seen["chest"] * 100.0])
 
 
 const FLAT_M := 0.125          ## ankle of a foot that stands on the whole sole, m; at most

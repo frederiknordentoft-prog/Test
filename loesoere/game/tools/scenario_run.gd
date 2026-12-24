@@ -35,8 +35,8 @@ func prepare(tree: SceneTree) -> void:
 			pr.anchor.rest = pr.global_transform
 	if s.has("modstander"):
 		var o := room.spawn_opponent(START + (s["modstander"] as Vector3))
-		o.passive = not s.get("vred", false)
-		o._cool = 6
+		o.passive = true
+		o._cool = 0
 	if s.has("hold"):
 		var h := room.put(s["hold"], START + Vector3(0, 1, -0.5))
 		await tree.physics_frame
@@ -58,6 +58,8 @@ func step(tick: int) -> void:
 		for k: String in g[tick]:
 			p.intent.set(k, g[tick][k])
 	_aim()
+	if s.get("vred", false) and tick == 0:       # not before, or the sheet begins when his windup is over
+		room.opponent.passive = false
 	if s.has("slag_ns") and tick == 6:
 		var e := HitEvent.new()
 		e.attacker = p

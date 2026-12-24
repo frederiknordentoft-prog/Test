@@ -317,15 +317,20 @@ static func all() -> Dictionary:
 			_rest(0.51, _with(aim.duplicate(), braced)),
 		],
 
-		# 0.36 / 0.46 / 0.95 — the opponent's big one, readable from above
+		# 0.36 / 0.46 / 0.95 — the opponent's big one, readable from above: the front foot goes out while his weight sinks back over
+		# the other one and the fist is cocked far out behind. Then the back foot drives the hips round and on to the front leg with
+		# the shoulders and the arm trailing them, until that leg is stretched out behind him, and comes up under him afterwards
 		"haymaker": [
 			_rest(0.0, fists),
-			{"t": 0.36, "e": "out", "hips": Vector3(-0.1, 0.8, -0.16), "hr": Vector3(-4, -70, 0), "cr": Vector3(-10, -40, -8), "lf": Vector3(0.18, 0.1, 0.34), "lh": Vector3(0.06, 1.35, 0.42), "rh": Vector3(-0.62, 1.5, -0.42), "rp": Vector3(-1, -0.3, -0.4)},
-			{"t": 0.42, "e": "in", "hips": Vector3(0.0, 0.79, 0.04), "hr": Vector3(8, -18, 0), "cr": Vector3(8, -6, 0), "rh": Vector3(-0.62, 1.4, 0.36), "lh": Vector3(0.3, 1.2, 0.2)},
-			{"t": 0.46, "e": "lin", "hips": Vector3(0.05, 0.78, 0.14), "hr": Vector3(12, 30, 0), "cr": Vector3(10, 24, 0), "rh": Vector3(-0.02, 1.42, 0.72), "lh": Vector3(0.44, 1.1, -0.02)},
-			{"t": 0.58, "e": "out", "hr": Vector3(12, 52, 0), "cr": Vector3(10, 34, 0), "rh": Vector3(0.44, 1.2, 0.42), "lh": Vector3(0.4, 1.0, -0.2)},
+			_with(_behind(-68, 2, -34, -4), {"t": 0.2, "e": "out", "hips": Vector3(-0.1, 0.74, -0.2), "hd": Vector3(4, 0, 0), "lf": Vector3(0.18, 0.1, 0.38), "rf": Vector3(-0.16, 0.1, -0.34), "rfr": Vector2(0, -50), "lh": Vector3(0.1, 1.4, 0.44), "lp": Vector3(0.3, -1, 0.0), "rh": Vector3(-0.62, 1.46, -0.42), "rp": Vector3(-1, -0.3, -0.4)}),
+			_with(_behind(-76, 2, -40, -6), {"t": 0.33, "hips": Vector3(-0.12, 0.7, -0.24), "rh": Vector3(-0.62, 1.5, -0.5)}),
+			_with(_behind(-58, 8, -46, 0), {"t": 0.36, "e": "in", "hips": Vector3(-0.06, 0.7, -0.12), "rfr": Vector2(8, -40)}),
+			_with(_behind(-6, 18, -34, 10), {"t": 0.41, "e": "lin", "hips": Vector3(0.02, 0.71, 0.11), "rfr": Vector2(20, -25), "rh": Vector3(-0.7, 1.42, 0.2), "lh": Vector3(0.3, 1.25, 0.3)}),
+			_with(_behind(46, 25, 32, 17), {"t": 0.46, "e": "lin", "hips": Vector3(0.08, 0.75, 0.25), "hd": Vector3(8, 0, 0), "rf": Vector3(-0.21, 0.1, -0.34), "rfr": Vector2(30, -20), "rh": Vector3(-0.04, 1.42, 0.92), "lh": Vector3(0.44, 1.12, 0.1)}),
+			_with(_behind(60, 26, 38, 16), {"t": 0.54, "e": "out", "hips": Vector3(0.1, 0.74, 0.27), "rh": Vector3(0.46, 1.18, 0.66), "lh": Vector3(0.44, 1.05, -0.05)}),
+			_with(_behind(16, 14, 14, 10), {"t": 0.66, "hips": Vector3(0.05, 0.81, 0.14), "hd": Vector3(4, 0, 0), "rf": Vector3(-0.15, 0.1, -0.12), "rfr": Vector2(0, -25), "rh": Vector3(0.1, 1.24, 0.46), "lh": Vector3(0.3, 1.24, 0.24)}),
 			# still on both feet, wide: the front one goes back in a step of its own once he has his weight again
-			_rest(0.95, _with({"hips": Vector3(0.0, 0.8, 0.05), "lf": Vector3(0.18, 0.1, 0.34)}, fists)),
+			_rest(0.95, _with({"hips": Vector3(0.0, 0.84, 0.08), "lf": Vector3(0.18, 0.1, 0.36), "rf": Vector3(-0.15, 0.1, -0.14)}, fists)),
 		],
 
 		# loops, upper body only: turned away with the forearm over the eyes, the other hand up against the jet
