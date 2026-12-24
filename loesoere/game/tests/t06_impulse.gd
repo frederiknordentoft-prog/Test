@@ -14,9 +14,32 @@ func run() -> void:
 		await _flight(id, 2.6, false)
 	Events.hit_landed.disconnect(_note)
 	await _reactions()
+	await _dust()
 	await _jet()
 	for away: float in [1.3, 2.0, 2.8]:
 		await _aims(away)
+
+
+## The heavier the blow, the more dust: every blow with a thing beats more out of him than any fist or kick, and a heavy
+## one more than a light one. A pot's own pieces say it.
+func _dust() -> void:
+	await fresh(Vector3(0, 0, -1.5))
+	var fist := 0.0
+	for id: StringName in [&"jab", &"cross", &"kick"]:
+		fist = maxf(fist, 0.5 * AttackLib.get_attack(id).bends)
+	var e := HitEvent.new()
+	e.victim = room.opponent
+	for id: StringName in [&"metal_rod", &"office_chair", &"fire_extinguisher", &"shelf_board"]:
+		var p := room.put(id, START + Vector3(2.0, 1.0, 0.0))
+		e.prop = p
+		e.impulse_ns = AttackLib.for_prop(p.def.light, p.def).impulse_ns
+		var light := RoomFeel.ring_of(e)
+		e.impulse_ns = AttackLib.for_prop(p.def.heavy, p.def).impulse_ns
+		var heavy := RoomFeel.ring_of(e)
+		ok(light > fist and heavy > light, "%s: støvet er %.2f og %.2f m, næver og spark giver op til %.2f" % [id, light, heavy, fist])
+		fact("%s: støvring %.2f og %.2f m" % [id, light, heavy])
+	e.prop = room.put(&"potted_plant", START + Vector3(2.0, 1.0, 0.0))
+	ok(RoomFeel.ring_of(e) == 0.0, "støvet skjuler pottens skår")
 
 
 ## Tank hanging from one hand, horn in the other and at his face; the jet kicks him back; and nothing is hit before the

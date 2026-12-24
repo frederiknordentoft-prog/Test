@@ -6,6 +6,7 @@ const COLOR := {
 	Defs.Mat.CERAMIC: Color(0.78, 0.45, 0.32), Defs.Mat.PLASTIC: Color(0.2, 0.21, 0.23), Defs.Mat.PAPER: Color(0.93, 0.92, 0.88),
 	Defs.Mat.FABRIC: Color(0.45, 0.42, 0.4), Defs.Mat.SOIL: Color(0.24, 0.16, 0.1),
 }
+const BEATEN := Color(0.84, 0.8, 0.72, 0.6)   ## the dust that is beaten out of an opponent
 static var _soft: Texture2D
 static var _blind := DisplayServer.get_name() == "headless"
 
@@ -32,7 +33,7 @@ static func dust(room: Node3D, at: Vector3, size: float, amount: int, color := C
 
 
 ## What a bare fist beats out of him: a short puff that goes on along the blow.
-static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := Color(0.84, 0.8, 0.72, 0.6)) -> void:
+static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := BEATEN) -> void:
 	if _blind or room == null:
 		return
 	var p := _soft_particles(color, size * 0.35, size * 0.9)
@@ -46,6 +47,34 @@ static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := 
 	p.gravity = Vector3(0, -1.0, 0)
 	p.damping_min = size * 12.0
 	p.damping_max = size * 18.0
+	_go(room, p, at)
+
+
+## What a thing beats out of him: a ring that opens around where it struck, square to the game's camera, so the dust is
+## seen and still does not hide what hit him.
+static func ring(room: Node3D, at: Vector3, size: float) -> void:
+	if _blind or room == null:
+		return
+	var p := _soft_particles(BEATEN, size * 0.3, size * 0.7)
+	var seen := Basis(Vector3.RIGHT, deg_to_rad(-CameraRig.PITCH))
+	var out := PackedVector3Array()
+	for i in 24:
+		out.append(seen * Vector3.UP.rotated(Vector3.BACK, TAU * i / 24.0))
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_DIRECTED_POINTS
+	p.emission_normals = out
+	for i in out.size():
+		out[i] *= size * 0.3
+	p.emission_points = out
+	p.amount = 24
+	p.lifetime = 0.33
+	p.explosiveness = 1.0
+	p.direction = Vector3.BACK       # along each point's own normal
+	p.spread = 15.0
+	p.initial_velocity_min = size * 3.0
+	p.initial_velocity_max = size * 7.0
+	p.damping_min = size * 12.0
+	p.damping_max = size * 18.0
+	p.gravity = Vector3(0, -1.0, 0)
 	_go(room, p, at)
 
 

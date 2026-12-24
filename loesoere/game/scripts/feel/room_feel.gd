@@ -18,6 +18,14 @@ func _room() -> Node3D:
 	return get_parent() as Node3D
 
 
+## How big a ring of dust a thing beats out of an opponent, m: the heavier the blow, the bigger, and always more than a
+## fist does. None for what goes to pieces on him; the pieces say it, and dust would hide them.
+static func ring_of(e: HitEvent) -> float:
+	if e.jet or e.prop == null or not e.victim is Opponent or (e.prop as Prop).def.durability_hits == 1:
+		return 0.0
+	return lerpf(0.45, 0.75, clampf(e.impulse_ns / 130.0, 0.0, 1.0))
+
+
 func _on_hit(e: HitEvent) -> void:
 	var heavy := clampf(e.impulse_ns / 110.0, 0.0, 1.0)
 	var human := e.attacker is Player or e.victim is Player
@@ -25,6 +33,9 @@ func _on_hit(e: HitEvent) -> void:
 		Input.start_joy_vibration(0, 0.25 + 0.4 * heavy, 0.2 + 0.8 * heavy, 0.08 + 0.12 * heavy)
 	if e.prop and not e.jet:
 		ImpactFx.chips(_room(), e.point, e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
+	var size := ring_of(e)
+	if size > 0.0:
+		ImpactFx.ring(_room(), e.point - e.direction * 0.1, size)
 	var fist := Actor.fist_of(e)
 	if fist and fist.bends > 0.0 and e.victim is Opponent:
 		# from under a sole it comes out on this side of him and up; along the kick it would be gone behind his back
