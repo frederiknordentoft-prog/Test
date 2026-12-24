@@ -12,7 +12,10 @@ const PULL_UP_M := 0.6                 ## the braking step out of a run needs th
 const DODGE_TICKS := 26
 const DODGE_M := 3.2
 const DODGE_SAFE := Vector2i(3, 14)
-const DODGE_CLIP := Vector2(0.03, 0.93)
+const DODGE_CLIP := Vector2(0.17, 0.93)
+const PUSH_OFF := 5                    ## ticks of it on the foot that sends him off, sinking over it and driving up again
+const PUSH_OFF_M := 0.55
+const DIVE_LOW := 0.22                 ## so much lower than he was filmed he goes through the air, m
 const GRAB_TICKS := 12
 const GRAB_RANGE := 1.35
 const PARRY_TICKS := 8
@@ -41,6 +44,7 @@ const STEP_UP_M := 0.45                ## how far ahead of him the grip is when 
 const SIDESTEP := 2.5                  ## and gets over to that side no faster than this, m/s
 const BESIDE_M := 0.2                  ## he runs past it on the side of his strong hand, not over it
 const TOUCH_M := 0.04
+const BRACE_TICKS := 8.0               ## to step in to something on the wall and sink with the foot; by then both hands are on it
 const TAP_TICKS := 8                   ## let go of the button this soon: he pulls on by himself, as he picks things up
 const YANK_TICKS := 14
 const YANK_NS := 45.0
@@ -151,7 +155,7 @@ func _physics_process(delta: float) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_tell_body()
 	body.max_turn = PI if runner.swinging() else deg_to_rad(55.0 if doing == Do.DODGE else 42.0)
-	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] or doing == Do.STRAIN and body.action != "push_over" else Vector3.ZERO
+	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] else Vector3.ZERO
 	body.runs = intent.move.length() >= 0.2
 	if doing != Do.SPRAY:
 		body.spraying = false
@@ -273,6 +277,14 @@ func _near_enemy(within: float) -> Actor:
 	return best
 
 
+func _tell_body() -> void:
+	super()
+	if doing == Do.DODGE and _dodge_tick <= PUSH_OFF:
+		# as in a kick the one foot stands until it has sent him off, while the other goes up
+		body.until_contact = PUSH_OFF + 1 - _dodge_tick
+		body.planter.kicker = 1 if body.push_left else 0
+
+
 # --- dodge -----------------------------------------------------------------------------------------------------------
 
 func _start_dodge() -> void:
@@ -280,15 +292,15 @@ func _start_dodge() -> void:
 	body.lean = Vector2.ZERO
 	doing = Do.DODGE
 	_dodge_tick = 0
-	body.planter.enabled = false
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -facing()
-	body.play("Roll", DODGE_CLIP.x, false, 9)
+	body.push_off(PUSH_OFF)
 
 
-## Metres covered after `t` ticks: off quickly, easing out.
+## Metres covered after `t` ticks: up to speed over the pushing foot, off quickly, easing out.
 func _dodge_way(t: float) -> float:
-	var x := clampf(t / DODGE_TICKS, 0.0, 1.0)
-	return DODGE_M * (1.55 * x - 0.55 * x * x * x)
+	var on := minf(t / PUSH_OFF, 1.0)
+	var x := clampf((t - PUSH_OFF) / (DODGE_TICKS - PUSH_OFF), 0.0, 1.0)
+	return PUSH_OFF_M * on * (0.5 + 0.5 * on) + (DODGE_M - PUSH_OFF_M) * (1.7 * x - 0.7 * x * x * x)
 
 
 func _dodge() -> void:
@@ -297,8 +309,15 @@ func _dodge() -> void:
 	var step := _dodge_way(_dodge_tick) - _dodge_way(_dodge_tick - 1)
 	velocity.x = _dodge_dir.x * step * 60.0
 	velocity.z = _dodge_dir.z * step * 60.0
-	body.action_time = lerpf(DODGE_CLIP.x, DODGE_CLIP.y, _dodge_tick / float(DODGE_TICKS))
-	body.planter.enabled = false
+	if _dodge_tick <= PUSH_OFF:
+		body.action_time = 0.1 * _dodge_tick / PUSH_OFF
+	else:
+		if body.planter.enabled:
+			body.planter.enabled = false
+			body.play("Roll", DODGE_CLIP.x, false, 6)
+		var x := (_dodge_tick - PUSH_OFF) / float(DODGE_TICKS - PUSH_OFF)
+		body.action_time = lerpf(DODGE_CLIP.x, DODGE_CLIP.y, x)
+		body.crouch = DIVE_LOW * (1.0 - smoothstep(0.1, 0.4, x))
 	if buffer.has("grab") and _grab == null and held == null:
 		buffer.take("grab")
 		_start_grab()
@@ -579,12 +598,15 @@ func _start_grab() -> void:
 		body.pick = 0.0
 		body.reach = 0.0
 		body.grasp = 0.0
-		_stand = 0.47
-		_sink = clampf(0.95 - (p.global_transform * p.grip_b(main_left).origin).y, 0.0, 0.32)
-		_bend = 0.0
+		_sink = clampf(1.05 - (p.global_transform * p.grip_b(main_left).origin).y, 0.0, 0.32)
+		# down to a low grip he comes in closer and further over it
+		_stand = remap(_sink, 0.0, 0.32, 0.44, 0.34)
+		_bend = remap(_sink, 0.0, 0.32, 10.0, 20.0)
 		if p.def.grip == Defs.Grip.PUSH:
 			p.grip_from(p.pull_dir(global_position))
 			body.play("push_over", 0.0, false, 8)
+		else:
+			body.planter.step_out(true, int(BRACE_TICKS))
 		body.transition(5)
 		return
 	if p.def.grip == Defs.Grip.PUSH:
@@ -602,7 +624,7 @@ func _start_grab() -> void:
 	body.pick_from = p.global_transform
 	body.pick = 0.0
 	body.reach = 0.0
-	body.transition(5)
+	body.transition(9)
 	var to := (p.global_position - global_position).slide(Vector3.UP)
 	if doing == Do.FREE and velocity.length() < 1.0 and to.length() > 0.3:
 		face(to, 0.6)
@@ -621,7 +643,7 @@ func _grab_step() -> void:
 	_grab_tick += 1
 	body.reach = smoothstep(0.0, 7.0, _grab_tick)
 	# nothing moves before a hand is on it
-	if _touch_tick < 0 and _grab_tick > 4 and (body.hand_gap() < TOUCH_M or _grab_tick >= REACH_TICKS):
+	if _touch_tick < 0 and body.reach >= 1.0 and (body.hand_gap() < TOUCH_M or _grab_tick >= REACH_TICKS):
 		_touch_tick = _grab_tick - 1
 		body.grasp = 1.0 if body.hand_gap() < TOUCH_M else 0.0
 	if doing == Do.DODGE:
@@ -703,20 +725,25 @@ func _strain() -> void:
 	if push:
 		_stand = PUSH_STAND_M
 	# as close and as low as the arms need, however he leans; and no closer, so he pulls on straight arms
-	elif body.reach >= 1.0 and body.short.length() < 0.005:
+	elif _strain_ticks > BRACE_TICKS and body.short.length() < 0.005:
 		_stand += 0.012
 		_bend -= 1.0
-	if not push:
+	if not push and _strain_ticks > BRACE_TICKS - 2:
 		_stand = clampf(_stand + body.short.dot(out) * 0.6, 0.3, 0.55)
 		_bend = clampf(_bend - body.short.dot(out) * 60.0, 0.0, 40.0)
 		_sink = clampf(_sink - body.short.y * 0.6, 0.0, 0.32)
 	var spot := p.global_transform * p.hold_frame().origin + out * _stand
-	var step := ((spot - global_position).slide(Vector3.UP) * (20.0 if push else 11.0)).limit_length(3.4)
+	var down := smoothstep(0.0, BRACE_TICKS, _strain_ticks + 1.0)
+	var way := (spot - global_position).slide(Vector3.UP)
+	var step := (way * (20.0 if push else 11.0)).limit_length(3.4)
+	if _strain_ticks < BRACE_TICKS:
+		var was := smoothstep(0.0, BRACE_TICKS, _strain_ticks)
+		step = (way * (down - was) / (1.0 - was) * 60.0).limit_length(RUN)      # there when the foot is down
 	velocity.x = step.x
 	velocity.z = step.z
 	var to := (p.global_position - global_position).slide(Vector3.UP)
 	face(to, 0.3)
-	body.reach = minf(body.reach + 0.25, 1.0)
+	body.reach = down
 	var on := _keeps_pulling(to)
 	if push:
 		# his whole weight against it, lower and longer the harder it holds
@@ -735,8 +762,8 @@ func _strain() -> void:
 		return
 	var done := p.anchor.pull(out)
 	var k := p.anchor.progress()
-	body.lean = Vector2(_bend - 15.0 * k, 0.0)
-	body.crouch = maxf(0.12 * k, _sink)
+	body.lean = Vector2(_bend - 15.0 * k, 0.0) * down
+	body.crouch = maxf(0.12 * k, _sink) * down
 	body.pick_from = p.global_transform
 	if done:
 		_grab = null

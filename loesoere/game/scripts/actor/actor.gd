@@ -11,7 +11,7 @@ const SOLE_R := 0.07
 const LEG_M := 1.04            ## from the kicker to his sole on a straight leg, m
 const TEMPLE := Vector3(0.0, 0.14, 0.02)   ## the middle of a head, from its joint, high enough to come in over his fists, m
 const FIST_OUT := 0.11         ## and how far out from there the knuckles are when they touch it, m
-const FIST_BACK := 5.0         ## ticks until the arm is the clip's own again
+const FIST_BACK := 5           ## ticks until the arm is the clip's own again
 
 var body: ActorBody
 var runner := AttackRunner.new()
@@ -177,8 +177,10 @@ func _aim_fist(at: Actor) -> void:
 		body.fist_left = _striking_bone() == &"LeftHand"
 		body.fist_to = at.head() * TEMPLE + d.drives(to.normalized()) * d.drives_m + from * FIST_OUT
 		body.fist = (runner.tick - d.windup) / float(d.swing)
-	elif runner.recovery_tick() > 0:
-		body.fist = maxf(1.0 - runner.recovery_tick() / FIST_BACK, 0.0)
+	elif runner.recovery_tick() > 0 and body.fist > 0.0:
+		# the arm goes back into the clip from where it struck
+		body.fist = 0.0
+		body.transition(FIST_BACK)
 
 var _hit_wall_thing := false
 

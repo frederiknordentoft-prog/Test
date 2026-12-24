@@ -101,6 +101,19 @@ static func all() -> Dictionary:
 			{"t": 0.48, "hips": Vector3(0.0, 0.84, 0.0), "hr": Vector3(4, -20, 0), "cr": Vector3(6, 2, 0), "rf": Vector3(-0.14, 0.1, -0.15), "rfr": Vector2(0, -25)},
 		],
 
+		# off into a dive (0.1 s): down over the left foot with the arms drawn back, then that leg straightens behind him and
+		# the arms and the trunk go out ahead. The foot goes back under him as fast as he goes forward: on the floor it stands
+		"dive_off": [
+			{"t": 0.0, "hips": Vector3(0.02, 0.85, 0.0), "hr": Vector3(18, 0, 0), "cr": Vector3(10, 0, 0), "hd": Vector3(10, 0, 0),
+				"lf": Vector3(0.1, 0.1, 0.42), "lfr": Vector2(0, 4), "rf": Vector3(-0.12, 0.2, -0.35), "rfr": Vector2(50, -6),
+				"lh": Vector3(0.32, 0.95, -0.2), "rh": Vector3(-0.32, 0.95, -0.2), "lp": Vector3(0.5, -0.3, -1), "rp": Vector3(-0.5, -0.3, -1)},
+			{"t": 0.05, "hips": Vector3(0.04, 0.68, 0.06), "hr": Vector3(36, 0, 0), "cr": Vector3(24, 0, 0), "hd": Vector3(16, 0, 0),
+				"lf": Vector3(0.1, 0.1, 0.22), "rf": Vector3(-0.12, 0.28, -0.32), "lh": Vector3(0.3, 0.72, 0.3), "rh": Vector3(-0.3, 0.72, 0.3), "lp": Vector3(0.6, -0.8, -0.6), "rp": Vector3(-0.6, -0.8, -0.6)},
+			{"t": 0.1, "e": "in", "hips": Vector3(0.03, 0.84, 0.26), "hr": Vector3(58, 0, 0), "cr": Vector3(14, 0, 0), "hd": Vector3(30, 0, 0),
+				"lf": Vector3(0.1, 0.14, -0.1), "lfr": Vector2(50, 0), "rf": Vector3(-0.12, 0.6, -0.4), "rfr": Vector2(80, 0),
+				"lh": Vector3(0.2, 0.95, 1.05), "rh": Vector3(-0.2, 0.9, 1.05), "lp": Vector3(0.8, -1, -0.3), "rp": Vector3(-0.8, -1, -0.3)},
+		],
+
 		# 0.12 / 0.17 / 0.50
 		"kick_front": [
 			_rest(0.0, fists),

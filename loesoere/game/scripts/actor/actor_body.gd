@@ -40,6 +40,7 @@ var chop := 0.0                  ## the held thing tipped down about the shoulde
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
 var recoil: Recoil               ## what the last blow does to him, until it has died out
 var brake := 0.0                 ## how hard he has just pulled up from a run, 0..1; see pull_up
+var push_left := true            ## which foot sends him off; see push_off
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
 var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (world)
@@ -48,8 +49,11 @@ const SLAM_M := 0.32               ## how much lower a heavy thing comes down on
 const ASIDE := Vector4(0.5, 0.3, 0.06, 0.06)   ## top outwards and forwards (radians), hand outwards and forwards (m)
 const KNUCKLES := Vector3(0.0, 0.1, 0.0)   ## from the wrist
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
-## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
+## No joint turns further than this from one tick to the next; what is left comes later. A swing is free.
 var max_turn := deg_to_rad(42.0)
+const ARM_BLEND := 9             ## the arms have further to go than the legs, and take at least this long, ticks
+const TURN_UP := 0.25            ## outside a swing a joint gets up speed no faster than this, radians a tick each tick
+const TURN_DOWN := Vector2(0.65, 0.09)   ## and slows down on the way there: this share of what is left and this much more
 
 # the thing in the hands
 var prop: Prop
@@ -92,6 +96,8 @@ var _off_hips := Vector3.ZERO
 var _off_prop := Transform3D.IDENTITY
 var _off_left := 0
 var _off_total := 1
+var _arm_left := 0
+var _arm_total := 1
 var _want_transition := 0
 var _off_prop_on := false
 var _prev: Array[Transform3D] = []
@@ -128,6 +134,8 @@ func _ready() -> void:
 		_tmp.append(q)
 		_out_rot.append(q)
 		_off_rot.append(Quaternion.IDENTITY)
+		_arm_free.append(false)
+		_turned.append(0.0)
 		_prev.append(skeleton.get_bone_pose(i))
 		_cur.append(skeleton.get_bone_pose(i))
 	evaluate(1.0 / 60.0)
@@ -161,6 +169,8 @@ func transition(ticks := 6) -> void:
 func snap() -> void:
 	planter.reset()
 	_off_left = 0
+	_arm_left = 0
+	_turned.fill(0.0)
 	_want_transition = 0
 	var was := max_turn
 	max_turn = TAU
@@ -191,6 +201,12 @@ func pull_up(how_hard: float) -> void:
 	_brake_left = fposmod(phase - 0.06, 1.0) >= 0.5
 	transition(BRAKE_TICKS)
 	planter.step_out(_brake_left, BRAKE_TICKS)
+
+
+## Off into a dive: the foot that was on its way forward goes down under him, the hips sink over it and it drives them on.
+func push_off(ticks: int) -> void:
+	push_left = running < 0.01 or fposmod(phase - 0.06, 1.0) >= 0.5
+	play("dive_off", 0.0, false, ticks)
 
 
 func evaluate(delta: float) -> void:
@@ -233,17 +249,25 @@ func evaluate(delta: float) -> void:
 	for i in _count:
 		_prev[i] = _cur[i]
 		_cur[i] = skeleton.get_bone_pose(i)
+		_turned[i] = _prev[i].basis.get_rotation_quaternion().angle_to(_cur[i].basis.get_rotation_quaternion())
 	_note_hands()
+	_fingers = _fingers_now
+	_fingers_now = {}
 
 
 func _limit_turning() -> void:
+	# on the way to a thing the arms are eased already, and winding up with one they must not trail: it would go through him
+	var on_time := prop != null and (grasp < 1.0 or until_contact > 0 or spraying)
 	# legs that stand on the floor are left alone, or the feet would slide
 	for i in (_upper_bones if planter.enabled else _body_bones):
 		var was := _cur[i].basis.get_rotation_quaternion()
 		var now := skeleton.get_bone_pose_rotation(i)
 		var a := was.angle_to(now)
-		if a > max_turn:
-			skeleton.set_bone_pose_rotation(i, was.slerp(now, max_turn / a))
+		var most := max_turn
+		if most < PI and not on_time:
+			most = minf(minf(most, _turned[i] + TURN_UP), a * TURN_DOWN.x + TURN_DOWN.y)
+		if a > most:
+			skeleton.set_bone_pose_rotation(i, was.slerp(now, most / a))
 	if planter.enabled:
 		for f in planter.feet:
 			var most := MAX_LEG_TURN * (1.1 if f.planted else 1.0)
@@ -284,8 +308,7 @@ func draw_pose(f: float) -> void:
 		var upper := skeleton.find_bone(side + "UpperArm")
 		var lower := skeleton.find_bone(side + "LowerArm")
 		var wrist := to_body * (_on_before[left] as Transform3D).interpolate_with(_on[left], f)
-		var elbow := skeleton.get_bone_global_pose(lower).origin - skeleton.get_bone_global_pose(upper).origin
-		LimbIK.solve(skeleton, upper, lower, _hand(left), wrist.origin, elbow, wrist.basis.orthonormalized())
+		LimbIK.solve(skeleton, upper, lower, _hand(left), wrist.origin, _elbow_way(upper, lower, _hand(left), wrist.origin), wrist.basis.orthonormalized())
 
 
 var _on := {}            ## left? -> where that hand sits on the thing (thing space), while it does
@@ -426,7 +449,7 @@ func _carry() -> void:
 var _prop_chest_bound := 0.0
 
 func _apply_action() -> void:
-	var clip := ClipLibrary.get_clip(action, main_left)
+	var clip := ClipLibrary.get_clip(action, not push_left if action == "dive_off" else main_left)
 	var hp := clip.sample(action_time, _tmp, _body_bones)
 	if action_upper:
 		for i in _upper_bones:
@@ -444,7 +467,7 @@ func _apply_action() -> void:
 		if clip.has_prop():
 			_prop_char = clip.prop(action_time)
 			_prop_valid = true
-		elif action == "Roll" or action == "Death01":
+		elif action in ["dive_off", "Roll", "Death01"]:
 			# the thing follows the chest through the roll
 			var carry := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left).prop(0.0)
 			for i in _body_bones:
@@ -492,6 +515,13 @@ func _knock_about() -> void:
 ## Inertial blending: remember how far the last pose was from the new motion, and let that difference fade.
 func _blend_out() -> void:
 	if _want_transition > 0:
+		# an arm that is free leaves from where its hand was, on a thing or on him, not from the pose under that
+		for i in _count:
+			var n := skeleton.get_bone_name(i)
+			var on_thing := prop != null and (prop.def.grip != Defs.Grip.ONE_HAND or n.begins_with("Left") == main_left)
+			_arm_free[i] = (n.contains("Arm") or n.contains("Hand")) and (not on_thing or _prop_from_hand)
+			if _arm_free[i]:
+				_out_rot[i] = _cur[i].basis.get_rotation_quaternion()
 		for i in _count:
 			_off_rot[i] = (_out_rot[i] * _rot[i].inverse()).normalized()
 		_off_hips = _out_hips - _hips_pos
@@ -501,23 +531,35 @@ func _blend_out() -> void:
 			_off_prop.basis = Basis((_out_prop.basis.get_rotation_quaternion() * _prop_char.basis.get_rotation_quaternion().inverse()).normalized())
 		_off_left = _want_transition
 		_off_total = _want_transition
+		_arm_left = maxi(_want_transition, ARM_BLEND)
+		_arm_total = _arm_left
 		_want_transition = 0
 	if _off_left > 0:
 		var x := _off_left / float(_off_total + 1)
 		var w := x * x * (3.0 - 2.0 * x)
 		for i in _count:
-			_rot[i] = (Quaternion.IDENTITY.slerp(_off_rot[i], w) * _rot[i]).normalized()
+			if not _arm_free[i]:
+				_rot[i] = (Quaternion.IDENTITY.slerp(_off_rot[i], w) * _rot[i]).normalized()
 		_hips_pos += _off_hips * w
 		if _off_prop_on and _prop_valid:
 			_prop_char.origin += _off_prop.origin * w
 			_prop_char.basis = Basis(Quaternion.IDENTITY.slerp(_off_prop.basis.get_rotation_quaternion(), w)) * _prop_char.basis
 		_off_left -= 1
+	if _arm_left > 0:
+		var x := _arm_left / float(_arm_total + 1)
+		var w := x * x * (3.0 - 2.0 * x)
+		for i in _count:
+			if _arm_free[i]:
+				_rot[i] = (Quaternion.IDENTITY.slerp(_off_rot[i], w) * _rot[i]).normalized()
+		_arm_left -= 1
 	for i in _count:
 		_out_rot[i] = _rot[i]
 	_out_hips = _hips_pos
 	_had_prop = prop != null and _prop_valid
 
 var _had_prop := false
+var _arm_free: Array[bool] = []
+var _turned := PackedFloat32Array()   ## how far each joint turned this tick, radians
 var _feet_were_on := true
 
 
@@ -677,8 +719,15 @@ func _settle_hand(left: bool, at: Vector3) -> void:
 	var lower := skeleton.find_bone(side + "LowerArm")
 	var wrist := hand_world(left)
 	var goal := global_transform.affine_inverse() * (wrist.origin + at - LimbIK.grip_from_wrist(wrist, left).origin)
-	var elbow := skeleton.get_bone_global_pose(lower).origin - skeleton.get_bone_global_pose(upper).origin
-	LimbIK.solve(skeleton, upper, lower, _hand(left), goal, elbow, skeleton.get_bone_global_pose(_hand(left)).basis.orthonormalized())
+	LimbIK.solve(skeleton, upper, lower, _hand(left), goal, _elbow_way(upper, lower, _hand(left), goal), skeleton.get_bone_global_pose(_hand(left)).basis.orthonormalized())
+
+
+## Which way the elbow is bent when the wrist goes over to `goal`: the way it is, carried round with the arm. Taken from
+## where the elbow is, an all but straight arm would turn inside out for a wrist that moves a hair.
+func _elbow_way(upper: int, lower: int, hand: int, goal: Vector3) -> Vector3:
+	var from := skeleton.get_bone_global_pose(upper).origin
+	var was := (skeleton.get_bone_global_pose(hand).origin - from).normalized()
+	return Quaternion(was, (goal - from).normalized()) * (skeleton.get_bone_global_pose(lower).origin - from).slide(was)
 
 
 ## How far a palm is from its grip, m. The other hand counts as there when it has no grip to hold.
@@ -719,6 +768,19 @@ func _hand(left: bool) -> int:
 	return skeleton.find_bone("LeftHand" if left else "RightHand")
 
 
+var _fingers := {}               ## left? -> which way its fingers pointed round a handle last tick (character space)
+var _fingers_now := {}
+const ROUND_HANDLE := 0.9         ## a hand turns round it no faster than this, radians a tick
+
+## From one direction to another round `axis`, no further than `most`.
+static func _round(was: Vector3, now: Vector3, axis: Vector3, most: float) -> Vector3:
+	var a := was.slide(axis)
+	var b := now.slide(axis)
+	if a.length_squared() < 1e-6 or b.length_squared() < 1e-6:
+		return now
+	return a.normalized().rotated(axis, clampf(a.signed_angle_to(b, axis), -most, most))
+
+
 ## A grip frame round a handle through `at` along `tip` (character space) with the wrist in line with the arm.
 func _free_grip(at: Vector3, tip: Vector3, left: bool) -> Transform3D:
 	var side := "Left" if left else "Right"
@@ -728,6 +790,10 @@ func _free_grip(at: Vector3, tip: Vector3, left: bool) -> Transform3D:
 	if fingers.length_squared() < 1e-5:
 		fingers = Vector3.BACK.slide(tip.normalized()) + Vector3(0.001, 0.0, 0.0)
 	fingers = fingers.normalized()
+	# when the arm comes to point along the handle that way is any way, and the hand would spin round it
+	if _fingers.has(left):
+		fingers = _round(_fingers[left], fingers, tip.normalized(), ROUND_HANDLE)
+	_fingers_now[left] = fingers
 	var x := -tip.normalized() if left else tip.normalized()
 	var palm := x.cross(fingers)
 	return Transform3D(Basis(tip.normalized().cross(palm), tip.normalized(), palm), at)

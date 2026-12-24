@@ -12,6 +12,10 @@
 - Egen `LimbIK` i stedet for `TwoBoneIK3D`: hænderne skal beregnes i samme tick som træffet, ikke i den tegnede positur.
 - Fødder, der står, er låst til gulvet og flyttes i skridt. Kun sådan bliver fodglid 0 i målingen.
 - Led i overkroppen drejer højst 42° pr. tick uden for et sving (rul: 55°). Det fjerner ryk ved skift mellem klip.
+- De 42° er nu kun en sikring: uden for et sving tager et led højst 14° mere fart pr. tick og bremser, inden det er fremme. Undtaget er arme, der rækker ud efter en ting, tager tilløb med den eller sprøjter; de skal være der til tiden, ellers slipper hånden, eller stangen går gennem ham.
+- Ledige arme blander fra det sted, hånden faktisk var (på en ting eller på modstanderen), og over mindst 9 ticks; benene følger klippet som før. Før startede blandingen fra posituren under hånd-IK'en, og det var de spring, der ramte loftet på 42°.
+- At gribe fat i noget på væggen er et udfald på 8 ticks: foden træder frem, hofterne synker med den, og hænderne er på, når den står. Tallene står i `player.gd`, for `data/` har ingen for at rive løs eller rulle.
+- Rullet begynder med et afsæt på 5 af de 26 ticks: foden, der var på vej frem, sættes, hofterne synker over den, og benet strækkes. Længde (3,2 m) og urørlighed (tick 3-14) er de samme, men han når kun 0,55 m under afsættet og er hurtigere bagefter; dykket er 22 cm lavere.
 - Fra første kontakt til slip er det hænderne, der bestemmer: positur → arme (med loft over drejning) → tingen lægges i håndfladerne → anden hånd rettes til. Tingen har ingen egen bane. `greb_cm` i `tools/maal` viser største afstand.
 - En fastgjort ting kan ikke flytte sig, så dér går kroppen til den: afstand, knæ og ryg indstilles hvert tick efter, hvor langt armene mangler. Ved løsrivning trækker kroppen først på strakte arme; armene bøjes to ticks senere.
 - Ved samling op flytter tingen sig først, når hånden er der, dog senest efter 10 ticks, for grebet må højst tage 15. Rækker armene ikke, kommer tingen det sidste stykke.
