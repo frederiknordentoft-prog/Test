@@ -16,3 +16,5 @@ impulse_ns = 45.0
 reach_m = 1.1
 stand_m = 1.12
 arc_deg = 50.0
+side_deg = 22.0
+bends = 0.9

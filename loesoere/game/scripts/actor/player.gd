@@ -62,6 +62,7 @@ const BURST_TICKS := 3                 ## so long a pot is seen whole against hi
 const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
 const BENT := 0.65                     ## how far back and head are knocked over while the hit stop holds him, radians
 const BENT_NS := 50.0                  ## by a blow of this many N·s; by a light one half of it
+const SMUDGE := Color(0.36, 0.35, 0.34, 0.6)   ## what is beaten out of him: dark, or it is lost against yellow and a grey floor
 const BENT_BACK := 0.08                ## he gets that back this fast, radians a tick
 
 signal died
@@ -328,22 +329,11 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 		var far := maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK)
 		var room := BACK_M if held and held.is_heavy() and base.id != &"kick" else 0.12
 		var on := clampf(to.length() - ideal, -room, far)
-		runner.glide = to - _beside_the_view(to, base.side_deg, to.length() - on, far) * (to.length() - on)
+		runner.glide = to - _beside_the_view(to, base.side_deg, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
+		if base.id == &"kick":
+			runner.sends = to.normalized()      # he steps aside to be seen, and still sends him at the chair he aimed for
 	else:
 		runner.glide = aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if base.id == &"kick" else 0.12)
-
-
-## From straight below or above him on the screen (the camera looks along -Z) the attacker's own back hides what he hits.
-## He steps out to the side he swings towards until the line between them runs `deg` across it, or as far round as he
-## gets with `far` metres to go and `end` metres left to him when he is there. Reaching him comes first.
-func _beside_the_view(to: Vector3, deg: float, end: float, far: float) -> Vector3:
-	var hand := -1.0 if main_left else 1.0
-	var off := (Vector3.BACK if to.z > 0.0 else Vector3.FORWARD).signed_angle_to(to, Vector3.UP) * -hand
-	var least := deg_to_rad(deg)
-	if absf(off) >= least or to.length() < 0.1:
-		return to.normalized()
-	var most := acos(clampf((to.length_squared() + end * end - far * far) / (2.0 * to.length() * end), -1.0, 1.0))
-	return to.normalized().rotated(Vector3.UP, minf(minf(least - off, least), most) * -hand)
 
 
 ## Soft help: the opponent within the cone who is nearest and best lined up.
@@ -909,6 +899,8 @@ func on_struck(e: HitEvent) -> void:
 		var way := fist.drives(e.direction) if fist else e.direction
 		body.bent = Vector3.UP.cross(global_basis.inverse() * way) * BENT * clampf(remap(e.impulse_ns, 0.0, BENT_NS, 0.5, 1.0), 0.5, 1.0)
 		_recoil = true
+		if fist:
+			ImpactFx.slap(get_parent() as Node3D, e.point, way, 0.5 * fist.bends, SMUDGE)
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:

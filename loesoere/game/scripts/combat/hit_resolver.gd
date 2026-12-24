@@ -26,7 +26,7 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		e.prop = prop
 		e.bone = info["bone"] if info["bone"] != &"" else a.bone_at(info["point"])
 		e.point = info["point"]
-		e.direction = (a.global_position - from).slide(Vector3.UP).normalized().lerp(aim, 0.5).normalized()
+		e.direction = attacker.runner.sends if attacker.runner.sends else (a.global_position - from).slide(Vector3.UP).normalized().lerp(aim, 0.5).normalized()
 		e.swing = info.get("swing", Vector3.ZERO)
 		e.impulse_ns = def.impulse_ns * (prop.strike_bonus() if prop else 1.0)
 		e.hitstop = def.hitstop
@@ -83,7 +83,8 @@ static func _reach_out(attacker: Actor, def: AttackDef, sweep: HitSweep, aim: Ve
 		var to := (a.body_at() - attacker.global_position).slide(Vector3.UP)
 		if to.length() - 0.22 > attacker.runner.reach or rad_to_deg(aim.angle_to(to)) > def.arc_deg * 0.5:
 			continue
-		sweep.found[a] = {"bone": &"UpperChest", "point": a.body_at() + Vector3.UP * (0.25 if low else 1.25) - to.normalized() * 0.15, "d": 0.0}
+		var kick := def.id == &"kick" and not low      # where the sole is, not up in his chest
+		sweep.found[a] = {"bone": &"" if kick else &"UpperChest", "point": a.body_at() + Vector3.UP * (0.25 if low else (Actor.SOLE_Y if kick else 1.25)) - to.normalized() * 0.15, "d": 0.0}
 	if def.id != &"kick" or not sweep.found.is_empty():
 		return
 	# nobody there: the foot finds what lies on the floor in front of him

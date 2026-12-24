@@ -32,10 +32,10 @@ static func dust(room: Node3D, at: Vector3, size: float, amount: int, color := C
 
 
 ## What a bare fist beats out of him: a short puff that goes on along the blow.
-static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float) -> void:
+static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := Color(0.84, 0.8, 0.72, 0.6)) -> void:
 	if _blind or room == null:
 		return
-	var p := _soft_particles(Color(0.84, 0.8, 0.72, 0.6), size * 0.35, size * 0.9)
+	var p := _soft_particles(color, size * 0.35, size * 0.9)
 	p.amount = 12
 	p.lifetime = 0.33
 	p.explosiveness = 1.0

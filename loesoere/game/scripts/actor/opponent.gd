@@ -250,7 +250,10 @@ func _begin(d: AttackDef) -> void:
 	doing = Do.ATTACK
 	begin_attack(d)
 	var to := (_last_seen - global_position).slide(Vector3.UP)
-	runner.glide = to.normalized() * clampf(to.length() - d.stand_m, 0.0, d.contact_tick() * LUNGE)
+	var far := d.contact_tick() * LUNGE
+	var end := to.length() - clampf(to.length() - d.stand_m, 0.0, far)
+	# to the side that brings his fist round to where the camera sees it, not in behind the other one's head
+	runner.glide = to - _beside_the_view(to, d.side_deg, end, far, -1.0 if to.z > 0.0 else 1.0) * end
 	_hold_arms()
 
 
@@ -287,6 +290,8 @@ func _attack() -> void:
 	if not runner.advance():
 		_end_attack()
 		return
+	if runner.tick <= runner.def.windup:
+		face((_last_seen - global_position - runner.glide_left()).slide(Vector3.UP), 0.35)
 	body.frozen = runner.frozen()
 	body.action_time = runner.clip_time()
 	_aim_fist(enemy)

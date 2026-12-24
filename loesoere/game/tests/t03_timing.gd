@@ -32,6 +32,9 @@ func run() -> void:
 	await _weight(&"fire_extinguisher", false)
 	ok(hard > quick + 0.08, "stangen: hovedet er %.0f cm foran hoften i det hårde slag og %.0f i det lette" % [hard * 100.0, quick * 100.0])
 	await _throws()
+	for id: StringName in [&"kick", &"foe_jab", &"foe_swing"]:
+		for z: float in [-1.0, 1.0]:
+			await _beside(id, z * 1.25)
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		for away: float in [1.1, 1.25, 1.4]:
 			await _fist(id, away)
@@ -198,6 +201,44 @@ func _throws() -> void:
 		await frame(30)
 		ok(seen["y"] > a[1] and seen["y"] < a[2], "%s kastes fra %.2f m over gulvet, skal være %.2f til %.2f" % [a[0], seen["y"], a[1], a[2]])
 		fact("%s kastes fra %.2f m over gulvet" % [a[0], seen["y"]])
+
+
+const BESIDE_DEG := 15.0       ## at least this far off the camera's own line, or a back hides the blow
+
+
+## Straight up or down the screen the attacker steps out to the side, and a kick still sends him the way it was aimed,
+## from the place where the sole is.
+func _beside(id: StringName, z: float) -> void:
+	await fresh(Vector3(0, 0, z))
+	var p := room.player
+	var o := room.opponent
+	var kick := id == &"kick"
+	var by: Actor = p if kick else o
+	var at: Actor = o if kick else p
+	p.intent.aim = Vector3(0, 0, signf(z))
+	p.face(p.intent.aim)
+	o.face(-p.intent.aim)
+	o._last_seen = p.global_position
+	await frame(12)
+	var seen := {"off": 0.0, "way": INF, "high": 0.0}
+	var land := func(e: HitEvent) -> void:
+		var to := (at.global_position - by.global_position).slide(Vector3.UP)
+		seen["off"] = rad_to_deg(atan2(absf(to.x), absf(to.z)))
+		seen["way"] = rad_to_deg(e.direction.angle_to(p.intent.aim))
+		seen["high"] = e.point.y
+	Events.hit_landed.connect(land)
+	if kick:
+		await tap("kick")
+	else:
+		o._begin(AttackLib.get_attack(id))
+	await frame(40)
+	Events.hit_landed.disconnect(land)
+	var name_ := "%s %s i billedet" % [id, "op" if (z < 0.0) == kick else "ned"]
+	ok(seen["off"] > BESIDE_DEG, "%s: han står kun %.0f grader ved siden af kameraets linje" % [name_, seen["off"]])
+	if kick:
+		ok(seen["way"] < 5.0, "%s: sender ham %.0f grader skævt" % [name_, seen["way"]])
+		ok(seen["high"] < 1.0, "%s: træffet ligger %.2f m oppe, over foden" % [name_, seen["high"]])
+	fact("%s: %.0f grader ved siden af kameraets linje" % [name_, seen["off"]])
 
 
 ## The knuckles are at the player's head while the blow holds him, and he is seen to give way for it.

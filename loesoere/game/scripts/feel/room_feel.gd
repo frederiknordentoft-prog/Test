@@ -27,7 +27,9 @@ func _on_hit(e: HitEvent) -> void:
 		ImpactFx.chips(_room(), e.point, e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
 	var fist := Actor.fist_of(e)
 	if fist and fist.bends > 0.0 and e.victim is Opponent:
-		ImpactFx.slap(_room(), e.point, fist.drives(e.direction), 0.5 * fist.bends)
+		# from under a sole it comes out on this side of him and up; along the kick it would be gone behind his back
+		var kick := fist.id == &"kick"
+		ImpactFx.slap(_room(), e.point - e.direction * (0.1 if kick else 0.0), Vector3.UP - e.direction * 0.5 if kick else fist.drives(e.direction), (0.4 if kick else 0.5) * fist.bends)
 	if e.victim is Actor and e.impulse_ns > 40.0:
 		ImpactFx.dust(_room(), e.victim.global_position + Vector3.UP * 0.08, 0.6 + 0.5 * heavy, 5 + int(7.0 * heavy))
 	if e.impulse_ns < 60.0:

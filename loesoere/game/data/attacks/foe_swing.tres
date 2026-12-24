@@ -18,3 +18,5 @@ reach_m = 0.8
 stand_m = 0.74
 arc_deg = 90.0
 hook_deg = 80.0
+side_deg = 35.0
+bends = 0.9

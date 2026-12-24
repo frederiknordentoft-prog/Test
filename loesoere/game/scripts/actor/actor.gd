@@ -104,6 +104,18 @@ func begin_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	body.play(String(d.clip), runner.clip_time(), false, 4)
 
 
+## From straight below or above him on the screen (the camera looks along -Z) the attacker's own back hides what he hits.
+## He steps out to one side (`hand` 1: his left, -1: his right) until the line between them runs `deg` across it, or as far
+## round as he gets with `far` metres to go and `end` metres left to him when he is there. Reaching him comes first.
+func _beside_the_view(to: Vector3, deg: float, end: float, far: float, hand: float) -> Vector3:
+	var off := (Vector3.BACK if to.z > 0.0 else Vector3.FORWARD).signed_angle_to(to, Vector3.UP) * -hand
+	var least := deg_to_rad(deg)
+	if absf(off) >= least or to.length() < 0.1:
+		return to.normalized()
+	var most := acos(clampf((to.length_squared() + end * end - far * far) / (2.0 * to.length() * end), -1.0, 1.0))
+	return to.normalized().rotated(Vector3.UP, minf(minf(least - off, least), most) * -hand)
+
+
 func _tell_body() -> void:
 	body.until_contact = maxi(runner.def.contact_tick() - runner.tick, 0) if runner.active() else 0
 	body.ahead = runner.glide_left()
