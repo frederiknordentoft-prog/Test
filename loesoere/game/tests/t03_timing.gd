@@ -45,6 +45,8 @@ func run() -> void:
 			await _fist(id, away)
 		await _drives(id)
 		await _stands(id)
+	await _lands()
+	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		await _takes(id)
 	for away: float in [1.0, 1.1, 1.25]:
 		var jab := await _punch(&"jab", away)
@@ -395,6 +397,42 @@ func _stands(id: StringName) -> void:
 	fact("%s: står på en hel fod %.0f %% af tiden bagefter, hoften synker %.0f cm" % [id, stood * 100.0, sank * 100.0])
 
 
+## The big blow carries him on: the back foot pushes from the floor until the hit stop is over, comes through and is down
+## ahead of the front one within 10 ticks, and there he stands on both with his hips over them. Seen on the body he is drawn with.
+func _lands() -> void:
+	await fresh(Vector3(0, 0, -1.25))
+	var o := room.opponent
+	o._last_seen = room.player.global_position
+	o.face(Vector3.BACK, 1.0)
+	var at := func(b: String) -> Transform3D:
+		if o.ragdoll.kinematic.has(b):
+			return o.body.bone_world(StringName(b))
+		var pb := o.ragdoll.bones[b] as PhysicalBone3D
+		return pb.global_transform * pb.body_offset.affine_inverse()
+	var ball := func(side: String) -> Vector3:
+		return (at.call(side + "Foot") as Transform3D) * o.body.skeleton.get_bone_pose_position(o.body.skeleton.find_bone(side + "Toes"))
+	var seen := {"pushes": 0.0, "up": 0.0, "ahead": INF, "hips": 0.0}
+	watch(func() -> void:
+		var r := o.runner
+		if not r.active() or r.tick < r.def.contact_tick():
+			return
+		var foot: Vector3 = ball.call("Right")
+		if r.recovery_tick() <= 0:
+			seen["pushes"] = maxf(seen["pushes"], foot.y)
+		elif r.recovery_tick() > 10:
+			var on := ((at.call("LeftFoot") as Transform3D).origin + (at.call("RightFoot") as Transform3D).origin) * 0.5
+			seen["up"] = maxf(seen["up"], foot.y)
+			seen["ahead"] = minf(seen["ahead"], (foot - (ball.call("Left") as Vector3)).dot(o.facing()))
+			seen["hips"] = maxf(seen["hips"], absf(((at.call("Hips") as Transform3D).origin - on).dot(o.facing()))))
+	o._begin(AttackLib.get_attack(&"foe_swing"))
+	await frame(66)
+	ok(seen["pushes"] < 0.03, "foe_swing: bageste fod er %.0f cm oppe i træffet" % [seen["pushes"] * 100.0])
+	ok(seen["up"] < 0.05, "foe_swing: foden er %.0f cm oppe, efter den er sat ned" % [seen["up"] * 100.0])
+	ok(seen["ahead"] > 0.1, "foe_swing: bageste fod sættes kun %.0f cm foran den forreste" % [seen["ahead"] * 100.0])
+	ok(seen["hips"] < 0.15, "foe_swing: hoften er %.0f cm fra midt mellem fødderne, når han er landet" % [seen["hips"] * 100.0])
+	fact("foe_swing: bageste fod er %.0f cm oppe i træffet, lander %.0f cm foran den forreste og er så højst %.0f cm oppe, hoften højst %.0f cm fra midt imellem" % [seen["pushes"] * 100.0, seen["ahead"] * 100.0, seen["up"] * 100.0, seen["hips"] * 100.0])
+
+
 ## The blow runs on through the player after the hit stop: shoulders round, hips down and a foot out to catch them, and he
 ## never just stands there with his arms hanging.
 func _takes(id: StringName) -> void:
@@ -406,22 +444,29 @@ func _takes(id: StringName) -> void:
 	var at := func(b: StringName) -> Vector3: return p.body.bone_world(b).origin
 	var across := func() -> Vector3: return (at.call(&"LeftUpperArm") - at.call(&"RightUpperArm")).slide(Vector3.UP)
 	var apart := func() -> float: return (at.call(&"LeftFoot") - at.call(&"RightFoot")).slide(Vector3.UP).length()
-	var was := {"across": across.call(), "hips": at.call(&"Hips").y, "apart": apart.call()}
-	var seen := {"round": 0.0, "sank": 0.0, "out": 0.0, "hand": INF}
+	var was := {"across": across.call(), "hips": at.call(&"Hips").y, "at": at.call(&"Hips"), "apart": apart.call()}
+	var from: Vector3 = at.call(&"Head")
+	var seen := {"round": 0.0, "sank": 0.0, "out": 0.0, "hand": INF, "gone": 0.0, "with": 0.0}
 	watch(func() -> void:
 		if p.doing != Player.Do.HURT:
 			return
 		seen["round"] = maxf(seen["round"], rad_to_deg((was["across"] as Vector3).angle_to(across.call())))
 		seen["sank"] = maxf(seen["sank"], was["hips"] - at.call(&"Hips").y)
 		seen["out"] = maxf(seen["out"], apart.call() - was["apart"])
+		# with his head furthest out: how much of the way the hips have gone with it, on to the foot that is put out
+		var gone := (at.call(&"Head") - from).slide(Vector3.UP) as Vector3
+		if gone.length() > seen["gone"]:
+			seen["gone"] = gone.length()
+			seen["with"] = (at.call(&"Hips") - was["at"]).dot(gone.normalized()) / gone.length()
 		seen["hand"] = minf(seen["hand"], minf(at.call(&"LeftHand").y, at.call(&"RightHand").y) - at.call(&"Hips").y))
 	o._begin(AttackLib.get_attack(id))
 	await frame(60)
 	ok(seen["round"] > 15.0, "%s: hans skuldre følger kun slaget %.0f grader" % [id, seen["round"]])
 	ok(seen["sank"] > 0.05, "%s: hans hofte synker kun %.0f cm" % [id, seen["sank"] * 100.0])
 	ok(seen["out"] > 0.08, "%s: han sætter kun foden %.0f cm ud" % [id, seen["out"] * 100.0])
+	ok(seen["with"] > 0.5, "%s: hoften går kun %.0f %% af hovedets vej med ud over støttefoden" % [id, seen["with"] * 100.0])
 	ok(seen["hand"] > 0.0, "%s: armene hænger %.0f cm under hoften" % [id, -seen["hand"] * 100.0])
-	fact("%s: skuldrene følger slaget %.0f grader, hoften synker %.0f cm, foden går %.0f cm ud, hænderne %.0f cm over hoften" % [id, seen["round"], seen["sank"] * 100.0, seen["out"] * 100.0, seen["hand"] * 100.0])
+	fact("%s: skuldrene følger slaget %.0f grader, hoften synker %.0f cm, foden går %.0f cm ud, hænderne %.0f cm over hoften, som går %.0f %% af hovedets vej med" % [id, seen["round"], seen["sank"] * 100.0, seen["out"] * 100.0, seen["hand"] * 100.0, seen["with"] * 100.0])
 
 
 var _hips_y := 0.0              ## how high his hips were in the freeze of the last _punch, m

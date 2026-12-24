@@ -6,16 +6,16 @@ extends RefCounted
 
 ## For the hardest fist. x: in the belly, y: in the head.
 const TIP := {                              ## tipped along the blow (minus: over it), degrees in each joint
-	"Hips": Vector2(-10.0, 10.0), "Spine": Vector2(-12.0, 12.0), "Chest": Vector2(-10.0, 11.0),
+	"Hips": Vector2(-10.0, 6.0), "Spine": Vector2(-12.0, 9.0), "Chest": Vector2(-10.0, 11.0),
 	"UpperChest": Vector2(-6.0, 9.0), "Head": Vector2(-6.0, 26.0),
 }
 const TURN := {"Hips": 16.0, "Spine": 8.0, "Chest": 9.0, "UpperChest": 9.0, "Head": 22.0}  ## round, by one across his face, degrees
 const HELD := {"Hips": 0.08, "Spine": 0.25, "Chest": 0.4, "UpperChest": 0.55, "Head": 0.8}  ## there while the hit stop holds him
 const PEAK := {"Head": 0.04, "UpperChest": 0.07, "Chest": 0.09, "Spine": 0.11, "Hips": 0.15}  ## s after it
 const FADE := 0.42                          ## and back in his guard after this long, s
-const HIPS_OUT := 0.13                      ## how far the hips go with it, m
-const SINK := 0.1                           ## and down over the foot that catches them, m
-const STEP := 0.34                          ## how far out that foot is put, m
+const HIPS_OUT := 0.26                      ## how far the hips go with it, m
+const SINK := 0.12                          ## and down over the foot that catches them, m
+const STEP := 0.44                          ## how far out that foot is put, m
 const STEP_AT := 0.03                       ## s after the hit stop
 const STEP_TICKS := 7
 const ARM := 0.49                           ## how far from the shoulder a hand is flung, m

@@ -26,6 +26,7 @@ const RISE_SPEED := 1.35
 const FRONT_FROM_S := 0.25      ## the clip from face down begins with lying still; he has done that already
 const LUNGE_TICKS := 12
 const LUNGE := 0.035            ## how far a blow carries him in on the other one, m a tick
+const LANDED_TICKS := 8         ## after the hit stop his back foot has come through and is down
 const CAUGHT_UP_M := 0.1
 const BONE_MS := 9.0
 const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
@@ -277,6 +278,10 @@ func _cannot_see(delta: float) -> void:
 		body.play(clip, 0.0, true, 7)
 	body.action_time = fposmod(body.action_time + delta, ClipLibrary.get_clip(clip).length)
 	_hold_arms()
+	_hold_trunk()
+
+
+func _hold_trunk() -> void:
 	for b: String in ["Spine", "Chest", "UpperChest"]:
 		ragdoll.pin_override[b] = 0.8
 
@@ -300,7 +305,10 @@ func _attack() -> void:
 	if runner.swinging():
 		for n: String in ragdoll.bones:
 			ragdoll.kinematic[n] = true
-	elif runner.recovery_tick() > 0:
+	elif runner.recovery_tick() == 1:
+		_hold_trunk()
+		ragdoll.pin_override["Head"] = 0.8
+	elif runner.recovery_tick() > LANDED_TICKS:
 		var arm := ragdoll.bones["RightLowerArm"] as PhysicalBone3D
 		if (arm.global_transform * arm.body_offset.affine_inverse()).origin.distance_to(body.bone_world(&"RightLowerArm").origin) < CAUGHT_UP_M:
 			ragdoll.kinematic.clear()
@@ -325,8 +333,8 @@ func _end_attack() -> void:
 	body.fist = 0.0
 	if doing == Do.ATTACK:
 		doing = Do.FIGHT
-	body.stop_action(8)
-	_cool = rng.randi_range(45, 100)
+	body.stop_action(14)
+	_cool = rng.randi_range(39, 94)
 
 
 func interrupt() -> void:
