@@ -52,6 +52,12 @@ const SHOVE_M := 0.1                   ## how far he goes after it of his own ac
 const SHOVE_GO := 16                   ## and for how many ticks
 const LET_GO_M := 0.05                 ## further than this beyond his arms: the hands leave it
 
+const SPRAY_LEAST := 20                ## once he has begun he takes aim and gives him one burst, also when the button is let go
+const SPRAY_AT := Vector2(3.2, 1.5)    ## straight ahead at face height, as far off as the other one or at most this, m
+const SPRAY_READY_S := 0.133           ## this far into "spray" the horn is out and the powder comes
+const SPRAY_LOOP := Vector2(0.35, 0.51)   ## from here to here "spray" goes round for as long as it lasts, s
+const KICK_TICKS := Vector2(3.0, 11.0)     ## until the jet has thrown his hands back, and until he has them out again
+
 const BURST_TICKS := 3                 ## so long a pot is seen whole against his head before it goes to pieces
 const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
 const BENT := 0.65                     ## how far back and head are knocked over while the hit stop holds him, radians
@@ -88,6 +94,8 @@ var _broke := false
 var _burst_v := Vector3.ZERO
 var _over := false                     ## this blow is for somebody on the floor
 var _sprayed := Vector3.ZERO
+var _spray_tick := 0
+var _jet_tick := 0                     ## since the powder came
 var _recoil := false
 var parry_ticks := 0
 var _tick := 0
@@ -143,7 +151,11 @@ func _physics_process(delta: float) -> void:
 	body.max_turn = PI if runner.swinging() else deg_to_rad(55.0 if doing == Do.DODGE else 42.0)
 	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] or doing == Do.STRAIN and body.action != "push_over" else Vector3.ZERO
 	body.runs = intent.move.length() >= 0.2
-	body.guard = 1.0 if held == null and (_near_enemy(4.0) != null or _since_attack < 40) else 0.0
+	if doing != Do.SPRAY:
+		body.spraying = false
+		body.kick = 0.0
+	body.footwork = doing == Do.SPRAY       # on both feet behind the jet, pushed back in short steps
+	body.guard = 1.0 if body.footwork or held == null and (_near_enemy(4.0) != null or _since_attack < 40) else 0.0
 	body.evaluate(delta)
 	if held:
 		held.hold_at(body.prop_world)
@@ -362,7 +374,9 @@ func _attack() -> void:
 			if t.can_hold():
 				runner.stop()
 				doing = Do.SPRAY
-				body.stop_action(5)
+				_spray_tick = 0
+				_jet_tick = 0
+				body.play("spray", 0.0, true, 7)
 				return
 		_start_attack(held.def.heavy, true, runner.tick)
 	if not runner.advance():
@@ -847,16 +861,27 @@ func _shove_on() -> void:
 func _spray(delta: float) -> void:
 	velocity -= _sprayed
 	_walk(WALK, 0.2)
+	_spray_tick += 1
 	var on := false
-	if held and buffer.held("attack"):
+	if held and (buffer.held("attack") or _spray_tick < SPRAY_LEAST and not buffer.has("dodge")):
 		for t in held.traits:
 			on = t.hold(self, delta) or on
-	_sprayed = _push
+	if _push != Vector3.ZERO:
+		_jet_tick += 1
+	var near := _near_enemy(SPRAY_AT.x)
+	body.spraying = true
+	body.jet_at = global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
+	body.kick = smoothstep(0.0, KICK_TICKS.x, _jet_tick) * (1.0 - smoothstep(KICK_TICKS.x, KICK_TICKS.y, _jet_tick))
+	_sprayed = _push * (1.0 + body.kick)
 	velocity += _sprayed
 	_push = Vector3.ZERO
+	# ready, the clip waits for the powder; then it kicks him back, and he leans into it and shakes with it
+	var t := minf(_spray_tick / 60.0, SPRAY_READY_S) + _jet_tick / 60.0
+	body.action_time = t if t < SPRAY_LOOP.y else SPRAY_LOOP.x + fmod(t - SPRAY_LOOP.x, SPRAY_LOOP.y - SPRAY_LOOP.x)
 	if not on:
 		_sprayed = Vector3.ZERO
 		doing = Do.FREE
+		body.stop_action(9)
 
 
 # --- being hit -------------------------------------------------------------------------------------------------------

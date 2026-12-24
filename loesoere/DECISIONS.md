@@ -68,7 +68,10 @@
 - `long_light` bruger sin egen nøglepose, `long_quick`, fordi `Sword_Attack` går lodret og forsvinder i kameravinklen.
 - Lige før et let slag slår til, bliver det til et hårdt, hvis knappen holdes i ca. 9 ticks.
 - `SPRAY` erstatter det hårde slag, mens knappen holdes.
-- Strålens første tick er et rigtigt træf på 55 N·s, men kun mod en, der kan se: to slag bagefter slår ham ud, og korte tryk i træk giver intet ekstra. Uden det var slukkeren aldrig pengene værd.
+- Sprayen har sin egen sigtestilling (`spray` i `PoseLib`, `Hose` i `props/`): fri hånd tager hornet på slangen og fører det frem mod ansigtet på den anden, mens slukkeren hænger ned fra håndtaget ved hoften. Der var ingen tal i `data/` for det, og med begge hænder på halsen pegede bunden frem, uanset stilling. Det tager 8 ticks at gøre klar; trykkes der kort, kommer der ét stød alligevel.
+- Pulveret kommer ud af hornet, så længe der sprøjtes, og intet rammes, før det er nået frem (14 m/s, bremset, så det standser 35 cm bag ham). Før blev hvert pust udsendt over et halvt sekund fra et fast punkt i luften, mens han gik baglæns fra det, og træffet faldt på første tick. Strålen slår ham 20° tilbage, og så læner han sig ind i den. T6 kræver det hele.
+- Et klip for overkroppen med en ting i hænderne holder ryggen, som klippet har den, også når benene står i garden, hvor bækkenet hælder 25° bagud.
+- Når strålen når ham, er det et rigtigt træf på 55 N·s, men kun mod en, der kan se: to slag bagefter slår ham ud, og korte tryk i træk giver intet ekstra. Uden det var slukkeren aldrig pengene værd.
 - En, der ikke kan se, har armen over øjnene og famler: i strålen bakker han væk, bagefter hoster han dobbelt bøjet og vakler rundt (blind i 2,5 s i stedet for 1,5). Det gælder al blændning, også jord fra planten.
 - En kastet ting afleverer hele sit stød ved første rigtige kontakt med en krop (masse × hastighedsændring) og springer 10 % tilbage. Overladt til fysikken bruges stødet på en underarm her og et lår dér over seks ticks, og resultatet bliver tilfældigt.
 - Rører den gulvet og en krop på samme tick, tæller kroppen. Før talte den kontakt, der stod først i fysikkens liste, og rækkefølgen skifter: i 6 % af sparkene (20 af 320) blev træffet udskudt 4 ticks. Nu falder 480 af 480 på samme tick.

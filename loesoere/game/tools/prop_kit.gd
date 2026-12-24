@@ -111,6 +111,14 @@ func grip_a(at: Vector3, thumb: Vector3, palm: Vector3) -> void: _grip("GripA", 
 func grip_b(at: Vector3, thumb: Vector3, palm: Vector3) -> void: _grip("GripB", at, thumb, palm)
 
 
+## A hose from `valve` (leaving along +X) to a horn that hangs with its mouth the way `mouth` points, and the lever the
+## thing hangs from while it is used. See Hose.
+func hose(valve: Vector3, horn: Vector3, mouth: Vector3, lever: Vector3) -> void:
+	_grip("Valve", valve, Vector3.UP, Vector3.BACK)
+	_grip("Horn", horn, mouth, Vector3.BACK)
+	_grip("Lever", lever, Vector3.BACK, Vector3.RIGHT)
+
+
 func part(n: int, at: Vector3, rot := Vector3.ZERO) -> void:
 	var m := Marker3D.new()
 	m.name = "Part%d" % n

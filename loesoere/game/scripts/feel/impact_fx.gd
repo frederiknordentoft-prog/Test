@@ -110,21 +110,27 @@ static func powder(parent: Node3D, radius: float, seconds: float) -> void:
 	_go(parent, low, Vector3(at.x, 0.2, at.z))
 
 
-static func jet(room: Node3D, at: Vector3, dir: Vector3, reach: float) -> void:
+## The powder out of a horn, `mouth` m along +Y from it: narrow and dense at the mouth, thinner as it spreads. Nothing comes
+## until it is told to; see Hose.
+static func jet(horn: Node3D, mouth: float) -> CPUParticles3D:
 	if _blind:
-		return
-	var p := _soft_particles(Color(0.85, 0.85, 0.83, 0.2), 0.2, 0.75)
-	p.amount = 14
+		return null
+	var white := Color(0.9, 0.9, 0.88)
+	var p := _soft_particles(white, 0.13, 0.7)
+	p.color_ramp.colors = PackedColorArray([Color(white, 0.55), Color(white, 0.2), Color(white, 0.05), Color(white, 0.0)])
+	p.color_ramp.offsets = PackedFloat32Array([0.0, 0.12, 0.4, 1.0])
+	p.amount = 220
 	p.lifetime = 0.75
-	p.explosiveness = 0.3
-	p.direction = dir
-	p.spread = 9.0
-	p.initial_velocity_min = reach * 1.5
-	p.initial_velocity_max = reach * 2.3
-	p.gravity = Vector3(0, -0.4, 0)
-	p.damping_min = 2.0
-	p.damping_max = 4.0
-	_go(room, p, at)
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 5.0
+	p.initial_velocity_min = Hose.SPEED * 0.9
+	p.initial_velocity_max = Hose.SPEED
+	p.gravity = Vector3(0, -1.2, 0)
+	p.emitting = false
+	p.position.y = mouth
+	horn.add_child(p)
+	return p
 
 
 ## Something stuck in the face for as long as the victim cannot see.

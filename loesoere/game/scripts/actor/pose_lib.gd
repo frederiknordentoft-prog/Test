@@ -76,6 +76,8 @@ static func all() -> Dictionary:
 	# the elbow stands out to the side, so the arm over the eyes also shows from above
 	var away := {"cr": Vector3(-8, 34, 4), "hd": Vector3(14, 40, 0), "lh": Vector3(-0.1, 1.6, 0.16), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.16, 1.42, 0.58), "rp": Vector3(-1.0, -0.4, 0.0)}
 	var grope := {"cr": Vector3(6, 14, 0), "hd": Vector3(6, 0, 0), "lh": Vector3(-0.06, 1.6, 0.2), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.45, 1.35, 0.5), "rp": Vector3(-1.0, -0.4, 0.0)}
+	var aim := {"hr": Vector3(0, -13, 0), "cr": Vector3(12, -20, 0), "hd": Vector3(6, 0, 0), "prop": Vector3(-0.41, 0.82, 0.1), "tip": Vector3(0.0, 0.1, 1.0)}
+	var braced := {"cr": Vector3(28, -16, 0)}
 	return {
 		"carry_one": [_rest(0.0, one), _rest(0.1)],
 		"carry_long": [_rest(0.0, long), _rest(0.1)],
@@ -278,6 +280,18 @@ static func all() -> Dictionary:
 			_with(_slung(Vector3(0.04, 0.82, 0.06), 0, -74, 1.32, 0.42), {"t": 0.27, "e": "in", "hr": Vector3(8, 10, 0), "cr": Vector3(6, 0, 0)}),
 			_with(_slung(Vector3(0.05, 0.82, 0.12), 14, -60, 1.36, 0.48), {"t": 0.36, "e": "out", "hr": Vector3(12, 22, 0), "cr": Vector3(10, 4, 0)}),
 			_rest(0.6, wide),
+		],
+
+		# upper body only; the horn and the arm that has it are placed by ActorBody. Side on behind the horn with the tank
+		# hanging at his strong hip: up to the horn, down again with the tank (0.133); then the jet knocks him back, then he leans into it and shakes (0.35 to 0.51 goes round)
+		"spray": [
+			_rest(0.0, _with(aim.duplicate(), {"prop": Vector3(-0.22, 0.98, 0.26)})),
+			_rest(0.067, _with(aim.duplicate(), {"prop": Vector3(-0.22, 0.98, 0.26)})),
+			_rest(0.133, aim),
+			{"t": 0.183, "e": "out", "cr": Vector3(-16, -28, -3), "hd": Vector3(-6, 0, 0), "prop": Vector3(-0.42, 0.86, 0.0)},
+			_rest(0.35, _with(aim.duplicate(), braced)),
+			{"t": 0.43, "cr": Vector3(22, -19, 1), "prop": Vector3(-0.41, 0.835, 0.08)},
+			_rest(0.51, _with(aim.duplicate(), braced)),
 		],
 
 		# 0.36 / 0.46 / 0.95 — the opponent's big one, readable from above

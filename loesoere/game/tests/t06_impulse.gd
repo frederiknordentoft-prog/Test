@@ -1,6 +1,6 @@
 extends TestCase
 ## T6: a throw or a kick deals mass * delta_v, within 10 %, and the reaction follows the thresholds. A jet in the face
-## counts as one hit and takes his sight.
+## counts as one hit and takes his sight. It comes out of a horn he aims, and hits when the powder is there.
 
 var _got: HitEvent
 
@@ -15,6 +15,57 @@ func run() -> void:
 	Events.hit_landed.disconnect(_note)
 	await _reactions()
 	await _jet()
+	for away: float in [1.3, 2.0, 2.8]:
+		await _aims(away)
+
+
+## Tank hanging from one hand, horn in the other and at his face; the jet kicks him back; and nothing is hit before the
+## powder has had the time to get there. Afterwards he throws it, and the hands have never lost it.
+func _aims(away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	var o := room.opponent
+	var pr := await give(&"fire_extinguisher")
+	var seen := {"hit": -1, "from": -1, "off": INF, "hangs": 0.0, "ready": 0.0, "back": INF, "into": 0.0, "gap": 0.0}
+	var note := func(e: HitEvent) -> void: seen["hit"] = now() if e.jet and seen["hit"] < 0 else seen["hit"]
+	Events.hit_landed.connect(note)
+	watch(func() -> void:
+		var leans := rad_to_deg(asin(p.body.bone_world(&"UpperChest").basis.y.normalized().dot(p.facing())))
+		if p.held:
+			seen["gap"] = maxf(seen["gap"], maxf(p.body.hand_gap(), p.body.hand_gap(false)))
+		if p.doing == Player.Do.SPRAY and p._jet_tick == 0:
+			seen["ready"] = leans
+		if p._jet_tick == 1 and seen["from"] < 0:
+			seen["from"] = now()
+			var mouth := pr.hose.mouth()
+			seen["flight"] = mouth.origin.distance_to(_face(o)) / Hose.SPEED * 60.0
+			seen["off"] = (_face(o) - mouth.origin).slide(mouth.basis.y.normalized()).length()
+			seen["hangs"] = pr.global_basis.y.y
+		elif seen["from"] > 0 and p.doing == Player.Do.SPRAY:
+			seen["back"] = minf(seen["back"], leans)
+			seen["into"] = leans)
+	await tap("attack", 60)
+	p.intent.move = Vector3.LEFT
+	await frame(6)
+	await tap("grab")
+	await frame(20)
+	p.intent.move = Vector3.ZERO
+	Events.hit_landed.disconnect(note)
+	var name_ := "sprøjt på %.1f m" % away
+	if not ok(seen["hit"] > 0 and seen["from"] > 0, "%s rammer ikke" % name_):
+		return
+	var took: int = seen["hit"] - seen["from"]
+	ok(took >= floorf(seen["flight"]), "%s: rammer %d ticks efter, at det kom ud, og er %.0f om vejen" % [name_, took, seen["flight"]])
+	ok(seen["off"] < 0.2, "%s: hornet peger %.0f cm forbi hans ansigt" % [name_, seen["off"] * 100.0])
+	ok(seen["hangs"] > 0.85, "%s: slukkeren hænger ikke ned fra hånden (%.2f)" % [name_, seen["hangs"]])
+	ok(seen["ready"] - seen["back"] > 12.0, "%s: strålen slår ham kun %.0f grader tilbage" % [name_, seen["ready"] - seen["back"]])
+	ok(seen["into"] > 8.0, "%s: han læner sig kun %.0f grader ind i den bagefter" % [name_, seen["into"]])
+	ok(seen["gap"] < 0.03, "%s: en hånd er %.0f cm fra sit greb" % [name_, seen["gap"] * 100.0])
+	fact("%s: rammer efter %d ticks, %.0f cm forbi, slår ham %.0f grader tilbage, så %.0f grader ind i den, hånd %.1f cm fra greb" % [name_, took, seen["off"] * 100.0, seen["ready"] - seen["back"], seen["into"], seen["gap"] * 100.0])
+
+
+static func _face(o: Opponent) -> Vector3:
+	return o.head() * Vector3(0.0, 0.1, 0.0)
 
 
 func _jet() -> void:

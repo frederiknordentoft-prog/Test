@@ -27,7 +27,6 @@ static func jet(room: Node3D, at: Vector3, dir: Vector3, reach: float) -> void:
 	c.life = 1.4
 	room.add_child(c)
 	c.global_position = at + dir * reach * 0.55
-	ImpactFx.jet(room, at, dir, reach)
 
 
 ## Is there powder between the two?

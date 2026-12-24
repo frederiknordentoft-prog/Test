@@ -63,6 +63,9 @@ var aside := 0.0                 ## 1: something one hand is lifting swings out 
 var fist_to := Vector3.ZERO       ## where the knuckles land (world)
 var fist := 0.0                  ## how far they have got there from where the clip has them, 0..1
 var fist_left := false           ## which hand
+var spraying := false            ## or getting ready to
+var jet_at := Vector3.ZERO        ## what he sprays at (world)
+var kick := 0.0                  ## how hard the jet has just kicked back in his hands, 0..1
 var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
@@ -220,7 +223,7 @@ func evaluate(delta: float) -> void:
 	skeleton.set_bone_pose_position(_hips, _hips_pos)
 	var steps := _strides < 0.5
 	planter.apply(skeleton, global_transform, velocity.length() > 0.3 and not steps, action != "" and not action_upper, until_contact,
-		velocity * LEAD_S if steps and action == "" else ahead)
+		velocity * LEAD_S if steps and (action == "" or action_upper) else ahead)
 	_hands(delta)
 	_punch()
 	for i in 2:           # a hand moved over to its grip may turn too far again
@@ -427,6 +430,11 @@ func _apply_action() -> void:
 	if action_upper:
 		for i in _upper_bones:
 			_rot[i] = _tmp[i]
+		if clip.has_prop():
+			# what he does with the thing goes by how his trunk is held, however the legs under it have the hips
+			var hips := Quaternion.IDENTITY.slerp(_rot[_hips].inverse() * _tmp[_hips], 1.0 / 3.0)
+			for b in _spine:
+				_rot[b] = hips * _rot[b]
 	else:
 		for i in _body_bones:
 			_rot[i] = _tmp[i]
@@ -511,18 +519,25 @@ func _hands(_delta: float) -> void:
 		return
 	var grip := prop.def.grip
 	var left := main_left
+	if prop.hose:
+		prop.hose.step(spraying)
 	var two := grip != Defs.Grip.ONE_HAND
 	if _prop_from_hand:
 		var h := LimbIK.grip_from_wrist(global_transform * skeleton.get_bone_global_pose(_hand(left)), left)
 		prop_world = h * prop.grip_a(left).affine_inverse()
 		_out_prop = Transform3D((global_transform.affine_inverse() * h).basis.orthonormalized(), (global_transform.affine_inverse() * h).origin)
 		_had_prop = true
+		_place_horn()
 		return
 	var target := _prop_char
 	_out_prop = _prop_char
 	if grip == Defs.Grip.ONE_HAND or grip == Defs.Grip.LONG:
 		# the pose gives the hand's place and where the far end points; the wrist finds its own roll
 		var main := _free_grip(target.origin, target.basis.y, left)
+		if prop.hose:
+			# from its lever it hangs straight down, whichever way the arm goes to it
+			var palm := (Vector3.DOWN if left else Vector3.UP).cross(main.basis.y).normalized()
+			main.basis = main.basis.slerp(Basis(main.basis.y.cross(palm), main.basis.y, palm).orthonormalized(), smoothstep(0.0, 2.0, prop.hose.out))
 		prop_world = global_transform * main * prop.grip_a(left).affine_inverse()
 	else:
 		prop_world = global_transform * target * prop.hold_frame().affine_inverse()
@@ -548,11 +563,31 @@ func _hands(_delta: float) -> void:
 		prop_world = Transform3D(q * prop_world.basis, at + q * (prop_world.origin - at))
 	if reach <= 0.001:
 		return
-	short = _pull_in(left, two, grasp)
+	# while the other hand is out in front with the horn, the thing only hangs from the first one
+	short = _pull_in(left, two and not (spraying and prop.hose.out > 1.0), grasp)
+	_place_horn()
 	var handle := grip == Defs.Grip.LONG
 	_hand_to(left, prop_world * _grip(left, true), handle)
 	if two:
 		_hand_to(not left, prop_world * _grip(left, false), handle)
+
+
+## The horn in front of the shoulder of the hand that has it, on an all but straight arm, pointed at what he sprays.
+func _place_horn() -> void:
+	if prop.hose == null:
+		return
+	var out := -1.0 if main_left else 1.0
+	var at := bone_world(&"RightUpperArm" if main_left else &"LeftUpperArm").origin
+	if spraying:
+		_jet_dir = (jet_at - at).normalized()
+	var y := (_jet_dir + Vector3.UP * kick * HORN_JERK.x).normalized()
+	var x := y.cross(Vector3.UP).normalized()
+	at += y * (HORN.z - kick * HORN_JERK.y) + Vector3.UP * HORN.y + global_basis.x * HORN.x * out
+	prop.hose.place(prop_world, Transform3D(Basis(x, y, x.cross(y)), at))
+
+const HORN := Vector3(-0.08, -0.1, 0.42)   ## from the shoulder: outwards, up and ahead, m
+const HORN_JERK := Vector2(0.05, 0.14)     ## the kick throws it up (slope) and back (m)
+var _jet_dir := Vector3.FORWARD
 
 
 ## A fist lands on him, not on the spot in the air where the clip was filmed.
@@ -614,12 +649,13 @@ func _follow_hands() -> void:
 		to = hand_b.origin - goal
 		at = (at + grip_b.origin) * 0.5
 		goal = (goal + hand_b.origin) * 0.5
-	elif two and grip.origin.distance_to((prop_world * prop.grip_b(left)).origin) > 0.2:
+	elif two and prop.hose == null and grip.origin.distance_to((prop_world * prop.grip_b(left)).origin) > 0.2:
 		# hands far apart on a pole aim it between them
 		from = grip.origin - (prop_world * prop.grip_b(left)).origin
 		to = hand.origin - LimbIK.grip_from_wrist(hand_world(not left), not left).origin
 	var turn := Quaternion.IDENTITY.slerp(Quaternion(from.normalized(), to.normalized()), grasp)
 	prop_world = Transform3D((Basis(turn) * prop_world.basis).orthonormalized(), at.lerp(goal, grasp) + turn * (prop_world.origin - at))
+	_place_horn()
 	if two:
 		_settle_hand(left, prop_world * prop.grip_a(left).origin)
 		_settle_hand(not left, prop_world * prop.grip_b(left).origin)

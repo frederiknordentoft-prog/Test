@@ -18,6 +18,7 @@ var holder: Node3D
 var instigator: Node3D            ## who set it moving
 var anchor: PropAnchor
 var traits: Array[PropTrait] = []
+var hose: Hose                    ## of one that sprays
 var freeze_ticks := 0             ## hit stop
 var shapes: Array[CollisionShape3D] = []
 var last_dv := 0.0                ## biggest velocity change of the last flight, for the tests
@@ -48,6 +49,7 @@ func _ready() -> void:
 	max_contacts_reported = 6
 	continuous_cd = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	hose = Hose.on(self)
 	for id in def.traits:
 		var t := PropTrait.make(id)
 		if t:
@@ -75,13 +77,15 @@ func bounds() -> AABB:
 
 
 func grip_a(left: bool) -> Transform3D:
-	return _grip_turn * (_grip_b if left and _sided() else _grip_a).transform
+	var g := _grip_turn * (_grip_b if left and _sided() else _grip_a).transform
+	return hose.main_grip(g, left) if hose else g
 
 
 func grip_b(left: bool) -> Transform3D:
 	if _grip_b == null:
 		return _grip_a.transform
-	return _grip_turn * (_grip_a if left and _sided() else _grip_b).transform
+	var g := _grip_turn * (_grip_a if left and _sided() else _grip_b).transform
+	return hose.other_grip(g) if hose else g
 
 
 ## The hand comes from `side` (world): something round is taken there, not on the far side of it.
