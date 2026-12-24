@@ -51,6 +51,7 @@ const SHOVE_GO := 16                   ## and for how many ticks
 const LET_GO_M := 0.05                 ## further than this beyond his arms: the hands leave it
 
 const BURST_TICKS := 3                 ## so long a pot is seen whole against his head before it goes to pieces
+const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
 const BENT := 0.65                     ## how far back and head are knocked over while the hit stop holds him, radians
 const BENT_NS := 50.0                  ## by a blow of this many N·s; by a light one half of it
 const BENT_BACK := 0.08                ## he gets that back this fast, radians a tick
@@ -80,6 +81,7 @@ var _bend := 0.0                       ## and how far over towards it, degrees
 var _dead_ticks := 0
 var _since_attack := 99
 var _broke := false
+var _burst_v := Vector3.ZERO
 var _over := false                     ## this blow is for somebody on the floor
 var _sprayed := Vector3.ZERO
 var _recoil := false
@@ -436,6 +438,10 @@ func _end_attack() -> void:
 func on_contact(hits: int) -> void:
 	if held and hits > 0 and runner.def.id != &"kick" and held.wear():
 		_broke = true
+		_burst_v = facing() * BURST_MS
+		for who: Variant in sweep.found:
+			if who is Actor and (sweep.found[who] as Dictionary).has("swing"):
+				_burst_v = (sweep.found[who]["swing"] as Vector3).limit_length(BURST_MS)
 
 
 ## The worn-out thing goes to pieces when the freeze is over, and the best part stays in the hand. What shatters does it
@@ -449,7 +455,7 @@ func _after_strike() -> void:
 		var old := held
 		held = null
 		body.prop = null
-		var part := PropBreaker.shatter(old, facing() * 2.5, self)
+		var part := PropBreaker.shatter(old, _burst_v, self)
 		if part:
 			_hold(part)
 			if part.def.grip in [Defs.Grip.WIDE, Defs.Grip.OVERHEAD, Defs.Grip.SHIELD]:
@@ -466,8 +472,12 @@ func _after_strike() -> void:
 # --- throwing --------------------------------------------------------------------------------------------------------
 
 func _throw() -> void:
-	var one := held.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]
-	_start_attack(AttackLib.get_attack(&"throw_one" if one else &"throw_two"))
+	var how := &"throw_two"
+	if held.def.grip == Defs.Grip.ONE_HAND:
+		how = &"throw_one"
+	elif held.def.grip == Defs.Grip.LONG:
+		how = &"throw_under" if held.is_heavy() else &"throw_long"
+	_start_attack(AttackLib.get_attack(how))
 	target = _pick_throw_target()
 	runner.glide = aim_dir() * 0.2
 
@@ -507,11 +517,7 @@ func _release() -> void:
 		aim_y = 0.35 if target.is_down() else 1.1
 	var t := dist / speed
 	var up := clampf((aim_y - from.y) / t + 0.5 * FALL_G * t, -3.0, speed * 0.6)
-	var spin := Vector3.UP.cross(dir) * 5.0
-	if p.def.grip == Defs.Grip.LONG:
-		spin = Vector3.UP * (-14.0 if main_left else 14.0)
-	elif p.def.grip != Defs.Grip.ONE_HAND:
-		spin = Vector3.UP.cross(dir) * 3.0 + Vector3.UP * 2.0
+	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * runner.def.spin.y * (-1.0 if main_left else 1.0)
 	p.let_go(dir * speed + Vector3.UP * up, spin, true)
 	p.instigator = self
 	Events.prop_thrown.emit(p, self)

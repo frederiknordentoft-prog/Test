@@ -1,8 +1,13 @@
 extends PropTrait
-## Goes to pieces on the first hard hit. The shards stay on the floor, and falling on them hurts.
+## Goes to pieces on the first hard hit. The shards stay on the floor, and falling on them hurts. A quick blow with it
+## leaves him on his feet; a heavy one or a throw puts him down in them.
 
 const SHARD_NS := 30.0
 const ALL_AT_ONCE := 1.5         ## harder than a thing of its weight that holds together
+
+
+func _init() -> void:
+	on_light = false
 
 
 func strike_bonus() -> float:

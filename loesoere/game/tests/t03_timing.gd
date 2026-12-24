@@ -1,6 +1,7 @@
 extends TestCase
 ## T3: the hit lands exactly on windup + swing for every attack, and a miss freezes nobody.
 ## What lands is seen to touch him: a heavy thing, a pot with its clay and not only its leaves, and an opponent's fist.
+## A quick and a hard blow with a pot are two things, and so are the throws.
 
 var _hits: Array[int] = []
 var _start := -1
@@ -25,6 +26,8 @@ func run() -> void:
 	for heavy: bool in [false, true]:
 		for away: float in [1.0, 1.4]:
 			await _pot(heavy, away)
+			await _pot_after(heavy, away)
+	await _throws()
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		for away: float in [1.1, 1.25, 1.4]:
 			await _fist(id, away)
@@ -130,6 +133,46 @@ func _pot(heavy: bool, away: float) -> void:
 	ok(seen["gap"] < 0.04, "%s står %.0f cm fra hans hoved, når den rammer" % [name_, seen["gap"] * 100.0])
 	ok(seen["burst"] < 0.5, "%s springer %.1f m fra hans hoved" % [name_, seen["burst"]])
 	fact("%s: %.0f cm fra hovedet i træffet" % [name_, seen["gap"] * 100.0])
+
+
+## The quick one goes straight in and sends him reeling back, blind but on his feet; the hard one comes round from the
+## side and puts him on the floor.
+func _pot_after(heavy: bool, away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	var o := room.opponent
+	await give(&"potted_plant")
+	var seen := {"side": 0.0, "down": false, "blind": false}
+	watch(func() -> void:
+		if p.held and p.runner.swinging():
+			seen["side"] = maxf(seen["side"], absf(p.held.global_position.x - o.global_position.x))
+		seen["blind"] = seen["blind"] or o.blind_s > 0.0
+		seen["down"] = seen["down"] or o.is_down())
+	var from := o.global_position
+	await tap("attack", 40 if heavy else 3)
+	await frame(60)
+	var name_ := "potten %s på %.1f m" % ["hårdt" if heavy else "let", away]
+	var back := from.z - o.global_position.z
+	ok(seen["down"] == heavy, "%s: han %s" % [name_, "går ned" if seen["down"] else "bliver stående"])
+	ok(seen["blind"], "%s: han får ikke jord i øjnene" % name_)
+	ok((seen["side"] > 0.3) == heavy, "%s kommer fra %.0f cm til siden" % [name_, seen["side"] * 100.0])
+	ok(heavy or back > 0.8, "%s: han vakler kun %.1f m baglæns" % [name_, back])
+
+
+## Over the shoulder, flat round from the side, and up from below: seen on the thing at the end of the windup.
+func _throws() -> void:
+	for a: Array in [[&"potted_plant", 1.3, 2.0], [&"metal_rod", 0.85, 1.25], [&"fire_extinguisher", 0.3, 0.8]]:
+		await fresh(Vector3(0, 0, -3.0))
+		var p := room.player
+		await give(a[0])
+		var seen := {"y": INF}
+		watch(func() -> void:
+			if p.held and p.runner.active() and p.runner.tick == p.runner.def.windup:
+				seen["y"] = p.held.global_position.y)
+		await tap("grab")
+		await frame(30)
+		ok(seen["y"] > a[1] and seen["y"] < a[2], "%s kastes fra %.2f m over gulvet, skal være %.2f til %.2f" % [a[0], seen["y"], a[1], a[2]])
+		fact("%s kastes fra %.2f m over gulvet" % [a[0], seen["y"]])
 
 
 ## The knuckles are at the player's head while the blow holds him, and he is seen to give way for it.

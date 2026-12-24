@@ -20,6 +20,7 @@ extends Resource
 @export var drives_m := 0.17         ## how far a fist has driven his head when the hit stop holds them, m
 @export var bends := 0.0             ## how much of what the hardest blow does to an opponent he is seen to take, 0..1 (0: from the impulse)
 @export var arc_deg := 60.0
+@export var spin := Vector2.ZERO     ## a throw: how it turns in the air, rad/s; x: over forwards, y: flat round, the way the arm went
 
 ## Which way it drives his head when it goes along `dir`: a hook sends it on to the other side.
 func drives(dir: Vector3) -> Vector3:

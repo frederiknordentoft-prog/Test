@@ -15,3 +15,4 @@ recovery = 10
 impulse_ns = 0.0
 reach_m = 0.0
 arc_deg = 0.0
+spin = Vector2(5, 0)

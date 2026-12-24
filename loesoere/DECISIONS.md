@@ -68,7 +68,7 @@
 - Ting og spark kan ramme en, der ligger ned. Før var det bedste slag en gave til ham: han lå i sikkerhed i 3 sekunder, og næver var hurtigere end alt inventar (7 s mod 25 s pr. modstander).
 - Næver er til at skabe plads, ting er til at vinde med: `jab` 10, `cross` 20 og `kick` 45 N·s (længere opfølgning), mens tingenes slag er hævet (hårdt: 75 en hånd, 100 lang, 130 bred). To slag med stolen slår en mand ud. Planens tabel er startværdier. Målt over 20 min: næver 7,3 → 10,1 s pr. modstander, den hurtigste brug af ting 7,1 → 6,0 s.
 - Sparket sender stadig stolen af sted med 6,5 m/s; omregningen fra stød til fart for løse ting er hævet tilsvarende (1,73), og reolen vælter ved 45 N·s.
-- `SHATTER` slår 1,5 gange hårdere og lægger ham altid ned: tingen kan kun bruges én gang, og han skal lande i skårene.
+- `SHATTER` slår 1,5 gange hårdere, og et hårdt slag eller et kast lægger ham altid ned i skårene: tingen kan kun bruges én gang. Et let slag knuser den også, men lader ham blive på benene (87 N·s): han får jorden i øjnene og vakler blind baglæns (T3: mindst 0,8 m). Før lagde begge ham ned på samme måde, så der var ingen grund til at holde knappen.
 - Kun et slag mod en, der allerede ligger, bøjer spilleren ned. Den, der vælter af selve slaget, fik ham før til at dykke midt i opfølgningen.
 - Hjulkrydset holder til 4 slag i stedet for 6. Ellers var resten af stolen bedre end stangen.
 - Et træf under 40 N·s afbryder ikke et slag, han er i gang med. Næver bytter slag; en ting i hænderne afgør det.
@@ -84,6 +84,10 @@
 - Jab og cross skal kunne kendes fra hinanden oppefra: jab går lige på og nikker hovedet 5 cm tilbage, cross kommer rundt om siden (`hook_deg` 50) og slår hoved og skuldre 12-16 cm over. `bends` og `drives_m` i angrebet bestemmer det; stødet (10 og 20 N·s) er uændret, så næver stadig kun skaber plads. T3 kræver 1,5 gange så langt for cross.
 - Hvert slag med næven slår et kort, lyst støvpust af ham langs slaget (`ImpactFx.slap`, 0,33 s, størrelse efter `bends`). Gulbrunt støv kunne forveksles med de røde led, så det er lyst. På modstanderens slag dækkede det mere, end det viste, så dér er det ikke.
 - Potten har sine egne slag, `pot_light` og `pot_heavy`: i hovedhøjde og med leret forrest. Med de fælles enhåndsslag kom bladene først, og leret stod 33 til 40 cm fra hovedet.
+- Pottens to slag kommer hver sin vej: let er et stød lige i ansigtet fra brystet, bunden forrest; hårdt trækkes op bag skulderen og kommer fladt ind fra siden. Et lodret hårdt slag ville forsvinde i kameravinklen. Tal alene kunne det ikke, for begge brugte samme bane.
+- Skårene flyver videre den vej, potten havde i træffet (højst 3 m/s), så et stød sender dem bag ham og et sving ud til siden.
+- Hvert greb har sit kast: planten over skulderen, lange ting fladt rundt fra siden som en frisbee (`throw_long`), lange ting over 8 kg med begge hænder nedefra og op (`throw_under`), stolen som før (`throw_two`). `spin` i angrebet bestemmer, hvordan tingen drejer i luften. Stangen rammer nu på tværs af brystet; før ramte enden hans ben.
+- T3 kræver, at det lette slag med potten lader ham stå og det hårde ikke gør, og at de tre ting kastes fra hver sin højde.
 - Det, der splintrer (`SHATTER`), går i stykker mod ham 4 ticks inde i hitstoppet. Alt andet går først i stykker bagefter.
 - T3 måler afstanden fra ler og næve til hovedet i hitstoppet (højst 4 cm). Den gamle udgave fejler med 33 til 40 cm for potten og 9 til 19 cm for næven.
 
