@@ -311,7 +311,7 @@ func _fist(id: StringName, away: float) -> void:
 	o._last_seen = p.global_position
 	o.face(Vector3.BACK, 1.0)
 	var from := _skull(p.body.bone_world(&"Head"))
-	var seen := {"gap": INF, "drawn": INF, "gone": 0.0, "at_once": 0.0, "apart": 0.0}
+	var seen := {"gap": INF, "drawn": INF, "gone": 0.0, "at_once": 0.0, "apart": 0.0, "clear": 0.0}
 	watch(func() -> void:
 		if o.runner.at_contact():
 			seen["at_once"] = _skull(p.body.bone_world(&"Head")).distance_to(from)
@@ -321,7 +321,8 @@ func _fist(id: StringName, away: float) -> void:
 			seen["gap"] = fist.distance_to(at) - SKULL_R
 			seen["drawn"] = 0.0 if o.ragdoll.kinematic.has("RightLowerArm") else INF
 			seen["gone"] = at.distance_to(from)
-			seen["apart"] = at.distance_to(_skull(o.body.bone_world(&"Head"))))
+			seen["apart"] = at.distance_to(_skull(o.body.bone_world(&"Head")))
+			seen["clear"] = _clear_of(p, fist))
 	o._begin(AttackLib.get_attack(id))
 	await frame(60)
 	var name_ := "%s på %.1f m" % [id, away]
@@ -330,7 +331,18 @@ func _fist(id: StringName, away: float) -> void:
 	ok(seen["gone"] > 0.06, "%s: hovedet giver sig kun %.0f cm" % [name_, seen["gone"] * 100.0])
 	ok(seen["at_once"] > 0.06, "%s: hovedet har kun givet sig %.0f cm på træffets egen tick" % [name_, seen["at_once"] * 100.0])
 	ok(seen["apart"] > 0.58, "%s: han står hoved mod hoved med ham, %.0f cm imellem" % [name_, seen["apart"] * 100.0])
-	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm (%.0f på træffets egen tick), hovederne %.0f cm fra hinanden" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0, seen["at_once"] * 100.0, seen["apart"] * 100.0])
+	ok(seen["clear"] > 0.09, "%s: spillerens egen krop dækker næven, %.0f cm fra den i kameraets linje" % [name_, seen["clear"] * 100.0])
+	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm (%.0f på træffets egen tick), hovederne %.0f cm fra hinanden, næven %.0f cm fri af hans krop i kameraets linje" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0, seen["at_once"] * 100.0, seen["apart"] * 100.0, seen["clear"] * 100.0])
+
+
+## How far the game's line of sight to `at` passes from the middle of his neck and shoulders, m.
+func _clear_of(p: Player, at: Vector3) -> float:
+	var eye := at + Basis(Vector3.RIGHT, deg_to_rad(-CameraRig.PITCH)) * Vector3.BACK * 2.0
+	var least := INF
+	for ends: Array in [[&"UpperChest", &"Head"], [&"UpperChest", &"LeftUpperArm"], [&"UpperChest", &"RightUpperArm"]]:
+		var near := Geometry3D.get_closest_points_between_segments(at, eye, p.body.bone_world(ends[0]).origin, p.body.bone_world(ends[1]).origin)
+		least = minf(least, near[0].distance_to(near[1]))
+	return least
 
 
 ## His whole body is in it, seen on the body he is drawn with: back over the back leg in the windup, then the hips come

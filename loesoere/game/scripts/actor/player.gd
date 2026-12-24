@@ -67,7 +67,7 @@ const BURST_MS := 3.0                  ## and the pieces go on the way it went, 
 const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
 const GUARDED := 0.4                   ## and only so much of it comes through his guard
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
-const SMUDGE := Color(0.36, 0.35, 0.34, 0.6)   ## what is beaten out of him: dark, or it is lost against yellow and a grey floor
+const SMUDGE := Color(0.93, 0.89, 0.8, 0.7)   ## what is beaten out of him: lighter than out of an opponent, or it is lost against yellow and a grey floor
 
 signal died
 
@@ -927,7 +927,10 @@ func on_struck(e: HitEvent) -> void:
 		_reaction = Defs.Reaction.FLINCH
 		amount *= GUARDED
 	elif fist and doing != Do.DODGE:
-		ImpactFx.slap(get_parent() as Node3D, e.point, way, 0.5 * fist.bends, SMUDGE)
+		# back out from between fist and face, where his own head is not in front of it
+		var by := e.attacker as Actor
+		var knuckles := by.body.bone_world(by._striking_bone()) * ActorBody.KNUCKLES
+		ImpactFx.slap(get_parent() as Node3D, knuckles + (Vector3.UP + Vector3.BACK) * 0.04, way - e.direction, 0.36 * fist.bends, SMUDGE)
 	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y)
 	_recoil = doing != Do.DODGE
 	if _recoil:
