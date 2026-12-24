@@ -35,6 +35,7 @@ func run() -> void:
 	var chair := await _comes_round(&"office_chair")
 	ok(chair["ticks"] >= pole["ticks"] * 1.5, "stolen er %d ticks om at komme rundt, stangen %d: den vejer ingenting" % [chair["ticks"], pole["ticks"]])
 	ok(chair["behind"] < 0.35, "stolen er %.0f %% rundt, når hoften er halvvejs: den slæber ikke efter" % (chair["behind"] * 100.0))
+	await _ways()
 	await _throws()
 	for id: StringName in [&"kick", &"foe_jab", &"foe_swing"]:
 		for z: float in [-1.0, 1.0]:
@@ -221,6 +222,28 @@ func _comes_round(thing: StringName) -> Dictionary:
 	var behind := (turned[half] - from) / (turned[-1] - from)
 	fact("%s hårdt: rundt på %d ticks, %.0f %% rundt når hoften er halvvejs" % [thing, ticks, behind * 100.0])
 	return {"ticks": ticks, "behind": behind}
+
+
+## No two of them come the same way: where the thing is about him at the end of the windup. The pole's quick one is over
+## his left shoulder, its hard one high on his right, the chair low on his right, and the extinguisher over his head.
+func _ways() -> void:
+	for a: Array in [[&"metal_rod", false, -120.0, -30.0, 1.2, 1.7], [&"metal_rod", true, 30.0, 150.0, 1.5, 2.2],
+			[&"office_chair", true, 30.0, 150.0, 0.5, 1.2], [&"fire_extinguisher", false, INF, INF, 1.65, 2.4]]:
+		await fresh(Vector3(0, 0, -1.6))
+		var p := room.player
+		await give(a[0])
+		var seen := {"y": INF, "side": INF}
+		watch(func() -> void:
+			if p.held and p.runner.active() and p.runner.tick == p.runner.def.windup:
+				var at := p.body.prop_world * p.held.center_of_mass
+				seen["y"] = at.y
+				seen["side"] = -rad_to_deg(p.facing().signed_angle_to((at - p.body.bone_world(&"Hips").origin).slide(Vector3.UP), Vector3.UP)))
+		await tap("attack", 40 if a[1] else 3)
+		await frame(40)
+		var name_ := "%s %s" % [a[0], "hårdt" if a[1] else "let"]
+		ok(seen["y"] > a[4] and seen["y"] < a[5], "%s begynder %.2f m over gulvet, skal være %.2f til %.2f" % [name_, seen["y"], a[4], a[5]])
+		ok(a[2] == INF or seen["side"] > a[2] and seen["side"] < a[3], "%s begynder %.0f grader til højre for ham, skal være %.0f til %.0f" % [name_, seen["side"], a[2], a[3]])
+		fact("%s begynder %.2f m over gulvet, %.0f grader til højre" % [name_, seen["y"], seen["side"]])
 
 
 ## Over the shoulder, flat round from the side, and up from below: seen on the thing at the end of the windup.

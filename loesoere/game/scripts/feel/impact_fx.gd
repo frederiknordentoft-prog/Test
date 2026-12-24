@@ -7,6 +7,7 @@ const COLOR := {
 	Defs.Mat.FABRIC: Color(0.45, 0.42, 0.4), Defs.Mat.SOIL: Color(0.24, 0.16, 0.1),
 }
 const BEATEN := Color(0.84, 0.8, 0.72, 0.6)   ## the dust that is beaten out of an opponent
+const FAN := 2.4               ## how wide it opens then, radians
 static var _soft: Texture2D
 static var _blind := DisplayServer.get_name() == "headless"
 
@@ -51,21 +52,26 @@ static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := 
 
 
 ## What a thing beats out of him: a ring that opens around where it struck, square to the game's camera, so the dust is
-## seen and still does not hide what hit him.
-static func ring(room: Node3D, at: Vector3, size: float) -> void:
+## seen and still does not hide what hit him. A blow that swept `across` him takes it along: then only the side it went
+## to is there.
+static func ring(room: Node3D, at: Vector3, size: float, across := Vector3.ZERO) -> void:
 	if _blind or room == null:
 		return
 	var p := _soft_particles(BEATEN, size * 0.3, size * 0.7)
 	var seen := Basis(Vector3.RIGHT, deg_to_rad(-CameraRig.PITCH))
 	var out := PackedVector3Array()
-	for i in 24:
-		out.append(seen * Vector3.UP.rotated(Vector3.BACK, TAU * i / 24.0))
+	var on := seen.inverse() * across
+	var mid := Vector2(on.x, on.y).angle()
+	var many := 24 if across == Vector3.ZERO else 14
+	for i in many:
+		var a := TAU * i / many if across == Vector3.ZERO else mid + FAN * (i / (many - 1.0) - 0.5)
+		out.append(seen * Vector3.RIGHT.rotated(Vector3.BACK, a))
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_DIRECTED_POINTS
 	p.emission_normals = out
 	for i in out.size():
 		out[i] *= size * 0.3
 	p.emission_points = out
-	p.amount = 24
+	p.amount = many
 	p.lifetime = 0.33
 	p.explosiveness = 1.0
 	p.direction = Vector3.BACK       # along each point's own normal

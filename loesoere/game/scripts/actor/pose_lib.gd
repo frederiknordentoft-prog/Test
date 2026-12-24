@@ -127,41 +127,46 @@ static func all() -> Dictionary:
 			_with(_behind(6, 10, 4, 10), {"t": 0.44, "hips": Vector3(0.05, 0.76, 0.12), "hd": Vector3(4, 0, 0), "rfr": Vector2(10, -25), "lh": Vector3(0.18, 1.38, 0.3), "rh": Vector3(-0.18, 1.32, 0.36)}),
 			_rest(0.6, guard),
 		],
-		# 0.16 / 0.24 / 0.60 — pole, a short flat cut from the right on bent arms, up on the front leg behind it
+		# 0.16 / 0.24 / 0.60 — pole, a short backhand: stood up before him, tipped out over the weak shoulder, and flat across
+		# from the left on bent arms with the shoulders turning after it
 		"long_quick": [
 			_rest(0.0, long),
-			{"t": 0.16, "e": "out", "hips": Vector3(-0.05, 0.81, -0.09), "hr": Vector3(4, -58, 0), "cr": Vector3(0, -30, -4), "lf": Vector3(0.16, 0.1, 0.34), "prop": Vector3(-0.36, 1.2, 0.02), "tip": Vector3(-0.6, 0.4, -0.7)},
-			_with(_behind(-18, 14, -8, 10), {"t": 0.20, "e": "in", "hips": Vector3(0.0, 0.79, 0.05), "prop": Vector3(-0.32, 1.18, 0.48), "tip": Vector3(-1.0, 0.1, 0.15)}),
-			_with(_behind(30, 21, 26, 18), {"t": 0.24, "e": "lin", "hips": Vector3(0.06, 0.79, 0.18), "rfr": Vector2(24, -15), "prop": Vector3(0.24, 1.2, 0.72), "tip": Vector3(-0.48, 0.05, 0.88)}),
-			_with(_behind(40, 21, 30, 18), {"t": 0.275, "e": "lin", "hips": Vector3(0.07, 0.78, 0.2), "prop": Vector3(0.44, 1.12, 0.74), "tip": Vector3(0.35, 0.05, 0.94)}),
-			_with(_behind(48, 18, 34, 12), {"t": 0.32, "e": "out", "hips": Vector3(0.07, 0.78, 0.2), "prop": Vector3(0.5, 1.06, 0.64), "tip": Vector3(1.0, 0.05, 0.1)}),
-			_with(_behind(42, 12, 30, 8), {"t": 0.42, "hips": Vector3(0.05, 0.8, 0.13), "prop": Vector3(0.38, 1.1, 0.42), "tip": Vector3(0.95, 0.3, -0.1)}),
+			{"t": 0.11, "hips": Vector3(-0.03, 0.82, -0.08), "hr": Vector3(4, 0, 0), "cr": Vector3(2, 14, 0), "lf": Vector3(0.16, 0.1, 0.32), "prop": Vector3(0.1, 1.2, 0.34), "tip": Vector3(0.35, 0.9, 0.0)},
+			{"t": 0.16, "e": "out", "hips": Vector3(-0.02, 0.81, -0.08), "hr": Vector3(4, 26, 0), "cr": Vector3(0, 32, 4), "prop": Vector3(0.32, 1.22, 0.2), "tip": Vector3(0.8, 0.4, -0.45)},
+			_with(_behind(14, 14, 16, 10), {"t": 0.20, "e": "in", "hips": Vector3(0.02, 0.79, 0.06), "prop": Vector3(0.24, 1.2, 0.5), "tip": Vector3(1.0, 0.1, 0.2)}),
+			_with(_behind(-16, 21, -14, 18), {"t": 0.24, "e": "lin", "hips": Vector3(0.05, 0.79, 0.18), "rfr": Vector2(24, -15), "prop": Vector3(-0.14, 1.2, 0.7), "tip": Vector3(0.3, 0.05, 0.95)}),
+			_with(_behind(-30, 18, -26, 12), {"t": 0.275, "e": "lin", "hips": Vector3(0.05, 0.78, 0.17), "prop": Vector3(-0.4, 1.16, 0.66), "tip": Vector3(-0.25, 0.15, 0.95)}),
+			_with(_behind(-40, 12, -36, 6), {"t": 0.32, "e": "out", "hips": Vector3(0.05, 0.78, 0.13), "prop": Vector3(-0.56, 1.16, 0.44), "tip": Vector3(-0.75, 0.3, 0.55)}),
+			_with(_behind(-34, 4, -16, 0), {"t": 0.42, "hips": Vector3(0.02, 0.8, 0.04), "prop": Vector3(-0.38, 1.14, 0.48), "tip": Vector3(-0.35, 0.85, 0.4)}),
 			_rest(0.6, long),
 		],
-		# 0.16 / 0.24 / 0.60 — something heavy with a handle, both hands: hung low behind his right hip, then the legs and the
-		# hips bring it round and up into his side, and its weight drags him on over his front knee and down
+		# 0.16 / 0.24 / 0.60 — something heavy with a handle, both hands: hoisted up over the strong shoulder with his back
+		# hollow under it, then over and down on him, bottom first, and its weight folds him over his front knee
 		"heave": [
 			_rest(0.0, long),
-			_with(_behind(-40, 10, -16, 8), {"t": 0.07, "e": "in", "hips": Vector3(-0.03, 0.78, -0.05), "lf": Vector3(0.17, 0.1, 0.44), "prop": Vector3(-0.38, 1.02, 0.34), "tip": Vector3(-0.75, 0.2, 0.6)}),
-			_with(_behind(-66, 10, -34, 8), {"t": 0.16, "e": "out", "hips": Vector3(-0.08, 0.73, -0.12), "hd": Vector3(6, -10, 0), "prop": Vector3(-0.5, 0.92, 0.0), "tip": Vector3(-0.8, -0.35, -0.5), "rfr": Vector2(0, -50)}),
-			_with(_behind(-16, 20, -12, 12), {"t": 0.20, "e": "in", "hips": Vector3(0.02, 0.71, 0.12), "hd": Vector3(6, 0, 0), "prop": Vector3(-0.36, 1.0, 0.54), "tip": Vector3(-1.0, -0.1, 0.2)}),
-			_with(_behind(38, 26, 28, 16), {"t": 0.24, "e": "lin", "hips": Vector3(0.09, 0.71, 0.27), "hd": Vector3(8, 0, 0), "rfr": Vector2(36, -10), "prop": Vector3(0.22, 1.12, 0.84), "tip": Vector3(-0.48, 0.1, 0.88)}),
-			_with(_behind(58, 30, 34, 18), {"t": 0.29, "e": "lin", "hips": Vector3(0.12, 0.7, 0.32), "hd": Vector3(12, 14, 0), "prop": Vector3(0.48, 1.08, 0.78), "tip": Vector3(0.4, 0.05, 0.9)}),
-			_with(_behind(76, 34, 38, 20), {"t": 0.36, "e": "lin", "hips": Vector3(0.13, 0.68, 0.33), "hd": Vector3(20, 28, 0), "prop": Vector3(0.6, 0.94, 0.56), "tip": Vector3(1.0, -0.2, 0.1), "rf": Vector3(-0.14, 0.1, 0.02), "rfr": Vector2(32, 20)}),
-			_with(_behind(66, 30, 34, 18), {"t": 0.44, "e": "out", "hips": Vector3(0.1, 0.69, 0.27), "prop": Vector3(0.46, 0.86, 0.6), "tip": Vector3(0.75, -0.15, 0.6)}),
+			_with(_behind(-24, 8, -8, 6), {"t": 0.05, "e": "in", "hips": Vector3(-0.02, 0.76, -0.04), "lf": Vector3(0.17, 0.1, 0.42), "prop": Vector3(-0.26, 1.16, 0.4), "tip": Vector3(-0.2, 0.8, 0.6)}),
+			_with(_behind(-34, -4, -16, -6), {"t": 0.11, "e": "lin", "hips": Vector3(-0.03, 0.82, -0.08), "prop": Vector3(-0.3, 1.62, 0.26), "tip": Vector3(-0.1, 1.0, -0.1)}),
+			_with(_behind(-38, -8, -20, -10), {"t": 0.16, "e": "out", "hips": Vector3(-0.04, 0.85, -0.1), "hd": Vector3(-4, 0, 0), "prop": Vector3(-0.27, 1.78, 0.1), "tip": Vector3(-0.1, 0.5, -0.86), "rfr": Vector2(0, -45)}),
+			_with(_behind(-12, 14, -8, 10), {"t": 0.20, "e": "in", "hips": Vector3(0.02, 0.79, 0.1), "hd": Vector3(6, 0, 0), "prop": Vector3(-0.2, 1.7, 0.56), "tip": Vector3(-0.05, 0.95, 0.3), "rfr": Vector2(16, -30)}),
+			_with(_behind(8, 28, 4, 22), {"t": 0.24, "e": "lin", "hips": Vector3(0.07, 0.7, 0.25), "hd": Vector3(14, 0, 0), "rfr": Vector2(36, -12), "prop": Vector3(-0.06, 1.26, 0.84), "tip": Vector3(0.0, -0.05, 1.0)}),
+			_with(_behind(12, 30, 6, 24), {"t": 0.30, "e": "lin", "hips": Vector3(0.09, 0.66, 0.27), "hd": Vector3(20, 0, 0), "prop": Vector3(-0.04, 0.98, 0.86), "tip": Vector3(-0.05, -0.45, 0.9)}),
+			_with(_behind(8, 28, 4, 22), {"t": 0.38, "e": "out", "hips": Vector3(0.08, 0.65, 0.24), "prop": Vector3(-0.06, 0.88, 0.8), "tip": Vector3(-0.05, -0.4, 0.92)}),
+			_with(_behind(-6, 16, 0, 12), {"t": 0.49, "hips": Vector3(0.03, 0.75, 0.1), "hd": Vector3(8, 0, 0), "rfr": Vector2(8, -25), "prop": Vector3(-0.1, 0.94, 0.5), "tip": Vector3(0.15, 0.2, 0.95)}),
 			_rest(0.6, long),
 		],
-		# 0.25 / 0.35 / 0.85 — pole, everything behind it: down on the front leg with the back one stretched out behind, and
-		# on round with the pole until the back foot has to come along
+		# 0.25 / 0.35 / 0.85 — pole, everything behind it: up and out over the strong shoulder and slantwise down across him from
+		# the right, down on the front leg with the back one stretched out behind, and on round low with the pole until the back
+		# foot has to come along
 		"long_swing": [
 			_rest(0.0, long),
-			{"t": 0.25, "e": "out", "hips": Vector3(-0.1, 0.78, -0.14), "hr": Vector3(4, -74, 0), "cr": Vector3(-4, -44, -6), "lf": Vector3(0.18, 0.1, 0.48), "hd": Vector3(4, -10, 0), "prop": Vector3(-0.4, 1.28, -0.12), "tip": Vector3(-0.25, 0.35, -0.95), "rfr": Vector2(0, -50)},
-			_with(_behind(-22, 18, -14, 10), {"t": 0.30, "e": "in", "hips": Vector3(0.0, 0.75, 0.08), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.38, 1.16, 0.52), "tip": Vector3(-1.0, 0.05, 0.1)}),
-			_with(_behind(40, 28, 30, 18), {"t": 0.35, "e": "lin", "hips": Vector3(0.1, 0.7, 0.28), "hd": Vector3(10, 0, 0), "rfr": Vector2(38, -10), "prop": Vector3(0.28, 1.1, 0.84), "tip": Vector3(-0.5, 0.05, 0.88)}),
-			_with(_behind(60, 30, 36, 18), {"t": 0.40, "e": "lin", "hips": Vector3(0.12, 0.69, 0.32), "hd": Vector3(10, 16, 0), "prop": Vector3(0.52, 1.06, 0.78), "tip": Vector3(0.35, 0.05, 0.94)}),
-			_with(_behind(80, 30, 42, 18), {"t": 0.47, "e": "lin", "hips": Vector3(0.13, 0.69, 0.33), "hd": Vector3(10, 34, 0), "prop": Vector3(0.64, 0.98, 0.52), "tip": Vector3(1.0, 0.3, -0.1), "rf": Vector3(-0.14, 0.1, 0.02), "rfr": Vector2(34, 25)}),
-			_with(_behind(90, 20, 44, 10), {"t": 0.60, "e": "out", "hips": Vector3(0.11, 0.72, 0.28), "prop": Vector3(0.6, 1.02, 0.24), "tip": Vector3(0.6, 0.75, -0.6)}),
-			_with(_behind(24, 10, 22, 8), {"t": 0.74, "hips": Vector3(0.03, 0.79, 0.12), "hd": Vector3(4, 0, 0), "prop": Vector3(0.26, 1.1, 0.52), "tip": Vector3(0.9, 0.6, 0.1)}),
+			{"t": 0.13, "hips": Vector3(-0.04, 0.82, -0.08), "hr": Vector3(4, -16, 0), "cr": Vector3(2, 0, 0), "lf": Vector3(0.16, 0.1, 0.36), "prop": Vector3(-0.08, 1.24, 0.34), "tip": Vector3(0.1, 1.0, 0.0)},
+			{"t": 0.25, "e": "out", "hips": Vector3(-0.1, 0.79, -0.14), "hr": Vector3(0, -74, 0), "cr": Vector3(-6, -44, -6), "lf": Vector3(0.18, 0.1, 0.48), "hd": Vector3(4, -10, 0), "prop": Vector3(-0.52, 1.46, 0.11), "tip": Vector3(-0.75, 0.55, -0.35), "rfr": Vector2(0, -50)},
+			_with(_behind(-22, 18, -14, 10), {"t": 0.30, "e": "in", "hips": Vector3(0.0, 0.76, 0.08), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.4, 1.38, 0.5), "tip": Vector3(-0.9, 0.4, 0.2)}),
+			_with(_behind(40, 28, 30, 18), {"t": 0.35, "e": "lin", "hips": Vector3(0.1, 0.7, 0.28), "hd": Vector3(10, 0, 0), "rfr": Vector2(38, -10), "prop": Vector3(0.28, 1.12, 0.84), "tip": Vector3(-0.5, 0.05, 0.88)}),
+			_with(_behind(60, 32, 36, 20), {"t": 0.40, "e": "lin", "hips": Vector3(0.12, 0.67, 0.32), "hd": Vector3(14, 16, 0), "prop": Vector3(0.52, 0.94, 0.78), "tip": Vector3(0.35, -0.25, 0.9)}),
+			_with(_behind(80, 32, 42, 20), {"t": 0.47, "e": "lin", "hips": Vector3(0.13, 0.66, 0.33), "hd": Vector3(18, 34, 0), "prop": Vector3(0.74, 0.84, 0.66), "tip": Vector3(0.97, -0.15, 0.05), "rf": Vector3(-0.14, 0.1, 0.02), "rfr": Vector2(34, 25)}),
+			_with(_behind(88, 24, 42, 12), {"t": 0.60, "e": "out", "hips": Vector3(0.11, 0.7, 0.28), "prop": Vector3(0.72, 0.94, 0.54), "tip": Vector3(0.92, 0.2, -0.25)}),
+			_with(_behind(24, 10, 22, 8), {"t": 0.74, "hips": Vector3(0.03, 0.79, 0.12), "hd": Vector3(4, 0, 0), "prop": Vector3(0.28, 1.08, 0.56), "tip": Vector3(0.8, 0.55, 0.3)}),
 			_rest(0.85, long),
 		],
 

@@ -3,6 +3,7 @@ extends Node
 ## The room answers: dust off the floor, chips off the thing, loose things jump, and the controller shakes.
 
 const JUMP_M := 1.4
+const ACROSS_DEG := 35.0         ## further than this off the line to him, a blow sweeps across him
 
 
 func _ready() -> void:
@@ -23,7 +24,13 @@ func _room() -> Node3D:
 static func ring_of(e: HitEvent) -> float:
 	if e.jet or e.prop == null or not e.victim is Opponent or (e.prop as Prop).def.durability_hits == 1:
 		return 0.0
-	return lerpf(0.45, 0.75, clampf(e.impulse_ns / 130.0, 0.0, 1.0))
+	return remap(clampf(e.impulse_ns, 55.0, 130.0), 55.0, 130.0, 0.45, 0.75)
+
+
+## To which side of him a blow swept; zero for one that came straight at him, up or down.
+static func across(e: HitEvent) -> Vector3:
+	var flat := e.swing.slide(Vector3.UP)
+	return flat.slide(e.direction).normalized() if flat.length() > absf(e.swing.y) * 2.0 and flat.angle_to(e.direction) > deg_to_rad(ACROSS_DEG) else Vector3.ZERO
 
 
 func _on_hit(e: HitEvent) -> void:
@@ -35,7 +42,7 @@ func _on_hit(e: HitEvent) -> void:
 		ImpactFx.chips(_room(), e.point, e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
 	var size := ring_of(e)
 	if size > 0.0:
-		ImpactFx.ring(_room(), e.point - e.direction * 0.1, size)
+		ImpactFx.ring(_room(), e.point - e.direction * 0.1, size, across(e))
 	var fist := Actor.fist_of(e)
 	if fist and fist.bends > 0.0 and e.victim is Opponent:
 		# from under a sole it comes out on this side of him and up; along the kick it would be gone behind his back
