@@ -56,6 +56,8 @@ var _rise_clip := ""
 var _rise_t := 0.0
 var _rolling := false
 var _held_v := {}
+var _struck: StruckPose          ## what the last blow does to him, until it has run through him
+var _struck_t := 0.0             ## s since the hit stop let him go
 var _guide: FallGuide            ## leads him over the edge when a blow knocks him down
 var _last_seen := Vector3.ZERO
 var _hurt_floor := false
@@ -168,6 +170,10 @@ func _physics_process(delta: float) -> void:
 	_tell_body()
 	body.max_turn = PI if runner.swinging() else deg_to_rad(42.0)
 	body.evaluate(delta)
+	if _struck:
+		_struck_t += delta
+		if not _struck.run_on(_struck_t):
+			_struck = null
 	if runner.active():
 		strike()
 	_trip_check()
@@ -301,6 +307,12 @@ func _hold_body() -> bool:
 			_held_v[n] = [pb.linear_velocity, pb.angular_velocity, pb.gravity_scale, pb.global_transform]
 			pb.gravity_scale = 0.0
 		ragdoll.set_physics_process(false)
+	elif _struck and _struck_t == 0.0:
+		# the second picture of the hit: the shoulders and the head have come along, and there he is held
+		_struck_t = 0.001
+		_struck.hold(1.0)
+		for n: String in _held_v:
+			_held_v[n][3] = (ragdoll.bones[n] as Node3D).global_transform
 	for n: String in _held_v:
 		var pb := ragdoll.bones[n] as PhysicalBone3D
 		pb.global_transform = _held_v[n][3]
@@ -325,7 +337,9 @@ func _hold_body() -> bool:
 func on_struck(e: HitEvent) -> void:
 	if e.jet or not ragdoll.is_puppet() or is_down() or not _held_v.is_empty():
 		return
-	StruckPose.apply(ragdoll, e, clampf(remap(e.impulse_ns, 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0))
+	_struck = StruckPose.new(ragdoll, e, clampf(remap(e.impulse_ns, 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0))
+	_struck_t = 0.0
+	_struck.hold(0.5)
 	# what is drawn of a physical bone comes a tick late: this once he is drawn straight from the pose
 	for n: String in ragdoll.bones:
 		ragdoll.kinematic[n] = true
@@ -348,13 +362,14 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 			_go_down()
 		return
 	if out or r == Defs.Reaction.KNOCKDOWN:
+		var struck := _struck
 		_go_down()
 		var how := "die" if out else "fall"
 		if low or not ragdoll.is_puppet():
 			_knock(e.bone, hit + Vector3.UP * hit.length() * 0.18, how, at)      # his legs are knocked away: nothing to step with
 		else:
 			ragdoll.release(how)
-			_guide = FallGuide.new(ragdoll, e, global_position.y)
+			_guide = FallGuide.new(ragdoll, e, global_position.y, struck)
 		if out:
 			_knocked_out()
 	elif not ragdoll.is_puppet():
@@ -503,6 +518,7 @@ func _go_down() -> void:
 	_rolling = false
 	_hurt_floor = false
 	_guide = null
+	_struck = null
 	_step_v = Vector3.ZERO
 	_flat = Vector3.ZERO
 	collision_layer = 0

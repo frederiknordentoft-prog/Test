@@ -20,6 +20,9 @@ const KEYS := {
 }
 const STEP := {Why.DRIVEN: 0.66, Why.SPUN: 0.58}     ## how far along the way the foot that should catch him lands, m
 const STEP_S := 0.19
+const LAG := 0.05               ## the blow reaches his hips this long after his head, s
+const REACH := Vector2(0.08, 0.25)     ## from when to when his arms turn from flying out to reaching for the floor, s
+const STEP_LAG := 0.03          ## and his foot this long after them
 const STEP_LIFT := 0.13
 const STANCE := 0.11            ## that foot from the line he goes along, m
 const HEAVY_KG := 8.0
@@ -48,6 +51,8 @@ var _back := {}                 ## trunk bone -> how it is turned in its joint a
 var _foot := {}                 ## side -> its ankle at the hit
 var _step := ""                 ## side of the foot that goes out
 var _was := {}
+var _struck: StruckPose         ## the blow still on its way through his back
+var _braces := false
 
 
 static func reason(e: HitEvent, floor_y: float) -> Why:
@@ -64,10 +69,12 @@ static func reason(e: HitEvent, floor_y: float) -> Why:
 
 
 ## From where the body is now. The ragdoll has been let go already.
-func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float) -> void:
+func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float, struck: StruckPose = null) -> void:
 	_doll = doll
 	_floor = floor_y
 	why = reason(e, floor_y)
+	_struck = struck if why != Why.PRESSED else null
+	_t = -LAG if _struck else 0.0
 	var push := (e.swing.slide(Vector3.UP).normalized() + e.direction * 0.4).normalized()
 	_way = push
 	_far = clampf(e.impulse_ns / NS, 0.85, 1.25)
@@ -88,6 +95,7 @@ func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float) -> void:
 	var hit := doll.skeleton.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_hips.origin, end, Layers.WORLD))
 	if not hit.is_empty():
 		_room = _hips.origin.distance_to(hit["position"]) - WALL
+	_braces = _doll._brace > 0.0
 	_doll._live = true              # the muscles work towards the pose below too
 
 
@@ -104,6 +112,11 @@ func step(delta: float) -> bool:
 	var sk := _doll.skeleton
 	var root := sk.get_bone_pose(sk.find_bone("Hips"))
 	_pose(now)
+	if _struck:
+		# his arms fly out first; only then does he reach for the floor
+		_struck.fling(_t + LAG)
+		if _braces:
+			_doll._brace = smoothstep(REACH.x, REACH.y, _t)
 	var w := HOLD * clampf((float(last[0]) - _t) / LET_GO_S, 0.0, 1.0)
 	for n: String in _doll.bones:
 		if "Arm" in n:
@@ -123,6 +136,8 @@ func step(delta: float) -> bool:
 
 ## [along, height, tip, turn, bend] at this moment.
 func _at(keys: Array) -> Array:
+	if _t <= 0.0:
+		return [0.0, _hips.origin.y - _floor, 0.0, 0.0, 0.0]
 	var a := [0.0, 0.0, _hips.origin.y - _floor, 0.0, 0.0, 0.0]
 	for i in keys.size():
 		var b: Array = keys[i]
@@ -159,12 +174,16 @@ func _pose(p: Array) -> void:
 		var up := (sk.global_transform * StruckPose._pose(sk, _doll.physical_parent(n))).basis.orthonormalized()
 		var rest := _rest(n)
 		var to := Basis(over, deg_to_rad(float(p[4]) * float(TRUNK[n]))) * up * rest
-		StruckPose._turn_to(sk, n, inv.basis * (up * (_back[n] as Basis)).slerp(to, early))
+		to = (up * (_back[n] as Basis)).slerp(to, early)
+		if _struck:
+			# what he was bent by it in the hit stop is in there already, less and less of it
+			to = Basis(_struck.turn(n, _struck.share(n, _t + LAG) - _struck.share(n, -1.0) * (1.0 - early))) * to
+		StruckPose._turn_to(sk, n, inv.basis * to)
 	for side: String in ["Left", "Right"]:
 		var foot: Transform3D = _foot[side]
 		var left := 1.0 if side == "Left" else -1.0
 		if side == _step:
-			var x := smoothstep(0.0, 1.0, _t / STEP_S)
+			var x := smoothstep(0.0, 1.0, (_t - (STEP_LAG if _struck else 0.0)) / STEP_S)
 			var out := (Basis(Vector3.UP, deg_to_rad(_turn)) * upright.x * left).slide(_way).slide(Vector3.UP).normalized()
 			var down := _hips.origin + _way * float(STEP[why]) * _far + out * STANCE
 			down.y = foot.origin.y

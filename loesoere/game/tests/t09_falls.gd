@@ -58,6 +58,7 @@ func run() -> void:
 			ok(o.doing == Opponent.Do.FIGHT or o.dead, "en modstander kom ikke op igen: %s" % Opponent.Do.keys()[o.doing])
 	if mine(0):
 		await _causes()
+		await _spreads()
 	ok(_fastest <= 20.0, "en kropsdel når %.1f m/s (højst 20): %s" % [_fastest, _who])
 	ok(_lowest > -0.06, "en kropsdel når %.0f cm under gulvet: %s" % [-_lowest * 100.0, _low])
 	ok(rose + still == n or not fails.is_empty(), "%d af %d er gjort rede for" % [rose + still, n])
@@ -97,6 +98,39 @@ func _causes() -> void:
 		ok(seen["step"] > 0.15 or id == &"potted_plant", "%s: den ene fod kommer kun %.2f m længere end den anden" % [id, seen["step"]])
 		ok(seen["turn"] > 45.0 or id != &"metal_rod", "%s drejer ham kun %.0f grader" % [id, seen["turn"]])
 		fact("%s: hovedet %.2f m over hoften, når den er nede, den ene fod %.2f m længere end den anden, drejet %.0f grader" % [id, seen["above"], seen["step"], seen["turn"]])
+
+
+## In the hit stop the head has gone and the hips have not; a rod from the side turns his shoulders, a ram does not.
+func _spreads() -> void:
+	for id: StringName in [&"metal_rod", &"potted_plant", &"office_chair"]:
+		await fresh(Vector3(0, 0, -1.5))
+		await give(id)
+		var o := room.opponent
+		o.passive = true
+		var was := {}
+		var gone := {}
+		watch(func() -> void:
+			var now_ := {}
+			for n: String in ["Head", "UpperChest", "Hips", "LeftFoot", "RightFoot"]:
+				var pb := o.ragdoll.bones[n] as PhysicalBone3D
+				now_[n] = pb.global_transform * pb.body_offset.affine_inverse()
+			if o.freeze_ticks == 0 and gone.is_empty():
+				was.merge(now_, true)
+			elif o.freeze_ticks == 2:
+				for n: String in now_:
+					gone[n] = ((now_[n] as Transform3D).origin - (was[n] as Transform3D).origin).slide(Vector3.UP).length()
+				var a: Vector3 = (was["UpperChest"] as Transform3D).basis.x.slide(Vector3.UP)
+				gone["turn"] = rad_to_deg(a.angle_to((now_["UpperChest"] as Transform3D).basis.x.slide(Vector3.UP))))
+		await tap("attack")
+		await frame(30)
+		unwatch()
+		if not ok(not gone.is_empty(), "%s: intet træf at måle på" % id):
+			continue
+		var most := 0.55 if id == &"office_chair" else 0.4
+		ok(gone["Hips"] < gone["Head"] * most, "%s: hoften er gået %.0f cm i selve træffet, hovedet %.0f" % [id, gone["Hips"] * 100.0, gone["Head"] * 100.0])
+		ok(maxf(gone["LeftFoot"], gone["RightFoot"]) < 0.02, "%s: en fod flytter sig i selve træffet" % id)
+		ok(gone["turn"] > 15.0 if id == &"metal_rod" else true, "%s fra siden drejer kun skuldrene %.0f grader" % [id, gone["turn"]])
+		fact("%s i træffet: hoved %.0f cm, bryst %.0f, hofte %.0f, skuldre drejet %.0f grader" % [id, gone["Head"] * 100.0, gone["UpperChest"] * 100.0, gone["Hips"] * 100.0, gone["turn"]])
 
 
 func _look(foes: Array[Opponent]) -> void:
