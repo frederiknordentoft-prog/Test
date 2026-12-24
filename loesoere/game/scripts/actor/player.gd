@@ -40,6 +40,7 @@ const STEP_UP_M := 0.45                ## how far ahead of him the grip is when 
 const SIDESTEP := 2.5                  ## and gets over to that side no faster than this, m/s
 const BESIDE_M := 0.2                  ## he runs past it on the side of his strong hand, not over it
 const TOUCH_M := 0.04
+const TAP_TICKS := 8                   ## let go of the button this soon: he pulls on by himself, as he picks things up
 const YANK_TICKS := 14
 const YANK_NS := 45.0
 const PUSH_STAND_M := 0.62             ## from him to what he leans his weight against, m
@@ -73,6 +74,8 @@ var _grab: Prop
 var _grab_tick := -1
 var _yank_tick := 0
 var _touch_tick := -1
+var _strain_ticks := 0
+var _pulls_on := false                 ## it was a tap: no need to hold the button
 var _askew := 0.0                      ## how much the shoulders turn to have both hands as near, degrees
 var _bow := 0.0                        ## how far down the thing in his hands was picked up from, 0 at the hip, 1 on the floor
 var _stand := 0.47                     ## how far from an anchored thing he stands, m
@@ -557,6 +560,8 @@ func _start_grab() -> void:
 			return
 		_grab = p
 		doing = Do.STRAIN
+		_strain_ticks = 0
+		_pulls_on = false
 		p.strain_start()
 		body.prop = p
 		body.pick_from = p.global_transform
@@ -670,6 +675,16 @@ func _hold(p: Prop) -> void:
 	p.take(self)
 
 
+## A tap is enough; one who held the button and lets go has thought better of it. So has one who
+## walks away or dodges.
+func _keeps_pulling(to: Vector3) -> bool:
+	_strain_ticks += 1
+	if buffer.held("grab"):
+		return true
+	_pulls_on = _pulls_on or _strain_ticks <= TAP_TICKS
+	return _pulls_on and intent.move.dot(to.normalized()) > -0.5 and buffer.age("dodge") > _strain_ticks
+
+
 func _strain() -> void:
 	var p := _grab
 	var out := p.pull_dir(global_position)
@@ -691,9 +706,10 @@ func _strain() -> void:
 	var to := (p.global_position - global_position).slide(Vector3.UP)
 	face(to, 0.3)
 	body.reach = minf(body.reach + 0.25, 1.0)
+	var on := _keeps_pulling(to)
 	if push:
 		# his whole weight against it, lower and longer the harder it holds
-		if not buffer.held("grab"):
+		if not on:
 			_stop_strain()
 		elif p.anchor.pull(to.normalized()):
 			_stop_strain()
@@ -703,7 +719,7 @@ func _strain() -> void:
 			body.action_time = PUSH_CLIP_S * p.anchor.progress()
 			body.pick_from = p.global_transform
 		return
-	if not buffer.held("grab") or not p.is_anchored():
+	if not on or not p.is_anchored():
 		_stop_strain()
 		return
 	var done := p.anchor.pull(out)

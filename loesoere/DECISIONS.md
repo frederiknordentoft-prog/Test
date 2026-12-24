@@ -94,6 +94,11 @@
 - Skårene flyver videre den vej, potten havde i træffet (højst 3 m/s), så et stød sender dem bag ham og et sving ud til siden.
 - Hvert greb har sit kast: planten over skulderen, lange ting fladt rundt fra siden som en frisbee (`throw_long`), lange ting over 8 kg med begge hænder nedefra og op (`throw_under`), stolen som før (`throw_two`). `spin` i angrebet bestemmer, hvordan tingen drejer i luften. Stangen rammer nu på tværs af brystet; før ramte enden hans ben.
 - T3 kræver, at det lette slag med potten lader ham stå og det hårde ikke gør, og at de tre ting kastes fra hver sin højde.
+- Den næste modstander kommer 1 s efter den forrige i stedet for planens 3 s, og jo længere væk han er, des hurtigere løber han (op til 3,8 m/s). Ventetiden på ham var over halvdelen af alle døde sekunder. Tallene stod ikke i `data/`, men som konstanter i rummet og modstanderen.
+- En, der er slået ned, rejser sig, når hoften har ligget stille i 0,12 s (før 0,5 s), og fra maven springes klippets første stilleliggen over. Han lå 25 ticks helt uden bevægelse; nu højst 3. T9 tillader 6.
+- Et kort tryk er nok til at rive løs og vælte: han trækker selv videre, lige så længe som med knappen nede. Slippes knappen efter mere end 8 ticks, eller går eller ruller han væk, falder tingen tilbage som før. Før gav et tryk kun en trækning; 9 af 10 afbrudte greb hos `RANDOM` var løsrivninger, der blev sluppet for tidligt.
+- En ny modstander ved fra døren, hvor spilleren er, og finder han ingen, hvor han sidst så ham, søger han videre. Var der pulver ved døren, gik han før ind midt i rummet og stod dér.
+- Prøvet uden virkning på de døde sekunder: kortere pause mellem hans slag (35-80 ticks) og at følge spillerens fart, når han løber væk.
 - Det, der splintrer (`SHATTER`), går i stykker mod ham 4 ticks inde i hitstoppet. Alt andet går først i stykker bagefter.
 - T3 måler afstanden fra ler og næve til hovedet i hitstoppet (højst 4 cm). Den gamle udgave fejler med 33 til 40 cm for potten og 9 til 19 cm for næven.
 

@@ -1,5 +1,6 @@
 extends TestCase
 ## T8: the hold time is right to within two ticks, letting go starts it over, and a body thrown at it tears it down.
+## A tap does the same as holding, unless he walks away from it.
 
 
 func run() -> void:
@@ -9,7 +10,10 @@ func run() -> void:
 		ok(absi(t - need) <= 2, "%s slipper efter %d ticks, skal være %d" % [id, t, need])
 		var again := await _pull(id, roundi(need * 0.7))
 		ok(absi(again - need) <= 2, "%s efter et afbrudt forsøg: %d ticks, skal være %d" % [id, again, need])
-		fact("%s: slipper efter %d ticks, og %d efter et afbrudt forsøg" % [id, t, again])
+		var tapped := await _pull(id, 0, 3)
+		ok(absi(tapped - need) <= 2, "%s slipper efter %d ticks ved et tryk, skal være %d" % [id, tapped, need])
+		await _pull(id, 0, 3, true)
+		fact("%s: slipper efter %d ticks, %d efter et afbrudt forsøg og %d ved et tryk" % [id, t, again, tapped])
 	await _body(1.5, true)
 	await _body(0.6, false)
 	await _bookcase()
@@ -76,8 +80,9 @@ func _hands_on(side: float) -> void:
 	ok(seen["tip"] > 3.0, "reolen giver sig kun %.1f grader, før den vælter" % seen["tip"])
 
 
-## Ticks of holding before it lets go. With `first` > 0: tries for that long, lets go, and then again.
-func _pull(id: StringName, first: int) -> int:
+## Ticks of holding before it lets go. With `first` > 0: tries for that long, lets go, and then again. The button is
+## down for `ticks`; with `leaves` he walks away after that, and it stays where it is.
+func _pull(id: StringName, first: int, ticks := 90, leaves := false) -> int:
 	await fresh(Vector3.INF, true)
 	var p := room.player
 	var pr: Prop
@@ -101,11 +106,14 @@ func _pull(id: StringName, first: int) -> int:
 	# no longer than until it lets go: a bookcase that has come down is gone soon after
 	for i in 90:
 		await frame()
+		if i + 1 == ticks:
+			p.intent.grab = false
+			p.intent.move = out if leaves else Vector3.ZERO
 		if not pr.is_anchored():
 			break
 	unwatch()
 	p.intent.grab = false
-	ok(not pr.is_anchored(), "%s slipper aldrig" % id)
+	ok(pr.is_anchored() == leaves, "%s %s" % [id, "slipper, selv om han går fra den" if leaves else "slipper aldrig"])
 	return n[0]
 
 

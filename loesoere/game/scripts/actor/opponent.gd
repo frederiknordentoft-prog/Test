@@ -9,6 +9,8 @@ const TOUGHNESS_NS := 260.0
 const NEAR := 1.1
 const FAR := 1.6
 const PACE := 1.7
+const RUN := 3.8                ## as fast as he comes when the other one is far away, m/s
+const CATCH_UP := 1.4           ## and how much faster he goes for each metre there is between them
 const BACK_OFF_KG := 8.0
 const TRIP_HEIGHT := 0.15
 const SEAT_HEIGHT := 0.4        ## something this high catches his legs: the rest of him goes on, over and onto it
@@ -19,7 +21,9 @@ const OVER_SPIN := 2.6          ## how fast he goes over backwards meanwhile, ra
 const LOWEST := {"Head": 0.06, "LeftLowerArm": 0.025, "RightLowerArm": 0.025}
 const LIFT := 20.0              ## how fast it is brought back, m/s per m
 const DOWN_MIN_S := 0.7
+const QUIET_S := 0.12           ## his hips have lain still for this long: he starts to get up
 const RISE_SPEED := 1.35
+const FRONT_FROM_S := 0.25      ## the clip from face down begins with lying still; he has done that already
 const LUNGE_TICKS := 12
 const LUNGE := 0.035            ## how far a blow carries him in on the other one, m a tick
 const CAUGHT_UP_M := 0.1
@@ -55,7 +59,7 @@ var _cool := 60
 var _strafe := 1.0
 var _back_off := 0
 var _down_t := 0.0
-var _settled := false
+var _quiet := 0.0               ## s his hips have lain still
 var _step_v := Vector3.ZERO
 var _flat := Vector3.ZERO
 var _rise_clip := ""
@@ -78,6 +82,7 @@ func _ready() -> void:
 	super()
 	add_to_group("opponents")
 	max_ns = TOUGHNESS_NS
+	_last_seen = enemy.global_position if enemy else global_position
 	body.physical = true
 	body.tint(Color(0.2, 0.3, 0.42), Color(0.75, 0.2, 0.16))
 	var profile := RagdollProfile.humanoid()
@@ -90,7 +95,6 @@ func _ready() -> void:
 	ragdoll.wall_mask = Layers.WORLD
 	_max_drift = ragdoll.balance_max_drift
 	ragdoll.balance_lost.connect(_on_balance_lost)
-	ragdoll.settled.connect(func() -> void: _settled = true)
 	for pb: PhysicalBone3D in ragdoll.bones.values():
 		pb.set_meta(&"actor", self)
 	Events.prop_state_changed.connect(_on_prop_state)
@@ -210,12 +214,14 @@ func _decide() -> Vector3:
 			_begin(AttackLib.get_attack(&"foe_swing"))
 		return Vector3.ZERO
 	var d := to.length()
+	if not seen and d < NEAR:
+		_last_seen = enemy.global_position      # nobody there: he looks round for him instead of waiting in the powder
 	face(to, 0.12)
 	if _back_off > 0:
 		_back_off -= 1
 		return -to.normalized() * PACE
 	if d > FAR:
-		return _around(to.normalized()) * (PACE if d < 3.0 else PACE * 1.6)
+		return _around(to.normalized()) * clampf(PACE + (d - FAR) * CATCH_UP, PACE, RUN)
 	if d < NEAR:
 		return -to.normalized() * PACE * 0.7
 	if _cool <= 0 and seen:
@@ -562,7 +568,7 @@ func _go_down() -> void:
 	ragdoll.strength = 1.0
 	body.crouch = 0.0
 	_down_t = 0.0
-	_settled = false
+	_quiet = 0.0
 	_rolling = false
 	_hurt_floor = false
 	_guide = null
@@ -606,9 +612,10 @@ func _on_the_floor(delta: float) -> void:
 			if _still_ticks == 120:
 				ragdoll.set_physics_process(false)
 		Do.DOWN:
+			_quiet = _quiet + delta if ragdoll.hips_speed() < ragdoll.settle_speed else 0.0
 			if _down_t < DOWN_MIN_S or pin_s > 0.0 or stun_s > 0.0:
 				return
-			if not _settled and _down_t < 2.2:
+			if _quiet < QUIET_S and _down_t < 2.2:
 				return
 			if not _rolling and not ragdoll.lying_face_down() and not ragdoll.lying_on_back():
 				_rolling = true
@@ -642,7 +649,7 @@ func _rise() -> void:
 	yaw = rotation.y
 	body.planter.enabled = false
 	body.lean = Vector2.ZERO
-	body.play(_rise_clip, 0.0, false, 0)
+	body.play(_rise_clip, FRONT_FROM_S if _rise_clip == "GetUpFront" else 0.0, false, 0)
 	body.snap()
 	ragdoll.get_up(clip.length / RISE_SPEED + 0.6, 0.35)
 

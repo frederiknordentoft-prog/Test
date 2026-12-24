@@ -13,7 +13,7 @@ Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat
 | Sigt | mus | højre pind |
 | Slå (hold: hårdt slag, eller sprøjt) | venstre knap | X |
 | Spark | højre knap | Y |
-| Saml op, kast (hold: riv løs, vælt) | E | B |
+| Saml op, riv løs, vælt, kast | E | B |
 | Rul | mellemrum | A |
 | Parér | Shift | LB |
 | Forfra | R | Start |

@@ -4,7 +4,7 @@ extends Node3D
 
 const SIZE := Vector2(14.0, 10.0)
 const DOOR_X := 4.0
-const NEXT_S := 3.0
+const NEXT_S := 1.0               ## the next one is on his way while the last one is still falling
 const REFILL_S := 12.0
 const KEEP_OUT := 4               ## knocked-out opponents left lying about
 ## id, place, rotation in degrees. Things on the wall hang with their back (-Z) to it.

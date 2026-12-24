@@ -1,6 +1,7 @@
 extends TestCase
 ## T9: 200 blows from eight directions, 50 of them backwards over the chair: hips in over it, not down in front of it.
 ## What knocks him down decides how: the hips give before the head goes, one foot goes out, and a rod turns him round.
+## He does not lie there like a thing: he is on his way up as soon as he lies still, and the next one comes at once.
 ## Bodies stay whole, inside the room and slower than 20 m/s, and everybody gets up again or lies still.
 
 const AT := [Vector3(-4.5, 0, -2.5), Vector3(-1.5, 0, -2.5), Vector3(1.5, 0, -2.5), Vector3(4.5, 0, -2.5),
@@ -59,6 +60,8 @@ func run() -> void:
 	if mine(0):
 		await _causes()
 		await _spreads()
+		await _rises()
+		await _next_one()
 	ok(_fastest <= 20.0, "en kropsdel når %.1f m/s (højst 20): %s" % [_fastest, _who])
 	ok(_lowest > -0.06, "en kropsdel når %.0f cm under gulvet: %s" % [-_lowest * 100.0, _low])
 	ok(rose + still == n or not fails.is_empty(), "%d af %d er gjort rede for" % [rose + still, n])
@@ -131,6 +134,43 @@ func _spreads() -> void:
 		ok(maxf(gone["LeftFoot"], gone["RightFoot"]) < 0.02, "%s: en fod flytter sig i selve træffet" % id)
 		ok(gone["turn"] > 15.0 if id == &"metal_rod" else true, "%s fra siden drejer kun skuldrene %.0f grader" % [id, gone["turn"]])
 		fact("%s i træffet: hoved %.0f cm, bryst %.0f, hofte %.0f, skuldre drejet %.0f grader" % [id, gone["Head"] * 100.0, gone["UpperChest"] * 100.0, gone["Hips"] * 100.0, gone["turn"]])
+
+
+## From when he is on the floor until he stands: something of him moves all the time.
+func _rises() -> void:
+	await fresh(Vector3(0, 0, -1.25))
+	var o := room.opponent
+	var was := {}
+	var seen := {"down": 0, "still": 0, "most": 0}
+	watch(func() -> void:
+		var far := 0.0
+		for n: String in o.ragdoll.bones:
+			var at := (o.ragdoll.bones[n] as Node3D).global_position
+			far = maxf(far, at.distance_to(was.get(n, at)))
+			was[n] = at
+		if o.is_down():
+			seen["down"] += 1
+			seen["still"] = seen["still"] + 1 if far < 0.006 else 0
+			seen["most"] = maxi(seen["most"], seen["still"]))
+	hit(o, room.player, 100.0, Vector3.FORWARD)
+	await frame(240)
+	unwatch()
+	ok(seen["most"] <= 6, "han ligger helt stille i %d ticks (højst 6)" % seen["most"])
+	ok(o.doing == Opponent.Do.FIGHT and seen["down"] <= 150, "han er %d ticks om at komme op (højst 150)" % seen["down"])
+	fact("slået ned er han oppe efter %d ticks og ligger højst stille i %d" % [seen["down"], seen["most"]])
+
+
+func _next_one() -> void:
+	await fresh(Vector3(0, 0, -1.25))
+	room.with_opponent = true
+	var first := room.opponent
+	hit(first, room.player, 300.0, Vector3.FORWARD)
+	var t := 0
+	while room.opponent == first and t < 300:
+		await frame()
+		t += 1
+	ok(t <= 75, "den næste kommer først efter %d ticks (højst 75)" % t)
+	fact("den næste er i døren efter %d ticks" % t)
 
 
 func _look(foes: Array[Opponent]) -> void:
