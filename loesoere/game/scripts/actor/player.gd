@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 		_dead_tick(delta)
 		return
 	if tick_freeze():
-		# the first tick of the hit stop his head goes with the blow, and there he is held
+		# as far as the blow has got with him by the second tick of the hit stop, there he is held
 		body.frozen = not _recoil
 		_recoil = false
 		body.evaluate(delta)
@@ -930,6 +930,11 @@ func on_struck(e: HitEvent) -> void:
 		ImpactFx.slap(get_parent() as Node3D, e.point, way, 0.5 * fist.bends, SMUDGE)
 	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y)
 	_recoil = doing != Do.DODGE
+	if _recoil:
+		body.frozen = false
+		body.evaluate(0.0)      # he gives way on the very tick it lands, not the one after
+		if held:
+			held.hold_at(body.prop_world)
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
@@ -950,7 +955,7 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	_broke = false
 	doing = Do.HURT
 	_hurt_ticks = [10, 18, 28][r]
-	_hurt_push = e.direction * [1.0, 2.6, 4.2][r]
+	_hurt_push = e.direction * [1.0, 3.4, 4.2][r]
 	body.lean = Vector2.ZERO
 	body.planter.enabled = true
 	body.stop_action(4)

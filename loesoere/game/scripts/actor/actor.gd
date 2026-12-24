@@ -175,7 +175,7 @@ func _aim_fist(at: Actor) -> void:
 			return
 		var from := -to.normalized().rotated(Vector3.UP, deg_to_rad(d.hook_deg))
 		body.fist_left = _striking_bone() == &"LeftHand"
-		body.fist_to = at.head() * TEMPLE + d.drives(to.normalized()) * d.drives_m + from * FIST_OUT
+		body.fist_to = at.head() * TEMPLE + d.drives(to.normalized()) * d.drives_m + Vector3.DOWN * d.sinks_m + from * FIST_OUT
 		body.fist = (runner.tick - d.windup) / float(d.swing)
 	elif runner.recovery_tick() > 0 and body.fist > 0.0:
 		# the arm goes back into the clip from where it struck

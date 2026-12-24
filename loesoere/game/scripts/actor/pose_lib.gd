@@ -332,14 +332,15 @@ static func all() -> Dictionary:
 
 		# 0.36 / 0.46 / 1.03 — the opponent's big one, readable from above: the front foot goes out while his weight sinks back over
 		# the other one and the fist is cocked far out behind. Then the back foot drives the hips round and on to the front leg with
-		# the shoulders and the arm trailing them, until that leg is stretched out behind him, and comes up under him afterwards
+		# the shoulders and the arm trailing them, until that leg is stretched out behind him, and comes up under him afterwards.
+		# The hips come up into the blow: from down there the arm is used up on reaching as high as a head
 		"haymaker": [
 			_rest(0.0, fists),
-			_with(_behind(-68, 2, -34, -4), {"t": 0.2, "e": "out", "hips": Vector3(-0.1, 0.74, -0.2), "hd": Vector3(4, 0, 0), "lf": Vector3(0.18, 0.1, 0.38), "rf": Vector3(-0.16, 0.1, -0.36), "rfr": Vector2(0, -50), "lh": Vector3(0.1, 1.4, 0.44), "lp": Vector3(0.3, -1, 0.0), "rh": Vector3(-0.62, 1.46, -0.42), "rp": Vector3(-1, -0.3, -0.4)}),
+			_with(_behind(-68, 2, -34, -4), {"t": 0.2, "e": "out", "hips": Vector3(-0.1, 0.74, -0.2), "hd": Vector3(4, 0, 0), "lf": Vector3(0.18, 0.1, 0.42), "rf": Vector3(-0.16, 0.1, -0.23), "rfr": Vector2(0, -50), "lh": Vector3(0.1, 1.4, 0.44), "lp": Vector3(0.3, -1, 0.0), "rh": Vector3(-0.62, 1.46, -0.42), "rp": Vector3(-1, -0.3, -0.4)}),
 			_with(_behind(-76, 2, -40, -6), {"t": 0.33, "hips": Vector3(-0.12, 0.7, -0.24), "rh": Vector3(-0.62, 1.5, -0.5)}),
 			_with(_behind(-58, 8, -46, 0), {"t": 0.36, "e": "in", "hips": Vector3(-0.06, 0.69, -0.12), "rfr": Vector2(0, -45)}),
-			_with(_behind(-6, 18, -34, 10), {"t": 0.41, "e": "lin", "hips": Vector3(0.02, 0.67, 0.1), "rf": Vector3(-0.16, 0.1, -0.35), "rfr": Vector2(6, -42), "rh": Vector3(-0.7, 1.42, 0.2), "lh": Vector3(0.3, 1.25, 0.3)}),
-			_with(_behind(46, 25, 32, 17), {"t": 0.46, "e": "lin", "hips": Vector3(0.06, 0.67, 0.25), "hd": Vector3(8, 0, 0), "rf": Vector3(-0.17, 0.135, -0.31), "rfr": Vector2(30, -34), "rh": Vector3(-0.04, 1.42, 0.92), "lh": Vector3(0.44, 1.12, 0.1)}),
+			_with(_behind(-6, 18, -34, 10), {"t": 0.41, "e": "lin", "hips": Vector3(0.02, 0.67, 0.1), "rf": Vector3(-0.16, 0.1, -0.22), "rfr": Vector2(6, -42), "rh": Vector3(-0.7, 1.42, 0.2), "lh": Vector3(0.3, 1.25, 0.3)}),
+			_with(_behind(46, 25, 32, 17), {"t": 0.46, "e": "lin", "hips": Vector3(0.06, 0.77, 0.34), "hd": Vector3(8, 0, 0), "rf": Vector3(-0.17, 0.135, -0.18), "rfr": Vector2(30, -34), "rh": Vector3(-0.04, 1.42, 0.92), "lh": Vector3(0.44, 1.12, 0.1)}),
 			# the blow has him past his front foot: the back one comes through and is put down ahead of it, eight ticks after the hit stop
 			_with(_behind(58, 26, 36, 16), {"t": 0.56, "e": "lin", "hips": Vector3(0.02, 0.71, 0.36), "rf": Vector3(-0.22, 0.1, 0.52), "rfr": Vector2(0, -8), "rh": Vector3(0.44, 1.16, 0.72), "lh": Vector3(0.44, 1.05, 0.1)}),
 			# and he sinks over it before he comes up again

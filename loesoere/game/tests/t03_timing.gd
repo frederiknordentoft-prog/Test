@@ -311,21 +311,26 @@ func _fist(id: StringName, away: float) -> void:
 	o._last_seen = p.global_position
 	o.face(Vector3.BACK, 1.0)
 	var from := _skull(p.body.bone_world(&"Head"))
-	var seen := {"gap": INF, "drawn": INF, "gone": 0.0}
+	var seen := {"gap": INF, "drawn": INF, "gone": 0.0, "at_once": 0.0, "apart": 0.0}
 	watch(func() -> void:
+		if o.runner.at_contact():
+			seen["at_once"] = _skull(p.body.bone_world(&"Head")).distance_to(from)
 		if o.runner.active() and o.runner.frozen() and p.freeze_ticks == 2:
 			var fist := o.body.bone_world(&"RightHand") * ActorBody.KNUCKLES
 			var at := _skull(p.body.bone_world(&"Head"))
 			seen["gap"] = fist.distance_to(at) - SKULL_R
 			seen["drawn"] = 0.0 if o.ragdoll.kinematic.has("RightLowerArm") else INF
-			seen["gone"] = at.distance_to(from))
+			seen["gone"] = at.distance_to(from)
+			seen["apart"] = at.distance_to(_skull(o.body.bone_world(&"Head"))))
 	o._begin(AttackLib.get_attack(id))
 	await frame(60)
 	var name_ := "%s på %.1f m" % [id, away]
 	ok(seen["gap"] < 0.04, "%s: næven er %.0f cm fra hovedet, når den rammer" % [name_, seen["gap"] * 100.0])
 	ok(seen["drawn"] == 0.0, "%s: armen tegnes ikke, hvor slaget er" % name_)
 	ok(seen["gone"] > 0.06, "%s: hovedet giver sig kun %.0f cm" % [name_, seen["gone"] * 100.0])
-	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0])
+	ok(seen["at_once"] > 0.06, "%s: hovedet har kun givet sig %.0f cm på træffets egen tick" % [name_, seen["at_once"] * 100.0])
+	ok(seen["apart"] > 0.58, "%s: han står hoved mod hoved med ham, %.0f cm imellem" % [name_, seen["apart"] * 100.0])
+	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm (%.0f på træffets egen tick), hovederne %.0f cm fra hinanden" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0, seen["at_once"] * 100.0, seen["apart"] * 100.0])
 
 
 ## His whole body is in it, seen on the body he is drawn with: back over the back leg in the windup, then the hips come
@@ -446,7 +451,7 @@ func _takes(id: StringName) -> void:
 	var apart := func() -> float: return (at.call(&"LeftFoot") - at.call(&"RightFoot")).slide(Vector3.UP).length()
 	var was := {"across": across.call(), "hips": at.call(&"Hips").y, "at": at.call(&"Hips"), "apart": apart.call()}
 	var from: Vector3 = at.call(&"Head")
-	var seen := {"round": 0.0, "sank": 0.0, "out": 0.0, "hand": INF, "gone": 0.0, "with": 0.0}
+	var seen := {"round": 0.0, "sank": 0.0, "out": 0.0, "hand": INF, "gone": 0.0, "with": 0.0, "sent": 0.0}
 	watch(func() -> void:
 		if p.doing != Player.Do.HURT:
 			return
@@ -461,6 +466,10 @@ func _takes(id: StringName) -> void:
 		seen["hand"] = minf(seen["hand"], minf(at.call(&"LeftHand").y, at.call(&"RightHand").y) - at.call(&"Hips").y))
 	o._begin(AttackLib.get_attack(id))
 	await frame(60)
+	seen["sent"] = p.global_position.distance_to(o.global_position) - o.runner.def.stand_m if o.runner.active() else 0.0
+	if id == &"foe_swing":
+		ok(seen["sent"] > 0.3, "%s: slaget sender ham kun %.0f cm væk" % [id, seen["sent"] * 100.0])
+		fact("%s: slaget sender ham %.0f cm væk" % [id, seen["sent"] * 100.0])
 	ok(seen["round"] > 15.0, "%s: hans skuldre følger kun slaget %.0f grader" % [id, seen["round"]])
 	ok(seen["sank"] > 0.05, "%s: hans hofte synker kun %.0f cm" % [id, seen["sank"] * 100.0])
 	ok(seen["out"] > 0.08, "%s: han sætter kun foden %.0f cm ud" % [id, seen["out"] * 100.0])

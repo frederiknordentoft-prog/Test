@@ -18,6 +18,7 @@ extends Resource
 @export var side_deg := 0.0          ## at least this far off the camera's own line he strikes from, so his back does not cover the blow
 @export var hook_deg := 0.0          ## how far round the side of his head a fist comes, from straight ahead
 @export var drives_m := 0.17         ## how far a fist has driven his head when the hit stop holds them, m
+@export var sinks_m := 0.0           ## and how far down it has gone by then, m
 @export var bends := 0.0             ## how much of what the hardest blow does to an opponent he is seen to take, 0..1 (0: from the impulse)
 @export var arc_deg := 60.0
 @export var spin := Vector2.ZERO     ## a throw: how it turns in the air, rad/s; x: over forwards, y: flat round, the way the arm went
