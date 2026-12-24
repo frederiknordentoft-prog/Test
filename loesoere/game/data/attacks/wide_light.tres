@@ -16,5 +16,5 @@ hitstop = 7
 recovery = 14
 impulse_ns = 80.0
 reach_m = 1.4
-stand_m = 1.22
+stand_m = 1.5
 side_deg = 32.0

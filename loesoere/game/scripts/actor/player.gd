@@ -18,6 +18,7 @@ const PARRY_TICKS := 8
 const HEAVY_AFTER := 9
 const AIM_CONE := 35.0
 const GLIDE_M := 0.5
+const BACK_M := 0.35                   ## how far he backs off to get something big between them, m
 const FOLLOW := 1.7                    ## as fast as he can walk, m/s
 const GLIDE_PER_TICK := 0.035          ## a slow blow has the time to carry him further, m
 const SLOW_PER_KG := 0.015
@@ -287,7 +288,8 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 		var to := (target.body_at() - global_position).slide(Vector3.UP)
 		var ideal := base.stand_m if base.stand_m > 0.0 else maxf(minf(base.reach_m * 0.78, runner.reach), 0.62) + 0.1
 		var far := maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK)
-		var on := clampf(to.length() - ideal, -0.12, far)
+		var room := BACK_M if held and held.is_heavy() and base.id != &"kick" else 0.12
+		var on := clampf(to.length() - ideal, -room, far)
 		runner.glide = to - _beside_the_view(to, base.side_deg, to.length() - on, far) * (to.length() - on)
 	else:
 		runner.glide = aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if base.id == &"kick" else 0.12)

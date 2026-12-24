@@ -17,5 +17,5 @@ recovery = 22
 impulse_ns = 130.0
 reach_m = 1.4
 arc_deg = 140.0
-stand_m = 1.2
+stand_m = 1.35
 side_deg = 32.0

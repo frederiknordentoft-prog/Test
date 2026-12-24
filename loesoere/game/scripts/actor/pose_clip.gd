@@ -10,6 +10,8 @@ class_name PoseClip
 ##   lf rf  ankle positions, y 0.1 = flat on the floor              lfr rfr  foot (pitch, yaw)
 ##   lh rh  wrist positions              lp rp  elbow direction
 ##   prop   hold-frame position          pr     hold-frame rotation; with a prop the hands follow its grips instead
+##   arm    how far round (degrees), how high and how far out from the hips the prop is, so between keys it goes round him in an
+##          arc and not straight across; prop must say the same
 ##   tip    where the far end points, instead of pr, for things held round a handle (one hand, long)
 
 const FPS := 60.0
@@ -177,12 +179,18 @@ static func _at(keys: Array[Dictionary], time: float) -> Dictionary:
 			out[k] = (a[k] as Vector3).lerp(b[k], x)
 		elif a[k] is Vector2:
 			out[k] = (a[k] as Vector2).lerp(b[k], x)
+	if out.has("arm"):
+		out["prop"] = arm_end(out["hips"], out["arm"])
 	# a foot that moves between two keys on the floor is lifted: a step, not a slide
 	for foot: String in ["lf", "rf"]:
 		var step := Vector2(a[foot].x - b[foot].x, a[foot].z - b[foot].z).length()
 		if step > 0.05:
 			out[foot] += Vector3.UP * sin(x * PI) * minf(0.05 + step * 0.12, 0.12)
 	return out
+
+
+static func arm_end(hips: Vector3, arm: Vector3) -> Vector3:
+	return Vector3(hips.x, 0.0, hips.z) + Vector3(0.0, arm.y, arm.z).rotated(Vector3.UP, deg_to_rad(arm.x))
 
 
 static var _flat := {}
