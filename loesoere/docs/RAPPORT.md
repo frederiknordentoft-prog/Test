@@ -17,7 +17,7 @@ Panelet giver point, før rundens rettelser laves. Tallene for runde 24 viser al
 ## Hvad flyttede mest
 - **Runde 4 til 6 (61 til 70):** slukkerens stråle blev et rigtigt træf, tingene løftes og reolen skubbes med vægt, og stolen fælder den, der falder over den.
 - **Runde 8 til 10 (70 til 75):** stolen svinges i ryglænet, faldet følger det, der ramte, slaget løber gennem kroppen, og næve og potte rører det, de rammer.
-- **Efter runde 10:** næsten kun variation steg, da hvert slag og kast fik sin egen vej.
+- **Efter runde 10:** variation steg mest (74 til 83), da hvert slag og kast fik sin egen vej.
 
 ## Prøvet uden held
 - Runde 16: reolen falder hel og bliver liggende. Rummet blev mindre levende. I runde 21 vandt mellemvejen: den splintres først i gulvet.
