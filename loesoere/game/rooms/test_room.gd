@@ -163,6 +163,9 @@ func put(id: StringName, at: Vector3, rot := Vector3.ZERO) -> Prop:
 	p.rotation = rot * PI / 180.0
 	p.set_meta(&"home", [id, at, rot])
 	add_child(p)
+	for n in get_tree().get_nodes_in_group("torn"):
+		if (n as Node3D).global_position.distance_to(at) < 0.1:
+			n.queue_free()              # mended where it hangs again
 	return p
 
 
@@ -197,7 +200,7 @@ func _on_broken(p: Node3D, _by: Node3D) -> void:
 
 ## Clears the room and starts again at once. No menu.
 func restart() -> void:
-	for g: String in ["props", "actors", "patches", "clouds"]:
+	for g: String in ["props", "actors", "patches", "clouds", "torn"]:
 		for n in get_tree().get_nodes_in_group(g):
 			n.remove_from_group(g)
 			n.queue_free()

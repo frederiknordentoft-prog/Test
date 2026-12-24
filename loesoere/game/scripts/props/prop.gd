@@ -127,6 +127,16 @@ func front(hold: Transform3D, left: bool) -> float:
 	return out
 
 
+## How far a long thing goes on past the main hand, m.
+func beyond_grip(left: bool) -> float:
+	var to := grip_a(left).affine_inverse()
+	var b := bounds()
+	var out := 0.0
+	for i in 8:
+		out = maxf(out, (to * b.get_endpoint(i)).y)
+	return out
+
+
 ## Which way it comes off the wall: towards whoever pulls, along the bracket's own axis.
 func pull_dir(from: Vector3) -> Vector3:
 	var n := (anchor.rest.basis.z if anchor else global_basis.z).slide(Vector3.UP).normalized()

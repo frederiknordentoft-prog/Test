@@ -7,7 +7,7 @@ extends RefCounted
 ##   k.ball(radius, at, color, {squash})                     k.solid_box(size, at, rot)  k.solid_cyl(radius, height, at, rot)
 ##   k.grip_a(at, thumb, palm)  k.grip_b(at, thumb, palm)    thumb: along the handle, palm: from the palm into the thing
 ##   k.part(1, at, rot)                                       where breaks_into[0] appears
-##   k.wear() / k.mount() / k.main()                          what follows is only shown worn / stays on the wall / normal
+##   k.wear() / k.mount() / k.torn() / k.main()               what follows is only shown worn / stays on the wall / is left there instead of the mount when it is torn off / normal
 ##   k.piece(size, at, color, {...})                          in build_broken: a small loose piece
 
 var root: Node3D
@@ -23,6 +23,7 @@ func _init(prop_root: Node3D) -> void:
 func main() -> void: _layer = "Mesh"
 func wear() -> void: _layer = "Wear"
 func mount() -> void: _layer = "Mount"
+func torn() -> void: _layer = "Torn"
 
 
 func box(size: Vector3, at: Vector3, color: Color, o := {}) -> void:
@@ -86,6 +87,30 @@ func leaf(from: Vector3, to: Vector3, width: float, color: Color) -> void:
 			st.set_normal(nn if nn.y * s > 0.0 else -nn)
 			st.add_vertex(p + nn * 0.001)
 	_put(st.commit(), Transform3D.IDENTITY, color, {"rough": 0.7})
+
+
+## A hole in the plaster, seen from +Z: a ragged edge of bare plaster round what is behind it, and cracks out from it.
+func hole(radius: float, at: Vector3, seed_no: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_no
+	for layer: Array in [[1.0, 0.0, Color(0.82, 0.79, 0.73)], [0.66, 0.002, Color(0.2, 0.17, 0.15)]]:
+		var edge: Array[Vector3] = []
+		for i in 13:
+			edge.append(Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 13.0) * radius * float(layer[0]) * rng.randf_range(0.7, 1.25))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 13:
+			_tri(st, Vector3.ZERO, edge[i], edge[(i + 1) % 13], Vector3.BACK)
+		_put(st.commit(), Transform3D(Basis.IDENTITY, at + Vector3.BACK * float(layer[1])), layer[2], {"rough": 1.0})
+	for i in 4:
+		var way := Vector3.RIGHT.rotated(Vector3.BACK, TAU * (i + rng.randf_range(0.1, 0.9)) / 4.0)
+		var side := way.cross(Vector3.BACK) * 0.006
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var bend := way * radius * 1.5 + side * rng.randf_range(-5.0, 5.0)
+		_tri(st, way * radius * 0.5 - side, way * radius * 0.5 + side, bend, Vector3.BACK)
+		_tri(st, bend - side * 0.6, bend + side * 0.6, bend + way.rotated(Vector3.BACK, rng.randf_range(-0.7, 0.7)) * radius * 0.7, Vector3.BACK)
+		_put(st.commit(), Transform3D(Basis.IDENTITY, at + Vector3.BACK * 0.001), Color(0.3, 0.29, 0.28), {"rough": 1.0})
 
 
 func solid_box(size: Vector3, at := Vector3.ZERO, rot := Vector3.ZERO) -> void:
@@ -166,7 +191,7 @@ func bake() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.name = l
-		mi.visible = l != "Wear"
+		mi.visible = not l in ["Wear", "Torn"]
 		_own(mi, root)
 
 

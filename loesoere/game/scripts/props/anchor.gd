@@ -18,6 +18,7 @@ var rest := Transform3D.IDENTITY
 var pull_dir := Vector3.ZERO
 var mount: Node3D
 var _mount_rest := Transform3D.IDENTITY
+var _torn: Node3D                ## what is left on the wall, instead of the mount bent as a whole
 
 
 func _init(p: Prop) -> void:
@@ -27,6 +28,7 @@ func _init(p: Prop) -> void:
 	mount = p.get_node_or_null("Mount") as Node3D
 	if mount:
 		_mount_rest = mount.transform
+	_torn = p.get_node_or_null("Torn") as Node3D
 
 
 func progress() -> float:
@@ -58,16 +60,30 @@ func tick() -> void:
 			var foot := rest.origin - rest.basis.y * prop.height * 0.5 + pull_dir * prop.bounds().size.z * 0.5
 			var tip := Basis(Vector3.UP.cross(pull_dir).normalized(), deg_to_rad(over)) if pull_dir != Vector3.ZERO else Basis.IDENTITY
 			prop.global_transform = Transform3D(tip * prop.global_basis, foot + tip * (prop.global_position - foot))
-		if mount:
+		if mount and _torn:
+			# screwed fast: only the clips give, outwards with the thing
+			var wall := (mount as MeshInstance3D).mesh.get_aabb().position.z
+			var give := 1.0 - GIVE_M * k * k / wall
+			mount.global_transform = rest * _mount_rest * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, give)), Vector3(0.0, 0.0, wall * (1.0 - give)))
+		elif mount:
 			mount.transform = _mount_rest * Transform3D(Basis(Vector3.RIGHT, 0.25 * k * k), Vector3.ZERO)
 	pulling = false
 
 
-## The bracket stays on the wall, bent.
+## The bracket stays on the wall, bent, or what is left of it with the holes it was torn out of.
 func leave_mount(parent: Node3D) -> void:
 	if mount == null:
 		return
 	var at := Transform3D(rest.basis, rest.origin) * _mount_rest
+	if _torn:
+		mount.free()
+		mount = null
+		_torn.reparent(parent)
+		_torn.global_transform = rest
+		_torn.visible = true
+		_torn.add_to_group("torn")
+		_torn.reset_physics_interpolation()
+		return
 	mount.get_parent().remove_child(mount)
 	parent.add_child(mount)
 	mount.global_transform = at * Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3.ZERO)

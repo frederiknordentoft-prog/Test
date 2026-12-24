@@ -21,6 +21,7 @@ func run() -> void:
 		await _buried(away)
 	await _hands_on(1.0)
 	await _hands_on(-1.0)
+	await _off_the_wall()
 
 
 ## A man thrown into the foot of the bookcase brings it down over himself, and it goes to pieces.
@@ -118,6 +119,47 @@ func _hands_on(side: float) -> void:
 	fact("reolen skubbes %s: hænderne højst %.1f cm fra den og på den i %d ticks, mens den vælter" % ["forfra" if side > 0.0 else "bagfra", seen["gap"] * 100.0, seen["after"]])
 	ok(seen["gap"] <= 0.03 and seen["after"] >= 12, "reolen: hænderne er %.1f cm fra den (højst 3) og følger den i %d ticks (mindst 12)" % [seen["gap"] * 100.0, seen["after"]])
 	ok(seen["tip"] > 3.0, "reolen giver sig kun %.1f grader, før den vælter" % seen["tip"])
+
+
+## A rod torn off the wall: its clips stay on the wall while they give, holes are left, and neither end of it goes into the
+## wall, not when he stands there with it and not when he walks up to the wall again, along it and into the corner.
+func _off_the_wall() -> void:
+	await fresh(Vector3.INF, true)
+	var p := room.player
+	var pr: Prop
+	for n in tree.get_nodes_in_group("anchored"):
+		if (n as Prop).def.id == &"metal_rod":
+			pr = n
+	p.global_position = (pr.global_position + Vector3.BACK * 0.75).slide(Vector3.UP)
+	p.body.snap()
+	await frame(8)
+	var wall := TestRoom.SIZE * -0.5
+	var back := func(m: Node3D) -> float:
+		return absf((m.global_transform * (m as MeshInstance3D).mesh.get_aabb()).position.z - wall.y)
+	var seen := {"clip": 0.0, "off": INF}
+	watch(func() -> void:
+		if pr.is_anchored():
+			seen["clip"] = maxf(seen["clip"], back.call(pr.anchor.mount))
+			return
+		for y: float in [0.75, -0.75]:
+			var end := pr.global_transform * Vector3(0, y, 0)
+			seen["off"] = minf(seen["off"], minf(end.z - wall.y, end.x - wall.x)))
+	await tap("grab", 3)
+	await frame(80)
+	var still := float(seen["off"])
+	ok(p.held == pr, "stangen er ikke i hånden")
+	var torn := tree.get_nodes_in_group("torn")
+	ok(torn.size() == 1 and (torn[0] as Node3D).visible and back.call(torn[0]) < 0.01, "der er intet hul i væggen, hvor stangen sad")
+	for way: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3(-0.6, 0, -0.8), Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD]:
+		p.intent.move = way
+		p.intent.aim = way
+		await frame(30 if way == Vector3.BACK else 75)
+	p.intent.move = Vector3.ZERO
+	unwatch()
+	fact("stangen revet løs: enderne mindst %.0f cm fra væggen, mens han står, og %.0f cm, når han går mod den; beslagene %.1f cm fra den" % [still * 100.0, seen["off"] * 100.0, seen["clip"] * 100.0])
+	ok(still > 0.05, "stangen når %.0f cm fra væggen, når den er revet løs (mindst 5)" % (still * 100.0))
+	ok(seen["off"] > 0.0, "stangen går %.0f cm ind i væggen, når han går mod den" % (-seen["off"] * 100.0))
+	ok(seen["clip"] < 0.01, "beslaget slipper væggen med %.1f cm, før stangen er løs" % (seen["clip"] * 100.0))
 
 
 ## Ticks of holding before it lets go. With `first` > 0: tries for that long, lets go, and then again. The button is

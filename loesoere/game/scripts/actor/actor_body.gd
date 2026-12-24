@@ -48,6 +48,10 @@ const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
 const SLAM_M := 0.32               ## how much lower a heavy thing comes down on somebody on the floor, m
 const ASIDE := Vector4(0.5, 0.3, 0.06, 0.06)   ## top outwards and forwards (radians), hand outwards and forwards (m)
 const KNUCKLES := Vector3(0.0, 0.1, 0.0)   ## from the wrist
+const OFF_WALL_M := 0.12         ## so far off a wall he keeps the end of a long thing he carries
+const HAND_OFF_WALL_M := 0.08    ## the hand itself no closer than this when he is right up against it
+const GRAZING := 0.25            ## flatter than this along the wall the end may come closer
+const WALL_BEHIND_M := 0.4       ## and he looks for the wall from this far behind his hand, m
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes later. A swing is free.
 var max_turn := deg_to_rad(42.0)
@@ -443,10 +447,35 @@ func _carry() -> void:
 		_rot[i] = _rot[i].slerp(_tmp[i], trunk if i in _spine else 0.92)
 	_prop_char = clip.prop(0.0)
 	_prop_char.origin.y += _hips_pos.y - 0.8
+	if prop.def.grip == Defs.Grip.LONG:
+		_clear_the_wall()
 	_prop_valid = true
 	_prop_chest_bound = 0.0
 
 var _prop_chest_bound := 0.0
+
+## With a wall ahead he carries a long thing steeper, as steep as it takes to keep the far end off it.
+func _clear_the_wall() -> void:
+	var turn := global_basis.orthonormalized()
+	var tip := turn * _prop_char.basis.y
+	var flat := tip.slide(Vector3.UP)
+	if flat.length() < 0.01:
+		return
+	var way := flat.normalized()
+	var far := prop.beyond_grip(main_left)
+	var at := global_transform * _prop_char.origin
+	var from := at - way * WALL_BEHIND_M       # from inside a wall nothing is hit
+	var q := PhysicsRayQueryParameters3D.create(from, at + way * (far + OFF_WALL_M / GRAZING), Layers.WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var gap := from.distance_to(hit["position"]) - WALL_BEHIND_M
+	var across := maxf(-way.dot(hit["normal"]), GRAZING)       # 1 straight at the wall, 0 along it
+	_prop_char.origin += turn.inverse() * hit["normal"] * maxf(HAND_OFF_WALL_M - gap * across, 0.0)
+	var out := maxf(gap - OFF_WALL_M / across, 0.0) / far
+	if out < flat.length():
+		var steep := way * out + Vector3.UP * sqrt(1.0 - out * out)
+		_prop_char.basis = turn.inverse() * Basis(Quaternion(tip, steep)) * turn * _prop_char.basis
 
 func _apply_action() -> void:
 	var clip := ClipLibrary.get_clip(action, not push_left if action == "dive_off" else main_left)
