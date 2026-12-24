@@ -31,6 +31,10 @@ func run() -> void:
 	var hard := await _weight(&"metal_rod", true)
 	await _weight(&"fire_extinguisher", false)
 	ok(hard > quick + 0.08, "stangen: hovedet er %.0f cm foran hoften i det hårde slag og %.0f i det lette" % [hard * 100.0, quick * 100.0])
+	var pole := await _comes_round(&"metal_rod")
+	var chair := await _comes_round(&"office_chair")
+	ok(chair["ticks"] >= pole["ticks"] * 1.5, "stolen er %d ticks om at komme rundt, stangen %d: den vejer ingenting" % [chair["ticks"], pole["ticks"]])
+	ok(chair["behind"] < 0.35, "stolen er %.0f %% rundt, når hoften er halvvejs: den slæber ikke efter" % (chair["behind"] * 100.0))
 	await _throws()
 	for id: StringName in [&"kick", &"foe_jab", &"foe_swing"]:
 		for z: float in [-1.0, 1.0]:
@@ -188,6 +192,35 @@ func _weight(thing: StringName, heavy: bool) -> float:
 	ok(seen["head"] > 0.15, "%s: hovedet er kun %.0f cm foran hoften" % [name_, seen["head"] * 100.0])
 	fact("%s: %.0f %% på forreste ben, hovedet %.0f cm foran hoften" % [name_, seen["on"] * 100.0, seen["head"] * 100.0])
 	return seen["head"]
+
+
+## A hard blow with a thing, from where it is furthest back until it lands. Gives how many ticks it is about it after its
+## first 10 degrees, and how much of its way round it has come when the hips have done half of theirs.
+func _comes_round(thing: StringName) -> Dictionary:
+	await fresh(Vector3(0, 0, -1.6))
+	var p := room.player
+	await give(thing)
+	var turned: Array[float] = []      # the far end about the hips, degrees, one a tick
+	var hips: Array[float] = []
+	watch(func() -> void:
+		if p.held and p.runner.active() and p.runner.tick >= p.runner.def.windup - 2 and p.runner.tick <= p.runner.def.contact_tick():
+			var h := p.body.bone_world(&"Hips")
+			var out := (p.body.prop_world * p.held.center_of_mass - h.origin).slide(Vector3.UP)
+			turned.append(rad_to_deg(p.facing().signed_angle_to(out, Vector3.UP)))
+			hips.append(rad_to_deg(p.facing().signed_angle_to(h.basis.z.slide(Vector3.UP), Vector3.UP))))
+	await tap("attack", 40)
+	await frame(40)
+	for a: Array[float] in [turned, hips]:
+		for i in range(1, a.size()):
+			a[i] = a[i - 1] + wrapf(a[i] - a[i - 1], -180.0, 180.0)
+	var from: float = turned.min()
+	var ticks := turned.filter(func(d: float) -> bool: return d > from + 10.0).size()
+	var half := 0
+	while hips[half] < (hips.min() + hips[-1]) * 0.5:
+		half += 1
+	var behind := (turned[half] - from) / (turned[-1] - from)
+	fact("%s hårdt: rundt på %d ticks, %.0f %% rundt når hoften er halvvejs" % [thing, ticks, behind * 100.0])
+	return {"ticks": ticks, "behind": behind}
 
 
 ## Over the shoulder, flat round from the side, and up from below: seen on the thing at the end of the windup.

@@ -31,10 +31,11 @@ static func _long_down(rest: Dictionary, swing: float, contact: float, end: floa
 
 ## The chair held by its back on straight arms, castors outermost: he, his arms and the chair go round as one piece, so
 ## where it goes is given by how far round it points (degrees, minus: to his right), how high the castors point (degrees
-## above level), how high the hands are and how far out from the hips (m).
-static func _slung(hips: Vector3, yaw: float, up: float, height: float, out := 0.46) -> Dictionary:
+## above level), how high the hands are and how far out from the hips (m). `lag`: how far its castors trail behind the
+## hands that pull it round (degrees).
+static func _slung(hips: Vector3, yaw: float, up: float, height: float, out := 0.46, lag := 0.0) -> Dictionary:
 	var arm := Vector3(yaw, height, out)
-	return {"hips": hips, "arm": arm, "prop": PoseClip.arm_end(hips, arm), "pr": Vector3(CHAIR_TILT - 90.0 - up, yaw, 0)}
+	return {"hips": hips, "arm": arm, "prop": PoseClip.arm_end(hips, arm), "pr": Vector3(CHAIR_TILT - 90.0 - up, yaw - lag, 0)}
 
 const CHAIR_TILT := 60.0           ## how far the thumbs lean from the chair's back, as in its build.gd
 
@@ -167,7 +168,7 @@ static func all() -> Dictionary:
 		"long_quick_down": _long_down(long, 0.16, 0.24, 0.6, 0.0),
 		"long_swing_down": _long_down(long, 0.25, 0.35, 0.85, 1.0),
 		"wide_shove_down": _wide_down(wide, 0.17, 0.23, 0.6),
-		"wide_swing_down": _wide_down(wide, 0.3, 0.4, 1.0),
+		"wide_swing_down": _wide_down(wide, 0.3, 0.48, 1.14),
 
 		# 0.16 / 0.22 / 0.55 — one hand, short flat slap from the right
 		"one_quick": [
@@ -226,18 +227,20 @@ static func all() -> Dictionary:
 			_with(_slung(Vector3(0.02, 0.78, 0.08), 0, -44, 1.15, 0.42), {"t": 0.46, "hr": Vector3(2, -4, 0), "cr": Vector3(-8, 4, 0), "rfr": Vector2(0, -25)}),
 			_rest(0.6, wide),
 		],
-		# 0.30 / 0.40 / 1.00 — thrown like a hammer: low and far round behind him with the hips wound up, then flat round
-		# from his right on straight arms, a little upwards, and its weight drags him on round to the other side
+		# 0.30 / 0.48 / 1.14 — thrown like a hammer: low and far round behind him with the hips wound up. Then the hips go, down
+		# and forward on to the front leg with the trunk leaning off against the weight, while the chair still hangs back on
+		# straight arms; it comes round late, castors last, and drags him on to the other side
 		"wide_swing": [
 			_rest(0.0, wide),
-			_with(_slung(Vector3(-0.02, 0.77, 0.0), -58, -40, 1.02, 0.48), {"t": 0.13, "e": "io", "hr": Vector3(0, -42, 0), "cr": Vector3(-6, -20, 0), "lf": Vector3(0.18, 0.1, 0.36)}),
-			_with(_slung(Vector3(-0.07, 0.75, -0.13), -122, -16, 1.0, 0.48), {"t": 0.30, "e": "out", "hr": Vector3(0, -80, 0), "cr": Vector3(-4, -40, 0), "hd": Vector3(4, -30, 0), "rfr": Vector2(0, -60)}),
-			_with(_slung(Vector3(0.0, 0.75, 0.0), -80, -6, 1.06, 0.48), {"t": 0.35, "e": "in", "hr": Vector3(10, -42, 0), "cr": Vector3(8, -34, 0), "hd": Vector3(4, -10, 0)}),
-			_with(_slung(Vector3(0.05, 0.75, 0.1), -20, -4, 1.1, 0.5), {"t": 0.40, "e": "lin", "hr": Vector3(14, 4, 0), "cr": Vector3(12, -18, 0), "hd": Vector3(4, 0, 0), "rfr": Vector2(24, -20)}),
-			_with(_slung(Vector3(0.08, 0.76, 0.1), 60, 8, 1.22, 0.48), {"t": 0.52, "e": "out", "hr": Vector3(10, 44, 0), "cr": Vector3(6, 24, 0), "rf": Vector3(-0.12, 0.1, 0.1), "rfr": Vector2(20, 15)}),
-			_with(_slung(Vector3(0.07, 0.77, 0.08), 104, 6, 1.24, 0.46), {"t": 0.66, "e": "out", "hr": Vector3(4, 66, 0), "cr": Vector3(-4, 36, 0), "hd": Vector3(4, 20, 0)}),
-			_with(_slung(Vector3(0.03, 0.78, 0.05), 40, -40, 1.12, 0.42), {"t": 0.84, "hr": Vector3(2, 20, 0), "cr": Vector3(-8, 18, 0), "hd": Vector3(4, 0, 0), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)}),
-			_rest(1.0, wide),
+			_with(_slung(Vector3(-0.02, 0.77, 0.0), -58, -40, 1.02, 0.48), {"t": 0.17, "e": "io", "hr": Vector3(0, -42, 0), "cr": Vector3(-6, -20, 0), "lf": Vector3(0.18, 0.1, 0.4)}),
+			_with(_with(_slung(Vector3(-0.09, 0.74, -0.18), -122, -16, 1.0, 0.48), _behind(-80, 0, -40, -4)), {"t": 0.30, "e": "out", "hd": Vector3(4, -30, 0), "rfr": Vector2(0, -60)}),
+			_with(_with(_slung(Vector3(0.0, 0.71, 0.0), -112, -18, 0.98, 0.5, 12), _behind(-42, 14, -54, 12)), {"t": 0.36, "e": "in", "hd": Vector3(6, -10, 0), "rfr": Vector2(12, -45)}),
+			_with(_with(_slung(Vector3(0.06, 0.69, 0.13), -76, -12, 1.02, 0.5, 20), _behind(-6, 20, -50, 14)), {"t": 0.42, "e": "lin", "hd": Vector3(8, 0, 0), "rfr": Vector2(26, -25)}),
+			_with(_with(_slung(Vector3(0.09, 0.69, 0.2), -20, -4, 1.08, 0.5, 4), _behind(26, 22, -24, 14)), {"t": 0.48, "e": "lin", "hd": Vector3(8, 0, 0), "rfr": Vector2(36, -10)}),
+			_with(_with(_slung(Vector3(0.11, 0.7, 0.21), 34, 0, 1.12, 0.5, -6), _behind(46, 20, 0, 14)), {"t": 0.63, "e": "lin", "hd": Vector3(8, 14, 0), "rf": Vector3(-0.12, 0.1, 0.1), "rfr": Vector2(24, 15)}),
+			_with(_with(_slung(Vector3(0.12, 0.72, 0.17), 92, -14, 1.08, 0.48, -12), _behind(72, 14, 26, 8)), {"t": 0.81, "e": "out", "hd": Vector3(8, 26, 0)}),
+			_with(_slung(Vector3(0.03, 0.78, 0.05), 40, -40, 1.12, 0.42), {"t": 0.98, "hr": Vector3(2, 20, 0), "cr": Vector3(-8, 18, 0), "hd": Vector3(4, 0, 0), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)}),
+			_rest(1.14, wide),
 		],
 
 		# gives way at 0.80 — against something taller than he is: gathered on bent arms, heaving once, then all the way
