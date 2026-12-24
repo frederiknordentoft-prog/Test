@@ -39,10 +39,10 @@ func _on_hit(e: HitEvent) -> void:
 	if human and Input.get_connected_joypads().size() > 0:
 		Input.start_joy_vibration(0, 0.25 + 0.4 * heavy, 0.2 + 0.8 * heavy, 0.08 + 0.12 * heavy)
 	if e.prop and not e.jet:
-		ImpactFx.chips(_room(), e.point, e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
+		ImpactFx.chips(_room(), e.seen_at(), e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
 	var size := ring_of(e)
 	if size > 0.0:
-		ImpactFx.ring(_room(), e.point - e.direction * 0.1, size, across(e))
+		ImpactFx.ring(_room(), e.seen_at() - e.direction * 0.1, size, across(e))
 	var fist := Actor.fist_of(e)
 	if fist and fist.bends > 0.0 and e.victim is Opponent:
 		# from under a sole it comes out on this side of him and up; along the kick it would be gone behind his back

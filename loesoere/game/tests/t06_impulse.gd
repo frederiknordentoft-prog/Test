@@ -15,6 +15,10 @@ func run() -> void:
 	Events.hit_landed.disconnect(_note)
 	await _reactions()
 	await _dust()
+	for id: StringName in [&"metal_rod", &"office_chair", &"fire_extinguisher", &"shelf_board"]:
+		await _touches(id, false)
+		if id != &"fire_extinguisher":      # held down, it sprays
+			await _touches(id, true)
 	await _jet()
 	for away: float in [1.3, 2.0, 2.8]:
 		await _aims(away)
@@ -40,6 +44,46 @@ func _dust() -> void:
 		fact("%s: støvring %.2f og %.2f m" % [id, light, heavy])
 	e.prop = room.put(&"potted_plant", START + Vector3(2.0, 1.0, 0.0))
 	ok(RoomFeel.ring_of(e) == 0.0, "støvet skjuler pottens skår")
+
+
+## What is beaten out of him comes from where the thing lies against him in the hit stop, not from the air between them.
+func _touches(id: StringName, heavy: bool) -> void:
+	await fresh(Vector3(0, 0, -1.7))
+	var pr := await give(id)
+	_got = null
+	var near := {"thing": INF, "body": INF}
+	var land := func(e: HitEvent) -> void:
+		if _got == null and e.victim == room.opponent:
+			_got = e
+			for c in pr.shapes:
+				var box := c.shape.get_debug_mesh().get_aabb()
+				var at := (room.player.body.prop_world * c.transform).affine_inverse() * e.touch
+				near["thing"] = minf(near["thing"], at.distance_to(at.clamp(box.position, box.end)))
+			near["body"] = _from_body(e.touch)
+	Events.hit_landed.connect(land)
+	await tap("attack", 40 if heavy else 3)
+	await frame(20)
+	Events.hit_landed.disconnect(land)
+	var what := "%s %s" % [id, "hårdt" if heavy else "let"]
+	if not ok(_got != null and _got.touch.is_finite(), "%s: ingen berøring" % what):
+		return
+	ok(_got.seen_at() == _got.touch, "%s: støvet kommer ikke fra berøringen" % what)
+	ok(near["thing"] < 0.12 and near["body"] < 0.12, "%s: støvet står %.0f cm fra tingen og %.0f fra kroppen" % [what, near["thing"] * 100.0, near["body"] * 100.0])
+	fact("%s: støvet %.0f cm fra tingen, %.0f fra kroppen" % [what, near["thing"] * 100.0, near["body"] * 100.0])
+
+
+## How far a place is from the nearest part of an opponent, m.
+func _from_body(at: Vector3) -> float:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	q.shape = ball
+	q.transform.origin = at
+	q.collision_mask = Layers.RAGDOLL
+	for cm in range(1, 60):
+		ball.radius = cm * 0.01
+		if not room.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return ball.radius
+	return INF
 
 
 ## Tank hanging from one hand, horn in the other and at his face; the jet kicks him back; and nothing is hit before the

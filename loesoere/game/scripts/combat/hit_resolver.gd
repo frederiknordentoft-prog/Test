@@ -1,6 +1,8 @@
 class_name HitResolver
 ## Turns what a swing touched into hits. One HitEvent per victim; everybody who cares listens to Events.hit_landed.
 
+const TOUCH_M: Array[float] = [0.0, 0.05, 0.1, 0.2]   ## how far from him it may be and still lie against him; the nearest counts
+
 
 ## `aim`: the way the attacker faces. Returns how many actors were hit.
 static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep, aim: Vector3, heavy: bool) -> int:
@@ -30,6 +32,8 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		e.swing = info.get("swing", Vector3.ZERO)
 		e.impulse_ns = def.impulse_ns * (prop.strike_bonus() if prop else 1.0)
 		e.hitstop = def.hitstop
+		if prop and a is Opponent:
+			e.touch = _touch(prop, attacker.body.prop_world, a)
 		_land(e, false, heavy)
 	for p in things:
 		var e := HitEvent.new()
@@ -45,6 +49,29 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		Events.hit_landed.emit(e)
 		p.struck(e)
 	return actors.size()
+
+
+## Where the thing, as the hit stop will hold it, lies against his body: `point` is only somewhere between the middle of
+## the one and the middle of the other, which for a pole is in the air half a metre in front of him. INF if it is not there.
+static func _touch(prop: Prop, at: Transform3D, victim: Actor) -> Vector3:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Layers.RAGDOLL
+	for n in victim.get_tree().get_nodes_in_group("actors"):
+		if n != victim and n is Opponent:
+			q.exclude += (n as Opponent).ragdoll.bones.values().map(func(b: PhysicalBone3D) -> RID: return b.get_rid())
+	for near in TOUCH_M:
+		q.margin = near
+		var sum := Vector3.ZERO
+		var many := 0
+		for c in prop.shapes:
+			q.shape = c.shape
+			q.transform = at * c.transform
+			for p in prop.get_world_3d().direct_space_state.collide_shape(q, 16):
+				sum += p
+				many += 1
+		if many > 0:
+			return sum / many
+	return Vector3.INF
 
 
 ## A thing in flight hit somebody.

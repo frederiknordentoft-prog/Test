@@ -140,7 +140,7 @@ static func all() -> Dictionary:
 			_with(_behind(6, 10, 4, 10), {"t": 0.44, "hips": Vector3(0.05, 0.76, 0.12), "hd": Vector3(4, 0, 0), "rfr": Vector2(10, -25), "lh": Vector3(0.18, 1.38, 0.3), "rh": Vector3(-0.18, 1.32, 0.36)}),
 			_rest(0.6, guard),
 		],
-		# 0.16 / 0.24 / 0.60 — pole, a short backhand: stood up before him, tipped out over the weak shoulder, and flat across
+		# 0.16 / 0.244 / 0.60 — pole, a short backhand: stood up before him, tipped out over the weak shoulder, and flat across
 		# from the left on bent arms with the shoulders turning after it
 		"long_quick": [
 			_rest(0.0, long),

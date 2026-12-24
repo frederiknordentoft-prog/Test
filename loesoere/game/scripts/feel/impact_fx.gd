@@ -7,7 +7,8 @@ const COLOR := {
 	Defs.Mat.FABRIC: Color(0.45, 0.42, 0.4), Defs.Mat.SOIL: Color(0.24, 0.16, 0.1),
 }
 const BEATEN := Color(0.84, 0.8, 0.72, 0.6)   ## the dust that is beaten out of an opponent
-const FAN := 2.4               ## how wide it opens then, radians
+const FAN := 2.4               ## how wide it opens when the blow went across him, radians
+const FAN_LEANS := 32.0        ## and how far it leans back from upright then: square to the camera it left him for the air, degrees
 static var _soft: Texture2D
 static var _blind := DisplayServer.get_name() == "headless"
 
@@ -53,31 +54,32 @@ static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := 
 
 ## What a thing beats out of him: a ring that opens around where it struck, square to the game's camera, so the dust is
 ## seen and still does not hide what hit him. A blow that swept `across` him takes it along: then only the side it went
-## to is there.
+## to is there, and it stays on him where he was struck.
 static func ring(room: Node3D, at: Vector3, size: float, across := Vector3.ZERO) -> void:
 	if _blind or room == null:
 		return
 	var p := _soft_particles(BEATEN, size * 0.3, size * 0.7)
-	var seen := Basis(Vector3.RIGHT, deg_to_rad(-CameraRig.PITCH))
+	var fan := across != Vector3.ZERO
+	var seen := Basis(Vector3.RIGHT, deg_to_rad(-FAN_LEANS if fan else -CameraRig.PITCH))
 	var out := PackedVector3Array()
 	var on := seen.inverse() * across
 	var mid := Vector2(on.x, on.y).angle()
-	var many := 24 if across == Vector3.ZERO else 14
+	var many := 14 if fan else 24
 	for i in many:
-		var a := TAU * i / many if across == Vector3.ZERO else mid + FAN * (i / (many - 1.0) - 0.5)
+		var a := mid + FAN * (i / (many - 1.0) - 0.5) if fan else TAU * i / many
 		out.append(seen * Vector3.RIGHT.rotated(Vector3.BACK, a))
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_DIRECTED_POINTS
 	p.emission_normals = out
 	for i in out.size():
-		out[i] *= size * 0.3
+		out[i] *= size * (0.1 if fan else 0.3)
 	p.emission_points = out
 	p.amount = many
 	p.lifetime = 0.33
 	p.explosiveness = 1.0
 	p.direction = Vector3.BACK       # along each point's own normal
 	p.spread = 15.0
-	p.initial_velocity_min = size * 3.0
-	p.initial_velocity_max = size * 7.0
+	p.initial_velocity_min = size * (1.8 if fan else 3.0)
+	p.initial_velocity_max = size * (4.5 if fan else 7.0)
 	p.damping_min = size * 12.0
 	p.damping_max = size * 18.0
 	p.gravity = Vector3(0, -1.0, 0)
