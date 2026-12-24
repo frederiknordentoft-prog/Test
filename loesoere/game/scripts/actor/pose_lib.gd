@@ -29,16 +29,17 @@ static func _long_down(rest: Dictionary, swing: float, contact: float, end: floa
 	]
 
 
-## A chest thing at somebody on the floor: up beside the head, then its feet straight down on him, out past his own knees.
+## The chair at somebody on the floor: heaved up over the strong shoulder with the castors in the air behind him, then
+## over in an arc and down, castors first, on all but straight arms with the back and the knees going after it.
 static func _wide_down(rest: Dictionary, swing: float, contact: float, end: float) -> Array:
 	return [
 		_rest(0.0, rest),
-		{"t": swing * 0.2, "hips": Vector3(-0.01, 0.8, -0.03), "hr": Vector3(-4, -14, 0), "prop": Vector3(-0.12, 1.24, 0.46), "pr": Vector3(-34, -18, 0)},
-		{"t": swing * 0.5, "hips": Vector3(-0.02, 0.79, -0.02), "hr": Vector3(-2, -26, 0), "cr": Vector3(-12, -10, 0), "lf": Vector3(0.18, 0.1, 0.34), "prop": Vector3(-0.26, 1.2, 0.44), "pr": Vector3(-16, -42, 0)},
-		{"t": swing, "e": "out", "hips": Vector3(-0.02, 0.8, -0.08), "hr": Vector3(-4, -40, 0), "cr": Vector3(-14, -14, 0), "hd": Vector3(16, 0, 0), "prop": Vector3(-0.46, 1.32, 0.24), "pr": Vector3(-16, -84, 0)},
-		{"t": contact, "e": "in", "hips": Vector3(0.05, 0.58, 0.02), "hr": Vector3(6, -4, 0), "cr": Vector3(-2, -4, 0), "hd": Vector3(22, 0, 0), "prop": Vector3(-0.22, 0.85, 0.6), "pr": Vector3(-6, -44, 0)},
-		{"t": lerpf(contact, end, 0.35), "hips": Vector3(0.0, 0.72, 0.03), "hr": Vector3(2, -10, 0), "cr": Vector3(-10, -2, 0), "hd": Vector3(10, 0, 0), "prop": Vector3(-0.16, 1.06, 0.5), "pr": Vector3(-14, -30, 0)},
-		{"t": lerpf(contact, end, 0.7), "hips": Vector3(0.0, 0.78, 0.04), "hr": Vector3(-2, -10, 0), "cr": Vector3(-14, 0, 0), "prop": Vector3(-0.1, 1.22, 0.48), "pr": Vector3(-28, -18, 0)},
+		{"t": swing * 0.4, "e": "in", "hips": Vector3(-0.01, 0.77, 0.0), "hr": Vector3(3, -27, -5), "cr": Vector3(-9, -20, -2), "lf": Vector3(0.18, 0.1, 0.34), "prop": Vector3(0.29, 1.49, 0.43), "pr": Vector3(-52, -22, -58)},
+		{"t": swing, "e": "out", "hips": Vector3(0.04, 0.83, 0.0), "hr": Vector3(-5, -61, 3), "cr": Vector3(-13, -30, -1), "hd": Vector3(16, 0, 0), "prop": Vector3(0.03, 1.22, 0.3), "pr": Vector3(-36, -2, -151)},
+		{"t": lerpf(swing, contact, 0.5), "e": "in", "hips": Vector3(0.01, 0.75, 0.04), "hr": Vector3(6, -17, 1), "cr": Vector3(8, -5, -5), "prop": Vector3(0.18, 1.15, 0.43), "pr": Vector3(-11, 24, -112)},
+		{"t": contact, "e": "lin", "hips": Vector3(0.01, 0.48, 0.15), "hr": Vector3(26, -26, 12), "cr": Vector3(19, 11, 11), "hd": Vector3(30, 0, 0), "rfr": Vector2(24, -20), "prop": Vector3(0.05, 0.83, 0.68), "pr": Vector3(-31, 29, -27)},
+		{"t": lerpf(contact, end, 0.35), "hips": Vector3(0.01, 0.65, 0.03), "hr": Vector3(22, 2, 2), "cr": Vector3(13, 8, 1), "hd": Vector3(20, 0, 0), "prop": Vector3(0.36, 1.1, 0.49), "pr": Vector3(-28, 39, -29)},
+		{"t": lerpf(contact, end, 0.7), "hips": Vector3(0.0, 0.76, 0.0), "hr": Vector3(4, -9, 4), "cr": Vector3(-12, 2, -1), "hd": Vector3(4, 0, 0), "rfr": Vector2(0, -25), "prop": Vector3(0.27, 1.37, 0.31), "pr": Vector3(-29, 10, -5)},
 		_rest(end, rest),
 	]
 
@@ -124,27 +125,29 @@ static func all() -> Dictionary:
 			_rest(0.7, one),
 		],
 
-		# 0.17 / 0.23 / 0.60 — chest thing, straight out
+		# 0.17 / 0.23 / 0.60 — the chair tipped on its side by the shoulder and rammed out, castors first
 		"wide_shove": [
 			_rest(0.0, wide),
-			# up and out to the side first, clear of the knee that comes forward
-			{"t": 0.06, "hips": Vector3(-0.01, 0.79, -0.02), "hr": Vector3(-3, -16, 0), "prop": Vector3(-0.18, 1.2, 0.44), "pr": Vector3(-28, -34, 0)},
-			{"t": 0.17, "e": "out", "hips": Vector3(-0.02, 0.77, -0.12), "hr": Vector3(-4, -20, 0), "cr": Vector3(-12, -6, 0), "lf": Vector3(0.15, 0.1, 0.32), "prop": Vector3(-0.28, 1.12, 0.42), "pr": Vector3(-12, -50, 0)},
-			{"t": 0.23, "e": "in", "hips": Vector3(0.03, 0.78, 0.16), "hr": Vector3(8, 4, 0), "cr": Vector3(4, 4, 0), "prop": Vector3(-0.16, 1.14, 0.64), "pr": Vector3(-8, -42, 0)},
-			{"t": 0.32, "e": "out", "hips": Vector3(0.02, 0.79, 0.08), "hr": Vector3(2, 0, 0), "cr": Vector3(-4, 4, 0), "prop": Vector3(-0.08, 1.12, 0.6), "pr": Vector3(-14, -24, 0)},
+			{"t": 0.07, "hips": Vector3(-0.02, 0.79, -0.04), "hr": Vector3(-4, -27, -1), "cr": Vector3(-10, -10, 0), "prop": Vector3(0.1, 1.24, 0.29), "pr": Vector3(-26, -3, -29)},
+			{"t": 0.17, "e": "out", "hips": Vector3(-0.18, 0.61, -0.09), "hr": Vector3(-11, -88, 14), "cr": Vector3(26, 12, -12), "hd": Vector3(4, 0, 0), "lf": Vector3(0.16, 0.1, 0.34), "prop": Vector3(0.27, 1.29, 0.05), "pr": Vector3(-47, 3, -73)},
+			{"t": 0.23, "e": "in", "hips": Vector3(0.02, 0.7, 0.06), "hr": Vector3(33, 3, 7), "cr": Vector3(20, -17, -9), "rfr": Vector2(24, -20), "prop": Vector3(-0.14, 1.18, 0.68), "pr": Vector3(-15, 112, -97)},
+			{"t": 0.32, "e": "out", "hips": Vector3(0.08, 0.85, 0.18), "hr": Vector3(27, 30, -9), "cr": Vector3(14, 3, 7), "prop": Vector3(0.04, 1.23, 0.7), "pr": Vector3(-55, 90, -73)},
+			{"t": 0.43, "hips": Vector3(0.03, 0.77, 0.06), "hr": Vector3(-4, 40, 1), "cr": Vector3(8, 22, 11), "prop": Vector3(-0.2, 1.24, 0.44), "pr": Vector3(-19, 46, -4)},
+			{"t": 0.50, "hips": Vector3(0.0, 0.78, 0.0), "hr": Vector3(4, 4, -6), "cr": Vector3(-8, 11, -3), "rfr": Vector2(0, -25), "prop": Vector3(-0.02, 1.35, 0.43), "pr": Vector3(-19, 6, 15)},
 			_rest(0.6, wide),
 		],
-		# 0.30 / 0.40 / 1.00 — chest thing, whole body turning with it and leaning out against it
+		# 0.30 / 0.40 / 1.00 — the chair laid over and slung round flat like a hammer, castors outermost: the hips go against
+		# it in the windup, the arms are all but straight at the hit, and then its weight drags him round and down after it
 		"wide_swing": [
 			_rest(0.0, wide),
-			{"t": 0.07, "hips": Vector3(-0.02, 0.79, -0.02), "hr": Vector3(-2, -24, 0), "cr": Vector3(-14, -6, 0), "prop": Vector3(-0.16, 1.18, 0.42), "pr": Vector3(-30, -28, 0)},
-			{"t": 0.14, "e": "io", "hips": Vector3(-0.02, 0.77, -0.03), "hr": Vector3(0, -44, 0), "cr": Vector3(-10, -24, 0), "lf": Vector3(0.18, 0.1, 0.34), "prop": Vector3(-0.4, 1.12, 0.38), "pr": Vector3(-14, -56, 0)},
-			{"t": 0.30, "e": "out", "hips": Vector3(-0.02, 0.75, -0.1), "hr": Vector3(-4, -84, 0), "cr": Vector3(-12, -40, 0), "hd": Vector3(4, -14, 0), "prop": Vector3(-0.44, 1.06, -0.2), "pr": Vector3(-10, -116, 0), "rfr": Vector2(0, -60)},
-			{"t": 0.35, "e": "in", "hips": Vector3(0.0, 0.74, 0.0), "hr": Vector3(-2, -34, 0), "cr": Vector3(-8, -18, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.46, 1.08, 0.36), "pr": Vector3(-10, -52, 0)},
-			{"t": 0.40, "e": "lin", "hips": Vector3(0.05, 0.74, 0.15), "hr": Vector3(4, 6, 0), "cr": Vector3(0, 0, 0), "prop": Vector3(-0.14, 1.12, 0.66), "pr": Vector3(-8, -40, 0)},
-			{"t": 0.50, "e": "out", "hips": Vector3(0.0, 0.75, 0.06), "hr": Vector3(-2, 56, 0), "cr": Vector3(-8, 36, 0), "prop": Vector3(0.48, 1.12, 0.32), "pr": Vector3(-10, 66, 0), "rf": Vector3(-0.16, 0.1, -0.06), "rfr": Vector2(25, 15)},
-			{"t": 0.64, "e": "out", "hr": Vector3(0, 66, 0), "cr": Vector3(-8, 40, 0), "prop": Vector3(0.5, 1.0, 0.06), "pr": Vector3(-8, 88, 0)},
-			{"t": 0.82, "hips": Vector3(0.0, 0.78, 0.0), "hr": Vector3(0, 26, 0), "cr": Vector3(-12, 20, 0), "prop": Vector3(0.36, 1.08, 0.38), "pr": Vector3(-12, 48, 0)},
+			{"t": 0.13, "e": "io", "hips": Vector3(-0.01, 0.78, 0.02), "hr": Vector3(17, -39, -7), "cr": Vector3(-12, -20, 0), "lf": Vector3(0.18, 0.1, 0.36), "prop": Vector3(-0.07, 1.37, 0.63), "pr": Vector3(-18, -45, -24)},
+			{"t": 0.30, "e": "out", "hips": Vector3(-0.03, 0.81, -0.15), "hr": Vector3(7, -86, -4), "cr": Vector3(-14, 4, -13), "hd": Vector3(4, -14, 0), "prop": Vector3(-0.37, 1.16, 0.17), "pr": Vector3(-2, -63, -85), "rfr": Vector2(0, -60)},
+			{"t": 0.35, "e": "in", "hips": Vector3(0.18, 0.84, 0.05), "hr": Vector3(26, -49, 10), "cr": Vector3(25, -56, -13), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.43, 1.14, 0.2), "pr": Vector3(1, 18, -72)},
+			{"t": 0.40, "e": "lin", "hips": Vector3(0.01, 0.78, 0.03), "hr": Vector3(24, -4, 4), "cr": Vector3(33, 9, 6), "rfr": Vector2(24, -20), "prop": Vector3(-0.24, 1.08, 0.64), "pr": Vector3(-56, 87, -78)},
+			{"t": 0.50, "e": "out", "hips": Vector3(0.1, 0.66, 0.11), "hr": Vector3(12, 44, 6), "cr": Vector3(22, 36, 2), "prop": Vector3(0.22, 0.96, 0.64), "pr": Vector3(-66, 89, -31), "rf": Vector3(-0.12, 0.1, 0.1), "rfr": Vector2(20, 15)},
+			{"t": 0.64, "e": "out", "hips": Vector3(0.09, 0.75, 0.11), "hr": Vector3(29, 82, 4), "cr": Vector3(-12, 58, -2), "prop": Vector3(0.53, 1.05, 0.53), "pr": Vector3(-49, 135, -33)},
+			{"t": 0.74, "hips": Vector3(0.09, 0.65, 0.15), "hr": Vector3(1, 89, 16), "cr": Vector3(-7, 45, 3), "prop": Vector3(0.37, 1.11, 0.61), "pr": Vector3(-12, 78, 67)},
+			{"t": 0.82, "hips": Vector3(0.01, 0.76, 0.02), "hr": Vector3(11, 38, 5), "cr": Vector3(-6, 23, -3), "prop": Vector3(0.3, 1.36, 0.33), "pr": Vector3(-14, 47, 33), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)},
 			_rest(1.0, wide),
 		],
 
