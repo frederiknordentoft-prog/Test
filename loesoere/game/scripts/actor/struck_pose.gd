@@ -57,7 +57,8 @@ func _init(doll: ActiveRagdoll, e: HitEvent, amount: float) -> void:
 		_from[n] = pb.global_transform * pb.body_offset.affine_inverse()
 	var p := e.prop as Prop
 	_heavy = 1.0 if p and p.mass >= HEAVY_KG else 0.0
-	_way = (e.swing.slide(Vector3.UP).normalized() + e.direction * 0.4).slide(Vector3.UP).normalized()
+	var fist := Actor.fist_of(e)
+	_way = fist.drives(e.direction) if fist else (e.swing.slide(Vector3.UP).normalized() + e.direction * 0.4).slide(Vector3.UP).normalized()
 	var hips: Vector3 = (_from["Hips"] as Transform3D).origin
 	# he can only fold over what does not reach up in front of his chest
 	var top := e.point.y if p == null else maxf(e.point.y, (p.global_transform * p.bounds()).end.y)

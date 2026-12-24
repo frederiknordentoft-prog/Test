@@ -28,6 +28,10 @@ func run() -> void:
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		for away: float in [1.1, 1.25, 1.4]:
 			await _fist(id, away)
+	for away: float in [1.0, 1.1, 1.25]:
+		var jab := await _punch(&"jab", away)
+		var cross := await _punch(&"cross", away)
+		ok(cross > jab * 1.5, "på %.2f m ser jab (%.0f cm) og cross (%.0f cm) ens ud" % [away, jab * 100.0, cross * 100.0])
 	Events.hit_landed.disconnect(_note)
 
 
@@ -151,6 +155,35 @@ func _fist(id: StringName, away: float) -> void:
 	ok(seen["drawn"] == 0.0, "%s: armen tegnes ikke, hvor slaget er" % name_)
 	ok(seen["gone"] > 0.06, "%s: hovedet giver sig kun %.0f cm" % [name_, seen["gone"] * 100.0])
 	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0])
+
+
+## The player's own fists the same: at the head, which goes. Gives how far, m.
+func _punch(id: StringName, away: float) -> float:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	var o := room.opponent
+	if id == &"cross":
+		p.combo = 1
+		p._since_attack = 0
+	var seen := {"gap": INF, "gone": 0.0, "from": Vector3.ZERO, "bone": &""}
+	var land := func(e: HitEvent) -> void: seen["bone"] = e.bone
+	Events.hit_landed.connect(land)
+	watch(func() -> void:
+		if not p.runner.active() or p.runner.def.id != id:
+			return
+		var at := _skull(o.head())
+		if p.runner.tick < p.runner.def.contact_tick():
+			seen["from"] = at
+		elif p.runner.frozen() and p.runner.tick == p.runner.def.contact_tick() + 2:
+			seen["gap"] = (p.body.hand_world(id == &"jab") * ActorBody.KNUCKLES).distance_to(at) - SKULL_R
+			seen["gone"] = at.distance_to(seen["from"]))
+	await tap("attack")
+	await frame(30)
+	Events.hit_landed.disconnect(land)
+	var name_ := "%s på %.2f m" % [id, away]
+	ok(seen["gap"] < 0.04, "%s: næven er %.0f cm fra hovedet, når den rammer" % [name_, seen["gap"] * 100.0])
+	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm (%s)" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0, seen["bone"]])
+	return seen["gone"]
 
 
 func p_heavy(thing: StringName) -> StringName:

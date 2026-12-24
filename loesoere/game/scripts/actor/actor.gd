@@ -9,6 +9,9 @@ const BITE := -0.15
 const SOLE_Y := 0.8            ## how high a kick lands, m
 const SOLE_R := 0.07
 const LEG_M := 1.04            ## from the kicker to his sole on a straight leg, m
+const TEMPLE := Vector3(0.0, 0.14, 0.02)   ## the middle of a head, from its joint, high enough to come in over his fists, m
+const FIST_OUT := 0.11         ## and how far out from there the knuckles are when they touch it, m
+const FIST_BACK := 5.0         ## ticks until the arm is the clip's own again
 
 var body: ActorBody
 var runner := AttackRunner.new()
@@ -78,6 +81,11 @@ func is_physical() -> bool:
 	return false
 
 
+## Where the head is now.
+func head() -> Transform3D:
+	return body.bone_world(&"Head")
+
+
 func bone_at(point: Vector3) -> StringName:
 	return &"Head" if point.y > 1.5 else (&"UpperChest" if point.y > 1.05 else (&"Hips" if point.y > 0.75 else &"LeftLowerLeg"))
 
@@ -144,6 +152,22 @@ func strike() -> void:
 		_hit_wall_thing = false
 		on_contact(n)
 
+## The fist goes for the side of his head it comes from, and on to where that is when the hit stop holds them.
+## Out of reach it goes where the clip has it.
+func _aim_fist(at: Actor) -> void:
+	var d := runner.def
+	if runner.swinging():
+		var to := (at.global_position - global_position).slide(Vector3.UP) if at else Vector3.INF
+		body.fist = 0.0
+		if to.length() - 0.22 > runner.reach or not at.can_be_hit():
+			return
+		var from := -to.normalized().rotated(Vector3.UP, deg_to_rad(d.hook_deg))
+		body.fist_left = _striking_bone() == &"LeftHand"
+		body.fist_to = at.head() * TEMPLE + d.drives(to.normalized()) * d.drives_m + from * FIST_OUT
+		body.fist = (runner.tick - d.windup) / float(d.swing)
+	elif runner.recovery_tick() > 0:
+		body.fist = maxf(1.0 - runner.recovery_tick() / FIST_BACK, 0.0)
+
 var _hit_wall_thing := false
 
 func on_contact(_hits: int) -> void: pass
@@ -163,6 +187,12 @@ func _on_hit_landed(e: HitEvent) -> void:
 	taken_ns += e.impulse_ns
 	freeze_ticks = maxi(e.hitstop, 1)
 	on_struck(e)
+
+
+## The blow behind it when it came with bare hands or feet, else null.
+static func fist_of(e: HitEvent) -> AttackDef:
+	var by := e.attacker as Actor
+	return by.runner.def if by and by.runner.active() and e.prop == null else null
 
 
 static func reaction_for(ns: float) -> Defs.Reaction:

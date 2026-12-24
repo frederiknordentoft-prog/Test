@@ -14,3 +14,7 @@ hitstop = 5
 recovery = 12
 impulse_ns = 20.0
 arc_deg = 50.0
+hook_deg = 50.0
+stand_m = 0.62
+drives_m = 0.17
+bends = 0.8

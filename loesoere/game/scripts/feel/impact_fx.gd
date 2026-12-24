@@ -31,6 +31,24 @@ static func dust(room: Node3D, at: Vector3, size: float, amount: int, color := C
 	_go(room, p, at)
 
 
+## What a bare fist beats out of him: a short puff that goes on along the blow.
+static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float) -> void:
+	if _blind or room == null:
+		return
+	var p := _soft_particles(Color(0.84, 0.8, 0.72, 0.6), size * 0.35, size * 0.9)
+	p.amount = 12
+	p.lifetime = 0.33
+	p.explosiveness = 1.0
+	p.direction = (dir + Vector3.UP * 0.1).normalized()
+	p.spread = 50.0
+	p.initial_velocity_min = size * 2.0
+	p.initial_velocity_max = size * 9.0
+	p.gravity = Vector3(0, -1.0, 0)
+	p.damping_min = size * 12.0
+	p.damping_max = size * 18.0
+	_go(room, p, at)
+
+
 static func chips(room: Node3D, at: Vector3, dir: Vector3, mat: Defs.Mat, amount: int, speed := 3.5) -> void:
 	if _blind or room == null:
 		return
@@ -57,23 +75,39 @@ static func chips(room: Node3D, at: Vector3, dir: Vector3, mat: Defs.Mat, amount
 	_go(room, p, at)
 
 
+## Bursts out thick and is gone within half a second; what stays lies low over the floor, so whoever stands in it is
+## seen from the waist up.
 static func powder(parent: Node3D, radius: float, seconds: float) -> void:
 	if _blind:
 		return
-	var p := _soft_particles(Color(0.88, 0.88, 0.85, 0.4), radius * 0.7, radius * 1.25)
-	p.amount = 44
-	p.lifetime = seconds
-	p.explosiveness = 0.93
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = radius * 0.35
+	var at := parent.global_position
+	var p := _soft_particles(Color(0.9, 0.9, 0.87, 0.34), radius * 0.2, radius * 0.55)
+	p.amount = 16
+	p.lifetime = 0.5
+	p.explosiveness = 0.95
 	p.direction = Vector3.UP
 	p.spread = 180.0
-	p.initial_velocity_min = 0.6
-	p.initial_velocity_max = 2.6
-	p.gravity = Vector3(0, -0.12, 0)
-	p.damping_min = 1.6
-	p.damping_max = 2.4
-	_go(parent, p, parent.global_position)
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 3.6
+	p.gravity = Vector3(0, -5.0, 0)
+	p.damping_min = 2.0
+	p.damping_max = 4.0
+	_go(parent, p, at)
+	var low := _soft_particles(Color(0.9, 0.9, 0.87, 0.13), radius * 0.45, radius * 0.9)
+	low.amount = 44
+	low.lifetime = seconds
+	low.explosiveness = 0.95
+	low.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	low.emission_sphere_radius = radius * 0.4
+	low.direction = Vector3.RIGHT
+	low.spread = 180.0
+	low.flatness = 1.0
+	low.initial_velocity_min = radius * 0.7
+	low.initial_velocity_max = radius * 1.7
+	low.gravity = Vector3.ZERO
+	low.damping_min = radius * 1.4
+	low.damping_max = radius * 2.2
+	_go(parent, low, Vector3(at.x, 0.2, at.z))
 
 
 static func jet(room: Node3D, at: Vector3, dir: Vector3, reach: float) -> void:

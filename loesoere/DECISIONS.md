@@ -80,11 +80,15 @@
 - Modstanderens krop kommer ca. 7 ticks efter animationen, så hans slag ramte, før næven var fremme. Fra svinget, til kroppen har indhentet animationen, tegnes han dér, hvor slaget er. Tal i `data/` alene kunne ikke løse det.
 - Hans næve føres mod siden af spillerens hoved (`hook_deg`), og han går helt tæt på (`stand_m` 0,7 og 0,74). Rækkevidden er til gengæld kortere (0,76 og 0,8), og er der for langt, går han et skridt frem, før han slår.
 - Spillerens hoved og ryg slås over i det første tick af hitstoppet (`bent`), så man ser træffet, mens de står stille. Hit-klippet kunne ikke bruges dér: underarmen sprang 99 grader.
+- Spillerens næver føres mod hovedet på samme måde (`_aim_fist` ligger nu i `Actor`), og når skridtet ikke rækker, læner og drejer han sig ind i slaget. Før ramte begge brystet, hvor hans egen ryg skjulte det. Ud til 1,25 m er næven højst 4 cm fra hovedet (T3); fra 1,4 m og længere væk mangler der stadig 7-23 cm.
+- Jab og cross skal kunne kendes fra hinanden oppefra: jab går lige på og nikker hovedet 5 cm tilbage, cross kommer rundt om siden (`hook_deg` 50) og slår hoved og skuldre 12-16 cm over. `bends` og `drives_m` i angrebet bestemmer det; stødet (10 og 20 N·s) er uændret, så næver stadig kun skaber plads. T3 kræver 1,5 gange så langt for cross.
+- Hvert slag med næven slår et kort, lyst støvpust af ham langs slaget (`ImpactFx.slap`, 0,33 s, størrelse efter `bends`). Gulbrunt støv kunne forveksles med de røde led, så det er lyst. På modstanderens slag dækkede det mere, end det viste, så dér er det ikke.
 - Potten har sine egne slag, `pot_light` og `pot_heavy`: i hovedhøjde og med leret forrest. Med de fælles enhåndsslag kom bladene først, og leret stod 33 til 40 cm fra hovedet.
 - Det, der splintrer (`SHATTER`), går i stykker mod ham 4 ticks inde i hitstoppet. Alt andet går først i stykker bagefter.
 - T3 måler afstanden fra ler og næve til hovedet i hitstoppet (højst 4 cm). Den gamle udgave fejler med 33 til 40 cm for potten og 9 til 19 cm for næven.
 
 ## Rum
+- Slukkerens pulver står kun tæt i et halvt sekund; resten ligger lavt over gulvet i de 5 s, skyen varer, så man ser den, der står i det, fra livet og op. Før dækkede skyen ham i over et sekund. Hvem der kan se gennem den, er uændret. Han får også pulver i ansigtet, så man ser, hvorfor han famler.
 - Når en ting går i stykker i hånden, bliver den bedste del siddende.
 - Slukkeren hænger til højre for døren i stedet for midt på væggen, for dér kommer modstanderne ind, og den slipper efter 0,45 s i stedet for 0,8. Over fire frø gik den fra 0-6 til 9-41 træf på 5 min hos `FASTEST`; antallet af slåede modstandere er uændret.
 - Botten `FASTEST` sprøjter et halvt sekund, før den slår, og regner sprøjtet med i, hvad slukkeren er værd.

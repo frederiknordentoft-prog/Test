@@ -52,8 +52,9 @@ var reach := 1.0                 ## how far the hands have got to the grips
 var strain := Vector3.ZERO       ## how far the hands pull an anchored thing out (world)
 var grasp := 1.0                 ## 1: the thing goes where the hands go. 0: the hands go where the thing is
 var aside := 0.0                 ## 1: something one hand is lifting swings out past the chest, its top away from him
-var fist_to := Vector3.ZERO       ## where the knuckles of the right hand land (world)
+var fist_to := Vector3.ZERO       ## where the knuckles land (world)
 var fist := 0.0                  ## how far they have got there from where the clip has them, 0..1
+var fist_left := false           ## which hand
 var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
@@ -516,14 +517,15 @@ func _hands(_delta: float) -> void:
 func _punch() -> void:
 	if fist <= 0.0:
 		return
-	var upper := skeleton.find_bone("RightUpperArm")
-	var lower := skeleton.find_bone("RightLowerArm")
-	var hand := _hand(false)
+	var side := "Left" if fist_left else "Right"
+	var upper := skeleton.find_bone(side + "UpperArm")
+	var lower := skeleton.find_bone(side + "LowerArm")
+	var hand := _hand(fist_left)
 	var to := (skeleton.get_bone_global_pose(hand) * KNUCKLES).lerp(global_transform.affine_inverse() * fist_to, fist)
 	for i in 3:          # the wrist turns with the forearm, so where the knuckles are is only known afterwards
 		var wrist := skeleton.get_bone_global_pose(hand)
 		var elbow := skeleton.get_bone_global_pose(lower).origin - skeleton.get_bone_global_pose(upper).origin
-		LimbIK.solve(skeleton, upper, lower, hand, wrist.origin + to - wrist * KNUCKLES, elbow + Vector3(-0.2, 0.3, 0.0))
+		LimbIK.solve(skeleton, upper, lower, hand, wrist.origin + to - wrist * KNUCKLES, elbow + Vector3(0.2 if fist_left else -0.2, 0.3, 0.0))
 
 
 ## Hands on a thing further away than the arms are long: the thing comes closer, the hands do not let go.

@@ -5,6 +5,7 @@ func on_hit(e: HitEvent, victim: Actor, thrown: bool) -> void:
 	if thrown:
 		Cloud.puff(room(), e.point, 1.7, 5.0)
 		victim.blind_for(2.0)
+		ImpactFx.face_dirt(victim, Defs.Mat.PAPER)
 		fired(e.point)
 
 

@@ -8,3 +8,6 @@ id = &"jab"
 clip = &"Punch_Jab"
 arc_deg = 50.0
 impulse_ns = 10.0
+stand_m = 0.8
+drives_m = 0.06
+bends = 0.4

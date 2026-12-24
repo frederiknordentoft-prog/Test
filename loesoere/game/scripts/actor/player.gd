@@ -20,6 +20,8 @@ const AIM_CONE := 35.0
 const GLIDE_M := 0.5
 const BACK_M := 0.35                   ## how far he backs off to get something big between them, m
 const FOLLOW := 1.7                    ## as fast as he can walk, m/s
+const LEAN_DEG := 220.0                ## how far he leans and turns into a punch for each metre he stands short of him
+const LEAN_MAX := 35.0
 const GLIDE_PER_TICK := 0.035          ## a slow blow has the time to carry him further, m
 const SLOW_PER_KG := 0.015
 const SLOW_MAX := 0.35
@@ -117,6 +119,7 @@ func _physics_process(delta: float) -> void:
 	_since_attack += 1
 	parry_ticks += 1
 	_grab_step()
+	body.fist = 0.0
 	match doing:
 		Do.FREE: _free()
 		Do.ATTACK: _attack()
@@ -249,6 +252,7 @@ func _near_enemy(within: float) -> Actor:
 
 func _start_dodge() -> void:
 	runner.stop()
+	body.lean = Vector2.ZERO
 	doing = Do.DODGE
 	_dodge_tick = 0
 	body.planter.enabled = false
@@ -367,6 +371,13 @@ func _attack() -> void:
 	_bow_down()
 	body.frozen = runner.frozen() and runner.tick > runner.def.contact_tick()
 	body.action_time = runner.clip_time()
+	if held == null:
+		body.lean = Vector2.ZERO
+		if runner.def.id != &"kick" and target and not target.is_down():
+			_aim_fist(target)
+			# what his steps did not reach he leans out for
+			var far := (target.global_position - global_position).slide(Vector3.UP).length() - runner.def.stand_m
+			body.lean = Vector2(1.0, -1.0 if body.fist_left else 1.0) * clampf(far * LEAN_DEG, 0.0, LEAN_MAX) * body.fist
 	if runner.can_cancel():
 		if buffer.take("dodge"):
 			_start_dodge()
@@ -841,8 +852,8 @@ func on_struck(e: HitEvent) -> void:
 		taken_ns -= e.impulse_ns * 0.7
 		_reaction = Defs.Reaction.FLINCH
 	elif doing != Do.DODGE:
-		var by := e.attacker as Actor
-		var way := by.runner.def.drives(e.direction) if by and by.runner.active() and e.prop == null else e.direction
+		var fist := fist_of(e)
+		var way := fist.drives(e.direction) if fist else e.direction
 		body.bent = Vector3.UP.cross(global_basis.inverse() * way) * BENT * clampf(remap(e.impulse_ns, 0.0, BENT_NS, 0.5, 1.0), 0.5, 1.0)
 		_recoil = true
 

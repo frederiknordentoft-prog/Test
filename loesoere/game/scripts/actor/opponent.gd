@@ -22,11 +22,7 @@ const DOWN_MIN_S := 0.7
 const RISE_SPEED := 1.35
 const LUNGE_TICKS := 12
 const LUNGE := 0.035            ## how far a blow carries him in on the other one, m a tick
-const TEMPLE := Vector3(0.0, 0.14, 0.02)   ## the middle of a head, from its joint, high enough to come in over his fists, m
-const FIST_OUT := 0.11          ## and how far out from there the knuckles are when they touch it, m
-const FIST_ON := 0.17           ## how far the blow has driven it when the hit stop holds them, m
 const CAUGHT_UP_M := 0.1
-const FIST_BACK := 5.0          ## ticks until the arm is the clip's own again
 const BONE_MS := 9.0
 const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
 const STRUCK_NS := 90.0         ## a blow this hard bends him all the way
@@ -121,6 +117,11 @@ func bone_at(point: Vector3) -> StringName:
 
 func body_at() -> Vector3:
 	return hips().slide(Vector3.UP) if doing == Do.DOWN or doing == Do.OUT else global_position
+
+
+func head() -> Transform3D:
+	var pb := ragdoll.bones["Head"] as PhysicalBone3D
+	return pb.global_transform * pb.body_offset.affine_inverse() if is_physical() else super()
 
 
 func hips() -> Vector3:
@@ -276,7 +277,7 @@ func _attack() -> void:
 		return
 	body.frozen = runner.frozen()
 	body.action_time = runner.clip_time()
-	_aim_fist()
+	_aim_fist(enemy)
 	# his body comes some 7 ticks after the animation: from the swing until it has caught up again (the hit stop gives it
 	# the time) he is drawn where the blow is, or it would land before the fist does
 	if runner.swinging():
@@ -286,22 +287,6 @@ func _attack() -> void:
 		var arm := ragdoll.bones["RightLowerArm"] as PhysicalBone3D
 		if (arm.global_transform * arm.body_offset.affine_inverse()).origin.distance_to(body.bone_world(&"RightLowerArm").origin) < CAUGHT_UP_M:
 			ragdoll.kinematic.clear()
-
-
-## The fist goes for the side of his head it comes from, and on to where that is when the hit stop holds them.
-## Out of reach it goes where the clip has it.
-func _aim_fist() -> void:
-	var d := runner.def
-	if runner.swinging():
-		var to := (enemy.global_position - global_position).slide(Vector3.UP) if enemy else Vector3.INF
-		body.fist = 0.0
-		if to.length() - 0.22 > runner.reach or not enemy.can_be_hit():
-			return
-		var from := -to.normalized().rotated(Vector3.UP, deg_to_rad(d.hook_deg))
-		body.fist_to = enemy.body.bone_world(&"Head") * TEMPLE + d.drives(to.normalized()) * FIST_ON + from * FIST_OUT
-		body.fist = (runner.tick - d.windup) / float(d.swing)
-	elif runner.recovery_tick() > 0:
-		body.fist = maxf(1.0 - runner.recovery_tick() / FIST_BACK, 0.0)
 
 
 func _end_attack() -> void:
@@ -374,12 +359,17 @@ func _hold_body() -> bool:
 func on_struck(e: HitEvent) -> void:
 	if e.jet or not ragdoll.is_puppet() or is_down() or not _held_v.is_empty():
 		return
-	_struck = StruckPose.new(ragdoll, e, clampf(remap(e.impulse_ns, 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0))
+	_struck = StruckPose.new(ragdoll, e, _bends(e))
 	_struck_t = 0.0
 	_struck.hold(0.5)
 	# what is drawn of a physical bone comes a tick late: this once he is drawn straight from the pose
 	for n: String in ragdoll.bones:
 		ragdoll.kinematic[n] = true
+
+
+func _bends(e: HitEvent) -> float:
+	var fist := fist_of(e)
+	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.impulse_ns, 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0)
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:

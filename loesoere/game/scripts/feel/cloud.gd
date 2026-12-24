@@ -1,6 +1,6 @@
 class_name Cloud
 extends Node3D
-## Powder in the air. Opponents cannot see through it; neither should the player from above.
+## Powder in the air. Opponents cannot see through it; the player, from above, must still see what it did to them.
 
 static var _all: Array[Cloud] = []
 var radius := 1.7
