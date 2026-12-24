@@ -27,6 +27,10 @@ func run() -> void:
 		for away: float in [1.0, 1.4]:
 			await _pot(heavy, away)
 			await _pot_after(heavy, away)
+	var quick := await _weight(&"metal_rod", false)
+	var hard := await _weight(&"metal_rod", true)
+	await _weight(&"fire_extinguisher", false)
+	ok(hard > quick + 0.08, "stangen: hovedet er %.0f cm foran hoften i det hårde slag og %.0f i det lette" % [hard * 100.0, quick * 100.0])
 	await _throws()
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		for away: float in [1.1, 1.25, 1.4]:
@@ -157,6 +161,26 @@ func _pot_after(heavy: bool, away: float) -> void:
 	ok(seen["blind"], "%s: han får ikke jord i øjnene" % name_)
 	ok((seen["side"] > 0.3) == heavy, "%s kommer fra %.0f cm til siden" % [name_, seen["side"] * 100.0])
 	ok(heavy or back > 0.8, "%s: han vakler kun %.1f m baglæns" % [name_, back])
+
+
+## In the freeze his weight is on the front leg and his trunk behind the blow. Gives how far the head is ahead of the hips, m.
+func _weight(thing: StringName, heavy: bool) -> float:
+	await fresh(Vector3(0, 0, -1.6))
+	var p := room.player
+	await give(thing)
+	var seen := {"head": 0.0, "on": 0.0}
+	watch(func() -> void:
+		if p.runner.active() and p.runner.frozen() and p.runner.tick == p.runner.def.contact_tick() + 2:
+			var at := func(b: StringName) -> float: return (p.body.bone_world(b).origin - p.global_position).dot(p.facing())
+			seen["head"] = at.call(&"Head") - at.call(&"Hips")
+			seen["on"] = inverse_lerp(at.call(&"RightFoot"), at.call(&"LeftFoot"), at.call(&"Hips")))
+	await tap("attack", 40 if heavy else 3)
+	await frame(40)
+	var name_ := "%s %s" % [thing, "hårdt" if heavy else "let"]
+	ok(seen["on"] > 0.6, "%s: kun %.0f %% af vægten er på forreste ben" % [name_, seen["on"] * 100.0])
+	ok(seen["head"] > 0.15, "%s: hovedet er kun %.0f cm foran hoften" % [name_, seen["head"] * 100.0])
+	fact("%s: %.0f %% på forreste ben, hovedet %.0f cm foran hoften" % [name_, seen["on"] * 100.0, seen["head"] * 100.0])
+	return seen["head"]
 
 
 ## Over the shoulder, flat round from the side, and up from below: seen on the thing at the end of the windup.

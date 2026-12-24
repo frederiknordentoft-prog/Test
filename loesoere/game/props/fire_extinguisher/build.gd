@@ -1,5 +1,6 @@
 extends RefCounted
 const MAT := Defs.Mat.METAL
+const ATTACKS := ["heave_light", "long_heavy"]
 const RED := Color(0.78, 0.08, 0.06)
 const DARK := Color(0.08, 0.08, 0.09)
 

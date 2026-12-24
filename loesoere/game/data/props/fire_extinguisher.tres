@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="PropDef" format=3]
 
 [ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_jmwn0"]
-[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_bsrr3"]
+[ext_resource type="Resource" path="res://data/attacks/heave_light.tres" id="2_bsrr3"]
 [ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_m5d01"]
 
 [resource]

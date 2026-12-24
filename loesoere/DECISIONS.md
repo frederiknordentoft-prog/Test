@@ -52,6 +52,9 @@
 - T9 kræver, at hoften er nede før hovedet, at den ene fod går længere ud end den anden, og at stangen drejer ham over 45°. Før gled begge fødder lige langt uden at blive løftet, så et mål på, hvor langt foden kom, kunne ikke se forskel.
 - Stænglen fra planten holdes med bladene opad, som da den sad i potten. Før vendte den sig i hånden, og bladene gik 10 cm ind i maven.
 - Modstanderens balancegrænse er løsere under hans eget slag. Ellers læser tilføjelsen hans udfald som et fald.
+- Slag med stangen og slukkeren har kroppen bag sig: hoften over det forreste ben, overkroppen lænet frem mod den anden (`_behind` i `PoseLib`: med hældning alene bukker en vredet krop til siden), og videre rundt efter træffet. Det hårde er et dybt udfald med strakt bagben, det lette er kort og på bøjede arme. Tal i `data/` flytter kun, hvilket billede af klippet træffet standser på: med `clip_contact_s` 0,40 var han lige så ret, og stangen gik 10 cm ind i brystet.
+- Slukkeren har sit eget slag, `heave_light`, med samme tal som `long_light`: 9 kg hentes lavt bag hoften og trækker ham med rundt og ned bagefter. Før svingede han den som stangen.
+- T3 kræver, at over 60 % af vægten er på det forreste ben, når slaget holdes, at hovedet er mindst 15 cm foran hoften, og at det er 8 cm længere fremme i stangens hårde slag end i det lette. Før: 53-57 % og 8-10 cm.
 
 ## Kamp
 - `long_light` bruger sin egen nøglepose, `long_quick`, fordi `Sword_Attack` går lodret og forsvinder i kameravinklen.
