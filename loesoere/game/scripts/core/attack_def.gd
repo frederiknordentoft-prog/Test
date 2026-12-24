@@ -16,7 +16,12 @@ extends Resource
 @export var reach_m := 0.9
 @export var stand_m := 0.0           ## how far from him the attacker stands when it lands, m (0: from the reach)
 @export var side_deg := 0.0          ## at least this far off the camera's own line he strikes from, so his back does not cover the blow
+@export var hook_deg := 0.0          ## how far round the side of his head an opponent's fist comes, from straight ahead
 @export var arc_deg := 60.0
+
+## Which way it drives his head when it goes along `dir`: a hook sends it on to the other side.
+func drives(dir: Vector3) -> Vector3:
+	return dir.rotated(Vector3.UP, deg_to_rad(hook_deg * 0.7))
 
 func contact_tick() -> int:
 	return windup + swing

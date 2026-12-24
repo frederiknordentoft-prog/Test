@@ -12,4 +12,6 @@ clip_end_s = 0.95
 windup = 18
 recovery = 16
 impulse_ns = 26.0
-reach_m = 1.05
+reach_m = 0.76
+stand_m = 0.7
+hook_deg = 15.0

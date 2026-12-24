@@ -56,12 +56,11 @@ var _braces := false
 
 
 static func reason(e: HitEvent, floor_y: float) -> Why:
-	var p := e.prop as Prop
-	if p == null:
+	if e.kg <= 0.0:
 		return Why.DRIVEN
-	if p.owns_hits:
+	if is_instance_valid(e.prop) and (e.prop as Prop).owns_hits:
 		return Why.PRESSED
-	if p.mass >= HEAVY_KG:
+	if e.kg >= HEAVY_KG:
 		return Why.DRIVEN
 	if e.bone == &"Head" or e.point.y - floor_y > HIGH:
 		return Why.DROPPED

@@ -2,6 +2,7 @@ extends RefCounted
 const MAT := Defs.Mat.CERAMIC
 const BREAKS: Array[StringName] = [&"plant_stem", &"pot_shard"]
 const ROUND := true
+const ATTACKS := ["pot_light", "pot_heavy"]
 const CLAY := Color(0.72, 0.36, 0.22)
 const EARTH := Color(0.2, 0.13, 0.08)
 const GREEN := Color(0.2, 0.46, 0.2)

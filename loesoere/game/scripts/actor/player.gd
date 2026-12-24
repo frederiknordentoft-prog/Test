@@ -48,6 +48,11 @@ const SHOVE_M := 0.1                   ## how far he goes after it of his own ac
 const SHOVE_GO := 16                   ## and for how many ticks
 const LET_GO_M := 0.05                 ## further than this beyond his arms: the hands leave it
 
+const BURST_TICKS := 3                 ## so long a pot is seen whole against his head before it goes to pieces
+const BENT := 0.65                     ## how far back and head are knocked over while the hit stop holds him, radians
+const BENT_NS := 50.0                  ## by a blow of this many N·s; by a light one half of it
+const BENT_BACK := 0.08                ## he gets that back this fast, radians a tick
+
 signal died
 
 var intent := Intent.new()
@@ -75,6 +80,7 @@ var _since_attack := 99
 var _broke := false
 var _over := false                     ## this blow is for somebody on the floor
 var _sprayed := Vector3.ZERO
+var _recoil := false
 var parry_ticks := 0
 var _tick := 0
 
@@ -99,10 +105,15 @@ func _physics_process(delta: float) -> void:
 		_dead_tick(delta)
 		return
 	if tick_freeze():
-		body.frozen = true
+		# the first tick of the hit stop his head goes with the blow, and there he is held
+		body.frozen = not _recoil
+		_recoil = false
 		body.evaluate(delta)
+		if held:
+			held.hold_at(body.prop_world)
 		return
 	body.frozen = false
+	body.bent = body.bent.move_toward(Vector3.ZERO, BENT_BACK)
 	_since_attack += 1
 	parry_ticks += 1
 	_grab_step()
@@ -416,11 +427,13 @@ func on_contact(hits: int) -> void:
 		_broke = true
 
 
-## The worn-out thing goes to pieces when the freeze is over, and the best part stays in the hand.
+## The worn-out thing goes to pieces when the freeze is over, and the best part stays in the hand. What shatters does it
+## against him, while they are both held.
 func _after_strike() -> void:
 	if runner.active() and runner.at_contact() and runner.def.impulse_ns <= 0.0:
 		_release()
-	if _broke and not runner.frozen() and (not runner.active() or runner.tick > runner.def.contact_tick()):
+	var bursts := runner.frozen() and held and held.has_trait(&"SHATTER") and runner.tick > runner.def.contact_tick() + BURST_TICKS
+	if _broke and (bursts or not runner.frozen()) and (not runner.active() or runner.tick > runner.def.contact_tick()):
 		_broke = false
 		var old := held
 		held = null
@@ -827,6 +840,11 @@ func on_struck(e: HitEvent) -> void:
 	if body.action == "Punch_Enter" and buffer.held("parry"):
 		taken_ns -= e.impulse_ns * 0.7
 		_reaction = Defs.Reaction.FLINCH
+	elif doing != Do.DODGE:
+		var by := e.attacker as Actor
+		var way := by.runner.def.drives(e.direction) if by and by.runner.active() and e.prop == null else e.direction
+		body.bent = Vector3.UP.cross(global_basis.inverse() * way) * BENT * clampf(remap(e.impulse_ns, 0.0, BENT_NS, 0.5, 1.0), 0.5, 1.0)
+		_recoil = true
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
@@ -873,6 +891,7 @@ func _die(e: HitEvent) -> void:
 	body.prop = null
 	face(-e.direction, 1.0)
 	body.lean = Vector2.ZERO
+	body.bent = Vector3.ZERO
 	body.stoop = 0.0
 	body.play("Death01", 0.0, false, 4)
 	Events.actor_down.emit(self)

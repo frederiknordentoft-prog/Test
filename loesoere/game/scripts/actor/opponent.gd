@@ -21,6 +21,12 @@ const LIFT := 20.0              ## how fast it is brought back, m/s per m
 const DOWN_MIN_S := 0.7
 const RISE_SPEED := 1.35
 const LUNGE_TICKS := 12
+const LUNGE := 0.035            ## how far a blow carries him in on the other one, m a tick
+const TEMPLE := Vector3(0.0, 0.14, 0.02)   ## the middle of a head, from its joint, high enough to come in over his fists, m
+const FIST_OUT := 0.11          ## and how far out from there the knuckles are when they touch it, m
+const FIST_ON := 0.17           ## how far the blow has driven it when the hit stop holds them, m
+const CAUGHT_UP_M := 0.1
+const FIST_BACK := 5.0          ## ticks until the arm is the clip's own again
 const BONE_MS := 9.0
 const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
 const STRUCK_NS := 90.0         ## a blow this hard bends him all the way
@@ -206,7 +212,10 @@ func _decide() -> Vector3:
 	if d < NEAR:
 		return -to.normalized() * PACE * 0.7
 	if _cool <= 0 and seen:
-		_begin(AttackLib.get_attack(&"foe_swing" if rng.randf() < 0.45 else &"foe_jab"))
+		var blow := AttackLib.get_attack(&"foe_swing" if rng.randf() < 0.45 else &"foe_jab")
+		if d - blow.stand_m > blow.contact_tick() * LUNGE:
+			return to.normalized() * PACE       # too far for it to land: a step closer first
+		_begin(blow)
 		return Vector3.ZERO
 	if _tick % 90 == 0:
 		_strafe = 1.0 if rng.randf() < 0.5 else -1.0
@@ -228,7 +237,7 @@ func _begin(d: AttackDef) -> void:
 	doing = Do.ATTACK
 	begin_attack(d)
 	var to := (_last_seen - global_position).slide(Vector3.UP)
-	runner.glide = to.normalized() * clampf(to.length() - 0.95, 0.0, 0.5)
+	runner.glide = to.normalized() * clampf(to.length() - d.stand_m, 0.0, d.contact_tick() * LUNGE)
 	_hold_arms()
 
 
@@ -267,11 +276,39 @@ func _attack() -> void:
 		return
 	body.frozen = runner.frozen()
 	body.action_time = runner.clip_time()
+	_aim_fist()
+	# his body comes some 7 ticks after the animation: from the swing until it has caught up again (the hit stop gives it
+	# the time) he is drawn where the blow is, or it would land before the fist does
+	if runner.swinging():
+		for n: String in ragdoll.bones:
+			ragdoll.kinematic[n] = true
+	elif runner.recovery_tick() > 0:
+		var arm := ragdoll.bones["RightLowerArm"] as PhysicalBone3D
+		if (arm.global_transform * arm.body_offset.affine_inverse()).origin.distance_to(body.bone_world(&"RightLowerArm").origin) < CAUGHT_UP_M:
+			ragdoll.kinematic.clear()
+
+
+## The fist goes for the side of his head it comes from, and on to where that is when the hit stop holds them.
+## Out of reach it goes where the clip has it.
+func _aim_fist() -> void:
+	var d := runner.def
+	if runner.swinging():
+		var to := (enemy.global_position - global_position).slide(Vector3.UP) if enemy else Vector3.INF
+		body.fist = 0.0
+		if to.length() - 0.22 > runner.reach or not enemy.can_be_hit():
+			return
+		var from := -to.normalized().rotated(Vector3.UP, deg_to_rad(d.hook_deg))
+		body.fist_to = enemy.body.bone_world(&"Head") * TEMPLE + d.drives(to.normalized()) * FIST_ON + from * FIST_OUT
+		body.fist = (runner.tick - d.windup) / float(d.swing)
+	elif runner.recovery_tick() > 0:
+		body.fist = maxf(1.0 - runner.recovery_tick() / FIST_BACK, 0.0)
 
 
 func _end_attack() -> void:
 	runner.stop()
 	ragdoll.pin_override.clear()
+	ragdoll.kinematic.clear()
+	body.fist = 0.0
 	if doing == Do.ATTACK:
 		doing = Do.FIGHT
 	body.stop_action(8)
@@ -512,6 +549,8 @@ func _go_down() -> void:
 		doing = Do.DOWN
 	runner.stop()
 	ragdoll.pin_override.clear()
+	ragdoll.kinematic.clear()
+	body.fist = 0.0
 	ragdoll.strength = 1.0
 	_down_t = 0.0
 	_settled = false

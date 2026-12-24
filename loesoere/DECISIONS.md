@@ -77,6 +77,12 @@
 - Et slag, der er for stort til ét led, fordeles på hele kroppen. Ellers nåede hoften 37 m/s.
 - En tung ting rammer der, hvor den når ud i nøgleposen: angriberen går så tæt på, at den ligger mod kroppen, og følger ham, hvis han flytter sig undervejs. Rækkevidden i tabellen er kun et loft, for slukkeren er 60 cm kortere end stangen med samme angreb.
 - Skridtet ind i et slag må være 3,5 cm pr. tick (mindst 0,5 m), så de langsomme slag beholder deres rækkevidde.
+- Modstanderens krop kommer ca. 7 ticks efter animationen, så hans slag ramte, før næven var fremme. Fra svinget, til kroppen har indhentet animationen, tegnes han dér, hvor slaget er. Tal i `data/` alene kunne ikke løse det.
+- Hans næve føres mod siden af spillerens hoved (`hook_deg`), og han går helt tæt på (`stand_m` 0,7 og 0,74). Rækkevidden er til gengæld kortere (0,76 og 0,8), og er der for langt, går han et skridt frem, før han slår.
+- Spillerens hoved og ryg slås over i det første tick af hitstoppet (`bent`), så man ser træffet, mens de står stille. Hit-klippet kunne ikke bruges dér: underarmen sprang 99 grader.
+- Potten har sine egne slag, `pot_light` og `pot_heavy`: i hovedhøjde og med leret forrest. Med de fælles enhåndsslag kom bladene først, og leret stod 33 til 40 cm fra hovedet.
+- Det, der splintrer (`SHATTER`), går i stykker mod ham 4 ticks inde i hitstoppet. Alt andet går først i stykker bagefter.
+- T3 måler afstanden fra ler og næve til hovedet i hitstoppet (højst 4 cm). Den gamle udgave fejler med 33 til 40 cm for potten og 9 til 19 cm for næven.
 
 ## Rum
 - Når en ting går i stykker i hånden, bliver den bedste del siddende.

@@ -1,7 +1,7 @@
 extends Node
 ## Reads objects.csv and every props/<id>/build.gd, and writes data/props/<id>.tres, <id>.tscn and <id>_broken.tscn.
 ##   godot --headless --path game res://tools/build_props.tscn [-- --ids a,b,c]
-## build.gd: const MAT, const BREAKS (ids), const ROUND (round_grip), static func build(k: PropKit), static func build_broken(k: PropKit).
+## build.gd: const MAT, const BREAKS (ids), const ROUND (round_grip), const ATTACKS (light and heavy, when not those of its grip), static func build(k: PropKit), static func build_broken(k: PropKit).
 ## Leftovers that are not in the csv bring their own const DATA with the csv columns.
 
 const HOLD := {Defs.Anchor.NONE: [0.0, 0.0], Defs.Anchor.CLIPS: [0.3, 40.0], Defs.Anchor.CABLE: [0.3, 35.0], Defs.Anchor.CASE: [0.5, 60.0],
@@ -86,7 +86,7 @@ static func make_def(id: String, row: Dictionary, c: Dictionary) -> PropDef:
 	d.round_grip = c.get("ROUND", false)
 	d.breaks_into.assign(c.get("BREAKS", []))
 	for i in 2:
-		var path := "res://data/attacks/%s.tres" % ATTACKS[d.grip][i]
+		var path := "res://data/attacks/%s.tres" % (c.get("ATTACKS", ATTACKS[d.grip]) as Array)[i]
 		if ResourceLoader.exists(path):
 			d.set(["light", "heavy"][i], load(path))
 	return d

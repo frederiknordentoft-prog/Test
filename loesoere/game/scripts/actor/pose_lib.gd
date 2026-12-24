@@ -140,6 +140,31 @@ static func all() -> Dictionary:
 			_rest(0.7, one),
 		],
 
+		# 0.16 / 0.22 / 0.55 — a pot in the side of the face: as the slap above, but at the height of his head and with the
+		# foliage laid back, so it is the clay that gets there first
+		"pot_quick": [
+			_rest(0.0, one),
+			{"t": 0.11, "e": "out", "hips": Vector3(-0.05, 0.82, -0.09), "hr": Vector3(2, -52, 0), "cr": Vector3(0, -26, -2), "lf": Vector3(0.16, 0.1, 0.3), "prop": Vector3(-0.6, 1.36, -0.1), "tip": Vector3(-0.4, 0.9, -0.3), "lh": Vector3(0.16, 1.25, 0.38)},
+			{"t": 0.16, "hips": Vector3(-0.02, 0.83, -0.02), "hr": Vector3(4, -36, 0), "cr": Vector3(2, -34, -2), "prop": Vector3(-0.64, 1.42, 0.0), "tip": Vector3(-0.45, 0.85, -0.35)},
+			{"t": 0.19, "e": "in", "hips": Vector3(0.01, 0.85, 0.05), "hr": Vector3(6, -10, 0), "cr": Vector3(4, -12, 0), "prop": Vector3(-0.56, 1.47, 0.46), "tip": Vector3(-0.45, 0.85, -0.35), "lh": Vector3(0.32, 1.18, 0.2)},
+			{"t": 0.22, "e": "lin", "hips": Vector3(0.04, 0.85, 0.12), "hr": Vector3(8, 18, 0), "cr": Vector3(6, 16, 0), "prop": Vector3(-0.15, 1.48, 0.84), "tip": Vector3(-0.3, 0.9, -0.35), "lh": Vector3(0.4, 1.12, 0.02), "rfr": Vector2(24, -20)},
+			{"t": 0.30, "e": "out", "hr": Vector3(8, 30, 0), "cr": Vector3(6, 22, 0), "prop": Vector3(0.22, 1.32, 0.62), "tip": Vector3(0.3, 0.9, -0.1), "lh": Vector3(0.4, 1.05, -0.12)},
+			{"t": 0.42, "hips": Vector3(0.0, 0.83, 0.02), "hr": Vector3(6, -4, 0), "cr": Vector3(4, 4, 0), "prop": Vector3(-0.12, 1.16, 0.52), "tip": Vector3(0.2, 1.0, 0.1), "lh": Vector3(0.32, 1.1, 0.08), "rfr": Vector2(0, -25)},
+			_rest(0.55, one),
+		],
+		# 0.20 / 0.27 / 0.70 — and the hard one: from up behind the shoulder, with the whole body going after it
+		"pot_swing": [
+			_rest(0.0, one),
+			{"t": 0.10, "e": "out", "hips": Vector3(-0.05, 0.82, -0.09), "hr": Vector3(2, -52, 0), "cr": Vector3(0, -26, -2), "lf": Vector3(0.17, 0.1, 0.36), "prop": Vector3(-0.6, 1.34, -0.12), "tip": Vector3(-0.4, 0.9, -0.3), "lh": Vector3(0.14, 1.25, 0.4)},
+			{"t": 0.17, "hips": Vector3(-0.1, 0.78, -0.14), "hr": Vector3(0, -76, 0), "cr": Vector3(-6, -42, -6), "prop": Vector3(-0.54, 1.54, -0.4), "tip": Vector3(-0.3, 0.85, -0.45), "rfr": Vector2(0, -50)},
+			{"t": 0.20, "hips": Vector3(-0.05, 0.79, -0.05), "hr": Vector3(4, -56, 0), "cr": Vector3(-4, -50, -4), "prop": Vector3(-0.62, 1.56, -0.3)},
+			{"t": 0.235, "e": "in", "hips": Vector3(0.02, 0.81, 0.07), "hr": Vector3(8, -18, 0), "cr": Vector3(6, -18, 0), "prop": Vector3(-0.66, 1.52, 0.36), "tip": Vector3(-0.45, 0.85, -0.35), "lh": Vector3(0.36, 1.15, 0.2)},
+			{"t": 0.27, "e": "lin", "hips": Vector3(0.07, 0.81, 0.2), "hr": Vector3(12, 30, 0), "cr": Vector3(10, 24, 0), "prop": Vector3(-0.13, 1.46, 0.92), "tip": Vector3(-0.3, 0.9, -0.35), "lh": Vector3(0.46, 1.1, -0.06), "rfr": Vector2(24, -20)},
+			{"t": 0.37, "e": "out", "hr": Vector3(10, 56, 0), "cr": Vector3(8, 38, 0), "prop": Vector3(0.4, 1.2, 0.5), "tip": Vector3(0.4, 0.85, -0.1), "lh": Vector3(0.42, 1.0, -0.3), "rfr": Vector2(25, 0)},
+			{"t": 0.52, "hips": Vector3(0.03, 0.8, 0.08), "hr": Vector3(6, 14, 0), "cr": Vector3(6, 18, 0), "prop": Vector3(0.0, 1.12, 0.56), "tip": Vector3(0.25, 1.0, 0.1), "lh": Vector3(0.36, 1.05, -0.05), "rfr": Vector2(0, -25)},
+			_rest(0.7, one),
+		],
+
 		# 0.17 / 0.23 / 0.60 — the chair rammed straight out: drawn in and the weight back, then arms and hips behind the castors
 		"wide_shove": [
 			_rest(0.0, wide),

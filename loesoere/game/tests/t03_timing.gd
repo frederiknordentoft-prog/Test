@@ -1,6 +1,6 @@
 extends TestCase
 ## T3: the hit lands exactly on windup + swing for every attack, and a miss freezes nobody.
-## A heavy thing that lands is seen to touch him.
+## What lands is seen to touch him: a heavy thing, a pot with its clay and not only its leaves, and an opponent's fist.
 
 var _hits: Array[int] = []
 var _start := -1
@@ -22,6 +22,12 @@ func run() -> void:
 	for a: Array in [[&"fire_extinguisher", false], [&"chair_base", true], [&"office_chair", false], [&"office_chair", true]]:
 		for away: float in [1.2, 1.6]:
 			await _touch(a[0], a[1], away)
+	for heavy: bool in [false, true]:
+		for away: float in [1.0, 1.4]:
+			await _pot(heavy, away)
+	for id: StringName in [&"foe_jab", &"foe_swing"]:
+		for away: float in [1.1, 1.25, 1.4]:
+			await _fist(id, away)
 	Events.hit_landed.disconnect(_note)
 
 
@@ -83,6 +89,68 @@ func _touch(thing: StringName, heavy: bool, away: float) -> void:
 	var name_ := "%s %s på %.1f m" % [thing, "hårdt" if heavy else "let", away]
 	ok(_hits.size() == 1, "%s rammer %d gange" % [name_, _hits.size()])
 	ok(there.found.has(room.opponent), "%s står i luften foran ham, når det rammer" % name_)
+
+
+const SKULL_R := 0.12
+
+
+static func _skull(head: Transform3D) -> Vector3:
+	return head * Vector3(0.0, 0.1, 0.02)
+
+
+## While they are held still the pot is whole and against his head, and it goes to pieces there.
+func _pot(heavy: bool, away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	var o := room.opponent
+	await give(&"potted_plant")
+	var seen := {"gap": INF, "burst": INF}
+	var skull := func() -> Vector3:
+		var pb := o.ragdoll.bones["Head"] as PhysicalBone3D
+		return _skull(pb.global_transform * pb.body_offset.affine_inverse())
+	var burst := func(was: Node3D, _by: Node3D) -> void:
+		seen["burst"] = was.global_position.distance_to(skull.call())
+	Events.prop_broken.connect(burst)
+	watch(func() -> void:
+		if p.runner.active() and p.runner.frozen() and p.runner.tick == p.runner.def.contact_tick() + 2:
+			var pot := p.held
+			var at: Vector3 = pot.global_transform.affine_inverse() * (skull.call() as Vector3)
+			var clay := pot.shapes[0]
+			var c := clay.shape as CylinderShape3D
+			at -= clay.position
+			seen["gap"] = Vector2(maxf(Vector2(at.x, at.z).length() - c.radius, 0.0), maxf(absf(at.y) - c.height * 0.5, 0.0)).length() - SKULL_R)
+	await tap("attack", 40 if heavy else 3)
+	await frame(30)
+	Events.prop_broken.disconnect(burst)
+	var name_ := "potten %s på %.1f m" % ["hårdt" if heavy else "let", away]
+	ok(seen["gap"] < 0.04, "%s står %.0f cm fra hans hoved, når den rammer" % [name_, seen["gap"] * 100.0])
+	ok(seen["burst"] < 0.5, "%s springer %.1f m fra hans hoved" % [name_, seen["burst"]])
+	fact("%s: %.0f cm fra hovedet i træffet" % [name_, seen["gap"] * 100.0])
+
+
+## The knuckles are at the player's head while the blow holds him, and he is seen to give way for it.
+func _fist(id: StringName, away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var o := room.opponent
+	var p := room.player
+	o._last_seen = p.global_position
+	o.face(Vector3.BACK, 1.0)
+	var from := _skull(p.body.bone_world(&"Head"))
+	var seen := {"gap": INF, "drawn": INF, "gone": 0.0}
+	watch(func() -> void:
+		if o.runner.active() and o.runner.frozen() and p.freeze_ticks == 2:
+			var fist := o.body.bone_world(&"RightHand") * ActorBody.KNUCKLES
+			var at := _skull(p.body.bone_world(&"Head"))
+			seen["gap"] = fist.distance_to(at) - SKULL_R
+			seen["drawn"] = 0.0 if o.ragdoll.kinematic.has("RightLowerArm") else INF
+			seen["gone"] = at.distance_to(from))
+	o._begin(AttackLib.get_attack(id))
+	await frame(60)
+	var name_ := "%s på %.1f m" % [id, away]
+	ok(seen["gap"] < 0.04, "%s: næven er %.0f cm fra hovedet, når den rammer" % [name_, seen["gap"] * 100.0])
+	ok(seen["drawn"] == 0.0, "%s: armen tegnes ikke, hvor slaget er" % name_)
+	ok(seen["gone"] > 0.06, "%s: hovedet giver sig kun %.0f cm" % [name_, seen["gone"] * 100.0])
+	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0])
 
 
 func p_heavy(thing: StringName) -> StringName:

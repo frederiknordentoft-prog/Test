@@ -31,12 +31,15 @@ var crouch := 0.0                ## extra drop of the hips, m
 var stoop := 0.0                 ## the hips tipped forward over the legs, degrees
 var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
+var bent := Vector3.ZERO         ## how a blow has bent back and head: the axis it turned them about, as long as the angle (radians)
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
 var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (world)
 const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
 const SLAM_M := 0.32               ## how much lower a heavy thing comes down on somebody on the floor, m
 const ASIDE := Vector4(0.5, 0.3, 0.06, 0.06)   ## top outwards and forwards (radians), hand outwards and forwards (m)
+const BENT_BACK := 0.22          ## each of the three joints in the back takes this much of `bent`, the neck the rest
+const KNUCKLES := Vector3(0.0, 0.1, 0.0)   ## from the wrist
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
 var max_turn := deg_to_rad(42.0)
@@ -49,6 +52,8 @@ var reach := 1.0                 ## how far the hands have got to the grips
 var strain := Vector3.ZERO       ## how far the hands pull an anchored thing out (world)
 var grasp := 1.0                 ## 1: the thing goes where the hands go. 0: the hands go where the thing is
 var aside := 0.0                 ## 1: something one hand is lifting swings out past the chest, its top away from him
+var fist_to := Vector3.ZERO       ## where the knuckles of the right hand land (world)
+var fist := 0.0                  ## how far they have got there from where the clip has them, 0..1
 var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
@@ -195,6 +200,7 @@ func evaluate(delta: float) -> void:
 	skeleton.set_bone_pose_position(_hips, _hips_pos)
 	planter.apply(skeleton, global_transform, velocity.length() > 0.3, action != "" and not action_upper, until_contact, ahead)
 	_hands(delta)
+	_punch()
 	for i in 2:           # a hand moved over to its grip may turn too far again
 		_limit_turning()
 		_follow_hands()
@@ -415,6 +421,12 @@ func _torso_extras() -> void:
 		var q := Quaternion(Vector3.UP, deg_to_rad(lean.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(lean.x) / 3.0)
 		for b in _spine:
 			_rot[b] = q * _rot[b]
+	if bent != Vector3.ZERO:
+		var each := Quaternion(bent.normalized(), bent.length() * BENT_BACK)
+		for b in _spine:
+			_rot[b] = each * _rot[b]
+		var head := skeleton.find_bone("Head")
+		_rot[head] = Quaternion(bent.normalized(), bent.length() * (1.0 - 3.0 * BENT_BACK)) * _rot[head]
 
 
 ## Inertial blending: remember how far the last pose was from the new motion, and let that difference fade.
@@ -498,6 +510,20 @@ func _hands(_delta: float) -> void:
 	_hand_to(left, prop_world * _grip(left, true), handle)
 	if two:
 		_hand_to(not left, prop_world * _grip(left, false), handle)
+
+
+## A fist lands on him, not on the spot in the air where the clip was filmed.
+func _punch() -> void:
+	if fist <= 0.0:
+		return
+	var upper := skeleton.find_bone("RightUpperArm")
+	var lower := skeleton.find_bone("RightLowerArm")
+	var hand := _hand(false)
+	var to := (skeleton.get_bone_global_pose(hand) * KNUCKLES).lerp(global_transform.affine_inverse() * fist_to, fist)
+	for i in 3:          # the wrist turns with the forearm, so where the knuckles are is only known afterwards
+		var wrist := skeleton.get_bone_global_pose(hand)
+		var elbow := skeleton.get_bone_global_pose(lower).origin - skeleton.get_bone_global_pose(upper).origin
+		LimbIK.solve(skeleton, upper, lower, hand, wrist.origin + to - wrist * KNUCKLES, elbow + Vector3(-0.2, 0.3, 0.0))
 
 
 ## Hands on a thing further away than the arms are long: the thing comes closer, the hands do not let go.

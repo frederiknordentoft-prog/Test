@@ -48,6 +48,8 @@ func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop, back :
 		if who is CharacterBody3D and bone == &"" and (who as Node).has_method("is_physical") and who.call("is_physical"):
 			continue          # an opponent is hit on the body, not on the capsule it walks with
 		var at := c.global_position
+		if who is CharacterBody3D and bone == &"":
+			at.y = xf.origin.y          # its place is between its feet, but it is hit where the blow is
 		var d := at.distance_squared_to(xf.origin)
 		if not found.has(who) or d < float(found[who]["d"]):
 			var point := at.lerp(xf.origin, 0.4)
