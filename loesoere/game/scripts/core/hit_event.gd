@@ -6,6 +6,7 @@ var prop: Node3D          ## null ved næver og spark
 var bone: StringName      ## ramt knogle i SkeletonProfileHumanoid
 var point := Vector3.ZERO
 var direction := Vector3.ZERO
+var swing := Vector3.ZERO  ## how the thing in the hands went through that point, m/s; zero without one
 var impulse_ns := 0.0
 var hitstop := 0
 var jet := false          ## what came out of the thing hit him, not the thing itself

@@ -6,7 +6,7 @@ extends RefCounted
 const STEPS := 4
 const FAT := 1.12              ## things hit a little wider than they look
 
-## actor or prop -> {"bone", "point"}, collected over the ticks of one swing
+## actor or prop -> {"bone", "point", "swing"}, collected over the ticks of one swing
 var found := {}
 var _params := PhysicsShapeQueryParameters3D.new()
 var _ball := SphereShape3D.new()
@@ -22,7 +22,7 @@ func sweep_prop(world: World3D, prop: Prop, from: Transform3D, to: Transform3D, 
 		for i in range(1, STEPS + 1):
 			var xf := _between(from, to, i / float(STEPS)) * c.transform
 			xf.basis = xf.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * FAT)
-			_query(world, xf, attacker, prop)
+			_query(world, xf, attacker, prop, from * to.affine_inverse())
 
 
 func sweep_ball(world: World3D, from: Vector3, to: Vector3, radius: float, attacker: Node3D) -> void:
@@ -36,7 +36,7 @@ func _between(a: Transform3D, b: Transform3D, x: float) -> Transform3D:
 	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), x)), a.origin.lerp(b.origin, x))
 
 
-func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop) -> void:
+func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop, back := Transform3D.IDENTITY) -> void:
 	_params.transform = xf
 	_params.collision_mask = Layers.RAGDOLL | Layers.ACTOR | Layers.PROPS
 	for hit in world.direct_space_state.intersect_shape(_params, 24):
@@ -50,4 +50,5 @@ func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop) -> voi
 		var at := c.global_position
 		var d := at.distance_squared_to(xf.origin)
 		if not found.has(who) or d < float(found[who]["d"]):
-			found[who] = {"bone": bone, "point": at.lerp(xf.origin, 0.4), "d": d}
+			var point := at.lerp(xf.origin, 0.4)
+			found[who] = {"bone": bone, "point": point, "d": d, "swing": (point - back * point) * 60.0}

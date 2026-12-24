@@ -1,5 +1,6 @@
 extends TestCase
 ## T9: 200 blows from eight directions, 50 of them backwards over the chair: hips in over it, not down in front of it.
+## What knocks him down decides how: the hips give before the head goes, one foot goes out, and a rod turns him round.
 ## Bodies stay whole, inside the room and slower than 20 m/s, and everybody gets up again or lies still.
 
 const AT := [Vector3(-4.5, 0, -2.5), Vector3(-1.5, 0, -2.5), Vector3(1.5, 0, -2.5), Vector3(4.5, 0, -2.5),
@@ -55,12 +56,47 @@ func run() -> void:
 			elif ok(o.ragdoll.hips_speed() < 0.15, "en krop ligger ikke stille efter 14 s (%s, %.2f m/s)" % [Opponent.Do.keys()[o.doing], o.ragdoll.hips_speed()]):
 				still += 1
 			ok(o.doing == Opponent.Do.FIGHT or o.dead, "en modstander kom ikke op igen: %s" % Opponent.Do.keys()[o.doing])
+	if mine(0):
+		await _causes()
 	ok(_fastest <= 20.0, "en kropsdel når %.1f m/s (højst 20): %s" % [_fastest, _who])
 	ok(_lowest > -0.06, "en kropsdel når %.0f cm under gulvet: %s" % [-_lowest * 100.0, _low])
 	ok(rose + still == n or not fails.is_empty(), "%d af %d er gjort rede for" % [rose + still, n])
 	ok(_over >= chaired * 0.5, "kun %d af %d snublede over stolen bag dem" % [_over, chaired])
 	ok(_onto.size() >= _over * 0.7, "kun %d af %d kom ind over stolen, de faldt over" % [_onto.size(), _over])
 	fact("%d rejste sig, %d blev liggende; hurtigste kropsdel %.1f m/s, laveste %.1f cm, %d faldt over stolen, %d ind over den" % [rose, still, _fastest, _lowest * 100.0, _over, _onto.size()])
+
+
+func _causes() -> void:
+	for id: StringName in [&"metal_rod", &"fire_extinguisher", &"potted_plant"]:
+		await fresh(Vector3(0, 0, -1.5))
+		await give(id)
+		var o := room.opponent
+		o.passive = true
+		var seen := {"above": -1.0, "step": 0.0, "turn": 0.0}
+		var from := {}
+		var bone := func(n: String) -> Transform3D:
+			var pb := o.ragdoll.bones[n] as PhysicalBone3D
+			return pb.global_transform * pb.body_offset.affine_inverse()
+		watch(func() -> void:
+			if o.doing != Opponent.Do.DOWN or seen["above"] >= 0.0:
+				return
+			var gone := []
+			for n: String in ["LeftFoot", "RightFoot"]:
+				var at: Vector3 = bone.call(n).origin
+				gone.append((at - (from.get_or_add(n, at) as Vector3)).slide(Vector3.UP).length())
+			# both feet skating off together is no step
+			seen["step"] = maxf(seen["step"], absf(gone[0] - gone[1]))
+			var ahead: Vector3 = bone.call("Hips").basis.z.slide(Vector3.UP)
+			seen["turn"] = rad_to_deg(ahead.angle_to(from.get_or_add("ahead", ahead)))
+			if o.hips().y < 0.45:
+				seen["above"] = (bone.call("Head").origin as Vector3).y - o.hips().y)
+		await tap("attack", 40 if id != &"fire_extinguisher" else 4)
+		await frame(80)
+		unwatch()
+		ok(seen["above"] > 0.25, "%s: hoften er nede, når hovedet er %.2f m over den" % [id, seen["above"]])
+		ok(seen["step"] > 0.15 or id == &"potted_plant", "%s: den ene fod kommer kun %.2f m længere end den anden" % [id, seen["step"]])
+		ok(seen["turn"] > 45.0 or id != &"metal_rod", "%s drejer ham kun %.0f grader" % [id, seen["turn"]])
+		fact("%s: hovedet %.2f m over hoften, når den er nede, den ene fod %.2f m længere end den anden, drejet %.0f grader" % [id, seen["above"], seen["step"], seen["turn"]])
 
 
 func _look(foes: Array[Opponent]) -> void:

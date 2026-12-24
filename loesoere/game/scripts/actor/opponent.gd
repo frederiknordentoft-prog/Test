@@ -15,8 +15,9 @@ const SEAT_HEIGHT := 0.4        ## something this high catches his legs: the res
 const OVER_S := 0.24            ## how long his hips are on the way to the middle of it
 const OVER_ABOVE := 0.75        ## how high they are then, m
 const OVER_SPIN := 2.6          ## how fast he goes over backwards meanwhile, rad/s
-const HEAD_LOW := 0.06          ## no lower than this with the middle of his head, m (it is 0.12 thick)
-const HEAD_UP := 20.0           ## how fast it is brought back, m/s per m
+## No lower than this with the middle of what he lands on, m: half as high as it is thick.
+const LOWEST := {"Head": 0.06, "LeftLowerArm": 0.025, "RightLowerArm": 0.025}
+const LIFT := 20.0              ## how fast it is brought back, m/s per m
 const DOWN_MIN_S := 0.7
 const RISE_SPEED := 1.35
 const LUNGE_TICKS := 12
@@ -55,6 +56,7 @@ var _rise_clip := ""
 var _rise_t := 0.0
 var _rolling := false
 var _held_v := {}
+var _guide: FallGuide            ## leads him over the edge when a blow knocks him down
 var _last_seen := Vector3.ZERO
 var _hurt_floor := false
 var _still_ticks := 0
@@ -338,19 +340,23 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	var out := taken_ns >= max_ns
 	var low := e.bone in LOW
 	if doing == Do.OUT or doing == Do.DOWN or doing == Do.RISING:
+		_guide = null
 		_knock(e.bone, hit + Vector3.UP * hit.length() * 0.25, "fall", at)
 		if out:
 			_knocked_out()
 		elif doing == Do.RISING:
 			_go_down()
 		return
-	if out:
+	if out or r == Defs.Reaction.KNOCKDOWN:
 		_go_down()
-		_knock(e.bone, hit + Vector3.UP * hit.length() * 0.2, "die", at)
-		_knocked_out()
-	elif r == Defs.Reaction.KNOCKDOWN:
-		_go_down()
-		_knock(e.bone, hit + Vector3.UP * hit.length() * 0.18, "fall", at)
+		var how := "die" if out else "fall"
+		if low or not ragdoll.is_puppet():
+			_knock(e.bone, hit + Vector3.UP * hit.length() * 0.18, how, at)      # his legs are knocked away: nothing to step with
+		else:
+			ragdoll.release(how)
+			_guide = FallGuide.new(ragdoll, e, global_position.y)
+		if out:
+			_knocked_out()
 	elif not ragdoll.is_puppet():
 		return
 	elif r == Defs.Reaction.STUMBLE:
@@ -496,6 +502,7 @@ func _go_down() -> void:
 	_settled = false
 	_rolling = false
 	_hurt_floor = false
+	_guide = null
 	_step_v = Vector3.ZERO
 	_flat = Vector3.ZERO
 	collision_layer = 0
@@ -513,12 +520,15 @@ func _knocked_out() -> void:
 func _on_the_floor(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_down_t += delta
+	if _guide and not _guide.step(delta):
+		_guide = null
 	_tear_things()
-	# a head with the whole body coming after it is pressed into the floor: up with it
-	var head := ragdoll.bones["Head"] as PhysicalBone3D
-	var deep := global_position.y + HEAD_LOW - head.global_position.y
-	if deep > 0.0:
-		head.linear_velocity.y = maxf(head.linear_velocity.y, deep * HEAD_UP)
+	# a head or an arm with the whole body coming after it is pressed into the floor: up with it
+	for n: String in LOWEST:
+		var pb := ragdoll.bones[n] as PhysicalBone3D
+		var deep: float = global_position.y + LOWEST[n] - pb.global_position.y
+		if deep > 0.0:
+			pb.linear_velocity.y = maxf(pb.linear_velocity.y, deep * LIFT)
 	if not _hurt_floor and hips().y < 0.35:
 		_hurt_floor = true
 		taken_ns += FloorPatch.fall_ns_at(get_tree(), hips())
