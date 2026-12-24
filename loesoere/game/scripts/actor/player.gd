@@ -54,7 +54,7 @@ const SHOVE_TICKS := 42
 const SHOVE_FREE := 18                 ## he can dodge or strike from here on
 const SHOVE_M := 0.1                   ## how far he goes after it of his own accord, m; the rest his arms pull him
 const SHOVE_GO := 16                   ## and for how many ticks
-const LET_GO_M := 0.05                 ## further than this beyond his arms: the hands leave it
+const LET_GO_M := 0.1                 ## further than this beyond his arms: the hands leave it
 
 const SPRAY_LEAST := 20                ## once he has begun he takes aim and gives him one burst, also when the button is let go
 const SPRAY_AT := Vector2(3.2, 1.5)    ## straight ahead at face height, as far off as the other one or at most this, m

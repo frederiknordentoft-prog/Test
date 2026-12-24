@@ -2,10 +2,17 @@ extends PropTrait
 ## Tall and heavy: pushed or struck hard enough it goes over, the way it was pushed, onto whoever stands there.
 
 const PUSH_NS := 85.0
+const OFF := 1.7                    ## how fast it starts, rad/s
 const LEANS := 0.45                 ## radians from upright: from here on it hits people
+const BEARS_DOWN := 0.95            ## from here on it lies against whoever it hit and takes him along to the floor
+const WEIGHT := 4.0                 ## he does not hold it up: that much heavier than it is until it is down
+const FLAT := 1.5
+const BURST := 1.3                  ## how fast the pieces leave the floor, m/s
 var _falling := false
+var _fastest := 0.0                 ## rad/s
 var _dir := Vector3.ZERO
 var _hit := {}
+var _spares: Node3D                 ## whoever pushed it: he stands behind it, or at the end of it
 
 
 func on_struck(e: HitEvent) -> bool:
@@ -21,6 +28,7 @@ func on_struck(e: HitEvent) -> bool:
 ## It rocks back and comes down on the one who was thrown at it.
 func on_bumped(dir: Vector3, by: Node3D) -> void:
 	push_over(-dir, by)
+	_spares = null
 
 
 func push_over(dir: Vector3, by: Node3D) -> void:
@@ -30,10 +38,12 @@ func push_over(dir: Vector3, by: Node3D) -> void:
 		_down()                         # it lies there already
 		return
 	_falling = true
+	_spares = by
 	prop.owns_hits = true
 	prop.collision_layer = 0            # the blow is dealt below; a body against its foot must not hold it up
 	prop.collision_mask = Layers.WORLD | Layers.PROPS
 	_hit.clear()
+	_fastest = 0.0
 	# over its broad side; the narrow one stands firm
 	var n := prop.global_basis.z.slide(Vector3.UP).normalized()
 	_dir = n * (1.0 if n.dot(dir) >= 0.0 else -1.0)
@@ -41,8 +51,8 @@ func push_over(dir: Vector3, by: Node3D) -> void:
 	prop.sleeping = false
 	prop.set_state(Defs.PropState.THROWN)
 	# turned about its foot on the far side, slowly at first and then all at once
-	prop.angular_velocity = Vector3.UP.cross(_dir) * 1.15
-	prop.linear_velocity = _dir * 1.15 * prop.height * 0.5
+	prop.angular_velocity = Vector3.UP.cross(_dir) * OFF
+	prop.linear_velocity = _dir * OFF * prop.height * 0.5
 	fired(prop.global_position)
 
 
@@ -54,7 +64,7 @@ func tick(_delta: float) -> void:
 		var top := prop.global_position + prop.global_basis.y * prop.height * 0.25
 		for n in prop.get_tree().get_nodes_in_group("actors"):
 			var a := n as Actor
-			if _hit.has(a) or a == prop.instigator and tilt < 0.6:
+			if _hit.has(a) or a == _spares or a == prop.instigator and tilt < 0.6:
 				continue
 			var along := (a.global_position - (prop.global_position - prop.global_basis.y * prop.height * 0.5)).dot(_dir)
 			var across := (a.global_position - prop.global_position).slide(Vector3.UP).slide(_dir).length()
@@ -72,17 +82,28 @@ func tick(_delta: float) -> void:
 				e.hitstop = 6
 				prop.hold_still(6)
 				HitResolver.land_prop(e)
-	if tilt > 1.35:
+	if prop.freeze:
+		return
+	var w := prop.angular_velocity.length()
+	_fastest = maxf(_fastest, w)
+	if tilt > BEARS_DOWN and not _hit.is_empty():
+		prop.collision_layer = Layers.PROPS
+		prop.collision_mask |= Layers.RAGDOLL
+		prop.mass = prop.def.mass_kg * WEIGHT
+	if tilt > FLAT or tilt > BEARS_DOWN and w < _fastest * 0.4:
 		_down()
 
 
-## Down it goes, and in two: boards to grab, and a new one later.
+## All the way down, on the floor or on him, and only there it goes to pieces: boards to grab, books on top of him,
+## and a new one later.
 func _down() -> void:
 	_stop()
+	Events.prop_bumped.emit(prop, prop.global_position.slide(Vector3.UP), prop.mass * _fastest * prop.height)
+	for side: float in [-0.55, 0.55]:       # beaten out from under it on both sides
+		for along: float in [-0.4, 0.0, 0.4]:
+			ImpactFx.dust(room(), (prop.global_transform * Vector3(side, along * prop.height, 0.0)).slide(Vector3.UP), 1.2, 8, ImpactFx.BEATEN)
 	if prop.wear():
-		prop.break_after(1)
-	if room():
-		ImpactFx.dust(room(), prop.global_position, 1.0, 10)
+		PropBreaker.shatter(prop, Vector3.UP * BURST, prop.instigator)
 
 
 func on_rest() -> void:
@@ -99,5 +120,6 @@ func _tilt() -> float:
 func _stop() -> void:
 	_falling = false
 	prop.owns_hits = false
+	prop.mass = prop.def.mass_kg
 	if prop.holder == null and prop.state != Defs.PropState.BROKEN:
 		prop._solid(true)

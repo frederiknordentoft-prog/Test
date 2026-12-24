@@ -12,6 +12,7 @@ static func shatter(p: Prop, v: Vector3, by: Node3D) -> Prop:
 	for t in p.traits:
 		t.on_break(xf.origin, v)
 	var keep: Prop = null
+	var buries := p.has_trait(&"PIN")      # its pieces stay lying on whoever is under it
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(p.def.id) + int(xf.origin.x * 100.0)
 	for i in p.def.breaks_into.size():
@@ -35,7 +36,7 @@ static func shatter(p: Prop, v: Vector3, by: Node3D) -> Prop:
 			if b == null:
 				continue
 			b.collision_layer = Layers.DEBRIS
-			b.collision_mask = Layers.WORLD | Layers.PROPS
+			b.collision_mask = Layers.WORLD | Layers.PROPS | (Layers.RAGDOLL if buries else 0)
 			b.linear_velocity = v * rng.randf_range(0.5, 1.2) + Vector3(rng.randf_range(-1.8, 1.8), rng.randf_range(0.5, 2.8), rng.randf_range(-1.8, 1.8))
 			b.angular_velocity = Vector3(rng.randf_range(-9.0, 9.0), rng.randf_range(-9.0, 9.0), rng.randf_range(-9.0, 9.0))
 			DebrisBudget.add(b)

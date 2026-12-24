@@ -3,6 +3,8 @@ extends Node
 ## The room answers: dust off the floor, chips off the thing, loose things jump, and the controller shakes.
 
 const JUMP_M := 1.4
+const THUD_NS := 150.0           ## only the heaviest thing shakes the floor when it comes down
+const THUD_M := 0.1              ## and the camera with it
 const ACROSS_DEG := 35.0         ## further than this off the line to him, a blow sweeps across him
 
 
@@ -52,11 +54,15 @@ func _on_hit(e: HitEvent) -> void:
 		ImpactFx.dust(_room(), e.victim.global_position + Vector3.UP * 0.08, 0.6 + 0.5 * heavy, 5 + int(7.0 * heavy))
 	if e.impulse_ns < 60.0:
 		return
+	_jump(e.point, JUMP_M, heavy, [e.prop, e.victim])
+
+
+func _jump(at: Vector3, far: float, hard: float, but: Array) -> void:
 	for n in get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
-		var d := p.global_position.distance_to(e.point)
-		if p != e.prop and p != e.victim and not p.freeze and d < JUMP_M:
-			p.apply_central_impulse(Vector3.UP * p.mass * 0.7 * heavy * (1.0 - d / JUMP_M))
+		var d := p.global_position.distance_to(at)
+		if not p in but and not p.freeze and d < far:
+			p.apply_central_impulse(Vector3.UP * p.mass * 0.7 * hard * (1.0 - d / far))
 
 
 func _on_broken(p: Node3D, _by: Node3D) -> void:
@@ -67,6 +73,9 @@ func _on_broken(p: Node3D, _by: Node3D) -> void:
 func _on_bump(p: Node3D, at: Vector3, ns: float) -> void:
 	if ns > 25.0:
 		ImpactFx.dust(_room(), at, clampf(ns / 90.0, 0.35, 1.2), 5)
+	if ns > THUD_NS:
+		_jump(at, JUMP_M * 2.0, 2.0, [p])
+		(_room() as TestRoom).camera.kick(Vector3.DOWN, THUD_M)
 
 
 func _on_torn(p: Node3D, _by: Node3D) -> void:

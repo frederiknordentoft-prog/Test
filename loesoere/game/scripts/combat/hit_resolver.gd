@@ -80,7 +80,7 @@ static func land_prop(e: HitEvent) -> void:
 	if a == null or not a.can_be_hit():
 		return
 	_land(e, true, true)
-	if is_instance_valid(e.prop) and (e.prop as Prop).wear():
+	if is_instance_valid(e.prop) and not (e.prop as Prop).owns_hits and (e.prop as Prop).wear():
 		(e.prop as Prop).break_after(e.hitstop)
 
 

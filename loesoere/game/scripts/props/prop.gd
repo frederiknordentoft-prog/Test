@@ -269,7 +269,7 @@ func break_after(ticks: int) -> void:
 
 var _break_in := -1
 var _graze := {}
-## A trait deals out this thing's blows itself for now (a falling bookcase).
+## A trait deals out this thing's blows itself for now, and says when it breaks (a falling bookcase).
 var owns_hits := false
 
 
@@ -370,7 +370,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _collided(p: Dictionary) -> void:
-	if state == Defs.PropState.BROKEN:
+	if state == Defs.PropState.BROKEN or owns_hits:
 		return
 	var actor := p["actor"] as Node3D
 	if actor == null:
@@ -380,7 +380,7 @@ func _collided(p: Dictionary) -> void:
 		if p["impulse"] > mass * 4.0 and wear():
 			PropBreaker.shatter(self, p["v"] * 0.3, instigator)
 		return
-	if owns_hits or _hits.has(actor) and _tick - int(_hits[actor]) < HIT_COOLDOWN:
+	if _hits.has(actor) and _tick - int(_hits[actor]) < HIT_COOLDOWN:
 		return
 	var g: Array = _graze.get(actor, [-100, Vector3.ZERO])
 	var before: Vector3 = g[1] if _tick - int(g[0]) <= 6 else p["v"]

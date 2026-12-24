@@ -35,5 +35,5 @@ static func build(k: PropKit) -> void:
 static func build_broken(k: PropKit) -> void:
 	for i in 5:
 		k.piece(Vector3(0.4, 0.028, 0.28), Vector3(0.21 if i % 2 == 0 else -0.21, -0.8 + 0.36 * i, 0), WOOD)
-	for i in 14:
-		k.piece(Vector3(0.035, 0.22, 0.15), Vector3(-0.33 + 0.05 * i, -0.7 + 0.33 * (i % 5), 0.05), BOOKS[i % 6])
+	for i in 28:
+		k.piece(Vector3(0.035, 0.22, 0.15), Vector3(-0.33 + 0.05 * (i % 14), -0.7 + 0.33 * (i % 5), 0.05 if i < 14 else -0.1), BOOKS[i % 6])

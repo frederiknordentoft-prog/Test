@@ -18,7 +18,7 @@ const THINGS := [
 	[&"metal_rod", Vector3(6.86, 1.4, -1.2), Vector3(0, -90, 0)],
 	[&"metal_rod", Vector3(-1.6, 1.4, -4.86), Vector3(0, 0, 0)],
 	[&"fire_extinguisher", Vector3(5.1, 1.15, -4.86), Vector3(0, 0, 0)],
-	[&"bookshelf", Vector3(2.3, 0.95, -4.48), Vector3(0, -90, 0)],
+	[&"bookshelf", Vector3(2.8, 0.95, -4.48), Vector3(0, -90, 0)],
 ]
 
 @export var with_opponent := true

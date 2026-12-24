@@ -17,6 +17,8 @@ func run() -> void:
 	await _body(1.5, true)
 	await _body(0.6, false)
 	await _bookcase()
+	for away: float in [0.7, 1.0, 1.35]:
+		await _buried(away)
 	await _hands_on(1.0)
 	await _hands_on(-1.0)
 
@@ -46,6 +48,41 @@ func _bookcase() -> void:
 	ok(not is_instance_valid(pr) or pr.is_queued_for_deletion(), "den væltede reol går ikke i stykker")
 
 
+## Pushed over onto somebody `away` m from it: it stays whole until it is down, and he lies under what is left of it.
+func _buried(away: float) -> void:
+	await fresh()
+	var pr := room.put(&"bookshelf", START + Vector3(0, 0.95, -0.95))
+	pr.anchor.rest = pr.global_transform
+	var o := add_foe(Vector3(0, 0, -0.95 - away))
+	room.player.face(Vector3.FORWARD)
+	room.player.intent.aim = Vector3.FORWARD
+	await frame(14)
+	var seen := {"tick": 0, "hit": 0, "down": 0, "tilt": 0.0, "hips": INF}
+	var on_hit := func(e: HitEvent) -> void: seen["hit"] = seen["tick"] if e.victim == o else seen["hit"]
+	var on_broken := func(p: Prop, _by: Node3D) -> void:
+		seen["down"] = seen["tick"]
+		seen["tilt"] = rad_to_deg(p.global_basis.y.angle_to(Vector3.UP))
+		seen["hips"] = o.hips().y
+	Events.hit_landed.connect(on_hit)
+	Events.prop_broken.connect(on_broken)
+	room.player.intent.grab = true
+	for i in 110:
+		await frame()
+		seen["tick"] += 1
+		if i == 4:
+			room.player.intent.grab = false
+	Events.hit_landed.disconnect(on_hit)
+	Events.prop_broken.disconnect(on_broken)
+	var on_him := 0
+	for b in DebrisBudget._pieces:
+		var to := (b.global_position - o.hips()).slide(Vector3.UP)
+		on_him += 1 if to.length() < 0.9 else 0
+	fact("reolen på en %.2f m væk: rammer efter %d ticks, lander efter %d i %.0f grader med hoften i %.2f m, %d stykker på og om ham" % [away, seen["hit"], seen["down"], seen["tilt"], seen["hips"], on_him])
+	ok(seen["hit"] > 0 and seen["hit"] <= 55, "reolen på en %.2f m væk rammer først efter %d ticks (højst 55)" % [away, seen["hit"]])
+	ok(seen["tilt"] >= 70.0, "reolen på en %.2f m væk går i stykker i luften, %.0f grader over (mindst 70)" % [away, seen["tilt"]])
+	ok(seen["hips"] < 0.35 and on_him >= 8, "reolen på en %.2f m væk begraver ham ikke: hoften i %.2f m, %d stykker (mindst 8)" % [away, seen["hips"], on_him])
+
+
 ## Pushed over from either side: the palms are on it while it holds and follow it down.
 func _hands_on(side: float) -> void:
 	await fresh(Vector3.INF, true)
@@ -72,7 +109,10 @@ func _hands_on(side: float) -> void:
 		seen["gap"] = maxf(seen["gap"], maxf(p.body.hand_gap(), p.body.hand_gap(false)))
 		seen["after"] += 0 if pr.is_anchored() else 1)
 	p.intent.grab = true
-	await frame(80)
+	for i in 80:
+		if not is_instance_valid(pr):
+			break                       # it has landed and gone to pieces
+		await frame()
 	p.intent.grab = false
 	unwatch()
 	fact("reolen skubbes %s: hænderne højst %.1f cm fra den og på den i %d ticks, mens den vælter" % ["forfra" if side > 0.0 else "bagfra", seen["gap"] * 100.0, seen["after"]])
