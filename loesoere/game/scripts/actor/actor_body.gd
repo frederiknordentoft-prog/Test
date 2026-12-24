@@ -13,10 +13,12 @@ const CARRY := {
 }
 ## Stance-foot travel per cycle of the two gaits, m (measured on the clips), used to match cadence to speed.
 const WALK_STRIDE := 1.47
-const JOG_STRIDE := 5.6
+const RUN_STRIDE := 2.84
 ## In footwork he walks only when faster than this, m/s; and a foot is put down as far ahead as he gets in LEAD_S.
 const SHUFFLE := 1.3
 const LEAD_S := 0.2
+const BRAKE_TICKS := 7           ## until the braking foot is down
+const BRAKE_OUT := Vector2(0.28, 0.48)   ## from here to here in "brake" he is let go into the pose he stands in, s
 
 var skeleton: Skeleton3D
 var planter: FootPlanter
@@ -31,11 +33,13 @@ var action_time := 0.0
 var action_upper := false        ## the action only takes the upper body; the legs keep walking
 var guard := 0.0                 ## 0 relaxed, 1 fists up
 var footwork := false            ## slow moves are made in the stance with short steps, not with a slow walk
+var runs := true                 ## false: however fast, it is only a step or two up to something
 var crouch := 0.0                ## extra drop of the hips, m
 var stoop := 0.0                 ## the hips tipped forward over the legs, degrees
 var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
 var bent := Vector3.ZERO         ## how a blow has bent back and head: the axis it turned them about, as long as the angle (radians)
+var brake := 0.0                 ## how hard he has just pulled up from a run, 0..1; see pull_up
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
 var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (world)
@@ -175,6 +179,16 @@ func stop_action(blend := 7) -> void:
 	if action != "":
 		action = ""
 		transition(blend)
+
+
+## Out of a run and to a halt: a foot goes out ahead, the hips sink behind it and the body follows it to rest. The foot
+## that was on its way forward takes it.
+func pull_up(how_hard: float) -> void:
+	brake = how_hard
+	_brake_time = 0.0
+	_brake_left = fposmod(phase - 0.06, 1.0) >= 0.5
+	transition(BRAKE_TICKS)
+	planter.step_out(_brake_left, BRAKE_TICKS)
 
 
 func evaluate(delta: float) -> void:
@@ -322,41 +336,61 @@ func _locomotion(delta: float) -> void:
 		back = absf(want_yaw) > deg_to_rad(105.0)
 		if back:
 			want_yaw = wrapf(want_yaw + PI, -PI, PI)
-	_leg_yaw = lerp_angle(_leg_yaw, want_yaw, 0.3)
-	if _speed_now > 0.08 and _strides > 0.0:
+	if brake > 0.0:
+		_brake_time += delta
+		if _brake_time >= BRAKE_OUT.y or speed > _speed_was + 0.1 or action != "" and not action_upper:
+			brake = 0.0
+			transition(5)
+	else:
+		_leg_yaw = lerp_angle(_leg_yaw, want_yaw, 0.3)
+	_speed_was = speed
+	if brake > 0.0:
+		var bp := ClipLibrary.get_clip("brake", not _brake_left).sample(_brake_time, _tmp, _body_bones)
+		_stride_pose(bp, brake * (1.0 - smoothstep(BRAKE_OUT.x, BRAKE_OUT.y, _brake_time)))
+		phase = 0.0
+	elif _speed_now > 0.08 and _strides > 0.0:
 		var run := clampf((speed - 1.6) / 2.6, 0.0, 1.0)
-		var cadence := lerpf(0.95, 1.55, run)
+		var cadence := lerpf(0.95, 1.48, run)
 		var stride := maxf(speed / cadence, WALK_STRIDE)
-		var jog := clampf((stride - WALK_STRIDE) / (JOG_STRIDE - WALK_STRIDE), 0.0, 1.0)
+		running = move_toward(running, clampf((stride - WALK_STRIDE) / (RUN_STRIDE - WALK_STRIDE), 0.0, 1.0) * (1.0 if runs else 0.33), 0.15)
 		phase = fposmod(phase + speed / stride * delta * (-1.0 if back else 1.0), 1.0)
 		var walk := ClipLibrary.get_clip("Walk")
 		var w := clampf(_speed_now / 0.9, 0.0, 1.0) * _strides
 		var wp := walk.sample(phase * walk.length, _tmp, _body_bones)
 		var arms := _tmp.duplicate()
-		if jog > 0.01:
-			var jc := ClipLibrary.get_clip("Jog_Fwd")
+		if running > 0.01:
+			var jc := ClipLibrary.get_clip("Run")
 			var jp := jc.sample(phase * jc.length, _tmp2(), _body_bones)
 			for i in _body_bones:
-				_tmp[i] = (arms[i] as Quaternion).slerp(_second[i], jog)
-			wp = wp.lerp(jp, jog)
-		var keep := _guard_now * 0.75
-		for i in _body_bones:
-			var k := w * (1.0 - keep) if _upper_bones.has(i) else w
-			_rot[i] = _rot[i].slerp(_tmp[i], k)
-		_hips_pos = _hips_pos.lerp(wp, w)
-		var turn := Quaternion(Vector3.UP, _leg_yaw * w)
-		_rot[_hips] = turn * _rot[_hips]
-		_hips_pos = turn * Vector3(_hips_pos.x, 0.0, _hips_pos.z) + Vector3.UP * _hips_pos.y
-		var undo := Quaternion(Vector3.UP, -_leg_yaw * w / 3.0)
-		for b in _spine:
-			_rot[b] = undo * _rot[b]
+				_tmp[i] = (arms[i] as Quaternion).slerp(_second[i], running)
+			wp = wp.lerp(jp, running)
+		_stride_pose(wp, w)
 	else:
 		phase = 0.0
+		running = 0.0
 	var fingers := ClipLibrary.fist if (prop != null and prop.def.grip != Defs.Grip.PUSH or prop == null and _guard_now > 0.5) else ClipLibrary.open_hand
 	for i in _finger_bones:
 		_rot[i] = _rot[i].slerp(fingers[i], 0.3)
 
+
+## The pose in _tmp over the one he stands in, the legs turned the way he goes and the chest the way he looks.
+func _stride_pose(hips_at: Vector3, w: float) -> void:
+	var keep := _guard_now * 0.75
+	for i in _body_bones:
+		_rot[i] = _rot[i].slerp(_tmp[i], w * (1.0 - keep) if _upper_bones.has(i) else w)
+	_hips_pos = _hips_pos.lerp(hips_at, w)
+	var turn := Quaternion(Vector3.UP, _leg_yaw * w)
+	_rot[_hips] = turn * _rot[_hips]
+	_hips_pos = turn * Vector3(_hips_pos.x, 0.0, _hips_pos.z) + Vector3.UP * _hips_pos.y
+	var undo := Quaternion(Vector3.UP, -_leg_yaw * w / 3.0)
+	for b in _spine:
+		_rot[b] = undo * _rot[b]
+
 var _idle_t := 0.0
+var running := 0.0              ## 0: the walk, 1: the run
+var _brake_time := 0.0
+var _brake_left := false
+var _speed_was := 0.0
 var _second: Array[Quaternion] = []
 
 func _tmp2() -> Array[Quaternion]:
@@ -373,7 +407,7 @@ func _mix(bones: PackedInt32Array, w: float) -> void:
 func _carry() -> void:
 	var clip := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left)
 	var hp := clip.sample(0.0, _tmp, _body_bones)
-	var trunk := 0.35
+	var trunk := lerpf(0.35, 0.8, running)       # running he leans less, or he would put his head in what he carries
 	if prop.is_heavy():
 		# the whole trunk holds against it: hips under the load, back away from it
 		trunk = lerpf(trunk, 1.0, pick)

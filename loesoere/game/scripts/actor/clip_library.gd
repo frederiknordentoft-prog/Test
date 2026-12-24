@@ -27,9 +27,10 @@ class Clip:
 		var t := clampf(time, 0.0, length)
 		return Transform3D(Basis(anim.rotation_track_interpolate(prop_rot, t)), anim.position_track_interpolate(prop_pos, t))
 
-const CAPTURED: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Roll", "Punch_Jab", "Punch_Cross", "Punch_Enter", "Sword_Attack",
+const CAPTURED: Array[String] = ["Idle", "Walk", "Roll", "Punch_Jab", "Punch_Cross", "Punch_Enter", "Sword_Attack",
 	"Sword_Idle", "Hit_Chest", "Hit_Head", "Death01", "PickUp_Table", "Push"]
 const GETUP := preload("res://assets/mannequin/getup.glb")
+const RunClip := preload("res://scripts/actor/run_clip.gd")
 const GetUpFront := preload("res://scripts/actor/getup_front.gd")
 
 static var _clips := {}
@@ -51,6 +52,7 @@ static func ready(sk: Skeleton3D, player: AnimationPlayer) -> void:
 	var idle := player.get_animation("Idle")
 	for n in CAPTURED:
 		_add(sk, n, player.get_animation(n))
+	_add(sk, "Run", RunClip.build(sk, player.get_animation("Jog_Fwd")))
 	var g := GETUP.instantiate()
 	_add(sk, "GetUp", (g.find_child("AnimationPlayer", true, false) as AnimationPlayer).get_animation("LayToIdle"))
 	g.free()

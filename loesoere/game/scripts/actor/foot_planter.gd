@@ -33,6 +33,7 @@ class Foot:
 	var from_basis := Basis.IDENTITY
 	var offset := Vector3.ZERO    ## what is left to blend out after leaving the floor
 	var last_want := Vector3.INF
+	var world_basis := Basis.IDENTITY
 	var ball_world := Vector3.ZERO
 	var actual := Vector3.ZERO    ## where the ball of the foot ended up after the leg was solved, world
 	var heel := 0.0               ## how far the heel is lifted over the ball, radians
@@ -66,6 +67,16 @@ func reset() -> void:
 		f.step = -1
 		f.offset = Vector3.ZERO
 		f.last_want = Vector3.INF
+
+
+## That foot goes to where the pose has it in one step, wherever it is now.
+func step_out(left: bool, ticks: int) -> void:
+	var f := feet[0 if left else 1]
+	step_ticks = ticks
+	f.step = 0
+	f.planted = false
+	f.from = f.ball_world
+	f.from_basis = f.world_basis
 
 
 ## `root`: the actor's world transform this tick. `ahead`: how far a blow will still carry the body (world); a step is
@@ -175,6 +186,7 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 			at -= root.basis.z * maxf((at - root.origin).dot(root.basis.z) - wall + SOLE + CLOSING * until_contact, 0.0)
 		at.y = maxf(at.y, root.origin.y + ON_FLOOR)
 		f.ball_world = at
+		f.world_basis = basis
 		var inv := root.affine_inverse()
 		var new_basis := (inv.basis * basis).orthonormalized()
 		var ball_offset := ankle.basis.inverse() * (ball.origin - ankle.origin)
@@ -239,6 +251,8 @@ func _lift_heel(sk: Skeleton3D, f: Foot, i: int) -> void:
 static func _with_heading(want: Basis, planted: Basis) -> Basis:
 	var a := want.y.slide(Vector3.UP)
 	var b := planted.y.slide(Vector3.UP)
-	if a.length_squared() < 1e-4 or b.length_squared() < 1e-4:
-		return want
+	if a.length_squared() < 0.1 or b.length_squared() < 0.1:
+		# up on its toes a foot points at the floor and not ahead: which way it is turned shows from side to side
+		a = want.x.slide(Vector3.UP)
+		b = planted.x.slide(Vector3.UP)
 	return Basis(Quaternion(a.normalized(), b.normalized())) * want

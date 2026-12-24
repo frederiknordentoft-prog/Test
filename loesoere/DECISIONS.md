@@ -58,6 +58,11 @@
 - Under 1,3 m/s går modstanderen ikke, men flytter fødderne i korte skridt i garden (`footwork`), den fod først, der er på den side, han skal til. Gangklippet strakt ud til 0,65 m/s tog over 2 s for to skridt, så foden hang i luften, og det bøjede ryg og hoved 20° længere frem.
 - Hans ben holdes fastere til animationen, mens han står på dem (`FIRM`), og føddernes kapsel er 3 cm tyk i stedet for 6: gulvet skubbede forfoden op, og tæerne hang. Snubler han, er benene løse som før.
 - Efter sit eget slag bliver han stående på begge fødder, og hoften synker (`SINK`, 8 cm); den forreste fod går først tilbage bagefter. T3 måler det på kroppen, ikke på animationen: på en hel fod mindst 85 % af tiden (før 43 % efter det store slag, 73 % efter det lille), og hoften mindst 6 cm ned.
+- Løbet er sit eget klip (`run_clip.gd`), lavet af `Jog_Fwd`: foden er nede en fjerdedel af tiden pr. ben i stedet for en ottendedel, og hoften går halvt så meget op og ned. Før var løbet 70 % gang, for det rå klip passer til 6 m/s og ville glide ved 4,2. Der er ingen tal i `data/` for gang og løb. Nu er begge fødder i luften 40 % af tiden (før 9), og han læner sig 24° frem (før 16).
+- Slipper han pinden i løb, tager han et bremseskridt (`brake` i `PoseLib`): den fod, der er på vej frem, sættes 60 cm foran hoften på 7 ticks, hoften synker 20 cm bag den, og hovedet falder bagud, før han rejser sig. Farten er stadig væk på 5 ticks (T2), og alt, han trykker, afbryder det. Er der væg eller ting lige foran, bliver skridtet mindre.
+- Med noget i hænderne løber han med rettere ryg, ellers gik hovedet 3 cm ind i planten.
+- En fod, der peger næsten lodret ned, får sin retning fra tværs i stedet for langs; ellers drejede anklen 57° på et tick, når han rejste sig med stolen.
+- T2 måler svæv, hældning og bremseskridt ved otte forskellige steder i skridtet.
 
 ## Kamp
 - `long_light` bruger sin egen nøglepose, `long_quick`, fordi `Sword_Attack` går lodret og forsvinder i kameravinklen.

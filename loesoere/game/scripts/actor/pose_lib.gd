@@ -83,6 +83,18 @@ static func all() -> Dictionary:
 		"carry_overhead": [_rest(0.0, {"hr": Vector3(0, -8, 0), "cr": Vector3(-6, 0, 0), "prop": Vector3(0.0, 1.98, 0.08), "pr": Vector3.ZERO}), _rest(0.1)],
 		"carry_shield": [_rest(0.0, {"prop": Vector3(0.0, 1.1, 0.4), "pr": Vector3.ZERO}), _rest(0.1)],
 
+		# out of a run and to a halt: the heel far out ahead, sunk behind it with the arms flung forward, then the weight
+		# comes up over that foot
+		"brake": [
+			{"t": 0.0, "hips": Vector3(0.0, 0.77, -0.03), "hr": Vector3(2, -10, 0), "cr": Vector3(0, 0, 0), "hd": Vector3(6, 0, 0),
+				"lf": Vector3(0.12, 0.12, 0.5), "lfr": Vector2(-18, 8), "rf": Vector3(-0.13, 0.17, -0.3), "rfr": Vector2(34, -14),
+				"lh": Vector3(0.46, 1.1, -0.06), "rh": Vector3(-0.38, 1.1, 0.26), "lp": Vector3(0.6, -0.6, -0.9), "rp": Vector3(-0.6, -1.0, -0.3)},
+			{"t": 0.09, "e": "lin", "hips": Vector3(0.02, 0.7, -0.08), "hr": Vector3(-6, -14, 0), "cr": Vector3(-6, -6, 0), "lf": Vector3(0.12, 0.1, 0.5), "lfr": Vector2(0, 8)},
+			{"t": 0.16, "e": "out", "hips": Vector3(0.03, 0.67, -0.08), "hr": Vector3(-6, -18, 0), "cr": Vector3(0, -8, 0), "lh": Vector3(0.52, 1.0, -0.06), "rh": Vector3(-0.38, 1.0, 0.3)},
+			{"t": 0.28, "hips": Vector3(0.02, 0.77, -0.02), "hr": Vector3(4, -18, 0), "cr": Vector3(8, -2, 0), "lf": Vector3(0.14, 0.1, 0.16), "lh": Vector3(0.38, 0.95, 0.04), "rh": Vector3(-0.34, 0.95, 0.18)},
+			{"t": 0.48, "hips": Vector3(0.0, 0.84, 0.0), "hr": Vector3(4, -20, 0), "cr": Vector3(6, 2, 0), "rf": Vector3(-0.14, 0.1, -0.15), "rfr": Vector2(0, -25)},
+		],
+
 		# 0.12 / 0.17 / 0.50
 		"kick_front": [
 			_rest(0.0, fists),

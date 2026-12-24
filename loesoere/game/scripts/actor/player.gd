@@ -8,6 +8,7 @@ const WALK := 1.6
 const RUN := 4.2
 const ACCEL_TICKS := 7.0
 const BRAKE_TICKS := 5.0
+const PULL_UP_M := 0.6                 ## the braking step out of a run needs this much room ahead of him
 const DODGE_TICKS := 26
 const DODGE_M := 3.2
 const DODGE_SAFE := Vector2i(3, 14)
@@ -141,6 +142,7 @@ func _physics_process(delta: float) -> void:
 	_tell_body()
 	body.max_turn = PI if runner.swinging() else deg_to_rad(55.0 if doing == Do.DODGE else 42.0)
 	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] or doing == Do.STRAIN and body.action != "push_over" else Vector3.ZERO
+	body.runs = intent.move.length() >= 0.2
 	body.guard = 1.0 if held == null and (_near_enemy(4.0) != null or _since_attack < 40) else 0.0
 	body.evaluate(delta)
 	if held:
@@ -176,6 +178,10 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	var rate := RUN / ACCEL_TICKS if want.length() > flat.length() * 0.6 and want.dot(flat) >= 0.0 else RUN / BRAKE_TICKS
 	if _grab:
 		rate = SCOOP_BRAKE if scooping else RUN / BRAKE_TICKS
+	if want == Vector3.ZERO and body.running > 0.4 and not _grab and body.brake == 0.0 and flat.dot(facing()) > 0.0:
+		var how_hard := minf(flat.length() / RUN, (foot_room(flat.normalized()) - 0.25) / PULL_UP_M)
+		if how_hard > 0.25:
+			body.pull_up(how_hard)
 	flat = flat.move_toward(want, rate)
 	velocity.x = flat.x
 	velocity.z = flat.z
