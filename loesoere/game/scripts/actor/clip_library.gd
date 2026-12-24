@@ -28,7 +28,7 @@ class Clip:
 		return Transform3D(Basis(anim.rotation_track_interpolate(prop_rot, t)), anim.position_track_interpolate(prop_pos, t))
 
 const CAPTURED: Array[String] = ["Idle", "Walk", "Roll", "Punch_Jab", "Punch_Cross", "Punch_Enter", "Sword_Attack",
-	"Sword_Idle", "Hit_Chest", "Hit_Head", "Death01", "PickUp_Table", "Push"]
+	"Sword_Idle", "Death01", "PickUp_Table", "Push"]
 const GETUP := preload("res://assets/mannequin/getup.glb")
 const RunClip := preload("res://scripts/actor/run_clip.gd")
 const GetUpFront := preload("res://scripts/actor/getup_front.gd")

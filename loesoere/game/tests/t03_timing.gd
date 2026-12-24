@@ -39,6 +39,7 @@ func run() -> void:
 		for away: float in [1.1, 1.25, 1.4]:
 			await _fist(id, away)
 		await _stands(id)
+		await _takes(id)
 	for away: float in [1.0, 1.1, 1.25]:
 		var jab := await _punch(&"jab", away)
 		var cross := await _punch(&"cross", away)
@@ -295,6 +296,35 @@ func _stands(id: StringName) -> void:
 	ok(stood > 0.85, "%s: bagefter står han kun på en hel fod %.0f %% af tiden" % [id, stood * 100.0])
 	ok(sank > 0.06, "%s: hoften synker kun %.0f cm bagefter" % [id, sank * 100.0])
 	fact("%s: står på en hel fod %.0f %% af tiden bagefter, hoften synker %.0f cm" % [id, stood * 100.0, sank * 100.0])
+
+
+## The blow runs on through the player after the hit stop: shoulders round, hips down and a foot out to catch them, and he
+## never just stands there with his arms hanging.
+func _takes(id: StringName) -> void:
+	await fresh(Vector3(0, 0, -1.25))
+	var o := room.opponent
+	var p := room.player
+	o._last_seen = p.global_position
+	o.face(Vector3.BACK, 1.0)
+	var at := func(b: StringName) -> Vector3: return p.body.bone_world(b).origin
+	var across := func() -> Vector3: return (at.call(&"LeftUpperArm") - at.call(&"RightUpperArm")).slide(Vector3.UP)
+	var apart := func() -> float: return (at.call(&"LeftFoot") - at.call(&"RightFoot")).slide(Vector3.UP).length()
+	var was := {"across": across.call(), "hips": at.call(&"Hips").y, "apart": apart.call()}
+	var seen := {"round": 0.0, "sank": 0.0, "out": 0.0, "hand": INF}
+	watch(func() -> void:
+		if p.doing != Player.Do.HURT:
+			return
+		seen["round"] = maxf(seen["round"], rad_to_deg((was["across"] as Vector3).angle_to(across.call())))
+		seen["sank"] = maxf(seen["sank"], was["hips"] - at.call(&"Hips").y)
+		seen["out"] = maxf(seen["out"], apart.call() - was["apart"])
+		seen["hand"] = minf(seen["hand"], minf(at.call(&"LeftHand").y, at.call(&"RightHand").y) - at.call(&"Hips").y))
+	o._begin(AttackLib.get_attack(id))
+	await frame(60)
+	ok(seen["round"] > 15.0, "%s: hans skuldre følger kun slaget %.0f grader" % [id, seen["round"]])
+	ok(seen["sank"] > 0.05, "%s: hans hofte synker kun %.0f cm" % [id, seen["sank"] * 100.0])
+	ok(seen["out"] > 0.08, "%s: han sætter kun foden %.0f cm ud" % [id, seen["out"] * 100.0])
+	ok(seen["hand"] > 0.0, "%s: armene hænger %.0f cm under hoften" % [id, -seen["hand"] * 100.0])
+	fact("%s: skuldrene følger slaget %.0f grader, hoften synker %.0f cm, foden går %.0f cm ud, hænderne %.0f cm over hoften" % [id, seen["round"], seen["sank"] * 100.0, seen["out"] * 100.0, seen["hand"] * 100.0])
 
 
 ## The player's own fists the same: at the head, which goes. Gives how far, m.

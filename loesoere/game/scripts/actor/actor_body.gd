@@ -38,7 +38,7 @@ var crouch := 0.0                ## extra drop of the hips, m
 var stoop := 0.0                 ## the hips tipped forward over the legs, degrees
 var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
-var bent := Vector3.ZERO         ## how a blow has bent back and head: the axis it turned them about, as long as the angle (radians)
+var recoil: Recoil               ## what the last blow does to him, until it has died out
 var brake := 0.0                 ## how hard he has just pulled up from a run, 0..1; see pull_up
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
@@ -46,7 +46,6 @@ var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (w
 const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
 const SLAM_M := 0.32               ## how much lower a heavy thing comes down on somebody on the floor, m
 const ASIDE := Vector4(0.5, 0.3, 0.06, 0.06)   ## top outwards and forwards (radians), hand outwards and forwards (m)
-const BENT_BACK := 0.22          ## each of the three joints in the back takes this much of `bent`, the neck the rest
 const KNUCKLES := Vector3(0.0, 0.1, 0.0)   ## from the wrist
 const ARM_M := 0.505             ## shoulder to wrist, all but straight
 ## No joint turns further than this from one tick to the next; what is left comes a tick later. A swing is free.
@@ -217,6 +216,8 @@ func evaluate(delta: float) -> void:
 	if action != "":
 		_apply_action()
 	_torso_extras()
+	if recoil:
+		_knock_about()
 	_blend_out()
 	for i in _count:
 		skeleton.set_bone_pose_rotation(i, _rot[i])
@@ -443,7 +444,7 @@ func _apply_action() -> void:
 		if clip.has_prop():
 			_prop_char = clip.prop(action_time)
 			_prop_valid = true
-		elif action == "Roll" or action.begins_with("Hit") or action == "Death01":
+		elif action == "Roll" or action == "Death01":
 			# the thing follows the chest through the roll
 			var carry := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left).prop(0.0)
 			for i in _body_bones:
@@ -472,12 +473,20 @@ func _torso_extras() -> void:
 		var q := Quaternion(Vector3.UP, deg_to_rad(lean.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(lean.x) / 3.0)
 		for b in _spine:
 			_rot[b] = q * _rot[b]
-	if bent != Vector3.ZERO:
-		var each := Quaternion(bent.normalized(), bent.length() * BENT_BACK)
-		for b in _spine:
-			_rot[b] = each * _rot[b]
-		var head := skeleton.find_bone("Head")
-		_rot[head] = Quaternion(bent.normalized(), bent.length() * (1.0 - 3.0 * BENT_BACK)) * _rot[head]
+
+
+## Over the whole pose, before it is blended: what he does next leaves from where the blow has him.
+func _knock_about() -> void:
+	for i in _body_bones:
+		skeleton.set_bone_pose_rotation(i, _rot[i])
+	skeleton.set_bone_pose_position(_hips, _hips_pos)
+	var was := skeleton.get_bone_global_pose(_chest)
+	recoil.bend(skeleton, global_basis, planter)
+	for i in _body_bones:
+		_rot[i] = skeleton.get_bone_pose_rotation(i)
+	_hips_pos = skeleton.get_bone_pose_position(_hips)
+	# what he holds goes with the chest
+	_prop_char = skeleton.get_bone_global_pose(_chest) * was.affine_inverse() * _prop_char
 
 
 ## Inertial blending: remember how far the last pose was from the new motion, and let that difference fade.

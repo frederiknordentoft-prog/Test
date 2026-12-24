@@ -60,10 +60,10 @@ const KICK_TICKS := Vector2(3.0, 11.0)     ## until the jet has thrown his hands
 
 const BURST_TICKS := 3                 ## so long a pot is seen whole against his head before it goes to pieces
 const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
-const BENT := 0.65                     ## how far back and head are knocked over while the hit stop holds him, radians
-const BENT_NS := 50.0                  ## by a blow of this many N·s; by a light one half of it
+const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
+const GUARDED := 0.4                   ## and only so much of it comes through his guard
+const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
 const SMUDGE := Color(0.36, 0.35, 0.34, 0.6)   ## what is beaten out of him: dark, or it is lost against yellow and a grey floor
-const BENT_BACK := 0.08                ## he gets that back this fast, radians a tick
 
 signal died
 
@@ -130,7 +130,8 @@ func _physics_process(delta: float) -> void:
 			held.hold_at(body.prop_world)
 		return
 	body.frozen = false
-	body.bent = body.bent.move_toward(Vector3.ZERO, BENT_BACK)
+	if body.recoil and not body.recoil.advance(delta, doing != Do.HURT and (doing != Do.FREE or intent.move.length() >= 0.2)):
+		body.recoil = null
 	_since_attack += 1
 	parry_ticks += 1
 	_grab_step()
@@ -891,16 +892,17 @@ func on_struck(e: HitEvent) -> void:
 		_hurt_ticks = 8
 		doing = Do.HURT
 		return
+	var fist := fist_of(e)
+	var way := fist.drives(e.direction) if fist else e.direction
+	var amount := clampf(remap(e.impulse_ns, 0.0, RECOIL_NS, 0.5, 1.0), 0.5, 1.0)
 	if body.action == "Punch_Enter" and buffer.held("parry"):
 		taken_ns -= e.impulse_ns * 0.7
 		_reaction = Defs.Reaction.FLINCH
-	elif doing != Do.DODGE:
-		var fist := fist_of(e)
-		var way := fist.drives(e.direction) if fist else e.direction
-		body.bent = Vector3.UP.cross(global_basis.inverse() * way) * BENT * clampf(remap(e.impulse_ns, 0.0, BENT_NS, 0.5, 1.0), 0.5, 1.0)
-		_recoil = true
-		if fist:
-			ImpactFx.slap(get_parent() as Node3D, e.point, way, 0.5 * fist.bends, SMUDGE)
+		amount *= GUARDED
+	elif fist and doing != Do.DODGE:
+		ImpactFx.slap(get_parent() as Node3D, e.point, way, 0.5 * fist.bends, SMUDGE)
+	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y)
+	_recoil = doing != Do.DODGE
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
@@ -924,7 +926,8 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	_hurt_push = e.direction * [1.0, 2.6, 4.2][r]
 	body.lean = Vector2.ZERO
 	body.planter.enabled = true
-	body.play("Hit_Head" if e.point.y > global_position.y + 1.45 else "Hit_Chest", 0.0, false, 2)
+	body.stop_action(4)
+	body.recoil.let_go()
 
 
 func _hurt() -> void:
@@ -932,10 +935,8 @@ func _hurt() -> void:
 	_hurt_push = _hurt_push.move_toward(Vector3.ZERO, 0.22)
 	velocity.x = _hurt_push.x
 	velocity.z = _hurt_push.z
-	body.action_time += 1.0 / 60.0
 	if _hurt_ticks <= 0 or (_hurt_ticks < 6 and buffer.has("dodge")):
 		doing = Do.FREE
-		body.stop_action(7)
 
 
 func _die(e: HitEvent) -> void:
@@ -947,7 +948,7 @@ func _die(e: HitEvent) -> void:
 	body.prop = null
 	face(-e.direction, 1.0)
 	body.lean = Vector2.ZERO
-	body.bent = Vector3.ZERO
+	body.recoil = null
 	body.stoop = 0.0
 	body.play("Death01", 0.0, false, 4)
 	Events.actor_down.emit(self)
