@@ -78,6 +78,9 @@ static func all() -> Dictionary:
 	var grope := {"cr": Vector3(6, 14, 0), "hd": Vector3(6, 0, 0), "lh": Vector3(-0.06, 1.6, 0.2), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.45, 1.35, 0.5), "rp": Vector3(-1.0, -0.4, 0.0)}
 	var aim := {"hr": Vector3(0, -13, 0), "cr": Vector3(12, -20, 0), "hd": Vector3(6, 0, 0), "prop": Vector3(-0.41, 0.82, 0.1), "tip": Vector3(0.0, 0.1, 1.0)}
 	var braced := {"cr": Vector3(28, -16, 0)}
+	# the guard of the captured punches, to leave from and come back to
+	var guard := {"hips": Vector3(0.02, 0.83, -0.02), "hr": Vector3(4, -13, 0), "cr": Vector3(6, -10, 0), "lf": Vector3(0.2, 0.1, 0.13), "rf": Vector3(-0.16, 0.1, -0.27),
+		"lh": Vector3(0.12, 1.42, 0.24), "rh": Vector3(-0.22, 1.32, 0.06)}
 	return {
 		"carry_one": [_rest(0.0, one), _rest(0.1)],
 		"carry_long": [_rest(0.0, long), _rest(0.1)],
@@ -111,6 +114,18 @@ static func all() -> Dictionary:
 			_rest(0.5, fists),
 		],
 
+		# 0.16 / 0.22 / 0.60 — the hard fist: wound up over the back leg with the fist kept at the jaw, then the back foot
+		# drives the hips round and forward on to the front leg, the shoulder comes after them and the arm last
+		"cross_drive": [
+			_rest(0.0, guard),
+			_with(_behind(-44, 6, -20, 6), {"t": 0.11, "e": "out", "hips": Vector3(-0.07, 0.76, -0.13), "hd": Vector3(6, 0, 0), "lf": Vector3(0.18, 0.1, 0.44), "rfr": Vector2(0, -45), "lh": Vector3(0.08, 1.4, 0.34), "lp": Vector3(0.3, -1, 0.0), "rh": Vector3(-0.32, 1.3, -0.04)}),
+			_with(_behind(-36, 8, -24, 8), {"t": 0.16, "hips": Vector3(-0.04, 0.73, -0.06), "rfr": Vector2(12, -35)}),
+			_with(_behind(6, 18, -14, 12), {"t": 0.19, "e": "in", "hips": Vector3(0.03, 0.71, 0.12), "rfr": Vector2(26, -20), "lh": Vector3(0.16, 1.32, 0.38), "rh": Vector3(-0.34, 1.32, 0.3)}),
+			_with(_behind(40, 24, 28, 16), {"t": 0.22, "e": "lin", "hips": Vector3(0.08, 0.68, 0.3), "rfr": Vector2(40, -5), "lh": Vector3(0.24, 1.26, 0.44), "rh": Vector3(-0.06, 1.42, 0.98)}),
+			_with(_behind(54, 26, 32, 18), {"t": 0.30, "e": "out", "hips": Vector3(0.1, 0.67, 0.33), "rh": Vector3(0.1, 1.34, 0.96)}),
+			_with(_behind(6, 10, 4, 10), {"t": 0.44, "hips": Vector3(0.05, 0.76, 0.12), "hd": Vector3(4, 0, 0), "rfr": Vector2(10, -25), "lh": Vector3(0.18, 1.38, 0.3), "rh": Vector3(-0.18, 1.32, 0.36)}),
+			_rest(0.6, guard),
+		],
 		# 0.16 / 0.24 / 0.60 — pole, a short flat cut from the right on bent arms, up on the front leg behind it
 		"long_quick": [
 			_rest(0.0, long),

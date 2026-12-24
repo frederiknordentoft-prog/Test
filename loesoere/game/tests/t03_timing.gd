@@ -42,8 +42,10 @@ func run() -> void:
 		await _takes(id)
 	for away: float in [1.0, 1.1, 1.25]:
 		var jab := await _punch(&"jab", away)
+		var high := _hips_y
 		var cross := await _punch(&"cross", away)
 		ok(cross > jab * 1.5, "på %.2f m ser jab (%.0f cm) og cross (%.0f cm) ens ud" % [away, jab * 100.0, cross * 100.0])
+		ok(_hips_y < high - 0.04, "på %.2f m står hoften i %.2f m i cross og %.2f i jab: han lægger sig i det lette slag" % [away, _hips_y, high])
 	Events.hit_landed.disconnect(_note)
 
 
@@ -327,7 +329,10 @@ func _takes(id: StringName) -> void:
 	fact("%s: skuldrene følger slaget %.0f grader, hoften synker %.0f cm, foden går %.0f cm ud, hænderne %.0f cm over hoften" % [id, seen["round"], seen["sank"] * 100.0, seen["out"] * 100.0, seen["hand"] * 100.0])
 
 
-## The player's own fists the same: at the head, which goes. Gives how far, m.
+var _hips_y := 0.0              ## how high his hips were in the freeze of the last _punch, m
+
+## The player's own fists the same: at the head, which goes. Gives how far, m. The cross has his body behind it: the hips
+## come round from the windup and stand over the front leg with the head ahead of them.
 func _punch(id: StringName, away: float) -> float:
 	await fresh(Vector3(0, 0, -away))
 	var p := room.player
@@ -335,7 +340,10 @@ func _punch(id: StringName, away: float) -> float:
 	if id == &"cross":
 		p.combo = 1
 		p._since_attack = 0
-	var seen := {"gap": INF, "gone": 0.0, "from": Vector3.ZERO, "bone": &""}
+	var seen := {"gap": INF, "gone": 0.0, "from": Vector3.ZERO, "bone": &"", "on": 0.0, "head": 0.0, "back": INF, "round": 0.0}
+	var ahead := func(b: StringName) -> float: return (p.body.bone_world(b).origin - p.global_position).dot(p.facing())
+	var turned := func() -> float:
+		return rad_to_deg(p.global_basis.x.signed_angle_to((p.body.bone_world(&"LeftUpperLeg").origin - p.body.bone_world(&"RightUpperLeg").origin).slide(Vector3.UP), Vector3.UP))
 	var land := func(e: HitEvent) -> void: seen["bone"] = e.bone
 	Events.hit_landed.connect(land)
 	watch(func() -> void:
@@ -344,15 +352,25 @@ func _punch(id: StringName, away: float) -> float:
 		var at := _skull(o.head())
 		if p.runner.tick < p.runner.def.contact_tick():
 			seen["from"] = at
+			seen["back"] = minf(seen["back"], turned.call())
 		elif p.runner.frozen() and p.runner.tick == p.runner.def.contact_tick() + 2:
 			seen["gap"] = (p.body.hand_world(id == &"jab") * ActorBody.KNUCKLES).distance_to(at) - SKULL_R
-			seen["gone"] = at.distance_to(seen["from"]))
+			seen["gone"] = at.distance_to(seen["from"])
+			seen["head"] = ahead.call(&"Head") - ahead.call(&"Hips")
+			seen["on"] = inverse_lerp(ahead.call(&"RightFoot"), ahead.call(&"LeftFoot"), ahead.call(&"Hips"))
+			seen["round"] = turned.call() - seen["back"]
+			_hips_y = p.body.bone_world(&"Hips").origin.y)
 	await tap("attack")
 	await frame(30)
 	Events.hit_landed.disconnect(land)
 	var name_ := "%s på %.2f m" % [id, away]
 	ok(seen["gap"] < 0.04, "%s: næven er %.0f cm fra hovedet, når den rammer" % [name_, seen["gap"] * 100.0])
 	fact("%s: næven %.0f cm fra hovedet, som giver sig %.0f cm (%s)" % [name_, seen["gap"] * 100.0, seen["gone"] * 100.0, seen["bone"]])
+	if id == &"cross":
+		ok(seen["round"] > 45.0, "%s: hoften drejer kun %.0f grader med" % [name_, seen["round"]])
+		ok(seen["on"] > 0.6, "%s: kun %.0f %% af vægten er på forreste ben" % [name_, seen["on"] * 100.0])
+		ok(seen["head"] > 0.15, "%s: hovedet er kun %.0f cm foran hoften" % [name_, seen["head"] * 100.0])
+	fact("%s: hoften i %.2f m, drejet %.0f grader, %.0f %% på forreste ben, hovedet %.0f cm foran hoften" % [name_, _hips_y, seen["round"], seen["on"] * 100.0, seen["head"] * 100.0])
 	return seen["gone"]
 
 

@@ -5,16 +5,16 @@
 [resource]
 script = ExtResource("1_itqy6")
 id = &"cross"
-clip = &"Punch_Cross"
-clip_swing_s = 0.13
-clip_contact_s = 0.3
-clip_end_s = 0.95
+clip = &"cross_drive"
+clip_swing_s = 0.16
+clip_contact_s = 0.22
+clip_end_s = 0.6
 windup = 8
 hitstop = 5
 recovery = 12
 impulse_ns = 20.0
 arc_deg = 50.0
 hook_deg = 50.0
-stand_m = 0.62
+stand_m = 1.02
 drives_m = 0.17
 bends = 0.8
