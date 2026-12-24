@@ -43,6 +43,7 @@ var enabled := true
 ## How far the wish may be from the standing foot before it steps, m.
 var slack := 0.2
 var step_ticks := 8
+var sinks := 0.22           ## a leg that cannot reach its foot pulls the hips down this far at most, m; past that the foot comes along
 var kicker := -1            ## which foot kicks (index), or -1
 var wall := INF             ## how far ahead of the body the kick meets something, m
 var _targets: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
@@ -207,7 +208,7 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 		if to.length() > leg and flat < leg:
 			drop = maxf(drop, -to.y - sqrt(leg * leg - flat * flat))
 	if drop > 0.0:
-		sk.set_bone_pose_position(_hips, sk.get_bone_pose_position(_hips) + Vector3.DOWN * minf(drop, 0.03 if moving else 0.22))
+		sk.set_bone_pose_position(_hips, sk.get_bone_pose_position(_hips) + Vector3.DOWN * minf(drop, 0.03 if moving else sinks))
 	for i in feet.size():
 		var f := feet[i]
 		var hip := sk.get_bone_global_pose(f.upper).origin

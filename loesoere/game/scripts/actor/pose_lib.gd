@@ -223,15 +223,17 @@ static func all() -> Dictionary:
 			_rest(0.7, one),
 		],
 
-		# 0.16 / 0.22 / 0.55 — a pot straight in the face: drawn in to his chest, square to the other one, then both arms
-		# and the hips behind it. The foliage is laid back, so it is the bottom of the pot that gets there first
+		# 0.16 / 0.22 / 0.55 — a pot straight in the face, put like a shot: back beside the ear and clear of his head from above,
+		# turned away over the back leg with the free arm out at the other one. Then the hips go, the shoulders come round and
+		# the arm goes straight out. The foliage is laid back, so it is the bottom of the pot that gets there first
 		"pot_quick": [
 			_rest(0.0, one),
-			{"t": 0.11, "e": "out", "hips": Vector3(-0.02, 0.78, -0.14), "hr": Vector3(4, -26, 0), "cr": Vector3(2, 8, 0), "hd": Vector3(6, 0, 0), "lf": Vector3(0.16, 0.1, 0.32), "prop": Vector3(-0.2, 1.24, 0.22), "tip": Vector3(-0.1, 1.0, 0.2)},
-			{"t": 0.16, "hips": Vector3(-0.02, 0.77, -0.16), "prop": Vector3(-0.2, 1.24, 0.2), "tip": Vector3(-0.1, 1.0, 0.1)},
-			{"t": 0.22, "e": "in", "hips": Vector3(0.04, 0.83, 0.16), "hr": Vector3(12, 6, 0), "cr": Vector3(8, 2, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.13, 1.46, 0.88), "tip": Vector3(-0.05, 0.75, -0.6), "rfr": Vector2(28, -15)},
-			{"t": 0.30, "e": "out", "hips": Vector3(0.04, 0.83, 0.18), "prop": Vector3(-0.12, 1.5, 0.9)},
-			{"t": 0.42, "hips": Vector3(0.0, 0.83, 0.02), "hr": Vector3(6, -10, 0), "cr": Vector3(4, 0, 0), "prop": Vector3(-0.2, 1.2, 0.52), "tip": Vector3(0.05, 1.0, 0.0), "rfr": Vector2(0, -25)},
+			{"t": 0.11, "e": "out", "hips": Vector3(0.0, 0.76, -0.15), "hr": Vector3(-4, -56, 0), "cr": Vector3(-12, -32, -4), "hd": Vector3(6, 0, 0), "lf": Vector3(0.17, 0.1, 0.34), "rfr": Vector2(0, -45), "prop": Vector3(-0.46, 1.42, -0.16), "tip": Vector3(-0.6, 0.85, -0.2), "lh": Vector3(0.08, 1.36, 0.46)},
+			{"t": 0.16, "hips": Vector3(0.0, 0.74, -0.17), "hr": Vector3(-4, -62, 0), "cr": Vector3(-14, -38, -4), "prop": Vector3(-0.36, 1.44, -0.24)},
+			{"t": 0.19, "e": "lin", "hips": Vector3(0.05, 0.79, 0.05), "hr": Vector3(8, -16, 0), "cr": Vector3(4, -26, 0), "prop": Vector3(-0.23, 1.47, 0.3), "tip": Vector3(-0.6, 0.8, -0.3), "lh": Vector3(0.3, 1.2, 0.26), "rfr": Vector2(16, -30)},
+			{"t": 0.22, "e": "lin", "hips": Vector3(0.05, 0.82, 0.19), "hr": Vector3(12, 18, 0), "cr": Vector3(8, 14, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.13, 1.46, 0.88), "tip": Vector3(-0.55, 0.75, -0.4), "lh": Vector3(0.42, 1.08, -0.04), "rfr": Vector2(30, -12)},
+			{"t": 0.30, "e": "out", "hips": Vector3(0.05, 0.82, 0.21), "hr": Vector3(12, 24, 0), "prop": Vector3(-0.12, 1.5, 0.92)},
+			{"t": 0.42, "hips": Vector3(0.0, 0.83, 0.04), "hr": Vector3(6, -8, 0), "cr": Vector3(4, 0, 0), "prop": Vector3(-0.2, 1.2, 0.52), "tip": Vector3(0.05, 1.0, 0.0), "lh": Vector3(0.34, 1.1, 0.12), "rfr": Vector2(0, -25)},
 			_rest(0.55, one),
 		],
 		# 0.20 / 0.27 / 0.70 — and the hard one, in the side of his head: from up behind the shoulder and flat round, with the whole body going after it

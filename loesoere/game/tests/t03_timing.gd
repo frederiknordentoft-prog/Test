@@ -28,6 +28,8 @@ func run() -> void:
 		for away: float in [1.0, 1.4]:
 			await _pot(heavy, away)
 			await _pot_after(heavy, away)
+	for away: float in [1.0, 1.3]:
+		await _pot_drawn(away)
 	var quick := await _weight(&"metal_rod", false)
 	var hard := await _weight(&"metal_rod", true)
 	await _weight(&"fire_extinguisher", false)
@@ -43,7 +45,7 @@ func run() -> void:
 			await _not_through(heavy, away)
 	for away: float in [2.0, 3.0, 3.8, 5.0]:
 		await _springs_off(away)
-	for id: StringName in [&"kick", &"foe_jab", &"foe_swing"]:
+	for id: StringName in [&"kick", &"cross", &"pot_light", &"foe_jab", &"foe_swing"]:
 		for z: float in [-1.0, 1.0]:
 			await _beside(id, z * 1.25)
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
@@ -54,6 +56,8 @@ func run() -> void:
 	await _lands()
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		await _takes(id)
+	for away: float in [1.15, 1.2]:
+		await _punch(&"cross", away)
 	for away: float in [1.0, 1.1, 1.25]:
 		var jab := await _punch(&"jab", away)
 		var high := _hips_y
@@ -181,7 +185,38 @@ func _pot_after(heavy: bool, away: float) -> void:
 	ok(seen["down"] == heavy, "%s: han %s" % [name_, "går ned" if seen["down"] else "bliver stående"])
 	ok(seen["blind"], "%s: han får ikke jord i øjnene" % name_)
 	ok((seen["side"] > 0.3) == heavy, "%s kommer fra %.0f cm til siden" % [name_, seen["side"] * 100.0])
+	fact("%s: fra %.0f cm til siden" % [name_, seen["side"] * 100.0])
 	ok(heavy or back > 0.8, "%s: han vakler kun %.1f m baglæns" % [name_, back])
+
+
+## The quick one is seen coming, straight up the screen: drawn back with the shoulders wound up over the back leg, and
+## the clay clear of his own head, neck and shoulders in the camera's line from there until it has landed.
+func _pot_drawn(away: float) -> void:
+	await fresh(Vector3(0, 0, -away))
+	var p := room.player
+	await give(&"potted_plant")
+	var seen := {"clear": INF, "travels": 0.0, "wound": 0.0, "on": INF, "from": INF}
+	var ahead := func(b: StringName) -> float: return (p.body.bone_world(b).origin - p.global_position).dot(p.facing())
+	watch(func() -> void:
+		if not p.held or not p.runner.active() or p.held.def.id != &"potted_plant" or p.runner.tick < p.runner.def.windup or p.runner.recovery_tick() > 0:
+			return
+		var clay := p.body.prop_world * p.held.shapes[0].position
+		var out := (clay - p.global_position).dot(p.facing())
+		seen["clear"] = minf(seen["clear"], _clear_of(p, clay))
+		if p.runner.tick == p.runner.def.windup:
+			seen["from"] = out
+			var across := (p.body.bone_world(&"LeftUpperArm").origin - p.body.bone_world(&"RightUpperArm").origin).slide(Vector3.UP)
+			seen["wound"] = -rad_to_deg(p.global_basis.x.signed_angle_to(across, Vector3.UP))
+			seen["on"] = inverse_lerp(ahead.call(&"RightFoot"), ahead.call(&"LeftFoot"), ahead.call(&"Hips"))
+		seen["travels"] = out - seen["from"])
+	await tap("attack")
+	await frame(30)
+	var name_ := "potten let på %.1f m" % away
+	ok(seen["wound"] > 60.0, "%s: skuldrene er kun trukket %.0f grader om" % [name_, seen["wound"]])
+	ok(seen["on"] < 0.27, "%s: %.0f %% af vægten er på forreste ben før slaget" % [name_, seen["on"] * 100.0])
+	ok(seen["travels"] > 0.8, "%s: leret går kun %.0f cm frem" % [name_, seen["travels"] * 100.0])
+	ok(seen["clear"] > 0.17, "%s: hans egen krop dækker potten, %.0f cm fra den i kameraets linje" % [name_, seen["clear"] * 100.0])
+	fact("%s: skuldrene trukket %.0f grader om, %.0f %% af vægten på forreste ben, leret går %.0f cm frem og er mindst %.0f cm fri af ham i kameraets linje" % [name_, seen["wound"], seen["on"] * 100.0, seen["travels"] * 100.0, seen["clear"] * 100.0])
 
 
 ## In the freeze his weight is on the front leg and his trunk behind the blow. Gives how far the head is ahead of the hips, m.
@@ -360,12 +395,15 @@ func _beside(id: StringName, z: float) -> void:
 	var p := room.player
 	var o := room.opponent
 	var kick := id == &"kick"
-	var by: Actor = p if kick else o
-	var at: Actor = o if kick else p
+	var his := kick or id in [&"cross", &"pot_light"]
+	var by: Actor = p if his else o
+	var at: Actor = o if his else p
 	p.intent.aim = Vector3(0, 0, signf(z))
 	p.face(p.intent.aim)
 	o.face(-p.intent.aim)
 	o._last_seen = p.global_position
+	if id == &"pot_light":
+		await give(&"potted_plant")
 	await frame(12)
 	var seen := {"off": 0.0, "way": INF, "high": 0.0}
 	var land := func(e: HitEvent) -> void:
@@ -376,11 +414,15 @@ func _beside(id: StringName, z: float) -> void:
 	Events.hit_landed.connect(land)
 	if kick:
 		await tap("kick")
+	elif his:
+		p.combo = 1
+		p._since_attack = 0
+		await tap("attack")
 	else:
 		o._begin(AttackLib.get_attack(id))
 	await frame(40)
 	Events.hit_landed.disconnect(land)
-	var name_ := "%s %s i billedet" % [id, "op" if (z < 0.0) == kick else "ned"]
+	var name_ := "%s %s i billedet" % [id, "op" if (z < 0.0) == his else "ned"]
 	ok(seen["off"] > BESIDE_DEG, "%s: han står kun %.0f grader ved siden af kameraets linje" % [name_, seen["off"]])
 	if kick:
 		ok(seen["way"] < 5.0, "%s: sender ham %.0f grader skævt" % [name_, seen["way"]])

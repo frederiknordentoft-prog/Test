@@ -17,6 +17,7 @@ extends Resource
 @export var reach_m := 0.9
 @export var stand_m := 0.0           ## how far from him the attacker stands when it lands, m (0: from the reach)
 @export var side_deg := 0.0          ## at least this far off the camera's own line he strikes from, so his back does not cover the blow
+@export var stretch_m := 0.22         ## how far the back leg may pull his hips down when it is stretched to its foot, m
 @export var blocked := false         ## once it has landed the thing gets no further than the body it struck lets it
 @export var hook_deg := 0.0          ## how far round the side of his head a fist comes, from straight ahead
 @export var drives_m := 0.17         ## how far a fist has driven his head when the hit stop holds them, m

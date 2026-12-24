@@ -121,6 +121,7 @@ func _tell_body() -> void:
 	body.ahead = runner.glide_left()
 	var kicks := runner.active() and runner.def.id == &"kick"
 	body.planter.kicker = 1 if kicks else -1
+	body.planter.sinks = runner.def.stretch_m if runner.active() else 0.22
 	body.planter.wall = foot_room(facing()) if kicks and runner.tick >= runner.def.windup else INF
 
 
