@@ -5,7 +5,8 @@ extends RefCounted
 ## he has by then. What hit him decides how he goes down.
 
 enum Why {
-	DRIVEN,        ## something heavy, or a bare blow: backwards over a late step, and down on his seat
+	HURLED,        ## something heavy: carried off along the blow faster than his feet can follow, and down on his back
+	DRIVEN,        ## a bare blow: backwards over a late step, and down on his seat
 	SPUN,          ## something light swept across him: round on the spot, and over on his side
 	DROPPED,       ## knocked on the head: the legs go, down on his knees where he stands, then over
 	PRESSED,       ## something falls on him: straight down under it
@@ -13,14 +14,18 @@ enum Why {
 
 ## [s, hips along the way (m), hips above the floor (m), tipped along the way (deg), share of the turn, back bent (deg, minus: over the blow)]
 const KEYS := {
+	Why.HURLED: [[0.08, 0.36, 0.79, 10.0, 0.35, 8.0], [0.18, 0.8, 0.72, 24.0, 0.75, 2.0], [0.3, 1.2, 0.47, 46.0, 1.0, -8.0], [0.39, 1.42, 0.22, 60.0, 1.0, -14.0]],
 	Why.DRIVEN: [[0.1, 0.22, 0.78, 14.0, 0.4, 8.0], [0.2, 0.44, 0.7, 14.0, 0.8, -10.0], [0.32, 0.68, 0.46, 12.0, 1.0, -26.0], [0.43, 0.84, 0.2, 32.0, 1.0, -24.0]],
 	Why.SPUN: [[0.1, 0.18, 0.78, 16.0, 0.55, 8.0], [0.2, 0.42, 0.66, 24.0, 0.95, 4.0], [0.36, 0.78, 0.32, 60.0, 1.0, 0.0]],
 	Why.DROPPED: [[0.07, 0.02, 0.72, 10.0, 0.1, -2.0], [0.2, -0.02, 0.47, 2.0, 0.5, -22.0], [0.32, 0.02, 0.43, 12.0, 0.8, -26.0], [0.5, 0.16, 0.28, 52.0, 1.0, -14.0]],
 	Why.PRESSED: [[0.07, 0.0, 0.7, 6.0, 0.0, -14.0], [0.17, 0.02, 0.4, 28.0, 0.5, -16.0], [0.29, 0.06, 0.14, 72.0, 1.0, -8.0]],
 }
-const STEP := {Why.DRIVEN: 0.66, Why.SPUN: 0.58}     ## how far along the way the foot that should catch him lands, m
+const STEP := {Why.HURLED: 0.72, Why.DRIVEN: 0.66, Why.SPUN: 0.58}     ## how far along the way the foot that should catch him lands, m
 const STEP_S := 0.19
 const LAG := 0.05               ## the blow reaches his hips this long after his head, s
+const LAG_HURLED := 0.015       ## something heavy has them already
+const TRAIL := Vector2(0.62, 0.4)       ## hurled, a foot is pulled along when the hips are this far past it: the one left standing, the one that stepped, m
+const TRAIL_LIFT := Vector2(0.3, 0.06) ## and comes this far off the floor
 const REACH := Vector2(0.08, 0.25)     ## from when to when his arms turn from flying out to reaching for the floor, s
 const STEP_LAG := 0.03          ## and his foot this long after them
 const STEP_LIFT := 0.13
@@ -53,6 +58,7 @@ var _step := ""                 ## side of the foot that goes out
 var _was := {}
 var _struck: StruckPose         ## the blow still on its way through his back
 var _braces := false
+var _lag := 0.0
 
 
 static func reason(e: HitEvent, floor_y: float) -> Why:
@@ -61,7 +67,7 @@ static func reason(e: HitEvent, floor_y: float) -> Why:
 	if is_instance_valid(e.prop) and (e.prop as Prop).owns_hits:
 		return Why.PRESSED
 	if e.kg >= HEAVY_KG:
-		return Why.DRIVEN
+		return Why.HURLED
 	if e.bone == &"Head" or e.point.y - floor_y > HIGH:
 		return Why.DROPPED
 	return Why.SPUN
@@ -73,7 +79,8 @@ func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float, struck: StruckPose 
 	_floor = floor_y
 	why = reason(e, floor_y)
 	_struck = struck if why != Why.PRESSED else null
-	_t = -LAG if _struck else 0.0
+	_lag = LAG_HURLED if why == Why.HURLED else LAG
+	_t = -_lag if _struck else 0.0
 	var push := (e.swing.slide(Vector3.UP).normalized() + e.direction * 0.4).normalized()
 	_way = push
 	_far = clampf(e.impulse_ns / NS, 0.85, 1.25)
@@ -90,7 +97,7 @@ func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float, struck: StruckPose 
 		var out := (_hips.basis.x.rotated(Vector3.UP, deg_to_rad(_turn)) if why == Why.SPUN else
 			(_foot["Left"] as Transform3D).origin - (_foot["Right"] as Transform3D).origin).dot(_way)
 		_step = "Left" if out > 0.0 else "Right"
-	var end := _hips.origin + _way * 2.0
+	var end := _hips.origin + _way * 3.0
 	var hit := doll.skeleton.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_hips.origin, end, Layers.WORLD))
 	if not hit.is_empty():
 		_room = _hips.origin.distance_to(hit["position"]) - WALL
@@ -113,7 +120,7 @@ func step(delta: float) -> bool:
 	_pose(now)
 	if _struck:
 		# his arms fly out first; only then does he reach for the floor
-		_struck.fling(_t + LAG)
+		_struck.fling(_t + _lag)
 		if _braces:
 			_doll._brace = smoothstep(REACH.x, REACH.y, _t)
 	var w := HOLD * clampf((float(last[0]) - _t) / LET_GO_S, 0.0, 1.0)
@@ -176,7 +183,7 @@ func _pose(p: Array) -> void:
 		to = (up * (_back[n] as Basis)).slerp(to, early)
 		if _struck:
 			# what he was bent by it in the hit stop is in there already, less and less of it
-			to = Basis(_struck.turn(n, _struck.share(n, _t + LAG) - _struck.share(n, -1.0) * (1.0 - early))) * to
+			to = Basis(_struck.turn(n, _struck.share(n, _t + _lag) - _struck.share(n, -1.0) * (1.0 - early))) * to
 		StruckPose._turn_to(sk, n, inv.basis * to)
 	for side: String in ["Left", "Right"]:
 		var foot: Transform3D = _foot[side]
@@ -193,6 +200,13 @@ func _pose(p: Array) -> void:
 			foot.origin += (Vector3.UP * 0.04 + _way * 0.1) * smoothstep(0.05, 0.2, _t)
 		else:
 			foot.basis = Basis(Vector3.UP, deg_to_rad(_turn * float(p[3]) * 0.6)) * foot.basis
+		if why == Why.HURLED:
+			# nothing holds him: his feet leave the floor and come after the hips, toes up
+			var last := side != _step
+			var off := smoothstep(0.06, 0.3, _t)
+			var behind := (at - foot.origin).dot(_way) - (TRAIL.x if last else TRAIL.y)
+			foot.origin += _way * maxf(behind, 0.0) + Vector3.UP * (TRAIL_LIFT.x if last else TRAIL_LIFT.y) * off
+			foot.basis = Basis(over, deg_to_rad(float(p[2]) * (1.0 if last else 0.6)) * off) * foot.basis
 		var knee := (hips.z.slide(Vector3.UP).normalized() + Vector3.UP * 0.3 + hips.x * left * 0.2)
 		LimbIK.solve(sk, sk.find_bone(side + "UpperLeg"), sk.find_bone(side + "LowerLeg"), sk.find_bone(side + "Foot"), inv * foot.origin, inv.basis * knee, (inv.basis * foot.basis).orthonormalized())
 

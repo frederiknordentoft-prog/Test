@@ -1,6 +1,7 @@
 extends TestCase
 ## T9: 200 blows from eight directions, 50 of them backwards over the chair: hips in over it, not down in front of it.
 ## What knocks him down decides how: the hips give before the head goes, one foot goes out, and a rod turns him round.
+## Something heavy carries him off along the blow, feet and all, and a hard blow with the chair further than a light one.
 ## He does not lie there like a thing: he is on his way up as soon as he lies still, and the next one comes at once.
 ## Bodies stay whole, inside the room and slower than 20 m/s, and everybody gets up again or lies still.
 
@@ -59,6 +60,7 @@ func run() -> void:
 			ok(o.doing == Opponent.Do.FIGHT or o.dead, "en modstander kom ikke op igen: %s" % Opponent.Do.keys()[o.doing])
 	if mine(0):
 		await _causes()
+		await _carries()
 		await _spreads()
 		await _rises()
 		await _next_one()
@@ -101,6 +103,45 @@ func _causes() -> void:
 		ok(seen["step"] > 0.15 or id == &"potted_plant", "%s: den ene fod kommer kun %.2f m længere end den anden" % [id, seen["step"]])
 		ok(seen["turn"] > 45.0 or id != &"metal_rod", "%s drejer ham kun %.0f grader" % [id, seen["turn"]])
 		fact("%s: hovedet %.2f m over hoften, når den er nede, den ene fod %.2f m længere end den anden, drejet %.0f grader" % [id, seen["above"], seen["step"], seen["turn"]])
+
+
+## Under way at once when the hit stop lets go, and neither foot is where it stood when his hips come down.
+func _carries() -> void:
+	var gone := {}
+	for id: StringName in [&"office_chair", &"fire_extinguisher"]:
+		for heavy: bool in [false, true]:
+			if heavy and id == &"fire_extinguisher":
+				continue                      # held down, it sprays
+			await fresh(Vector3(0, 0, -1.6))
+			await give(id)
+			var o := room.opponent
+			o.passive = true
+			var at := func(n: String) -> Vector3: return (o.ragdoll.bones[n] as Node3D).global_position.slide(Vector3.UP)
+			var from := {}
+			var seen := {"t": 0, "soon": 0.0, "foot": INF}
+			watch(func() -> void:
+				if o.taken_ns == 0.0 or o.freeze_ticks > 0:
+					for n: String in ["Hips", "LeftFoot", "RightFoot"]:
+						from[n] = at.call(n)
+					return
+				seen["t"] += 1
+				if seen["t"] == 7:
+					seen["soon"] = (at.call("Hips") as Vector3).distance_to(from["Hips"])
+				if seen["foot"] == INF and o.hips().y < 0.25:
+					seen["foot"] = minf((at.call("LeftFoot") as Vector3).distance_to(from["LeftFoot"]), (at.call("RightFoot") as Vector3).distance_to(from["RightFoot"])))
+			await tap("attack", 40 if heavy else 4)
+			await frame(60 if heavy else 90)
+			unwatch()
+			var far: float = (at.call("Hips") as Vector3).distance_to(from["Hips"])
+			var what := "%s %s" % [id, "hårdt" if heavy else "let"]
+			gone[what] = far
+			fact("%s: hoften er %.2f m væk efter 7 ticks og ender %.2f m væk" % [what, seen["soon"], far])
+			if id == &"office_chair" and not heavy:
+				continue                      # it leaves him on his feet
+			ok(seen["soon"] > 0.3, "%s: hoften er kun %.2f m væk 7 ticks efter pausen" % [what, seen["soon"]])
+			ok(seen["foot"] > 0.5 and seen["foot"] < INF, "%s: en fod er kun %.2f m fra, hvor den stod, når hoften er nede" % [what, seen["foot"]])
+			ok(far > 1.6, "%s: han ender kun %.2f m væk" % [what, far])
+	ok(gone["office_chair hårdt"] > gone["office_chair let"], "stolens lette slag sender ham lige så langt som det hårde")
 
 
 ## In the hit stop the head has gone and the hips have not; a rod from the side turns his shoulders, a ram does not.
