@@ -92,7 +92,10 @@ func _swing(thing: StringName, button: String, want: StringName, near: bool) -> 
 			seen[0] = p.runner.def
 			frozen[0] += 1 if p.runner.frozen() else 0
 			last[0] = now())
-	await tap("attack" if button == "heavy" else button, 40 if button == "heavy" else 3)
+	if button == "heavy":
+		await hard()
+	else:
+		await tap(button)
 	await frame(70)
 	var name_ := "%s%s" % [thing + " " if thing else "", seen[0].id if seen[0] else "intet"]
 	if not ok(seen[0] != null and (want == &"" or seen[0].id == want), "%s: forkert angreb" % name_):
@@ -120,7 +123,10 @@ func _touch(thing: StringName, heavy: bool, away: float) -> void:
 	watch(func() -> void:
 		if p.runner.active() and p.runner.at_contact():
 			there.sweep_prop(p.get_world_3d(), p.held, p.body.prop_world, p.body.prop_world, p))
-	await tap("attack", 40 if heavy else 3)
+	if heavy:
+		await hard()
+	else:
+		await tap("attack")
 	await frame(30)
 	var name_ := "%s %s på %.1f m" % [thing, "hårdt" if heavy else "let", away]
 	ok(_hits.size() == 1, "%s rammer %d gange" % [name_, _hits.size()])
@@ -155,7 +161,10 @@ func _pot(heavy: bool, away: float) -> void:
 			var c := clay.shape as CylinderShape3D
 			at -= clay.position
 			seen["gap"] = Vector2(maxf(Vector2(at.x, at.z).length() - c.radius, 0.0), maxf(absf(at.y) - c.height * 0.5, 0.0)).length() - SKULL_R)
-	await tap("attack", 40 if heavy else 3)
+	if heavy:
+		await hard()
+	else:
+		await tap("attack")
 	await frame(30)
 	Events.prop_broken.disconnect(burst)
 	var name_ := "potten %s på %.1f m" % ["hårdt" if heavy else "let", away]
@@ -178,7 +187,10 @@ func _pot_after(heavy: bool, away: float) -> void:
 		seen["blind"] = seen["blind"] or o.blind_s > 0.0
 		seen["down"] = seen["down"] or o.is_down())
 	var from := o.global_position
-	await tap("attack", 40 if heavy else 3)
+	if heavy:
+		await hard()
+	else:
+		await tap("attack")
 	await frame(60)
 	var name_ := "potten %s på %.1f m" % ["hårdt" if heavy else "let", away]
 	var back := from.z - o.global_position.z
@@ -230,7 +242,10 @@ func _weight(thing: StringName, heavy: bool) -> float:
 			var at := func(b: StringName) -> float: return (p.body.bone_world(b).origin - p.global_position).dot(p.facing())
 			seen["head"] = at.call(&"Head") - at.call(&"Hips")
 			seen["on"] = inverse_lerp(at.call(&"RightFoot"), at.call(&"LeftFoot"), at.call(&"Hips")))
-	await tap("attack", 40 if heavy else 3)
+	if heavy:
+		await hard()
+	else:
+		await tap("attack")
 	await frame(40)
 	var name_ := "%s %s" % [thing, "hårdt" if heavy else "let"]
 	ok(seen["on"] > 0.6, "%s: kun %.0f %% af vægten er på forreste ben" % [name_, seen["on"] * 100.0])
@@ -253,7 +268,7 @@ func _comes_round(thing: StringName) -> Dictionary:
 			var out := (p.body.prop_world * p.held.center_of_mass - h.origin).slide(Vector3.UP)
 			turned.append(rad_to_deg(p.facing().signed_angle_to(out, Vector3.UP)))
 			hips.append(rad_to_deg(p.facing().signed_angle_to(h.basis.z.slide(Vector3.UP), Vector3.UP))))
-	await tap("attack", 40)
+	await hard()
 	await frame(40)
 	for a: Array[float] in [turned, hips]:
 		for i in range(1, a.size()):
@@ -282,7 +297,10 @@ func _ways() -> void:
 				var at := p.body.prop_world * p.held.center_of_mass
 				seen["y"] = at.y
 				seen["side"] = -rad_to_deg(p.facing().signed_angle_to((at - p.body.bone_world(&"Hips").origin).slide(Vector3.UP), Vector3.UP)))
-		await tap("attack", 40 if a[1] else 3)
+		if a[1]:
+			await hard()
+		else:
+			await tap("attack")
 		await frame(40)
 		var name_ := "%s %s" % [a[0], "hårdt" if a[1] else "let"]
 		ok(seen["y"] > a[4] and seen["y"] < a[5], "%s begynder %.2f m over gulvet, skal være %.2f til %.2f" % [name_, seen["y"], a[4], a[5]])
@@ -343,7 +361,10 @@ func _not_through(heavy: bool, away: float) -> void:
 				seen["moved"] = (room.opponent.hips() - from).slide(Vector3.UP).length()
 		was["pole"] = pole
 		was["trunk"] = trunk)
-	await tap("attack", 40 if heavy else 3)
+	if heavy:
+		await hard()
+	else:
+		await tap("attack")
 	await frame(50)
 	var name_ := "stangen %s på %.1f m" % ["hårdt" if heavy else "let", away]
 	ok(seen["near"] > 0.08, "%s går gennem ham: %.0f cm fra midten af kroppen" % [name_, seen["near"] * 100.0])

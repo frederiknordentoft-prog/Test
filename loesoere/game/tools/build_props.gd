@@ -84,6 +84,7 @@ static func make_def(id: String, row: Dictionary, c: Dictionary) -> PropDef:
 	d.price_kr = int(row["pris_kr"])
 	d.material = c.get("MAT", Defs.Mat.WOOD)
 	d.round_grip = c.get("ROUND", false)
+	d.bite = c.get("BITE", 1.0)
 	d.breaks_into.assign(c.get("BREAKS", []))
 	for i in 2:
 		var path := "res://data/attacks/%s.tres" % (c.get("ATTACKS", ATTACKS[d.grip]) as Array)[i]

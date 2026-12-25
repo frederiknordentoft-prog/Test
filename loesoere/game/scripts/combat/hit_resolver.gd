@@ -4,6 +4,12 @@ class_name HitResolver
 const TOUCH_M: Array[float] = [0.0, 0.05, 0.1, 0.2]   ## how far from him it may be and still lie against him; the nearest counts
 
 
+const HEAD := 1.4                 ## how much worse a thing is against the head than against the body
+const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it than this, it strikes it: arms he has up do not stop it, m
+const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
+const CROWN_M := 0.06             ## this far under the joint of the head it is still the head, m
+
+
 ## `aim`: the way the attacker faces. Returns how many actors were hit.
 static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep, aim: Vector3, heavy: bool) -> int:
 	_reach_out(attacker, def, sweep, aim)
@@ -31,9 +37,17 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		e.direction = attacker.runner.sends if attacker.runner.sends else (a.global_position - from).slide(Vector3.UP).normalized().lerp(aim, 0.5).normalized()
 		e.swing = info.get("swing", Vector3.ZERO)
 		e.impulse_ns = def.impulse_ns * (prop.strike_bonus() if prop else 1.0)
+		e.power = attacker.runner.power
 		e.hitstop = def.hitstop
 		if prop and a is Opponent:
 			e.touch = _touch(prop, attacker.body.prop_world, a)
+			e.aimed_high = attacker is Player and (attacker as Player).zone > 0 and _meets_head(prop, attacker.body.prop_world, a)
+			if e.aimed_high:
+				e.bone = &"Head"
+				if e.touch.is_finite():
+					e.touch = e.touch.lerp((a as Opponent).head() * Actor.TEMPLE, 0.5)
+			elif attacker is Player and (attacker as Player).zone < 0 and e.touch.is_finite():
+				e.bone = a.bone_at(e.touch)
 		_land(e, false, heavy)
 	for p in things:
 		var e := HitEvent.new()
@@ -74,17 +88,53 @@ static func _touch(prop: Prop, at: Transform3D, victim: Actor) -> Vector3:
 	return Vector3.INF
 
 
+static func _meets_head(prop: Prop, at: Transform3D, victim: Actor) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Layers.RAGDOLL
+	q.margin = NEAR_HEAD_M
+	for c in prop.shapes:
+		q.shape = c.shape
+		q.transform = at * c.transform
+		for hit in prop.get_world_3d().direct_space_state.intersect_shape(q, 32):
+			var pb := hit["collider"] as PhysicalBone3D
+			if pb and pb.get_meta(&"actor") == victim and pb.bone_name == "Head":
+				return true
+	return false
+
+
 ## A thing in flight hit somebody.
 static func land_prop(e: HitEvent) -> void:
 	var a := e.victim as Actor
 	if a == null or not a.can_be_hit():
 		return
+	if e.prop and (e.prop as Prop).aimed_high and e.point.y - a.global_position.y > PAST_ARMS_M and not a.is_down():
+		e.aimed_high = true
+		e.bone = &"Head"
+		(e.prop as Prop).aimed_high = false
 	_land(e, true, true)
 	if is_instance_valid(e.prop) and not (e.prop as Prop).owns_hits and (e.prop as Prop).wear():
 		(e.prop as Prop).break_after(e.hitstop)
 
 
+## A thing hurts by what it is and where it lands. Bare hands and the opponent's own blows say it all themselves.
+static func _weigh(e: HitEvent) -> void:
+	var o := e.victim as Opponent
+	if o == null or e.prop == null or e.jet:
+		return
+	e.hurt = (e.prop as Prop).def.bite
+	if o.is_down():
+		return
+	if on_head(e, o):
+		e.hurt *= HEAD
+
+
+## Something big is against both his head and his chest; then it is what was aimed at that counts.
+static func on_head(e: HitEvent, o: Opponent) -> bool:
+	return e.aimed_high or e.seen_at().y > o.head().origin.y - CROWN_M
+
+
 static func _land(e: HitEvent, thrown: bool, heavy: bool) -> void:
+	_weigh(e)
 	Events.hit_landed.emit(e)
 	var p := e.prop as Prop
 	if p:

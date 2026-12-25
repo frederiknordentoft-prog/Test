@@ -33,6 +33,7 @@ func _ready() -> void:
 		play("wood", p.global_position, 0.0, 0.7))
 	Events.prop_thrown.connect(func(p: Node3D, _by: Node3D) -> void: play("whoosh", p.global_position, 0.0, 0.8))
 	Events.swing_started.connect(func(a: Node3D, heavy: bool) -> void: play("whoosh", a.global_position + Vector3.UP, 0.0 if heavy else -5.0, 0.7 if heavy else 1.15))
+	Events.cocked.connect(func(a: Node3D) -> void: play("creak", a.global_position + Vector3.UP, -2.0, 2.2))
 	Events.prop_state_changed.connect(func(p: Node3D, _from: Defs.PropState, to: Defs.PropState) -> void:
 		if to == Defs.PropState.STRAINING:
 			_strained.append(p as Prop)
@@ -59,9 +60,11 @@ func _physics_process(_delta: float) -> void:
 
 
 func _on_hit(e: HitEvent) -> void:
-	var w := clampf(e.impulse_ns / 110.0, 0.0, 1.0)
+	var w := clampf(e.harm_ns() / 110.0, 0.0, 1.0)
 	if e.victim is Actor:
-		play("heavy" if e.impulse_ns >= 60.0 else "body", e.point, lerpf(-6.0, 4.0, w), lerpf(1.2, 0.85, w))
+		play("heavy" if e.harm_ns() >= 60.0 else "body", e.point, lerpf(-6.0, 4.0, w), lerpf(1.2, 0.85, w))
+		if e.victim is Opponent and e.prop and not e.jet and not (e.victim as Opponent).is_down() and HitResolver.on_head(e, e.victim as Opponent):
+			play("wood", e.point, 1.0, 1.5)      # a skull knocks
 	elif e.victim is Prop:
 		_material(e.victim as Prop, e.point, lerpf(-6.0, 2.0, w), 1.0)
 	if e.prop and not e.jet:

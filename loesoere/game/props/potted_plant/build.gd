@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 0.7
 const MAT := Defs.Mat.CERAMIC
 const BREAKS: Array[StringName] = [&"plant_stem", &"pot_shard"]
 const ROUND := true

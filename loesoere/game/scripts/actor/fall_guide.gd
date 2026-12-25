@@ -83,7 +83,7 @@ func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float, struck: StruckPose 
 	_t = -_lag if _struck else 0.0
 	var push := (e.swing.slide(Vector3.UP).normalized() + e.direction * 0.4).normalized()
 	_way = push
-	_far = clampf(e.impulse_ns / NS, 0.85, 1.25)
+	_far = clampf(e.impulse_ns / e.power / NS, 0.85, 1.25) * sqrt(e.power)
 	_hips = _bone("Hips")
 	for n: String in TRUNK:
 		_back[n] = _bone(_doll.physical_parent(n)).basis.inverse() * _bone(n).basis

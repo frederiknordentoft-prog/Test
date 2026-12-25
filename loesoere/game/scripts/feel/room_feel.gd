@@ -10,6 +10,9 @@ const ACROSS_DEG := 35.0         ## further than this off the line to him, a blo
 
 func _ready() -> void:
 	Events.hit_landed.connect(_on_hit)
+	Events.cocked.connect(func(_a: Node3D) -> void:
+		if Input.get_connected_joypads().size() > 0:
+			Input.start_joy_vibration(0, 0.3, 0.0, 0.06))
 	Events.prop_broken.connect(_on_broken)
 	Events.prop_bumped.connect(_on_bump)
 	Events.prop_torn.connect(_on_torn)
@@ -26,7 +29,7 @@ func _room() -> Node3D:
 static func ring_of(e: HitEvent) -> float:
 	if e.jet or e.prop == null or not e.victim is Opponent or (e.prop as Prop).def.durability_hits == 1:
 		return 0.0
-	return remap(clampf(e.impulse_ns, 55.0, 130.0), 55.0, 130.0, 0.45, 0.75)
+	return remap(clampf(e.impulse_ns, 55.0, 130.0), 55.0, 130.0, 0.45, 0.75) * sqrt(e.power)
 
 
 ## To which side of him a blow swept; zero for one that came straight at him, up or down.
@@ -36,7 +39,7 @@ static func across(e: HitEvent) -> Vector3:
 
 
 func _on_hit(e: HitEvent) -> void:
-	var heavy := clampf(e.impulse_ns / 110.0, 0.0, 1.0)
+	var heavy := clampf(e.harm_ns() / 110.0, 0.0, 1.0)
 	var human := e.attacker is Player or e.victim is Player
 	if human and Input.get_connected_joypads().size() > 0:
 		Input.start_joy_vibration(0, 0.25 + 0.4 * heavy, 0.2 + 0.8 * heavy, 0.08 + 0.12 * heavy)

@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 0.6
 const MAT := Defs.Mat.SOIL
 const DATA := {"navn": "Stængel", "kg": 0.8, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 13.0, "traek": "FAST+BLIND", "pris_kr": 60}
 const Plant := preload("res://props/potted_plant/build.gd")

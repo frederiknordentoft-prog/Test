@@ -16,4 +16,5 @@ light = ExtResource("2_o0fb2")
 heavy = ExtResource("1_6cotm")
 throw_speed_ms = 10.8
 breaks_into = Array[StringName]([&"plant_stem", &"pot_shard"])
+bite = 0.7
 price_kr = 249

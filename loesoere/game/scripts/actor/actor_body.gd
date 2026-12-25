@@ -37,6 +37,7 @@ var runs := true                 ## false: however fast, it is only a step or tw
 var crouch := 0.0                ## extra drop of the hips, m
 var stoop := 0.0                 ## the hips tipped forward over the legs, degrees
 var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
+var shift := Vector3.ZERO        ## the held thing this far from where the clip has it (world), m
 var lean := Vector2.ZERO         ## pitch and yaw of the chest on top of everything, degrees
 var recoil: Recoil               ## what the last blow does to him, until it has died out
 var brake := 0.0                 ## how hard he has just pulled up from a run, 0..1; see pull_up
@@ -617,7 +618,8 @@ func _hands(_delta: float) -> void:
 		if prop.hose:
 			# from its lever it hangs straight down, whichever way the arm goes to it
 			var palm := (Vector3.DOWN if left else Vector3.UP).cross(main.basis.y).normalized()
-			main.basis = main.basis.slerp(Basis(main.basis.y.cross(palm), main.basis.y, palm).orthonormalized(), smoothstep(0.0, 2.0, prop.hose.out))
+			if palm != Vector3.ZERO:      # zero: it hangs straight down already
+				main.basis = main.basis.slerp(Basis(main.basis.y.cross(palm), main.basis.y, palm).orthonormalized(), smoothstep(0.0, 2.0, prop.hose.out))
 		prop_world = global_transform * main * prop.grip_a(left).affine_inverse()
 	else:
 		prop_world = global_transform * target * prop.hold_frame().affine_inverse()
@@ -631,7 +633,7 @@ func _hands(_delta: float) -> void:
 		var top := global_basis.orthonormalized() * (Basis(Vector3.BACK, ASIDE.x * out * aside) * Basis(Vector3.RIGHT, ASIDE.y * aside)) * global_basis.orthonormalized().inverse()
 		prop_world = Transform3D(top * prop_world.basis, hold + top * (prop_world.origin - hold))
 		prop_world.origin += global_basis * Vector3(-out * ASIDE.z, 0.0, ASIDE.w) * aside
-	prop_world.origin += strain
+	prop_world.origin += strain + shift
 	if chop != 0.0 and prop.is_heavy():
 		# tipped over it would go through his legs: it is lifted and brought straight down in front of him
 		prop_world.origin += Vector3.DOWN * chop * SLAM_M + global_basis.z * maxf(chop, 0.0) * 0.1

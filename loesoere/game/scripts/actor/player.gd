@@ -19,6 +19,20 @@ const DIVE_LOW := 0.22                 ## so much lower than he was filmed he go
 const GRAB_TICKS := 12
 const GRAB_RANGE := 1.35
 const PARRY_TICKS := 8
+const CHARGE_FROM := 4                 ## a button held no longer than this into it was only pressed slowly
+const CHARGE_TICKS := 36.0             ## from there until it is as hard as it gets
+const CHARGE_MORE := 0.6               ## and this much harder it is then
+const SWEET_TICKS := 8                 ## let go this soon after: harder still
+const SWEET_MORE := 0.8
+const FIST_MORE := 2.5                 ## with bare hands holding back is worth so many times that
+const CHARGE_WALK := 2.4               ## as fast as he goes meanwhile, m/s
+const CHARGE_LUNGE := 0.35             ## how far he gets with the swing itself, m
+const CHARGE_STOP := 4                 ## hit stop on top for the hardest, ticks
+const RAISE_M := {1: 0.33, -1: -0.55}  ## a swing at his head goes so much higher than usual, one at his legs so much lower
+const STUCK_TICKS := 3                  ## so long a thing may stand still against him after the blow
+const CLEAR_M := 0.05                  ## so much further out he has a thing he holds back walking, or a big one he lifts over his head, m
+const LEGS_DOWN_M := 0.26              ## for his legs he goes this far down in the knees, m
+const AT_M := {1: 1.6, 0: 1.1, -1: 0.4}   ## and this high a throw comes in
 const HEAVY_AFTER := 9
 const AIM_CONE := 35.0
 const GLIDE_M := 0.5
@@ -82,6 +96,8 @@ var doing := Do.FREE
 var target: Actor
 var combo := 0
 
+var charge := 0                        ## ticks he has held the blow or the throw back
+var zone := 0                          ## where on the other one this one goes, see Intent
 var _dodge_tick := 0
 var _dodge_dir := Vector3.ZERO
 var _hurt_ticks := 0
@@ -102,6 +118,7 @@ var _since_attack := 99
 var _broke := false
 var _burst_v := Vector3.ZERO
 var _over := false                     ## this blow is for somebody on the floor
+var _stuck := 0                        ## ticks it has stood still against him
 var _in_the_way: Opponent              ## who the thing in his hands has just struck and cannot go through
 var _sprayed := Vector3.ZERO
 var _spray_tick := 0
@@ -114,6 +131,7 @@ var _tick := 0
 func _ready() -> void:
 	super()
 	add_to_group("player")
+	add_child(AimMark.new(self))
 	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.PROPS
 
 
@@ -141,6 +159,8 @@ func _physics_process(delta: float) -> void:
 	body.frozen = false
 	if body.recoil and not body.recoil.advance(delta, doing != Do.HURT and (doing != Do.FREE or intent.move.length() >= 0.2)):
 		body.recoil = null
+	if doing != Do.ATTACK:
+		charge = 0
 	_since_attack += 1
 	parry_ticks += 1
 	_grab_step()
@@ -160,13 +180,13 @@ func _physics_process(delta: float) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_tell_body()
 	body.max_turn = PI if runner.swinging() else deg_to_rad(55.0 if doing == Do.DODGE else 42.0)
-	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] else Vector3.ZERO
+	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] or body.action_upper and charge > 0 else Vector3.ZERO
 	body.runs = intent.move.length() >= 0.2
 	if doing != Do.SPRAY:
 		body.spraying = false
 		body.kick = 0.0
-	body.footwork = doing == Do.SPRAY       # on both feet behind the jet, pushed back in short steps
-	body.guard = 1.0 if body.footwork or held == null and (_near_enemy(4.0) != null or _since_attack < 40) else 0.0
+	body.footwork = doing == Do.SPRAY or charge > 0      # on both feet behind the jet, pushed back in short steps
+	body.guard = 1.0 if body.footwork or held == null and (nearest_foe(4.0) != null or _since_attack < 40) else 0.0
 	body.evaluate(delta)
 	if held:
 		held.hold_at(body.prop_world)
@@ -268,7 +288,7 @@ func _nudge_things() -> void:
 			p.apply_impulse(push * minf(closing * minf(p.mass, 10.0) * 0.35, 9.0), Vector3.UP * 0.1)
 
 
-func _near_enemy(within: float) -> Actor:
+func nearest_foe(within: float) -> Actor:
 	var best: Actor = null
 	var bd := within
 	for n in get_tree().get_nodes_in_group("actors"):
@@ -284,6 +304,8 @@ func _near_enemy(within: float) -> Actor:
 
 func _tell_body() -> void:
 	super()
+	if charge > 0:
+		body.until_contact = 2 * FootPlanter.LAST_STEP       # nothing lands while he waits: he may set his feet right
 	if doing == Do.DODGE and _dodge_tick <= PUSH_OFF:
 		# as in a kick the one foot stands until it has sent him off, while the other goes up
 		body.until_contact = PUSH_OFF + 1 - _dodge_tick
@@ -295,6 +317,8 @@ func _tell_body() -> void:
 func _start_dodge() -> void:
 	runner.stop()
 	body.lean = Vector2.ZERO
+	body.chop = 0.0
+	body.shift = Vector3.ZERO
 	doing = Do.DODGE
 	_dodge_tick = 0
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -facing()
@@ -346,19 +370,25 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	if _since_attack > 30:
 		combo = 0
 	doing = Do.ATTACK
+	charge = 0
+	zone = intent.zone
 	target = _pick_target(base)
 	begin_attack(base, heavy, from_tick)
-	if target:
-		var to := (target.body_at() - global_position).slide(Vector3.UP)
-		var ideal := base.stand_m if base.stand_m > 0.0 else maxf(minf(base.reach_m * 0.78, runner.reach), 0.62) + 0.1
-		var far := maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK)
-		var room := BACK_M if held and (held.is_heavy() or base.blocked) and base.id != &"kick" else 0.12
-		var on := clampf(to.length() - ideal, -room, far)
-		runner.glide = to - _beside_the_view(to, base.side_deg, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
-		if base.id == &"kick":
-			runner.sends = to.normalized()      # he steps aside to be seen, and still sends him at the chair he aimed for
-	else:
-		runner.glide = aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if base.id == &"kick" else 0.12)
+	runner.glide = _way_to_him(maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK))
+	if target and base.id == &"kick":
+		runner.sends = (target.body_at() - global_position).slide(Vector3.UP).normalized()      # he steps aside to be seen, and still sends him at the chair he aimed for
+
+
+## From here to where this blow is struck from, at most `far`.
+func _way_to_him(far: float) -> Vector3:
+	var d := runner.def
+	if target == null:
+		return aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if d.id == &"kick" else 0.12)
+	var to := (target.body_at() - global_position).slide(Vector3.UP)
+	var ideal := d.stand_m if d.stand_m > 0.0 else maxf(minf(d.reach_m * 0.78, runner.reach), 0.62) + 0.1
+	var room := BACK_M if held and (held.is_heavy() or d.blocked) and d.id != &"kick" else 0.12
+	var on := clampf(to.length() - ideal, -room, far)
+	return to - _beside_the_view(to, d.side_deg, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
 
 
 ## Soft help: the opponent within the cone who is nearest and best lined up.
@@ -394,6 +424,8 @@ func _attack() -> void:
 				body.play("spray", 0.0, true, 7)
 				return
 		_start_attack(held.def.heavy, true, runner.tick)
+	if _holds_back():
+		return
 	if not runner.advance():
 		_end_attack()
 		return
@@ -409,6 +441,7 @@ func _attack() -> void:
 		var keep := (5 - runner.tick) / 5.0 * 0.25
 		velocity += intent.move * RUN * keep * speed_factor()
 	_bow_down()
+	_raise()
 	body.frozen = runner.frozen() and runner.tick > runner.def.contact_tick()
 	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.recovery_tick() > 0 and _in_the_way and held else runner.clip_time()
 	if held == null:
@@ -440,6 +473,87 @@ func _attack() -> void:
 			_start_attack(AttackLib.get_attack(&"kick"))
 
 
+## Wound up with the button still down he waits, and it gets harder; he can walk and turn meanwhile. True while he does.
+func _holds_back() -> bool:
+	var d := runner.def
+	if d == null:
+		charge = 0       # the thing went to pieces in his hands
+		return false
+	var throwing := d.impulse_ns <= 0.0
+	if runner.tick != d.windup or d.id == &"kick" or held and not throwing and not runner.heavy:
+		return false
+	if not buffer.held("grab" if throwing else "attack"):
+		if charge > 0:
+			_let_fly()
+		return false
+	if buffer.take("dodge"):
+		body.action_upper = false
+		_start_dodge()
+		return true
+	charge += 1
+	if held == null and not runner.heavy and charge > CHARGE_FROM:
+		var been := charge
+		_start_attack(AttackLib.get_attack(&"cross"), true, runner.tick)      # the hardest a fist can do
+		charge = been
+		return false
+	if charge == CHARGE_FROM + int(CHARGE_TICKS):
+		Events.cocked.emit(self)
+	var walks := intent.move.length() >= 0.2
+	if walks != body.action_upper:
+		body.action_upper = walks
+		body.transition(7)
+	var v := Vector3(velocity.x, 0.0, velocity.z).move_toward(intent.move * CHARGE_WALK * speed_factor(), RUN / BRAKE_TICKS)
+	velocity.x = v.x
+	velocity.z = v.z
+	target = _pick_throw_target() if throwing else _pick_target(d)
+	face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.3)
+	zone = intent.zone
+	if held and not throwing:
+		body.lean = Vector2.ZERO
+		body.crouch = 0.0
+		body.chop = 0.0
+		_bow_down()
+		_raise()
+	if walks:
+		body.shift += facing() * CLEAR_M       # his chest turns over his legs
+	# he strains to hold it, more and more
+	body.action_time = runner.clip_time() + sin(_tick * 1.9) * 0.006 * charged()
+	return true
+
+
+## How far he has got with holding it back, 0..1.
+func charged() -> float:
+	return clampf((charge - CHARGE_FROM) / CHARGE_TICKS, 0.0, 1.0)
+
+
+## Just as it is as hard as it gets.
+func sweet() -> bool:
+	return charged() >= 1.0 and charge <= CHARGE_FROM + CHARGE_TICKS + SWEET_TICKS
+
+
+func _let_fly() -> void:
+	var more := SWEET_MORE if sweet() else CHARGE_MORE * charged()
+	target = _pick_throw_target() if runner.def.impulse_ns <= 0.0 else _pick_target(runner.def)
+	var way := aim_dir() * 0.2 if runner.def.impulse_ns <= 0.0 else _way_to_him(CHARGE_LUNGE)
+	runner.let_fly(1.0 + more * (1.0 if held else FIST_MORE), roundi(CHARGE_STOP * charged()), way)
+	charge = 0
+	if body.action_upper:
+		body.action_upper = false
+		body.transition(3)
+
+
+## The whole swing goes higher for his head and lower for his legs.
+func _raise() -> void:
+	body.shift = Vector3.ZERO
+	if zone == 0 or _over or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0 or target and target.is_down():
+		return
+	var up := smoothstep(0.0, 1.0, runner.tick / float(runner.def.windup)) if runner.recovery_tick() <= 0 else 1.0 - smoothstep(0.25, 0.85, runner.recovery_tick() / float(runner.def.recovery))
+	body.crouch = LEGS_DOWN_M * up if zone < 0 else 0.0
+	body.shift = Vector3.UP * float(RAISE_M[zone]) * up
+	if zone > 0 and held.is_heavy():
+		body.shift += facing() * CLEAR_M * up       # clear of his own head
+
+
 ## How far on in the clip he gets towards `time` before the thing in his hands is stopped by the one it struck. Held up, he
 ## makes up for it afterwards, but no faster than CATCH_UP times the clip.
 func _as_far_as_he_lets_it(time: float) -> float:
@@ -458,6 +572,8 @@ func _as_far_as_he_lets_it(time: float) -> float:
 	q.collision_mask = Layers.RAGDOLL
 	q.margin = BLOCK_M
 	for i in BLOCK_STEPS:
+		if _stuck >= STUCK_TICKS:
+			break       # he has sunk down over it: out of him with it, not left standing in him
 		var next := global_transform * clip.prop(from + step * (i + 1))
 		var at := Transform3D(turn * next.basis * roll, next.origin + off) * grip.affine_inverse()
 		for c in held.shapes:
@@ -466,6 +582,7 @@ func _as_far_as_he_lets_it(time: float) -> float:
 			for hit in get_world_3d().direct_space_state.intersect_shape(q, 16):
 				var pb := hit["collider"] as PhysicalBone3D
 				if pb.get_meta(&"actor") == _in_the_way and not "Arm" in pb.bone_name:
+					_stuck = _stuck + 1 if i == 0 else 0
 					return from + step * i
 	return from + step * BLOCK_STEPS
 
@@ -496,6 +613,7 @@ func _end_attack() -> void:
 	body.lean = Vector2.ZERO
 	body.crouch = 0.0
 	body.chop = 0.0
+	body.shift = Vector3.ZERO
 	doing = Do.FREE
 	combo += 1
 	_since_attack = 0
@@ -505,6 +623,7 @@ func _end_attack() -> void:
 
 func on_contact(hits: int) -> void:
 	_in_the_way = null
+	_stuck = 0
 	for who: Variant in sweep.found if runner.def.blocked and not _over else {}:
 		if who is Opponent:
 			_in_the_way = who
@@ -580,7 +699,7 @@ func _release() -> void:
 	body.transition(6)
 	var from := p.global_position
 	var dir := aim_dir()
-	var speed := p.def.throw_speed_ms
+	var speed := p.def.throw_speed_ms * runner.power
 	var dist := 6.0
 	var aim_y := 0.3
 	if target and not target.dead:
@@ -588,9 +707,9 @@ func _release() -> void:
 		var to := (at - from).slide(Vector3.UP)
 		dir = to.normalized()
 		dist = maxf(to.length() - 0.2, 0.4)
-		aim_y = 0.35 if target.is_down() else 1.1
+		aim_y = 0.35 if target.is_down() else float(AT_M[zone])
 	var t := dist / speed
-	var up := clampf((aim_y - from.y) / t + 0.5 * FALL_G * t, -3.0, speed * 0.6)
+	var up := clampf((aim_y - from.y) / t + 0.5 * FALL_G * t, -6.0, speed * 0.6)
 	var round := runner.def.spin.y * (-1.0 if main_left else 1.0)
 	if round != 0.0:
 		# it turns so fast that it comes flat on when it gets there, not end first; too close for that it turns as it will
@@ -602,6 +721,7 @@ func _release() -> void:
 	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * round
 	p.let_go(dir * speed + Vector3.UP * up, spin, true)
 	p.instigator = self
+	p.aimed_high = zone > 0
 	Events.prop_thrown.emit(p, self)
 
 
@@ -935,7 +1055,7 @@ func _spray(delta: float) -> void:
 			on = t.hold(self, delta) or on
 	if _push != Vector3.ZERO:
 		_jet_tick += 1
-	var near := _near_enemy(SPRAY_AT.x)
+	var near := nearest_foe(SPRAY_AT.x)
 	body.spraying = true
 	body.jet_at = global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
 	body.kick = smoothstep(0.0, KICK_TICKS.x, _jet_tick) * (1.0 - smoothstep(KICK_TICKS.x, KICK_TICKS.y, _jet_tick))
@@ -955,13 +1075,13 @@ func _spray(delta: float) -> void:
 
 func on_struck(e: HitEvent) -> void:
 	if parry_ticks <= PARRY_TICKS and e.attacker is Actor and facing().dot(-e.direction) > 0.2:
-		taken_ns -= e.impulse_ns
+		taken_ns -= e.harm_ns()
 		_pending = null
 		freeze_ticks = 4
 		(e.attacker as Actor).parried(self)
 		return
 	if held and held.traits.any(func(t: PropTrait) -> bool: return t.blocks(e, self)):
-		taken_ns -= e.impulse_ns
+		taken_ns -= e.harm_ns()
 		_pending = null
 		_broke = held.wear() or _broke
 		_hurt_push = e.direction * 1.6
@@ -972,7 +1092,7 @@ func on_struck(e: HitEvent) -> void:
 	var way := fist.drives(e.direction) if fist else e.direction
 	var amount := clampf(remap(e.impulse_ns, 0.0, RECOIL_NS, 0.5, 1.0), 0.5, 1.0)
 	if body.action == "Punch_Enter" and buffer.held("parry"):
-		taken_ns -= e.impulse_ns * 0.7
+		taken_ns -= e.harm_ns() * 0.7
 		_reaction = Defs.Reaction.FLINCH
 		amount *= GUARDED
 	elif fist and doing != Do.DODGE:
@@ -1004,6 +1124,8 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		body.prop = null
 		g.let_go(Vector3.ZERO)
 	runner.stop()
+	body.chop = 0.0
+	body.shift = Vector3.ZERO
 	_broke = false
 	doing = Do.HURT
 	_hurt_ticks = [10, 18, 28][r]

@@ -406,7 +406,7 @@ func on_struck(e: HitEvent) -> void:
 
 func _bends(e: HitEvent) -> float:
 	var fist := fist_of(e)
-	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.impulse_ns, 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0)
+	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.harm_ns(), 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0)
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:

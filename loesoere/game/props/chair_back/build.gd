@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 0.7
 const MAT := Defs.Mat.PLASTIC
 const DATA := {"navn": "Ryglæn", "kg": 3.0, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 11.6, "traek": "SHIELD+STUN", "pris_kr": 250}
 const Chair := preload("res://props/office_chair/build.gd")

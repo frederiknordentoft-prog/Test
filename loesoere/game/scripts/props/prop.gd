@@ -17,6 +17,7 @@ var state := Defs.PropState.LOOSE
 var hp := 1
 var holder: Node3D
 var instigator: Node3D            ## who set it moving
+var aimed_high := false           ## thrown at somebody's head
 var anchor: PropAnchor
 var traits: Array[PropTrait] = []
 var hose: Hose                    ## of one that sprays
@@ -234,6 +235,7 @@ func let_go(v := Vector3.ZERO, w := Vector3.ZERO, thrown := false) -> void:
 	_prev_v = v
 	_air_ticks = 0
 	last_dv = 0.0
+	aimed_high = false
 	_hits.clear()
 	set_state(Defs.PropState.THROWN if thrown else Defs.PropState.LOOSE)
 

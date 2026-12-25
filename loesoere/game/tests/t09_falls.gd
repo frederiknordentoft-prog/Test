@@ -96,7 +96,10 @@ func _causes() -> void:
 			seen["turn"] = rad_to_deg(ahead.angle_to(from.get_or_add("ahead", ahead)))
 			if o.hips().y < 0.45:
 				seen["above"] = (bone.call("Head").origin as Vector3).y - o.hips().y)
-		await tap("attack", 40 if id != &"fire_extinguisher" else 4)
+		if id != &"fire_extinguisher":
+			await hard()
+		else:
+			await tap("attack", 4)
 		await frame(80)
 		unwatch()
 		ok(seen["above"] > 0.25, "%s: hoften er nede, når hovedet er %.2f m over den" % [id, seen["above"]])
@@ -129,7 +132,10 @@ func _carries() -> void:
 					seen["soon"] = (at.call("Hips") as Vector3).distance_to(from["Hips"])
 				if seen["foot"] == INF and o.hips().y < 0.25:
 					seen["foot"] = minf((at.call("LeftFoot") as Vector3).distance_to(from["LeftFoot"]), (at.call("RightFoot") as Vector3).distance_to(from["RightFoot"])))
-			await tap("attack", 40 if heavy else 4)
+			if heavy:
+				await hard()
+			else:
+				await tap("attack", 4)
 			await frame(60 if heavy else 90)
 			unwatch()
 			var far: float = (at.call("Hips") as Vector3).distance_to(from["Hips"])

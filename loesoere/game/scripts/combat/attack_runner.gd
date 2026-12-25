@@ -8,6 +8,7 @@ var connected := false
 var heavy := false
 var glide := Vector3.ZERO      ## how far the attack carries the attacker, spread over windup and swing
 var reach := 0.0               ## def.reach_m, or less when the thing in the hands is shorter than that
+var power := 1.0               ## how much harder than usual, for having held it back
 var sends := Vector3.ZERO      ## the way it sends whom it hits; zero: the way the attacker then stands to him
 var _from := 0
 
@@ -19,8 +20,20 @@ func start(d: AttackDef, is_heavy := false, from_tick := 0) -> void:
 	heavy = is_heavy
 	glide = Vector3.ZERO
 	sends = Vector3.ZERO
+	power = 1.0
 	reach = d.reach_m
 	_from = from_tick
+
+
+## Held back and now let go: from here on, so much harder, and carried so far.
+func let_fly(times: float, more_stop: int, way: Vector3) -> void:
+	power = times
+	def = def.duplicate() as AttackDef
+	def.impulse_ns *= times
+	if def.hitstop > 0:
+		def.hitstop += more_stop
+	glide = way
+	_from = tick
 
 
 func stop() -> void:

@@ -101,6 +101,16 @@ func tap(button: String, ticks := 3) -> void:
 	room.player.intent.set(button, false)
 
 
+## A hard blow that is not held back: lets go as soon as it has become one. What cannot strike hard is held down `most` ticks.
+func hard(most := 40) -> void:
+	room.player.intent.attack = true
+	for i in most:
+		await frame()
+		if room.player.runner.heavy:
+			room.player.intent.attack = false
+	room.player.intent.attack = false
+
+
 ## Puts a thing in the player's hands without the picking up.
 func give(id: StringName) -> Prop:
 	var h := room.put(id, START + Vector3(0, 1.0, -0.6))

@@ -92,9 +92,9 @@ func _ticks(n: int) -> void:
 		await get_tree().physics_frame
 
 
-const KEYS := {"grab": KEY_E, "restart": KEY_R, "dodge": KEY_SPACE, "parry": KEY_SHIFT, "move_right": KEY_D, "move_left": KEY_A,
+const KEYS := {"kick": KEY_E, "restart": KEY_R, "dodge": KEY_SPACE, "parry": KEY_SHIFT, "move_right": KEY_D, "move_left": KEY_A,
 	"move_down": KEY_S, "move_up": KEY_W}
-const BUTTONS := {"attack": MOUSE_BUTTON_LEFT, "kick": MOUSE_BUTTON_RIGHT}
+const BUTTONS := {"attack": MOUSE_BUTTON_LEFT, "grab": MOUSE_BUTTON_RIGHT}
 var _held := {}
 var _mouse := Vector2.ZERO
 

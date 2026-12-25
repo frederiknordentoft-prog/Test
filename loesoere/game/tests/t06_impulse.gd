@@ -61,7 +61,10 @@ func _touches(id: StringName, heavy: bool) -> void:
 				near["thing"] = minf(near["thing"], at.distance_to(at.clamp(box.position, box.end)))
 			near["body"] = _from_body(e.touch)
 	Events.hit_landed.connect(land)
-	await tap("attack", 40 if heavy else 3)
+	if heavy:
+		await hard()
+	else:
+		await tap("attack")
 	await frame(20)
 	Events.hit_landed.disconnect(land)
 	var what := "%s %s" % [id, "hårdt" if heavy else "let"]

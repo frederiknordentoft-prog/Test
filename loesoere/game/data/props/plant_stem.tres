@@ -15,4 +15,5 @@ traits = Array[StringName]([&"FAST", &"BLIND"])
 light = ExtResource("2_1u30f")
 heavy = ExtResource("1_sq5jf")
 throw_speed_ms = 13.0
+bite = 0.6
 price_kr = 60

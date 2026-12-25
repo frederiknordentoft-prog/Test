@@ -10,11 +10,19 @@ var kg := 0.0             ## what it weighs: a pot is in pieces before he falls 
 var bone: StringName      ## ramt knogle i SkeletonProfileHumanoid
 var point := Vector3.ZERO
 var touch := Vector3.INF  ## where a thing in the hands lies against him, for what is seen; INF: at `point`
+var aimed_high := false   ## it went for his head and got there
 var direction := Vector3.ZERO
 var swing := Vector3.ZERO  ## how the thing in the hands went through that point, m/s; zero without one
-var impulse_ns := 0.0
+var impulse_ns := 0.0     ## what moves him
+var hurt := 1.0           ## and how much worse than that it is for him: what it was and where it landed
+var power := 1.0          ## how much harder it was for having been held back; already in impulse_ns
 var hitstop := 0
 var jet := false          ## what came out of the thing hit him, not the thing itself
+
+
+## What it takes out of him, N·s.
+func harm_ns() -> float:
+	return impulse_ns * hurt
 
 
 ## Where what is beaten out of him comes from.

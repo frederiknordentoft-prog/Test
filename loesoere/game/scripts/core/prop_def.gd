@@ -10,6 +10,7 @@ extends Resource
 @export var anchor_hold_s := 0.0     ## holdetid før den slipper; 0 når anchor er NONE
 @export var anchor_break_ns := 0.0   ## stød, der river den løs uden holdetid
 @export var durability_hits := 1
+@export var bite := 1.0              ## how much worse it is to be hit with than its momentum says: hard and narrow above 1, soft and broad below
 @export var traits: Array[StringName] = []  ## id'er fra bilag B
 @export var light: AttackDef
 @export var heavy: AttackDef
