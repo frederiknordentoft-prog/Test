@@ -85,7 +85,7 @@ func _holds() -> void:
 ## It comes down on the one who is thrown at it.
 func _thrown_against() -> void:
 	var pr := await _put(Vector3(0, 0, -2.4), T)
-	pr.get_trait(&"TOPPLE").on_bumped(Vector3.BACK, room.player)
+	pr.get_trait(&"TOPPLE").on_bumped(Vector3.BACK, room.player, false)
 	await frame(100)
 	ok(room.opponent.taken_ns > 100.0 and seen(&"TOPPLE") == 1, "faldt ikke ned over ham, der blev kastet mod den")
 
