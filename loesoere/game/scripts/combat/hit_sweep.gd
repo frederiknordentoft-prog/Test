@@ -42,7 +42,7 @@ func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop, back :
 	for hit in world.direct_space_state.intersect_shape(_params, 24):
 		var c := hit["collider"] as Node3D
 		var who: Node3D = c.get_meta(&"actor") if c is PhysicalBone3D and c.has_meta(&"actor") else c
-		if who == null or who == attacker or who == own:
+		if who == null or who == attacker or who == own or own is HeldBody and who == (own as HeldBody).man:
 			continue
 		var bone: StringName = c.get("bone_name") if c is PhysicalBone3D else &""
 		if who is CharacterBody3D and bone == &"" and (who as Node).has_method("is_physical") and who.call("is_physical"):

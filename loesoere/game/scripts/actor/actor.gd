@@ -10,8 +10,10 @@ const SOLE_Y := 0.8            ## how high a kick lands, m
 const SOLE_R := 0.07
 const LEG_M := 1.04            ## from the kicker to his sole on a straight leg, m
 const TEMPLE := Vector3(0.0, 0.14, 0.02)   ## the middle of a head, from its joint, high enough to come in over his fists, m
+const COVER_OUT := 0.03 ## the knuckles this far outside what they are stopped by, m
 const FIST_OUT := 0.11         ## and how far out from there the knuckles are when they touch it, m
 const FIST_BACK := 5           ## ticks until the arm is the clip's own again
+const FLAT_ON_S := 0.02        ## what is thrown lands this long after it could have been there
 
 var body: ActorBody
 var runner := AttackRunner.new()
@@ -32,6 +34,7 @@ var shock_s := 0.0               ## current in him: he shakes and can do nothing
 var hood: Prop                   ## what sits down over his head, see Attached
 var look_s := 0.0                ## something over there has his attention
 var look_to := Vector3.ZERO
+var wears_s := INF               ## no longer than this does anything sit on him, s
 
 var _pending: HitEvent
 var _reaction := Defs.Reaction.FLINCH
@@ -122,6 +125,12 @@ func _beside_the_view(to: Vector3, deg: float, end: float, far: float, hand: flo
 	return to.normalized().rotated(Vector3.UP, minf(minf(least - off, least), most) * -hand)
 
 
+## How far from him the current blow is struck, m.
+func _stands() -> float:
+	var d := runner.def
+	return d.stand_m if d.stand_m > 0.0 else maxf(minf(d.reach_m * 0.78, runner.reach), 0.62) + 0.1
+
+
 func _tell_body() -> void:
 	body.until_contact = maxi(runner.def.contact_tick() - runner.tick, 0) if runner.active() else 0
 	body.ahead = runner.glide_left()
@@ -181,6 +190,17 @@ func strike() -> void:
 			for t: PropTrait in held.traits.duplicate():
 				t.on_contact(self, n, runner.heavy)
 
+## Where a blow from `by` meets something he holds up before him. INF: it meets him.
+func cover(_by: Actor) -> Vector3:
+	return Vector3.INF
+
+
+## How far out from the middle of him that is, m.
+func cover_m(by: Actor) -> float:
+	var at := cover(by)
+	return (at - body_at()).slide(Vector3.UP).length() if at.is_finite() else 0.0
+
+
 ## The fist goes for the side of his head it comes from, and on to where that is when the hit stop holds them.
 ## Out of reach it goes where the clip has it.
 func _aim_fist(at: Actor) -> void:
@@ -188,11 +208,14 @@ func _aim_fist(at: Actor) -> void:
 	if runner.swinging():
 		var to := (at.global_position - global_position).slide(Vector3.UP) if at else Vector3.INF
 		body.fist = 0.0
-		if to.length() - 0.22 > runner.reach or not at.can_be_hit():
+		var cover_at := at.cover(self) if at else Vector3.INF
+		if at == null or to.length() - 0.22 - at.cover_m(self) > runner.reach or not at.can_be_hit():
 			return
 		var from := -to.normalized().rotated(Vector3.UP, deg_to_rad(d.hook_deg))
 		body.fist_left = _striking_bone() == &"LeftHand"
 		body.fist_to = at.head() * TEMPLE + d.drives(to.normalized()) * d.drives_m + Vector3.DOWN * d.sinks_m + from * FIST_OUT
+		if cover_at.is_finite():
+			body.fist_to = cover_at - to.normalized() * COVER_OUT
 		body.fist = (runner.tick - d.windup) / float(d.swing)
 	elif runner.recovery_tick() > 0 and body.fist > 0.0:
 		# the arm goes back into the clip from where it struck
@@ -202,6 +225,36 @@ func _aim_fist(at: Actor) -> void:
 var _hit_wall_thing := false
 
 func on_contact(_hits: int) -> void: pass
+
+
+## What he holds leaves his hands along `dir`, to be `aim_y` up when it has gone `dist` metres. False when it sent off
+## something else and he keeps it.
+func throw_held(dir: Vector3, dist: float, aim_y: float) -> bool:
+	var p := held
+	held = null
+	body.prop = null
+	body.transition(6)
+	var speed := p.def.throw_speed_ms * runner.power
+	var t := dist / speed
+	var up := clampf((aim_y - p.global_position.y) / t + 0.5 * FALL_G * t, -6.0, speed * 0.6)
+	var round := runner.def.spin.y * (-1.0 if main_left else 1.0)
+	if round != 0.0:
+		# it turns so fast that it comes flat on when it gets there, not end first; too close for that it turns as it will
+		var there := t + FLAT_ON_S
+		var left := fposmod(PI * 0.5 - (-dir).signed_angle_to(p.global_basis.y.slide(Vector3.UP), Vector3.UP) * signf(round), PI)
+		var flat := (left + PI * maxf(roundf((absf(round) * there - left) / PI), 0.0)) / there
+		if flat < absf(round) * 2.0:
+			round = signf(round) * flat
+	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * round
+	for tr in p.traits:
+		if tr.launches(self, dir * speed + Vector3.UP * up, spin):
+			held = p
+			body.prop = p
+			return false
+	p.let_go(dir * speed + Vector3.UP * up, spin, true)
+	p.instigator = self
+	Events.prop_thrown.emit(p, self)
+	return true
 
 
 # --- being hit -------------------------------------------------------------------------------------------------------

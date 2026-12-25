@@ -4,6 +4,7 @@ class_name HitResolver
 const TOUCH_M: Array[float] = [0.0, 0.05, 0.1, 0.2]   ## how far from him it may be and still lie against him; the nearest counts
 
 
+const FROM_THEM := 0.7            ## there are more of them than of the player: a thing in their hands hurts him so much of what it says
 const HEAD := 1.4                 ## how much worse a thing is against the head than against the body
 const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it than this, it strikes it: arms he has up do not stop it, m
 const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
@@ -33,7 +34,8 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		e.victim = a
 		e.prop = prop
 		e.bone = info["bone"] if info["bone"] != &"" else a.bone_at(info["point"])
-		e.point = info["point"]
+		var cover := a.cover(attacker)
+		e.point = cover if cover.is_finite() else info["point"]
 		e.direction = attacker.runner.sends if attacker.runner.sends else (a.global_position - from).slide(Vector3.UP).normalized().lerp(aim, 0.5).normalized()
 		e.swing = info.get("swing", Vector3.ZERO)
 		e.impulse_ns = def.impulse_ns * (prop.strike_bonus() if prop else 1.0)
@@ -119,6 +121,8 @@ static func land_prop(e: HitEvent) -> void:
 ## A thing hurts by what it is and where it lands. Bare hands and the opponent's own blows say it all themselves.
 static func _weigh(e: HitEvent) -> void:
 	var o := e.victim as Opponent
+	if o == null and e.prop and e.attacker is Opponent:
+		e.hurt = FROM_THEM
 	if o == null or e.prop == null or e.jet:
 		return
 	e.hurt = (e.prop as Prop).def.bite
@@ -152,13 +156,13 @@ static func _score(a: Actor, from: Vector3, aim: Vector3) -> float:
 static func _reach_out(attacker: Actor, def: AttackDef, sweep: HitSweep, aim: Vector3) -> void:
 	for n in attacker.get_tree().get_nodes_in_group("actors"):
 		var a := n as Actor
-		if a == attacker or sweep.found.has(a):
+		if a == attacker or sweep.found.has(a) or attacker.held is HeldBody and (attacker.held as HeldBody).man == a:
 			continue
 		var low := a.is_down()
 		if low and (a.dead or attacker.held == null and def.id != &"kick"):
 			continue                      # fists do not reach the floor
 		var to := (a.body_at() - attacker.global_position).slide(Vector3.UP)
-		if to.length() - 0.22 > attacker.runner.reach or rad_to_deg(aim.angle_to(to)) > def.arc_deg * 0.5:
+		if to.length() - 0.22 - a.cover_m(attacker) > attacker.runner.reach or rad_to_deg(aim.angle_to(to)) > def.arc_deg * 0.5:
 			continue
 		var kick := def.id == &"kick" and not low      # where the sole is, not up in his chest
 		sweep.found[a] = {"bone": &"" if kick else &"UpperChest", "point": a.body_at() + Vector3.UP * (0.25 if low else (Actor.SOLE_Y if kick else 1.25)) - to.normalized() * 0.15, "d": 0.0}

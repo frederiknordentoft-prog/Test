@@ -175,3 +175,21 @@
 - En ting, der har stået stille mod den ramte i 3 ticks efter slaget, slipper fri (`STUCK_TICKS`). Før blev den siddende i ham, når han sank ned over den; en uafhængig dommer så stangen stikke ud gennem hovedet.
 - Samme dommer så, at glorien var mørk orange under hele opladningen, mens ringen var lys, så man ville slippe for tidligt. Nu er intet mørkt orange før de 8 ticks, hvor det gælder, og ringen lukker sig om en fast ring.
 - **Dommerens indvending, ikke fulgt:** et opladet næveslag vælter ham ikke. Det er med vilje; ellers var der ingen grund til at gribe en ting.
+
+## Fase 1: modstandere
+
+- En slags er data (`data/kinds/*.tres`, `OpponentKind`) plus en `Brain`; kun Den bange har sin egen (`TimidBrain`). Kroppen er den samme `Opponent`, og tøjet er enkle former på mannequinen (`Clothes`): kasket og epauletter, polstret vest og hue, lilla vest, briller og bukket ryg.
+- Rummet er som i fase 0, til nogen kalder `TestRoom.wave()`: én kontormand ad gangen, som ikke tager ting. I en bølge gør han det.
+- Spilleren er lammet, klemt eller viklet ind i højst 0,6 s; hovedet fuldt af jord eller i en spand tager 1-1,2 s, men da kan han alt, bare med sigtet 38 grader fra side til side. Et undvig fjerner det hele undtagen viklede ben, for det kræver T13.
+- En ting i en modstanders hænder gør 0,7 af det, den siger, ved spilleren (`FROM_THEM`); der er flere af dem.
+- En modstander må først nå tingen, når han har set på den i 60 ticks; de første 26 står han og peger. Han går derefter så hurtigt, at han når den lige efter.
+- Med en ting i hænderne tegnes han lige fra posen, som under et slag. Ellers hang tingen ved siden af hænderne, som fysikken trækker efter.
+- Optrækket forlænges til 24 ticks, når slaget er over 90 N·s, eller tingen har `PIN`, `SHATTER`, `ROLL` eller `SLIDE`, ellers til 18. Spillerens egne tal er urørte.
+- Højst to om det: der er intet hæfte at dele ud, `Turns` tæller, hvem der er i gang, også kast i luften. Lander noget inden for 12 ticks af et andet, venter den sidste med armen tilbage. De to nærmeste er på, resten går rundt 2,3-3,1 m ude.
+- Vagten standser lette slag forfra med brede ting og skjolde, og de slides af det. Kontorstolen holder han med hjulene opad foran sig; vandret stak den ind i spillerens hoved.
+- Den bange flagrer, når han har haft nogen på hælene i 40 ticks, og hvert tick, hvor han ikke kommer nogen vegne, tæller tre gange.
+- En grebet mand er en `HeldBody`, en usynlig ting mellem hænderne: spillerens bæren, slag og kast bruger den som enhver anden. Kroppen er slap, men overkroppen føres af hænderne. Slag forfra rammer ham i stedet for spilleren; noget, spilleren snubler af, får ham til at slippe.
+- Kastet giver den, han rammer, 0,3 af hans masse gange fart (143 N·s), og hvert sammenstød koster ham selv 55. En ting over 25 kg standser ham, så reolen vælter ned over ham.
+- En tung ting, der blev kastet på spilleren, ramte ham aldrig: kapslen gav lidt efter hvert tick, og det blev regnet for en strejfer. Nu er den første berøring træffet.
+- Ryggens nederste knogle har intet spor i `Idle`, så det, der blev lagt oven på en stående mand uden parade, hobede sig op. Den nulstilles nu hvert tick.
+- Botten `FASTEST` griber en svækket mand, når der står en anden, ellers hver tredje gang, og kaster eller svinger ham.

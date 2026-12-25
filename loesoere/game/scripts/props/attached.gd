@@ -25,7 +25,7 @@ static func on(p: Prop, a: Actor, to_bone: StringName, at: Transform3D, seconds:
 	s.who = a
 	s.bone = to_bone
 	s.offset = at
-	s.left_s = seconds
+	s.left_s = minf(seconds, a.wears_s)
 	s.then = afterwards
 	s._from = p.global_transform
 	var had := p.holder as Actor

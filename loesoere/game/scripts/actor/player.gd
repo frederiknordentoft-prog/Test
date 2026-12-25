@@ -2,7 +2,7 @@ class_name Player
 extends Actor
 ## The one you play. Animation and code all the way: never a ragdoll, never pushed about by forces.
 
-enum Do { FREE, ATTACK, DODGE, HURT, SPRAY, STRAIN, YANK, SHOVE, DEAD, SLIDE }
+enum Do { FREE, ATTACK, DODGE, HURT, SPRAY, STRAIN, YANK, SHOVE, DEAD, SLIDE, SEIZE }
 
 const WALK := 1.6
 const RUN := 4.2
@@ -84,9 +84,21 @@ const LYING_WINDUP := 21                ## he has the time to get it all the way
 const BROAD_M := 0.8                    ## a board broader than this comes down on its edge
 const LYING_PER_TICK := 0.052          ## and to get round beside him with it, m
 const LYING_UP := 0.5                  ## it lands so far up from his hips to his head: his legs lie where one stands
-const FLAT_ON_S := 0.02                ## what is thrown lands this long after it could have been there
 const KICK_TICKS := Vector2(3.0, 11.0)     ## until the jet has thrown his hands back, and until he has them out again
 
+const DAZED_S := 0.6                   ## stunned, pinned or tied up he cannot strike, and no longer than this
+const GROPES_S := 1.2                  ## with something in his eyes or over his head he can do all he wants, but not where he wants
+const WEARS_S := 1.0
+const ASTRAY_DEG := 38.0
+const SEIZE_TICKS := 29                ## the button held down this long at a beaten man, and he has him
+const CAUGHT_TICKS := 10               ## from here on that one gets no further
+const SEIZE_M := 1.35
+const SEIZE_STAND_M := 0.6
+const SEIZE_CONE := 50.0
+const HAUL := Vector2(0.28, 16.0)      ## how far down under him he gets first, m, and how far over him, degrees
+const HAULS_UP := 1.0 / 24.0           ## and it takes so long to get him up, share a tick
+const GIVES_WAY_MS := 3.0              ## he backs off from a wall with him no faster than this
+const FLINGS_MS := 3.4                 ## he goes on out of the hands that swung him this fast
 const SLIDE_TICKS := 30                ## he slides on something wet for so long, and has hold of nothing
 const SLIDE_FREE := 14                 ## from here on he can throw himself out of it
 const TRIP_TICKS := 44
@@ -96,6 +108,10 @@ const BURST_TICKS := 3                 ## so long a pot is seen whole against hi
 const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
 const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
 const GUARDED := 0.4                   ## and only so much of it comes through his guard
+const COVER_IN_M := 0.1   ## a blow at him lands this far out from the middle of him anyway
+const REELS := Vector2(0.14, 0.7)  ## dizzy he goes from side to side: how fast, radians a tick, and how far round
+const DIZZY_TURN := 0.14
+const HURT_TICKS: Array[int] = [10, 18, 28]   ## for each Defs.Reaction
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
 const SMUDGE := Color(0.93, 0.89, 0.8, 0.7)   ## what is beaten out of him: lighter than out of an opponent, or it is lost against yellow and a grey floor
 
@@ -142,6 +158,9 @@ var _slide_tick := 0
 var _slide_last := 0
 var _slide_v := Vector3.ZERO
 var _slid_by: HitEvent                  ## the blow that set him off, if it was one
+var _man: HeldBody                      ## whom he is getting hold of
+var _seize_tick := 0
+var _daze := ""                         ## the clip for what is the matter with him
 var parry_ticks := 0
 var _tick := 0
 
@@ -150,6 +169,7 @@ func _ready() -> void:
 	super()
 	add_to_group("player")
 	add_child(AimMark.new(self))
+	wears_s = WEARS_S
 	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.PROPS
 
 
@@ -192,6 +212,9 @@ func _physics_process(delta: float) -> void:
 		Do.YANK: _yank()
 		Do.SHOVE: _shove_on()
 		Do.SLIDE: _slide()
+		Do.SEIZE: _seize()
+	if held is HeldBody:
+		_make_room((held as HeldBody).squeezed)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	move_and_slide()
 	_nudge_things()
@@ -204,7 +227,7 @@ func _physics_process(delta: float) -> void:
 		body.spraying = false
 		body.kick = 0.0
 	body.footwork = doing == Do.SPRAY or charge > 0      # on both feet behind the jet, pushed back in short steps
-	body.guard = 1.0 if body.footwork or held == null and (nearest_foe(4.0) != null or _since_attack < 40 or doing == Do.ATTACK) else 0.0
+	body.guard = 0.0 if _daze != "" else 1.0 if body.footwork or held == null and (nearest_foe(4.0) != null or _since_attack < 40 or doing == Do.ATTACK) else 0.0
 	body.evaluate(delta)
 	_place_things()
 	if held == null and _grab and _touch_tick >= 0 and not _grab.is_anchored():
@@ -231,6 +254,8 @@ func speed_factor() -> float:
 
 func _walk(max_speed := RUN, turn := 0.38) -> void:
 	var want := intent.move * max_speed * speed_factor()
+	if stun_s > 0.0:
+		want = want.rotated(Vector3.UP, sin(_tick * REELS.x) * REELS.y)
 	var scooping := _bow > 0.0 and intent.move.length() >= 0.2
 	if scooping:
 		want *= lerpf(SCOOP, 1.0, smoothstep(0.2, 1.0, body.pick))
@@ -254,7 +279,10 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	flat = flat.move_toward(want, rate)
 	velocity.x = flat.x
 	velocity.z = flat.z
-	face(aim_dir(), turn)
+	if stun_s > 0.0 and flat.length() > 0.5:
+		face(flat, DIZZY_TURN)            # he has enough to do with where he puts his feet
+	else:
+		face(aim_dir(), turn)
 
 
 ## Running at a thing on the floor: along the way he runs, past it on his strong side, there when the hand is down.
@@ -275,23 +303,28 @@ func _beside(way: Vector3) -> Vector3:
 
 
 func aim_dir() -> Vector3:
-	if intent.aim.length_squared() > 0.01:
-		return intent.aim.normalized()
-	return intent.move.normalized() if intent.move.length_squared() > 0.01 else facing()
+	var dir := intent.aim.normalized() if intent.aim.length_squared() > 0.01 else intent.move.normalized() if intent.move.length_squared() > 0.01 else facing()
+	return dir.rotated(Vector3.UP, deg_to_rad(ASTRAY_DEG) * sin(_tick * 0.11)) if gropes() else dir
 
 
 func _free() -> void:
 	if held == null:
 		_other_hand()
+	_show_daze()
 	_walk()
 	if _push != Vector3.ZERO:
 		_push = Vector3.ZERO
 	if buffer.take("dodge"):
 		_start_dodge()
+	elif dazed():
+		pass
 	elif buffer.has("grab") and _grab == null:
 		buffer.take("grab")
+		var man := _beaten_man() if held == null else null
 		if held:
 			_throw()
+		elif man:
+			_start_seize(man)
 		else:
 			_start_grab()
 	elif buffer.take("kick"):
@@ -345,6 +378,7 @@ func _tell_body() -> void:
 func _start_dodge() -> void:
 	if root_s > 0.0:
 		return
+	_shake_off()
 	runner.stop()
 	body.lean = Vector2.ZERO
 	body.chop = 0.0
@@ -429,7 +463,7 @@ func _way_to_him(far: float) -> Vector3:
 	if target == null:
 		return aim_dir() * d.glide_m if d.glide_m > 0.0 else aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if d.id == &"kick" else 0.12)
 	var to := _goes_for(target)
-	var ideal := d.stand_m if d.stand_m > 0.0 else maxf(minf(d.reach_m * 0.78, runner.reach), 0.62) + 0.1
+	var ideal := _stands()
 	if _lands_on_him():
 		var there := held.room_in(ClipLibrary.get_clip(String(d.clip_down), main_left).prop(d.clip_contact_s), main_left)
 		ideal = there.get_center().z
@@ -437,6 +471,10 @@ func _way_to_him(far: float) -> Vector3:
 		_lies_too_high = there.position.y - LIES_M
 		return to - _beside_him(to, ideal, far) * ideal
 	var room := BACK_M if held and (held.is_heavy() or d.blocked) and d.id != &"kick" else 0.12
+	var cover := target.cover_m(self)
+	if cover > 0.0:
+		ideal += maxf(cover - COVER_IN_M, 0.0)      # what he holds up is in the way: it is that he strikes
+		room = BACK_M
 	var on := clampf(to.length() - ideal, -room, far)
 	return to - _beside_the_view(to, d.side_deg, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
 
@@ -471,7 +509,7 @@ func _pick_target(d: AttackDef) -> Actor:
 	var dir := aim_dir()
 	for n in get_tree().get_nodes_in_group("actors"):
 		var a := n as Actor
-		if a == self or a.dead:
+		if a == self or a.dead or _carries(a):
 			continue
 		var to := (a.body_at() - global_position).slide(Vector3.UP)
 		var ang := rad_to_deg(dir.angle_to(to))
@@ -722,6 +760,10 @@ func on_contact(hits: int) -> void:
 func _after_strike() -> void:
 	if runner.active() and runner.at_contact() and runner.def.impulse_ns <= 0.0:
 		_release()
+	if held is HeldBody and runner.active() and runner.def.impulse_ns > 0.0 and runner.def.id != &"kick" and runner.tick > runner.def.contact_tick() and not runner.frozen():
+		var man := held
+		lose_item()                      # one swing is all he can hold on to him for
+		man.let_go(facing() * FLINGS_MS + Vector3.UP * 1.2, Vector3.UP * 3.0, true)
 	var bursts := runner.frozen() and held and held.has_trait(&"SHATTER") and runner.tick > runner.def.contact_tick() + BURST_TICKS
 	if _broke and (bursts or not runner.frozen()) and (not runner.active() or runner.tick > runner.def.contact_tick()):
 		_broke = false
@@ -755,16 +797,7 @@ func _after_strike() -> void:
 # --- throwing --------------------------------------------------------------------------------------------------------
 
 func _throw() -> void:
-	var how := &"throw_two"
-	if held.def.grip == Defs.Grip.ONE_HAND:
-		how = &"throw_one"
-	elif held.def.grip == Defs.Grip.LONG:
-		how = &"throw_under" if held.is_heavy() else &"throw_long"
-	elif held.def.grip == Defs.Grip.OVERHEAD:
-		how = &"throw_over"
-	elif held.def.grip == Defs.Grip.SHIELD:
-		how = &"throw_heave" if held.is_heavy() else &"throw_flat"
-	_start_attack(AttackLib.get_attack(how))
+	_start_attack(AttackLib.get_attack(held.how_thrown()))
 	target = _pick_throw_target()
 	runner.glide = aim_dir() * 0.2
 
@@ -774,7 +807,7 @@ func _pick_throw_target() -> Actor:
 	var score := INF
 	for n in get_tree().get_nodes_in_group("actors"):
 		var a := n as Actor
-		if a == self or a.dead:
+		if a == self or a.dead or _carries(a):
 			continue
 		var to := (a.global_position - global_position).slide(Vector3.UP)
 		var ang := rad_to_deg(aim_dir().angle_to(to))
@@ -788,40 +821,16 @@ func _release() -> void:
 	var p := held
 	if p == null:
 		return
-	held = null
-	body.prop = null
-	body.transition(6)
-	var from := p.global_position
 	var dir := aim_dir()
-	var speed := p.def.throw_speed_ms * runner.power
 	var dist := 6.0
 	var aim_y := 0.3
 	if target and not target.dead:
-		var at := target.body_at() + target.velocity * 0.12
-		var to := (at - from).slide(Vector3.UP)
+		var to := (target.body_at() + target.velocity * 0.12 - p.global_position).slide(Vector3.UP)
 		dir = to.normalized()
 		dist = maxf(to.length() - 0.2, 0.4)
 		aim_y = 0.35 if target.is_down() else float(AT_M[zone])
-	var t := dist / speed
-	var up := clampf((aim_y - from.y) / t + 0.5 * FALL_G * t, -6.0, speed * 0.6)
-	var round := runner.def.spin.y * (-1.0 if main_left else 1.0)
-	if round != 0.0:
-		# it turns so fast that it comes flat on when it gets there, not end first; too close for that it turns as it will
-		var there := t + FLAT_ON_S
-		var left := fposmod(PI * 0.5 - (-dir).signed_angle_to(p.global_basis.y.slide(Vector3.UP), Vector3.UP) * signf(round), PI)
-		var flat := (left + PI * maxf(roundf((absf(round) * there - left) / PI), 0.0)) / there
-		if flat < absf(round) * 2.0:
-			round = signf(round) * flat
-	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * round
-	for tr in p.traits:
-		if tr.launches(self, dir * speed + Vector3.UP * up, spin):
-			held = p
-			body.prop = p
-			return
-	p.let_go(dir * speed + Vector3.UP * up, spin, true)
-	p.instigator = self
-	p.aimed_high = zone > 0
-	Events.prop_thrown.emit(p, self)
+	if throw_held(dir, dist, aim_y):
+		p.aimed_high = zone > 0
 
 
 ## What he has in the other hand comes round to be the one he strikes with.
@@ -945,10 +954,16 @@ func _grab_step() -> void:
 	if _grab == null and _bow > 0.0 and held and body.pick < 1.0 and doing == Do.FREE:
 		_lift()
 		return
+	if doing == Do.SEIZE:
+		return
 	if _grab == null or doing == Do.STRAIN or _grab_tick < 0:
 		_straighten()
 		if held and body.pick < 1.0 and doing != Do.YANK:
-			body.pick = minf(body.pick + 0.1, 1.0)
+			body.pick = minf(body.pick + (HAULS_UP if held is HeldBody else 0.1), 1.0)
+			if held is HeldBody:
+				# up from the knees, and the back last
+				body.crouch = HAUL.x * (1.0 - smoothstep(0.2, 1.0, body.pick))
+				body.lean = Vector2(HAUL.y * (1.0 - smoothstep(0.4, 1.0, body.pick)), 0.0)
 		return
 	_grab_tick += 1
 	body.reach = smoothstep(0.0, 7.0, _grab_tick)
@@ -1184,6 +1199,87 @@ func _shove_on() -> void:
 		body.stop_action(8)
 
 
+# --- a man as a thing ------------------------------------------------------------------------------------------------
+
+## Somebody who can hardly stand, straight ahead and within reach.
+func _beaten_man() -> Opponent:
+	var best: Opponent = null
+	var near := SEIZE_M
+	for n in get_tree().get_nodes_in_group("opponents"):
+		var o := n as Opponent
+		var to := (o.global_position - global_position).slide(Vector3.UP)
+		if o.weak() and not o.is_down() and to.length() < near and rad_to_deg(aim_dir().angle_to(to)) < SEIZE_CONE:
+			near = to.length()
+			best = o
+	return best
+
+
+## With a wall behind the man in his hands he gets no closer to it, and gives way by what is missing.
+func _make_room(off: Vector3) -> void:
+	if off == Vector3.ZERO:
+		return
+	var n := off.normalized()
+	velocity += n * (minf(off.length() * 20.0, GIVES_WAY_MS) - minf(velocity.dot(n), 0.0))
+
+
+func _carries(a: Actor) -> bool:
+	return held is HeldBody and (held as HeldBody).man == a
+
+
+## By the collar and the belt. For as long as the button is down; a tap takes the thing at his feet as always.
+func _start_seize(o: Opponent) -> void:
+	doing = Do.SEIZE
+	_seize_tick = 0
+	_man = HeldBody.on(o, self)
+	body.prop = _man
+	body.pick_from = _man.global_transform
+	body.pick = 0.0
+	body.reach = 0.0
+	body.grasp = 0.0
+	body.transition(7)
+
+
+func _seize() -> void:
+	_seize_tick += 1
+	var man := _man.man if is_instance_valid(_man) else null
+	var to := (man.global_position - global_position).slide(Vector3.UP) if man else Vector3.INF
+	if man == null or man.is_down() or to.length() > SEIZE_M + 0.3 or not buffer.held("grab") or buffer.has("dodge"):
+		_stop_seizing()
+		if _seize_tick <= TAP_TICKS and not buffer.has("dodge"):
+			_start_grab()
+		return
+	face(to, 0.3)
+	var step := (to - to.normalized() * SEIZE_STAND_M) * 10.0
+	velocity.x = step.limit_length(2.6).x
+	velocity.z = step.limit_length(2.6).z
+	_man.follow()
+	body.pick_from = _man.global_transform
+	body.reach = smoothstep(0.0, CAUGHT_TICKS, _seize_tick)
+	# down under him at the end, to get him up from the knees
+	var under := smoothstep(CAUGHT_TICKS, SEIZE_TICKS, _seize_tick)
+	body.crouch = HAUL.x * under
+	body.lean = Vector2(HAUL.y * body.reach, 0.0)
+	if _seize_tick == CAUGHT_TICKS:
+		man.caught(self)
+	if _seize_tick >= SEIZE_TICKS:
+		var h := _man
+		_man = null
+		doing = Do.FREE
+		man.lifted(self)
+		_hold(h)
+		body.pick = 0.0
+		_grab_tick = -1
+
+
+func _stop_seizing() -> void:
+	if is_instance_valid(_man):
+		_man.leave()
+	_man = null
+	doing = Do.FREE
+	body.prop = null
+	body.transition(7)
+
+
 # --- spraying --------------------------------------------------------------------------------------------------------
 
 func _spray(delta: float) -> void:
@@ -1212,6 +1308,58 @@ func _spray(delta: float) -> void:
 		body.stop_action(9)
 
 
+# --- what things do to him -------------------------------------------------------------------------------------------
+
+func stun_for(s: float) -> void:
+	super(minf(s, DAZED_S))
+
+
+func pin_for(s: float) -> void:
+	super(minf(s, DAZED_S))
+
+
+func blind_for(s: float) -> void:
+	super(minf(s, GROPES_S))
+
+
+## He cannot strike or take hold of anything.
+func dazed() -> bool:
+	return stun_s > 0.0 or pin_s > 0.0
+
+
+## He cannot see what he does.
+func gropes() -> bool:
+	return blind_s > 0.0 or is_instance_valid(hood)
+
+
+func pace() -> float:
+	return super() * (0.0 if pin_s > 0.0 else 0.5 if stun_s > 0.0 else 0.75 if gropes() else 1.0)
+
+
+## A dive gets him out from under it, and what sits on his head flies off.
+func _shake_off() -> void:
+	pin_s = 0.0
+	stun_s = 0.0
+	if is_instance_valid(hood):
+		(hood.get_node("Attached") as Attached).let_go()
+		blind_s = 0.0
+
+
+## The upper half of him shows it while his legs are his own.
+func _show_daze() -> void:
+	var clip := "hooded" if is_instance_valid(hood) else "dizzy" if stun_s > 0.0 else "blinded" if blind_s > 0.0 else "tangled" if root_s > 0.0 or pin_s > 0.0 else ""
+	body.hood = hood if clip == "hooded" else null
+	if clip == "" or body.action != "" and body.action != _daze:
+		if body.action != "" and body.action == _daze:
+			body.stop_action(8)
+		_daze = ""
+		return
+	if body.action != clip:
+		body.play(clip, 0.0, clip != "tangled", 6)
+	_daze = clip
+	body.action_time = fposmod(body.action_time + 1.0 / 60.0, ClipLibrary.get_clip(clip).length)
+
+
 # --- losing his footing ----------------------------------------------------------------------------------------------
 
 ## Never a ragdoll: he slides on along `v` with his weight behind him, and gets his feet under him again.
@@ -1238,6 +1386,8 @@ func _slide_on(v: Vector3, ticks: int, clip := "") -> void:
 		return
 	if doing == Do.STRAIN:
 		_stop_strain()
+	elif doing == Do.SEIZE:
+		_stop_seizing()
 	if clip != "":
 		body.play(clip, 0.0, false, 4)
 	elif _grab == null:
@@ -1282,7 +1432,15 @@ func on_struck(e: HitEvent) -> void:
 		taken_ns -= e.harm_ns()
 		_pending = null
 		freeze_ticks = 4
-		(e.attacker as Actor).parried(self)
+		if e.prop == null or (e.prop as Prop).holder == e.attacker:
+			(e.attacker as Actor).parried(self)
+		return
+	if held is HeldBody and facing().dot(-e.direction) > 0.2:
+		e.stopped = true
+		taken_ns -= e.harm_ns()
+		_pending = null
+		freeze_ticks = 3
+		(held as HeldBody).takes(e)
 		return
 	if held and held.traits.any(func(t: PropTrait) -> bool: return t.blocks(e, self)):
 		e.stopped = true
@@ -1321,6 +1479,10 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		_stop_strain()
 	elif doing == Do.SHOVE:
 		body.prop = null
+	elif doing == Do.SEIZE:
+		_stop_seizing()
+	if held is HeldBody and r != Defs.Reaction.FLINCH:
+		drop_item()
 	if _grab:
 		var g := _grab
 		_grab = null
@@ -1334,12 +1496,20 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	body.shift = Vector3.ZERO
 	_broke = false
 	doing = Do.HURT
-	_hurt_ticks = [10, 18, 28][r]
+	_hurt_ticks = HURT_TICKS[r]
 	_hurt_push = e.direction * [1.0, 3.4, 4.2][r]
 	body.lean = Vector2.ZERO
 	body.planter.enabled = true
 	body.stop_action(4)
 	body.recoil.let_go()
+
+
+## Ticks until he can dodge or parry again.
+func helpless() -> int:
+	if _pending:
+		return freeze_ticks + HURT_TICKS[_reaction]
+	var on := _hurt_ticks if doing == Do.HURT else maxi(SLIDE_FREE - _slide_tick, ceili(shock_s * 60.0)) if doing == Do.SLIDE else 0
+	return freeze_ticks + on
 
 
 func _hurt() -> void:

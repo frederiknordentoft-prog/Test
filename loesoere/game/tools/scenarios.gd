@@ -109,7 +109,38 @@ static func all() -> Dictionary:
 		"traek_vand": {"hold": &"plant_stem", "traek": [&"SPRAY", &"WET"], "modstander": Vector3(0.6, 0, -2.0), "goer": {4: {"attack": true}, 60: {"attack": false}}, "billeder": [8, 14, 20, 24, 28, 34, 40, 48, 56, 66, 84, 110], "fov": 18.0, "midt": Vector3(0.3, 0.9, -1.4)},
 		"traek_floede": {"hold": &"plant_stem", "traek": [&"SPRAY", &"BLIND"], "modstander": Vector3(0.6, 0, -2.0), "goer": {4: {"attack": true}, 60: {"attack": false}}, "billeder": [8, 14, 20, 24, 28, 34, 40, 48, 56, 66, 84, 110], "fov": 18.0, "midt": Vector3(0.3, 0.9, -1.4)},
 		"traek_luft": {"hold": &"metal_rod", "traek": [&"SPRAY", &"PAPER"], "modstander": Vector3(0.6, 0, -2.0), "goer": {4: {"attack": true}, 60: {"attack": false}}, "billeder": [8, 14, 20, 24, 28, 34, 40, 48, 56, 66, 84, 110], "fov": 18.0, "midt": Vector3(0.3, 0.9, -1.4)},
+		"slags": {"modstander": Vector3(-1.8, 0, -2.6), "slags": [&"kontormand", &"vagt", &"lagermand", &"bange"], "flere": [Vector3(-0.6, 0, -2.6), Vector3(0.6, 0, -2.6), Vector3(1.8, 0, -2.6)], "goer": {}, "billeder": _every(2, 4), "fov": 16.0, "side": Vector3(0, 0.1, 1), "side_fov": 34.0, "midt": Vector3(0, 0.9, -2.2)},
+		"kontor_henter": {"modstander": Vector3(0.4, 0, -3.0), "tager": true, "vred": true, "ting": [[&"broom", Vector3(2.2, 0.1, -2.6), 0.0]], "goer": {}, "billeder": [4, 16, 30, 50, 66, 76, 84, 92, 100, 116, 150, 170], "fov": 22.0, "side": Vector3(0.2, 0.15, 1), "side_fov": 34.0, "midt": Vector3(0.9, 0.9, -1.8)},
+		"kontor_slaar": {"modstander": Vector3(0, 0, -2.2), "hans": &"broom", "vred": true, "goer": {}, "billeder": _every(20, 9), "fov": 17.0},
+		"kontor_plante": {"modstander": Vector3(0, 0, -2.0), "hans": &"potted_plant", "vred": true, "goer": {}, "billeder": _every(30, 7), "fov": 17.0},
+		"vagt_henter": {"modstander": Vector3(0.2, 0, -3.0), "slags": [&"vagt"], "tager": true, "vred": true, "ting": [[&"office_chair", Vector3(2.2, 0.52, -2.8), 30.0]], "goer": {}, "billeder": [4, 16, 30, 50, 66, 74, 82, 90, 98, 112, 140, 170], "fov": 22.0, "side": Vector3(0.2, 0.15, 1), "side_fov": 34.0, "midt": Vector3(0.9, 0.9, -1.8)},
+		"vagt_blokerer": {"modstander": Vector3(0, 0, -1.35), "slags": [&"vagt"], "hans": &"office_chair", "goer": {4: {"attack": true}, 7: {"attack": false}, 24: {"attack": true}, 27: {"attack": false}, 58: {"move": Vector3(0, 0, -1)}, 66: {"move": Vector3.ZERO, "kick": true}, 69: {"kick": false}}, "billeder": [2, 9, 12, 14, 18, 24, 32, 36, 66, 76, 82, 94], "fov": 15.0},
+		"vagt_slaar": {"modstander": Vector3(0, 0, -1.9), "slags": [&"vagt"], "hans": &"whiteboard", "vred": true, "goer": {}, "billeder": _every(20, 8), "fov": 17.0},
+		"lager_henter": {"modstander": Vector3(0.2, 0, -3.4), "slags": [&"lagermand"], "tager": true, "vred": true, "ting": [[&"office_chair", Vector3(2.4, 0.52, -3.0), 30.0]], "goer": {}, "billeder": [30, 66, 78, 86, 94, 104, 120, 150, 160, 168, 180, 200], "fov": 24.0, "side": Vector3(0.6, 0.15, 1), "side_fov": 38.0, "midt": Vector3(0.9, 0.9, -1.8)},
+		"lager_kaster": {"modstander": Vector3(0.3, 0, -3.4), "slags": [&"lagermand"], "hans": &"water_jug", "vred": true, "goer": {}, "billeder": _every(24, 8), "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"lager_skubber": {"modstander": Vector3(0, 0, -1.2), "slags": [&"lagermand"], "goer": {}, "sker": {2: _hits_with.bind(&"foe_shove")}, "billeder": [2, 12, 20, 25, 28, 30, 33, 36, 42, 50, 60, 72], "fov": 17.0},
+		"bange_ringer": {"modstander": Vector3(0.6, 0, -4.2), "slags": [&"bange"], "vred": true, "goer": {}, "billeder": [10, 40, 60, 72, 90, 120, 150, 180, 210, 240, 252, 280], "fov": 26.0, "side": Vector3(0.4, 0.15, 1), "side_fov": 40.0, "midt": Vector3(1.0, 0.9, -3.0)},
+		"bange_loeber": {"modstander": Vector3(0.4, 0, -2.0), "slags": [&"bange"], "vred": true, "goer": {0: {"move": Vector3(0, 0, -1)}, 60: {"move": Vector3.ZERO}}, "billeder": _every(4, 7), "fov": 24.0, "midt": Vector3(0, 0.9, -2.4), "side_fov": 40.0},
+		"bange_flagrer": {"modstander": Vector3(0, 0, -1.1), "slags": [&"bange"], "goer": {}, "sker": {2: _hits_with.bind(&"foe_flail")}, "billeder": _every(2, 4), "fov": 15.0},
+		"svaekket": {"modstander": Vector3(0, 0, -1.6), "slidt": 0.65, "goer": {}, "billeder": _every(10, 12), "fov": 15.0},
+		"mand_grib": {"modstander": Vector3(0, 0, -1.1), "slidt": 0.65, "goer": {4: {"grab": true}, 40: {"grab": false}, 60: {"move": Vector3(1, 0, 0)}}, "billeder": [2, 10, 16, 24, 32, 35, 38, 42, 48, 58, 74, 90], "fov": 16.0},
+		"mand_kast": {"modstander": Vector3(0, 0, -1.1), "slidt": 0.65, "flere": [Vector3(0.3, 0, -4.0)], "goer": {4: {"grab": true}, 40: {"grab": false}, 64: {"grab": true}, 67: {"grab": false}}, "billeder": [50, 66, 72, 78, 82, 86, 90, 96, 104, 116, 136, 170], "fov": 24.0, "side_m": 6.2, "side_fov": 50.0, "midt": Vector3(0, 0.9, -2.0)},
+		"mand_sving": {"modstander": Vector3(0, 0, -1.1), "slidt": 0.65, "flere": [Vector3(0.2, 0, -2.1)], "goer": {4: {"grab": true}, 40: {"grab": false}, 64: {"attack": true}, 67: {"attack": false}}, "billeder": [50, 66, 74, 80, 84, 87, 90, 98, 104, 112, 126, 150], "fov": 20.0, "midt": Vector3(0, 0.9, -1.0)},
+		"mand_reol": {"modstander": Vector3(0, 0, -1.1), "slidt": 0.65, "ting": [[&"bookshelf", Vector3(0, 0.95, -3.6), 0.0]], "goer": {4: {"grab": true}, 40: {"grab": false}, 64: {"grab": true}, 67: {"grab": false}}, "billeder": [50, 70, 80, 86, 90, 94, 100, 108, 118, 130, 150, 180], "fov": 24.0, "side_m": 6.2, "side_fov": 50.0, "midt": Vector3(0, 0.9, -2.0)},
+		"spiller_oer": {"modstander": Vector3(0, 0, -2.4), "goer": {0: {"move": Vector3(1, 0, 0)}}, "sker": {2: func(r: TestRoom) -> void: r.player.stun_for(2.0); Dizzy.on(r.player)}, "billeder": _every(2, 4), "fov": 15.0, "side": Vector3(0, 0.1, 1)},
+		"spiller_haette": {"modstander": Vector3(0, 0, -2.4), "goer": {40: {"move": Vector3(1, 0, 0), "dodge": true}}, "sker": {2: _hood_him}, "billeder": _every(2, 6), "fov": 17.0},
+		"flok": {"modstander": Vector3(0.4, 0, -2.8), "slags": [&"vagt", &"kontormand", &"lagermand", &"bange"], "flere": [Vector3(-2.4, 0, -1.6), Vector3(2.6, 0, -2.4), Vector3(-0.6, 0, -4.6)], "tager": true, "vred": true, "ting": [[&"office_chair", Vector3(1.4, 0.52, -3.6), 30.0], [&"potted_plant", Vector3(-2.8, 0.31, -3.0), 0.0], [&"water_jug", Vector3(3.8, 0.31, -3.6), 0.0]], "goer": {}, "billeder": _every(20, 24), "fov": 30.0, "side": Vector3(0.3, 0.5, 1), "side_m": 7.5, "side_fov": 50.0, "midt": Vector3(0.2, 0.8, -1.6)},
 	}
+
+
+static func _hits_with(r: TestRoom, blow: StringName) -> void:
+	r.opponent._begin(AttackLib.get_attack(blow))
+
+
+static func _hood_him(r: TestRoom) -> void:
+	r.player.blind_for(4.0)
+	var bin := r.put(&"trash_bin", r.player.global_position + Vector3.UP * 2.2)
+	Attached.on(bin, r.player, &"Head", Attached.over_head(bin), 4.0)
 
 
 static func _tie(o: Opponent) -> void:

@@ -17,6 +17,7 @@ var _dir := Vector3.ZERO
 var _turn_at := 0
 var _goal: Prop
 var _goal_since := 0
+var _takes := {}             ## whom he will pick up, once he can
 var _sour := {}              ## things that could not be had, and until when
 
 
@@ -42,10 +43,23 @@ func _press(b: String, ticks := 3) -> void:
 		_until[b] = _t + ticks
 
 
+## Whoever is nearest of those who can still fight; when there is only one it is him, standing or not.
+func _foe(p: Player) -> Opponent:
+	var best: Opponent = room.opponent if is_instance_valid(room.opponent) else null
+	var near := INF
+	for n in p.get_tree().get_nodes_in_group("opponents"):
+		var o := n as Opponent
+		var d := o.body_at().distance_squared_to(p.global_position) + (100.0 if o.is_down() else 0.0)
+		if not o.dead and not p._carries(o) and d < near:
+			near = d
+			best = o
+	return best
+
+
 # --- random ----------------------------------------------------------------------------------------------------------
 
 func _random(i: Intent, p: Player) -> void:
-	var foe := room.opponent if is_instance_valid(room.opponent) else null
+	var foe := _foe(p)
 	if _t >= _turn_at:
 		_turn_at = _t + rng.randi_range(10, 50)
 		var r := rng.randf()
@@ -68,7 +82,7 @@ func _random(i: Intent, p: Player) -> void:
 
 func _play(i: Intent, p: Player) -> void:
 	i.move = Vector3.ZERO
-	var foe := room.opponent if is_instance_valid(room.opponent) else null
+	var foe := _foe(p)
 	if foe == null or foe.dead:
 		i.aim = Vector3.ZERO
 		if style == Style.FASTEST and p.held == null:
@@ -78,6 +92,18 @@ func _play(i: Intent, p: Player) -> void:
 	to = to.slide(Vector3.UP)
 	i.aim = to.normalized()
 	i.zone = 1 if style == Style.FASTEST else 0
+	if p.held is HeldBody:
+		if to.length() < 1.3 and not foe.is_down() and foe.carrier == null:
+			_press("attack")
+		else:
+			_press("grab")
+		return
+	if _takes_him(p, foe):
+		if to.length() > Player.SEIZE_M - 0.25 and p.doing == Player.Do.FREE:
+			i.move = to.normalized()
+		else:
+			_press("grab", Player.SEIZE_TICKS + 6)
+		return
 	if foe.runner.active() and to.length() < 1.6 and foe.runner.tick > foe.runner.def.windup - 7 and foe.runner.tick < foe.runner.def.windup:
 		if rng.randf() < 0.12:
 			i.move = -to.normalized()
@@ -89,6 +115,15 @@ func _play(i: Intent, p: Player) -> void:
 		_use(i, p, foe, to)
 	else:
 		_fetch(i, p, _best_thing(p, foe.global_position))
+
+
+## Whether he picks up a beaten man: always when there is somebody to throw him at, else about every third.
+func _takes_him(p: Player, foe: Opponent) -> bool:
+	if style != Style.FASTEST or p.held or p._grab or not foe.weak() or foe.is_down():
+		return false
+	if not _takes.has(foe.get_instance_id()):
+		_takes[foe.get_instance_id()] = rng.randf() < 0.35
+	return room.standing() > 1 or _takes[foe.get_instance_id()]
 
 
 func _box(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:

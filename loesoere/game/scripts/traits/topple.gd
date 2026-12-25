@@ -25,9 +25,11 @@ func on_struck(e: HitEvent) -> bool:
 	return true
 
 
-## It rocks back and comes down on the one who was thrown at it.
-func on_bumped(dir: Vector3, by: Node3D) -> void:
-	push_over(-dir, by)
+## It rocks back and comes down on the one who staggered into it. One who was thrown at it knocks it over away from him, when
+## there is no wall behind it.
+func on_bumped(dir: Vector3, by: Node3D, thrown: bool) -> void:
+	var ray := PhysicsRayQueryParameters3D.create(prop.global_position, prop.global_position + dir * prop.height * 0.8, Layers.WORLD)
+	push_over(dir if thrown and prop.get_world_3d().direct_space_state.intersect_ray(ray).is_empty() else -dir, by)
 	_spares = null
 
 

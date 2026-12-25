@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="OpponentKind" format=3]
+
+[ext_resource type="Script" path="res://scripts/actor/opponent_kind.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bange"
+display_name = "Den bange"
+max_ns = 170.0
+pace = 1.15
+main = Color(0.7, 0.68, 0.82, 1)
+joints = Color(0.36, 0.3, 0.5, 1)
+stance = Vector2(16, 0.07)
+jab = &"foe_flail"
+swings = 0.0
+timid = true
