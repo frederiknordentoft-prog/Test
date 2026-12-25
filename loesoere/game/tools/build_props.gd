@@ -1,7 +1,7 @@
 extends Node
 ## Reads objects.csv and every props/<id>/build.gd, and writes data/props/<id>.tres, <id>.scn and <id>_broken.scn.
 ##   godot --headless --path game res://tools/build_props.tscn [-- --ids a,b,c]
-## build.gd: const MAT, const BREAKS (ids), const ROUND (round_grip), const ATTACKS (light and heavy, when not those of its grip), static func build(k: PropKit), static func build_broken(k: PropKit).
+## build.gd: const MAT, const BREAKS (ids), const ROUND (round_grip), const HOLD_S and BREAK_NS (when not those of its anchor), const ATTACKS (light and heavy, when not those of its grip), static func build(k: PropKit), static func build_broken(k: PropKit).
 ## Leftovers that are not in the csv bring their own const DATA with the csv columns.
 
 const HOLD := {Defs.Anchor.NONE: [0.0, 0.0], Defs.Anchor.CLIPS: [0.3, 40.0], Defs.Anchor.CABLE: [0.3, 35.0], Defs.Anchor.CASE: [0.5, 60.0],
@@ -75,8 +75,8 @@ static func make_def(id: String, row: Dictionary, c: Dictionary) -> PropDef:
 	d.mass_kg = float(row["kg"])
 	d.grip = Defs.Grip[row["greb"]]
 	d.anchor = Defs.Anchor[row["faeste"]]
-	d.anchor_hold_s = HOLD[d.anchor][0]
-	d.anchor_break_ns = HOLD[d.anchor][1]
+	d.anchor_hold_s = c.get("HOLD_S", HOLD[d.anchor][0])
+	d.anchor_break_ns = c.get("BREAK_NS", HOLD[d.anchor][1])
 	d.durability_hits = int(row["slag"])
 	d.throw_speed_ms = float(row["kast_ms"])
 	for t: String in str(row["traek"]).split("+"):

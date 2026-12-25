@@ -3,6 +3,7 @@ extends RigidBody3D
 ## A thing. It is anchored, strained, loose, held, thrown or broken; which grip and traits it has comes from its PropDef.
 
 ## Less than this share of its momentum lost: only a touch.
+const MOST_SPIN := 4.0             ## of something thin round its own length, rad/s
 const CATCH_AFTER := 24
 const GRAZE := 0.12
 const BOUNCE := 0.1
@@ -26,6 +27,7 @@ var hose: Hose                    ## of one that sprays
 var freeze_ticks := 0             ## hit stop
 var shapes: Array[CollisionShape3D] = []
 var last_dv := 0.0                ## biggest velocity change of the last flight, for the tests
+var _rod := Vector3.ZERO           ## which way it is long, when it is thin (space of the thing)
 var height := 0.3                 ## how high it stands on the floor, m
 
 var _grip_a: Marker3D
@@ -63,7 +65,11 @@ func _ready() -> void:
 			t.prop = self
 			traits.append(t)
 			t.setup()
-	height = bounds().size.y
+	var size := bounds().size
+	height = size.y
+	var axis := size.max_axis_index()
+	if size[axis] > 5.0 * size[(axis + 1) % 3] and size[axis] > 5.0 * size[(axis + 2) % 3]:
+		_rod[axis] = 1.0
 	_solid(true)
 	if def.anchor != Defs.Anchor.NONE:
 		state = Defs.PropState.ANCHORED
@@ -407,6 +413,11 @@ func _physics_process(delta: float) -> void:
 		var p := _pending[0]
 		_pending.clear()
 		_collided(p)
+	if _rod != Vector3.ZERO and holder == null and not freeze and not sleeping:
+		var way := global_basis * _rod
+		var spin := angular_velocity.dot(way)
+		if absf(spin) > MOST_SPIN:            # or it stands on its end like a top
+			angular_velocity -= way * (spin - MOST_SPIN * signf(spin))
 	if state == Defs.PropState.THROWN and freeze_ticks == 0:
 		_air_ticks += 1
 		_calm = _calm + 1 if linear_velocity.length() < THROWN_MIN_SPEED and angular_velocity.length() < 1.0 else 0

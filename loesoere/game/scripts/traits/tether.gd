@@ -16,6 +16,8 @@ var _from := Vector3.INF         ## where he stood who threw it
 
 func setup() -> void:
 	_tail = Rope.tail(prop, _color())
+	if prop.def.anchor == Defs.Anchor.CABLE:
+		_tail.plug(CABLE)
 
 
 func _color() -> Color:

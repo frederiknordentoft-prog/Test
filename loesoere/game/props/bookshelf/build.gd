@@ -1,5 +1,7 @@
 extends RefCounted
 const MAT := Defs.Mat.WOOD
+const HOLD_S := 0.45
+const BREAK_NS := 45.0
 const BREAKS: Array[StringName] = [&"shelf_board", &"shelf_board"]
 const Chair := preload("res://props/office_chair/build.gd")
 const STEEL := Color(0.55, 0.56, 0.58)

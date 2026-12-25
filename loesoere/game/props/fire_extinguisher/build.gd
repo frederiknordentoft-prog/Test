@@ -1,5 +1,6 @@
 extends RefCounted
 const MAT := Defs.Mat.METAL
+const HOLD_S := 0.45
 const ATTACKS := ["heave_light", "long_heavy"]
 const Chair := preload("res://props/office_chair/build.gd")
 const RED := Color(0.78, 0.08, 0.06)

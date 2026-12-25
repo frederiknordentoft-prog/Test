@@ -89,6 +89,18 @@ func _shot(id: StringName, view: int) -> Image:
 	if view == 3:
 		for b in shown.find_children("*", "RigidBody3D", true, false):
 			(b as RigidBody3D).freeze = true
+		var whole := PropRegistry.spawn(id)              # what is left as things lies there with them
+		for i in whole.def.breaks_into.size():
+			var part := PropRegistry.spawn(whole.def.breaks_into[i])
+			part.freeze = true
+			shown.add_child(part)
+			var spot := whole.get_node_or_null("Part%d" % (i + 1)) as Node3D
+			part.position = Vector3.UP * 0.1 * i
+			if spot:
+				part.transform = (whole.global_transform.affine_inverse() * spot.global_transform if whole.is_inside_tree() else spot.transform).orthonormalized()
+			if part.is_anchored():
+				part.anchor.mount = null
+		whole.free()
 		shown.global_position = _at
 		shown.global_position.y = 0.02 - _box(shown).position.y
 	else:
@@ -132,9 +144,7 @@ func _shot(id: StringName, view: int) -> Image:
 		man.rotation.y = 0.35
 		man.intent.aim = man.facing()
 	man.body.snap()
-	await _ticks(30 if view == 4 else 3)
-	for t in shown.find_children("Tail", "", true, false):
-		(t as Node3D).hide()
+	await _ticks(30 if view == 4 else 20 if view < 2 and shown.has_node("Tail") else 3)
 	var box := _box(shown)
 	mid = box.get_center()
 	if view == 0:

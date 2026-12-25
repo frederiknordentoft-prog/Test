@@ -108,8 +108,9 @@ class Coils extends MeshInstance3D:
 
 
 class Tail extends MeshInstance3D:
-	const MANY := 9
+	const MANY := 12
 	const LINK := 0.1                ## m
+	const STIFF := 0.15              ## no nearer than this to the next but one, m
 	const THICK := 0.011
 	const KEEPS := 0.97              ## of its speed from tick to tick
 	const FLOOR := 0.012
@@ -120,6 +121,27 @@ class Tail extends MeshInstance3D:
 	var _end: Vector3                ## where it is fast (space of the thing): low on the side that stands against the wall
 	var _at := PackedVector3Array()
 	var _was := PackedVector3Array()
+	var _plug: MeshInstance3D        ## a cord with a colour of its own has something to be plugged in with
+
+
+	func plug(color: Color) -> void:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.036, 0.05, 0.03)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		b.material = m
+		_plug = MeshInstance3D.new()
+		_plug.mesh = b
+		var pins := MeshInstance3D.new()
+		var p := BoxMesh.new()
+		p.size = Vector3(0.024, 0.024, 0.006)
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color(0.75, 0.75, 0.78)
+		p.material = steel
+		pins.mesh = p
+		pins.position.y = 0.036
+		_plug.add_child(pins)
+		add_child(_plug)
 
 
 	func _init(p: Prop, color: Color) -> void:
@@ -145,9 +167,13 @@ class Tail extends MeshInstance3D:
 		if _at.is_empty() or _at[0].distance_to(root) > JUMP_M:
 			_at.clear()
 			var out := (root - prop.global_position).slide(Vector3.UP).normalized()
-			for i in MANY:           # down to the floor and out along it
-				var down := minf(LINK * i, maxf(root.y - FLOOR, 0.0))
-				_at.append(root + Vector3.DOWN * down + (out if out != Vector3.ZERO else Vector3.RIGHT) * (LINK * i - down))
+			if out == Vector3.ZERO:
+				out = Vector3.RIGHT
+			var at := root
+			for i in MANY:           # down to the floor and out along it in bends
+				_at.append(at)
+				var down := minf(LINK, maxf(at.y - FLOOR, 0.0))
+				at += Vector3.DOWN * down + out.rotated(Vector3.UP, sin(i * 1.3) * 1.1) * sqrt(LINK * LINK - down * down)
 			_was = _at.duplicate()
 		for i in range(1, MANY):
 			var v := (_at[i] - _was[i]) * KEEPS + Vector3.DOWN * (9.8 / 3600.0)
@@ -161,6 +187,10 @@ class Tail extends MeshInstance3D:
 				if i > 1:
 					_at[i - 1] += off * 0.5
 				_at[i] -= off * (0.5 if i > 1 else 1.0)
+			for i in range(2, MANY):                       # it does not fold flat
+				var d := _at[i] - _at[i - 2]
+				if d.length() < STIFF:
+					_at[i] += (d.normalized() if d != Vector3.ZERO else Vector3.RIGHT) * (STIFF - d.length()) * 0.3
 		var back := prop.global_transform.affine_inverse()
 		var here := PackedVector3Array()
 		for i in MANY:
@@ -168,4 +198,12 @@ class Tail extends MeshInstance3D:
 				_at[i].y = FLOOR
 				_was[i] = _was[i].lerp(_at[i], 0.5)        # it drags
 			here.append(back * _at[i])
-		Rope._tube(mesh, here, THICK)
+		var round := PackedVector3Array()
+		for i in MANY - 1:
+			for k in 3:
+				round.append(here[i].cubic_interpolate(here[i + 1], here[maxi(i - 1, 0)], here[mini(i + 2, MANY - 1)], k / 3.0))
+		round.append(here[MANY - 1])
+		Rope._tube(mesh, round, THICK)
+		if _plug:
+			var way := (here[MANY - 1] - here[MANY - 2]).normalized()
+			_plug.transform = Transform3D(Basis(Quaternion(Vector3.UP, way)) if way.y > -0.999 else Basis(Vector3.RIGHT, PI), here[MANY - 1])
