@@ -57,6 +57,8 @@ func _random(i: Intent, p: Player) -> void:
 			_dir = Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
 	i.move = _dir
 	i.aim = (foe.global_position - p.global_position).slide(Vector3.UP).normalized() if foe and rng.randf() < 0.8 else _dir
+	if _t == _turn_at - 1:
+		i.zone = rng.randi_range(-1, 1)      # points at any part of him
 	if rng.randf() < 0.07:
 		var b: String = ["attack", "attack", "attack", "kick", "grab", "grab", "dodge", "parry"][rng.randi() % 8]
 		_press(b, rng.randi_range(2, 60) if b in ["grab", "attack"] and rng.randf() < 0.4 else 3)
@@ -75,6 +77,7 @@ func _play(i: Intent, p: Player) -> void:
 	var to := (foe.hips() if foe.is_physical() else foe.global_position) - p.global_position
 	to = to.slide(Vector3.UP)
 	i.aim = to.normalized()
+	i.zone = 1 if style == Style.FASTEST else 0
 	if foe.runner.active() and to.length() < 1.6 and foe.runner.tick > foe.runner.def.windup - 7 and foe.runner.tick < foe.runner.def.windup:
 		if rng.randf() < 0.12:
 			i.move = -to.normalized()
@@ -102,7 +105,8 @@ func _box(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 	var d := p.held.def
 	var left := foe.max_ns - foe.taken_ns
-	var fly := d.mass_kg * d.throw_speed_ms
+	var worse := d.bite * HitResolver.HEAD
+	var fly := d.mass_kg * d.throw_speed_ms * worse
 	var blow := AttackLib.for_prop(d.heavy, d) if d.heavy else null
 	var jet := p.held.get_trait(&"SPRAY")
 	if jet and jet.can_hold() and foe.blind_s <= 0.0 and not foe.is_down() and left > fly and to.length() < SPRAY.RANGE_M * 0.8:
@@ -110,7 +114,7 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 			_press("attack", SPRAY_TICKS)
 		return
 	# throw when that ends it, or when it is worth more than hitting; else walk up and swing
-	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
+	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns * worse if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
 		_press("grab")
 	elif to.length() > (blow.reach_m if blow else 1.0) * 0.8 + 0.25:
 		i.move = to.normalized()
@@ -144,7 +148,7 @@ func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
 ## Its best blow or its throw, whichever is harder. What sprays when held down has no heavy blow.
 func _worth(d: PropDef) -> float:
 	var a := d.light if &"SPRAY" in d.traits else d.heavy
-	return maxf(AttackLib.for_prop(a, d).impulse_ns if a else 0.0, d.mass_kg * d.throw_speed_ms)
+	return maxf(AttackLib.for_prop(a, d).impulse_ns if a else 0.0, d.mass_kg * d.throw_speed_ms) * d.bite * HitResolver.HEAD
 
 
 func _fists_better(p: Player, foe: Opponent, away: float) -> bool:
