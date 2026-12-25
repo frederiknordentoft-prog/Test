@@ -6,6 +6,7 @@ const DARK := Color(0.12, 0.12, 0.13)
 const STEEL := Color(0.72, 0.73, 0.76)
 const TAPE := Color(0.72, 0.73, 0.72)
 const STUFF := Color(0.9, 0.84, 0.68)
+const Round := preload("res://props/floor_vase/build.gd")       ## for what is torn and worn
 const R := 0.18
 const LOW := -0.86                    ## the bottom of the bag
 const TOP := 0.4                      ## and where the chains begin
@@ -59,15 +60,27 @@ static func build(k: PropKit) -> void:
 	k.grip_a(Vector3(0.14, 0.3, 0.12), Vector3(-0.6, 1, 0), Vector3(-0.35, 0, -1))
 	k.grip_b(Vector3(-0.14, 0.3, 0.12), Vector3(0.6, 1, 0), Vector3(0.35, 0, -1))
 
+## Burst: the bottom of it, curved sheets of the leather with the bands on, the ring of the top with two of its chains, and the stuffing.
 static func build_broken(k: PropKit) -> void:
-	for i in 8:
-		var a := TAU * (i % 4) / 4.0 + 0.4
-		k.piece(Vector3(0.24, 0.36, 0.02), Vector3(sin(a) * 0.22, -0.5 + 0.44 * (i / 4), cos(a) * 0.22), RED if i != 5 else Color(0.95, 0.93, 0.89), {"rot": Vector3(8, rad_to_deg(a), 8 * (i % 3) - 8), "rough": 0.45})
-	for i in 4:
-		var a := TAU * i / 4.0 + 0.9
-		k.piece(Vector3(0.24, 0.12, 0.022), Vector3(sin(a) * 0.26, -0.78 + 1.0 * (i % 2), cos(a) * 0.26), DARK, {"rot": Vector3(10, rad_to_deg(a), 12)})
-	for i in 8:
-		k.piece(Vector3(0.12, 0.09, 0.11), Vector3(0.07 * (i % 3 - 1), -0.7 + 0.11 * i, 0.06 * (i % 2)), STUFF if i % 2 == 0 else STUFF.darkened(0.12), {"rot": Vector3(0, 40 * i, 15), "rough": 1.0})
-	k.piece(Vector3(0.3, 0.03, 0.3), Vector3(0, 0.3, 0), DARK, {"rot": Vector3(10, 20, 6)})
-	for i in 4:
-		k.piece(Vector3(0.03, 0.24, 0.02), Vector3(0.1 * (i - 1.5), 0.48, 0.05 * (i % 2)), STEEL, {"rot": Vector3(20 * (i % 2), 0, 14 * (i - 1.5)), "metal": 0.7})
+	var colors := [RED, Color(0.95, 0.93, 0.89), DARK, RED.darkened(0.45)]
+	var low := [[0.0, LOW, 2], [R - 0.03, LOW, 2], [R, LOW + 0.03, 2], [R, LOW + 0.16, 0], [R, LOW + 0.24, 0], [R, LOW + 0.32, 0]]
+	var mid := [[R, -0.62, 0], [R, -0.55, 0], [R, -0.45, 3], [R, -0.43, 0], [R, -0.295, 1], [R, -0.165, 0], [R, -0.1, 0], [R, -0.03, 0]]
+	var top := [[R, 0.0, 0], [R, 0.08, 0], [R, 0.16, 0], [R, 0.24, 2], [R, 0.37, 0], [R - 0.035, TOP, 0]]
+	var o := {"rough": 0.45, "thick": 0.014}
+	var hide := STUFF.darkened(0.45)
+	Round.shard(k, low, TAU, Vector3(-0.2, -0.65, 0.12), Vector3(74, 60, 0), colors, hide, 1, Callable(), o)
+	Round.shard(k, mid, 2.3, Vector3(0.18, -0.75, 0.2), Vector3(-90, 65, 0), colors, hide, 2, Callable(), o)
+	Round.shard(k, mid.slice(2), 1.9, Vector3(-0.06, -0.76, -0.24), Vector3(-90, -70, 0), colors, hide, 3, Callable(), o)
+	Round.shard(k, top, 1.8, Vector3(0.36, -0.77, -0.12), Vector3(-88, 20, 0), colors, hide, 4, Callable(), o)
+	Round.shard(k, top, 1.5, Vector3(-0.42, -0.77, -0.12), Vector3(90, 20, 0), colors, hide, 5, Callable(), o)
+	for i in 7:
+		Round.tuft(k, 0.055 + 0.02 * (i % 3), Vector3([0.0, 0.1, -0.1, 0.05, -0.27, 0.22, -0.02][i], -0.76, [0.05, -0.05, 0.3, 0.38, 0.33, -0.27, 0.16][i]), STUFF if i % 2 == 0 else STUFF.darkened(0.12), i)
+	for i in 2:       # what it hung in
+		Round.chunk(k, Vector3(0.44, 0.04, 0.07), Vector3.ZERO, [Vector3(0.12, -0.78, 0.52), Vector3(0.4, -0.72, 0.3)][i], Vector3(0, [8, -62][i], 0), func(own: PropKit) -> void:
+			for j in 7:
+				var at := Vector3(0.062 * (j - 3), 0, 0.012 * sin(j * 1.3))
+				if j % 2 == 0:
+					own.ring(0.038, 0.017, at, STEEL, {"metal": 0.5, "rough": 0.35, "rot": Vector3(0, 0, 0)})
+				else:
+					own.box(Vector3(0.07, 0.034, 0.015), at, STEEL.darkened(0.4), {"metal": 0.5, "rough": 0.35})
+			own.ring(0.05, 0.02, Vector3(0.235, 0, 0), STEEL, {"metal": 0.5, "rough": 0.35}))

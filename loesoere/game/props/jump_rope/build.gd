@@ -4,6 +4,7 @@ const MAT := Defs.Mat.PLASTIC
 const RED := Color(0.9, 0.12, 0.12)
 const WHITE := Color(0.96, 0.95, 0.92)
 const DARK := Color(0.1, 0.1, 0.12)
+const CORE := Color(0.82, 0.72, 0.52)       ## the cotton inside it
 const THICK := 0.017
 const STEPS := 84
 
@@ -22,13 +23,19 @@ static func build(k: PropKit) -> void:
 			k.rod(from + on * (z - 0.014), from + on * (z + 0.014), 0.034, WHITE)
 		k.ball(0.036, from + on * 0.205, RED)
 	k.wear()
-	# frayed through to the core: dark bands with loose threads
-	for a: Array in [[13, 40.0], [35, -35.0], [58, 20.0], [70, 60.0]]:
-		var at := _way(a[0])
-		var on := (_way(int(a[0]) + 1) - at).normalized()
-		k.rod(at - on * 0.03, at + on * 0.03, THICK + 0.004, DARK)
+	# frayed: the braid is worn off the cotton, and ends of it curl up along the rope
+	for i: int in [9, 28, 45, 59, 72]:
 		for j in 3:
-			k.rod(at, at + on.rotated(Vector3.UP, deg_to_rad(float(a[1]) + 60.0 * j)) * 0.065, 0.008, WHITE.darkened(0.15), {"top": 0.003})
+			k.rod(_way(i + j), _way(i + j + 1) + (_way(i + j + 1) - _way(i + j)) * 0.12, THICK + [0.0015, 0.003, 0.003][j], CORE, {"top": THICK + [0.003, 0.003, 0.0015][j], "rough": 1.0})
+		for j in 6:
+			var end := j % 2
+			var on: Vector3 = (_way(i + 4) - _way(i - 1)).normalized() * (1.0 if end else -1.0)
+			var out := on.cross(Vector3.UP).rotated(on, 0.35 + 1.05 * (j / 2))
+			var p := _way(i + 3 * (1 - end)) + out * THICK * 0.9
+			for s in 3:       # over the bare spot and up off the rope
+				var q: Vector3 = p + on * 0.019 + out * float([0.003, 0.004, 0.007][s]) + on.cross(out) * 0.005 * (j - 2.5)
+				k.rod(p, q, 0.005 - 0.0008 * s, [RED, WHITE, CORE][j / 2], {"rough": 1.0})
+				p = q
 	k.solid_box(Vector3(0.48, 0.055, 0.46), Vector3(0, 0.0, -0.07))
 	k.solid_box(Vector3(0.17, 0.06, 0.24), Vector3(0, 0, 0.3))
 	k.grip_a(Vector3(0, 0, 0.3), Vector3(0, 0, -1), Vector3(0, -1, 0))

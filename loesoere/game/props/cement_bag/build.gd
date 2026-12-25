@@ -26,8 +26,9 @@ static func build(k: PropKit) -> void:
 		for i in 5:
 			_flat(k, _run(Vector2(s * 0.298, (TAU * (i - 2) - s) / 78.0), Vector2(s * (0.2 - 0.02 * (i % 2)), (TAU * (i - 2) - s) / 82.0), 0.013, 0.001), INK, 0.003, 0.3)
 	k.solid_box(Vector3(0.6, 0.14, 0.38))
-	k.grip_a(Vector3(-0.29, -0.045, 0), Vector3(0, 0, -1), Vector3(1, 0.5, 0))
-	k.grip_b(Vector3(0.29, -0.045, 0), Vector3(0, 0, -1), Vector3(-1, 0.5, 0))
+	# under its ends and before its middle: it lies back over his head, clear of his face
+	k.grip_a(Vector3(-0.27, -0.06, 0.16), Vector3(0, 0, -1), Vector3(1, 0.5, 0))
+	k.grip_b(Vector3(0.27, -0.06, 0.16), Vector3(0, 0, -1), Vector3(-1, 0.5, 0))
 
 ## The top of the sack: round in the edges, full in the middle, pulled into folds towards the seams.
 static func top(x: float, z: float, lift := 0.0) -> Vector3:
@@ -97,7 +98,48 @@ static func _run(a: Vector2, b: Vector2, wide: float, end_wide: float) -> Packed
 	return out
 
 static func build_broken(k: PropKit) -> void:
-	for i in 6:
-		k.piece(Vector3(0.2, 0.012, 0.17), Vector3(-0.25 + 0.25 * (i % 3), -0.04 - 0.03 * (i % 2), -0.13 if i < 3 else 0.13), RED if i == 2 or i == 3 else PAPER, {"rot": Vector3(14 * (i % 3) - 14, 23 * i, 12 - 8 * (i % 4))})
-	for i in 7:
-		k.piece(Vector3(0.1 + 0.02 * (i % 3), 0.07, 0.09), Vector3(-0.24 + 0.08 * i, 0.04 * (i % 2), 0.09 * (i % 3) - 0.06), DUST.darkened(0.08 * (i % 3)), {"rot": Vector3(9 * i, 31 * i, 0), "rough": 1.0})
+	var f := -0.07
+	for s: float in [-1.0, 1.0]:
+		Cone.chunk(k, Vector3(0.23 * s, f, -0.02 * s), Vector3(2, -11 * s, -3 * s), _half.bind(s), Vector3(1, 0.55, 1))
+	Cone.chunk(k, Vector3(0.02, f, 0.05), Vector3.ZERO, func(o: PropKit) -> void:                      # what was in it
+		var lines := []
+		for l: Array in [[0.01, 0.0], [0.24, 0.0], [0.21, 0.018], [0.15, 0.045], [0.09, 0.082], [0.045, 0.1], [0.002, 0.108]]:
+			var line := Cone.oval(l[0], l[0] * 0.95, 2.0, Vector3(0.1 * float(l[1]), l[1], 0))
+			for i in line.size():
+				line[i] += Vector3(line[i].x, 0, line[i].z) * (0.13 * sin(i * 0.98) + 0.07 * sin(i * 2.2 + float(l[1]) * 30.0))
+			lines.append(line)
+		Cone.skin(o, lines, DUST, {"rough": 1.0}))
+	for b: Array in [[-0.05, 0.28, 0.035], [0.2, 0.26, 0.026], [0.06, -0.25, 0.03], [-0.2, 0.3, 0.02], [0.3, 0.3, 0.018]]:
+		Cone.chunk(k, Vector3(b[0], f, b[1]), Vector3(10, 200.0 * b[0], 14), func(o: PropKit) -> void: o.ball(b[2], Vector3.ZERO, DUST.lightened(0.08), {"squash": Vector3(1.2, 0.75, 1), "rough": 1.0}))
+	for p: Array in [[Vector3(-0.34, f, 0.27), 30.0, PAPER, 0.16], [Vector3(0.38, f, -0.25), 80.0, RED, 0.13]]:            # scraps, curling
+		Cone.chunk(k, p[0], Vector3(0, p[1], 0), func(o: PropKit) -> void:
+			Cone.spot(o, func(q: Vector2) -> Vector3: return Vector3(q.x, 5.0 * q.x * q.x + 2.0 * q.y * q.y * q.x, q.y), Vector2(0.0, 0.01), Vector2(p[3], p[3] * 0.7), 10, p[2], {"rough": 0.95}))
+
+## One half of the empty sack, torn across the middle, with its half of the print.
+static func _half(k: PropKit, s: float) -> void:
+	var torn := func(z: float) -> float: return 0.045 + 0.022 * sin(z * 51.0 + s) + 0.016 * sin(z * 127.0)
+	for low: float in [1.0, -1.0]:                      # above and below; from the inside it is grey with dust
+		for b: Array in [[HALF, 0.265, PAPER], [0.265, 0.225, RED], [0.225, 0.0, PAPER]]:
+			for inside: float in [1.0, -1.0]:
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				var at := func(i: int, j: int) -> Vector3:
+					var v := -0.99 + 1.98 * j / 26.0
+					var z := 0.19 * v
+					var end: float = b[1] if b[1] > 0.0 else torn.call(z) * (1.0 if low > 0.0 else 0.5)
+					var x := lerpf(b[0], end, i / 8.0) * s
+					var p := top(x, _wide(x) * v)
+					return p * Vector3(1, low, 1) + Vector3(0, -0.002 * inside * low, 0)
+				for i in 8:
+					for j in 26:
+						var q: Array[Vector3] = [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
+						for t: Array in [[0, 1, 2], [0, 2, 3]]:
+							var n := (q[t[1]] - q[t[0]]).cross(q[t[2]] - q[t[0]]).normalized()
+							PropKit._tri(st, q[t[0]], q[t[1]], q[t[2]], n * signf(n.y * low * -inside) if absf(n.y) > 0.001 else n)
+				k._put(st.commit(), Transform3D.IDENTITY, b[2] if inside < 0.0 else DUST.lightened(0.3), {"rough": 0.95})
+	k.box(Vector3(0.05, 0.014, 0.37), Vector3(s * 0.312, -0.004, 0), PAPER.darkened(0.12), {"rot": Vector3(0, 0, -s * 10), "bevel": 0.004})
+	k.box(Vector3(0.02, 0.022, 0.37), Vector3(s * 0.312, -0.004, 0), INK.lightened(0.25), {"rot": Vector3(0, 0, -s * 10), "bevel": 0.004})
+	_print(k, "CEM" if s < 0.0 else "ENT", Vector2(0.133 * s, -0.062), Vector2(0.135, 0.105), INK, 0.006)
+	for i in 4:
+		_flat(k, _square(Vector2(0.09 + 0.03 * i if s > 0.0 else -0.12 - 0.03 * i, 0.03), Vector2(0.03, 0.085)), RED, 0.006)
+	_print(k, "25" if s < 0.0 else "KG", Vector2(0.14 * s, 0.0725), Vector2(0.075, 0.053), PAPER, 0.008)

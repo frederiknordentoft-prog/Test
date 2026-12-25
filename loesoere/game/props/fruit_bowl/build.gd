@@ -4,12 +4,15 @@ const MAT := Defs.Mat.CERAMIC
 const ROUND := true
 const BREAKS: Array[StringName] = [&"fruit_bowl_apple"]
 const Apple := preload("res://props/fruit_bowl_apple/build.gd")
+const Bits := preload("res://props/paint_bucket/build.gd")
 const GLAZE := Color(0.03, 0.34, 0.36)
 const RIM := Color(0.93, 0.92, 0.87)
 const ORANGE := Color(0.95, 0.4, 0.02)
 const PEAR := Color(0.42, 0.62, 0.08)
 const BANANA := Color(0.98, 0.78, 0.08)
 const GRAPE := Color(0.3, 0.07, 0.32)
+const CLAY := Color(0.72, 0.42, 0.26)
+const CHIPS: Array[float] = [-75.0, 10.0, 170.0]      ## where the rim is gone, degrees round
 const STALK := Color(0.22, 0.13, 0.06)
 
 ## 35 cm across. Every layer has an apple in it, for that is what he throws.
@@ -20,6 +23,7 @@ static func build(k: PropKit) -> void:
 		var a := TAU * i / 20.0
 		var out := Vector3(sin(a), 0, cos(a))
 		k.box(Vector3(0.049, 0.08, 0.014), out * 0.138 + Vector3(0, -0.055, 0), GLAZE, {"rot": Vector3(38, rad_to_deg(a), 0), "rough": 0.3, "bevel": 0.002})
+	k.stack(2)
 	k.ring(0.178, 0.022, Vector3(0, -0.02, 0), RIM, {"rough": 0.25})
 	k.stack(1)
 	Apple.apple(k, Vector3(-0.085, -0.035, 0.05), 0.2)
@@ -36,17 +40,31 @@ static func build(k: PropKit) -> void:
 	k.cyl(0.018, 0.03, Vector3(-0.135, 0.06, 0.035), STALK, {"rot": Vector3(-30, 0, 50)})
 	k.stack(5)
 	Apple.apple(k, Vector3(0.05, 0.045, -0.035), 0.1)
-	for p: Vector3 in [Vector3(-0.05, 0.03, -0.09), Vector3(-0.02, 0.045, -0.07), Vector3(-0.055, 0.055, -0.06), Vector3(-0.09, 0.03, -0.085), Vector3(-0.03, 0.03, -0.115), Vector3(-0.07, 0.03, -0.12), Vector3(-0.1, 0.01, -0.115)]:
-		k.ball(0.021, p, GRAPE, {"rough": 0.35})
-	k.wear()
+	grapes(k)
+	k.wear()       # bites out of the rim down to the clay, and a crack on from each of them
 	for i in 3:
-		k.box(Vector3(0.05, 0.03, 0.03), Vector3(sin(0.5 + 2.0 * i) * 0.166, -0.022, cos(0.5 + 2.0 * i) * 0.166), Color(0.72, 0.5, 0.36), {"rot": Vector3(20, 28 + 115 * i, 24)})
-	k.box(Vector3(0.018, 0.09, 0.012), Vector3(0.0, -0.06, 0.142), Color(0.72, 0.5, 0.36), {"rot": Vector3(38, 0, 28)})
+		var from := deg_to_rad(CHIPS[i] + 11.0)
+		var to := deg_to_rad(CHIPS[(i + 1) % 3] - 11.0 + (360.0 if i == 2 else 0.0))
+		edge(k, from, to)
+		Bits.swept(k, [Vector2(0.153, -0.036), Vector2(0.17, -0.034), Vector2(0.17, -0.028), Vector2(0.155, -0.028)], deg_to_rad(CHIPS[i] - 13.0), deg_to_rad(CHIPS[i] + 13.0), CLAY)
+		for side: float in [1.0, -1.0]:      # outside and inside
+			var way: Array[Vector3] = []
+			var outs: Array[Vector3] = []
+			for j in 5:
+				var a := deg_to_rad(CHIPS[i] + 6.0 * (-1.0 if j % 2 else 1.0) * (1.0 - j * 0.15) + j * 2.0)
+				var p := Vector2(0.138, -0.055) + Vector2(0.616, 0.788) * (0.036 - 0.016 * j) + Vector2(0.788, -0.616) * 0.0085 * side
+				way.append(Vector3(sin(a) * p.x, p.y, cos(a) * p.x))
+				outs.append(Vector3(sin(a) * 0.788, -0.616, cos(a) * 0.788) * side)
+			Bits.crack(k, way, outs, 0.018, CLAY.darkened(0.6))
 	k.solid_cyl(0.165, 0.09, Vector3(0, -0.065, 0))
 	k.solid_cyl(0.12, 0.09, Vector3(0, 0.025, 0))
 	k.center_of_mass(Vector3(0, -0.05, 0))
 	k.grip_a(Vector3(-0.14, -0.055, 0), Vector3(0, 1, 0), Vector3(1, 0, 0))
 	k.part(1, Vector3(0, 0.02, 0))
+
+static func grapes(k: PropKit) -> void:
+	for p: Vector3 in [Vector3(-0.05, 0.03, -0.09), Vector3(-0.02, 0.045, -0.07), Vector3(-0.055, 0.055, -0.06), Vector3(-0.09, 0.03, -0.085), Vector3(-0.03, 0.03, -0.115), Vector3(-0.07, 0.03, -0.12), Vector3(-0.1, 0.01, -0.115)]:
+		k.ball(0.021, p, GRAPE, {"rough": 0.35})
 
 static func orange(k: PropKit, at: Vector3) -> void:
 	k.ball(0.047, at, ORANGE, {"rough": 0.85})
@@ -69,9 +87,22 @@ static func banana(k: PropKit, at: Vector3) -> void:
 			k.ball(0.019 if i < 6 else 0.009, to, BANANA if i < 6 else STALK)
 		from = to
 
+static func edge(k: PropKit, from: float, to: float) -> void:
+	Bits.swept(k, [Vector2(0.158, -0.029), Vector2(0.17, -0.031), Vector2(0.178, -0.02), Vector2(0.174, -0.011), Vector2(0.165, -0.009), Vector2(0.157, -0.014)], from, to, RIM, {"rough": 0.25}, 0.1)
+
 static func build_broken(k: PropKit) -> void:
-	for i in 8:
-		var a := TAU * i / 8.0
-		k.piece(Vector3(0.1, 0.012, 0.07 + 0.015 * (i % 3)), Vector3(sin(a) * 0.15, -0.09 + 0.02 * (i % 3), cos(a) * 0.15), GLAZE if i % 3 else RIM, {"rot": Vector3(35, rad_to_deg(a), 10), "rough": 0.25})
-	k.piece(Vector3(0.07, 0.07, 0.07), Vector3(-0.05, -0.05, 0.04), ORANGE)
-	k.piece(Vector3(0.15, 0.03, 0.035), Vector3(0.04, -0.04, -0.03), BANANA, {"rot": Vector3(0, 25, 0)})
+	for i in 5:
+		var a := 72.0 * i + 8.0
+		var out := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(a + 31.0))
+		Bits.loose(k, out * 0.07 + Vector3(0, 0.01 * (i % 2), 0), Vector3(-18.0 * cos(deg_to_rad(a)), 20.0 * (i % 3 - 1), 18.0 * sin(deg_to_rad(a))), func(o: PropKit) -> void:
+			Bits.swept(o, [Vector2(0.09, -0.1), Vector2(0.1, -0.104), Vector2(0.172, -0.024), Vector2(0.158, -0.022)], deg_to_rad(a), deg_to_rad(a + 62.0), GLAZE, {"rough": 0.25}, 0.13)
+			edge(o, deg_to_rad(a), deg_to_rad(a + 62.0)))
+	Bits.loose(k, Vector3(0, 0, 0.01), Vector3(0, 0, 6), func(o: PropKit) -> void:
+		o.cyl(0.075, 0.02, Vector3(0, -0.12, 0), RIM)
+		o.cyl(0.085, 0.026, Vector3(0, -0.1, 0), GLAZE, {"top": 0.1, "rough": 0.25}))
+	Bits.loose(k, Vector3(-0.06, -0.04, 0.03), Vector3(20, 0, 15), func(o: PropKit) -> void: orange(o, Vector3.ZERO))
+	Bits.loose(k, Vector3(0.05, -0.05, 0.06), Vector3(60, 200, 0), func(o: PropKit) -> void: pear(o, Vector3.ZERO))
+	Bits.loose(k, Vector3(0.04, -0.03, -0.05), Vector3(10, 25, 0), func(o: PropKit) -> void:
+		banana(o, Vector3.ZERO)
+		banana(o, Vector3(0.0, -0.004, 0.034)))
+	Bits.loose(k, Vector3(-0.02, -0.06, 0.02), Vector3.ZERO, grapes)

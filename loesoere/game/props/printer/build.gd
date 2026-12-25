@@ -39,8 +39,8 @@ static func build(k: PropKit) -> void:
 	k.solid_box(Vector3(0.3, 0.22, 0.05), Vector3(0, 0.23, -0.22), Vector3(-20, 0, 0))
 	k.solid_box(Vector3(0.34, 0.05, 0.12), Vector3(0, 0, 0.28))
 	k.center_of_mass(Vector3(0, -0.05, 0))
-	k.grip_a(Vector3(-0.27, -0.13, 0), Vector3(0, 0, -1), Vector3(1, 0.08, 0))
-	k.grip_b(Vector3(0.27, -0.13, 0), Vector3(0, 0, -1), Vector3(-1, 0.08, 0))
+	k.grip_a(Vector3(-0.265, -0.19, 0), Vector3(0, 0, -1), Vector3(1, 0.08, 0))
+	k.grip_b(Vector3(0.265, -0.19, 0), Vector3(0, 0, -1), Vector3(-1, 0.08, 0))
 	k.part(1, Vector3(-0.2, 0, 0))
 
 static func build_broken(k: PropKit) -> void:

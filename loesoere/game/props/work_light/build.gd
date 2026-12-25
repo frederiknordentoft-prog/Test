@@ -18,9 +18,9 @@ static func build(k: PropKit) -> void:
 	k.cyl(0.03, 0.04, Vector3(0, -0.49, 0), ORANGE)
 	for i in 3:                                                 # one leg points away from him who carries it, none at him
 		var d := Vector3(sin(TAU * i / 3.0), 0, -cos(TAU * i / 3.0))
-		k.rod(Vector3(0, -0.3, 0) + d * 0.03, Vector3(0, -0.625, 0) + d * 0.3, 0.015, DARK)
-		k.rod(Vector3(0, -0.49, 0) + d * 0.02, Vector3(0, -0.48, 0) + d * 0.17, 0.01, STEEL)
-		k.ball(0.027, Vector3(0, -0.627, 0) + d * 0.305, ORANGE)
+		k.rod(Vector3(0, -0.3, 0) + d * 0.03, Vector3(0, -0.625, 0) + d * 0.25, 0.015, DARK)
+		k.rod(Vector3(0, -0.49, 0) + d * 0.02, Vector3(0, -0.48, 0) + d * 0.145, 0.01, STEEL)
+		k.ball(0.027, Vector3(0, -0.627, 0) + d * 0.255, ORANGE)
 	k.box(Vector3(0.5, 0.032, 0.032), Vector3(0, 0.37, 0), DARK)
 	for s: float in [1.0, -1.0]:
 		lamp(k, Vector3(0.19 * s, 0.53, 0.01), Vector3(-26, 8 * s, 0))
@@ -37,7 +37,7 @@ static func build(k: PropKit) -> void:
 	cord(k, [SOCKET + Vector3(0, -0.04, 0.07), Vector3(0.46, -0.45, -0.22), Vector3(0.39, -0.56, -0.2)])
 	k.solid_box(Vector3(0.74, 0.25, 0.13), Vector3(0, 0.53, 0.0))
 	k.solid_cyl(0.03, 0.9, Vector3(0, -0.04, 0))
-	k.solid_cyl(0.29, 0.1, Vector3(0, -0.6, 0))
+	k.solid_cyl(0.27, 0.1, Vector3(0, -0.6, 0))
 	k.solid_cyl(0.14, 0.18, Vector3(0, -0.46, 0))
 	k.center_of_mass(Vector3(0, 0.12, 0))
 	k.grip_a(Vector3(0, 0.03, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))

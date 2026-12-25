@@ -1,9 +1,11 @@
 extends RefCounted
 const MAT := Defs.Mat.GLASS
+const Torn := preload("res://props/desk_phone/build.gd")
 const RIM := Color(0.07, 0.07, 0.08)
 const FACE := Color(0.88, 0.87, 0.82)
 const RED := Color(0.85, 0.08, 0.05)
 const STEEL := Color(0.6, 0.61, 0.64)
+const CRACK := Color(0.22, 0.27, 0.31)
 const WALL := -0.05                    ## the face of the wall it hangs on
 const R := 0.19
 
@@ -22,9 +24,18 @@ static func build(k: PropKit) -> void:
 	hand(k, 182.0, 0.125, 0.009, 0.022, RED)
 	k.cyl(0.017, 0.016, Vector3(0, 0, 0.022), RED, flat.merged({"rough": 0.4}))
 	k.wear()
-	for c: Array in [[20.0, 0.07, 0.19], [85.0, 0.09, 0.15], [150.0, 0.08, 0.17], [250.0, 0.09, 0.15]]:
-		hand(k, c[0], c[2], 0.008, 0.026, Color(0.35, 0.5, 0.56))
-	k.box(Vector3(0.07, 0.05, 0.03), Vector3(0.12, 0.12, 0.012), STEEL, {"rot": Vector3(12, 14, -45)})
+	# one blow up to the right, and the glass has run from there: a hole, and crooked cracks out to the rim
+	var glass := Torn.flat(Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0285)))
+	var from := Vector2(0.075, 0.06)
+	Torn.slab(k, Transform3D(Basis.IDENTITY, Vector3(from.x, from.y, 0.0275)), [Vector2(-0.03, -0.006), Vector2(-0.008, -0.024), Vector2(0.012, -0.012), Vector2(0.032, -0.016), Vector2(0.02, 0.01), Vector2(0.024, 0.03), Vector2(-0.004, 0.016), Vector2(-0.02, 0.026)], 0.001, CRACK)
+	for c: Array in [[Vector2(-0.03, 0.03), Vector2(-0.05, 0.075), Vector2(-0.09, 0.09)], [Vector2(-0.06, -0.01), Vector2(-0.1, 0.015), Vector2(-0.16, -0.005), Vector2(-0.225, 0.015)],
+			[Vector2(-0.03, -0.05), Vector2(-0.075, -0.08), Vector2(-0.08, -0.13), Vector2(-0.12, -0.19)], [Vector2(0.01, -0.05), Vector2(-0.005, -0.1), Vector2(0.025, -0.15), Vector2(0.015, -0.19)], [Vector2(0.05, -0.02), Vector2(0.075, -0.045)], [Vector2(0.03, 0.035), Vector2(0.025, 0.07)]]:
+		var line := PackedVector2Array([from])
+		for p: Vector2 in c:
+			line.append(from + p)
+		Torn.crack(k, glass, line, 0.016, CRACK)
+	for c: Array in [[Vector2(-0.025, 0.075), Vector2(-0.025, 0.02), Vector2(-0.045, -0.02), Vector2(0.0, -0.02)], [Vector2(0.0, -0.02), Vector2(0.07, -0.04), Vector2(0.09, 0.0), Vector2(0.15, 0.015)]]:
+		Torn.crack(k, glass, c, 0.009, CRACK, true)
 	k.mount()
 	k.cyl(0.06, 0.012, Vector3(0, 0.1, WALL + 0.006), STEEL, flat)
 	for a: float in [45.0, 135.0, 225.0, 315.0]:
@@ -32,7 +43,8 @@ static func build(k: PropKit) -> void:
 		k.box(Vector3(0.036, 0.05, 0.012), d * (R + 0.012) + Vector3(0, 0, WALL + 0.006), STEEL, {"rot": Vector3(0, 0, a), "metal": 0.6})
 		k.box(Vector3(0.03, 0.014, 0.055), d * (R + 0.004) + Vector3(0, 0, WALL + 0.03), STEEL, {"rot": Vector3(0, 0, a), "metal": 0.6})
 	k.solid_cyl(R, 0.05, Vector3(0, 0, -0.003), Vector3(90, 0, 0))
-	k.grip_a(Vector3(0, -R + 0.03, -0.01), Vector3(0, 1, 0), Vector3(0, 0, -1))
+	# by the rim, like a wheel: the face to whoever is in front of him
+	k.grip_a(Vector3(-R + 0.015, 0, 0), Vector3(0, 1, 0), Vector3(1, 0, 0))
 
 ## From the middle and out, `deg` clockwise from twelve.
 static func hand(k: PropKit, deg: float, long: float, wide: float, z: float, c: Color) -> void:

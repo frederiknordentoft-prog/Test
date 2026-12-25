@@ -1,12 +1,15 @@
 extends RefCounted
 const BITE := 1.1
 const MAT := Defs.Mat.PLASTIC
+const Pot := preload("res://props/stock_pot/build.gd")
 const SHELL := Color(0.2, 0.21, 0.24)
 const DARK := Color(0.06, 0.06, 0.07)
 const LABEL := Color(0.96, 0.96, 0.94)
 const LASER := Color(1.0, 0.06, 0.03)
 const BLUE := Color(0.05, 0.45, 0.85)
 const END := Vector3(0.0, 0.0, -0.3)   ## where the coil lets go of the cord: middle of the back of the solid shapes, the trait's cord goes on from there
+const STEEL := Color(0.86, 0.88, 0.9)
+const RUBBER := Color(0.95, 0.4, 0.08)
 const WALL := -0.31                    ## the face of the wall its shelf hangs on
 # the head from behind to the nose, and the handle from the head down: where, half as wide, half as high (deep), how it leans
 const HEAD := [[-0.09, 0.008, 0.008], [-0.085, 0.02, 0.02], [-0.07, 0.029, 0.031], [-0.03, 0.033, 0.035], [0.04, 0.035, 0.037], [0.066, 0.04, 0.044], [0.085, 0.049, 0.058]]
@@ -15,57 +18,93 @@ const HANDLE := [[0.075, -0.012, 0.024, 0.036], [0.035, -0.012, 0.022, 0.031], [
 ## Drawn upright as a pistol with its nose to +Z, and laid on its side: nose to +X, butt and cord to the wall.
 static func build(k: PropKit) -> void:
 	var on := _laid()
-	var glossy := {"rough": 0.4}
-	var head: Array[Transform3D] = []
-	for h: Array in HEAD:
-		head.append(_ring(Vector3(0, 0.075, h[0]), Vector3.ZERO, h[1], h[2]))
-	_sweep(k, head, SHELL, glossy)
-	var handle: Array[Transform3D] = []
-	for h: Array in HANDLE:
-		handle.append(_ring(Vector3(0, h[0], h[1]), Vector3(107, 0, 0), h[2], h[3]))
-	_sweep(k, handle, SHELL, glossy)
-	# the wide mouth with the red window, and the light out of it
-	var lean := Vector3(16, 0, 0)
-	_sweep(k, [_ring(Vector3(0, 0.077, 0.078), lean, 0.055, 0.066), _ring(Vector3(0, 0.077, 0.108), lean, 0.058, 0.074)], DARK, glossy)
-	_sweep(k, [_ring(Vector3(0, 0.077, 0.1), lean, 0.046, 0.06), _ring(Vector3(0, 0.077, 0.116), lean, 0.044, 0.058)], LASER, {"rough": 0.2, "glow": 1.4})
-	_sweep(k, [_ring(Vector3(0, 0.077, 0.114), lean, 0.0025, 0.03), _ring(Vector3(0, 0.077, 0.25), Vector3.ZERO, 0.0025, 0.095)], Color(1.0, 0.1, 0.06), {"alpha": 0.28, "glow": 0.8})
-	k.rod(on * Vector3(0, -0.02, 0.25), on * Vector3(0, 0.174, 0.25), 0.008, Color(1.0, 0.05, 0.05), {"glow": 2.0})
-	# a bar code on each side, and the trigger
-	for s: float in [1.0, -1.0]:
-		_box(k, Vector3(0.008, 0.056, 0.105), Vector3(s * 0.0355, 0.076, 0.0), LABEL, {"rot": Vector3(0, s * 5, 0), "bevel": 0.001})
-		for b: Array in [[-0.041, 0.006], [-0.029, 0.011], [-0.014, 0.005], [-0.002, 0.012], [0.013, 0.005], [0.024, 0.005], [0.038, 0.012]]:
-			_box(k, Vector3(0.008, 0.044, b[1]), Vector3(s * (0.037 + 0.087 * b[0]), 0.076, b[0]), DARK, {"rot": Vector3(0, s * 5, 0), "bevel": 0.001})
+	_head(k)
+	_handle(k)
+	_mouth(k)
+	k.stack(1)
 	_box(k, Vector3(0.028, 0.06, 0.032), Vector3(0, 0.012, 0.02), LASER.darkened(0.15), {"rot": Vector3(-16, 0, 0), "bevel": 0.008})
+	k.stack(2)
+	var lean := Vector3(16, 0, 0)
+	_sweep(k, [_ring(Vector3(0, 0.077, 0.1), lean, 0.046, 0.06), _ring(Vector3(0, 0.077, 0.116), lean, 0.044, 0.058)], LASER, {"rough": 0.2, "glow": 1.4})
+	for i in 4:                                                 # the light out of it, fainter all the way
+		_sweep(k, [_ring(Vector3(0, 0.077, 0.114 + 0.022 * i), lean * (1.0 - 0.25 * i), 0.0025, 0.03 + 0.011 * i), _ring(Vector3(0, 0.077, 0.136 + 0.022 * i), lean * (0.75 - 0.25 * i), 0.0025, 0.041 + 0.011 * i)], Color(1.0, 0.1, 0.06), {"alpha": [0.4, 0.24, 0.13, 0.06][i], "glow": 0.8})
+	for s: float in [1.0, -1.0]:
+		_label(k, s, BARS)
+	k.wear()                                                    # the light is out, the window smashed and half the label off
+	for c: Array in [[Vector3(-0.012, 0.115, 0.108), 5.0, 0.034], [Vector3(0.02, 0.04, 0.112), 11.0, 0.03], [Vector3(0.026, 0.1, 0.11), 23.0, 0.02]]:
+		Pot.plate(k, Pot.blot(Vector2(c[2], float(c[2]) * 0.7), 5, 0.45, c[1]), 0.006, LASER.darkened(0.25), {"rough": 0.2, "xf": Transform3D(on * Basis(Vector3.RIGHT, deg_to_rad(16)), on * (c[0] as Vector3))})
+	for s: float in [1.0, -1.0]:
+		_label(k, s, BARS.slice(0, 3))
+		for c: Array in [[Vector3(s * 0.0375, 0.092, 0.012), 0.5], [Vector3(s * 0.0375, 0.062, 0.02), -0.4]]:
+			Pot.plate(k, Pot.blot(Vector2(0.021, 0.012), 6, 0.4, s + 4.0 * float(c[1])), 0.003, LABEL.darkened(0.06), {"xf": Transform3D(on * Basis(Vector3.UP, PI * 0.5 * s) * Basis(Vector3.BACK, c[1]), on * (c[0] as Vector3))})
+	k.main()
 	# the cord comes out of the butt in a coil
-	var butt := on * Vector3(0, -0.118, -0.059)
 	var bend := on * Vector3(0, -0.15, -0.068)
-	k.rod(butt, bend, 0.016, DARK, {"top": 0.01})
+	_collar(k, on)
 	_coil(k, bend, on * Vector3(0, -0.2, -0.08), END)
-	k.wear()
-	_box(k, Vector3(0.02, 0.016, 0.085), Vector3(0.034, 0.06, 0.02), LASER.darkened(0.5), {"rot": Vector3(38, 5, 0)})
-	_box(k, Vector3(0.02, 0.014, 0.07), Vector3(0.03, 0.09, -0.03), LASER.darkened(0.5), {"rot": Vector3(-30, 5, 0)})
-	_box(k, Vector3(0.02, 0.016, 0.07), Vector3(0.012, -0.06, -0.04), LABEL.darkened(0.4), {"rot": Vector3(40, 0, 0)})
-	k.mount()
-	# a shelf with a lip, a card with the bars, and the lead down to its socket
-	var pale := Color(0.5, 0.53, 0.57)
-	k.box(Vector3(0.4, 0.02, 0.44), Vector3(0.02, -0.066, WALL + 0.22), pale)
-	k.box(Vector3(0.4, 0.045, 0.016), Vector3(0.02, -0.06, WALL + 0.44), BLUE)
-	k.box(Vector3(0.34, 0.12, 0.016), Vector3(0.02, -0.13, WALL + 0.008), pale.darkened(0.25))
-	k.box(Vector3(0.28, 0.21, 0.01), Vector3(0.04, 0.2, WALL + 0.005), BLUE)
-	k.box(Vector3(0.24, 0.17, 0.012), Vector3(0.04, 0.2, WALL + 0.011), Color.WHITE)
-	for i in 6:
-		k.box(Vector3([0.03, 0.014, 0.022][i % 3], 0.11, 0.006), Vector3(-0.048 + 0.035 * i, 0.2, WALL + 0.018), DARK, {"rough": 0.74})
-	var lead: Array[Vector3] = [END, Vector3(-0.12, -0.02, WALL + 0.016), Vector3(-0.21, -0.06, WALL + 0.016), Vector3(-0.25, -0.14, WALL + 0.016), Vector3(-0.24, -0.25, WALL + 0.03), Vector3(-0.19, -0.33, WALL + 0.04), Vector3(-0.12, -0.34, WALL + 0.05), Vector3(-0.06, -0.27, WALL + 0.04)]
-	for i in lead.size() - 1:
-		k.rod(lead[i], lead[i + 1], 0.011, DARK)
-		k.ball(0.011, lead[i + 1], DARK)
-	k.box(Vector3(0.1, 0.1, 0.025), Vector3(-0.05, -0.25, WALL + 0.012), Color.WHITE)
-	k.box(Vector3(0.04, 0.04, 0.03), Vector3(-0.055, -0.255, WALL + 0.035), DARK, {"rough": 0.74})
+	for left: bool in [false, true]:
+		if left:
+			k.torn()
+		else:
+			k.mount()
+		_holder(k, left)
 	k.solid_box(Vector3(0.105, 0.115, 0.19), on * Vector3(0, 0.077, 0.015), _deg(on))
 	k.solid_box(Vector3(0.05, 0.17, 0.06), on * Vector3(0, -0.04, -0.035), _deg(on * Basis(Vector3.RIGHT, deg_to_rad(17))))
 	k.solid_box(Vector3(0.09, 0.05, 0.12), END + Vector3(-0.03, 0, 0.06))
 	k.center_of_mass(on * Vector3(0, 0.03, 0))
 	k.grip_a(on * Vector3(0, -0.035, -0.031), on * Vector3(0, 1, 0.3), on * Vector3(1, 0, 0))
+
+static func _head(k: PropKit) -> void:
+	var head: Array[Transform3D] = []
+	for h: Array in HEAD:
+		head.append(_ring(Vector3(0, 0.075, h[0]), Vector3.ZERO, h[1], h[2]))
+	_sweep(k, head, SHELL, {"rough": 0.4})
+
+static func _handle(k: PropKit) -> void:
+	var handle: Array[Transform3D] = []
+	for h: Array in HANDLE:
+		handle.append(_ring(Vector3(0, h[0], h[1]), Vector3(107, 0, 0), h[2], h[3]))
+	_sweep(k, handle, SHELL, {"rough": 0.4})
+
+## The wide mouth the light comes out of.
+static func _mouth(k: PropKit) -> void:
+	var lean := Vector3(16, 0, 0)
+	_sweep(k, [_ring(Vector3(0, 0.077, 0.078), lean, 0.055, 0.066), _ring(Vector3(0, 0.077, 0.108), lean, 0.058, 0.074)], DARK, {"rough": 0.4})
+
+const BARS := [[-0.041, 0.006], [-0.029, 0.011], [-0.014, 0.005], [-0.002, 0.012], [0.013, 0.005], [0.024, 0.005], [0.038, 0.012]]
+
+## A bar code on one side; with fewer bars only the hind end of it.
+static func _label(k: PropKit, s: float, bars: Array) -> void:
+	var z1 := 0.0525 if bars.size() == BARS.size() else float(bars[-1][0]) + 0.008
+	var mid := (z1 - 0.0525) * 0.5
+	_box(k, Vector3(0.008, 0.056, z1 + 0.0525), Vector3(s * (0.0355 + 0.087 * mid), 0.076, mid), LABEL, {"rot": Vector3(0, s * 5, 0), "bevel": 0.001})
+	for b: Array in bars:
+		_box(k, Vector3(0.008, 0.044, b[1]), Vector3(s * (0.037 + 0.087 * b[0]), 0.076, b[0]), DARK, {"rot": Vector3(0, s * 5, 0), "bevel": 0.001})
+
+## A blue shelf on the wall with two steel prongs up round the grip, a card with the bars over it, and the lead down to its socket.
+static func _holder(k: PropKit, left: bool) -> void:
+	k.box(Vector3(0.42, 0.022, 0.4), Vector3(0.03, -0.068, WALL + 0.2), BLUE.darkened(0.25), {"bevel": 0.005})
+	k.box(Vector3(0.42, 0.034, 0.014), Vector3(0.03, -0.064, WALL + 0.402), Color.WHITE)
+	k.box(Vector3(0.36, 0.12, 0.016), Vector3(0.03, -0.13, WALL + 0.008), BLUE.darkened(0.45))
+	var on := _laid()
+	for s: float in [1.0, -1.0]:
+		var foot := on * Vector3(0, -0.055, -0.038 + s * 0.045)
+		var knee := Vector3(foot.x, 0.02, foot.z)
+		k.rod(Vector3(foot.x, -0.06, foot.z), knee, 0.0095, STEEL, {"metal": 0.5, "rough": 0.3})
+		k.ball(0.0095, knee, STEEL, {"metal": 0.5, "rough": 0.3})
+		k.rod(knee, knee + Vector3(0, 0.022, 0) + on * Vector3(0, 0, -s * 0.02), 0.0095, STEEL, {"metal": 0.5, "rough": 0.3})
+		k.ball(0.013, knee + Vector3(0, 0.022, 0) + on * Vector3(0, 0, -s * 0.02), RUBBER)
+	k.box(Vector3(0.28, 0.21, 0.01), Vector3(0.04, 0.2, WALL + 0.005), BLUE)
+	k.box(Vector3(0.24, 0.17, 0.012), Vector3(0.04, 0.2, WALL + 0.011), Color.WHITE)
+	for i in 6:
+		k.box(Vector3([0.03, 0.014, 0.022][i % 3], 0.11, 0.006), Vector3(-0.048 + 0.035 * i, 0.2, WALL + 0.018), DARK, {"rough": 0.74})
+	# from the socket up over the edge of the shelf to the end of the coil
+	var lead: Array[Vector3] = [Vector3(-0.27, -0.2, WALL + 0.05), Vector3(-0.27, -0.28, WALL + 0.06), Vector3(-0.23, -0.31, WALL + 0.06), Vector3(-0.2, -0.26, WALL + 0.05), Vector3(-0.19, -0.14, WALL + 0.04), Vector3(-0.17, -0.05, WALL + 0.035), Vector3(-0.1, -0.02, WALL + 0.03), END]
+	for i in lead.size() - (4 if left else 1):
+		k.rod(lead[i], lead[i + 1], 0.011, DARK)
+		k.ball(0.011, lead[i + 1], DARK)
+	k.box(Vector3(0.1, 0.1, 0.025), Vector3(-0.27, -0.19, WALL + 0.012), Color.WHITE)
+	k.box(Vector3(0.04, 0.045, 0.034), Vector3(-0.27, -0.19, WALL + 0.037), DARK, {"rough": 0.74})
 
 static func _laid() -> Basis:
 	return Basis(Vector3.UP, deg_to_rad(-12)) * Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT)
@@ -127,12 +166,23 @@ static func _sweep(k: PropKit, rings: Array[Transform3D], color: Color, o: Dicti
 	k._put(st.commit(), Transform3D.IDENTITY, color, o)
 
 static func build_broken(k: PropKit) -> void:
-	k.piece(Vector3(0.15, 0.035, 0.085), Vector3(0.0, 0.03, 0.07), SHELL, {"rot": Vector3(8, 20, 0)})
-	k.piece(Vector3(0.13, 0.03, 0.08), Vector3(0.03, -0.03, 0.03), SHELL, {"rot": Vector3(-6, -24, 0)})
-	k.piece(Vector3(0.05, 0.05, 0.14), Vector3(-0.05, 0, -0.07), SHELL, {"rot": Vector3(0, 25, 0)})
-	k.piece(Vector3(0.036, 0.09, 0.12), Vector3(0.13, 0, 0.07), DARK, {"rot": Vector3(0, -15, 0)})
-	k.piece(Vector3(0.03, 0.04, 0.07), Vector3(0.18, 0.02, 0.05), LASER, {"rot": Vector3(0, 30, 0), "glow": 1.0})
-	k.piece(Vector3(0.03, 0.04, 0.05), Vector3(0.18, -0.02, 0.12), LASER, {"rot": Vector3(0, -40, 0), "glow": 1.0})
-	k.piece(Vector3(0.1, 0.012, 0.055), Vector3(0.0, 0.07, 0.07), LABEL, {"rot": Vector3(8, 30, 0)})
-	for i in 3:
-		k.piece(Vector3([0.012, 0.006, 0.014][i], 0.014, 0.045), Vector3(-0.025 + 0.025 * i, 0.072, 0.085 - 0.012 * i), DARK, {"rot": Vector3(8, 30, 0)})
+	# the head with its label, the grip with the coil in it, the mouth, the trigger and what was the window
+	Pot.loose(k, Vector3(-0.02, 0.0, 0.06), Vector3(0, 24, 8), func(p: PropKit) -> void:
+		Pot.moved(p, Transform3D(Basis.IDENTITY, _laid() * Vector3(0, -0.075, 0)), func(q: PropKit) -> void:
+			_head(q)
+			_label(q, 1.0, BARS)
+			_label(q, -1.0, BARS)))
+	Pot.loose(k, Vector3(-0.06, 0.0, -0.06), Vector3(0, 52, 0), func(p: PropKit) -> void:
+		var on := _laid()
+		_handle(p)
+		_collar(p, on)
+		_coil(p, on * Vector3(0, -0.15, -0.068), on * Vector3(0, -0.2, -0.08), on * Vector3(0.0, -0.26, -0.03)))
+	Pot.loose(k, Vector3(0.12, 0.0, 0.05), Vector3(0, -24, 70), func(p: PropKit) -> void: Pot.moved(p, Transform3D(Basis.IDENTITY, _laid() * Vector3(0, -0.077, -0.09)), _mouth))
+	Pot.loose(k, Vector3(0.07, -0.01, -0.03), Vector3(0, 40, 0), func(p: PropKit) -> void: p.box(Vector3(0.06, 0.028, 0.032), Vector3.ZERO, LASER.darkened(0.15), {"bevel": 0.008}))
+	for i in 5:
+		Pot.loose(k, [Vector3(0.16, -0.02, 0.12), Vector3(0.21, -0.02, 0.06), Vector3(0.11, -0.02, 0.14), Vector3(0.19, -0.02, -0.01), Vector3(0.05, -0.02, 0.15)][i], Vector3(-86, 70 * i, 0), func(p: PropKit) -> void:
+			Pot.plate(p, Pot.blot(Vector2(0.032, 0.02) * (1.0 - 0.08 * i), 5, 0.45, i * 4.0), 0.008, LASER, {"rough": 0.15, "glow": 0.5}))
+
+## The stiff collar where the cord comes out of the butt.
+static func _collar(k: PropKit, on: Basis) -> void:
+	k.rod(on * Vector3(0, -0.118, -0.059), on * Vector3(0, -0.15, -0.068), 0.016, DARK, {"top": 0.01})

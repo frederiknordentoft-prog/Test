@@ -2,6 +2,7 @@ extends RefCounted
 const BITE := 1.2
 const MAT := Defs.Mat.METAL
 const BREAKS: Array[StringName] = [&"bent_plate"]
+const Cone := preload("res://props/traffic_cone/build.gd")
 const RED := Color(0.78, 0.13, 0.1)
 const DARK := Color(0.13, 0.13, 0.14)
 const STEEL := Color(0.8, 0.82, 0.85)
@@ -14,14 +15,19 @@ const B := -0.165                            ## the floor under it
 static func build(k: PropKit) -> void:
 	k.box(Vector3(L - 0.02, 0.02, 0.21), Vector3(0, B + 0.015, 0), RED.darkened(0.35))
 	k.box(Vector3(L - 0.02, 0.05, 0.19), Vector3(0, B + 0.06, 0), DARK)
+	k.stack(1)                       # is always there
+	side(k, -1.0)
+	k.stack(2)                       # only until one blow is left: then the dented front of wear()
+	side(k, 1.0)
+	k.box(Vector3(0.05, 0.155, 0.02), Vector3(L * 0.5 - 0.022, B + 0.08, 0.116), DARK, {"rot": Vector3(5, 0, 0)})
+	k.main()
 	for s: float in [1.0, -1.0]:
-		k.box(Vector3(L, 0.15, 0.016), Vector3(0, B + 0.08, s * 0.112), RED, {"rot": Vector3(s * 5, 0, 0), "bevel": 0.005, "rough": 0.4})
-		k.box(Vector3(L + 0.01, 0.022, 0.026), Vector3(0, B + 0.155, s * 0.118), RED.lightened(0.12), {"rough": 0.4})
 		k.box(Vector3(0.016, 0.15, 0.225), Vector3(s * (L * 0.5 - 0.008), B + 0.08, 0), RED, {"bevel": 0.005, "rough": 0.4})
 		# the ends go up to the bar like gables
 		for t: float in [1.0, -1.0]:
 			k.box(Vector3(0.018, 0.19, 0.045), Vector3(s * (L * 0.5 - 0.008), B + 0.225, t * 0.05), RED, {"rot": Vector3(-t * 28, 0, 0), "bevel": 0.004, "rough": 0.4})
-			k.box(Vector3(0.05, 0.155, 0.02), Vector3(s * (L * 0.5 - 0.022), B + 0.08, t * 0.116), DARK, {"rot": Vector3(t * 5, 0, 0)})
+			if s < 0.0 or t < 0.0:
+				k.box(Vector3(0.05, 0.155, 0.02), Vector3(s * (L * 0.5 - 0.022), B + 0.08, t * 0.116), DARK, {"rot": Vector3(t * 5, 0, 0)})
 		k.cyl(0.027, 0.024, Vector3(s * (L * 0.5 - 0.008), B + 0.31, 0), STEEL, {"rot": Vector3(0, 0, 90), "metal": 0.6, "rough": 0.35})
 	k.rod(Vector3(-L * 0.5, B + 0.31, 0), Vector3(L * 0.5, B + 0.31, 0), 0.013, STEEL, {"metal": 0.6, "rough": 0.35})
 	k.rod(Vector3(-0.075, B + 0.31, 0), Vector3(0.075, B + 0.31, 0), 0.02, DARK, {"rough": 0.8})
@@ -43,16 +49,35 @@ static func build(k: PropKit) -> void:
 		k.rod(to - way * 0.05, to + way * 0.04, 0.018, HANDLE, {"rough": 0.4})
 		k.rod(to - way * 0.065, to - way * 0.045, 0.02, DARK, {"rough": 0.8})
 	k.wear()
-	k.box(Vector3(0.13, 0.08, 0.016), Vector3(0.06, B + 0.09, 0.12), DARK, {"rot": Vector3(5, 0, 14)})
-	k.box(Vector3(0.09, 0.03, 0.04), Vector3(-0.09, B + 0.156, 0.124), DARK, {"rot": Vector3(18, 10, -16)})
-	k.box(Vector3(0.12, 0.02, 0.016), Vector3(-0.13, B + 0.06, 0.119), STEEL, {"rot": Vector3(5, 0, -24)})
-	k.box(Vector3(0.1, 0.028, 0.036), Vector3(0.05, B + 0.158, -0.122), DARK, {"rot": Vector3(0, -8, 12)})
+	var front := []
+	var rim := []
+	for i in 25:
+		var x := lerpf(-L * 0.5, L * 0.5, i / 24.0)
+		front.append(PackedVector3Array([on(Vector2(x, 0), 0), on(Vector2(x, 0.35), 0), on(Vector2(x, 0.7), 0), on(Vector2(x, 1), 0), on(Vector2(x, 1), -0.014), on(Vector2(x, 0.7), -0.014), on(Vector2(x, 0.35), -0.014), on(Vector2(x, 0), -0.014)]))
+		var at := on(Vector2(x, 1), -0.007)
+		rim.append(PackedVector3Array([at + Vector3(0, -0.011, 0.014), at + Vector3(0, 0.011, 0.014), at + Vector3(0, 0.011, -0.014), at + Vector3(0, -0.011, -0.014)]))
+	Cone.skin(k, front, RED, {"rough": 0.4})
+	Cone.skin(k, rim, RED.lightened(0.12), {"rough": 0.4})
+	var bare := {"metal": 0.4, "rough": 0.5}
+	Cone.spot(k, on.bind(0.002), Vector2(0.05, 0.62), Vector2(0.11, 0.4), 0, STEEL.darkened(0.1), bare)          # the paint off where it was hit
+	Cone.spot(k, on.bind(0.002), Vector2(-0.15, 0.6), Vector2(0.05, 0.4), 10, STEEL.darkened(0.1), bare)
+	Cone.spot(k, on.bind(0.002), Vector2(L * 0.5 - 0.022, 0.5), Vector2(0.03, 0.8), 0, STEEL.darkened(0.35), bare)        # and where the corner sat
+	Cone.crack(k, on.bind(0.003), [Vector2(0.14, 0.75), Vector2(0.18, 0.35)] as Array[Vector2], 0.012, STEEL, bare)
 	k.solid_box(Vector3(L, 0.17, 0.24), Vector3(0, B + 0.085, 0))
 	k.solid_box(Vector3(L, 0.15, 0.04), Vector3(0, B + 0.245, 0))
 	k.center_of_mass(Vector3(0, -0.06, 0))
-	# aslant over the bar: so it hangs level under his hand
-	k.grip_a(Vector3(0, B + 0.31, 0), Vector3(1, 1.3, 0), Vector3(0, 0, -1))
+	# aslant over the bar, and behind the middle: so it hangs level under his hand and out from his knees
+	k.grip_a(Vector3(-0.055, B + 0.31, 0), Vector3(1, 1.3, 0), Vector3(0.35, 0, -1))
 	k.part(1, Vector3(0, 0, 0.05), Vector3(0, 0, 80))
+
+static func side(k: PropKit, s: float) -> void:
+	k.box(Vector3(L, 0.15, 0.016), Vector3(0, B + 0.08, s * 0.112), RED, {"rot": Vector3(s * 5, 0, 0), "bevel": 0.005, "rough": 0.4})
+	k.box(Vector3(L + 0.01, 0.022, 0.026), Vector3(0, B + 0.155, s * 0.118), RED.lightened(0.12), {"rough": 0.4})
+
+## On the front when it has been knocked in: x, and how far up (0 to 1), `off` its outer face.
+static func on(p: Vector2, off: float) -> Vector3:
+	var d := exp(-pow((p.x - 0.05) / 0.085, 2.0)) * p.y * p.y + 0.45 * exp(-pow((p.x + 0.15) / 0.045, 2.0)) * p.y
+	return Vector3(p.x, B + 0.005 + 0.15 * p.y - 0.05 * d, 0.113 + 0.013 * p.y - 0.075 * d + off)
 
 static func build_broken(k: PropKit) -> void:
 	for s: float in [1.0, -1.0]:

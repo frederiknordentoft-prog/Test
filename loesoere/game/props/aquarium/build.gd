@@ -7,9 +7,10 @@ const GRAVEL := Color(0.94, 0.78, 0.5)
 const FISH := Color(1.0, 0.36, 0.03)
 const WEED := Color(0.2, 0.62, 0.05)
 const ROCK := Color(0.5, 0.4, 0.42)
+const Bits := preload("res://props/plate_stack/build.gd")
 const W := 0.62
 const H := 0.38
-const D := 0.34
+const D := 0.3
 
 ## Open at the top: the goldfish are seen from above and through the front.
 static func build(k: PropKit) -> void:
@@ -44,8 +45,9 @@ static func build(k: PropKit) -> void:
 	k.box(Vector3(W - 0.03, 0.012, 0.004), Vector3(0, 0.132, D * 0.5 - 0.014), Color(0.95, 1, 1), {"alpha": 0.8, "bevel": 0.001})
 	k.solid_box(Vector3(W, H, D))
 	k.center_of_mass(Vector3(0, -0.05, 0))
-	k.grip_a(Vector3(-W * 0.5, -0.165, 0), Vector3(0, 0, -1), Vector3(1, 0, 0))
-	k.grip_b(Vector3(W * 0.5, -0.165, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0))
+	# under the bottom, so it is lifted clear of his face
+	k.grip_a(Vector3(-0.17, -0.2, 0.11), Vector3(0, 0, -1), Vector3(0.2, 1, 0))
+	k.grip_b(Vector3(0.17, -0.2, 0.11), Vector3(0, 0, -1), Vector3(-0.2, 1, 0))
 
 ## Swims along +X before it is turned.
 static func fish(k: PropKit, at: Vector3, turn: float, big: float, color: Color) -> void:
@@ -63,9 +65,18 @@ static func build_broken(k: PropKit) -> void:
 	for s: float in [1.0, -1.0]:
 		k.piece(Vector3(W * 0.9, 0.03, 0.026), Vector3(0, 0, 0.24 * s), FRAME, {"rot": Vector3(0, 7 * s, 0)})
 		k.piece(Vector3(0.026, 0.03, D), Vector3(0.38 * s, 0, 0), FRAME, {"rot": Vector3(0, 9, 0)})
-	for i in 3:
-		k.piece(Vector3(0.1, 0.045, 0.045), Vector3(-0.17 + 0.17 * i, 0.06, 0.02 + 0.06 * (i % 2)), FISH, {"rot": Vector3(0, 50 * i - 30, 0)})
-	k.piece(Vector3(0.13, 0.09, 0.1), Vector3(0.2, 0.04, -0.06), ROCK, {"rot": Vector3(0, 20, 0), "rough": 1.0})
-	for i in 5:
-		k.piece(Vector3(0.07, 0.03, 0.06), Vector3(-0.2 + 0.1 * i, 0, -0.03 + 0.04 * (i % 2)), GRAVEL, {"rough": 1.0})
-	k.piece(Vector3(0.05, 0.012, 0.2), Vector3(-0.24, 0.05, 0.03), WEED, {"rot": Vector3(0, 30, 0)})
+	for i in 4:       # they lie on their sides in what is left of the water
+		Bits.lump(k, [Vector3(-0.17, 0.006, 0.05), Vector3(0.03, 0.006, 0.09), Vector3(0.16, 0.006, 0.02), Vector3(-0.03, 0.006, -0.05)][i], Basis(Vector3.UP, [0.5, 2.6, -0.4, 3.4][i]) * Basis(Vector3.RIGHT, PI * 0.42), fish.bind(Vector3.ZERO, 0.0, 1.3 - 0.1 * i, [FISH, FISH, FISH.lightened(0.12), Color(0.95, 0.95, 0.92)][i]))
+	for i in 2:
+		Bits.lump(k, [Vector3(-0.07, 0, 0.03), Vector3(0.22, 0, 0.1)][i], Vector3(0, 40 * i, 0), func(s: PropKit) -> void: Bits.blot(s, Transform3D.IDENTITY, Vector2(0.52, 0.32) * (1.0 - 0.4 * i), WATER.darkened(0.25), 3 + i, {"alpha": 0.55, "rough": 0.05}))
+	Bits.lump(k, Vector3(0.2, 0, -0.07), Vector3(0, 20, 0), func(s: PropKit) -> void:
+		s.ball(0.06, Vector3.ZERO, ROCK, {"squash": Vector3(1.2, 0.8, 0.9), "rough": 1.0})
+		s.ball(0.045, Vector3(0.05, 0.0, 0.02), ROCK.lightened(0.1), {"squash": Vector3(1.2, 0.8, 0.9), "rough": 1.0}))
+	for i in 2:       # the gravel in heaps
+		Bits.lump(k, [Vector3(-0.08, 0, -0.09), Vector3(0.09, 0, -0.02)][i], Vector3(0, 70 * i, 0), func(s: PropKit) -> void:
+			Bits.blot(s, Transform3D.IDENTITY, Vector2(0.2, 0.13) * (1.0 - 0.25 * i), GRAVEL, 5 + i, {"high": 0.022, "rough": 1.0})
+			for j in 6:
+				s.ball(0.013 + 0.004 * (j % 3), Vector3(0.035 * j - 0.09, 0.012, 0.04 * sin(j * 2.1)), [GRAVEL.darkened(0.25), Color(0.95, 0.93, 0.88), Color(0.85, 0.5, 0.4)][j % 3], {"rough": 1.0}))
+	Bits.lump(k, Vector3(-0.27, 0.003, 0.02), Vector3(0, 25, 0), func(s: PropKit) -> void:
+		for i in 3:
+			Bits.cord(s, [Vector3(0.02 * i, 0, 0.08), Vector3(0.03 * i - 0.02, 0.004, 0.0), Vector3(0.045 * i - 0.03, 0, -0.09 - 0.02 * (i % 2))], 0.01, WEED, {"glow": 0.3}))

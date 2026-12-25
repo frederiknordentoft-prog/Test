@@ -1,5 +1,6 @@
 extends RefCounted
 const BITE := 1.1
+const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.WOOD
 const BREAKS: Array[StringName] = [&"wood_stick"]
 const SCARF := Color(0.72, 0.07, 0.08)      ## built first: this is what winds itself round their legs
@@ -34,8 +35,8 @@ static func build(k: PropKit) -> void:
 	k.solid_cyl(0.21, 0.2, Vector3(0, 0.67, 0))
 	k.solid_cyl(0.28, 0.1, Vector3(0, -0.825, 0))
 	k.center_of_mass(Vector3(0, -0.2, 0))
-	k.grip_a(Vector3(0, -0.17, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
-	k.grip_b(Vector3(0, -0.45, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
+	k.grip_a(Vector3(0, 0.16, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
+	k.grip_b(Vector3(0, -0.15, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
 
 ## Away from the pole, `n` sixths round.
 static func out(n: float) -> Vector3:
@@ -84,12 +85,54 @@ static func hat(k: PropKit, at: Vector3, b: Basis) -> void:
 	k.cyl(0.088, 0.09, at + b.y * 0.055, HAT, o.merged({"top": 0.07}))
 	k.box(Vector3(0.03, 0.02, 0.11), at + b.y * 0.095, HAT.darkened(0.55), o)
 
+## The foot left standing with a stump in it, the crown on its side with four of its hooks, and what hung there.
 static func build_broken(k: PropKit) -> void:
-	for i in 2:
-		k.piece(Vector3(0.05, 0.5, 0.05), Vector3(0.1 * i, 0.3 - 0.6 * i, 0.03), WOOD, {"rot": Vector3(0, 0, 22 * i - 12)})
-	for i in 3:
-		k.piece(Vector3(0.035, 0.035, 0.24), Vector3(0.16 * (i - 1), 0.62 - 0.55 * i, 0.12), WOOD, {"rot": Vector3(12, 50 * i + 20, 0)})
-	k.piece(Vector3(0.13, 0.32, 0.03), Vector3(0.26, 0.2, 0.08), SCARF, {"rot": Vector3(-60, 0, -16)})
-	k.piece(Vector3(0.13, 0.12, 0.03), Vector3(0.3, -0.02, 0.18), CREAM, {"rot": Vector3(-70, 0, -34)})
-	k.piece(Vector3(0.26, 0.025, 0.26), Vector3(-0.27, 0.2, 0.05), HAT, {"rot": Vector3(0, 20, 10)})
-	k.piece(Vector3(0.15, 0.09, 0.15), Vector3(-0.28, 0.27, 0.05), HAT.lightened(0.08), {"rot": Vector3(0, 20, 10)})
+	Torn.lump(k, Vector3(0.5, 0.36, 0.5), Vector3(0, -0.7, 0), Vector3(-0.12, -0.7, -0.02), Vector3(0, 10, 0), func(o: PropKit) -> void:
+		o.cyl(0.027, 0.16, Vector3(0, -0.52, 0), WOOD, {"rough": 0.4})
+		o.cyl(0.046, 0.04, Vector3(0, -0.57, 0), WOOD.lightened(0.15), {"rough": 0.4})
+		splinters(o, Vector3(0, -0.44, 0), 1.0)
+		for i in 4:
+			bent(o, FOOT, out(1.5 * i + 0.75), 0.022)
+			o.ball(0.032, out(1.5 * i + 0.75) * 0.3 + Vector3(0, -0.848, 0), WOOD))
+	Torn.lump(k, Vector3(0.3, 0.36, 0.3), Vector3(0, 0.64, 0), Vector3(0.24, -0.66, -0.2), Vector3(20, 25, -72), func(o: PropKit) -> void:
+		o.cyl(0.027, 0.4, Vector3(0, 0.6, 0), WOOD, {"rough": 0.4})
+		o.ball(0.05, Vector3(0, 0.8, 0), WOOD, {"rough": 0.4})
+		for e: Array in [[0.74, 0.04], [0.5, 0.046]]:
+			o.cyl(e[1], 0.04, Vector3(0, e[0], 0), WOOD.lightened(0.15), {"rough": 0.4})
+		splinters(o, Vector3(0, 0.4, 0), -1.0)
+		for i: int in [0, 1, 3, 4]:
+			bent(o, HOOK, out(i), 0.017)
+			o.ball(0.03, out(i) * 0.2 + Vector3(0, 0.785, 0), CREAM, {"rough": 0.4}))
+	Torn.lump(k, Vector3(0.06, 0.5, 0.06), Vector3.ZERO, Vector3(-0.02, -0.8, 0.24), Vector3(0, 18, 84), func(o: PropKit) -> void:
+		o.cyl(0.027, 0.36, Vector3.ZERO, WOOD, {"rough": 0.4})
+		splinters(o, Vector3(0, 0.18, 0), 1.0)
+		splinters(o, Vector3(0, -0.18, 0), -1.0))
+	Torn.lump(k, Vector3(0.41, 0.03, 0.41), Vector3.ZERO, Vector3(-0.22, -0.8, 0.12), Vector3(16, 0, 12), func(o: PropKit) -> void:
+		o.ring(0.205, 0.024, Vector3.ZERO, BRASS, {"metal": 0.4, "rough": 0.35}))
+	Torn.lump(k, Vector3(0.28, 0.12, 0.28), Vector3(0, 0.05, 0), Vector3(0.28, -0.8, 0.2), Vector3(-14, 25, 8), func(o: PropKit) -> void: hat(o, Vector3.ZERO, Basis.IDENTITY))
+	Torn.lump(k, Vector3(0.5, 0.04, 0.17), Vector3.ZERO, Vector3(0.02, -0.84, 0.4), Vector3(0, -16, 0), scarf_down)
+	for s: float in [1.0, -1.0]:
+		Torn.lump(k, Vector3(0.2, 0.28, 0.04), Vector3(0.12, 0.63, 0), Vector3(-0.08 + 0.42 * s, -0.84, 0.1 - 0.3 * s), Vector3(90, 60 * s, 0), func(o: PropKit) -> void:
+			bent(o, HOOK, Vector3.RIGHT, 0.017)
+			o.ball(0.03, Vector3(0.2, 0.785, 0), CREAM, {"rough": 0.4}))
+
+## Pale wood where the pole has gone over, `up` or down.
+static func splinters(k: PropKit, at: Vector3, up: float) -> void:
+	for e: Array in [[0.012, 0.004, 0.13, 0.016], [-0.012, 0.008, 0.08, 0.015], [0.0, -0.013, 0.1, 0.014]]:
+		k.rod(at + Vector3(e[0], -0.01 * up, e[1]), at + Vector3(e[0] * 1.6, e[2] * up, e[1] * 1.6), e[3], RAW, {"top": 0.001, "rough": 0.6})
+
+## The scarf where it fell, in a wave.
+static func scarf_down(k: PropKit) -> void:
+	var rows: Array = []
+	for j in 15:
+		var t := j / 14.0
+		var row: Array[Vector3] = []
+		for i in 5:
+			var u := i / 4.0 - 0.5
+			row.append(Vector3(t * 0.5 - 0.25 + 0.05 * sin(u * 3.0), 0.012 * sin(t * 13.0 + u * 5.0), 0.05 * sin(t * 6.0) + u * 0.15))
+		rows.append(row)
+	for j in 14:
+		cloth(k, rows[j], rows[j + 1], CREAM if j in [1, 3, 10, 12] else SCARF)
+	for e: Array in [[0, -1.0], [14, 1.0]]:
+		for i in 5:
+			k.rod(rows[e[0]][i], (rows[e[0]][i] as Vector3) + Vector3(0.05 * float(e[1]), -0.004, 0.0), 0.008, CREAM, {"rough": 0.95})

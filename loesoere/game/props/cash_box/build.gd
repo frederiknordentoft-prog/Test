@@ -6,6 +6,7 @@ const STEEL := Color(0.75, 0.77, 0.79)
 const GOLD := Color(1.0, 0.72, 0.1)
 const SILVER := Color(0.86, 0.87, 0.9)
 const TRAY := Color(0.1, 0.1, 0.11)
+const Bits := preload("res://props/plate_stack/build.gd")
 const NOTES: Array[Color] = [Color(0.95, 0.45, 0.2), Color(0.55, 0.8, 0.5), Color(0.75, 0.5, 0.8)]
 const W := 0.32
 const D := 0.24
@@ -14,9 +15,14 @@ const LOW := -0.15                      ## its bottom; the open lid makes it as 
 ## Open, with the lid leaning back: coins in their wells behind, notes in front. The lock in the front.
 static func build(k: PropKit) -> void:
 	k.box(Vector3(W, 0.02, D), Vector3(0, LOW + 0.01, 0), GREEN, {"rough": 0.4})
-	for s: float in [1.0, -1.0]:
-		k.box(Vector3(0.014, 0.1, D), Vector3(s * (W - 0.014) * 0.5, LOW + 0.05, 0), GREEN, {"rough": 0.4})
-		k.box(Vector3(W, 0.1, 0.014), Vector3(0, LOW + 0.05, s * (D - 0.014) * 0.5), GREEN, {"rough": 0.4})
+	var hinge := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(0, LOW + 0.1, -D * 0.5 + 0.005))
+	var push := Bits.dents([[hinge * Vector3(-0.16, 0.24, 0.0), 0.125, Vector3(0.035, -0.05, 0.05)], [Vector3(0.12, LOW + 0.1, D * 0.5), 0.07, Vector3(0.0, -0.034, 0.022)]])
+	Bits.worn(k, func(s: PropKit) -> void:
+		for e: float in [1.0, -1.0]:
+			s.box(Vector3(0.014, 0.1, D), Vector3(e * (W - 0.014) * 0.5, LOW + 0.05, 0), GREEN, {"rough": 0.4})
+			s.box(Vector3(W, 0.1, 0.014), Vector3(0, LOW + 0.05, e * (D - 0.014) * 0.5), GREEN, {"rough": 0.4})
+		lid(s, hinge), push, 0.025)
+	k.stack(1)
 	k.box(Vector3(W - 0.03, 0.02, D - 0.03), Vector3(0, LOW + 0.045, 0), TRAY)
 	k.box(Vector3(W - 0.03, 0.045, 0.012), Vector3(0, LOW + 0.07, -0.012), TRAY)
 	for i in 3:
@@ -39,16 +45,11 @@ static func build(k: PropKit) -> void:
 	for i in 2:      # loose ones, where two bundles meet
 		k.cyl(0.024, 0.01, Vector3(-0.048 + 0.1 * i, LOW + 0.106, 0.078 - 0.05 * i), GOLD, {"metal": 0.25, "rough": 0.35, "rot": Vector3(10, 0, 12), "sides": 14})
 	# the lock and its key
-	k.cyl(0.024, 0.014, Vector3(0, LOW + 0.055, D * 0.5 + 0.004), STEEL, {"rot": Vector3(90, 0, 0), "metal": 0.6, "rough": 0.3, "sides": 14})
-	k.box(Vector3(0.014, 0.03, 0.03), Vector3(0, LOW + 0.055, D * 0.5 + 0.022), GOLD.darkened(0.15), {"metal": 0.4})
-	# the lid
-	lid(k, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(0, LOW + 0.1, -D * 0.5 + 0.005)))
+	_lock(k, Vector3(0, LOW + 0.055, D * 0.5 + 0.004))
 	k.wear()
-	k.box(Vector3(0.09, 0.05, 0.02), Vector3(0.1, LOW + 0.075, D * 0.5), TRAY, {"rot": Vector3(18, 0, 18)})
-	k.box(Vector3(0.11, 0.02, 0.012), Vector3(-0.08, LOW + 0.05, D * 0.5 - 0.002), STEEL, {"rot": Vector3(0, 0, 28)})
-	k.box(Vector3(0.12, 0.04, 0.046), Vector3(-0.1, LOW + 0.33, -D * 0.5 - 0.062), GREEN.darkened(0.5), {"rot": Vector3(-14, 0, 24)})
-	for i in 3:
-		k.box(Vector3(0.13 - 0.035 * i, 0.016, 0.012), Vector3(0.02 + 0.045 * i, LOW + 0.23 - 0.025 * i, -D * 0.5 - 0.032 + 0.006 * i), STEEL, {"rot": Vector3(-14, 0, 48 - 5 * i)})
+	for y: float in [0.0, 0.035]:
+		Bits.crack(k, [hinge * Vector3(0.02 + y, 0.15 - y * 2.0, -0.0065), hinge * Vector3(0.07 + y * 0.6, 0.18 - y * 1.6, -0.0065), hinge * Vector3(0.12, 0.2 - y * 1.4, -0.0065)], hinge.basis.z, 0.011, STEEL, {"both": true})
+	Bits.crack(k, [Vector3(-0.13, LOW + 0.03, D * 0.5), Vector3(-0.09, LOW + 0.055, D * 0.5), Vector3(-0.045, LOW + 0.07, D * 0.5)], Vector3.BACK, 0.011, STEEL, {"both": true})
 	k.solid_box(Vector3(W, 0.11, D), Vector3(0, LOW + 0.055, 0))
 	k.solid_box(Vector3(W, 0.22, 0.04), Vector3(0, LOW + 0.2, -D * 0.5 - 0.02), Vector3(-14, 0, 0))
 	k.center_of_mass(Vector3(0, LOW + 0.07, 0))
@@ -67,12 +68,37 @@ static func lid(k: PropKit, at: Transform3D) -> void:
 		k.rod(at * Vector3(0.05 * s, D * 0.5, -0.025), at * Vector3(0.05 * s, D * 0.5, -0.06), 0.011, STEEL, {"metal": 0.6, "rough": 0.3})
 	k.rod(at * Vector3(-0.055, D * 0.5, -0.06), at * Vector3(0.055, D * 0.5, -0.06), 0.013, TRAY, {"rough": 0.5})
 
+static func _lock(k: PropKit, at: Vector3) -> void:
+	k.cyl(0.024, 0.014, at, STEEL, {"rot": Vector3(90, 0, 0), "metal": 0.6, "rough": 0.3, "sides": 14})
+	k.box(Vector3(0.014, 0.03, 0.03), at + Vector3(0, 0, 0.018), GOLD.darkened(0.15), {"metal": 0.4})
+
+static func _coin(k: PropKit, at: Vector3, c: Color) -> void:
+	k.cyl(0.026, 0.01, at, c, {"metal": 0.25, "rough": 0.35, "sides": 16})
+	k.cyl(0.017, 0.013, at, c.darkened(0.3), {"metal": 0.25, "rough": 0.35, "sides": 16})
+
 static func build_broken(k: PropKit) -> void:
-	k.piece(Vector3(W, D * 0.9, 0.014), Vector3(0.05, 0, -0.17), GREEN, {"rot": Vector3(-62, 14, 6), "rough": 0.4})
-	k.piece(Vector3(W * 0.8, 0.016, D * 0.8), Vector3(-0.03, -0.1, 0.05), GREEN.darkened(0.2), {"rot": Vector3(0, -12, 5)})
-	k.piece(Vector3(W * 0.9, 0.09, 0.014), Vector3(0.02, -0.06, 0.21), GREEN, {"rot": Vector3(-50, -6, 0), "rough": 0.4})
-	k.piece(Vector3(0.014, 0.09, D * 0.9), Vector3(-0.23, -0.06, 0.02), GREEN, {"rot": Vector3(0, 10, 50), "rough": 0.4})
-	for i in 3:
-		k.piece(Vector3(0.09, 0.012, 0.06), Vector3(-0.11 + 0.12 * i, 0.0 + 0.01 * i, 0.09 - 0.04 * i), NOTES[i], {"rot": Vector3(8, 35 * i, 6)})
-	for i in 9:
-		k.piece(Vector3(0.036, 0.012, 0.036), Vector3(0.055 * (i - 4), 0.02, 0.07 * (i % 4) - 0.08), [GOLD, GOLD, SILVER][i % 3], {"rot": Vector3(12, 40 * i, 9), "metal": 0.25, "rough": 0.35})
+	# the lid off and bent, what is left of the box, its front with the lock in it, and the money all over the floor
+	Bits.lump(k, Vector3(0.09, 0, -0.17), Vector3(-90, 14, 0), func(s: PropKit) -> void:
+		lid(s, Transform3D.IDENTITY)
+		Bits.bend(s, Bits.dents([[Vector3(-0.14, 0.22, 0), 0.16, Vector3(0.03, -0.04, 0.07)]]), 0.03))
+	Bits.lump(k, Vector3(-0.1, 0, 0.05), Vector3(0, -14, 0), func(s: PropKit) -> void:
+		s.box(Vector3(0.24, 0.014, D), Vector3.ZERO, GREEN, {"rough": 0.6})
+		s.box(Vector3(0.014, 0.09, D), Vector3(-0.12, 0.04, 0), GREEN, {"rough": 0.6, "rot": Vector3(0, 0, 12)})
+		s.box(Vector3(0.24, 0.09, 0.014), Vector3(0, 0.04, -D * 0.5), GREEN, {"rough": 0.6})
+		s.box(Vector3(0.2, 0.01, D - 0.04), Vector3(0, 0.012, 0), TRAY)
+		for i in 3:
+			s.box(Vector3(0.01, 0.035, 0.1), Vector3(-0.07 + 0.07 * i, 0.028, -0.05), TRAY)
+		for i in 4:
+			_coin(s, Vector3(-0.035, 0.02 + 0.011 * i, -0.05), GOLD if i % 2 else GOLD.darkened(0.4)))
+	Bits.lump(k, Vector3(0.12, 0, 0.21), Vector3(-90, -9, 0), func(s: PropKit) -> void:
+		s.box(Vector3(0.29, 0.095, 0.014), Vector3.ZERO, GREEN, {"rough": 0.6})
+		Bits.bend(s, Bits.dents([[Vector3(0.14, 0.04, 0), 0.1, Vector3(0, 0, 0.035)]]), 0.03)
+		_lock(s, Vector3(0, 0.005, 0.01)))
+	for i in 4:
+		Bits.lump(k, [Vector3(0.09, 0, 0.09), Vector3(0.2, 0, 0.04), Vector3(-0.29, 0, 0.12), Vector3(0.06, 0.004, 0.12)][i], Vector3(0, [25, -40, 70, -15][i], 0), func(s: PropKit) -> void:
+			var c := NOTES[i % 3]
+			s.box(Vector3(0.12, 0.006, 0.07), Vector3.ZERO, c, {"bevel": 0.001})
+			s.box(Vector3(0.1, 0.008, 0.052), Vector3.ZERO, c.lightened(0.55), {"bevel": 0.001})
+			s.cyl(0.018, 0.011, Vector3(0.015, 0, 0), c.darkened(0.45), {"sides": 14}))
+	for i in 8:
+		Bits.lump(k, [Vector3(0.0, 0, 0.17), Vector3(0.28, 0, 0.13), Vector3(-0.23, 0, 0.21), Vector3(0.24, 0, -0.02), Vector3(-0.31, 0, -0.06), Vector3(-0.06, 0, 0.24), Vector3(0.32, 0, 0.06), Vector3(-0.18, 0, -0.18)][i], Vector3([0, 0, 0, 14, 0, 0, 0, 0][i], 0, 0), _coin.bind(Vector3.ZERO, [GOLD, SILVER, GOLD, GOLD, SILVER, Color(0.8, 0.4, 0.2), GOLD, GOLD][i]))

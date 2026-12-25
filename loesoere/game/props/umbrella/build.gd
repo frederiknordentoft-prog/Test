@@ -1,5 +1,6 @@
 extends RefCounted
 const BITE := 1.0
+const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.FABRIC
 const BREAKS: Array[StringName] = [&"umbrella_bones"]
 const RED := Color(0.75, 0.05, 0.08)
@@ -51,7 +52,7 @@ static func rip(k: PropKit, b: Basis, i: int) -> void:
 		PropKit._tri(st, p[t[0]], p[t[1]], p[t[2]], b * Vector3(sin(TAU * (i + 0.5) / 8.0) * 0.5, 0.85, cos(TAU * (i + 0.5) / 8.0) * 0.5))
 	k._put(st.commit(), Transform3D.IDENTITY, Color(0.1, 0.03, 0.04), {"rough": 0.95})
 
-static func gore(k: PropKit, b: Basis, i: int, c: Color) -> void:
+static func gore(k: PropKit, b: Transform3D, i: int, c: Color) -> void:
 	for side: float in [1.0, -1.0]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -60,9 +61,9 @@ static func gore(k: PropKit, b: Basis, i: int, c: Color) -> void:
 			for e: Array in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
 				p.append(b * rim(e[0], DOME[e[1]].x, -0.004 if side < 0.0 else 0.0))
 			var n := (p[2] - p[0]).cross(p[3] - p[1]).normalized() * side
-			PropKit._quad(st, p, n if n.dot(b.y) * side > 0.0 else -n)
+			PropKit._quad(st, p, n if n.dot(b.basis.y) * side > 0.0 else -n)
 			if j == 2:             # the edge hangs in a bow between the ribs
-				PropKit._tri(st, p[3], p[2], (p[2] + p[3]) * 0.5 - b.y * 0.03, n if n.dot(b.y) * side > 0.0 else -n)
+				PropKit._tri(st, p[3], p[2], (p[2] + p[3]) * 0.5 - b.basis.y * 0.03, n if n.dot(b.basis.y) * side > 0.0 else -n)
 		k._put(st.commit(), Transform3D.IDENTITY, c if side > 0.0 else c.darkened(0.45), {"rough": 0.6})
 
 ## The stick with its tip, the bowed handle, and the ribs under the cloth.
@@ -84,8 +85,20 @@ static func stick(k: PropKit, b: Basis) -> void:
 		for j in 3:
 			k.rod(b * rim(i, DOME[j].x, 0.0), b * rim(i, DOME[j + 1].x, 0.0), 0.007, STEEL, {"metal": 0.7, "rough": 0.35})
 
+## The cloth off the bones, in wedges with a rib or two still in them. Stick and handle are a leftover of their own.
 static func build_broken(k: PropKit) -> void:
-	for i in 6:
-		k.piece(Vector3(0.2, 0.01, 0.26), Vector3(0.24, 0.06 * (i % 3) - 0.05, 0).rotated(Vector3.UP, TAU * i / 6.0), RED if i % 2 else WHITE, {"rot": Vector3(14, 60 * i + 12 * (i % 2), 0)})
-	for i in 3:
-		k.piece(Vector3(0.02, 0.02, 0.4), Vector3(0.1 * (i - 1), 0.12, 0.05), STEEL, {"rot": Vector3(9, 50 * i, 0), "metal": 0.7})
+	var mid := Vector3(0.11, 0.3, 0.26)
+	for e: Array in [[Vector3(-0.2, 0.0, -0.1), Vector3(24, -65, 0), RED, true], [Vector3(0.22, 0.0, -0.1), Vector3(-26, 70, 4), WHITE, false], [Vector3(0.02, 0.02, -0.22), Vector3(-24, 165, 6), RED, false],
+			[Vector3(-0.12, 0.03, 0.16), Vector3(-28, -28, -5), WHITE, true], [Vector3(0.16, 0.05, 0.15), Vector3(-22, 12, 5), RED, false]]:
+		Torn.lump(k, Vector3(0.34, 0.08, 0.44), mid, e[0], (e[1] as Vector3) * Vector3(1, 1, 1), func(o: PropKit) -> void:
+			var turn := Transform3D(Basis(Vector3.RIGHT, 0.0), Vector3.ZERO)
+			gore(o, turn, 0, e[2])
+			for i in 2:
+				for j in 3:
+					o.rod(rim(i, DOME[j].x, 0.004), rim(i, DOME[j + 1].x, 0.004), 0.008, STEEL, {"metal": 0.7, "rough": 0.35})
+			if e[3]:      # this rib has gone through and out
+				o.rod(rim(1, 0.47, 0.004), rim(1.25, 0.6, 0.12), 0.009, STEEL, {"metal": 0.7, "rough": 0.35}))
+	for s: float in [1.0, -1.0]:
+		Torn.lump(k, Vector3(0.36, 0.03, 0.1), Vector3.ZERO, Vector3(0.12 * s, 0.09, 0.02 + 0.08 * s), Vector3(6 * s, 35 * s, 8), func(o: PropKit) -> void:
+			for p: Array in [[Vector3(-0.18, 0, 0.03), Vector3(-0.02, 0, 0.0)], [Vector3(-0.02, 0, 0.0), Vector3(0.05, 0, -0.06)], [Vector3(0.05, 0, -0.06), Vector3(0.18, 0, -0.03)]]:
+				o.rod(p[0], p[1], 0.009, STEEL, {"metal": 0.7, "rough": 0.35}))

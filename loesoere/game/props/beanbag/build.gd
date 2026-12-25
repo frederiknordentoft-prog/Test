@@ -1,6 +1,7 @@
 extends RefCounted
 const BITE := 0.5
 const MAT := Defs.Mat.FABRIC
+const Bits := preload("res://props/stand_mixer/build.gd")
 const CLOTH := Color(0.52, 0.22, 0.62)
 const LIGHT := Color(0.58, 0.29, 0.68)
 const SEAM := Color(0.24, 0.08, 0.3)
@@ -32,8 +33,9 @@ static func build(k: PropKit) -> void:
 	k.solid_cyl(0.43, 0.32, Vector3(0, FLOOR + 0.16, 0.02))
 	k.solid_cyl(0.27, 0.3, Vector3(0, FLOOR + 0.45, -0.2))
 	k.center_of_mass(Vector3(0, FLOOR + 0.22, 0))
-	k.grip_a(Vector3(-0.41, FLOOR + 0.07, -0.02), Vector3(0, 0, -1), Vector3(1, 0, 0))
-	k.grip_b(Vector3(0.41, FLOOR + 0.07, -0.02), Vector3(0, 0, -1), Vector3(-1, 0, 0))
+	# under the front of it, so the rest is up behind his head and not over his face
+	k.grip_a(Vector3(-0.27, FLOOR + 0.08, 0.36), Vector3(0, 0, -1), Vector3(1, 0, 0))
+	k.grip_b(Vector3(0.27, FLOOR + 0.08, 0.36), Vector3(0, 0, -1), Vector3(-1, 0, 0))
 
 ## A point of the cloth: `u` counts the seams round it from the front, `v` goes from the button (0) to under it (1).
 static func _skin(u: float, v: float) -> Vector3:
@@ -102,8 +104,18 @@ static func _cloth() -> ArrayMesh:
 	return st.commit()
 
 static func build_broken(k: PropKit) -> void:
+	# the cloth in soft rags with a bit of the seam along each, and the beans in heaps and one by one
 	for i in 6:
-		k.piece(Vector3(0.26, 0.03, 0.32), Vector3(0.24 * (i % 3 - 1), -0.12 + 0.16 * (i / 3), 0.09 * (i % 2) - 0.15), LIGHT if i % 2 else CLOTH, {"rot": Vector3(14 * (i % 3) - 10, 47 * i, 12), "rough": 1.0})
-	for i in 18:
+		var w := 0.19 + 0.03 * (i % 3)
+		var edge := Bits.torn_edge(PackedVector2Array([Vector2(-w, -0.14), Vector2(w * 0.8, -0.17), Vector2(w, 0.1), Vector2(0.0, 0.17), Vector2(-w * 0.9, 0.12)]), 0.014, i)
+		Bits.rag(k, edge, Vector3(0.28 * (i % 3 - 1), 0.03 * (i % 2) - 0.02, 0.22 * (i / 3) - 0.13), Vector3(0, 47 * i, 0), LIGHT if i % 2 else CLOTH, CLOTH.darkened(0.45), 0.09, i, func(c: PropKit, on: Callable) -> void:
+			for j in 9:
+				c.rod(on.call(Vector2(-w * 0.86 + 0.17 * w * j, -0.1)), on.call(Vector2(-w * 0.86 + 0.17 * w * (j + 1), -0.1)), 0.008, SEAM))
+	for i in 5:
+		var a := i * 2.1
+		Bits.chunk(k, Vector3(0.13, 0.05, 0.13), Vector3(sin(a) * 0.09 * i, 0.05, cos(a) * 0.075 * i), Vector3(0, 33 * i, 0), func(c: PropKit) -> void:
+			for j in 11:
+				c.ball(0.024, Vector3(sin(j * 2.4) * 0.024 * sqrt(j), 0.03 - 0.0045 * j, cos(j * 2.4) * 0.024 * sqrt(j)), BEANS))
+	for i in 14:
 		var a := i * 2.4
-		k.piece(Vector3(0.045, 0.045, 0.045), Vector3(sin(a) * 0.09 * sqrt(i), 0.12 + 0.03 * (i % 4), cos(a) * 0.075 * sqrt(i)), BEANS, {"rot": Vector3(20 * i, 33 * i, 0)})
+		Bits.chunk(k, Vector3.ONE * 0.045, Vector3(sin(a) * 0.12 * sqrt(i), 0.02 * (i % 4) - 0.02, cos(a) * 0.09 * sqrt(i)), Vector3.ZERO, func(c: PropKit) -> void: c.ball(0.024, Vector3.ZERO, BEANS))

@@ -8,6 +8,8 @@ const DARK := Color(0.2, 0.2, 0.22)
 const LONG := 0.61
 const BODY := 0.08
 const THICK := 0.013
+const FOAM := Color(0.93, 0.74, 0.95)
+const Round := preload("res://props/floor_vase/build.gd")       ## for what is torn and worn
 const LAPS := 100.0                   ## degrees the outermost layer takes to go in under the roll's surface
 
 ## Rolled up, 61 cm: the snail at both ends, the end of the mat lying over the roll, and the sling it is carried by.
@@ -34,15 +36,23 @@ static func build(k: PropKit) -> void:
 		var out := ((a + b) * Vector3(1, 0, 1)).slide(up).normalized()
 		k.box(Vector3(0.034, a.distance_to(b) + 0.006, 0.008), (a + b) * 0.5, STRAP, {"rot": Basis(up.cross(out), up, out).get_euler() * 180.0 / PI, "bevel": 0.002, "rough": 0.74})
 	k.wear()
-	# torn open: the pale foam shows round a dark gash
-	for w: Array in [[0.06, -118.0, 0.19, 14.0], [-0.06, -78.0, 0.17, -16.0], [0.0, 42.0, 0.2, 14.0], [-0.02, 150.0, 0.18, 12.0]]:
-		var at := _out(w[1]) * (BODY + THICK * clampf(1.0 - float(w[1]) / LAPS, 0.0, 1.0) * float(w[1] > 0.0)) + Vector3.UP * float(w[0])
-		var lies := Vector3(0, w[1], w[3])
-		k.ball(float(w[2]) * 0.5, at, EDGE, {"rot": lies, "squash": Vector3(0.21, 1.0, 0.08)})
-		k.ball(float(w[2]) * 0.42, at, MATTE.darkened(0.75), {"rot": lies, "squash": Vector3(0.1, 1.0, 0.13)})
+	# torn: ragged rips down to the pale foam, a slit through it, and the ends of the mat nibbled
+	for w: Array in [[0.07, -100.0, 0.05, 0.2, 21], [-0.13, -62.0, 0.036, 0.1, 22], [0.03, 48.0, 0.055, 0.2, 23], [-0.05, 160.0, 0.05, 0.22, 24], [-0.284, -95.0, 0.13, 0.05, 25], [0.284, -128.0, 0.12, 0.055, 26], [0.284, 25.0, 0.13, 0.05, 27], [-0.284, 140.0, 0.12, 0.05, 28]]:
+		var skin := _skin.bind(float(w[1]), float(w[0]))
+		var keep := func(p: Vector2) -> Vector2: return Vector2(p.x, clampf(p.y + float(w[0]), -LONG * 0.5 + 0.003, LONG * 0.5 - 0.003) - float(w[0]))
+		var line := Round.blot(Vector2.ZERO, Vector2(w[2], w[3]), w[4], 13)
+		Round.patch(k, FOAM, line.map(keep), skin, {"rough": 1.0})
+		if absf(w[0]) < 0.2:
+			var long: float = w[3]
+			Round.crack(k, MATTE.darkened(0.75), [Vector2(0.004, -0.36 * long), Vector2(-0.006, -0.16 * long), Vector2(0.007, -0.04 * long), Vector2(-0.004, 0.14 * long), Vector2(0.006, 0.34 * long)], 0.011, func(p: Vector2) -> Vector3: return (skin.call(p) as Vector3) * Vector3(1.012, 1, 1.012), {"rough": 1.0})
 	k.solid_cyl(BODY + 0.007, LONG)
 	k.grip_a(Vector3(0, -0.02, 0.05), Vector3(0, 1, 0), Vector3(0, 0, -1))
 	k.grip_b(Vector3(0, -0.27, 0.05), Vector3(0, 1, 0), Vector3(0, 0, -1))
+
+## The outside of the roll, `p` metres round and up from `deg` and `y`.
+static func _skin(p: Vector2, deg: float, y: float) -> Vector3:
+	var a := deg + rad_to_deg(p.x / BODY)
+	return _out(a) * (BODY + 0.0012 + (THICK * (1.0 - a / LAPS) if a > 0.0 and a < LAPS else 0.0)) + Vector3.UP * (p.y + y)
 
 static func _out(deg: float) -> Vector3:
 	return Vector3(sin(deg_to_rad(deg)), 0, cos(deg_to_rad(deg)))

@@ -1,6 +1,9 @@
 extends RefCounted
 const BITE := 1.1
 const MAT := Defs.Mat.METAL
+const Chair := preload("res://props/office_chair/build.gd")
+const Can := preload("res://props/fire_extinguisher/build.gd")
+const Screen := preload("res://props/monitor/build.gd")
 const PAINT := Color(0.0, 0.58, 0.5)
 const STEEL := Color(0.8, 0.81, 0.83)
 const DARK := Color(0.1, 0.1, 0.11)
@@ -29,26 +32,36 @@ static func build(k: PropKit) -> void:
 		var b: Vector3 = q[1]
 		k.rod(a.lerp(b, 0.5), a.lerp(b, 0.85), 0.013, DARK)
 	k.rod(KNEE - across * 1.7, KNEE + across * 1.7, 0.012, DARK)
-	k.ball(0.026, NECK, DARK)
 	var way := AIM.normalized()
 	var top := NECK + way * 0.02
 	k.rod(top - way * 0.035, top + way * 0.03, 0.03, PAINT, {"top": 0.038, "rough": 0.35})
+	k.stack(1)
+	k.ball(0.026, NECK, DARK)
+	k.stack(2)
 	k.rod(top + way * 0.02, top + way * 0.12, 0.04, PAINT, {"top": 0.1, "rough": 0.35})
 	k.rod(top + way * 0.118, top + way * 0.13, 0.104, STEEL, {"rough": 0.3})
 	k.rod(top + way * 0.125, top + way * 0.133, 0.09, Color(1.0, 0.96, 0.8), {"glow": 0.5})
 	k.ball(0.042, top + way * 0.135, GLOW, {"glow": 1.2})
+	# the shade is stove in, its rim with it, the paint gone there and the bulb out
 	k.wear()
-	k.rod(top + way * 0.1 + Vector3(0, 0.05, 0.01), top + way * 0.03 + Vector3(0.01, 0.05, 0.01), 0.016, DARK, {"top": 0.006})
-	k.ball(0.034, top + way * 0.075 + Vector3(-0.04, 0.042, 0), DARK.lightened(0.15), {"squash": Vector3(1.0, 0.5, 0.8)})
-	k.box(Vector3(0.09, 0.016, 0.02), Vector3(0.045, -0.214, 0.045), STEEL, {"rot": Vector3(14, 35, -14)})
-	k.box(Vector3(0.05, 0.012, 0.02), Vector3(-0.05, -0.212, -0.03), STEEL, {"rot": Vector3(-10, -30, 14)})
+	var turn := Transform3D(Basis(Quaternion(Vector3.UP, way)), top)
+	var up := turn.basis.inverse() * Vector3(-0.1, 1, 0.55)
+	var dents := [[up.slide(Vector3.UP).normalized() * 0.09 + Vector3(0, 0.11, 0), 0.11, 0.075]]
+	Can.shell(k, [Vector2(0.04, 0.02), Vector2(0.1, 0.122)], PAINT, {"dents": dents, "inside": PAINT.darkened(0.4), "rough": 0.35, "xf": turn})
+	var at := atan2(up.x, up.z) / TAU
+	Can.shell(k, [Vector2(0.071, 0.07), Vector2(0.09, 0.103)], STEEL, {"dents": dents, "from": at - 0.05, "to": at + 0.09, "torn": 0.006, "xf": turn})
+	for i in 24:
+		var a := TAU * i / 24.0
+		var b := TAU * (i + 1) / 24.0
+		k.rod(turn * Can.dented(Vector3(sin(a) * 0.1, 0.122, cos(a) * 0.1), dents), turn * Can.dented(Vector3(sin(b) * 0.1, 0.122, cos(b) * 0.1), dents), 0.006, STEEL)
+	k.ball(0.036, top + way * 0.1, Color(0.45, 0.42, 0.36))
 	k.mount()
-	k.box(Vector3(0.1, 0.1, 0.018), Vector3(0.08, -0.52, WALL + 0.009), Color(0.96, 0.96, 0.94), {"bevel": 0.005})
-	k.cyl(0.036, 0.008, Vector3(0.08, -0.52, WALL + 0.02), Color(0.6, 0.6, 0.58), {"rot": Vector3(90, 0, 0)})
-	k.cyl(0.026, 0.045, Vector3(0.08, -0.52, WALL + 0.035), DARK, {"rot": Vector3(90, 0, 0), "top": 0.018})
-	k.rod(Vector3(-0.03, -0.235, -0.08), Vector3(-0.04, -0.27, -0.075), 0.009, DARK)
-	k.rod(Vector3(-0.04, -0.27, -0.075), Vector3(0.05, -0.42, -0.05), 0.009, DARK)
-	k.rod(Vector3(0.05, -0.42, -0.05), Vector3(0.08, -0.52, WALL + 0.055), 0.009, DARK)
+	Screen.shelf(k, -0.246, Vector2(0.34, 0.25), WALL)
+	Screen.socket(k, Vector3(0.08, -0.52, WALL))
+	Screen.cord(k, [Vector3(0.02, -0.235, -0.085), Vector3(0.18, -0.26, -0.08), Vector3(0.18, -0.4, -0.06), Vector3(0.08, -0.52, WALL + 0.05)])
+	k.torn()
+	Screen.shelf(k, -0.246, Vector2(0.34, 0.25), WALL)
+	Screen.socket(k, Vector3(0.08, -0.52, WALL))
 	k.solid_cyl(0.095, 0.04, Vector3(0, -0.226, 0))
 	k.solid_box(Vector3(0.05, 0.22, 0.05), (FOOT + KNEE) * 0.5, Vector3(0, -28, 32))
 	k.solid_box(Vector3(0.05, 0.25, 0.05), (KNEE + NECK) * 0.5, Vector3(0, -28, -45))
@@ -57,12 +70,25 @@ static func build(k: PropKit) -> void:
 	k.grip_a(FOOT.lerp(KNEE, 0.42), KNEE - FOOT, SIDE)
 
 static func build_broken(k: PropKit) -> void:
-	k.piece(Vector3(0.16, 0.022, 0.09), Vector3(-0.03, -0.2, 0.03), PAINT, {"rot": Vector3(0, 20, 0)})
-	k.piece(Vector3(0.15, 0.022, 0.08), Vector3(0.05, -0.2, -0.07), PAINT, {"rot": Vector3(0, 35, 0)})
-	k.piece(Vector3(0.022, 0.2, 0.022), Vector3(-0.1, -0.06, 0), STEEL, {"rot": Vector3(0, 0, 24)})
-	k.piece(Vector3(0.022, 0.2, 0.022), Vector3(-0.02, 0.08, 0), STEEL, {"rot": Vector3(0, 0, -50)})
+	Chair.loose(k, Vector3(0.19, 0.04, 0.19), Vector3(-0.03, -0.2, 0.05), Vector3(-10, 0, 9), func(p: PropKit) -> void:
+		p.cyl(0.095, 0.022, Vector3(0, -0.01, 0), PAINT, {"rough": 0.35})
+		p.cyl(0.093, 0.018, Vector3(0, 0.01, 0), PAINT, {"top": 0.045, "rough": 0.35})
+		p.cyl(0.014, 0.02, Vector3(-0.045, 0.013, 0.05), Color(0.85, 0.15, 0.1))
+		p.rod(Vector3(0, 0.02, 0), Vector3(0.02, 0.06, 0), 0.018, DARK))
+	for i in 2:
+		Chair.loose(k, Vector3(0.05, 0.2, 0.05), [Vector3(-0.17, -0.2, -0.08), Vector3(0.04, -0.2, -0.16)][i], Vector3(84, 50 - 120 * i, 0), func(p: PropKit) -> void:
+			for s: float in [1.0, -1.0]:
+				p.rod(Vector3(0.016 * s, -0.1, 0), Vector3(0.016 * s, 0.1 - 0.03 * i * s, 0), 0.009, STEEL, {"metal": 0.2, "rough": 0.35})
+			p.rod(Vector3(0, 0.0, 0), Vector3(0, 0.07, 0), 0.013, DARK)
+			p.ball(0.024, Vector3(0, -0.1, 0), DARK))
+	# the shade in two halves, one still with the collar
+	for i in 2:
+		Chair.loose(k, Vector3(0.18, 0.14, 0.09), [Vector3(0.17, -0.15, 0.0), Vector3(0.12, -0.18, 0.2)][i], [Vector3(-10, 30, -100), Vector3(78, 40, 10)][i], func(p: PropKit) -> void:
+			Can.shell(p, [Vector2(0.036, -0.06), Vector2(0.104, 0.06)], PAINT, {"from": -0.29 + 0.05 * i, "to": 0.29 - 0.05 * i, "torn": 0.01, "inside": PAINT.lightened(0.4), "rough": 0.35, "xf": Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.03))})
+			if i == 0:
+				p.cyl(0.034, 0.05, Vector3(0, -0.075, -0.02), PAINT, {"rough": 0.35}))
+	Chair.loose(k, Vector3(0.05, 0.08, 0.05), Vector3(0.03, -0.2, 0.2), Vector3(80, -50, 0), func(p: PropKit) -> void:
+		p.cyl(0.017, 0.03, Vector3(0, -0.035, 0), STEEL, {"metal": 0.5})
+		Can.shell(p, [Vector2(0.017, -0.02), Vector2(0.036, 0.005), Vector2(0.038, 0.02)], GLOW, {"torn": 0.012, "inside": GLOW, "glow": 0.3}))
 	for i in 4:
-		var a := TAU * i / 4.0
-		k.piece(Vector3(0.1, 0.09, 0.012), Vector3(0.1 + 0.06 * cos(a), 0.16 + 0.06 * sin(a), 0.03), PAINT if i % 2 == 0 else PAINT.lightened(0.15), {"rot": Vector3(25, 0, 90.0 * i + 15.0)})
-	for i in 5:
-		k.piece(Vector3(0.03, 0.025, 0.006), Vector3(0.04 + 0.035 * i, 0.05 + 0.03 * (i % 2), 0.08), GLOW, {"rot": Vector3(0, 0, 40 * i), "glow": 0.3})
+		k.piece(Vector3(0.03, 0.025, 0.006), Vector3(0.02 + 0.04 * i, -0.22, 0.27 + 0.03 * (i % 2)), GLOW, {"rot": Vector3(80, 40 * i, 0), "glow": 0.3})

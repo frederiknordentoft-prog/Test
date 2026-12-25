@@ -4,20 +4,23 @@ const MAT := Defs.Mat.METAL
 const Fridge := preload("res://props/fridge/build.gd")
 const LINER := Color(0.68, 0.78, 0.83)
 const RAIL := Color(0.35, 0.62, 0.76)
+const Bits := preload("res://props/plate_stack/build.gd")
 const W := 0.62
 const H := 1.06
 const WALL := -0.097                     ## the face of the wall it hangs on, wide open
 
 ## Its inside to +Z, with all that stands in the shelves; the handle is on the back.
 static func build(k: PropKit) -> void:
-	k.box(Vector3(W, H, 0.06), Vector3(0, 0, -0.02), Fridge.WHITE, {"bevel": 0.02, "rough": 0.3})
-	k.box(Vector3(W - 0.05, H - 0.05, 0.016), Vector3(0, 0, 0.01), Fridge.DARK, {"bevel": 0.004})
-	k.box(Vector3(W - 0.11, H - 0.11, 0.016), Vector3(0, 0, 0.016), LINER, {"bevel": 0.004, "rough": 0.4})
-	for s: float in [1.0, -1.0]:
-		k.box(Vector3(0.024, H - 0.13, 0.05), Vector3(0.245 * s, 0, 0.04), LINER, {"bevel": 0.006, "rough": 0.4})
+	k.stack(1)
 	for y: float in [-0.46, -0.08, 0.26]:
 		k.box(Vector3(0.48, 0.02, 0.12), Vector3(0, y, 0.075), LINER, {"bevel": 0.005, "rough": 0.4})
-		k.box(Vector3(0.5, 0.06, 0.016), Vector3(0, y + 0.03, 0.137), RAIL, {"bevel": 0.005, "rough": 0.3})
+	for y: float in [-0.46, 0.26]:
+		_rail(k, Vector3(0, y + 0.03, 0.137), 0.5, 0.0)
+	# the top corner is bent back and the slab dented; the middle rail has snapped
+	Bits.worn(k, _slab, Bits.dents([[Vector3(0.32, 0.54, 0.0), 0.3, Vector3(-0.07, -0.1, -0.09)], [Vector3(-0.31, -0.25, 0.0), 0.16, Vector3(0.025, 0, -0.01)], [Vector3(-0.05, 0.05, -0.05), 0.2, Vector3(0, 0, 0.03)]]), 0.05)
+	k.stack(2)
+	_rail(k, Vector3(0, -0.05, 0.137), 0.5, 0.0)
+	k.main()
 	# milk, juice and a bottle at the bottom
 	carton(k, Vector3(-0.17, -0.335, 0.078), Fridge.FOOD[2])
 	carton(k, Vector3(-0.075, -0.335, 0.078), Fridge.FOOD[0])
@@ -41,10 +44,10 @@ static func build(k: PropKit) -> void:
 		k.rod(Vector3(0.25, y, -0.04), Vector3(0.25, y, -0.08), 0.012, Fridge.STEEL, {"rough": 0.755})
 	k.rod(Vector3(0.25, -0.13, -0.08), Vector3(0.25, 0.21, -0.08), 0.016, Fridge.STEEL, {"metal": 0.5, "rough": 0.755})
 	k.wear()
-	for c: Array in [[Vector3(-0.04, 0.42, 0.028), 0.36, 14.0], [Vector3(0.05, 0.41, 0.028), 0.17, -46.0], [Vector3(0.0, 0.15, 0.028), 0.3, 24.0]]:
-		k.box(Vector3(c[1], 0.02, 0.006), c[0], Fridge.DARK, {"rot": Vector3(0, 0, c[2]), "bevel": 0.001})
-	k.box(Vector3(0.2, 0.15, 0.04), Vector3(0.24, 0.47, -0.005), Fridge.STEEL.darkened(0.3), {"rot": Vector3(18, -12, 24)})
-	k.box(Vector3(0.12, 0.09, 0.024), Vector3(0.05, -0.06, 0.142), Fridge.DARK, {"rot": Vector3(0, 0, 28)})
+	_rail(k, Vector3(-0.115, -0.056, 0.14), 0.26, -7.0)
+	_rail(k, Vector3(0.15, -0.09, 0.15), 0.21, 33.0)
+	for way: Array in [[[0.12, 0.44], [0.05, 0.4], [0.03, 0.43], [-0.07, 0.38], [-0.12, 0.4], [-0.21, 0.35]], [[0.03, 0.43], [0.0, 0.47], [-0.06, 0.475]], [[-0.22, 0.22], [-0.12, 0.17], [-0.09, 0.2], [0.04, 0.13], [0.1, 0.15], [0.2, 0.1]]]:
+		Bits.crack(k, way.map(func(p: Array) -> Vector3: return Vector3(p[0], p[1], 0.025)), Vector3.BACK, 0.02, Fridge.DARK)
 	k.mount()
 	for y: float in [-0.4, 0.4]:
 		k.box(Vector3(0.18, 0.17, 0.024), Vector3(-0.43, y, WALL + 0.012), Fridge.STEEL.darkened(0.3), {"bevel": 0.005})
@@ -59,8 +62,18 @@ static func build(k: PropKit) -> void:
 	k.solid_box(Vector3(W, H, 0.06), Vector3(0, 0, -0.02))
 	k.solid_box(Vector3(0.5, 0.86, 0.12), Vector3(0, -0.06, 0.08))
 	k.solid_box(Vector3(0.05, 0.36, 0.05), Vector3(0.25, 0.04, -0.072))
-	k.grip_a(Vector3(-W * 0.5, -0.02, -0.02), Vector3(0, 1, 0), Vector3(1, 0, 0))
-	k.grip_b(Vector3(W * 0.5, -0.02, -0.02), Vector3(0, 1, 0), Vector3(-1, 0, 0))
+	k.grip_a(Vector3(-W * 0.5 + 0.024, -0.02, -0.03), Vector3(0, 1, 0), Vector3(1, 0, 0))
+	k.grip_b(Vector3(W * 0.5 - 0.024, -0.02, -0.03), Vector3(0, 1, 0), Vector3(-1, 0, 0))
+
+static func _slab(k: PropKit) -> void:
+	k.box(Vector3(W, H, 0.06), Vector3(0, 0, -0.02), Fridge.WHITE, {"bevel": 0.02, "rough": 0.3})
+	k.box(Vector3(W - 0.05, H - 0.05, 0.016), Vector3(0, 0, 0.01), Fridge.DARK, {"bevel": 0.004})
+	k.box(Vector3(W - 0.11, H - 0.11, 0.016), Vector3(0, 0, 0.016), LINER, {"bevel": 0.004, "rough": 0.4})
+	for s: float in [1.0, -1.0]:
+		k.box(Vector3(0.024, H - 0.13, 0.05), Vector3(0.245 * s, 0, 0.04), LINER, {"bevel": 0.006, "rough": 0.4})
+
+static func _rail(k: PropKit, at: Vector3, long: float, tilt: float) -> void:
+	k.box(Vector3(long, 0.06, 0.016), at, RAIL, {"rot": Vector3(0, 0, tilt), "bevel": 0.005, "rough": 0.3})
 
 static func carton(k: PropKit, at: Vector3, color: Color) -> void:
 	k.box(Vector3(0.078, 0.2, 0.078), at, Color(0.86, 0.86, 0.84), {"bevel": 0.004})

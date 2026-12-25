@@ -1,5 +1,6 @@
 extends RefCounted
 const MAT := Defs.Mat.METAL
+const Torn := preload("res://props/desk_phone/build.gd")
 const BREAKS: Array[StringName] = [&"bent_plate", &"bent_plate"]
 const GREEN := Color(0.27, 0.4, 0.29)          ## the old army green of an archive
 const DARK := Color(0.09, 0.11, 0.1)
@@ -47,14 +48,28 @@ static func face(k: PropKit, y: float, z: float) -> void:
 	k.box(Vector3(0.14, 0.07, 0.012), Vector3(0, y + 0.075, z + 0.016), STEEL, {"metal": 0.3, "bevel": 0.003})
 	k.box(Vector3(0.115, 0.045, 0.012), Vector3(0, y + 0.075, z + 0.021), PAPER, {"bevel": 0.002})
 
+## Down in a heap: the sheets it was made of underneath, a drawer that kept its files, the other fronts and the paper over it all.
 static func build_broken(k: PropKit) -> void:
-	for i in 4:
-		k.piece(Vector3(0.44, 0.29, 0.03), Vector3(0.05 * (i % 2), -0.45 + 0.31 * i, 0.2), GREEN.lightened(0.08), {"rot": Vector3(0, 12 * (i % 3) - 12, 7 * (i % 2)), "rough": 0.5})
-		k.piece(Vector3(0.18, 0.026, 0.03), Vector3(0.05 * (i % 2), -0.45 + 0.31 * i, 0.27), STEEL, {"metal": 0.3})
-	for s: float in [1.0, -1.0]:
-		k.piece(Vector3(0.02, 0.6, 0.5), Vector3(0.26 * s, 0.32 * s, -0.12), GREEN, {"rot": Vector3(0, 0, 6 * s), "rough": 0.5})
-		k.piece(Vector3(0.02, 0.6, 0.5), Vector3(0.27 * s, -0.32 * s, -0.12), GREEN.darkened(0.2), {"rough": 0.5})
-	for i in 14:
-		k.piece(Vector3(0.3, 0.014, 0.22), Vector3(-0.12 + 0.08 * (i % 4), -0.5 + 0.085 * i, 0.02 + 0.06 * (i % 3)), [MANILA, PAPER, MANILA.darkened(0.12)][i % 3], {"rot": Vector3(0, 37 * i, 0)})
-	for i in 4:
-		k.piece(Vector3(0.1, 0.014, 0.06), Vector3(-0.2 + 0.13 * i, 0.68, 0.1), TABS[i])
+	for e: Array in [[Vector3(-0.12, -0.64, -0.1), Vector3(0, 14, 2), GREEN.darkened(0.2)], [Vector3(0.18, -0.58, -0.04), Vector3(6, -24, -14), GREEN], [Vector3(0.0, -0.5, -0.26), Vector3(38, 6, 0), GREEN.lightened(0.1)]]:
+		Torn.lump(k, Vector3(0.5, 0.05, 0.56), Vector3.ZERO, e[0], e[1], func(o: PropKit) -> void:
+			Torn.slab(o, Transform3D(Torn.UPWARD, Vector3.ZERO), [Vector2(-0.25, -0.28), Vector2(0.1, -0.28), Vector2(0.14, -0.22), Vector2(0.25, -0.24), Vector2(0.25, 0.28), Vector2(-0.18, 0.28), Vector2(-0.25, 0.2)], 0.02, e[2], {"rough": 0.5})
+			o.box(Vector3(0.02, 0.05, 0.5), Vector3(-0.24, 0.015, -0.03), (e[2] as Color).darkened(0.15), {"rough": 0.5}))      # the edge it was folded along
+	Torn.lump(k, Vector3(0.44, 0.28, 0.36), Vector3(0, 0, -0.14), Vector3(-0.1, -0.42, 0.02), Vector3(-9, 22, 7), func(o: PropKit) -> void:
+		face(o, 0.0, 0.0)
+		for s: float in [1.0, -1.0]:
+			o.box(Vector3(0.014, 0.2, 0.32), Vector3(0.195 * s, -0.01, -0.16), GREEN.darkened(0.25), {"bevel": 0.002})
+		o.box(Vector3(0.39, 0.2, 0.014), Vector3(0, -0.01, -0.32), GREEN.darkened(0.25), {"bevel": 0.002})
+		o.box(Vector3(0.39, 0.014, 0.32), Vector3(0, -0.1, -0.16), DARK)
+		for i in 7:
+			o.box(Vector3(0.35, 0.22, 0.014), Vector3(0, 0.03, -0.05 - 0.04 * i), MANILA.darkened(0.12 * (i % 2)), {"rot": Vector3(-14 + 5 * (i % 3), 0, 3 * (i % 3) - 3), "bevel": 0.002})
+			o.box(Vector3(0.08, 0.035, 0.016), Vector3(-0.12 + 0.08 * ((i * 3) % 4), 0.15, -0.075 - 0.04 * i), TABS[i % 4], {"rot": Vector3(-14, 0, 0), "bevel": 0.002}))
+	for e: Array in [[Vector3(0.24, -0.46, 0.2), Vector3(-58, 24, -6)], [Vector3(-0.22, -0.57, 0.32), Vector3(-72, -18, 5)], [Vector3(0.22, -0.42, -0.24), Vector3(-66, -40, 0)]]:
+		Torn.lump(k, Vector3(0.44, 0.28, 0.06), Vector3(0, 0, 0.02), e[0], e[1], func(o: PropKit) -> void: face(o, 0.0, 0.0))
+	for i in 5:
+		Torn.lump(k, Vector3(0.34, 0.02, 0.25), Vector3.ZERO, [Vector3(0.06, -0.62, 0.42), Vector3(-0.34, -0.5, 0.1), Vector3(0.36, -0.36, 0.0), Vector3(0.0, -0.3, -0.2), Vector3(0.36, -0.6, 0.38)][i], Vector3(5 * (i % 3) - 4, 37 * i + 10, 6 - 4 * i), func(o: PropKit) -> void:
+			o.box(Vector3(0.3, 0.008, 0.22), Vector3.ZERO, MANILA.darkened(0.12 * (i % 2)), {"bevel": 0.002})
+			o.box(Vector3(0.21, 0.008, 0.2), Vector3(0.03, 0.008, 0.03), PAPER, {"rot": Vector3(0, 11, 0), "bevel": 0.002})
+			o.box(Vector3(0.3, 0.008, 0.2), Vector3(-0.02, 0.018, -0.02), MANILA.darkened(0.12 * (i % 2)), {"rot": Vector3(4, -7, 0), "bevel": 0.002})
+			o.box(Vector3(0.08, 0.01, 0.035), Vector3(-0.08 + 0.05 * (i % 3), 0.012, -0.125), TABS[i % 4], {"bevel": 0.002}))
+	for i in 6:
+		k.piece(Vector3(0.21, 0.01, 0.28), [Vector3(-0.1, -0.61, 0.52), Vector3(-0.42, -0.62, 0.28), Vector3(0.1, -0.33, 0.1), Vector3(0.44, -0.62, 0.12), Vector3(0.2, -0.61, 0.52), Vector3(-0.3, -0.38, -0.12)][i], PAPER.darkened(0.05 * (i % 3)), {"rot": Vector3(4 * (i % 3), 37 * i, 0)})

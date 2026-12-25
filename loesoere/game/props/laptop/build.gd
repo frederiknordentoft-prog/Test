@@ -1,5 +1,6 @@
 extends RefCounted
 const BITE := 1.1
+const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.PLASTIC
 const ALU := Color(0.6, 0.62, 0.65)
 const DARK := Color(0.05, 0.05, 0.06)
@@ -40,11 +41,40 @@ static func build(k: PropKit) -> void:
 	k.solid_box(Vector3(W, 0.25, 0.03), lid * Vector3(0, 0.127, 0), LEAN)
 	k.grip_a(Vector3(0, y, D * 0.5 - 0.035), Vector3(0, 0, -1), Vector3(0, 1, 0))
 
+## Lid and keyboard, each snapped in two.
 static func build_broken(k: PropKit) -> void:
-	k.piece(Vector3(0.2, 0.02, 0.25), Vector3(-0.11, -0.12, 0.02), ALU, {"rot": Vector3(0, 9, 0)})
-	k.piece(Vector3(0.17, 0.02, 0.22), Vector3(0.12, -0.11, 0.0), ALU, {"rot": Vector3(0, -14, 8)})
-	k.piece(Vector3(0.18, 0.2, 0.012), Vector3(-0.1, 0.03, -0.14), SCREEN, {"rot": Vector3(-18, 0, 7)})
-	k.piece(Vector3(0.16, 0.18, 0.012), Vector3(0.11, 0.04, -0.13), DARK, {"rot": Vector3(-18, 0, -12)})
-	k.piece(Vector3(0.18, 0.02, 0.09), Vector3(-0.09, -0.08, 0.0), DARK, {"rot": Vector3(0, 20, 0)})
-	for i in 6:
-		k.piece(Vector3(0.03, 0.012, 0.03), Vector3(0.06 * (i - 2), -0.05, 0.1 * (i % 2) + 0.02), KEY, {"rot": Vector3(0, 27 * i, 0)})
+	var tear: Array[Vector2] = [Vector2(0.0, -0.125), Vector2(0.03, -0.06), Vector2(-0.01, -0.01), Vector2(0.035, 0.05), Vector2(0.01, 0.125)]
+	for s: float in [-1.0, 1.0]:
+		var back: Array[Vector2] = [Vector2(0.2 * s, 0.125), Vector2(0.2 * s, -0.125)]
+		var glass: Array[Vector2] = [Vector2(0.178 * s, 0.103), Vector2(0.178 * s, -0.097)]
+		for p in tear:
+			back.append(p + Vector2(0.012 * s, 0))
+			glass.append(Vector2(p.x + 0.022 * s, clampf(p.y, -0.097, 0.103)))
+		var mid := Vector3(0.1 * s, 0, 0)
+		Torn.lump(k, Vector3(0.2, 0.25, 0.02), mid, Vector3(0.115 * s, -0.03, -0.15 + 0.02 * s), Vector3(-52 - 8 * s, -11 * s, 5 * s), func(o: PropKit) -> void:
+			Torn.slab(o, Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.004)), back, 0.014, ALU, {"metal": 0.3, "rough": 0.4})
+			Torn.slab(o, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.004)), back, 0.006, DARK)
+			Torn.slab(o, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.008)), glass, 0.004, SCREEN)
+			if s < 0.0:
+				o.box(Vector3(0.12, 0.13, 0.004), Vector3(-0.1, 0.005, 0.011), PAPER, {"bevel": 0.001})
+				o.box(Vector3(0.12, 0.022, 0.004), Vector3(-0.1, 0.07, 0.013), Color(0.95, 0.5, 0.1), {"bevel": 0.001})
+				for i in 3:
+					o.box(Vector3(0.026, 0.03 + 0.02 * ((i * 3) % 4), 0.004), Vector3(-0.138 + 0.038 * i, -0.04 + 0.01 * ((i * 3) % 4), 0.013), SCREEN.darkened(0.3), {"bevel": 0.001})
+			else:
+				for i in 3:
+					o.box(Vector3(0.05, 0.03, 0.004), Vector3(0.12, 0.063 - 0.045 * i, 0.011), [Color(0.95, 0.8, 0.2), Color(0.85, 0.2, 0.2), Color(0.3, 0.75, 0.35)][i], {"bevel": 0.001})
+			for c: Array in [[Vector2(0.06, 0.04), Vector2(0.09, 0.05), Vector2(0.12, 0.02), Vector2(0.17, 0.04)], [Vector2(0.05, 0.0), Vector2(0.08, -0.03), Vector2(0.1, -0.02), Vector2(0.14, -0.09)]]:
+				var line := PackedVector2Array(c)
+				for i in line.size():
+					line[i].x *= s
+				Torn.crack(o, Torn.flat(Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0165))), line, 0.012, DARK))
+		Torn.lump(k, Vector3(0.2, 0.025, 0.25), mid, Vector3(0.12 * s, -0.12 + 0.01 * s, 0.045), Vector3(0, -12 * s, 3 * s), func(o: PropKit) -> void:
+			var up := Transform3D(Torn.UPWARD, Vector3.ZERO)
+			Torn.slab(o, up, back, 0.02, ALU, {"metal": 0.3, "rough": 0.4})
+			o.box(Vector3(0.155, 0.006, 0.135), Vector3(0.105 * s, 0.01, -0.04), DARK, {"bevel": 0.002})
+			for i in 20:
+				if i % 7 != 3:
+					o.box(Vector3(0.027, 0.01, 0.026), Vector3((0.042 + 0.032 * (i % 5)) * s, 0.014, -0.088 + 0.032 * (i / 5)), KEY, {"bevel": 0.003})
+			o.box(Vector3(0.055, 0.004, 0.06), Vector3(0.05 * s, 0.011, 0.078), ALU.darkened(0.35), {"bevel": 0.001}))
+	for i in 4:
+		k.piece(Vector3(0.028, 0.012, 0.028), [Vector3(-0.02, -0.1, 0.16), Vector3(0.05, -0.11, 0.18), Vector3(0.01, -0.09, 0.02), Vector3(-0.09, -0.11, 0.19)][i], KEY, {"rot": Vector3(0, 27 * i, 0)})

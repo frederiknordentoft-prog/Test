@@ -30,9 +30,9 @@ static func build(k: PropKit) -> void:
 		k.box(Vector3(s[1] * 0.9, 0.03, 0.03), s[0] + Vector3(0.026, 0, 0), RAW, {"rot": Vector3(0, 0, s[2] + 9.0), "bevel": 0.002})
 	k.box(Vector3(0.36, 0.1, 0.022), Vector3(0.36, 0.164, 0.092), WOOD.lightened(0.2), {"rot": Vector3(0, -9, 7)})
 	k.solid_box(Vector3(W, H, 0.144))
-	# from behind, on the middle runner
-	k.grip_a(Vector3(-0.3, 0.0, -0.075), Vector3(0.4, 1, 0), Vector3(0, 0, 1))
-	k.grip_b(Vector3(0.3, 0.0, -0.075), Vector3(-0.4, 1, 0), Vector3(0, 0, 1))
+	# from behind, over the topmost board: his fingers show on it
+	k.grip_a(Vector3(-0.27, 0.385, -0.03), Vector3(1, 0.5, 0), Vector3(0, -0.4, 1))
+	k.grip_b(Vector3(0.27, 0.385, -0.03), Vector3(-1, 0.5, 0), Vector3(0, -0.4, 1))
 	k.part(1, Vector3(-0.32, 0, 0))
 	k.part(2, Vector3(0.32, 0, 0))
 

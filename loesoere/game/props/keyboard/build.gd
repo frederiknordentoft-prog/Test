@@ -1,6 +1,7 @@
 extends RefCounted
 const BITE := 0.9
 const MAT := Defs.Mat.PLASTIC
+const Screen := preload("res://props/monitor/build.gd")
 const SHELL := Color(0.93, 0.9, 0.82)
 const KEY := Color(0.07, 0.07, 0.08)
 const SOFT := Color(0.42, 0.43, 0.45)      ## the keys that are not letters
@@ -31,23 +32,21 @@ static func build(k: PropKit) -> void:
 	k.box(Vector3(0.012, 0.03, 0.19), _at(0.075, 0.012, 0), KEY, {"rot": Vector3(TILT, 14, 0)})
 	k.box(Vector3(0.06, 0.02, 0.05), _at(0.235, 0.01, 0.075), SHELL.darkened(0.45), {"rot": Vector3(-10, 30, 14)})
 	k.mount()
-	_socket(k, Vector3(0.06, -0.38, WALL))
-	k.rod(Vector3(0, 0.01, -0.09), Vector3(0.005, -0.05, -0.075), 0.009, KEY)
-	k.rod(Vector3(0.005, -0.05, -0.075), Vector3(0.045, -0.29, -0.06), 0.009, KEY)
-	k.rod(Vector3(0.045, -0.29, -0.06), Vector3(0.06, -0.38, WALL + 0.05), 0.009, KEY)
+	Screen.shelf(k, -0.022, Vector2(0.6, 0.22), WALL)
+	Screen.socket(k, Vector3(0.12, -0.32, WALL))
+	Screen.cord(k, [Vector3(0.1, -0.01, -0.09), Vector3(0.32, -0.03, -0.08), Vector3(0.33, -0.16, -0.06), Vector3(0.2, -0.24, -0.05), Vector3(0.12, -0.32, WALL + 0.05)])
+	k.torn()
+	Screen.shelf(k, -0.022, Vector2(0.6, 0.22), WALL)
+	Screen.socket(k, Vector3(0.12, -0.32, WALL))
 	k.solid_box(Vector3(0.5, 0.036, 0.19), Vector3(0, 0.004, 0), Vector3(TILT, 0, 0))
-	k.grip_a(Vector3(-0.185, 0, 0.02), Vector3(1, 0, 0), Vector3(0, 0, 1))
+	# by the back edge, down at the one end: the keys face away from him
+	k.grip_a(Vector3(-0.17, 0.004, -0.088), Vector3(1, 0, 0), Vector3(0, 0, 1))
 
 static func _at(x: float, y: float, z: float) -> Vector3:
 	return Basis(Vector3.RIGHT, deg_to_rad(TILT)) * Vector3(x, y, z)
 
 static func _key(k: PropKit, x: float, row: int, wide: float, color: Color) -> void:
 	k.box(Vector3(STEP * wide - 0.006, 0.017, STEP - 0.006), _at(x, 0.017, STEP * (row - 2) + 0.012), color, {"rot": Vector3(TILT, 0, 0), "bevel": 0.004, "rough": 0.6})
-
-static func _socket(k: PropKit, at: Vector3) -> void:
-	k.box(Vector3(0.1, 0.1, 0.018), at + Vector3(0, 0, 0.009), Color(0.96, 0.96, 0.94), {"bevel": 0.005})
-	k.cyl(0.036, 0.008, at + Vector3(0, 0, 0.02), Color(0.6, 0.6, 0.58), {"rot": Vector3(90, 0, 0)})
-	k.cyl(0.026, 0.045, at + Vector3(0, 0, 0.035), KEY, {"rot": Vector3(90, 0, 0), "top": 0.018})
 
 static func build_broken(k: PropKit) -> void:
 	k.piece(Vector3(0.2, 0.022, 0.18), Vector3(-0.15, 0, 0), SHELL, {"rot": Vector3(6, 16, 5)})
