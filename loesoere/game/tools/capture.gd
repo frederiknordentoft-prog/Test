@@ -89,12 +89,12 @@ func _record(n: String, s: Dictionary, out: String) -> void:
 				img.resize(CELL.x, CELL.y, Image.INTERPOLATE_LANCZOS)
 				var at := Vector2i((shot % COLS) * CELL.x, 30 + (shot / COLS + view * 2) * (CELL.y + LABEL_H) + LABEL_H)
 				sheet.blit_rect(img, Rect2i(Vector2i.ZERO, CELL), at)
-				_label(sheet, "%d  t%d" % [shot + 1 + view * 12, tick], at - Vector2i(-6, LABEL_H - 4))
+				TinyFont.write(sheet, "%d  t%d" % [shot + 1 + view * 12, tick], at - Vector2i(-6, LABEL_H - 4))
 			shot += 1
 			get_tree().paused = false
 			await get_tree().physics_frame      # the tick that was held back
 		tick += 1
-	_label(sheet, "%s  -  1-12 spillets kamera, 13-24 fra siden  -  t er ticks" % n.to_upper(), Vector2i(8, 8))
+	TinyFont.write(sheet, "%s  -  1-12 spillets kamera, 13-24 fra siden  -  t er ticks" % n.to_upper(), Vector2i(8, 8))
 	if not _blind:
 		sheet.save_png(out.path_join(n + ".png"))
 	_measure[n] = probe.result()
@@ -104,17 +104,3 @@ func _record(n: String, s: Dictionary, out: String) -> void:
 	DebrisBudget.clear()
 	await get_tree().process_frame
 	await get_tree().process_frame
-
-
-static var _font: Dictionary = {}
-
-## A tiny drawn font (5x7) so sheets need no text rendering.
-func _label(img: Image, text: String, at: Vector2i) -> void:
-	var x := at.x
-	for ch in text.to_upper():
-		var g: Array = TinyFont.GLYPH.get(ch, [])
-		for r in g.size():
-			for c in 5:
-				if (int(g[r]) >> (4 - c)) & 1:
-					img.fill_rect(Rect2i(x + c * 2, at.y + r * 2, 2, 2), Color(0.95, 0.9, 0.6))
-		x += 12

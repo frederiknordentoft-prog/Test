@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Pictures of things from the game's camera angle, four to a sheet:  tools/vis <mappe> id [id ...]
+# The same numbered and without names, twelve to a sheet, answers in facit.json:  tools/vis --genkend <mappe> id [id ...]
+set -u; cd "$(dirname "$0")/.."; how=(); [ "$1" = --genkend ] && { how=(--genkend); shift; }
+ud="$(realpath -m "$1")"; shift; ids="$(IFS=,; echo "$*")"
+LP_NUM_THREADS=2 timeout 400 tools/g vindue --resolution 400x330 res://tools/lineup.tscn -- --ud "$ud" --ids "$ids" "${how[@]}" 2>&1 | grep -E "^ARK|ukendt|SCRIPT ERROR|Parse Error|at: "

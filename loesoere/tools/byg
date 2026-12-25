@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Builds things from their build.gd:  tools/byg id [id ...]   (new ones are imported first)
+cd "$(dirname "$0")/.."; ids="$(IFS=,; echo "$*")"
+timeout 200 tools/g --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error" -A1
+timeout 100 tools/g res://tools/build_props.tscn -- --ids "$ids" 2>&1 | grep -vE "^(Godot|$)"

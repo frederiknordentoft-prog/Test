@@ -11,3 +11,15 @@ const GLYPH := {
 	"6": [6, 8, 16, 30, 17, 17, 14], "7": [31, 1, 2, 4, 8, 8, 8], "8": [14, 17, 17, 14, 17, 17, 14], "9": [14, 17, 17, 15, 1, 2, 12],
 	"-": [0, 0, 0, 31, 0, 0, 0], ".": [0, 0, 0, 0, 0, 12, 12], ",": [0, 0, 0, 0, 12, 4, 8], "_": [0, 0, 0, 0, 0, 0, 31], ":": [0, 12, 12, 0, 12, 12, 0],
 }
+
+
+## A tiny drawn font (5x7) so sheets need no text rendering.
+static func write(img: Image, text: String, at: Vector2i) -> void:
+	var x := at.x
+	for ch in text.to_upper():
+		var g: Array = GLYPH.get(ch, [])
+		for r in g.size():
+			for c in 5:
+				if (int(g[r]) >> (4 - c)) & 1:
+					img.fill_rect(Rect2i(x + c * 2, at.y + r * 2, 2, 2), Color(0.95, 0.9, 0.6))
+		x += 12
