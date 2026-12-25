@@ -62,6 +62,7 @@ const TURN_DOWN := Vector2(0.65, 0.09)   ## and slows down on the way there: thi
 
 # the thing in the hands
 var prop: Prop
+var spare: Prop                  ## and in the other hand, when it has one of its own
 var pick_from := Transform3D.IDENTITY   ## where the thing was when it was grabbed (world)
 var pick := 1.0                  ## 0 where it lay, 1 in the hands
 var reach := 1.0                 ## how far the hands have got to the grips
@@ -74,6 +75,7 @@ var fist_left := false           ## which hand
 var spraying := false            ## or getting ready to
 var jet_at := Vector3.ZERO        ## what he sprays at (world)
 var kick := 0.0                  ## how hard the jet has just kicked back in his hands, 0..1
+var hood: Prop                   ## what is down over his head
 var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
@@ -232,6 +234,7 @@ func evaluate(delta: float) -> void:
 	_locomotion(delta)
 	_prop_valid = false
 	_prop_from_hand = false
+	_flails = false
 	if prop != null:
 		_carry()
 	if action != "":
@@ -247,6 +250,7 @@ func evaluate(delta: float) -> void:
 	planter.apply(skeleton, global_transform, velocity.length() > 0.3 and not steps, action != "" and not action_upper, until_contact,
 		velocity * LEAD_S if steps and (action == "" or action_upper) else ahead)
 	_hands(delta)
+	_hold_hood()
 	_punch()
 	for i in 2:           # a hand moved over to its grip may turn too far again
 		_limit_turning()
@@ -330,7 +334,7 @@ func _note_hands() -> void:
 		return
 	var from := prop_world.affine_inverse()
 	_on[main_left] = from * hand_world(main_left)
-	if prop.def.grip != Defs.Grip.ONE_HAND and not _prop_from_hand:
+	if prop.def.grip != Defs.Grip.ONE_HAND and not _prop_from_hand and _apart <= 0.0:
 		_on[not main_left] = from * hand_world(not main_left)
 
 
@@ -382,9 +386,9 @@ func _locomotion(delta: float) -> void:
 		phase = 0.0
 	elif _speed_now > 0.08 and _strides > 0.0:
 		var run := clampf((speed - 1.6) / 2.6, 0.0, 1.0)
-		var cadence := lerpf(0.95, 1.48, run)
+		var cadence := lerpf(0.95, 1.48, run) * (SHORT_STEPS if _overhead() else 1.0)
 		var stride := maxf(speed / cadence, WALK_STRIDE)
-		running = move_toward(running, clampf((stride - WALK_STRIDE) / (RUN_STRIDE - WALK_STRIDE), 0.0, 1.0) * (1.0 if runs else 0.33), 0.15)
+		running = move_toward(running, clampf((stride - WALK_STRIDE) / (RUN_STRIDE - WALK_STRIDE), 0.0, 1.0) * (1.0 if runs else 0.33) * (UNDER_LOAD if _overhead() else 1.0), 0.15)
 		phase = fposmod(phase + speed / stride * delta * (-1.0 if back else 1.0), 1.0)
 		var walk := ClipLibrary.get_clip("Walk")
 		var w := clampf(_speed_now / 0.9, 0.0, 1.0) * _strides
@@ -448,12 +452,44 @@ func _carry() -> void:
 		_rot[i] = _rot[i].slerp(_tmp[i], trunk if i in _spine else 0.92)
 	_prop_char = clip.prop(0.0)
 	_prop_char.origin.y += _hips_pos.y - 0.8
+	if _overhead():
+		_sway_with_it()
 	if prop.def.grip == Defs.Grip.LONG:
 		_clear_the_wall()
 	_prop_valid = true
 	_prop_chest_bound = 0.0
 
 var _prop_chest_bound := 0.0
+
+const SHORT_STEPS := 1.4         ## with something over his head he takes so many more of them to get as far
+const UNDER_LOAD := 0.6          ## and is never quite off the floor
+const SWAY := Vector3(0.028, 0.035, 0.17)   ## how far it is thrown by each m/s he gains, and how it swings back and dies out, a tick
+const SWAY_MAX := 0.42           ## radians
+const STEP_ROLL := 0.11          ## and from side to side with each step at a run
+const UNDER_IT := 0.45           ## so much of that the trunk gives after with
+var _sway := Vector2.ZERO        ## how far it leans and which way (world, x and z), radians
+var _sway_v := Vector2.ZERO
+var _velocity_was := Vector3.ZERO
+
+func _overhead() -> bool:
+	return prop != null and prop.def.grip == Defs.Grip.OVERHEAD
+
+
+## High up on two arms it stays behind when he sets off or turns, and swings on when he stops.
+func _sway_with_it() -> void:
+	var gained := velocity - _velocity_was
+	_velocity_was = velocity
+	_sway_v = _sway_v * (1.0 - SWAY.z) - Vector2(gained.x, gained.z) * SWAY.x - _sway * SWAY.y
+	_sway = (_sway + _sway_v).limit_length(SWAY_MAX)
+	var way := global_basis.inverse() * Vector3(_sway.x, 0.0, _sway.y)
+	way.x += sin(phase * TAU) * STEP_ROLL * running
+	var tilt := Vector3.UP.cross(way)
+	if tilt.length_squared() < 1e-6:
+		return
+	var q := Quaternion(tilt.normalized(), tilt.length())
+	_prop_char = Transform3D(Basis(q) * _prop_char.basis, _prop_char.origin + way * 0.35)
+	for b in _spine:
+		_rot[b] = Quaternion(tilt.normalized(), tilt.length() * UNDER_IT / 3.0) * _rot[b]
 
 ## With a wall ahead he carries a long thing steeper, as steep as it takes to keep the far end off it.
 func _clear_the_wall() -> void:
@@ -478,9 +514,21 @@ func _clear_the_wall() -> void:
 		var steep := way * out + Vector3.UP * sqrt(1.0 - out * out)
 		_prop_char.basis = turn.inverse() * Basis(Quaternion(tip, steep)) * turn * _prop_char.basis
 
+const FLAILS: Array[String] = ["slipping", "tripping"]
+const EMPTY := Vector2(3.0, 15.0)   ## from here to here after the thing is gone the arms come out of the clip that had it, ticks
+var _flails := false             ## he has let go with the other hand, and what is in the first one goes where that arm is flung
+var _apart := 0.0                ## 1: the other hand is off the thing, 0: it is back on it
+var _empty := 0                  ## ticks the clip has gone on without the thing it was made with
+
 func _apply_action() -> void:
 	var clip := ClipLibrary.get_clip(action, not push_left if action == "dive_off" else main_left)
 	var hp := clip.sample(action_time, _tmp, _body_bones)
+	_empty = _empty + 1 if prop == null and clip.has_prop() else 0
+	if _empty > 0:
+		var w := smoothstep(EMPTY.x, EMPTY.y, _empty)
+		for i in _upper_bones:
+			if not i in _spine and not skeleton.get_bone_name(i) in ["Neck", "Head"]:
+				_tmp[i] = _tmp[i].slerp(_rot[i], w)
 	if action_upper:
 		for i in _upper_bones:
 			_rot[i] = _tmp[i]
@@ -497,8 +545,12 @@ func _apply_action() -> void:
 		if clip.has_prop():
 			_prop_char = clip.prop(action_time)
 			_prop_valid = true
-		elif action in ["dive_off", "Roll", "Death01"]:
-			# the thing follows the chest through the roll
+		elif action in FLAILS and prop.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]:
+			_prop_from_hand = true
+			_flails = true
+			_apart = 1.0
+		elif action in ["dive_off", "Roll", "Death01", "slipping", "tripping", "shocked"]:
+			# the thing follows the chest
 			var carry := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left).prop(0.0)
 			for i in _body_bones:
 				skeleton.set_bone_pose_rotation(i, _rot[i])
@@ -596,22 +648,30 @@ var _feet_were_on := true
 # --- hands -----------------------------------------------------------------------------------------------------------
 
 func _hands(_delta: float) -> void:
+	_nozzle_on = move_toward(_nozzle_on, 1.0 if spraying else 0.0, 1.0 / NOZZLE_TICKS)
+	if spare:
+		_free_hand(not main_left)
 	if prop == null:
 		return
 	var grip := prop.def.grip
 	var left := main_left
 	if prop.hose:
 		prop.hose.step(spraying)
+	_apart = move_toward(_apart, 0.0, 1.0 / ARM_BLEND) if not _flails else 1.0
 	var two := grip != Defs.Grip.ONE_HAND
 	if _prop_from_hand:
+		if _flails:
+			_free_hand(left)
 		var h := LimbIK.grip_from_wrist(global_transform * skeleton.get_bone_global_pose(_hand(left)), left)
 		prop_world = h * prop.grip_a(left).affine_inverse()
 		_out_prop = Transform3D((global_transform.affine_inverse() * h).basis.orthonormalized(), (global_transform.affine_inverse() * h).origin)
 		_had_prop = true
+		_tips[left] = _out_prop.basis.y
 		_place_horn()
 		return
 	var target := _prop_char
 	_out_prop = _prop_char
+	_tips[left] = _out_prop.basis.y
 	if grip == Defs.Grip.ONE_HAND or grip == Defs.Grip.LONG:
 		# the pose gives the hand's place and where the far end points; the wrist finds its own roll
 		var main := _free_grip(target.origin, target.basis.y, left)
@@ -643,15 +703,94 @@ func _hands(_delta: float) -> void:
 			+ skeleton.get_bone_global_pose(skeleton.find_bone("RightUpperArm")).origin) * 0.5)
 		var q := Basis(global_basis.x.normalized(), chop)
 		prop_world = Transform3D(q * prop_world.basis, at + q * (prop_world.origin - at))
+	if prop.nozzle and _nozzle_on > 0.0:
+		_point_nozzle(prop_world * prop.grip_a(left).origin)
 	if reach <= 0.001:
 		return
 	# while the other hand is out in front with the horn, the thing only hangs from the first one
-	short = _pull_in(left, two and not (spraying and prop.hose and prop.hose.out > 1.0), grasp)
+	short = _pull_in(left, two and _apart <= 0.0 and not (spraying and prop.hose and prop.hose.out > 1.0), grasp)
 	_place_horn()
 	var handle := grip == Defs.Grip.LONG
 	_hand_to(left, prop_world * _grip(left, true), handle)
 	if two:
-		_hand_to(not left, prop_world * _grip(left, false), handle)
+		_hand_to(not left, prop_world * _grip(left, false), handle, 1.0 - smoothstep(0.0, 1.0, _apart))
+
+
+const NOZZLE_TICKS := 8.0
+var _nozzle_on := 0.0
+
+## What sprays out of itself is turned about the hand that has it until it points at what he sprays.
+func _point_nozzle(about: Vector3) -> void:
+	var mouth := prop_world * prop.nozzle.transform
+	var q := Quaternion.IDENTITY
+	for i in 3:      # it moves when he turns it
+		var at := about + q * (mouth.origin - about)
+		q = Quaternion((q * mouth.basis.y).normalized(), (jet_at - at).normalized()) * q
+	var turn := Basis(Quaternion.IDENTITY.slerp(q.normalized(), smoothstep(0.0, 1.0, _nozzle_on)))
+	prop_world = Transform3D(turn * prop_world.basis, about + turn * (prop_world.origin - about))
+
+
+const FREE_TIP := Vector3(0.6, 0.7, 0.4)    ## the far end of what one hand has alone: outwards, up and ahead of his chest
+const FREE_TURN := 0.22                     ## and gets round to there no faster than this, radians a tick
+var _tips := {}                             ## left? -> where the far end of what that hand has points (character space)
+
+const DRAWN_AT := Vector3(0.46, 1.12, 0.06)   ## while the other hand strikes it is kept out of the way on its own side
+const DRAWN_TIP := Vector3(0.75, 0.45, -0.5)  ## with what it has pointing back
+var _drawn := 0.0                             ## how far it has got there, 0..1
+
+## The arm goes where the clip has it; what is in the hand is held up and out, clear of him and of the one he strikes with.
+func _free_hand(left: bool) -> void:
+	var chest := skeleton.get_bone_global_pose(_chest).basis.orthonormalized()
+	var side := Vector3(1.0 if left else -1.0, 1.0, 1.0)
+	_drawn = move_toward(_drawn, 1.0 if spare and action in ["one_quick", "one_swing"] else 0.0, 1.0 / 7.0)
+	var to := (chest * (FREE_TIP * side)).normalized().slerp((DRAWN_TIP * side).normalized(), _drawn)
+	if action == "one_double":
+		to = _prop_char.basis.y * Vector3(-1.0, 1.0, 1.0)
+	var tip: Vector3 = _tips.get(left, Vector3.UP)
+	var most := FREE_TURN if action != "one_double" or action_time < 0.2 else PI      # it comes down with the other one
+	tip = tip.slerp(to, minf(most / maxf(tip.angle_to(to), 0.001), 1.0)).normalized()
+	_tips[left] = tip
+	var at := LimbIK.grip_from_wrist(skeleton.get_bone_global_pose(_hand(left)), left).origin.lerp(DRAWN_AT * side, smoothstep(0.0, 1.0, _drawn))
+	_hand_to(left, global_transform * Transform3D(Basis(Quaternion(Vector3.UP, tip)), at), true)
+
+
+## What was in the other hand is the one he strikes with now: it goes on from where it is, and so does the first.
+func change_hands(now: Prop, other: Prop) -> void:
+	var to_me := global_transform.affine_inverse()
+	_tips[main_left] = (to_me * LimbIK.grip_from_wrist(hand_world(main_left), main_left)).basis.y.normalized()
+	main_left = not main_left
+	var main := (to_me * LimbIK.grip_from_wrist(hand_world(main_left), main_left)).orthonormalized()
+	_out_prop = Transform3D(Basis(Quaternion(Vector3.UP, main.basis.y)), main.origin)
+	_had_prop = true
+	prop = now
+	spare = other
+	transition(8)
+
+
+const TUG := Vector3(0.045, 24.0, 1.2)   ## how far up he gets it (m), how far round (degrees), and how long it takes him, s
+
+## What his hands do to the thing over his head, in the space of the head: round and back again, up while he hauls at it.
+func tug() -> Transform3D:
+	if action != "hooded":
+		return Transform3D.IDENTITY
+	var x := action_time / TUG.z * TAU
+	var q := Basis(Vector3.UP, deg_to_rad(TUG.y) * sin(x))
+	return Transform3D(q, Attached.SKULL - q * Attached.SKULL + Vector3.UP * TUG.x * (0.5 - 0.5 * cos(x)))
+
+
+## A flat hand on either side of it, fingers up and elbows out.
+func _hold_hood() -> void:
+	if hood == null or action != "hooded":
+		return
+	var head := skeleton.get_bone_global_pose(skeleton.find_bone("Head")).orthonormalized() * tug()
+	var r := hood.bounds().size.x * 0.5
+	for left: bool in [true, false]:
+		var side := "Left" if left else "Right"
+		var out := 1.0 if left else -1.0
+		var palm := Vector3(-out, 0.0, 0.0)
+		var grip := head * Transform3D(Basis(Vector3.FORWARD.cross(palm), Vector3.FORWARD, palm), Attached.SKULL + Vector3(out * r, 0.03, 0.05))
+		var wrist := LimbIK.wrist_from_grip(grip, left)
+		LimbIK.solve(skeleton, skeleton.find_bone(side + "UpperArm"), skeleton.find_bone(side + "LowerArm"), _hand(left), wrist.origin, Vector3(out, -0.25, 0.15), wrist.basis)
 
 
 ## The horn in front of the shoulder of the hand that has it, on an all but straight arm, pointed at what he sprays.
@@ -713,7 +852,7 @@ func _follow_hands() -> void:
 	if prop == null or grasp <= 0.0 or reach < 1.0:
 		return
 	var left := main_left
-	var two := prop.def.grip != Defs.Grip.ONE_HAND
+	var two := prop.def.grip != Defs.Grip.ONE_HAND and _apart <= 0.0
 	var hand := LimbIK.grip_from_wrist(hand_world(left), left)
 	if _prop_from_hand:
 		prop_world = (hand * prop.grip_a(left).affine_inverse()).orthonormalized()
@@ -770,7 +909,7 @@ func _elbow_way(upper: int, lower: int, hand: int, goal: Vector3) -> Vector3:
 func hand_gap(main := true) -> float:
 	if prop == null:
 		return INF
-	if not main and (prop.def.grip == Defs.Grip.ONE_HAND or _prop_from_hand):
+	if not main and (prop.def.grip == Defs.Grip.ONE_HAND or _prop_from_hand or _apart > 0.0):
 		return 0.0
 	var left := main_left if main else not main_left
 	var grip := prop.grip_a(main_left) if main else prop.grip_b(main_left)
@@ -835,7 +974,7 @@ func _free_grip(at: Vector3, tip: Vector3, left: bool) -> Transform3D:
 	return Transform3D(Basis(tip.normalized().cross(palm), tip.normalized(), palm), at)
 
 
-func _hand_to(left: bool, grip_world: Transform3D, round_handle: bool) -> void:
+func _hand_to(left: bool, grip_world: Transform3D, round_handle: bool, weight := 1.0) -> void:
 	var side := "Left" if left else "Right"
 	var local := global_transform.affine_inverse() * grip_world
 	if round_handle:
@@ -845,5 +984,5 @@ func _hand_to(left: bool, grip_world: Transform3D, round_handle: bool) -> void:
 	var chest := skeleton.get_bone_global_pose(_chest).basis
 	var pole := chest * Vector3(0.7 * out, -1.0, -0.35)
 	LimbIK.solve(skeleton, skeleton.find_bone(side + "UpperArm"), skeleton.find_bone(side + "LowerArm"), _hand(left), wrist.origin,
-		pole, wrist.basis, reach)
+		pole, wrist.basis, reach * weight)
 

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_7j0t7"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_gb4oi"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_b7vol"]
+
+[resource]
+script = ExtResource("3_b7vol")
+id = &"wood_stick"
+display_name = "Knækket kæp"
+mass_kg = 0.6
+durability_hits = 4
+bite = 1.1
+traits = Array[StringName]([&"FAST", &"DISARM"])
+light = ExtResource("2_gb4oi")
+heavy = ExtResource("1_7j0t7")
+throw_speed_ms = 13.8
+price_kr = 40

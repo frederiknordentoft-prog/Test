@@ -99,4 +99,6 @@ func glide_left() -> Vector3:
 
 
 func _eased(t: int) -> float:
-	return smoothstep(0.0, 1.0, t / float(def.contact_tick()))
+	# he who storms up still has speed on when he gets there
+	var over := 1.2 if def.glide_m > 0.0 else 1.0
+	return smoothstep(0.0, over, t / float(def.contact_tick())) / smoothstep(0.0, over, 1.0)

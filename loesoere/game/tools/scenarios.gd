@@ -1,6 +1,7 @@
 class_name Scenarios
 ## Fixed little plays. "gør": tick -> what the player presses from then on (keys of Intent; "mod" aims at the opponent).
 ## "ting": what stands where (relative to the player at the origin, facing north = -Z). "modstander": where he stands.
+## "ogsaa": a thing in the other hand. "sker": tick -> what befalls them then, a Callable that gets the room.
 
 
 static func _every(from: int, step: int) -> Array:
@@ -43,4 +44,55 @@ static func all() -> Dictionary:
 		"ladet_gang": {"hold": &"metal_rod", "goer": {4: {"attack": true}, 24: {"move": Vector3(1, 0, 0)}, 70: {"move": Vector3.ZERO}, 76: {"attack": false}}, "billeder": _every(18, 6), "side": Vector3(0, 0.1, 1), "fov": 17.0},
 		"modstander_slaar": {"modstander": Vector3(0, 0, -1.3), "vred": true, "goer": {}, "billeder": _every(6, 6)},
 		"rejser_sig": {"modstander": front, "slag_ns": 100.0, "goer": {}, "billeder": [4, 14, 24, 40, 60, 80, 100, 115, 130, 150, 170, 200], "fov": 22.0, "midt": Vector3(0, 0.7, -2.0)},
+		"dunk_let": {"hold": &"water_jug", "modstander": Vector3(0, 0, -1.4), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 9, 15, 19, 21, 23, 26, 31, 37, 46, 60, 85], "fov": 14.0},
+		"dunk_haardt": {"hold": &"water_jug", "modstander": Vector3(0, 0, -1.5), "goer": {4: {"attack": true}, 16: {"attack": false}}, "billeder": [2, 11, 18, 25, 28, 30, 32, 35, 44, 52, 66, 95], "fov": 15.0},
+		"dunk_kast": {"hold": &"water_jug", "modstander": Vector3(0, 0, -3.4), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [2, 9, 14, 17, 19, 24, 32, 40, 48, 58, 72, 100], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"spand_haardt": {"hold": &"trash_bin", "modstander": Vector3(0, 0, -1.5), "goer": {4: {"attack": true}, 16: {"attack": false}}, "billeder": [2, 10, 16, 20, 22, 24, 26, 29, 36, 46, 60, 90], "fov": 15.0},
+		"spand_gang": {"hold": &"trash_bin", "goer": {0: {"move": Vector3(0, 0, 1)}, 34: {"move": Vector3(1, 0, 0)}, 66: {"move": Vector3(0, 0, -1)}}, "billeder": _every(10, 7), "side": Vector3(0.4, 0.1, -1), "fov": 17.0},
+		"dunk_mod_liggende": {"hold": &"water_jug", "modstander": Vector3(0, 0, -0.9), "slag_ns": 100.0, "goer": {66: {"mod": true, "attack": true}, 78: {"attack": false}}, "billeder": [50, 66, 76, 84, 90, 94, 97, 102, 110, 118, 130, 150], "fov": 20.0, "midt": Vector3(0, 0.7, -1.2)},
+		"tavle_let": {"hold": &"whiteboard", "modstander": Vector3(0, 0, -1.5), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 8, 12, 15, 17, 19, 22, 26, 32, 40, 55, 80], "fov": 15.0},
+		"tavle_storm": {"hold": &"whiteboard", "modstander": Vector3(0, 0, -2.9), "goer": {4: {"attack": true}, 14: {"attack": false}}, "billeder": [2, 10, 16, 20, 24, 28, 32, 35, 40, 48, 62, 90], "fov": 20.0, "side_m": 6.2, "side_fov": 44.0, "midt": Vector3(0, 0.9, -1.5)},
+		"tavle_kast": {"hold": &"whiteboard", "modstander": Vector3(0, 0, -3.4), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [2, 10, 16, 19, 21, 25, 32, 40, 48, 58, 72, 100], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"billede_kast": {"hold": &"framed_picture", "modstander": Vector3(0, 0, -3.8), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [2, 8, 13, 16, 18, 22, 26, 30, 36, 44, 60, 85], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -1.8)},
+		"tavle_gang": {"hold": &"whiteboard", "goer": {0: {"move": Vector3(0, 0, 1)}, 34: {"move": Vector3(1, 0, 0)}, 66: {"move": Vector3(0, 0, -1)}}, "billeder": _every(10, 7), "side": Vector3(1, 0.1, 0.4), "fov": 17.0},
+		"billede_mod_liggende": {"hold": &"framed_picture", "modstander": Vector3(0, 0, -0.6), "slag_ns": 100.0, "goer": {66: {"mod": true, "attack": true}, 70: {"attack": false}}, "billeder": [50, 66, 72, 78, 83, 85, 88, 92, 97, 104, 114, 130], "fov": 20.0, "midt": Vector3(0, 0.7, -1.2)},
+		"tavle_riv_loes": {"ved_vaeg": &"whiteboard", "goer": {4: {"grab": true}, 100: {"grab": false}}, "billeder": [2, 6, 10, 18, 30, 44, 58, 66, 70, 74, 82, 95]},
+		"kost_let": {"hold": &"broom", "modstander": Vector3(0, 0, -1.7), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 8, 12, 16, 18, 20, 23, 28, 34, 42, 55, 80], "fov": 16.0},
+		"to_pinde": {"hold": &"wood_stick", "ogsaa": &"wood_stick", "modstander": Vector3(0, 0, -1.4), "goer": {4: {"attack": true}, 7: {"attack": false}, 28: {"attack": true}, 31: {"attack": false}, 56: {"attack": true}, 70: {"attack": false}}, "billeder": [2, 10, 14, 17, 22, 30, 38, 42, 48, 60, 72, 80], "fov": 14.0},
+		"to_pinde_gang": {"hold": &"wood_stick", "ogsaa": &"wood_stick", "goer": {0: {"move": Vector3(0, 0, 1)}, 34: {"move": Vector3(1, 0, 0)}, 50: {"dodge": true}, 53: {"dodge": false}}, "billeder": _every(10, 7), "side": Vector3(0.2, 0.1, -1), "fov": 17.0},
+		"to_pinde_kast": {"hold": &"wood_stick", "ogsaa": &"wood_stick", "modstander": Vector3(0, 0, -3.0), "goer": {4: {"grab": true}, 7: {"grab": false}, 40: {"grab": true}, 43: {"grab": false}}, "billeder": [2, 9, 13, 16, 20, 26, 32, 42, 47, 51, 56, 70], "fov": 22.0},
+		"danskvand_spray": {"hold": &"soda_maker", "modstander": Vector3(0, 0, -2.2), "goer": {4: {"attack": true}, 60: {"attack": false}}, "billeder": [2, 8, 14, 18, 22, 26, 32, 40, 48, 56, 66, 80], "fov": 18.0},
+		"loevblaeser_spray": {"hold": &"leaf_blower", "modstander": Vector3(0, 0, -2.4), "goer": {4: {"attack": true}, 60: {"attack": false}}, "billeder": [2, 8, 14, 18, 22, 26, 32, 40, 48, 56, 66, 80], "fov": 18.0},
+		"loevblaeser_let": {"hold": &"leaf_blower", "modstander": Vector3(0, 0, -1.7), "goer": {4: {"attack": true}, 7: {"attack": false}}, "billeder": [2, 9, 13, 16, 18, 20, 23, 27, 33, 42, 55, 75], "fov": 15.0},
+		"loevblaeser_haardt": {"hold": &"leaf_blower", "modstander": Vector3(0, 0, -1.7), "sker": {1: _empty}, "goer": {4: {"attack": true}, 16: {"attack": false}}, "billeder": [2, 10, 16, 20, 23, 25, 28, 34, 42, 50, 64, 90], "fov": 15.0},
+		"svimmel": {"modstander": Vector3(0, 0, -1.6), "sker": {2: func(r: TestRoom) -> void: r.opponent.stun_for(3.0)}, "goer": {}, "billeder": _every(8, 10), "fov": 14.0},
+		"haette": {"modstander": Vector3(0, 0, -1.6), "sker": {2: _hood}, "goer": {}, "billeder": _every(8, 10), "fov": 14.0},
+		"viklet_ind": {"modstander": Vector3(0, 0, -1.6), "sker": {2: func(r: TestRoom) -> void: _tie(r.opponent)}, "goer": {}, "billeder": _every(8, 10), "fov": 14.0},
+		"lytter": {"modstander": Vector3(0, 0, -1.6), "sker": {2: func(r: TestRoom) -> void: r.opponent.distract(Vector3(4, 0, -2), 3.0)}, "goer": {}, "billeder": _every(8, 10), "fov": 14.0},
+		"lokket": {"modstander": Vector3(0, 0, -1.6), "ting": [[&"plant_stem", Vector3(1.4, 0.1, -1.2), 0.0]], "sker": {2: _tempt}, "goer": {}, "billeder": _every(8, 12), "fov": 18.0},
+		"stoed": {"modstander": Vector3(0, 0, -1.6), "sker": {2: func(r: TestRoom) -> void: r.opponent.shock_for(1.5), 6: func(r: TestRoom) -> void: r.player.shock_for(1.0)}, "goer": {}, "billeder": _every(2, 5), "fov": 14.0},
+		"glider": {"hold": &"metal_rod", "goer": {0: {"move": Vector3(1, 0, 0)}, 26: {"move": Vector3.ZERO}}, "sker": {24: func(r: TestRoom) -> void: r.player.slip(r.player.velocity)}, "billeder": [20, 25, 28, 31, 34, 37, 40, 44, 48, 52, 58, 68], "side": Vector3(0.2, 0.1, 1), "fov": 17.0},
+		"snubler": {"goer": {0: {"move": Vector3(1, 0, 0)}, 26: {"move": Vector3.ZERO}}, "sker": {24: func(r: TestRoom) -> void: r.player.trip(r.player.velocity)}, "billeder": [20, 25, 27, 29, 31, 33, 35, 38, 41, 44, 50, 60], "side": Vector3(0.2, 0.1, 1), "fov": 17.0},
 	}
+
+
+static func _tie(o: Opponent) -> void:
+	o.root_for(3.0)
+	Rope.tie(o, Color(0.75, 0.35, 0.1))
+
+
+## Nothing left to spray with.
+static func _empty(r: TestRoom) -> void:
+	for t in r.player.held.traits:
+		t.set("left", 0.0)
+
+
+static func _hood(r: TestRoom) -> void:
+	r.opponent.blind_for(3.0)
+	var bin := r.put(&"trash_bin", r.opponent.global_position + Vector3.UP * 2.2)
+	Attached.on(bin, r.opponent, &"Head", Attached.over_head(bin), 3.0)
+
+
+static func _tempt(r: TestRoom) -> void:
+	for n in r.get_tree().get_nodes_in_group("props"):
+		r.opponent.tempt(n as Prop)

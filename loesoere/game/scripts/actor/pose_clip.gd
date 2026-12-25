@@ -72,14 +72,17 @@ static func build(sk: Skeleton3D, idle: Animation, poses: Array) -> Animation:
 	return a
 
 
-## The same poses for the other hand.
-static func mirrored(poses: Array) -> Array:
+## The same poses for the other hand. Without `legs` he stays on the same front foot: hand after hand there is no time to change.
+static func mirrored(poses: Array, legs := true) -> Array:
 	var out: Array = []
 	for p: Dictionary in poses:
 		var m := {}
 		for k: String in p:
 			var v: Variant = p[k]
 			var to: String = MIRROR_PAIRS.get(k, k)
+			if not legs and k in ["lf", "rf", "lfr", "rfr"]:
+				m[k] = v
+				continue
 			if v is Vector2:
 				m[to] = Vector2((v as Vector2).x, -(v as Vector2).y)
 			elif v is Vector3 and k in ["hr", "cr", "hd", "pr"]:

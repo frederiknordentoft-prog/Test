@@ -64,7 +64,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var tg: Dictionary = ragdoll._target_mod.targets
 		for n: String in ragdoll.kinematic:
 			if tg.has(n):
-				sk.set_bone_global_pose(ragdoll._idx[n], tg[n])
+				var i: int = ragdoll._idx[n]
+				sk.set_bone_global_pose(i, sk.get_bone_global_pose(i).interpolate_with(tg[n], float(ragdoll.kinematic[n])))
 
 
 ## Softly limit the rest-length correction when it would push a simulated leg through the ground.

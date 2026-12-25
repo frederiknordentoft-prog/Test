@@ -14,6 +14,8 @@ func _init(r: TestRoom, scenario: Dictionary) -> void:
 
 
 func prepare(tree: SceneTree) -> void:
+	if s.has("ved_vaeg") and tree.get_nodes_in_group("props").all(func(n: Node) -> bool: return (n as Prop).def.id != s["ved_vaeg"]):
+		room.put(s["ved_vaeg"], Vector3(0.0, 1.45, -TestRoom.SIZE.y * 0.5 + 0.03))
 	for n in tree.get_nodes_in_group("props"):
 		if s.has("ved_vaeg") and (n as Prop).def.id == s["ved_vaeg"]:
 			continue
@@ -45,6 +47,10 @@ func prepare(tree: SceneTree) -> void:
 			h.anchor.mount = null
 		h.come_loose()
 		p._hold(h)
+	if s.has("ogsaa"):
+		p.spare = room.put(s["ogsaa"], START + Vector3(0, 1, -0.5))
+		p.spare.take(p)
+		p.body.spare = p.spare
 	for i in 24:
 		_aim()
 		await tree.physics_frame
@@ -57,6 +63,8 @@ func step(tick: int) -> void:
 	if g.has(tick):
 		for k: String in g[tick]:
 			p.intent.set(k, g[tick][k])
+	if (s.get("sker", {}) as Dictionary).has(tick):
+		(s["sker"][tick] as Callable).call(room)
 	_aim()
 	if s.get("vred", false) and tick == 0:       # not before, or the sheet begins when his windup is over
 		room.opponent.passive = false

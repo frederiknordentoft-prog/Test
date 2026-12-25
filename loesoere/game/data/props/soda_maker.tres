@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_iocl7"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_ceq3j"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_xyf2t"]
+
+[resource]
+script = ExtResource("3_xyf2t")
+id = &"soda_maker"
+display_name = "Danskvandsmaskine"
+mass_kg = 2.0
+material = 4
+durability_hits = 4
+bite = 1.1
+traits = Array[StringName]([&"SPRAY", &"WET"])
+light = ExtResource("2_ceq3j")
+heavy = ExtResource("1_iocl7")
+throw_speed_ms = 12.5
+price_kr = 799

@@ -60,7 +60,7 @@ static func ready(sk: Skeleton3D, player: AnimationPlayer) -> void:
 	var poses := PoseLib.all()
 	for n: String in poses:
 		_clips[n] = _wrap(sk, PoseClip.build(sk, idle, poses[n]))
-		_left[n] = _wrap(sk, PoseClip.build(sk, idle, PoseClip.mirrored(poses[n])))
+		_left[n] = _wrap(sk, PoseClip.build(sk, idle, PoseClip.mirrored(poses[n], not "one" in n)))
 	for i in sk.get_bone_count():
 		fist.append(sk.get_bone_rest(i).basis.get_rotation_quaternion())
 		open_hand.append(fist[i])

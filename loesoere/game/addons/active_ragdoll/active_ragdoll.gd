@@ -160,7 +160,7 @@ var _start_exceptions: Array = []   # [RID, RID] pairs excepted for this fall on
 ## the fall, a swaying torso keeps swaying).
 var _puppet := false
 ## Puppet: bones shown exactly as the target after physics (their bodies still pinned hard and colliding) — a hand
-## holding a weapon in first person must not lag. {bone name: true}. BoneLengthGuard applies it.
+## holding a weapon in first person must not lag. {bone name: true, or how much of it, 0..1}. BoneLengthGuard applies it.
 var kinematic := {}
 ## Puppet: pin weight overrides {bone name: weight} (taken when larger than the group's).
 var pin_override := {}

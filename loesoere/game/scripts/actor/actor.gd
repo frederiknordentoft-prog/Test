@@ -29,6 +29,7 @@ var pin_s := 0.0
 var root_s := 0.0                ## his legs are tied: he stays where he is
 var slow_s := 0.0                ## something sticks to him: half as fast
 var shock_s := 0.0               ## current in him: he shakes and can do nothing
+var hood: Prop                   ## what sits down over his head, see Attached
 var look_s := 0.0                ## something over there has his attention
 var look_to := Vector3.ZERO
 
@@ -126,6 +127,8 @@ func _tell_body() -> void:
 	body.ahead = runner.glide_left()
 	var kicks := runner.active() and runner.def.id == &"kick"
 	body.planter.kicker = 1 if kicks else -1
+	body.planter.right_first = runner.active() and body.main_left and not "one" in runner.def.clip
+	body.planter.storms = runner.active() and runner.def.glide_m > 0.0
 	body.planter.sinks = runner.def.stretch_m if runner.active() else 0.22
 	body.planter.wall = foot_room(facing()) if kicks and runner.tick >= runner.def.windup else INF
 

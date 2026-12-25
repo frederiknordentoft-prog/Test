@@ -8,6 +8,8 @@ var bone: StringName
 var offset: Transform3D          ## of the thing, in the space of the bone
 var left_s := 0.0
 var then := Callable()
+const SKULL := Vector3(0.0, 0.14, -0.042)   ## the middle of his head, from the joint; it is longer behind that than ahead of it
+const CROWN_M := 0.3             ## and so high up is the bottom of what is down over it, m
 const SETTLE := 5.0              ## ticks to get from where it was into its place
 var _from: Transform3D
 var _t := 0
@@ -33,9 +35,16 @@ static func on(p: Prop, a: Actor, to_bone: StringName, at: Transform3D, seconds:
 	p.freeze = true
 	p._solid(false)
 	p.set_state(Defs.PropState.HELD)
+	if to_bone == &"Head":
+		a.hood = p
 	s.process_physics_priority = 50           # after the bodies have moved
 	p.add_child(s)
 	return s
+
+
+## How a thing with its opening upwards sits down over a head.
+static func over_head(p: Prop) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0.0, CROWN_M + p.bounds().position.y, SKULL.z))
 
 
 func _physics_process(delta: float) -> void:
@@ -44,12 +53,14 @@ func _physics_process(delta: float) -> void:
 		return
 	left_s -= delta
 	_t += 1
-	prop.global_transform = _from.interpolate_with((who.bone_now(bone) * offset).orthonormalized(), smoothstep(0.0, SETTLE, _t))
+	prop.global_transform = _from.interpolate_with((who.bone_now(bone) * (who.body.tug() if bone == &"Head" else Transform3D.IDENTITY) * offset).orthonormalized(), smoothstep(0.0, SETTLE, _t))
 
 
 func let_go() -> void:
 	set_physics_process(false)
 	name = "Gone"
+	if is_instance_valid(who) and who.hood == prop:
+		who.hood = null
 	var v := Vector3.UP * 1.5 + (-who.facing() if is_instance_valid(who) else Vector3.ZERO) * 1.0
 	prop.let_go(v, Vector3(2.0, 1.0, 1.0))
 	if then.is_valid():

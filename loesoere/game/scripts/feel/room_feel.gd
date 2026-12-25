@@ -54,7 +54,9 @@ func _on_hit(e: HitEvent) -> void:
 		var kick := fist.id == &"kick"
 		ImpactFx.slap(_room(), e.point - e.direction * (0.1 if kick else 0.0), Vector3.UP - e.direction * 0.5 if kick else fist.drives(e.direction), (0.4 if kick else 0.5) * fist.bends)
 	if e.victim is Actor and e.impulse_ns > 40.0:
-		ImpactFx.dust(_room(), e.victim.global_position + Vector3.UP * 0.08, 0.6 + 0.5 * heavy, 5 + int(7.0 * heavy))
+		# out from under one who lies there it goes to all sides
+		var down := (e.victim as Actor).is_down()
+		ImpactFx.dust(_room(), (e.victim as Actor).body_at() + Vector3.UP * 0.08, (0.6 + 0.5 * heavy) * (1.5 if down else 1.0), (5 + int(7.0 * heavy)) * (2 if down else 1))
 	if e.impulse_ns < 60.0:
 		return
 	_jump(e.point, JUMP_M, heavy, [e.prop, e.victim])

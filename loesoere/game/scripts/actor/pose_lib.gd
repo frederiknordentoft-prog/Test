@@ -68,17 +68,79 @@ static func _wide_down(rest: Dictionary, swing: float, contact: float, end: floa
 	]
 
 
+## See "spray". `kick`: how far it jumps back in his hands.
+static func _spray(rest: Dictionary, at: Dictionary, kick: Vector3) -> Array:
+	var trunk: Vector3 = at["cr"]
+	var braced := at.duplicate()
+	braced["cr"] = trunk + Vector3(14, 2, 0)
+	return [
+		_rest(0.0, rest),
+		_rest(0.133, at),
+		{"t": 0.183, "e": "out", "cr": trunk + Vector3(-22, -6, -3), "hd": Vector3(-6, 0, 0), "prop": at["prop"] + kick},
+		_rest(0.35, braced),
+		{"t": 0.43, "cr": trunk + Vector3(9, -2, 1), "prop": at["prop"] + kick * 0.15},
+		_rest(0.51, braced),
+	]
+
+
+## What he has over his head straight down on somebody on the floor: up with it first and back over his head, then his knees
+## give and it goes all the way, upside down, and stays there for a moment.
+static func _over_down(rest: Dictionary, swing: float, contact: float, end: float) -> Array:
+	return [
+		_rest(0.0, rest),
+		_with(_behind(-20, -12, -6, -14), {"t": swing, "hips": Vector3(-0.02, 0.85, -0.02), "hd": Vector3(14, 0, 0), "lf": Vector3(0.32, 0.1, 0.04), "lfr": Vector2(0, 36), "prop": Vector3(0.0, 1.98, -0.24), "pr": Vector3(-122, 0, 0), "rfr": Vector2(16, -30)}),
+		_with(_behind(-6, 10, -2, 10), {"t": lerpf(swing, contact, 0.5), "e": "in", "hips": Vector3(0.02, 0.74, 0.04), "prop": Vector3(0.0, 1.62, 0.6), "pr": Vector3(-30, 0, 0)}),
+		_with(_behind(2, 46, 0, 30), {"t": contact, "e": "lin", "hips": Vector3(0.04, 0.62, -0.08), "hd": Vector3(8, 0, 0), "prop": Vector3(0.0, 0.62, 0.96), "pr": Vector3(76, 0, 0), "rfr": Vector2(30, -24)}),
+		_with(_behind(2, 48, 0, 32), {"t": lerpf(contact, end, 0.3), "hips": Vector3(0.04, 0.61, -0.08), "prop": Vector3(0.0, 0.61, 0.96), "pr": Vector3(76, 0, 0)}),
+		_with(_behind(0, 12, 0, 4), {"t": lerpf(contact, end, 0.7), "hips": Vector3(0.02, 0.74, 0.02), "hd": Vector3(8, 0, 0), "prop": Vector3(0.0, 1.3, 0.72), "pr": Vector3(-40, 0, 0), "rfr": Vector2(0, -25)}),
+		_with(_behind(0, 2, 0, -2), {"t": lerpf(contact, end, 0.85), "hips": Vector3(0.01, 0.79, 0.01), "prop": Vector3(0.0, 1.86, 0.4), "pr": Vector3(-60, 0, 0), "rfr": Vector2(0, -25)}),
+		_rest(end, rest),
+	]
+
+
+## Something flat at somebody on the floor: up over his head on its edge, and then down on him with the whole face of it. What is so
+## broad that it would come down in his own lap that way lands on its lower edge.
+static func _shield_down(rest: Dictionary, swing: float, contact: float, end: float, on_edge := false) -> Array:
+	var hit := _with(_behind(2, 50, 0, 32), {"e": "lin", "hips": Vector3(0.04, 0.58, -0.12), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 0.39, 0.98), "pr": Vector3(98, 0, 0), "rfr": Vector2(30, -24)})
+	if on_edge:
+		hit.merge({"hips": Vector3(0.04, 0.6, -0.04), "cr": Vector3(12, 0, 0), "hd": Vector3(12, 0, 0), "prop": Vector3(0.0, 0.66, 0.9), "pr": Vector3(-8, 0, 0)}, true)
+	return [
+		_rest(0.0, rest),
+		_with(_behind(-14, -4, -4, -6), {"t": swing * 0.5, "e": "in", "hips": Vector3(-0.01, 0.79, -0.04), "hd": Vector3(10, 0, 0), "lf": Vector3(0.34, 0.1, 0.02), "lfr": Vector2(0, 40), "prop": Vector3(0.0, 1.5, 0.42), "pr": Vector3(-24, 0, 0)}),
+		_with(_behind(-20, -10, -6, -14), {"t": swing, "e": "out", "hips": Vector3(-0.02, 0.85, -0.03), "hd": Vector3(14, 0, 0), "prop": Vector3(0.0, 1.92, 0.1), "pr": Vector3(-52, 0, 0), "rfr": Vector2(16, -30)}),
+		_with(_behind(-6, 10, -2, 10), {"t": lerpf(swing, contact, 0.5), "e": "in", "hips": Vector3(0.02, 0.74, 0.04), "prop": Vector3(0.0, 1.5, 0.66), "pr": Vector3(-20 if on_edge else 34, 0, 0)}),
+		_with(hit.duplicate(), {"t": contact}),
+		_with(hit, {"t": lerpf(contact, end, 0.35), "e": "io"}),
+		_with(_behind(0, 14, 0, 8), {"t": lerpf(contact, end, 0.7), "hips": Vector3(0.01, 0.72, 0.0), "hd": Vector3(8, 0, 0), "prop": Vector3(0.0, 0.92, 0.66), "pr": Vector3(-12 if on_edge else 20, 0, 0), "rfr": Vector2(0, -25)}),
+		_rest(end, rest),
+	]
+
+
 static func all() -> Dictionary:
 	var fists := {"lh": Vector3(0.16, 1.34, 0.3), "rh": Vector3(-0.2, 1.3, 0.12)}
 	var long := {"cr": Vector3(6, 4, 0), "prop": Vector3(-0.16, 1.0, 0.3), "tip": Vector3(0.3, 0.75, 0.6)}
 	var one := {"cr": Vector3(4, -4, 0), "prop": Vector3(-0.3, 1.08, 0.3), "tip": Vector3(0.05, 1.0, 0.15), "lh": Vector3(0.26, 1.15, 0.24)}
 	# by its back before him on all but straight arms, seat and castors out from his knees, hips under it and his back leaning away from it
 	var wide := _with(_slung(Vector3(0.0, 0.8, 0.04), 0, -70, 1.12, 0.36), {"hr": Vector3(-2, -10, 0), "cr": Vector3(-14, 4, 0)})
+	# straight up over his crown on all but straight arms: from the camera's side his face shows under it whichever way he turns
+	var over := {"hips": Vector3(0.0, 0.82, 0.0), "hr": Vector3(0, -8, 0), "cr": Vector3(-4, 4, 0), "hd": Vector3(-2, 0, 0), "prop": Vector3(0.0, 2.0, 0.0), "pr": Vector3(-90, 0, 0)}
+	# out before him at the hip, top tipped back, so he looks over it and his knees go clear under it
+	var shield := {"hips": Vector3(0.0, 0.81, 0.0), "hr": Vector3(2, -8, 0), "cr": Vector3(-4, 4, 0), "prop": Vector3(0.0, 1.12, 0.44), "pr": Vector3(-14, 0, 0)}
 	# the elbow stands out to the side, so the arm over the eyes also shows from above
 	var away := {"cr": Vector3(-8, 34, 4), "hd": Vector3(14, 40, 0), "lh": Vector3(-0.1, 1.6, 0.16), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.16, 1.42, 0.58), "rp": Vector3(-1.0, -0.4, 0.0)}
 	var grope := {"cr": Vector3(6, 14, 0), "hd": Vector3(6, 0, 0), "lh": Vector3(-0.06, 1.6, 0.2), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.45, 1.35, 0.5), "rp": Vector3(-1.0, -0.4, 0.0)}
 	var aim := {"hr": Vector3(0, -13, 0), "cr": Vector3(12, -20, 0), "hd": Vector3(6, 0, 0), "prop": Vector3(-0.41, 0.82, 0.1), "tip": Vector3(0.0, 0.1, 1.0)}
 	var braced := {"cr": Vector3(28, -16, 0)}
+	var out_l := Vector3(1.0, 0.0, 0.0)
+	var out_r := Vector3(-1.0, 0.0, 0.0)
+	var hooded := {"cr": Vector3(16, 4, 0), "hd": Vector3(14, 0, 0), "lh": Vector3(0.2, 1.58, 0.18), "rh": Vector3(-0.2, 1.58, 0.18), "lp": out_l, "rp": out_r}
+	var dizzy := {"cr": Vector3(24, 0, 0), "hd": Vector3(28, 0, 0), "rh": Vector3(-0.1, 1.48, 0.42), "rp": out_r, "lh": Vector3(0.52, 1.04, 0.34)}
+	var hark := {"cr": Vector3(22, 20, 8), "hd": Vector3(6, 14, 10), "rh": Vector3(-0.24, 1.5, 0.2), "rp": out_r, "lh": Vector3(0.44, 1.02, 0.14)}
+	var tied := {"hips": Vector3(0.0, 0.62, -0.2), "hr": Vector3(48, 0, 0), "cr": Vector3(40, 0, 0), "hd": Vector3(34, 0, 0), "lf": Vector3(0.05, 0.1, 0.02), "rf": Vector3(-0.05, 0.1, -0.02), "lfr": Vector2(0, 3), "rfr": Vector2(0, -3),
+		"lh": Vector3(0.12, 0.34, 0.24), "rh": Vector3(-0.12, 0.34, 0.24), "lp": Vector3(1.0, 0.2, -0.3), "rp": Vector3(-1.0, 0.2, -0.3)}
+	var picks := {"hips": Vector3(0.0, 0.5, -0.14), "hr": Vector3(30, -12, 0), "cr": Vector3(36, 0, 0), "hd": Vector3(40, 0, 0), "lf": Vector3(0.18, 0.1, 0.24), "rf": Vector3(-0.15, 0.14, -0.42), "rfr": Vector2(58, -8), "rh": Vector3(-0.08, 0.3, 0.5), "lh": Vector3(0.2, 0.56, 0.32)}
+	var beholds := {"hr": Vector3(2, -14, 0), "cr": Vector3(10, 4, 0), "hd": Vector3(28, 0, 0), "rh": Vector3(-0.08, 1.3, 0.38), "rp": Vector3(-1.0, -0.6, 0.0), "lh": Vector3(0.12, 1.22, 0.36)}
+	var stiff := {"hips": Vector3(0.0, 0.86, -0.02), "hr": Vector3(-4, -6, 0), "cr": Vector3(-16, 0, 0), "hd": Vector3(-20, 0, 0), "lfr": Vector2(16, 14), "rfr": Vector2(18, -20), "lh": Vector3(0.44, 1.44, 0.16), "rh": Vector3(-0.44, 1.44, 0.16), "lp": Vector3(1.0, -0.5, -0.4), "rp": Vector3(-1.0, -0.5, -0.4)}
 	# the guard of the captured punches, to leave from and come back to
 	var guard := {"hips": Vector3(0.02, 0.83, -0.02), "hr": Vector3(4, -13, 0), "cr": Vector3(6, -10, 0), "lf": Vector3(0.2, 0.1, 0.13), "rf": Vector3(-0.16, 0.1, -0.27),
 		"lh": Vector3(0.12, 1.42, 0.24), "rh": Vector3(-0.22, 1.32, 0.06)}
@@ -86,8 +148,8 @@ static func all() -> Dictionary:
 		"carry_one": [_rest(0.0, one), _rest(0.1)],
 		"carry_long": [_rest(0.0, long), _rest(0.1)],
 		"carry_wide": [_rest(0.0, wide), _rest(0.1)],
-		"carry_overhead": [_rest(0.0, {"hr": Vector3(0, -8, 0), "cr": Vector3(-6, 0, 0), "prop": Vector3(0.0, 1.98, 0.08), "pr": Vector3.ZERO}), _rest(0.1)],
-		"carry_shield": [_rest(0.0, {"prop": Vector3(0.0, 1.1, 0.4), "pr": Vector3.ZERO}), _rest(0.1)],
+		"carry_overhead": [_rest(0.0, over), _rest(0.1)],
+		"carry_shield": [_rest(0.0, shield), _rest(0.1)],
 
 		# out of a run and to a halt: the heel far out ahead, sunk behind it with the arms flung forward, then the weight
 		# comes up over that foot
@@ -183,6 +245,21 @@ static func all() -> Dictionary:
 			_rest(0.85, long),
 		],
 
+		# 0.25 / 0.35 / 0.85 — a machine by its handle, swung like a full sack: round low behind his strong hip with his knees under
+		# it and the tube trailing, then hips and legs drag it through and the housing comes up into him; it goes on up and
+		# lifts him after it, and pulls him down again
+		"sling": [
+			_rest(0.0, long),
+			_with(_behind(-34, 14, -12, 8), {"t": 0.12, "e": "in", "hips": Vector3(-0.03, 0.75, -0.05), "lf": Vector3(0.18, 0.1, 0.38), "prop": Vector3(-0.38, 0.96, 0.32), "tip": Vector3(-0.8, 0.25, 0.55)}),
+			_with(_behind(-64, 24, -34, 12), {"t": 0.25, "e": "out", "hips": Vector3(-0.08, 0.66, -0.14), "hd": Vector3(6, -10, 0), "prop": Vector3(-0.56, 0.8, 0.0), "tip": Vector3(-0.8, -0.05, -0.6), "rfr": Vector2(0, -50)}),
+			_with(_behind(-20, 20, -30, 12), {"t": 0.30, "e": "in", "hips": Vector3(0.02, 0.66, 0.08), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.46, 0.78, 0.44), "tip": Vector3(-0.96, -0.1, -0.25), "rfr": Vector2(18, -36)}),
+			_with(_behind(16, 12, 4, 8), {"t": 0.35, "e": "lin", "hips": Vector3(0.08, 0.76, 0.26), "prop": Vector3(-0.06, 1.12, 0.74), "tip": Vector3(-0.97, 0.05, 0.2), "rfr": Vector2(38, -10)}),
+			_with(_behind(34, 4, 16, -6), {"t": 0.44, "e": "out", "hips": Vector3(0.1, 0.84, 0.3), "prop": Vector3(0.2, 1.46, 0.62), "tip": Vector3(-0.85, 0.1, 0.5)}),
+			_with(_behind(24, 16, 10, 14), {"t": 0.62, "hips": Vector3(0.06, 0.7, 0.2), "hd": Vector3(10, 0, 0), "prop": Vector3(0.04, 1.02, 0.68), "tip": Vector3(-0.5, 0.2, 0.84), "rf": Vector3(-0.14, 0.1, -0.02), "rfr": Vector2(6, -20)}),
+			_with(_behind(0, 10, 6, 6), {"t": 0.74, "hips": Vector3(0.02, 0.77, 0.08), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.1, 1.06, 0.52), "tip": Vector3(0.0, 0.55, 0.8), "rfr": Vector2(0, -25)}),
+			_rest(0.85, long),
+		],
+
 		# the same from 0.35 on, when it has landed: it does not go through him but takes him along, pressed on with the hips
 		# and at last on straight arms, until he falls away from it and it comes free
 		"long_swing_on": [
@@ -221,7 +298,19 @@ static func all() -> Dictionary:
 			{"t": 0.37, "e": "out", "hr": Vector3(10, 56, 0), "cr": Vector3(8, 38, 0), "prop": Vector3(0.42, 1.08, 0.48), "tip": Vector3(0.8, 0.6, 0.0), "lh": Vector3(0.42, 1.0, -0.3), "rfr": Vector2(25, 0)},
 			{"t": 0.52, "hips": Vector3(0.03, 0.79, 0.08), "hr": Vector3(6, 14, 0), "cr": Vector3(6, 18, 0), "prop": Vector3(0.0, 1.12, 0.56), "tip": Vector3(0.25, 1.0, 0.1), "lh": Vector3(0.36, 1.05, -0.05), "rfr": Vector2(0, -25)},
 			_rest(0.7, one),
+		],		# the same times, one in each hand: both up behind his shoulders with his back hollow, and both down on him at once
+		"one_double": [
+			_rest(0.0, _with(one.duplicate(), {"lh": Vector3(0.34, 1.2, 0.3)})),
+			_with(_behind(-10, 0, 0, -6), {"t": 0.10, "e": "out", "hips": Vector3(-0.01, 0.79, -0.08), "lf": Vector3(0.17, 0.1, 0.36), "prop": Vector3(-0.56, 1.46, 0.08), "tip": Vector3(-0.6, 0.8, -0.1), "lh": Vector3(0.58, 1.42, 0.06)}),
+			_with(_behind(-12, -8, 0, -16), {"t": 0.17, "hips": Vector3(-0.02, 0.8, -0.12), "prop": Vector3(-0.52, 1.68, -0.14), "tip": Vector3(-0.75, 0.5, -0.45), "lh": Vector3(0.54, 1.62, -0.16), "rfr": Vector2(14, -36)}),
+			_with(_behind(-12, -8, 0, -18), {"t": 0.20, "hips": Vector3(-0.01, 0.8, -0.08), "prop": Vector3(-0.52, 1.68, -0.18), "tip": Vector3(-0.75, 0.4, -0.55), "lh": Vector3(0.54, 1.62, -0.2)}),
+			_with(_behind(-2, 10, 0, 2), {"t": 0.235, "e": "in", "hips": Vector3(0.03, 0.77, 0.07), "prop": Vector3(-0.42, 1.64, 0.36), "tip": Vector3(-0.4, 0.85, 0.3), "lh": Vector3(0.44, 1.6, 0.3), "rfr": Vector2(24, -25)}),
+			_with(_behind(6, 24, 0, 18), {"t": 0.27, "e": "lin", "hips": Vector3(0.07, 0.7, 0.2), "hd": Vector3(10, 0, 0), "prop": Vector3(-0.26, 1.18, 0.68), "tip": Vector3(0.12, 0.35, 1.0), "lh": Vector3(0.3, 1.16, 0.6), "rfr": Vector2(36, -12)}),
+			_with(_behind(8, 30, 0, 24), {"t": 0.37, "e": "out", "hips": Vector3(0.07, 0.67, 0.22), "hd": Vector3(16, 0, 0), "prop": Vector3(-0.3, 0.84, 0.6), "tip": Vector3(-0.1, -0.2, 1.0), "lh": Vector3(0.34, 0.84, 0.54)}),
+			_with(_behind(0, 8, 0, 2), {"t": 0.52, "hips": Vector3(0.03, 0.78, 0.08), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.34, 1.08, 0.42), "tip": Vector3(-0.2, 0.9, 0.4), "lh": Vector3(0.36, 1.12, 0.32), "rfr": Vector2(0, -25)}),
+			_rest(0.7, one),
 		],
+
 
 		# 0.16 / 0.22 / 0.55 — a pot straight in the face, put like a shot: back beside the ear and clear of his head from above,
 		# turned away over the back leg with the free arm out at the other one. Then the hips go, the shoulders come round and
@@ -273,6 +362,70 @@ static func all() -> Dictionary:
 			_with(_slung(Vector3(0.03, 0.78, 0.05), 40, -40, 1.12, 0.42), {"t": 0.98, "hr": Vector3(2, 20, 0), "cr": Vector3(-8, 18, 0), "hd": Vector3(4, 0, 0), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)}),
 			_rest(1.14, wide),
 		],
+
+		# 0.19 / 0.25 / 0.68 — reared back: down in the knees, and up with it back over the strong shoulder on the back leg. Then the
+		# hips go and it comes over the top and down into the other one's chest, with the arms going straight last
+		"overhead_shove": [
+			_rest(0.0, over),
+			_with(_behind(-16, 4, -6, 4), {"t": 0.07, "e": "out", "hips": Vector3(-0.02, 0.74, -0.05), "lf": Vector3(0.17, 0.1, 0.36), "prop": Vector3(-0.02, 1.86, 0.02), "pr": Vector3(-92, -4, 0)}),
+			_with(_behind(-36, -8, -14, -12), {"t": 0.16, "hips": Vector3(-0.05, 0.78, -0.12), "hd": Vector3(18, 0, 0), "prop": Vector3(-0.2, 2.06, -0.34), "pr": Vector3(-124, -14, 0), "rfr": Vector2(0, -42)}),
+			_with(_behind(-36, -8, -16, -14), {"t": 0.19, "e": "out", "hips": Vector3(-0.04, 0.76, -0.1), "prop": Vector3(-0.22, 2.06, -0.38), "pr": Vector3(-128, -14, 0)}),
+			_with(_behind(-14, 10, -8, 0), {"t": 0.214, "e": "in", "hips": Vector3(0.02, 0.76, 0.06), "prop": Vector3(-0.06, 1.98, 0.08), "pr": Vector3(-98, -6, 0), "rfr": Vector2(24, -25)}),
+			_with(_behind(0, 20, 0, 10), {"t": 0.232, "e": "lin", "hips": Vector3(0.05, 0.76, 0.16), "prop": Vector3(0.0, 1.74, 0.6), "pr": Vector3(-50, 0, 0)}),
+			_with(_behind(8, 24, 2, 14), {"t": 0.25, "e": "lin", "hips": Vector3(0.06, 0.75, 0.24), "hd": Vector3(8, 0, 0), "prop": Vector3(0.0, 1.34, 0.86), "pr": Vector3(-6, 0, 0), "rfr": Vector2(36, -12)}),
+			_with(_behind(10, 26, 4, 16), {"t": 0.33, "e": "out", "hips": Vector3(0.07, 0.73, 0.26), "hd": Vector3(12, 0, 0), "prop": Vector3(0.0, 1.28, 0.88), "pr": Vector3(0, 0, 0)}),
+			_with(_behind(0, 10, 2, 2), {"t": 0.5, "hips": Vector3(0.03, 0.76, 0.1), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 1.5, 0.46), "pr": Vector3(-46, 0, 0), "rfr": Vector2(8, -25)}),
+			_rest(0.68, over),
+		],
+		# 0.27 / 0.37 / 0.95 — all of it: down in the knees under the weight, then up on his toes with his back hollow and it hanging
+		# far down behind his head. The hips go first and the trunk after them while it still hangs back; then over the top
+		# and down on him, and its weight goes on to the floor and folds him over his front knee
+		"overhead_slam": [
+			_rest(0.0, over),
+			_with(_behind(-10, 6, -4, 6), {"t": 0.08, "e": "out", "hips": Vector3(-0.02, 0.7, -0.06), "hd": Vector3(4, 0, 0), "lf": Vector3(0.17, 0.1, 0.3), "prop": Vector3(0.0, 1.82, 0.04), "pr": Vector3(-88, 0, 0)}),
+			_with(_behind(-24, -8, -8, -12), {"t": 0.2, "hips": Vector3(-0.03, 0.85, -0.02), "hd": Vector3(-6, 0, 0), "lf": Vector3(0.17, 0.1, 0.42), "prop": Vector3(-0.02, 1.98, -0.3), "pr": Vector3(-128, 0, 0), "rfr": Vector2(18, -40)}),
+			_with(_behind(-26, -14, -8, -24), {"t": 0.27, "e": "out", "hips": Vector3(-0.02, 0.86, 0.08), "prop": Vector3(-0.02, 1.86, -0.46), "pr": Vector3(-152, 0, 0), "rfr": Vector2(26, -36)}),
+			_with(_behind(-10, 10, -6, -4), {"t": 0.31, "e": "in", "hips": Vector3(0.03, 0.8, 0.2), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 2.0, 0.08), "pr": Vector3(-100, 0, 0), "rfr": Vector2(34, -20)}),
+			_with(_behind(4, 24, 0, 18), {"t": 0.34, "e": "lin", "hips": Vector3(0.06, 0.74, 0.28), "hd": Vector3(12, 0, 0), "prop": Vector3(0.0, 1.8, 0.62), "pr": Vector3(-56, 0, 0)}),
+			_with(_behind(8, 32, 2, 26), {"t": 0.37, "e": "lin", "hips": Vector3(0.08, 0.7, 0.3), "hd": Vector3(16, 0, 0), "prop": Vector3(0.0, 1.38, 0.96), "pr": Vector3(-10, 0, 0), "rfr": Vector2(42, -8)}),
+			_with(_behind(10, 46, 2, 36), {"t": 0.44, "e": "lin", "hips": Vector3(0.09, 0.6, 0.28), "hd": Vector3(34, 0, 0), "prop": Vector3(0.0, 0.74, 0.92), "pr": Vector3(44, 0, 0)}),
+			_with(_behind(10, 44, 2, 34), {"t": 0.55, "e": "out", "hips": Vector3(0.08, 0.59, 0.24), "prop": Vector3(0.0, 0.66, 0.84), "pr": Vector3(50, 0, 0)}),
+			_with(_behind(2, 18, 0, 10), {"t": 0.74, "hips": Vector3(0.04, 0.7, 0.1), "hd": Vector3(10, 0, 0), "prop": Vector3(0.0, 1.24, 0.72), "pr": Vector3(-34, 0, 0), "rfr": Vector2(10, -25)}),
+			_with(_behind(0, 4, 0, -2), {"t": 0.85, "hips": Vector3(0.02, 0.78, 0.04), "prop": Vector3(0.0, 1.84, 0.42), "pr": Vector3(-58, 0, 0), "rfr": Vector2(0, -25)}),
+			_rest(0.95, over),
+		],
+		"overhead_shove_down": _over_down(over, 0.19, 0.25, 0.68),
+		"overhead_slam_down": _over_down(over, 0.27, 0.37, 0.95),
+
+		# 0.16 / 0.22 / 0.58 — drawn in to the chest over the back leg with the shoulder behind it, then the back foot drives hips,
+		# shoulder and board into him as one, the upper edge first
+		"shield_bash": [
+			_rest(0.0, shield),
+			_with(_behind(-34, 4, -12, 2), {"t": 0.1, "e": "out", "hips": Vector3(-0.06, 0.75, -0.13), "hd": Vector3(6, 0, 0), "lf": Vector3(0.17, 0.1, 0.38), "rfr": Vector2(0, -42), "prop": Vector3(-0.05, 1.14, 0.22), "pr": Vector3(-20, -24, 0)}),
+			_with(_behind(-34, 8, -14, 4), {"t": 0.16, "hips": Vector3(-0.05, 0.71, -0.12), "prop": Vector3(-0.05, 1.14, 0.2), "pr": Vector3(-16, -26, 0)}),
+			_with(_behind(-6, 18, -8, 10), {"t": 0.19, "e": "in", "hips": Vector3(0.02, 0.73, 0.08), "prop": Vector3(-0.02, 1.2, 0.5), "pr": Vector3(2, -10, 0), "rfr": Vector2(24, -25)}),
+			_with(_behind(16, 24, 6, 14), {"t": 0.22, "e": "lin", "hips": Vector3(0.07, 0.75, 0.24), "prop": Vector3(0.0, 1.28, 0.78), "pr": Vector3(16, 4, 0), "rfr": Vector2(38, -10)}),
+			_with(_behind(20, 24, 8, 14), {"t": 0.3, "e": "out", "hips": Vector3(0.08, 0.75, 0.27), "prop": Vector3(0.0, 1.32, 0.84), "pr": Vector3(18, 6, 0)}),
+			_with(_behind(0, 10, 2, 4), {"t": 0.43, "hips": Vector3(0.03, 0.78, 0.08), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 1.16, 0.5), "pr": Vector3(-8, 0, 0), "rfr": Vector2(6, -25)}),
+			_rest(0.58, shield),
+		],
+		"shield_bash_down": _shield_down(shield, 0.16, 0.22, 0.58),
+		"shield_bash_edge_down": _shield_down(shield, 0.16, 0.22, 0.58, true),
+		# 0.20 / 0.50 / 1.00 — storms forward behind it: coiled low over the back leg with his shoulder and his head down behind the
+		# board, off with the whole body leaning into the run, and up under him with legs and arms at the last
+		"shield_charge": [
+			_rest(0.0, shield),
+			_with(_behind(-30, 10, -14, 10), {"t": 0.12, "e": "out", "hips": Vector3(-0.05, 0.7, -0.16), "hd": Vector3(12, 0, 0), "lf": Vector3(0.17, 0.1, 0.34), "rfr": Vector2(0, -42), "prop": Vector3(-0.04, 1.06, 0.22), "pr": Vector3(-14, -22, 0)}),
+			_with(_behind(-30, 20, -14, 14), {"t": 0.2, "hips": Vector3(-0.03, 0.66, -0.06), "hd": Vector3(16, 0, 0), "prop": Vector3(-0.04, 1.02, 0.36), "pr": Vector3(0, -20, 0), "rfr": Vector2(26, -36)}),
+			_with(_behind(-22, 32, -12, 16), {"t": 0.28, "hips": Vector3(0.0, 0.7, 0.04), "prop": Vector3(-0.03, 1.06, 0.58), "pr": Vector3(10, -14, 0)}),
+			_with(_behind(-20, 32, -12, 16), {"t": 0.42, "hips": Vector3(0.02, 0.7, 0.06), "prop": Vector3(-0.03, 1.08, 0.58), "pr": Vector3(8, -12, 0), "rfr": Vector2(34, -20)}),
+			_with(_behind(12, 26, 6, 12), {"t": 0.5, "e": "in", "hips": Vector3(0.07, 0.76, 0.24), "hd": Vector3(6, 0, 0), "prop": Vector3(0.0, 1.26, 0.8), "pr": Vector3(-6, 4, 0), "rfr": Vector2(42, -8)}),
+			_with(_behind(20, 22, 10, 8), {"t": 0.62, "e": "out", "hips": Vector3(0.08, 0.8, 0.3), "hd": Vector3(0, 0, 0), "prop": Vector3(0.0, 1.42, 0.86), "pr": Vector3(-16, 6, 0)}),
+			_with(_behind(2, 6, 4, 0), {"t": 0.82, "hips": Vector3(0.03, 0.78, 0.1), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 1.18, 0.52), "pr": Vector3(-14, 0, 0), "rfr": Vector2(6, -25)}),
+			_rest(1.0, shield),
+		],
+		"shield_charge_down": _shield_down(shield, 0.2, 0.5, 1.0),
+		"shield_charge_edge_down": _shield_down(shield, 0.2, 0.5, 1.0, true),
 
 		# gives way at 0.80 — against something taller than he is: gathered on bent arms, heaving once, then all the way
 		# down behind straight arms on the back leg; it goes, the hips come through under him and the back foot follows
@@ -331,6 +484,42 @@ static func all() -> Dictionary:
 			_rest(0.6, wide),
 		],
 
+		# 0.20 / 0.27 / 0.62 — over his head with both hands like a throw-in: down behind his neck with the hips pushed out under a
+		# hollow back, then the whole bow snaps shut and it leaves from high up ahead of him
+		"throw_over": [
+			_rest(0.0, over),
+			_with(_behind(-12, -2, -4, -8), {"t": 0.1, "e": "out", "hips": Vector3(-0.02, 0.76, -0.06), "lf": Vector3(0.16, 0.1, 0.34), "prop": Vector3(0.0, 1.9, -0.1), "pr": Vector3(-102, 0, 0)}),
+			_with(_behind(-18, -10, -6, -14), {"t": 0.2, "hips": Vector3(-0.01, 0.8, 0.0), "hd": Vector3(-8, 0, 0), "prop": Vector3(0.0, 1.94, -0.28), "pr": Vector3(-124, 0, 0), "rfr": Vector2(18, -36)}),
+			_with(_behind(-4, 6, -2, -2), {"t": 0.235, "e": "in", "hips": Vector3(0.03, 0.83, 0.14), "hd": Vector3(0, 0, 0), "prop": Vector3(0.0, 2.0, 0.12), "pr": Vector3(-92, 0, 0), "rfr": Vector2(28, -22)}),
+			_with(_behind(4, 18, 0, 16), {"t": 0.27, "e": "lin", "hips": Vector3(0.05, 0.82, 0.2), "prop": Vector3(0.0, 1.76, 0.62), "pr": Vector3(-46, 0, 0), "rfr": Vector2(36, -12)}),
+			_with(_behind(10, 32, 2, 26), {"t": 0.37, "e": "out", "hips": Vector3(0.07, 0.74, 0.24), "hd": Vector3(10, 0, 0), "prop": Vector3(0.0, 1.14, 0.86), "pr": Vector3(10, 0, 0)}),
+			_rest(0.62, over),
+		],
+		# 0.18 / 0.26 / 0.60 — something flat and light, spun off like a tray: laid flat and drawn back round his strong hip, then the
+		# hips turn, the shoulders after them, and it is slung off level across in front of him
+		"throw_flat": [
+			_rest(0.0, shield),
+			_with(_behind(-40, 6, -14, 6), {"t": 0.09, "e": "io", "hips": Vector3(-0.05, 0.78, -0.08), "lf": Vector3(0.17, 0.1, 0.36), "prop": Vector3(-0.36, 1.12, 0.38), "pr": Vector3(40, -46, 0)}),
+			_with(_behind(-66, 8, -28, 6), {"t": 0.18, "e": "out", "hips": Vector3(-0.08, 0.74, -0.13), "hd": Vector3(4, -16, 0), "prop": Vector3(-0.64, 1.1, 0.12), "pr": Vector3(58, -84, 0), "rfr": Vector2(0, -50)}),
+			_with(_behind(-26, 2, -14, 10), {"t": 0.22, "e": "in", "hips": Vector3(0.01, 0.74, -0.01), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.42, 1.18, 0.42), "pr": Vector3(70, -46, 0), "rfr": Vector2(12, -35)}),
+			_with(_behind(4, 4, 2, 14), {"t": 0.26, "e": "lin", "hips": Vector3(0.05, 0.76, 0.05), "prop": Vector3(0.0, 1.18, 0.67), "pr": Vector3(76, 0, 0), "rfr": Vector2(26, -18)}),
+			_with(_behind(52, 12, 26, 10), {"t": 0.35, "e": "out", "hips": Vector3(0.07, 0.77, 0.14), "prop": Vector3(0.36, 1.2, 0.46), "pr": Vector3(70, 40, 0)}),
+			_rest(0.6, shield),
+		],
+		# 0.22 / 0.30 / 0.70 — and one he can hardly lift: swung back low past his strong hip with the whole of him going down and
+		# round after it, then legs, back and arms heave it up and out from him, standing on its edge, and it drags him a step on
+		"throw_heave": [
+			_rest(0.0, shield),
+			_with(_behind(-30, 8, -10, 6), {"t": 0.09, "e": "io", "hips": Vector3(-0.04, 0.74, -0.08), "hd": Vector3(6, 0, 0), "lf": Vector3(0.18, 0.1, 0.36), "prop": Vector3(-0.2, 1.0, 0.36), "pr": Vector3(-6, -34, 0), "rfr": Vector2(0, -45)}),
+			_with(_behind(-58, 18, -26, 10), {"t": 0.19, "hips": Vector3(-0.08, 0.65, -0.17), "hd": Vector3(8, -24, 0), "prop": Vector3(-0.5, 0.84, 0.12), "pr": Vector3(8, -72, 0), "rfr": Vector2(0, -60)}),
+			_with(_behind(-54, 20, -26, 12), {"t": 0.22, "hips": Vector3(-0.06, 0.63, -0.14), "prop": Vector3(-0.5, 0.82, 0.12), "pr": Vector3(10, -72, 0)}),
+			_with(_behind(-14, 18, -20, 8), {"t": 0.26, "e": "in", "hips": Vector3(0.0, 0.7, 0.05), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.3, 1.0, 0.46), "pr": Vector3(0, -36, 0), "rfr": Vector2(20, -30)}),
+			_with(_behind(20, 12, 8, 2), {"t": 0.3, "e": "lin", "hips": Vector3(0.06, 0.82, 0.2), "prop": Vector3(0.0, 1.36, 0.66), "pr": Vector3(-20, 4, 0), "rfr": Vector2(38, -10)}),
+			_with(_behind(38, 26, 16, 22), {"t": 0.42, "e": "out", "hips": Vector3(0.09, 0.72, 0.3), "hd": Vector3(10, 0, 0), "rf": Vector3(-0.16, 0.1, 0.2), "rfr": Vector2(16, 0), "prop": Vector3(0.16, 1.2, 0.8), "pr": Vector3(0, 20, 0)}),
+			_with(_behind(30, 28, 12, 22), {"t": 0.52, "e": "io", "hips": Vector3(0.06, 0.68, 0.26), "rfr": Vector2(0, -8), "prop": Vector3(0.16, 0.9, 0.7)}),
+			_rest(0.7, shield),
+		],
+
 		# upper body only; the horn and the arm that has it are placed by ActorBody. Side on behind the horn with the tank
 		# hanging at his strong hip: up to the horn, down again with the tank (0.133); then the jet knocks him back, then he leans into it and shakes (0.35 to 0.51 goes round)
 		"spray": [
@@ -362,6 +551,14 @@ static func all() -> Dictionary:
 			_with(_behind(-10, 8, 4, 8), {"t": 1.03, "hips": Vector3(0.0, 0.82, 0.34)}),
 		],
 
+		# the same times for a thing that sprays out of itself: held out and pointed (ActorBody turns the nozzle at him), it
+		# comes, and it jumps back in his hands before he leans in behind it. Up at arm's length with the free hand under it
+		"spray_one": _spray(one, {"hr": Vector3(0, -18, 0), "cr": Vector3(8, -14, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.12, 1.34, 0.52), "tip": Vector3(0.0, 1.0, 0.1), "lh": Vector3(0.02, 1.16, 0.46)}, Vector3(0.0, 0.05, -0.14)),
+		# low along the hip on two all but straight arms
+		"spray_long": _spray(long, {"hr": Vector3(0, -24, 0), "cr": Vector3(10, -12, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.24, 1.04, 0.3), "tip": Vector3(0.1, 0.0, 1.0)}, Vector3(-0.02, 0.05, -0.12)),
+		# out from the chest with a hand on either side
+		"spray_wide": _spray(wide, {"hr": Vector3(0, -12, 0), "cr": Vector3(6, 4, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 1.2, 0.44), "pr": Vector3(-20, 0, 0)}, Vector3(0.0, 0.05, -0.12)),
+
 		# loops, upper body only: turned away with the forearm over the eyes, the other hand up against the jet
 		"sprayed": [
 			_rest(0.0, away),
@@ -380,5 +577,91 @@ static func all() -> Dictionary:
 			{"t": 1.2, "cr": Vector3(8, 26, 0), "hd": Vector3(4, 20, 0), "lh": Vector3(-0.06, 1.6, 0.2), "rh": Vector3(-0.7, 1.35, 0.2)},
 			{"t": 1.6, "cr": Vector3(4, 10, 0), "hd": Vector3(0, -10, 0), "rh": Vector3(0.02, 1.4, 0.62)},
 			_rest(1.9, grope),
+		],
+		# something is down over his head: he wrings it one way and hauls at it with his back hollow, the other way, and bends over to
+		# shake it off. ActorBody has his hands on it, see tug
+		"hooded": [
+			_rest(0.0, hooded),
+			{"t": 0.27, "cr": Vector3(-10, 26, 10), "hd": Vector3(-8, 14, 0)},
+			{"t": 0.55, "e": "out", "cr": Vector3(-16, 0, 0), "hd": Vector3(-14, 0, 0)},
+			{"t": 0.83, "cr": Vector3(8, -26, -10), "hd": Vector3(4, -14, 0)},
+			{"t": 1.0, "e": "in", "cr": Vector3(40, -6, 0), "hd": Vector3(36, 0, 0)},
+			_rest(1.2, hooded),
+		],
+		# everything goes round: the head rolls and drags the chest after it, one hand holds on to it and the other to nothing
+		"dizzy": [
+			_rest(0.0, dizzy),
+			{"t": 0.4, "e": "lin", "cr": Vector3(8, 14, -20), "hd": Vector3(6, 0, -26), "rh": Vector3(0.08, 1.56, 0.24), "lh": Vector3(0.66, 1.2, 0.1)},
+			{"t": 0.8, "e": "lin", "cr": Vector3(-12, 4, 0), "hd": Vector3(-16, 0, 0), "rh": Vector3(-0.1, 1.64, 0.06), "lh": Vector3(0.54, 1.34, -0.12)},
+			{"t": 1.2, "e": "lin", "cr": Vector3(8, -10, 20), "hd": Vector3(6, 0, 26), "rh": Vector3(-0.28, 1.5, 0.22), "lh": Vector3(0.5, 1.16, 0.3)},
+			_rest(1.6, dizzy),
+		],
+		# what was that? Out towards it with his neck, a hand behind his ear, and the head goes from side to side
+		"listening": [
+			_rest(0.0, hark),
+			{"t": 0.5, "cr": Vector3(18, 30, 8), "hd": Vector3(4, 34, 10)},
+			{"t": 0.8},
+			{"t": 1.3, "cr": Vector3(22, 14, 8), "hd": Vector3(8, -4, 10)},
+			{"t": 1.6},
+			_rest(1.8, hark),
+		],
+		# loops with the whole body, for one who stays where he is. His legs are tied: bent double with his knees together he hauls
+		# at it with both hands, heaves himself up with it so the feet leave the floor, and all but goes over
+		"tangled": [
+			_rest(0.0, tied),
+			{"t": 0.16, "e": "out", "hips": Vector3(0.03, 0.72, -0.16), "hr": Vector3(34, 10, 0), "cr": Vector3(34, 8, 0), "hd": Vector3(30, 0, 0), "lh": Vector3(0.14, 0.62, 0.36), "rh": Vector3(-0.1, 0.5, 0.36)},
+			{"t": 0.3, "e": "in", "hips": Vector3(0.0, 0.62, -0.2), "hr": Vector3(48, -4, 0), "cr": Vector3(40, -4, 0), "lh": Vector3(0.12, 0.34, 0.24), "rh": Vector3(-0.12, 0.34, 0.24)},
+			{"t": 0.46, "e": "out", "hips": Vector3(-0.03, 0.74, -0.16), "hr": Vector3(32, -12, 0), "cr": Vector3(32, -10, 0), "lh": Vector3(0.1, 0.5, 0.36), "rh": Vector3(-0.16, 0.66, 0.36)},
+			{"t": 0.6, "e": "in", "hips": Vector3(0.0, 0.7, -0.12), "hr": Vector3(28, 0, 0), "cr": Vector3(28, 0, 0), "lh": Vector3(0.24, 0.66, 0.3), "rh": Vector3(-0.24, 0.66, 0.3)},
+			{"t": 0.72, "e": "out", "hips": Vector3(0.08, 0.9, -0.02), "hr": Vector3(4, 0, 16), "cr": Vector3(-6, 0, -30), "hd": Vector3(8, 0, 0), "lf": Vector3(0.07, 0.2, 0.06), "rf": Vector3(-0.03, 0.2, 0.02), "lfr": Vector2(26, 3), "rfr": Vector2(26, -3),
+				"lh": Vector3(0.44, 1.0, 0.36), "rh": Vector3(-0.5, 1.66, 0.12)},
+			{"t": 0.84, "e": "in", "hips": Vector3(0.09, 0.8, 0.0), "hr": Vector3(12, 0, 14), "cr": Vector3(18, 0, -26), "lf": Vector3(0.07, 0.1, 0.04), "rf": Vector3(-0.03, 0.1, 0.0), "lfr": Vector2(0, 3), "rfr": Vector2(0, -3)},
+			{"t": 1.0, "e": "out", "hips": Vector3(-0.07, 0.8, -0.04), "hr": Vector3(10, 0, -12), "cr": Vector3(14, 0, 26), "lh": Vector3(0.5, 1.6, 0.16), "rh": Vector3(-0.44, 1.0, 0.34)},
+			_rest(1.24, tied),
+		],
+		# down on one knee at something on the floor, tugging at it; ActorBody puts his hand on it
+		"stooping": [
+			_rest(0.0, picks),
+			{"t": 0.25, "cr": Vector3(40, 4, 0)},
+			{"t": 0.45, "e": "out", "hips": Vector3(0.0, 0.54, -0.16), "cr": Vector3(28, -10, 0), "hd": Vector3(34, -8, 0)},
+			{"t": 0.75, "hips": Vector3(0.0, 0.5, -0.12), "cr": Vector3(38, 0, 0)},
+			_rest(1.1, picks),
+		],
+		# up with it before his face, over on the other side, and at arm's length against the light: he has no eyes for anything else
+		"beholding": [
+			_rest(0.0, beholds),
+			{"t": 0.35, "rh": Vector3(-0.14, 1.3, 0.38), "hd": Vector3(26, -14, 10)},
+			{"t": 0.7, "rh": Vector3(0.02, 1.34, 0.4), "hd": Vector3(24, 12, -10)},
+			{"t": 1.0, "cr": Vector3(-8, -6, 0), "rh": Vector3(-0.16, 1.68, 0.42), "hd": Vector3(-22, -6, 0), "lh": Vector3(0.14, 1.3, 0.34)},
+			{"t": 1.35},
+			_rest(1.7, beholds),
+		],
+		# current: stiff all over, up on his toes with his back hollow and his arms drawn up
+		"shocked": [
+			_rest(0.0, stiff),
+			{"t": 0.033, "e": "lin", "hips": Vector3(0.02, 0.87, -0.01), "cr": Vector3(-20, 6, 4), "hd": Vector3(-26, 8, 0), "lh": Vector3(0.46, 1.5, 0.12), "rh": Vector3(-0.42, 1.4, 0.18)},
+			{"t": 0.067, "e": "lin", "hips": Vector3(-0.02, 0.85, 0.0), "cr": Vector3(-12, -6, -4), "hd": Vector3(-16, -8, 0), "lh": Vector3(0.42, 1.38, 0.18), "rh": Vector3(-0.46, 1.5, 0.12)},
+			_rest(0.1, stiff),
+		],
+		# his feet go: the front one shoots up ahead, he sits down after it with his arms going round, and gets them in under him
+		"slipping": [
+			_rest(0.0, {"lh": Vector3(0.3, 1.2, 0.2), "rh": Vector3(-0.3, 1.2, 0.2)}),
+			{"t": 0.09, "e": "out", "hips": Vector3(0.0, 0.74, -0.12), "hr": Vector3(-20, 14, 0), "cr": Vector3(-24, -6, 8), "hd": Vector3(14, 0, 0), "rf": Vector3(-0.12, 0.4, 0.62), "rfr": Vector2(-40, 0), "lf": Vector3(0.18, 0.1, 0.16), "lh": Vector3(0.6, 1.56, 0.06), "rh": Vector3(-0.62, 1.4, -0.3)},
+			{"t": 0.2, "hips": Vector3(0.02, 0.6, -0.14), "hr": Vector3(-14, 6, 0), "cr": Vector3(-14, 16, -10), "rf": Vector3(-0.2, 0.14, 0.6), "rfr": Vector2(-14, -10), "lf": Vector3(0.2, 0.1, 0.02), "lfr": Vector2(20, 20), "lh": Vector3(0.62, 1.0, -0.2), "rh": Vector3(-0.46, 1.62, 0.12)},
+			{"t": 0.33, "hips": Vector3(0.0, 0.62, 0.02), "hr": Vector3(18, -10, 0), "cr": Vector3(26, -10, 8), "hd": Vector3(-6, 0, 0), "rf": Vector3(-0.2, 0.1, 0.3), "rfr": Vector2(0, -20), "lf": Vector3(0.2, 0.1, -0.06), "lh": Vector3(0.56, 1.3, 0.3), "rh": Vector3(-0.6, 1.02, 0.24)},
+			_rest(0.5, {"hd": Vector3(4, 0, 0), "lh": Vector3(0.34, 1.2, 0.24), "rh": Vector3(-0.44, 1.14, 0.34)}),
+		],
+		# a foot is held back and the rest of him goes on over it: arms flung out, the trunk all but level and a hand to the floor
+		# before the other foot gets there. He pushes off with that hand, and over three steps, each less bent than the last, he has
+		# himself again. The feet that stand go back under him as fast as Player lets him go on
+		"tripping": [
+			_rest(0.0, {"lh": Vector3(0.3, 1.2, 0.2), "rh": Vector3(-0.3, 1.2, 0.2)}),
+			{"t": 0.05, "e": "out", "hips": Vector3(0.0, 0.8, 0.12), "hr": Vector3(24, -10, 4), "cr": Vector3(8, 0, 0), "hd": Vector3(-14, 0, 0), "rf": Vector3(-0.1, 0.16, -0.44), "rfr": Vector2(58, 0), "lf": Vector3(0.12, 0.18, 0.1), "lfr": Vector2(20, 0), "lh": Vector3(0.62, 1.36, 0.3), "rh": Vector3(-0.62, 1.5, 0.1)},
+			{"t": 0.13, "e": "lin", "hips": Vector3(0.0, 0.7, 0.26), "hr": Vector3(50, -8, 8), "cr": Vector3(24, 0, 0), "hd": Vector3(-6, 0, 0), "rf": Vector3(-0.1, 0.2, -0.52), "rfr": Vector2(76, 0), "lf": Vector3(0.12, 0.22, 0.26), "lfr": Vector2(0, 0), "lh": Vector3(0.56, 0.96, 0.86), "rh": Vector3(-0.6, 1.26, 0.7)},
+			{"t": 0.22, "e": "out", "hips": Vector3(0.03, 0.57, 0.26), "hr": Vector3(58, 8, 10), "cr": Vector3(28, 0, 6), "hd": Vector3(10, 0, 0), "rf": Vector3(-0.14, 0.34, -0.44), "lf": Vector3(0.18, 0.1, 0.55), "lfr": Vector2(0, 8), "lh": Vector3(0.34, 0.2, 0.86), "rh": Vector3(-0.46, 0.66, 0.9)},
+			{"t": 0.30, "e": "lin", "hips": Vector3(0.03, 0.58, 0.26), "hr": Vector3(50, 4, 6), "cr": Vector3(28, 6, 4), "rf": Vector3(-0.14, 0.32, -0.1), "rfr": Vector2(56, 0), "lf": Vector3(0.18, 0.1, 0.38), "lh": Vector3(0.36, 0.4, 0.8), "rh": Vector3(-0.44, 0.66, 0.7)},
+			{"t": 0.40, "e": "lin", "hips": Vector3(0.0, 0.62, 0.22), "hr": Vector3(38, -6, -4), "cr": Vector3(24, 0, -6), "hd": Vector3(4, 0, 0), "rf": Vector3(-0.17, 0.1, 0.34), "rfr": Vector2(0, -6), "lf": Vector3(0.17, 0.16, 0.14), "lfr": Vector2(38, 4), "lh": Vector3(0.52, 0.8, 0.6), "rh": Vector3(-0.44, 0.8, 0.42)},
+			{"t": 0.55, "e": "lin", "hips": Vector3(0.02, 0.72, 0.16), "hr": Vector3(24, 4, 4), "cr": Vector3(16, 0, 4), "rf": Vector3(-0.15, 0.1, 0.12), "lf": Vector3(0.18, 0.1, 0.34), "lfr": Vector2(0, 8), "lh": Vector3(0.48, 1.04, 0.36), "rh": Vector3(-0.4, 0.98, 0.4)},
+			_rest(0.733, {"hips": Vector3(0.0, 0.82, 0.05), "hd": Vector3(4, 0, 0), "lf": Vector3(0.14, 0.1, 0.2), "rf": Vector3(-0.14, 0.1, -0.06), "lh": Vector3(0.3, 1.15, 0.22), "rh": Vector3(-0.3, 1.15, 0.22)}),
 		],
 	}

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_atkdf"]
+
+[resource]
+script = ExtResource("1_atkdf")
+id = &"throw_flat"
+clip = &"throw_flat"
+clip_swing_s = 0.18
+clip_contact_s = 0.26
+clip_end_s = 0.6
+windup = 10
+swing = 4
+hitstop = 0
+recovery = 13
+impulse_ns = 0.0
+reach_m = 0.0
+arc_deg = 0.0
+spin = Vector2(0, 12)

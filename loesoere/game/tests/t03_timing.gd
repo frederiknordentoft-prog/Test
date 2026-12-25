@@ -13,7 +13,8 @@ func run() -> void:
 	for a: Array in [["attack", &"jab"], ["attack", &"cross"], ["kick", &"kick"]]:
 		for near: bool in [true, false]:
 			await _swing(&"", a[0], a[1], near)
-	for id: StringName in [&"office_chair", &"potted_plant", &"metal_rod", &"fire_extinguisher", &"chair_base", &"chair_back", &"plant_stem", &"shelf_board"]:
+	for id: StringName in [&"office_chair", &"potted_plant", &"metal_rod", &"fire_extinguisher", &"chair_base", &"chair_back", &"plant_stem", &"shelf_board",
+			&"water_jug", &"trash_bin", &"whiteboard", &"framed_picture", &"broom", &"wood_stick", &"soda_maker"]:
 		for heavy: bool in [false, true]:
 			if heavy and PropRegistry.get_def(id).traits.has(&"SPRAY"):
 				continue          # held down it sprays instead
@@ -21,9 +22,13 @@ func run() -> void:
 				await _swing(id, "heavy" if heavy else "attack", &"", near)
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		await _foe(id)
-	for a: Array in [[&"fire_extinguisher", false], [&"chair_base", true], [&"office_chair", false], [&"office_chair", true]]:
+	for a: Array in [[&"fire_extinguisher", false], [&"chair_base", true], [&"office_chair", false], [&"office_chair", true],
+			[&"water_jug", false], [&"water_jug", true], [&"trash_bin", false], [&"trash_bin", true], [&"whiteboard", false], [&"whiteboard", true], [&"framed_picture", false]]:
 		for away: float in [1.2, 1.6]:
 			await _touch(a[0], a[1], away)
+	for away: float in [2.0, 2.9]:
+		await _touch(&"whiteboard", true, away)
+	await _storms()
 	for heavy: bool in [false, true]:
 		for away: float in [1.0, 1.4]:
 			await _pot(heavy, away)
@@ -131,6 +136,24 @@ func _touch(thing: StringName, heavy: bool, away: float) -> void:
 	var name_ := "%s %s på %.1f m" % [thing, "hårdt" if heavy else "let", away]
 	ok(_hits.size() == 1, "%s rammer %d gange" % [name_, _hits.size()])
 	ok(there.found.has(room.opponent), "%s står i luften foran ham, når det rammer" % name_)
+
+
+## The hard blow with a board is a run-up: two metres when nobody is in the way, and still at speed when it gets there.
+func _storms() -> void:
+	await fresh()
+	var p := room.player
+	await give(&"whiteboard")
+	var from := p.global_position
+	var seen := {"speed": 0.0}
+	watch(func() -> void:
+		if p.runner.active() and p.runner.tick == p.runner.def.contact_tick():
+			seen["speed"] = p.velocity.length())
+	await hard()
+	await frame(40)
+	var way := (p.global_position - from).dot(Vector3.FORWARD)
+	ok(way > 1.7 and way < 2.4, "tavlen hårdt: han stormer %.1f m frem, skal være omkring 2" % way)
+	ok(seen["speed"] > 2.5, "tavlen hårdt: han er nede på %.1f m/s, når det skal ramme" % seen["speed"])
+	fact("tavlen hårdt: stormer %.1f m frem og har %.1f m/s på i træffet" % [way, seen["speed"]])
 
 
 const SKULL_R := 0.12
@@ -284,10 +307,12 @@ func _comes_round(thing: StringName) -> Dictionary:
 
 
 ## No two of them come the same way: where the thing is about him at the end of the windup. The pole's quick one is over
-## his left shoulder, its hard one high on his right, the chair low on his right, and the extinguisher over his head.
+## his left shoulder, its hard one high on his right, the chair low on his right, the extinguisher and the jug over his
+## head, and the board in front of his chest.
 func _ways() -> void:
 	for a: Array in [[&"metal_rod", false, -120.0, -30.0, 1.2, 1.7], [&"metal_rod", true, 30.0, 150.0, 1.5, 2.2],
-			[&"office_chair", true, 30.0, 150.0, 0.5, 1.2], [&"fire_extinguisher", false, INF, INF, 1.65, 2.4]]:
+			[&"office_chair", true, 30.0, 150.0, 0.5, 1.2], [&"fire_extinguisher", false, INF, INF, 1.65, 2.4],
+			[&"water_jug", false, INF, INF, 1.8, 2.5], [&"water_jug", true, INF, INF, 1.7, 2.5], [&"whiteboard", false, INF, INF, 0.9, 1.4], [&"whiteboard", true, INF, INF, 0.8, 1.3]]:
 		await fresh(Vector3(0, 0, -1.6))
 		var p := room.player
 		await give(a[0])
@@ -308,9 +333,11 @@ func _ways() -> void:
 		fact("%s begynder %.2f m over gulvet, %.0f grader til højre" % [name_, seen["y"], seen["side"]])
 
 
-## Over the shoulder, flat round from the side, and up from below: seen on the thing at the end of the windup.
+## Over the shoulder, flat round from the side, up from below, over the head, like a tray and up from the knees: seen on
+## the thing at the end of the windup.
 func _throws() -> void:
-	for a: Array in [[&"potted_plant", 1.3, 2.0], [&"metal_rod", 0.85, 1.25], [&"fire_extinguisher", 0.3, 0.8]]:
+	for a: Array in [[&"potted_plant", 1.3, 2.0], [&"metal_rod", 0.85, 1.25], [&"fire_extinguisher", 0.3, 0.8],
+			[&"water_jug", 1.8, 2.5], [&"framed_picture", 0.8, 1.25], [&"whiteboard", 0.5, 0.95]]:
 		await fresh(Vector3(0, 0, -3.0))
 		var p := room.player
 		await give(a[0])

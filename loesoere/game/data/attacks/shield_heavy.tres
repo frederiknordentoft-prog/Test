@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_atkdf"]
+
+[resource]
+script = ExtResource("1_atkdf")
+id = &"shield_heavy"
+clip = &"shield_charge"
+clip_down = &"shield_charge_down"
+clip_swing_s = 0.2
+clip_contact_s = 0.5
+clip_end_s = 1.0
+windup = 12
+swing = 18
+hitstop = 8
+recovery = 18
+impulse_ns = 90.0
+reach_m = 1.2
+arc_deg = 80.0
+stand_m = 1.05
+glide_m = 2.0
+side_deg = 20.0

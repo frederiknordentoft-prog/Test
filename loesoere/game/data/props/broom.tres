@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_db8f4"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_m0ye3"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_dso70"]
+
+[resource]
+script = ExtResource("3_dso70")
+id = &"broom"
+display_name = "Kost"
+grip = 1
+durability_hits = 3
+bite = 0.9
+traits = Array[StringName]([&"DOUBLE", &"FAST"])
+light = ExtResource("2_m0ye3")
+heavy = ExtResource("1_db8f4")
+throw_speed_ms = 13.8
+breaks_into = Array[StringName]([&"wood_stick", &"wood_stick"])
+price_kr = 129

@@ -34,7 +34,7 @@ Hjælp: `room()`, `around(at, r, but)` (levende kroppe inden for r, nærmest fø
 
 `escalate(Reaction)`, `stun_for(s)`, `blind_for(s)`, `pin_for(s)`, `root_for(s)` (benene bundet; et stød, der ellers får ham til at snuble, vælter ham), `slow_for(s)` (halv fart), `shock_for(s)`, `distract(at, s)` (ser derhen, angriber ikke), `hop_from(at)` (taber alt og springer væk), `slip(v)`, `trip(v)`, `drop_item()`, `interrupt()`, `shove(impuls)`, `bone_now(bone)`, `body_at()`, `is_down()`. Opponent: `tempt(prop)` (går efter tingen). Player: `catches(prop) -> bool` (tager den ud af luften, hvis hånden er fri), `spare` (tingen i den anden hånd).
 
-`Attached.on(prop, actor, bone, offset, seconds, then)`: tingen sidder på ham, til tiden er gået, og falder så af.
+`Attached.on(prop, actor, bone, offset, seconds, then)`: tingen sidder på ham, til tiden er gået, og falder så af. Noget med åbning opad kommer ned over hovedet med `offset = Attached.over_head(prop)` på `&"Head"`; så har han selv hænderne på det og hiver i det.
 
 `FloorPatch.lay(room, Kind, at, radius, {"life","fall_ns","to","by","prop_id","color","spares_player"})`: SHARDS, WATER, HOT, LITTER, SHEETS, CORD (fra `at` til `to`). Hvad de gør, står i tabellen i `Substances`; skriv ikke særtilfælde. `Substances.power(room, at, by, prop, not_him)`: strøm i jorden ved `at`. `Substances.shake(actor)`: ryster og taber alt. `Cloud.puff(room, at, r, s)`. `ImpactFx` har støv, spåner, gnister, damp, papir.
 

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_2afgx"]
+
+[resource]
+script = ExtResource("1_2afgx")
+id = &"sling_heavy"
+clip = &"sling"
+clip_down = &"long_swing_down"
+clip_swing_s = 0.25
+clip_contact_s = 0.35
+clip_end_s = 0.85
+windup = 18
+swing = 5
+hitstop = 10
+recovery = 22
+impulse_ns = 100.0
+reach_m = 2.1
+arc_deg = 150.0
+stand_m = 1.12
+side_deg = 22.0

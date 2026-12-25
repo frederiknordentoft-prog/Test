@@ -44,6 +44,8 @@ func _ready() -> void:
 	add_to_group("props")
 	_grip_a = get_node_or_null("GripA") as Marker3D
 	_grip_b = get_node_or_null("GripB") as Marker3D
+	if def.grip == Defs.Grip.OVERHEAD:
+		_palms_up()
 	for c in find_children("*", "CollisionShape3D", false):
 		shapes.append(c as CollisionShape3D)
 	mass = def.mass_kg
@@ -82,7 +84,10 @@ func bounds() -> AABB:
 
 func grip_a(left: bool) -> Transform3D:
 	var g := _grip_turn * (_grip_b if left and _sided() else _grip_a).transform
-	return hose.main_grip(g, left) if hose else g
+	if hose:
+		return hose.main_grip(g, left)
+	# round a handle the left palm comes from the other side: what lies beyond the fingers of the one does so for the other
+	return g * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) if left and def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG] else g
 
 
 func grip_b(left: bool) -> Transform3D:
@@ -92,14 +97,25 @@ func grip_b(left: bool) -> Transform3D:
 	return hose.other_grip(g) if hose else g
 
 
+## Over his head a thing stands on his hands: the thumbs point back at him, however the markers are turned.
+func _palms_up() -> void:
+	var back := Vector3.UP.cross(_grip_b.position - _grip_a.position).normalized()
+	for g: Marker3D in [_grip_a, _grip_b]:
+		var palm := g.basis.z.slide(back).normalized()
+		g.basis = Basis(back.cross(palm), back, palm)
+
+
 ## The hand comes from `side` (world): something round is taken there, not on the far side of it.
 func grip_from(side: Vector3) -> void:
-	if def.grip == Defs.Grip.PUSH:
-		_grip_turn = Transform3D(Basis(Vector3.UP, PI if global_basis.z.dot(side) < 0.0 else 0.0), Vector3.ZERO)
+	if def.grip == Defs.Grip.PUSH or def.grip == Defs.Grip.SHIELD:
+		var away := side if def.grip == Defs.Grip.PUSH else -side       # what he hides behind has its back to him, or its front if he took it from there
+		_grip_turn = Transform3D(Basis(Vector3.UP, PI if global_basis.z.dot(away) < 0.0 else 0.0), Vector3.ZERO)
 		return
 	if not def.round_grip:
 		return
 	var to := (global_basis.inverse() * side).slide(Vector3.UP)
+	if _grip_b:
+		to = to.rotated(Vector3.UP, PI * 0.5)      # one hand on each side of it
 	var at := _grip_a.position.slide(Vector3.UP)
 	if to.length() > 0.01:
 		_grip_turn = Transform3D(Basis(Vector3.UP, at.signed_angle_to(to, Vector3.UP)), Vector3.ZERO)
@@ -119,16 +135,20 @@ func hold_frame() -> Transform3D:
 	return _grip_turn * Transform3D(Basis(x, y, x.cross(y)), (_grip_a.position + _grip_b.position) * 0.5)
 
 
-## How far ahead (+Z) it gets when it is carried in `hold`: the frame an attack's key pose gives, see ActorBody._hands.
-func front(hold: Transform3D, left: bool) -> float:
+## What room it takes up when it is carried in `hold`: the frame an attack's key pose gives, see ActorBody._hands.
+func room_in(hold: Transform3D, left: bool) -> AABB:
 	var grip := grip_a(left) if def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG] else hold_frame()
 	var xf := hold * grip.affine_inverse()
-	var out := -INF
-	for c in shapes:
-		var b := c.shape.get_debug_mesh().get_aabb()
-		for i in 8:
-			out = maxf(out, (xf * c.transform * b.get_endpoint(i)).z)
+	var out := AABB()
+	for i in shapes.size():
+		var b := xf * shapes[i].transform * shapes[i].shape.get_debug_mesh().get_aabb()
+		out = b if i == 0 else out.merge(b)
 	return out
+
+
+## How far ahead (+Z) it gets then.
+func front(hold: Transform3D, left: bool) -> float:
+	return room_in(hold, left).end.z
 
 
 ## How far a long thing goes on past the main hand, m.

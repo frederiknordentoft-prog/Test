@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_fk0x5"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_s2owu"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_2s8q1"]
+
+[resource]
+script = ExtResource("3_2s8q1")
+id = &"framed_picture"
+display_name = "Billede"
+mass_kg = 3.0
+grip = 5
+material = 2
+anchor = 1
+anchor_hold_s = 0.3
+anchor_break_ns = 40.0
+bite = 0.9
+traits = Array[StringName]([&"HOOD", &"SHATTER"])
+light = ExtResource("2_s2owu")
+heavy = ExtResource("1_fk0x5")
+throw_speed_ms = 11.6
+price_kr = 1250

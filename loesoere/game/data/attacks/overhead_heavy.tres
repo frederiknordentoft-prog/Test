@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_atkdf"]
+
+[resource]
+script = ExtResource("1_atkdf")
+id = &"overhead_heavy"
+clip = &"overhead_slam"
+clip_down = &"overhead_slam_down"
+clip_swing_s = 0.27
+clip_contact_s = 0.37
+clip_end_s = 0.95
+windup = 20
+swing = 6
+hitstop = 12
+recovery = 24
+impulse_ns = 120.0
+reach_m = 1.2
+arc_deg = 70.0
+stand_m = 1.2
+side_deg = 26.0

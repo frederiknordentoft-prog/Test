@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/sling_heavy.tres" id="1_dhh3r"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_egaw6"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_7ykeb"]
+
+[resource]
+script = ExtResource("3_7ykeb")
+id = &"leaf_blower"
+display_name = "Løvblæser"
+mass_kg = 4.0
+grip = 1
+material = 4
+durability_hits = 6
+bite = 0.9
+traits = Array[StringName]([&"SPRAY", &"PAPER"])
+light = ExtResource("2_egaw6")
+heavy = ExtResource("1_dhh3r")
+throw_speed_ms = 10.8
+price_kr = 1199

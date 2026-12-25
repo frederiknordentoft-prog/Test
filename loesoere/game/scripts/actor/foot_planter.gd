@@ -9,7 +9,10 @@ const HEEL_SPEED := 0.3
 const ON_FLOOR := 0.015     ## ball of a foot that stands, m; a body bent low must not push it under the floor
 const TRAIL := 0.3          ## how far the back foot may be left behind in a blow before it follows, m
 const STRIDE := 0.48        ## a foot is not put down further ahead of the hips than the leg reaches without them sinking, m
+const RUN := 0.5            ## a foot left this far behind does not wait for the other one when he storms up, or holds a blow back, m
 const LAST_STEP := 6        ## ticks before a blow lands after which both feet stay down and carry it
+const HOLDS := 2 * LAST_STEP      ## `until_contact` while he holds it back: he may set his feet right
+const LAST_M := 0.15        ## he who storms up takes his last step with this far to go, and it lands with the blow, m
 
 const FIRST := 0.08         ## in footwork the foot on the side he goes to steps first, already this far off, m
 const SHUFFLE_TICKS := 10
@@ -45,6 +48,8 @@ var slack := 0.2
 var step_ticks := 8
 var sinks := 0.22           ## a leg that cannot reach its foot pulls the hips down this far at most, m; past that the foot comes along
 var kicker := -1            ## which foot kicks (index), or -1
+var right_first := false    ## a blow whose front foot is the right one
+var storms := false         ## the blow is mostly a run-up
 var wall := INF             ## how far ahead of the body the kick meets something, m
 var _targets: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _hips := -1
@@ -89,10 +94,13 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 		want_ticks = SHUFFLE_TICKS
 	if attacking:
 		want_ticks = clampi(until_contact - 2, 3, 6) if until_contact > 0 else 6
-	for i in feet.size():
+	for n in feet.size():
+		var i := 1 - n if right_first else n
 		var f := feet[i]
 		var other := feet[1 - i]
 		var back := until_contact > 0 and (sk.get_bone_global_pose(f.ankle).origin - sk.get_bone_global_pose(other.ankle).origin).z < 0.0
+		if right_first and until_contact > 0:
+			back = i == 0       # from the first tick, while the pose still has the left one in front
 		slack = (TRAIL if back else 0.13) if attacking else 0.2
 		var first := footwork and other.planted and (f.lock - other.lock).dot(ahead) > 0.0
 		if first:
@@ -157,7 +165,10 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				# or the feet would cross
 				var waits := footwork and not first and other.planted \
 					and (root * sk.get_bone_global_pose(other.ball).origin + _on(sk, root, other, ahead) - other.lock).slide(Vector3.UP).length() > FIRST
-				if other.step < 0 and not waits and not (stands and not other.planted) and not (attacking and until_contact in range(1, LAST_STEP)):
+				if n == 0 and other.planted and until_contact == HOLDS:
+					# he waits with it drawn: the one left far behind goes first
+					waits = (root * sk.get_bone_global_pose(other.ball).origin - other.lock).slide(Vector3.UP).length() > maxf(RUN, off)
+				if other.step < 0 and not waits and not (stands and not other.planted) and not (attacking and until_contact in range(1, LAST_STEP) and not (storms and ahead.length() > LAST_M)):
 					step_ticks = STAND_TICKS if stands else want_ticks
 					f.step = 0
 					f.from = f.lock
@@ -166,7 +177,14 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				at = Vector3(f.lock.x, want.y, f.lock.z)
 				basis = _with_heading(want_basis, f.yaw)
 				var pull := (want - f.lock).slide(Vector3.UP)
-				if pull.length() > (0.7 if attacking else 0.45):
+				if storms and pull.length() > RUN and until_contact >= LAST_STEP and f.planted:
+					# a run: it leaves the floor before the other one lands
+					step_ticks = want_ticks
+					f.step = 0
+					f.from = f.lock
+					f.from_basis = _with_heading(want_basis, f.yaw)
+					f.planted = false
+				elif pull.length() > (0.7 if attacking else 0.45):
 					# out of reach: let the foot be dragged instead of stretching the leg
 					f.lock += pull.normalized() * (pull.length() - (0.7 if attacking else 0.45))
 			else:

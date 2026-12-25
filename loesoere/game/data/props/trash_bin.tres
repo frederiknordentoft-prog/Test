@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_5o8pf"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_atmjy"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_q0ilw"]
+
+[resource]
+script = ExtResource("3_q0ilw")
+id = &"trash_bin"
+display_name = "Papirkurv"
+mass_kg = 3.0
+grip = 3
+round_grip = true
+material = 4
+durability_hits = 3
+bite = 0.7
+traits = Array[StringName]([&"HOOD", &"SPILL"])
+light = ExtResource("2_atmjy")
+heavy = ExtResource("1_5o8pf")
+throw_speed_ms = 11.6
+price_kr = 349

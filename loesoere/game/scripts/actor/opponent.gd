@@ -40,10 +40,17 @@ const HOP_TICKS := 16
 const HOP := 3.4                ## how fast he gets away from something hot, m/s
 const BAIT_M := 9.0             ## he sees something he wants from so far
 const BAIT_S := 2.6             ## and stands there with it in his mind for so long
+const BAIT_AT := 0.55            ## so far from it he gets down on one knee, m
+const REACH_S := 0.6            ## it takes his hand so long to get to it
+const TAKES_KG := 6.0           ## what is no heavier than this he picks up; at the rest he keeps tugging
 const SLIP_UP := 1.9            ## his feet go up this fast when they slide from under him, m/s
+const STANDS: Array[String] = ["shocked", "stooping", "beholding", "tangled"]
 const REEL := 1.3               ## how fast he backs out of a jet he cannot see through, m/s
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
+## What flies up when he gets something down on him where he lies, and how fast, m/s
+const JOLTED: Array[String] = ["Head", "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg"]
+const JOLT := 4.0
 const LOW: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftFoot", &"RightFoot"]
 const RADII := {
 	"UpperChest": 0.15, "Head": 0.12, "LeftUpperArm": 0.06, "RightUpperArm": 0.06, "LeftLowerArm": 0.05, "RightLowerArm": 0.05,
@@ -83,8 +90,13 @@ var _max_drift := 0.0
 var _jet := 0                    ## ticks he still counts as standing in the jet
 var _hop := 0
 var _hop_dir := Vector3.ZERO
-var bait: Prop                   ## what he goes for instead of the other one
+var bait: Prop:                  ## what he goes for instead of the other one; when he has had enough of it he drops it
+	set(p):
+		if p == null and _has_bait() and bait.has_node("Attached"):
+			(bait.get_node("Attached") as Attached).let_go()
+		bait = p
 var _bait_s := 0.0
+var _shows := ""                 ## the clip for what is the matter with him
 var _reel := Vector3.ZERO        ## the way he staggers while he cannot see
 
 
@@ -161,7 +173,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var want := Vector3.ZERO
 	if doing == Do.FIGHT:
-		_cannot_see(delta)
+		_show_status(delta)
 	if ragdoll.stumbling():
 		if runner.active():
 			interrupt()
@@ -201,9 +213,7 @@ func _physics_process(delta: float) -> void:
 		body.velocity = Vector3.ZERO
 	body.guard = 0.0 if stun_s > 0.0 or shock_s > 0.0 or look_s > 0.0 or bait != null else 1.0
 	body.footwork = blind_s <= 0.0 and stun_s <= 0.0 and not ragdoll.stumbling()
-	body.lean = Vector2(sin(_tick * 0.11) * 12.0, sin(_tick * 0.07) * 14.0) if stun_s > 0.0 else Vector2.ZERO
-	if shock_s > 0.0:
-		body.lean = Vector2(sin(_tick * 2.3), cos(_tick * 1.9)) * 9.0
+	body.lean = Vector2.ZERO
 	if held:
 		_hold_arms()
 	_catch_himself()
@@ -226,7 +236,9 @@ func _physics_process(delta: float) -> void:
 
 func bone_now(bone: StringName) -> Transform3D:
 	var pb := ragdoll.bones.get(String(bone)) as PhysicalBone3D if is_physical() else null
-	return pb.global_transform * pb.body_offset.affine_inverse() if pb else super(bone)
+	if pb == null:
+		return super(bone)
+	return (pb.global_transform * pb.body_offset.affine_inverse()).interpolate_with(super(bone), _at_hood)
 
 
 func distract(at: Vector3, s: float) -> void:
@@ -280,9 +292,13 @@ func _lose_footing(v: Vector3, feet: float) -> void:
 
 
 func _wants_bait() -> bool:
-	if bait != null and (not is_instance_valid(bait) or bait.state == Defs.PropState.BROKEN or bait.holder != null or _bait_s <= 0.0):
+	if bait != null and (not is_instance_valid(bait) or bait.state == Defs.PropState.BROKEN or bait.holder != null and not _has_bait() or _bait_s <= 0.0):
 		bait = null
 	return bait != null
+
+
+func _has_bait() -> bool:
+	return is_instance_valid(bait) and bait.holder == self
 
 
 ## Told of something he wants, over there on the floor.
@@ -296,12 +312,21 @@ func tempt(by_thing: Prop) -> bool:
 
 
 func _after_bait(delta: float) -> Vector3:
+	if _has_bait():
+		_bait_s -= delta
+		return Vector3.ZERO
 	var to := (bait.global_position - global_position).slide(Vector3.UP)
 	face(to, 0.15)
-	if to.length() > 0.65:
-		return _around(to.normalized()) * RUN * 0.8
+	var far := to.length() - BAIT_AT
+	if far > 0.12:
+		return _around(to.normalized()) * minf(RUN * 0.8, PACE * 0.4 + far * 3.0)       # he does not run it over
 	_bait_s -= delta
-	body.lean = Vector2(24.0, 0.0)
+	var been := BAIT_S - _bait_s
+	body.fist_left = false
+	body.fist_to = bait.global_position
+	body.fist = smoothstep(0.1, REACH_S, been)
+	if been > REACH_S + 0.1 and bait.mass <= TAKES_KG and bait.can_grab() and not bait.is_anchored():
+		Attached.on(bait, self, &"RightHand", LimbIK.grip_from_wrist(Transform3D.IDENTITY, false) * bait.grip_a(false).affine_inverse(), BAIT_S)
 	return Vector3.ZERO
 
 
@@ -372,20 +397,63 @@ func _hold_arms() -> void:
 		ragdoll.pin_override[side + "LowerArm"] = 0.85
 
 
-## An arm over the eyes, the other out in front: fending the jet off while it is on him, coughing when it is not.
-func _cannot_see(delta: float) -> void:
+## What is the matter with him, the worst of it first. "" when nothing is.
+func _status() -> String:
+	if shock_s > 0.0:
+		return "shocked"
+	if is_instance_valid(hood):
+		return "hooded"
+	if _jet > 0:
+		return "sprayed"
+	if blind_s > 0.0:
+		return "blinded"
+	if stun_s > 0.0:
+		return "dizzy"
+	if look_s > 0.0:
+		return "listening"
+	if is_instance_valid(bait) and _bait_s < BAIT_S:
+		return "beholding" if _has_bait() else "stooping"       # he has got to it
+	return "tangled" if root_s > 0.0 else ""
+
+
+## And it shows, with the whole body when he stays where he is, else with the upper half while the legs walk.
+func _show_status(delta: float) -> void:
 	_jet = maxi(_jet - 1, 0)
-	if blind_s <= 0.0:
-		if body.action in ["sprayed", "blinded"]:
+	body.fist = 0.0
+	var clip := _status()
+	_hold_hood(clip == "hooded")
+	if clip == "":
+		if body.action != "" and body.action == _shows:
 			body.stop_action(12)
 			ragdoll.pin_override.clear()
+		_shows = ""
 		return
-	var clip := "sprayed" if _jet > 0 else "blinded"
+	var upper := not clip in STANDS or ragdoll.stumbling()
 	if body.action != clip:
-		body.play(clip, 0.0, true, 7)
+		body.play(clip, 0.0, upper, 7)
+	elif body.action_upper != upper:
+		body.action_upper = upper
+		body.transition(7)
+	_shows = clip
 	body.action_time = fposmod(body.action_time + delta, ClipLibrary.get_clip(clip).length)
 	_hold_arms()
 	_hold_trunk()
+
+
+const AT_HOOD := 1.0 / 8.0
+var _at_hood := 0.0              ## how much of him is drawn straight from the pose, 0..1
+
+## His shoulders do not turn far enough for both hands to get up at what is over his head, so he is drawn there. Not from a
+## blow until he has himself again.
+func _hold_hood(on: bool) -> void:
+	body.hood = hood if on else null
+	if not on and _at_hood == 0.0:
+		return
+	_at_hood = move_toward(_at_hood, 1.0 if on and _struck == null and (ragdoll.tone.values().min() as float) > 0.9 else 0.0, AT_HOOD)
+	for n: String in ragdoll.bones:
+		ragdoll.kinematic[n] = _at_hood
+	if _at_hood == 0.0:
+		ragdoll.kinematic.clear()
 
 
 func _hold_trunk() -> void:
@@ -503,6 +571,7 @@ func _hold_body() -> bool:
 func on_struck(e: HitEvent) -> void:
 	if e.jet or not ragdoll.is_puppet() or is_down() or not _held_v.is_empty():
 		return
+	_at_hood = 0.0
 	_struck = StruckPose.new(ragdoll, e, _bends(e))
 	_struck_t = 0.0
 	_struck.hold(0.5)
@@ -517,6 +586,7 @@ func _bends(e: HitEvent) -> float:
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
+	bait = null
 	# a light blow does not stop a blow he has already begun: bare fists trade, a thing in the hands decides
 	if r != Defs.Reaction.FLINCH or taken_ns >= max_ns:
 		interrupt()
@@ -529,6 +599,8 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	if doing == Do.OUT or doing == Do.DOWN or doing == Do.RISING:
 		_guide = null
 		_knock(e.bone, hit + Vector3.UP * hit.length() * 0.25, "fall", at)
+		for n in JOLTED:
+			(ragdoll.bones[n] as PhysicalBone3D).linear_velocity.y += JOLT * clampf(e.impulse_ns / 100.0, 0.6, 1.2)
 		if out:
 			_knocked_out()
 		elif doing == Do.RISING:
@@ -684,6 +756,7 @@ func _go_down() -> void:
 	if doing != Do.OUT:
 		doing = Do.DOWN
 	runner.stop()
+	_at_hood = 0.0
 	ragdoll.pin_override.clear()
 	ragdoll.kinematic.clear()
 	body.fist = 0.0
