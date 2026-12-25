@@ -26,6 +26,11 @@ var freeze_ticks := 0
 var blind_s := 0.0
 var stun_s := 0.0
 var pin_s := 0.0
+var root_s := 0.0                ## his legs are tied: he stays where he is
+var slow_s := 0.0                ## something sticks to him: half as fast
+var shock_s := 0.0               ## current in him: he shakes and can do nothing
+var look_s := 0.0                ## something over there has his attention
+var look_to := Vector3.ZERO
 
 var _pending: HitEvent
 var _reaction := Defs.Reaction.FLINCH
@@ -151,6 +156,9 @@ func strike() -> void:
 	var hand := body.bone_world(_striking_bone()).origin if runner.active() and not uses_prop else Vector3.INF
 	if runner.tick == runner.def.windup + 1 if runner.active() else false:
 		Events.swing_started.emit(self, runner.heavy)
+	if uses_prop and runner.def.impulse_ns > 0.0 and runner.tick > runner.def.windup - PropTrait.EARLY and runner.tick <= runner.def.contact_tick():
+		for t: PropTrait in held.traits.duplicate():
+			t.on_swing(self, runner.heavy)
 	if runner.swinging() and runner.def.impulse_ns > 0.0:
 		if uses_prop:
 			sweep.sweep_prop(get_world_3d(), held, _prev_prop, body.prop_world, self)
@@ -164,6 +172,9 @@ func strike() -> void:
 		runner.connected = n > 0 or _hit_wall_thing
 		_hit_wall_thing = false
 		on_contact(n)
+		if uses_prop and held:
+			for t: PropTrait in held.traits.duplicate():
+				t.on_contact(self, n, runner.heavy)
 
 ## The fist goes for the side of his head it comes from, and on to where that is when the hit stop holds them.
 ## Out of reach it goes where the clip has it.
@@ -248,6 +259,48 @@ func blind_for(s: float) -> void:
 	blind_s = maxf(blind_s, s)
 
 
+## So much of his speed he has.
+func pace() -> float:
+	if root_s > 0.0 or shock_s > 0.0:
+		return 0.0
+	return 0.5 if slow_s > 0.0 else 1.0
+
+
+## Where a bone is now, seen from outside: of a physical body where the body is.
+func bone_now(bone: StringName) -> Transform3D:
+	return body.bone_world(bone)
+
+
+func root_for(s: float) -> void:
+	root_s = maxf(root_s, s)
+
+
+func slow_for(s: float) -> void:
+	slow_s = maxf(slow_s, s)
+
+
+func shock_for(s: float) -> void:
+	shock_s = maxf(shock_s, s)
+	ImpactFx.sparks(self, Vector3.UP * 0.9, 0.45, false, s)
+
+
+## Something loud or shiny over there: he looks at it and forgets the rest.
+func distract(at: Vector3, s: float) -> void:
+	look_to = at
+	look_s = maxf(look_s, s)
+
+
+## His feet go out from under him while he runs along `v`.
+func slip(_v: Vector3) -> void: pass
+## And here they are caught while the rest of him goes on.
+func trip(_v: Vector3) -> void: pass
+
+
+## Ouch: whatever he has he lets go of, and away from there.
+func hop_from(_at: Vector3) -> void:
+	drop_item()
+
+
 func stun_for(s: float) -> void:
 	stun_s = maxf(stun_s, s)
 
@@ -258,6 +311,13 @@ func pin_for(s: float) -> void:
 
 func interrupt() -> void:
 	runner.stop()
+
+
+## What he had is somebody else's now, or sits on somebody.
+func lose_item() -> void:
+	held = null
+	body.prop = null
+	body.transition(6)
 
 
 func drop_item() -> void:
@@ -283,4 +343,8 @@ func _tick_status(delta: float) -> void:
 	blind_s = maxf(blind_s - delta, 0.0)
 	stun_s = maxf(stun_s - delta, 0.0)
 	pin_s = maxf(pin_s - delta, 0.0)
+	root_s = maxf(root_s - delta, 0.0)
+	slow_s = maxf(slow_s - delta, 0.0)
+	shock_s = maxf(shock_s - delta, 0.0)
+	look_s = maxf(look_s - delta, 0.0)
 	_shove = _shove.move_toward(Vector3.ZERO, 4.0 * delta)

@@ -2,7 +2,7 @@ class_name Player
 extends Actor
 ## The one you play. Animation and code all the way: never a ragdoll, never pushed about by forces.
 
-enum Do { FREE, ATTACK, DODGE, HURT, SPRAY, STRAIN, YANK, SHOVE, DEAD }
+enum Do { FREE, ATTACK, DODGE, HURT, SPRAY, STRAIN, YANK, SHOVE, DEAD, SLIDE }
 
 const WALK := 1.6
 const RUN := 4.2
@@ -80,6 +80,10 @@ const BLOCK_M := 0.05                  ## and how far from the bones of his trun
 const FLAT_ON_S := 0.02                ## what is thrown lands this long after it could have been there
 const KICK_TICKS := Vector2(3.0, 11.0)     ## until the jet has thrown his hands back, and until he has them out again
 
+const SLIDE_TICKS := 30                ## he slides on something wet for so long, and has hold of nothing
+const SLIDE_FREE := 14                 ## from here on he can throw himself out of it
+const TRIP_TICKS := 20
+const SHOCK_TICKS := 34
 const BURST_TICKS := 3                 ## so long a pot is seen whole against his head before it goes to pieces
 const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
 const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
@@ -96,6 +100,7 @@ var doing := Do.FREE
 var target: Actor
 var combo := 0
 
+var spare: Prop                        ## in the other hand, when a thing has come in two
 var charge := 0                        ## ticks he has held the blow or the throw back
 var zone := 0                          ## where on the other one this one goes, see Intent
 var _dodge_tick := 0
@@ -124,6 +129,10 @@ var _sprayed := Vector3.ZERO
 var _spray_tick := 0
 var _jet_tick := 0                     ## since the powder came
 var _recoil := false
+var _slide_tick := 0
+var _slide_last := 0
+var _slide_v := Vector3.ZERO
+var _slide_lean := 0.0
 var parry_ticks := 0
 var _tick := 0
 
@@ -174,6 +183,7 @@ func _physics_process(delta: float) -> void:
 		Do.STRAIN: _strain()
 		Do.YANK: _yank()
 		Do.SHOVE: _shove_on()
+		Do.SLIDE: _slide()
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	move_and_slide()
 	_nudge_things()
@@ -190,6 +200,8 @@ func _physics_process(delta: float) -> void:
 	body.evaluate(delta)
 	if held:
 		held.hold_at(body.prop_world)
+		if spare:
+			spare.hold_at(body.in_other_hand(spare))
 	elif _grab and _touch_tick >= 0 and not _grab.is_anchored():
 		_grab.hold_at(body.prop_world)
 	if runner.active():
@@ -200,7 +212,7 @@ func _physics_process(delta: float) -> void:
 # --- walking about ---------------------------------------------------------------------------------------------------
 
 func speed_factor() -> float:
-	return 1.0 - minf(held.def.mass_kg * SLOW_PER_KG, SLOW_MAX) if held else 1.0
+	return (1.0 - minf(held.def.mass_kg * SLOW_PER_KG, SLOW_MAX) if held else 1.0) * pace()
 
 
 func _walk(max_speed := RUN, turn := 0.38) -> void:
@@ -468,6 +480,7 @@ func _attack() -> void:
 			buffer.take("attack")
 			combo += 1
 			_since_attack = 0
+			_other_hand()
 			_start_attack(_light())
 		elif buffer.take("kick"):
 			_start_attack(AttackLib.get_attack(&"kick"))
@@ -619,6 +632,7 @@ func _end_attack() -> void:
 	_since_attack = 0
 	body.frozen = false
 	body.stop_action(8)
+	_other_hand()
 
 
 func on_contact(hits: int) -> void:
@@ -648,7 +662,14 @@ func _after_strike() -> void:
 		var old := held
 		held = null
 		body.prop = null
-		var part := PropBreaker.shatter(old, _burst_v, self)
+		var two := old.traits.any(func(t: PropTrait) -> bool: return t.splits())
+		var parts := PropBreaker.shatter_all(old, _burst_v, self)
+		var part: Prop = parts[0] if not parts.is_empty() else null
+		if two and parts.size() > 1:
+			spare = parts[1]
+			spare.take(self)
+			spare.hold_at(body.in_other_hand(spare))
+			spare.reset_physics_interpolation()
 		if part:
 			_hold(part)
 			if part.def.grip in [Defs.Grip.WIDE, Defs.Grip.OVERHEAD, Defs.Grip.SHIELD]:
@@ -719,10 +740,56 @@ func _release() -> void:
 		if flat < absf(round) * 2.0:
 			round = signf(round) * flat
 	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * round
+	for tr in p.traits:
+		if tr.launches(self, dir * speed + Vector3.UP * up, spin):
+			held = p
+			body.prop = p
+			return
+	_other_hand()
 	p.let_go(dir * speed + Vector3.UP * up, spin, true)
 	p.instigator = self
 	p.aimed_high = zone > 0
 	Events.prop_thrown.emit(p, self)
+
+
+## What he has in the other hand comes round to be the one he strikes with.
+func _other_hand() -> void:
+	if spare == null:
+		return
+	if not is_instance_valid(spare) or spare.state == Defs.PropState.BROKEN:
+		spare = null
+		return
+	var was := held
+	held = spare
+	spare = was
+	main_left = not main_left
+	body.main_left = main_left
+	body.prop = held
+	body.transition(6)
+
+
+func lose_item() -> void:
+	super()
+	_other_hand()
+
+
+func drop_item() -> void:
+	super()
+	if spare:
+		var p := spare
+		spare = null
+		p.let_go(facing() * 0.6 + Vector3.UP * 0.8, Vector3(1, -2, 0))
+
+
+## Something comes flying back to him: it is in his hand again, if that is free.
+func catches(p: Prop) -> bool:
+	if held or _grab or dead or not doing in [Do.FREE, Do.ATTACK]:
+		return false
+	body.pick_from = p.global_transform
+	_hold(p)
+	body.pick = 0.4
+	body.transition(5)
+	return true
 
 
 # --- picking up and tearing loose ------------------------------------------------------------------------------------
@@ -1069,6 +1136,62 @@ func _spray(delta: float) -> void:
 		_sprayed = Vector3.ZERO
 		doing = Do.FREE
 		body.stop_action(9)
+
+
+# --- losing his footing ----------------------------------------------------------------------------------------------
+
+## Never a ragdoll: he slides on along `v` with his weight behind him, and gets his feet under him again.
+func slip(v: Vector3) -> void:
+	_slide_on(v, SLIDE_TICKS, -26.0)
+
+
+func trip(v: Vector3) -> void:
+	_slide_on(v * 0.7, TRIP_TICKS, 38.0)
+
+
+func shock_for(s: float) -> void:
+	super(minf(s, SHOCK_TICKS / 60.0))
+	_slide_on(Vector3.ZERO, SHOCK_TICKS, 0.0)
+
+
+func hop_from(at: Vector3) -> void:
+	super(at)
+	_slide_on((global_position - at).slide(Vector3.UP).normalized() * 3.0, 12, 10.0)
+
+
+func _slide_on(v: Vector3, ticks: int, lean_deg: float) -> void:
+	if dead or doing == Do.DODGE or doing == Do.SLIDE and shock_s <= 0.0:
+		return
+	if doing == Do.STRAIN:
+		_stop_strain()
+	if _grab == null:
+		body.stop_action(4)
+	runner.stop()
+	body.chop = 0.0
+	body.shift = Vector3.ZERO
+	body.crouch = 0.0
+	doing = Do.SLIDE
+	_slide_tick = 0
+	_slide_last = ticks
+	_slide_v = v.slide(Vector3.UP)
+	_slide_lean = lean_deg
+
+
+func _slide() -> void:
+	_slide_tick += 1
+	var x := _slide_tick / float(_slide_last)
+	_slide_v = _slide_v.move_toward(intent.move * 0.6, 0.06 if _slide_lean < 0.0 else 0.12)
+	velocity.x = _slide_v.x
+	velocity.z = _slide_v.z
+	var out := sin(x * PI)
+	body.lean = Vector2(_slide_lean * out, sin(_slide_tick * 0.5) * 14.0 * out)
+	body.crouch = 0.16 * out
+	if shock_s > 0.0:
+		body.lean = Vector2(sin(_tick * 2.3), cos(_tick * 1.9)) * 8.0
+	if _slide_tick >= _slide_last or _slide_tick >= SLIDE_FREE and shock_s <= 0.0 and buffer.has("dodge"):
+		body.lean = Vector2.ZERO
+		body.crouch = 0.0
+		doing = Do.FREE
 
 
 # --- being hit -------------------------------------------------------------------------------------------------------

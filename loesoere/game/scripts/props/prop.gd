@@ -20,6 +20,7 @@ var instigator: Node3D            ## who set it moving
 var aimed_high := false           ## thrown at somebody's head
 var anchor: PropAnchor
 var traits: Array[PropTrait] = []
+var nozzle: Node3D                ## of one that sprays without a hose: where it comes out, +Y the way it goes
 var hose: Hose                    ## of one that sprays
 var freeze_ticks := 0             ## hit stop
 var shapes: Array[CollisionShape3D] = []
@@ -52,6 +53,7 @@ func _ready() -> void:
 	continuous_cd = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	hose = Hose.on(self)
+	nozzle = get_node_or_null("Nozzle") as Node3D
 	for id in def.traits:
 		var t := PropTrait.make(id)
 		if t:
@@ -158,6 +160,11 @@ func can_grab() -> bool:
 ## Too heavy to be lifted with the back and carried on the arms alone.
 func is_heavy() -> bool:
 	return def.mass_kg > HEAVY_KG and def.grip != Defs.Grip.PUSH
+
+
+## Where the jet comes out, +Y the way it goes (world).
+func mouth() -> Transform3D:
+	return hose.mouth() if hose else nozzle.global_transform.orthonormalized()
 
 
 func has_trait(id: StringName) -> bool:
@@ -290,6 +297,10 @@ func _show_wear() -> void:
 	var w := get_node_or_null("Wear") as Node3D
 	if w:
 		w.visible = hp <= 1 and def.durability_hits > 1
+	var i := 1
+	while has_node("Stack%d" % i):
+		(get_node("Stack%d" % i) as Node3D).visible = hp >= i
+		i += 1
 
 
 ## Struck by a weapon, a foot or a body.

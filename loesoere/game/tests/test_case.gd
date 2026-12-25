@@ -87,6 +87,8 @@ func add_foe(at: Vector3) -> Opponent:
 
 func close() -> void:
 	unwatch()
+	if Events.trait_fired.is_connected(_note_trait):
+		Events.trait_fired.disconnect(_note_trait)
 	if room and is_instance_valid(room):
 		room.queue_free()
 		room = null
@@ -119,6 +121,43 @@ func give(id: StringName) -> Prop:
 	room.player._hold(h)
 	await frame(14)
 	return h
+
+
+## As give(), but it can do `traits` instead of its own, and holds together for `lasts` blows. For testing one trait at a time.
+func give_with(id: StringName, traits: Array[StringName], lasts := 9) -> Prop:
+	var h := put_with(id, traits, START + Vector3(0, 1.0, -0.6), lasts)
+	await frame()
+	h.come_loose()
+	room.player._hold(h)
+	await frame(14)
+	return h
+
+
+## The same standing or lying in the room.
+func put_with(id: StringName, traits: Array[StringName], at: Vector3, lasts := 9) -> Prop:
+	var p := PropRegistry.spawn(id)
+	p.def = p.def.duplicate() as PropDef
+	p.def.traits = traits
+	p.def.durability_hits = lasts
+	p.position = at
+	room.add_child(p)
+	return p
+
+
+## How often `id` showed itself since `from_now()`.
+func seen(id: StringName) -> int:
+	return int(_seen.get(id, 0))
+
+
+func from_now() -> void:
+	_seen.clear()
+	if not Events.trait_fired.is_connected(_note_trait):
+		Events.trait_fired.connect(_note_trait)
+
+var _seen := {}
+
+func _note_trait(_p: Node3D, id: StringName, _at: Vector3) -> void:
+	_seen[id] = int(_seen.get(id, 0)) + 1
 
 
 func hit(victim: Actor, by: Actor, ns: float, dir: Vector3, bone := &"UpperChest", stop := 4) -> void:

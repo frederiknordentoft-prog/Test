@@ -1,5 +1,5 @@
 extends TestCase
-## T11: a blow or a throw that is held back gets harder, most of all when it is let go just as the ring closes. Where on
+## T12: a blow or a throw that is held back gets harder, most of all when it is let go just as the ring closes. Where on
 ## him it lands counts, and he aims it. A pole is far worse to be hit with than the back of a chair.
 
 const WAITS := {"let go at once": 0, "half": 20, "just in time": 40, "too long": 70}

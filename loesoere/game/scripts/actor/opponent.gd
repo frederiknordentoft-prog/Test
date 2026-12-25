@@ -36,6 +36,11 @@ const OWN_DRIFT := 0.6
 const FIRM := {"UpperLeg": 0.6, "LowerLeg": 0.7, "Foot": 0.95}
 const SINK := 0.08              ## how far the hips go down over the feet after his own blow, m
 const SINK_STEP := 0.01         ## m a tick, down; up again at a third of it
+const HOP_TICKS := 16
+const HOP := 3.4                ## how fast he gets away from something hot, m/s
+const BAIT_M := 9.0             ## he sees something he wants from so far
+const BAIT_S := 2.6             ## and stands there with it in his mind for so long
+const SLIP_UP := 1.9            ## his feet go up this fast when they slide from under him, m/s
 const REEL := 1.3               ## how fast he backs out of a jet he cannot see through, m/s
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
@@ -76,6 +81,10 @@ var _still_ticks := 0
 var _lunge := 0
 var _max_drift := 0.0
 var _jet := 0                    ## ticks he still counts as standing in the jet
+var _hop := 0
+var _hop_dir := Vector3.ZERO
+var bait: Prop                   ## what he goes for instead of the other one
+var _bait_s := 0.0
 var _reel := Vector3.ZERO        ## the way he staggers while he cannot see
 
 
@@ -160,11 +169,20 @@ func _physics_process(delta: float) -> void:
 		_attack()
 	elif _jet > 0:
 		want = _reel * REEL + _reel.cross(Vector3.UP) * sin(_tick * 0.13) * 0.5
-	elif not passive and stun_s <= 0.0:
+	elif _hop > 0:
+		_hop -= 1
+		want = _hop_dir * HOP
+	elif shock_s > 0.0 or stun_s > 0.0:
+		pass
+	elif look_s > 0.0:
+		face((look_to - global_position).slide(Vector3.UP), 0.2)
+	elif _wants_bait():
+		want = _after_bait(delta)
+	elif not passive:
 		want = _decide()
 	if blind_s > 0.0 and _jet == 0 and doing == Do.FIGHT and stun_s <= 0.0:
 		want = _stagger_about()
-	_flat = _flat.move_toward(want, 9.0 * delta)
+	_flat = _flat.move_toward(want * pace(), (30.0 if _hop > 0 else 9.0) * delta)
 	if ragdoll.stumbling():
 		_flat = ragdoll.stumble_velocity()
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
@@ -181,13 +199,19 @@ func _physics_process(delta: float) -> void:
 	body.velocity = Vector3(_flat.x + _step_v.x, 0.0, _flat.z + _step_v.z)
 	if ragdoll.side_stepping():
 		body.velocity = Vector3.ZERO
-	body.guard = 0.0 if stun_s > 0.0 else 1.0
+	body.guard = 0.0 if stun_s > 0.0 or shock_s > 0.0 or look_s > 0.0 or bait != null else 1.0
 	body.footwork = blind_s <= 0.0 and stun_s <= 0.0 and not ragdoll.stumbling()
 	body.lean = Vector2(sin(_tick * 0.11) * 12.0, sin(_tick * 0.07) * 14.0) if stun_s > 0.0 else Vector2.ZERO
+	if shock_s > 0.0:
+		body.lean = Vector2(sin(_tick * 2.3), cos(_tick * 1.9)) * 9.0
+	if held:
+		_hold_arms()
 	_catch_himself()
 	_tell_body()
 	body.max_turn = PI if runner.swinging() else deg_to_rad(42.0)
 	body.evaluate(delta)
+	if held:
+		held.hold_at(body.prop_world)
 	if _struck:
 		_struck_t += delta
 		if not _struck.run_on(_struck_t):
@@ -196,6 +220,89 @@ func _physics_process(delta: float) -> void:
 		strike()
 	_trip_check()
 	_tear_things()
+
+
+# --- what things do to him --------------------------------------------------------------------------------------------
+
+func bone_now(bone: StringName) -> Transform3D:
+	var pb := ragdoll.bones.get(String(bone)) as PhysicalBone3D if is_physical() else null
+	return pb.global_transform * pb.body_offset.affine_inverse() if pb else super(bone)
+
+
+func distract(at: Vector3, s: float) -> void:
+	super(at, s)
+	interrupt()
+
+
+func shock_for(s: float) -> void:
+	super(s)
+	interrupt()
+
+
+func hop_from(at: Vector3) -> void:
+	super(at)
+	if is_down():
+		return
+	interrupt()
+	_hop_dir = (global_position - at).slide(Vector3.UP).normalized()
+	if _hop_dir == Vector3.ZERO:
+		_hop_dir = -facing()
+	_hop = HOP_TICKS
+
+
+## Both feet on ahead and up, and the rest of him comes down behind them.
+func slip(v: Vector3) -> void:
+	_lose_footing(v, 1.0)
+
+
+## The feet stay and the rest goes on, face first.
+func trip(v: Vector3) -> void:
+	_lose_footing(v, -1.0)
+
+
+func _lose_footing(v: Vector3, feet: float) -> void:
+	if is_down():
+		return
+	tripped += 1
+	interrupt()
+	var dir := v.slide(Vector3.UP).normalized()
+	_go_down()
+	ragdoll.release("fall")
+	var spin := Vector3.UP.cross(dir) * -feet * 3.4
+	var at := hips()
+	for pb: PhysicalBone3D in ragdoll.bones.values():
+		pb.linear_velocity = v * 0.9 + spin.cross(pb.global_position - at) + Vector3.UP * SLIP_UP * 0.5
+		pb.angular_velocity = spin
+	for side: String in ["Left", "Right"]:
+		for part: String in ["Foot", "LowerLeg"]:
+			(ragdoll.bones[side + part] as PhysicalBone3D).linear_velocity += dir * feet * 1.6 + Vector3.UP * SLIP_UP * maxf(feet, 0.0)
+	Events.actor_tripped.emit(self)
+
+
+func _wants_bait() -> bool:
+	if bait != null and (not is_instance_valid(bait) or bait.state == Defs.PropState.BROKEN or bait.holder != null or _bait_s <= 0.0):
+		bait = null
+	return bait != null
+
+
+## Told of something he wants, over there on the floor.
+func tempt(by_thing: Prop) -> bool:
+	if is_down() or dead or blind_s > 0.0 or global_position.distance_to(by_thing.global_position) > BAIT_M:
+		return false
+	interrupt()
+	bait = by_thing
+	_bait_s = BAIT_S
+	return true
+
+
+func _after_bait(delta: float) -> Vector3:
+	var to := (bait.global_position - global_position).slide(Vector3.UP)
+	face(to, 0.15)
+	if to.length() > 0.65:
+		return _around(to.normalized()) * RUN * 0.8
+	_bait_s -= delta
+	body.lean = Vector2(24.0, 0.0)
+	return Vector3.ZERO
 
 
 # --- fighting --------------------------------------------------------------------------------------------------------
@@ -416,6 +523,8 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
 	var at := e.point
 	var out := taken_ns >= max_ns
+	if root_s > 0.0 and r == Defs.Reaction.STUMBLE:
+		r = Defs.Reaction.KNOCKDOWN       # his legs are tied: there is no step to catch himself with
 	var low := e.bone in LOW
 	if doing == Do.OUT or doing == Do.DOWN or doing == Do.RISING:
 		_guide = null
@@ -589,6 +698,9 @@ func _go_down() -> void:
 	_step_v = Vector3.ZERO
 	_flat = Vector3.ZERO
 	collision_layer = 0
+	drop_item()
+	bait = null
+	_hop = 0
 	Events.actor_down.emit(self)
 
 

@@ -2,16 +2,22 @@ class_name PropBreaker
 ## Turns a thing into its parts: loose props that can be picked up again, and small pieces that disappear.
 
 
+## Gives the part that stays in the hand of whoever held it, if any.
 static func shatter(p: Prop, v: Vector3, by: Node3D) -> Prop:
+	var held := p.holder != null
+	var parts := shatter_all(p, v, by)
+	return parts[0] if held and not parts.is_empty() else null
+
+
+static func shatter_all(p: Prop, v: Vector3, by: Node3D) -> Array[Prop]:
+	var parts: Array[Prop] = []
 	if p.state == Defs.PropState.BROKEN:
-		return null
+		return parts
 	var room := p.get_parent() as Node3D
 	var xf := p.global_transform
-	var holder := p.holder
 	p.set_state(Defs.PropState.BROKEN)
 	for t in p.traits:
 		t.on_break(xf.origin, v)
-	var keep: Prop = null
 	var buries := p.has_trait(&"PIN")      # its pieces stay lying on whoever is under it
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(p.def.id) + int(xf.origin.x * 100.0)
@@ -24,8 +30,7 @@ static func shatter(p: Prop, v: Vector3, by: Node3D) -> Prop:
 		part.instigator = by
 		part.linear_velocity = v + Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(0.8, 2.0), rng.randf_range(-1.0, 1.0))
 		part.angular_velocity = Vector3(rng.randf_range(-5.0, 5.0), rng.randf_range(-5.0, 5.0), rng.randf_range(-5.0, 5.0))
-		if i == 0 and holder != null:
-			keep = part
+		parts.append(part)
 	var pieces := PropRegistry.spawn_broken(p.def.id)
 	if pieces:
 		room.add_child(pieces)
@@ -42,4 +47,4 @@ static func shatter(p: Prop, v: Vector3, by: Node3D) -> Prop:
 			DebrisBudget.add(b)
 	Events.prop_broken.emit(p, by)
 	p.queue_free()
-	return keep
+	return parts

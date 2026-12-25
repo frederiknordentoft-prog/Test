@@ -646,7 +646,7 @@ func _hands(_delta: float) -> void:
 	if reach <= 0.001:
 		return
 	# while the other hand is out in front with the horn, the thing only hangs from the first one
-	short = _pull_in(left, two and not (spraying and prop.hose.out > 1.0), grasp)
+	short = _pull_in(left, two and not (spraying and prop.hose and prop.hose.out > 1.0), grasp)
 	_place_horn()
 	var handle := grip == Defs.Grip.LONG
 	_hand_to(left, prop_world * _grip(left, true), handle)
@@ -751,6 +751,11 @@ func _settle_hand(left: bool, at: Vector3) -> void:
 	var wrist := hand_world(left)
 	var goal := global_transform.affine_inverse() * (wrist.origin + at - LimbIK.grip_from_wrist(wrist, left).origin)
 	LimbIK.solve(skeleton, upper, lower, _hand(left), goal, _elbow_way(upper, lower, _hand(left), goal), skeleton.get_bone_global_pose(_hand(left)).basis.orthonormalized())
+
+
+## Where a thing is that he only has in his other hand.
+func in_other_hand(p: Prop) -> Transform3D:
+	return (LimbIK.grip_from_wrist(hand_world(not main_left), not main_left) * p.grip_a(not main_left).affine_inverse()).orthonormalized()
 
 
 ## Which way the elbow is bent when the wrist goes over to `goal`: the way it is, carried round with the arm. Taken from

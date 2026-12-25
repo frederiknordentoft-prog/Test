@@ -149,10 +149,9 @@ static func powder(parent: Node3D, radius: float, seconds: float) -> void:
 
 ## The powder out of a horn, `mouth` m along +Y from it: narrow and dense at the mouth, thinner as it spreads. Nothing comes
 ## until it is told to; see Hose.
-static func jet(horn: Node3D, mouth: float) -> CPUParticles3D:
+static func jet(horn: Node3D, mouth: float, white := Color(0.9, 0.9, 0.88)) -> CPUParticles3D:
 	if _blind:
 		return null
-	var white := Color(0.9, 0.9, 0.88)
 	var p := _soft_particles(white, 0.13, 0.7)
 	p.color_ramp.colors = PackedColorArray([Color(white, 0.55), Color(white, 0.2), Color(white, 0.05), Color(white, 0.0)])
 	p.color_ramp.offsets = PackedFloat32Array([0.0, 0.12, 0.4, 1.0])
@@ -251,3 +250,92 @@ static func _go(parent: Node3D, p: CPUParticles3D, at: Vector3) -> void:
 	parent.add_child(p)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+
+
+## Current: thin crooked sparks that jump about for `seconds`, over a body or `flat` over water. Blue, small and never a flash.
+static func sparks(parent: Node3D, at: Vector3, size: float, flat := false, seconds := 0.5) -> void:
+	if _blind:
+		return
+	var mi := MeshInstance3D.new()
+	var im := ImmediateMesh.new()
+	mi.mesh = im
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.45, 0.72, 1.0)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	parent.add_child(mi)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(at) + int(size * 100.0)
+	var draw := func() -> void:
+		im.clear_surfaces()
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 7:
+			var a := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * size * rng.randf_range(0.3, 1.0)
+			a.y = 0.0 if flat else rng.randf_range(-size * 1.5, size * 1.5)
+			for k in 4:
+				var b := a + Vector3(rng.randf_range(-1, 1), 0.15 if flat else rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * size * 0.35
+				if flat:
+					b.y = rng.randf_range(0.0, 0.08)
+				var w := (b - a).cross(Vector3.UP + Vector3.BACK).normalized() * 0.011
+				for v: Vector3 in [a - w, a + w, b + w, a - w, b + w, b - w]:
+					im.surface_add_vertex(v)
+				a = b
+		im.surface_end()
+	draw.call()
+	var t := Timer.new()
+	t.wait_time = 0.05
+	t.autostart = true
+	t.process_callback = Timer.TIMER_PROCESS_PHYSICS
+	t.timeout.connect(draw)
+	mi.add_child(t)
+	mi.create_tween().tween_callback(mi.queue_free).set_delay(seconds)
+
+
+## Thin steam off something hot, `r` wide. The caller starts it.
+static func steam(r: float) -> CPUParticles3D:
+	var p := _soft_particles(Color(0.92, 0.92, 0.92, 0.22), 0.25, 0.6)
+	p.amount = 14
+	p.lifetime = 1.1
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = r * 0.6
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.5
+	p.initial_velocity_max = 0.9
+	p.use_fixed_seed = true
+	return p
+
+
+## Sheets of paper on their way down through the air, `r` wide.
+static func sheets(r: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(0.21, 0.297)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.95, 0.94, 0.9)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material = m
+	p.mesh = q
+	p.amount = 30
+	p.one_shot = true
+	p.explosiveness = 0.85
+	p.lifetime = 2.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.2
+	p.position.y = 0.9
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 1.2 * r
+	p.initial_velocity_max = 2.2 * r
+	p.damping_min = 1.6
+	p.damping_max = 2.4
+	p.gravity = Vector3(0, -1.6, 0)
+	p.angular_velocity_min = -220.0
+	p.angular_velocity_max = 220.0
+	p.particle_flag_rotate_y = true
+	p.use_fixed_seed = true
+	return p

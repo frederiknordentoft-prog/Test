@@ -2,6 +2,8 @@ class_name PropTrait
 extends RefCounted
 ## What a thing can do. One file per trait in this folder, named after it; several things share each one.
 
+const EARLY := 6               ## ticks before the swing begins that on_swing is called from
+
 var id: StringName
 var prop: Prop
 var on_light := true          ## false: only heavy blows and throws set it off
@@ -28,6 +30,14 @@ func setup() -> void: pass
 func tick(_delta: float) -> void: pass
 func on_taken(_by: Node3D) -> void: pass
 func on_launched(_v: Vector3) -> void: pass
+## About to leave his hand with speed `v` and turning `w`. True when the trait throws something itself and he keeps this.
+func launches(_by: Actor, _v: Vector3, _w: Vector3) -> bool: return false
+## Every tick from a little before the swing until it lands, with the thing in his hands.
+func on_swing(_by: Actor, _heavy: bool) -> void: pass
+## The tick the blow lands, after everybody it hit has had it; `hits` 0: nobody was there.
+func on_contact(_by: Actor, _hits: int, _heavy: bool) -> void: pass
+## Worn out it does not go to pieces: its first part stays in the one hand, its second goes to the other.
+func splits() -> bool: return false
 func on_rest() -> void: pass
 ## Somebody has fallen over it, with his legs against it.
 func on_wedged() -> void: pass
@@ -50,6 +60,17 @@ func can_hold() -> bool: return false
 ## The trait showed itself; tests and measurements count these.
 func fired(at: Vector3) -> void:
 	Events.trait_fired.emit(prop, id, at)
+
+
+## Everybody within `r` of `at` on the floor, nearest first.
+func around(at: Vector3, r: float, but: Array = []) -> Array[Actor]:
+	var out: Array[Actor] = []
+	for n in prop.get_tree().get_nodes_in_group("actors"):
+		var a := n as Actor
+		if not a in but and not a.dead and (a.body_at() - at).slide(Vector3.UP).length() < r:
+			out.append(a)
+	out.sort_custom(func(a: Actor, b: Actor) -> bool: return a.body_at().distance_squared_to(at) < b.body_at().distance_squared_to(at))
+	return out
 
 
 func room() -> Node3D:

@@ -8,6 +8,7 @@ extends RefCounted
 ##   k.grip_a(at, thumb, palm)  k.grip_b(at, thumb, palm)    thumb: along the handle, palm: from the palm into the thing
 ##   k.part(1, at, rot)                                       where breaks_into[0] appears
 ##   k.wear() / k.mount() / k.torn() / k.main()               what follows is only shown worn / stays on the wall / is left there instead of the mount when it is torn off / normal
+##   k.stack(3)                                              what follows is the third piece from the bottom: gone when fewer are left (STACK)
 ##   k.piece(size, at, color, {...})                          in build_broken: a small loose piece
 
 var root: Node3D
@@ -24,6 +25,7 @@ func main() -> void: _layer = "Mesh"
 func wear() -> void: _layer = "Wear"
 func mount() -> void: _layer = "Mount"
 func torn() -> void: _layer = "Torn"
+func stack(n: int) -> void: _layer = "Stack%d" % n
 
 
 func box(size: Vector3, at: Vector3, color: Color, o := {}) -> void:
@@ -142,6 +144,11 @@ func hose(valve: Vector3, horn: Vector3, mouth: Vector3, lever: Vector3) -> void
 	_grip("Valve", valve, Vector3.UP, Vector3.BACK)
 	_grip("Horn", horn, mouth, Vector3.BACK)
 	_grip("Lever", lever, Vector3.BACK, Vector3.RIGHT)
+
+
+## Where the jet of a thing without a hose comes out (SPRAY), and which way: the way the hand points it, so +Z of the palm's grip or along the pole.
+func nozzle(at: Vector3, way: Vector3) -> void:
+	_grip("Nozzle", at, way, Vector3.BACK if absf(way.normalized().z) < 0.9 else Vector3.UP)
 
 
 func part(n: int, at: Vector3, rot := Vector3.ZERO) -> void:
