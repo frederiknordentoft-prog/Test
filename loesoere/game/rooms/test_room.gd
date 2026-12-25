@@ -6,6 +6,15 @@ const SIZE := Vector2(14.0, 10.0)
 const DOOR_X := 4.0
 const NEXT_S := 1.0               ## the next one is on his way while the last one is still falling
 const REFILL_S := 12.0
+const WAVE := 4                   ## no more than so many at once
+const BETWEEN_S := 0.8            ## from one through the door to the next
+const DOOR_OPEN := 1.75           ## how far round it goes, into the room, radians
+const DOOR_TURN := 0.14           ## a tick
+const DOOR_S := 0.25              ## it is opened so long before he comes, and stays open for STAYS_S
+const STAYS_S := 1.1
+const CALLS := 2                  ## help comes no more than so many times
+const HELPERS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
+const DOOR := Vector3(DOOR_X, 0.0, -4.4)
 const KEEP_OUT := 4               ## knocked-out opponents left lying about
 ## id, place, rotation in degrees. Things on the wall hang with their back (-Z) to it.
 ## Of two alike on the wall, the last is the one the recordings use; it hangs on the far wall.
@@ -35,6 +44,12 @@ var _next := -1.0
 var _refill: Array[Array] = []
 var _bodies: Array[Opponent] = []
 var _spawned := 0
+var _coming: Array[StringName] = []     ## on their way in, the first one first
+var _door_s := 0.0
+var _door: Node3D
+var _ajar := 0.0                 ## it stands open so much longer, s
+var _calls := 0
+var _in_waves := false           ## several at once, and they take what stands about. Else it is phase 0: one man with his fists
 
 
 func _ready() -> void:
@@ -67,8 +82,12 @@ func _build_shell() -> void:
 		_mesh(Vector3(0.015, 0.004, SIZE.y), Vector3(i, 0.001, 0), line)
 	for i in range(-4, 5):
 		_mesh(Vector3(SIZE.x, 0.004, 0.015), Vector3(0, 0.001, i), line)
-	_mesh(Vector3(1.1, 2.1, 0.06), Vector3(DOOR_X, 1.05, -SIZE.y * 0.5 + 0.02), _mat(Color(0.36, 0.42, 0.46), 0.7))
-	_mesh(Vector3(0.12, 0.03, 0.08), Vector3(DOOR_X - 0.42, 1.05, -SIZE.y * 0.5 + 0.09), _mat(Color(0.75, 0.75, 0.75), 0.3))
+	_mesh(Vector3(1.1, 2.1, 0.02), Vector3(DOOR_X, 1.05, -SIZE.y * 0.5), _mat(Color(0.07, 0.08, 0.1), 1.0))
+	_door = Node3D.new()
+	_door.position = Vector3(DOOR_X + 0.55, 0.0, -SIZE.y * 0.5 + 0.03)
+	add_child(_door)
+	_mesh(Vector3(1.1, 2.1, 0.04), Vector3(-0.55, 1.05, 0.0), _mat(Color(0.36, 0.42, 0.46), 0.7), _door)
+	_mesh(Vector3(0.12, 0.03, 0.08), Vector3(-0.97, 1.05, 0.05), _mat(Color(0.75, 0.75, 0.75), 0.3), _door)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-58), deg_to_rad(-32), 0)
 	sun.light_energy = 1.25
@@ -116,14 +135,14 @@ func _block(size: Vector3, at: Vector3, m: Material) -> void:
 		_mesh(size, at, m)
 
 
-func _mesh(size: Vector3, at: Vector3, m: Material) -> void:
+func _mesh(size: Vector3, at: Vector3, m: Material, on: Node3D = self) -> void:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
 	bm.material = m
 	mi.mesh = bm
 	mi.position = at
-	add_child(mi)
+	on.add_child(mi)
 
 
 # --- filling and emptying --------------------------------------------------------------------------------------------
@@ -136,6 +155,10 @@ func _fill() -> void:
 	knocked_out = 0
 	_spawned = 0
 	_next = -1.0
+	_coming.clear()
+	_door_s = 0.0
+	_calls = 0
+	_in_waves = false
 	_refill.clear()
 	_bodies.clear()
 	for t: Array in things():
@@ -169,8 +192,10 @@ func put(id: StringName, at: Vector3, rot := Vector3.ZERO) -> Prop:
 	return p
 
 
-func spawn_opponent(at: Vector3) -> Opponent:
+func spawn_opponent(at: Vector3, kind := OpponentKind.OFFICE) -> Opponent:
 	opponent = Opponent.new()
+	opponent.kind = OpponentKind.of(kind)
+	opponent.takes_things = _in_waves or kind != OpponentKind.OFFICE
 	opponent.position = at
 	opponent.enemy = player
 	opponent.rng.seed = rng_seed * 1000 + _spawned
@@ -178,6 +203,29 @@ func spawn_opponent(at: Vector3) -> Opponent:
 	add_child(opponent)
 	opponent.gone.connect(_on_out.bind(opponent))
 	return opponent
+
+
+## In through the door one after the other.
+func wave(kinds: Array[StringName]) -> void:
+	_in_waves = true
+	_next = -1.0
+	_coming.append_array(kinds.slice(0, maxi(WAVE - standing() - _coming.size(), 0)))
+
+
+## How many there are left to fight.
+func standing() -> int:
+	return get_tree().get_nodes_in_group("opponents").filter(func(o: Opponent) -> bool: return not o.dead).size()
+
+
+func can_send() -> bool:
+	return _calls < CALLS and standing() + _coming.size() < WAVE
+
+
+## Somebody has called for help.
+func send() -> void:
+	if can_send():
+		_calls += 1
+		_coming.append(HELPERS[(_calls + rng_seed) % HELPERS.size()])
 
 
 func _on_out(o: Opponent) -> void:
@@ -189,7 +237,7 @@ func _on_out(o: Opponent) -> void:
 		_bodies.remove_at(0)
 		if is_instance_valid(old):
 			old.queue_free()
-	if with_opponent:
+	if with_opponent and not _in_waves:
 		_next = NEXT_S
 
 
@@ -218,8 +266,18 @@ func _physics_process(delta: float) -> void:
 		return
 	if _next > 0.0:
 		_next -= delta
+		if _next <= DOOR_S:
+			_ajar = STAYS_S
 		if _next <= 0.0:
-			spawn_opponent(Vector3(DOOR_X, 0, -4.4))
+			spawn_opponent(DOOR)
+	_door_s -= delta
+	if not _coming.is_empty():
+		_ajar = STAYS_S
+		if _door_s <= 0.0 and _door.rotation.y >= DOOR_OPEN:
+			_door_s = BETWEEN_S
+			spawn_opponent(DOOR, _coming.pop_front() as StringName)
+	_ajar -= delta
+	_door.rotation.y = move_toward(_door.rotation.y, DOOR_OPEN if _ajar > 0.0 else 0.0, DOOR_TURN)
 	for r: Array in _refill.duplicate():
 		r[0] = float(r[0]) - delta
 		if r[0] <= 0.0 and _free_at(r[1][1]):

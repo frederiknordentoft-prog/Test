@@ -76,6 +76,8 @@ var spraying := false            ## or getting ready to
 var jet_at := Vector3.ZERO        ## what he sprays at (world)
 var kick := 0.0                  ## how hard the jet has just kicked back in his hands, 0..1
 var hood: Prop                   ## what is down over his head
+var carry_as := ""               ## carried so and not the way its grip says
+var gaze := Vector3.INF          ## his head turns after this (world)
 var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
@@ -358,6 +360,8 @@ func _locomotion(delta: float) -> void:
 	var idle := ClipLibrary.get_clip("Idle")
 	phase = fposmod(phase, 1.0)
 	_idle_t += delta
+	for b in _spine:                 # the clip does not have all of them, and what is put on top must not pile up
+		_rot[b] = Quaternion.IDENTITY
 	_hips_pos = idle.sample(_idle_t, _rot, _body_bones)
 	if _guard_now > 0.01:
 		var gp := ClipLibrary.get_clip("Punch_Enter").sample(0.85, _tmp, _body_bones)
@@ -386,9 +390,9 @@ func _locomotion(delta: float) -> void:
 		phase = 0.0
 	elif _speed_now > 0.08 and _strides > 0.0:
 		var run := clampf((speed - 1.6) / 2.6, 0.0, 1.0)
-		var cadence := lerpf(0.95, 1.48, run) * (SHORT_STEPS if _overhead() else 1.0)
+		var cadence := lerpf(0.95, 1.48, run) * (SHORT_STEPS if _loaded() else 1.0)
 		var stride := maxf(speed / cadence, WALK_STRIDE)
-		running = move_toward(running, clampf((stride - WALK_STRIDE) / (RUN_STRIDE - WALK_STRIDE), 0.0, 1.0) * (1.0 if runs else 0.33) * (UNDER_LOAD if _overhead() else 1.0), 0.15)
+		running = move_toward(running, clampf((stride - WALK_STRIDE) / (RUN_STRIDE - WALK_STRIDE), 0.0, 1.0) * (1.0 if runs else 0.33) * (UNDER_LOAD if _loaded() else 1.0), 0.15)
 		phase = fposmod(phase + speed / stride * delta * (-1.0 if back else 1.0), 1.0)
 		var walk := ClipLibrary.get_clip("Walk")
 		var w := clampf(_speed_now / 0.9, 0.0, 1.0) * _strides
@@ -441,7 +445,7 @@ func _mix(bones: PackedInt32Array, w: float) -> void:
 
 
 func _carry() -> void:
-	var clip := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left)
+	var clip := ClipLibrary.get_clip(_carried_as(), main_left)
 	var hp := clip.sample(0.0, _tmp, _body_bones)
 	var trunk := lerpf(0.35, 0.8, running)       # running he leans less, or he would put his head in what he carries
 	if prop.is_heavy():
@@ -461,7 +465,7 @@ func _carry() -> void:
 
 var _prop_chest_bound := 0.0
 
-const SHORT_STEPS := 1.4         ## with something over his head he takes so many more of them to get as far
+const SHORT_STEPS := 1.4         ## with something over his head or a man in his hands he takes so many more of them to get as far
 const UNDER_LOAD := 0.6          ## and is never quite off the floor
 const SWAY := Vector3(0.028, 0.035, 0.17)   ## how far it is thrown by each m/s he gains, and how it swings back and dies out, a tick
 const SWAY_MAX := 0.42           ## radians
@@ -471,8 +475,16 @@ var _sway := Vector2.ZERO        ## how far it leans and which way (world, x and
 var _sway_v := Vector2.ZERO
 var _velocity_was := Vector3.ZERO
 
+func _loaded() -> bool:
+	return prop is HeldBody or _overhead()
+
+
 func _overhead() -> bool:
-	return prop != null and prop.def.grip == Defs.Grip.OVERHEAD
+	return prop != null and _carried_as() == "carry_overhead"
+
+
+func _carried_as() -> String:
+	return "carry_body" if prop is HeldBody else carry_as if carry_as != "" else CARRY[prop.def.grip] as String
 
 
 ## High up on two arms it stays behind when he sets off or turns, and swings on when he stops.
@@ -516,6 +528,7 @@ func _clear_the_wall() -> void:
 
 const FLAILS: Array[String] = ["slipping", "tripping"]
 const EMPTY := Vector2(3.0, 15.0)   ## from here to here after the thing is gone the arms come out of the clip that had it, ticks
+const EMPTY_AFTER_HIM := Vector2(9.0, 24.0)   ## after a man they go on longer
 var _flails := false             ## he has let go with the other hand, and what is in the first one goes where that arm is flung
 var _apart := 0.0                ## 1: the other hand is off the thing, 0: it is back on it
 var _empty := 0                  ## ticks the clip has gone on without the thing it was made with
@@ -525,7 +538,8 @@ func _apply_action() -> void:
 	var hp := clip.sample(action_time, _tmp, _body_bones)
 	_empty = _empty + 1 if prop == null and clip.has_prop() else 0
 	if _empty > 0:
-		var w := smoothstep(EMPTY.x, EMPTY.y, _empty)
+		var after := EMPTY_AFTER_HIM if action == "throw_body" else EMPTY
+		var w := smoothstep(after.x, after.y, _empty)
 		for i in _upper_bones:
 			if not i in _spine and not skeleton.get_bone_name(i) in ["Neck", "Head"]:
 				_tmp[i] = _tmp[i].slerp(_rot[i], w)
@@ -551,7 +565,7 @@ func _apply_action() -> void:
 			_apart = 1.0
 		elif action in ["dive_off", "Roll", "Death01", "slipping", "tripping", "shocked"]:
 			# the thing follows the chest
-			var carry := ClipLibrary.get_clip(CARRY[prop.def.grip], main_left).prop(0.0)
+			var carry := ClipLibrary.get_clip(_carried_as(), main_left).prop(0.0)
 			for i in _body_bones:
 				skeleton.set_bone_pose_rotation(i, _rot[i])
 			skeleton.set_bone_pose_position(_hips, _hips_pos)
@@ -578,6 +592,31 @@ func _torso_extras() -> void:
 		var q := Quaternion(Vector3.UP, deg_to_rad(lean.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(lean.x) / 3.0)
 		for b in _spine:
 			_rot[b] = q * _rot[b]
+	_look_after()
+
+
+const LOOK_MAX := Vector2(75.0, 55.0)   ## round and down, degrees
+var _looks := 0.0
+var _look := Quaternion.IDENTITY
+
+## However his back is bent, his face is turned to it.
+func _look_after() -> void:
+	_looks = move_toward(_looks, 1.0 if gaze.is_finite() else 0.0, 0.1)
+	if _looks == 0.0:
+		return
+	if gaze.is_finite():
+		var to := global_basis.inverse() * (gaze - global_position - Vector3.UP * 1.6)
+		var round := clampf(rad_to_deg(atan2(to.x, to.z)), -LOOK_MAX.x, LOOK_MAX.x)
+		var down := clampf(rad_to_deg(atan2(-to.y, Vector2(to.x, to.z).length())), -LOOK_MAX.y * 0.5, LOOK_MAX.y)
+		_look = Quaternion(Vector3.UP, deg_to_rad(round)) * Quaternion(Vector3.RIGHT, deg_to_rad(down))
+	var chest := _rot[_hips]
+	for b in _spine:
+		chest *= _rot[b]
+	var neck := skeleton.find_bone("Neck")
+	var head := skeleton.find_bone("Head")
+	var way := (_rot[neck] * _rot[head]).slerp(chest.inverse() * _look, smoothstep(0.0, 1.0, _looks))
+	_rot[neck] = Quaternion.IDENTITY.slerp(way, 0.5)
+	_rot[head] = _rot[neck].inverse() * way
 
 
 ## Over the whole pose, before it is blended: what he does next leaves from where the blow has him.

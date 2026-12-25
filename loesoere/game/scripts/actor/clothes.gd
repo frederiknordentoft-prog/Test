@@ -1,0 +1,193 @@
+class_name Clothes
+## Simple shapes on the mannequin, so each kind is told from the others from above: what is on his head and shoulders first.
+## Bone space of a standing body: +Y up, +Z ahead, +X to his left; an arm bone has +Y along the arm.
+
+const BLACK := Color(0.06, 0.06, 0.08)
+const SILVER := Color(0.8, 0.82, 0.85)
+const SKY := Color(0.55, 0.7, 0.86)
+const GREEN := Color(0.12, 0.42, 0.33)
+const PALE := Color(0.82, 0.86, 0.84)
+const WOOL := Color(0.5, 0.14, 0.17)
+const LILAC := Color(0.38, 0.2, 0.5)
+const HAIR := Color(0.22, 0.13, 0.09)
+const CALL := Color(0.45, 0.8, 1.0)
+static var _dyes := {}
+
+
+static func clear() -> void:
+	_dyes.clear()
+
+
+static func dress(o: Opponent) -> void:
+	match o.kind.id:
+		&"vagt": _guard(o)
+		&"lagermand": _porter(o)
+		&"bange": _clerk(o)
+
+
+## A peaked cap with a badge, epaulettes, a tie and a belt with a torch on it.
+static func _guard(o: Opponent) -> void:
+	var head := _on(o, "Head")
+	_put(head, _drum(0.125, 0.15, 0.07), Vector3(0, 0.235, -0.03), BLACK)
+	_put(head, _drum(0.13, 0.13, 0.035), Vector3(0, 0.19, -0.03), SKY)
+	_put(head, _box(0.2, 0.015, 0.1), Vector3(0, 0.18, 0.125), BLACK, Vector3(18, 0, 0))
+	_put(head, _box(0.05, 0.05, 0.02), Vector3(0, 0.235, 0.105), SILVER)
+	var chest := _on(o, "UpperChest")
+	for side: float in [-1.0, 1.0]:
+		_put(chest, _box(0.13, 0.03, 0.12), Vector3(side * 0.17, 0.185, 0.0), SKY, Vector3(0, 0, side * -12.0))
+	_put(chest, _box(0.055, 0.3, 0.02), Vector3(0, -0.02, 0.135), SKY)
+	_belt(o, BLACK, 0.17)
+	_put(_on(o, "Hips"), _drum(0.025, 0.025, 0.2), Vector3(-0.2, -0.04, 0.02), SILVER)
+
+
+## Half as broad again: a padded vest with two pale bands over a belly, thick upper arms, and a woollen hat.
+static func _porter(o: Opponent) -> void:
+	var head := _on(o, "Head")
+	_put(head, _ball(0.135, 0.2), Vector3(0, 0.17, -0.03), WOOL)
+	_put(head, _drum(0.14, 0.14, 0.05), Vector3(0, 0.13, -0.03), WOOL.darkened(0.25))
+	var chest := _on(o, "UpperChest")
+	_put(chest, _capsule(0.19, 0.6), Vector3(0, 0.04, 0.0), GREEN, Vector3(0, 0, 90))
+	for side: float in [-1.0, 1.0]:
+		_put(chest, _box(0.06, 0.02, 0.4), Vector3(side * 0.15, 0.225, 0.0), PALE)
+	_put(_on(o, "Spine"), _capsule(0.215, 0.56), Vector3(0, 0.1, 0.035), GREEN)
+	_put(_on(o, "Spine"), _drum(0.222, 0.222, 0.05), Vector3(0, 0.08, 0.035), PALE)
+	for side: String in ["Left", "Right"]:
+		_put(_on(o, side + "UpperArm"), _capsule(0.085, 0.3), Vector3(0, 0.12, 0), o.kind.joints)
+	_belt(o, HAIR, 0.19)
+
+
+## Thin and buttoned up: a mop of hair, big round glasses and a long tie that has blown over his shoulder.
+static func _clerk(o: Opponent) -> void:
+	var head := _on(o, "Head")
+	_put(head, _ball(0.13, 0.17), Vector3(0, 0.17, -0.045), HAIR)
+	_put(head, _ball(0.06, 0.1), Vector3(0.05, 0.25, 0.0), HAIR)
+	for side: float in [-1.0, 1.0]:
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.028
+		ring.outer_radius = 0.042
+		ring.rings = 16
+		ring.ring_segments = 6
+		_put(head, ring, Vector3(side * 0.045, 0.1, 0.11), BLACK, Vector3(90, 0, 0))
+	var chest := _on(o, "UpperChest")
+	_put(chest, _capsule(0.145, 0.38), Vector3(0, 0.03, 0.0), LILAC, Vector3(0, 0, 90))
+	_put(_on(o, "Spine"), _capsule(0.15, 0.36), Vector3(0, 0.08, 0.01), LILAC)
+	_put(chest, _box(0.06, 0.2, 0.02), Vector3(0.02, 0.04, 0.15), PALE)
+	_put(chest, _box(0.07, 0.02, 0.34), Vector3(0.09, 0.19, -0.03), PALE, Vector3(-6, 14, 0))
+	_belt(o, HAIR, 0.15)
+	var phone := _put(_on(o, "RightHand"), _box(0.085, 0.21, 0.03), Vector3(0.0, 0.08, 0.03), BLACK)
+	_put(phone, _box(0.07, 0.17, 0.034), Vector3.ZERO, CALL)
+	phone.get_parent().add_child(Ringing.new(o, phone))
+
+
+static func _belt(o: Opponent, c: Color, r: float) -> void:
+	var b := _put(_on(o, "Hips"), _drum(r, r, 0.05), Vector3(0, 0.07, 0.0), c)
+	b.scale.z = 0.8
+
+
+static func _on(o: Opponent, bone: String) -> BoneAttachment3D:
+	for n in o.body.skeleton.get_children():
+		if n is BoneAttachment3D and (n as BoneAttachment3D).bone_name == bone and n.has_meta(&"clothes"):
+			return n
+	var at := BoneAttachment3D.new()
+	at.bone_name = bone
+	at.set_meta(&"clothes", true)
+	o.body.skeleton.add_child(at)
+	return at
+
+
+static func _put(to: Node3D, mesh: PrimitiveMesh, at: Vector3, c: Color, turn := Vector3.ZERO) -> MeshInstance3D:
+	if not _dyes.has(c):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.85
+		_dyes[c] = m
+	mesh.material = _dyes[c]
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = at
+	mi.rotation_degrees = turn
+	to.add_child(mi)
+	return mi
+
+
+static func _box(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+
+
+static func _drum(low: float, high: float, tall: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.bottom_radius = low
+	c.top_radius = high
+	c.height = tall
+	c.radial_segments = 20
+	c.rings = 1
+	return c
+
+
+static func _ball(r: float, tall: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = tall
+	s.radial_segments = 18
+	s.rings = 9
+	return s
+
+
+static func _capsule(r: float, long: float) -> CapsuleMesh:
+	var c := CapsuleMesh.new()
+	c.radius = r
+	c.height = long
+	c.radial_segments = 18
+	c.rings = 5
+	return c
+
+
+## The telephone, only seen while he calls, and rings that run out over his head: more of them the nearer he is to an answer.
+class Ringing extends Node3D:
+	const RINGS := 3
+	const OVER := Vector3(0.0, 2.15, 0.0)
+	const BIG_M := 0.62
+	const ROUND_S := 0.9
+	var o: Opponent
+	var phone: MeshInstance3D
+	var _t := 0.0
+
+
+	func _init(who: Opponent, what: MeshInstance3D) -> void:
+		o = who
+		phone = what
+		top_level = true
+		for i in RINGS:
+			var mi := MeshInstance3D.new()
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.82
+			ring.outer_radius = 1.0
+			ring.rings = 28
+			ring.ring_segments = 4
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			ring.material = m
+			mi.mesh = ring
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+
+
+	func _physics_process(delta: float) -> void:
+		var on := o.brain != null and o.brain.calling()
+		visible = on
+		phone.visible = on
+		if not on:
+			_t = 0.0
+			return
+		_t += delta
+		global_transform = Transform3D(Basis.IDENTITY, o.global_position + OVER)
+		var many := 1 + int((o.brain as TimidBrain).called * RINGS / float(TimidBrain.CALL_TICKS))
+		for i in RINGS:
+			var x := fposmod(_t / ROUND_S - i / float(RINGS), 1.0)
+			var mi := get_child(i) as MeshInstance3D
+			mi.visible = i < many
+			mi.scale = Vector3.ONE * lerpf(0.1, BIG_M, x)
+			((mi.mesh as TorusMesh).material as StandardMaterial3D).albedo_color = Color(CALL, 1.0 - x)

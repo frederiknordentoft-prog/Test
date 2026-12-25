@@ -33,8 +33,9 @@ func prepare(tree: SceneTree) -> void:
 	p.rotation.y = PI
 	p.reset_physics_interpolation()
 	p.body.snap()
-	for at: Vector3 in s.get("flere", []):
-		var o := room.spawn_opponent(START + at)
+	var kinds: Array = s.get("slags", [])
+	for i in (s.get("flere", []) as Array).size():
+		var o := room.spawn_opponent(START + (s["flere"][i] as Vector3), kinds[i + 1] if kinds.size() > i + 1 else OpponentKind.OFFICE)
 		o.passive = true
 		o._cool = 300
 	for t: Array in s.get("ting", []):
@@ -42,9 +43,15 @@ func prepare(tree: SceneTree) -> void:
 		if t[0] == &"bookshelf":
 			pr.anchor.rest = pr.global_transform
 	if s.has("modstander"):
-		var o := room.spawn_opponent(START + (s["modstander"] as Vector3))
+		var o := room.spawn_opponent(START + (s["modstander"] as Vector3), kinds[0] if not kinds.is_empty() else OpponentKind.OFFICE)
 		o.passive = true
 		o._cool = 0
+		o.taken_ns = o.max_ns * float(s.get("slidt", 0.0))
+		if s.has("hans"):
+			await tree.physics_frame
+			var his := _with(s["hans"], [], o.global_position + Vector3.UP * 1.2)
+			his.come_loose()
+			ScenarioRun.arm(o, his)
 	if s.has("hold"):
 		var h := _with(s["hold"], s.get("traek", []), p.global_position + Vector3(0, 1, -0.5), int(s.get("holder_til", 9)))
 		await tree.physics_frame
@@ -61,6 +68,15 @@ func prepare(tree: SceneTree) -> void:
 		_aim()
 		await tree.physics_frame
 	p.body.guard = 1.0
+
+
+## Puts `p` in his hands, carried the way he carries things.
+static func arm(o: Opponent, p: Prop) -> void:
+	p.take(o)
+	o.held = p
+	o.body.prop = p
+	o.body.carry_as = Brain.carried(o, p)
+	o.brain.means_to_throw = o.kind.throws >= 1.0
 
 
 ## A thing, with `traits` instead of its own if there are any, and then good for `lasts` blows; one that sprays gets a nozzle.
@@ -91,7 +107,11 @@ func step(tick: int) -> void:
 		(s["sker"][tick] as Callable).call(room)
 	_aim()
 	if s.get("vred", false) and tick == 0:       # not before, or the sheet begins when his windup is over
-		room.opponent.passive = false
+		for n in p.get_tree().get_nodes_in_group("opponents"):
+			(n as Opponent).passive = false
+			(n as Opponent).takes_things = s.has("tager")
+			(n as Opponent).brain._next = 0
+			(n as Opponent)._cool = mini((n as Opponent)._cool, 40 + n.get_index() % 30)
 	if s.has("kommer") and tick == int(s["kommer"][1]):
 		_comes(s["kommer"][0])
 	if s.has("slag_ns") and tick == 6:

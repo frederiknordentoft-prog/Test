@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="OpponentKind" format=3]
+
+[ext_resource type="Script" path="res://scripts/actor/opponent_kind.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"vagt"
+display_name = "Vagten"
+max_ns = 280.0
+pace = 0.75
+main = Color(0.1, 0.11, 0.15, 1)
+joints = Color(0.42, 0.56, 0.72, 1)
+wants = Array[int]([5, 2])
+most_kg = 16.0
+guards = true

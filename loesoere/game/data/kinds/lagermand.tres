@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="OpponentKind" format=3]
+
+[ext_resource type="Script" path="res://scripts/actor/opponent_kind.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lagermand"
+display_name = "Lagermanden"
+max_ns = 390.0
+pace = 0.8
+main = Color(0.36, 0.33, 0.31, 1)
+joints = Color(0.78, 0.6, 0.5, 1)
+stance = Vector2(-3, 0.03)
+jab = &"foe_shove"
+swings = 0.25
+wants = Array[int]([3, 2])
+most_kg = 25.0
+throws = 1.0
+lifts = true

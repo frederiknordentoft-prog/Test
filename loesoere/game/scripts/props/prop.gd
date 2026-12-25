@@ -189,6 +189,16 @@ func is_heavy() -> bool:
 	return def.mass_kg > HEAVY_KG and def.grip != Defs.Grip.PUSH
 
 
+## The attack that throws it.
+func how_thrown() -> StringName:
+	match def.grip:
+		Defs.Grip.ONE_HAND: return &"throw_one"
+		Defs.Grip.LONG: return &"throw_under" if is_heavy() else &"throw_long"
+		Defs.Grip.OVERHEAD: return &"throw_over"
+		Defs.Grip.SHIELD: return &"throw_heave" if is_heavy() else &"throw_flat"
+	return &"throw_two"
+
+
 ## Where the jet comes out, +Y the way it goes (world).
 func mouth() -> Transform3D:
 	return hose.mouth() if hose else nozzle.global_transform.orthonormalized()
@@ -445,7 +455,8 @@ func _collided(p: Dictionary) -> void:
 		return
 	var g: Array = _graze.get(actor, [-100, Vector3.ZERO])
 	var before: Vector3 = g[1] if _tick - int(g[0]) <= 6 else p["v"]
-	if p["impulse"] < GRAZE * mass * before.length():
+	# the player has no limbs to brush: his capsule gives way a little every tick and would never be struck in earnest
+	if not actor is Player and p["impulse"] < GRAZE * mass * before.length():
 		# a castor brushing a toe: not the blow itself, which comes a tick or two later
 		_graze[actor] = [_tick, before]
 		return

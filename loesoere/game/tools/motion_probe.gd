@@ -163,6 +163,8 @@ static func _measure_body(b: ActorBody) -> void:
 ## Points no more than 3 cm apart along every edge of what is seen of it.
 static func _surface(p: Prop) -> PackedVector3Array:
 	var out := PackedVector3Array()
+	if p is HeldBody:
+		return out
 	var mi := p.get_node("Mesh") as MeshInstance3D
 	var f := mi.mesh.get_faces()
 	for i in f.size():

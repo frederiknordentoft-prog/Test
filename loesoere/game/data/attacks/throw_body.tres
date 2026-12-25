@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"throw_body"
+clip = &"throw_body"
+clip_swing_s = 0.26
+clip_contact_s = 0.36
+clip_end_s = 0.8
+windup = 11
+swing = 6
+hitstop = 0
+recovery = 20
+impulse_ns = 0.0
+reach_m = 0.0
+arc_deg = 0.0
+spin = Vector2(1.5, 0)

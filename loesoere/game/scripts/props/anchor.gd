@@ -4,6 +4,7 @@ extends RefCounted
 
 const RETURN_TICKS := 10
 const GIVE_M := 0.03
+const WALL_M := 0.3                ## no further than this from the bracket there is a wall for it to stay on
 ## What stands on the floor rocks: a little way over at the first heave, back again at HEAVE of the pull, then over its
 ## edge, ever faster, until it goes by itself. Degrees.
 const HEAVE := 0.42
@@ -76,6 +77,11 @@ func leave_mount(parent: Node3D) -> void:
 	if mount == null:
 		return
 	var at := Transform3D(rest.basis, rest.origin) * _mount_rest
+	var ray := PhysicsRayQueryParameters3D.create(at.origin + rest.basis.z * WALL_M, at.origin - rest.basis.z * WALL_M, Layers.WORLD)
+	if prop.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		mount.queue_free()              # it was on no wall: it would hang in the air
+		mount = null
+		return
 	if _torn:
 		mount.free()
 		mount = null
