@@ -150,10 +150,29 @@ func _last_chance() -> void:
 						pr.wear()
 				await tap("attack")
 				await frame(60)
-			&"TETHER":
+			&"TETHER", &"ROLL":
 				room.opponent.queue_free()
 				await tap("grab")
-				await frame(80)
+				await frame(150)
+			&"BAIT":
+				room.opponent.global_position = START + Vector3(1.2, 0, -2.2)
+				p.intent.aim = Vector3(-0.8, 0, -0.6)
+				await tap("grab")
+				await frame(240)
+			&"TOPPLE":
+				p.lose_item()
+				room.opponent.queue_free()
+				pr.set_state(Defs.PropState.LOOSE)
+				pr.queue_free()
+				pr = room.put(_d.id, START + Vector3(0, 0, -0.9))
+				pr.global_position.y = pr.height * 0.5 + 0.01
+				await frame()
+				if pr.is_anchored():
+					pr.anchor.rest.origin.y = pr.height * 0.5 + 0.01
+					pr.come_loose()
+				await frame(8)
+				_knock(pr, 90.0)
+				await frame(160)
 			_:
 				await hard()
 				await frame(90)
@@ -203,13 +222,17 @@ func _shove() -> void:
 		if seen(t) == 0 and is_instance_valid(pr) and pr.state != Defs.PropState.BROKEN:
 			while pr.hp > 1:
 				pr.wear()
-			var e := HitEvent.new()
-			e.attacker = room.player
-			e.victim = pr
-			e.direction = Vector3.FORWARD
-			e.point = pr.global_position
-			e.impulse_ns = 110.0
 			add_foe(Vector3(0, 0, -2.6))
 			await frame(6)
-			pr.struck(e)
+			_knock(pr, 110.0)
 			await frame(160)
+
+
+func _knock(pr: Prop, ns: float) -> void:
+	var e := HitEvent.new()
+	e.attacker = room.player
+	e.victim = pr
+	e.direction = Vector3.FORWARD
+	e.point = pr.global_position
+	e.impulse_ns = ns
+	pr.struck(e)

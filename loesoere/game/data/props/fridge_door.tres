@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_gsup3"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_e4xus"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_u0bi5"]
+
+[resource]
+script = ExtResource("3_u0bi5")
+id = &"fridge_door"
+display_name = "Køleskabsdør"
+mass_kg = 9.0
+grip = 5
+material = 1
+anchor = 4
+anchor_hold_s = 1.0
+anchor_break_ns = 140.0
+durability_hits = 5
+bite = 0.8
+traits = Array[StringName]([&"SHIELD", &"REFLECT"])
+light = ExtResource("2_e4xus")
+heavy = ExtResource("1_gsup3")
+throw_speed_ms = 8.6
+price_kr = 1295

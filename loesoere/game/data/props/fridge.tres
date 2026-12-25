@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_ukhgv"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_lhrkc"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_6bg68"]
+
+[resource]
+script = ExtResource("3_6bg68")
+id = &"fridge"
+display_name = "Køleskab"
+mass_kg = 55.0
+grip = 4
+material = 1
+traits = Array[StringName]([&"TOPPLE", &"BAIT"])
+light = ExtResource("2_lhrkc")
+heavy = ExtResource("1_ukhgv")
+throw_speed_ms = 0.0
+breaks_into = Array[StringName]([&"fridge_cheese", &"fridge_hatch"])
+price_kr = 4995

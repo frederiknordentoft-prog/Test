@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_gvmp0"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_78clp"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_8lpap"]
+
+[resource]
+script = ExtResource("3_8lpap")
+id = &"toaster"
+display_name = "Brødrister"
+mass_kg = 1.5
+material = 1
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 3
+traits = Array[StringName]([&"HOT", &"TETHER"])
+light = ExtResource("2_78clp")
+heavy = ExtResource("1_gvmp0")
+throw_speed_ms = 13.1
+price_kr = 349

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_ss5bj"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_ejgjv"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_mvlsq"]
+
+[resource]
+script = ExtResource("3_mvlsq")
+id = &"egg_tray_row"
+display_name = "Række æg"
+mass_kg = 0.35
+material = 5
+bite = 0.7
+traits = Array[StringName]([&"WET", &"FAST"])
+light = ExtResource("2_ejgjv")
+heavy = ExtResource("1_ss5bj")
+throw_speed_ms = 13.8
+price_kr = 10

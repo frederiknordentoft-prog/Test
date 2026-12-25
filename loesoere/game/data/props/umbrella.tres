@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_u5ndx"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_8726c"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_bqfkm"]
+
+[resource]
+script = ExtResource("3_bqfkm")
+id = &"umbrella"
+display_name = "Paraply"
+mass_kg = 0.7
+grip = 1
+material = 6
+durability_hits = 4
+traits = Array[StringName]([&"SHIELD", &"REFLECT"])
+light = ExtResource("2_8726c")
+heavy = ExtResource("1_u5ndx")
+throw_speed_ms = 14.0
+breaks_into = Array[StringName]([&"umbrella_bones"])
+price_kr = 199

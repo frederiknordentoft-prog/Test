@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_qlukd"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_gu668"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_j0ra1"]
+
+[resource]
+script = ExtResource("3_j0ra1")
+id = &"soup_kettle_ladle"
+display_name = "Suppeske"
+mass_kg = 0.4
+material = 1
+durability_hits = 4
+bite = 1.1
+traits = Array[StringName]([&"FAST", &"STUN"])
+light = ExtResource("2_gu668")
+heavy = ExtResource("1_qlukd")
+throw_speed_ms = 14.0
+price_kr = 79

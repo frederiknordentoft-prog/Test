@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_cyphp"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_8cp41"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_tg5r1"]
+
+[resource]
+script = ExtResource("3_tg5r1")
+id = &"pizza_peel"
+display_name = "Pizzaspade"
+mass_kg = 2.0
+grip = 1
+durability_hits = 5
+traits = Array[StringName]([&"REFLECT", &"SLIDE"])
+light = ExtResource("2_8cp41")
+heavy = ExtResource("1_cyphp")
+throw_speed_ms = 12.5
+breaks_into = Array[StringName]([&"wood_stick"])
+price_kr = 299

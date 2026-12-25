@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_ypsfy"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_7w2ev"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_p12cp"]
+
+[resource]
+script = ExtResource("3_p12cp")
+id = &"fruit_bowl_apple"
+display_name = "Æble"
+mass_kg = 0.3
+material = 7
+durability_hits = 2
+bite = 0.8
+traits = Array[StringName]([&"FAST", &"BOUNCE"])
+light = ExtResource("2_7w2ev")
+heavy = ExtResource("1_ypsfy")
+throw_speed_ms = 15.0
+price_kr = 4

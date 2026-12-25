@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_0cb6f"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_0rtg1"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_mfua6"]
+
+[resource]
+script = ExtResource("3_mfua6")
+id = &"dumbbell"
+display_name = "Håndvægt"
+mass_kg = 8.0
+material = 1
+durability_hits = 15
+bite = 1.4
+traits = Array[StringName]([&"SLAM", &"ROLL"])
+light = ExtResource("2_0rtg1")
+heavy = ExtResource("1_0cb6f")
+throw_speed_ms = 9.0
+price_kr = 299

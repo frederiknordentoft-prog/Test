@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_jdl2d"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_odyvq"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_sv350"]
+
+[resource]
+script = ExtResource("3_sv350")
+id = &"coat_stand"
+display_name = "Stumtjener"
+mass_kg = 8.0
+grip = 1
+durability_hits = 5
+bite = 1.1
+traits = Array[StringName]([&"SWEEP", &"WRAP"])
+light = ExtResource("2_odyvq")
+heavy = ExtResource("1_jdl2d")
+throw_speed_ms = 9.0
+breaks_into = Array[StringName]([&"wood_stick"])
+price_kr = 799

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_rgybw"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_2jgvt"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_il5os"]
+
+[resource]
+script = ExtResource("3_il5os")
+id = &"step_ladder"
+display_name = "Trappestige"
+mass_kg = 6.0
+grip = 2
+material = 1
+durability_hits = 5
+bite = 0.9
+traits = Array[StringName]([&"SHIELD", &"PIN"])
+light = ExtResource("2_2jgvt")
+heavy = ExtResource("1_rgybw")
+throw_speed_ms = 9.8
+price_kr = 499

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_236i1"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_olof2"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_6m66w"]
+
+[resource]
+script = ExtResource("3_6m66w")
+id = &"metal_tube"
+display_name = "Rørstump"
+mass_kg = 1.2
+material = 1
+durability_hits = 5
+bite = 1.3
+traits = Array[StringName]([&"FAST", &"STUN"])
+light = ExtResource("2_olof2")
+heavy = ExtResource("1_236i1")
+throw_speed_ms = 13.5
+price_kr = 40

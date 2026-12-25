@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_j040l"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_x4jpj"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_hxfit"]
+
+[resource]
+script = ExtResource("3_hxfit")
+id = &"wine_bottle"
+display_name = "Vinflaske"
+mass_kg = 1.3
+round_grip = true
+material = 2
+durability_hits = 2
+bite = 1.2
+traits = Array[StringName]([&"SHATTER", &"STUN"])
+light = ExtResource("2_x4jpj")
+heavy = ExtResource("1_j040l")
+throw_speed_ms = 13.3
+breaks_into = Array[StringName]([&"glass_neck"])
+price_kr = 129

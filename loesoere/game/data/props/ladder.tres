@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_jxjqs"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_y7p4s"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_bw7oc"]
+
+[resource]
+script = ExtResource("3_bw7oc")
+id = &"ladder"
+display_name = "Stige"
+mass_kg = 11.0
+grip = 1
+material = 1
+durability_hits = 5
+traits = Array[StringName]([&"SPIN", &"DOUBLE"])
+light = ExtResource("2_y7p4s")
+heavy = ExtResource("1_jxjqs")
+breaks_into = Array[StringName]([&"ladder_half", &"ladder_half"])
+price_kr = 799

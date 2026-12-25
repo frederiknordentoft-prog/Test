@@ -1,5 +1,5 @@
 extends Node
-## Reads objects.csv and every props/<id>/build.gd, and writes data/props/<id>.tres, <id>.tscn and <id>_broken.tscn.
+## Reads objects.csv and every props/<id>/build.gd, and writes data/props/<id>.tres, <id>.scn and <id>_broken.scn.
 ##   godot --headless --path game res://tools/build_props.tscn [-- --ids a,b,c]
 ## build.gd: const MAT, const BREAKS (ids), const ROUND (round_grip), const ATTACKS (light and heavy, when not those of its grip), static func build(k: PropKit), static func build_broken(k: PropKit).
 ## Leftovers that are not in the csv bring their own const DATA with the csv columns.
@@ -43,12 +43,12 @@ func _ready() -> void:
 		var k := PropKit.new(root)
 		s.call("build", k)
 		k.bake()
-		_save(root, "res://props/%s/%s.tscn" % [id, id])
+		_save(root, "res://props/%s/%s.scn" % [id, id])
 		if s.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "build_broken"):
 			var br := Node3D.new()
 			br.name = id.to_pascal_case() + "Broken"
 			s.call("build_broken", PropKit.new(br))
-			_save(br, "res://props/%s/%s_broken.tscn" % [id, id])
+			_save(br, "res://props/%s/%s_broken.scn" % [id, id])
 		print("byggede ", id)
 	get_tree().quit(1 if bad > 0 else 0)
 
@@ -96,5 +96,5 @@ static func make_def(id: String, row: Dictionary, c: Dictionary) -> PropDef:
 func _save(root: Node, path: String) -> void:
 	var ps := PackedScene.new()
 	ps.pack(root)
-	ResourceSaver.save(ps, path)
+	ResourceSaver.save(ps, path, ResourceSaver.FLAG_COMPRESS)
 	root.free()

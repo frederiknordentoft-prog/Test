@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_whce7"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_g52c2"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_k5pa1"]
+
+[resource]
+script = ExtResource("3_k5pa1")
+id = &"radiator"
+display_name = "Radiator"
+mass_kg = 26.0
+grip = 2
+material = 1
+anchor = 4
+anchor_hold_s = 1.0
+anchor_break_ns = 140.0
+durability_hits = 4
+traits = Array[StringName]([&"HOT", &"WET"])
+light = ExtResource("2_g52c2")
+heavy = ExtResource("1_whce7")
+throw_speed_ms = 5.5
+price_kr = 2195

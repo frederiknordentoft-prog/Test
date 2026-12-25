@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_5dmvt"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_4fj3s"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_d1i5f"]
+
+[resource]
+script = ExtResource("3_d1i5f")
+id = &"pallet_half"
+display_name = "Pallestump"
+mass_kg = 4.0
+durability_hits = 3
+bite = 1.1
+traits = Array[StringName]([&"STUN", &"DISARM"])
+light = ExtResource("2_4fj3s")
+heavy = ExtResource("1_5dmvt")
+throw_speed_ms = 11.0
+price_kr = 30

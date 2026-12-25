@@ -25,6 +25,8 @@ static func shatter_all(p: Prop, v: Vector3, by: Node3D) -> Array[Prop]:
 		var part := PropRegistry.spawn(p.def.breaks_into[i])
 		var at := p.get_node_or_null("Part%d" % (i + 1)) as Node3D
 		room.add_child(part)
+		if part.is_anchored():
+			part.come_loose()
 		part.global_transform = (at.global_transform if at else xf.translated(Vector3.UP * 0.1 * i)).orthonormalized()
 		part.reset_physics_interpolation()
 		part.instigator = by

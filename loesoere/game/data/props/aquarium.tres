@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_shsyn"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_hrbk1"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_3s38w"]
+
+[resource]
+script = ExtResource("3_3s38w")
+id = &"aquarium"
+display_name = "Akvarium"
+mass_kg = 24.0
+grip = 3
+material = 2
+bite = 0.9
+traits = Array[StringName]([&"WET", &"SHATTER"])
+light = ExtResource("2_hrbk1")
+heavy = ExtResource("1_shsyn")
+throw_speed_ms = 5.7
+price_kr = 2995

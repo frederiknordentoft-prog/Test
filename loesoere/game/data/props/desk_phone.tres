@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_k7wpa"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_iw87k"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_hblm4"]
+
+[resource]
+script = ExtResource("3_hblm4")
+id = &"desk_phone"
+display_name = "Bordtelefon"
+material = 4
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 5
+traits = Array[StringName]([&"TETHER", &"NOISE"])
+light = ExtResource("2_iw87k")
+heavy = ExtResource("1_k7wpa")
+throw_speed_ms = 13.8
+breaks_into = Array[StringName]([&"desk_phone_handset"])
+price_kr = 699

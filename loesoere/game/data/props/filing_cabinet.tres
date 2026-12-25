@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_mdjub"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_kohd5"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_cxouc"]
+
+[resource]
+script = ExtResource("3_cxouc")
+id = &"filing_cabinet"
+display_name = "Arkivskab"
+mass_kg = 45.0
+grip = 4
+material = 1
+traits = Array[StringName]([&"TOPPLE", &"SPILL"])
+light = ExtResource("2_kohd5")
+heavy = ExtResource("1_mdjub")
+throw_speed_ms = 0.0
+breaks_into = Array[StringName]([&"bent_plate", &"bent_plate"])
+price_kr = 2495

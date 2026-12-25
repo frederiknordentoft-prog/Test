@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_evmii"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_2opmy"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_bn5fh"]
+
+[resource]
+script = ExtResource("3_bn5fh")
+id = &"floor_vase_neck"
+display_name = "Vasehals"
+mass_kg = 1.5
+material = 3
+durability_hits = 2
+bite = 1.2
+traits = Array[StringName]([&"STUN", &"DISARM"])
+light = ExtResource("2_2opmy")
+heavy = ExtResource("1_evmii")
+throw_speed_ms = 13.1
+price_kr = 30

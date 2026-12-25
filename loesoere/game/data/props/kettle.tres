@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_8qkxx"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_iih7g"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_62w1l"]
+
+[resource]
+script = ExtResource("3_62w1l")
+id = &"kettle"
+display_name = "Elkedel"
+mass_kg = 1.5
+material = 1
+durability_hits = 4
+traits = Array[StringName]([&"HOT", &"WET"])
+light = ExtResource("2_iih7g")
+heavy = ExtResource("1_8qkxx")
+throw_speed_ms = 13.1
+price_kr = 299

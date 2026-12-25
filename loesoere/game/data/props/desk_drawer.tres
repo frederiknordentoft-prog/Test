@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_t3fjw"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_mpgep"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_oce88"]
+
+[resource]
+script = ExtResource("3_oce88")
+id = &"desk_drawer"
+display_name = "Skuffe"
+mass_kg = 5.0
+grip = 2
+durability_hits = 3
+traits = Array[StringName]([&"SPILL", &"SHIELD"])
+light = ExtResource("2_mpgep")
+heavy = ExtResource("1_t3fjw")
+throw_speed_ms = 10.3
+price_kr = 399

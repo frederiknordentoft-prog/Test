@@ -161,6 +161,11 @@ func point(at: Vector3, way: Vector3) -> void:
 	_grip("Point", at, way, Vector3.BACK if absf(way.normalized().z) < 0.9 else Vector3.UP)
 
 
+## It is a cord itself, and has none hanging after it (TETHER).
+func no_tail() -> void:
+	root.set_meta(&"no_tail", true)
+
+
 func part(n: int, at: Vector3, rot := Vector3.ZERO) -> void:
 	var m := Marker3D.new()
 	m.name = "Part%d" % n
@@ -244,14 +249,17 @@ func _add(m: Mesh, at: Vector3, color: Color, o: Dictionary, scale := Vector3.ON
 
 
 func _put(m: Mesh, xf: Transform3D, color: Color, o: Dictionary) -> void:
-	var key := "%s|%s|%s|%s" % [color.to_html(), o.get("metal", 0.0), o.get("rough", 0.75), o.get("alpha", 1.0)]
+	var key := "%s|%s|%s|%s|%s" % [color.to_html(), o.get("metal", 0.0), o.get("rough", 0.75), o.get("alpha", 1.0), o.get("glow", 0.0)]
 	if not _layers.has(_layer):
 		_layers[_layer] = {}
 	if not _layers[_layer].has(key):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_layers[_layer][key] = {"st": st, "mat": _material(color, o)}
-	(_layers[_layer][key]["st"] as SurfaceTool).append_from(m, 0, xf)
+	var whole := SurfaceTool.new()          # shapes with and without an index do not mix in one surface: the ones without are never drawn
+	whole.create_from(m, 0)
+	whole.index()
+	(_layers[_layer][key]["st"] as SurfaceTool).append_from(whole.commit(), 0, xf)
 
 
 func _material(color: Color, o: Dictionary) -> StandardMaterial3D:

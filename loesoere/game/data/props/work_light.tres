@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_52svp"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_50k5o"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_1g0cj"]
+
+[resource]
+script = ExtResource("3_1g0cj")
+id = &"work_light"
+display_name = "Arbejdslampe"
+mass_kg = 5.0
+grip = 1
+material = 1
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 3
+traits = Array[StringName]([&"SHOCK", &"BLIND"])
+light = ExtResource("2_50k5o")
+heavy = ExtResource("1_52svp")
+throw_speed_ms = 10.3
+price_kr = 549

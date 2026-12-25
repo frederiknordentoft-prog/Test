@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_isjm1"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_bd7m7"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_jbg4o"]
+
+[resource]
+script = ExtResource("3_jbg4o")
+id = &"exercise_ball"
+display_name = "Siddebold"
+mass_kg = 1.5
+grip = 3
+round_grip = true
+material = 4
+durability_hits = 3
+bite = 0.6
+traits = Array[StringName]([&"BOUNCE", &"RETURN"])
+light = ExtResource("2_bd7m7")
+heavy = ExtResource("1_isjm1")
+throw_speed_ms = 13.1
+price_kr = 249

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_3gun6"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_0rpau"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_b3ffm"]
+
+[resource]
+script = ExtResource("3_b3ffm")
+id = &"fruit_bowl"
+display_name = "Frugtskål"
+mass_kg = 4.0
+round_grip = true
+material = 3
+durability_hits = 5
+traits = Array[StringName]([&"STACK", &"SPILL"])
+light = ExtResource("2_0rpau")
+heavy = ExtResource("1_3gun6")
+throw_speed_ms = 10.8
+breaks_into = Array[StringName]([&"fruit_bowl_apple"])
+price_kr = 179

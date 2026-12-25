@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_4u42f"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_15fjd"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_5cpo5"]
+
+[resource]
+script = ExtResource("3_5cpo5")
+id = &"price_sign"
+display_name = "Tilbudsskilt"
+mass_kg = 3.0
+grip = 5
+material = 4
+anchor = 1
+anchor_hold_s = 0.3
+anchor_break_ns = 40.0
+durability_hits = 3
+bite = 0.8
+traits = Array[StringName]([&"SHIELD", &"SPIN"])
+light = ExtResource("2_15fjd")
+heavy = ExtResource("1_4u42f")
+throw_speed_ms = 11.6
+price_kr = 299

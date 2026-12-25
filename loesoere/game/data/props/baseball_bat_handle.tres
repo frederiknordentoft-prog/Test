@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_45svy"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_onlac"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_07kyb"]
+
+[resource]
+script = ExtResource("3_07kyb")
+id = &"baseball_bat_handle"
+display_name = "Knækket bat"
+mass_kg = 0.5
+durability_hits = 3
+bite = 1.3
+traits = Array[StringName]([&"STICK", &"FAST"])
+light = ExtResource("2_onlac")
+heavy = ExtResource("1_45svy")
+throw_speed_ms = 14.0
+price_kr = 40

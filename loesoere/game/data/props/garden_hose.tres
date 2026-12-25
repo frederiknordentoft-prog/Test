@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_gq3oq"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_uh61t"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_kr1gl"]
+
+[resource]
+script = ExtResource("3_kr1gl")
+id = &"garden_hose"
+display_name = "Haveslange"
+mass_kg = 5.0
+material = 4
+durability_hits = 8
+bite = 0.7
+traits = Array[StringName]([&"WRAP", &"SPRAY"])
+light = ExtResource("2_uh61t")
+heavy = ExtResource("1_gq3oq")
+throw_speed_ms = 10.3
+price_kr = 399

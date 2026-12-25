@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_iqtpe"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_ju7fi"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_8abif"]
+
+[resource]
+script = ExtResource("3_8abif")
+id = &"glass_neck"
+display_name = "Flaskehals"
+mass_kg = 0.4
+material = 2
+bite = 1.4
+traits = Array[StringName]([&"SHATTER", &"FAST"])
+light = ExtResource("2_ju7fi")
+heavy = ExtResource("1_iqtpe")
+throw_speed_ms = 14.0
+price_kr = 5

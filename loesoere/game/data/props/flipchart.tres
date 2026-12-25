@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_vj7en"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_m2k5y"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_5f43i"]
+
+[resource]
+script = ExtResource("3_5f43i")
+id = &"flipchart"
+display_name = "Flipover"
+mass_kg = 7.0
+grip = 1
+material = 5
+durability_hits = 4
+bite = 0.9
+traits = Array[StringName]([&"PAPER", &"DOUBLE"])
+light = ExtResource("2_m2k5y")
+heavy = ExtResource("1_vj7en")
+throw_speed_ms = 9.3
+breaks_into = Array[StringName]([&"flipchart_board", &"metal_tube"])
+price_kr = 999

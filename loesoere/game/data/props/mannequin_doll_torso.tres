@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_2pwac"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_r4xis"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_g7x3l"]
+
+[resource]
+script = ExtResource("3_g7x3l")
+id = &"mannequin_doll_torso"
+display_name = "Halv mannequin (foroven)"
+mass_kg = 4.0
+material = 4
+durability_hits = 3
+bite = 0.8
+traits = Array[StringName]([&"BAIT", &"STUN"])
+light = ExtResource("2_r4xis")
+heavy = ExtResource("1_2pwac")
+throw_speed_ms = 10.8
+price_kr = 300

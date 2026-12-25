@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_dv3la"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_es6pg"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_y2046"]
+
+[resource]
+script = ExtResource("3_y2046")
+id = &"flour_bag"
+display_name = "Melpose"
+mass_kg = 2.0
+material = 5
+bite = 0.6
+traits = Array[StringName]([&"CLOUD", &"BLIND"])
+light = ExtResource("2_es6pg")
+heavy = ExtResource("1_dv3la")
+throw_speed_ms = 12.5
+price_kr = 19

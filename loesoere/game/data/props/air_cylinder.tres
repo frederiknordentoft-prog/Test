@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_mjhwy"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_bin4l"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_v3ct8"]
+
+[resource]
+script = ExtResource("3_v3ct8")
+id = &"air_cylinder"
+display_name = "Trykluftflaske"
+mass_kg = 14.0
+grip = 2
+material = 1
+durability_hits = 2
+traits = Array[StringName]([&"SPRAY", &"SLIDE"])
+light = ExtResource("2_bin4l")
+heavy = ExtResource("1_mjhwy")
+throw_speed_ms = 7.3
+price_kr = 1295

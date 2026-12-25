@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_kdagk"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_yf0ru"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_uxcus"]
+
+[resource]
+script = ExtResource("3_uxcus")
+id = &"plastic_shell"
+display_name = "Stykke kabinet"
+material = 4
+durability_hits = 2
+bite = 0.9
+traits = Array[StringName]([&"FAST", &"SLIDE"])
+light = ExtResource("2_yf0ru")
+heavy = ExtResource("1_kdagk")
+throw_speed_ms = 13.8
+price_kr = 20

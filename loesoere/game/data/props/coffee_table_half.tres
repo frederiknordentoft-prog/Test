@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_syn2y"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_uu1bg"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_xsvy7"]
+
+[resource]
+script = ExtResource("3_xsvy7")
+id = &"coffee_table_half"
+display_name = "Halvt sofabord"
+mass_kg = 6.0
+durability_hits = 3
+traits = Array[StringName]([&"STUN", &"DISARM"])
+light = ExtResource("2_uu1bg")
+heavy = ExtResource("1_syn2y")
+throw_speed_ms = 9.8
+price_kr = 200

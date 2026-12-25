@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_rirli"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_rs3nu"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_11ps7"]
+
+[resource]
+script = ExtResource("3_11ps7")
+id = &"pillow"
+display_name = "Pude"
+mass_kg = 0.6
+material = 6
+durability_hits = 3
+bite = 0.5
+traits = Array[StringName]([&"CLOUD", &"FAST"])
+light = ExtResource("2_rs3nu")
+heavy = ExtResource("1_rirli")
+throw_speed_ms = 14.0
+price_kr = 149

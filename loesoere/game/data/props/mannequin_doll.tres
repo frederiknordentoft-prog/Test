@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_x0wc7"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_xhfeu"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_pa1o4"]
+
+[resource]
+script = ExtResource("3_pa1o4")
+id = &"mannequin_doll"
+display_name = "Mannequin"
+mass_kg = 9.0
+grip = 1
+material = 4
+durability_hits = 4
+bite = 0.8
+traits = Array[StringName]([&"BAIT", &"DOUBLE"])
+light = ExtResource("2_xhfeu")
+heavy = ExtResource("1_x0wc7")
+throw_speed_ms = 8.6
+breaks_into = Array[StringName]([&"mannequin_doll_torso", &"mannequin_doll_legs"])
+price_kr = 1195

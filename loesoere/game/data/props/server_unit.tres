@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_j68ay"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_ddc42"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_8k6wo"]
+
+[resource]
+script = ExtResource("3_8k6wo")
+id = &"server_unit"
+display_name = "Serverenhed"
+mass_kg = 22.0
+grip = 2
+material = 1
+anchor = 4
+anchor_hold_s = 1.0
+anchor_break_ns = 140.0
+durability_hits = 2
+bite = 1.2
+traits = Array[StringName]([&"SHOCK", &"SLAM"])
+light = ExtResource("2_ddc42")
+heavy = ExtResource("1_j68ay")
+throw_speed_ms = 6.0
+breaks_into = Array[StringName]([&"bent_plate"])
+price_kr = 24995

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_eq8k5"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_frjgh"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_kudl1"]
+
+[resource]
+script = ExtResource("3_kudl1")
+id = &"ceiling_speaker"
+display_name = "Loftshøjttaler"
+mass_kg = 3.0
+material = 4
+anchor = 1
+anchor_hold_s = 0.3
+anchor_break_ns = 40.0
+durability_hits = 3
+traits = Array[StringName]([&"NOISE", &"STUN"])
+light = ExtResource("2_frjgh")
+heavy = ExtResource("1_eq8k5")
+throw_speed_ms = 11.6
+price_kr = 899

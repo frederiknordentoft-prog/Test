@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_hh5oi"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_t82jy"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_vth1y"]
+
+[resource]
+script = ExtResource("3_vth1y")
+id = &"dummy_tv"
+display_name = "Pap-fjernsyn"
+grip = 2
+material = 5
+bite = 0.6
+traits = Array[StringName]([&"HOOD", &"BAIT"])
+light = ExtResource("2_t82jy")
+heavy = ExtResource("1_hh5oi")
+throw_speed_ms = 13.8
+breaks_into = Array[StringName]([&"dummy_tv_screen"])
+price_kr = 39

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_kg74w"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_4qn3j"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_o14ru"]
+
+[resource]
+script = ExtResource("3_o14ru")
+id = &"stapler"
+display_name = "Hæftemaskine"
+mass_kg = 0.8
+material = 1
+durability_hits = 6
+bite = 1.1
+traits = Array[StringName]([&"FAST", &"STICKY"])
+light = ExtResource("2_4qn3j")
+heavy = ExtResource("1_kg74w")
+throw_speed_ms = 14.0
+price_kr = 129

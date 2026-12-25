@@ -2,8 +2,8 @@ extends Node
 ## Autoload "PropRegistry": id -> definition and scene. Definitions never point at scenes (that would be circular).
 
 const DEFS := "res://data/props/"
-const SCENES := "res://props/%s/%s.tscn"
-const BROKEN := "res://props/%s/%s_broken.tscn"
+const SCENES := "res://props/%s/%s.scn"
+const BROKEN := "res://props/%s/%s_broken.scn"
 var _defs := {}
 
 

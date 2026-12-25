@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_cghw2"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_52op8"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_0qgfr"]
+
+[resource]
+script = ExtResource("3_0qgfr")
+id = &"bar_stool"
+display_name = "Barstol"
+mass_kg = 6.0
+grip = 2
+durability_hits = 5
+traits = Array[StringName]([&"SPIN", &"DISARM"])
+light = ExtResource("2_52op8")
+heavy = ExtResource("1_cghw2")
+throw_speed_ms = 9.8
+breaks_into = Array[StringName]([&"wood_stick"])
+price_kr = 599

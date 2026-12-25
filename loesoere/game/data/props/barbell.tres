@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_tao3h"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_dcg8k"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_6j0l8"]
+
+[resource]
+script = ExtResource("3_6j0l8")
+id = &"barbell"
+display_name = "Vægtstang"
+mass_kg = 14.0
+grip = 1
+material = 1
+durability_hits = 12
+bite = 1.3
+traits = Array[StringName]([&"SPIN", &"SLAM"])
+light = ExtResource("2_dcg8k")
+heavy = ExtResource("1_tao3h")
+throw_speed_ms = 7.3
+price_kr = 1199

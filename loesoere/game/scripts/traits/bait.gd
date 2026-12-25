@@ -29,29 +29,54 @@ func tick(_delta: float) -> void:
 		_draw_to(prop)
 
 
-## What is left of it will do as well.
+## What is left of it will do as well, as soon as there is somebody on his feet who can see it.
 func on_break(at: Vector3, _v: Vector3) -> void:
 	if _out and not prop.def.breaks_into.is_empty():
-		_draw_to_rest.call_deferred(at)
+		prop.get_parent().add_child(Rest.new(at, prop.def.breaks_into))
 
 
-func _draw_to_rest(at: Vector3) -> void:
-	for n in prop.get_tree().get_nodes_in_group("props"):
-		var p := n as Prop
-		if _out and p != prop and p.holder == null and p.def.id in prop.def.breaks_into and p.global_position.distance_to(at) < 1.0:
-			_draw_to(p)
+class Rest extends Node:
+	const FOR := 360                 ## ticks
+	var _at: Vector3
+	var _ids: Array[StringName]
+	var _t := 0
+
+
+	## How many go for it.
+	static func draw_to(p: Prop) -> int:
+		var many := 0
+		for n in p.get_tree().get_nodes_in_group("opponents"):
+			many += int((n as Opponent).tempt(p))
+		if many > 0:
+			p.add_child(Glints.new(p))
+		return many
+
+
+	func _init(at: Vector3, ids: Array[StringName]) -> void:
+		_at = at
+		_ids = ids
+		add_to_group("torn")             # goes when the room starts again
+
+
+	func _physics_process(_delta: float) -> void:
+		_t += 1
+		if _t > FOR:
+			queue_free()
+		if _t % LOOK != 0:
+			return
+		for n in get_tree().get_nodes_in_group("props"):
+			var p := n as Prop
+			if p.holder == null and not p.freeze and p.def.id in _ids and p.linear_velocity.length() < STILL and p.global_position.distance_to(_at) < 2.5 and draw_to(p) > 0:
+				Events.trait_fired.emit(p, &"BAIT", p.global_position)
+				queue_free()
+				return
 
 
 func _draw_to(p: Prop) -> void:
-	var many := 0
-	for n in prop.get_tree().get_nodes_in_group("opponents"):
-		many += int((n as Opponent).tempt(p))
-	if many == 0:
-		return
-	_out = false
-	_left -= 1
-	p.add_child(Glints.new(p))
-	fired(p.global_position)
+	if Rest.draw_to(p) > 0:
+		_out = false
+		_left -= 1
+		fired(p.global_position)
 
 
 ## Three small gold stars that twinkle over it for as long as somebody is after it.

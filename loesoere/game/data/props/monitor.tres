@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_e854h"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_dmu3g"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_e1spc"]
+
+[resource]
+script = ExtResource("3_e1spc")
+id = &"monitor"
+display_name = "Skærm"
+mass_kg = 6.0
+grip = 2
+material = 2
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 2
+bite = 0.9
+traits = Array[StringName]([&"TETHER", &"SHATTER"])
+light = ExtResource("2_dmu3g")
+heavy = ExtResource("1_e854h")
+throw_speed_ms = 9.8
+price_kr = 1499

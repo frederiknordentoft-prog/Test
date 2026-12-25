@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_d1snq"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_7gcla"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_uv2pu"]
+
+[resource]
+script = ExtResource("3_uv2pu")
+id = &"cash_box"
+display_name = "Pengekasse"
+mass_kg = 4.0
+material = 1
+durability_hits = 4
+bite = 1.1
+traits = Array[StringName]([&"BAIT", &"SPILL"])
+light = ExtResource("2_7gcla")
+heavy = ExtResource("1_d1snq")
+throw_speed_ms = 10.8
+price_kr = 599

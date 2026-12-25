@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_b18w1"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_kyn6e"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_rkdup"]
+
+[resource]
+script = ExtResource("3_rkdup")
+id = &"beanbag"
+display_name = "Sækkestol"
+mass_kg = 5.0
+grip = 3
+material = 6
+durability_hits = 2
+bite = 0.5
+traits = Array[StringName]([&"PIN", &"SPILL"])
+light = ExtResource("2_kyn6e")
+heavy = ExtResource("1_b18w1")
+throw_speed_ms = 10.3
+price_kr = 799

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_iaewf"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_tydll"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_7bop4"]
+
+[resource]
+script = ExtResource("3_7bop4")
+id = &"microwave"
+display_name = "Mikroovn"
+mass_kg = 13.0
+grip = 3
+material = 1
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 2
+traits = Array[StringName]([&"SHOCK", &"NOISE"])
+light = ExtResource("2_tydll")
+heavy = ExtResource("1_iaewf")
+throw_speed_ms = 7.6
+breaks_into = Array[StringName]([&"bent_plate"])
+price_kr = 899

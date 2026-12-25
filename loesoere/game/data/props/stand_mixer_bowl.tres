@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_qhig1"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_ei8jc"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_wq8wu"]
+
+[resource]
+script = ExtResource("3_wq8wu")
+id = &"stand_mixer_bowl"
+display_name = "Røreskål"
+round_grip = true
+material = 1
+durability_hits = 3
+bite = 0.9
+traits = Array[StringName]([&"HOOD", &"NOISE"])
+light = ExtResource("2_ei8jc")
+heavy = ExtResource("1_qhig1")
+throw_speed_ms = 13.8
+price_kr = 149

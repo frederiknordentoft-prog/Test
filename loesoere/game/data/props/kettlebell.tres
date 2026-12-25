@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_p7ket"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_17ypg"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_ptq6k"]
+
+[resource]
+script = ExtResource("3_ptq6k")
+id = &"kettlebell"
+display_name = "Kettlebell"
+mass_kg = 12.0
+material = 1
+durability_hits = 15
+bite = 1.3
+traits = Array[StringName]([&"SPIN", &"SLAM"])
+light = ExtResource("2_17ypg")
+heavy = ExtResource("1_p7ket")
+throw_speed_ms = 7.8
+price_kr = 449

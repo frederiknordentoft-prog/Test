@@ -89,7 +89,8 @@ func _shot(id: StringName, view: int) -> Image:
 	if view == 3:
 		for b in shown.find_children("*", "RigidBody3D", true, false):
 			(b as RigidBody3D).freeze = true
-		shown.global_position = _at + Vector3.UP * 0.4
+		shown.global_position = _at
+		shown.global_position.y = 0.02 - _box(shown).position.y
 	else:
 		if view != 5:
 			if p.anchor and p.anchor.mount:
@@ -123,7 +124,8 @@ func _shot(id: StringName, view: int) -> Image:
 				p.queue_free()
 				return null
 		elif view == 5:
-			p.global_position = Vector3(0.0, (b.size.y * 0.5 if p.def.grip == Defs.Grip.PUSH or b.size.y > 1.5 else 1.3) - b.get_center().y, -5.0 - b.position.z)
+			var back := minf(b.position.z, (p.anchor.mount.get_aabb().position.z if p.anchor.mount is MeshInstance3D else 0.0))
+			p.global_position = Vector3(0.0, (b.size.y * 0.5 if p.def.grip == Defs.Grip.PUSH or b.size.y > 1.5 else 1.3) - b.get_center().y, -5.0 - back)
 			p.anchor.rest = p.global_transform
 	if view < 2:
 		man.yaw = 0.35
@@ -131,6 +133,8 @@ func _shot(id: StringName, view: int) -> Image:
 		man.intent.aim = man.facing()
 	man.body.snap()
 	await _ticks(30 if view == 4 else 3)
+	for t in shown.find_children("Tail", "", true, false):
+		(t as Node3D).hide()
 	var box := _box(shown)
 	mid = box.get_center()
 	if view == 0:
@@ -174,7 +178,7 @@ static func _box(n: Node3D) -> AABB:
 	var out := AABB()
 	for c in n.find_children("*", "MeshInstance3D", true, false):
 		var mi := c as MeshInstance3D
-		if mi.mesh and mi.is_visible_in_tree() and not mi.top_level:
+		if mi.mesh and mi.is_visible_in_tree() and not mi is Rope.Tail:
 			var b := mi.global_transform * mi.get_aabb()
 			out = b if out.size == Vector3.ZERO else out.merge(b)
 	return out

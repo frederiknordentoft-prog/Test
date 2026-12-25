@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_422ck"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_inlmj"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_dh62m"]
+
+[resource]
+script = ExtResource("3_dh62m")
+id = &"ring_binder"
+display_name = "Ringbind"
+mass_kg = 1.5
+material = 5
+durability_hits = 3
+bite = 0.9
+traits = Array[StringName]([&"PAPER", &"FAST"])
+light = ExtResource("2_inlmj")
+heavy = ExtResource("1_422ck")
+throw_speed_ms = 13.1
+price_kr = 49

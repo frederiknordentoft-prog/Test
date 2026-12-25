@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_6j87s"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_d27d5"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_cerip"]
+
+[resource]
+script = ExtResource("3_cerip")
+id = &"pallet"
+display_name = "Palle"
+mass_kg = 20.0
+grip = 5
+durability_hits = 3
+bite = 0.9
+traits = Array[StringName]([&"SHIELD", &"DOUBLE"])
+light = ExtResource("2_d27d5")
+heavy = ExtResource("1_6j87s")
+throw_speed_ms = 6.3
+breaks_into = Array[StringName]([&"pallet_half", &"pallet_half"])
+price_kr = 129

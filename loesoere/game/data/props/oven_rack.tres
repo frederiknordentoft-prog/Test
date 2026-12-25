@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_h274f"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_8yoac"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_tydnx"]
+
+[resource]
+script = ExtResource("3_tydnx")
+id = &"oven_rack"
+display_name = "Ovnrist"
+mass_kg = 2.0
+grip = 5
+material = 1
+durability_hits = 5
+bite = 0.95
+traits = Array[StringName]([&"HOT", &"SHIELD"])
+light = ExtResource("2_8yoac")
+heavy = ExtResource("1_h274f")
+throw_speed_ms = 12.5
+price_kr = 249

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_isc0j"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_ny6bb"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_vumnu"]
+
+[resource]
+script = ExtResource("3_vumnu")
+id = &"soda_crate"
+display_name = "Sodavandskasse"
+mass_kg = 14.0
+grip = 3
+material = 2
+durability_hits = 3
+traits = Array[StringName]([&"SHATTER", &"SPILL"])
+light = ExtResource("2_ny6bb")
+heavy = ExtResource("1_isc0j")
+throw_speed_ms = 7.3
+breaks_into = Array[StringName]([&"soda_crate_bottle"])
+price_kr = 219

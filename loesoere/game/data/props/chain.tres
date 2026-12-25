@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_m2clt"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_wbwuj"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_5byq3"]
+
+[resource]
+script = ExtResource("3_5byq3")
+id = &"chain"
+display_name = "Kæde"
+mass_kg = 4.0
+grip = 1
+material = 1
+durability_hits = 10
+bite = 1.2
+traits = Array[StringName]([&"WRAP", &"DISARM"])
+light = ExtResource("2_wbwuj")
+heavy = ExtResource("1_m2clt")
+throw_speed_ms = 10.8
+price_kr = 349

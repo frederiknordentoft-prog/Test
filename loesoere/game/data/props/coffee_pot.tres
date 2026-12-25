@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_5o05x"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_8621w"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_rf6me"]
+
+[resource]
+script = ExtResource("3_rf6me")
+id = &"coffee_pot"
+display_name = "Kaffekande"
+mass_kg = 1.5
+material = 2
+traits = Array[StringName]([&"HOT", &"SHATTER"])
+light = ExtResource("2_8621w")
+heavy = ExtResource("1_5o05x")
+throw_speed_ms = 13.1
+price_kr = 199

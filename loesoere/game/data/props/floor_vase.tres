@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_futsi"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_88obc"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_27kgh"]
+
+[resource]
+script = ExtResource("3_27kgh")
+id = &"floor_vase"
+display_name = "Gulvvase"
+mass_kg = 8.0
+grip = 3
+material = 3
+traits = Array[StringName]([&"SHATTER", &"STUN"])
+light = ExtResource("2_88obc")
+heavy = ExtResource("1_futsi")
+throw_speed_ms = 9.0
+breaks_into = Array[StringName]([&"floor_vase_neck"])
+price_kr = 999

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_dvfl0"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_xnhg4"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_w6g2m"]
+
+[resource]
+script = ExtResource("3_w6g2m")
+id = &"plank_half"
+display_name = "Halv planke"
+mass_kg = 3.0
+durability_hits = 3
+bite = 1.1
+traits = Array[StringName]([&"STUN", &"DISARM"])
+light = ExtResource("2_xnhg4")
+heavy = ExtResource("1_dvfl0")
+throw_speed_ms = 12.0
+price_kr = 40

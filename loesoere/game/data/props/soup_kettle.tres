@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_j1xfb"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_xc0pv"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_2bgkc"]
+
+[resource]
+script = ExtResource("3_2bgkc")
+id = &"soup_kettle"
+display_name = "Suppekedel"
+mass_kg = 16.0
+grip = 2
+material = 1
+durability_hits = 2
+bite = 0.95
+traits = Array[StringName]([&"HOT", &"BLIND"])
+light = ExtResource("2_xc0pv")
+heavy = ExtResource("1_j1xfb")
+throw_speed_ms = 6.9
+breaks_into = Array[StringName]([&"soup_kettle_ladle"])
+price_kr = 1299

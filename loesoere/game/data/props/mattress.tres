@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_bo6nh"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_4qet5"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_scava"]
+
+[resource]
+script = ExtResource("3_scava")
+id = &"mattress"
+display_name = "Madras"
+mass_kg = 14.0
+grip = 5
+material = 6
+durability_hits = 6
+bite = 0.6
+traits = Array[StringName]([&"SHIELD", &"BOUNCE"])
+light = ExtResource("2_4qet5")
+heavy = ExtResource("1_bo6nh")
+throw_speed_ms = 7.3
+price_kr = 2999

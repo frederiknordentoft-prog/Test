@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_n6r2a"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_5ngph"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_8gny7"]
+
+[resource]
+script = ExtResource("3_8gny7")
+id = &"shopping_basket"
+display_name = "Indkøbskurv"
+material = 4
+durability_hits = 4
+bite = 0.8
+traits = Array[StringName]([&"HOOD", &"SPILL"])
+light = ExtResource("2_5ngph")
+heavy = ExtResource("1_n6r2a")
+throw_speed_ms = 13.8
+price_kr = 99

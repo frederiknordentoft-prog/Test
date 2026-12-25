@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_mhebb"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_vg1wc"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_5rvx5"]
+
+[resource]
+script = ExtResource("3_5rvx5")
+id = &"paper_shredder"
+display_name = "Makulator"
+mass_kg = 9.0
+grip = 2
+material = 4
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 3
+traits = Array[StringName]([&"PAPER", &"TETHER"])
+light = ExtResource("2_vg1wc")
+heavy = ExtResource("1_mhebb")
+throw_speed_ms = 8.6
+breaks_into = Array[StringName]([&"plastic_shell"])
+price_kr = 1899

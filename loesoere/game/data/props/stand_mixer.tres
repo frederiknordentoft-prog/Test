@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_ffgbw"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_6pm5r"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_1l7tf"]
+
+[resource]
+script = ExtResource("3_1l7tf")
+id = &"stand_mixer"
+display_name = "Røremaskine"
+mass_kg = 10.0
+grip = 2
+material = 1
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 4
+bite = 1.1
+traits = Array[StringName]([&"SPIN", &"TETHER"])
+light = ExtResource("2_6pm5r")
+heavy = ExtResource("1_ffgbw")
+throw_speed_ms = 8.3
+breaks_into = Array[StringName]([&"stand_mixer_bowl"])
+price_kr = 4995

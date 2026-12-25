@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_yqq0j"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_gicrb"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_gu3ct"]
+
+[resource]
+script = ExtResource("3_gu3ct")
+id = &"cream_siphon"
+display_name = "Flødesifon"
+material = 1
+durability_hits = 5
+bite = 1.15
+traits = Array[StringName]([&"SPRAY", &"BLIND"])
+light = ExtResource("2_gicrb")
+heavy = ExtResource("1_yqq0j")
+throw_speed_ms = 13.8
+price_kr = 499

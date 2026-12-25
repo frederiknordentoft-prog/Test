@@ -429,7 +429,7 @@ func _way_to_him(far: float) -> Vector3:
 	if target == null:
 		return aim_dir() * d.glide_m if d.glide_m > 0.0 else aim_dir() * (clampf(foot_room(aim_dir()) - LEG_M, -0.05, 0.12) if d.id == &"kick" else 0.12)
 	var to := _goes_for(target)
-	var ideal := d.stand_m if d.stand_m > 0.0 else maxf(minf(d.reach_m * 0.78, runner.reach), 0.62) + 0.1
+	var ideal := (minf(d.stand_m, runner.reach + 0.1) if held else d.stand_m) if d.stand_m > 0.0 else maxf(minf(d.reach_m * 0.78, runner.reach), 0.62) + 0.1
 	if _lands_on_him():
 		var there := held.room_in(ClipLibrary.get_clip(String(d.clip_down), main_left).prop(d.clip_contact_s), main_left)
 		ideal = there.get_center().z

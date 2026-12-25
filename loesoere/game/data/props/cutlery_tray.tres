@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_wlx3x"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_pmftx"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_b1re5"]
+
+[resource]
+script = ExtResource("3_b1re5")
+id = &"cutlery_tray"
+display_name = "Bestikbakke"
+mass_kg = 3.0
+grip = 2
+material = 1
+durability_hits = 2
+traits = Array[StringName]([&"SPILL", &"DISARM"])
+light = ExtResource("2_pmftx")
+heavy = ExtResource("1_wlx3x")
+throw_speed_ms = 11.6
+price_kr = 249

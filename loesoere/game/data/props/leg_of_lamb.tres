@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_lkijp"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_u48p8"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_vfqxd"]
+
+[resource]
+script = ExtResource("3_vfqxd")
+id = &"leg_of_lamb"
+display_name = "Lammekølle"
+mass_kg = 3.0
+material = 6
+durability_hits = 8
+bite = 0.9
+traits = Array[StringName]([&"STUN", &"FAST"])
+light = ExtResource("2_u48p8")
+heavy = ExtResource("1_lkijp")
+throw_speed_ms = 11.6
+price_kr = 349

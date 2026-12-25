@@ -6,11 +6,14 @@ var _broke := 0
 
 func run() -> void:
 	Events.prop_broken.connect(_note)
-	for id in PropRegistry.ids():
+	var ids := PropRegistry.ids()
+	for i in ids.size():
+		var id := ids[i]
 		var d := PropRegistry.get_def(id)
-		if d.grip != Defs.Grip.PUSH and d.light:
+		if mine(i) and d.grip != Defs.Grip.PUSH and d.light:
 			await _wear_out(id)
-	await _many()
+	if part.x == 0:
+		await _many()
 	Events.prop_broken.disconnect(_note)
 
 
@@ -28,6 +31,8 @@ func _wear_out(id: StringName) -> void:
 			room.opponent.queue_free()
 			add_foe(Vector3(0, 0, -1.1))
 			room.player.global_position = START
+			for f in tree.get_nodes_in_group("patches") + tree.get_nodes_in_group("clouds"):
+				f.free()          # what it has left on the floor is not what is asked here
 			await frame(8)
 		if i == need - 1 and need > 1 and pr.get_node_or_null("Wear"):
 			ok((pr.get_node("Wear") as Node3D).visible, "%s viser ikke revner før sidste slag" % id)

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/pot_heavy.tres" id="1_4vvl5"]
+[ext_resource type="Resource" path="res://data/attacks/pot_light.tres" id="2_78hxm"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_es855"]
+
+[resource]
+script = ExtResource("3_es855")
+id = &"paint_bucket"
+display_name = "Malerspand"
+mass_kg = 6.0
+round_grip = true
+material = 4
+durability_hits = 3
+bite = 0.9
+traits = Array[StringName]([&"WET", &"BLIND"])
+light = ExtResource("2_78hxm")
+heavy = ExtResource("1_4vvl5")
+throw_speed_ms = 9.8
+price_kr = 599

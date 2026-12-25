@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_6q0ij"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_laivr"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_o66yq"]
+
+[resource]
+script = ExtResource("3_o66yq")
+id = &"wheelbarrow"
+display_name = "Trillebør"
+mass_kg = 14.0
+grip = 4
+material = 1
+durability_hits = 5
+traits = Array[StringName]([&"ROLL", &"SPILL"])
+light = ExtResource("2_laivr")
+heavy = ExtResource("1_6q0ij")
+throw_speed_ms = 0.0
+breaks_into = Array[StringName]([&"bent_plate", &"metal_tube"])
+price_kr = 699

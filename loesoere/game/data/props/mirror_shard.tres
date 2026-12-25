@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_bfqir"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_t4fyf"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_1tw5l"]
+
+[resource]
+script = ExtResource("3_1tw5l")
+id = &"mirror_shard"
+display_name = "Spejlskår"
+mass_kg = 0.8
+material = 2
+durability_hits = 2
+bite = 1.4
+traits = Array[StringName]([&"FAST", &"DISARM"])
+light = ExtResource("2_t4fyf")
+heavy = ExtResource("1_bfqir")
+throw_speed_ms = 14.0
+price_kr = 10

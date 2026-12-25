@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/pot_heavy.tres" id="1_acfo2"]
+[ext_resource type="Resource" path="res://data/attacks/pot_light.tres" id="2_ayynj"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_ky7fq"]
+
+[resource]
+script = ExtResource("3_ky7fq")
+id = &"nail_box"
+display_name = "Sømkasse"
+mass_kg = 3.0
+durability_hits = 2
+bite = 1.2
+traits = Array[StringName]([&"SPILL", &"STICK"])
+light = ExtResource("2_ayynj")
+heavy = ExtResource("1_acfo2")
+throw_speed_ms = 11.6
+price_kr = 159

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_jmv3y"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_6bmr5"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_n0mmv"]
+
+[resource]
+script = ExtResource("3_n0mmv")
+id = &"umbrella_bones"
+display_name = "Paraplyskelet"
+mass_kg = 0.5
+material = 1
+durability_hits = 3
+bite = 1.3
+traits = Array[StringName]([&"FAST", &"STICK"])
+light = ExtResource("2_6bmr5")
+heavy = ExtResource("1_jmv3y")
+throw_speed_ms = 14.0
+price_kr = 10

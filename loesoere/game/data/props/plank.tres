@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_5ohdw"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_tn65n"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_0u4ru"]
+
+[resource]
+script = ExtResource("3_0u4ru")
+id = &"plank"
+display_name = "Planke"
+mass_kg = 7.0
+grip = 1
+durability_hits = 3
+traits = Array[StringName]([&"SPIN", &"STUN"])
+light = ExtResource("2_tn65n")
+heavy = ExtResource("1_5ohdw")
+throw_speed_ms = 9.3
+breaks_into = Array[StringName]([&"plank_half"])
+price_kr = 99

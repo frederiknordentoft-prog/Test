@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_g48nb"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_cw4u4"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_l6uw2"]
+
+[resource]
+script = ExtResource("3_l6uw2")
+id = &"printer"
+display_name = "Printer"
+mass_kg = 28.0
+grip = 3
+material = 4
+traits = Array[StringName]([&"PAPER", &"SLAM"])
+light = ExtResource("2_cw4u4")
+heavy = ExtResource("1_g48nb")
+throw_speed_ms = 5.5
+breaks_into = Array[StringName]([&"plastic_shell"])
+price_kr = 6495

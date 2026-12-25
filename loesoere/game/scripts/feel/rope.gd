@@ -41,7 +41,8 @@ static func _tube(mesh: ImmediateMesh, points: PackedVector3Array, r: float) -> 
 	var was: Array[Vector3] = []
 	for i in last + 1:
 		var along := (points[mini(i + 1, last)] - points[maxi(i - 1, 0)]).normalized()
-		side = side.slide(along).normalized()
+		if along != Vector3.ZERO:
+			side = side.slide(along).normalized()
 		var now: Array[Vector3] = []
 		for k in SIDES:
 			now.append(side.rotated(along, TAU * k / SIDES) if along != Vector3.ZERO else side)
@@ -130,7 +131,7 @@ class Tail extends MeshInstance3D:
 
 
 	func _physics_process(_delta: float) -> void:
-		var on := not away and not prop.is_anchored()
+		var on := not away and not prop.is_anchored() and not prop.has_meta(&"no_tail")
 		if on and visible and prop.sleeping:
 			return
 		visible = on
@@ -143,8 +144,10 @@ class Tail extends MeshInstance3D:
 		var root := prop.global_transform * _end
 		if _at.is_empty() or _at[0].distance_to(root) > JUMP_M:
 			_at.clear()
-			for i in MANY:
-				_at.append(root + Vector3.DOWN * LINK * i)
+			var out := (root - prop.global_position).slide(Vector3.UP).normalized()
+			for i in MANY:           # down to the floor and out along it
+				var down := minf(LINK * i, maxf(root.y - FLOOR, 0.0))
+				_at.append(root + Vector3.DOWN * down + (out if out != Vector3.ZERO else Vector3.RIGHT) * (LINK * i - down))
 			_was = _at.duplicate()
 		for i in range(1, MANY):
 			var v := (_at[i] - _was[i]) * KEEPS + Vector3.DOWN * (9.8 / 3600.0)

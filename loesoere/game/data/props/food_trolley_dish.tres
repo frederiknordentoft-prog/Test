@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_w1p7a"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_rqand"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_j8sn5"]
+
+[resource]
+script = ExtResource("3_j8sn5")
+id = &"food_trolley_dish"
+display_name = "Dækket tallerken"
+mass_kg = 1.2
+material = 3
+traits = Array[StringName]([&"SHATTER", &"SPILL"])
+light = ExtResource("2_rqand")
+heavy = ExtResource("1_w1p7a")
+throw_speed_ms = 13.0
+price_kr = 150

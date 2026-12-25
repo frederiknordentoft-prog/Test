@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_4a58c"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_ske4q"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_xju8t"]
+
+[resource]
+script = ExtResource("3_xju8t")
+id = &"car_tire"
+display_name = "Bildæk"
+mass_kg = 10.0
+grip = 3
+material = 6
+durability_hits = 8
+bite = 0.8
+traits = Array[StringName]([&"ROLL", &"HOOD"])
+light = ExtResource("2_ske4q")
+heavy = ExtResource("1_4a58c")
+throw_speed_ms = 8.3
+price_kr = 899

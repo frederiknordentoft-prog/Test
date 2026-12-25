@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_bhs58"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_sglnb"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_xbocw"]
+
+[resource]
+script = ExtResource("3_xbocw")
+id = &"hammer"
+display_name = "Hammer"
+mass_kg = 0.8
+material = 1
+durability_hits = 12
+bite = 1.3
+traits = Array[StringName]([&"FAST", &"DISARM"])
+light = ExtResource("2_sglnb")
+heavy = ExtResource("1_bhs58")
+throw_speed_ms = 14.0
+price_kr = 149

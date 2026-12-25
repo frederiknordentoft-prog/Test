@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_h01ij"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_aw6vn"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_y2vgp"]
+
+[resource]
+script = ExtResource("3_y2vgp")
+id = &"hand_scanner"
+display_name = "Håndscanner"
+mass_kg = 0.4
+material = 4
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 4
+bite = 1.1
+traits = Array[StringName]([&"TETHER", &"BLIND"])
+light = ExtResource("2_aw6vn")
+heavy = ExtResource("1_h01ij")
+throw_speed_ms = 14.0
+price_kr = 1295

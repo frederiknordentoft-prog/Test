@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_7wyj1"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_4kk4o"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_r78np"]
+
+[resource]
+script = ExtResource("3_r78np")
+id = &"plate_stack"
+display_name = "Tallerkenstabel"
+mass_kg = 5.0
+round_grip = true
+material = 3
+durability_hits = 6
+traits = Array[StringName]([&"STACK", &"SHATTER"])
+light = ExtResource("2_4kk4o")
+heavy = ExtResource("1_7wyj1")
+throw_speed_ms = 10.3
+breaks_into = Array[StringName]([&"plate_stack_plate"])
+price_kr = 399

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_jk11u"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_53ms7"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_cn2jf"]
+
+[resource]
+script = ExtResource("3_cn2jf")
+id = &"fridge_hatch"
+display_name = "Frysedør"
+mass_kg = 5.0
+grip = 5
+material = 1
+durability_hits = 3
+bite = 0.9
+traits = Array[StringName]([&"SHIELD", &"SLIDE"])
+light = ExtResource("2_53ms7")
+heavy = ExtResource("1_jk11u")
+throw_speed_ms = 10.3
+price_kr = 495

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_7es28"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_m3kiw"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_ab2i3"]
+
+[resource]
+script = ExtResource("3_ab2i3")
+id = &"traffic_cone"
+display_name = "Kegle"
+mass_kg = 2.0
+grip = 3
+material = 4
+durability_hits = 6
+bite = 0.7
+traits = Array[StringName]([&"HOOD", &"NOISE"])
+light = ExtResource("2_m3kiw")
+heavy = ExtResource("1_7es28")
+throw_speed_ms = 12.5
+price_kr = 149

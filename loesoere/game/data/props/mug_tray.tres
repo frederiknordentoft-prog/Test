@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_hgc5i"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_s3po3"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_ceyef"]
+
+[resource]
+script = ExtResource("3_ceyef")
+id = &"mug_tray"
+display_name = "Krusbakke"
+mass_kg = 4.0
+grip = 2
+material = 3
+durability_hits = 2
+traits = Array[StringName]([&"STACK", &"SPILL"])
+light = ExtResource("2_s3po3")
+heavy = ExtResource("1_hgc5i")
+throw_speed_ms = 10.8
+breaks_into = Array[StringName]([&"mug_tray_mug"])
+price_kr = 299

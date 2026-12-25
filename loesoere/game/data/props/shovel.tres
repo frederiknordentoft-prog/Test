@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_wweyj"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_q40ia"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_7pxix"]
+
+[resource]
+script = ExtResource("3_7pxix")
+id = &"shovel"
+display_name = "Skovl"
+mass_kg = 2.0
+grip = 1
+material = 1
+durability_hits = 8
+bite = 1.2
+traits = Array[StringName]([&"STUN", &"REFLECT"])
+light = ExtResource("2_q40ia")
+heavy = ExtResource("1_wweyj")
+throw_speed_ms = 12.5
+breaks_into = Array[StringName]([&"wood_stick"])
+price_kr = 249

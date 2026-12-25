@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_gkf7l"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_nn51i"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_r4gcu"]
+
+[resource]
+script = ExtResource("3_r4gcu")
+id = &"watermelon"
+display_name = "Vandmelon"
+mass_kg = 6.0
+grip = 3
+round_grip = true
+material = 7
+bite = 0.9
+traits = Array[StringName]([&"HOOD", &"WET"])
+light = ExtResource("2_nn51i")
+heavy = ExtResource("1_gkf7l")
+throw_speed_ms = 9.8
+price_kr = 45

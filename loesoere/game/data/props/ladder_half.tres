@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_in832"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_tdx2v"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_72pke"]
+
+[resource]
+script = ExtResource("3_72pke")
+id = &"ladder_half"
+display_name = "Halv stige"
+mass_kg = 5.0
+material = 1
+durability_hits = 3
+bite = 1.1
+traits = Array[StringName]([&"SWEEP", &"STUN"])
+light = ExtResource("2_tdx2v")
+heavy = ExtResource("1_in832")
+throw_speed_ms = 10.0
+price_kr = 150

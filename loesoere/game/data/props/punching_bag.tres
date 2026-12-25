@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_g7kwk"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_l0qum"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_n1mnd"]
+
+[resource]
+script = ExtResource("3_n1mnd")
+id = &"punching_bag"
+display_name = "Boksesæk"
+mass_kg = 30.0
+grip = 4
+material = 6
+anchor = 4
+anchor_hold_s = 1.0
+anchor_break_ns = 140.0
+durability_hits = 6
+bite = 0.7
+traits = Array[StringName]([&"STUN", &"RETURN"])
+light = ExtResource("2_l0qum")
+heavy = ExtResource("1_g7kwk")
+throw_speed_ms = 0.0
+price_kr = 1499

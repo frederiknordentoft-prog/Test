@@ -11,6 +11,7 @@ const BOW := 32.0                   ## as if it weighed so much on the way, m/sÂ
 const CHEST := Vector3(0.0, 1.2, 0.0)
 const HOP := 3.4
 const BACK := 1.5
+const ROLLS := 3.2
 const STILL := 4.0                  ## it does not roll on after the hop
 const HARMLESS := 90                ## ticks from the hop on it hits nobody
 var _had: Array[Actor] = []         ## in this throw
@@ -113,7 +114,10 @@ func _hop(along: Vector3) -> void:
 	if not _had.is_empty() and prop.has_trait(&"RETURN"):
 		return                          # it has somewhere to go
 	prop.linear_velocity = along + Vector3.UP * HOP
-	prop.angular_damp = STILL
+	if prop.has_trait(&"ROLL"):          # and off along the floor
+		prop.linear_velocity = along.normalized() * ROLLS + Vector3.UP * HOP
+	else:
+		prop.angular_damp = STILL
 	for a in prop.get_tree().get_nodes_in_group("actors"):
 		prop._hits[a] = prop._tick + HARMLESS
 

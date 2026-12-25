@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_fw6yo"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_m4v0t"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_bcs74"]
+
+[resource]
+script = ExtResource("3_bcs74")
+id = &"toolbox"
+display_name = "Værktøjskasse"
+mass_kg = 8.0
+material = 1
+durability_hits = 4
+bite = 1.2
+traits = Array[StringName]([&"SPILL", &"STUN"])
+light = ExtResource("2_m4v0t")
+heavy = ExtResource("1_fw6yo")
+throw_speed_ms = 9.0
+breaks_into = Array[StringName]([&"bent_plate"])
+price_kr = 799

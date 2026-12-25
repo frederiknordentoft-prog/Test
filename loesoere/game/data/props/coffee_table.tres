@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_0jes4"]
+[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_vi5t7"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_1e32v"]
+
+[resource]
+script = ExtResource("3_1e32v")
+id = &"coffee_table"
+display_name = "Sofabord"
+mass_kg = 16.0
+grip = 3
+durability_hits = 3
+traits = Array[StringName]([&"DOUBLE", &"SLAM"])
+light = ExtResource("2_vi5t7")
+heavy = ExtResource("1_0jes4")
+throw_speed_ms = 6.9
+breaks_into = Array[StringName]([&"coffee_table_half", &"coffee_table_half"])
+price_kr = 1299

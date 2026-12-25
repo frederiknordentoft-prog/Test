@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_ernbp"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_5336j"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_sxon5"]
+
+[resource]
+script = ExtResource("3_sxon5")
+id = &"pot_lid"
+display_name = "Grydelåg"
+mass_kg = 1.5
+material = 1
+durability_hits = 8
+bite = 0.9
+traits = Array[StringName]([&"SHIELD", &"RETURN"])
+light = ExtResource("2_5336j")
+heavy = ExtResource("1_ernbp")
+throw_speed_ms = 13.1
+price_kr = 149

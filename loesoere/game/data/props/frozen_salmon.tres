@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_rjn55"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_sp3oy"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_o2fvr"]
+
+[resource]
+script = ExtResource("3_o2fvr")
+id = &"frozen_salmon"
+display_name = "Frossen laks"
+mass_kg = 5.0
+grip = 1
+material = 2
+durability_hits = 5
+bite = 1.05
+traits = Array[StringName]([&"SLIDE", &"STUN"])
+light = ExtResource("2_sp3oy")
+heavy = ExtResource("1_rjn55")
+throw_speed_ms = 10.3
+price_kr = 499

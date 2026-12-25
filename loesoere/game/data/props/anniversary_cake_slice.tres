@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_0taiq"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_flu2w"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_n304l"]
+
+[resource]
+script = ExtResource("3_n304l")
+id = &"anniversary_cake_slice"
+display_name = "Stykke kage"
+mass_kg = 0.3
+material = 5
+durability_hits = 2
+bite = 0.5
+traits = Array[StringName]([&"FAST", &"BAIT"])
+light = ExtResource("2_flu2w")
+heavy = ExtResource("1_0taiq")
+throw_speed_ms = 13.0
+price_kr = 35

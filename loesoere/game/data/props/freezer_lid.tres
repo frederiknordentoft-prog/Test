@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/shield_heavy.tres" id="1_duy7i"]
+[ext_resource type="Resource" path="res://data/attacks/shield_light.tres" id="2_w2tnb"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_afnbj"]
+
+[resource]
+script = ExtResource("3_afnbj")
+id = &"freezer_lid"
+display_name = "Fryserlåg"
+mass_kg = 7.0
+grip = 5
+material = 4
+durability_hits = 4
+bite = 0.9
+traits = Array[StringName]([&"SLIDE", &"SHIELD"])
+light = ExtResource("2_w2tnb")
+heavy = ExtResource("1_duy7i")
+throw_speed_ms = 9.3
+breaks_into = Array[StringName]([&"bent_plate"])
+price_kr = 899

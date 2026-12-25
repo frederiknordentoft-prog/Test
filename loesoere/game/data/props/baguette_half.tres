@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_i6c44"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_mupj5"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_qwkhe"]
+
+[resource]
+script = ExtResource("3_qwkhe")
+id = &"baguette_half"
+display_name = "Halv baguette"
+mass_kg = 0.2
+material = 5
+durability_hits = 3
+bite = 0.8
+traits = Array[StringName]([&"FAST", &"BAIT"])
+light = ExtResource("2_mupj5")
+heavy = ExtResource("1_i6c44")
+throw_speed_ms = 14.0
+price_kr = 12

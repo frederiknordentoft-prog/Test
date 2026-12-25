@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_b132h"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_sbv5l"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_lhyxt"]
+
+[resource]
+script = ExtResource("3_lhyxt")
+id = &"egg_tray"
+display_name = "Æggebakke"
+mass_kg = 2.0
+material = 5
+durability_hits = 6
+bite = 0.7
+traits = Array[StringName]([&"STACK", &"WET"])
+light = ExtResource("2_sbv5l")
+heavy = ExtResource("1_b132h")
+throw_speed_ms = 12.5
+breaks_into = Array[StringName]([&"egg_tray_row"])
+price_kr = 59

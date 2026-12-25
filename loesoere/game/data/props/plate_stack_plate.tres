@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_k5pmy"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_8ufdb"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_e43fm"]
+
+[resource]
+script = ExtResource("3_e43fm")
+id = &"plate_stack_plate"
+display_name = "Tallerken"
+mass_kg = 0.8
+round_grip = true
+material = 3
+bite = 1.1
+traits = Array[StringName]([&"SHATTER", &"FAST"])
+light = ExtResource("2_8ufdb")
+heavy = ExtResource("1_k5pmy")
+throw_speed_ms = 14.0
+price_kr = 65

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_wipmt"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_5ep3u"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_84vvh"]
+
+[resource]
+script = ExtResource("3_84vvh")
+id = &"cash_register"
+display_name = "Kasseapparat"
+mass_kg = 11.0
+grip = 2
+material = 4
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 3
+traits = Array[StringName]([&"BAIT", &"SPILL"])
+light = ExtResource("2_5ep3u")
+heavy = ExtResource("1_wipmt")
+breaks_into = Array[StringName]([&"cash_register_drawer", &"plastic_shell"])
+price_kr = 7995

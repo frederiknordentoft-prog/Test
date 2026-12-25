@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_x0qii"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_ur3s4"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_dvg44"]
+
+[resource]
+script = ExtResource("3_dvg44")
+id = &"dummy_tv_screen"
+display_name = "Papskærm"
+mass_kg = 0.5
+material = 5
+durability_hits = 2
+bite = 0.6
+traits = Array[StringName]([&"BAIT", &"FAST"])
+light = ExtResource("2_ur3s4")
+heavy = ExtResource("1_x0qii")
+throw_speed_ms = 13.8
+price_kr = 5

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_xshd1"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_3qdho"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_vt027"]
+
+[resource]
+script = ExtResource("3_vt027")
+id = &"serving_tray"
+display_name = "Serveringsbakke"
+material = 1
+durability_hits = 6
+bite = 0.9
+traits = Array[StringName]([&"REFLECT", &"RETURN"])
+light = ExtResource("2_3qdho")
+heavy = ExtResource("1_xshd1")
+throw_speed_ms = 13.8
+breaks_into = Array[StringName]([&"bent_plate"])
+price_kr = 99

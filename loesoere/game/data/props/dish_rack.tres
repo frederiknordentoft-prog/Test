@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_ttbk5"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_top6j"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_8e3bb"]
+
+[resource]
+script = ExtResource("3_8e3bb")
+id = &"dish_rack"
+display_name = "Opvaskestativ"
+mass_kg = 5.0
+grip = 2
+material = 3
+durability_hits = 2
+traits = Array[StringName]([&"SHATTER", &"SPILL"])
+light = ExtResource("2_top6j")
+heavy = ExtResource("1_ttbk5")
+throw_speed_ms = 10.3
+breaks_into = Array[StringName]([&"plate_stack_plate"])
+price_kr = 199

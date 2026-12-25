@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_463xs"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_yf2n4"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_7dmnq"]
+
+[resource]
+script = ExtResource("3_7dmnq")
+id = &"flipchart_board"
+display_name = "Halv flipover"
+mass_kg = 3.0
+material = 5
+durability_hits = 3
+bite = 0.8
+traits = Array[StringName]([&"SHIELD", &"PAPER"])
+light = ExtResource("2_yf2n4")
+heavy = ExtResource("1_463xs")
+throw_speed_ms = 11.0
+price_kr = 300

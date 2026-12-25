@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_g1jub"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_una1n"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_gc800"]
+
+[resource]
+script = ExtResource("3_gc800")
+id = &"floor_lamp"
+display_name = "Standerlampe"
+mass_kg = 5.0
+grip = 1
+material = 1
+anchor = 2
+anchor_hold_s = 0.3
+anchor_break_ns = 35.0
+durability_hits = 3
+bite = 1.1
+traits = Array[StringName]([&"SHOCK", &"SWEEP"])
+light = ExtResource("2_una1n")
+heavy = ExtResource("1_g1jub")
+throw_speed_ms = 10.3
+breaks_into = Array[StringName]([&"metal_tube"])
+price_kr = 699

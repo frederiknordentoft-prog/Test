@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_4818y"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_cwo4i"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_hoarf"]
+
+[resource]
+script = ExtResource("3_hoarf")
+id = &"rug"
+display_name = "Tæppe"
+mass_kg = 7.0
+grip = 2
+material = 6
+durability_hits = 4
+bite = 0.6
+traits = Array[StringName]([&"WRAP", &"SLIDE"])
+light = ExtResource("2_cwo4i")
+heavy = ExtResource("1_4818y")
+throw_speed_ms = 9.3
+price_kr = 1499

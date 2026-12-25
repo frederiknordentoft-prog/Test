@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_am2al"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_86fsf"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_n32pm"]
+
+[resource]
+script = ExtResource("3_n32pm")
+id = &"anniversary_cake"
+display_name = "Jubilæumskage"
+mass_kg = 3.0
+round_grip = true
+material = 5
+bite = 0.6
+traits = Array[StringName]([&"BLIND", &"BAIT"])
+light = ExtResource("2_86fsf")
+heavy = ExtResource("1_am2al")
+throw_speed_ms = 11.6
+breaks_into = Array[StringName]([&"anniversary_cake_slice"])
+price_kr = 649

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_q2s0j"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_j6mkl"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_p4fsw"]
+
+[resource]
+script = ExtResource("3_p4fsw")
+id = &"bent_plate"
+display_name = "Bøjet plade"
+mass_kg = 2.0
+material = 1
+durability_hits = 3
+bite = 1.1
+traits = Array[StringName]([&"DISARM", &"SLIDE"])
+light = ExtResource("2_j6mkl")
+heavy = ExtResource("1_q2s0j")
+throw_speed_ms = 12.5
+price_kr = 30

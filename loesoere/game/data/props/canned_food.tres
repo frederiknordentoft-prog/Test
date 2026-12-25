@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_5n3ok"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_812fm"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_7cyjj"]
+
+[resource]
+script = ExtResource("3_7cyjj")
+id = &"canned_food"
+display_name = "Konservesdåse"
+mass_kg = 0.5
+round_grip = true
+material = 1
+durability_hits = 8
+bite = 1.3
+traits = Array[StringName]([&"BOUNCE", &"ROLL"])
+light = ExtResource("2_812fm")
+heavy = ExtResource("1_5n3ok")
+throw_speed_ms = 14.0
+price_kr = 15

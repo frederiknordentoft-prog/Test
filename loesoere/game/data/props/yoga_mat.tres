@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_b3r87"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_ksmr1"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_nibjk"]
+
+[resource]
+script = ExtResource("3_nibjk")
+id = &"yoga_mat"
+display_name = "Yogamåtte"
+grip = 1
+material = 6
+durability_hits = 4
+bite = 0.6
+traits = Array[StringName]([&"WRAP", &"BOUNCE"])
+light = ExtResource("2_ksmr1")
+heavy = ExtResource("1_b3r87")
+throw_speed_ms = 13.8
+price_kr = 199
