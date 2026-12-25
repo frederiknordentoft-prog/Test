@@ -1,0 +1,36 @@
+# Genstande: sådan bygges én
+
+Én mappe, `game/props/<id>/`, og kun `build.gd` skrives i hånden. Resten (`<id>.tres`, `<id>.tscn`, `<id>_broken.tscn`) laves af `tools/build_props`. Vægt, greb, fæste, holdbarhed, kast, træk og pris kommer fra `game/data/objects.csv` og må ikke gentages. Læs `game/tools/prop_kit.gd` (alle byggeklodser) og et par af de færdige, fx `office_chair` (WIDE), `metal_rod` (LONG med beslag), `potted_plant` (ONE_HAND), `bookshelf` (PUSH), `water_jug` (OVERHEAD), `whiteboard` (SHIELD).
+
+```gdscript
+extends RefCounted
+const MAT := Defs.Mat.METAL            # lyd, spåner, og hvad der river sig løs: WOOD METAL GLASS CERAMIC PLASTIC PAPER FABRIC SOIL
+const BITE := 1.2                      # hvor ondt den gør ud over sin vægt: hård og smal 1.2-1.4, almindelig 1.0, bred 0.8-0.9, blød 0.5-0.7
+const BREAKS: Array[StringName] = [&"wood_stick"]   # det bedste stykke først; det bliver i hånden. Kun hvis der giver mening
+const ROUND := true                    # samme hele vejen rundt om Y: hånden tager den nærmeste side (kun ONE_HAND)
+static func build(k: PropKit) -> void:
+static func build_broken(k: PropKit) -> void:
+```
+
+## Krav
+
+1. **Rigtige mål i meter**, som tingen er i virkeligheden. +Y er op, tingen står, som den står i rummet, midten af højden i 0. Hænger den på en væg, vender ryggen mod -Z.
+2. **Den skal kunne kendes oppefra** (52° nedad, 14 m væk, ca. 70 billedpunkter pr. meter på en almindelig skærm). Overdriv det, der gør tingen til sig selv: silhuet, låg, hanke, tud, stribe, farvefelt. Toppen betyder mere end siderne. Detaljer under 2 cm ses ikke; brug dem ikke. Farver med tydelig forskel mellem delene. Undgå store flader i modstandernes blå (0.2, 0.3, 0.42), spillerens gule og gulvets grå.
+3. **Ligner den en anden på listen**, så find det, der skiller dem ad (kost og skovl, hammer og kødhammer, gryde og spand, elkedel og kaffekande), og gør det stort.
+4. **Greb.** `k.grip_a(sted, tommel, håndflade)` hvor `tommel` går langs håndtaget, og `håndflade` peger fra hånden ind i tingen. ONE_HAND: kun A, der hvor man ville tage om den, med den tunge ende langs +tommel. LONG: A nær midten, B 0,25-0,35 m længere mod enden, begge med tommel mod den tunge ende. WIDE: A på -X-siden og B på +X-siden, tommel som på stolen eller kassen (op). OVERHEAD: A og B på siderne under midten, håndflade ind mod tingen, så den kan bæres over hovedet. SHIELD: A og B på bagsiden eller siderne, forsiden er +Z. PUSH: A og B i brysthøjde på forsiden (+Z), 0,45 m fra hinanden. Afstanden mellem A og B er højst 0,75 m. Se de færdige.
+5. **Form** (`solid_box`, `solid_cyl`, `solid_ball`): højst 5, tæt på det, man ser, mindst 3 cm tykke. Tyngdepunktet med `k.center_of_mass`, hvis det ikke er i midten.
+6. **Slid.** `k.wear()` og derefter et par tydelige revner, buler eller hakker, som kan ses oppefra. Vises, når der er ét slag tilbage. Ting med `slag` 1 har ingen.
+7. **Knækket.** `build_broken`: 5-9 løse stykker (`k.piece`) i tingens egne farver, så det ses, hvad det var.
+8. **Fæste.** Er `faeste` ikke NONE, så lav `k.mount()`: det, der bliver siddende på væggen eller gulvet (klips, beslag, stikdåse med lidt ledning, skruer), synligt fra kameraet. CABLE: ledning fra tingen ned til en stikdåse. `k.torn()` er valgfrit.
+
+## Hvad trækkene kræver af tingen
+
+`SPRAY`: `k.nozzle(sted, retning)`, hvor strålen kommer ud (retningen er den, hånden peger den i: +tommel for stave og flasker). `STACK`: `slag` stykker, ét pr. lag, nederst først: `k.stack(1)`, `k.stack(2)` …, og `BREAKS` er ét stykke alene. `DOUBLE`: `BREAKS` er to halvdele til hver sin hånd (ONE_HAND). `HOOD`: tingen skal være hul nedefra eller have et hul, et hoved kan gå igennem. `TETHER`: snoren starter, hvor ledningen eller rebet sidder: `k.cord(sted)`. `SPILL`: indholdet skal kunne ses, og `const SPILLS := Color(…)` er dets farve. `WET`: `const LIQUID := Color(…)`, hvis det ikke er vand.
+
+## Rester
+
+Rester er ting for sig (egen mappe, egen `build.gd` med `const DATA := {navn, kg, greb, faeste, slag, kast_ms, traek, pris_kr}` og to træk) og tæller ikke med i de 125. Brug først dem, der findes: `wood_stick` (halvt kosteskaft), `shelf_board`, `metal_tube` (stump rør), `glass_neck` (flaskehals), `pot_shard`, `plastic_shell` (stykke kabinet), `bent_plate` (bøjet plade). Ellers lav din egen med id'et `<ting>_<del>`, fx `egg_tray_egg`.
+
+## Regler
+
+Skriv kun i dine egne mapper. Rør ikke `prop_kit.gd` eller anden fælles kode; mangler der noget, så skriv det i rapporten. Kør ikke `--import`, og åbn ikke vinduer i projektmappen. Kode på engelsk, navne på dansk. Kort: de færdige ting er 30-60 linjer.
