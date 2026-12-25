@@ -11,9 +11,10 @@ Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat
 | --- | --- | --- |
 | Gå | W A S D | venstre pind |
 | Sigt | mus | højre pind |
-| Slå (hold: hårdt slag, eller sprøjt) | venstre knap | X |
-| Spark | højre knap | Y |
-| Saml op, riv løs, vælt, kast | E | B |
+| Slå. Hold: hårdere og hårdere, slip når ringen bliver orange (slukkeren sprøjter) | venstre knap | X |
+| Saml op, riv løs, vælt. Med noget i hånden: kast, og hold for at kaste hårdere | højre knap | B |
+| Spark | E | Y |
+| Sigt på hoved eller ben | markøren på hans hoved eller ben | RB = hovedet |
 | Rul | mellemrum | A |
 | Parér | Shift | LB |
 | Forfra | R | Start |

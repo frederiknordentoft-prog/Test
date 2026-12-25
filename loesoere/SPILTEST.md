@@ -9,3 +9,5 @@ Spil i ti minutter, og svar ja eller nej. Et nej skrives som et punkt i `loop/FE
 5. Var det tilfredsstillende at rive brandslukkeren af væggen?
 6. Snublede og faldt modstanderen troværdigt over stolen?
 7. Grinede jeg mindst én gang?
+8. Kunne jeg mærke, hvornår jeg skulle slippe et holdt slag?
+9. Sigtede jeg efter hovedet, eller glemte jeg det?
