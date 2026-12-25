@@ -13,6 +13,7 @@ const CROWN_M := 0.3             ## and so high up is the bottom of what is down
 const SETTLE := 5.0              ## ticks to get from where it was into its place
 var _from: Transform3D
 var _t := 0
+const PAST_HIM := 40             ## ticks it falls past him before it is solid to him again: else it can come to rest on his shoulders
 
 
 static func on(p: Prop, a: Actor, to_bone: StringName, at: Transform3D, seconds: float, afterwards := Callable()) -> Attached:
@@ -35,7 +36,7 @@ static func on(p: Prop, a: Actor, to_bone: StringName, at: Transform3D, seconds:
 	p.freeze = true
 	p._solid(false)
 	p.set_state(Defs.PropState.HELD)
-	if to_bone == &"Head":
+	if to_bone == &"Head" and p.has_trait(&"HOOD"):
 		a.hood = p
 	s.process_physics_priority = 50           # after the bodies have moved
 	p.add_child(s)
@@ -61,8 +62,18 @@ func let_go() -> void:
 	name = "Gone"
 	if is_instance_valid(who) and who.hood == prop:
 		who.hood = null
-	var v := Vector3.UP * 1.5 + (-who.facing() if is_instance_valid(who) else Vector3.ZERO) * 1.0
+	var v := Vector3.UP * 1.5
+	if is_instance_valid(who):
+		var side := (prop.global_transform * prop.bounds().get_center() - who.bone_now(bone).origin).slide(Vector3.UP)
+		v += side.normalized() if side.length() > 0.12 else -who.facing()      # off on the side it sits, not through him
 	prop.let_go(v, Vector3(2.0, 1.0, 1.0))
 	if then.is_valid():
 		then.call()
+	if is_instance_valid(who) and not who.is_down() and prop.state == Defs.PropState.LOOSE:
+		prop.collision_layer = 0
+		prop.collision_mask &= ~Layers.RAGDOLL
+		for i in PAST_HIM:
+			await get_tree().physics_frame
+		if prop.holder == null:
+			prop._solid(true)
 	queue_free()

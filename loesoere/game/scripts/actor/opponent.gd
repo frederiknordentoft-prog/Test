@@ -38,6 +38,7 @@ const SINK := 0.08              ## how far the hips go down over the feet after 
 const SINK_STEP := 0.01         ## m a tick, down; up again at a third of it
 const HOP_TICKS := 16
 const HOP := 3.4                ## how fast he gets away from something hot, m/s
+const HOP_REELING := 2.4        ## and so much faster than he staggers, when he is staggering; any more and he falls
 const BAIT_M := 9.0             ## he sees something he wants from so far
 const BAIT_S := 2.6             ## and stands there with it in his mind for so long
 const BAIT_AT := 0.55            ## so far from it he gets down on one knee, m
@@ -196,7 +197,8 @@ func _physics_process(delta: float) -> void:
 		want = _stagger_about()
 	_flat = _flat.move_toward(want * pace(), (30.0 if _hop > 0 else 9.0) * delta)
 	if ragdoll.stumbling():
-		_flat = ragdoll.stumble_velocity()
+		_hop = maxi(_hop - 1, 0)         # away from the heat now, on whatever feet he has
+		_flat = ragdoll.stumble_velocity() + _hop_dir * (HOP_REELING if _hop > 0 else 0.0)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	# the hips were knocked off the animation: step under them, or the feet stay and the body folds
 	# (his own lunge also leaves the body behind the animation for a moment; that is not losing his balance)
@@ -204,7 +206,7 @@ func _physics_process(delta: float) -> void:
 	ragdoll.balance_max_drift = OWN_DRIFT if _lunge > 0 else _max_drift
 	var off := Vector3.ZERO if _lunge > 0 else ragdoll.drift()
 	_step_v = (_step_v + off * 18.0 * delta) * exp(-4.0 * delta) if ragdoll.is_puppet() else Vector3.ZERO
-	var move := _flat + _step_v + _shove + (runner.glide_step() * 60.0 if runner.active() else Vector3.ZERO)
+	var move := _flat + _step_v + _shove + (runner.glide_step() * 60.0 if runner.active() and root_s <= 0.0 else Vector3.ZERO)
 	velocity.x = move.x
 	velocity.z = move.z
 	move_and_slide()
@@ -259,6 +261,7 @@ func hop_from(at: Vector3) -> void:
 	_hop_dir = (global_position - at).slide(Vector3.UP).normalized()
 	if _hop_dir == Vector3.ZERO:
 		_hop_dir = -facing()
+	_hop_dir = _around(_hop_dir)
 	_hop = HOP_TICKS
 
 

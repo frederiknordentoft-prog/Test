@@ -200,12 +200,16 @@ func _on_broken(p: Node3D, _by: Node3D) -> void:
 
 ## Clears the room and starts again at once. No menu.
 func restart() -> void:
+	_start_again.call_deferred()        # what the things still do this very tick goes with them
+
+
+func _start_again() -> void:
 	for g: String in ["props", "actors", "patches", "clouds", "torn"]:
 		for n in get_tree().get_nodes_in_group(g):
 			n.remove_from_group(g)
 			n.queue_free()
 	DebrisBudget.clear()
-	_fill.call_deferred()
+	_fill()
 
 
 func _physics_process(delta: float) -> void:

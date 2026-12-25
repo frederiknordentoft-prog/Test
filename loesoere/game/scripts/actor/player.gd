@@ -141,6 +141,7 @@ var _recoil := false
 var _slide_tick := 0
 var _slide_last := 0
 var _slide_v := Vector3.ZERO
+var _slid_by: HitEvent                  ## the blow that set him off, if it was one
 var parry_ticks := 0
 var _tick := 0
 
@@ -208,6 +209,8 @@ func _physics_process(delta: float) -> void:
 	_place_things()
 	if held == null and _grab and _touch_tick >= 0 and not _grab.is_anchored():
 		_grab.hold_at(body.prop_world)
+	if spare:
+		spare.hold_at(body.in_other_hand(spare))
 	if runner.active():
 		strike()
 	_after_strike()
@@ -340,6 +343,8 @@ func _tell_body() -> void:
 # --- dodge -----------------------------------------------------------------------------------------------------------
 
 func _start_dodge() -> void:
+	if root_s > 0.0:
+		return
 	runner.stop()
 	body.lean = Vector2.ZERO
 	body.chop = 0.0
@@ -503,6 +508,8 @@ func _attack() -> void:
 	if held and runner.def.impulse_ns > 0.0 and runner.tick <= runner.def.contact_tick() and target and not target.is_down():
 		# a heavy thing is long under way: keep the distance the glide was aimed at, also when he moves meanwhile
 		g += target.velocity.slide(Vector3.UP).limit_length(FOLLOW)
+	if root_s > 0.0:
+		g = Vector3.ZERO
 	velocity.x = g.x
 	velocity.z = g.z
 	if runner.tick < 5:
@@ -659,8 +666,8 @@ func _as_far_as_he_lets_it(time: float) -> float:
 ## A blow at somebody on the floor: down in the knees and over him.
 func _bow_down() -> void:
 	if runner.tick <= runner.def.contact_tick():
-		_over = target != null and target.is_down()      # one who goes down from this very blow is not bent over
-	if not _over or target == null or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0:
+		_over = target.is_down() if target else runner.heavy and held != null and held.has_trait(&"SLAM")      # one who goes down from this very blow is not bent over
+	if not _over or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0:
 		return
 	if runner.def.clip_down != &"":
 		if runner.tick <= runner.def.windup and body.action != String(runner.def.clip_down):
@@ -740,6 +747,8 @@ func _after_strike() -> void:
 				body.prop_world = (LimbIK.grip_from_wrist(body.hand_world(main_left), main_left) * part.grip_a(main_left).affine_inverse()).orthonormalized()
 				part.hold_at(body.prop_world)
 				part.reset_physics_interpolation()
+		elif not runner.active():
+			_other_hand()                   # worn out by what he stopped with it; after a blow of his own he changes hands anyway
 		body.transition(8)
 
 
@@ -837,6 +846,7 @@ func lose_item() -> void:
 
 func drop_item() -> void:
 	super()
+	_broke = false
 	if spare:
 		var p := spare
 		spare = null
@@ -1239,6 +1249,7 @@ func _slide_on(v: Vector3, ticks: int, clip := "") -> void:
 	body.crouch = 0.0
 	body.planter.enabled = not clip in ["slipping", "tripping"]      # the feet go where they are thrown
 	doing = Do.SLIDE
+	_slid_by = _pending
 	_slide_tick = 0
 	_slide_last = ticks
 	_slide_v = v.slide(Vector3.UP)
@@ -1267,12 +1278,14 @@ func _slide() -> void:
 
 func on_struck(e: HitEvent) -> void:
 	if parry_ticks <= PARRY_TICKS and e.attacker is Actor and facing().dot(-e.direction) > 0.2:
+		e.stopped = true
 		taken_ns -= e.harm_ns()
 		_pending = null
 		freeze_ticks = 4
 		(e.attacker as Actor).parried(self)
 		return
 	if held and held.traits.any(func(t: PropTrait) -> bool: return t.blocks(e, self)):
+		e.stopped = true
 		taken_ns -= e.harm_ns()
 		_pending = null
 		_broke = held.wear() or _broke
@@ -1314,6 +1327,8 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		_grab_tick = -1
 		body.prop = null
 		g.let_go(Vector3.ZERO)
+	if doing == Do.SLIDE and _slid_by == e:
+		return                          # current or heat: he goes on with that
 	runner.stop()
 	body.chop = 0.0
 	body.shift = Vector3.ZERO

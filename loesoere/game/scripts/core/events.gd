@@ -23,3 +23,4 @@ func _exit_tree() -> void:
 	AttackLib.clear()
 	PropTrait.clear()
 	ImpactFx.clear()
+	Dizzy.clear()

@@ -174,6 +174,8 @@ func strike() -> void:
 		var n := HitResolver.resolve(self, runner.def, held if uses_prop else null, sweep, facing(), runner.heavy)
 		runner.connected = n > 0 or _hit_wall_thing
 		_hit_wall_thing = false
+		if not runner.active():
+			return                      # what he struck with came back at him
 		on_contact(n)
 		if uses_prop and held:
 			for t: PropTrait in held.traits.duplicate():

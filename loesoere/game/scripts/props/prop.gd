@@ -16,7 +16,8 @@ const HEAVY_KG := 8.0
 var state := Defs.PropState.LOOSE
 var hp := 1
 var holder: Node3D
-var instigator: Node3D            ## who set it moving
+var instigator: Node3D:           ## who set it moving, if he is still there
+	get: return instigator if is_instance_valid(instigator) else null
 var aimed_high := false           ## thrown at somebody's head
 var anchor: PropAnchor
 var traits: Array[PropTrait] = []
@@ -163,7 +164,7 @@ func beyond_grip(left: bool) -> float:
 
 ## Which way it comes off the wall: towards whoever pulls, along the bracket's own axis.
 func pull_dir(from: Vector3) -> Vector3:
-	var n := (anchor.rest.basis.z if anchor else global_basis.z).slide(Vector3.UP).normalized()
+	var n := (anchor.out if anchor and anchor.out else anchor.rest.basis.z if anchor else global_basis.z).slide(Vector3.UP).normalized()
 	return n * (1.0 if n.dot(from - global_position) >= 0.0 else -1.0)
 
 
@@ -363,7 +364,7 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 			var at := -1
 			for i in n:
 				var it := s.get_contact_collider_object(i)
-				if it is PhysicalBone3D and it.has_meta(&"actor"):
+				if it is PhysicalBone3D and it.has_meta(&"actor") or it is Player and it != instigator:
 					at = i
 					break
 				if at < 0 and not (it is PhysicalBone3D) and impulse > mass * 2.2 and absf(_prev_v.y) + _prev_v.length() > 3.0:
@@ -375,12 +376,17 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 				if other is PhysicalBone3D:
 					hit["actor"] = other.get_meta(&"actor")
 					hit["bone"] = other.get("bone_name")
+				elif other is Player and other != instigator:
+					hit["actor"] = other
+					hit["bone"] = (other as Player).bone_at(hit["point"])
 				_pending.append(hit)
 	_prev_v = v
 
 
 func _physics_process(delta: float) -> void:
 	_tick += 1
+	if not is_instance_valid(instigator):
+		instigator = null              # carried out of the room meanwhile
 	if freeze_ticks > 0:
 		freeze_ticks -= 1
 		if freeze_ticks == 0 and holder == null and state != Defs.PropState.BROKEN:

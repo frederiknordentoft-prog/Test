@@ -27,7 +27,7 @@ static func all_ids() -> PackedStringArray:
 
 
 static func for_prop(base: AttackDef, prop: PropDef) -> AttackDef:
-	var key := "%s|%s" % [base.id, prop.id]
+	var key := "%s|%s|%s" % [base.id, prop.id, &"FAST" in prop.traits]
 	if _scaled.has(key):
 		return _scaled[key]
 	var r := sqrt(prop.mass_kg / float(REF[prop.grip]))

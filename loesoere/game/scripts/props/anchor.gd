@@ -16,6 +16,7 @@ var ticks := 0.0
 var pulling := false
 var rest := Transform3D.IDENTITY
 var pull_dir := Vector3.ZERO
+var out := Vector3.ZERO           ## the way out of what it sits in; zero: along its own Z
 var mount: Node3D
 var _mount_rest := Transform3D.IDENTITY
 var _torn: Node3D                ## what is left on the wall, instead of the mount bent as a whole

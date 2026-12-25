@@ -18,6 +18,7 @@ var hurt := 1.0           ## and how much worse than that it is for him: what it
 var power := 1.0          ## how much harder it was for having been held back; already in impulse_ns
 var hitstop := 0
 var jet := false          ## what came out of the thing hit him, not the thing itself
+var stopped := false      ## he turned it aside, or what he held up took it: nothing that the thing does to people gets to him
 
 
 ## What it takes out of him, N·s.

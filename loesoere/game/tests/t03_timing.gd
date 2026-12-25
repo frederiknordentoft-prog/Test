@@ -122,7 +122,8 @@ func _swing(thing: StringName, button: String, want: StringName, near: bool) -> 
 func _touch(thing: StringName, heavy: bool, away: float) -> void:
 	await fresh(Vector3(0, 0, -away))
 	var p := room.player
-	await give(thing)
+	var can := PropRegistry.get_def(thing).traits.filter(func(t: StringName) -> bool: return t != &"HOOD")      # that one leaves his hands as it lands
+	await give_with(thing, can)
 	_hits.clear()
 	var there := HitSweep.new()
 	watch(func() -> void:

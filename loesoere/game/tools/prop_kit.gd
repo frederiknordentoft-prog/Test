@@ -151,6 +151,16 @@ func nozzle(at: Vector3, way: Vector3) -> void:
 	_grip("Nozzle", at, way, Vector3.BACK if absf(way.normalized().z) < 0.9 else Vector3.UP)
 
 
+## The opening of what goes over a head (HOOD), `out` of it. Not needed when it is up, or when the thing is flat.
+func opening(at: Vector3, out: Vector3) -> void:
+	_grip("Hole", at, out, Vector3.BACK if absf(out.normalized().z) < 0.9 else Vector3.UP)
+
+
+## What goes in first (STICK), `way` in. Not needed when it is the far end of the handle.
+func point(at: Vector3, way: Vector3) -> void:
+	_grip("Point", at, way, Vector3.BACK if absf(way.normalized().z) < 0.9 else Vector3.UP)
+
+
 func part(n: int, at: Vector3, rot := Vector3.ZERO) -> void:
 	var m := Marker3D.new()
 	m.name = "Part%d" % n

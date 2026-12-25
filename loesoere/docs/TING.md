@@ -25,7 +25,7 @@ static func build_broken(k: PropKit) -> void:
 
 ## Hvad trækkene kræver af tingen
 
-`SPRAY`: `k.nozzle(sted, retning)`, hvor strålen kommer ud (retningen er den, hånden peger den i: +tommel for stave og flasker). `STACK`: `slag` stykker, ét pr. lag, nederst først: `k.stack(1)`, `k.stack(2)` …, og `BREAKS` er ét stykke alene. `DOUBLE`: `BREAKS` er to halvdele til hver sin hånd (ONE_HAND). `HOOD`: tingen skal være hul nedefra eller have et hul, et hoved kan gå igennem. `TETHER`: snoren starter, hvor ledningen eller rebet sidder: `k.cord(sted)`. `SPILL`: indholdet skal kunne ses, og `const SPILLS := Color(…)` er dets farve. `WET`: `const LIQUID := Color(…)`, hvis det ikke er vand.
+`SPRAY`: `k.nozzle(sted, retning)`, hvor strålen kommer ud (+tommel for stave og flasker, +Z fra håndfladen ellers). `STACK`: `slag` stykker, ét pr. lag, nederst først: `k.stack(1)`, `k.stack(2)` …, og `BREAKS[0]` er ét stykke alene; det, der ikke er stykker (vognen, bakken), bygges før første `k.stack`. `DOUBLE`: `BREAKS` er to halvdele, ONE_HAND, én til hver hånd. `HOOD`: tingen skal være hul opad, når den står, eller flad med et hul til et hoved. Er åbningen et andet sted (en kegle), så sig det med `k.opening(sted, ud)`. `STICK`: `k.point(sted, ind)` er den spids eller æg, der går i, hvis det ikke er den fjerne ende af skaftet. `SPILL`: småtingene på gulvet får tingens tydeligste farve, så indholdet skal kunne ses og have den stærkeste farve. `WRAP`, `STICKY` og `TETHER` uden CABLE tager farven på det, du bygger først. `TETHER`: snoren tegnes af trækket selv; byg kun stikket eller spolen. `BAIT` med `slag` 1: skal have en rest i `BREAKS`, ellers er der intet tilbage, der lokker. `SHATTER`, `WET`, `HOT`, `CLOUD` osv. kræver intet.
 
 ## Rester
 

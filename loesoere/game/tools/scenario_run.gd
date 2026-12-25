@@ -24,6 +24,8 @@ func prepare(tree: SceneTree) -> void:
 	var p := room.player
 	p.global_position = START
 	p.yaw = PI
+	if s.has("fra"):
+		p.global_position = s["fra"]
 	if s.has("ved_vaeg"):
 		for n in tree.get_nodes_in_group("props"):
 			if (n as Prop).def.id == s["ved_vaeg"] and not n.is_queued_for_deletion():
@@ -31,8 +33,12 @@ func prepare(tree: SceneTree) -> void:
 	p.rotation.y = PI
 	p.reset_physics_interpolation()
 	p.body.snap()
+	for at: Vector3 in s.get("flere", []):
+		var o := room.spawn_opponent(START + at)
+		o.passive = true
+		o._cool = 300
 	for t: Array in s.get("ting", []):
-		var pr := room.put(t[0], START + (t[1] as Vector3), Vector3(0, t[2], 0))
+		var pr := room.put(t[0], START + (t[1] as Vector3), Vector3(0, t[2], 0)) if t.size() < 4 else _with(t[0], t[3], START + (t[1] as Vector3))
 		if t[0] == &"bookshelf":
 			pr.anchor.rest = pr.global_transform
 	if s.has("modstander"):
@@ -40,7 +46,7 @@ func prepare(tree: SceneTree) -> void:
 		o.passive = true
 		o._cool = 0
 	if s.has("hold"):
-		var h := room.put(s["hold"], START + Vector3(0, 1, -0.5))
+		var h := _with(s["hold"], s.get("traek", []), p.global_position + Vector3(0, 1, -0.5), int(s.get("holder_til", 9)))
 		await tree.physics_frame
 		if h.anchor and h.anchor.mount:
 			h.anchor.mount.free()
@@ -57,6 +63,24 @@ func prepare(tree: SceneTree) -> void:
 	p.body.guard = 1.0
 
 
+## A thing, with `traits` instead of its own if there are any, and then good for `lasts` blows; one that sprays gets a nozzle.
+func _with(id: StringName, traits: Array, at: Vector3, lasts := 9) -> Prop:
+	var h := PropRegistry.spawn(id)
+	if not traits.is_empty():
+		h.def = h.def.duplicate() as PropDef
+		h.def.traits = Array(traits, TYPE_STRING_NAME, &"", null)        # its own: a duplicate shares the list with all the others
+		h.def.durability_hits = lasts
+		if traits.has(&"SPRAY") and not h.has_node("Horn") and not h.has_node("Nozzle"):
+			var n := Marker3D.new()
+			n.name = "Nozzle"
+			n.position = Vector3(0, 0.1, 0.05)
+			n.rotation.x = PI * 0.5
+			h.add_child(n)
+	h.position = at
+	room.add_child(h)
+	return h
+
+
 func step(tick: int) -> void:
 	var p := room.player
 	var g: Dictionary = s["goer"]
@@ -68,6 +92,8 @@ func step(tick: int) -> void:
 	_aim()
 	if s.get("vred", false) and tick == 0:       # not before, or the sheet begins when his windup is over
 		room.opponent.passive = false
+	if s.has("kommer") and tick == int(s["kommer"][1]):
+		_comes(s["kommer"][0])
 	if s.has("slag_ns") and tick == 6:
 		var e := HitEvent.new()
 		e.attacker = p
@@ -80,9 +106,21 @@ func step(tick: int) -> void:
 		Events.hit_landed.emit(e)
 
 
+## Somebody has thrown `id` at him: from beside the opponent, at his chest.
+func _comes(id: StringName) -> void:
+	var from := room.opponent.global_position + Vector3(0, 1.3, 0.7)
+	var h := room.put(id, from)
+	var way := (START - from).slide(Vector3.UP)
+	var t := way.length() / 9.0
+	h.let_go(way / t + Vector3.UP * (4.9 * t - 0.1 / t), Vector3.ZERO, true)
+	h.instigator = room.opponent
+
+
 func _aim() -> void:
 	var p := room.player
-	if s.has("modstander") and room.opponent:
+	if s.has("sigt"):
+		p.intent.aim = (s["sigt"] as Vector3).normalized()
+	elif s.has("modstander") and room.opponent:
 		p.intent.aim = (room.opponent.global_position - p.global_position).slide(Vector3.UP).normalized()
 	elif p.intent.move == Vector3.ZERO:
 		p.intent.aim = p.facing()

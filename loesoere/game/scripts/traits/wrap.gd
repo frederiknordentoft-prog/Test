@@ -1,0 +1,26 @@
+extends PropTrait
+## Winds itself round the legs of the one it hits: for two seconds he cannot take a step, and the next blow fells him.
+
+const TIED_S := 2.0
+var _wound := false           ## once for each throw
+
+
+func _init() -> void:
+	on_light = false
+
+
+func on_taken(_by: Node3D) -> void:
+	_wound = false
+
+
+func on_launched(_v: Vector3) -> void:
+	_wound = false
+
+
+func on_hit(e: HitEvent, victim: Actor, thrown: bool) -> void:
+	if _wound:
+		return
+	_wound = thrown
+	victim.root_for(TIED_S)
+	Rope.tie(victim, Rope.hue(prop))
+	fired(e.point)

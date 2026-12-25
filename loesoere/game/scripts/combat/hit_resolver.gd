@@ -137,7 +137,7 @@ static func _land(e: HitEvent, thrown: bool, heavy: bool) -> void:
 	_weigh(e)
 	Events.hit_landed.emit(e)
 	var p := e.prop as Prop
-	if p:
+	if p and not e.stopped:
 		for t in p.traits:
 			if thrown or heavy or t.on_light:
 				t.on_hit(e, e.victim as Actor, thrown)

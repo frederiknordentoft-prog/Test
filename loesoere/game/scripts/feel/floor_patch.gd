@@ -33,13 +33,28 @@ static func lay(room: Node3D, k: Kind, at: Vector3, r: float, o := {}) -> FloorP
 	for key: String in o:
 		p.set(key, o[key])
 	room.add_child(p)
-	p.global_position = at.slide(Vector3.UP)
+	p.global_position = _inside(room, at.slide(Vector3.UP), r if k != Kind.CORD else 0.0)
 	PatchLook.dress(p)
 	Substances.settle(p)
 	var all := room.get_tree().get_nodes_in_group("patches")
 	if all.size() > MOST:
 		(all[0] as FloorPatch).life = 0.0
 	return p
+
+
+## What goes to pieces against a wall lies on this side of it, all of it.
+static func _inside(room: Node3D, at: Vector3, r: float) -> Vector3:
+	var from := at + Vector3.UP * 0.3
+	for d: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var wall := room.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d * r, Layers.WORLD))
+		if not wall.is_empty():
+			at += (wall["position"] as Vector3) - (from + d * r)
+	return at
+
+
+## `a` has just had what laid it: it does nothing to him for a second.
+func spare(a: Actor) -> void:
+	_caught[a] = _tick
 
 
 func substance() -> int:
@@ -67,7 +82,7 @@ func _physics_process(delta: float) -> void:
 		var a := n as Actor
 		if a.is_down() or a.dead or spares_player and a is Player or _caught.get(a, -AGAIN) > _tick - AGAIN or not near(a.global_position):
 			continue
-		var v := a.velocity.slide(Vector3.UP)
+		var v := Vector3.ZERO if a.runner.active() else a.velocity.slide(Vector3.UP)      # the step into a blow is no run
 		var what := Substances.meet(substance(), Substances.RUN) if v.length() > RUNS else Substances.Effect.NOTHING
 		if what == Substances.Effect.NOTHING:
 			what = Substances.meet(substance(), Substances.FOOT)

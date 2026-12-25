@@ -3,10 +3,13 @@ extends RefCounted
 ## What a thing can do. One file per trait in this folder, named after it; several things share each one.
 
 const EARLY := 6               ## ticks before the swing begins that on_swing is called from
+const BLOW := 30               ## within so many ticks of a blow the thing has gone to pieces from it, if it does
 
 var id: StringName
 var prop: Prop
 var on_light := true          ## false: only heavy blows and throws set it off
+var _once_done := false       ## it has shown itself in this flight
+var _once_at := -BLOW
 
 static var _scripts := {}
 
@@ -28,12 +31,14 @@ static func make(trait_id: StringName) -> PropTrait:
 
 func setup() -> void: pass
 func tick(_delta: float) -> void: pass
-func on_taken(_by: Node3D) -> void: pass
-func on_launched(_v: Vector3) -> void: pass
+func on_taken(_by: Node3D) -> void: _once_done = false
+func on_launched(_v: Vector3) -> void: _once_done = false
 ## About to leave his hand with speed `v` and turning `w`. True when the trait throws something itself and he keeps this.
-func launches(_by: Actor, _v: Vector3, _w: Vector3) -> bool: return false
+func launches(_by: Actor, _v: Vector3, _w: Vector3) -> bool:
+	_once_at = -BLOW
+	return false
 ## Every tick from a little before the swing until it lands, with the thing in his hands.
-func on_swing(_by: Actor, _heavy: bool) -> void: pass
+func on_swing(_by: Actor, _heavy: bool) -> void: _once_at = -BLOW
 ## The tick the blow lands, after everybody it hit has had it; `hits` 0: nobody was there.
 func on_contact(_by: Actor, _hits: int, _heavy: bool) -> void: pass
 ## Worn out it does not go to pieces: its first part stays in the one hand, its second goes to the other.
@@ -55,6 +60,16 @@ func strike_bonus() -> float: return 1.0
 ## Holding the attack button does something else than a heavy blow. True while it goes on.
 func hold(_by: Actor, _delta: float) -> bool: return false
 func can_hold() -> bool: return false
+
+
+## True the first time in a flight or a blow, and not for what comes of it: the floor it falls to, going to pieces.
+func once() -> bool:
+	var now := Engine.get_physics_frames()
+	if _once_done or now - _once_at < BLOW:
+		return false
+	_once_at = now
+	_once_done = prop.holder == null
+	return true
 
 
 ## The trait showed itself; tests and measurements count these.

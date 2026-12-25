@@ -149,6 +149,13 @@ func seen(id: StringName) -> int:
 	return int(_seen.get(id, 0))
 
 
+## What lies on the floor of that kind.
+func patches(kind: FloorPatch.Kind) -> Array[FloorPatch]:
+	var out: Array[FloorPatch] = []
+	out.assign(tree.get_nodes_in_group("patches").filter(func(p: FloorPatch) -> bool: return p.kind == kind and p.life > 0.0))
+	return out
+
+
 func from_now() -> void:
 	_seen.clear()
 	if not Events.trait_fired.is_connected(_note_trait):

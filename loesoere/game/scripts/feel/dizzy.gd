@@ -1,0 +1,72 @@
+class_name Dizzy
+extends Node3D
+## Three small stars going round low over his head for as long as he is stunned, standing or lying.
+
+const STARS := 3
+const RING_M := 0.25
+const HEAD := Vector3(0.0, 0.12, 0.02)     ## the middle of it, from its joint, m
+const OVER_M := 0.1                        ## and the ring so far above that, also when he lies down
+const STAR_M := 0.065
+const TURN := 5.5                          ## rad/s
+const BOB_M := 0.03
+const YELLOW := Color(0.98, 0.8, 0.25)
+static var _star: ArrayMesh
+var who: Actor
+var _t := 0.0
+
+
+## One ring at a time; a longer stun keeps the one he has.
+static func on(a: Actor) -> void:
+	if a.has_node("Dizzy"):
+		return
+	var d := Dizzy.new()
+	d.name = "Dizzy"
+	d.who = a
+	d.top_level = true
+	d.process_physics_priority = 50        # after the bodies have moved
+	for i in STARS:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _mesh()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		d.add_child(mi)
+	a.add_child(d)
+	d._place()
+	d.reset_physics_interpolation()
+
+
+static func clear() -> void:
+	_star = null
+
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	if who.stun_s <= 0.0:
+		name = "Gone"
+		queue_free()
+		return
+	_place()
+
+
+func _place() -> void:
+	global_position = who.bone_now(&"Head") * HEAD + Vector3.UP * OVER_M
+	for i in STARS:
+		var a := TAU * i / STARS + _t * TURN
+		(get_child(i) as Node3D).position = Vector3(cos(a) * RING_M, sin(a * 2.0) * BOB_M, sin(a) * RING_M)
+
+
+static func _mesh() -> ArrayMesh:
+	if _star:
+		return _star
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		for k: int in [-1, i, i + 1]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3.ZERO if k < 0 else Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 10.0) * STAR_M * (1.0 if k % 2 == 0 else 0.45))
+	var m := StandardMaterial3D.new()
+	m.albedo_color = YELLOW
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	_star = st.commit()
+	return _star
