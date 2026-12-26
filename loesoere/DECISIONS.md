@@ -318,3 +318,4 @@
 - Høje, brede ting (gulvvasen) trækker spilleren ikke ind i skødet, når han løfter dem, for der er ikke plads til dem.
 - Ruller han med en ting i én hånd, holder han den ud fra kroppen. Sigter han højere eller lavere, mens han holder et slag tilbage, flytter tingen sig derhen over nogle ticks og ikke på ét.
 - T15 går lige på en modstander og slår for tæt på og ser, at de to stadig står hver for sig.
+- Panelets point svinger: runde 26 og 27 bedømte præcis samme udgave og samme ark (25) og gav 71 og 61 i snit; de seks enkelte bedømmere lå mellem 54 og 76. En forskel på under 10 point mellem to runder siger derfor ikke, om spillet er blevet bedre; det gør den blinde A/B. Panelet er uændret, som planen skriver det.
