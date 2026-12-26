@@ -311,3 +311,10 @@
 - Tager han trykluftflasken bagfra, drejer han den i hænderne på vej op, så den ikke sprøjter mod ham selv.
 - Parerer eller rammes han, mens han rækker ud efter noget tungt, bliver tingen stående, til hænderne har fat. Før sprang fjernsynet over i den ene hånd og ind i brystet.
 - T19 løfter hver stor ting fra gulv og bord, forfra og bagfra og i tre vinkler, og ser på hænder, krop, ryk og tid.
+- To, der står op, holder 0,95 m mellem kroppene (`ARMS_M`): spilleren kan ikke gå ind i en modstander, og modstanderen ikke ind i ham. Tallene i data/ slog i forvejen fra 0,93-1,14 m, men kroppene gik ind til 0,5 m, så det måtte løses i koden. Er man mere end 0,45 m til siden, går man frit forbi.
+- Slår spilleren eller en modstander for tæt på, træder han op til 0,35 m tilbage i slaget. Før gjaldt det kun spillerens tunge ting.
+- Modstanderen går ud til siden, når han står lige foran eller bag spilleren set fra kameraet, og skubbet (foe_shove) og det hårde slag med én hånd (one_heavy) kommer 22 grader fra siden. Det lette slag og potteplanten går stadig lige ind: et skridt til siden trak foden hen ad gulvet, og potten skal selv komme fra siden.
+- Sveddråber flyver videre i slagets retning fra den, der rammes, og viser, hvem der blev ramt og hvorfra. De er blå, så de ses mod gulvet; det er hverken blod eller hvide glimt.
+- Høje, brede ting (gulvvasen) trækker spilleren ikke ind i skødet, når han løfter dem, for der er ikke plads til dem.
+- Ruller han med en ting i én hånd, holder han den ud fra kroppen. Sigter han højere eller lavere, mens han holder et slag tilbage, flytter tingen sig derhen over nogle ticks og ikke på ét.
+- T15 går lige på en modstander og slår for tæt på og ser, at de to stadig står hver for sig.

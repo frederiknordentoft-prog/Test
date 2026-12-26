@@ -597,6 +597,7 @@ func _is_clear(at: Transform3D, room: float) -> bool:
 			return false
 	return true
 
+const ROLL_TIP := Vector3(0.7, 0.6, 0.4)    ## the far end of what one hand has while he rolls: out from him, clear of his knees
 const FLAILS: Array[String] = ["slipping", "tripping"]
 const EMPTY := Vector2(3.0, 15.0)   ## from here to here after the thing is gone the arms come out of the clip that had it, ticks
 const EMPTY_AFTER_HIM := Vector2(9.0, 24.0)   ## after a man they go on longer
@@ -643,6 +644,8 @@ func _apply_action() -> void:
 			var chest := skeleton.get_bone_global_pose(_chest)
 			_prop_char = chest * Transform3D(Basis.IDENTITY, Vector3(0.0, -1.3, 0.0)) * carry
 			_prop_char.origin.y = maxf(_prop_char.origin.y, 0.35)
+			if prop.def.grip == Defs.Grip.ONE_HAND and action in ["dive_off", "Roll"]:
+				_prop_char.basis = chest.basis.orthonormalized() * Basis(Quaternion(Vector3.UP, (ROLL_TIP * Vector3(1.0 if main_left else -1.0, 1.0, 1.0)).normalized()))
 		elif prop.def.grip != Defs.Grip.PUSH and not hoists:       # what is pushed stands where it stands, and what he bends down to has not come up to him
 			_prop_from_hand = true
 
@@ -1075,6 +1078,8 @@ const LOW_ENOUGH_M := 0.25       ## what is no taller than this he can lean out 
 const LAP := Vector2(0.24, 0.34) ## there he pulls it in to him first, so far up from his hips and out from them, m
 const LAP_BY := Vector2(0.3, 0.45)    ## so much of the way up he has it there: what lay as high, and what lay on the floor
 const LAP_TO_CHEST := 0.16       ## and so much further up while his legs take it, m
+const TALL_OUT_M := 0.2         ## something tall and broad has no room in his lap: it is so much further out,
+const TALL_BACK := 2.4           ## and he stays bent over it for so many times as long as he pulls it in
 const LEGS_BY := 0.68            ## so far up they are straight,
 const PRESSES := 0.5             ## and from here his arms push what goes over his head
 const OUT_M := 0.42              ## and so far out before him it goes past his face
@@ -1110,7 +1115,7 @@ func _hoisted(carried: Transform3D) -> Transform3D:
 		return pick_from
 	var hips := skeleton.get_bone_global_pose(_hips).origin
 	var legs := smoothstep(_lap_by * 0.8, LEGS_BY, pick)
-	var lap := Vector3(carried.origin.x, minf(hips.y + LAP.x + LAP_TO_CHEST * legs, carried.origin.y), hips.z + LAP.y)
+	var lap := Vector3(carried.origin.x, minf(hips.y + LAP.x + LAP_TO_CHEST * legs, carried.origin.y), hips.z + LAP.y + TALL_OUT_M * _too_tall())
 	var with_him := smoothstep(0.0, _lap_by, pick)
 	var up := smoothstep(PRESSES, 1.0, pick) if high else smoothstep(_lap_by * 0.7, 1.0, pick)
 	var over := up if high else 0.0
@@ -1160,11 +1165,16 @@ func bend_to_it(off: float, there: bool) -> void:
 	_over = move_toward(_over, to.y, BENDS.y)
 
 
+## Tall and broad, 0..1: he does not sit down any further to it, and does not take it in to his lap.
+func _too_tall() -> float:
+	return smoothstep(0.65, 0.78, prop.bounds().size.y) * smoothstep(0.24, 0.34, minf(prop.bounds().size.x, prop.bounds().size.z)) if prop else 0.0
+
+
 ## Down in the knees (m), over from the hips and bent in the back (degrees). While he pulls it in to him his back comes up and he
 ## sits as deep as he gets; then his legs do the work, all the way out.
 func bent_to_it() -> Vector3:
-	var sat := smoothstep(0.0, _lap_by, pick)
-	var back := 1.0 - smoothstep(0.0, _lap_by * 1.6, pick)
+	var sat := smoothstep(0.0, _lap_by, pick) * (1.0 - _too_tall())
+	var back := 1.0 - smoothstep(0.0, _lap_by * lerpf(1.6, TALL_BACK, _too_tall()), pick)
 	var knees := lerpf(_knees, STANDS_M - SITS_M.y, sat) * (1.0 - smoothstep(_lap_by * 0.8, LEGS_BY, pick))
 	return Vector3(knees, _over * 0.7 * back, _over * 0.45 * back)
 

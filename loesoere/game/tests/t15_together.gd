@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 10:
+	for i in 11:
 		if mine(i):
-			await [_walls, _seized_and_struck, _cornered, _answers, _thrown_and_struck, _worn_out, _calls, _blocked, _dizzy, _held_clear][i].call()
+			await [_walls, _seized_and_struck, _cornered, _answers, _thrown_and_struck, _worn_out, _calls, _blocked, _dizzy, _held_clear, _two_not_one][i].call()
 			await _more(i)
 
 
@@ -440,3 +440,57 @@ func _dizzy() -> void:
 	p.intent.move = Vector3.ZERO
 	ok(worst < 30.0, "hofterne sprang %.0f grader på et tick" % worst)
 	fact("hofterne drejede højst %.0f grader på et tick" % worst)
+
+
+# --- two in a fight are seen as two ------------------------------------------------------------------------------------
+
+func _gap(o: Opponent) -> float:
+	return (o.global_position - room.player.global_position).slide(Vector3.UP).length()
+
+
+func _two_not_one() -> void:
+	await fresh()
+	var o := _foe(&"kontormand", Vector3(1.6, 0, 0))
+	await frame(5)
+	var p := room.player
+	p.intent.aim = Vector3.RIGHT
+	p.intent.move = Vector3.RIGHT
+	var least := [INF]
+	watch(func() -> void: least[0] = minf(least[0], _gap(o)))
+	await frame(40)
+	ok(least[0] > 0.9, "gik lige på ham og kom helt ind til %.2f m" % least[0])
+	for i in 3:
+		await tap("attack")
+		await frame(12)
+	ok(least[0] > 0.85, "slog og gik ind i ham imens: %.2f m" % least[0])
+	unwatch()
+	p.intent.move = Vector3.ZERO
+
+	# past him, with room between their shoulders, he is not held up
+	await fresh()
+	o = _foe(&"kontormand", Vector3(1.6, 0, 0.6))
+	await frame(5)
+	room.player.intent.move = Vector3.RIGHT
+	await frame(60)
+	ok(room.player.global_position.x > o.global_position.x + 0.5, "kom ikke forbi ham (%.2f m)" % (room.player.global_position.x - o.global_position.x))
+	room.player.intent.move = Vector3.ZERO
+
+	# from too near he steps back to strike
+	for whose in 2:
+		await fresh()
+		o = _foe(&"kontormand", Vector3(0.65, 0, 0))
+		await frame(3)
+		p = room.player
+		p.intent.aim = Vector3.RIGHT
+		var he: Actor = p if whose == 0 else o as Actor
+		var stood := he.global_position
+		var most := [0.0]
+		watch(func() -> void: most[0] = maxf(most[0], (he.global_position.x - stood.x) * (-1.0 if whose == 0 else 1.0)))
+		if whose == 0:
+			await tap("attack")
+		else:
+			o.enemy = p
+			o._begin(AttackLib.get_attack(&"foe_shove"))
+		await frame(10 if whose == 0 else AttackLib.get_attack(&"foe_shove").contact_tick())
+		unwatch()
+		ok(most[0] > 0.15, "%s slog fra 0,65 m uden at træde tilbage (%.2f m)" % ["han" if whose == 0 else "modstanderen", most[0]])

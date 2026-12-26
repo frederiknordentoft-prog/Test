@@ -301,6 +301,8 @@ func _physics_process(delta: float) -> void:
 	var off := Vector3.ZERO if _lunge > 0 else ragdoll.drift()
 	_step_v = (_step_v + off * 18.0 * delta) * exp(-4.0 * delta) if ragdoll.is_puppet() else Vector3.ZERO
 	var move := _flat + _step_v + _shove + (runner.glide_step() * 60.0 if runner.active() and root_s <= 0.0 else Vector3.ZERO)
+	if enemy and not enemy.dead and not ragdoll.stumbling():
+		move = keeps_off(move, enemy)
 	velocity.x = move.x
 	velocity.z = move.z
 	move_and_slide()
@@ -656,10 +658,14 @@ func fight() -> Vector3:
 	return to.normalized().cross(Vector3.UP) * _strafe * 0.7
 
 
-## Round the other way now and then, and at once when there is a wall that way.
+## Round the other way now and then, and at once when there is a wall that way. Straight before or behind the other one, as
+## the camera looks, he goes out to the side he is nearest: there the two are seen beside each other.
 func _change_sides() -> void:
+	var to := (_last_seen - global_position).slide(Vector3.UP)
 	if is_on_wall():
 		_strafe = 1.0 if facing().cross(Vector3.UP).dot(get_wall_normal()) > 0.0 else -1.0
+	elif absf(to.x) < absf(to.z) and absf(to.x) > 0.05:
+		_strafe = signf(to.x * to.z)
 	elif _tick % 90 == 0:
 		_strafe = 1.0 if rng.randf() < 0.5 else -1.0
 
@@ -706,7 +712,7 @@ func _begin(d: AttackDef, heavy := false) -> void:
 			runner.glide = to.normalized() * 0.2
 			return
 	var far := maxf(d.contact_tick() * LUNGE, d.glide_m)
-	var end := to.length() - clampf(to.length() - _stands(), 0.0, far)
+	var end := to.length() - clampf(to.length() - _stands(), -Player.BACK_M, far)
 	# to the side that brings his fist round to where the camera sees it, not in behind the other one's head
 	runner.glide = to - _beside_the_view(to, d.side_deg, end, far, -1.0 if to.z > 0.0 else 1.0) * end
 

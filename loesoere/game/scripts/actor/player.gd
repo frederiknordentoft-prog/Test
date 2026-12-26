@@ -127,6 +127,7 @@ const COVER_IN_M := 0.1   ## a blow at him lands this far out from the middle of
 const COVER_SIDE := 0.3                ## and he goes only this share of the way round, or he drags the other foot after him
 const REELS := Vector2(0.14, 0.7)  ## dizzy he goes from side to side: how fast, radians a tick, and how far round
 const DIZZY_TURN := 0.14
+const KEEPS_OFF: Array[Do] = [Do.FREE, Do.ATTACK, Do.SPRAY]      ## meanwhile he does not walk into anybody
 var _himself := 0                ## ticks he has had himself again
 const HURT_TICKS: Array[int] = [10, 18, 28]   ## for each Defs.Reaction
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
@@ -275,6 +276,10 @@ func _physics_process(delta: float) -> void:
 		_make_room((held as HeldBody).squeezed)
 	elif held and held.def.held_as and not body.frozen:
 		_make_room(_crowded())
+	if doing in KEEPS_OFF:
+		for n in get_tree().get_nodes_in_group("opponents"):
+			if not _carries(n as Actor):
+				velocity = keeps_off(velocity, n as Actor)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	move_and_slide()
 	global_position.y = maxf(global_position.y, 0.0)      # squeezed between things he is not pressed down through the floor
@@ -548,7 +553,7 @@ func _way_to_him(far: float) -> Vector3:
 		far = maxf(far, d.contact_tick() * LYING_PER_TICK)
 		_lies_too_high = there.position.y - LIES_M
 		return to - _beside_him(to, ideal, far) * ideal
-	var room := BACK_M if held and (held.is_heavy() or d.blocked) and d.id != &"kick" else 0.12
+	var room := BACK_M
 	var cover := target.cover_m(self)
 	if cover > 0.0:
 		ideal += maxf(cover - COVER_IN_M, 0.0)      # what he holds up is in the way: it is that he strikes
@@ -704,6 +709,8 @@ func _attack() -> void:
 			_start_attack(AttackLib.get_attack(&"kick"))
 
 
+const ZONE_SPEED := Vector2(0.03, 0.06)   ## how fast he gets down in the knees and the thing up or down, m a tick
+
 ## Wound up with the button still down he waits, and it gets harder; he can walk and turn meanwhile. True while he does.
 func _holds_back() -> bool:
 	var d := runner.def
@@ -740,11 +747,15 @@ func _holds_back() -> bool:
 	face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.3)
 	zone = intent.zone
 	if held and not throwing:
+		var was := Vector2(body.crouch, body.shift.y)
 		body.lean = Vector2.ZERO
 		body.crouch = 0.0
 		body.chop = 0.0
 		_raise()
 		_bow_down()
+		# aimed higher or lower meanwhile he goes there, he is not there at once
+		body.crouch = move_toward(was.x, body.crouch, ZONE_SPEED.x)
+		body.shift.y = move_toward(was.y, body.shift.y, ZONE_SPEED.y)
 	if walks:
 		body.shift += facing() * CLEAR_M       # his chest turns over his legs
 	# he strains to hold it, more and more
@@ -1739,6 +1750,8 @@ func on_struck(e: HitEvent) -> void:
 		var by := e.attacker as Actor
 		var knuckles := by.body.bone_world(by._striking_bone()) * ActorBody.KNUCKLES
 		ImpactFx.slap(get_parent() as Node3D, knuckles + (Vector3.UP + Vector3.BACK) * 0.04, way - e.direction, 0.36 * fist.bends, SMUDGE)
+	if not e.jet and doing != Do.DODGE:
+		ImpactFx.sweat(get_parent() as Node3D, e.seen_at(), way, amount * 0.7)
 	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y)
 	_recoil = doing != Do.DODGE
 	if _recoil:

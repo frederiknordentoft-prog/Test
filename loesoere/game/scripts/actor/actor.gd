@@ -13,6 +13,9 @@ const TEMPLE := Vector3(0.0, 0.14, 0.02)   ## the middle of a head, from its joi
 const COVER_OUT := 0.03 ## the knuckles this far outside what they are stopped by, m
 const FIST_OUT := 0.11         ## and how far out from there the knuckles are when they touch it, m
 const FIST_BACK := 5           ## ticks until the arm is the clip's own again
+const ARMS_M := 0.95           ## two on their feet keep this far apart, from the middle of the one to the middle of the other: any nearer and they are one lump
+const PAST_M := 0.45           ## and who goes this far to the side of him goes past
+const PULLS_UP := 20.0         ## how hard he brakes for him, m/s per m
 const FLAT_ON_S := 0.02        ## what is thrown lands this long after it could have been there
 
 var body: ActorBody
@@ -126,6 +129,17 @@ func _beside_the_view(to: Vector3, deg: float, end: float, far: float, hand: flo
 		return to.normalized()
 	var most := acos(clampf((to.length_squared() + end * end - far * far) / (2.0 * to.length() * end), -1.0, 1.0))
 	return to.normalized().rotated(Vector3.UP, minf(minf(least - off, least), most) * -hand)
+
+
+## Of a speed, what does not take him in where `a` stands. A blow lands from where it is struck.
+func keeps_off(v: Vector3, a: Actor) -> Vector3:
+	var to := (a.global_position - global_position).slide(Vector3.UP)
+	var flat := v.slide(Vector3.UP)
+	if a.is_down() or to.length() < 0.01 or flat.dot(to) <= 0.0 or to.slide(flat.normalized()).length() > PAST_M:
+		return v
+	var least := minf(ARMS_M, _stands()) if runner.active() and runner.def.impulse_ns > 0.0 else ARMS_M
+	var way := to.normalized()
+	return v - way * maxf(v.dot(way) - maxf(to.length() - least, 0.0) * (60.0 if runner.active() else PULLS_UP), 0.0)
 
 
 ## How far from him the current blow is struck, m. With something short he has to come closer.

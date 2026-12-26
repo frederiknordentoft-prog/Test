@@ -7,6 +7,7 @@ const COLOR := {
 	Defs.Mat.FABRIC: Color(0.45, 0.42, 0.4), Defs.Mat.SOIL: Color(0.24, 0.16, 0.1),
 }
 const BEATEN := Color(0.84, 0.8, 0.72, 0.6)   ## the dust that is beaten out of an opponent
+const SWEAT := Color(0.5, 0.77, 0.94)      ## bluer than it is, or it is lost against a grey floor
 const FAN := 2.4               ## how wide it opens when the blow went across him, radians
 const FAN_LEANS := 32.0        ## and how far it leans back from upright then: square to the camera it left him for the air, degrees
 static var _soft: Texture2D
@@ -49,6 +50,39 @@ static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := 
 	p.gravity = Vector3(0, -1.0, 0)
 	p.damping_min = size * 12.0
 	p.damping_max = size * 18.0
+	_go(room, p, at)
+
+
+## The sweat a blow knocks off whoever it hits: it goes on the way the blow went, so it says who was hit, where, and from which
+## side, also when the dust is gone and the two are small on the screen. `hard`: 0..1.
+static func sweat(room: Node3D, at: Vector3, dir: Vector3, hard: float) -> void:
+	if _blind or room == null:
+		return
+	var p := CPUParticles3D.new()
+	var drop := SphereMesh.new()
+	drop.radius = 0.028
+	drop.height = 0.16
+	drop.radial_segments = 6
+	drop.rings = 4
+	var m := StandardMaterial3D.new()
+	m.albedo_color = SWEAT
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop.material = m
+	p.mesh = drop
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.amount = roundi(lerpf(9.0, 22.0, hard))
+	p.lifetime = 0.42
+	p.explosiveness = 1.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.07
+	p.direction = (dir.normalized() + Vector3.UP * 0.45).normalized()
+	p.spread = 30.0
+	p.initial_velocity_min = lerpf(1.6, 2.6, hard)
+	p.initial_velocity_max = lerpf(3.4, 6.0, hard)
+	p.gravity = Vector3(0, -9.8, 0)
+	p.particle_flag_align_y = true
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.3
 	_go(room, p, at)
 
 

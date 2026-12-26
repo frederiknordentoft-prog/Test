@@ -57,6 +57,8 @@ func _on_hit(e: HitEvent) -> void:
 		# from under a sole it comes out on this side of him and up; along the kick it would be gone behind his back
 		var kick := fist.id == &"kick"
 		ImpactFx.slap(_room(), e.point - e.direction * (0.1 if kick else 0.0), Vector3.UP - e.direction * 0.5 if kick else fist.drives(e.direction), (0.4 if kick else 0.5) * fist.bends)
+	if e.victim is Opponent and e.met == null and not e.jet and not (e.victim as Actor).is_down():
+		ImpactFx.sweat(_room(), e.seen_at(), fist.drives(e.direction) if fist else (e.swing.slide(Vector3.UP).normalized() + e.direction), heavy)
 	if e.victim is Actor and e.impulse_ns > 40.0:
 		# out from under one who lies there it goes to all sides
 		var down := (e.victim as Actor).is_down()
