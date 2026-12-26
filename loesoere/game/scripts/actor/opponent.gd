@@ -170,6 +170,7 @@ func _ready() -> void:
 	body.tint(kind.main, kind.joints)
 	Clothes.dress(self)
 	add_child(WeakMark.new(self))
+	add_child(Contour.new(self))
 	var profile := RagdollProfile.humanoid()
 	for bone: String in RADII:
 		profile.bones[bone]["radius"] = RADII[bone]

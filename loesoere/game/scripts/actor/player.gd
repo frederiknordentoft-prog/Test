@@ -200,6 +200,7 @@ func _ready() -> void:
 	super()
 	add_to_group("player")
 	add_child(AimMark.new(self))
+	add_child(Contour.new(self))
 	wears_s = WEARS_S
 	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.PROPS
 	body.walls = Layers.WORLD | Layers.CASE
@@ -1751,7 +1752,7 @@ func on_struck(e: HitEvent) -> void:
 		var knuckles := by.body.bone_world(by._striking_bone()) * ActorBody.KNUCKLES
 		ImpactFx.slap(get_parent() as Node3D, knuckles + (Vector3.UP + Vector3.BACK) * 0.04, way - e.direction, 0.36 * fist.bends, SMUDGE)
 	if not e.jet and doing != Do.DODGE:
-		ImpactFx.sweat(get_parent() as Node3D, e.seen_at(), way, amount * 0.7)
+		ImpactFx.sweat(get_parent() as Node3D, e.seen_at(), way, amount * 0.7, ImpactFx.HIS_SWEAT)
 	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y)
 	_recoil = doing != Do.DODGE
 	if _recoil:

@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 15:
+	for i in 16:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart][i].call()
 
 
 func close() -> void:
@@ -555,3 +555,25 @@ func _bar_before_him() -> void:
 		unwatch()
 		ok(probe.deep_ticks == 0, "han %s med vægtstangen %.0f cm inde i %s" % [how, probe.deep_cm, probe.deep_bone])
 		ok(probe.gap_cm < 3.0, "han %s, og hånden er %.0f cm fra vægtstangen" % [how, probe.gap_cm])
+
+
+## In a crowd there is a line round the one, round the other and round what is swung, but not round what has been thrown, or
+## round one who is out.
+func _told_apart() -> void:
+	await fresh(Vector3(0, 0, -3.0))
+	var p := room.player
+	var o := room.opponent
+	var bar := await give(&"barbell")
+	await frame(2)
+	ok(_lined(p.body) and _lined(o.body) and _lined(bar), "der er ingen streg om spilleren, modstanderen eller stangen")
+	p.drop_item()
+	await frame(2)
+	ok(not _lined(bar), "stangen har stadig en streg om sig på gulvet")
+	hit(o, p, 9999.0, Vector3.FORWARD)
+	await frame(30)
+	ok(o.dead and not _lined(o.body), "den, der er slået ud, har stadig en streg om sig")
+	ok(_lined(p.body), "spillerens streg forsvandt")
+
+
+func _lined(what: Node3D) -> bool:
+	return what.find_children("*", "MeshInstance3D", true, false).any(func(n: Node) -> bool: return (n as MeshInstance3D).material_overlay != null)

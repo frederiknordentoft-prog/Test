@@ -8,6 +8,7 @@ const COLOR := {
 }
 const BEATEN := Color(0.84, 0.8, 0.72, 0.6)   ## the dust that is beaten out of an opponent
 const SWEAT := Color(0.5, 0.77, 0.94)      ## bluer than it is, or it is lost against a grey floor
+const HIS_SWEAT := Color(1.0, 0.76, 0.1)   ## and the player's has his own colour, so it is not taken for that of the one he has just hit
 const FAN := 2.4               ## how wide it opens when the blow went across him, radians
 const FAN_LEANS := 32.0        ## and how far it leans back from upright then: square to the camera it left him for the air, degrees
 static var _soft: Texture2D
@@ -55,7 +56,7 @@ static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := 
 
 ## The sweat a blow knocks off whoever it hits: it goes on the way the blow went, so it says who was hit, where, and from which
 ## side, also when the dust is gone and the two are small on the screen. `hard`: 0..1.
-static func sweat(room: Node3D, at: Vector3, dir: Vector3, hard: float) -> void:
+static func sweat(room: Node3D, at: Vector3, dir: Vector3, hard: float, color := SWEAT) -> void:
 	if _blind or room == null:
 		return
 	var p := CPUParticles3D.new()
@@ -65,7 +66,7 @@ static func sweat(room: Node3D, at: Vector3, dir: Vector3, hard: float) -> void:
 	drop.radial_segments = 6
 	drop.rings = 4
 	var m := StandardMaterial3D.new()
-	m.albedo_color = SWEAT
+	m.albedo_color = color
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop.material = m
 	p.mesh = drop

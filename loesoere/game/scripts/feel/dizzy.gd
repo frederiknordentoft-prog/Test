@@ -3,11 +3,12 @@ extends Node3D
 ## Three small stars going round low over his head for as long as he is stunned, standing or lying.
 
 const STARS := 3
-const RING_M := 0.25
-const HIS := 1.5                           ## the player's own are so much bigger, and blue: he is yellow himself
+const RING_M := 0.3
+const HIS := 1.25                          ## the player's own are so much bigger, and blue: he is yellow himself
 const HEAD := Vector3(0.0, 0.12, 0.02)     ## the middle of it, from its joint, m
 const OVER_M := 0.1                        ## and the ring so far above that, also when he lies down
-const STAR_M := 0.065
+const STAR_M := 0.08
+const EDGE := 1.4                          ## a dark one so much bigger under each of them, or yellow is lost beside the player
 const TURN := 5.5                          ## rad/s
 const BOB_M := 0.03
 const YELLOW := Color(0.98, 0.8, 0.25)
@@ -60,16 +61,20 @@ func _place() -> void:
 static func _mesh(c: Color) -> ArrayMesh:
 	if _stars.has(c):
 		return _stars[c]
+	_stars[c] = _star(_star(null, c, 1.0, 0.0), Contour.INK, EDGE, -0.01)
+	return _stars[c]
+
+
+static func _star(onto: ArrayMesh, c: Color, size: float, y: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 10:
 		for k: int in [-1, i, i + 1]:
 			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3.ZERO if k < 0 else Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 10.0) * STAR_M * (1.0 if k % 2 == 0 else 0.45))
+			st.add_vertex(Vector3.UP * y + (Vector3.ZERO if k < 0 else Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 10.0) * STAR_M * size * (1.0 if k % 2 == 0 else 0.55)))
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	st.set_material(m)
-	_stars[c] = st.commit()
-	return _stars[c]
+	return st.commit(onto)

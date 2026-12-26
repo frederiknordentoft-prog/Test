@@ -26,6 +26,7 @@ func _exit_tree() -> void:
 	PropTrait.clear()
 	ImpactFx.clear()
 	Dizzy.clear()
+	Contour.clear()
 	HeldBody.clear()
 	OpponentKind.clear()
 	Clothes.clear()
