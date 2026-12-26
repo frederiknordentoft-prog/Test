@@ -9,6 +9,7 @@ func run() -> void:
 	await _blow(&"metal_rod", Vector3(0, 0, -1.6), true)
 	await _blow(&"metal_rod", Vector3(0, 0, -1.6), false)
 	await _nobody_there()
+	await _at_his_feet()
 	await _throw()
 	await _lands()
 	await _off_the_wall()
@@ -65,6 +66,24 @@ func _nobody_there() -> void:
 		ok(o.is_down() or o.body_at().distance_to(from) > 0.25, "%s i gulvet: han blev stående (%.2f m)" % [id, o.body_at().distance_to(from)])
 		ok(is_zero_approx(o.taken_ns), "%s i gulvet ramte ham selv" % id)
 	ok(room.player.doing == Player.Do.FREE, "han kom ikke op igen efter slaget i gulvet")
+
+
+## The ring is at his feet when the middle of him is a little further off, and then it has him.
+func _at_his_feet() -> void:
+	await fresh(Vector3(0, 0, -5.0))
+	var h := await give_with(&"metal_rod", [&"SLAM", &"STUN"])
+	for c: Array in [[1.6, true], [1.95, false]]:
+		var mid := START + Vector3(3.0, 0, 0)
+		var o := add_foe(Vector3(3.0, 0, -c[0]))
+		await frame(20)
+		var from := o.body_at()
+		h.get_trait(&"SLAM").call("_wave", mid, room.player)
+		await frame(40)
+		ok((o.body.guard == 0.0) == c[1], "%.2f m fra midten: han er %s" % [c[0], "straks i parade igen" if c[1] else "ude af paraden"])
+		var went := (o.body_at() - from).slide(Vector3.UP).length()
+		ok((went > 0.2) == c[1], "%.2f m fra midten flyttede bølgen ham %.2f m" % [c[0], went])
+		o.queue_free()
+		await frame()
 
 
 func _throw() -> void:

@@ -61,6 +61,9 @@ const WEAK_PACE := 0.65
 const LIFTING_PACE := 0.3
 const WEAK_DEG := 20.0
 const WEAK_SINKS := 0.1          ## and his knees give so much, m
+const SHAKEN_S := Vector2(0.55, 1.3)  ## struck by a thing and still on his feet he has the pain of it so long before he is on guard again: after next to nothing (by then he walks) and after a hard one
+const FOLDS_S := 0.1             ## first the blow goes through him for so long after the hit stop
+const THING_BENDS := 0.5         ## and however light it was, it bends him so much of the way
 const DROPS_NS := 60.0           ## a blow that hurts this much makes him let go of what he has
 const FLOORS_NS := 90.0          ## what is harder than this puts the other one down
 const FLOORS: Array[StringName] = [&"PIN", &"SHATTER", &"ROLL", &"SLIDE"]      ## and what has one of these does too
@@ -159,6 +162,8 @@ var _sent: Prop                  ## and as long as it is on its way to the other
 var _own_ticks := 0
 var _flung: Actor                ## who threw him
 var _met := {}                   ## whom and what he has struck on the way
+var _shaken := 0.0               ## s left of the pain of the last blow
+var _sore := ""                  ## and how it shows: the clip for where it was
 var _reel := Vector3.ZERO        ## the way he staggers while he cannot see
 
 
@@ -280,7 +285,7 @@ func _physics_process(delta: float) -> void:
 	elif _hop > 0:
 		_hop -= 1
 		want = _hop_dir * HOP
-	elif shock_s > 0.0 or stun_s > 0.0:
+	elif shock_s > 0.0 or stun_s > 0.0 or _shaken > SHAKEN_S.x:
 		pass
 	elif look_s > 0.0:
 		face((look_to - global_position).slide(Vector3.UP), 0.2)
@@ -312,7 +317,7 @@ func _physics_process(delta: float) -> void:
 	body.velocity = Vector3(_flat.x + _step_v.x, 0.0, _flat.z + _step_v.z)
 	if ragdoll.side_stepping():
 		body.velocity = Vector3.ZERO
-	body.guard = 0.0 if stun_s > 0.0 or shock_s > 0.0 or look_s > 0.0 or bait != null or brain.thing != null or held != null or kind.timid or weak() else 1.0
+	body.guard = 0.0 if stun_s > 0.0 or shock_s > 0.0 or look_s > 0.0 or bait != null or brain.thing != null or held != null or kind.timid or weak() or _shaken > 0.0 else 1.0
 	body.footwork = blind_s <= 0.0 and stun_s <= 0.0 and not ragdoll.stumbling()
 	body.lean = Vector2(kind.stance.x + (WEAK_DEG if weak() else 0.0), 0.0)
 	if held:
@@ -352,7 +357,7 @@ func _bow_down() -> void:
 	elif not brain.reaching():
 		bow = move_toward(bow, 0.0, 0.1)
 	var how := (Player.SQUAT if body.prop and body.prop.is_heavy() else Player.BEND) * low
-	body.crouch = _sunk + kind.stance.y + how.x * bow + (WEAK_SINKS if weak() else 0.0) + _under_the_weight()
+	body.crouch = _sunk + kind.stance.y + how.x * bow + (WEAK_SINKS if weak() or _shaken > 0.0 else 0.0) + _under_the_weight()
 	body.stoop = how.y * bow
 	body.lean.x += (how.z + over) * bow
 
@@ -751,12 +756,15 @@ func _status() -> String:
 		return "calling"
 	if weak():
 		return "weak"
+	if _shaken > 0.0 and (_struck == null or _struck_t > FOLDS_S):
+		return _sore
 	return "taunt" if brain.taunt > 0 and held == null else ""
 
 
 ## And it shows, with the whole body when he stays where he is, else with the upper half while the legs walk.
 func _show_status(delta: float) -> void:
 	_jet = maxi(_jet - 1, 0)
+	_shaken = 0.0 if held else maxf(_shaken - delta, 0.0)
 	body.fist = 0.0
 	if weak() and held:
 		drop_item()
@@ -944,7 +952,7 @@ func on_struck(e: HitEvent) -> void:
 
 func _bends(e: HitEvent) -> float:
 	var fist := fist_of(e)
-	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.harm_ns(), 0.0, STRUCK_NS, 0.2, 1.0), 0.0, 1.0)
+	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.harm_ns(), 0.0, STRUCK_NS, THING_BENDS if e.kg > 0.0 else 0.2, 1.0), 0.0, 1.0)
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
@@ -955,6 +963,10 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	# a light blow does not stop a blow he has already begun: bare fists trade, a thing in the hands decides
 	if r != Defs.Reaction.FLINCH or taken_ns >= max_ns:
 		interrupt()
+	if e.kg > 0.0 and held == null and doing == Do.FIGHT:
+		_shaken = lerpf(SHAKEN_S.x, SHAKEN_S.y, sqrt(clampf(maxf(e.harm_ns(), e.impulse_ns) / STRUCK_NS, 0.0, 1.0)))
+		_cool = maxi(_cool, roundi(_shaken * 60.0))
+		_sore = "clutching" if e.bone == &"Head" else "winded"
 	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
 	var at := e.point
 	var out := taken_ns >= max_ns
@@ -1022,6 +1034,7 @@ func shove(impulse: Vector3) -> void:
 	super(impulse)
 	brain.let_be()
 	_jet = 4
+	_shaken = 0.0                    # he has enough to do with staying on his feet in it
 	_reel = impulse.normalized()
 	_cool = maxi(_cool, 50)
 
@@ -1291,6 +1304,7 @@ func _go_down() -> void:
 	_guide = null
 	_stops_kicking()
 	_struck = null
+	_shaken = 0.0
 	_step_v = Vector3.ZERO
 	_flat = Vector3.ZERO
 	collision_layer = 0

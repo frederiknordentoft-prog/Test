@@ -10,6 +10,7 @@ const ON_FLOOR := 0.015     ## ball of a foot that stands, m; a body bent low mu
 const TRAIL := 0.3          ## how far the back foot may be left behind in a blow before it follows, m
 const STRIDE := 0.48        ## a foot is not put down further ahead of the hips than the leg reaches without them sinking, m
 const RUN := 0.5            ## a foot left this far behind does not wait for the other one when he storms up, or holds a blow back, m
+const FAR_BEHIND := 0.7     ## and here no foot stays behind in a blow, whatever the other one does, m
 const LAST_STEP := 6        ## ticks before a blow lands after which both feet stay down and carry it
 const HOLDS := 2 * LAST_STEP      ## `until_contact` while he holds it back: he may set his feet right
 const LAST_M := 0.15        ## he who storms up takes his last step with this far to go, and it lands with the blow, m
@@ -177,16 +178,16 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 				at = Vector3(f.lock.x, want.y, f.lock.z)
 				basis = _with_heading(want_basis, f.yaw)
 				var pull := (want - f.lock).slide(Vector3.UP)
-				if storms and pull.length() > RUN and until_contact >= LAST_STEP and f.planted:
-					# a run: it leaves the floor before the other one lands
+				if pull.length() > (RUN if storms else FAR_BEHIND) and attacking and until_contact >= LAST_STEP and f.planted:
+					# a run, or carried far in on the blow: it leaves the floor before the other one lands
 					step_ticks = want_ticks
 					f.step = 0
 					f.from = f.lock
 					f.from_basis = _with_heading(want_basis, f.yaw)
 					f.planted = false
-				elif pull.length() > (0.7 if attacking else 0.45):
+				elif pull.length() > (FAR_BEHIND if attacking else 0.45):
 					# out of reach: let the foot be dragged instead of stretching the leg
-					f.lock += pull.normalized() * (pull.length() - (0.7 if attacking else 0.45))
+					f.lock += pull.normalized() * (pull.length() - (FAR_BEHIND if attacking else 0.45))
 			else:
 				at = Vector3(f.lock.x, want.y, f.lock.z)
 				# heel lift and toe roll come from the clip, direction from where the foot was put down

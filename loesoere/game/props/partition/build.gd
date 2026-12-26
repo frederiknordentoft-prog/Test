@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.95
 const MAT := Defs.Mat.FABRIC
 const BREAKS: Array[StringName] = [&"metal_tube"]
 const FELT := Color(0.86, 0.38, 0.16)

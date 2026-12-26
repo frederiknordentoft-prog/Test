@@ -13,6 +13,9 @@ const USED_TO_IT_S := BLIND_S ## what blinds nobody only pushes whoever had it s
 const PUSH_NS := 95.0         ## a second
 const WATER_NS := 1100.0      ## until it has him going back at WATER_MS: as good as twice as fast as out of the others, and not so fast that he slips
 const WATER_MS := 2.2
+const BLAST_KG := 8.0          ## out of a bottle this heavy the air comes so hard
+const STANDS_S := 0.35         ## that he keeps his feet no longer than this in it
+const TOPPLES_MS := 2.6        ## and over he goes, backwards
 const AIM_TICKS := 8          ## before anything comes out of a nozzle
 const POOL_AFTER_S := 0.4
 const POOL := {"life": 20.0}
@@ -24,6 +27,7 @@ var _t := 0.0                 ## how long it has come
 var _aim := 0
 var _idle := 9                ## ticks since it was last held
 var _soaked := {}             ## instance id of whoever has had the first of it -> seconds until it hits him again, when it blinds nobody
+var _leant := {}              ## and of whoever has stood against a blast -> how long, s
 var _jet: CPUParticles3D      ## out of the nozzle
 
 
@@ -58,6 +62,7 @@ func tick(delta: float) -> void:
 		_soaked[id] -= delta
 		if _soaked[id] <= 0.0:
 			_soaked.erase(id)
+			_leant.erase(id)
 	if _jet and _idle > 2:
 		_jet.emitting = false
 
@@ -107,6 +112,11 @@ func hold(by: Actor, delta: float) -> bool:
 			a.blind_for(BLIND_S)
 		var more := out == Out.WATER and a.freeze_ticks == 0 and a.velocity.dot(dir) < WATER_MS
 		a.shove(dir * (WATER_NS if more else PUSH_NS) * delta)
+		if out == Out.AIR and prop.def.mass_kg >= BLAST_KG and a.freeze_ticks == 0:
+			_leant[a.get_instance_id()] = float(_leant.get(a.get_instance_id(), 0.0)) + delta
+			if _leant[a.get_instance_id()] > STANDS_S:
+				_leant.erase(a.get_instance_id())
+				a.trip(dir * TOPPLES_MS)
 	for n in by.get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
 		if p != prop and not p.freeze and _before(by, dir, p) and _off(by, p) < there:

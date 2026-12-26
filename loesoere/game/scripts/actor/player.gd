@@ -1100,13 +1100,18 @@ func drop_item() -> void:
 		p.let_go(facing() * 0.6 + Vector3.UP * 0.8, Vector3(1, -2, 0))
 
 
+const CAUGHT_OUT_M := 0.32
+
 ## Something comes flying back to him: it is in his hand again, if that is free.
 func catches(p: Prop) -> bool:
 	if held or _grab or dead or not doing in [Do.FREE, Do.ATTACK]:
 		return false
-	body.pick_from = p.global_transform
+	# stopped in his hand well out from him and then brought in: turned at his chest it would go round through him
+	body.pick_from = p.global_transform.translated(facing() * CAUGHT_OUT_M)
 	_hold(p)
 	body.pick = 0.4
+	body.grasp = 0.9                       # the arm gives with it until he has it in
+	p.hold_at(body.in_hand(p, body.main_left))
 	body.transition(5)
 	return true
 
@@ -1218,6 +1223,7 @@ func _grab_step() -> void:
 		_straighten()
 		if held and body.pick < 1.0 and doing != Do.YANK:
 			body.pick = minf(body.pick + (HAULS_UP if held is HeldBody else 0.1), 1.0)
+			body.grasp = 1.0 if body.pick >= 1.0 else body.grasp
 			if held is HeldBody:
 				# up from the knees, and the back last
 				body.crouch = HAUL.x * (1.0 - smoothstep(0.2, 1.0, body.pick))

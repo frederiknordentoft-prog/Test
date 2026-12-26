@@ -841,11 +841,50 @@ func _hands(_delta: float) -> void:
 		return
 	# while the other hand is out in front with the horn, the thing only hangs from the first one
 	short = _pull_in(left, two and _apart <= 0.0 and not (spraying and prop.hose and prop.hose.out > 1.0), grasp * (smoothstep(0.0, 0.2, pick) if hoists else 1.0))
+	if grip == Defs.Grip.SHIELD:
+		_swing_off_his_legs()
 	_place_horn()
 	var handle := grip == Defs.Grip.LONG
 	_hand_to(left, prop_world * _grip(left, true), handle)
 	if two:
 		_hand_to(not left, prop_world * _grip(left, false), handle, 1.0 - smoothstep(0.0, 1.0, _apart))
+
+
+const LEGS: Array[Vector2] = [Vector2(0.15, 0.11), Vector2(0.28, 0.1), Vector2(0.4, 0.1)]   ## so far down the thigh, as big as that, m
+const SHINS: Array[Vector2] = [Vector2(0.1, 0.09), Vector2(0.25, 0.08), Vector2(0.4, 0.08)]
+const HANGS_BY := 0.8             ## what he has by its edge: his hands are so far up it
+const SWINGS := Vector3(0.8, 0.16, 0.05)   ## as far as it goes, and how fast his knees send it out and it falls back, radians a tick
+var _swung := 0.0
+
+## What hangs before him from his hands is knocked out at the bottom by his knees, and never has them inside it.
+func _swing_off_his_legs() -> void:
+	var box := prop.bounds()
+	if (prop.grip_a(main_left).origin.y - box.position.y) / box.size.y < HANGS_BY:
+		return
+	var hands := prop_world * ((prop.grip_a(main_left).origin + prop.grip_b(main_left).origin) * 0.5)
+	var at: Array[Vector4] = []
+	for f in planter.feet:
+		for part: Array in [[f.upper, LEGS], [f.lower, SHINS]]:
+			for p: Vector2 in part[1]:
+				var on := global_transform * (skeleton.get_bone_global_pose(part[0]) * Vector3(0.0, p.x, 0.0))
+				at.append(Vector4(on.x, on.y, on.z, p.y))
+	var need := 0.0
+	while need < SWINGS.x and at.any(func(p: Vector4) -> bool: return _in_it(box, _swung_out(hands, need), p)):
+		need += 0.04
+	_swung = move_toward(_swung, need, SWINGS.y if need > _swung else SWINGS.z)
+	prop_world = _swung_out(hands, _swung)
+
+
+func _swung_out(hands: Vector3, a: float) -> Transform3D:
+	var q := Basis(global_basis.x.normalized(), -a)
+	return Transform3D(q * prop_world.basis, hands + q * (prop_world.origin - hands))
+
+
+## A ball (its middle and how big) in the thing, or on the far side of it.
+func _in_it(box: AABB, where: Transform3D, ball: Vector4) -> bool:
+	var p := where.affine_inverse() * Vector3(ball.x, ball.y, ball.z)
+	var out := signf((where.basis.inverse() * global_basis.z).z)
+	return p.y > box.position.y - ball.w and absf(p.x) < box.size.x * 0.5 + ball.w and p.z * out > -box.size.z * 0.5 - ball.w
 
 
 const NOZZLE_TICKS := 8.0
@@ -1026,7 +1065,12 @@ func _settle_hand(left: bool, at: Vector3) -> void:
 
 ## Where a thing is that he only has in his other hand.
 func in_other_hand(p: Prop) -> Transform3D:
-	return (LimbIK.grip_from_wrist(hand_world(not main_left), not main_left) * p.grip_a(not main_left).affine_inverse()).orthonormalized()
+	return in_hand(p, not main_left)
+
+
+## And where it is with that hand round it.
+func in_hand(p: Prop, left: bool) -> Transform3D:
+	return (LimbIK.grip_from_wrist(hand_world(left), left) * p.grip_a(left).affine_inverse()).orthonormalized()
 
 
 ## Which way the elbow is bent when the wrist goes over to `goal`: the way it is, carried round with the arm. Taken from

@@ -180,6 +180,8 @@ static func all() -> Dictionary:
 		"lh": Vector3(0.56, 1.76, 0.1), "rh": Vector3(-0.72, 1.16, 0.08), "lp": Vector3(1.0, 0.0, -0.4), "rp": Vector3(-0.4, -0.6, -0.8)}
 	# all in: folded over his belly, arms and head hanging
 	var spent := {"cr": Vector3(56, 0, 0), "hd": Vector3(52, 0, 0), "lh": Vector3(0.24, 0.72, 0.3), "rh": Vector3(-0.22, 0.7, 0.3), "lp": Vector3(0.5, 0.2, -1.0), "rp": Vector3(-0.5, 0.2, -1.0)}
+	var folded := {"cr": Vector3(58, 0, 0), "hd": Vector3(50, 0, 0), "lh": Vector3(-0.08, 0.86, 0.3), "rh": Vector3(0.08, 0.8, 0.32), "lp": Vector3(1.0, 0.1, 0.2), "rp": Vector3(-1.0, 0.1, 0.2)}
+	var sore := {"cr": Vector3(34, 8, -14), "hd": Vector3(38, 0, -14), "rh": Vector3(-0.1, 1.38, 0.48), "rp": out_r, "lh": Vector3(0.4, 0.72, 0.3), "lp": Vector3(0.6, 0.2, -1.0)}
 	# hunched over the telephone at his ear, the other hand cupped before his mouth
 	var phones := {"hips": Vector3(0.0, 0.79, -0.04), "hr": Vector3(4, 0, 0), "cr": Vector3(4, 4, 0), "hd": Vector3(6, 0, 14), "lf": Vector3(0.1, 0.1, 0.06), "rf": Vector3(-0.1, 0.1, -0.06), "rh": Vector3(-0.24, 1.47, 0.04), "rp": Vector3(-0.7, -0.6, 0.8), "lh": Vector3(-0.02, 1.02, 0.24), "lp": Vector3(1.0, -0.6, -0.2)}
 	# the guard of the captured punches, to leave from and come back to
@@ -783,6 +785,21 @@ static func all() -> Dictionary:
 			{"t": 1.1, "cr": Vector3(48, 0, 0), "hd": Vector3(26, 0, 0), "rh": Vector3(-0.14, 0.82, 0.34)},
 			{"t": 1.65, "cr": Vector3(54, -12, -26), "hd": Vector3(50, 0, -20), "lh": Vector3(0.1, 0.68, 0.38), "rh": Vector3(-0.38, 0.74, 0.22)},
 			_rest(2.2, spent),
+		],
+		# loops, upper body: that one went in. Folded up over both arms he gets his breath, and folds up again
+		"winded": [
+			_rest(0.0, folded),
+			{"t": 0.3, "e": "out", "cr": Vector3(46, 8, 8), "hd": Vector3(26, 0, 6)},
+			{"t": 0.55, "e": "in", "cr": Vector3(64, -4, -4), "hd": Vector3(58, 0, 0)},
+			_rest(0.9, folded),
+		],
+		# and that one on the head: a hand on it, the other hangs, and he shakes it
+		"clutching": [
+			_rest(0.0, sore),
+			{"t": 0.2, "hd": Vector3(36, 16, -14)},
+			{"t": 0.4, "cr": Vector3(38, 4, -14), "hd": Vector3(40, -16, -14)},
+			{"t": 0.6, "hd": Vector3(36, 14, -14)},
+			_rest(0.85, sore),
 		],
 		# with his whole body, for one who stands still: at his ear; he waves them in with his free arm, and then he ducks and makes himself small round it
 		"calling": [

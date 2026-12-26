@@ -3,6 +3,7 @@ extends PropTrait
 ## staggers away from the middle. The wave moves people and hurts nobody.
 
 const WAVE_M := 1.5
+const HIS_M := 0.25                ## and it has him when it is at his feet, not only at the middle of him
 const OUT_TICKS := 14             ## until the ring is all the way out
 const NS := 50.0                  ## what it moves them with
 const THUD_NS := 160.0            ## the room hears and feels it as a heavy thing coming down
@@ -77,7 +78,7 @@ func _wave(at: Vector3, by: Node3D) -> void:
 	_spent = true
 	_drops = false
 	at = at.slide(Vector3.UP)
-	for a in around(at, WAVE_M, _struck + [by]):
+	for a in around(at, WAVE_M + HIS_M, _struck + [by]):
 		if a.is_down() or not a.can_be_hit():
 			continue
 		var out := (a.body_at() - at).slide(Vector3.UP)

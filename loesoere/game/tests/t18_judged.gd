@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 18:
+	for i in 20:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full, _heaves][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full, _heaves, _worth_fetching, _it_stays_with_him][i].call()
 
 
 func close() -> void:
@@ -685,3 +685,76 @@ func _arms_full() -> void:
 		ok((p.doing == Player.Do.HURT) != big, "%s: et let slag %s" % [id, "standser ham, mens han løfter" if big else "standser ham ikke"])
 		await frame(40)
 		ok(p.held == thing, "%s: han fik den ikke op" % id)
+
+
+## All of what is big puts him on the floor: the charge behind the mattress, and the bottle of compressed air when he stands in it.
+func _worth_fetching() -> void:
+	for id: StringName in [&"mattress", &"fridge_door", &"partition"]:
+		await fresh()
+		var o := _foe(&"lagermand", Vector3(0, 0, -1.5))
+		o.max_ns = 9999.0
+		await give(id)
+		await hard()
+		var down := false
+		for i in 60:
+			await frame()
+			down = down or o.is_down()
+		ok(o.taken_ns > 0.0 and down, "%s: et hårdt stød lod ham blive stående (%.0f N·s)" % [id, o.taken_ns])
+		fact("%s, hårdt: %.0f N·s" % [id, o.taken_ns])
+	# and he can run with it: his knees knock it out at the bottom
+	await fresh()
+	await give(&"mattress")
+	var probe := MotionProbe.new(room.player)
+	room.player.intent.move = Vector3.FORWARD
+	for i in 50:
+		await frame()
+		probe.sample(i)
+	room.player.intent.move = Vector3.ZERO
+	ok(probe.deep_cm < 2.0 and probe.gap_cm < 3.0, "madrassen er %.1f cm inde i %s, og hånden %.1f cm fra den" % [probe.deep_cm, probe.deep_bone, probe.gap_cm])
+	for c: Array in [[&"air_cylinder", true], [&"leaf_blower", false]]:
+		await fresh()
+		var o := _foe(OpponentKind.OFFICE, Vector3(0, 0, -2.0))
+		o.max_ns = 9999.0
+		await give(c[0])
+		room.player.intent.attack = true
+		var when := 0
+		for i in 70:
+			await frame()
+			if when == 0 and o.is_down():
+				when = i
+		room.player.intent.attack = false
+		ok((when > 0) == c[1], "%s: %s" % [c[0], "den lod ham blive stående" if c[1] else "den væltede ham"])
+		fact("%s: %s" % [c[0], "nede efter %d ticks" % when if when > 0 else "han bliver på benene"])
+
+
+## Struck by a thing and still on his feet he is not on guard again at once: it shows where it landed, and he does nothing
+## meanwhile. A fist does not do that to him, and a harder one he feels for longer.
+func _it_stays_with_him() -> void:
+	var lasts := PackedInt32Array()
+	for c: Array in [[14.0, 1.2, &"UpperChest", "winded"], [60.0, 6.0, &"UpperChest", "winded"], [14.0, 1.2, &"Head", "clutching"], [14.0, 0.0, &"UpperChest", ""]]:
+		await fresh(Vector3(0, 0, -1.6))
+		var o := room.opponent
+		o.max_ns = 9999.0
+		await frame(20)
+		var e := HitEvent.new()
+		e.attacker = room.player
+		e.victim = o
+		e.bone = c[2]
+		e.point = (o.ragdoll.bones[String(c[2])] as Node3D).global_position
+		e.direction = Vector3.FORWARD
+		e.impulse_ns = c[0]
+		e.hitstop = 4
+		e.kg = c[1]
+		Events.hit_landed.emit(e)
+		var ticks := 0
+		var shows := ""
+		for i in 150:
+			await frame()
+			if o.body.guard == 0.0:
+				ticks += 1
+				shows = o.body.action if o.body.action != "" else shows
+		ok(shows == c[3], "%s kg på %s viser sig som '%s', skal være '%s'" % [c[1], c[2], shows, c[3]])
+		ok((ticks > 40) == (c[1] > 0.0) and ticks < 110, "%s kg: han er ude af paraden i %d ticks" % [c[1], ticks])
+		lasts.append(ticks)
+	ok(lasts[1] > lasts[0], "et hårdere træf varer ikke længere (%d og %d ticks)" % [lasts[0], lasts[1]])
+	fact("ude af paraden: let ting %d ticks, tung %d, i hovedet %d, næve %d" % [lasts[0], lasts[1], lasts[2], lasts[3]])
