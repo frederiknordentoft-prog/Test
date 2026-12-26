@@ -1,6 +1,9 @@
 extends TestCase
 ## Hold: the first of it hits like a slap, and then it pushes him away. Powder and cream blind, water wets the floor.
 
+const SPRAY := preload("res://scripts/traits/spray.gd")
+
+
 func run() -> void:
 	var dry := await _spray(&"fire_extinguisher", [&"SPRAY"], false)
 	var air := await _spray(&"plant_stem", [&"SPRAY", &"FAST"], true)
@@ -15,6 +18,7 @@ func run() -> void:
 		ok(o["back"] > 0.3, "%s: han kom kun %.2f m tilbage" % [o["what"], o["back"]])
 		ok(o["own"] > 0.05, "%s: den skubber ikke ham, der holder den (%.2f m)" % [o["what"], o["own"]])
 		fact("%s: %.2f m tilbage, han selv %.2f" % [o["what"], o["back"], o["own"]])
+	await _in_a_row()
 	await _runs_dry()
 	await _torn_away()
 
@@ -52,6 +56,30 @@ func _spray(id: StringName, traits: Array[StringName], nozzle: bool) -> Dictiona
 	ok(seen(&"SPRAY") > 0 and room.player.doing == Player.Do.FREE and room.player.held == p, "%s: han kommer ikke ud af det igen" % out["what"])
 	out["pools"] = tree.get_nodes_in_group("patches").size()
 	return out
+
+
+## Short presses in a row hit him no more than one long one, whatever comes out; left alone for a while he feels it again.
+func _in_a_row() -> void:
+	for other: StringName in [&"PAPER", &"WET", &"BLIND"]:
+		await fresh(Vector3(0, 0, -2.0))
+		var o := room.opponent
+		o.max_ns = INF
+		var p := await give_with(&"plant_stem", [&"SPRAY", other])
+		_nozzle(p)
+		var out := {"slaps": 0}
+		var note := func(e: HitEvent) -> void: out["slaps"] += int(e.jet and e.victim == o)
+		Events.hit_landed.connect(note)
+		for i in 4:
+			await tap("attack", 22)
+			await frame(8)
+			room.player.global_position = o.global_position + Vector3(0, 0, 2.0)
+		ok(out["slaps"] == 1, "%s: fire korte tryk i træk ramte %d gange, skal være 1" % [other, out["slaps"]])
+		await frame(roundi(SPRAY.BLIND_S * 60.0) + 10)
+		room.player.global_position = o.global_position + Vector3(0, 0, 2.0)
+		await tap("attack", 22)
+		await frame(8)
+		ok(out["slaps"] == 2, "%s: efter en pause ramte det %d gange i alt, skal være 2" % [other, out["slaps"]])
+		Events.hit_landed.disconnect(note)
 
 
 func _runs_dry() -> void:

@@ -161,8 +161,8 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 	var worse := d.bite * HitResolver.HEAD
 	var fly := d.mass_kg * d.throw_speed_ms * worse
 	var blow := AttackLib.for_prop(d.heavy, d) if d.heavy else null
-	var jet := p.held.get_trait(&"SPRAY")
-	if jet and jet.can_hold() and foe.blind_s <= 0.0 and not foe.is_down() and left > fly and to.length() < SPRAY.RANGE_M * 0.8:
+	var jet := p.held.get_trait(&"SPRAY") as SPRAY
+	if jet and jet.can_hold() and jet.stings(foe) and not foe.is_down() and left > fly and to.length() < SPRAY.RANGE_M * 0.8:
 		if p.doing == Player.Do.FREE:
 			_press("attack", SPRAY_TICKS)
 		return

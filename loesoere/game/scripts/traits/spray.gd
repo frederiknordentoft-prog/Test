@@ -9,6 +9,7 @@ const RANGE_M := 3.2          ## from him to the other one
 const PAST_M := 0.35          ## the powder goes this much further than to what it hits
 const BLIND_S := 2.5
 const BURST_NS := 55.0       ## to one who can still see; with two blows after it he is out
+const USED_TO_IT_S := BLIND_S ## what blinds nobody only pushes whoever had it so lately: short presses in a row are worth no more than one
 const PUSH_NS := 95.0         ## a second
 const WATER_NS := 1100.0      ## until it has him going back at WATER_MS: as good as twice as fast as out of the others, and not so fast that he slips
 const WATER_MS := 2.2
@@ -22,7 +23,7 @@ var _puff := 0
 var _t := 0.0                 ## how long it has come
 var _aim := 0
 var _idle := 9                ## ticks since it was last held
-var _soaked := {}             ## whoever has had the first of it, when it blinds nobody
+var _soaked := {}             ## instance id of whoever has had the first of it -> seconds until it hits him again, when it blinds nobody
 var _jet: CPUParticles3D      ## out of the nozzle
 
 
@@ -38,6 +39,11 @@ func can_hold() -> bool:
 	return left > 0.0 and (prop.hose != null or prop.nozzle != null)
 
 
+## Whether the first of it would hit him, or he has just had it.
+func stings(a: Actor) -> bool:
+	return a.blind_s <= 0.0 if _out() == Out.POWDER or _out() == Out.CREAM else not _soaked.has(a.get_instance_id())
+
+
 func _ready_to_go() -> bool:
 	if prop.hose:
 		return prop.hose.is_out()
@@ -46,8 +52,12 @@ func _ready_to_go() -> bool:
 	return _aim >= AIM_TICKS
 
 
-func tick(_delta: float) -> void:
+func tick(delta: float) -> void:
 	_idle += 1
+	for id: int in _soaked.keys():
+		_soaked[id] -= delta
+		if _soaked[id] <= 0.0:
+			_soaked.erase(id)
 	if _jet and _idle > 2:
 		_jet.emitting = false
 
@@ -58,7 +68,6 @@ func hold(by: Actor, delta: float) -> bool:
 	if not _ready_to_go():
 		_t = 0.0
 		_puff = 0
-		_soaked.clear()
 		return true
 	left -= delta
 	_t += delta
@@ -91,9 +100,9 @@ func hold(by: Actor, delta: float) -> bool:
 	for a in before_him:
 		if _off(by, a) > there:
 			continue
-		if a.blind_s <= 0.0 if blinds else not _soaked.has(a):
+		if stings(a):
 			_burst(by, a, dir)
-		_soaked[a] = true
+		_soaked[a.get_instance_id()] = USED_TO_IT_S
 		if blinds:
 			a.blind_for(BLIND_S)
 		var more := out == Out.WATER and a.freeze_ticks == 0 and a.velocity.dot(dir) < WATER_MS

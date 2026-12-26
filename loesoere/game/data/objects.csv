@@ -57,12 +57,12 @@ step_ladder;Trappestige;byggemarked;6;WIDE;NONE;5;9.8;SHIELD+PIN;499
 shovel;Skovl;byggemarked;2;LONG;NONE;8;12.5;STUN+REFLECT;249
 broom;Kost;byggemarked;1;LONG;NONE;3;13.8;DOUBLE+FAST;129
 sledgehammer;Forhammer;byggemarked;6;LONG;NONE;12;9.8;SLAM+STUN;449
-wrench;Svensknøgle;byggemarked;1.5;ONE_HAND;NONE;10;13.1;DISARM+STUN;229
-hammer;Hammer;byggemarked;0.8;ONE_HAND;NONE;10;14;FAST+DISARM;149
+wrench;Svensknøgle;byggemarked;1.5;ONE_HAND;NONE;8;13.1;DISARM+STUN;229
+hammer;Hammer;byggemarked;0.8;ONE_HAND;NONE;8;14;FAST+DISARM;149
 crowbar;Koben;byggemarked;2.5;LONG;NONE;8;12;DISARM+STUN;199
 paint_bucket;Malerspand;byggemarked;6;ONE_HAND;NONE;3;9.8;WET+BLIND;599
 nail_box;Sømkasse;byggemarked;3;ONE_HAND;NONE;2;11.6;SPILL+STICK;159
-chain;Kæde;byggemarked;4;LONG;NONE;10;10.8;WRAP+DISARM;349
+chain;Kæde;byggemarked;4;LONG;NONE;8;10.8;WRAP+DISARM;349
 garden_hose;Haveslange;byggemarked;5;ONE_HAND;NONE;8;10.3;WRAP+SPRAY;399
 air_cylinder;Trykluftflaske;byggemarked;14;WIDE;NONE;2;7.3;SPRAY+SLIDE;1295
 car_tire;Bildæk;byggemarked;10;OVERHEAD;NONE;8;8.3;ROLL+HOOD;899
