@@ -4,13 +4,19 @@ class_name PatchLook
 const FADE_S := 0.8
 const LITTER_PIECES := 46
 const SHEETS := 26
+const PAPER := Color(0.9, 0.88, 0.81)              ## a little darker than the signs on the floor
+const WATER := Color(0.33, 0.47, 0.58, 0.62)
+## Hot is water with a glow round it like a hob: nothing red or brown, or it is blood under whoever lies in it.
+const HOT := Color(0.6, 0.68, 0.7, 0.4)
+const GLOW := Color(0.95, 0.52, 0.0, 0.95)
+const GLOW_FROM := 0.66                            ## of the way out
 
 
 static func dress(p: FloorPatch) -> void:
 	match p.kind:
-		FloorPatch.Kind.WATER: _pool(p, Color(0.33, 0.47, 0.58, 0.62), 0.05)
+		FloorPatch.Kind.WATER: _pool(p, WATER, WATER, 0.05)
 		FloorPatch.Kind.HOT:
-			_pool(p, Color(0.5, 0.26, 0.14, 0.55), 0.5)
+			_pool(p, HOT, GLOW, 0.5)
 			_steam(p)
 		FloorPatch.Kind.LITTER: _litter(p)
 		FloorPatch.Kind.SHEETS: _sheets(p)
@@ -38,7 +44,8 @@ static func _live(p: FloorPatch, what: Node3D, grows: bool) -> void:
 	t.tween_property(what, "scale", Vector3(0.05, 1.0, 0.05), FADE_S).set_ease(Tween.EASE_IN)
 
 
-static func _pool(p: FloorPatch, c: Color, rough: float) -> void:
+## `c` in the middle and `rim` along the edge.
+static func _pool(p: FloorPatch, c: Color, rim: Color, rough: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(p.global_position)
 	var a := rng.randf() * TAU
@@ -50,13 +57,19 @@ static func _pool(p: FloorPatch, c: Color, rough: float) -> void:
 		var t := TAU * i / 40.0
 		edge.append(Vector3(cos(t), 0.0, sin(t)) * p.radius * (0.93 + 0.07 * sin(t * 3.0 + a) + 0.05 * sin(t * 5.0 - a * 2.0)))
 	for i in 40:
-		for v: Vector3 in [Vector3.ZERO, edge[i], edge[(i + 1) % 40]]:
+		var a0 := edge[i]
+		var b0 := edge[(i + 1) % 40]
+		for v: Array in [[Vector3.ZERO, c], [a0 * GLOW_FROM, c], [b0 * GLOW_FROM, c], [a0 * GLOW_FROM, c], [a0, rim], [b0, rim], [a0 * GLOW_FROM, c], [b0, rim], [b0 * GLOW_FROM, c]]:
 			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
+			st.set_color(v[1])
+			st.add_vertex(v[0])
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = _material(c, rough)
-	mi.material_override.set("metallic_specular", 0.9)
+	var m := _material(Color(1.0, 1.0, 1.0, 0.99), rough)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.metallic_specular = 0.9 if rim == c else 0.1        # a shine washes the glow out to pink
+	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.y = 0.008 + 0.002 * (hash(p.get_instance_id()) % 5)
 	_live(p, mi, true)
@@ -94,7 +107,7 @@ static func _litter(p: FloorPatch) -> void:
 static func _sheets(p: FloorPatch) -> void:
 	var q := PlaneMesh.new()
 	q.size = Vector2(0.21, 0.297)
-	q.material = _material(Color(0.95, 0.94, 0.9), 0.9)
+	q.material = _material(PAPER, 0.9)
 	_many(p, q, SHEETS, 0.012, 0.12, true)
 	var fly := ImpactFx.sheets(p.radius)
 	p.add_child(fly)

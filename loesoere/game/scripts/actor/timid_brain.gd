@@ -13,6 +13,9 @@ const CORNERED_M := 1.7
 const STUCK_MS := 1.2
 const ENOUGH := 40               ## ticks with somebody on his heels; standing still they count three times
 const RUNS := 3.7                ## m/s
+const ROUND_M := 0.45            ## so much room he needs round him to stand there with a telephone
+const STEPS_OUT := [0.5, 0.9, 1.3, 1.8, 2.4]     ## and so far off he looks for it, m
+const STEPS := 1.7               ## m/s
 
 var called := 0                  ## ticks he has stood there with it; 0: he does not
 var _scared := 0
@@ -21,6 +24,7 @@ var _wait := 60
 var _out := Vector3.ZERO
 var _stuck := 0
 var _t := 0
+var _spot := Vector3.INF         ## where he goes to call
 
 
 func _want() -> Vector3:
@@ -46,7 +50,14 @@ func _want() -> Vector3:
 	if _scared > 0 or d < ALARM_M:
 		return _run()
 	if _wait <= 0 and d > CALLS_M + 0.4 and o.sees_enemy() and o.room_can_send():
-		return _call(to)
+		if _room_at(o.global_position):
+			return _call(to)
+		if _t % 20 == 0 or _spot == Vector3.INF:
+			_spot = _where_there_is_room()
+		if _spot != Vector3.INF:
+			var way := (_spot - o.global_position).slide(Vector3.UP)
+			o.face(way, 0.2)
+			return way.normalized() * STEPS
 	o.face(to, 0.12)
 	return _run() * 0.5 if d < KEEPS_M else to.normalized().cross(Vector3.UP) * o._strafe * 0.5
 
@@ -71,6 +82,30 @@ func _run() -> Vector3:
 				_out = dir
 	o.face(_out, 0.2)
 	return _out * RUNS
+
+
+## Nothing from the knees up that he would stand in.
+func _room_at(at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var round := CylinderShape3D.new()
+	round.radius = ROUND_M
+	round.height = 1.3
+	q.shape = round
+	q.transform.origin = at + Vector3.UP * 0.95
+	q.collision_mask = Layers.WORLD | Layers.PROPS | Layers.RACK
+	return o.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## The nearest such place he can walk straight to, not too close to the other one.
+func _where_there_is_room() -> Vector3:
+	var from := o.global_position + Vector3.UP * 0.6
+	for m: float in STEPS_OUT:
+		for i in 12:
+			var on := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12.0) * m
+			if (o.global_position + on).distance_to(o.enemy.global_position) > CALLS_M + 0.6 and _room_at(o.global_position + on) \
+					and o.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + on, Layers.WORLD | Layers.RACK)).is_empty():
+				return o.global_position + on
+	return Vector3.INF
 
 
 func _call(to: Vector3) -> Vector3:

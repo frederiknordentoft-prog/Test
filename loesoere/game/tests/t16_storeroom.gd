@@ -7,13 +7,14 @@ const DAYLIGHT := 0.5            ## so much of a thing is seen from the camera, 
 const AISLE_M := 2.0
 const NOOK_M := 0.8
 const TICK_MS := 8.0
+const SIGN_ROOM_M := 0.18         ## so much is left on both sides of what is painted on the floor; over and under it 0.15 of its box is empty
 var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 15:
+	for i in 18:
 		if mine(i):
-			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in][i].call()
+			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -364,12 +365,20 @@ func _named() -> void:
 		var b := p.global_transform * p.bounds()
 		var floor_: Rect2 = StockPlan.ZONES[from[p.def.id]][2]
 		ok(floor_.grow(0.15).encloses(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)), "%s står uden for %s" % [p.def.id, from[p.def.id]])
+	for m: MeshInstance3D in r.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).get_aabb().size.y >= 3.0):
+		ok(m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "ydervæggen ved %s skygger for sig selv og bliver stribet" % m.position)
 	var signs := r.get_children().filter(func(n: Node) -> bool: return n is Label3D)
 	ok(signs.size() == StockPlan.ZONES.size(), "der er %d skilte" % signs.size())
 	for z: Array in StockPlan.ZONES.values():
 		var s := signs.filter(func(l: Label3D) -> bool: return l.text == z[0])[0] as Label3D
 		var mid: Vector2 = z[2].get_center()
 		_eye(Vector3(mid.x, 0.0, mid.y))
+		var ends := s.global_transform * s.get_aabb()
+		var paint := Rect2(ends.position.x, ends.position.z, ends.size.x, ends.size.z)
+		ok((z[2] as Rect2).grow(-SIGN_ROOM_M).encloses(Rect2(paint.position.x, mid.y, paint.size.x, 0.0)), "%s når ud til kanten af sit gulv" % z[0])
+		for p in _props():
+			var b := p.global_transform * p.bounds()
+			ok(b.position.y > 0.05 or not paint.grow_individual(SIGN_ROOM_M, -0.15, SIGN_ROOM_M, -0.15).intersects(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)), "%s står klemt op ad %s" % [p.def.id, z[0]])
 		var top := Vector2(INF, INF)
 		for i in 8:
 			var at := s.global_transform * s.get_aabb().get_endpoint(i)
@@ -652,3 +661,87 @@ func _stays_in() -> void:
 		await frame()
 		out += int(head.global_position.z < StockPlan.BACK)
 	ok(out < 60, "hovedet sad i bagvæggen i %d ticks" % out)
+
+
+## Knocked out behind a shelf, a counter or the freezer: the most of him is seen from the camera, and he has no colour left.
+func _lies_there() -> void:
+	var r := await _open()
+	r.player.global_position = Vector3(0, 0, 3)
+	var eye := Vector3(0.0, sin(deg_to_rad(CameraRig.PITCH)), cos(deg_to_rad(CameraRig.PITCH)))
+	for three: Array in [[[&"vagt", Vector3(7.4, 0, -3.0)], [&"kontormand", Vector3(8.6, 0, -3.0)], [&"lagermand", Vector3(10.0, 0, -3.0)]],
+			[[&"bange", Vector3(5.8, 0, -3.0)], [&"kontormand", Vector3(-7.0, 0, -3.8)], [&"vagt", Vector3(-1.4, 0, 3.1)]]]:
+		var out: Array[Opponent] = []
+		for spec: Array in three:
+			var o := r.spawn_opponent(spec[1], spec[0])
+			o.passive = true
+			out.append(o)
+		await frame(20)
+		for o in out:
+			o.taken_ns = o.max_ns
+			hit(o, r.player, 90.0, Vector3.BACK)          # against the back of it
+		await frame(240)
+		for o in out:
+			ok(o.dead, "%s blev ikke slået ud" % o.kind.id)
+			for n: String in ["UpperChest", "Hips", "LeftLowerLeg", "RightLowerLeg"]:
+				var at := (o.ragdoll.bones[n] as Node3D).global_position
+				ok(r.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + eye * 3.0, Layers.WORLD)).is_empty(), "%s er slået ud ved %s, men %s er skjult, så han ligner en, der står" % [o.kind.id, o.hips().snappedf(0.1), n])
+			var most := 0.0
+			var light := 0.0
+			for n in o.body.skeleton.find_children("*", "MeshInstance3D", true, false):
+				var m := (n as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+				if m and (n as MeshInstance3D).is_visible_in_tree():
+					var c := m.albedo_color
+					most = maxf(most, maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)))
+					light = maxf(light, c.get_luminance())
+			ok(most < 0.12, "%s er slået ud, men har stadig farve (%.2f)" % [o.kind.id, most])
+			ok(light < 0.35, "%s er slået ud og lige så lys som en, der kun er svækket (%.2f)" % [o.kind.id, light])
+
+
+## What is shoved along a shelf comes to stand against its posts, not in them.
+func _between_the_posts() -> void:
+	var r := await _open()
+	var q := PhysicsShapeQueryParameters3D.new()
+	var post := BoxShape3D.new()
+	post.size = Vector3(0.05, 1.1, 0.04)
+	q.shape = post
+	q.collision_mask = Layers.PROPS
+	for way: float in [-1.0, 1.0]:
+		for id: StringName in [&"egg_tray", &"baguette", &"canned_food", &"wine_bottle", &"plate_stack", &"cutlery_tray", &"fruit_bowl", &"soda_maker", &"yoga_mat", &"serving_tray"]:
+			var p := _shelf(id)
+			for i in 40:
+				if is_instance_valid(p):
+					p.sleeping = false
+					p.apply_central_force(Vector3(way * 12.0, 0, 0) * p.mass)
+				await frame()
+		await frame(40)
+		for rack in r.racks:
+			for x: float in [rack.position.x, rack.end.x]:
+				for z: float in [rack.position.y + 0.03, rack.end.y - 0.03]:
+					q.transform.origin = Vector3(x, 0.6, z)
+					for h in r.get_world_3d().direct_space_state.intersect_shape(q, 4):
+						ok(false, "%s sidder i reolens stolpe ved %s" % [(h["collider"] as Prop).def.id, q.transform.origin.snappedf(0.1)])
+
+
+## He rings from beside the stepladder and whatever else stands in the corner, not from inside it.
+func _rings_beside() -> void:
+	for at: Vector3 in [Vector3(10.4, 0, -6.4), Vector3(-10.4, 0, -6.6)]:
+		var r := await _open()
+		r.player.global_position = at.lerp(Vector3.ZERO, 0.36)
+		var o := r.spawn_opponent(at, &"bange")
+		(o.brain as TimidBrain)._wait = 0
+		var q := PhysicsShapeQueryParameters3D.new()
+		var trunk := CapsuleShape3D.new()
+		trunk.radius = 0.22
+		trunk.height = 1.4
+		q.shape = trunk
+		q.collision_mask = Layers.PROPS | Layers.WORLD
+		var called := 0
+		for i in 600:
+			await frame()
+			if o.brain.calling():
+				called += 1
+				q.transform.origin = o.global_position + Vector3.UP * 1.0
+				var on := r.get_world_3d().direct_space_state.intersect_shape(q, 1)
+				if not ok(on.is_empty(), "den bange ringer, mens han står inde i %s ved %s" % [on[0]["collider"] if on else null, o.global_position.snappedf(0.1)]):
+					break
+		ok(called > 60, "den bange kom ikke til at ringe fra hjørnet ved %s (%d ticks)" % [at, called])

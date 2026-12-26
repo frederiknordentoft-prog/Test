@@ -48,6 +48,27 @@ func _adds_up() -> void:
 	ok(r.ledger.owed == int(all * 0.7 / 100.0) * 100, "gælden er %d kr., 70 %% af %d er noget andet" % [r.ledger.owed, all])
 	ok(r.ledger.left == r.ledger.owed, "der er allerede betalt af")
 	ok(r.hud.debt.text == "GÆLD " + RoomHud.kroner(r.ledger.owed) and RoomHud.kroner(41300) == "41.300 kr." and RoomHud.kroner(1041300) == "1.041.300 kr.", "der står %s" % r.hud.debt.text)
+	# what is written comes and goes on a slip of its own, over the edge and never pale on the way
+	for l: Label in [r.hud.keys, r.hud.note]:
+		var slip := l.get_parent() as PanelContainer
+		if not ok(slip != null and l.get_theme_color("font_color").get_luminance() < 0.2, "%s står løst oven på gulvet" % l.text.left(12)):
+			continue
+		r.hud._keys_s = RoomHud.FADE_S * 0.5
+		r.hud._note_s = RoomHud.FADE_S * 0.5
+		for i in 3:
+			await tree.process_frame
+		var half := slip.offset_top
+		ok(slip.visible and slip.modulate.a == 1.0 and l.modulate.a == 1.0, "sedlen bliver bleg, mens den går væk")
+		r.hud._keys_s = RoomHud.FADE_S
+		r.hud._note_s = RoomHud.FADE_S
+		for i in 2:
+			await tree.process_frame
+		ok(absf(half - slip.offset_top) > 5.0, "sedlen glider ikke ud over kanten")
+		r.hud._keys_s = 0.0
+		r.hud._note_s = 0.0
+		for i in 2:
+			await tree.process_frame
+		ok(not slip.visible, "sedlen bliver liggende")
 	fact("alt i rummet er %s værd, gælden er %s" % [RoomHud.kroner(all), RoomHud.kroner(r.ledger.owed)])
 
 
@@ -67,7 +88,7 @@ func _can_be_paid() -> void:
 	await frame(3)
 	ok(after[0] > 0 and r.ledger.left == 0, "alt er smadret, og der mangler stadig %d kr." % r.ledger.left)
 	ok(_paid.all(func(l: Array) -> bool: return not l[3]), "noget talte dobbelt, uden at nogen blev ramt")
-	ok(r.hud.note.text == "GÆLDEN ER BETALT" and r.hud.note.modulate.a > 0.5, "det bliver ikke sagt, at gælden er betalt")
+	ok(r.hud.note.text == "GÆLDEN ER BETALT" and (r.hud.note.get_parent() as Control).visible and r.hud.note.modulate.a > 0.5, "det bliver ikke sagt, at gælden er betalt")
 	fact("betalt efter %d af %d ting" % [after[0], whole.size()])
 	r.restart()
 	await frame(3)

@@ -89,9 +89,11 @@ func _build_shell() -> void:
 	var grey := _mat(Color(0.52, 0.53, 0.54), 0.95)
 	var wall := _mat(Color(0.66, 0.66, 0.65), 0.95)
 	_mesh(Vector3(size.x, 0.4, size.y), Vector3(0, -0.2, 0), grey)
-	_mesh(Vector3(size.x + 0.4, 3.0, 0.2), Vector3(0, 1.5, -size.y * 0.5 - 0.1), wall)
-	_mesh(Vector3(0.2, 3.0, size.y), Vector3(-size.x * 0.5 - 0.1, 1.5, 0), wall)
-	_mesh(Vector3(0.2, 3.0, size.y), Vector3(size.x * 0.5 + 0.1, 1.5, 0), wall)
+	for w: Array in [[Vector3(size.x + 0.4, 3.0, 0.2), Vector3(0, 1.5, -size.y * 0.5 - 0.1)], [Vector3(0.2, 3.0, size.y), Vector3(-size.x * 0.5 - 0.1, 1.5, 0)],
+			[Vector3(0.2, 3.0, size.y), Vector3(size.x * 0.5 + 0.1, 1.5, 0)]]:
+		_mesh(w[0], w[1], wall)
+		# the light only grazes them: they came out striped from their own shadow, and it falls on nothing else that is seen
+		(get_child(-1) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mesh(Vector3(size.x + 0.4, kerb(), 0.2), Vector3(0, kerb() * 0.5, size.y * 0.5 + 0.1), wall)
 	var all := size + Vector2.ONE * OUT_M * 2.0
 	_block(Vector3(all.x, OUT_M, all.y), Vector3(0, -OUT_M * 0.5, 0), null)

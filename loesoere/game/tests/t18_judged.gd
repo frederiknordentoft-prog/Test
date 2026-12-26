@@ -1,5 +1,5 @@
 extends TestCase
-## T18: what two judges found when they looked at the opponents and tried to break them.
+## T18: what the judges found when they looked at the fight and tried to break it.
 
 const THROUGH_M := 0.42            ## from trunk to trunk; 30 throws gave 0.48-0.76, and without them colliding down to 0.28
 
@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 11:
+	for i in 13:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears][i].call()
 
 
 func close() -> void:
@@ -404,3 +404,71 @@ func _under_his_hands() -> void:
 		PropBreaker.shatter(pot, Vector3.ZERO, p)
 		ok(o.body.prop == null and o.brain.thing == null and not o.brain.reaching(), "krukken gik i stykker, og han har stadig hænderne på den")
 	await frame(30)
+
+
+## All the colours of what lies on the floor there, as they come out over a floor of the colour `on`.
+func _over(p: FloorPatch, on: Color) -> Array[Color]:
+	var out: Array[Color] = []
+	for n in p.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var m := mi.material_override as StandardMaterial3D
+		var all: Array = [Color.WHITE]
+		if m.vertex_color_use_as_albedo:
+			all = Array(mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+		for c: Color in all:
+			var top := c * m.albedo_color
+			out.append(on.srgb_to_linear().lerp(Color(top, 1.0).srgb_to_linear(), top.a).linear_to_srgb())
+	return out
+
+
+## Under one who lies there it is never red or brown, on any floor; it steams, and it is not plain water.
+func _hot_is_no_blood() -> void:
+	await fresh()
+	var hot := FloorPatch.lay(room, FloorPatch.Kind.HOT, Vector3(-3, 0, 0), 0.8, {"life": 9.0})
+	var wet := FloorPatch.lay(room, FloorPatch.Kind.WATER, Vector3(3, 0, 0), 0.8, {"life": 9.0})
+	var floors := {"gråt gulv": Color(0.52, 0.53, 0.54)}
+	for z: Array in StockPlan.ZONES.values():
+		floors[z[0]] = z[1] * 0.85
+	for f: String in floors:
+		var on: Color = floors[f]
+		var far := 0.0
+		var plain := _over(wet, on)[0]
+		for c in _over(hot, on):
+			var red := c.s > 0.3 and (c.h * 360.0 < 26.0 or c.h * 360.0 > 330.0)
+			ok(not red, "%s: den varme pyt er rødbrun som blod (%s)" % [f, c.to_html(false)])
+			far = maxf(far, Vector3(c.r - plain.r, c.g - plain.g, c.b - plain.b).length())
+		ok(far > 0.3, "%s: den varme pyt ligner vand (%.2f)" % [f, far])
+	ok(hot.find_children("*", "CPUParticles3D", true, false).any(func(s: CPUParticles3D) -> bool: return s.emitting), "den varme pyt damper ikke")
+
+
+## The sheets in the air, followed one by one: within half a second none is between the camera and the head or the chest of
+## whoever stands in the middle of it.
+func _paper_clears() -> void:
+	await fresh()
+	var patch := FloorPatch.lay(room, FloorPatch.Kind.SHEETS, START, 1.2, {"life": 4.0, "spares_player": true})
+	var fly := patch.find_children("*", "CPUParticles3D", true, false)[0] as CPUParticles3D
+	var eye := Vector3(0.0, sin(deg_to_rad(CameraRig.PITCH)), cos(deg_to_rad(CameraRig.PITCH)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var last := 0.0
+	for i in 400:
+		var at := fly.position
+		var out := fly.direction
+		if fly.emission_shape == CPUParticles3D.EMISSION_SHAPE_DIRECTED_POINTS:
+			at += fly.emission_points[i % fly.emission_points.size()]
+			out = fly.emission_normals[i % fly.emission_normals.size()]
+		var any := out.cross(Vector3(0.3, 0.7, 0.5)).normalized().rotated(out, rng.randf() * TAU)
+		var v := out.rotated(any, deg_to_rad(fly.spread) * rng.randf()) * rng.randf_range(fly.initial_velocity_min, fly.initial_velocity_max)
+		var damp := rng.randf_range(fly.damping_min, fly.damping_max)
+		for k in int(fly.lifetime * 60.0):
+			v += fly.gravity / 60.0
+			v = v.normalized() * maxf(v.length() - damp / 60.0, 0.0)
+			at += v / 60.0
+			if at.y < 0.0:
+				break
+			for y: float in [1.1, 1.35, 1.6]:
+				var on := at - Vector3.UP * y
+				if on.dot(eye) > 0.0 and on.slide(eye).length() < 0.2:
+					last = maxf(last, k / 60.0)
+	fact("et ark er sidst foran hans hoved eller bryst efter %.2f s" % last)
+	ok(last < 0.5, "papiret dækker spillerens hoved eller bryst i %.1f s" % last)

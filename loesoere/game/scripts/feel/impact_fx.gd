@@ -296,8 +296,8 @@ static func sparks(parent: Node3D, at: Vector3, size: float, flat := false, seco
 
 ## Thin steam off something hot, `r` wide. The caller starts it.
 static func steam(r: float) -> CPUParticles3D:
-	var p := _soft_particles(Color(0.92, 0.92, 0.92, 0.22), 0.25, 0.6)
-	p.amount = 14
+	var p := _soft_particles(Color(0.94, 0.94, 0.94, 0.3), 0.2, 0.55)
+	p.amount = 20
 	p.lifetime = 1.1
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = r * 0.6
@@ -310,30 +310,38 @@ static func steam(r: float) -> CPUParticles3D:
 	return p
 
 
-## Sheets of paper on their way down through the air, `r` wide.
+## Sheets of paper that burst out from `r` / 3 round the middle and down on the floor: over whoever stands there, or beside it
+## on the side of the camera, they would hide him.
 static func sheets(r: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var q := PlaneMesh.new()
 	q.size = Vector2(0.21, 0.297)
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.95, 0.94, 0.9)
+	m.albedo_color = PatchLook.PAPER
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	q.material = m
 	p.mesh = q
-	p.amount = 30
+	p.amount = 26
 	p.one_shot = true
-	p.explosiveness = 0.85
-	p.lifetime = 3.6
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.2
-	p.position.y = 0.9
-	p.direction = Vector3.UP
-	p.spread = 24.0
-	p.initial_velocity_min = 1.2 * r
+	p.explosiveness = 0.95
+	p.lifetime = 0.85
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_DIRECTED_POINTS
+	var from := PackedVector3Array()
+	var out := PackedVector3Array()
+	for i in p.amount:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / p.amount)
+		from.append(way * r / 3.0)
+		out.append((way + Vector3.UP * 0.3).normalized())
+	p.emission_points = from
+	p.emission_normals = out
+	p.position.y = 0.8
+	p.direction = Vector3.BACK       # along each point's own normal
+	p.spread = 12.0
+	p.initial_velocity_min = 0.9 * r
 	p.initial_velocity_max = 2.2 * r
 	p.damping_min = 0.4
 	p.damping_max = 0.9
-	p.gravity = Vector3(0, -1.3, 0)
+	p.gravity = Vector3(0, -3.2, 0)
 	p.angular_velocity_min = -220.0
 	p.angular_velocity_max = 220.0
 	p.particle_flag_rotate_y = true

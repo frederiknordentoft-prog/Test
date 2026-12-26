@@ -210,7 +210,7 @@ class Ringing extends Node3D:
 			var mi := get_child(i) as MeshInstance3D
 			mi.scale = Vector3.ONE * lerpf(0.1, BIG_M, x)
 			_colour(mi, 0.95 * (1.0 - x))
-		var to := (TestRoom.DOOR - o.global_position).slide(Vector3.UP)
+		var to := ((o.get_parent() as TestRoom).door() - o.global_position).slide(Vector3.UP)
 		for i in DOTS:
 			var lit := called >= i + 1
 			var fresh := maxf(1.0 - (called - i - 1.0) * TimidBrain.CALL_TICKS / DOTS / POPS, 0.0) if lit else 0.0

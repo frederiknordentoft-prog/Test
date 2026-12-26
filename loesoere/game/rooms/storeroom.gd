@@ -209,12 +209,11 @@ func _build_shell() -> void:
 			m.emission_enabled = true
 			m.emission = Color(0.34, 0.31, 0.25)
 			(n as MeshInstance3D).material_override = m
-			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_by.seed = 7
 	for z: Array in StockPlan.ZONES.values():
 		var r: Rect2 = z[2]
 		_flat(r, z[1] * 0.85)
-		_sign(z[0], z[3], INK if z[1].get_luminance() > 0.6 else CHALK)
+		_sign(z[0], z[3], INK if z[1].get_luminance() > 0.6 else CHALK, z[4] if z.size() > 4 else 1.0)
 	for l: Rect2 in StockPlan.LINES:
 		_flat(l, YELLOW, 0.005)
 	for l in FileAccess.get_file_as_string(LIST).strip_edges().split("\n").slice(1):
@@ -326,7 +325,7 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 	blocks.append(racks[-1])
 	for x: float in [0.0, wide]:
 		for z: float in [0.03, RACK_D - 0.03]:
-			_mesh(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel)
+			_block(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel)
 	_guard(Vector3(wide, top, RACK_D - GUARD_M), Vector3(at.x + wide * 0.5, top * 0.5, at.y + (RACK_D - GUARD_M) * 0.5))
 	for s: Array in shelves:
 		var y: float = s[0]
@@ -433,11 +432,11 @@ func _flat(r: Rect2, c: Color, high := 0.003) -> void:
 
 
 ## Painted on the floor, where nothing stands on it and no wall cuts it off.
-func _sign(text: String, at: Vector2, c: Color) -> void:
+func _sign(text: String, at: Vector2, c: Color, size := 1.0) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = 160
-	l.pixel_size = 0.0036
+	l.pixel_size = 0.0036 * size
 	l.outline_size = 0
 	l.modulate = c
 	l.position = Vector3(at.x, 0.006, at.y)

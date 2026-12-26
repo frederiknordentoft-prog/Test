@@ -80,6 +80,10 @@ const STRIKES_MS := 2.4          ## slower than this he only lands there
 const STOPS_KG := 25.0           ## what weighs more stops him
 const FLUNG_R := 0.5
 const GONE_Y := -2.0
+const SHOWS: Array[String] = ["UpperChest", "Hips", "LeftLowerLeg", "RightLowerLeg"]     ## when these are seen he is seen to lie there
+const CLEAR_MS := 1.5             ## he slides out from behind a shelf this fast, for so many ticks at most, and what hides him is no
+const CLEAR_TICKS := 90           ## further off than CLEAR_M on the way to the camera
+const CLEAR_M := 3.0
 const STAYS_S := 1.7             ## and he lies there so much longer than after a blow
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
@@ -131,6 +135,7 @@ var _guide: FallGuide            ## leads him over the edge when a blow knocks h
 var _last_seen := Vector3.ZERO
 var _hurt_floor := false
 var _still_ticks := 0
+var _clear := CLEAR_TICKS
 var _lunge := 0
 var _max_drift := 0.0
 var _jet := 0                    ## ticks he still counts as standing in the jet
@@ -1266,6 +1271,24 @@ func _knocked_out() -> void:
 	gone.emit()
 
 
+## Knocked out behind a shelf or a counter only his head and shoulders were seen, as if he stood there waiting: he slides on
+## away from the camera until all of him is.
+func _comes_clear() -> void:
+	if not _hurt_floor or _clear <= 0:
+		return
+	_clear -= 1
+	if not SHOWS.any(func(n: String) -> bool: return _covered((ragdoll.bones[n] as Node3D).global_position)):
+		return
+	for pb: PhysicalBone3D in ragdoll.bones.values():
+		pb.linear_velocity.z = minf(pb.linear_velocity.z, -CLEAR_MS)
+
+
+## Whether something that stands there for good hides `at` from the camera.
+func _covered(at: Vector3) -> bool:
+	var a := deg_to_rad(CameraRig.PITCH)
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3(0.0, sin(a), cos(a)) * CLEAR_M, Layers.WORLD)).is_empty()
+
+
 func _on_the_floor(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_down_t += delta
@@ -1292,6 +1315,7 @@ func _on_the_floor(delta: float) -> void:
 			_knocked_out()
 	match doing:
 		Do.OUT:
+			_comes_clear()
 			# lies there; once still, the body costs nothing more
 			_still_ticks = _still_ticks + 1 if ragdoll.is_running() and ragdoll.hips_speed() < 0.05 else 0
 			if _still_ticks == 120:

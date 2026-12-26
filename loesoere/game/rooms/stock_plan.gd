@@ -3,10 +3,10 @@ class_name StockPlan
 
 const ROOM := Vector2(22.0, 15.0)
 const BACK := -7.5                   ## the back wall
-## Its sign, the colour of its floor, the floor (x, z, width, depth), and the middle of the sign.
+## Its sign, the colour of its floor, the floor (x, z, width, depth), the middle of the sign, and how big it is when there is little room.
 const ZONES := {
 	"kontor": ["KONTOR", Color(0.74, 0.7, 0.62), Rect2(-11, -7.5, 13.6, 2.9), Vector2(-4.6, -5.2)],
-	"byggemarked": ["BYGGEMARKED", Color(0.66, 0.5, 0.27), Rect2(4.0, -7.5, 7.0, 3.6), Vector2(6.12, -4.3)],
+	"byggemarked": ["BYGGEMARKED", Color(0.66, 0.5, 0.27), Rect2(4.0, -7.5, 7.0, 3.6), Vector2(6.18, -4.3), 0.87],
 	"tekøkken": ["TEKØKKEN", Color(0.42, 0.56, 0.5), Rect2(-11, -3.0, 5.8, 3.4), Vector2(-8.2, -0.95)],
 	"supermarked": ["SUPERMARKED", Color(0.46, 0.58, 0.38), Rect2(5.0, -2.2, 6.0, 4.4), Vector2(7.3, -0.3)],
 	"storkøkken": ["STORKØKKEN", Color(0.62, 0.47, 0.44), Rect2(-11, 3.9, 5.5, 3.6), Vector2(-8.3, 5.75)],
@@ -29,7 +29,7 @@ const STANDS := [
 	[&"coat_stand", Vector3(-10.6, 0.0, -5.75), 0], [&"exercise_ball", Vector3(-10.6, 0.0, -5.0), 40],
 	[&"globe", Vector3(-3.38, 0.74, -7.2), 30], [&"office_chair", Vector3(-4.9, 0.0, -6.2), 205], [&"trash_bin", Vector3(-3.25, 0.0, -6.55), 0],
 	[&"printer", Vector3(0.62, 0.6, -7.15), -6], [&"potted_plant", Vector3(1.32, 0.6, -7.2), 0], [&"umbrella", Vector3(-1.95, 0.0, -5.6), 60],
-	[&"car_tire", Vector3(9.08, 0.0, -4.4), 0], [&"wheelbarrow", Vector3(8.3, 0.0, -4.85), 95], [&"air_cylinder", Vector3(10.15, 0.0, -7.25), 0],
+	[&"car_tire", Vector3(9.08, 0.0, -4.4), 0], [&"wheelbarrow", Vector3(8.3, 0.0, -5.0), 95], [&"air_cylinder", Vector3(10.15, 0.0, -7.25), 0],
 	[&"step_ladder", Vector3(10.6, 0.0, -6.35), -20], [&"hand_truck", Vector3(10.6, 0.0, -5.4), -75], [&"cement_bag", Vector3(10.15, 0.61, -4.55), 12],
 	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0],
 	[&"fridge", Vector3(-10.55, 0.0, -2.55), 0],

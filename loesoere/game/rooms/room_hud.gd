@@ -1,12 +1,14 @@
 class_name RoomHud
 extends CanvasLayer
-## What the storeroom says in words: the debt in the corner with the last things on it like a receipt, and the keys.
+## What the storeroom says in words: the debt in the corner with the last things on it like a receipt, and the keys. Each on its
+## own slip of paper, so it is read whatever lies on the floor behind it; a slip comes and goes over the edge and never turns pale.
 
 const LINES := 4
 const LINE_S := 3.0
 const KEYS_S := 12.0             ## the keys are told for so long
 const AGAIN_S := 20.0            ## and once more when nothing has been done for this long
 const FADE_S := 0.6
+const EDGE := 20.0               ## from a slip to the edge of the picture
 const PAID_S := 5.0
 const KEYS := "WASD gå   ·   mus sigt   ·   venstre slå   ·   højre tag og kast   ·   E spark   ·   mellemrum rul   ·   Shift parér   ·   N flere modstandere   ·   T slowmotion   ·   R forfra"
 const PAD := "X slå   ·   B tag og kast   ·   Y spark   ·   A rul   ·   LB parér   ·   RB hovedet   ·   op på krydset: flere modstandere   ·   ned: slowmotion   ·   Start forfra"
@@ -15,8 +17,8 @@ const INK := Color(0.13, 0.13, 0.15)
 
 var room: Storeroom
 var debt := _label(26, INK)
-var keys := _label(20, Color.WHITE)
-var note := _label(54, Color.WHITE)
+var keys := _label(20, INK)
+var note := _label(54, INK)
 var slow := _label(20, Color.WHITE)
 var _lines := VBoxContainer.new()
 var _keys_s := KEYS_S
@@ -26,19 +28,13 @@ var _still_s := 0.0
 
 func _init(of: Storeroom) -> void:
 	room = of
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = PAPER
-	paper.set_content_margin_all(12.0)
-	var slip := PanelContainer.new()
-	slip.add_theme_stylebox_override("panel", paper)
 	var all := VBoxContainer.new()
 	debt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	all.add_child(debt)
 	all.add_child(_lines)
-	slip.add_child(all)
-	_put(slip, Control.PRESET_TOP_RIGHT, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
-	_put(keys, Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
-	_put(note, Control.PRESET_CENTER_TOP, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
+	_put(_slip(all, 12.0), Control.PRESET_TOP_RIGHT, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	_put(_slip(keys, 7.0), Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	_put(_slip(note, 12.0), Control.PRESET_CENTER_TOP, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
 	_put(slow, Control.PRESET_TOP_LEFT, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_END)
 	slow.text = "Slowmotion"
 	room.ledger.paid.connect(_on_paid)
@@ -47,8 +43,29 @@ func _init(of: Storeroom) -> void:
 		_note_s = PAID_S)
 
 
+static func _slip(what: Control, margin: float) -> PanelContainer:
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = PAPER
+	paper.set_content_margin_all(margin)
+	paper.content_margin_left = 12.0
+	paper.content_margin_right = 12.0
+	var slip := PanelContainer.new()
+	slip.add_theme_stylebox_override("panel", paper)
+	slip.add_child(what)
+	return slip
+
+
+## `left` s before it is gone the slip `what` is on begins to go out over the edge, the lower one or the upper.
+func _slide(what: Label, left: float, down: bool) -> void:
+	var slip := what.get_parent() as Control
+	slip.visible = left > 0.0
+	var out := (slip.size.y + EDGE) * (1.0 - smoothstep(0.0, FADE_S, left))
+	slip.offset_top = out - EDGE if down else EDGE - out
+	slip.offset_bottom = slip.offset_top
+
+
 func _put(c: Control, where: Control.LayoutPreset, across: Control.GrowDirection, down: Control.GrowDirection) -> void:
-	c.set_anchors_and_offsets_preset(where, Control.PRESET_MODE_MINSIZE, 20)
+	c.set_anchors_and_offsets_preset(where, Control.PRESET_MODE_MINSIZE, int(EDGE))
 	c.grow_horizontal = across
 	c.grow_vertical = down
 	add_child(c)
@@ -96,10 +113,10 @@ func _process(delta: float) -> void:
 		if left <= 0.0:
 			l.queue_free()
 	_note_s -= delta
-	note.modulate.a = clampf(_note_s / FADE_S, 0.0, 1.0)
+	_slide(note, _note_s, false)
 	slow.visible = Engine.time_scale < 1.0
 	var h := room.player.source as HumanInput
 	keys.text = PAD if h and h.pad else KEYS
 	_still_s = _still_s + delta if room.player.intent.idle() else 0.0
 	_keys_s = KEYS_S if _still_s >= AGAIN_S else _keys_s - delta
-	keys.modulate.a = clampf(_keys_s / FADE_S, 0.0, 1.0)
+	_slide(keys, _keys_s, true)

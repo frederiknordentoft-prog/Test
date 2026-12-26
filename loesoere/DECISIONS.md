@@ -263,3 +263,12 @@
 - Flyttes den, der holder en mand, mere end 1 m på ét tick, flytter hele manden med (`HeldBody._comes_along`). Før blev hoved, arme og ben tilbage, og leddene slyngede hoften gennem væggen.
 - T14 stiller de tilkaldte hjælpere 2,8 m længere væk fra porten. De stod i den, og nu venter den næste, til der er fri.
 - Hammer og svensknøgle holder 10 slag (før 12): når rummet står helt igen undervejs, er der tre af hver, og så gav de i 4 af 15 målinger 10,2-10,7 % af træfferne med ting.
+- En varm pyt er næsten klart vand med en glødende orange kant og mere damp, ens for radiator, kaffe, suppe, elkedel, brødrister og ovnrist. Brunt til kaffen blev valgt fra: på fire af de otte gulvfarver ser det ud som blod under en, der ligger ned. T18 regner farven ud over alle otte gulve.
+- En slået ud modstander bliver mørkegrå over det hele, også tøjet, så han ikke forveksles med en, der står og venter, eller med en svækket, som er bleg og lysere. Intet tegn over hovedet, for det ville ligne en menu.
+- Falder han bag en reol, disk eller fryser, glider han væk fra kameraet i højst 90 ticks, til bryst, hofter og skinneben kan ses. En genfærdstegning gennem hylden blev valgt fra: den ville også lægge sig over spilleren, når han står foran.
+- Ark papir springer nu ud til siderne fra en ring om træffet og er nede på under et sekund; før steg de op og hang i 3,6 s. De, der ligger på gulvet, og reglen om at glide i dem er uændret. Papiret er lidt mørkere end skiltene på gulvet.
+- Reolernes stolper er faste for alt, også for ting på hylderne. En lav ting kan stadig ryge ud mellem den forreste og den bageste stolpe.
+- Den bange ringer kun, hvor der er 45 cm fri til alle sider; ellers går han først hen til det nærmeste sted, hvor der er. Prikkerne på gulvet gik mod det grå rums dør og går nu til rummets egen.
+- BYGGEMARKED er malet 13 % mindre end de andre skilte, og trillebøren er rykket 15 cm tilbage: gulvet er optaget til højre for det. T16 kræver 18 cm luft til begge sider af alle skilte.
+- Tasterne og GÆLDEN ER BETALT står på en papirseddel som gælden og glider ud over kanten i stedet for at tone ud. Halvt gennemsigtig skrift med sort kant bliver grumset på alle gulve.
+- Ydervæggene kaster ingen skygge. Lyset strejfer dem, så de skyggede for sig selv i striber, og deres skygge falder ikke på noget, man ser.
