@@ -29,7 +29,7 @@ filing_cabinet;Arkivskab;kontor;45;PUSH;NONE;1;0;TOPPLE+SPILL;2495
 partition;Skillevæg;kontor;16;SHIELD;CLIPS;4;6.9;SHIELD+TOPPLE;1799
 flipchart;Flipover;kontor;7;LONG;NONE;4;9.3;PAPER+DOUBLE;999
 trophy;Pokal;kontor;3;ONE_HAND;NONE;8;11.6;STUN+BAIT;1450
-baseball_bat;Baseballbat;kontor;1;LONG;BRACKET;10;13.8;REFLECT+FAST;1250
+baseball_bat;Baseballbat;kontor;1;LONG;BRACKET;6;13.8;REFLECT+FAST;1250
 golf_club;Golfkølle;kontor;0.5;LONG;NONE;4;14;REFLECT+SWEEP;1695
 exercise_ball;Siddebold;kontor;1.5;OVERHEAD;NONE;3;13.1;BOUNCE+RETURN;249
 cable_reel;Kabeltromle;kontor;6;ONE_HAND;NONE;4;9.8;TETHER+ROLL;399
@@ -59,7 +59,7 @@ broom;Kost;byggemarked;1;LONG;NONE;3;13.8;DOUBLE+FAST;129
 sledgehammer;Forhammer;byggemarked;6;LONG;NONE;12;9.8;SLAM+STUN;449
 wrench;Svensknøgle;byggemarked;1.5;ONE_HAND;NONE;12;13.1;DISARM+STUN;229
 hammer;Hammer;byggemarked;0.8;ONE_HAND;NONE;12;14;FAST+DISARM;149
-crowbar;Koben;byggemarked;2.5;LONG;NONE;12;12;DISARM+STUN;199
+crowbar;Koben;byggemarked;2.5;LONG;NONE;8;12;DISARM+STUN;199
 paint_bucket;Malerspand;byggemarked;6;ONE_HAND;NONE;3;9.8;WET+BLIND;599
 nail_box;Sømkasse;byggemarked;3;ONE_HAND;NONE;2;11.6;SPILL+STICK;159
 chain;Kæde;byggemarked;4;LONG;NONE;10;10.8;WRAP+DISARM;349

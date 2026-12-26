@@ -23,6 +23,9 @@ const ELBOW_M := 1.2             ## and no closer than this to the others
 const HOLDS_OFF_M := 1.15        ## with something up before him he stays where the other one does not stand in it
 const TAUNT_TICKS := 64
 const SEEN_COS := 0.94
+const IN_TICKS := 60             ## so long at most he goes straight on in from the door
+const NEARLY_M := 1.1            ## from here he goes straight up to a shelf: it is no longer in the way
+const HELD_UP := 12              ## ticks he gets nowhere before he tries the other way round
 
 var o: Opponent
 var thing: Prop:                 ## what he is after; his own legs do not kick it away from him
@@ -38,6 +41,8 @@ var taunt := 0
 var _reach := 0                  ## ticks he has been bending down for it; 0: not yet
 var _after := 0
 var _next := 40
+var _no_use: Prop                ## what he had to give up last: something else first
+var _held_up := 0
 
 
 func _init(of: Opponent) -> void:
@@ -52,12 +57,27 @@ static func of(who: Opponent) -> Brain:
 func decide() -> Vector3:
 	if o.enemy == null or o.enemy.dead:
 		return Vector3.ZERO
+	var room := o.get_parent() as TestRoom
+	if o._tick < IN_TICKS and o.global_position.distance_to(room.door()) < TestRoom.DOORWAY_M and o.global_position.distance_to(o.enemy.global_position) > CROWDED_M:
+		var way := o._way(o.enemy.global_position)      # the next one is right behind him
+		o.face(way, 0.2)
+		return way * Opponent.PACE * 1.5
 	var go := _want()
 	for a in Turns.others(o):
 		var off := (o.global_position - a.global_position).slide(Vector3.UP)
 		if off.length() < ELBOW_M and _reach == 0:
 			go += off.normalized() * (ELBOW_M - off.length()) * 2.0
-	return go
+	return go if thing != null else _minds_his_step(go)      # on his way to a thing he has seen to that already
+
+
+## Sideways or backwards he goes round what stands there, or stays where he is; and when he gets no further, the other way.
+func _minds_his_step(go: Vector3) -> Vector3:
+	_held_up = _held_up + 1 if go.length() > 0.3 and o.get_real_velocity().length() < 0.1 else 0
+	if _held_up > HELD_UP:
+		_held_up = 0
+		o._strafe = -o._strafe
+	var looks := minf(go.dot(o.facing()), go.dot((o._last_seen - o.global_position).slide(Vector3.UP).normalized()))      # or is about to
+	return o._free_way(go.normalized()) * go.length() if looks < go.length() * 0.25 and go != Vector3.ZERO else go
 
 
 func _want() -> Vector3:
@@ -111,12 +131,14 @@ func _looks_round() -> bool:
 	var least := INF
 	for n in o.get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
-		if not _good(p) or p.linear_velocity.length() > RESTS_MS or Turns.others(o).any(func(a: Opponent) -> bool: return a.brain.thing == p):
+		if p == _no_use or not _good(p) or p.linear_velocity.length() > RESTS_MS or Turns.others(o).any(func(a: Opponent) -> bool: return a.brain.thing == p):
 			continue
 		var d := (p.global_position - o.global_position).slide(Vector3.UP).length() + o.kind.wants.find(p.def.grip) * 1.5
-		if d < least and d < SEES_M:
+		if d < least and d < SEES_M and _stand(p).is_finite():
 			least = d
 			thing = p
+	if thing == null:
+		_no_use = null
 	seen = 0
 	_reach = 0
 	_after = 0
@@ -128,6 +150,11 @@ func _good(p: Prop) -> bool:
 		and (p.global_position - o.enemy.global_position).slide(Vector3.UP).length() > HIS_M
 
 
+## Where he stands to take it. INF: he cannot get to it.
+func _stand(p: Prop) -> Vector3:
+	return (o.get_parent() as TestRoom).beside(o.global_position, p.global_position)
+
+
 ## Eyes on it, a hand out towards it, and then over there; down to it with both hands, and up.
 func _fetch() -> Vector3:
 	_after += 1
@@ -135,6 +162,7 @@ func _fetch() -> Vector3:
 		return _bend_down()
 	if not is_instance_valid(thing) or not _good(thing) or _after > GIVES_UP or not o.sees_enemy() \
 			or o.global_position.distance_to(o.enemy.global_position) < CROWDED_M:
+		_no_use = thing
 		let_be()
 		return Vector3.ZERO
 	var to := (thing.global_position - o.global_position).slide(Vector3.UP)
@@ -146,12 +174,17 @@ func _fetch() -> Vector3:
 		o.body.fist_to = thing.global_position
 		o.body.fist = 0.75 * smoothstep(4.0, 14.0, seen)
 		return Vector3.ZERO
-	var spot := _stands_for(thing)
-	var way := (spot - o.global_position).slide(Vector3.UP)
+	var at := _stand(thing)
+	if not at.is_finite():
+		let_be()
+		return Vector3.ZERO
+	var shelved := (thing.global_position - at).slide(Vector3.UP).length() > PICK_M + 0.05
+	var way := ((at if shelved else _stands_for(thing)) - o.global_position).slide(Vector3.UP)
 	var far := way.length()
 	if far > 0.08:
 		# there when he has looked long enough, not before
-		return _past(way, to) * minf(Opponent.PACE * 1.5, maxf(far, 0.3) / maxf((LOOKS + 2 - seen) / 60.0, 0.05))
+		var dir := _past(way, to) if not shelved else o._way(at) if far < NEARLY_M else o._around(o._way(at))
+		return dir * minf(Opponent.PACE * 1.5, maxf(far, 0.3) / maxf((LOOKS + 2 - seen) / 60.0, 0.05))
 	if seen <= LOOKS:
 		return Vector3.ZERO
 	_reach = 1
@@ -160,7 +193,7 @@ func _fetch() -> Vector3:
 		thing.back_out()
 	var hands := thing.global_transform * thing.hold_frame().origin
 	o.low = clampf(1.25 - hands.y, 0.0, 1.0)
-	o.over = remap((hands - o.global_position).slide(Vector3.UP).length(), PICK_M, OVER_IT_M, 0.0, 30.0)
+	o.over = remap((hands - o.global_position).slide(Vector3.UP).length(), PICK_M, OVER_IT_M, 0.0, 30.0) if not shelved else 0.0
 	thing.holder = o
 	thing.freeze = true
 	thing._solid(false)
@@ -192,7 +225,7 @@ func _past(way: Vector3, to: Vector3) -> Vector3:
 	var near := Geometry3D.get_closest_point_to_segment(Vector3.ZERO, -to, end).length()
 	var turn := (-to).signed_angle_to(end, Vector3.UP)
 	if near > ROUND_IT_M or absf(turn) < 0.4:
-		return way.normalized() if to.length() < 1.2 else o._around(way.normalized())
+		return way.normalized() if to.length() < 1.2 else o._around(o._way(o.global_position + way))
 	return ((-to).normalized().rotated(Vector3.UP, clampf(turn, -0.6, 0.6)) * ROUND_IT_M * 1.15 + to).normalized()
 
 
@@ -251,7 +284,7 @@ func _aim() -> Vector3:
 	o._cool -= 1
 	o.face(to, 0.14)
 	if d > THROWS_M.y:
-		return o._around(to.normalized()) * Opponent.PACE
+		return o._around(o._way(o.enemy.global_position)) * Opponent.PACE
 	if o._cool <= 0 and o.body.pick >= 1.0 and _clear(to) and o.may_begin(throw_with(o.held)):
 		o._begin(throw_with(o.held))
 		return Vector3.ZERO

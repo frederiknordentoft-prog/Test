@@ -8,13 +8,15 @@ const NEXT_S := 1.0               ## the next one is on his way while the last o
 const REFILL_S := 12.0
 const WAVE := 4                   ## no more than so many at once
 const BETWEEN_S := 0.8            ## from one through the door to the next
-const DOOR_OPEN := 1.75           ## how far round it goes, into the room, radians
-const DOOR_TURN := 0.14           ## a tick
+const DOOR_UP := 0.05             ## what is still seen of the shutter when it is rolled up, of all of it
+const DOOR_ROLLS := 0.08          ## a tick
+const DOORWAY_M := 0.9            ## nobody comes in while the one before him stands so near
 const DOOR_S := 0.25              ## it is opened so long before he comes, and stays open for STAYS_S
 const STAYS_S := 1.1
 const CALLS := 2                  ## help comes no more than so many times
 const HELPERS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
 const DOOR := Vector3(DOOR_X, 0.0, -4.4)
+const KERB_M := 1.0               ## how high the wall towards the camera is seen
 const KEEP_OUT := 4               ## knocked-out opponents left lying about
 ## id, place, rotation in degrees. Things on the wall hang with their back (-Z) to it.
 ## Of two alike on the wall, the last is the one the recordings use; it hangs on the far wall.
@@ -60,34 +62,51 @@ func _ready() -> void:
 	add_child(RoomFeel.new())
 	camera = CameraRig.new()
 	if human:
-		camera.limit = Vector2(maxf(SIZE.x * 0.5 - 5.5, 0.0), maxf(SIZE.y * 0.5 - 3.5, 0.0))
+		camera.limit = Vector2(maxf(extent().x * 0.5 - 5.5, 0.0), maxf(extent().y * 0.5 - 3.5, 0.0))
 	add_child(camera)
+	if human and get_tree().current_scene == self:      # not in a test or a tool
+		add_child(Telemetry.new())
 	Events.prop_broken.connect(_on_broken)
+	Events.prop_lost.connect(_on_broken.bind(null))
 	_fill()
 
 
+func extent() -> Vector2: return SIZE
+func door() -> Vector3: return DOOR
+func kerb() -> float: return KERB_M
+func refill_s() -> float: return REFILL_S
+func joints() -> int: return 1        ## m between the lines on the floor
+
+
 func _build_shell() -> void:
+	var size := extent()
 	var grey := _mat(Color(0.52, 0.53, 0.54), 0.95)
 	var wall := _mat(Color(0.66, 0.66, 0.65), 0.95)
-	_block(Vector3(SIZE.x, 0.4, SIZE.y), Vector3(0, -0.2, 0), grey)
-	_block(Vector3(SIZE.x + 0.4, 3.0, 0.2), Vector3(0, 1.5, -SIZE.y * 0.5 - 0.1), wall)
-	_block(Vector3(0.2, 3.0, SIZE.y), Vector3(-SIZE.x * 0.5 - 0.1, 1.5, 0), wall)
-	_block(Vector3(0.2, 3.0, SIZE.y), Vector3(SIZE.x * 0.5 + 0.1, 1.5, 0), wall)
-	_block(Vector3(SIZE.x + 0.4, 1.0, 0.2), Vector3(0, 0.5, SIZE.y * 0.5 + 0.1), wall)
+	_block(Vector3(size.x, 0.4, size.y), Vector3(0, -0.2, 0), grey)
+	_block(Vector3(size.x + 0.4, 3.0, 0.2), Vector3(0, 1.5, -size.y * 0.5 - 0.1), wall)
+	_block(Vector3(0.2, 3.0, size.y), Vector3(-size.x * 0.5 - 0.1, 1.5, 0), wall)
+	_block(Vector3(0.2, 3.0, size.y), Vector3(size.x * 0.5 + 0.1, 1.5, 0), wall)
+	_block(Vector3(size.x + 0.4, kerb(), 0.2), Vector3(0, kerb() * 0.5, size.y * 0.5 + 0.1), wall)
 	# the low wall towards the camera stops bodies and things all the way up
-	_block(Vector3(SIZE.x + 0.4, 2.0, 0.2), Vector3(0, 2.0, SIZE.y * 0.5 + 0.1), null)
+	_block(Vector3(size.x + 0.4, 3.0 - kerb(), 0.2), Vector3(0, 1.5 + kerb() * 0.5, size.y * 0.5 + 0.1), null)
 	# a grid on the floor shows how fast and how far things move
 	var line := _mat(Color(0.44, 0.45, 0.46), 0.95)
-	for i in range(-6, 7):
-		_mesh(Vector3(0.015, 0.004, SIZE.y), Vector3(i, 0.001, 0), line)
-	for i in range(-4, 5):
-		_mesh(Vector3(SIZE.x, 0.004, 0.015), Vector3(0, 0.001, i), line)
-	_mesh(Vector3(1.1, 2.1, 0.02), Vector3(DOOR_X, 1.05, -SIZE.y * 0.5), _mat(Color(0.07, 0.08, 0.1), 1.0))
+	for i in range(-int(size.x * 0.5) + 1, int(size.x * 0.5), joints()):
+		_mesh(Vector3(0.015, 0.004, size.y), Vector3(i, 0.001, 0), line)
+	for i in range(-int(size.y * 0.5 - 0.1), int(size.y * 0.5 - 0.1) + 1, joints()):
+		_mesh(Vector3(size.x, 0.004, 0.015), Vector3(0, 0.001, i), line)
+	_mesh(Vector3(1.1, 2.1, 0.02), Vector3(door().x, 1.05, -size.y * 0.5), _mat(Color(0.07, 0.08, 0.1), 1.0))
+	# a shutter that rolls up: a leaf that swings in would go through whoever stands behind it
 	_door = Node3D.new()
-	_door.position = Vector3(DOOR_X + 0.55, 0.0, -SIZE.y * 0.5 + 0.03)
+	_door.position = Vector3(door().x, 2.1, -size.y * 0.5 + 0.03)
 	add_child(_door)
-	_mesh(Vector3(1.1, 2.1, 0.04), Vector3(-0.55, 1.05, 0.0), _mat(Color(0.36, 0.42, 0.46), 0.7), _door)
-	_mesh(Vector3(0.12, 0.03, 0.08), Vector3(-0.97, 1.05, 0.05), _mat(Color(0.75, 0.75, 0.75), 0.3), _door)
+	var steel := _mat(Color(0.26, 0.31, 0.35), 0.6)
+	_mesh(Vector3(1.1, 2.1, 0.03), Vector3(0.0, -1.05, 0.0), _mat(Color(0.42, 0.49, 0.54), 0.6), _door)
+	for i in range(1, 11):
+		_mesh(Vector3(1.1, 0.025 if i < 10 else 0.07, 0.05), Vector3(0.0, -0.206 * i, 0.0), steel, _door)
+	_mesh(Vector3(1.26, 0.24, 0.2), Vector3(door().x, 2.2, -size.y * 0.5 + 0.1), steel)
+	for x: float in [-0.59, 0.59]:
+		_mesh(Vector3(0.08, 2.1, 0.08), Vector3(door().x + x, 1.05, -size.y * 0.5 + 0.04), steel)
 	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-58), deg_to_rad(-32), 0)
 	sun.light_energy = 1.25
@@ -169,7 +188,7 @@ func _fill() -> void:
 	add_child(player)
 	player.died.connect(func() -> void:
 		total_lost += 1
-		restart())
+		again())
 	camera.player = player
 	camera.jump_to(player.position)
 	if human:
@@ -187,7 +206,7 @@ func put(id: StringName, at: Vector3, rot := Vector3.ZERO) -> Prop:
 	p.set_meta(&"home", [id, at, rot])
 	add_child(p)
 	for n in get_tree().get_nodes_in_group("torn"):
-		if (n as Node3D).global_position.distance_to(at) < 0.1:
+		if n is Node3D and (n as Node3D).global_position.distance_to(at) < 0.1:
 			n.queue_free()              # mended where it hangs again
 	return p
 
@@ -243,7 +262,12 @@ func _on_out(o: Opponent) -> void:
 
 func _on_broken(p: Node3D, _by: Node3D) -> void:
 	if p.has_meta(&"home"):
-		_refill.append([REFILL_S, p.get_meta(&"home")])
+		_refill.append([refill_s(), p.get_meta(&"home")])
+
+
+## He was knocked out.
+func again() -> void:
+	restart()
 
 
 ## Clears the room and starts again at once. No menu.
@@ -269,25 +293,40 @@ func _physics_process(delta: float) -> void:
 		if _next <= DOOR_S:
 			_ajar = STAYS_S
 		if _next <= 0.0:
-			spawn_opponent(DOOR)
+			spawn_opponent(door())
 	_door_s -= delta
 	if not _coming.is_empty():
 		_ajar = STAYS_S
-		if _door_s <= 0.0 and _door.rotation.y >= DOOR_OPEN:
+		if _door_s <= 0.0 and is_equal_approx(_door.scale.y, DOOR_UP) and _doorway_free():
 			_door_s = BETWEEN_S
-			spawn_opponent(DOOR, _coming.pop_front() as StringName)
+			spawn_opponent(door(), _coming.pop_front() as StringName)
 	_ajar -= delta
-	_door.rotation.y = move_toward(_door.rotation.y, DOOR_OPEN if _ajar > 0.0 else 0.0, DOOR_TURN)
+	_door.scale.y = move_toward(_door.scale.y, DOOR_UP if _ajar > 0.0 else 1.0, DOOR_ROLLS)
 	for r: Array in _refill.duplicate():
 		r[0] = float(r[0]) - delta
-		if r[0] <= 0.0 and _free_at(r[1][1]):
+		if r[0] <= 0.0 and _free_for(r[1]):
 			_refill.erase(r)
 			put(r[1][0], r[1][1], r[1][2])
 
 
-func _free_at(at: Vector3) -> bool:
+func _doorway_free() -> bool:
+	return get_tree().get_nodes_in_group("opponents").all(func(o: Opponent) -> bool: return o.is_down() or o.global_position.distance_to(door()) > DOORWAY_M)
+
+
+func _free_for(home: Array) -> bool:
+	var at: Vector3 = home[1]
 	for g: String in ["props", "actors"]:
 		for n in get_tree().get_nodes_in_group(g):
 			if ((n as Node3D).global_position - at).slide(Vector3.UP).length() < 1.0:
 				return false
 	return true
+
+
+## Which way to walk to get there.
+func way(from: Vector3, to: Vector3) -> Vector3:
+	return (to - from).slide(Vector3.UP).normalized()
+
+
+## Where he stands to take what is there, INF when he cannot get to it.
+func beside(from: Vector3, at: Vector3) -> Vector3:
+	return at + (from - at).slide(Vector3.UP).limit_length(Brain.PICK_M)

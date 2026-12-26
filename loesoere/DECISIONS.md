@@ -223,3 +223,31 @@
 - En, der har fået pulver i øjnene og slår i blinde, venter nu også på sin tur. Før kunne han være nr. 3, der angreb på én gang (set på frø 11).
 - T18 om to kroppe, der mødes, dømte på ét kast og var rød eller grøn efter held (0,47-0,72 m mod en grænse på 0,6). Nu er det ét sving og seks kast med grænsen 0,42 m. 30 kast gav 0,48-0,76 m; uden kollision mellem kroppene kom de ned på 0,28 m, og med den gamle fart efter stødet på 0,16 m.
 - Får han stød, mens han skubber til noget, slipper hænderne det. Før pegede de på en ting, der siden gik i stykker, og T10 blev rød en sjælden gang.
+- Ting i Legerummet kommer igen efter 240 s (det grå rum: 12 s). Med 75 s kunne den hurtigste stil leve af de samme få ting.
+- Baseballbat holder 6 slag (før 10), koben 8 (før 12) og en knækket træpind 2 (før 4): de gav ellers over 10 % af alle træf.
+- Botten FASTEST regner med hvert slags egen varighed og med, at en ting, der holder ham fast, sparer skridt; før kostede alle slag 65 ticks.
+- Modstandere og bot spørger rummet om vej (TestRoom.way). I det grå rum er svaret lige ud, så intet er ændret dér.
+- Tryk mellem to ticks huskes til næste tick; ved kvart fart er der ellers tid til et helt tryk, som ingen hører.
+- Gælden står øverst til højre med højst fire kvitteringslinjer på 3 s.
+- Legerummet er 22 x 15 m med reoler, paller, skriveborde og skabe; hvor alt står, ligger i tabeller i game/rooms/stock_plan.gd.
+- Papkasserne på reoler og paller er inventar og kan ikke tages.
+- Afdelingernes navne er malet på gulvet, så de kan læses, hvor man står, og ikke ligger under gældssedlen.
+- Venstre væg kaster ingen skygge og er lysnet, så kontormanden kan ses ved den.
+- Musen bestemmer, hvad han tager: det, markøren er på, ellers det nærmest sigtelinjen. En orange kant viser, hvad højre knap vil tage.
+- Slået ud beholder han det, han har betalt af gælden; R begynder helt forfra.
+- En ting tæller kun dobbelt, når den går i stykker højst 30 ticks efter, at den ramte en modstander.
+- N sender først de slags modstandere, der er færrest af.
+- En krop, der ryger ind i en reol, ryster tingene ned. Kun en, der falder, mærker reolerne (laget RACK), ellers væltede de ham, når han gik forbi.
+- En ting, der falder ud af rummet, tæller som gået i stykker: den betales og kommer igen.
+- Døren er en rulleport: et blad, der svinger ind i rummet, går gennem dem, der står bag det. Den næste kommer først ind, når den foran er 0,9 m væk, og en ny går straks ind, før han ser sig om eller ringer.
+- I BYGGEMARKED står reolen nærmest porten, og alt, man kan falde over, står til højre for den. Går en modstander sidelæns eller baglæns af sig selv, går han uden om ting; skubbet snubler han som før.
+- En modstander går kun efter en ting, der er et sted at stå for at tage (`TestRoom.beside`): fra en hylde inden for 1,05 m uden væg imellem. Lykkes det ikke, prøver han noget andet først.
+- En modstander, der ikke er kommet nogen vegne i 12 ticks, prøver den anden vej rundt. Før stod den bange op til flere minutter mod en væg.
+- Spilleren får ikke fart af løse ting under fødderne (`platform_floor_layers`) og kan ikke komme under y = 0. Alle rum skal derfor have gulv i 0.
+- Kanten om den ting, knappen tager, er cyan og tegnes med stencil kun uden om hele tingen; orange lignede bjælker, træ og spilleren, og kanten fyldte hullerne mellem delene.
+- Med controller peger højre pind på skærmen fra spillerens bryst, op til 1,35 m: jo længere ud, jo højere hylde. Retningen alene kan ikke skille tre hylder over hinanden.
+- Kollisionslaget RACK er flyttet til bit 11: FLUNG (mænd i luften) og RACK havde hver for sig fået bit 10, og så ville reolerne have ramt kroppene forkert.
+- Reolen mærker hele det stød, en krop taber over op til 6 ticks. Kroppen stopper nu et lem ad gangen, og målt pr. tick blev der kun en brøkdel tilbage.
+- Er der spærret til alle sider, bliver en modstander, der går baglæns, stående i stedet for at gå baglæns ind i det. Set med en malerspand i Legerummet.
+- T15 måler nu, om porten er rullet op; før målte den svingdørens vinkel, og den dør findes ikke mere.
+- Ting, der bæres over hovedet, dækker bærerens hoved fra kameraets 52 grader. Det følger af kameraet i planen og er ladt stå.

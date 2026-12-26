@@ -5,7 +5,9 @@ extends RefCounted
 
 enum Style { RANDOM, FISTS, FASTEST }
 const FIST_RATE := 0.8      ## N·s a tick bare hands get done, as measured with FISTS
-const BLOW_TICKS := 65.0     ## from one blow with a thing to the next, walking after him included
+const COCK_TICKS := 18       ## held back so long
+const AFTER_TICKS := 12.0    ## from one blow with a thing to the next he walks after him for so long,
+const HOLDS: Array[StringName] = [&"STUN", &"SHOCK", &"HOT", &"WRAP", &"PIN", &"HOOD", &"BLIND", &"DISARM", &"STICKY"]      ## unless it keeps him there
 const SPRAY := preload("res://scripts/traits/spray.gd")
 const SPRAY_TICKS := 30      ## held down for this long he cannot see for long enough to be hit
 var room: TestRoom
@@ -16,6 +18,10 @@ var _until := {}             ## button -> tick it is let go
 var _dir := Vector3.ZERO
 var _turn_at := 0
 var _goal: Prop
+var _no_dodge := 0
+var _stopped := 0
+var _aside := 0
+var _side := 0.0
 var _goal_since := 0
 var _takes := {}             ## whom he will pick up, once he can
 var _sour := {}              ## things that could not be had, and until when
@@ -100,12 +106,13 @@ func _play(i: Intent, p: Player) -> void:
 		return
 	if _takes_him(p, foe):
 		if to.length() > Player.SEIZE_M - 0.25 and p.doing == Player.Do.FREE:
-			i.move = to.normalized()
+			i.move = _way(p, to)
 		else:
 			_press("grab", Player.SEIZE_TICKS + 6)
 		return
 	if foe.runner.active() and to.length() < 1.6 and foe.runner.tick > foe.runner.def.windup - 7 and foe.runner.tick < foe.runner.def.windup:
-		if rng.randf() < 0.12:
+		if _t > _no_dodge and rng.randf() < 0.12:
+			_no_dodge = _t + 90
 			i.move = -to.normalized()
 			_press("dodge")
 			return
@@ -115,6 +122,17 @@ func _play(i: Intent, p: Player) -> void:
 		_use(i, p, foe, to)
 	else:
 		_fetch(i, p, _best_thing(p, foe.global_position))
+
+
+## Round the shelves, and to the side for a moment when something else he cannot push stops him.
+func _way(p: Player, to: Vector3) -> Vector3:
+	var dir := room.way(p.global_position, p.global_position + to)
+	_stopped = _stopped + 1 if p.doing == Player.Do.FREE and p.get_real_velocity().length() < 0.5 else 0
+	if _stopped > 15:
+		_stopped = 0
+		_aside = _t + 30
+		_side = 1.4 if rng.randf() < 0.5 else -1.4
+	return dir.rotated(Vector3.UP, _side) if _t < _aside else dir
 
 
 ## Whether he picks up a beaten man: always when there is somebody to throw him at, else about every third.
@@ -131,7 +149,7 @@ func _box(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 		_press("grab")
 		return
 	if to.length() > 1.15:
-		i.move = to.normalized()
+		i.move = _way(p, to)
 	elif not foe.is_down() or foe.doing == Opponent.Do.DOWN:
 		if _t % 7 == 0:
 			_press("kick" if rng.randf() < 0.3 else "attack")
@@ -152,9 +170,9 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns * worse if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
 		_press("grab")
 	elif to.length() > (blow.reach_m if blow else 1.0) * 0.8 + 0.25:
-		i.move = to.normalized()
+		i.move = _way(p, to)
 	elif _t % 6 == 0 and not p.runner.active():
-		_press("attack", 18 if left > 60.0 and not p.held.has_trait(&"SPRAY") else 3)
+		_press("attack", COCK_TICKS if left > 60.0 and not p.held.has_trait(&"SPRAY") else 3)
 
 
 ## Ticks to knock him out with bare hands from here.
@@ -171,13 +189,21 @@ func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
 		left -= SPRAY.BURST_NS
 		ticks += SPRAY_TICKS
 	var blows := mini(ceili(left / blow), t.hp)
+	ticks += blows * _takes_ticks(t.def)
 	left -= blows * blow
 	if left > 0.0 and not t.def.breaks_into.is_empty():        # its best part stays in the hand
 		var part := PropRegistry.get_def(t.def.breaks_into[0])
 		var more := mini(ceili(left / _worth(part)), part.durability_hits)
-		blows += more
+		ticks += more * _takes_ticks(part)
 		left -= more * _worth(part)
-	return ticks + blows * BLOW_TICKS + _by_hand(maxf(left, 0.0))
+	return ticks + _by_hand(maxf(left, 0.0))
+
+
+## Ticks for one blow with it: the slow ones for the heavy things, the quick ones for FAST.
+func _takes_ticks(d: PropDef) -> float:
+	var a := d.light if &"SPRAY" in d.traits else d.heavy
+	var t := AttackLib.for_prop(a, d).total_ticks(true) + COCK_TICKS if a else COCK_TICKS
+	return t + (0.0 if d.traits.any(func(id: StringName) -> bool: return id in HOLDS) else AFTER_TICKS)
 
 
 ## Its best blow or its throw, whichever is harder. What sprays when held down has no heavy blow.
@@ -221,6 +247,6 @@ func _fetch(i: Intent, p: Player, t: Prop) -> void:
 	var to := (t.global_position - p.global_position).slide(Vector3.UP)
 	i.aim = to.normalized()
 	if to.length() > 0.95:
-		i.move = to.normalized()
+		i.move = _way(p, to)
 	if to.length() < 1.15 and p._grab == null:
 		_press("grab", 8)

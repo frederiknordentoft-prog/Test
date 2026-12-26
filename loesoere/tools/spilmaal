@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The three bots play side by side; the result goes to a file:  tools/spilmaal [loop/maaling.json] [minutter]
-cd "$(dirname "$0")/.."; ud="${1:-loop/maaling.json}"; min="${2:-5}"; d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
-for s in 0 1 2; do ( run() { tools/g --fixed-fps 60 res://tests/measure.tscn -- --stil $s --ud "$d/$s.json" --minutter "$min" > "$d/$s.log" 2>&1; }
+# The three bots play side by side; the result goes to a file:  tools/spilmaal [loop/maaling.json] [minutter] [--rum legerum]
+cd "$(dirname "$0")/.."; ud="${1:-loop/maaling.json}"; min="${2:-5}"; rest=("${@:3}"); d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
+for s in 0 1 2; do ( run() { tools/g --fixed-fps 60 res://tests/measure.tscn -- --stil $s --ud "$d/$s.json" --minutter "$min" "${rest[@]}" > "$d/$s.log" 2>&1; }
   run || { [ $? -ge 132 ] && echo "NEDBRUD i bot $s, kørt om én gang" && run; } ) & done; wait
 grep -hE "ERROR" "$d"/*.log | sort | uniq -c
 python3 - "$d" "$ud" <<'P'

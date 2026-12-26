@@ -4,6 +4,7 @@ extends RefCounted
 
 var move := Vector3.ZERO        ## world, length 0..1
 var aim := Vector3.ZERO         ## world direction, zero = where the character walks
+var on: Node3D                   ## the thing the cursor is on, if there is one
 var zone := 0                    ## where on the other one he aims: 1 the head, 0 the body, -1 the legs
 var attack := false             ## the buttons, held or not
 var kick := false
@@ -16,6 +17,7 @@ var restart := false
 func clear() -> void:
 	move = Vector3.ZERO
 	aim = Vector3.ZERO
+	on = null
 	zone = 0
 	attack = false
 	kick = false
@@ -23,3 +25,7 @@ func clear() -> void:
 	dodge = false
 	parry = false
 	restart = false
+
+
+func idle() -> bool:
+	return move.length() < 0.1 and not (attack or kick or grab or dodge or parry)

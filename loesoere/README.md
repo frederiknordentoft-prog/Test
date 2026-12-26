@@ -10,7 +10,7 @@ Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat
 | | Tastatur og mus | Controller |
 | --- | --- | --- |
 | Gå | W A S D | venstre pind |
-| Sigt | mus | højre pind |
+| Sigt | mus | højre pind; ved en hylde: jo længere ud, jo højere hylde |
 | Slå. Hold: hårdere og hårdere, slip når ringen bliver orange (slukkeren sprøjter) | venstre knap | X |
 | Saml op, riv løs, vælt. Med noget i hånden: kast, og hold for at kaste hårdere | højre knap | B |
 | Spark | E | Y |
@@ -18,6 +18,11 @@ Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat
 | Rul | mellemrum | A |
 | Parér | Shift | LB |
 | Forfra | R | Start |
+| Flere modstandere: én, to, tre og så fire ad gangen | N | op på krydset |
+| Slowmotion til og fra | T | ned på krydset |
+
+Du starter i Legerummet: et varehus med alle 125 ting og en gæld, der bliver mindre, hver gang noget går i stykker. Rammer tingen
+nogen, tæller den dobbelt. Ting kommer igen efter fire minutter, og så er de det halve værd.
 
 ## Kommandoer
 
@@ -26,7 +31,7 @@ Kør dem i denne mappe. De er skrevet til Linux eller Git Bash.
 | Kommando | Gør |
 | --- | --- |
 | `tools/test` | alle tests, delt på fire processer |
-| `tools/spilmaal` | tre bots spiller i 5 minutter; tallene lander i `loop/maaling.json` |
+| `tools/spilmaal [fil] [minutter] [--rum legerum]` | tre bots spiller i 5 minutter; tallene lander i `loop/maaling.json` |
 | `tools/optag <mappe> [navn ...]` | billedark af hver bevægelse |
 | `tools/maal` | fodglid, retning og ryk for hver bevægelse |
 | `tools/g vindue --fixed-fps 60 res://tests/playthrough.tscn -- --ud <mappe>` | hele forløbet med rigtige tastetryk |

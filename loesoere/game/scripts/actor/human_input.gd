@@ -6,9 +6,36 @@ extends RefCounted
 const WIDE_M := 0.45           ## so far to the side of him the cursor is still on him, m
 const HEAD_M := Vector2(1.35, 2.15)   ## and from here to here up him it is on his head
 const LEGS_M := Vector2(-0.35, 0.6)
+const THING_M := 0.3           ## beside a thing by no more than this the cursor means it, m
+const POINTS_M := 1.35         ## the right stick all the way over points this far from his chest on the screen: half way, a lower shelf
+const CHEST_M := 0.9
 
 var camera: Camera3D
 var pad := false
+var _seen := {}                ## pressed since the last tick, and perhaps let go again
+
+
+## In slow motion there is time for a whole press between two ticks.
+func note(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo():
+		if event is InputEventKey:
+			_seen["key%d" % (event as InputEventKey).physical_keycode] = true
+		elif event is InputEventMouseButton:
+			_seen["mouse%d" % (event as InputEventMouseButton).button_index] = true
+		elif event is InputEventJoypadButton:
+			_seen["pad%d" % (event as InputEventJoypadButton).button_index] = true
+
+
+func _key(k: Key) -> bool:
+	return Input.is_physical_key_pressed(k) or _seen.has("key%d" % k)
+
+
+func _mouse(b: MouseButton) -> bool:
+	return Input.is_mouse_button_pressed(b) or _seen.has("mouse%d" % b)
+
+
+func _button(b: JoyButton) -> bool:
+	return Input.is_joy_button_pressed(0, b) or _seen.has("pad%d" % b)
 
 
 func read(i: Intent, from: Vector3) -> void:
@@ -28,6 +55,7 @@ func read(i: Intent, from: Vector3) -> void:
 	if pad:
 		if look.length() > 0.3:
 			i.aim = Vector3(look.x, 0.0, look.y).normalized()
+			i.on = points_at(from, look)
 		i.zone = 1 if Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER) else 0
 	elif camera:
 		var mouse := camera.get_viewport().get_mouse_position()
@@ -37,15 +65,42 @@ func read(i: Intent, from: Vector3) -> void:
 			var at := ro + rd * ((from.y + 1.0 - ro.y) / rd.y)
 			i.aim = (at - from).slide(Vector3.UP).normalized()
 		i.zone = _zone(ro, rd)
-	i.attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_X)
-	i.kick = Input.is_physical_key_pressed(KEY_E) or Input.is_joy_button_pressed(0, JOY_BUTTON_Y)
-	i.grab = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_joy_button_pressed(0, JOY_BUTTON_B)
-	i.dodge = Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
-	i.parry = Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)
-	i.restart = Input.is_physical_key_pressed(KEY_R) or Input.is_joy_button_pressed(0, JOY_BUTTON_START)
+		i.on = _thing(ro, rd)
+	i.attack = _mouse(MOUSE_BUTTON_LEFT) or _button(JOY_BUTTON_X)
+	i.kick = _key(KEY_E) or _button(JOY_BUTTON_Y)
+	i.grab = _mouse(MOUSE_BUTTON_RIGHT) or _button(JOY_BUTTON_B)
+	i.dodge = _key(KEY_SPACE) or _button(JOY_BUTTON_A)
+	i.parry = _key(KEY_SHIFT) or _button(JOY_BUTTON_LEFT_SHOULDER)
+	i.restart = _key(KEY_R) or _button(JOY_BUTTON_START)
+	_seen.clear()
 
 
-## What the cursor is on, seen from the camera.
+## What the right stick points at, seen on the screen.
+func points_at(from: Vector3, look: Vector2) -> Prop:
+	if camera == null:
+		return null
+	var eye := camera.global_position
+	var at := from + Vector3.UP * CHEST_M + (camera.global_basis.x * look.x - camera.global_basis.y * look.y) * POINTS_M
+	return _thing(eye, (at - eye).normalized())
+
+
+## The thing the cursor is on, or the one just beside it.
+func _thing(from: Vector3, dir: Vector3) -> Prop:
+	var hit := camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * 40.0, Layers.PROPS))
+	if not hit.is_empty() and (hit["collider"] as Prop).can_grab():
+		return hit["collider"]
+	var best: Prop = null
+	var near := THING_M
+	for n in camera.get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		var off := (p.global_transform * p.center_of_mass - from).cross(dir).length()
+		if off < near and p.can_grab():
+			near = off
+			best = p
+	return best
+
+
+## Where on an opponent it is, seen from the camera.
 func _zone(from: Vector3, dir: Vector3) -> int:
 	for n in camera.get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent

@@ -342,7 +342,7 @@ func _calls() -> void:
 		for a: Opponent in tree.get_nodes_in_group("opponents"):
 			if a != o and not came.has(a):
 				came.append(a)
-				open.append(room._door.rotation.y))
+				open.append(1.0 - room._door.scale.y))
 	for i in 420:
 		await frame()
 		if o.brain.calling() and (o.brain as TimidBrain).called > 30:
@@ -354,7 +354,7 @@ func _calls() -> void:
 	ok(worst < 0.2, "hånden med telefonen var %.2f m fra øret" % worst)
 	ok(other < -0.2, "den anden hånd var også oppe (%.2f m)" % other)
 	ok(n > 100, "telefonen var kun %d ticks på den side, kameraet ser" % n)
-	ok(came.size() == 1 and float(open[0]) > 1.5, "døren var ikke åben for den, der kom")
+	ok(came.size() == 1 and float(open[0]) > 0.9, "døren var ikke åben for den, der kom")
 	await frame(90)
 	ok(room._door.rotation.y == 0.0, "døren blev ikke lukket")
 	fact("hånden højst %.2f m fra øret" % worst)
