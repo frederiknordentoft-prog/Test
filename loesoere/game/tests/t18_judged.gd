@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 20:
+	for i in 22:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full, _heaves, _worth_fetching, _it_stays_with_him][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full, _heaves, _worth_fetching, _it_stays_with_him, _tires_of_him, _bears_the_blow][i].call()
 
 
 func close() -> void:
@@ -226,6 +226,83 @@ func _hangs() -> void:
 			back = maxf(back, (p.global_position - p.body.bone_world(&"Head").origin).dot(p.facing()))
 	ok(gap < 0.1, "i optrækket var en hånd %.2f m fra ham" % gap)
 	ok(back > 0.33, "han læner sig kun %.2f m tilbage for at få ham med" % back)
+
+
+## A man is heavy to hold: he sinks under him, heaves him up again and puts a foot back, and never lets go meanwhile.
+func _tires_of_him() -> void:
+	await _carry()
+	var p := room.player
+	var hips := Vector2(INF, 0.0)
+	var load := Vector2(INF, 0.0)
+	var gap := 0.0
+	var steps := 0
+	var was := [true, true]
+	for i in 220:
+		await frame()
+		var h := p.body.bone_world(&"Hips").origin.y
+		var l := p.body.prop_world.origin.y
+		hips = Vector2(minf(hips.x, h), maxf(hips.y, h))
+		load = Vector2(minf(load.x, l), maxf(load.y, l))
+		gap = maxf(gap, maxf(p.body.hand_gap(), p.body.hand_gap(false)))
+		for f in 2:
+			steps += int(was[f] and not p.body.planter.feet[f].planted)
+			was[f] = p.body.planter.feet[f].planted
+	ok(p.held is HeldBody, "han slap ham af sig selv")
+	ok(hips.y - hips.x > 0.12, "knæene gav sig kun %.2f m under ham" % (hips.y - hips.x))
+	ok(load.y - load.x > 0.15, "armene gav sig kun %.2f m" % (load.y - load.x))
+	ok(steps >= 2, "han flyttede fødderne %d gange på 220 ticks" % steps)
+	ok(gap < 0.1, "en hånd var %.2f m fra ham" % gap)
+	fact("holder ham i 220 ticks: hoften %.2f m op og ned, armene %.2f m, %d skridt" % [hips.y - hips.x, load.y - load.x, steps])
+
+
+## What hits the man in his arms goes on into him, whether it was meant for the one or the other: he is driven back a step.
+func _bears_the_blow() -> void:
+	for how: String in ["kast", "slag"]:
+		var o := await _carry()
+		var p := room.player
+		var other := _foe(&"lagermand", Vector3(0.3, 0, -3.4))
+		var from := p.global_position
+		var taken := o.taken_ns
+		var out := (p.body.prop_world.origin - p.body.bone_world(&"UpperChest").origin).dot(p.facing())
+		var held_out := (p.body.prop_world.origin - from).dot(p.facing())
+		var foot := [p.body.bone_world(&"LeftFoot").origin, p.body.bone_world(&"RightFoot").origin]
+		if how == "kast":
+			var bin := room.put(&"trash_bin", START + Vector3(0.1, 1.2, -2.6))
+			await frame()
+			bin.let_go(Vector3(0, 1.0, 8.0), Vector3.ZERO, true)
+			bin.instigator = other
+		else:
+			hit(p, other, 45.0, -p.facing())
+		for i in 40:
+			if o.taken_ns > taken:
+				break
+			await frame()
+		ok(o.taken_ns > taken, "%s: det ramte ham ikke" % how)
+		var low := INF
+		var least := INF
+		var near := INF
+		var gives := 0.0
+		for i in 18:
+			await frame()
+			gives = maxf(gives, held_out - (p.body.prop_world.origin - p.global_position).dot(p.facing()))
+			for n: StringName in [&"UpperChest", &"Chest", &"Hips"]:
+				var at := o.bone_now(n).origin
+				near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, p.body.bone_world(&"Hips").origin, p.body.bone_world(&"Neck").origin)))
+			low = minf(low, p.body.bone_world(&"Hips").origin.y)
+			least = minf(least, (p.body.prop_world.origin - p.body.bone_world(&"UpperChest").origin).dot(p.facing()))
+		var back := (from - p.global_position).dot(p.facing())
+		var step := maxf((foot[0] - p.body.bone_world(&"LeftFoot").origin).dot(p.facing()), (foot[1] - p.body.bone_world(&"RightFoot").origin).dot(p.facing()))
+		ok(p.held is HeldBody and p.taken_ns == 0.0, "%s: skjoldet holdt ikke" % how)
+		ok(back > 0.07, "%s: han blev kun drevet %.2f m tilbage" % [how, back])
+		ok(step > 0.15, "%s: ingen fod kom tilbage under ham (%.2f m)" % [how, step])
+		ok(low < 0.56, "%s: hoften gav ikke efter (%.2f m oppe)" % [how, low])
+		# his chest stops the man after a hand's breadth; the rest is his hips and his back
+		ok(out - least > 0.03, "%s: armene gav ikke efter (%.2f m)" % [how, out - least])
+		ok(gives > 0.1, "%s: manden kom kun %.2f m ind mod ham" % [how, gives])
+		ok(near > 0.24, "%s: kroppene var %.2f m fra hinanden" % [how, near])
+		await frame(30)
+		ok(p.doing == Player.Do.FREE, "%s: han fik ikke sig selv igen" % how)
+		fact("%s: drevet %.2f m tilbage, foden %.2f m, hoften nede i %.2f m, armene %.2f m ind, manden %.2f m, kroppene mindst %.2f m fra hinanden" % [how, back, step, low, out - least, gives, near])
 
 
 ## Up from the back foot and off over the front one, let go of in front of him by both hands, and no plank in the air.

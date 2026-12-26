@@ -124,6 +124,12 @@ const BURST_MS := 3.0                  ## and the pieces go on the way it went, 
 const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
 const GUARDED := 0.4                   ## and only so much of it comes through his guard
 const STOOPED := 0.5                   ## and bent over something big, with both hands on it, he gives way only so much
+const BURDENED := 0.75                 ## what is meant for the man in his arms knocks him about only so much,
+const BORNE_TICKS := 3                 ## holds him still with that one so long,
+const DRIVEN_MS := 2.4                 ## drives him back so fast to begin with (no faster than FloorPatch.RUNS, or he trips in what was spilt),
+const DRIVEN_TICKS := 11               ## and he has himself again after so long
+const TURNS_HIM := 3.0                 ## all the way round for one that lands this near the end of him, 1/m
+const TURNED_MOST := 0.45              ## radians
 const COVER_IN_M := 0.1   ## a blow at him lands this far out from the middle of him anyway
 const COVER_SIDE := 0.3                ## and he goes only this share of the way round, or he drags the other foot after him
 const REELS := Vector2(0.14, 0.7)  ## dizzy he goes from side to side: how fast, radians a tick, and how far round
@@ -1747,7 +1753,7 @@ func on_struck(e: HitEvent) -> void:
 		e.stopped = true
 		taken_ns -= e.harm_ns()
 		_pending = null
-		freeze_ticks = 3
+		freeze_ticks = BORNE_TICKS
 		(held as HeldBody).takes(e)
 		return
 	if held and held.traits.any(func(t: PropTrait) -> bool: return t.blocks(e, self)):
@@ -1781,6 +1787,34 @@ func on_struck(e: HitEvent) -> void:
 		body.frozen = false
 		body.evaluate(0.0)      # he gives way on the very tick it lands, not the one after
 		_place_things()
+
+
+## It is the man in his arms who is struck, but he is behind him: arms, back and hips give, and he is driven back a step.
+func bears(e: HitEvent) -> void:
+	var it := held as HeldBody
+	if it == null:
+		return
+	var off := (e.point - it.global_position).cross(e.direction).y
+	if it.man.taken_ns >= it.man.max_ns:
+		drop_item()                     # dead weight nobody holds up before him
+	elif not e.jet:
+		it.jolted(e)
+	if e.jet or not doing in [Do.FREE, Do.HURT]:
+		return
+	var amount := clampf(remap(e.impulse_ns, 0.0, RECOIL_NS, 0.5, 1.0), 0.5, 1.0)
+	body.recoil = Recoil.new(e.direction, amount * BURDENED, true, held != null)
+	if held:
+		body.recoil.turns = clampf(off * TURNS_HIM, -1.0, 1.0) * TURNED_MOST
+		body.bears_the_worse()
+	body.recoil.let_go()
+	freeze_ticks = maxi(freeze_ticks, BORNE_TICKS)
+	_hurt_push = e.direction.slide(Vector3.UP).normalized() * DRIVEN_MS * amount
+	_hurt_ticks = DRIVEN_TICKS
+	doing = Do.HURT
+	_recoil = true
+	body.frozen = false
+	body.evaluate(0.0)
+	_place_things()
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:

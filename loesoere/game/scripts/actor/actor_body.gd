@@ -249,7 +249,7 @@ func evaluate(delta: float) -> void:
 	_prop_from_hand = false
 	_flails = false
 	if prop != null:
-		_carry()
+		_carry(delta)
 	if action != "":
 		_apply_action()
 	_torso_extras()
@@ -476,18 +476,32 @@ func _mix(bones: PackedInt32Array, w: float) -> void:
 		_rot[i] = _rot[i].slerp(_tmp[i], w)
 
 
-func _carry() -> void:
+const TIRES_S := 1.65            ## "carry_body" goes over on the other foot after so long, s
+const TIRED_S := 0.6             ## and so far into that a blow has him, s
+const MAN_LOW := 0.1            ## a man hangs so much lower on his arms than the clip has him, m
+var _bears := 0.0                ## how far into "carry_body" he is, s
+
+func _carry(delta: float) -> void:
 	var clip := ClipLibrary.get_clip(_carried_as(), main_left)
-	var hp := clip.sample(0.0, _tmp, _body_bones)
+	var man := prop is HeldBody
+	_bears = fmod(_bears + delta, clip.length) if man and pick >= 1.0 and action == "" else 0.0
+	var hp := clip.sample(_bears, _tmp, _body_bones)
 	var trunk := lerpf(0.35, 0.8, running)       # running he leans less, or he would put his head in what he carries
 	if prop.is_heavy():
 		# the whole trunk holds against it: hips under the load, back away from it
 		trunk = lerpf(trunk, 1.0, pick)
 		_hips_pos += (hp - (PoseLib.REST["hips"] as Vector3)) * pick
+	if man:
+		# with a man he also stands as the clip has him, unless he goes somewhere
+		var stands := pick * (1.0 - clampf(_speed_now / 0.9, 0.0, 1.0))
+		_hips_pos = _hips_pos.lerp(hp, stands)
+		for i in _body_bones:
+			if not _upper_bones.has(i):
+				_rot[i] = _rot[i].slerp(_tmp[i], stands)
 	for i in _upper_bones:
 		_rot[i] = _rot[i].slerp(_tmp[i], trunk if i in _spine else 0.92)
-	_prop_char = clip.prop(0.0)
-	_prop_char.origin.y += _hips_pos.y - 0.8
+	_prop_char = clip.prop(_bears)
+	_prop_char.origin.y += _hips_pos.y - (hp.y + MAN_LOW if man else 0.8)
 	if _overhead():
 		_sway_with_it()
 	if prop.def.held_as:
@@ -722,6 +736,12 @@ func _knock_about() -> void:
 	_hips_pos = skeleton.get_bone_pose_position(_hips)
 	# what he holds goes with the chest
 	_prop_char = recoil.tips(skeleton.get_bone_global_pose(_chest) * was.affine_inverse() * _prop_char, global_basis)
+
+
+## The man on his arms was struck: his strength is all but gone from them, and soon he has to heave him up again.
+func bears_the_worse() -> void:
+	_bears = TIRED_S + TIRES_S * (roundi(_bears / TIRES_S) % 2)
+	transition(8)
 
 
 ## Inertial blending: remember how far the last pose was from the new motion, and let that difference fade.

@@ -17,6 +17,9 @@ const TRAIL := 0.35                           ## and back where they come from, 
 const SWUNG_NS := 40.0                        ## what it costs him to be struck with
 const ALONG: Array[float] = [-0.25, 0.2, 0.5] ## along him: hips, chest and head, m
 const THICK_M := 0.2                          ## and no closer than this to a wall
+const FOLDS := 0.42                           ## struck, his trunk gives in each joint and his ends come after, radians
+const FOLDS_BY := Vector3(0.05, 7.0, 9.0)     ## in so long (s), and how fast that dies out and swings back, 1/s
+const STRUCK_NS := 60.0                       ## all of that from here up
 const JUMP_M := 1.0                           ## further than this in one tick is no swing: whoever holds him was put elsewhere
 static var _def: PropDef
 var man: Opponent
@@ -25,6 +28,8 @@ var _front := 1.0                             ## 1: held by the shirt, -1: by th
 var _was := {}
 var _goes := Vector3.ZERO                     ## how fast his hips have gone lately, m/s
 var _hips := Vector3.INF
+var _struck := Vector3.ZERO                   ## which way the last blow drove him, as hard as it was, 0..1
+var _struck_s := 0.0                          ## and how long since
 
 
 static func on(o: Opponent, by: Node3D) -> HeldBody:
@@ -104,7 +109,10 @@ func hold_at(xf: Transform3D) -> void:
 	# held by the collar he sags in the middle, more the further down him and the flatter he lies
 	var level := (-xf.basis.x).cross(Vector3.DOWN)
 	var at := xf * Vector3(_up(TRUNK[0]) - MIDDLE_M, 0.0, DEEP_M)
+	var fold := _folds()
 	for i in TRUNK.size():
+		if fold.length() > 0.01:
+			turn = Basis(fold.normalized(), fold.length() * (1.0 if i > 0 else -0.8)) * turn
 		if i > 0:
 			at -= turn.y * (_up(TRUNK[i - 1]) - _up(TRUNK[i]))
 			turn = Basis(level.normalized(), SAG * level.length()) * turn if level.length() > 0.01 else turn
@@ -118,6 +126,14 @@ func hold_at(xf: Transform3D) -> void:
 		var rest := man.body.skeleton.get_bone_global_rest(man.body.skeleton.find_bone(n))
 		var kicks := Basis(swing.x.normalized(), -man._air.ahead(n)) if man._air else Basis.IDENTITY
 		_place(n, Transform3D(kicks * swing * rest.basis, at + turn * Vector3(rest.origin.x, rest.origin.y - _up("Hips"), 0.0)) * (man.ragdoll.bones[n] as PhysicalBone3D).body_offset)
+
+
+## How each joint of his back is bent by the last blow: round the axis, radians.
+func _folds() -> Vector3:
+	if _struck == Vector3.ZERO:
+		return Vector3.ZERO
+	var now := smoothstep(0.0, FOLDS_BY.x, _struck_s) * exp(-_struck_s * FOLDS_BY.y) * cos(_struck_s * FOLDS_BY.z)
+	return (global_basis.x).cross(_struck) * FOLDS * now
 
 
 ## All of him at once, so that head, arms and feet are not left behind for the joints to fetch.
@@ -192,12 +208,17 @@ func takes(e: HitEvent) -> void:
 	on.hurt = e.hurt
 	on.hitstop = 1
 	man._on_hit_landed(on)
-	if man.taken_ns >= man.max_ns and holder is Actor:
-		(holder as Actor).drop_item()       # dead weight nobody holds up before him
+
+
+## By a blow that landed on him, whoever it was meant for.
+func jolted(e: HitEvent) -> void:
+	_struck = e.direction.slide(Vector3.UP).normalized() * clampf(remap(e.impulse_ns, 0.0, STRUCK_NS, 0.4, 1.0), 0.4, 1.0)
+	_struck_s = 0.0
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	_struck_s += delta
 	if not is_instance_valid(man) and holder is Actor:
 		(holder as Actor).lose_item()
 		leave()

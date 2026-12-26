@@ -25,6 +25,10 @@ const FLUNG := 1.4                          ## the arms go further of the way th
 const LOAD_SINK := 0.12                     ## so much further down, m
 const LOAD_TIPS := 26.0                     ## degrees
 const LOAD_SWINGS := Vector2(0.5, 4.0)      ## there and back again, s, and how fast it dies out
+## A man in them is driven in to his chest on arms that give, turned about by one off the middle of him, and pushed out again.
+const LEANS := 0.45                         ## and he leans back against him already: only so much of TIP is left to give
+const DRIVEN_IN := 0.28                     ## m
+const DRIVEN_S := Vector2(0.05, 0.4)        ## until he is all the way in, and until his arms are out again, s
 const HURRY := 3.0                          ## so much quicker it dies out when he is on his way again
 
 var _way: Vector3                           ## which way it drives him (world)
@@ -34,6 +38,7 @@ var _t := -1.0                              ## s since the hit stop let him go; 
 var _left := false                          ## which foot catches him
 var _stepped := false
 var _loaded := false
+var turns := INF                            ## he has a man in his arms, and the blow turns him so far round, radians
 
 
 ## `amount`: 0 nothing, 1 the hardest fist.
@@ -68,7 +73,7 @@ func bend(sk: Skeleton3D, root: Basis, planter: FootPlanter) -> void:
 	for n in StruckPose.ORDER:
 		var w := _share(n)
 		var tip: Vector2 = TIP[n]
-		var q := Quaternion(axis, deg_to_rad(lerpf(tip.x, tip.y, _high)) * w) * Quaternion(Vector3.UP, deg_to_rad(TURN[n]) * way.x * w)
+		var q := Quaternion(axis, deg_to_rad(lerpf(tip.x, tip.y, _high)) * w * (LEANS if is_finite(turns) else 1.0)) * Quaternion(Vector3.UP, deg_to_rad(TURN[n]) * way.x * w)
 		StruckPose._turn_to(sk, n, Basis(q) * StruckPose._pose(sk, n).basis)
 	var w := _share("Hips")
 	sk.set_bone_pose_position(sk.find_bone("Hips"), StruckPose._pose(sk, "Hips").origin + (way * HIPS_OUT + Vector3.DOWN * (SINK + (LOAD_SINK if _loaded else 0.0))) * w)
@@ -91,6 +96,9 @@ func bend(sk: Skeleton3D, root: Basis, planter: FootPlanter) -> void:
 
 ## The thing in both his arms, `at` (of him): it hangs over against the blow, and then after him.
 func tips(at: Transform3D, root: Basis) -> Transform3D:
+	if is_finite(turns):
+		var in_now := lerpf(0.5, 1.0, smoothstep(0.0, DRIVEN_S.x, _t)) * (1.0 - smoothstep(DRIVEN_S.x, DRIVEN_S.y, _t)) * _amount
+		return Transform3D(Basis(Vector3.UP, turns * in_now) * at.basis, at.origin + root.inverse() * _way * DRIVEN_IN * in_now)
 	if not _loaded:
 		return at
 	var t := maxf(_t, 0.0)

@@ -82,6 +82,21 @@ static func _heaved(hips: Vector3, arm: Vector3, trunk: Dictionary, more: Dictio
 	return _with(_with(trunk, {"hips": hips, "arm": arm, "prop": PoseClip.arm_end(hips, arm)}), more)
 
 
+## He cannot stand still with 75 kg on his arms: it sinks, and his knees and the head end with it, his face goes down between
+## his shoulders; then he drops in under it, heaves it back up with his legs and puts the other foot back to stand on.
+## `side` 1: his weight goes over on the left foot meanwhile, -1: on the right one. `at`: when it begins, s.
+static func _tires(man: Dictionary, at: float, side: float) -> Array:
+	var back := {"lf": Vector3(0.24, 0.1, 0.12), "lfr": Vector2(0, 24), "rf": Vector3(-0.25, 0.1, -0.3), "rfr": Vector2(0, -42)} if side > 0.0 \
+		else {"lf": Vector3(0.26, 0.1, -0.24), "lfr": Vector2(0, 38), "rf": Vector3(-0.24, 0.1, 0.14), "rfr": Vector2(0, -26)}
+	var stands := man.merged(back, true)
+	return [
+		_with(_rest(0.0, man), {"t": at + 0.95, "e": "io", "hips": Vector3(0.07 * side, 0.62, -0.1), "hr": Vector3(-2, -4 - 8 * side, 7 * side), "cr": Vector3(-6, 2, -12 * side), "hd": Vector3(46, 0, 0), "prop": Vector3(0.05 * side, 0.88, 0.45), "pr": Vector3(0, 6 * side, 14)}),
+		_with(_rest(0.0, man), {"t": at + 1.1, "e": "io", "hips": Vector3(0.04 * side, 0.57, -0.08), "hr": Vector3(2, -4, 3 * side), "cr": Vector3(-4, 2, -4 * side), "hd": Vector3(20, 0, 0), "prop": Vector3(0.03 * side, 0.85, 0.46), "pr": Vector3(0, 0, 16)}),
+		_with(_rest(0.0, stands), {"t": at + 1.32, "e": "out", "hips": Vector3(-0.03 * side, 0.77, -0.12), "hr": Vector3(-14, -4, -4 * side), "cr": Vector3(-22, 2, 6 * side), "hd": Vector3(-24, 0, 0), "prop": Vector3(0.0, 1.13, 0.33), "pr": Vector3(0, -4 * side, 42)}),
+		_with(_rest(0.0, stands), {"t": at + 1.65, "e": "io"}),
+	]
+
+
 ## The chair at somebody on the floor: slung up behind the strong shoulder, round and down on him, castors first, with
 ## the back and the knees going after it.
 static func _wide_down(rest: Dictionary, swing: float, contact: float, end: float) -> Array:
@@ -198,7 +213,7 @@ static func all() -> Dictionary:
 		"carry_shield": [_rest(0.0, shield), _rest(0.1)],
 		"guard_wide": [_rest(0.0, guard_wide), _rest(0.1)],
 		"carry_chest": [_rest(0.0, chest), _rest(0.1)],
-		"carry_body": [_rest(0.0, man), _rest(0.1)],
+		"carry_body": [_rest(0.0, man)] + _tires(man, 0.0, 1.0) + _tires(man, 1.65, -1.0) + [_rest(3.6, man)],
 
 		# 0.30 / 0.44 / 0.95: he turns away with him, legs trailing, and comes all the way round with the whole of his back
 		"body_swing": [
