@@ -28,6 +28,10 @@ func _ready() -> void:
 	Events.prop_broken.connect(func(p: Node3D, _by: Node3D) -> void: _material(p as Prop, p.global_position, 3.0, 0.8))
 	Events.prop_bumped.connect(func(p: Node3D, at: Vector3, ns: float) -> void: _material(p as Prop, at, clampf(ns / 8.0 - 14.0, -14.0, 0.0), 1.0))
 	Events.body_landed.connect(func(_a: Node3D, at: Vector3, speed: float) -> void: play("floor", at, clampf(speed * 2.0 - 6.0, -6.0, 3.0), 1.0))
+	Events.rack_struck.connect(func(who: Node3D, at: Vector3, push: Vector3) -> void:
+		if who is Actor:
+			play("wood", at, clampf(push.length() * 2.0 - 8.0, -6.0, 4.0), 0.6)
+			play("metal", at, clampf(push.length() * 2.0 - 12.0, -9.0, 1.0), 0.7))
 	Events.prop_torn.connect(func(p: Node3D, _by: Node3D) -> void:
 		play("metal", p.global_position, 2.0, 0.6)
 		play("wood", p.global_position, 0.0, 0.7))

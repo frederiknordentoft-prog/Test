@@ -247,7 +247,7 @@
 - Kanten om den ting, knappen tager, er cyan og tegnes med stencil kun uden om hele tingen; orange lignede bjælker, træ og spilleren, og kanten fyldte hullerne mellem delene.
 - Med controller peger højre pind på skærmen fra spillerens bryst, op til 1,35 m: jo længere ud, jo højere hylde. Retningen alene kan ikke skille tre hylder over hinanden.
 - Kollisionslaget RACK er flyttet til bit 11: FLUNG (mænd i luften) og RACK havde hver for sig fået bit 10, og så ville reolerne have ramt kroppene forkert.
-- Reolen mærker hele det stød, en krop taber over op til 6 ticks. Kroppen stopper nu et lem ad gangen, og målt pr. tick blev der kun en brøkdel tilbage.
+- Reolen mærker den fart, kroppen kom med, når den har mistet halvdelen af den på højst 14 ticks (før: det, den tabte på 6). Målt på 6 ticks blev et kast midt ind i kontorreolen nogle gange slet ikke opdaget.
 - Er der spærret til alle sider, bliver en modstander, der går baglæns, stående i stedet for at gå baglæns ind i det. Set med en malerspand i Legerummet.
 - T15 måler nu, om porten er rullet op; før målte den svingdørens vinkel, og den dør findes ikke mere.
 - Ting, der bæres over hovedet, dækker bærerens hoved fra kameraets 52 grader. Det følger af kameraet i planen og er ladt stå.
@@ -301,3 +301,6 @@
 - Er der en reol i vejen for svinget, flytter spilleren sig op til 60 cm i optrækket for at få plads. Står han med stangen ved en reol eller væg, tipper han den op i den ene ende, og ellers skubbes han fri.
 - Vægtstangen skal han vende sig mod og stå stille ved for at løfte; det må tage op til 4 ticks mere end for andre ting.
 - Med vægtstang og en reol foran sig slår han vandret i reolen, ikke ned i gulvet.
+- En mand mod en reol ved væggen ryster tingene ud på gulvet; før blev de skubbet ind mod væggen, fordi retningen var vendt om. Står reolen frit, ryger de ud på den anden side som før.
+- Det, der rystes ned, regnes som kastet af spilleren: det kan gå i stykker, ramme den, der ligger der, og trække fra gælden, men ikke ramme spilleren selv. Det gælder også, når vægtstangen rammer en reol. Ting, der kun tåler ét slag, går altid i stykker, når de er faldet over 0,4 m.
+- Rammes reolen med mindst 4 m/s, falder dens papkasser også. De er stadig inventar: de gør ingen skade, kan skubbes til side og ryddes væk efter 20 s, og nye står der efter 240 s, når ingen ser det.

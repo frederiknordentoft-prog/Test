@@ -15,13 +15,17 @@ const WAVES: Array[Array] = [[&"vagt"], [&"kontormand", &"lagermand"], [&"vagt",
 const SWEEP_NS := 90.0
 const SWEEP_M := 0.75
 const SLAM_MS := 1.8              ## a body stopped this short of a rack shakes it
-const STOPS := 6                  ## ticks that takes him at most, one limb after the other
+const STOPS := 14                 ## ticks that takes him at most, one limb after the other
 const ROCK_DEG := 5.0             ## a rack struck by something heavy
 const ROCK_SPEED := 0.36          ## radians a tick
 const ROCK_DIES := 0.09
 const ROCK_TICKS := 45
 const NEAR_M := 0.6
-const RATTLE_M := 1.2
+const OFF_MS := 0.6                ## what stands on it comes off this fast, and faster the higher up it stands
+const OFF_MOST := 2.2
+const CARTONS_MS := 4.0            ## struck this hard the cartons come too
+const CARTON_KG := 4.0
+const FALLS_M := 0.4               ## off a shelf and this far down: what bears one blow has had it
 const LIST := "res://data/objects.csv"
 const RACK_D := 0.5
 const BOARD_M := 0.04
@@ -51,8 +55,11 @@ var waves := 0                    ## he has asked for so many
 var homes: Array[Array] = []
 var racks: Array[Rect2] = []
 var _frames: Array[Node3D] = []   ## what is seen of each rack
+var _cartons: Array[Array] = []   ## the ones on each rack
+var _fallen := {}                 ## carton that came down -> how long until there is a new one, s
+var _falling := {}                ## instance id of what was shaken off a shelf -> how high it stood
 var _rocks := {}                  ## rack -> [ticks since it was struck, how]
-var _was := {}                    ## who is flying or falling, and how fast he was
+var _was := {}                    ## who is flying or falling, and how fast he was lately
 var blocks: Array[Rect2] = []     ## what stands there for good, on the floor plan
 var _came := {}                   ## kind -> how many of them he has had
 var _owes := false                ## he was knocked out: what he has paid stays paid
@@ -106,6 +113,8 @@ func _run_at(speed: float) -> void:
 func _fill() -> void:
 	waves = 0
 	_came.clear()
+	for c: Node3D in _fallen.keys():
+		_stand(c, true)
 	super()
 	if _owes:
 		ledger.again()
@@ -139,30 +148,102 @@ func _swept(e: HitEvent) -> void:
 func _physics_process(delta: float) -> void:
 	super(delta)
 	_step_rocks()
+	_step_falling()
+	for c: Node3D in _fallen.keys():
+		_fallen[c] -= delta
+		if _fallen[c] <= 0.0 and not _in_the_picture(c.global_position, 0.8):
+			_stand(c, true)
 	for n in get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent
-		if o.is_down() and o.ragdoll:
-			var v := o.ragdoll.root_velocity().slide(Vector3.UP)
+		if o.is_down() and o.ragdoll and not o.carrier:
 			var had: Array = _was.get_or_add(o, [])
-			var before: Vector3 = had[-1] if had else Vector3.ZERO
-			had.append(v)
+			had.append(o.ragdoll.root_velocity().slide(Vector3.UP))
 			if had.size() > STOPS:
 				had.pop_front()
-			var lost: Vector3 = (had[0] as Vector3) - v
-			if lost.length() > SLAM_MS and (before - v).length() < SLAM_MS * 0.5:      # he has come to a stop: the whole of it
-				_was[o] = [v]
-				_rattle(o.hips(), -lost)
+			var push := _into_a_rack(o.hips(), had)
+			if push != Vector3.ZERO:
+				had.clear()
+				Events.rack_struck.emit(o, o.hips(), push)
 		else:
 			_was.erase(o)
 
 
-## Something heavy was swung against a rack: it goes over backwards, falls to and shivers, and what stands on it comes off.
-func _rock(_p: Node3D, at: Vector3, push: Vector3) -> void:
-	_rattle(at, push)
-	ImpactFx.chips(self, at, -push.normalized(), Defs.Mat.WOOD, 14, 3.0)
+## How fast he came into a rack that has just taken most of it from him, there at `at`; zero when none has. `had`: his speed until now.
+func _into_a_rack(at: Vector3, had: Array) -> Vector3:
+	for r in racks:
+		if r.grow(NEAR_M).has_point(Vector2(at.x, at.z)):
+			var side := signf(r.get_center().y - at.z)
+			var most: Vector3 = had.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a if a.z * side > b.z * side else b)
+			var now: float = had[-1].z * side
+			if most.z * side - now > SLAM_MS and now < most.z * side * 0.5:
+				return most
+	return Vector3.ZERO
+
+
+## Something heavy came against a rack: it goes over backwards, falls to and shivers, and what stands on it comes off, the cartons
+## too when it was hard. It comes down over whoever did it, or out on the far side when a man went in and there is no wall.
+func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 	for i in racks.size():
+		if not racks[i].grow(NEAR_M).has_point(Vector2(at.x, at.z)):
+			continue
+		var out := push if who is Actor and racks[i].position.y > StockPlan.BACK else -push
 		if racks[i].grow(0.1).has_point(Vector2(at.x, at.z)):
-			_rocks[i] = [0, push]
+			if not _rocks.has(i) or push.length() > (_rocks[i][1] as Vector3).length():
+				_rocks[i] = [0, push]
+			ImpactFx.chips(self, at, -push.normalized(), Defs.Mat.WOOD, 14, 3.0)
+		for n in get_tree().get_nodes_in_group("props"):
+			var p := n as Prop
+			var q := p.global_position
+			var v := _off(q, at, out)
+			if not p.freeze and p.state in [Defs.PropState.LOOSE, Defs.PropState.THROWN] and racks[i].has_point(Vector2(q.x, q.z)) and p.linear_velocity.length() < v.length():
+				p.launch(v, player)
+				_falling[p.get_instance_id()] = q.y
+		for c: Node3D in _cartons[i] if push.length() > CARTONS_MS else []:
+			if not _fallen.has(c):
+				_drop(c, _off(c.global_position, at, out))
+
+
+## How fast what stands at `from` comes off a rack that is struck at `at`, out the way `out` says.
+func _off(from: Vector3, at: Vector3, out: Vector3) -> Vector3:
+	return (out.normalized() * minf(OFF_MS + from.y * 1.6, OFF_MOST) + Vector3.UP * 0.8) * minf(out.length() / 4.0, 1.4) * (1.0 - 0.15 * absf(from.x - at.x))
+
+
+## It is nobody's: it hurts no one, he walks it aside, and it is cleared away with the other bits.
+func _drop(c: Node3D, v: Vector3) -> void:
+	var b := RigidBody3D.new()
+	b.mass = CARTON_KG
+	b.collision_layer = Layers.DEBRIS
+	b.collision_mask = Layers.WORLD | Layers.PROPS | Layers.DEBRIS | Layers.RAGDOLL | Layers.ACTOR
+	for n in c.find_children("*", "MeshInstance3D", true, false) + c.find_children("*", "CollisionShape3D", true, false):
+		b.add_child(n.duplicate())
+	_stand(c, false)
+	add_child(b)
+	b.global_transform = c.global_transform
+	b.reset_physics_interpolation()
+	b.linear_velocity = v
+	b.angular_velocity = Vector3.UP.cross(v) * 1.5
+	DebrisBudget.add(b)
+
+
+func _stand(c: Node3D, on: bool) -> void:
+	c.visible = on
+	(c.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D).set_deferred("disabled", not on)
+	if on:
+		_fallen.erase(c)
+	else:
+		_fallen[c] = BACK_S
+
+
+## However softly it is caught by what lies there already: glass that comes down from a shelf is broken.
+func _step_falling() -> void:
+	for id: int in _falling.keys():
+		var p := instance_from_id(id) as Prop
+		if p == null or p.state != Defs.PropState.THROWN:
+			_falling.erase(id)
+		elif not p.freeze and _falling[id] - p.global_position.y > FALLS_M and p.linear_velocity.y > -0.5:
+			_falling.erase(id)
+			if p.def.durability_hits == 1:
+				p.break_after(1)
 
 
 func _step_rocks() -> void:
@@ -177,20 +258,6 @@ func _step_rocks() -> void:
 		_frames[i].basis = Basis(Vector3(on.z, 0.0, -on.x * 0.4).normalized(), a) if t < ROCK_TICKS else Basis.IDENTITY
 		if t >= ROCK_TICKS:
 			_rocks.erase(i)
-
-
-## A body or something heavy came against a rack: it jumps from under what stands on it, and that comes down over whoever did it.
-func _rattle(at: Vector3, push: Vector3) -> void:
-	for r in racks:
-		if not r.grow(NEAR_M).has_point(Vector2(at.x, at.z)):
-			continue
-		for n in get_tree().get_nodes_in_group("props"):
-			var p := n as Prop
-			var q := p.global_position
-			if p.freeze or p.state != Defs.PropState.LOOSE or not r.has_point(Vector2(q.x, q.z)) or absf(q.x - at.x) > RATTLE_M:
-				continue
-			p.sleeping = false
-			p.apply_central_impulse((-push.normalized() * (0.7 + q.y * 0.7) + Vector3.UP * 0.8) * p.mass * minf(push.length() / 4.0, 1.4) * (1.0 - 0.4 * absf(q.x - at.x) / RATTLE_M))
 
 
 ## `at`, or something within `r` of it.
@@ -394,6 +461,7 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 	var top: float = shelves[-1][0]
 	racks.append(Rect2(at, Vector2(wide, RACK_D)))
 	blocks.append(racks[-1])
+	_cartons.append([])
 	var before := get_child_count()
 	for x: float in [0.0, wide]:
 		for z: float in [0.03, RACK_D - 0.03]:
@@ -439,7 +507,7 @@ func _fill_shelf(from: Vector3, wide: float, lot: Array) -> void:
 		else:
 			var w := absi(lot[i]) * 0.01
 			if int(lot[i]) > 0:
-				_carton(Vector3(w, _by.randf_range(0.26, 0.42), _by.randf_range(0.3, 0.4)), Vector3(x + w * 0.5, from.y, from.z - 0.24), _by.randf_range(-3.0, 3.0))
+				_cartons[-1].append(_carton(Vector3(w, _by.randf_range(0.26, 0.42), _by.randf_range(0.3, 0.4)), Vector3(x + w * 0.5, from.y, from.z - 0.24), _by.randf_range(-3.0, 3.0)))
 			x += w
 		x += left * gaps[i] / all * 0.5
 
@@ -451,7 +519,7 @@ func _guard(size: Vector3, at: Vector3, layer: int) -> void:
 
 
 ## A closed box with tape over it, standing on `at`.
-func _carton(size: Vector3, at: Vector3, askew := 0.0) -> void:
+func _carton(size: Vector3, at: Vector3, askew := 0.0) -> Node3D:
 	var on := Node3D.new()
 	on.position = at + Vector3.UP * size.y * 0.5
 	on.rotation_degrees.y = askew
@@ -466,6 +534,7 @@ func _carton(size: Vector3, at: Vector3, askew := 0.0) -> void:
 	(c.shape as BoxShape3D).size = size
 	b.add_child(c)
 	on.add_child(b)
+	return on
 
 
 ## A pallet with cartons packed on it as they came, the top layer not quite full.

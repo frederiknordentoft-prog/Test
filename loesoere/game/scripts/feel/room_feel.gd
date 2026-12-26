@@ -17,6 +17,7 @@ func _ready() -> void:
 	Events.prop_bumped.connect(_on_bump)
 	Events.prop_torn.connect(_on_torn)
 	Events.body_landed.connect(_on_body)
+	Events.rack_struck.connect(_on_rack)
 	Events.prop_state_changed.connect(_on_state)
 
 
@@ -94,6 +95,13 @@ func _on_torn(p: Node3D, _by: Node3D) -> void:
 
 func _on_body(_a: Node3D, at: Vector3, speed: float) -> void:
 	ImpactFx.dust(_room(), Vector3(at.x, 0.06, at.z), clampf(0.5 + speed * 0.2, 0.5, 1.3), 10)
+
+
+## A man against a rack; what is swung at one is a bump and shakes the room already.
+func _on_rack(who: Node3D, at: Vector3, push: Vector3) -> void:
+	if who is Actor:
+		ImpactFx.dust(_room(), at, 1.0, 10)
+		(_room() as TestRoom).camera.kick(push.normalized(), THUD_M * minf(push.length() / 4.0, 1.0))
 
 
 func _on_state(p: Node3D, _from: Defs.PropState, to: Defs.PropState) -> void:

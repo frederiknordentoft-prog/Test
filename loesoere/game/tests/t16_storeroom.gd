@@ -12,11 +12,11 @@ var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 26:
+	for i in 27:
 		if mine(i):
 			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside,
 				_slow_blows, _head_out, _gets_over_it, _past_the_counter, _next_ones, _comes_back_unseen,
-				_heavy_on_a_rack, _heavy_beside_a_rack][i].call()
+				_heavy_on_a_rack, _heavy_beside_a_rack, _man_against_a_rack][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -1079,3 +1079,43 @@ func _heavy_beside_a_rack() -> void:
 	unwatch()
 	ok(o.taken_ns > had, "med en reol ved siden af rammer vægtstangen ikke")
 	ok(deep[0] < IN_RACK_M, "vægtstangen går %.0f cm ind i reolen ved siden af" % (deep[0] * 100.0))
+
+
+## A man thrown into the full rack in the office: it empties over him and out on the floor, cartons and all, and the debt feels it.
+## When it all begins again the cartons stand there as before.
+func _man_against_a_rack() -> void:
+	var r := await _open()
+	var rack: Rect2 = r.racks[0]
+	var cartons: Array = r._cartons[0]
+	var stood: Array[int] = []
+	for t in _props():
+		if t.state == Defs.PropState.LOOSE and rack.has_point(Vector2(t.global_position.x, t.global_position.z)):
+			stood.append(t.get_instance_id())
+	r.player.global_position = Vector3(-7.0, 0.0, -4.3)
+	r.player.intent.aim = Vector3.FORWARD
+	var o := r.spawn_opponent(Vector3(-7.0, 0.0, -5.4))
+	o.passive = true
+	o.taken_ns = o.max_ns * 0.65
+	await frame(20)
+	r.player.intent.grab = true
+	for i in 60:
+		await frame()
+		if r.player.held is HeldBody:
+			break
+	r.player.intent.grab = false
+	await frame(24)
+	ok(r.player.held is HeldBody, "han fik ikke fat i ham")
+	ok(stood.all(func(id: int) -> bool: return is_instance_id_valid(id) and rack.has_point(Vector2((instance_from_id(id) as Prop).global_position.x, (instance_from_id(id) as Prop).global_position.z))), "tingene falder ned, før han er kastet")
+	await tap("grab")
+	await frame(150)
+	var off := stood.filter(func(id: int) -> bool:
+		var t := instance_from_id(id) as Prop
+		return t == null or not rack.has_point(Vector2(t.global_position.x, t.global_position.z)))
+	fact("mand i reol: %d af %d ting røg ned, gælden faldt %d kr." % [off.size(), stood.size(), r.ledger.owed - r.ledger.left])
+	ok(off.size() >= 6, "kun %d af %d ting røg ned af reolen" % [off.size(), stood.size()])
+	ok(cartons.all(func(c: Node3D) -> bool: return not c.visible), "papkasserne blev stående")
+	ok(r.ledger.left < r.ledger.owed, "det kostede ingenting")
+	ok(r.player.taken_ns == 0.0, "det faldt ned over spilleren")
+	r.restart()
+	await frame(3)
+	ok(cartons.all(func(c: Node3D) -> bool: return c.visible), "papkasserne kom ikke op på reolen igen")
