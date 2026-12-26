@@ -14,6 +14,7 @@ for s in "${sets[@]}"; do
   s="${s//\//_}"
   grep -vE "^(Godot|TESTS|$)" "$d/$s.log" | cut -c1-260
   [ "$(cat "$d/$s.exit" 2>/dev/null)" = 0 ] || bad=1
+  grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "$d/$s.log" && { bad=1; echo "RØD  $s: et script fejlede, se linjen ovenfor"; }
 done
 [ $bad = 0 ] && echo "TESTS: ALLE GRØNNE" || echo "TESTS: RØDE"
 exit $bad

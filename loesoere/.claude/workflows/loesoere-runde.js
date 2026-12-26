@@ -8,10 +8,10 @@ const AKSER = ['kontrol', 'vaegt', 'animation', 'rummet', 'variation', 'laesbarh
 const FAELLES = `Projektets regler står i LOESOERE-BUILD-PLAN.md. Læs afsnit 3 (låste beslutninger) og 10 (loopet). Fase ${fase}, runde ${runde}.
 Projektmappen er /home/user/Test/loesoere; alle stier regnes herfra. Den ligger i et repo med andre projekter: rør intet uden for loesoere/, og push aldrig.`
 // Til dem, der arbejder i koden. Paneldeltagere og dommere får det ikke.
-const TEKNIK = `Værktøjer: tools/test (alle tests, ca. 45 s; tools/test t05 t03 for enkelte), tools/maal (fodglid, greb, retning, ryk og ting inde i kroppen pr. bevægelse, 5 s; kør den før og efter: ingen linje med flag må blive værre, og rører du et scenarie med flag, så ret også flaget), tools/optag <mappe> [navn ...] (billedark; alle tager 85 s), tools/spilmaal <fil> (tre bots, 20 s), tools/g --import efter nye scripts med class_name. DECISIONS.md forklarer de valg, der er truffet; skriv nye valg dér på én linje. Giv ikke kommandoer længere end 5 minutter, og stop kun programmer, du selv har startet. Skriv engelsk kode og engelske commits, og lad commits slutte med de to linjer, tidligere commits på grenen slutter med. Ret ikke i, hvad eller hvornår arkene optager (game/tools/scenario*.gd): de gamle ark er optaget på den gamle måde, og så sammenligner dommerne optagelser i stedet for spil. Ret aldrig i game/tests/god_nok.gd, loop/config.json eller gamle linjer i loop/scores.jsonl.`
+const TEKNIK = `Værktøjer: tools/test (alle tests, 3-9 min; kør den i baggrunden og vent; tools/test t05 t03 for enkelte), tools/maal (fodglid, greb, retning, ryk og ting inde i kroppen pr. bevægelse, 5 s; kør den før og efter: ingen linje med flag må blive værre, og rører du et scenarie med flag, så ret også flaget), tools/optag <mappe> [navn ...] (billedark, ca. 20 s stykket; tools/optag <mappe> loop tager hele loopets faste sæt fra loop/ark.txt, 4-7 min), tools/spilmaal <fil> 10 --rum legerum (tre bots i 10 minutters spil i Legerummet, 2-4 min), tools/g --import efter nye scripts med class_name. DECISIONS.md forklarer de valg, der er truffet; skriv nye valg dér på én linje. Giv tunge kommandoer en grænse på 10 minutter, kør kun én af dem ad gangen, og stop kun programmer, du selv har startet. Skriv engelsk kode og engelske commits, og lad commits slutte med de to linjer, tidligere commits på grenen slutter med. Ret ikke i, hvad eller hvornår arkene optager (game/tools/scenario*.gd, room_scenarios.gd, room_run.gd, loop/ark.txt): de gamle ark er optaget på den gamle måde, og så sammenligner dommerne optagelser i stedet for spil. Ret aldrig i game/tests/god_nok.gd, loop/config.json eller gamle linjer i loop/scores.jsonl.`
 const RAMME = [
   'Fase 0 er et gråt rum med én modstander og fem ting. Grafik og mængde tæller ikke. Variation betyder her: hvor forskelligt opfører de fem ting sig?',
-  'Fase 1 er et lagerrum med over 100 ting. Grafik tæller lidt. Variation betyder: føles tingene forskellige i brug? Viser maaling.json færre end 25 ting brugt på 10 minutter, eller står én ting for over 10 % af træfferne, gives højst 60 på variation.',
+  'Fase 1 er et lagerrum med over 100 ting. Grafik tæller lidt. Variation betyder: føles tingene forskellige i brug? Bruger botten FASTEST i maaling.json færre end 25 ting på 10 minutter, eller står én ting for over 10 % af dens træf, gives højst 60 på variation. Arkene rum_*, ting_* og folk_* er fra lagerrummet: øverst hele skærmen, nederst de samme øjeblikke tæt på.',
   'Fase 2 er en færdig bane. Alt tæller.',
 ][fase]
 const tal = { type: 'number', minimum: 0, maximum: 100 }
@@ -88,15 +88,16 @@ Kig selv på arkene før og efter (optag kun de scenarier, du har brug for, til 
 phase('Afprøv')
 const x = runde % 2 === 0 ? 'kandidat' : 'bedst'
 const y = x === 'kandidat' ? 'bedst' : 'kandidat'
-const proeve = await agent(`${FAELLES} ${TEKNIK} Ret intet i spillet. På grenen runde-${runde}: kør alle tests og testbotten, skriv loop/maaling-kandidat.json, tøm loop/kandidat/, og optag alle scenarier til loop/kandidat/ med samme seeds som loop/bedst/.
-Læg derefter blinde kopier: loop/ab/X/ = ${x}, loop/ab/Y/ = ${y}. Kopiér kun PNG-arkene (ikke maal.json). Ens filnavne, ingen spor af, hvad der er hvad.`,
-  { label: 'afprøv', schema: { type: 'object', required: ['tests', 'fejl'], properties: { tests: { type: 'boolean' }, fejl: { type: 'array', items: { type: 'string' } } } } })
+const proeve = await agent(`${FAELLES} ${TEKNIK} Ret intet i spillet. På grenen runde-${runde}: kør alle tests og testbotten, skriv loop/maaling-kandidat.json, tøm loop/kandidat/, og optag hele loopets sæt med tools/optag loop/kandidat loop. Er tests røde, så kør de røde én gang til alene på en rolig maskine; fejler de igen, er tests false.
+Læg derefter blinde kopier: loop/ab/X/ = ${x}, loop/ab/Y/ = ${y}. Kopiér kun PNG-arkene (ikke maal.json). Ens filnavne, ingen spor af, hvad der er hvad. Sammenlign til sidst arkene parvis med et lille Python-script, og returnér i forskellige navnene på dem, hvor mindst 0,5 % af billedpunkterne afviger mere end 24 i en farve.`,
+  { label: 'afprøv', schema: { type: 'object', required: ['tests', 'fejl', 'forskellige'], properties: { tests: { type: 'boolean' }, forskellige: { type: 'array', items: { type: 'string' } }, fejl: { type: 'array', items: { type: 'string' } } } } })
 
 let for_ = 0, imod = 0, grunde = []
 if (proeve && proeve.tests) {
   phase('Blind A/B')
   const stemmer = (await pipeline([1, 2, 3], n =>
     agent(`Sammenlign to udgaver af det samme kampspil: loop/ab/X/ og loop/ab/Y/. Åbn kun de to mapper. Læs ikke git, kode eller andre filer.
+${proeve.forskellige.length ? `Disse ark er tydeligt forskellige; åbn hvert af dem i begge mapper, og læg dem side om side: ${proeve.forskellige.join(', ')}. Resten er næsten ens.` : 'Arkene er næsten ens.'}
 Hvilken vil du helst spille? Se på vægt, klarhed og hvor levende rummet er. Vælg "ens", hvis du ikke kan pege på en forskel.`,
     { label: `dommer ${n}`, model: 'sonnet', schema: { type: 'object', required: ['valg', 'grund'], properties: { valg: { type: 'string', enum: ['X', 'Y', 'ens'] }, grund: { type: 'string' } } } }))).filter(Boolean)
   const kandidat = x === 'kandidat' ? 'X' : 'Y'

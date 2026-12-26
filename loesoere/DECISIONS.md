@@ -5,7 +5,7 @@
 ## Miljø
 - Projektet ligger i `loesoere/`, fordi repoet i forvejen rummer andre projekter. Alle stier i planen regnes herfra.
 - Bygget på Linux uden grafikkort. Ark optages i et rigtigt vindue med softwaregrafik (lavapipe). 60 fps og `SPIL.bat` på Frederiks maskine er derfor ikke bevist her.
-- Intet pushes til fjern-repo (planens afsnit 14).
+- Frederik har sagt ja til, at grenen `claude/pensive-hopper-hmqe5u` pushes, og til 40 runder i alt. Intet andet pushes (planens afsnit 14).
 - Arkenes kamera er spillets vinkel (52°, 14 m), men med smallere linse, så panelet kan se kroppen.
 
 ## Krop
@@ -288,3 +288,10 @@
 - Højre væg er blågrå, og der er mørke fodlister hele vejen rundt; før var væggen lige så lys som gulvet, så man ikke så kanten. Fryserens skab er mørkere, så det ikke brænder ud.
 - Skyggens afstand langs fladen (`shadow_normal_bias`) er 1,6 i stedet for 0,5: ved 0,5 lå der et fint prikmønster på flader, der vender mod kameraet.
 - Lagermandens og den banges veste har fået et stykke mere over ryggen, så kroppen ikke stikker igennem, når de bøjer sig.
+
+## Loopet i fase 1
+- Loopet ser på 33 faste ark (`loop/ark.txt`, `tools/optag <mappe> loop`) i stedet for alle: 25 fra Legerummet og 8 af de gamle, der ikke må blive dårligere. Alle scener ville tage over 10 minutter og drukne dommerne.
+- Fasens første build, det nye anker på 40, er den, hvor to dommere gav 83 (billede) og 74 (spil), og deres fund derefter var rettet.
+- 10 %-grænsen for én ting gælder botten `FASTEST`, som planen skriver; `RANDOM` må gerne ligge over.
+- De blinde dommere får at vide, hvilke ark der er tydeligt forskellige, ikke hvad der er nyt. Ellers bruger de øjnene på ens billeder.
+- `tools/test` er rød, når et script fejler. Før kunne en test, der ikke kunne oversættes, stå som grøn.

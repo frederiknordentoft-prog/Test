@@ -35,7 +35,7 @@ Kør dem i denne mappe. De er skrevet til Linux eller Git Bash.
 | --- | --- |
 | `tools/test` | alle tests, delt på fire processer |
 | `tools/spilmaal [fil] [minutter] [--rum legerum]` | tre bots spiller i 5 minutter; tallene lander i `loop/maaling.json` |
-| `tools/optag <mappe> [navn ...]` | billedark af hver bevægelse |
+| `tools/optag <mappe> [navn ...]` | billedark af hver bevægelse; `tools/optag <mappe> loop` tager loopets faste sæt |
 | `tools/maal` | fodglid, retning og ryk for hver bevægelse |
 | `tools/g vindue --fixed-fps 60 res://tests/playthrough.tscn -- --ud <mappe>` | hele forløbet med rigtige tastetryk |
 | `tools/g res://tests/god_nok.tscn` | er fasen god nok? |
