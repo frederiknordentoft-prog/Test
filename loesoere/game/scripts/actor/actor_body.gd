@@ -69,6 +69,7 @@ var pick := 1.0                  ## 0 where it lay, 1 in the hands
 var reach := 1.0                 ## how far the hands have got to the grips
 var strain := Vector3.ZERO       ## how far the hands pull an anchored thing out (world)
 var grasp := 1.0                 ## 1: the thing goes where the hands go. 0: the hands go where the thing is
+var hoists := false              ## what he has is lifted with both arms, see _hoisted
 var aside := 0.0                 ## 1: something one hand is lifting swings out past the chest, its top away from him
 var fist_to := Vector3.ZERO       ## where the knuckles land (world)
 var fist := 0.0                  ## how far they have got there from where the clip has them, 0..1
@@ -239,6 +240,10 @@ func evaluate(delta: float) -> void:
 		_out_hips = _cur[_hips].origin
 		transition(5)
 	_feet_were_on = planter.enabled
+	if hoists and (prop == null or pick >= 1.0):
+		hoists = false
+		if prop:
+			prop.carry_on(0.0)
 	_locomotion(delta)
 	_prop_valid = false
 	_prop_from_hand = false
@@ -638,7 +643,7 @@ func _apply_action() -> void:
 			var chest := skeleton.get_bone_global_pose(_chest)
 			_prop_char = chest * Transform3D(Basis.IDENTITY, Vector3(0.0, -1.3, 0.0)) * carry
 			_prop_char.origin.y = maxf(_prop_char.origin.y, 0.35)
-		elif prop.def.grip != Defs.Grip.PUSH:       # what is pushed stands where it stands
+		elif prop.def.grip != Defs.Grip.PUSH and not hoists:       # what is pushed stands where it stands, and what he bends down to has not come up to him
 			_prop_from_hand = true
 
 
@@ -646,7 +651,9 @@ func _torso_extras() -> void:
 	if crouch > 0.001:
 		_hips_pos.y = maxf(_hips_pos.y - crouch, 0.42)
 		# back over the heels, but in under something heavy that is to be lifted
-		if prop == null or pick >= 1.0 or not prop.is_heavy():
+		if hoists and pick < 1.0:
+			_hips_pos.z -= crouch * HIPS_BACK
+		elif prop == null or pick >= 1.0 or not prop.is_heavy():
 			_hips_pos.z -= crouch * 0.25
 	if stoop > 0.0:
 		var tip := Quaternion(Vector3.RIGHT, deg_to_rad(stoop))
@@ -659,6 +666,10 @@ func _torso_extras() -> void:
 		var q := Quaternion(Vector3.UP, deg_to_rad(bent.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(bent.x) / 3.0)
 		for b in _spine:
 			_rot[b] = q * _rot[b]
+	if hoists and pick < 1.0:
+		var chin := Quaternion(Vector3.RIGHT, deg_to_rad(stoop + lean.x) * -CHIN_UP * 0.5)
+		for n: String in ["Neck", "Head"]:
+			_rot[skeleton.find_bone(n)] = chin * _rot[skeleton.find_bone(n)]
 	_look_after()
 
 
@@ -800,7 +811,9 @@ func _hands(_delta: float) -> void:
 	else:
 		prop_world = global_transform * target * prop.hold_frame().affine_inverse()
 	prop_world.basis = prop_world.basis.orthonormalized()
-	if pick < 1.0:
+	if hoists and pick < 1.0:
+		prop_world = _hoisted(target)
+	elif pick < 1.0:
 		var s := pick * pick * (3.0 - 2.0 * pick)
 		prop_world = _swing_between(pick_from, prop_world, s) if not prop.def.held_as else _up_before_him(prop_world, s)
 	if aside > 0.0:
@@ -824,7 +837,7 @@ func _hands(_delta: float) -> void:
 	if reach <= 0.001:
 		return
 	# while the other hand is out in front with the horn, the thing only hangs from the first one
-	short = _pull_in(left, two and _apart <= 0.0 and not (spraying and prop.hose and prop.hose.out > 1.0), grasp)
+	short = _pull_in(left, two and _apart <= 0.0 and not (spraying and prop.hose and prop.hose.out > 1.0), grasp * (smoothstep(0.0, 0.2, pick) if hoists else 1.0))
 	_place_horn()
 	var handle := grip == Defs.Grip.LONG
 	_hand_to(left, prop_world * _grip(left, true), handle)
@@ -1048,6 +1061,146 @@ func _up_before_him(to: Transform3D, s: float) -> Transform3D:
 
 const ACROSS_BY := 0.4           ## of the way up
 const KNEES_M := 0.52
+
+
+# --- something big, lifted with both arms ------------------------------------------------------------------------------
+
+const HIPS_BACK := 0.45          ## bending down to it his hips go so far back for each metre they go down
+const CHIN_UP := 0.5             ## and he holds his head up against so much of the way he is bent over
+const TORSO_M := 0.52            ## from his hips to his shoulders
+const REACHES_M := 0.56          ## and on from there to what he has hold of, on all but straight arms
+const STANDS_M := 0.84           ## his hips when he stands
+const SITS_M := Vector2(0.52, 0.45)   ## and down at it: when it lies 0.7 m up, and on the floor
+const LOW_ENOUGH_M := 0.25       ## what is no taller than this he can lean out over
+const LAP := Vector2(0.24, 0.34) ## there he pulls it in to him first, so far up from his hips and out from them, m
+const LAP_BY := Vector2(0.3, 0.45)    ## so much of the way up he has it there: what lay as high, and what lay on the floor
+const LAP_TO_CHEST := 0.16       ## and so much further up while his legs take it, m
+const LEGS_BY := 0.68            ## so far up they are straight,
+const PRESSES := 0.5             ## and from here his arms push what goes over his head
+const OUT_M := 0.42              ## and so far out before him it goes past his face
+const TIPS_UP := 0.85            ## with the near edge up, clear of his chin, radians
+const HIM: Array[Array] = [["Hips", 0.05, 0.16], ["Spine", 0.06, 0.15], ["Chest", 0.08, 0.15], ["UpperChest", 0.03, 0.16], ["UpperChest", 0.13, 0.13], ["Neck", 0.04, 0.09], ["Head", 0.13, 0.15],
+	["LeftUpperLeg", 0.12, 0.11], ["LeftUpperLeg", 0.28, 0.14], ["LeftUpperLeg", 0.4, 0.14], ["LeftLowerLeg", 0.13, 0.11], ["RightUpperLeg", 0.12, 0.11], ["RightUpperLeg", 0.28, 0.14], ["RightUpperLeg", 0.4, 0.14], ["RightLowerLeg", 0.13, 0.11]]      ## bone, so far along it, as big as that (m)
+const BENDS := Vector2(0.07, 10.0)      ## how fast he goes down (m) and over (degrees) to it, a tick
+const NEARER_M := 0.12
+var _knees := 0.0                  ## how far down in them he is to it, m
+var _over := 0.0                   ## and how far over, degrees
+var _nearer := 0.0                 ## how much nearer to it he has to get than he thought, m
+var _lay := Transform3D.IDENTITY   ## where it was when it left the floor, by the line between his hands (character space)
+var _lap_by := 0.3
+var _box := AABB()
+var _box_of: Prop
+var _out := 0.0                    ## further out than its way goes, to be clear of him, m
+
+## In to his lap while he sits deepest, up with his legs, and what goes over his head out before his face with the near edge up:
+## along him and never through him.
+func _hoisted(carried: Transform3D) -> Transform3D:
+	var me := global_transform.orthonormalized()
+	if prop != _box_of:
+		_box_of = prop
+		_box = prop.bounds()
+	var high := carried.origin.y > 1.4
+	if prop.near > 0.0:
+		prop.carry_on(1.0 - smoothstep(0.35, 0.8, pick))
+	var hands := prop.hold_frame()
+	if pick <= 0.0:
+		_out = 0.0
+		_lay = me.affine_inverse() * pick_from * hands
+		_lap_by = lerpf(LAP_BY.y, LAP_BY.x, clampf(_lay.origin.y / 0.7, 0.0, 1.0))
+		return pick_from
+	var hips := skeleton.get_bone_global_pose(_hips).origin
+	var legs := smoothstep(_lap_by * 0.8, LEGS_BY, pick)
+	var lap := Vector3(carried.origin.x, minf(hips.y + LAP.x + LAP_TO_CHEST * legs, carried.origin.y), hips.z + LAP.y)
+	var with_him := smoothstep(0.0, _lap_by, pick)
+	var up := smoothstep(PRESSES, 1.0, pick) if high else smoothstep(_lap_by * 0.7, 1.0, pick)
+	var over := up if high else 0.0
+	var at := _lay.origin.lerp(lap, with_him).lerp(carried.origin, up)
+	if high:
+		at.z = lerpf(lerpf(lerpf(_lay.origin.z, lap.z, with_him), OUT_M, smoothstep(0.1, 0.5, up)), carried.origin.z, smoothstep(0.72, 1.0, up))
+	var turn := _lay.basis.get_rotation_quaternion().slerp(carried.basis.get_rotation_quaternion(), with_him)
+	turn = Quaternion(Vector3.RIGHT, TIPS_UP * (with_him if high else 0.0) * (1.0 - smoothstep(0.72, 1.0, over))) * turn
+	var h := Transform3D(Basis(turn), at)
+	_out = move_toward(_out, _in_him(h * hands.affine_inverse()) * (1.0 - smoothstep(0.9, 1.0, pick)), 0.08)
+	h.origin.z += _out
+	return me * h * hands.affine_inverse()
+
+
+## How much further out it has to be for him to have room behind it, m. `at` in the space of the character.
+func _in_him(at: Transform3D) -> float:
+	var out := 0.0
+	var back := at.affine_inverse()
+	var top := (at * _box).end.y
+	for t: Array in HIM:
+		var mid := skeleton.get_bone_global_pose(skeleton.find_bone(String(t[0]))) * Vector3(0.0, float(t[1]), 0.0)
+		if mid.y > top:
+			continue                       # he is bent over it
+		while out < 0.5:
+			var p := back * (mid - Vector3(0.0, 0.0, out))
+			if p.distance_to(p.clamp(_box.position, _box.end)) >= float(t[2]):
+				break
+			out += 0.02
+	return out
+
+
+## The way down to it begins. `heavy`: it takes both arms, and his legs.
+func begin_lift(heavy: bool) -> void:
+	hoists = heavy
+	_knees = 0.0
+	_over = 0.0
+	_nearer = 0.0
+
+
+## A tick further down to it, `off` from where he will stand (m). `there`: his hands have had time to get to it, and by what
+## they come short he bends some more.
+func bend_to_it(off: float, there: bool) -> void:
+	if there:
+		_nearer = minf(_nearer + short.length() * 0.5, NEARER_M)
+	var to := _bends_to(off, _nearer)
+	_knees = move_toward(_knees, to.x, BENDS.x)
+	_over = move_toward(_over, to.y, BENDS.y)
+
+
+## Down in the knees (m), over from the hips and bent in the back (degrees). While he pulls it in to him his back comes up and he
+## sits as deep as he gets; then his legs do the work, all the way out.
+func bent_to_it() -> Vector3:
+	var sat := smoothstep(0.0, _lap_by, pick)
+	var back := 1.0 - smoothstep(0.0, _lap_by * 1.6, pick)
+	var knees := lerpf(_knees, STANDS_M - SITS_M.y, sat) * (1.0 - smoothstep(_lap_by * 0.8, LEGS_BY, pick))
+	return Vector3(knees, _over * 0.7 * back, _over * 0.45 * back)
+
+
+## How far he bends to have his hands on it where it lies when he stands `off` further from it than now (m): down in the
+## knees (m) and over from the hips (degrees), no more of either than it takes, and his breast and his head not in it.
+## `nearer`: by so much than he thought.
+func _bends_to(off: float, nearer: float) -> Vector2:
+	var at := global_transform.orthonormalized().affine_inverse() * pick_from
+	at.origin.z += off
+	var a := at * prop.grip_a(main_left).origin
+	var b := at * prop.grip_b(main_left).origin
+	var grip := (a + b) * 0.5
+	var wide := maxf(absf(a.x - b.x) * 0.5 - 0.18, 0.0)
+	var box := at * prop.bounds()
+	box.size.y += maxf(box.size.y - LOW_ENOUGH_M, 0.0)       # he does not lean out over what comes up past his face
+	var best := Vector2.ZERO
+	var least := INF
+	var sits := STANDS_M - lerpf(SITS_M.y, SITS_M.x, clampf(grip.y / 0.7, 0.0, 1.0))
+	for i in 12:
+		var down := i / 11.0 * (STANDS_M - SITS_M.y)
+		var hips := Vector3(0.0, STANDS_M - down, -0.03 - down * HIPS_BACK)
+		for k in 35:
+			var over := deg_to_rad(k * 2.5)
+			var up := Vector3(0.0, cos(over), sin(over))
+			var shoulder := hips + up * TORSO_M
+			var miss := absf(Vector3(wide, grip.y - shoulder.y, grip.z - shoulder.z).length() - REACHES_M + nearer)
+			var inside := 0.0
+			for part: Vector2 in [Vector2(0.36, 0.17), Vector2(0.78, 0.17)]:       # so far up from his hips, and as big as that
+				var p := hips + up * part.x
+				inside += maxf(minf(p.z + part.y - box.position.z, box.end.y + part.y - p.y), 0.0)
+			var cost := maxf(miss - 0.02, 0.0) * 20.0 + inside * 12.0 + absf(down - sits) * 4.0 + over
+			if cost < least:
+				least = cost
+				best = Vector2(down, rad_to_deg(over))
+	return best
 
 
 ## Where the main or the other hand takes hold (thing space). Of something on the floor the fingers point down along the

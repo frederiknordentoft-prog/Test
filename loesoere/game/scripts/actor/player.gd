@@ -57,6 +57,10 @@ const SCOOP_BRAKE := 0.6               ## off his speed a tick on the way there,
 ## over it; something heavy he takes from the knees, close in, with his back straight.
 const BEND := Vector3(0.36, 38.0, 57.0)
 const SQUAT := Vector3(0.57, 12.0, -8.0)
+const HOISTS := Vector2(12.0, 18.0)    ## something for both arms is up so many ticks after he has hold of it: the lightest and the heaviest
+const HEAVIEST_KG := 28.0
+const GIVES_M := 0.16                  ## and under the heaviest his knees give so far when it is up
+const OFF_IT := 0.35                   ## so far up it is before he turns or goes anywhere with it
 const SQUAT_UP_M := 0.4                ## as STEP_UP_M, for something he fills both arms with
 const STEP_UP_M := 0.45                ## how far ahead of him the grip is when he picks it up, m
 const SIDESTEP := 2.5                  ## and gets over to that side no faster than this, m/s
@@ -154,6 +158,7 @@ var _grab: Prop
 var _grab_tick := -1
 var _yank_tick := 0
 var _touch_tick := -1
+var _gives := 0.0
 var _strain_ticks := 0
 var _pulls_on := false                 ## it was a tap: no need to hold the button
 var _askew := 0.0                      ## how much the shoulders turn to have both hands as near, degrees
@@ -312,6 +317,7 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	var want := intent.move * max_speed * speed_factor()
 	if stun_s > 0.0:
 		want = want.rotated(Vector3.UP, sin(_tick * REELS.x) * REELS.y)
+	var heavy := _hoisting()
 	var squares_up := _grab != null and _grab.def.held_as and _touch_tick < 0      # what sticks out to both sides he stops at, and faces
 	var scooping := _bow > 0.0 and intent.move.length() >= 0.2 and not squares_up
 	if scooping:
@@ -329,6 +335,14 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	var rate := RUN / ACCEL_TICKS if want.length() > flat.length() * 0.6 and want.dot(flat) >= 0.0 else RUN / BRAKE_TICKS
 	if _grab:
 		rate = SCOOP_BRAKE if scooping else RUN / BRAKE_TICKS
+	if heavy:
+		# he stops before it and stays there until it has left the floor
+		if _touch_tick < 0:
+			var way := (heavy.lifted_from(global_position) - global_position)
+			want = way.normalized() * minf(sqrt(way.length() * 90.0), RUN)
+		else:
+			want *= smoothstep(OFF_IT, 1.0, body.pick)
+		rate = RUN / BRAKE_TICKS
 	if want == Vector3.ZERO and body.running > 0.4 and not _grab and body.brake == 0.0 and flat.dot(facing()) > 0.0:
 		var how_hard := minf(flat.length() / RUN, (foot_room(flat.normalized()) - 0.25) / PULL_UP_M)
 		if how_hard > 0.25:
@@ -338,6 +352,10 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	velocity.z = flat.z
 	if stun_s > 0.0 and flat.length() > 0.5:
 		face(flat, DIZZY_TURN)            # he has enough to do with where he puts his feet
+	elif heavy and body.pick < OFF_IT:
+		face((heavy.global_transform * heavy.hold_frame().origin - global_position).slide(Vector3.UP), turn if _touch_tick < 0 else 0.0)
+	elif heavy:
+		face(aim_dir(), turn * smoothstep(OFF_IT - 0.1, 1.0, body.pick))
 	elif squares_up:
 		face((_grab.global_position - global_position).slide(Vector3.UP), turn)
 	elif body.pick >= ACROSS_HIM or body.prop == null or not body.prop.def.held_as:
@@ -1146,7 +1164,9 @@ func _start_grab() -> void:
 	_grab = p
 	_grab_tick = 0
 	_touch_tick = -1
-	p.grip_from(-facing())
+	var side := (global_position - p.global_position).slide(Vector3.UP)
+	body.begin_lift(doing != Do.DODGE and p.in_both_arms() and p.can_be_lifted(side))
+	p.grip_from(side if body.hoists else -facing(), body.hoists)
 	body.grasp = 0.0
 	p.holder = self
 	p.freeze = true
@@ -1180,11 +1200,12 @@ func _grab_step() -> void:
 	_grab_tick += 1
 	body.reach = smoothstep(0.0, 7.0, _grab_tick)
 	# nothing moves before a hand is on it
-	if _touch_tick < 0 and body.reach >= 1.0 and (body.hand_gap() < TOUCH_M or _grab_tick >= (REACH_TICKS if _grab.def.held_as == &"" else SQUARE_TICKS)):
+	var there := body.hand_gap() < TOUCH_M and (not body.hoists or body.hand_gap(false) < TOUCH_M)
+	if _touch_tick < 0 and body.reach >= 1.0 and (there or _grab_tick >= (REACH_TICKS if _grab.def.held_as == &"" and not body.hoists else SQUARE_TICKS)):
 		_touch_tick = _grab_tick - 1
 		if _grab.def.held_as:
 			_grab.grip_from(-facing())      # he has turned since he reached for it
-		body.grasp = 1.0 if body.hand_gap() < TOUCH_M else 0.0
+		body.grasp = 1.0 if there and not body.hoists else 0.0
 	if doing == Do.DODGE or doing == Do.SLIDE:
 		_straighten()
 		if _touch_tick >= 0:
@@ -1195,13 +1216,16 @@ func _grab_step() -> void:
 			_askew = _square_up(_askew) if _grab.is_heavy() else 0.0
 		_bow = clampf(1.25 - (body.pick_from * _grab.hold_frame().origin).y, 0.01, 1.0)
 		_lift()
-	if _grab_tick >= GRAB_TICKS and (_touch_tick >= 0 or _grab.def.held_as == &""):
+	if _grab_tick >= GRAB_TICKS and (_touch_tick >= 0 or _grab.def.held_as == &"" and not body.hoists):
 		var p := _grab
 		var pick := body.pick
+		var grasp := body.grasp
 		_grab = null
 		_grab_tick = -1
 		_hold(p)
 		body.pick = pick
+		if body.hoists:
+			body.grasp = grasp
 
 
 func _straighten() -> void:
@@ -1209,7 +1233,9 @@ func _straighten() -> void:
 	body.aside = move_toward(body.aside, 0.0, 0.18)
 	body.stoop = move_toward(body.stoop, 0.0, 4.0)
 	var burden := BURDEN if held is HeldBody and not runner.active() else Vector2.ZERO
-	body.crouch = move_toward(body.crouch, burden.x, 0.03)
+	body.crouch = move_toward(body.crouch, burden.x, 0.03 if _gives == 0.0 else 0.012)
+	if body.crouch <= burden.x:
+		_gives = 0.0
 	body.lean = body.lean.move_toward(Vector2(burden.y, 0.0), 5.0)
 
 
@@ -1221,9 +1247,37 @@ func _square_up(now: float) -> float:
 	return clampf(now + off * 0.4, -45.0, 45.0) if absf(off) < 90.0 else now
 
 
+## What he is lifting with both arms, until he has it up.
+func _hoisting() -> Prop:
+	var p := _grab if _grab else held
+	return p if body.hoists and p and _bow > 0.0 and body.pick < 1.0 else null
+
+
+## Something heavy: he bends down to it until both hands are on it, sits deep and pulls it in to him, and then his legs do the work.
+func _hoist(p: Prop) -> void:
+	var heft := minf(p.def.mass_kg / HEAVIEST_KG, 1.0)
+	if body.pick <= 0.0:
+		# not as far over as he would have to from here, for he is still on his way to it
+		var on := clampf((p.lifted_from(global_position) - global_position).dot(facing()), 0.0, maxf(DOWN_TICKS - _grab_tick, 0.0) * RUN / 70.0)
+		body.bend_to_it(-on, _touch_tick >= 0 or _grab_tick > 7)
+	if _touch_tick >= 0:
+		body.grasp = minf(body.grasp + 0.34, 1.0)
+		body.pick = minf(body.pick + 1.0 / lerpf(HOISTS.x, HOISTS.y, heft), 1.0)
+	var bent := body.bent_to_it()
+	body.aside = move_toward(body.aside, 0.0, 0.18)
+	# with it up there his knees give under the weight, and he straightens them on his way
+	_gives = move_toward(_gives, GIVES_M * heft if p.def.grip == Defs.Grip.OVERHEAD and body.pick > 0.75 else 0.0, 0.03)
+	body.crouch = bent.x + _gives
+	body.stoop = bent.y
+	body.lean = Vector2(bent.z, _askew * (1.0 - smoothstep(0.0, 0.35, body.pick)))
+
+
 ## Down to it with knees and back, there when the hands are; up again legs first, the thing hanging from the arms.
 func _lift() -> void:
 	var p := _grab if _grab else held
+	if body.hoists:
+		_hoist(p)
+		return
 	if _touch_tick >= 0:
 		body.grasp = minf(body.grasp + 0.34, 1.0)
 		body.pick = minf(body.pick + 1.0 / LIFT_TICKS, 1.0)

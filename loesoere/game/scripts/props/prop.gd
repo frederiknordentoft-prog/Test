@@ -13,6 +13,12 @@ const HIT_COOLDOWN := 20
 const HITSTOP_MAX := 8              ## ticks both hang there when it strikes in flight
 const HEAVY_KG := 8.0
 const CHEST_M := 1.1
+const HANDS_UP := Vector2(0.6, 0.8) ## something heavy is lifted by so far up its sides, share of its height: what is low and what is tall
+const HANDS_IN_M := 0.16            ## and no further in on it than this, m
+const ASKEW := 0.35                 ## and by one who stands no more than this round from square to it, less if it is wide, radians
+const TOO_BIG_M := 0.8              ## his arms do not go round what is so big both ways
+const CLEAR_OF_M := 0.31            ## his middle is so far from the edge of it, m
+const STANDS_M := Vector2(0.38, 0.75) ## and so far from the grips at least, and at most
 
 @export var def: PropDef
 
@@ -33,8 +39,11 @@ var _rod := Vector3.ZERO           ## which way it is long, when it is thin (spa
 var height := 0.3                 ## how high it stands on the floor, m
 
 var _grip_a: Marker3D
+var _behind := false              ## it was lifted from behind
 var _grip_turn := Transform3D.IDENTITY   ## which side of a round thing is held, or of one that is pushed from both sides
 var _grip_b: Marker3D
+var near := 0.0                   ## 1: he has hold of it where he lifts it, 0: where he carries it
+var _box := AABB()
 var _prev_v := Vector3.ZERO
 var _hits := {}                   ## actor -> tick of the last hit
 var _pending: Array[Dictionary] = []
@@ -67,7 +76,8 @@ func _ready() -> void:
 			t.prop = self
 			traits.append(t)
 			t.setup()
-	var size := bounds().size
+	_box = bounds()
+	var size := _box.size
 	height = size.y
 	var axis := size.max_axis_index()
 	if size[axis] > 5.0 * size[(axis + 1) % 3] and size[axis] > 5.0 * size[(axis + 2) % 3]:
@@ -92,7 +102,7 @@ func bounds() -> AABB:
 
 
 func grip_a(left: bool) -> Transform3D:
-	var g := _grip_turn * (_grip_b if left and _sided() else _grip_a).transform
+	var g := _grip_turn * _nearer(_grip_b if left and _sided() else _grip_a)
 	if hose:
 		return hose.main_grip(g, left)
 	# round a handle the left palm comes from the other side: what lies beyond the fingers of the one does so for the other
@@ -102,7 +112,7 @@ func grip_a(left: bool) -> Transform3D:
 func grip_b(left: bool) -> Transform3D:
 	if _grip_b == null:
 		return _grip_a.transform
-	var g := _grip_turn * (_grip_a if left and _sided() else _grip_b).transform
+	var g := _grip_turn * _nearer(_grip_a if left and _sided() else _grip_b)
 	return hose.other_grip(g) if hose else g
 
 
@@ -114,9 +124,18 @@ func _palms_up() -> void:
 		g.basis = Basis(back.cross(palm), back, palm)
 
 
-## The hand comes from `side` (world): something round is taken there, not on the far side of it.
-func grip_from(side: Vector3) -> void:
+## The hand comes from `side` (world): something round is taken there, not on the far side of it. `to_lift`: with both arms.
+func grip_from(side: Vector3, to_lift := false) -> void:
 	_grip_turn = Transform3D.IDENTITY
+	near = 0.0
+	_behind = false
+	if to_lift:
+		near = 1.0 if def.grip != Defs.Grip.WIDE or _alike() else 0.0
+		if _any_way():
+			_grip_turn = Transform3D(Basis(Vector3.UP, faced().signed_angle_to(-side, Vector3.UP)), Vector3.ZERO)
+		elif faced().dot(side) > 0.0 and _alike():
+			_grip_turn = Transform3D(Basis(Vector3.UP, PI), _other_side())       # the same from behind: he takes it as he stands
+			_behind = true
 	if def.grip == Defs.Grip.PUSH or def.grip == Defs.Grip.SHIELD:
 		var away := side if def.grip == Defs.Grip.PUSH else -side       # what he hides behind has its back to him, or its front if he took it from there
 		_grip_turn = Transform3D(Basis(Vector3.UP, PI if global_basis.z.dot(away) < 0.0 else 0.0), Vector3.ZERO)
@@ -131,6 +150,25 @@ func grip_from(side: Vector3) -> void:
 	var at := _grip_a.position.slide(Vector3.UP)
 	if to.length() > 0.01:
 		_grip_turn = Transform3D(Basis(Vector3.UP, at.signed_angle_to(to, Vector3.UP)), Vector3.ZERO)
+
+
+## His hands go over to where he carries it: 1 is where he lifted it, 0 there. What sprays he turns round in them on the way,
+## if he took it from behind: it has to come out away from him.
+func carry_on(still: float) -> void:
+	if nozzle and near > 0.0 and _behind:
+		_grip_turn = Transform3D(Basis(Vector3.UP, PI * still), _other_side() * still)
+	near = still
+
+
+## Something to hold where the hands would be on the other side of it.
+func _alike() -> bool:
+	var at := _nearer(_grip_a).origin * Vector3(-1.0, 1.0, -1.0) + _other_side()
+	return shapes.any(func(c: CollisionShape3D) -> bool: return (c.transform * c.shape.get_debug_mesh().get_aabb()).grow(0.06).has_point(at))
+
+
+## Turned about its middle, so that no more of it sticks out towards him than from the front.
+func _other_side() -> Vector3:
+	return Vector3(0.0, 0.0, maxf(_box.get_center().z, 0.0) * 2.0)
 
 
 ## Held by the same two places from the other side: its back is to whoever comes, not to the one who holds it.
@@ -150,7 +188,71 @@ func hold_frame() -> Transform3D:
 		return _grip_turn * _grip_a.transform
 	var x := (_grip_b.position - _grip_a.position).normalized()
 	var y := (_grip_a.basis.y + _grip_b.basis.y).slide(x).normalized()
-	return _grip_turn * Transform3D(Basis(x, y, x.cross(y)), (_grip_a.position + _grip_b.position) * 0.5)
+	return _grip_turn * Transform3D(Basis(x, y, x.cross(y)), (_nearer(_grip_a).origin + _nearer(_grip_b).origin) * 0.5)
+
+
+## Where the hand is that lifts something heavy: flat against the side of it, on the half nearest him and not at the bottom.
+## While he gets it up the hands go over to where he carries it (`near`).
+func _nearer(g: Marker3D) -> Transform3D:
+	if near <= 0.0:
+		return g.transform
+	var side := signf(g.position.x)
+	var on := AABB()                    # what of it sticks furthest out to the side
+	for i in shapes.size():
+		var b := shapes[i].transform * shapes[i].shape.get_debug_mesh().get_aabb()
+		if b.end.y < _box.position.y + _box.size.y * 0.35:
+			continue                    # its foot
+		if on.size == Vector3.ZERO or b.end.x > on.end.x + 0.01:
+			on = b
+	var half := on.size.x * 0.5
+	if half > absf(g.position.x) + 0.15:
+		return g.transform              # wider than his arms: it has something else to hold by
+	var at := Vector3(0.0, clampf(_box.position.y + _box.size.y * lerpf(HANDS_UP.x, HANDS_UP.y, clampf(inverse_lerp(0.25, 0.5, _box.size.y), 0.0, 1.0)), on.position.y + 0.02, on.end.y - 0.02), 0.0)
+	at.z = minf(g.position.z, (_box.position.z if _grip_turn.basis.z.z > 0.0 else -_box.end.z) + HANDS_IN_M)
+	at.x = side * (half if not _is_round() else sqrt(maxf(half * half - at.z * at.z, 0.01)))
+	var palm := Vector3(-side, 0.0, 0.0)
+	var flat := Basis(g.basis.y.cross(palm), g.basis.y, palm)
+	return Transform3D(flat, at).interpolate_with(g.transform, 1.0 - near)
+
+
+func _is_round() -> bool:
+	return shapes[0].shape is CylinderShape3D or shapes[0].shape is SphereShape3D
+
+
+## Round and standing up, or flat on the floor, and he lifts it by its sides: it is the same whichever way he comes.
+func _any_way() -> bool:
+	return (def.grip == Defs.Grip.OVERHEAD or _box.size.y < 0.1) and _is_round() and global_basis.y.y > 0.95 and absf(_grip_a.position.x) < _box.size.x * 0.5
+
+
+## Lifted from the knees with a hand on each side of it.
+func in_both_arms() -> bool:
+	return def.grip in [Defs.Grip.WIDE, Defs.Grip.OVERHEAD] and _sided() and def.held_as == &"" and (_box.size.z < TOO_BIG_M or _box.size.x < TOO_BIG_M)
+
+
+## By one who stands on that side of it: it has not been knocked over, and there is something to take hold of there.
+func can_be_lifted(side: Vector3) -> bool:
+	_grip_turn = Transform3D.IDENTITY
+	return absf(global_basis.y.y) > 0.6 and (def.grip == Defs.Grip.SHIELD or faced().dot(side) <= 0.0 or _alike())
+
+
+## Which way he looks who takes it with a hand on each side, level. Zero: it lies so that he cannot.
+func faced() -> Vector3:
+	var x := (global_basis * _grip_turn.basis * (_grip_b.position - _grip_a.position)).normalized()
+	return x.cross(Vector3.UP).normalized() if absf(x.y) < 0.6 else Vector3.ZERO
+
+
+## Where he stands to lift it who comes from there: square to it or nearly so, within reach and clear of it.
+func lifted_from(from: Vector3, most := ASKEW) -> Vector3:
+	var mid := global_transform * hold_frame().origin
+	var his := (from - mid).slide(Vector3.UP).normalized()
+	var way := -faced() if not _any_way() else Vector3.ZERO
+	var askew := most * minf(0.6 / grip_a(true).origin.distance_to(grip_b(true).origin), 1.0)
+	way = way.rotated(Vector3.UP, clampf(way.signed_angle_to(his, Vector3.UP), -askew, askew)) if way != Vector3.ZERO else his
+	var out := 0.0
+	for i in 8:
+		out = maxf(out, (global_transform * _box.get_endpoint(i) - mid).dot(way))
+	var at := mid + way * clampf(out + CLEAR_OF_M, STANDS_M.x, STANDS_M.y)
+	return Vector3(at.x, from.y, at.z)
 
 
 ## What room it takes up when it is carried in `hold`: the frame an attack's key pose gives, see ActorBody._hands.

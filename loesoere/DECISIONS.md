@@ -304,3 +304,10 @@
 - En mand mod en reol ved væggen ryster tingene ud på gulvet; før blev de skubbet ind mod væggen, fordi retningen var vendt om. Står reolen frit, ryger de ud på den anden side som før.
 - Det, der rystes ned, regnes som kastet af spilleren: det kan gå i stykker, ramme den, der ligger der, og trække fra gælden, men ikke ramme spilleren selv. Det gælder også, når vægtstangen rammer en reol. Ting, der kun tåler ét slag, går altid i stykker, når de er faldet over 0,4 m.
 - Rammes reolen med mindst 4 m/s, falder dens papkasser også. De er stadig inventar: de gør ingen skade, kan skubbes til side og ryddes væk efter 20 s, og nye står der efter 240 s, når ingen ser det.
+- Store og tunge ting (grebene WIDE og OVERHEAD) løfter spilleren med begge arme: han stiller sig ud for tingen, sætter sig dybt, trækker den ind i favnen, rejser sig med den tæt ved kroppen, og først til sidst presser armene den op over hovedet. Runde 26 prøvede det mere oprejst og 15-20 ticks langsommere og tabte; her er det dybe knæ og næsten det gamle tempo (cementsækken er oppe ved tick 40 mod 36 før).
+- Tingen letter først, når begge hænder har fat, dog senest 14 ticks efter trykket. Ligger den skævt på gulvet, kan den ene hånd stadig mangle op til 10 cm i det øjeblik (T19 tillader 12).
+- Har han tingen over hovedet, giver knæene efter for vægten, op til 16 cm for den tungeste, og han retter dem ud, når han går.
+- Det, han gemmer sig bag (SHIELD, fx madrassen), og det, modstanderne løfter, bruger stadig det gamle løft: dommerne kunne lide madrassen, som den var. Det samme gælder ting, der er væltet, er for store at nå om eller ikke kan gribes fra den side, han kommer fra.
+- Tager han trykluftflasken bagfra, drejer han den i hænderne på vej op, så den ikke sprøjter mod ham selv.
+- Parerer eller rammes han, mens han rækker ud efter noget tungt, bliver tingen stående, til hænderne har fat. Før sprang fjernsynet over i den ene hånd og ind i brystet.
+- T19 løfter hver stor ting fra gulv og bord, forfra og bagfra og i tre vinkler, og ser på hænder, krop, ryk og tid.
