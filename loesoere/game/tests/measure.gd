@@ -1,6 +1,6 @@
 extends Node
 ## Lets the three bots play and writes what happened; the panel reads the numbers.
-##   tools/g --fixed-fps 60 res://tests/measure.tscn -- --stil 0|1|2 --ud <fil> [--minutter 5]
+##   tools/g --fixed-fps 60 res://tests/measure.tscn -- --stil 0|1|2 --ud <fil> [--minutter 5] [--rum legerum] [--fro 11]
 
 var hits := 0
 var with_things := 0
@@ -19,10 +19,11 @@ func _ready() -> void:
 	var style := int(args[args.find("--stil") + 1])
 	var out := args[args.find("--ud") + 1]
 	var minutes := float(args[args.find("--minutter") + 1]) if args.has("--minutter") else 5.0
-	_room = (load("res://rooms/test_room.tscn") as PackedScene).instantiate() as TestRoom
+	var where := args[args.find("--rum") + 1] if args.has("--rum") else "test_room"
+	_room = (load("res://rooms/%s.tscn" % {"legerum": "storeroom"}.get(where, where)) as PackedScene).instantiate() as TestRoom
 	_room.human = false
 	add_child(_room)
-	var bot := Bot.new(_room, style as Bot.Style, 11)
+	var bot := Bot.new(_room, style as Bot.Style, int(args[args.find("--fro") + 1]) if args.has("--fro") else 11)
 	Events.hit_landed.connect(_hit)
 	for s: Signal in [Events.prop_broken, Events.prop_torn, Events.prop_thrown]:
 		s.connect(func(_a: Node3D, _b: Node3D) -> void: _event())

@@ -1,0 +1,527 @@
+extends TestCase
+## T16: the storeroom. Everything is there and stands still, can be reached and seen; the keys of the room do what they say.
+
+const CELL := 0.25
+const MAN := 0.26
+const DAYLIGHT := 0.5            ## so much of a thing is seen from the camera, at least
+const AISLE_M := 2.0
+const NOOK_M := 0.8
+const TICK_MS := 8.0
+var _free := {}                  ## cells he can walk to from where he starts
+
+
+func run() -> void:
+	for i in 11:
+		if mine(i):
+			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot][i].call()
+
+
+func _open(foe := false) -> Storeroom:
+	await close()
+	var from := Time.get_ticks_msec()
+	room = (load("res://rooms/storeroom.tscn") as PackedScene).instantiate() as TestRoom
+	room.human = false
+	room.with_opponent = foe
+	host.add_child(room)
+	await frame(3)
+	fact("rummet er klar efter %d ms" % (Time.get_ticks_msec() - from))
+	return room as Storeroom
+
+
+func _props() -> Array[Prop]:
+	var out: Array[Prop] = []
+	out.assign(tree.get_nodes_in_group("props"))
+	return out
+
+
+# --- what stands there -----------------------------------------------------------------------------------------------
+
+func _stands() -> void:
+	await _open()
+	var listed := FileAccess.get_file_as_string("res://data/objects.csv").strip_edges().split("\n").size() - 1
+	var ids := {}
+	var at := {}
+	for p in _props():
+		ids[p.def.id] = true
+		at[p] = p.global_position
+	ok(ids.size() == listed and _props().size() == listed, "der er %d ting af %d slags, listen har %d" % [_props().size(), ids.size(), listed])
+	for p in _props():
+		var other := _inside(p)
+		ok(other == null, "%s står inde i %s" % [p.def.id, other])
+	await frame(60)
+	ok(DebrisBudget.awake_bodies(tree) == 0, "%d ting sover ikke fra begyndelsen" % DebrisBudget.awake_bodies(tree))
+	var from := Time.get_ticks_usec()
+	await frame(300)
+	var ms := (Time.get_ticks_usec() - from) / 300000.0
+	ok(ms < TICK_MS, "%.2f ms pr. tick, mens alt sover (højst %.0f)" % [ms, TICK_MS])
+	fact("alt sover: %.2f ms pr. tick" % ms)
+	for p in _props():
+		ok(p.global_position.distance_to(at[p]) < 0.002, "%s flyttede sig %.1f mm af sig selv" % [p.def.id, p.global_position.distance_to(at[p]) * 1000.0])
+		p.sleeping = false
+	await frame(240)                    # and nudged awake it stays where it was put
+	for p in _props():
+		ok(p.global_position.distance_to(at[p]) < 0.12, "%s: vækket flyttede den sig %.0f cm" % [p.def.id, p.global_position.distance_to(at[p]) * 100.0])
+
+
+## What it stands in, more than touching.
+func _inside(p: Prop) -> Object:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.exclude = [p.get_rid()]
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	for c in p.shapes:
+		q.shape = c.shape
+		q.transform = c.global_transform.translated(Vector3.UP * 0.012)
+		for hit in room.get_world_3d().direct_space_state.intersect_shape(q, 4):
+			var pairs := room.get_world_3d().direct_space_state.collide_shape(q, 8)
+			for i in range(0, pairs.size(), 2):
+				if pairs[i].distance_to(pairs[i + 1]) > 0.012:
+					return hit["collider"]
+	return null
+
+
+func _at(c: Vector2i) -> Vector3:
+	return Vector3(c.x * CELL, 0.0, c.y * CELL)
+
+
+func _walk() -> void:
+	_free.clear()
+	var q := PhysicsShapeQueryParameters3D.new()
+	var man := CylinderShape3D.new()
+	man.radius = MAN
+	man.height = 1.6
+	q.shape = man
+	q.collision_mask = Layers.WORLD | Layers.PROPS
+	var next: Array[Vector2i] = [Vector2i.ZERO]
+	while not next.is_empty():
+		var c := next.pop_back() as Vector2i
+		if _free.has(c):
+			continue
+		q.transform.origin = _at(c) + Vector3.UP * 0.85
+		if not room.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			continue
+		_free[c] = true
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			next.append(c + d)
+
+
+## The camera as it is when he stands there.
+func _eye(at: Vector3) -> Vector3:
+	room.camera._kick_t = 1.0
+	room.camera.jump_to(at)
+	return room.camera.global_position
+
+
+## On a screen of 16 by 9.
+func _on_screen(at: Vector3) -> bool:
+	var to := room.camera.global_transform.affine_inverse() * at
+	var up := tan(deg_to_rad(room.camera.fov * 0.5)) * -to.z
+	return absf(to.y) < up and absf(to.x) < up * 16.0 / 9.0
+
+
+func _reached() -> void:
+	await _open()
+	var half := room.extent() * 0.5
+	room.camera.set_process(false)
+	room.camera.limit = Vector2(half.x - 5.5, half.y - 3.5)
+	_walk()
+	var p := room.player
+	var mouse := HumanInput.new()
+	mouse.camera = room.camera
+	var beside := PackedStringArray()
+	var not_by_stick := PackedStringArray()
+	for t in _props():
+		var from := Vector3.INF
+		var g := (t.global_transform * t.hold_frame().origin).slide(Vector3.UP)
+		var spots := _free.keys().filter(func(c: Vector2i) -> bool: return _at(c).distance_to(g) < Player.GRAB_RANGE + 0.6)
+		spots.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _at(a).distance_squared_to(g) < _at(b).distance_squared_to(g))
+		for c: Vector2i in spots:
+			p.global_position = _at(c)
+			p.intent.aim = (g - p.global_position).normalized()
+			if p._best_prop() == t:
+				from = _at(c)
+				break
+		if not ok(from != Vector3.INF, "%s kan ikke tages nogen steder fra" % t.def.id):
+			continue
+		var eye := _eye(from)
+		p.intent.aim = Vector3.BACK
+		p.intent.on = mouse._thing(eye, (t.global_transform * t.center_of_mass - eye).normalized())
+		if p._best_prop() != t:
+			beside.append(t.def.id)
+		var off := t.global_transform * t.center_of_mass - from - Vector3.UP * HumanInput.CHEST_M
+		var look := (Vector2(off.dot(room.camera.global_basis.x), -off.dot(room.camera.global_basis.y)) / HumanInput.POINTS_M).limit_length(1.0)
+		p.intent.aim = Vector3(look.x, 0.0, look.y).normalized()
+		p.intent.on = mouse.points_at(from, look)
+		if p._best_prop() != t:
+			not_by_stick.append(t.def.id)
+		p.intent.on = null
+		p.global_position = Vector3(0, 0, 40)
+		var seen := 0
+		var b := t.bounds()
+		for i in 27:
+			var at := t.global_transform * (b.position + b.size * Vector3(0.1 + 0.4 * (i % 3), 0.1 + 0.4 * (i / 3 % 3), 0.1 + 0.4 * (i / 9)))
+			var over := at + (eye - at) * clampf((half.y - 0.05 - at.z) / (eye.z - at.z), 0.0, 1.0)      # nothing is seen of the wall towards the camera but its kerb
+			var q := PhysicsRayQueryParameters3D.create(over, at, Layers.WORLD | Layers.PROPS, [t.get_rid()])
+			seen += int(_on_screen(at) and over.y > room.kerb() * float(over.z > half.y - 0.1) and room.get_world_3d().direct_space_state.intersect_ray(q).is_empty())
+		ok(seen >= 27 * DAYLIGHT, "%s: kameraet ser kun %d af 27 steder på den" % [t.def.id, seen])
+	ok(beside.size() <= 2, "med musen på dem tager han noget andet end %s" % beside)        # the pallet lies under the cement
+	ok(not_by_stick.size() <= 4, "med højre pind på dem tager han noget andet end %s" % not_by_stick)
+	fact("med pinden tager han noget andet end %s" % not_by_stick)
+	var hidden := {}
+	for c: Vector2i in _free:
+		var eye := _eye(_at(c))
+		for y: float in [1.0, 1.6]:
+			var at := _at(c) + Vector3.UP * y
+			var out := at + (eye - at) * clampf((half.y - 0.05 - at.z) / (eye.z - at.z), 0.0, 1.0)      # the wall towards the camera is not seen above its kerb
+			var hit := room.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, out, Layers.WORLD | Layers.PROPS))
+			if not hit.is_empty():
+				hidden[_at(c)] = hit["collider"]
+	ok(hidden.size() <= _free.size() * 0.002, "fra hoften og op dækkes den, der står %s" % str(hidden).left(200))      # behind the fridge, the dummy, the post of the bag
+	fact("%d m2 at gå på" % roundi(_free.size() * CELL * CELL))
+
+
+## Wherever he can stand he is no more than a step from where it is 2 m wide both ways: no narrow way through, only nooks.
+func _aisles() -> void:
+	await _open()
+	_walk()
+	var wide := _free.keys().filter(func(c: Vector2i) -> bool: return _width(c, Vector2i.RIGHT) >= AISLE_M and _width(c, Vector2i.DOWN) >= AISLE_M)
+	var narrow := _free.keys().filter(func(c: Vector2i) -> bool: return not wide.any(func(w: Vector2i) -> bool: return (_at(w) - _at(c)).length() <= NOOK_M))
+	ok(narrow.is_empty(), "%d steder er der under 2 m, fx %s" % [narrow.size(), narrow.slice(0, 6).map(_at)])
+	# an open floor to fight on
+	for x in range(-16, 13):
+		for z in range(-14, 13):
+			ok(_free.has(Vector2i(x, z)), "midten er ikke fri ved %s" % _at(Vector2i(x, z)))
+
+
+func _width(c: Vector2i, way: Vector2i) -> float:
+	var out := CELL + MAN * 2.0
+	for s: int in [-1, 1]:
+		var n := c + way * s
+		while _free.has(n) and out < 3.0:
+			out += CELL
+			n += way * s
+	return out
+
+
+# --- what happens there ----------------------------------------------------------------------------------------------
+
+func _shelf(id: StringName) -> Prop:
+	for p in _props():
+		if p.def.id == id:
+			return p
+	return null
+
+
+## Thrown at the shelf in the canteen: down come cups and cake, and he gets up beside it, not in it.
+func _knocked_off() -> void:
+	var r := await _open()
+	var cake := _shelf(&"fruit_bowl")
+	var at := cake.global_position
+	var p := r.player
+	p.global_position = Vector3(at.x, 0.0, at.z + 4.8)
+	p.intent.aim = Vector3.FORWARD
+	var o := r.spawn_opponent(Vector3(at.x, 0.0, at.z + 3.7))
+	o.passive = true
+	o.taken_ns = o.max_ns * 0.62
+	await frame(20)
+	p.intent.grab = true
+	for i in 60:
+		await frame()
+		if p.held is HeldBody:
+			break
+	p.intent.grab = false
+	await frame(24)
+	ok(p.held is HeldBody, "han fik ikke fat i ham")
+	o.max_ns = 9000.0                    # so he can get up again
+	var stood := {}
+	for t in _props():
+		if t.global_position.distance_to(at) < 2.0:
+			stood[t] = [t.global_position, t.def.display_name]
+	await tap("grab")
+	await frame(150)
+	var fell: Array[String] = []
+	var broke: Array[String] = []
+	for t: Variant in stood:
+		if not is_instance_valid(t):
+			broke.append(stood[t][1])
+		elif (t as Prop).global_position.distance_to(stood[t][0]) > 0.25:
+			fell.append(stood[t][1])
+	ok(fell.size() + broke.size() >= 2, "han blev kastet ind i hylden, og kun %s røg ned" % [fell + broke])
+	fact("røg ned: %s; gik i stykker: %s" % [", ".join(fell), ", ".join(broke)])
+	for i in 600:
+		await frame()
+		if not o.is_down():
+			break
+	ok(not o.is_down(), "han kom ikke op igen")
+	o.passive = false
+	r.player.global_position = Vector3(at.x, 0.0, at.z - 3.0)      # on the other side of the shelf
+	var near := INF
+	for i in 420:
+		await frame()
+		near = minf(near, o.global_position.distance_to(r.player.global_position))
+	ok(near < 1.9, "han kom ikke rundt om hylden, nærmest %.1f m" % near)
+
+
+## They come in one after the other, none of them in the one before him, and nobody falls over by himself among the tools.
+func _come_in() -> void:
+	for at: Vector3 in [Vector3(7.5, 0, -5.0), Vector3(6.2, 0, -5.0), Vector3(3.3, 0, -3.0)]:
+		var r := await _open()
+		r.rng_seed = 11
+		r.waves = 3
+		r.next_wave()
+		var struck := {}
+		var note := func(e: HitEvent) -> void: struck[e.victim] = true
+		Events.hit_landed.connect(note)
+		var fell := {}
+		var known := {}
+		var near := INF
+		for i in 480:
+			r.player.global_position = at
+			r.player.taken_ns = 0.0
+			await frame()
+			var all: Array[Opponent] = []
+			all.assign(tree.get_nodes_in_group("opponents"))
+			for o in all:
+				if not known.has(o):
+					known[o] = true
+					for a in all:
+						near = minf(near, a.global_position.distance_to(o.global_position) if a != o else INF)
+				if o.is_down() and not struck.has(o):
+					fell[o] = "%s ved %s" % [o.kind.id, o.global_position.snappedf(0.1)]
+		Events.hit_landed.disconnect(note)
+		ok(known.size() == 4, "spilleren ved %s: der kom %d af 4" % [at, known.size()])
+		ok(fell.is_empty(), "spilleren ved %s: faldt af sig selv: %s" % [at, fell.values()])
+		ok(near > 0.7, "en kom ind %.2f m fra den foran" % near)
+
+
+## What they go for they get, from shelves too, and the frightened one does not stay stuck against a wall.
+func _fetches() -> void:
+	var r := await _open()
+	for spec: Array in [[&"cutlery_tray", Vector3(-6.4, 0, -4.4)], [&"weight_plate", Vector3(-2.2, 0, 2.0)], [&"freezer_lid", Vector3(9.6, 0, 0.6)]]:
+		var o := r.spawn_opponent(spec[1], &"vagt")
+		r.player.global_position = (spec[1] as Vector3) * Vector3(0.6, 0, 0.2)
+		await frame(5)
+		var t := _shelf(spec[0])
+		o.brain.thing = t
+		var n := 0
+		while n < 300 and is_instance_valid(t) and o.held != t:
+			await frame()
+			n += 1
+		ok(o.held == t, "vagten fik ikke fat i %s" % spec[0])
+		o.free()
+	for at: Vector3 in [Vector3(1.8, 0, -7.1), Vector3(10.6, 0, -7.1), Vector3(-10.7, 0, 7.1)]:
+		var o := r.spawn_opponent(at, &"bange")
+		o.brain._wait = 9999                 # he does not call anybody
+		r.player.global_position = Vector3.ZERO
+		var still := 0
+		var longest := 0
+		var from := at
+		for i in 900:
+			await frame()
+			still += 1
+			if o.global_position.distance_to(from) > 0.3:
+				from = o.global_position
+				still = 0
+			longest = maxi(longest, still)
+		ok(longest < 150, "den bange stod fast ved %s i %d ticks" % [from.snappedf(0.1), longest])
+		o.free()
+
+
+## Running and rolling over what lies on the floor he stays on it.
+func _underfoot() -> void:
+	var r := await _open()
+	var p := r.player
+	var rng := RandomNumberGenerator.new()
+	for t in _props():
+		if not t.is_anchored():
+			t.freeze = false
+			t.sleeping = false
+			t.global_position = Vector3(rng.randf_range(-4, 3.5), 0.6, rng.randf_range(-3.5, 3.0))
+	await frame(120)
+	var up := 0.0
+	var low := 0.0
+	var high := 0.0
+	for i in 4800:
+		if i % 40 == 0:
+			p.intent.move = Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) if p.global_position.length() < 3.5 else -p.global_position.slide(Vector3.UP).normalized()
+		p.intent.dodge = i % 200 > 196
+		await frame()
+		up = maxf(up, p.velocity.y)
+		low = minf(low, p.global_position.y)
+		high = maxf(high, p.global_position.y)
+	ok(up < 1.0 and high < 1.0, "han blev skudt op med %.1f m/s, til %.2f m" % [up, high])
+	ok(low > -0.02, "han blev trykket %.2f m ned i gulvet" % -low)
+
+
+## Every thing on the floor of its own zone, and the name of the zone to be read there, not under the slip with the debt.
+func _named() -> void:
+	var r := await _open()
+	r.camera.set_process(false)
+	r.camera.limit = r.extent() * 0.5 - Vector2(5.5, 3.5)
+	var from := {}
+	for l in FileAccess.get_file_as_string(Storeroom.LIST).strip_edges().split("\n").slice(1):
+		from[StringName(l.get_slice(";", 0))] = l.get_slice(";", 2)
+	for p in _props():
+		var b := p.global_transform * p.bounds()
+		var floor_: Rect2 = StockPlan.ZONES[from[p.def.id]][2]
+		ok(floor_.grow(0.15).encloses(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)), "%s står uden for %s" % [p.def.id, from[p.def.id]])
+	var signs := r.get_children().filter(func(n: Node) -> bool: return n is Label3D)
+	ok(signs.size() == StockPlan.ZONES.size(), "der er %d skilte" % signs.size())
+	for z: Array in StockPlan.ZONES.values():
+		var s := signs.filter(func(l: Label3D) -> bool: return l.text == z[0])[0] as Label3D
+		var mid: Vector2 = z[2].get_center()
+		_eye(Vector3(mid.x, 0.0, mid.y))
+		var top := Vector2(INF, INF)
+		for i in 8:
+			var at := s.global_transform * s.get_aabb().get_endpoint(i)
+			ok(_on_screen(at), "%s kan ikke læses, når han står midt i det" % z[0])
+			var v := r.camera.global_transform.affine_inverse() * at
+			var up := tan(deg_to_rad(r.camera.fov * 0.5)) * -v.z
+			top = Vector2(minf(top.x, 1.0 - v.x / up / 16.0 * 9.0), minf(top.y, 1.0 - v.y / up))
+		ok(top.x > 0.42 or top.y > 0.37, "gælden ligger over %s" % z[0])            # 400 x 200 of 1920 x 1080
+	r.camera.player = null
+
+
+## A key or a button that is still down when the room starts again: it does so once, and he does nothing he was not asked
+## to. What he has paid is still paid when he was knocked out. And thrown at a wall from close by a thing stays in the room.
+func _held_over() -> void:
+	var r := await _open()
+	var tries := {}
+	r.player.source = HumanInput.new()
+	var was := r.player
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_R
+	e.pressed = true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	for i in 40:
+		if r.player != was:
+			r.player.source = HumanInput.new()
+			was = r.player
+			tries[was] = true
+		await frame()
+	e = e.duplicate() as InputEventKey
+	e.pressed = false
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	ok(tries.size() == 1, "R holdt nede begyndte forfra %d gange" % tries.size())
+	r.player.source = null
+	PropBreaker.shatter(_shelf(&"potted_plant"), Vector3.ZERO, r.player)
+	var left := r.ledger.left
+	r.player.died.emit()
+	await frame(3)
+	ok(r.ledger.left == left and left < r.ledger.owed and r.player != was, "slået ud: gælden er %d, den var %d" % [r.ledger.left, left])
+	for id: StringName in [&"baseball_bat", &"stapler", &"umbrella", &"printer", &"ladder", &"mattress"]:
+		var p := r.player
+		p.global_position = Vector3(3.3, 0.0, StockPlan.BACK + 0.6)
+		p.intent.aim = Vector3.FORWARD
+		await give(id)
+		var t := p.held
+		p.global_position = Vector3(3.3, 0.0, StockPlan.BACK + 0.6)
+		await frame(20)
+		await tap("grab")
+		await frame(90)
+		ok(p.held == null and (not is_instance_valid(t) or (t.global_transform * t.center_of_mass).z > StockPlan.BACK), "%s kastet tæt på væggen er røget ud gennem den" % id)
+
+
+func _press(k: Key, ticks := 2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await frame(ticks)
+
+
+## N: one, two, three and then four of them, never more; and four at it do not cost too much.
+func _waves() -> void:
+	var r := await _open(true)
+	ok(r.standing() == 1 and r.opponent.kind.id == OpponentKind.OFFICE, "det begynder ikke med én kontormand")
+	for n: int in [1, 2, 3, 4]:
+		for g: Opponent in tree.get_nodes_in_group("opponents"):
+			g._knocked_out()
+		await _press(KEY_N)
+		var kinds := {}
+		for i in 400:
+			await frame()
+			r.player.taken_ns = 0.0
+			if r.standing() == n:
+				break
+		for o: Opponent in tree.get_nodes_in_group("opponents"):
+			if not o.dead:
+				kinds[o.kind.id] = true
+		ok(r.standing() == n and kinds.size() == n, "bølge %d: der kom %d af %d slags" % [n, r.standing(), kinds.size()])
+	await _press(KEY_N)
+	await frame(200)
+	ok(r.standing() <= 4, "der er %d på én gang" % r.standing())
+	var bot := Bot.new(r, Bot.Style.FASTEST, 3)
+	var from := Time.get_ticks_usec()
+	var worst := 0
+	var ticks := 1800
+	var came := {}
+	for i in ticks:
+		if r.player.source != bot:
+			r.player.source = bot
+		if r.standing() + r._coming.size() < 4:
+			r.next_wave()
+			for o: Opponent in tree.get_nodes_in_group("opponents"):
+				came[o] = o.kind.id
+		var t := Time.get_ticks_usec()
+		await frame()
+		worst = maxi(worst, Time.get_ticks_usec() - t)
+	var ms := (Time.get_ticks_usec() - from) / 1000.0 / ticks
+	for k: StringName in Storeroom.WAVES[-1]:
+		ok(came.values().count(k) <= came.size() * 0.6, "%d af %d var %s" % [came.values().count(k), came.size(), k])
+	ok(ms < TICK_MS, "fire på én gang: %.1f ms pr. tick (højst %.0f)" % [ms, TICK_MS])
+	fact("fire på én gang: %.1f ms pr. tick, den værste %.1f, %d slået ud" % [ms, worst / 1000.0, r.total_out])
+
+
+## T: a quarter of the speed. A press between two ticks still counts, a hit stop is as many ticks as ever, and it is over
+## when the room is left.
+func _slow() -> void:
+	var r := await _open()
+	var p := r.player
+	p.source = HumanInput.new()
+	await _press(KEY_T)
+	ok(is_equal_approx(Engine.time_scale, Storeroom.SLOW), "T gjorde det ikke langsomt")
+	await frame(3)
+	ok(r.hud.slow.visible, "der står ikke, at det går langsomt")
+	for down: bool in [true, false]:                 # down and up again before the next tick
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_E
+		e.pressed = down
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await frame(3)
+	ok(p.runner.active() and p.runner.def.id == &"kick", "et hurtigt tryk i slowmotion blev ikke hørt")
+	await frame(60)
+	p.source = null
+	p.global_position = START
+	p.intent.aim = Vector3.FORWARD
+	var audio := r.get_children().filter(func(n: Node) -> bool: return n is ImpactAudio)[0] as ImpactAudio
+	var o := add_foe(Vector3(0, 0, -1.0))
+	await frame(30)
+	var played := audio.played
+	var slow := await _struck(o)
+	ok(audio.played > played, "slaget kunne ikke høres")
+	await _press(KEY_T)
+	ok(Engine.time_scale == 1.0, "T igen gjorde det ikke hurtigt")
+	await frame(60)
+	var usual := await _struck(o)
+	ok(slow > 0 and slow == usual, "slaget stod stille i %d ticks i slowmotion og ellers i %d" % [slow, usual])
+	await _press(KEY_T)
+	await close()
+	ok(Engine.time_scale == 1.0, "det går stadig langsomt, efter rummet er forladt")
+
+
+## Ticks they are held still when a jab lands.
+func _struck(o: Opponent) -> int:
+	var still := [0]
+	o.taken_ns = 0.0
+	room.player.combo = 0
+	watch(func() -> void: still[0] += int(room.player.runner.active() and room.player.runner.frozen()))
+	await tap("attack")
+	await frame(40)
+	unwatch()
+	return still[0] if o.taken_ns > 0.0 else -1

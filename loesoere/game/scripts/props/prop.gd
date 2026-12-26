@@ -11,6 +11,7 @@ const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
 const HEAVY_KG := 8.0
+const CHEST_M := 1.1
 
 @export var def: PropDef
 
@@ -270,6 +271,8 @@ func hold_at(xf: Transform3D) -> void:
 
 
 func let_go(v := Vector3.ZERO, w := Vector3.ZERO, thrown := false) -> void:
+	if is_instance_valid(holder):
+		_this_side(holder.global_position + Vector3.UP * CHEST_M)
 	holder = null
 	freeze = false
 	sleeping = false
@@ -282,6 +285,17 @@ func let_go(v := Vector3.ZERO, w := Vector3.ZERO, thrown := false) -> void:
 	aimed_high = false
 	_hits.clear()
 	set_state(Defs.PropState.THROWN if thrown else Defs.PropState.LOOSE)
+
+
+## Out of the wall the hands had it in, seen from whoever held it.
+func _this_side(from: Vector3) -> void:
+	var b := bounds()
+	for i in 8:
+		var at := global_transform * b.get_endpoint(i)
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, at, Layers.WORLD))
+		if not hit.is_empty():
+			var out: Vector3 = hit["normal"]
+			global_position += out * (out.dot((hit["position"] as Vector3) - at) + 0.02)
 
 
 ## Kicked or struck: off along `v`.
@@ -437,6 +451,7 @@ func _physics_process(delta: float) -> void:
 			for t in traits:
 				t.on_rest()
 	if global_position.y < -5.0:
+		Events.prop_lost.emit(self)
 		queue_free()
 
 

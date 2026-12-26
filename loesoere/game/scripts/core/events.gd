@@ -3,6 +3,7 @@ extends Node
 signal hit_landed(e: HitEvent)
 signal prop_state_changed(prop: Node3D, from: Defs.PropState, to: Defs.PropState)
 signal prop_broken(prop: Node3D, by: Node3D)
+signal prop_lost(prop: Node3D)       ## out of the room, whole
 signal prop_bumped(prop: Node3D, point: Vector3, impulse_ns: float)
 signal trait_fired(prop: Node3D, id: StringName, at: Vector3)
 signal prop_thrown(prop: Node3D, by: Node3D)

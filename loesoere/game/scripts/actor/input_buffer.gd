@@ -12,7 +12,7 @@ func update(i: Intent) -> void:
 	_tick += 1
 	for a: String in ["attack", "kick", "grab", "dodge", "parry", "restart"]:
 		var on: bool = i.get(a)
-		if on and not _down.get(a, false):
+		if on and not _down.get(a, _tick == 1):          # what is held down already when he comes in was meant for the last one
 			_pressed[a] = _tick
 		_down[a] = on
 

@@ -21,6 +21,9 @@ const HOLDS_OFF_M := 1.15        ## with something up before him he stays where 
 const HIS_THING_M := 1.1         ## nor than this to what they are after
 const TAUNT_TICKS := 64
 const SEEN_COS := 0.94
+const IN_TICKS := 60             ## so long at most he goes straight on in from the door
+const NEARLY_M := 1.1            ## from here he goes straight up to a shelf: it is no longer in the way
+const HELD_UP := 12              ## ticks he gets nowhere before he tries the other way round
 
 var o: Opponent
 var thing: Prop                  ## what he is after
@@ -30,6 +33,8 @@ var taunt := 0
 var _reach := 0                  ## ticks he has been bending down for it; 0: not yet
 var _after := 0
 var _next := 40
+var _no_use: Prop                ## what he had to give up last: something else first
+var _held_up := 0
 
 
 func _init(of: Opponent) -> void:
@@ -44,6 +49,11 @@ static func of(who: Opponent) -> Brain:
 func decide() -> Vector3:
 	if o.enemy == null or o.enemy.dead:
 		return Vector3.ZERO
+	var room := o.get_parent() as TestRoom
+	if o._tick < IN_TICKS and o.global_position.distance_to(room.door()) < TestRoom.DOORWAY_M and o.global_position.distance_to(o.enemy.global_position) > CROWDED_M:
+		var way := o._way(o.enemy.global_position)      # the next one is right behind him
+		o.face(way, 0.2)
+		return way * Opponent.PACE * 1.5
 	var go := _want()
 	for a in Turns.others(o):
 		var off := (o.global_position - a.global_position).slide(Vector3.UP)
@@ -51,7 +61,16 @@ func decide() -> Vector3:
 			go += off.normalized() * (ELBOW_M - off.length()) * 2.0
 		if is_instance_valid(a.brain.thing):
 			go = _round_it(go, a.brain.thing.global_position)
-	return go
+	return go if _reach > 0 else _minds_his_step(go)
+
+
+## Sideways or backwards he goes round what stands there; and when he gets no further, the other way.
+func _minds_his_step(go: Vector3) -> Vector3:
+	_held_up = _held_up + 1 if go.length() > 0.3 and o.get_real_velocity().length() < 0.1 else 0
+	if _held_up > HELD_UP:
+		_held_up = 0
+		o._strafe = -o._strafe
+	return o._around(go.normalized()) * go.length() if go.dot(o.facing()) < go.length() * 0.25 and go != Vector3.ZERO else go
 
 
 ## What somebody else is after he goes round, not over.
@@ -115,12 +134,14 @@ func _looks_round() -> bool:
 	var least := INF
 	for n in o.get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
-		if not _good(p) or p.linear_velocity.length() > RESTS_MS or Turns.others(o).any(func(a: Opponent) -> bool: return a.brain.thing == p):
+		if p == _no_use or not _good(p) or p.linear_velocity.length() > RESTS_MS or Turns.others(o).any(func(a: Opponent) -> bool: return a.brain.thing == p):
 			continue
 		var d := (p.global_position - o.global_position).slide(Vector3.UP).length() + o.kind.wants.find(p.def.grip) * 1.5
-		if d < least and d < SEES_M:
+		if d < least and d < SEES_M and _stand(p).is_finite():
 			least = d
 			thing = p
+	if thing == null:
+		_no_use = null
 	seen = 0
 	_reach = 0
 	_after = 0
@@ -132,6 +153,11 @@ func _good(p: Prop) -> bool:
 		and (p.global_position - o.enemy.global_position).slide(Vector3.UP).length() > HIS_M
 
 
+## Where he stands to take it. INF: he cannot get to it.
+func _stand(p: Prop) -> Vector3:
+	return (o.get_parent() as TestRoom).beside(o.global_position, p.global_position)
+
+
 ## Eyes on it, a hand out towards it, and then over there; down to it with both hands, and up.
 func _fetch() -> Vector3:
 	_after += 1
@@ -139,6 +165,7 @@ func _fetch() -> Vector3:
 		return _bend_down()
 	if not is_instance_valid(thing) or not _good(thing) or _after > GIVES_UP or not o.sees_enemy() \
 			or o.global_position.distance_to(o.enemy.global_position) < CROWDED_M:
+		_no_use = thing
 		let_be()
 		return Vector3.ZERO
 	var to := (thing.global_position - o.global_position).slide(Vector3.UP)
@@ -150,10 +177,16 @@ func _fetch() -> Vector3:
 		o.body.fist_to = thing.global_position
 		o.body.fist = 0.75 * smoothstep(4.0, 14.0, seen)
 		return Vector3.ZERO
-	var far := to.length() - PICK_M
+	var at := _stand(thing)
+	if not at.is_finite():
+		let_be()
+		return Vector3.ZERO
+	var far := (at - o.global_position).slide(Vector3.UP).length()
 	if far > 0.08:
 		# there when he has looked long enough, not before
-		return o._around(to.normalized()) * minf(Opponent.PACE * 1.5, maxf(far, 0.3) / maxf((LOOKS + 2 - seen) / 60.0, 0.05))
+		var way := o._way(at)
+		var shelved := (thing.global_position - at).slide(Vector3.UP).length() > PICK_M + 0.05
+		return (way if shelved and far < NEARLY_M else o._around(way)) * minf(Opponent.PACE * 1.65, maxf(far, 0.3) / maxf((LOOKS + 2 - seen) / 60.0, 0.05))
 	if seen <= LOOKS:
 		return Vector3.ZERO
 	_reach = 1
@@ -179,7 +212,7 @@ func _bend_down() -> Vector3:
 	var b := o.body
 	b.reach = smoothstep(0.0, DOWN_TICKS - 3.0, _reach)
 	b.gaze = thing.global_position
-	o.bow = smoothstep(0.0, DOWN_TICKS, _reach)
+	o.bow = smoothstep(0.0, DOWN_TICKS, _reach) * low()
 	if _reach >= DOWN_TICKS:
 		var p := thing
 		thing = null
@@ -211,6 +244,11 @@ func let_be() -> void:
 	_next = AGAIN
 
 
+## How far down he bends for it: to the floor all the way, to a shelf less.
+func low() -> float:
+	return clampf(1.5 - o.body.pick_from.origin.y, 0.0, 1.0)
+
+
 func reaching() -> bool:
 	return _reach > 0
 
@@ -222,7 +260,7 @@ func _aim() -> Vector3:
 	o._cool -= 1
 	o.face(to, 0.14)
 	if d > THROWS_M.y:
-		return o._around(to.normalized()) * Opponent.PACE
+		return o._around(o._way(o.enemy.global_position)) * Opponent.PACE
 	if o._cool <= 0 and o.body.pick >= 1.0 and _clear(to) and o.may_begin(throw_with(o.held)):
 		o._begin(throw_with(o.held))
 		return Vector3.ZERO

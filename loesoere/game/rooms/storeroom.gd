@@ -1,0 +1,487 @@
+class_name Storeroom
+extends TestRoom
+## Legerummet: everything there is, sorted by where it comes from, with an open floor in the middle. StockPlan says where
+## each thing is; here it is set down so it stays.
+
+const IN := Vector3(3.3, 0.0, StockPlan.BACK + 0.6)   ## the door
+const BACK_S := 240.0                ## as long as it takes to try out some others
+const SLOW := 0.25
+const WAVES: Array[Array] = [[&"vagt"], [&"kontormand", &"lagermand"], [&"vagt", &"bange", &"kontormand"], [&"kontormand", &"vagt", &"lagermand", &"bange"]]
+const SWEEP_NS := 90.0
+const SWEEP_M := 0.75
+const SLAM_MS := 1.8              ## a body stopped this short of a rack shakes it
+const NEAR_M := 0.6
+const RATTLE_M := 1.2
+const LIST := "res://data/objects.csv"
+const RACK_D := 0.5
+const BOARD_M := 0.04
+const GUARD_M := 0.2              ## a body that is thrown in gets no further than this under the shelves
+const EDGE_M := 0.03              ## what is on a shelf stands so near the edge
+const ASKEW_DEG := 14.0
+const YELLOW := Color(0.68, 0.56, 0.24)
+const CHALK := Color(0.97, 0.96, 0.92)
+const INK := Color(0.3, 0.27, 0.22)
+const CELL := 0.25                ## of the map the opponents find their way by, m
+const MAN_M := 0.3
+const KNEE_M := 0.4
+const AHEAD := 6                  ## cells
+const REACH_M := 1.05             ## in over a shelf or a table
+const CARD: Array[Color] = [Color(0.63, 0.47, 0.31), Color(0.57, 0.42, 0.27), Color(0.68, 0.53, 0.37)]
+
+var ledger := Ledger.new()
+var hud: RoomHud
+var waves := 0                    ## he has asked for so many
+var homes: Array[Array] = []
+var racks: Array[Rect2] = []
+var _was := {}                    ## who is flying or falling, and how fast he was
+var blocks: Array[Rect2] = []     ## what stands there for good, on the floor plan
+var _came := {}                   ## kind -> how many of them he has had
+var _owes := false                ## he was knocked out: what he has paid stays paid
+var _boxes := {}                  ## id -> how much room it takes
+var _map := AStarGrid2D.new()
+var _knee := PhysicsShapeQueryParameters3D.new()
+var _things := {}                 ## id -> the thing itself, until it is known where it goes
+var _by := RandomNumberGenerator.new()          ## whoever put it all there; always the same one
+var _wood := _mat(Color(0.68, 0.55, 0.38), 0.8)
+var _steel := _mat(Color(0.3, 0.33, 0.37), 0.5)
+var _beam := _mat(Color(0.8, 0.4, 0.13), 0.6)
+var _board := _mat(Color(0.58, 0.58, 0.56), 0.9)
+var _tape := _mat(Color(0.8, 0.7, 0.5), 0.5)
+var _cards: Array = CARD.map(func(c: Color) -> StandardMaterial3D: return _mat(c, 0.95))
+
+
+func extent() -> Vector2: return StockPlan.ROOM
+func door() -> Vector3: return IN
+func kerb() -> float: return 0.3
+func refill_s() -> float: return BACK_S
+func joints() -> int: return 4
+func things() -> Array: return homes
+
+
+func _ready() -> void:
+	add_child(ledger)
+	var ball := SphereShape3D.new()
+	ball.radius = MAN_M * 0.8
+	_knee.shape = ball
+	_knee.collision_mask = Layers.WORLD | Layers.RACK
+	super()
+	Events.hit_landed.connect(_swept)
+	hud = RoomHud.new(self)
+	add_child(hud)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func _fill() -> void:
+	waves = 0
+	_came.clear()
+	super()
+	if not _owes:
+		ledger.open(homes.map(func(h: Array) -> StringName: return h[0]))
+	_owes = false
+
+
+func again() -> void:
+	_owes = ledger.left > 0
+	restart()
+
+
+func put(id: StringName, at: Vector3, rot := Vector3.ZERO) -> Prop:
+	var p := super(id, at, rot)
+	p.set_deferred("sleeping", true)
+	return p
+
+
+## Who comes flying into a shelf, or swings something heavy through it, takes the neighbours along.
+func _swept(e: HitEvent) -> void:
+	if not e.victim is Prop or e.impulse_ns < SWEEP_NS:
+		return
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if p != e.victim and p.sleeping and p.state == Defs.PropState.LOOSE and p.global_position.distance_to(e.point) < SWEEP_M:
+			p.sleeping = false
+			p.apply_central_impulse((e.direction * 2.2 + Vector3.UP * 0.8) * minf(p.mass, 8.0))
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	for n in get_tree().get_nodes_in_group("opponents"):
+		var o := n as Opponent
+		if o.is_down() and o.ragdoll:
+			var v := o.ragdoll.root_velocity().slide(Vector3.UP)
+			var lost: Vector3 = _was.get(o, Vector3.ZERO) - v
+			_was[o] = v
+			if lost.length() > SLAM_MS:
+				_rattle(o.hips(), -lost)
+		else:
+			_was.erase(o)
+
+
+## A body or something heavy came against a rack: it jumps from under what stands on it, and that comes down over whoever did it.
+func _rattle(at: Vector3, push: Vector3) -> void:
+	for r in racks:
+		if not r.grow(NEAR_M).has_point(Vector2(at.x, at.z)):
+			continue
+		for n in get_tree().get_nodes_in_group("props"):
+			var p := n as Prop
+			var q := p.global_position
+			if p.freeze or p.state != Defs.PropState.LOOSE or not r.has_point(Vector2(q.x, q.z)) or absf(q.x - at.x) > RATTLE_M:
+				continue
+			p.sleeping = false
+			p.apply_central_impulse((-push.normalized() * (0.7 + q.y * 0.7) + Vector3.UP * 0.8) * p.mass * minf(push.length() / 4.0, 1.4) * (1.0 - 0.4 * absf(q.x - at.x) / RATTLE_M))
+
+
+## Nothing and nobody where it stood. Bits of something that lie there are swept away.
+func _free_for(home: Array) -> bool:
+	var box: AABB = _boxes[home[0]]
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := BoxShape3D.new()
+	s.size = box.size * 0.95
+	q.shape = s
+	q.transform = Transform3D(Basis.from_euler((home[2] as Vector3) * PI / 180.0), home[1]) * Transform3D(Basis.IDENTITY, box.get_center())
+	q.collision_mask = Layers.PROPS | Layers.ACTOR | Layers.RAGDOLL
+	var there := get_world_3d().direct_space_state.intersect_shape(q, 8).map(func(hit: Dictionary) -> Prop: return hit["collider"] as Prop)
+	if there.any(func(p: Prop) -> bool: return p == null or _boxes.has(p.def.id) or p.linear_velocity.length() > 0.3):
+		return false
+	for p: Prop in there:
+		p.queue_free()
+	return true
+
+
+# --- the keys of the room --------------------------------------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if player and player.source is HumanInput:
+		(player.source as HumanInput).note(event)
+	if not event.is_pressed() or event.is_echo():
+		return
+	var key := event as InputEventKey
+	var pad := event as InputEventJoypadButton
+	if key and key.physical_keycode == KEY_N or pad and pad.button_index == JOY_BUTTON_DPAD_UP:
+		next_wave()
+	elif key and key.physical_keycode == KEY_T or pad and pad.button_index == JOY_BUTTON_DPAD_DOWN:
+		Engine.time_scale = SLOW if Engine.time_scale == 1.0 else 1.0
+
+
+## One more than last time, up to all four; the kinds there are fewest of first.
+func next_wave() -> void:
+	if standing() + _coming.size() < WAVE:
+		var kinds: Array[StringName] = []
+		kinds.assign(WAVES[mini(waves, WAVES.size() - 1)])
+		var here := {}
+		for k: StringName in _coming + get_tree().get_nodes_in_group("opponents").filter(func(o: Opponent) -> bool: return not o.dead).map(func(o: Opponent) -> StringName: return o.kind.id):
+			here[k] = int(here.get(k, 0)) + 1
+		var many := func(k: StringName) -> int: return int(here.get(k, 0)) * 1000 + int(_came.get(k, 0))
+		kinds.sort_custom(func(a: StringName, b: StringName) -> bool: return many.call(a) < many.call(b))
+		for k: StringName in kinds.slice(0, WAVE - standing() - _coming.size()):
+			_came[k] = int(_came.get(k, 0)) + 1
+		wave(kinds)
+		waves += 1
+
+
+# --- laying it out ---------------------------------------------------------------------------------------------------
+
+func _build_shell() -> void:
+	super()
+	for n in get_children():
+		if n is MeshInstance3D and (n as Node3D).position.x < -extent().x * 0.5:
+			# turned away from the light, and its shadow over the whole left side: the blue one can hardly be seen there
+			var m := _mat(Color(0.66, 0.66, 0.65), 0.95)
+			m.emission_enabled = true
+			m.emission = Color(0.34, 0.31, 0.25)
+			(n as MeshInstance3D).material_override = m
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_by.seed = 7
+	for z: Array in StockPlan.ZONES.values():
+		var r: Rect2 = z[2]
+		_flat(r, z[1] * 0.85)
+		_sign(z[0], z[3], INK if z[1].get_luminance() > 0.6 else CHALK)
+	for l: Rect2 in StockPlan.LINES:
+		_flat(l, YELLOW, 0.005)
+	for l in FileAccess.get_file_as_string(LIST).strip_edges().split("\n").slice(1):
+		var p := PropRegistry.spawn(l.get_slice(";", 0))
+		add_child(p)                       # it knows its size when it is in the room
+		remove_child(p)
+		_things[p.def.id] = p
+	for w: Array in StockPlan.WALLS:
+		_solid_box(w[0], w[1], _board)
+	for t: Array in StockPlan.TABLES:
+		_table(t[0], t[1])
+	for c: Array in StockPlan.CUPBOARDS:
+		_cupboard(c[0], c[1], _mat(c[2], 0.6))
+	for l: Array in StockPlan.LOADS:
+		_load(l[0], l[1])
+	for r: Array in StockPlan.RACKS:
+		_rack(r[0], r[1], r[2])
+	for t: Array in StockPlan.STANDS:
+		_set_down(t[0], t[1], t[2])
+	for t: Array in StockPlan.LEANS:
+		_home(_things[t[0]], t[1], Basis.from_euler((t[2] as Vector3) * PI / 180.0))
+	for t: Array in StockPlan.HANGS:
+		_hang(t[0], t[1], t[2], t[3])
+	_map.region = Rect2i(Vector2i.ZERO, Vector2i(StockPlan.ROOM / CELL))
+	_map.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_map.update()
+	for b in blocks:
+		var r := b.grow(MAN_M)
+		var from := _cell(r.position)
+		_map.fill_solid_region(Rect2i(from, _cell(r.end) - from + Vector2i.ONE))
+
+
+## With its middle over `at`, standing as it comes to rest there.
+func _set_down(id: StringName, at: Vector3, round: float) -> void:
+	var p: Prop = _things[id]
+	var turn := _settled(p, Basis(Vector3.UP, deg_to_rad(round)) * _turned(id))
+	var b := _box(p, turn)
+	_home(p, at - Vector3(b.get_center().x, b.position.y, b.get_center().z), turn)
+
+
+func _turned(id: StringName) -> Basis:
+	return Basis.from_euler((StockPlan.TURNED.get(id, Vector3.ZERO) as Vector3) * PI / 180.0)
+
+
+## The room it takes up when it is turned like that.
+func _box(p: Prop, turn: Basis) -> AABB:
+	var b := AABB(turn * p.shapes[0].position, Vector3.ZERO)
+	for v in _corners(p):
+		b = b.expand(turn * v)
+	return b
+
+
+func _corners(p: Prop) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for c in p.shapes:
+		out.append_array(c.transform * c.shape.get_debug_mesh().get_faces())
+	return out
+
+
+## How it comes to rest when it is set down like that: over it goes, until its middle is above what it stands on.
+func _settled(p: Prop, turn: Basis) -> Basis:
+	var corners := _corners(p)
+	for i in 400:
+		var low := INF
+		for v in corners:
+			low = minf(low, (turn * v).y)
+		var foot := PackedVector2Array()
+		for v in corners:
+			var at := turn * v
+			if at.y < low + 0.003:
+				foot.append(Vector2(at.x, at.z))
+		foot = Geometry2D.convex_hull(foot)
+		var mid := Vector2((turn * p.center_of_mass).x, (turn * p.center_of_mass).z)
+		var over := Vector2.INF
+		for k in foot.size():
+			var on := mid - Geometry2D.get_closest_point_to_segment(mid, foot[k - 1], foot[k])
+			over = on if on.length() < over.length() else over
+		if over.length() < 0.001 or foot.size() > 3 and Geometry2D.is_point_in_polygon(mid, foot):
+			break
+		turn = Basis(Vector3.UP.cross(Vector3(over.x, 0.0, over.y)).normalized(), 0.01) * turn
+	return turn.orthonormalized()
+
+
+## By its own bracket on the wall behind `z`, the bottom of it so `high`.
+func _hang(id: StringName, x: float, high: float, z: float) -> void:
+	var p: Prop = _things[id]
+	var b := p.bounds()
+	var deep := minf(b.position.z, (p.get_node("Mount") as MeshInstance3D).mesh.get_aabb().position.z)
+	_home(p, Vector3(x - b.get_center().x, high - b.position.y, z - deep), Basis.IDENTITY)
+
+
+func _home(p: Prop, at: Vector3, turn: Basis) -> void:
+	_boxes[p.def.id] = p.bounds()
+	homes.append([p.def.id, at, turn.get_euler() * 180.0 / PI])
+	p.free()
+
+
+# --- what stands there for good --------------------------------------------------------------------------------------
+
+func _solid_box(r: Rect2, high: float, m: Material, from := 0.0) -> void:
+	blocks.append(r)
+	_block(Vector3(r.size.x, high - from, r.size.y), Vector3(r.get_center().x, (high + from) * 0.5, r.get_center().y), m)
+
+
+## Steel uprights, a board on beams for each shelf, and on it what `shelves` says, as near the edge as somebody left it.
+func _rack(at: Vector2, wide: float, shelves: Array) -> void:
+	var top: float = shelves[-1][0]
+	racks.append(Rect2(at, Vector2(wide, RACK_D)))
+	blocks.append(racks[-1])
+	for x: float in [0.0, wide]:
+		for z: float in [0.03, RACK_D - 0.03]:
+			_mesh(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel)
+	_guard(Vector3(wide, top, RACK_D - GUARD_M), Vector3(at.x + wide * 0.5, top * 0.5, at.y + (RACK_D - GUARD_M) * 0.5))
+	for s: Array in shelves:
+		var y: float = s[0]
+		var thick := BOARD_M if y > 0.2 else y            # nothing gets in under the lowest one
+		_block(Vector3(wide, thick, RACK_D), Vector3(at.x + wide * 0.5, y - thick * 0.5, at.y + RACK_D * 0.5), _wood)
+		_mesh(Vector3(wide, 0.06, 0.02), Vector3(at.x + wide * 0.5, y - 0.035, at.y + RACK_D + 0.005), _beam)
+		_fill_shelf(Vector3(at.x + 0.05, y, at.y + RACK_D), wide - 0.1, s[1])
+
+
+func _fill_shelf(from: Vector3, wide: float, lot: Array) -> void:
+	var turns := {}
+	var left := wide
+	for t: Variant in lot:
+		if t is StringName:
+			var askew := deg_to_rad(_by.randf_range(-ASKEW_DEG, ASKEW_DEG)) * float(not StockPlan.TURNED.has(t) and _things[t].bounds().size.x < 0.45)
+			turns[t] = _settled(_things[t], Basis(Vector3.UP, askew) * _turned(t))
+			left -= _box(_things[t], turns[t]).size.x
+		else:
+			left -= absi(t) * 0.01
+	if left < 0.0:
+		push_error("der er %.2f m for lidt til %s" % [-left, lot])
+	var x := from.x
+	var gaps := lot.map(func(_t: Variant) -> float: return _by.randf_range(0.6, 1.4))
+	var all: float = gaps.reduce(func(a: float, b: float) -> float: return a + b)
+	for i in lot.size():
+		x += left * gaps[i] / all * 0.5
+		if lot[i] is StringName:
+			var b := _box(_things[lot[i]], turns[lot[i]])
+			_home(_things[lot[i]], Vector3(x, from.y, from.z - minf(b.size.z + EDGE_M, RACK_D - 0.01)) - b.position, turns[lot[i]])
+			x += b.size.x
+		else:
+			var w := absi(lot[i]) * 0.01
+			if int(lot[i]) > 0:
+				_carton(Vector3(w, _by.randf_range(0.26, 0.42), _by.randf_range(0.3, 0.4)), Vector3(x + w * 0.5, from.y, from.z - 0.24), _by.randf_range(-3.0, 3.0))
+			x += w
+		x += left * gaps[i] / all * 0.5
+
+
+## Only bodies feel it: things and hands go in between the shelves.
+func _guard(size: Vector3, at: Vector3) -> void:
+	_block(size, at, null)
+	(get_child(-1) as StaticBody3D).collision_layer = Layers.RACK
+
+
+## A closed box with tape over it, standing on `at`.
+func _carton(size: Vector3, at: Vector3, askew := 0.0) -> void:
+	var on := Node3D.new()
+	on.position = at + Vector3.UP * size.y * 0.5
+	on.rotation_degrees.y = askew
+	add_child(on)
+	_mesh(size, Vector3.ZERO, _cards[_by.randi() % _cards.size()], on)
+	_mesh(Vector3(0.05, size.y * 0.3, size.z + 0.004), Vector3(0.0, size.y * 0.35 + 0.002, 0.0), _tape, on)
+	var b := StaticBody3D.new()
+	b.collision_layer = Layers.WORLD
+	b.collision_mask = 0
+	var c := CollisionShape3D.new()
+	c.shape = BoxShape3D.new()
+	(c.shape as BoxShape3D).size = size
+	b.add_child(c)
+	on.add_child(b)
+
+
+## A pallet with cartons packed on it as they came, the top layer not quite full.
+func _load(r: Rect2, high: float) -> void:
+	var foot := 0.12
+	_solid_box(r, foot, _wood)
+	for i in 3:
+		_mesh(Vector3(r.size.x, 0.05, 0.03), Vector3(r.get_center().x, 0.05, r.position.y + (0.02 + i * 0.5) * r.size.y), _steel)
+	var layers := maxi(roundi((high - foot) / 0.38), 1)
+	var tall := (high - foot) / layers
+	for l in layers:
+		var across := 2 + (l % 2)
+		var deep := 3 - (l % 2)
+		if layers == 1:
+			across = 2
+			deep = 1
+		for i in across * deep:
+			var w := Vector2(r.size.x / across, r.size.y / deep)
+			_carton(Vector3(w.x - 0.015, tall - 0.004, w.y - 0.015), Vector3(r.position.x + (i % across + 0.5) * w.x, foot + l * tall, r.position.y + (i / across + 0.5) * w.y), 0.0)
+
+
+## A table top on legs; nothing gets in under it.
+func _table(r: Rect2, high: float) -> void:
+	_solid_box(r, high, null)
+	var mid := Vector3(r.get_center().x, 0.0, r.get_center().y)
+	_mesh(Vector3(r.size.x, 0.04, r.size.y), mid + Vector3.UP * (high - 0.02), _wood)
+	for x: float in [-0.5, 0.5]:
+		for z: float in [-0.5, 0.5]:
+			_mesh(Vector3(0.05, high - 0.04, 0.05), mid + Vector3(x * (r.size.x - 0.05), (high - 0.04) * 0.5, z * (r.size.y - 0.05)), _steel)
+
+
+## Doors with a dark line between them.
+func _cupboard(r: Rect2, high: float, m: Material) -> void:
+	_solid_box(r, high, m)
+	var doors := maxi(roundi(r.size.x / 0.5), 1)
+	for i in doors:
+		var w := r.size.x / doors
+		_mesh(Vector3(0.012, high - 0.1, 0.01), Vector3(r.position.x + (i + 1) * w - 0.006, high * 0.5, r.end.y), _steel)
+		_mesh(Vector3(0.14, 0.02, 0.03), Vector3(r.position.x + (i + 0.5) * w, high - 0.12, r.end.y + 0.01), _steel)
+
+
+func _flat(r: Rect2, c: Color, high := 0.003) -> void:
+	_mesh(Vector3(r.size.x, high, r.size.y), Vector3(r.get_center().x, 0.0, r.get_center().y), _mat(c, 0.95))
+
+
+## Painted on the floor, where nothing stands on it and no wall cuts it off.
+func _sign(text: String, at: Vector2, c: Color) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 160
+	l.pixel_size = 0.0036
+	l.outline_size = 0
+	l.modulate = c
+	l.position = Vector3(at.x, 0.006, at.y)
+	l.rotation.x = -PI * 0.5
+	add_child(l)
+
+
+# --- finding the way -------------------------------------------------------------------------------------------------
+
+func _cell(at: Vector2) -> Vector2i:
+	return Vector2i((at + StockPlan.ROOM * 0.5) / CELL).clamp(Vector2i.ZERO, _map.region.size - Vector2i.ONE)
+
+
+## The nearest one somebody can stand in.
+func _free_cell(at: Vector3) -> Vector2i:
+	var c := _cell(Vector2(at.x, at.z))
+	for r in 6:
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var n := c + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == r and _map.is_in_boundsv(n) and not _map.is_point_solid(n):
+					return n
+	return c
+
+
+func _spot(c: Vector2) -> Vector3:
+	var at := (c + Vector2(0.5, 0.5)) * CELL - StockPlan.ROOM * 0.5
+	return Vector3(at.x, 0.0, at.y)
+
+
+## Straight on when nothing that stands there for good is in the way, else along the map round it.
+func way(from: Vector3, to: Vector3) -> Vector3:
+	if _open(from, to):
+		return super(from, to)
+	var path := _map.get_point_path(_free_cell(from), _free_cell(to))
+	for i in range(mini(AHEAD, path.size() - 1), 0, -1):
+		if i == 1 or _open(from, _spot(path[i])):
+			return super(from, _spot(path[i]))
+	return super(from, to)
+
+
+## What lies on a shelf he takes from close by it, on the side he comes from, with nothing solid in between.
+func beside(from: Vector3, at: Vector3) -> Vector3:
+	var c := _cell(Vector2(at.x, at.z))
+	if not _map.is_point_solid(c):
+		return super(from, at)
+	var best := Vector3.INF
+	var least := INF
+	for i in 81:
+		var n := c + Vector2i(i % 9 - 4, i / 9 - 4)
+		if not _map.is_in_boundsv(n) or _map.is_point_solid(n):
+			continue
+		var on := _spot(n) + Vector3.UP * at.y
+		var far := on.distance_to(at) + on.distance_to(from) * 0.3
+		if on.distance_to(at) < REACH_M and far < least and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(on, at, Layers.WORLD)).is_empty():
+			least = far
+			best = on
+	return best
+
+
+func _open(from: Vector3, to: Vector3) -> bool:
+	_knee.transform.origin = Vector3(from.x, KNEE_M, from.z)
+	_knee.motion = (to - from).slide(Vector3.UP)
+	return get_world_3d().direct_space_state.cast_motion(_knee)[0] >= 1.0

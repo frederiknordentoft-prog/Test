@@ -1,10 +1,11 @@
 class_name Ledger
 extends Node
-## What he owes the firm. Everything that goes to pieces is taken off, twice over when somebody was hit with it, and half
+## What he owes the firm. Everything that goes to pieces is taken off, twice over when it does so on somebody, and half
 ## as much each time another of the same kind goes. One in every room; it finds the prices in the definitions.
 
 const SHARE := 0.7                 ## of what the room can give at most, without counting anything twice
 const ROUND_TO := 100
+const ON_HIM := 30                 ## ticks after the blow it still counts as gone to pieces on him
 
 signal paid(what: PropDef, who: Actor, kr: int, twice: bool)
 signal settled                     ## nothing left to pay
@@ -12,7 +13,7 @@ signal settled                     ## nothing left to pay
 var owed := 0
 var left := 0
 var _gone := {}                    ## id -> how many of them have gone to pieces
-var _hit := {}                     ## instance id of a thing -> whom it struck last
+var _hit := {}                     ## instance id of a thing -> whom it struck last, and when
 
 
 func _ready() -> void:
@@ -51,14 +52,15 @@ static func debt_for(ids: Array) -> int:
 
 func _on_hit(e: HitEvent) -> void:
 	if e.prop and e.victim is Opponent and not e.jet:
-		_hit[e.prop.get_instance_id()] = e.victim
+		_hit[e.prop.get_instance_id()] = [e.victim, Engine.get_physics_frames()]
 
 
 func _on_broken(p: Node3D, _by: Node3D) -> void:
 	var d := (p as Prop).def
-	var who: Variant = _hit.get(p.get_instance_id())
+	var last: Array = _hit.get(p.get_instance_id(), [null, -1000])
+	var who: Variant = last[0]
 	_hit.erase(p.get_instance_id())
-	var twice := who != null
+	var twice := Engine.get_physics_frames() - int(last[1]) <= ON_HIM
 	var kr := worth(d.price_kr, int(_gone.get(d.id, 0)), twice)
 	_gone[d.id] = int(_gone.get(d.id, 0)) + 1
 	var had := left

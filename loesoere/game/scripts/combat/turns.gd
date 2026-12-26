@@ -29,7 +29,8 @@ static func may(o: Opponent, lands_in: int) -> bool:
 ## Held up by a blow he took himself, somebody else's can come to land with his: the later one waits with his arm back.
 static func waits(o: Opponent) -> bool:
 	var mine := o.lands_in()
-	if o.enemy is Player and mine < (o.enemy as Player).helpless() + ANSWERS:
+	var on := (o.enemy as Player).helpless() if o.enemy is Player else 0
+	if on > 0 and mine < on + ANSWERS:         # not when he has himself, or the arm would never come
 		return true
 	for a in others(o):
 		var his := a.lands_in()

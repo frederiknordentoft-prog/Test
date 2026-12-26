@@ -63,7 +63,7 @@ func _run() -> Vector3:
 		var away := (o.global_position - _from).slide(Vector3.UP).normalized()
 		for i in 12:
 			var dir := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12.0)
-			var hit := o.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + dir * 2.6, Layers.WORLD | Layers.PROPS))
+			var hit := o.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + dir * 2.6, Layers.WORLD | Layers.PROPS | Layers.RACK))
 			var room := 2.6 if hit.is_empty() else at.distance_to(hit["position"])
 			var score := room * 0.9 + away.dot(dir) * 1.2 + _out.dot(dir) * 0.5
 			if score > best:

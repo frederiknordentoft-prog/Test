@@ -18,6 +18,7 @@ const PUSH_OFF_M := 0.55
 const DIVE_LOW := 0.22                 ## so much lower than he was filmed he goes through the air, m
 const GRAB_TICKS := 12
 const GRAB_RANGE := 1.35
+const SOON_M := 0.6                    ## so far out of reach it is worth waiting for while the press is remembered
 const PARRY_TICKS := 8
 const CHARGE_FROM := 4                 ## a button held no longer than this into it was only pressed slowly
 const CHARGE_TICKS := 36.0             ## from there until it is as hard as it gets
@@ -171,6 +172,7 @@ func _ready() -> void:
 	add_child(AimMark.new(self))
 	wears_s = WEARS_S
 	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.PROPS
+	platform_floor_layers = Layers.WORLD      # what rolls under his feet does not send him off with its speed
 
 
 func can_be_hit() -> bool:
@@ -217,6 +219,7 @@ func _physics_process(delta: float) -> void:
 		_make_room((held as HeldBody).squeezed)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	move_and_slide()
+	global_position.y = maxf(global_position.y, 0.0)      # squeezed between things he is not pressed down through the floor
 	_nudge_things()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_tell_body()
@@ -318,7 +321,7 @@ func _free() -> void:
 		_start_dodge()
 	elif dazed():
 		pass
-	elif buffer.has("grab") and _grab == null:
+	elif buffer.has("grab") and _grab == null and (held or _beaten_man() or _best_prop()):
 		buffer.take("grab")
 		var man := _beaten_man() if held == null else null
 		if held:
@@ -876,7 +879,13 @@ func catches(p: Prop) -> bool:
 
 # --- picking up and tearing loose ------------------------------------------------------------------------------------
 
+## What the button takes: what the cursor is on, or else what he looks most straight at.
 func _best_prop() -> Prop:
+	var on := intent.on as Prop if is_instance_valid(intent.on) else null
+	if on and on.can_grab():
+		var far := _far_to(on)
+		if far < GRAB_RANGE + SOON_M:
+			return on if far <= GRAB_RANGE else null
 	var best: Prop = null
 	var score := INF
 	var dir := aim_dir()
@@ -884,19 +893,32 @@ func _best_prop() -> Prop:
 		var p := n as Prop
 		if not p.can_grab():
 			continue
-		var g := p.global_transform * p.hold_frame().origin
-		var to := (g - global_position).slide(Vector3.UP)
-		var d := to.length()
-		if p.is_anchored() or p.def.grip == Defs.Grip.PUSH:
-			var b := (p.global_transform.affine_inverse() * (global_position + Vector3.UP * 0.9)).clamp(p.bounds().position, p.bounds().end)
-			d = (p.global_transform * b - global_position).slide(Vector3.UP).length() + 0.15
-		if d > GRAB_RANGE or g.y > 2.6:
+		var d := _far_to(p)
+		if d > GRAB_RANGE:
 			continue
-		var s := d - dir.dot(to.normalized()) * 0.45 + (0.5 if p.linear_velocity.length() > 3.0 else 0.0)
+		var to := (p.global_transform * p.hold_frame().origin - global_position).slide(Vector3.UP)
+		var off := to.slide(dir).length() if to.dot(dir) > 0.0 else to.length() + 0.5
+		var s := off + d * 0.25 + (0.5 if p.linear_velocity.length() > 3.0 else 0.0)
 		if s < score:
 			score = s
 			best = p
 	return best
+
+
+## How far he has to reach for it, level, m.
+func _far_to(p: Prop) -> float:
+	var g := p.global_transform * p.hold_frame().origin
+	if g.y > 2.6:
+		return INF
+	if p.is_anchored() or p.def.grip == Defs.Grip.PUSH:
+		var b := (p.global_transform.affine_inverse() * (global_position + Vector3.UP * 0.9)).clamp(p.bounds().position, p.bounds().end)
+		return (p.global_transform * b - global_position).slide(Vector3.UP).length() + 0.15
+	return (g - global_position).slide(Vector3.UP).length()
+
+
+## What the button would take right now, for the mark on it.
+func would_take() -> Prop:
+	return _best_prop() if held == null and _grab == null and doing in [Do.FREE, Do.ATTACK] and not dazed() else null
 
 
 func _start_grab() -> void:

@@ -310,7 +310,7 @@ func _physics_process(delta: float) -> void:
 func _bow_down() -> void:
 	if held and body.pick < 1.0:
 		body.pick = minf(body.pick + 1.0 / Brain.UP_TICKS, 1.0)
-		bow = 1.0 - smoothstep(0.0, 1.0, body.pick)
+		bow = (1.0 - smoothstep(0.0, 1.0, body.pick)) * brain.low()
 	elif not brain.reaching():
 		bow = move_toward(bow, 0.0, 0.1)
 	var how := Player.SQUAT if body.prop and body.prop.is_heavy() else Player.BEND
@@ -553,7 +553,7 @@ func fight() -> Vector3:
 		_back_off -= 1
 		return -to.normalized() * PACE
 	if d > ring.y:
-		return _around(to.normalized()) * clampf(PACE + (d - ring.y) * CATCH_UP, PACE, RUN)
+		return _around(_way(_last_seen)) * clampf(PACE + (d - ring.y) * CATCH_UP, PACE, RUN)
 	if d < ring.x and (_cool > -CROWDED or ring == Brain.WAITS_M):
 		return -to.normalized() * PACE * 0.7
 	if _cool <= 0 and seen and body.pick >= 1.0 and ring != Brain.WAITS_M:
@@ -573,13 +573,23 @@ func fight() -> Vector3:
 	return to.normalized().cross(Vector3.UP) * _strafe * 0.7
 
 
+## Round what stands there for good.
+func _way(to: Vector3) -> Vector3:
+	return (get_parent() as TestRoom).way(global_position, to)
+
+
 ## Straight on when nothing is in the way, else the nearest free way round.
 func _around(dir: Vector3) -> Vector3:
-	var space := get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var foot := SphereShape3D.new()
+	foot.radius = 0.13
+	q.shape = foot
+	q.collision_mask = Layers.WORLD | Layers.PROPS | Layers.RACK
+	q.transform.origin = global_position + Vector3.UP * 0.25
 	for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
 		var d := dir.rotated(Vector3.UP, a * _strafe)
-		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.35, global_position + Vector3.UP * 0.35 + d * 1.1, Layers.WORLD | Layers.PROPS)
-		if space.intersect_ray(q).is_empty():
+		q.motion = d * 1.1
+		if get_world_3d().direct_space_state.cast_motion(q)[0] >= 1.0:
 			return d
 	return dir
 
@@ -1102,7 +1112,14 @@ func _costs(ns: float) -> void:
 
 # --- down and up again -----------------------------------------------------------------------------------------------
 
+## Only a body that falls is stopped by the racks: on his feet they would push him over.
+func _feel_racks(on: bool) -> void:
+	for pb: PhysicalBone3D in ragdoll.bones.values():
+		pb.collision_mask = pb.collision_mask | Layers.RACK if on else pb.collision_mask & ~Layers.RACK
+
+
 func _go_down() -> void:
+	_feel_racks(true)
 	if doing != Do.OUT:
 		doing = Do.DOWN
 	runner.stop()
@@ -1201,6 +1218,7 @@ func _rise() -> void:
 	_rise_t = 0.0
 	_rise_clip = "GetUpFront" if ragdoll.lying_face_down() else "GetUp"
 	var clip := ClipLibrary.get_clip(_rise_clip)
+	_feel_racks(false)
 	global_transform = ragdoll.get_up_transform(self, ActiveRagdoll.clip_pose(body.skeleton, clip.anim, "Hips", 0.0))
 	_stay_inside()
 	reset_physics_interpolation()
