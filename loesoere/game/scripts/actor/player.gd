@@ -110,7 +110,7 @@ const SEIZE_STAND_M := 0.6
 const SEIZE_CONE := 50.0
 const HAUL := Vector2(0.28, 16.0)      ## how far down under him he gets first, m, and how far over him, degrees
 const BURDEN := Vector2(0.08, -9.0)    ## and with him in his arms he stays down in his knees, m, and leans back, degrees
-const HAULS_UP := 1.0 / 24.0           ## and it takes so long to get him up, share a tick
+const HAULS_UP := 1.0 / 20.0           ## and it takes so long to get him up, share a tick
 const GIVES_WAY_MS := 3.0              ## he backs off from a wall with him no faster than this
 const REBOUNDS_MS := 0.8               ## when he met another, who has the rest of it
 const FLINGS_MS := 3.4                 ## he goes on out of the hands that swung him this fast
@@ -140,7 +140,7 @@ const HURT_TICKS: Array[int] = [10, 18, 28]   ## for each Defs.Reaction
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
 const SMUDGE := Color(0.93, 0.89, 0.8, 0.7)   ## what is beaten out of him: lighter than out of an opponent, or it is lost against yellow and a grey floor
 
-const REST_S := 5.0                    ## so long after the last blow he begins to get over them
+const REST_S := 3.0                    ## so long after the last blow he begins to get over them
 const HEALS_NS := 8.0                  ## so much a second
 const GRIME := Color(0.34, 0.34, 0.37)  ## what he goes over to, blow by blow: dull and dark, not pale as an opponent, and not red
 const GRIMY := 0.7                     ## so far

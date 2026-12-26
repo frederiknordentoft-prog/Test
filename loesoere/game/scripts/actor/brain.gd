@@ -133,8 +133,11 @@ func ring() -> Vector2:
 	return Vector2(near, maxf(r, near) + 0.15)
 
 
-## The two nearest are at him; the rest go round outside them.
+## The two nearest are at him; the rest go round outside them. So does who can hardly stand when the one who comes to relieve him
+## has got there; in a wave they all keep at it.
 func _my_turn() -> bool:
+	if o.weak() and not (o.get_parent() as TestRoom)._in_waves and Turns.others(o).any(func(a: Opponent) -> bool: return not a.weak() and not a.kind.timid and a.global_position.distance_to(o.enemy.global_position) < WAITS_M.y):
+		return false
 	var d := o.global_position.distance_squared_to(o.enemy.global_position)
 	var nearer := 0
 	for a in Turns.others(o):

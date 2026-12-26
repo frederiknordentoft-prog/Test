@@ -9,6 +9,7 @@ const SKIRT := Vector2(0.02, 0.14)     ## how thick and how high
 const SKIRTING := Color(0.2, 0.23, 0.27)
 const RIGHT := Color(0.42, 0.47, 0.53) ## in the light it was as bright as the floor, and nobody saw where the one ended and the other began
 const BREATHER_S := 3.0             ## from the last of a wave is out to the next one
+const AWAY_M := 2.0                ## a beaten man this far off is not the next one he gets to
 const SLOW := 0.25
 const TICKS := 60
 const WAVES: Array[Array] = [[&"vagt"], [&"kontormand", &"lagermand"], [&"vagt", &"bange", &"kontormand"], [&"kontormand", &"vagt", &"lagermand", &"bange"]]
@@ -147,6 +148,7 @@ func _swept(e: HitEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	_relieve()
 	_step_rocks()
 	_step_falling()
 	for c: Node3D in _fallen.keys():
@@ -304,6 +306,14 @@ func _on_out(o: Opponent) -> void:
 	super(o)
 	if with_opponent and _in_waves and standing() == 0 and _coming.is_empty():
 		_next = BREATHER_S
+
+
+## Also when they come one at a time: hardly able to stand, and sent flying by something or up in his arms, the last one is out
+## of it for a while, and the next one comes in meanwhile. There is somebody to go on with, and somebody to throw him at.
+func _relieve() -> void:
+	if with_opponent and not _in_waves and _next <= 0.0 and standing() == 1 \
+			and get_tree().get_nodes_in_group("opponents").any(func(o: Opponent) -> bool: return o.weak() and (o.carrier != null or o.body_at().distance_to(player.global_position) > AWAY_M)):
+		_next = NEXT_S
 
 
 func _send_next() -> void:

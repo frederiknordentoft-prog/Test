@@ -12,11 +12,11 @@ var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 27:
+	for i in 28:
 		if mine(i):
 			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside,
 				_slow_blows, _head_out, _gets_over_it, _past_the_counter, _next_ones, _comes_back_unseen,
-				_heavy_on_a_rack, _heavy_beside_a_rack, _man_against_a_rack][i].call()
+				_heavy_on_a_rack, _heavy_beside_a_rack, _man_against_a_rack, _relieved][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -978,6 +978,36 @@ func _next_ones() -> void:
 	await _press(KEY_R, 4)
 	ok(r.player != was, "R begyndte ikke forfra")
 	ok(r.ledger.left == left, "ét tryk på R, og gælden gik fra %d til %d" % [left, r.ledger.left])
+
+
+## One at a time, the next one does not wait for a beaten man who lies over there, or hangs in the player's arms; but he does
+## for one the player has right in front of him, and they are never more than two.
+func _relieved() -> void:
+	for how: String in ["foran ham", "langt væk", "i armene"]:
+		var r := await _open(true)
+		var o := r.opponent
+		o.passive = true
+		r.player.global_position = Vector3(-2.0, 0.0, 1.0)
+		r.player.intent.aim = Vector3.RIGHT
+		o.global_position = r.player.global_position + Vector3.RIGHT * (Storeroom.AWAY_M + 0.6 if how == "langt væk" else 1.1)
+		await frame(60)
+		ok(r.standing() == 1, "han var frisk, og der kom en til")
+		o.taken_ns = o.max_ns * (Opponent.WEAK + 0.05)
+		r.player.intent.grab = how == "i armene"
+		var most := 1
+		var came := -1
+		for i in 400:
+			await frame()
+			r.player.taken_ns = 0.0
+			most = maxi(most, r.standing())
+			if came < 0 and r.standing() > 1:
+				came = i
+		if how == "foran ham":
+			ok(came < 0, "han stod lige ved ham, og den næste kom alligevel efter %d ticks" % came)
+		else:
+			ok(came >= 0 and came < 90, "%s: den næste kom efter %d ticks" % [how, came])
+			ok(most == 2, "%s: der var %d på én gang" % [how, most])
+			fact("%s: den næste kom efter %d ticks" % [how, came])
 
 
 ## What has been gone for four minutes is there again when he looks that way next, not before his eyes.

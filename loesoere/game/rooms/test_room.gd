@@ -4,14 +4,14 @@ extends Node3D
 
 const SIZE := Vector2(14.0, 10.0)
 const DOOR_X := 4.0
-const NEXT_S := 1.0               ## the next one is on his way while the last one is still falling
+const NEXT_S := 0.6               ## the next one is on his way while the last one is still falling
 const REFILL_S := 12.0
 const WAVE := 4                   ## no more than so many at once
 const BETWEEN_S := 0.8            ## from one through the door to the next
 const DOOR_UP := 0.05             ## what is still seen of the shutter when it is rolled up, of all of it
 const DOOR_ROLLS := 0.08          ## a tick
 const DOORWAY_M := 0.9            ## nobody comes in while the one before him stands so near
-const ASKS := 40                  ## ticks somebody waits for the player to get out of the doorway; then he is shoved out of it
+const ASKS := 15                  ## ticks somebody waits for the player to get out of the doorway; then he is shoved out of it
 const SHOVED_MS := 4.0
 const SHOVED_TICKS := 14
 const OUT_M := 3.0                ## floor and walls go on so far on the outside: what is pressed into them comes back in, not out behind them
@@ -268,7 +268,7 @@ func _on_out(o: Opponent) -> void:
 		_bodies.remove_at(0)
 		if is_instance_valid(old):
 			old.queue_free()
-	if with_opponent and not _in_waves:
+	if with_opponent and not _in_waves and standing() == 0 and _next <= 0.0:
 		_next = NEXT_S
 
 
