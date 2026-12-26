@@ -167,14 +167,15 @@ static func _surface(p: Prop) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	if p is HeldBody:
 		return out
-	var mi := p.get_node("Mesh") as MeshInstance3D
-	var f := mi.mesh.get_faces()
-	for i in f.size():
-		var a := mi.transform * f[i]
-		var b := mi.transform * f[i + 1 if i % 3 < 2 else i - 2]
-		var n := maxi(ceili(a.distance_to(b) / 0.03), 1)
-		for k in n:
-			out.append(a.lerp(b, k / float(n)).snappedf(0.004))
+	for mi: MeshInstance3D in [p.get_node("Mesh")] if p.has_node("Mesh") else p.find_children("*", "MeshInstance3D", true, false):       # a stack has one for each
+		var on := p.global_transform.affine_inverse() * mi.global_transform if mi.get_parent() != p else mi.transform
+		var f := mi.mesh.get_faces()
+		for i in f.size():
+			var a := on * f[i]
+			var b := on * f[i + 1 if i % 3 < 2 else i - 2]
+			var n := maxi(ceili(a.distance_to(b) / 0.03), 1)
+			for k in n:
+				out.append(a.lerp(b, k / float(n)).snappedf(0.004))
 	var once := {}
 	for q in out:
 		once[q] = true

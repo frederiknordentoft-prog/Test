@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Records all scenarios (or the named ones) with four Godot windows at a time and gathers the measures in maal.json.
 #   tools/optag <mappe> [navn ...]
+#   tools/optag <mappe> loop          the fixed set of the improvement loop, loop/ark.txt
 set -u
 cd "$(dirname "$0")/.."
 ud="$1"; shift
 mkdir -p "$ud"; rm -f "$ud"/maal*.json
 names=("$@")
+[ "${names[*]}" = loop ] && mapfile -t names < <(grep -oP '^[a-z_0-9]+' loop/ark.txt)
 [ ${#names[@]} -eq 0 ] && mapfile -t names < <(grep -oP '^\t\t"\K[a-z_]+(?=": \{)' game/tools/scenarios.gd)
 n=${#names[@]}; jobs=4; pids=()
 for j in $(seq 0 $((jobs-1))); do
