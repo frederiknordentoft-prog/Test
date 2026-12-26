@@ -10,7 +10,8 @@ const PALE := Color(0.82, 0.86, 0.84)
 const WOOL := Color(0.5, 0.14, 0.17)
 const LILAC := Color(0.38, 0.2, 0.5)
 const HAIR := Color(0.22, 0.13, 0.09)
-const CALL := Color(0.45, 0.8, 1.0)
+const CALL := Color(0.2, 0.62, 1.0)
+const LIT := Color(0.02, 0.4, 1.0)
 static var _dyes := {}
 
 
@@ -74,8 +75,8 @@ static func _clerk(o: Opponent) -> void:
 	_put(chest, _box(0.06, 0.2, 0.02), Vector3(0.02, 0.04, 0.15), PALE)
 	_put(chest, _box(0.07, 0.02, 0.34), Vector3(0.09, 0.19, -0.03), PALE, Vector3(-6, 14, 0))
 	_belt(o, HAIR, 0.15)
-	var phone := _put(_on(o, "RightHand"), _box(0.085, 0.21, 0.03), Vector3(0.0, 0.08, 0.03), BLACK)
-	_put(phone, _box(0.07, 0.17, 0.034), Vector3.ZERO, CALL)
+	var phone := _put(head, _box(0.05, 0.34, 0.12), Vector3(-0.12, 0.09, 0.03), BLACK, Vector3(-28, 0, 0))      # at his ear; the hand is round it
+	_put(phone, _box(0.056, 0.28, 0.09), Vector3.ZERO, CALL)
 	phone.get_parent().add_child(Ringing.new(o, phone))
 
 
@@ -144,35 +145,54 @@ static func _capsule(r: float, long: float) -> CapsuleMesh:
 	return c
 
 
-## The telephone, only seen while he calls, and rings that run out over his head: more of them the nearer he is to an answer.
+## The telephone, only seen while he calls, rings that run out over his head, and a trail over the floor from him to the
+## door that lights up dot by dot: when it has got there, so has somebody.
 class Ringing extends Node3D:
 	const RINGS := 3
 	const OVER := Vector3(0.0, 2.15, 0.0)
-	const BIG_M := 0.62
+	const BIG_M := 0.7
 	const ROUND_S := 0.9
+	const DOTS := 9
+	const FROM_M := 0.55          ## from him to the first
+	const DOT_M := Vector2(0.06, 0.13)     ## not lit and lit
+	const UP_M := 0.02
+	const POPS := 10.0            ## ticks a new one stands out
 	var o: Opponent
 	var phone: MeshInstance3D
 	var _t := 0.0
+	var _dots: Array[MeshInstance3D] = []
 
 
 	func _init(who: Opponent, what: MeshInstance3D) -> void:
 		o = who
 		phone = what
 		top_level = true
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		for i in RINGS:
-			var mi := MeshInstance3D.new()
 			var ring := TorusMesh.new()
-			ring.inner_radius = 0.82
+			ring.inner_radius = 0.74
 			ring.outer_radius = 1.0
 			ring.rings = 28
 			ring.ring_segments = 4
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			ring.material = m
-			mi.mesh = ring
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mi)
+			_glowing(ring)
+		for i in DOTS:
+			_dots.append(_glowing(Clothes._drum(1.0, 1.0, 0.1)))
+
+
+	func _glowing(mesh: PrimitiveMesh) -> MeshInstance3D:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mesh.material = m
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		return mi
+
+
+	static func _colour(mi: MeshInstance3D, a: float) -> void:
+		((mi.mesh as PrimitiveMesh).material as StandardMaterial3D).albedo_color = Color(CALL if a < 1.0 else LIT, a)
 
 
 	func _physics_process(delta: float) -> void:
@@ -184,10 +204,16 @@ class Ringing extends Node3D:
 			return
 		_t += delta
 		global_transform = Transform3D(Basis.IDENTITY, o.global_position + OVER)
-		var many := 1 + int((o.brain as TimidBrain).called * RINGS / float(TimidBrain.CALL_TICKS))
+		var called := (o.brain as TimidBrain).called * DOTS / float(TimidBrain.CALL_TICKS)
 		for i in RINGS:
 			var x := fposmod(_t / ROUND_S - i / float(RINGS), 1.0)
 			var mi := get_child(i) as MeshInstance3D
-			mi.visible = i < many
 			mi.scale = Vector3.ONE * lerpf(0.1, BIG_M, x)
-			((mi.mesh as TorusMesh).material as StandardMaterial3D).albedo_color = Color(CALL, 1.0 - x)
+			_colour(mi, 0.95 * (1.0 - x))
+		var to := (TestRoom.DOOR - o.global_position).slide(Vector3.UP)
+		for i in DOTS:
+			var lit := called >= i + 1
+			var fresh := maxf(1.0 - (called - i - 1.0) * TimidBrain.CALL_TICKS / DOTS / POPS, 0.0) if lit else 0.0
+			_dots[i].global_position = o.global_position + to.normalized() * lerpf(FROM_M, to.length(), i / float(DOTS - 1)) + Vector3.UP * UP_M
+			_dots[i].scale = Vector3(1.0, 0.1, 1.0) * (DOT_M.y * (1.0 + fresh) if lit else DOT_M.x)
+			_colour(_dots[i], 1.0 if lit else 0.55)

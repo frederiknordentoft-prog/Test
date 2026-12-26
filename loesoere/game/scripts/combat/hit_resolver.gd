@@ -36,6 +36,7 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		e.bone = info["bone"] if info["bone"] != &"" else a.bone_at(info["point"])
 		var cover := a.cover(attacker)
 		e.point = cover if cover.is_finite() else info["point"]
+		e.met = a.held if cover.is_finite() else null
 		e.direction = attacker.runner.sends if attacker.runner.sends else (a.global_position - from).slide(Vector3.UP).normalized().lerp(aim, 0.5).normalized()
 		e.swing = info.get("swing", Vector3.ZERO)
 		e.impulse_ns = def.impulse_ns * (prop.strike_bonus() if prop else 1.0)

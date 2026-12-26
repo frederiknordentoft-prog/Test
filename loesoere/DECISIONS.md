@@ -189,7 +189,33 @@
 - Vagten standser lette slag forfra med brede ting og skjolde, og de slides af det. Kontorstolen holder han med hjulene opad foran sig; vandret stak den ind i spillerens hoved.
 - Den bange flagrer, når han har haft nogen på hælene i 40 ticks, og hvert tick, hvor han ikke kommer nogen vegne, tæller tre gange.
 - En grebet mand er en `HeldBody`, en usynlig ting mellem hænderne: spillerens bæren, slag og kast bruger den som enhver anden. Kroppen er slap, men overkroppen føres af hænderne. Slag forfra rammer ham i stedet for spilleren; noget, spilleren snubler af, får ham til at slippe.
-- Kastet giver den, han rammer, 0,3 af hans masse gange fart (143 N·s), og hvert sammenstød koster ham selv 55. En ting over 25 kg standser ham, så reolen vælter ned over ham.
+- Kastet giver den, han rammer, 0,3 af hans masse gange fart (143 N·s), og hvert sammenstød koster ham selv 55. En ting over 25 kg standser ham, og reolen slår han omkuld væk fra sig; kun med en væg lige bag den vipper den ned over ham.
 - En tung ting, der blev kastet på spilleren, ramte ham aldrig: kapslen gav lidt efter hvert tick, og det blev regnet for en strejfer. Nu er den første berøring træffet.
 - Ryggens nederste knogle har intet spor i `Idle`, så det, der blev lagt oven på en stående mand uden parade, hobede sig op. Den nulstilles nu hvert tick.
 - Botten `FASTEST` griber en svækket mand, når der står en anden, ellers hver tredje gang, og kaster eller svinger ham.
+- Et slag mod det, vagten holder op, rammer dér: spilleren stiller sig så langt ude, at knytnæven når tingen og ikke ham (`Opponent.cover`), støvet kommer fra det punkt, og stød og rekyl går gennem ting og skuldre. Afstanden regnes pr. form i tingen, for hele stolens kasse er mest luft mellem hjulene.
+- Vagten løfter en tavle op foran og over hovedet, før han slår (`foe_bash`, `foe_charge`), så den ses ovenfra; tiderne er de samme. Spillerens egne slag er urørte. Med noget foran sig står han 1,15 m fra spilleren.
+- En løftet mand bæres på skrå i skjorte og bælte med hovedet til venstre, ikke på tværs og foldet: så er kroppene mindst 0,4 m fra hinanden, og man ser ovenfra, hvor han er. Lårene føres også, frem og væk fra spillerens ben. Han tager 24 ticks at få op, fra knæene.
+- En båret mand kan ikke komme ind i en væg: han flyttes ud af den, og spilleren viger tilsvarende. Falder nogen alligevel ud af rummet, tæller han som slået ud.
+- En båret mand er kun skjold, til han er slået ud; så falder han af hænderne.
+- Står spilleren helt oppe ad en modstander, viger han kun i 24 ticks, efter han kunne have slået; så slår han derfra. Ellers slog én med ryggen mod væggen aldrig.
+- Et slag venter også på spilleren selv: det lander først 11 ticks efter, at han igen kan undvige eller parere (`Player.helpless`).
+- Et kast er i luften, til tingen er fremme; ticks regnes af dens afstand og fart hvert tick, ikke af et skøn ved afsendelsen.
+- Vagten sparkede selv stolen foran sig med skinnebenet, det var ikke de andre. En modstanders lemmer går nu forbi den ting, han er på vej efter.
+- Beslag bliver kun hængende, når der er en væg inden for 0,3 m. Det skete også i spillet, ved reolen midt i rummet.
+- Den bange står med siden til, når han ringer, med telefonen på den side, kameraet ser, og kigger ikke på spilleren. Telefonen sidder på hovedet, ikke i hånden, så den altid er ved øret. Døren åbnes, før nogen kommer ind.
+- Spillerens egne svimmelstjerner er blå og halvanden gang så store, for han er selv gul. Svimmel vender han sig, hvorhen han går, og slingrer; før sprang benene rundt, når han gik baglæns fra sigtet.
+- Er en andens slag eller kast forbi det, der kan standses, venter også den, der ellers ville lande først; det skete en gang imellem, at de to landede 5-10 ticks fra hinanden.
+- `T15` har en prøve for hver fejl, to dommere fandt hos modstanderne; de er alle røde på koden fra før.
+- To forskellige slag lander så langt fra hinanden, at spilleren når at have sig selv igen i 11 ticks imellem (`Opponent.stuns`): hvor længe han er væk, regnes af det slag, der kommer først. Fælles vindue på 47 ticks til alle gjorde flokken for sløv (55 angreb mod 82).
+- Den, der vil kaste, ser efter fri bane, før han ser på afstanden, og går uden om det, der står i vejen. Afstanden først fik ham til at stå og vippe op ad en reol.
+- En svækket modstander er bleg, har en gul ring om sig på gulvet og retter sig aldrig op. Holdningen alene kan ikke ses ovenfra.
+- En mand, der svinges eller kastes, støder på andre kroppe (laget FLUNG) og har en femtedel af farten tilbage bagefter. Lå alle kroppe altid i samme lag, skubbede de til hinanden i hele kampen.
+- En båret mand hænger i to hænder med fødderne langs gulvet, og spilleren sidder tilbage i knæene imod ham.
+- En ting tages fra den side, dens greb er på; vagten tager stolen over sædet, for så vender ryggen ud mod spilleren som et skjold. Han vender sig først, når han har den oppe, ellers går den igennem ham.
+- Det, vagten holder for sig, viser slaget: splinter og lyd er tingens, også ved et spark, som stadig går igennem hans værn. Han står 1,32 m fra og skubbes 1,4 m/s, så der er luft til en fod.
+- Lagermanden tager tungt til brystet, går ned under det og op med det over hovedet (64 ticks), og et kast derfra har 32 ticks optræk.
+- Vand løber ud, når dunken går i stykker, ikke når den rammer. Bølgen fra et slag i gulvet venter også, hvis tingen går i stykker af det.
+- Opkaldet vises af en række prikker på gulvet fra ham til døren; de tændes i takt med det, og den sidste lyser, når hjælpen kommer.
+- Vagten tager tavlen op på kant ved siden af hovedet, før han slår. Fladt frem lignede det hans værn og dækkede ham.
+- T18 har én prøve for hver af dommernes fund; de er alle set røde på koden før.

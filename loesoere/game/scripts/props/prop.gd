@@ -10,6 +10,7 @@ const BOUNCE := 0.1
 const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
+const HITSTOP_MAX := 8              ## ticks both hang there when it strikes in flight
 const HEAVY_KG := 8.0
 
 @export var def: PropDef
@@ -114,6 +115,7 @@ func _palms_up() -> void:
 
 ## The hand comes from `side` (world): something round is taken there, not on the far side of it.
 func grip_from(side: Vector3) -> void:
+	_grip_turn = Transform3D.IDENTITY
 	if def.grip == Defs.Grip.PUSH or def.grip == Defs.Grip.SHIELD:
 		var away := side if def.grip == Defs.Grip.PUSH else -side       # what he hides behind has its back to him, or its front if he took it from there
 		_grip_turn = Transform3D(Basis(Vector3.UP, PI if global_basis.z.dot(away) < 0.0 else 0.0), Vector3.ZERO)
@@ -126,6 +128,12 @@ func grip_from(side: Vector3) -> void:
 	var at := _grip_a.position.slide(Vector3.UP)
 	if to.length() > 0.01:
 		_grip_turn = Transform3D(Basis(Vector3.UP, at.signed_angle_to(to, Vector3.UP)), Vector3.ZERO)
+
+
+## Held by the same two places from the other side: its back is to whoever comes, not to the one who holds it.
+func back_out() -> void:
+	var at := (_grip_a.position + _grip_b.position) * 0.5
+	_grip_turn = Transform3D(Basis(Vector3.UP, PI), at - Basis(Vector3.UP, PI) * at)
 
 
 ## Things with a left and a right side; poles have an upper and a lower grip instead.
@@ -480,6 +488,6 @@ func _collided(p: Dictionary) -> void:
 	e.point = p["point"]
 	e.direction = (p["dir"] as Vector3).slide(Vector3.UP).normalized()
 	e.impulse_ns = mass * last_dv
-	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, 8)
+	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, HITSTOP_MAX)
 	hold_still(e.hitstop)
 	HitResolver.land_prop(e)

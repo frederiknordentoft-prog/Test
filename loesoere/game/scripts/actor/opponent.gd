@@ -11,8 +11,8 @@ const FAR := 1.6
 const PACE := 1.7
 const RUN := 3.8                ## as fast as he comes when the other one is far away, m/s
 const CATCH_UP := 1.4           ## and how much faster he goes for each metre there is between them
-const RAISED := {&"shield_bash": &"foe_bash", &"shield_charge": &"foe_charge"}   ## what he does to be seen from above
-const SHIELD_STAND_M := 1.1      ## and with it he does not go right up in the other one's fists
+const RAISED := {&"shield_bash": &"foe_bash", &"shield_charge": &"foe_charge", &"throw_over": &"foe_throw_over"}   ## what he does to be seen from above
+const SHIELD_STAND_M := 1.32     ## and with it he does not go right up in the other one's fists
 const CROWDED := 24             ## so long he backs off when he could strike, ticks; then he strikes from where he stands
 const BACK_OFF_KG := 8.0
 const TRIP_HEIGHT := 0.15
@@ -22,6 +22,9 @@ const OVER_ABOVE := 0.75        ## how high they are then, m
 const OVER_SPIN := 2.6          ## how fast he goes over backwards meanwhile, rad/s
 ## No lower than this with the middle of what he lands on, m: half as high as it is thick.
 const LOWEST := {"Head": 0.06, "LeftLowerArm": 0.025, "RightLowerArm": 0.025}
+const PRESS_DOWN := 12           ## ticks down under it before it goes up over his head
+const PRESS_M := 0.24            ## and so far
+const WOBBLES := Vector3(0.09, 0.025, 0.2)     ## with it up there he stays so far down, m, and goes so much up and down, radians a tick
 const LIFT := 20.0              ## how fast it is brought back, m/s per m
 const DOWN_MIN_S := 0.7
 const QUIET_S := 0.12           ## his hips have lain still for this long: he starts to get up
@@ -52,18 +55,23 @@ const STANDS: Array[String] = ["shocked", "stooping", "beholding", "tangled", "c
 const REEL := 1.3               ## how fast he backs out of a jet he cannot see through, m/s
 const WEAK := 0.6                ## with this much of what he can take behind him he sways and hangs, and can be picked up
 const WEAK_PACE := 0.65
-const WEAK_DEG := 14.0
+const LIFTING_PACE := 0.3
+const WEAK_DEG := 20.0
+const WEAK_SINKS := 0.1          ## and his knees give so much, m
 const DROPS_NS := 60.0           ## a blow that hurts this much makes him let go of what he has
 const FLOORS_NS := 90.0          ## what is harder than this puts the other one down
 const FLOORS: Array[StringName] = [&"PIN", &"SHATTER", &"ROLL", &"SLIDE"]      ## and what has one of these does too
 const READABLE := Vector2i(24, 18)   ## so long is his windup with a thing at least, when it does and when it does not, ticks
+const HEAVES := 32               ## and what he has over his head he goes down with first and then back, ticks
 const HARD := 0.3                ## how often he takes the hard blow with it
 const GUARD_COS := 0.35
 const COVER_Y := Vector2(1.0, 1.35)  ## between these heights a fist goes for what he holds up
+const KICK_Y := 0.9                ## and a foot, m
 const JARRED := 0.7                ## how hard it goes through him, of the hardest a fist can do
-const GUARD_SHOVE := 1.9         ## what he is sent back when he stops a blow, m/s
+const GUARD_SHOVE := 1.4         ## what he is sent back when he stops a blow, m/s
 const OWN_TICKS := 24            ## what he threw does not strike himself for so long
 const GIVES := 0.3               ## of the momentum he is thrown with, what the one he strikes gets
+const KEEPS := 0.2               ## and so much of his speed he has left himself after a man
 const FLUNG_NS := 55.0           ## and what each thing he strikes costs himself
 const STRIKES_MS := 2.4          ## slower than this he only lands there
 const STOPS_KG := 25.0           ## what weighs more stops him
@@ -87,7 +95,11 @@ var kind := OpponentKind.of(OpponentKind.OFFICE)
 var brain: Brain
 var takes_things := true
 var bow := 0.0                   ## how far down he is after something on the floor, 0..1
+var low := 1.0                   ## how far he has to go down for it at most, 0..1
+var over := 0.0                  ## and how far over it he leans, degrees
+var press := -1                  ## ticks since he got something heavy up to his chest; -1: not on its way over his head
 var sent_ticks := 0              ## until what he threw is there
+var stuns := 0                   ## and so long the other one can do nothing after this blow or throw, ticks
 var seizer: Player               ## has hold of him
 var carrier: Player              ## and has him in his hands
 var ragdoll: ActiveRagdoll
@@ -147,6 +159,7 @@ func _ready() -> void:
 	body.physical = true
 	body.tint(kind.main, kind.joints)
 	Clothes.dress(self)
+	add_child(WeakMark.new(self))
 	var profile := RagdollProfile.humanoid()
 	for bone: String in RADII:
 		profile.bones[bone]["radius"] = RADII[bone]
@@ -191,8 +204,17 @@ func weak() -> bool:
 	return not dead and taken_ns >= max_ns * WEAK
 
 
+## Up with it first and then round, or it goes through him on the way.
+func face(dir: Vector3, amount := 1.0) -> void:
+	super(dir, amount * (pow(body.pick, 4.0) if held else 1.0))
+
+
+func can_be_seized() -> bool:
+	return weak() and not is_down() and carrier == null
+
+
 func pace() -> float:
-	return super() * kind.pace * (WEAK_PACE if weak() else 1.0)
+	return super() * kind.pace * (WEAK_PACE if weak() else 1.0) * (LIFTING_PACE if press >= 0 else 1.0)
 
 
 func body_at() -> Vector3:
@@ -309,14 +331,30 @@ func _physics_process(delta: float) -> void:
 
 func _bow_down() -> void:
 	if held and body.pick < 1.0:
-		body.pick = minf(body.pick + 1.0 / Brain.UP_TICKS, 1.0)
+		body.pick = minf(body.pick + 1.0 / (Brain.LIFT_TICKS if press == 0 else Brain.UP_TICKS), 1.0)
 		bow = 1.0 - smoothstep(0.0, 1.0, body.pick)
 	elif not brain.reaching():
 		bow = move_toward(bow, 0.0, 0.1)
-	var how := Player.SQUAT if body.prop and body.prop.is_heavy() else Player.BEND
-	body.crouch = _sunk + kind.stance.y + how.x * bow
+	var how := (Player.SQUAT if body.prop and body.prop.is_heavy() else Player.BEND) * low
+	body.crouch = _sunk + kind.stance.y + how.x * bow + (WEAK_SINKS if weak() else 0.0) + _under_the_weight()
 	body.stoop = how.y * bow
-	body.lean.x += how.z * bow
+	body.lean.x += (how.z + over) * bow
+
+
+## Down under what he has at his chest and up with it over his head; there his knees are never quite still. How far down, m.
+func _under_the_weight() -> float:
+	if held == null or not kind.lifts or not held.is_heavy():
+		press = -1
+		return 0.0
+	if press >= 0 and body.pick >= 1.0:
+		press += 1
+		if press == PRESS_DOWN:
+			body.carry_as = Brain.carried(self, held)
+			body.transition(int(Brain.LIFT_TICKS))
+		if press < PRESS_DOWN + int(Brain.LIFT_TICKS):
+			return lerpf(PRESS_M, WOBBLES.x, smoothstep(PRESS_DOWN + 6.0, PRESS_DOWN + Brain.LIFT_TICKS, press)) if press > PRESS_DOWN else PRESS_M * smoothstep(0.0, PRESS_DOWN, press)
+		press = -1
+	return 0.0 if press >= 0 or runner.active() else WOBBLES.x + WOBBLES.y * sin(_tick * WOBBLES.z)
 
 
 ## While he is drawn from the pose the thing is where that has it, else it goes with the part of him that has it.
@@ -336,12 +374,21 @@ func _readable(base: AttackDef) -> AttackDef:
 		d = d.duplicate() as AttackDef
 		d.clip = RAISED[d.clip]
 		d.stand_m = maxf(d.stand_m, SHIELD_STAND_M)
-	var hits := d.impulse_ns if d.impulse_ns > 0.0 else held.def.mass_kg * held.def.throw_speed_ms
-	var least := READABLE.x if hits > FLOORS_NS or FLOORS.any(held.has_trait) else READABLE.y
+	var least := READABLE.x if _floors(d) else READABLE.y
+	if d.impulse_ns <= 0.0 and kind.lifts:
+		least = HEAVES
 	if d.windup < least:
 		d = d.duplicate() as AttackDef
 		d.windup = least
 	return d
+
+
+func _floors(d: AttackDef) -> bool:
+	return _weighs(d) > FLOORS_NS or held != null and FLOORS.any(held.has_trait)
+
+
+func _weighs(d: AttackDef) -> float:
+	return d.impulse_ns * (held.strike_bonus() if held else 1.0) if d.impulse_ns > 0.0 or held == null else held.def.mass_kg * held.def.throw_speed_ms
 
 
 ## Is it his turn for this one?
@@ -359,7 +406,7 @@ func lands_in() -> float:
 
 
 func _flight(d: AttackDef) -> int:
-	return roundi(global_position.distance_to(enemy.global_position) / held.def.throw_speed_ms * 60.0) if d.impulse_ns <= 0.0 and held and enemy else 0
+	return roundi(maxf(global_position.distance_to(enemy.global_position) - Turns.FROM_HANDS_M - 2.0 * Turns.sticks_out(held), 0.0) / held.def.throw_speed_ms * 60.0) if d.impulse_ns <= 0.0 and held and enemy else 0
 
 
 func _send() -> void:
@@ -369,8 +416,7 @@ func _send() -> void:
 	_sent = p
 	_own = p
 	_own_ticks = OWN_TICKS
-	for pb: PhysicalBone3D in ragdoll.bones.values():
-		p.add_collision_exception_with(pb)
+	passes(p, true)
 	throw_held(to.normalized(), maxf(to.length() - 0.2, 0.4), 1.1)
 
 
@@ -383,15 +429,24 @@ func _under_way() -> int:
 		return sent_ticks
 	var to := (enemy.body_at() - _sent.global_position).slide(Vector3.UP)
 	var on := _sent.linear_velocity.dot(to.normalized())
-	return ceili(maxf(to.length() - Turns.TOUCHES_M, 0.0) / on * 60.0) + 1 if on > Prop.THROWN_MIN_SPEED else 0
+	return ceili(maxf(to.length() - Turns.TOUCHES_M - Turns.sticks_out(_sent), 0.0) / on * 60.0) + 1 if on > Prop.THROWN_MIN_SPEED else 0
+
+
+## His limbs go past it instead of pushing it.
+func passes(p: Prop, on: bool) -> void:
+	if not is_instance_valid(p):
+		return
+	for pb: PhysicalBone3D in ragdoll.bones.values():
+		if on:
+			p.add_collision_exception_with(pb)
+		else:
+			p.remove_collision_exception_with(pb)
 
 
 func _past_himself() -> void:
 	_own_ticks = maxi(_own_ticks - 1, 0)
-	if _own_ticks == 0 and _own != null:
-		if is_instance_valid(_own):
-			for pb: PhysicalBone3D in ragdoll.bones.values():
-				_own.remove_collision_exception_with(pb)
+	if _own_ticks == 0 and is_instance_valid(_own):
+		passes(_own, false)
 		_own = null
 
 
@@ -401,30 +456,35 @@ func on_contact(hits: int) -> void:
 
 ## What he holds up before him takes a light blow from the front. Not a hard one, a kick or a throw.
 func _guards(e: HitEvent) -> bool:
-	return e.attacker is Actor and not e.jet and (e.prop == null or (e.prop as Prop).holder == e.attacker) and _covers(e.attacker as Actor, e.direction)
+	return e.attacker is Actor and not e.jet and (e.prop == null or (e.prop as Prop).holder == e.attacker) \
+		and _covers(e.attacker as Actor, e.direction) and (e.attacker as Actor).runner.def.id != &"kick"
 
 
 func _covers(by: Actor, way: Vector3) -> bool:
 	return kind.guards and held != null and held.def.grip in [Defs.Grip.WIDE, Defs.Grip.SHIELD] and body.pick >= 1.0 and doing == Do.FIGHT and _status() == "" \
-		and by.runner.active() and not by.runner.heavy and by.runner.def.id != &"kick" and facing().dot(-way) > GUARD_COS
+		and by.runner.active() and not by.runner.heavy and facing().dot(-way) > GUARD_COS
 
 
-## There a light blow from `by` meets what he holds up before him. INF: nothing is in its way.
+## There a light blow or a kick from `by` meets what he holds up before him. INF: nothing is in its way.
 func cover(by: Actor) -> Vector3:
 	var to := (body_at() - by.global_position).slide(Vector3.UP)
 	if not _covers(by, to.normalized()):
 		return Vector3.INF
 	var at := held.global_transform
-	var y := clampf((at * held.bounds().get_center()).y, COVER_Y.x, COVER_Y.y)
+	var y := KICK_Y if by.runner.def.id == &"kick" else clampf((at * held.bounds().get_center()).y, COVER_Y.x, COVER_Y.y)
 	var a := at.affine_inverse() * Vector3(by.global_position.x, y, by.global_position.z)
-	var b := at.affine_inverse() * (Vector3(body_at().x, y, body_at().z))
-	var best := Vector3.INF
-	for c in held.shapes:
-		var inv := c.transform.affine_inverse()
-		var p: Variant = c.shape.get_debug_mesh().get_aabb().intersects_segment(inv * a, inv * b)
-		if p != null and (c.transform * (p as Vector3)).distance_squared_to(a) < best.distance_squared_to(a):
-			best = c.transform * (p as Vector3)
-	return at * best if best.is_finite() else best
+	# straight at him, else at the thing: from a little to the side it is still that he has in front of him
+	for goal: Vector3 in [body_at(), at * held.bounds().get_center()]:
+		var b := at.affine_inverse() * Vector3(goal.x, y, goal.z)
+		var best := Vector3.INF
+		for c in held.shapes:
+			var inv := c.transform.affine_inverse()
+			var p: Variant = c.shape.get_debug_mesh().get_aabb().intersects_segment(inv * a, inv * b)
+			if p != null and (c.transform * (p as Vector3)).distance_squared_to(a) < best.distance_squared_to(a):
+				best = c.transform * (p as Vector3)
+		if best.is_finite():
+			return at * best
+	return Vector3.INF
 
 
 # --- what things do to him --------------------------------------------------------------------------------------------
@@ -568,9 +628,16 @@ func fight() -> Vector3:
 			_begin(blow, held != null and hard)
 			return Vector3.ZERO
 	brain.waiting()
-	if _tick % 90 == 0:
-		_strafe = 1.0 if rng.randf() < 0.5 else -1.0
+	_change_sides()
 	return to.normalized().cross(Vector3.UP) * _strafe * 0.7
+
+
+## Round the other way now and then, and at once when there is a wall that way.
+func _change_sides() -> void:
+	if is_on_wall():
+		_strafe = 1.0 if facing().cross(Vector3.UP).dot(get_wall_normal()) > 0.0 else -1.0
+	elif _tick % 90 == 0:
+		_strafe = 1.0 if rng.randf() < 0.5 else -1.0
 
 
 ## Straight on when nothing is in the way, else the nearest free way round.
@@ -586,6 +653,7 @@ func _around(dir: Vector3) -> Vector3:
 
 func _begin(d: AttackDef, heavy := false) -> void:
 	doing = Do.ATTACK
+	stuns = (d.hitstop if d.impulse_ns > 0.0 else Prop.HITSTOP_MAX) + Player.HURT_TICKS[Defs.Reaction.KNOCKDOWN if _floors(d) else reaction_for(_weighs(d))]
 	begin_attack(d, heavy)
 	_hold_arms()
 	var to := (_last_seen - global_position).slide(Vector3.UP)
@@ -593,6 +661,7 @@ func _begin(d: AttackDef, heavy := false) -> void:
 		d = _readable(d)
 		runner.def = d
 		body.action = String(d.clip)
+		runner.reach = maxf(runner.reach, d.stand_m)      # from there it lies against his arms
 		if d.impulse_ns <= 0.0:
 			runner.glide = to.normalized() * 0.2
 			return
@@ -1025,7 +1094,6 @@ func lifted(by: Player) -> void:
 	interrupt()
 	_go_down()
 	ragdoll.release("limp")
-	ragdoll.fall(0.25, 1.0, false)
 
 
 func _hangs() -> void:
@@ -1038,6 +1106,7 @@ func _hangs() -> void:
 func flung(v: Vector3, w: Vector3, by: Actor) -> void:
 	carrier = null
 	_flung = by
+	_meets_men(by != null)
 	_met.clear()
 	_hurt_floor = false
 	_down_t = -STAYS_S
@@ -1049,11 +1118,19 @@ func flung(v: Vector3, w: Vector3, by: Actor) -> void:
 		pb.angular_velocity = w
 
 
+## Two bodies that meet in the air do not go through each other.
+func _meets_men(on: bool) -> void:
+	for pb: PhysicalBone3D in ragdoll.bones.values():
+		pb.collision_layer = Layers.FLUNG if on else Layers.RAGDOLL
+		pb.collision_mask = Layers.WORLD | Layers.PROPS | (Layers.RAGDOLL if on else 0)
+
+
 ## Whoever and whatever is in his way gets a share of what he comes with, and he goes on with less.
 func _fly() -> void:
 	var v := ragdoll.root_velocity()
 	if v.length() < STRIKES_MS:
 		_flung = null
+		_meets_men(false)
 		return
 	for n in get_tree().get_nodes_in_group("actors"):
 		var a := n as Actor
@@ -1091,7 +1168,9 @@ func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
 		(what as Prop).struck(e)
 	_costs(FLUNG_NS)
 	for pb: PhysicalBone3D in ragdoll.bones.values():
-		pb.linear_velocity *= 1.0 - GIVES * (1.6 if what is Actor else 0.8)
+		pb.linear_velocity *= KEEPS if what is Actor else 1.0 - GIVES * 0.8
+	if what is Actor:
+		freeze_ticks = e.hitstop         # both hang there where they met, and part from there
 
 
 func _costs(ns: float) -> void:

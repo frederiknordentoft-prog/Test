@@ -7,6 +7,7 @@ var prop: Node3D:         ## null ved næver og spark
 		prop = p
 		kg = (p as RigidBody3D).mass if p else 0.0
 var kg := 0.0             ## what it weighs: a pot is in pieces before he falls from it
+var met: Node3D           ## what he held up before him that it landed on; null: on himself
 var bone: StringName      ## ramt knogle i SkeletonProfileHumanoid
 var point := Vector3.ZERO
 var touch := Vector3.INF  ## where a thing in the hands lies against him, for what is seen; INF: at `point`

@@ -8,14 +8,15 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 6:
+	for i in 10:
 		if mine(i):
-			await [_walls, _seized_and_struck, _cornered, _answers, _thrown_and_struck, _worn_out][i].call()
+			await [_walls, _seized_and_struck, _cornered, _answers, _thrown_and_struck, _worn_out, _calls, _blocked, _dizzy, _held_clear][i].call()
 			await _more(i)
 
 
 func _more(i: int) -> void:
 	match i:
+		1: await _nothing_in_the_air()
 		2: await _his_chair()
 		5: await _shelf()
 
@@ -42,6 +43,7 @@ func _listen() -> void:
 func _foe(kind: StringName, at: Vector3, awake := false) -> Opponent:
 	var o := room.spawn_opponent(START + at, kind)
 	o.passive = not awake
+	o._last_seen = room.player.global_position
 	return o
 
 
@@ -94,6 +96,62 @@ func _walls() -> void:
 		ok(worst[0] < 0.0, "%s mod væggen %.0v fra %.2f m: hoften var %.2f m uden for rummet" % [c[1], way, c[2], worst[0]])
 
 
+## How near his trunk and thighs come to the trunk of the one who carries him, middle to middle, m.
+func _between(o: Opponent) -> float:
+	var near := INF
+	var b := room.player.body
+	var hips := b.bone_world(&"Hips").origin
+	var neck := b.bone_world(&"Neck").origin
+	for n: String in ["Hips", "Chest", "UpperChest", "LeftUpperLeg", "RightUpperLeg"]:
+		var at := (o.ragdoll.bones[n] as Node3D).global_position
+		near = minf(near, at.distance_to(Geometry3D.get_closest_point_to_segment(at, hips, neck)))
+	return near
+
+
+## Lifted, walked with, wound up and thrown or swung, he is in front of the other one and not in him; and it costs something.
+func _held_clear() -> void:
+	for what: String in ["grab", "attack"]:
+		await fresh(Vector3(0, 0, -1.1))
+		var o := room.opponent
+		var p := room.player
+		o.taken_ns = o.max_ns * 0.62
+		await frame(20)
+		var near := [INF]
+		var haul := [0]
+		var low := [INF]
+		watch(func() -> void:
+			if p.held is HeldBody:
+				near[0] = minf(near[0], _between(o))
+				haul[0] = int(haul[0]) + int(p.body.pick < 1.0)
+				low[0] = minf(low[0], p.body.bone_world(&"Hips").origin.y))
+		p.intent.grab = true
+		for i in 60:
+			await frame()
+			if p.held is HeldBody:
+				break
+		p.intent.grab = false
+		await frame(40)
+		ok(haul[0] >= 20, "han var oppe på %d ticks" % haul[0])
+		ok(low[0] < 0.68, "løftet kom ikke fra knæene (hoften %.2f m oppe)" % low[0])
+		p.intent.move = Vector3.RIGHT
+		await frame(40)
+		p.intent.move = Vector3.ZERO
+		await frame(10)
+		await tap(what)
+		for i in 60:
+			await frame()
+			if p.held == null:
+				break
+		unwatch()
+		ok(near[0] > 0.24, "%s: kroppene var %.2f m fra hinanden" % [what, near[0]])
+		if what == "grab":
+			ok((o.ragdoll.bones["UpperChest"] as Node3D).global_position.y > 1.2, "han slap ham i %.2f m" % (o.ragdoll.bones["UpperChest"] as Node3D).global_position.y)
+			await frame(12)
+			var out := (p.body.hand_world(true).origin - p.body.bone_world(&"UpperChest").origin).dot(p.facing())
+			ok(out > 0.3, "armene var tilbage 12 ticks efter kastet (%.2f m)" % out)
+		fact("%s: kroppene mindst %.2f m fra hinanden, op på %d ticks" % [what, near[0], haul[0]])
+
+
 func _seized_and_struck() -> void:
 	for at: int in [22, 25, 27]:
 		await fresh(Vector3(0, 0, -1.1))
@@ -134,6 +192,17 @@ func _worn_out() -> void:
 	hit(room.player, other, 30.0, -room.player.facing())
 	ok(room.player.taken_ns > 0.0, "der er stadig noget, der tager slaget for ham")
 	fact("manden tog %d slag på 60 N·s" % (took + 1))
+
+
+## What held a thing stays only where there is a wall to stay on.
+func _nothing_in_the_air() -> void:
+	for wall: bool in [false, true]:
+		await fresh()
+		var p := room.put(&"whiteboard", Vector3(0, 1.4, -4.9 if wall else -1.0))
+		await frame(2)
+		p.come_loose()
+		await frame(4)
+		ok(tree.get_nodes_in_group("torn").size() == int(wall), "beslagene %s" % ["er væk fra væggen" if wall else "hænger i luften"])
 
 
 ## Thrown at it he knocks it over away from him, unless there is a wall behind it.
@@ -232,28 +301,142 @@ func _thrown_and_struck() -> void:
 		if _hits[i].attacker != _hits[i - 1].attacker and _when[i] - _when[i - 1] < Turns.APART:
 			close_by += 1
 	ok(close_by == 0, "%d gange ramte to forskellige inden for %d ticks" % [close_by, Turns.APART])
+	ok(_hits.size() >= 10, "kun %d ramte den, der stod stille i 50 s" % _hits.size())
 	fact("%d ramte den, der stod stille" % _hits.size())
 
 
-## The others go round what one of them is after.
+## He does not kick his chair away from himself, with three others round him.
 func _his_chair() -> void:
 	await fresh()
-	var o := _foe(&"vagt", Vector3(0.4, 0, -2.8), true)
-	var others: Array[Opponent] = [_foe(&"kontormand", Vector3(-2.4, 0, -1.6), true), _foe(&"lagermand", Vector3(2.6, 0, -2.4), true), _foe(&"bange", Vector3(-0.6, 0, -4.6), true)]
-	var chair := room.put(&"office_chair", START + Vector3(1.4, 0.52, -3.6), Vector3(0, 30, 0))
-	room.put(&"water_jug", START + Vector3(3.8, 0.31, -3.6))
-	await frame(20)
+	var run := ScenarioRun.new(room, Scenarios.all()["flok"])
+	await run.prepare(tree)
+	var o := room.opponent
+	var chair := tree.get_nodes_in_group("props").filter(func(p: Prop) -> bool: return p.def.id == &"office_chair")[0] as Prop
 	var at := chair.global_position
+	var far := 0.0
 	var took := 0
-	var near := INF
-	for i in 300:
+	while o.held == null and took < 300:
+		run.step(took)
 		await frame()
-		if o.held:
-			took = i
-			break
-		for a in others:
-			near = minf(near, (a.hips() - chair.global_position).slide(Vector3.UP).length())
+		took += 1
+		if o.held == null and not o.brain.reaching():
+			far = maxf(far, chair.global_position.distance_to(at))
 	ok(o.held == chair, "vagten fik aldrig fat i stolen")
-	ok(took < 130, "det tog ham %d ticks" % took)
-	ok((o.global_position - at).slide(Vector3.UP).length() < 1.2, "stolen var skubbet %.1f m, før han fik den" % (o.global_position - at).slide(Vector3.UP).length())
-	fact("stolen i hånden efter %d ticks, den nærmeste anden var %.1f m fra den" % [took, near])
+	ok(took < 120, "det tog ham %d ticks" % took)
+	ok(far < 0.3, "stolen var skubbet %.1f m, før han fik den" % far)
+	fact("stolen i hånden efter %d ticks" % took)
+
+
+# --- what one sees ---------------------------------------------------------------------------------------------------
+
+## The phone is at his ear, on the side the camera is on, and the other hand is not up there too. The door is open for the one who comes.
+func _calls() -> void:
+	await fresh()
+	var o := _foe(&"bange", Vector3(0.6, 0, -5.0), true)
+	var worst := 0.0
+	var other := -INF
+	var n := 0
+	var came: Array[Opponent] = []
+	var open := []
+	watch(func() -> void:
+		for a: Opponent in tree.get_nodes_in_group("opponents"):
+			if a != o and not came.has(a):
+				came.append(a)
+				open.append(room._door.rotation.y))
+	for i in 420:
+		await frame()
+		if o.brain.calling() and (o.brain as TimidBrain).called > 30:
+			var ear := o.bone_now(&"Head") * Vector3(-0.09, 0.09, 0.0)
+			worst = maxf(worst, o.bone_now(&"RightHand").origin.distance_to(ear))
+			other = maxf(other, o.bone_now(&"LeftHand").origin.y - o.bone_now(&"RightHand").origin.y)
+			n += int(o.bone_now(&"RightHand").origin.z > o.head().origin.z)
+	unwatch()
+	ok(worst < 0.2, "hånden med telefonen var %.2f m fra øret" % worst)
+	ok(other < -0.2, "den anden hånd var også oppe (%.2f m)" % other)
+	ok(n > 100, "telefonen var kun %d ticks på den side, kameraet ser" % n)
+	ok(came.size() == 1 and float(open[0]) > 1.5, "døren var ikke åben for den, der kom")
+	await frame(90)
+	ok(room._door.rotation.y == 0.0, "døren blev ikke lukket")
+	fact("hånden højst %.2f m fra øret" % worst)
+
+
+## A blow at what the guard holds up stops there: the fist is at it and no further in, and it gives.
+func _blocked() -> void:
+	for id: StringName in [&"office_chair", &"whiteboard"]:
+		await fresh()
+		var o := _foe(&"vagt", Vector3(0, 0, -1.35))
+		var p := room.put(id, o.global_position + Vector3.UP)
+		await frame()
+		p.come_loose()
+		ScenarioRun.arm(o, p)
+		await frame(30)
+		var seen: Array[HitEvent] = []
+		var note := func(e: HitEvent) -> void: seen.append(e)
+		Events.hit_landed.connect(note)
+		var was := p.global_position
+		await tap("attack")
+		for i in 40:
+			await frame()
+			if not seen.is_empty():
+				break
+		Events.hit_landed.disconnect(note)
+		if not ok(not seen.is_empty() and seen[0].stopped, "%s stoppede ikke slaget" % id):
+			continue
+		var e := seen[0]
+		var me := room.player
+		var fist := me.body.hand_world(me.body.fist_left) * Vector3(0, 0.1, 0)
+		var on := (o.hips() - me.global_position).slide(Vector3.UP).normalized()
+		ok((fist - e.point).dot(on) < 0.08 and fist.distance_to(e.point) < 0.2, "%s: knytnæven var %.2f m inde i det" % [id, (fist - e.point).dot(on)])
+		ok((o.hips() - e.point).dot(on) > 0.2, "%s: slaget sås %.2f m fra ham" % [id, (o.hips() - e.point).dot(on)])
+		var gave := 0.0
+		for i in 24:
+			await frame()
+			gave = maxf(gave, p.global_position.distance_to(was) if is_instance_valid(p) else 1.0)
+		ok(gave > 0.12, "%s: det rørte sig kun %.2f m" % [id, gave])
+	# and he is seen coming: up over his head with it before the blow
+	await fresh()
+	var o := _foe(&"vagt", Vector3(0, 0, -1.6))
+	var p := room.put(&"whiteboard", o.global_position + Vector3.UP)
+	await frame()
+	p.come_loose()
+	ScenarioRun.arm(o, p)
+	await frame(30)
+	_listen()
+	for heavy: bool in [false, true]:
+		_hits.clear()
+		o._last_seen = room.player.global_position
+		o._begin(p.def.heavy if heavy else p.def.light, heavy)
+		var high := 0
+		var touched := 0
+		for i in 90:
+			await frame()
+			if not _hits.is_empty():
+				break
+			high += int(p.global_position.y > o.head().origin.y + 0.1)
+			touched += int((p.global_position - room.player.global_position).slide(Vector3.UP).length() < 0.35)
+		ok(high >= 10, "tavlen var kun oppe over hans hoved i %d ticks" % high)
+		ok(touched <= 5, "tavlen var i spilleren %d ticks før slaget" % touched)
+		ok(not _hits.is_empty(), "%s slag med tavlen ramte ikke" % ["hårdt" if heavy else "let"])
+		await frame(90)
+
+
+## Dizzy, he does not turn round from one tick to the next, and his stars are not his own colour.
+func _dizzy() -> void:
+	await fresh(Vector3(0, 0, -2.4))
+	var p := room.player
+	p.intent.move = Vector3.RIGHT
+	p.stun_for(2.0)
+	Dizzy.on(p)
+	var star := ((p.get_node("Dizzy").get_child(0) as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D).albedo_color
+	ok(star.b > star.r + 0.4, "stjernerne har hans egen farve")
+	var was := p.body.bone_world(&"Hips").basis.z.slide(Vector3.UP)
+	var worst := 0.0
+	for i in 32:
+		await frame()
+		p.intent.aim = room.opponent.global_position - p.global_position
+		var now := p.body.bone_world(&"Hips").basis.z.slide(Vector3.UP)
+		worst = maxf(worst, rad_to_deg(was.angle_to(now)))
+		was = now
+	p.intent.move = Vector3.ZERO
+	ok(worst < 30.0, "hofterne sprang %.0f grader på et tick" % worst)
+	fact("hofterne drejede højst %.0f grader på et tick" % worst)

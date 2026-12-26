@@ -96,8 +96,10 @@ const SEIZE_M := 1.35
 const SEIZE_STAND_M := 0.6
 const SEIZE_CONE := 50.0
 const HAUL := Vector2(0.28, 16.0)      ## how far down under him he gets first, m, and how far over him, degrees
+const BURDEN := Vector2(0.08, -9.0)    ## and with him in his arms he stays down in his knees, m, and leans back, degrees
 const HAULS_UP := 1.0 / 24.0           ## and it takes so long to get him up, share a tick
 const GIVES_WAY_MS := 3.0              ## he backs off from a wall with him no faster than this
+const REBOUNDS_MS := 0.8               ## when he met another, who has the rest of it
 const FLINGS_MS := 3.4                 ## he goes on out of the hands that swung him this fast
 const SLIDE_TICKS := 30                ## he slides on something wet for so long, and has hold of nothing
 const SLIDE_FREE := 14                 ## from here on he can throw himself out of it
@@ -109,8 +111,10 @@ const BURST_MS := 3.0                  ## and the pieces go on the way it went, 
 const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
 const GUARDED := 0.4                   ## and only so much of it comes through his guard
 const COVER_IN_M := 0.1   ## a blow at him lands this far out from the middle of him anyway
+const COVER_SIDE := 0.3                ## and he goes only this share of the way round, or he drags the other foot after him
 const REELS := Vector2(0.14, 0.7)  ## dizzy he goes from side to side: how fast, radians a tick, and how far round
 const DIZZY_TURN := 0.14
+var _himself := 0                ## ticks he has had himself again
 const HURT_TICKS: Array[int] = [10, 18, 28]   ## for each Defs.Reaction
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
 const SMUDGE := Color(0.93, 0.89, 0.8, 0.7)   ## what is beaten out of him: lighter than out of an opponent, or it is lost against yellow and a grey floor
@@ -179,6 +183,7 @@ func can_be_hit() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_tick += 1
+	_himself = 0 if helpless() > 0 else _himself + 1
 	if source and source.has_method("read"):
 		source.call("read", intent, global_position)
 	buffer.update(intent)
@@ -476,7 +481,8 @@ func _way_to_him(far: float) -> Vector3:
 		ideal += maxf(cover - COVER_IN_M, 0.0)      # what he holds up is in the way: it is that he strikes
 		room = BACK_M
 	var on := clampf(to.length() - ideal, -room, far)
-	return to - _beside_the_view(to, d.side_deg, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
+	var side := d.side_deg * (COVER_SIDE if cover > 0.0 else 1.0)
+	return to - _beside_the_view(to, side, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
 
 
 ## The spot on the floor under what he goes for, from here.
@@ -763,7 +769,7 @@ func _after_strike() -> void:
 	if held is HeldBody and runner.active() and runner.def.impulse_ns > 0.0 and runner.def.id != &"kick" and runner.tick > runner.def.contact_tick() and not runner.frozen():
 		var man := held
 		lose_item()                      # one swing is all he can hold on to him for
-		man.let_go(facing() * FLINGS_MS + Vector3.UP * 1.2, Vector3.UP * 3.0, true)
+		man.let_go(facing() * (REBOUNDS_MS if runner.connected else FLINGS_MS) + Vector3.UP * 1.2, Vector3.UP * 3.0, true)
 	var bursts := runner.frozen() and held and held.has_trait(&"SHATTER") and runner.tick > runner.def.contact_tick() + BURST_TICKS
 	if _broke and (bursts or not runner.frozen()) and (not runner.active() or runner.tick > runner.def.contact_tick()):
 		_broke = false
@@ -994,8 +1000,9 @@ func _straighten() -> void:
 	_bow = 0.0
 	body.aside = move_toward(body.aside, 0.0, 0.18)
 	body.stoop = move_toward(body.stoop, 0.0, 4.0)
-	body.crouch = move_toward(body.crouch, 0.0, 0.03)
-	body.lean = body.lean.move_toward(Vector2.ZERO, 5.0)
+	var burden := BURDEN if held is HeldBody and not runner.active() else Vector2.ZERO
+	body.crouch = move_toward(body.crouch, burden.x, 0.03)
+	body.lean = body.lean.move_toward(Vector2(burden.y, 0.0), 5.0)
 
 
 ## Turns the shoulders until they stand along the line between the two grips, so neither arm comes up short.
@@ -1208,7 +1215,7 @@ func _beaten_man() -> Opponent:
 	for n in get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent
 		var to := (o.global_position - global_position).slide(Vector3.UP)
-		if o.weak() and not o.is_down() and to.length() < near and rad_to_deg(aim_dir().angle_to(to)) < SEIZE_CONE:
+		if o.can_be_seized() and to.length() < near and rad_to_deg(aim_dir().angle_to(to)) < SEIZE_CONE:
 			near = to.length()
 			best = o
 	return best
@@ -1504,12 +1511,10 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	body.recoil.let_go()
 
 
-## Ticks until he can dodge or parry again.
+## Ticks until he can dodge or parry again; below 0: so long since he could.
 func helpless() -> int:
-	if _pending:
-		return freeze_ticks + HURT_TICKS[_reaction]
-	var on := _hurt_ticks if doing == Do.HURT else maxi(SLIDE_FREE - _slide_tick, ceili(shock_s * 60.0)) if doing == Do.SLIDE else 0
-	return freeze_ticks + on
+	var on := HURT_TICKS[_reaction] if _pending else _hurt_ticks if doing == Do.HURT else maxi(SLIDE_FREE - _slide_tick, ceili(shock_s * 60.0)) if doing == Do.SLIDE else 0
+	return freeze_ticks + on if freeze_ticks + on > 0 else -_himself
 
 
 func _hurt() -> void:

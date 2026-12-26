@@ -10,20 +10,28 @@ const RESTS_MS := 0.4            ## what moves faster than this he leaves alone
 const HIS_M := 1.0               ## and what the other one stands over
 const CROWDED_M := 1.15          ## with the other one closer than this he has no time for things
 const PICK_M := 0.45             ## from here he bends down for it
+const OVER_IT_M := 0.72          ## and from here for what he takes from the front, over the seat of it
+const ROUND_IT_M := 0.75         ## no nearer than this to it on the way to the side where he can get hold of it
 const DOWN_TICKS := 13.0         ## to get his hands on it
 const UP_TICKS := 18.0           ## and up with it
+const LIFT_TICKS := 26.0         ## something heavy to his chest, and then as long again to get it over his head
 const GIVES_UP := 260
 const AGAIN := 100               ## ticks before he looks round once more
 const THROWS_M := Vector2(2.0, 5.5)
 const WAITS_M := Vector2(2.3, 3.1)   ## so far off he goes round until it is his turn
 const ELBOW_M := 1.2             ## and no closer than this to the others
 const HOLDS_OFF_M := 1.15        ## with something up before him he stays where the other one does not stand in it
-const HIS_THING_M := 1.1         ## nor than this to what they are after
 const TAUNT_TICKS := 64
 const SEEN_COS := 0.94
 
 var o: Opponent
-var thing: Prop                  ## what he is after
+var thing: Prop:                 ## what he is after; his own legs do not kick it away from him
+	set(p):
+		if is_instance_valid(thing):          # it may have gone to pieces meanwhile
+			o.passes(thing, false)
+		thing = p
+		if p:
+			o.passes(p, true)
 var seen := 0                    ## ticks he has looked at it
 var means_to_throw := false
 var taunt := 0
@@ -49,19 +57,7 @@ func decide() -> Vector3:
 		var off := (o.global_position - a.global_position).slide(Vector3.UP)
 		if off.length() < ELBOW_M and _reach == 0:
 			go += off.normalized() * (ELBOW_M - off.length()) * 2.0
-		if is_instance_valid(a.brain.thing):
-			go = _round_it(go, a.brain.thing.global_position)
 	return go
-
-
-## What somebody else is after he goes round, not over.
-func _round_it(go: Vector3, at: Vector3) -> Vector3:
-	var off := (o.global_position - at).slide(Vector3.UP)
-	if off.length() > HIS_THING_M or _reach > 0:
-		return go
-	var n := off.normalized()
-	var into := maxf(-go.dot(n), 0.0)
-	return go + n * into + n.cross(Vector3.UP) * o._strafe * into + n * (HIS_THING_M - off.length()) * 2.0
 
 
 func _want() -> Vector3:
@@ -150,14 +146,21 @@ func _fetch() -> Vector3:
 		o.body.fist_to = thing.global_position
 		o.body.fist = 0.75 * smoothstep(4.0, 14.0, seen)
 		return Vector3.ZERO
-	var far := to.length() - PICK_M
+	var spot := _stands_for(thing)
+	var way := (spot - o.global_position).slide(Vector3.UP)
+	var far := way.length()
 	if far > 0.08:
 		# there when he has looked long enough, not before
-		return o._around(to.normalized()) * minf(Opponent.PACE * 1.5, maxf(far, 0.3) / maxf((LOOKS + 2 - seen) / 60.0, 0.05))
+		return _past(way, to) * minf(Opponent.PACE * 1.5, maxf(far, 0.3) / maxf((LOOKS + 2 - seen) / 60.0, 0.05))
 	if seen <= LOOKS:
 		return Vector3.ZERO
 	_reach = 1
 	thing.grip_from(-o.facing())
+	if carried(o, thing) == "guard_wide":
+		thing.back_out()
+	var hands := thing.global_transform * thing.hold_frame().origin
+	o.low = clampf(1.25 - hands.y, 0.0, 1.0)
+	o.over = remap((hands - o.global_position).slide(Vector3.UP).length(), PICK_M, OVER_IT_M, 0.0, 30.0)
 	thing.holder = o
 	thing.freeze = true
 	thing._solid(false)
@@ -169,6 +172,28 @@ func _fetch() -> Vector3:
 	b.grasp = 0.0
 	b.transition(9)
 	return Vector3.ZERO
+
+
+## Where he stands to take it: at the side its grips are on, else on this side of it.
+func _stands_for(p: Prop) -> Vector3:
+	var hands := (p.global_transform * p.hold_frame().origin - p.global_position).slide(Vector3.UP)
+	var here := (o.global_position - p.global_position).slide(Vector3.UP).normalized()
+	if hands.length() < 0.1:
+		return p.global_position + here * PICK_M
+	var turned := carried(o, p) == "guard_wide"
+	var spot := p.global_position + hands + hands.normalized() * (-OVER_IT_M if turned else PICK_M)
+	var q := PhysicsRayQueryParameters3D.create(p.global_position, Vector3(spot.x, p.global_position.y, spot.z) + (spot - p.global_position).slide(Vector3.UP).normalized() * 0.2, Layers.WORLD | Layers.PROPS, [p.get_rid()])
+	return spot if o.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else p.global_position + here * PICK_M
+
+
+## Straight there, but round the thing and not through it. `to`: where that is from him.
+func _past(way: Vector3, to: Vector3) -> Vector3:
+	var end := way - to
+	var near := Geometry3D.get_closest_point_to_segment(Vector3.ZERO, -to, end).length()
+	var turn := (-to).signed_angle_to(end, Vector3.UP)
+	if near > ROUND_IT_M or absf(turn) < 0.4:
+		return way.normalized() if to.length() < 1.2 else o._around(way.normalized())
+	return ((-to).normalized().rotated(Vector3.UP, clampf(turn, -0.6, 0.6)) * ROUND_IT_M * 1.15 + to).normalized()
 
 
 func _bend_down() -> Vector3:
@@ -187,10 +212,14 @@ func _bend_down() -> Vector3:
 		b.grasp = 1.0
 		b.reach = 1.0
 		b.carry_as = carried(o, p)
+		if o.kind.lifts and p.is_heavy():
+			# to his chest first
+			b.carry_as = "carry_chest" if p.def.grip == Defs.Grip.OVERHEAD else ""
+			o.press = 0
 		o.held = p
 		p.take(o)
 		means_to_throw = o.rng.randf() < o.kind.throws
-		o._cool = maxi(o._cool, 30)
+		o._cool = maxi(o._cool, 80 if o.press == 0 else 30)
 	return Vector3.ZERO
 
 
@@ -227,14 +256,24 @@ func _aim() -> Vector3:
 		o._begin(throw_with(o.held))
 		return Vector3.ZERO
 	waiting()
-	return -to.normalized() * Opponent.PACE * 0.8 if d < THROWS_M.x else to.normalized().cross(Vector3.UP) * o._strafe * 0.7
+	if not _open(to):
+		return o._around(to.normalized()) * Opponent.PACE       # round what is in the way
+	if d < THROWS_M.x:
+		return -to.normalized() * Opponent.PACE * 0.8
+	o._change_sides()
+	return to.normalized().cross(Vector3.UP) * o._strafe * 0.7
 
 
 func _clear(to: Vector3) -> bool:
-	return o.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o.global_position + Vector3.UP * 1.4, o.global_position + Vector3.UP * 1.4 + to, Layers.WORLD | Layers.PROPS)).is_empty() \
-		and not Turns.others(o).any(func(a: Opponent) -> bool:
+	return _open(to) and not Turns.others(o).any(func(a: Opponent) -> bool:
 			var off := (a.global_position - o.global_position).slide(Vector3.UP)
 			return off.dot(to.normalized()) > 0.0 and off.length() < to.length() and off.slide(to.normalized()).length() < 0.6)
+
+
+## No wall or shelf between them.
+func _open(to: Vector3) -> bool:
+	var from := o.global_position + Vector3.UP * 1.4
+	return o.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to, Layers.WORLD | Layers.PROPS)).is_empty()
 
 
 func throw_with(p: Prop) -> AttackDef:
