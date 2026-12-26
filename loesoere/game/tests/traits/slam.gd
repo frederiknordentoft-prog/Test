@@ -9,6 +9,7 @@ func run() -> void:
 	await _blow(&"metal_rod", Vector3(0, 0, -1.6), true)
 	await _blow(&"metal_rod", Vector3(0, 0, -1.6), false)
 	await _nobody_there()
+	await _past_him()
 	await _at_his_feet()
 	await _throw()
 	await _lands()
@@ -66,6 +67,27 @@ func _nobody_there() -> void:
 		ok(o.is_down() or o.body_at().distance_to(from) > 0.25, "%s i gulvet: han blev stående (%.2f m)" % [id, o.body_at().distance_to(from)])
 		ok(is_zero_approx(o.taken_ns), "%s i gulvet ramte ham selv" % id)
 	ok(room.player.doing == Player.Do.FREE, "han kom ikke op igen efter slaget i gulvet")
+
+
+## Swung flat at somebody who is no longer there it never gets to the floor: no wave, though he stands within reach of one.
+func _past_him() -> void:
+	await fresh(Vector3(0, 0, -1.6))
+	var o := room.opponent
+	await give_with(&"metal_rod", [&"SLAM", &"STUN"])
+	from_now()
+	room.player.intent.attack = true
+	for i in 60:
+		await frame()
+		room.player.intent.attack = not room.player.runner.heavy
+		if room.player.runner.swinging():
+			break
+	o.global_position += (o.global_position - room.player.global_position).slide(Vector3.UP).normalized() * 1.1
+	await frame(3)
+	var from := o.body_at()
+	await frame(40)
+	ok(room.player.doing == Player.Do.FREE and is_zero_approx(o.taken_ns), "slaget forbi ham ramte ham")
+	ok(seen(&"SLAM") == 0, "slaget forbi ham gav %d trykbølger" % seen(&"SLAM"))
+	ok(o.body_at().distance_to(from) < 0.1, "slaget forbi ham flyttede ham %.2f m" % o.body_at().distance_to(from))
 
 
 ## The ring is at his feet when the middle of him is a little further off, and then it has him.

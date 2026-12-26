@@ -16,6 +16,7 @@ hitstop = 12
 recovery = 19
 impulse_ns = 100.0
 reach_m = 1.7
+stand_m = 1.3
 arc_deg = 150.0
 side_deg = 22.0
 blocked = true

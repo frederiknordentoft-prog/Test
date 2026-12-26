@@ -1,6 +1,7 @@
 extends PropTrait
-## The floor carries the blow on: a ring of dust runs out from where it came down, and whoever stands inside it
-## staggers away from the middle. The wave moves people and hurts nobody.
+## The floor carries the blow on: whoever stands near where it came down staggers away from there. The wave moves people and
+## hurts nobody. A ring of dust says it has somebody, and the sweat flies off each of them when it is there: down beside
+## everybody it only knocks up the dust any heavy thing does, and swung past them through the air it does nothing.
 
 const WAVE_M := 1.5
 const HIS_M := 0.25                ## and it has him when it is at his feet, not only at the middle of him
@@ -8,6 +9,8 @@ const OUT_TICKS := 14             ## until the ring is all the way out
 const NS := 50.0                  ## what it moves them with
 const THUD_NS := 160.0            ## the room hears and feels it as a heavy thing coming down
 const LOW_M := 0.6                ## in flight it is the floor that counts, not a wall on the way there
+const FLOOR_M := 0.35            ## swung at nobody it struck the floor when it is no higher than this over it
+const SHOOK := 0.5                ## how much sweat it knocks off them, 0..1
 const PUFFS := 64
 const PUFF_M := 0.17
 const FROM_M := 0.25
@@ -53,9 +56,16 @@ func on_contact(by: Actor, hits: int, heavy: bool) -> void:
 	if not heavy or by.runner.stopped:       # it never got to the floor
 		return
 	if hits == 0:
+		if _low(by.body.prop_world) > FLOOR_M:
+			return
 		var long := prop.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]
 		_at = prop.global_transform * prop.grip_a(by.main_left) * Vector3(0.0, prop.beyond_grip(by.main_left), 0.0) if long else prop.global_position
 	_wave(_at, by)
+
+
+## How high over the floor the lowest of it is when it is at `at`, m.
+func _low(at: Transform3D) -> float:
+	return prop.shapes.map(func(c: CollisionShape3D) -> float: return (at * c.transform * c.shape.get_debug_mesh().get_aabb()).position.y).min()
 
 
 func on_ground_hit(point: Vector3, _impulse: float) -> void:
@@ -78,6 +88,7 @@ func _wave(at: Vector3, by: Node3D) -> void:
 	_spent = true
 	_drops = false
 	at = at.slide(Vector3.UP)
+	var has := not _struck.is_empty()
 	for a in around(at, WAVE_M + HIS_M, _struck + [by]):
 		if a.is_down() or not a.can_be_hit():
 			continue
@@ -96,8 +107,14 @@ func _wave(at: Vector3, by: Node3D) -> void:
 		Events.hit_landed.emit(e)
 		if a._pending == e:
 			a.escalate(Defs.Reaction.STUMBLE)
+		has = true
+		var here := room()                   # the thing itself may be in pieces by then
+		var shows := a.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		shows.tween_callback(func() -> void:
+			ImpactFx.sweat(here, a.head().origin, e.direction, SHOOK, ImpactFx.HIS_SWEAT if a is Player else ImpactFx.SWEAT)).set_delay(e.hitstop / 60.0)
 	_struck.clear()
-	_ring(at)
+	if has:
+		_ring(at)
 	Events.prop_bumped.emit(prop, at, THUD_NS)
 	fired(at)
 
