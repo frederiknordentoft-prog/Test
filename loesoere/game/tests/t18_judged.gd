@@ -1,6 +1,8 @@
 extends TestCase
 ## T18: what two judges found when they looked at the opponents and tried to break them.
 
+const THROUGH_M := 0.42            ## from trunk to trunk; 30 throws gave 0.48-0.76, and without them colliding down to 0.28
+
 var _hits: Array[HitEvent] = []
 var _when := PackedInt32Array()
 
@@ -228,7 +230,8 @@ func _hangs() -> void:
 
 ## They meet and part; the one does not go on through the other.
 func _two_bodies() -> void:
-	for c: Array in [["attack", Vector3(0.2, 0, -2.1)], ["grab", Vector3(0.3, 0, -4.0)]]:
+	for c: Array in [["attack", Vector3(0.2, 0, -2.1)], ["grab", Vector3(-0.2, 0, -3.2)], ["grab", Vector3(-0.2, 0, -4.0)], ["grab", Vector3(0, 0, -3.2)],
+			["grab", Vector3(0, 0, -4.0)], ["grab", Vector3(0.3, 0, -3.2)], ["grab", Vector3(0.3, 0, -4.0)]]:
 		var o := await _carry()
 		var other := add_foe(c[1])
 		await frame(20)
@@ -243,7 +246,7 @@ func _two_bodies() -> void:
 			await frame()
 			if i > 4:
 				least = minf(least, _between(o, other))
-		ok(least > 0.6, "%s: kroppene gik igennem hinanden (%.2f m)" % [c[0], least])
+		ok(least > THROUGH_M, "%s: kroppene gik igennem hinanden (%.2f m)" % [c[0], least])
 		fact("%s: kroppene mindst %.2f m fra hinanden" % [c[0], least])
 
 

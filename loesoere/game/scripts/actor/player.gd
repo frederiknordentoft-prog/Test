@@ -1393,6 +1393,8 @@ func _slide_on(v: Vector3, ticks: int, clip := "") -> void:
 		return
 	if doing == Do.STRAIN:
 		_stop_strain()
+	elif doing == Do.SHOVE:
+		body.prop = null
 	elif doing == Do.SEIZE:
 		_stop_seizing()
 	if clip != "":

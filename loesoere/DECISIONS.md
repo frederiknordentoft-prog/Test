@@ -221,3 +221,5 @@
 - T18 har én prøve for hver af dommernes fund; de er alle set røde på koden før.
 - T14, flok nr. 3 (botten FASTEST) kræver ikke længere to angreb på samme tid. Målt på 16 frø lå modstanderne ned 70-75 % af tiden mod den bot, og 2 af 16 frø havde aldrig to oppe samtidig; det var held og ikke ventetid. I stedet måler alle tre flokke angreb i minuttet for hver, der er på benene (mindst 10, 10 og 6). Med dobbelt så lang pause efter hvert slag bliver flok 1 og 2 røde.
 - En, der har fået pulver i øjnene og slår i blinde, venter nu også på sin tur. Før kunne han være nr. 3, der angreb på én gang (set på frø 11).
+- T18 om to kroppe, der mødes, dømte på ét kast og var rød eller grøn efter held (0,47-0,72 m mod en grænse på 0,6). Nu er det ét sving og seks kast med grænsen 0,42 m. 30 kast gav 0,48-0,76 m; uden kollision mellem kroppene kom de ned på 0,28 m, og med den gamle fart efter stødet på 0,16 m.
+- Får han stød, mens han skubber til noget, slipper hænderne det. Før pegede de på en ting, der siden gik i stykker, og T10 blev rød en sjælden gang.

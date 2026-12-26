@@ -215,6 +215,20 @@ func _shows() -> void:
 		ok(clip == a[0], "%s: spilleren viser \"%s\"" % [a[0], clip])
 		ok(p.doing == Player.Do.FREE and p.body.action == "" and p.body.planter.enabled, "%s: spilleren kommer ikke ud af det" % a[0])
 		ok(probe.jump_deg <= 60.0 and probe.gap_cm <= 3.0, "%s: %s springer %.0f grader, hånden er %.1f cm fra stangen" % [a[0], probe.jump_bone, probe.jump_deg, probe.gap_cm])
+	# a shock while he leans on something takes his hands off it, or they are on nothing when it goes to pieces
+	await fresh()
+	var p := room.player
+	var shelf := room.put(&"bookshelf", START + Vector3(0, 0.95, -0.95))
+	await frame(4)
+	p.intent.grab = true
+	for i in 90:
+		if p.doing == Player.Do.SHOVE:
+			break
+		await frame()
+	p.intent.grab = false
+	var shoved := p.doing == Player.Do.SHOVE and p.body.prop == shelf
+	p.shock_for(0.5)
+	ok(shoved and p.body.prop == null, "shocked: hænderne bliver på reolen" if shoved else "han skubber ikke til reolen")
 
 
 ## The rod at somebody on the floor, light and hard, either hand: it never goes through the one who swings it.
