@@ -84,6 +84,7 @@ const SHOWS: Array[String] = ["UpperChest", "Hips", "LeftLowerLeg", "RightLowerL
 const CLEAR_MS := 1.5             ## he slides out from behind a shelf this fast, for so many ticks at most, and what hides him is no
 const CLEAR_TICKS := 90           ## further off than CLEAR_M on the way to the camera
 const CLEAR_M := 3.0
+const AIR_M := 0.55              ## his hips this near the floor he has stopped kicking, m
 const STAYS_S := 1.7             ## and he lies there so much longer than after a blow
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
 const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Reaction.KNOCKDOWN: 1.7}
@@ -132,6 +133,7 @@ var _held_v := {}
 var _struck: StruckPose          ## what the last blow does to him, until it has run through him
 var _struck_t := 0.0             ## s since the hit stop let him go
 var _guide: FallGuide            ## leads him over the edge when a blow knocks him down
+var _air: AirGuide               ## and this is what he does with his arms and legs when he is thrown
 var _last_seen := Vector3.ZERO
 var _hurt_floor := false
 var _still_ticks := 0
@@ -1154,6 +1156,13 @@ func _hangs() -> void:
 	_down_t = 0.0
 	freeze_ticks = mini(freeze_ticks, 1)
 	tick_freeze()
+	# off the floor and on his way: he begins to kick in the hands that throw him
+	if carrier.runner.swinging() and carrier.runner.def.impulse_ns <= 0.0 and not dead:
+		if _air == null:
+			_air = AirGuide.new(ragdoll, hips())
+		_air.step(1.0 / 60.0)
+	else:
+		_stops_kicking()
 
 
 ## Let go of, with speed `v` and turning `w`. `by`: who threw him; null when he was only dropped.
@@ -1165,8 +1174,12 @@ func flung(v: Vector3, w: Vector3, by: Actor) -> void:
 	_hurt_floor = false
 	_down_t = -STAYS_S
 	ragdoll.set_physics_process(true)
-	ragdoll.fall(0.3, 1.0, true)
 	var at := hips()
+	if by and not dead:
+		_air = _air if _air else AirGuide.new(ragdoll, at)
+	else:
+		_stops_kicking()
+		ragdoll.fall(0.3, 1.0, true)
 	for pb: PhysicalBone3D in ragdoll.bones.values():
 		pb.linear_velocity = v + w.cross(pb.global_position - at)
 		pb.angular_velocity = w
@@ -1179,10 +1192,24 @@ func _meets_men(on: bool) -> void:
 		pb.collision_mask = Layers.WORLD | Layers.PROPS | (pb.collision_mask & Layers.RACK) | (Layers.RAGDOLL if on else 0)
 
 
+## Out of the air: from here on he falls like anybody else.
+func _lands() -> void:
+	if _air:
+		_stops_kicking()
+		ragdoll.fall(0.3, 1.0, true)
+
+
+func _stops_kicking() -> void:
+	if _air:
+		_air.done()
+		_air = null
+
+
 ## Whoever and whatever is in his way gets a share of what he comes with, and he goes on with less.
 func _fly() -> void:
 	var v := ragdoll.root_velocity()
 	if v.length() < STRIKES_MS:
+		_lands()
 		_flung = null
 		_meets_men(false)
 		return
@@ -1208,6 +1235,7 @@ func _fly() -> void:
 
 
 func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
+	_lands()
 	_met[what] = true
 	var e := HitEvent.new()
 	e.attacker = _flung
@@ -1261,6 +1289,7 @@ func _go_down() -> void:
 	_rolling = false
 	_hurt_floor = false
 	_guide = null
+	_stops_kicking()
 	_struck = null
 	_step_v = Vector3.ZERO
 	_flat = Vector3.ZERO
@@ -1305,6 +1334,10 @@ func _on_the_floor(delta: float) -> void:
 	_tear_things()
 	if hips().y < GONE_Y:
 		_knocked_out()                   # out of the world: nobody waits for him
+	if _air:
+		_air.step(delta)
+		if hips().y - global_position.y < AIR_M:
+			_lands()
 	if _flung:
 		_fly()
 	# a head or an arm with the whole body coming after it is pressed into the floor: up with it

@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 17:
+	for i in 18:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full, _heaves][i].call()
 
 
 func close() -> void:
@@ -226,6 +226,45 @@ func _hangs() -> void:
 			back = maxf(back, (p.global_position - p.body.bone_world(&"Head").origin).dot(p.facing()))
 	ok(gap < 0.1, "i optrækket var en hånd %.2f m fra ham" % gap)
 	ok(back > 0.33, "han læner sig kun %.2f m tilbage for at få ham med" % back)
+
+
+## Up from the back foot and off over the front one, let go of in front of him by both hands, and no plank in the air.
+func _heaves() -> void:
+	for at: float in [0.0, 0.4]:
+		var o := await _carry()
+		var p := room.player
+		p.global_position.x += at
+		var hips := func() -> Vector3:
+			var h := p.body.bone_world(&"Hips").origin
+			return Vector3((h - p.body.bone_world(&"LeftFoot").origin).dot(p.facing()), h.y, 0.0)
+		await tap("grab", 2)
+		var low := Vector3(0.0, INF, 0.0)
+		var gap := 0.0
+		for i in 60:
+			gap = maxf(p.body.hand_gap(), p.body.hand_gap(false))
+			await frame()
+			if p.held == null:
+				break
+			low = hips.call() if (hips.call() as Vector3).y < low.y else low
+		var off: Vector3 = hips.call()
+		ok(p.held == null, "han slap ham aldrig")
+		ok(off.y - low.y > 0.12, "han løfter ikke med benene (hoften %.2f -> %.2f m oppe)" % [low.y, off.y])
+		ok(off.x - low.x > 0.15, "vægten kom ikke frem på forreste fod (%.2f -> %.2f m)" % [low.x, off.x])
+		ok(gap < 0.2, "en hånd var %.2f m fra ham, da han slap" % gap)      # read one tick behind, and they go up 9 cm a tick
+		ok((o.hips() - p.global_position).dot(p.facing()) > 0.4, "han slap ham ikke foran sig")
+		var apart := 0.0
+		var bent := 0.0
+		for i in 20:
+			await frame()
+			apart = maxf(apart, _along(o, "LeftUpperLeg").angle_to(_along(o, "RightUpperLeg")))
+			bent = maxf(bent, _along(o, "LeftUpperLeg").angle_to(_along(o, "LeftLowerLeg")))
+		ok(apart > deg_to_rad(45.0), "benene fulgtes ad i luften (højst %.0f grader imellem)" % rad_to_deg(apart))
+		ok(bent > deg_to_rad(30.0), "han fløj med strakt ben (%.0f grader)" % rad_to_deg(bent))
+		fact("kastet: hoften %.2f m op og %.2f frem, benene %.0f grader fra hinanden" % [off.y - low.y, off.x - low.x, rad_to_deg(apart)])
+
+
+func _along(o: Opponent, bone: String) -> Vector3:
+	return o.bone_now(StringName(bone)).basis.y.normalized()
 
 
 ## They meet and part; the one does not go on through the other.

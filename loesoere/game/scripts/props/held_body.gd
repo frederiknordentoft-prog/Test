@@ -116,7 +116,8 @@ func hold_at(xf: Transform3D) -> void:
 	var swing := Basis(Quaternion(-turn.y, down)) * turn
 	for n in THIGHS:
 		var rest := man.body.skeleton.get_bone_global_rest(man.body.skeleton.find_bone(n))
-		_place(n, Transform3D(swing * rest.basis, at + turn * Vector3(rest.origin.x, rest.origin.y - _up("Hips"), 0.0)) * (man.ragdoll.bones[n] as PhysicalBone3D).body_offset)
+		var kicks := Basis(swing.x.normalized(), -man._air.ahead(n)) if man._air else Basis.IDENTITY
+		_place(n, Transform3D(kicks * swing * rest.basis, at + turn * Vector3(rest.origin.x, rest.origin.y - _up("Hips"), 0.0)) * (man.ragdoll.bones[n] as PhysicalBone3D).body_offset)
 
 
 ## All of him at once, so that head, arms and feet are not left behind for the joints to fetch.

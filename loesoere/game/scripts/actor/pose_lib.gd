@@ -77,6 +77,11 @@ static func _behind(hips_yaw: float, hips_lean: float, chest_yaw: float, chest_l
 	return {"hr": Vector3(hips_lean * cos(a), hips_yaw, hips_lean * sin(a)), "cr": Vector3(chest_lean * cos(b), chest_yaw, chest_lean * sin(b))}
 
 
+## A man in both hands, `arm` as in PoseClip, with `trunk` from _behind.
+static func _heaved(hips: Vector3, arm: Vector3, trunk: Dictionary, more: Dictionary) -> Dictionary:
+	return _with(_with(trunk, {"hips": hips, "arm": arm, "prop": PoseClip.arm_end(hips, arm)}), more)
+
+
 ## The chair at somebody on the floor: slung up behind the strong shoulder, round and down on him, castors first, with
 ## the back and the knees going after it.
 static func _wide_down(rest: Dictionary, swing: float, contact: float, end: float) -> Array:
@@ -171,6 +176,8 @@ static func all() -> Dictionary:
 	var picks := {"hips": Vector3(0.0, 0.5, -0.14), "hr": Vector3(30, -12, 0), "cr": Vector3(36, 0, 0), "hd": Vector3(40, 0, 0), "lf": Vector3(0.18, 0.1, 0.24), "rf": Vector3(-0.15, 0.14, -0.42), "rfr": Vector2(58, -8), "rh": Vector3(-0.08, 0.3, 0.5), "lh": Vector3(0.2, 0.56, 0.32)}
 	var beholds := {"hr": Vector3(2, -14, 0), "cr": Vector3(10, 4, 0), "hd": Vector3(28, 0, 0), "rh": Vector3(-0.08, 1.3, 0.38), "rp": Vector3(-1.0, -0.6, 0.0), "lh": Vector3(0.12, 1.22, 0.36)}
 	var stiff := {"hips": Vector3(0.0, 0.86, -0.02), "hr": Vector3(-4, -6, 0), "cr": Vector3(-16, 0, 0), "hd": Vector3(-20, 0, 0), "lfr": Vector2(16, 14), "rfr": Vector2(18, -20), "lh": Vector3(0.44, 1.44, 0.16), "rh": Vector3(-0.44, 1.44, 0.16), "lp": Vector3(1.0, -0.5, -0.4), "rp": Vector3(-1.0, -0.5, -0.4)}
+	var air := {"t": 0.0, "hips": Vector3(0.0, 0.9, 0.0), "hr": Vector3.ZERO, "cr": Vector3(-10, 16, 10), "hd": Vector3(-8, 0, 0), "lf": Vector3(0.44, 0.44, 0.3), "rf": Vector3(-0.4, 0.4, -0.4), "lfr": Vector2(10, 30), "rfr": Vector2(70, -30),
+		"lh": Vector3(0.56, 1.76, 0.1), "rh": Vector3(-0.72, 1.16, 0.08), "lp": Vector3(1.0, 0.0, -0.4), "rp": Vector3(-0.4, -0.6, -0.8)}
 	# all in: folded over his belly, arms and head hanging
 	var spent := {"cr": Vector3(56, 0, 0), "hd": Vector3(52, 0, 0), "lh": Vector3(0.24, 0.72, 0.3), "rh": Vector3(-0.22, 0.7, 0.3), "lp": Vector3(0.5, 0.2, -1.0), "rp": Vector3(-0.5, 0.2, -1.0)}
 	# hunched over the telephone at his ear, the other hand cupped before his mouth
@@ -199,14 +206,22 @@ static func all() -> Dictionary:
 			_with(_behind(44, 6, 28, 4), {"t": 0.62, "e": "out", "hips": Vector3(0.06, 0.74, 0.08), "arm": Vector3(78, 1.12, 0.58), "prop": PoseClip.arm_end(Vector3(0.06, 0.74, 0.08), Vector3(78, 1.12, 0.58)), "pr": Vector3(0, 78, 10)}),
 			_rest(0.95, man),
 		],
-		# 0.26 / 0.36 / 0.80: he sinks and turns away with him, then up through the legs and off; the arms and the back go on after him
+		# 0.26 / 0.44 / 0.94: down over the back foot with him at the hip, the front foot out and the hips in under him, then up through
+		# the legs and off over the front foot; the arms go on after him as far as they reach
 		"throw_body": [
 			_rest(0.0, man),
-			_with(_behind(-46, 8, -24, 0), {"t": 0.26, "e": "out", "hips": Vector3(-0.06, 0.62, -0.1), "arm": Vector3(-66, 0.98, 0.52), "prop": PoseClip.arm_end(Vector3(-0.06, 0.62, -0.1), Vector3(-66, 0.98, 0.52)), "pr": Vector3(0, -66, 24), "lf": Vector3(0.22, 0.1, 0.34)}),
-			_with(_behind(4, 8, 8, 4), {"t": 0.36, "e": "in", "hips": Vector3(0.03, 0.8, 0.06), "arm": Vector3(2, 1.36, 0.62), "prop": PoseClip.arm_end(Vector3(0.03, 0.8, 0.06), Vector3(2, 1.36, 0.62)), "pr": Vector3(-16, 2, 34), "rfr": Vector2(28, -20)}),
-			_with(_behind(26, 22, 16, 16), {"t": 0.48, "e": "out", "hips": Vector3(0.06, 0.76, 0.2), "arm": Vector3(12, 1.5, 0.66), "prop": PoseClip.arm_end(Vector3(0.06, 0.76, 0.2), Vector3(12, 1.5, 0.66)), "pr": Vector3(-40, 12, 20), "rfr": Vector2(44, -20)}),
-			_with(_behind(22, 20, 14, 14), {"t": 0.6, "e": "out", "hips": Vector3(0.06, 0.74, 0.18), "arm": Vector3(10, 1.3, 0.6), "prop": PoseClip.arm_end(Vector3(0.06, 0.74, 0.18), Vector3(10, 1.3, 0.6)), "pr": Vector3(-30, 10, 20), "rfr": Vector2(40, -20)}),
-			_rest(0.8, man),
+			_heaved(Vector3(-0.1, 0.56, -0.2), Vector3(-50, 0.86, 0.46), _behind(-34, 14, -20, 4), {"t": 0.26, "e": "out", "pr": Vector3(0, -50, 22)}),
+			_heaved(Vector3(0.0, 0.68, 0.1), Vector3(-20, 1.14, 0.38), _behind(-12, -8, -8, -14), {"t": 0.35, "e": "in", "lf": Vector3(0.2, 0.1, 0.44), "lfr": Vector2(0, 14), "pr": Vector3(-6, -20, 24)}),
+			_heaved(Vector3(0.04, 0.84, 0.28), Vector3(0, 1.6, 0.6), _behind(4, 4, 6, 0), {"t": 0.44, "e": "lin", "hd": Vector3(-4, 0, 0), "pr": Vector3(-20, 0, 18), "rfr": Vector2(30, -20)}),
+			_heaved(Vector3(0.06, 0.76, 0.38), Vector3(2, 1.38, 0.84), _behind(10, 26, 6, 20), {"t": 0.53, "e": "out", "hd": Vector3(4, 0, 0), "pr": Vector3(-50, 2, 10), "rfr": Vector2(52, -20)}),
+			_heaved(Vector3(0.05, 0.72, 0.34), Vector3(2, 1.1, 0.74), _behind(8, 24, 4, 18), {"t": 0.68, "pr": Vector3(-40, 2, 10), "rfr": Vector2(46, -20)}),
+			_rest(0.94, man),
+		],
+		# through the air, round and round: one knee up before him and the other heel behind, one arm over his head and the other out
+		"thrown": [
+			air,
+			_with(PoseClip.mirrored([air])[0], {"t": 0.24}),
+			_with(air.duplicate(), {"t": 0.48}),
 		],
 		# 0.30 / 0.40 / 0.95: both palms drawn in to his chest with his elbows out, and off with the weight of all of him behind them
 		"foe_shove": [
