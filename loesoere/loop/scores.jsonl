@@ -23,3 +23,4 @@
 {"fase":0,"runde":23,"tests":true,"beholdt":true,"spring":false,"ab":[3,0],"akser":{"kontrol":76,"vaegt":77,"animation":73,"rummet":77,"variation":82,"laesbarhed":74}}
 {"fase":0,"runde":24,"tests":true,"beholdt":true,"spring":false,"ab":[3,0],"akser":{"kontrol":76,"vaegt":77,"animation":74,"rummet":78,"variation":83,"laesbarhed":75}}
 {"fase":1,"runde":25,"tests":true,"beholdt":true,"spring":false,"ab":[3,0],"akser":{"kontrol":40,"vaegt":40,"animation":40,"rummet":40,"variation":40,"laesbarhed":40}}
+{"fase":1,"runde":26,"tests":true,"beholdt":false,"spring":false,"ab":[0,3],"akser":{"kontrol":70,"vaegt":74,"animation":67,"rummet":74,"variation":74,"laesbarhed":67}}

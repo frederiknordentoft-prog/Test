@@ -25,3 +25,11 @@ Det, der står her, prøves ikke igen.
 - Hvorfor det tabte: stolen, på vægt og tempo. Det gamle optræk svinger den helt bagud og ud fra kroppen eller op over hovedet, så truslen er let at aflæse og slaget tungt; det nye samlede den foran eller tæt ved kroppen og så tøvende ud. Det gamle rammer også tidligere (let ca. tick 17 mod 22-26, hårdt 32 mod 40) og følger mere igennem, så det virker kontant.
 - Ved det nye kunne dommerne lide det længere hold: lidt mere tilløb (én), og at stolen trukket tilbage varsler slaget tydeligere (én).
 - Dommerne så kun stillbilleder. Modstanderens bagfod afgjorde intet (kun små forskelle i `modstander_slaar`) og må gerne prøves igen: commit 7ae59ca. Det hele ligger på mærket `forsoeg-r20-stol`.
+
+## Runde 26 (fase 1, rullet tilbage, blind A/B 0 mod 3)
+
+- Prøvet, animation: store og tunge ting (OVERHEAD, WIDE, SHIELD) løftet fra knæene: han stiller sig ud for tingen, bøjer sig, til begge hænder er på dens sider, og først derefter letter den, benene først (e2221bd); lagermandens kasteoptræk med hoften frem, hagen ned og tingen bagud på strakte arme, så hovedet går fri af den (60b6a9b).
+- Hvorfor det tabte: løftet, på vægt og tempo. I dommernes billeder stod han mere oprejst og ens i det nye, hvor han i det gamle går tydeligt i knæ og får tingen med op (cementsæk i favnen, madrassen vipper med, han sætter sig ned om dækket). Trykluftflasken blev svunget højt og så let ud, hvor den før hang lavt og tung. Løft og kast var 5-20 ticks senere færdige (cementsækken ved T149-163 mod T129-143), så det virkede mindre kvikt. I kampen mod én sad modstanderen mere i knæ, hvor han før lå fladt og var let at aflæse.
+- Ved det nye kunne dommerne lide bildækket: det vælter modstanderen omkuld, hvor han før blev stående med dækket om hovedet (alle tre). Én så også, at bordet over lagermandens hoved dækker mindre af ham.
+- Kasteoptrækket afgjorde intet for sig og må gerne prøves igen. Fejlen, det rettede, står der stadig: i `folk_lagermand_kaster` er hovedet op til 12,5 cm inde i sofabordet.
+- Dommerne så kun stillbilleder. Alle tests var grønne; `maal.json` var bedre for greb og krop, bortset fra trykluftflasken (inde i kroppen 13 ticks mod 3, men 4,0 cm mod 9,3) og madrassen (største ryk 58,4 mod 51,6 grader). Det hele ligger på mærket `forsoeg-r26-loeft`.
