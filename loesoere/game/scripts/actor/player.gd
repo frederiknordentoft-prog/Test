@@ -123,6 +123,7 @@ const BURST_TICKS := 3                 ## so long a pot is seen whole against hi
 const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
 const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
 const GUARDED := 0.4                   ## and only so much of it comes through his guard
+const STOOPED := 0.5                   ## and bent over something big, with both hands on it, he gives way only so much
 const COVER_IN_M := 0.1   ## a blow at him lands this far out from the middle of him anyway
 const COVER_SIDE := 0.3                ## and he goes only this share of the way round, or he drags the other foot after him
 const REELS := Vector2(0.14, 0.7)  ## dizzy he goes from side to side: how fast, radians a tick, and how far round
@@ -138,6 +139,11 @@ const HEALS_NS := 8.0                  ## so much a second
 const GRIME := Color(0.34, 0.34, 0.37)  ## what he goes over to, blow by blow: dull and dark, not pale as an opponent, and not red
 const GRIMY := 0.7                     ## so far
 const SHADES := 11                     ## in so many steps
+const BIG: Array[Defs.Grip] = [Defs.Grip.WIDE, Defs.Grip.OVERHEAD, Defs.Grip.SHIELD]   ## what fills both his arms
+const SHOVED_MS := 1.4                 ## a light blow only pushes him so far aside with it, m/s
+const SPILL_S := 0.3                   ## and what a hard one knocks out of his hands is on the head of whoever struck him so soon after,
+const PAST_TICKS := 30
+const SPILL_MS := 4.5                  ## when that is no further than it gets at this speed
 
 signal died
 
@@ -194,6 +200,8 @@ var _rested_s := 0.0
 var _shade := 0
 var _colours: Array[Color] = [Color.WHITE, Color.WHITE]     ## of him and of his joints
 var _tick := 0
+var _spilt: Prop                        ## what was knocked out of his hands, while it goes past him
+var _spilt_ticks := 0
 
 
 func _ready() -> void:
@@ -238,6 +246,10 @@ func _physics_process(delta: float) -> void:
 	_tick += 1
 	if not dead:
 		_wear_off(delta)
+	if _spilt_ticks > 0:
+		_spilt_ticks -= 1
+		if _spilt_ticks == 0:
+			_past(null)
 	_himself = 0 if helpless() > 0 else _himself + 1
 	if source and source.has_method("read"):
 		source.call("read", intent, global_position)
@@ -998,6 +1010,8 @@ func _after_strike() -> void:
 				body.prop_world = (LimbIK.grip_from_wrist(body.hand_world(main_left), main_left) * part.grip_a(main_left).affine_inverse()).orthonormalized()
 				part.hold_at(body.prop_world)
 				part.reset_physics_interpolation()
+				if old.def.grip == Defs.Grip.OVERHEAD:
+					body.stop_action(12)        # what is left is for one hand: it does not follow the way of both up over his head
 		elif not runner.active():
 			_other_hand()                   # worn out by what he stopped with it; after a blow of his own he changes hands anyway
 		body.transition(8)
@@ -1753,7 +1767,9 @@ func on_struck(e: HitEvent) -> void:
 		ImpactFx.slap(get_parent() as Node3D, knuckles + (Vector3.UP + Vector3.BACK) * 0.04, way - e.direction, 0.36 * fist.bends, SMUDGE)
 	if not e.jet and doing != Do.DODGE:
 		ImpactFx.sweat(get_parent() as Node3D, e.seen_at(), way, amount * 0.7, ImpactFx.HIS_SWEAT)
-	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y)
+	if _grab and _has_big():
+		amount *= STOOPED
+	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y, _has_big())
 	_recoil = doing != Do.DODGE
 	if _recoil:
 		body.frozen = false
@@ -1765,6 +1781,12 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	if taken_ns >= max_ns:
 		_die(e)
 		return
+	if _carries_on(r):
+		body.recoil.let_go()
+		velocity += e.direction * (0.0 if _grab else SHOVED_MS)
+		return
+	if held and _has_big() and doing == Do.ATTACK and runner.active() and runner.def.id != &"kick" and runner.tick < runner.def.contact_tick():
+		_spill(e)
 	if doing == Do.STRAIN:
 		_stop_strain()
 	elif doing == Do.SHOVE:
@@ -1792,6 +1814,38 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	body.planter.enabled = true
 	body.stop_action(4)
 	body.recoil.let_go()
+
+
+## What fills both his arms, also when he is only getting hold of it.
+func _has_big() -> bool:
+	var p := held if held else _grab
+	return p != null and not p is HeldBody and p.def.grip in BIG and not p.is_anchored()
+
+
+## That is too heavy for a light blow to stop: he reels under it, and goes on with what he was doing.
+func _carries_on(r: Defs.Reaction) -> bool:
+	return r == Defs.Reaction.FLINCH and _has_big() and body.action != "Punch_Enter" and doing in [Do.FREE, Do.ATTACK, Do.SPRAY]
+
+
+## A hard blow while he has it back to strike or throw: it goes out of his hands, and down on the one who struck him.
+func _spill(e: HitEvent) -> void:
+	var p := held
+	drop_item()
+	var to := (e.attacker as Actor).head().origin - p.global_position if e.attacker is Actor else -e.direction
+	p.let_go((to.slide(Vector3.UP) / SPILL_S).limit_length(SPILL_MS) + Vector3.UP * minf(to.y / SPILL_S + 0.5 * FALL_G * SPILL_S, 0.0), Vector3.UP.cross(to.slide(Vector3.UP)).normalized() * 3.0, true)
+	p.instigator = self
+	_past(p)
+	Events.prop_thrown.emit(p, self)
+
+
+## What has just gone out of his hands comes down past him, not on his shoulders. Null: he is in the way of it again.
+func _past(p: Prop) -> void:
+	if is_instance_valid(_spilt):
+		remove_collision_exception_with(_spilt)
+	if p:
+		add_collision_exception_with(p)
+	_spilt = p
+	_spilt_ticks = PAST_TICKS if p else 0
 
 
 ## Ticks until he can dodge or parry again; below 0: so long since he could.

@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 16:
+	for i in 17:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full][i].call()
 
 
 func close() -> void:
@@ -577,3 +577,72 @@ func _told_apart() -> void:
 
 func _lined(what: Node3D) -> bool:
 	return what.find_children("*", "MeshInstance3D", true, false).any(func(n: Node) -> bool: return (n as MeshInstance3D).material_overlay != null)
+
+
+## Struck with something big in his arms he always gets something out of it. A light blow does not stop him: he goes down in his
+## knees under it, it leans over, and his own blow lands. A hard one knocks it out of his hands, on to the one who struck him.
+func _arms_full() -> void:
+	for c: Array in [[&"floor_vase", "attack"], [&"printer", "attack"], [&"office_chair", "attack"], [&"mirror", "attack"], [&"water_jug", "grab"], [&"soup_kettle", "grab"]]:
+		for blow: StringName in [&"foe_jab", &"foe_swing"]:
+			await fresh()
+			var p := room.player
+			var what := "%s, %s, %s" % [c[0], c[1], blow]
+			var o := _foe(OpponentKind.OFFICE, Vector3(1.1, 0, -0.15))
+			var thing := await give(c[0])
+			p.intent.aim = Vector3.RIGHT
+			await frame(20)
+			_listen()
+			var probe := MotionProbe.new(p)
+			o._begin(AttackLib.get_attack(blow))
+			var land := o.runner.def.contact_tick()
+			var hurt := 0
+			for i in land + 70:
+				p.intent.set(c[1], i >= land - 10 and i < land + 14)
+				await frame()
+				hurt += int(p.doing == Player.Do.HURT)
+				if p.held and is_instance_valid(thing) and p.held == thing:
+					probe.sample(i)
+			ok(_hits.size() == 1, "%s: slaget ramte %d gange" % [what, _hits.size()])
+			ok(o.taken_ns > 0.0, "%s: der kom intet ud af det" % what)
+			if blow == &"foe_jab":
+				ok(hurt == 0, "%s: et let slag tog det fra ham" % what)
+				ok(probe.gap_cm < 3.0, "%s: hånden er %.1f cm fra tingen" % [what, probe.gap_cm])
+				fact("%s: han giver %.0f igen" % [what, o.taken_ns])
+			else:
+				ok(hurt > 0 and p.held == null, "%s: et hårdt slag tog den ikke fra ham" % what)
+				fact("%s: den faldt ned over ham og gjorde %.0f" % [what, o.taken_ns])
+	# only carrying it he is seen to take it, and keeps it
+	for id: StringName in [&"floor_vase", &"printer", &"office_chair"]:
+		await fresh()
+		var p := room.player
+		var o := _foe(OpponentKind.OFFICE, Vector3(1.1, 0, -0.15))
+		var thing := await give(id)
+		p.intent.aim = Vector3.RIGHT
+		await frame(30)
+		var up := thing.global_basis.y
+		var hips := p.body.bone_world(&"Hips").origin.y
+		var tips := 0.0
+		var sinks := 0.0
+		hit(p, o, 26.0, Vector3.LEFT)
+		for i in 60:
+			await frame()
+			tips = maxf(tips, rad_to_deg(up.angle_to(thing.global_basis.y)))
+			sinks = maxf(sinks, hips - p.body.bone_world(&"Hips").origin.y)
+		ok(tips > 15.0 and sinks > 0.08 and p.held == thing, "%s: man ser det ikke, tingen hælder %.0f grader og hoften synker %.0f cm" % [id, tips, sinks * 100.0])
+		ok(up.angle_to(thing.global_basis.y) < 0.1, "%s: han får den ikke op at stå igen" % id)
+		fact("%s, bæres: tingen hælder %.0f grader, og hoften synker %.0f cm" % [id, tips, sinks * 100.0])
+	# getting it up off the floor he is not stopped either; a pole in one hand still is
+	for id: StringName in [&"floor_vase", &"soup_kettle", &"metal_rod"]:
+		await fresh()
+		var p := room.player
+		var o := _foe(OpponentKind.OFFICE, Vector3(1.1, 0, 0.8))
+		var big := id != &"metal_rod"
+		var thing := room.put(id, START + Vector3(0, 0.5, -0.8)) if big else await give(id)
+		p.intent.aim = Vector3.FORWARD
+		await frame(40)
+		await tap("grab" if big else "attack")
+		hit(p, o, 26.0, Vector3.LEFT)
+		await frame(6)
+		ok((p.doing == Player.Do.HURT) != big, "%s: et let slag %s" % [id, "standser ham, mens han løfter" if big else "standser ham ikke"])
+		await frame(40)
+		ok(p.held == thing, "%s: han fik den ikke op" % id)

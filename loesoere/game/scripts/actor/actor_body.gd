@@ -721,7 +721,7 @@ func _knock_about() -> void:
 		_rot[i] = skeleton.get_bone_pose_rotation(i)
 	_hips_pos = skeleton.get_bone_pose_position(_hips)
 	# what he holds goes with the chest
-	_prop_char = skeleton.get_bone_global_pose(_chest) * was.affine_inverse() * _prop_char
+	_prop_char = recoil.tips(skeleton.get_bone_global_pose(_chest) * was.affine_inverse() * _prop_char, global_basis)
 
 
 ## Inertial blending: remember how far the last pose was from the new motion, and let that difference fade.

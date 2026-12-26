@@ -20,6 +20,11 @@ const STEP_AT := 0.03                       ## s after the hit stop
 const STEP_TICKS := 5
 const ARM := 0.49                           ## how far from the shoulder a hand is flung, m
 const FLUNG := 1.4                          ## the arms go further of the way there than the blow is hard
+## With his arms full he goes further down under it, and it is left behind over him: it tips back the way the blow came from,
+## swings over to the other side, and he has it again.
+const LOAD_SINK := 0.12                     ## so much further down, m
+const LOAD_TIPS := 26.0                     ## degrees
+const LOAD_SWINGS := Vector2(0.5, 4.0)      ## there and back again, s, and how fast it dies out
 const HURRY := 3.0                          ## so much quicker it dies out when he is on his way again
 
 var _way: Vector3                           ## which way it drives him (world)
@@ -28,10 +33,12 @@ var _high: float
 var _t := -1.0                              ## s since the hit stop let him go; less than 0 in it
 var _left := false                          ## which foot catches him
 var _stepped := false
+var _loaded := false
 
 
 ## `amount`: 0 nothing, 1 the hardest fist.
-func _init(way: Vector3, amount: float, high: bool) -> void:
+func _init(way: Vector3, amount: float, high: bool, loaded := false) -> void:
+	_loaded = loaded
 	_way = way.slide(Vector3.UP).normalized()
 	_amount = amount
 	_high = 1.0 if high else 0.0
@@ -64,7 +71,7 @@ func bend(sk: Skeleton3D, root: Basis, planter: FootPlanter) -> void:
 		var q := Quaternion(axis, deg_to_rad(lerpf(tip.x, tip.y, _high)) * w) * Quaternion(Vector3.UP, deg_to_rad(TURN[n]) * way.x * w)
 		StruckPose._turn_to(sk, n, Basis(q) * StruckPose._pose(sk, n).basis)
 	var w := _share("Hips")
-	sk.set_bone_pose_position(sk.find_bone("Hips"), StruckPose._pose(sk, "Hips").origin + (way * HIPS_OUT + Vector3.DOWN * SINK) * w)
+	sk.set_bone_pose_position(sk.find_bone("Hips"), StruckPose._pose(sk, "Hips").origin + (way * HIPS_OUT + Vector3.DOWN * (SINK + (LOAD_SINK if _loaded else 0.0))) * w)
 	if _t >= STEP_AT:
 		if not _stepped:
 			# the foot on the side he goes to
@@ -75,8 +82,17 @@ func bend(sk: Skeleton3D, root: Basis, planter: FootPlanter) -> void:
 		legs[side][0] = (legs[side][0] as Transform3D).translated(way * STEP * _amount * (1.0 - smoothstep(PEAK["Hips"], float(PEAK["Hips"]) + FADE, _t)))
 	StruckPose._stand(sk, legs)
 	# the hand he falls towards flies out, the other is left behind across him
-	for side: String in ["Left", "Right"]:
+	for side: String in ["Left", "Right"] if not _loaded else []:
 		var out := Vector3.RIGHT * (1.0 if side == "Left" else -1.0)
 		var lead := clampf(way.dot(out) + 0.5, 0.0, 1.0)
 		var to := (out * lerpf(0.35, 1.0, lead) + Vector3.BACK * lerpf(0.9, -0.1, lead) + Vector3.UP * lerpf(-0.75, 0.0, lead)).normalized()
 		StruckPose._arm(sk, side, StruckPose._pose(sk, side + "UpperArm").origin + to * ARM, minf(_share("Chest") * FLUNG, 1.0))
+
+
+## The thing in both his arms, `at` (of him): it hangs over against the blow, and then after him.
+func tips(at: Transform3D, root: Basis) -> Transform3D:
+	if not _loaded:
+		return at
+	var t := maxf(_t, 0.0)
+	var far := LOAD_TIPS * _amount * lerpf(0.4, 1.0, smoothstep(0.0, PEAK["UpperChest"], t)) * cos(t * TAU / LOAD_SWINGS.x) * exp(-t * LOAD_SWINGS.y)
+	return Transform3D(Basis(Vector3.UP.cross(root.inverse() * _way), deg_to_rad(-far)) * at.basis, at.origin)
