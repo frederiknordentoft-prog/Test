@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 22:
+	for i in 23:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _arms_full, _heaves, _worth_fetching, _it_stays_with_him, _tires_of_him, _bears_the_blow][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _seen_past_him, _arms_full, _heaves, _worth_fetching, _it_stays_with_him, _tires_of_him, _bears_the_blow][i].call()
 
 
 func close() -> void:
@@ -682,6 +682,7 @@ func _told_apart() -> void:
 	var bar := await give(&"barbell")
 	await frame(2)
 	ok(_lined(p.body) and _lined(o.body) and _lined(bar), "der er ingen streg om spilleren, modstanderen eller stangen")
+	ok(_is_lined(bar, Contour._double()) and not _is_lined(o.body, Contour._double()) and not _is_lined(p.body, Contour._double()), "den lyse streg er ikke kun om det, spilleren slår med")
 	p.drop_item()
 	await frame(2)
 	ok(not _lined(bar), "stangen har stadig en streg om sig på gulvet")
@@ -689,6 +690,36 @@ func _told_apart() -> void:
 	await frame(30)
 	ok(o.dead and not _lined(o.body), "den, der er slået ud, har stadig en streg om sig")
 	ok(_lined(p.body), "spillerens streg forsvandt")
+
+
+## What the button would take is drawn in front of his own back, unless it is too big for him to hide; and it is itself again
+## when he looks at something else.
+func _seen_past_him() -> void:
+	await fresh()
+	var mark := room.player.get_children().filter(func(n: Node) -> bool: return n is AimMark)[0] as AimMark
+	mark.set_process(false)
+	for id: StringName in [&"cable_reel", &"laptop", &"golf_club", &"stapler", &"mattress"]:
+		var thing := await give(id)
+		room.player.drop_item()
+		await frame(2)
+		var big := id == &"mattress"
+		mark._mark(thing)
+		ok(_lined(thing), "%s er valgt og har ingen kant" % id)
+		ok(_brought_out(thing) != big, "%s er valgt og %s" % [id, "skjuler ham" if big else "bliver bag ryggen på ham"])
+		mark._mark(null)
+		ok(not _lined(thing) and not _brought_out(thing), "%s er ikke valgt mere og tegnes stadig foran ham" % id)
+
+
+func _brought_out(what: Node3D) -> bool:
+	return what.find_children("*", "MeshInstance3D", true, false).any(func(n: Node) -> bool:
+		var mi := n as MeshInstance3D
+		return range(mi.get_surface_override_material_count()).any(func(i: int) -> bool:
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			return m != null and m.use_z_clip_scale))
+
+
+func _is_lined(what: Node3D, line: Material) -> bool:
+	return what.find_children("*", "MeshInstance3D", true, false).any(func(n: Node) -> bool: return (n as MeshInstance3D).material_overlay == line)
 
 
 func _lined(what: Node3D) -> bool:

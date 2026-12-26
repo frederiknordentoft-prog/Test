@@ -14,9 +14,11 @@ const NOW := Color(1.0, 0.36, 0.08, 0.95)
 const LATE := Color(0.75, 0.5, 0.3, 0.45)
 
 const TAKE := Color(0.05, 0.9, 1.0)      ## like nothing else in the room
-const EDGE_M := 0.022
+const EDGE_M := 0.03
+const NEARER := 0.85          ## and it is drawn in front of all else (1: where it is)
+const HIDES_M := 0.6          ## what is broader than this both ways he cannot hide; drawn in front it would hide him
 
-static var _edge: StandardMaterial3D
+static var _edges := {}       ## whether he can hide it -> what is laid over it
 var player: Player
 var _marked: Prop
 var _ring := _make(0.03)
@@ -58,24 +60,64 @@ func _mark(p: Prop) -> void:
 	var was := _marked if is_instance_valid(_marked) else null
 	if p == was:
 		return
-	if _edge == null:
+	_marked = p
+	for q: Prop in [was, p]:
+		if q:
+			var hides := _hides(q)
+			for m in q.find_children("*", "MeshInstance3D", true, false):
+				if m.name != &"Mount":
+					var mi := m as MeshInstance3D
+					mi.material_overlay = _edge(hides) if q == p else null
+					if hides:
+						_bring_out(mi, q == p)
+
+
+static func _hides(p: Prop) -> bool:
+	var s := p.bounds().size
+	return s.x + s.y + s.z - maxf(s.x, maxf(s.y, s.z)) - minf(s.x, minf(s.y, s.z)) < HIDES_M
+
+
+static func _edge(hides: bool) -> BaseMaterial3D:
+	if not _edges.has(hides):
 		# all its parts first mark where they are seen, and the edge is drawn only outside that
-		_edge = _over(Color(TAKE, 0.0), BaseMaterial3D.STENCIL_FLAG_WRITE, BaseMaterial3D.STENCIL_COMPARE_ALWAYS)
-		var round := _over(TAKE, BaseMaterial3D.STENCIL_FLAG_READ, BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL)
+		var id := 1 if hides else 3
+		var parts := over(Color(TAKE, 0.0), BaseMaterial3D.STENCIL_FLAG_WRITE, BaseMaterial3D.STENCIL_COMPARE_ALWAYS, id)
+		var round := over(TAKE, BaseMaterial3D.STENCIL_FLAG_READ, BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL, id)
 		round.cull_mode = BaseMaterial3D.CULL_DISABLED
 		round.grow = true
 		round.grow_amount = EDGE_M
 		round.render_priority = 1
-		_edge.next_pass = round
-	_marked = p
-	for q: Prop in [was, p]:
-		if q:
-			for m in q.find_children("*", "MeshInstance3D", true, false):
-				if m.name != &"Mount":
-					(m as MeshInstance3D).material_overlay = _edge if q == p else null
+		parts.next_pass = round
+		if hides:
+			_nearer(parts)
+			_nearer(round)
+		_edges[hides] = parts
+	return _edges[hides]
 
 
-static func _over(c: Color, flags: int, compare: BaseMaterial3D.StencilCompare) -> StandardMaterial3D:
+## His own back does not hide the marked thing: it is drawn as if it were nearer than all else, in the place where it stands.
+static func _bring_out(mi: MeshInstance3D, marked: bool) -> void:
+	for i in mi.get_surface_override_material_count():
+		mi.set_surface_override_material(i, null)
+		var own := mi.get_active_material(i) as BaseMaterial3D
+		if marked and own:
+			mi.set_surface_override_material(i, _nearer(own.duplicate() as BaseMaterial3D))
+
+
+## Whoever stands before the marked thing is a thin veil over it: so one sees that it is behind him, and still what it is.
+static func over_it(c: Color) -> BaseMaterial3D:
+	var m := over(c, BaseMaterial3D.STENCIL_FLAG_READ, BaseMaterial3D.STENCIL_COMPARE_EQUAL, 1)
+	m.render_priority = 2
+	return _nearer(m)
+
+
+static func _nearer(m: BaseMaterial3D) -> BaseMaterial3D:
+	m.use_z_clip_scale = true
+	m.z_clip_scale = NEARER
+	return m
+
+
+static func over(c: Color, flags: int, compare: BaseMaterial3D.StencilCompare, id: int) -> BaseMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -83,7 +125,7 @@ static func _over(c: Color, flags: int, compare: BaseMaterial3D.StencilCompare) 
 	m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
 	m.stencil_flags = flags
 	m.stencil_compare = compare
-	m.stencil_reference = 1
+	m.stencil_reference = id
 	return m
 
 
