@@ -10,11 +10,11 @@ const FOIL := Color(0.55, 0.05, 0.12)
 const CORK := Color(0.82, 0.62, 0.38)
 const LABEL := Color(0.95, 0.92, 0.82)
 const GOLD := Color(0.8, 0.6, 0.2)
-const RED := Color(0.42, 0.02, 0.1)          ## what is in it
+const PALE := Color(0.9, 0.82, 0.4)         ## what is in it: white wine, for red on a floor is blood
 const SHINE := {"rough": 0.08}
 const ALL := Vector2(0, 360)
 
-## Round, dark and high-shouldered, with a wine-red foil and the cork half out. Held by the neck.
+## Round, dark and high-shouldered, with a red foil and the cork half out. Held by the neck.
 static func build(k: PropKit) -> void:
 	Pot.turned(k, [Vector2(0.0, -0.177), Vector2(0.036, -0.177), Vector2(0.0415, -0.165), Vector2(0.0415, -0.018)], ALL, 0.0, WINE, SHINE)
 	k.stack(1)
@@ -22,7 +22,7 @@ static func build(k: PropKit) -> void:
 	k.stack(2)
 	_shoulder(k, ALL)
 	k.wear()                                                    # a hole in the shoulder at two sides, the wine behind it, and fine cracks away from it
-	k.cyl(0.0385, 0.05, Vector3(0, 0.0, 0), RED, {"rough": 0.2})
+	k.cyl(0.0385, 0.05, Vector3(0, 0.0, 0), PALE, {"rough": 0.2})
 	Pot.turned(k, [Vector2(0.0385, 0.025), Vector2(0.038, 0.035), Vector2(0.031, 0.056), Vector2(0.024, 0.066)], ALL, 0.0, WINE, SHINE)
 	for c: Array in [[Vector2(-52, 82), Vector2(-66, 94)], [Vector2(124, 254), Vector2(112, 270)]]:
 		_shoulder(k, c[0], Vector2(0.0, 0.16), {}, c[1])
@@ -64,7 +64,7 @@ static func build_broken(k: PropKit) -> void:
 	Pot.loose(k, Vector3(-0.07, -0.12, -0.03), Vector3(12, 0, 16), func(p: PropKit) -> void:
 		Pot.turned(p, [Vector2(0.0, -0.047), Vector2(0.036, -0.047), Vector2(0.0415, -0.035)], ALL, 0.0, WINE, SHINE)
 		Pot.turned(p, [Vector2(0.0415, 0.05), Vector2(0.0415, -0.036)], ALL, -0.004, WINE.lightened(0.1), SHINE.merged({"kept": true, "sub": 3}), Vector2(0.75, 0))
-		p.cyl(0.037, 0.03, Vector3(0, -0.03, 0), RED, {"rough": 0.15}))
+		p.cyl(0.037, 0.03, Vector3(0, -0.03, 0), PALE, {"rough": 0.15}))
 	Pot.loose(k, Vector3(0.03, -0.135, 0.07), Vector3(-80, 0, 0) + Vector3(0, 24, 0), func(p: PropKit) -> void:
 		var back := {"xf": Transform3D(Basis.IDENTITY, Vector3(0, 0.07, -0.03))}
 		Pot.turned(p, [Vector2(0.0415, -0.14), Vector2(0.0415, 0.0)], Vector2(-85, 85), 0.0035, WINE.lightened(0.08), SHINE.merged({"sub": 5}).merged(back), Vector2(0.12, 0.12))
@@ -74,7 +74,7 @@ static func build_broken(k: PropKit) -> void:
 		p.ring(0.0245, 0.012, Vector3(0, 0.018, 0), FOIL.lightened(0.12), {"metal": 0.3, "rough": 0.35})
 		p.cyl(0.0125, 0.05, Vector3(0, 0.032, 0), CORK, {"top": 0.0145, "rough": 1.0})
 		Pot.turned(p, [Vector2(0.034, -0.06), Vector2(0.0175, -0.02)], ALL, 0.0035, GLASS, SHINE.merged({"kept": true, "sub": 2}), Vector2(0.6, 0)))
-	Pot.loose(k, Vector3(0.0, -0.166, 0.02), Vector3.ZERO, func(p: PropKit) -> void: Pot.puddle(p, Vector2(0.17, 0.11), RED, 3.0))
+	Pot.loose(k, Vector3(0.0, -0.166, 0.02), Vector3.ZERO, func(p: PropKit) -> void: Pot.puddle(p, Vector2(0.17, 0.11), PALE, 3.0))
 	for i in 4:
 		Pot.loose(k, [Vector3(0.12, -0.15, 0.05), Vector3(-0.11, -0.15, 0.08), Vector3(0.01, -0.15, -0.09), Vector3(-0.03, -0.15, 0.02)][i], Vector3(-84, 80 * i, 0), func(p: PropKit) -> void:
 			Pot.turned(p, [Vector2(0.0415, -0.03), Vector2(0.0415, 0.03 + 0.012 * (i % 2))], Vector2(-34, 34), 0.0035, GLASS.lightened(0.12 * (i % 2)), SHINE.merged({"sub": 2, "xf": Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.038))}), Vector2(0.45, 0.3)))

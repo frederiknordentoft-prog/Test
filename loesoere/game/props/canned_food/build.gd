@@ -61,7 +61,7 @@ static func build_broken(k: PropKit) -> void:
 				var turn := Basis(Vector3.UP, deg_to_rad(a))
 				p.ball(0.021, turn * Vector3(0, -0.005, 0.05) + Vector3(0, 0, -0.03), TOMATO, {"squash": Vector3(1, 0.92, 0.3), "rot": Vector3(0, a, 0)})
 			Pot.hoop(p, 0.0495, 0.0055, -0.057, round, TIN, back.merged(SHINE)))
-	Pot.loose(k, Vector3(0.0, -0.058, 0.06), Vector3.ZERO, func(p: PropKit) -> void: Pot.puddle(p, Vector2(0.09, 0.062), TOMATO.darkened(0.25), 2.0))
+	Pot.loose(k, Vector3(0.0, -0.058, 0.06), Vector3.ZERO, func(p: PropKit) -> void: Pot.puddle(p, Vector2(0.09, 0.062), Color(0.95, 0.55, 0.12), 2.0))
 	for i in 4:
 		Pot.loose(k, [Vector3(-0.03, -0.035, 0.06), Vector3(0.03, -0.035, 0.09), Vector3(0.0, -0.035, 0.01), Vector3(-0.09, -0.035, 0.1)][i], Vector3(0, 60 * i, 15), func(p: PropKit) -> void:
 			p.ball(0.024, Vector3.ZERO, TOMATO, {"squash": Vector3(1.1, 0.8, 1), "rough": 0.25})

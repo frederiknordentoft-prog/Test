@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 13:
+	for i in 14:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes][i].call()
 
 
 func close() -> void:
@@ -421,6 +421,28 @@ func _over(p: FloorPatch, on: Color) -> Array[Color]:
 	return out
 
 
+func _bloody(c: Color) -> bool:
+	return c.s > 0.3 and (c.h * 360.0 < 26.0 or c.h * 360.0 > 330.0)
+
+
+## What it is in pieces: nothing that lies flat and shines is red or brown.
+func _no_blood_in(id: StringName) -> void:
+	var pieces := PropRegistry.spawn_broken(id)
+	if pieces == null:
+		return
+	for n in pieces.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (n as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as StandardMaterial3D
+			var all := mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+			var box := AABB(all[0], Vector3.ZERO)
+			for v in all:
+				box = box.expand(v)
+			var flat := box.size.y < 0.02 and minf(box.size.x, box.size.z) > 0.075 and m.roughness < 0.3
+			ok(not (flat and _bloody(m.albedo_color)), "%s i stykker: der ligger noget, der ligner blod (%s)" % [id, m.albedo_color.to_html(false)])
+	pieces.free()
+
+
 ## Under one who lies there it is never red or brown, on any floor; it steams, and it is not plain water.
 func _hot_is_no_blood() -> void:
 	await fresh()
@@ -429,13 +451,23 @@ func _hot_is_no_blood() -> void:
 	var floors := {"gråt gulv": Color(0.52, 0.53, 0.54)}
 	for z: Array in StockPlan.ZONES.values():
 		floors[z[0]] = z[1] * 0.85
+	for id in PropRegistry.ids():
+		if PropRegistry.get_def(id).traits.has(&"WET"):
+			var out := FloorPatch.lay(room, FloorPatch.Kind.WATER, Vector3(0, 0, 3), 0.8, {"life": 9.0, "color": Wet.INSIDE.get(id, PatchLook.WATER)})
+			for f: String in floors:
+				for c in _over(out, floors[f]):
+					ok(not _bloody(c), "%s: det, der løber ud af %s, ligner blod (%s)" % [f, id, c.to_html(false)])
+			out.free()
+		_no_blood_in(id)
+	for id: StringName in [&"watermelon", &"egg_tray", &"oil_bottle", &"paint_bucket"]:
+		var c: Color = Wet.INSIDE.get(id, PatchLook.WATER)
+		ok(Vector3(c.r - PatchLook.WATER.r, c.g - PatchLook.WATER.g, c.b - PatchLook.WATER.b).length() > 0.3, "%s løber ud som vand" % id)
 	for f: String in floors:
 		var on: Color = floors[f]
 		var far := 0.0
 		var plain := _over(wet, on)[0]
 		for c in _over(hot, on):
-			var red := c.s > 0.3 and (c.h * 360.0 < 26.0 or c.h * 360.0 > 330.0)
-			ok(not red, "%s: den varme pyt er rødbrun som blod (%s)" % [f, c.to_html(false)])
+			ok(not _bloody(c), "%s: den varme pyt er rødbrun som blod (%s)" % [f, c.to_html(false)])
 			far = maxf(far, Vector3(c.r - plain.r, c.g - plain.g, c.b - plain.b).length())
 		ok(far > 0.3, "%s: den varme pyt ligner vand (%.2f)" % [f, far])
 	ok(hot.find_children("*", "CPUParticles3D", true, false).any(func(s: CPUParticles3D) -> bool: return s.emitting), "den varme pyt damper ikke")
@@ -472,3 +504,35 @@ func _paper_clears() -> void:
 					last = maxf(last, k / 60.0)
 	fact("et ark er sidst foran hans hoved eller bryst efter %.2f s" % last)
 	ok(last < 0.5, "papiret dækker spillerens hoved eller bryst i %.1f s" % last)
+
+
+## Hardly able to stand he has lost his own colour, not what he wears: that is what tells the kinds apart. And her call for
+## help stands out as before.
+func _weak_in_his_clothes() -> void:
+	for kind: StringName in [&"vagt", &"lagermand", &"bange"]:
+		await fresh()
+		var o := _foe(kind, Vector3(0, 0, -3))
+		await frame(4)
+		if kind == &"bange":
+			(o.brain as TimidBrain).called = 20
+			await frame(2)
+		var before := _worn_by(o)
+		ok(before.size() > 5, "%s har kun %d stykker tøj på" % [kind, before.size()])
+		o.taken_ns = o.max_ns * 0.7
+		await frame(4)
+		ok(o.weak(), "%s er ikke svækket" % kind)
+		var after := _worn_by(o)
+		for mi: MeshInstance3D in before:
+			var a: Color = before[mi]
+			var b: Color = after[mi]
+			ok(Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.2, "%s er svækket, og noget af det, han kendes på, har skiftet farve fra %s til %s" % [kind, a.to_html(false), b.to_html(false)])
+			ok((mi.get_active_material(0) as BaseMaterial3D).transparency == (mi.mesh.surface_get_material(0) as BaseMaterial3D).transparency, "%s: noget af det, der kunne ses igennem, er blevet til en klods" % kind)
+
+
+func _worn_by(o: Opponent) -> Dictionary:
+	var out := {}
+	for at in o.body.skeleton.get_children():
+		if at.has_meta(&"clothes"):
+			for n in at.find_children("*", "MeshInstance3D", true, false):
+				out[n] = ((n as MeshInstance3D).get_active_material(0) as BaseMaterial3D).albedo_color
+	return out

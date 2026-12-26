@@ -5,7 +5,12 @@ extends TestRoom
 
 const IN := Vector3(3.3, 0.0, StockPlan.BACK + 0.6)   ## the door
 const BACK_S := 240.0                ## as long as it takes to try out some others
+const SKIRT := Vector2(0.02, 0.14)     ## how thick and how high
+const SKIRTING := Color(0.2, 0.23, 0.27)
+const RIGHT := Color(0.42, 0.47, 0.53) ## in the light it was as bright as the floor, and nobody saw where the one ended and the other began
+const BREATHER_S := 3.0             ## from the last of a wave is out to the next one
 const SLOW := 0.25
+const TICKS := 60
 const WAVES: Array[Array] = [[&"vagt"], [&"kontormand", &"lagermand"], [&"vagt", &"bange", &"kontormand"], [&"kontormand", &"vagt", &"lagermand", &"bange"]]
 const SWEEP_NS := 90.0
 const SWEEP_M := 0.75
@@ -81,7 +86,14 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0
+	_run_at(1.0)
+
+
+## Everything is counted in ticks, each of them a sixtieth of a second to whoever is in the room. Slower, there are fewer of
+## them on the clock, and they are drawn as many times as ever: a blow is as slow as what it sends flying.
+func _run_at(speed: float) -> void:
+	Engine.time_scale = speed
+	Engine.physics_ticks_per_second = roundi(TICKS * speed)
 
 
 func _fill() -> void:
@@ -150,9 +162,16 @@ func _rattle(at: Vector3, push: Vector3) -> void:
 			p.apply_central_impulse((-push.normalized() * (0.7 + q.y * 0.7) + Vector3.UP * 0.8) * p.mass * minf(push.length() / 4.0, 1.4) * (1.0 - 0.4 * absf(q.x - at.x) / RATTLE_M))
 
 
-## Nothing and nobody where it stood. Bits of something that lie there are swept away.
+## `at`, or something within `r` of it.
+func _in_the_picture(at: Vector3, r: float) -> bool:
+	return camera.get_frustum().all(func(side: Plane) -> bool: return side.distance_to(at) < r)
+
+
+## Nothing and nobody where it stood, and nobody looking: it does not pop up out of nowhere. Bits of something that lie there are swept away.
 func _free_for(home: Array) -> bool:
 	var box: AABB = _boxes[home[0]]
+	if _in_the_picture((home[1] as Vector3) + Vector3.UP * box.size.y * 0.5, box.size.length() * 0.5 + 0.3):
+		return false
 	var q := PhysicsShapeQueryParameters3D.new()
 	var s := BoxShape3D.new()
 	s.size = box.size * 0.95
@@ -179,7 +198,22 @@ func _input(event: InputEvent) -> void:
 	if key and key.physical_keycode == KEY_N or pad and pad.button_index == JOY_BUTTON_DPAD_UP:
 		next_wave()
 	elif key and key.physical_keycode == KEY_T or pad and pad.button_index == JOY_BUTTON_DPAD_DOWN:
-		Engine.time_scale = SLOW if Engine.time_scale == 1.0 else 1.0
+		_run_at(SLOW if Engine.time_scale == 1.0 else 1.0)
+
+
+## All of them out: he gets his breath back, and as many as last time are at the door.
+func _on_out(o: Opponent) -> void:
+	super(o)
+	if with_opponent and _in_waves and standing() == 0 and _coming.is_empty():
+		_next = BREATHER_S
+
+
+func _send_next() -> void:
+	if _in_waves:
+		waves -= 1
+		next_wave()
+	else:
+		super()
 
 
 ## One more than last time, up to all four; the kinds there are fewest of first.
@@ -209,6 +243,12 @@ func _build_shell() -> void:
 			m.emission_enabled = true
 			m.emission = Color(0.34, 0.31, 0.25)
 			(n as MeshInstance3D).material_override = m
+		elif n is MeshInstance3D and (n as Node3D).position.x > extent().x * 0.5:
+			(n as MeshInstance3D).material_override = _mat(RIGHT, 0.95)
+	for s: float in [-1.0, 1.0]:
+		_mesh(Vector3(SKIRT.x, SKIRT.y, extent().y), Vector3(s * (extent().x - SKIRT.x) * 0.5, SKIRT.y * 0.5, 0.0), _mat(SKIRTING, 0.8))
+	for run: Vector2 in [Vector2(-extent().x * 0.5, IN.x - 0.63), Vector2(IN.x + 0.63, extent().x * 0.5)]:
+		_mesh(Vector3(run.y - run.x, SKIRT.y, SKIRT.x), Vector3((run.x + run.y) * 0.5, SKIRT.y * 0.5, (SKIRT.x - extent().y) * 0.5), _mat(SKIRTING, 0.8))
 	_by.seed = 7
 	for z: Array in StockPlan.ZONES.values():
 		var r: Rect2 = z[2]
@@ -326,7 +366,8 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 	for x: float in [0.0, wide]:
 		for z: float in [0.03, RACK_D - 0.03]:
 			_block(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel)
-	_guard(Vector3(wide, top, RACK_D - GUARD_M), Vector3(at.x + wide * 0.5, top * 0.5, at.y + (RACK_D - GUARD_M) * 0.5))
+	_guard(Vector3(wide, top, RACK_D - GUARD_M), Vector3(at.x + wide * 0.5, top * 0.5, at.y + (RACK_D - GUARD_M) * 0.5), Layers.RACK)
+	_guard(Vector3(wide, top, RACK_D), Vector3(at.x + wide * 0.5, top * 0.5, at.y + RACK_D * 0.5), Layers.CASE)
 	for s: Array in shelves:
 		var y: float = s[0]
 		var thick := BOARD_M if y > 0.2 else y            # nothing gets in under the lowest one
@@ -365,9 +406,9 @@ func _fill_shelf(from: Vector3, wide: float, lot: Array) -> void:
 
 
 ## Only bodies feel it: things and hands go in between the shelves.
-func _guard(size: Vector3, at: Vector3) -> void:
+func _guard(size: Vector3, at: Vector3, layer: int) -> void:
 	_block(size, at, null)
-	(get_child(-1) as StaticBody3D).collision_layer = Layers.RACK
+	(get_child(-1) as StaticBody3D).collision_layer = layer
 
 
 ## A closed box with tape over it, standing on `at`.

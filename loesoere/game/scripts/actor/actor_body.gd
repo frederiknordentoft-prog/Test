@@ -35,6 +35,7 @@ var guard := 0.0                 ## 0 relaxed, 1 fists up
 var footwork := false            ## slow moves are made in the stance with short steps, not with a slow walk
 var runs := true                 ## false: however fast, it is only a step or two up to something
 var crouch := 0.0                ## extra drop of the hips, m
+var spent := 0.0                 ## how hard he hangs, 0..1
 var stoop := 0.0                 ## the hips tipped forward over the legs, degrees
 var chop := 0.0                  ## the held thing tipped down about the shoulders, radians
 var shift := Vector3.ZERO        ## the held thing this far from where the clip has it (world), m
@@ -78,6 +79,8 @@ var kick := 0.0                  ## how hard the jet has just kicked back in his
 var hood: Prop                   ## what is down over his head
 var carry_as := ""               ## carried so and not the way its grip says
 var gaze := Vector3.INF          ## his head turns after this (world)
+var walls := 0                   ## the layers his head and chest are kept out of; 0: something else sees to that
+var gives_way: Callable          ## told how far the whole of him has to go for that, m (world)
 var short := Vector3.ZERO        ## how much too far away an anchored thing is for the arms (world)
 
 var prop_world := Transform3D.IDENTITY  ## where the held thing is this tick
@@ -151,13 +154,16 @@ func _ready() -> void:
 	snap()
 
 
-## Same mannequin, other clothes.
-func tint(main: Color, joints: Color) -> void:
+## Same mannequin, other colours. What he wears keeps its own but for `clothes` of the way to `to`, and what glows is let alone.
+func tint(main: Color, joints: Color, to := Color.BLACK, clothes := 0.0) -> void:
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
+		var worn := not mi.owner
 		for i in mi.get_surface_override_material_count():
-			var plain := mi.get_active_material(i) as BaseMaterial3D
-			var c := joints if plain.resource_name.contains("Joint") else main
+			var plain := (mi.mesh.surface_get_material(i) if worn else mi.get_active_material(i)) as BaseMaterial3D
+			if plain.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				continue
+			var c := plain.albedo_color.lerp(to, clothes) if worn else joints if plain.resource_name.contains("Joint") else main
 			if not _dyed.has(c):
 				_dyed[c] = plain.duplicate()
 				(_dyed[c] as BaseMaterial3D).albedo_color = c
@@ -248,6 +254,8 @@ func evaluate(delta: float) -> void:
 	for i in _count:
 		skeleton.set_bone_pose_rotation(i, _rot[i])
 	skeleton.set_bone_pose_position(_hips, _hips_pos)
+	if walls != 0:
+		_keep_out()
 	var steps := _strides < 0.5
 	planter.apply(skeleton, global_transform, velocity.length() > 0.3 and not steps, action != "" and not action_upper, until_contact,
 		velocity * LEAD_S if steps and (action == "" or action_upper) else ahead)
@@ -264,6 +272,25 @@ func evaluate(delta: float) -> void:
 	_note_hands()
 	_fingers = _fingers_now
 	_fingers_now = {}
+
+
+const TRUNK := {"Head": Vector4(0.0, 0.14, 0.02, 0.15), "UpperChest": Vector4(0.0, 0.0, 0.0, 0.16)}   ## the middle of it from its joint, and how big round it is, m
+
+## His legs stop at a wall, but the rest of him leans, falls and is knocked on over them. By so much as that is in the wall the
+## whole of him gives way, before the feet are put down: they stay where they stand.
+func _keep_out() -> void:
+	for again in 2:                # a corner has two walls
+		for n: String in TRUNK:
+			var t: Vector4 = TRUNK[n]
+			var at := global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(n)) * Vector3(t.x, t.y, t.z)
+			var from := Vector3(global_position.x, at.y, global_position.z)
+			var on := at - from
+			if on.length() < 0.01:
+				continue
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, at + on.normalized() * t.w, walls))
+			var out := (hit["normal"] as Vector3).slide(Vector3.UP).normalized() if not hit.is_empty() else Vector3.ZERO
+			if out != Vector3.ZERO:
+				gives_way.call(out * maxf(t.w - out.dot(at - hit["position"]), 0.0))
 
 
 func _limit_turning() -> void:
@@ -588,11 +615,22 @@ func _torso_extras() -> void:
 		_rot[_hips] = tip * _rot[_hips]
 		for f in planter.feet:
 			_rot[f.upper] = stay * _rot[f.upper]
-	if lean != Vector2.ZERO:
-		var q := Quaternion(Vector3.UP, deg_to_rad(lean.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(lean.x) / 3.0)
+	var bent := lean + Vector2(_hangs(), 0.0)
+	if bent != Vector2.ZERO:
+		var q := Quaternion(Vector3.UP, deg_to_rad(bent.y) / 3.0) * Quaternion(Vector3.RIGHT, deg_to_rad(bent.x) / 3.0)
 		for b in _spine:
 			_rot[b] = q * _rot[b]
 	_look_after()
+
+
+const HANGS_DEG := 20.0          ## and he stands bent over so much when he is all but done for
+const PANTS := Vector2(5.0, 0.075)     ## his chest goes up and down by so many degrees, and so fast, radians a tick
+var _hung := 0.0
+
+## Worn out he stands bent and gasps for air; as soon as he does something he pulls himself together.
+func _hangs() -> float:
+	_hung = move_toward(_hung, spent if (action == "" or action_upper) and prop == null else 0.0, 0.08)
+	return _hung * (HANGS_DEG + PANTS.x * sin(Engine.get_physics_frames() * PANTS.y))
 
 
 const LOOK_MAX := Vector2(75.0, 55.0)   ## round and down, degrees

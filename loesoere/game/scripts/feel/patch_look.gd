@@ -2,10 +2,20 @@ class_name PatchLook
 ## What a FloorPatch looks like from above. Flat, a hair over the floor, gone the way it came.
 
 const FADE_S := 0.8
-const LITTER_PIECES := 46
 const SHEETS := 26
 const PAPER := Color(0.9, 0.88, 0.81)              ## a little darker than the signs on the floor
 const WATER := Color(0.33, 0.47, 0.58, 0.62)
+## What is small and runs out over the floor, by the thing it was in: its mesh, how big it is, how many, and how far it lies tilted.
+const LITTER := {&"": ["box", Vector3(0.055, 0.03, 0.035), 46, 0.3],
+	&"beanbag": ["ball", Vector3(0.026, 0.026, 0.026), 150, 0.0], &"fruit_bowl": ["ball", Vector3(0.075, 0.075, 0.075), 16, 0.0],
+	&"cash_box": ["coin", Vector3(0.04, 0.007, 0.04), 60, 0.2], &"cash_register": ["coin", Vector3(0.04, 0.007, 0.04), 60, 0.2],
+	&"cash_register_drawer": ["coin", Vector3(0.04, 0.007, 0.04), 60, 0.2], &"soda_crate": ["coin", Vector3(0.05, 0.014, 0.05), 34, 0.3],
+	&"hole_punch": ["coin", Vector3(0.018, 0.004, 0.018), 170, 0.1], &"trash_bin": ["wad", Vector3(0.085, 0.06, 0.07), 22, 1.2],
+	&"filing_cabinet": ["box", Vector3(0.012, 0.012, 0.15), 34, 0.0], &"desk_drawer": ["box", Vector3(0.012, 0.012, 0.15), 34, 0.0],
+	&"cutlery_tray": ["box", Vector3(0.02, 0.008, 0.19), 30, 0.1], &"nail_box": ["box", Vector3(0.009, 0.009, 0.075), 120, 0.1],
+	&"keyboard": ["box", Vector3(0.034, 0.02, 0.034), 60, 0.5], &"toolbox": ["coin", Vector3(0.034, 0.02, 0.034), 46, 0.2],
+	&"wheelbarrow": ["wad", Vector3(0.05, 0.036, 0.045), 110, 1.2], &"dish_rack": ["wad", Vector3(0.09, 0.008, 0.06), 34, 0.15],
+	&"mug_tray": ["wad", Vector3(0.06, 0.012, 0.045), 44, 0.4], &"food_trolley_dish": ["wad", Vector3(0.06, 0.03, 0.05), 34, 0.3]}
 ## Hot is water with a glow round it like a hob: nothing red or brown, or it is blood under whoever lies in it.
 const HOT := Color(0.6, 0.68, 0.7, 0.4)
 const GLOW := Color(0.95, 0.52, 0.0, 0.95)
@@ -14,7 +24,7 @@ const GLOW_FROM := 0.66                            ## of the way out
 
 static func dress(p: FloorPatch) -> void:
 	match p.kind:
-		FloorPatch.Kind.WATER: _pool(p, WATER, WATER, 0.05)
+		FloorPatch.Kind.WATER: _pool(p, p.color, p.color, 0.05)
 		FloorPatch.Kind.HOT:
 			_pool(p, HOT, GLOW, 0.5)
 			_steam(p)
@@ -83,7 +93,7 @@ static func _steam(p: FloorPatch) -> void:
 
 static func _many(p: FloorPatch, mesh: Mesh, count: int, up: float, tilt: float, from_middle: bool) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(p.global_position)
+	rng.seed = hash([p.global_position, p.prop_id])
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -98,10 +108,30 @@ static func _many(p: FloorPatch, mesh: Mesh, count: int, up: float, tilt: float,
 
 
 static func _litter(p: FloorPatch) -> void:
-	var b := BoxMesh.new()
-	b.size = Vector3(0.055, 0.03, 0.035)
-	b.material = _material(p.color, 0.5)
-	_many(p, b, LITTER_PIECES, 0.016, 0.3, true)
+	var what: Array = LITTER.get(p.prop_id, LITTER[&""])
+	var size: Vector3 = what[1]
+	var mesh: PrimitiveMesh
+	if what[0] == "box":
+		var b := BoxMesh.new()
+		b.size = size
+		mesh = b
+	elif what[0] == "coin":
+		var c := CylinderMesh.new()
+		c.height = size.y
+		c.top_radius = size.x * 0.5
+		c.bottom_radius = size.x * 0.5
+		c.radial_segments = 8
+		c.rings = 0
+		mesh = c
+	else:
+		var s := SphereMesh.new()             # a wad is one with few corners, and longer than it is broad
+		s.radius = size.x * 0.5
+		s.height = size.y
+		s.radial_segments = 8 if what[0] == "ball" else 5
+		s.rings = 4 if what[0] == "ball" else 2
+		mesh = s
+	mesh.material = _material(p.color, 0.5)
+	_many(p, mesh, what[2], size.y * 0.5 + 0.001, what[3], true)
 
 
 static func _sheets(p: FloorPatch) -> void:

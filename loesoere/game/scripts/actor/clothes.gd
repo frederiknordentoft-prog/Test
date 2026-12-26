@@ -47,11 +47,13 @@ static func _porter(o: Opponent) -> void:
 	_put(head, _ball(0.135, 0.2), Vector3(0, 0.17, -0.03), WOOL)
 	_put(head, _drum(0.14, 0.14, 0.05), Vector3(0, 0.13, -0.03), WOOL.darkened(0.25))
 	var chest := _on(o, "UpperChest")
-	_put(chest, _capsule(0.19, 0.6), Vector3(0, 0.04, 0.0), GREEN, Vector3(0, 0, 90))
+	_put(chest, _capsule(0.2, 0.62), Vector3(0, 0.045, -0.012), GREEN, Vector3(0, 0, 90))
+	_put(chest, _ball(0.185, 0.3), Vector3(0, 0.14, -0.045), GREEN)
 	for side: float in [-1.0, 1.0]:
-		_put(chest, _box(0.06, 0.02, 0.4), Vector3(side * 0.15, 0.225, 0.0), PALE)
+		_put(chest, _box(0.06, 0.02, 0.4), Vector3(side * 0.15, 0.24, -0.01), PALE)
 	_put(_on(o, "Spine"), _capsule(0.215, 0.56), Vector3(0, 0.1, 0.035), GREEN)
 	_put(_on(o, "Spine"), _drum(0.222, 0.222, 0.05), Vector3(0, 0.08, 0.035), PALE)
+	_put(_on(o, "Chest"), _ball(0.215, 0.44), Vector3(0, 0.07, -0.01), GREEN)          # where his back shows between the two when he bends
 	for side: String in ["Left", "Right"]:
 		_put(_on(o, side + "UpperArm"), _capsule(0.085, 0.3), Vector3(0, 0.12, 0), o.kind.joints)
 	_belt(o, HAIR, 0.19)
@@ -70,10 +72,12 @@ static func _clerk(o: Opponent) -> void:
 		ring.ring_segments = 6
 		_put(head, ring, Vector3(side * 0.045, 0.1, 0.11), BLACK, Vector3(90, 0, 0))
 	var chest := _on(o, "UpperChest")
-	_put(chest, _capsule(0.145, 0.38), Vector3(0, 0.03, 0.0), LILAC, Vector3(0, 0, 90))
+	_put(chest, _capsule(0.162, 0.4), Vector3(0, 0.035, -0.012), LILAC, Vector3(0, 0, 90))
 	_put(_on(o, "Spine"), _capsule(0.15, 0.36), Vector3(0, 0.08, 0.01), LILAC)
-	_put(chest, _box(0.06, 0.2, 0.02), Vector3(0.02, 0.04, 0.15), PALE)
-	_put(chest, _box(0.07, 0.02, 0.34), Vector3(0.09, 0.19, -0.03), PALE, Vector3(-6, 14, 0))
+	_put(_on(o, "Chest"), _ball(0.18, 0.38), Vector3(0, 0.07, -0.015), LILAC)
+	_put(chest, _capsule(0.157, 0.43), Vector3(0, 0.1, -0.06), LILAC, Vector3(0, 0, 90))
+	_put(chest, _box(0.06, 0.2, 0.02), Vector3(0.02, 0.04, 0.157), PALE)
+	_put(chest, _box(0.07, 0.02, 0.34), Vector3(0.09, 0.2, -0.03), PALE, Vector3(-6, 14, 0))
 	_belt(o, HAIR, 0.15)
 	var phone := _put(head, _box(0.05, 0.34, 0.12), Vector3(-0.12, 0.09, 0.03), BLACK, Vector3(-28, 0, 0))      # at his ear; the hand is round it
 	_put(phone, _box(0.056, 0.28, 0.09), Vector3.ZERO, CALL)

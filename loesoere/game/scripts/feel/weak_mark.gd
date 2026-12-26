@@ -34,7 +34,7 @@ func _physics_process(delta: float) -> void:
 		_shown = now
 		var to := OUT if now == 2 else PALE
 		var k: float = [0.0, DRAINED, GONE][now]
-		o.body.tint(o.kind.main.lerp(to, k), o.kind.joints.lerp(to, k))
+		o.body.tint(o.kind.main.lerp(to, k), o.kind.joints.lerp(to, k), to, k if o.dead else 0.0)
 	_ring.visible = o.can_be_seized()
 	if not _ring.visible:
 		_t = 0.0

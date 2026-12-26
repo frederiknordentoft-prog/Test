@@ -26,7 +26,7 @@ var _torn: Node3D                ## what is left on the wall, instead of the mou
 func _init(p: Prop) -> void:
 	prop = p
 	rest = p.global_transform
-	hold_ticks = roundi(p.def.anchor_hold_s * Engine.physics_ticks_per_second)
+	hold_ticks = roundi(p.def.anchor_hold_s * 60.0)            # ticks are always that long, also in slow motion
 	mount = p.get_node_or_null("Mount") as Node3D
 	if mount:
 		_mount_rest = mount.transform

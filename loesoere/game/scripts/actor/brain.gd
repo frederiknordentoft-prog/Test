@@ -27,6 +27,10 @@ const IN_TICKS := 60             ## so long at most he goes straight on in from 
 const NEARLY_M := 1.1            ## from here he goes straight up to a shelf: it is no longer in the way
 const ROUND_COS := 0.5           ## further off than this from where the thing is, he goes round something
 const HELD_UP := 12              ## ticks he gets nowhere before he tries the other way round
+const HELD_MS := 0.1             ## slower than this is nowhere
+const LOOSE_M := 0.4
+const LOOSE_TICKS := 14
+const TRIES := 3
 
 var o: Opponent
 var thing: Prop:                 ## what he is after; his own legs do not kick it away from him
@@ -44,6 +48,10 @@ var _after := 0
 var _next := 40
 var _no_use: Prop                ## what he had to give up last: something else first
 var _held_up := 0
+var _loose := 0                  ## ticks he goes _loose_to of where he was stuck
+var _loose_to := Vector3.ZERO
+var _tries := 0
+var _goes_well := 0
 var _round := Vector3.ZERO       ## the way he goes while that is not towards it
 
 
@@ -69,15 +77,38 @@ func decide() -> Vector3:
 		var off := (o.global_position - a.global_position).slide(Vector3.UP)
 		if off.length() < ELBOW_M and _reach == 0:
 			go += off.normalized() * (ELBOW_M - off.length()) * 2.0
-	return go if thing != null else _minds_his_step(go)      # on his way to a thing he has seen to that already
+	go = _gets_loose(go)
+	return go if thing != null or _loose > 0 else _minds_his_step(go)      # on his way to a thing he has seen to that already
 
 
-## Sideways or backwards he goes round what stands there, or stays where he is; and when he gets no further, the other way.
+## When he gets no further he goes a step or two where there is room for all of him, longer each time, and tries the other
+## way round. A thing it goes wrong with again and again he gives up.
+func _gets_loose(go: Vector3) -> Vector3:
+	if _loose > 0:
+		_loose -= 1
+		return _loose_to * maxf(go.length(), Opponent.PACE)
+	_goes_well = _goes_well + 1 if o.get_real_velocity().length() > 0.5 else 0
+	if _goes_well > HELD_UP * 5:
+		_tries = 0
+	_held_up = _held_up + 1 if go.length() > 0.3 and o.get_real_velocity().length() < HELD_MS else 0
+	if _held_up <= HELD_UP or o.doing != Opponent.Do.FIGHT:
+		return go
+	_held_up = 0
+	_tries += 1
+	o._strafe = -o._strafe
+	if thing != null and _tries >= TRIES:
+		_no_use = thing
+		let_be()
+	for a: float in [0.8, -0.8, 1.6, -1.6, 2.4, -2.4, PI]:
+		_loose_to = go.normalized().rotated(Vector3.UP, a * o._strafe)
+		if not o.test_move(o.global_transform, _loose_to * LOOSE_M):
+			_loose = LOOSE_TICKS * mini(_tries, 3)
+			break
+	return go
+
+
+## Sideways or backwards he goes round what stands there, or stays where he is.
 func _minds_his_step(go: Vector3) -> Vector3:
-	_held_up = _held_up + 1 if go.length() > 0.3 and o.get_real_velocity().length() < 0.1 else 0
-	if _held_up > HELD_UP:
-		_held_up = 0
-		o._strafe = -o._strafe
 	var looks := minf(go.dot(o.facing()), go.dot((o._last_seen - o.global_position).slide(Vector3.UP).normalized()))      # or is about to
 	return o._free_way(go.normalized()) * go.length() if looks < go.length() * 0.25 and go != Vector3.ZERO else go
 
@@ -235,7 +266,7 @@ func _past(way: Vector3, to: Vector3) -> Vector3:
 	var turn := (-to).signed_angle_to(end, Vector3.UP)
 	if near > ROUND_IT_M or absf(turn) < 0.4:
 		return way.normalized() if to.length() < 1.2 else o._around(o._way(o.global_position + way))
-	return ((-to).normalized().rotated(Vector3.UP, clampf(turn, -0.6, 0.6)) * ROUND_IT_M * 1.15 + to).normalized()
+	return o._way(o.global_position + (-to).normalized().rotated(Vector3.UP, clampf(turn, -0.6, 0.6)) * ROUND_IT_M * 1.15 + to)
 
 
 func _bend_down() -> Vector3:

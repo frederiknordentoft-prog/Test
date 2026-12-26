@@ -17,12 +17,15 @@ Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat
 | Sigt på hoved eller ben | markøren på hans hoved eller ben | RB = hovedet |
 | Rul | mellemrum | A |
 | Parér | Shift | LB |
-| Forfra | R | Start |
-| Flere modstandere: én, to, tre og så fire ad gangen | N | op på krydset |
+| Nyt rum. Gælden bliver, hvor den er | R | Start |
+| Flere modstandere: én, to, tre og så fire ad gangen. Er de alle ude, kommer lige så mange igen | N | op på krydset |
 | Slowmotion til og fra | T | ned på krydset |
 
 Du starter i Legerummet: et varehus med alle 125 ting og en gæld, der bliver mindre, hver gang noget går i stykker. Rammer tingen
-nogen, tæller den dobbelt. Ting kommer igen efter fire minutter, og så er de det halve værd.
+nogen, tæller den dobbelt. Ting kommer igen efter fire minutter, når du ikke ser derhen, og så er de det halve værd.
+
+Spilleren har ingen livmåler: han mister farven slag for slag og hænger forpustet, når han næsten ikke kan mere. Får han fred i
+fem sekunder, kommer han sig.
 
 ## Kommandoer
 

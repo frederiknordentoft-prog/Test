@@ -140,6 +140,9 @@ func _smashed() -> void:
 	# what lures them leaves something of itself behind just then
 	r.add_child(load("res://scripts/traits/bait.gd").Rest.new(Vector3.ZERO, [&"fridge_cheese"] as Array[StringName]))
 	# back on its shelf after a while, and worth half
+	r.player.global_position = Vector3(8.0, 0.0, 5.0)          # and not while he looks
+	r.camera.limit = r.extent() * 0.5 - Vector2(5.5, 3.5)
+	r.camera.jump_to(r.player.global_position)
 	for w: Array in r._refill:
 		w[0] = 0.05
 	await frame(20)

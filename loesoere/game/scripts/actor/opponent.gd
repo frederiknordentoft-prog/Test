@@ -174,6 +174,7 @@ func _ready() -> void:
 	for bone: String in RADII:
 		profile.bones[bone]["radius"] = RADII[bone]
 	ragdoll = ActiveRagdoll.create(body.skeleton, profile)
+	body.skeleton.add_child(BetweenTicks.new())
 	ragdoll.collision_layer = Layers.RAGDOLL
 	ragdoll.collision_mask = Layers.WORLD | Layers.PROPS
 	ragdoll.lateral_steps = true

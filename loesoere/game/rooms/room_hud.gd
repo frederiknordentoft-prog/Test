@@ -10,8 +10,8 @@ const AGAIN_S := 20.0            ## and once more when nothing has been done for
 const FADE_S := 0.6
 const EDGE := 20.0               ## from a slip to the edge of the picture
 const PAID_S := 5.0
-const KEYS := "WASD gå   ·   mus sigt   ·   venstre slå   ·   højre tag og kast   ·   E spark   ·   mellemrum rul   ·   Shift parér   ·   N flere modstandere   ·   T slowmotion   ·   R forfra"
-const PAD := "X slå   ·   B tag og kast   ·   Y spark   ·   A rul   ·   LB parér   ·   RB hovedet   ·   op på krydset: flere modstandere   ·   ned: slowmotion   ·   Start forfra"
+const KEYS := "WASD gå   ·   mus sigt   ·   venstre slå   ·   højre tag og kast   ·   E spark   ·   mellemrum rul   ·   Shift parér   ·   N flere modstandere   ·   T slowmotion   ·   R nyt rum, samme gæld"
+const PAD := "X slå   ·   B tag og kast   ·   Y spark   ·   A rul   ·   LB parér   ·   RB hovedet   ·   op på krydset: flere modstandere   ·   ned: slowmotion   ·   Start nyt rum, samme gæld"
 const PAPER := Color(0.96, 0.95, 0.9, 0.93)
 const INK := Color(0.13, 0.13, 0.15)
 

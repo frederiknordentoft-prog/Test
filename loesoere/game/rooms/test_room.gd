@@ -126,7 +126,7 @@ func _build_shell() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 30.0
-	sun.shadow_normal_bias = 0.5
+	sun.shadow_normal_bias = 1.6
 	sun.shadow_bias = 0.02
 	sun.directional_shadow_fade_start = 1.0
 	add_child(sun)
@@ -277,7 +277,7 @@ func _on_broken(p: Node3D, _by: Node3D) -> void:
 		_refill.append([refill_s(), p.get_meta(&"home")])
 
 
-## He was knocked out.
+## He was knocked out, or would rather begin again.
 func again() -> void:
 	restart()
 
@@ -298,7 +298,7 @@ func _start_again() -> void:
 
 func _physics_process(delta: float) -> void:
 	if player and player.buffer.take("restart"):
-		restart()
+		again()
 		return
 	if _next > 0.0:
 		_next -= delta
@@ -306,7 +306,7 @@ func _physics_process(delta: float) -> void:
 			_ajar = STAYS_S
 		if _next <= 0.0:
 			if _doorway_free():
-				spawn_opponent(door())
+				_send_next()
 			else:
 				_next = delta
 	_door_s -= delta
@@ -322,6 +322,10 @@ func _physics_process(delta: float) -> void:
 		if r[0] <= 0.0 and _free_for(r[1]):
 			_refill.erase(r)
 			put(r[1][0], r[1][1], r[1][2])
+
+
+func _send_next() -> void:
+	spawn_opponent(door())
 
 
 ## Asked every tick that somebody stands out there and wants in. The player he waits for only so long.

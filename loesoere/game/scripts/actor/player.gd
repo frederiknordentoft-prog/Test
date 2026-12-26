@@ -120,6 +120,12 @@ const HURT_TICKS: Array[int] = [10, 18, 28]   ## for each Defs.Reaction
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
 const SMUDGE := Color(0.93, 0.89, 0.8, 0.7)   ## what is beaten out of him: lighter than out of an opponent, or it is lost against yellow and a grey floor
 
+const REST_S := 5.0                    ## so long after the last blow he begins to get over them
+const HEALS_NS := 8.0                  ## so much a second
+const GRIME := Color(0.34, 0.34, 0.37)  ## what he goes over to, blow by blow: dull and dark, not pale as an opponent, and not red
+const GRIMY := 0.7                     ## so far
+const SHADES := 11                     ## in so many steps
+
 signal died
 
 var intent := Intent.new()
@@ -167,6 +173,10 @@ var _man: HeldBody                      ## whom he is getting hold of
 var _seize_tick := 0
 var _daze := ""                         ## the clip for what is the matter with him
 var parry_ticks := 0
+var _had_ns := 0.0
+var _rested_s := 0.0
+var _shade := 0
+var _colours: Array[Color] = [Color.WHITE, Color.WHITE]     ## of him and of his joints
 var _tick := 0
 
 
@@ -176,6 +186,14 @@ func _ready() -> void:
 	add_child(AimMark.new(self))
 	wears_s = WEARS_S
 	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.PROPS
+	body.walls = Layers.WORLD | Layers.CASE
+	body.gives_way = func(off: Vector3) -> void: move_and_collide(off)
+	for i in 2:
+		for n in body.find_children("*", "MeshInstance3D", true, false):
+			for j in (n as MeshInstance3D).get_surface_override_material_count():
+				var m := (n as MeshInstance3D).get_active_material(j) as BaseMaterial3D
+				if m.resource_name.contains("Joint") == (i == 1):
+					_colours[i] = m.albedo_color
 	platform_floor_layers = Layers.WORLD      # what rolls under his feet does not send him off with its speed
 
 
@@ -183,8 +201,26 @@ func can_be_hit() -> bool:
 	return not dead and not (doing == Do.DODGE and _dodge_tick >= DODGE_SAFE.x and _dodge_tick <= DODGE_SAFE.y)
 
 
+## He has it on him, more with every blow, and hangs when there is not much more he can take. Left in peace he gets over it.
+func _wear_off(delta: float) -> void:
+	_rested_s = 0.0 if taken_ns > _had_ns else _rested_s + delta
+	if _rested_s > REST_S:
+		taken_ns = maxf(taken_ns - HEALS_NS * delta, 0.0)
+	_had_ns = taken_ns
+	var had := clampf(taken_ns / max_ns, 0.0, 1.0)
+	body.spent = smoothstep(0.3, 0.9, had)
+	var shade := ceili(had * SHADES)
+	if shade == _shade:
+		return
+	_shade = shade
+	var k := GRIMY * shade / SHADES
+	body.tint(_colours[0].lerp(GRIME, k), _colours[1].lerp(GRIME, k))
+
+
 func _physics_process(delta: float) -> void:
 	_tick += 1
+	if not dead:
+		_wear_off(delta)
 	_himself = 0 if helpless() > 0 else _himself + 1
 	if source and source.has_method("read"):
 		source.call("read", intent, global_position)

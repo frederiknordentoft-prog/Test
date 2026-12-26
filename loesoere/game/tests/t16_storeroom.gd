@@ -12,9 +12,10 @@ var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 18:
+	for i in 24:
 		if mine(i):
-			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside][i].call()
+			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside,
+				_slow_blows, _head_out, _gets_over_it, _past_the_counter, _next_ones, _comes_back_unseen][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -745,3 +746,260 @@ func _rings_beside() -> void:
 				if not ok(on.is_empty(), "den bange ringer, mens han står inde i %s ved %s" % [on[0]["collider"] if on else null, o.global_position.snappedf(0.1)]):
 					break
 		ok(called > 60, "den bange kom ikke til at ringe fra hjørnet ved %s (%d ticks)" % [at, called])
+
+
+## In slow motion everything takes four times as long on the clock: a blow, a kick, a roll, a throw and what the other one
+## does, and not only what falls. And everything gets just as far. One picture is one sixtieth of a second here.
+func _slow_blows() -> void:
+	var r := await _open()
+	var took := {}
+	for speed: String in ["fuld fart", "slowmotion"]:
+		for what: String in ["attack", "kick", "dodge", "modstanderens slag", "fald"]:
+			var p := r.player
+			p.taken_ns = 0.0
+			p.combo = 0
+			p.global_position = START
+			p.intent.aim = Vector3.FORWARD
+			var o := add_foe(Vector3(0, 0, -1.0)) if what in ["attack", "kick", "modstanderens slag"] else null
+			var t := await _put_down(&"weight_plate", Vector3(2.0, 2.0, 0)) if what == "fald" else null
+			if t:
+				t.freeze = true
+			await frame(30)
+			if speed == "slowmotion":
+				await _press(KEY_T)
+			var at := p.global_position
+			var from := Engine.get_process_frames()
+			if what == "fald":
+				t.freeze = false
+				while t.global_position.y > 0.3:
+					await frame()
+			elif what == "modstanderens slag":
+				o._begin(AttackLib.get_attack(&"foe_swing"))
+				from = Engine.get_process_frames()
+				while o.runner.active():
+					await frame()
+			else:
+				p.intent.set(what, true)
+				await frame(3)
+				p.intent.set(what, false)
+				while p.doing != Player.Do.FREE:
+					await frame()
+			took.get_or_add(what, []).append(Engine.get_process_frames() - from)
+			if what == "dodge":
+				took.get_or_add("rul i cm", []).append(roundi(p.global_position.distance_to(at) * 100.0))
+			if speed == "slowmotion":
+				await _press(KEY_T)
+			for n: Node in [o, t]:
+				if n:
+					n.queue_free()
+			await frame(20)
+	for what: String in took:
+		var times: float = took[what][1] / float(took[what][0])
+		var want := 1.0 if what == "rul i cm" else 4.0
+		ok(absf(times - want) < want * 0.1, "%s: %.2f gange så meget i slowmotion, skal være %.0f" % [what, times, want])
+	fact("billeder ved fuld fart og i slowmotion: %s" % took)
+
+
+## Whatever he does and whatever is done to him right up against a wall or a rack, his head and his chest stay in front of it.
+func _head_out() -> void:
+	var r := await _open()
+	var in_it := {}
+	for spot: Array in [["bagvæggen", Vector3(3.3, 0, -7.2)], ["højre væg", Vector3(10.7, 0, 3.2)], ["reolen i BYGGEMARKED", Vector3(6.4, 0, -6.7)], ["reolen i KONTOR", Vector3(-7.0, 0, -6.7)]]:
+		var to := Vector3.RIGHT if spot[0] == "højre væg" else Vector3.FORWARD
+		for what: String in ["slag", "hårdt slag", "spark", "rul", "tager", "glider", "snubler", "slås forfra", "slås bagfra", "slås ud forfra", "slås ud bagfra"]:
+			var p := r.player
+			p.source = null
+			p.intent.clear()
+			p.taken_ns = 0.0
+			p.global_position = spot[1]
+			p.intent.aim = -to if "forfra" in what else to
+			p.yaw = atan2(p.intent.aim.x, p.intent.aim.z)
+			p.rotation.y = p.yaw
+			p.body.snap()
+			await frame(12)
+			var worst := [0]
+			watch(func() -> void:
+				if is_instance_valid(p) and (_walled(p.head() * Actor.TEMPLE) or _walled(p.body.bone_world(&"UpperChest").origin)):
+					worst[0] += 1)
+			match what:
+				"slag": await tap("attack")
+				"hårdt slag": await tap("attack", 60)
+				"spark": await tap("kick")
+				"tager": await tap("grab")
+				"rul":
+					p.intent.move = to
+					await tap("dodge")
+				"glider": p.slip(to * 4.0)
+				"snubler": p.trip(to * 4.0)
+				_:
+					p.taken_ns = p.max_ns if "ud" in what else 0.0
+					hit(p, null, 85.0, to, &"Head")
+			await frame(50)
+			unwatch()
+			if worst[0] > 0:
+				in_it["%s ved %s" % [what, spot[0]]] = worst[0]
+			if p.dead:
+				p.died.emit()
+				await frame(4)
+			else:
+				await frame(30)
+				p.drop_item()
+	ok(in_it.is_empty(), "hoved eller bryst er inde i det (ticks): %s" % str(in_it).left(400))
+	fact("hoved eller bryst inde i en væg eller reol: %s" % in_it)
+
+
+## Behind an outer wall, or in between the shelves of a rack.
+func _walled(at: Vector3) -> bool:
+	var half := room.extent() * 0.5
+	if absf(at.x) > half.x or absf(at.z) > half.y:
+		return true
+	for i in StockPlan.RACKS.size():
+		if (room as Storeroom).racks[i].has_point(Vector2(at.x, at.z)) and at.y < StockPlan.RACKS[i][2][-1][0]:
+			return true
+	return false
+
+
+## How much he has had is seen on him, from picture to picture and from afar; and left in peace he gets over it.
+func _gets_over_it() -> void:
+	var r := await _open()
+	var p := r.player
+	p.source = null
+	var dull: Array[float] = []
+	var bent: Array[float] = []
+	var first := _colour(p.body)
+	for share: float in [0.0, 0.25, 0.5, 0.75, 0.95]:
+		p.taken_ns = p.max_ns * share
+		await frame(50)
+		var c := _colour(p.body)
+		dull.append(Vector3(c.r - first.r, c.g - first.g, c.b - first.b).length())
+		bent.append(rad_to_deg((p.bone_now(&"Head").origin - p.bone_now(&"Hips").origin).angle_to(Vector3.UP)))
+	fact("farven er flyttet %s og han hænger %s grader ved 0, 25, 50, 75 og 95 %%" % [dull, bent])
+	for i in range(1, dull.size()):
+		ok(dull[i] > dull[i - 1] + 0.05, "han ser ikke mere medtaget ud efter %d %% end efter %d %%" % [[0, 25, 50, 75, 95][i], [0, 25, 50, 75, 95][i - 1]])
+	ok(bent[4] > bent[0] + 8.0, "han står lige så rank et slag fra at gå ned (%.0f grader) som frisk (%.0f)" % [bent[4], bent[0]])
+	p.taken_ns = 0.0
+	await frame(4)
+	hit(p, null, 60.0, Vector3.FORWARD, &"UpperChest")
+	await frame(120)
+	var had := p.taken_ns
+	ok(had > 30.0, "slaget kostede ham ikke noget (%.0f)" % had)
+	p.taken_ns = 210.0
+	await frame(180)
+	ok(p.taken_ns >= 209.0, "han kommer sig, mens han stadig bliver slået på (%.0f)" % p.taken_ns)
+	await frame(40 * 60)
+	ok(p.taken_ns == 0.0, "efter 40 s i ro har han stadig %.0f af %.0f i kroppen" % [p.taken_ns, p.max_ns])
+	var c := _colour(p.body)
+	ok(Vector3(c.r - first.r, c.g - first.g, c.b - first.b).length() < 0.02, "han har ikke fået sin farve igen")
+
+
+## What most of him is painted.
+func _colour(b: ActorBody) -> Color:
+	for n in b.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if not m.resource_name.contains("Joint"):
+				return m.albedo_color
+	return Color.BLACK
+
+
+
+
+## On his way to a thing, or to him, he does not walk into something and stay there: here with the wall and the counter
+## between him and it, and out of the corners where two or three got in each other's way.
+func _past_the_counter() -> void:
+	var r := await _open()
+	r.player.source = null
+	var walk := {}
+	for way: Array in [[&"lagermand", Vector3(5.0, 0, -1.95), &"traffic_cone", Vector3(3.2, 0, 1.1)], [&"lagermand", Vector3(4.6, 0, -2.4), &"traffic_cone", Vector3(3.2, 0, 1.1)],
+			[&"vagt", Vector3(-6.6, 0, -6.4), &"", Vector3(1.6, 0, -2.8)], [&"lagermand", Vector3(-5.0, 0, -5.4), &"", Vector3(3.6, 0, -0.4)],
+			[&"lagermand", Vector3(3.0, 0, -1.4), &"", Vector3(-6.2, 0, 6.0)], [&"kontormand", Vector3(7.9, 0, -1.3), &"", Vector3(3.0, 0, 1.0)]]:
+		r.restart()
+		await frame(4)
+		var p := r.player
+		p.source = null
+		p.global_position = way[3]
+		var o := r.spawn_opponent(way[1], way[0])
+		o._last_seen = p.global_position
+		await frame(2)
+		if way[2] != &"":
+			for t in _props():
+				if t.def.id == way[2]:
+					o.brain.thing = t
+			ok(o.brain.thing != null, "%s findes ikke" % way[2])
+		var still := 0
+		var worst := 0
+		for i in 700:
+			await frame()
+			p.taken_ns = 0.0
+			var pushes: bool = o.doing == Opponent.Do.FIGHT and o._flat.length() > 0.4 and o.get_real_velocity().length() < 0.12
+			still = still + 1 if pushes else 0
+			worst = maxi(worst, still)
+		walk["%s fra %s" % [way[0], (way[1] as Vector3).snappedf(0.1)]] = worst
+		ok(worst < 60, "%s ved %s går på stedet i %d ticks" % [way[0], way[1], worst])
+	fact("går på stedet (ticks): %s" % walk)
+
+
+
+
+## When all of a wave are out, as many more come on their own. And whoever starts again keeps what he has paid.
+func _next_ones() -> void:
+	var r := await _open(true)
+	r.player.source = null
+	for n: int in [1, 2]:
+		await _press(KEY_N)
+		for i in 400:
+			await frame()
+			r.player.taken_ns = 0.0
+			if r.standing() >= n and r._coming.is_empty():
+				break
+		var had := Storeroom.WAVES[r.waves - 1].size()
+		ok(r.standing() >= had, "bølge %d: der kom %d" % [n, r.standing()])
+		for o: Opponent in tree.get_nodes_in_group("opponents"):
+			o.passive = true
+			o._knocked_out()
+		ok(r.standing() == 0, "de blev ikke slået ud")
+		var empty := 0
+		for i in 900:
+			await frame()
+			r.player.taken_ns = 0.0
+			empty += int(r.standing() == 0)
+			if r.standing() == had and r._coming.is_empty():
+				break
+		ok(r.standing() == had, "en bølge på %d blev slået ud, og 15 s efter er der kommet %d" % [had, r.standing()])
+		ok(empty < 360, "rummet var tomt i %.1f s" % (empty / 60.0))
+		fact("%d slået ud: rummet tomt i %.1f s" % [had, empty / 60.0])
+	PropBreaker.shatter(_shelf(&"potted_plant"), Vector3.ZERO, r.player)
+	var left := r.ledger.left
+	var was := r.player
+	ok(left < r.ledger.owed, "krukken gav ikke noget")
+	r.player.source = HumanInput.new()
+	await _press(KEY_R, 4)
+	ok(r.player != was, "R begyndte ikke forfra")
+	ok(r.ledger.left == left, "ét tryk på R, og gælden gik fra %d til %d" % [left, r.ledger.left])
+
+
+## What has been gone for four minutes is there again when he looks that way next, not before his eyes.
+func _comes_back_unseen() -> void:
+	var r := await _open()
+	var p := r.player
+	p.source = null
+	var home := Vector3.ZERO
+	for t in _props():
+		if t.def.id == &"traffic_cone":
+			home = (t.get_meta(&"home") as Array)[1]
+			t.set_state(Defs.PropState.BROKEN)
+			Events.prop_broken.emit(t, null)
+			t.queue_free()
+	r.camera.limit = r.extent() * 0.5 - Vector2(5.5, 3.5)
+	p.global_position = home + Vector3(-1.5, 0, 0.8)
+	r.camera.jump_to(p.global_position)
+	await frame(3)
+	ok(r._refill.size() == 1, "kegle: %d venter på at komme igen" % r._refill.size())
+	r._refill[0][0] = 0.1
+	await frame(300)
+	ok(not _props().any(func(t: Prop) -> bool: return t.def.id == &"traffic_cone"), "keglen kom igen lige for øjnene af ham")
+	p.global_position = Vector3(-8, 0, 5)
+	r.camera.jump_to(p.global_position)
+	await frame(30)
+	ok(_props().any(func(t: Prop) -> bool: return t.def.id == &"traffic_cone"), "han er i den anden ende, og keglen er der stadig ikke")

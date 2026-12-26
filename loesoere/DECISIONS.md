@@ -272,3 +272,19 @@
 - BYGGEMARKED er malet 13 % mindre end de andre skilte, og trillebøren er rykket 15 cm tilbage: gulvet er optaget til højre for det. T16 kræver 18 cm luft til begge sider af alle skilte.
 - Tasterne og GÆLDEN ER BETALT står på en papirseddel som gælden og glider ud over kanten i stedet for at tone ud. Halvt gennemsigtig skrift med sort kant bliver grumset på alle gulve.
 - Ydervæggene kaster ingen skygge. Lyset strejfer dem, så de skyggede for sig selv i striber, og deres skygge falder ikke på noget, man ser.
+- Slowmotion er 15 ticks i sekundet ved en kvart hastighed, så hver tick stadig er 1/60 sekund for alt i rummet. Før gik kun fysikken langsomt, mens slag, spark og rul blev talt i ticks og gik i fuld fart.
+- Modstandernes led tegnes mellem to ticks i slowmotion (`BetweenTicks`), ellers hakkede ragdollen. I fuld fart gør den ingenting. Ankre holder i 60-dele sekund, ikke i ticks på uret.
+- Spillerens hoved og bryst holdes ude af vægge og reoler ved, at hele han giver sig så langt, som de ville være inde; fødderne bliver, hvor de står. Reolens fulde dybde ligger på et lag for sig (`CASE`), som hænderne ikke mærker.
+- Vinen er hvidvin. Alt fladt og blankt, der ligger tilbage efter en ting, er tjekket mod samme regel som den varme pyt: aldrig rødt eller rødbrunt. Derfor er tomatsovsen orange og kaffen lysere.
+- Det, der løber ud, har tingens farve: melonsaft, æg, olie og maling hver sin; resten er vand. Det er stadig lige glat.
+- Det, der vælter ud, har form efter tingen: mønter, søm, bestik, frugt, kugler, krøllet papir, mursten. Reglen om at snuble er uændret.
+- En svækket modstander mister kun kroppens farve. Tøjet beholder sin, for det er det, man kender ham på, og alt, der lyser, farves aldrig om. Slået ud bliver han stadig mørk over det hele.
+- Spilleren viser, hvor meget han har taget: farven bliver mat i 11 trin, og fra en tredjedel begynder han at hænge og hive efter vejret, når han ikke gør noget. Ingen måler og ingen tal.
+- Spilleren kommer sig: 5 sekunder efter det sidste slag går der 8 N·s af i sekundet, så fra lige før knockout til frisk tager det et halvt minut. Modstanderne kommer sig ikke.
+- En modstander, der ikke kommer nogen vegne i 12 ticks, går et stykke derhen, hvor der er plads til hele ham, og længere hver gang. Går det galt tre gange på vej til en ting, lader han den ligge. Vejen rundt om en ting går nu også efter kortet, før gik han lige ind i disken.
+- Når en hel bølge er ude, kommer lige så mange igen efter 3 sekunder. N betyder stadig én mere end sidst.
+- R giver et nyt rum, men gælden bliver, som når man bliver slået ud: tasten sidder ved siden af spark. En helt ny gæld får man ved at starte spillet igen.
+- Ting kommer først igen, når stedet er ude af billedet, og de venter så længe, det skal være.
+- Højre væg er blågrå, og der er mørke fodlister hele vejen rundt; før var væggen lige så lys som gulvet, så man ikke så kanten. Fryserens skab er mørkere, så det ikke brænder ud.
+- Skyggens afstand langs fladen (`shadow_normal_bias`) er 1,6 i stedet for 0,5: ved 0,5 lå der et fint prikmønster på flader, der vender mod kameraet.
+- Lagermandens og den banges veste har fået et stykke mere over ryggen, så kroppen ikke stikker igennem, når de bøjer sig.

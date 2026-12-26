@@ -1,7 +1,7 @@
 extends RefCounted
 const BITE := 1.0
 const MAT := Defs.Mat.GLASS
-const COFFEE := Color(0.24, 0.1, 0.04)
+const COFFEE := Color(0.33, 0.21, 0.09)
 const GLASS := Color(0.85, 0.94, 0.96)
 const BLACK := Color(0.07, 0.07, 0.08)
 const Bits := preload("res://props/plate_stack/build.gd")

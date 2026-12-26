@@ -18,7 +18,7 @@ var fall_ns := 0.0
 var to := Vector3.ZERO            ## a cord: from here to there (world)
 var by: Node3D                    ## whoever made it
 var prop_id: StringName           ## and with what
-var color := Color(0.7, 0.7, 0.7)
+var color := PatchLook.WATER
 var spares_player := false
 var _caught := {}
 

@@ -27,7 +27,7 @@ func _spill(at: Vector3) -> void:
 	if _left <= 0 or not once():
 		return
 	_left -= 1
-	FloorPatch.lay(room(), FloorPatch.Kind.LITTER, at, RADIUS, {"life": LIFE_S, "color": _color()})
+	FloorPatch.lay(room(), FloorPatch.Kind.LITTER, at, RADIUS, {"life": LIFE_S, "color": _color(), "prop_id": prop.def.id})
 	fired(at)
 
 
