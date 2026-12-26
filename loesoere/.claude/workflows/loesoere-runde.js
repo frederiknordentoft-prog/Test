@@ -3,7 +3,8 @@ export const meta = {
   description: 'Én forbedringsrunde: bedøm, ret, afprøv, blind A/B, behold eller rul tilbage',
 }
 
-const { fase, runde, spring = false } = args
+// gengangere: problemer, som panelet har nævnt i mange tidligere runder, uden at de er blevet valgt. De tæller to mere, når panelet selv nævner dem igen.
+const { fase, runde, spring = false, gengangere = [] } = args
 const AKSER = ['kontrol', 'vaegt', 'animation', 'rummet', 'variation', 'laesbarhed']
 const FAELLES = `Projektets regler står i LOESOERE-BUILD-PLAN.md. Læs afsnit 3 (låste beslutninger) og 10 (loopet). Fase ${fase}, runde ${runde}.
 Projektmappen er /home/user/Test/loesoere; alle stier regnes herfra. Den ligger i et repo med andre projekter: rør intet uden for loesoere/, og push aldrig.`
@@ -57,16 +58,18 @@ const akser = Object.fromEntries(AKSER.map(a => [a, median(panel.map(p => p.akse
 const svagest = [...AKSER].sort((a, b) => akser[a] - akser[b])
 // Det samme problem set af flere vejer tungere end et, kun én har set: alvor plus én for hver ekstra paneldeltager.
 const alle = panel.flatMap((p, hvem) => p.problemer.map(o => ({ ...o, hvem })))
-const samlet = await agent(`Her er ${alle.length} problemer fra ${panel.length} bedømmere af det samme kampspil. Saml dem, der handler om præcis samme fejl i spillet, så én rettelse ville løse dem alle. Samme akse eller samme scenarie er ikke nok; er du i tvivl, så hold dem adskilt. Bedøm dem ikke, og læs ingen filer. Hvert nummer skal stå i netop én gruppe.
+const samlet = await agent(`Her er ${alle.length} problemer fra ${panel.length} bedømmere af det samme kampspil. Saml dem, der handler om præcis samme fejl i spillet, så én rettelse ville løse dem alle. Samme akse eller samme scenarie er ikke nok; er du i tvivl, så hold dem adskilt. Bedøm dem ikke, og læs ingen filer. Hvert nummer skal stå i netop én gruppe.${gengangere.length ? `
+Returnér også i gengangere numrene på de problemer, der handler om et af disse, og lad listen være tom, hvis ingen gør:\n- ${gengangere.join('\n- ')}` : ''}
 ${alle.map((o, i) => `${i}: [${o.akse}] ${o.problem}`).join('\n')}`,
-  { label: 'saml ens problemer', model: 'sonnet', schema: { type: 'object', required: ['grupper'], properties: { grupper: { type: 'array', items: { type: 'array', items: { type: 'integer', minimum: 0, maximum: alle.length - 1 } } } } } })
+  { label: 'saml ens problemer', model: 'sonnet', schema: { type: 'object', required: ['grupper'], properties: { gengangere: { type: 'array', items: { type: 'integer', minimum: 0, maximum: alle.length - 1 } }, grupper: { type: 'array', items: { type: 'array', items: { type: 'integer', minimum: 0, maximum: alle.length - 1 } } } } } })
+const igen = new Set(gengangere.length ? (samlet && samlet.gengangere) || [] : [])
 const set = new Set()
 const grupper = [...((samlet && samlet.grupper) || []), ...alle.map((_, i) => [i])]
   .map(g => g.filter(i => alle[i] && !set.has(i) && set.add(i))).filter(g => g.length)
 const opgaver = grupper.map(g => {
   const os = g.map(i => alle[i]).sort((a, b) => b.alvor - a.alvor || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
   const antal = new Set(os.map(o => o.hvem)).size
-  return { ...os[0], antal, vaegt: os[0].alvor + antal - 1, bevis: os.map(o => o.bevis).join(' | '), ogsaa: os.slice(1).map(o => o.problem) }
+  return { ...os[0], antal, vaegt: os[0].alvor + antal - 1 + (g.some(i => igen.has(i)) ? 2 : 0), bevis: os.map(o => o.bevis).join(' | '), ogsaa: os.slice(1).map(o => o.problem) }
 })
   .sort((a, b) => b.vaegt - a.vaegt || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
   .slice(0, spring ? 1 : 2)
