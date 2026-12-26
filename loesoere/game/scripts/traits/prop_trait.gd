@@ -52,7 +52,7 @@ func on_break(_at: Vector3, _v: Vector3) -> void: pass
 ## True when the trait has dealt with the blow itself.
 func on_struck(_e: HitEvent) -> bool: return false
 ## A body going `dir` has knocked it off the wall. `by`: who threw him.
-func on_bumped(_dir: Vector3, _by: Node3D, _thrown: bool) -> void: pass
+func on_bumped(_dir: Vector3, _by: Node3D, _thrown := false) -> void: pass
 func hits_all(_heavy: bool) -> bool: return false
 ## Held between a blow and `by`: true when the blow stops at the thing.
 func blocks(_e: HitEvent, _by: Actor) -> bool: return false

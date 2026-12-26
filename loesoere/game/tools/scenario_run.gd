@@ -76,6 +76,8 @@ static func arm(o: Opponent, p: Prop) -> void:
 	o.held = p
 	o.body.prop = p
 	o.body.carry_as = Brain.carried(o, p)
+	if o.body.carry_as == "guard_wide":
+		p.back_out()
 	o.brain.means_to_throw = o.kind.throws >= 1.0
 
 

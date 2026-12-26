@@ -61,7 +61,9 @@ func _physics_process(_delta: float) -> void:
 
 func _on_hit(e: HitEvent) -> void:
 	var w := clampf(e.harm_ns() / 110.0, 0.0, 1.0)
-	if e.victim is Actor:
+	if e.met:
+		_material(e.met as Prop, e.point, lerpf(-2.0, 4.0, w), 1.0)
+	elif e.victim is Actor:
 		play("heavy" if e.harm_ns() >= 60.0 else "body", e.point, lerpf(-6.0, 4.0, w), lerpf(1.2, 0.85, w))
 		if e.victim is Opponent and e.prop and not e.jet and not (e.victim as Opponent).is_down() and HitResolver.on_head(e, e.victim as Opponent):
 			play("wood", e.point, 1.0, 1.5)      # a skull knocks

@@ -38,7 +38,13 @@ func on_hit(e: HitEvent, victim: Actor, thrown: bool) -> void:
 	if _struck.is_empty():
 		_at = e.seen_at()
 	_struck.append(victim)
-	if thrown:
+	if thrown and prop.hp > 1:
+		_wave(_at, prop.instigator)
+
+
+## What goes to pieces against him sends the ring out when it does.
+func on_break(_where: Vector3, _v: Vector3) -> void:
+	if not _struck.is_empty() and not _spent:
 		_wave(_at, prop.instigator)
 
 

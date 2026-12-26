@@ -133,6 +133,8 @@ static func _measure_body(b: ActorBody) -> void:
 	var by_bone := {}
 	for n in b.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
+		if mi.skin == null:
+			continue                      # a cap, a badge: hung on him, not him
 		for s in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(s)
 			var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]

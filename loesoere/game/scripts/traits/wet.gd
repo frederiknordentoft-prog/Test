@@ -11,11 +11,16 @@ func _init() -> void:
 
 
 func on_hit(_e: HitEvent, victim: Actor, _thrown: bool) -> void:
-	_run_out(victim.body_at())
+	if prop.hp > 1:                 # else it goes to pieces when the hit stop is over, and not a drop before
+		_run_out(victim.body_at())
 
 
+## Whole it keeps the water: one whose last blow this is goes to pieces from it.
 func on_ground_hit(_point: Vector3, _impulse: float) -> void:
-	_run_out(prop.global_position)
+	if prop.hp > 1:
+		_run_out(prop.global_position)
+	elif prop.state == Defs.PropState.THROWN and prop.wear():
+		prop.break_after(1)
 
 
 func on_break(at: Vector3, _v: Vector3) -> void:

@@ -9,9 +9,11 @@ const BELT := Vector3(0.0, 0.07, 0.12)        ## and of his hips
 const APART_M := 0.42                         ## between them
 const MIDDLE_M := 1.21                        ## how high up him the middle between them is when he stands, m
 const DEEP_M := 0.13                          ## from there in to his spine
-const TRUNK: Array[String] = ["Hips", "Spine", "Chest", "UpperChest"]
+const TRUNK: Array[String] = ["UpperChest", "Chest", "Spine", "Hips"]
+const SAG := 0.2                              ## and so much more than the one above it each of them hangs, lying level, radians
 const THIGHS: Array[String] = ["LeftUpperLeg", "RightUpperLeg"]
-const LEGS := Vector3(0.5, 0.9, 0.5)          ## how much they point away from the holder, on along his back and down
+const LEGS := Vector3(0.3, 0.3, 1.0)          ## how much they point away from the holder, on along his back and down
+const TRAIL := 0.35                           ## and back where they come from, for each m/s he is swung with
 const SWUNG_NS := 40.0                        ## what it costs him to be struck with
 const ALONG: Array[float] = [-0.25, 0.2, 0.5] ## along him: hips, chest and head, m
 const THICK_M := 0.2                          ## and no closer than this to a wall
@@ -20,6 +22,8 @@ var man: Opponent
 var squeezed := Vector3.ZERO                  ## how far a wall has moved him out of the hands this tick
 var _front := 1.0                             ## 1: held by the shirt, -1: by the collar behind
 var _was := {}
+var _goes := Vector3.ZERO                     ## how fast his hips have gone lately, m/s
+var _hips := Vector3.INF
 
 
 static func on(o: Opponent, by: Node3D) -> HeldBody:
@@ -94,18 +98,26 @@ func hold_at(xf: Transform3D) -> void:
 	xf.origin += squeezed
 	super(xf)
 	var turn := xf.basis * Basis(Vector3(0.0, _front, 0.0), Vector3.RIGHT, Vector3(0.0, 0.0, -_front))
-	for n in TRUNK:
-		var pb := man.ragdoll.bones[n] as PhysicalBone3D
-		var up := man.body.skeleton.get_bone_global_rest(man.body.skeleton.find_bone(n)).origin.y
-		var to := Transform3D(turn, xf * Vector3(up - MIDDLE_M, 0.0, DEEP_M)) * pb.body_offset
-		_place(n, to)
-	# his thighs hang out in front, clear of the legs that carry him
-	var down := (xf.basis.z * LEGS.x - xf.basis.x * LEGS.y + Vector3.DOWN * LEGS.z).normalized()
-	var swing := Basis(Quaternion(-xf.basis.x, down)) * turn
+	# held by the collar he sags in the middle, more the further down him and the flatter he lies
+	var level := (-xf.basis.x).cross(Vector3.DOWN)
+	var at := xf * Vector3(_up(TRUNK[0]) - MIDDLE_M, 0.0, DEEP_M)
+	for i in TRUNK.size():
+		if i > 0:
+			at -= turn.y * (_up(TRUNK[i - 1]) - _up(TRUNK[i]))
+			turn = Basis(level.normalized(), SAG * level.length()) * turn if level.length() > 0.01 else turn
+		_place(TRUNK[i], Transform3D(turn, at) * (man.ragdoll.bones[TRUNK[i]] as PhysicalBone3D).body_offset)
+	# his legs hang from that and drag, clear of the ones that carry him, and come after him when he is swung
+	_goes = _goes.lerp((at - _hips) * 60.0 if _hips.is_finite() else Vector3.ZERO, 0.3)
+	_hips = at
+	var down := (xf.basis.z * LEGS.x - xf.basis.x * LEGS.y + Vector3.DOWN * LEGS.z - _goes * TRAIL).normalized()
+	var swing := Basis(Quaternion(-turn.y, down)) * turn
 	for n in THIGHS:
-		var pb := man.ragdoll.bones[n] as PhysicalBone3D
 		var rest := man.body.skeleton.get_bone_global_rest(man.body.skeleton.find_bone(n))
-		_place(n, Transform3D(swing * rest.basis, xf * Vector3(rest.origin.y - MIDDLE_M, _front * rest.origin.x, DEEP_M)) * pb.body_offset)
+		_place(n, Transform3D(swing * rest.basis, at + turn * Vector3(rest.origin.x, rest.origin.y - _up("Hips"), 0.0)) * (man.ragdoll.bones[n] as PhysicalBone3D).body_offset)
+
+
+func _up(n: String) -> float:
+	return man.body.skeleton.get_bone_global_rest(man.body.skeleton.find_bone(n)).origin.y
 
 
 func _place(n: String, to: Transform3D) -> void:
