@@ -4,10 +4,10 @@ class_name Rope
 const SIDES := 5
 
 
-## Round both his shins, for as long as his legs are tied.
-static func tie(who: Actor, color: Color) -> void:
+## Round each of his shins and slack between them, for as long as his legs are tied. A chain is made of `links`.
+static func tie(who: Actor, color: Color, links := false) -> void:
 	if not who.has_node("Coils"):
-		who.add_child(Coils.new(who, color))
+		who.add_child(Coils.new(who, color, links))
 
 
 static func tail(p: Prop, color: Color) -> Tail:
@@ -56,55 +56,140 @@ static func _tube(mesh: ImmediateMesh, points: PackedVector3Array, r: float) -> 
 	mesh.surface_end()
 
 
-class Coils extends MeshInstance3D:
-	const TURNS := 5
-	const STEPS := 14                ## to a turn
-	const LEG_R := 0.085
-	const THICK := 0.02
-	const FROM := 0.12               ## of the way from the knee to the ankle
-	const TO := 0.92
+## It is wound tight on each shin and turns with it. Wound once round both of them it stood out from the legs as they came
+## apart, and looked like his trousers torn to ribbons.
+class Coils extends Node3D:
+	const ON := Vector2(0.14, 0.34)          ## from here to here down the shin, m
+	const CALF := Vector3(0.062, 0.07, 0.042)   ## how wide and how deep it is up there, and its middle ahead of the bone, m
+	const ANKLE := Vector3(0.034, 0.05, 0.045)  ## and down there
+	const TURNS := Vector2(4.5, 3.0)         ## of a cord and of a chain
+	const LONG := Vector2(0.05, 0.075)       ## one piece of it, m
+	const THICK := Vector2(0.015, 0.0125)
+	const LINK_M := 0.029                    ## half across a link
+	const SLACK := 8                         ## pieces from the one leg to the other
+	const HANGS_M := 0.6                     ## and so long are they
+	const FLOOR := 0.02
 
 	var who: Actor
-	var _apart := 1.0                ## how far from the middle each leg was when it was wound, m
+	var _legs: Array[BoneAttachment3D] = []
+	var _slack: Array[MeshInstance3D] = []
 
 
-	func _init(a: Actor, color: Color) -> void:
+	func _init(a: Actor, color: Color, links: bool) -> void:
 		name = "Coils"
 		who = a
-		top_level = true
-		process_physics_priority = 50        # after the bodies have moved
-		Rope._dress(self, color)
+		var piece := _piece(links)
+		var dye := StandardMaterial3D.new()
+		dye.albedo_color = color.lightened(0.45) if links else color      # dark steel is not seen on dark trousers
+		dye.roughness = 0.6
+		for side: String in ["Left", "Right"]:
+			var leg := BoneAttachment3D.new()
+			leg.name = side + "Coil"
+			leg.bone_name = side + "LowerLeg"
+			who.body.skeleton.add_child(leg)
+			leg.add_child(_shown(_wound(piece, links, side == "Left"), dye))
+			_legs.append(leg)
+		for i in SLACK:
+			var mi := _shown(piece, dye)
+			mi.top_level = true
+			mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			_slack.append(mi)
+			add_child(mi)
 
 
-	func _ready() -> void:
-		var at := _legs()
-		_apart = maxf(at.basis.x.length(), 0.05)
-		var points := PackedVector3Array()
-		for i in TURNS * STEPS + 1:
-			var t := i / float(TURNS * STEPS)
-			var a := t * TURNS * TAU
-			points.append(Vector3(cos(a) * (_apart + LEG_R), -lerpf(FROM, TO, t) * at.basis.y.length() + sin(a * 0.7) * 0.012, sin(a) * (LEG_R + 0.02)))
-		Rope._tube(mesh, points, THICK)
-		_physics_process(0.0)
-		reset_physics_interpolation()
-
-
-	## Between the knees, +X over to the right one, as long as half the way there; -Y down to the ankles.
-	func _legs() -> Transform3D:
-		var l := who.bone_now(&"LeftLowerLeg").origin
-		var r := who.bone_now(&"RightLowerLeg").origin
-		var down := (who.bone_now(&"LeftFoot").origin + who.bone_now(&"RightFoot").origin - l - r) * 0.5
-		var over := (r + who.bone_now(&"RightFoot").origin - l - who.bone_now(&"LeftFoot").origin).slide(down.normalized()) * 0.25
-		return Transform3D(Basis(over, -down, over.cross(-down).normalized()), (l + r) * 0.5)
+	func _exit_tree() -> void:
+		for l in _legs:
+			if is_instance_valid(l):
+				l.queue_free()
 
 
 	func _physics_process(_delta: float) -> void:
 		if who.root_s <= 0.0:
 			queue_free()
-			return
-		var at := _legs()
-		if absf(at.basis.determinant()) > 0.0001:
-			global_transform = Transform3D(Basis(at.basis.x / _apart, at.basis.y.normalized(), at.basis.z), at.origin)
+
+
+	## The slack hangs between the insides of the shins, and what reaches the floor lies on it.
+	func _process(_delta: float) -> void:
+		var ends: Array[Vector3] = []
+		for l in _legs:
+			ends.append(l.get_global_transform_interpolated() * _round(PI if l == _legs[0] else 0.0, 1.0))
+		var sag := sqrt(maxf(HANGS_M * HANGS_M - ends[0].distance_squared_to(ends[1]), 0.0) * 0.375)
+		var at: Array[Vector3] = []
+		for i in SLACK + 1:
+			var t := i / float(SLACK)
+			var p := ends[0].lerp(ends[1], t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+			at.append(Vector3(p.x, maxf(p.y, who.global_position.y + FLOOR), p.z))
+		for i in SLACK:
+			var d := at[i + 1] - at[i]
+			_slack[i].global_transform = _placed((at[i] + at[i + 1]) * 0.5, d, Vector3.UP, i % 2 == 1).scaled_local(
+				Vector3(1.0, 1.0, maxf(d.length() * SLACK / HANGS_M, 1.0)))
+
+
+	## A place on the shin, `a` round it and `t` of the way down what is wound (space of the bone).
+	static func _round(a: float, t: float, out := 0.0) -> Vector3:
+		var r := CALF.lerp(ANKLE, t)
+		return Vector3(cos(a) * (r.x + out), lerpf(ON.x, ON.y, t), sin(a) * (r.y + out) + r.z)
+
+
+	## Along +Z, its flat side up.
+	static func _piece(links: bool) -> ArrayMesh:
+		if not links:
+			var c := CylinderMesh.new()
+			c.top_radius = THICK.x
+			c.bottom_radius = THICK.x
+			c.height = LONG.x * 1.15
+			c.radial_segments = 7
+			c.rings = 1
+			return _baked(c, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
+		var ring := TorusMesh.new()
+		ring.inner_radius = LINK_M - THICK.y
+		ring.outer_radius = LINK_M + THICK.y
+		ring.rings = 12
+		ring.ring_segments = 6
+		return _baked(ring, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, LONG.y * 0.85 / LINK_M / 1.4)), Vector3.ZERO))
+
+
+	static func _baked(mesh: Mesh, turned: Transform3D) -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.append_from(mesh, 0, turned)
+		return st.commit()
+
+
+	## Every other link stands on its edge.
+	static func _placed(at: Vector3, along: Vector3, out: Vector3, edge: bool) -> Transform3D:
+		var z := along.normalized() if along.length_squared() > 1e-8 else Vector3.BACK
+		var x := out.cross(z)
+		x = x.normalized() if x.length_squared() > 1e-4 else z.cross(Vector3.RIGHT).normalized()
+		var b := Basis(x, z.cross(x), z)
+		return Transform3D(b * Basis(Vector3.BACK, PI / 2.0) if edge else b, at)
+
+
+	## Down the shin and off it on the inside, where the slack begins.
+	static func _wound(piece: Mesh, links: bool, left: bool) -> ArrayMesh:
+		var turns := TURNS.y if links else TURNS.x
+		var step := LONG.y if links else LONG.x
+		var out := THICK.y if links else THICK.x * 0.7
+		var st := SurfaceTool.new()
+		var t := 0.0
+		var a := (PI if left else 0.0) - turns * TAU
+		var i := 0
+		while t < 1.0:
+			var here := _round(a, t, out)
+			var on := step / (CALF.lerp(ANKLE, t).x + CALF.lerp(ANKLE, t).y + 2.0 * out) * 2.0
+			var next := _round(a + on, minf(t + on / turns / TAU, 1.0), out)
+			st.append_from(piece, 0, _placed((here + next) * 0.5, next - here, Vector3(cos(a), 0.0, sin(a)), links and i % 2 == 1))
+			a += on
+			t += on / turns / TAU
+			i += 1
+		return st.commit()
+
+
+	static func _shown(mesh: ArrayMesh, dye: Material) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mesh.surface_set_material(0, dye)
+		mi.material_overlay = Contour._line(Contour.THING_M)
+		return mi
 
 
 class Tail extends MeshInstance3D:

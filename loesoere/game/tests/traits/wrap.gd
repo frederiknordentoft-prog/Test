@@ -46,6 +46,25 @@ func _struck() -> void:
 	await hard()
 	await frame(30)
 	ok(seen(&"WRAP") == 1 and o.root_s > 0.0, "det hårde slag udløste det %d gange" % seen(&"WRAP"))
+	# also as he goes down with his legs apart it is round his shins, and not stretched out between them
+	var off := PackedFloat32Array()
+	var wide := 0.0
+	var n := 0
+	while o.has_node("Coils"):
+		for side: String in ["Left", "Right"]:
+			var coil := o.body.skeleton.get_node(side + "Coil").get_child(0) as MeshInstance3D
+			var box := coil.mesh.get_aabb()
+			var knee := o.bone_now(StringName(side + "LowerLeg")).origin
+			var ankle := o.bone_now(StringName(side + "Foot")).origin
+			var at := coil.global_transform * box.get_center()
+			off.append(at.distance_to(Geometry3D.get_closest_point_to_segment(at, knee, ankle)))
+			wide = maxf(wide, box.size[box.size.max_axis_index()])
+		n += 1
+		await frame()
+	off.sort()
+	var most := off[-3]             # the tick he lets go of the floor he is drawn one behind, both legs of him
+	ok(n > 20 and most < 0.08 and wide < 0.3, "viklingerne sidder %.2f m fra skinnebenet og er %.2f m store (%d ticks)" % [most, wide, n])
+	ok(o.body.skeleton.find_children("*Coil*", "", true, false).is_empty(), "viklinger tilbage på benene")
 
 
 func _falls(tied: bool) -> void:
@@ -64,6 +83,7 @@ func _torn_down() -> void:
 	await tap("grab")
 	await frame(50)
 	ok(not is_instance_valid(p) and room.opponent.has_node("Coils"), "han kom fri, da tingen gik i stykker")
+	room.opponent.body.tint(Color.GRAY, Color.GRAY, Color.BLACK, 0.5)       # as when he is out
 	room.restart()
 	await frame(20)
 	ok(room.find_children("Coils", "", true, false).is_empty(), "viklinger tilbage efter genstart")

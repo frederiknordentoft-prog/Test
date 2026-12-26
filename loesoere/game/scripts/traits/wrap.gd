@@ -22,5 +22,5 @@ func on_hit(e: HitEvent, victim: Actor, thrown: bool) -> void:
 		return
 	_wound = thrown
 	victim.root_for(Player.DAZED_S if victim is Player else TIED_S)       # there are more of them than of him
-	Rope.tie(victim, Rope.hue(prop))
+	Rope.tie(victim, Rope.hue(prop), prop.def.material == Defs.Mat.METAL)
 	fired(e.point)
