@@ -12,10 +12,11 @@ var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 24:
+	for i in 26:
 		if mine(i):
 			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside,
-				_slow_blows, _head_out, _gets_over_it, _past_the_counter, _next_ones, _comes_back_unseen][i].call()
+				_slow_blows, _head_out, _gets_over_it, _past_the_counter, _next_ones, _comes_back_unseen,
+				_heavy_on_a_rack, _heavy_beside_a_rack][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -1003,3 +1004,78 @@ func _comes_back_unseen() -> void:
 	r.camera.jump_to(p.global_position)
 	await frame(30)
 	ok(_props().any(func(t: Prop) -> bool: return t.def.id == &"traffic_cone"), "han er i den anden ende, og keglen er der stadig ikke")
+
+
+const IN_RACK_M := 0.03
+
+## How deep the thing in his hands is in a rack.
+func _in_a_rack() -> float:
+	var p := room.player
+	if p.held == null:
+		return 0.0
+	var deep := 0.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Layers.CASE
+	for c in p.held.shapes:
+		q.shape = c.shape
+		q.transform = p.body.prop_world * c.transform
+		var touch := room.get_world_3d().direct_space_state.collide_shape(q, 8)
+		for i in range(0, touch.size(), 2):
+			deep = maxf(deep, touch[i].distance_to(touch[i + 1]))
+	return deep
+
+
+func _with_the_bar(at: Vector3, towards: Vector3) -> void:
+	var p := room.player
+	p.global_position = at
+	p.intent.aim = (towards - at).slide(Vector3.UP).normalized()
+	p.yaw = atan2(p.intent.aim.x, p.intent.aim.z)
+	p.rotation.y = p.yaw
+	p.body.snap()
+	for q in _props():
+		if q.def.id == &"barbell":
+			q.come_loose()
+			p._hold(q)
+	await frame(30)
+
+
+## The heaviest thing against a rack stops there and is thrown back, the rack gives, and he does not stand with it in the shelves.
+func _heavy_on_a_rack() -> void:
+	var s := await _open()
+	var r: Rect2 = s.racks.filter(func(b: Rect2) -> bool: return b.has_point(Vector2(8.0, -1.8)))[0]
+	var frame_of := s._frames[s.racks.find(r)]
+	await _with_the_bar(Vector3(8.0, 0, -0.75), Vector3(8.0, 0, -1.8))
+	var p := room.player
+	ok(_in_a_rack() < IN_RACK_M, "han står med vægtstangen %.0f cm inde i reolen" % (_in_a_rack() * 100.0))
+	var seen_at := {"deep": 0.0, "lean": 0.0, "far": 0.0, "was": 0.0, "after": 0.0}
+	watch(func() -> void:
+		seen_at["deep"] = maxf(seen_at["deep"], _in_a_rack())
+		seen_at["lean"] = maxf(seen_at["lean"], rad_to_deg(frame_of.basis.get_rotation_quaternion().get_angle()))
+		if p.runner.active() and p.runner.recovery_tick() == 1:
+			seen_at["was"] = p.body.action_time
+		elif p.runner.active() and p.runner.recovery_tick() > 1:
+			seen_at["after"] = p.body.action_time)
+	await hard()
+	await frame(110)
+	unwatch()
+	fact("vægtstang mod reol: %.1f cm inde i den, den vipper %.1f grader" % [seen_at["deep"] * 100.0, seen_at["lean"]])
+	ok(seen_at["deep"] < IN_RACK_M, "vægtstangen går %.0f cm ind i reolen" % (seen_at["deep"] * 100.0))
+	ok(seen_at["lean"] > 1.5, "reolen vipper kun %.1f grader af den" % seen_at["lean"])
+	ok(seen_at["after"] < seen_at["was"], "vægtstangen svinger videre, som om reolen ikke var der")
+	ok(frame_of.basis.is_equal_approx(Basis.IDENTITY), "reolen står skævt bagefter")
+
+
+## With a rack beside him he makes room for the swing, and gets the one he was after all the same.
+func _heavy_beside_a_rack() -> void:
+	await _open()
+	var o := room.spawn_opponent(Vector3(0.45, 0, 4.7))
+	o.passive = true
+	await _with_the_bar(Vector3(-1.0, 0, 5.2), o.global_position)
+	var deep := [0.0]
+	watch(func() -> void: deep[0] = maxf(deep[0], _in_a_rack()))
+	var had := o.taken_ns
+	await hard()
+	await frame(110)
+	unwatch()
+	ok(o.taken_ns > had, "med en reol ved siden af rammer vægtstangen ikke")
+	ok(deep[0] < IN_RACK_M, "vægtstangen går %.0f cm ind i reolen ved siden af" % (deep[0] * 100.0))

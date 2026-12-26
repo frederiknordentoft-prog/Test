@@ -1,6 +1,8 @@
 extends RefCounted
 const BITE := 1.3
 const MAT := Defs.Mat.METAL
+const ATTACKS := ["bar_light", "bar_heavy"]          # its plates are too wide for a pole's
+const HELD_AS := &"bar"
 const CHROME := Color(0.86, 0.88, 0.9)
 const GRIP := Color(0.36, 0.37, 0.4)
 const RED := Color(0.86, 0.12, 0.1)
@@ -35,7 +37,7 @@ static func build(k: PropKit) -> void:
 	for s: float in [1.0, -1.0]:
 		k.solid_cyl(PLATE, 0.05, Vector3(s * (IN + 0.03), 0, 0), lie)
 		k.solid_cyl(PLATE * 0.76, 0.05, Vector3(s * (IN + 0.08), 0, 0), lie)
-	k.grip_a(Vector3(-0.12, 0, 0), Vector3(1, 0, 0), Vector3(0, -1, 0))
+	k.grip_a(Vector3(0.02, 0, 0), Vector3(1, 0, 0), Vector3(0, -1, 0))
 	k.grip_b(Vector3(-0.42, 0, 0), Vector3(1, 0, 0), Vector3(0, -1, 0))
 
 ## A plate with a raised rim and a steel hub.

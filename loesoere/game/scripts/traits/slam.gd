@@ -49,7 +49,7 @@ func on_break(_where: Vector3, _v: Vector3) -> void:
 
 
 func on_contact(by: Actor, hits: int, heavy: bool) -> void:
-	if not heavy:
+	if not heavy or by.runner.stopped:       # it never got to the floor
 		return
 	if hits == 0:
 		var long := prop.def.grip in [Defs.Grip.ONE_HAND, Defs.Grip.LONG]

@@ -29,6 +29,18 @@ static func _long_down(rest: Dictionary, swing: float, contact: float, end: floa
 	]
 
 
+## A loaded bar at somebody on the floor, see "bar_swing".
+static func _bar_down(rest: Dictionary, swing: float, contact: float, end: float) -> Array:
+	return [
+		_rest(0.0, rest),
+		_with(_with(_behind(-40, -4, -14, -10), _bar(Vector3(-0.04, 0.8, -0.1), -50, 0.36, 1.62, 0, 24)), {"t": swing, "e": "out", "lf": Vector3(0.18, 0.1, 0.36), "hd": Vector3(16, 0, 0), "rfr": Vector2(0, -40)}),
+		_with(_with(_behind(-4, 20, 4, 14), _bar(Vector3(0.02, 0.72, 0.06), 6, 0.5, 1.35, 6, 14)), {"t": lerpf(swing, contact, 0.5), "e": "in"}),
+		_with(_with(_behind(34, 26, 20, 16), _bar(Vector3(0.08, 0.58, 0.14), 52, 0.5, 0.74, 12, -26)), {"t": contact, "e": "lin", "hd": Vector3(30, 0, 0), "rfr": Vector2(30, -20)}),
+		_with(_with(_behind(8, 14, 8, 6), _bar(Vector3(0.04, 0.7, 0.06), 14, 0.46, 0.9, 4, -6)), {"t": lerpf(contact, end, 0.5), "hd": Vector3(12, 0, 0), "rfr": Vector2(0, -25)}),
+		_rest(end, rest),
+	]
+
+
 ## The chair held by its back on straight arms, castors outermost: he, his arms and the chair go round as one piece, so
 ## where it goes is given by how far round it points (degrees, minus: to his right), how high the castors point (degrees
 ## above level), how high the hands are and how far out from the hips (m). `lag`: how far its castors trail behind the
@@ -38,6 +50,18 @@ static func _slung(hips: Vector3, yaw: float, up: float, height: float, out := 0
 	return {"hips": hips, "arm": arm, "prop": PoseClip.arm_end(hips, arm), "pr": Vector3(CHAIR_TILT - 90.0 - up, yaw - lag, 0)}
 
 const CHAIR_TILT := 60.0           ## how far the thumbs lean from the chair's back, as in its build.gd
+
+
+## A bar across him in both hands, the middle of them `out` ahead of his hips the way his chest is turned (`yaw`, minus: to his
+## right) and `height` up. `turn`: how much further round than the chest its far end is, `up`: how far that points above level
+## (degrees). It goes round with him and never through him.
+static func _bar(hips: Vector3, yaw: float, out: float, height: float, turn := 0.0, up := 0.0) -> Dictionary:
+	var tip := Vector3.LEFT.rotated(Vector3.BACK, -deg_to_rad(up)).rotated(Vector3.UP, deg_to_rad(yaw + turn))
+	var hand := Vector3(0.0, height, out).rotated(Vector3.UP, deg_to_rad(yaw)) + tip * BAR_HANDS
+	var arm := Vector3(rad_to_deg(atan2(hand.x, hand.z)), hand.y, Vector2(hand.x, hand.z).length())
+	return {"hips": hips, "arm": arm, "prop": PoseClip.arm_end(hips, arm), "tip": tip}
+
+const BAR_HANDS := 0.22            ## half as far as it is between his hands, m
 
 
 static func _with(p: Dictionary, more: Dictionary) -> Dictionary:
@@ -154,9 +178,12 @@ static func all() -> Dictionary:
 	# the guard of the captured punches, to leave from and come back to
 	var guard := {"hips": Vector3(0.02, 0.83, -0.02), "hr": Vector3(4, -13, 0), "cr": Vector3(6, -10, 0), "lf": Vector3(0.2, 0.1, 0.13), "rf": Vector3(-0.16, 0.1, -0.27),
 		"lh": Vector3(0.12, 1.42, 0.24), "rh": Vector3(-0.22, 1.32, 0.06)}
+	# across him at the belt on all but straight arms, his back hollow against the weight
+	var bar := _with(_bar(Vector3(0.0, 0.8, 0.02), 0, 0.44, 1.02, 0, 4), {"hr": Vector3(-2, -8, 0), "cr": Vector3(-10, 6, 0)})
 	return {
 		"carry_one": [_rest(0.0, one), _rest(0.1)],
 		"carry_long": [_rest(0.0, long), _rest(0.1)],
+		"carry_bar": [_rest(0.0, bar), _rest(0.1)],
 		"carry_wide": [_rest(0.0, wide), _rest(0.1)],
 		"carry_overhead": [_rest(0.0, over), _rest(0.1)],
 		"carry_shield": [_rest(0.0, shield), _rest(0.1)],
@@ -265,6 +292,31 @@ static func all() -> Dictionary:
 			_with(_behind(-34, 4, -16, 0), {"t": 0.42, "hips": Vector3(0.02, 0.8, 0.04), "prop": Vector3(-0.38, 1.14, 0.48), "tip": Vector3(-0.35, 0.85, 0.4)}),
 			_rest(0.6, long),
 		],
+		# 0.16 / 0.24 / 0.60 — a loaded bar, light: in to the chest and straight out against his with the back leg behind it
+		"bar_quick": [
+			_rest(0.0, bar),
+			_with(_with(_behind(-14, -4, -6, -8), _bar(Vector3(-0.01, 0.76, -0.12), -10, 0.33, 1.14)), {"t": 0.16, "e": "out", "lf": Vector3(0.17, 0.1, 0.34)}),
+			_with(_with(_behind(8, 20, 4, 14), _bar(Vector3(0.03, 0.76, 0.16), 8, 0.66, 1.24)), {"t": 0.24, "e": "in", "hd": Vector3(4, 0, 0), "rfr": Vector2(30, -18)}),
+			_with(_with(_behind(10, 22, 4, 16), _bar(Vector3(0.04, 0.74, 0.2), 8, 0.68, 1.2)), {"t": 0.32, "e": "out"}),
+			_with(_with(_behind(0, 8, 0, 2), _bar(Vector3(0.02, 0.78, 0.08), 0, 0.5, 1.1)), {"t": 0.45, "rfr": Vector2(8, -25)}),
+			_rest(0.6, bar),
+		],
+		# 0.25 / 0.35 / 0.85 — a loaded bar, hard: he, his arms and the bar turn as one piece, wound up until its far end is behind
+		# him, and the hips drag it round into him; it goes on and turns him with it until he has it stopped
+		"bar_swing": [
+			_rest(0.0, bar),
+			_with(_with(_behind(-34, 8, -10, 2), _bar(Vector3(-0.05, 0.77, -0.08), -42, 0.42, 1.06, 0, 12)), {"t": 0.12, "e": "in", "lf": Vector3(0.16, 0.1, 0.36)}),
+			_with(_with(_behind(-62, 8, -30, 0), _bar(Vector3(-0.1, 0.75, -0.14), -90, 0.42, 1.18, 0, 26)), {"t": 0.25, "e": "out", "lf": Vector3(0.18, 0.1, 0.48), "hd": Vector3(4, -10, 0), "rfr": Vector2(0, -50)}),
+			_with(_with(_behind(-8, 18, -20, 10), _bar(Vector3(0.0, 0.74, 0.08), -34, 0.46, 1.24, 0, 14)), {"t": 0.30, "e": "in", "hd": Vector3(4, 0, 0), "rfr": Vector2(16, -30)}),
+			_with(_with(_behind(44, 26, 22, 14), _bar(Vector3(0.1, 0.69, 0.32), 58, 0.5, 1.12, 20, 0)), {"t": 0.35, "e": "lin", "hd": Vector3(10, 0, 0), "rfr": Vector2(38, -10)}),
+			_with(_with(_behind(64, 28, 34, 16), _bar(Vector3(0.12, 0.67, 0.34), 90, 0.49, 1.02, 14, -6)), {"t": 0.41, "e": "lin", "hd": Vector3(14, 16, 0)}),
+			_with(_with(_behind(84, 26, 40, 14), _bar(Vector3(0.12, 0.66, 0.32), 116, 0.47, 0.98, 8, -6)), {"t": 0.50, "e": "out", "hd": Vector3(14, 34, 0), "rf": Vector3(-0.14, 0.1, 0.02), "rfr": Vector2(34, 25)}),
+			_with(_with(_behind(44, 10, 24, 4), _bar(Vector3(0.06, 0.74, 0.16), 62, 0.45, 1.0, 0, 0)), {"t": 0.68, "hd": Vector3(4, 0, 0)}),
+			_rest(0.85, bar),
+		],
+		# the same at somebody on the floor: hoisted high over the strong side, and the far end down on him with the knees under it
+		"bar_quick_down": _bar_down(bar, 0.16, 0.24, 0.6),
+		"bar_swing_down": _bar_down(bar, 0.25, 0.35, 0.85),
 		# 0.16 / 0.24 / 0.60 — something heavy with a handle, both hands: hoisted up over the strong shoulder with his back
 		# hollow under it, then over and down on him, bottom first, and its weight folds him over his front knee
 		"heave": [
@@ -556,6 +608,14 @@ static func all() -> Dictionary:
 			{"t": 0.27, "e": "lin", "hips": Vector3(0.03, 0.82, 0.1), "hr": Vector3(0, 6, 0), "cr": Vector3(-6, 4, 0), "hd": Vector3(0, 0, 0), "prop": Vector3(-0.08, 1.08, 0.62), "tip": Vector3(0.0, 0.0, 1.0), "rfr": Vector2(26, -20)},
 			{"t": 0.38, "e": "out", "hips": Vector3(0.04, 0.86, 0.12), "hr": Vector3(-8, 12, 0), "cr": Vector3(-14, 6, 0), "hd": Vector3(-6, 0, 0), "prop": Vector3(0.0, 1.62, 0.46), "tip": Vector3(0.0, 0.9, 0.4)},
 			_rest(0.62, long),
+		],
+		# 0.20 / 0.27 / 0.62 — a loaded bar: down in the knees with it, and legs and arms heave it off flat across the front
+		"throw_bar": [
+			_rest(0.0, bar),
+			_with(_with(_behind(-8, 16, 0, 4), _bar(Vector3(0.0, 0.62, -0.1), -4, 0.42, 0.88)), {"t": 0.20, "e": "out", "lf": Vector3(0.18, 0.1, 0.24), "hd": Vector3(-4, 0, 0)}),
+			_with(_with(_behind(2, 6, 0, 0), _bar(Vector3(0.0, 0.86, 0.14), 0, 0.6, 1.3)), {"t": 0.27, "e": "in", "rfr": Vector2(30, -18)}),
+			_with(_with(_behind(4, 0, 0, -8), _bar(Vector3(0.0, 0.87, 0.16), 0, 0.5, 1.62)), {"t": 0.38, "e": "out"}),
+			_rest(0.62, bar),
 		],
 		# 0.20 / 0.27 / 0.60 — two hands from the hip, turning
 		"throw_two": [

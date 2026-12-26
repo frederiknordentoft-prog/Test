@@ -485,7 +485,9 @@ func _carry() -> void:
 	_prop_char.origin.y += _hips_pos.y - 0.8
 	if _overhead():
 		_sway_with_it()
-	if prop.def.grip == Defs.Grip.LONG:
+	if prop.def.held_as:
+		_tip_it_clear()
+	elif prop.def.grip == Defs.Grip.LONG:
 		_clear_the_wall()
 	_prop_valid = true
 	_prop_chest_bound = 0.0
@@ -511,7 +513,7 @@ func _overhead() -> bool:
 
 
 func _carried_as() -> String:
-	return "carry_body" if prop is HeldBody else carry_as if carry_as != "" else CARRY[prop.def.grip] as String
+	return "carry_body" if prop is HeldBody else carry_as if carry_as != "" else "carry_" + prop.def.held_as if prop.def.held_as else CARRY[prop.def.grip] as String
 
 
 ## High up on two arms it stays behind when he sets off or turns, and swings on when he stops.
@@ -552,6 +554,43 @@ func _clear_the_wall() -> void:
 	if out < flat.length():
 		var steep := way * out + Vector3.UP * sqrt(1.0 - out * out)
 		_prop_char.basis = turn.inverse() * Basis(Quaternion(tip, steep)) * turn * _prop_char.basis
+
+const TIPS: Array[float] = [0.0, 0.3, -0.3, 0.6, -0.6, 0.85, -0.85]   ## radians
+const TIP_SPEED := 0.09          ## radians a tick
+const TIP_ROOM := Vector2(0.03, 0.09)   ## so much room it needs as he has it, and to go over to another, m
+const TIPPED_OUT := Vector3(0.0, 0.14, 0.06)   ## and all the way up he has it so much further from his legs, m
+var _tipped := 0.0               ## which end of a bar he carries across him is up, and how far, radians
+var _tips_to := 0.0
+
+## What sticks out to both sides of him he tips up on the side where there is something in the way, no more than it takes. When
+## that does not help he holds it level, and stays away from there (see Player._crowded).
+func _tip_it_clear() -> void:
+	var want := 0.0
+	for a in TIPS:
+		if _is_clear(_tipped_by(a), TIP_ROOM.x if a == _tips_to else TIP_ROOM.y):
+			want = a
+			break
+	_tips_to = want
+	_tipped = move_toward(_tipped, want, TIP_SPEED)
+	_prop_char = _tipped_by(_tipped)
+
+
+func _tipped_by(a: float) -> Transform3D:
+	var mid := _prop_char * prop.grip_a(main_left).affine_inverse() * ((prop.grip_a(main_left).origin + prop.grip_b(main_left).origin) * 0.5)
+	var turn := Basis(_prop_char.basis.y.cross(Vector3.UP).normalized(), a)
+	return Transform3D(turn * _prop_char.basis, mid + turn * (_prop_char.origin - mid) + TIPPED_OUT * absf(a / TIPS[-1]))
+
+
+func _is_clear(at: Transform3D, room: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Layers.WORLD | Layers.CASE
+	q.margin = room
+	for c in prop.shapes:
+		q.shape = c.shape
+		q.transform = global_transform * at * prop.grip_a(main_left).affine_inverse() * c.transform
+		if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return false
+	return true
 
 const FLAILS: Array[String] = ["slipping", "tripping"]
 const EMPTY := Vector2(3.0, 15.0)   ## from here to here after the thing is gone the arms come out of the clip that had it, ticks
@@ -763,7 +802,7 @@ func _hands(_delta: float) -> void:
 	prop_world.basis = prop_world.basis.orthonormalized()
 	if pick < 1.0:
 		var s := pick * pick * (3.0 - 2.0 * pick)
-		prop_world = _swing_between(pick_from, prop_world, s)
+		prop_world = _swing_between(pick_from, prop_world, s) if not prop.def.held_as else _up_before_him(prop_world, s)
 	if aside > 0.0:
 		var out := -1.0 if left else 1.0
 		var hold := prop_world * prop.grip_a(left).origin
@@ -996,6 +1035,19 @@ func hand_gap(main := true) -> float:
 func _swing_between(a: Transform3D, b: Transform3D, s: float) -> Transform3D:
 	var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), s)
 	return Transform3D(Basis(q), a.origin.lerp(b.origin, s))
+
+
+## What sticks out to both sides he has across him before it comes up past his knees, and far enough out for them.
+func _up_before_him(to: Transform3D, s: float) -> Transform3D:
+	var soon := smoothstep(0.0, ACROSS_BY, pick)
+	var middle := (prop.grip_a(main_left).origin + prop.grip_b(main_left).origin) * 0.5
+	var q := pick_from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), soon)
+	var at := global_transform.affine_inverse() * ((pick_from * middle).lerp(to * middle, s))
+	at.z = maxf(at.z, lerpf(at.z, KNEES_M, minf(soon, 1.0 - smoothstep(0.7, 1.0, pick))))
+	return Transform3D(Basis(q), global_transform * at - q * middle)
+
+const ACROSS_BY := 0.4           ## of the way up
+const KNEES_M := 0.52
 
 
 ## Where the main or the other hand takes hold (thing space). Of something on the floor the fingers point down along the

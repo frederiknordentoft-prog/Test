@@ -121,6 +121,8 @@ func grip_from(side: Vector3) -> void:
 		var away := side if def.grip == Defs.Grip.PUSH else -side       # what he hides behind has its back to him, or its front if he took it from there
 		_grip_turn = Transform3D(Basis(Vector3.UP, PI if global_basis.z.dot(away) < 0.0 else 0.0), Vector3.ZERO)
 		return
+	if def.held_as and (global_basis * _grip_a.basis.y).dot(Vector3.UP.cross(side)) < 0.0:
+		_grip_turn = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)       # alike at both ends: he does not turn it round first
 	if not def.round_grip:
 		return
 	var to := (global_basis.inverse() * side).slide(Vector3.UP)
@@ -200,6 +202,8 @@ func is_heavy() -> bool:
 
 ## The attack that throws it.
 func how_thrown() -> StringName:
+	if def.held_as:
+		return "throw_" + def.held_as
 	match def.grip:
 		Defs.Grip.ONE_HAND: return &"throw_one"
 		Defs.Grip.LONG: return &"throw_under" if is_heavy() else &"throw_long"

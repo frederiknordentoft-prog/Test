@@ -16,6 +16,10 @@ const SWEEP_NS := 90.0
 const SWEEP_M := 0.75
 const SLAM_MS := 1.8              ## a body stopped this short of a rack shakes it
 const STOPS := 6                  ## ticks that takes him at most, one limb after the other
+const ROCK_DEG := 5.0             ## a rack struck by something heavy
+const ROCK_SPEED := 0.36          ## radians a tick
+const ROCK_DIES := 0.09
+const ROCK_TICKS := 45
 const NEAR_M := 0.6
 const RATTLE_M := 1.2
 const LIST := "res://data/objects.csv"
@@ -46,6 +50,8 @@ var hud: RoomHud
 var waves := 0                    ## he has asked for so many
 var homes: Array[Array] = []
 var racks: Array[Rect2] = []
+var _frames: Array[Node3D] = []   ## what is seen of each rack
+var _rocks := {}                  ## rack -> [ticks since it was struck, how]
 var _was := {}                    ## who is flying or falling, and how fast he was
 var blocks: Array[Rect2] = []     ## what stands there for good, on the floor plan
 var _came := {}                   ## kind -> how many of them he has had
@@ -81,6 +87,7 @@ func _ready() -> void:
 	_knee.collision_mask = Layers.WORLD | Layers.RACK
 	super()
 	Events.hit_landed.connect(_swept)
+	Events.rack_struck.connect(_rock)
 	hud = RoomHud.new(self)
 	add_child(hud)
 
@@ -131,6 +138,7 @@ func _swept(e: HitEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	_step_rocks()
 	for n in get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent
 		if o.is_down() and o.ragdoll:
@@ -146,6 +154,29 @@ func _physics_process(delta: float) -> void:
 				_rattle(o.hips(), -lost)
 		else:
 			_was.erase(o)
+
+
+## Something heavy was swung against a rack: it goes over backwards, falls to and shivers, and what stands on it comes off.
+func _rock(_p: Node3D, at: Vector3, push: Vector3) -> void:
+	_rattle(at, push)
+	ImpactFx.chips(self, at, -push.normalized(), Defs.Mat.WOOD, 14, 3.0)
+	for i in racks.size():
+		if racks[i].grow(0.1).has_point(Vector2(at.x, at.z)):
+			_rocks[i] = [0, push]
+
+
+func _step_rocks() -> void:
+	for i: int in _rocks.keys():
+		_rocks[i][0] += 1
+		var t: int = _rocks[i][0]
+		var push: Vector3 = _rocks[i][1]
+		var a := deg_to_rad(ROCK_DEG) * push.length() / 5.0 * sin(t * ROCK_SPEED) * exp(-t * ROCK_DIES)
+		var on := push.normalized()
+		if racks[i].position.y <= StockPlan.BACK and on.z * a < 0.0:
+			on.z = -on.z       # against the wall it can only come out from it
+		_frames[i].basis = Basis(Vector3(on.z, 0.0, -on.x * 0.4).normalized(), a) if t < ROCK_TICKS else Basis.IDENTITY
+		if t >= ROCK_TICKS:
+			_rocks.erase(i)
 
 
 ## A body or something heavy came against a rack: it jumps from under what stands on it, and that comes down over whoever did it.
@@ -363,6 +394,7 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 	var top: float = shelves[-1][0]
 	racks.append(Rect2(at, Vector2(wide, RACK_D)))
 	blocks.append(racks[-1])
+	var before := get_child_count()
 	for x: float in [0.0, wide]:
 		for z: float in [0.03, RACK_D - 0.03]:
 			_block(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel)
@@ -374,6 +406,13 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 		_block(Vector3(wide, thick, RACK_D), Vector3(at.x + wide * 0.5, y - thick * 0.5, at.y + RACK_D * 0.5), _wood)
 		_mesh(Vector3(wide, 0.06, 0.02), Vector3(at.x + wide * 0.5, y - 0.035, at.y + RACK_D + 0.005), _beam)
 		_fill_shelf(Vector3(at.x + 0.05, y, at.y + RACK_D), wide - 0.1, s[1])
+	var frame := Node3D.new()
+	frame.position = Vector3(at.x + wide * 0.5, 0.0, at.y + RACK_D * 0.5)
+	_frames.append(frame)
+	var seen := get_children().slice(before).filter(func(n: Node) -> bool: return not n is StaticBody3D)
+	add_child(frame)
+	for n: Node in seen:
+		n.reparent(frame)
 
 
 func _fill_shelf(from: Vector3, wide: float, lot: Array) -> void:

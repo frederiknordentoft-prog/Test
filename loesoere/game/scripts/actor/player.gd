@@ -46,8 +46,10 @@ const SLOW_PER_KG := 0.015
 const SLOW_MAX := 0.35
 const OVERHEAD_PACE := 0.86            ## and what stands high over him has to be balanced too
 const REACH_TICKS := 10                ## by then the hands have the thing, or it comes the last bit to them
+const SQUARE_TICKS := 14               ## it takes longer to get square on to something that sticks out to both sides
 const DOWN_TICKS := 9.0                ## to get down to something on the floor, braking into it
 const LIFT_TICKS := 15.0               ## from the hands close on it until it is carried; he has it (HELD) long before
+const ACROSS_HIM := 0.5                ## so far up it is before he turns away with something that sticks out to both sides
 const REACH_TURN := 25.0               ## the shoulder of the reaching arm turns down to it, degrees
 const SCOOP := 0.45                    ## how fast he still runs while his hand is on the floor, share of full speed
 const SCOOP_BRAKE := 0.6               ## off his speed a tick on the way there, m/s
@@ -80,6 +82,12 @@ const SPRAY_LOOP := Vector2(0.35, 0.51)   ## from here to here "spray" goes roun
 const CATCH_UP := 1.5                  ## a blow held up by the body it struck goes on at most this much faster than its clip afterwards
 const BLOCK_STEPS := 8                 ## in how many steps a tick it is looked for where he stops it
 const BLOCK_M := 0.05                  ## and how far from the bones of his trunk: there is a chest and an arm round them
+const ROOM_M: Array[float] = [0.15, 0.3, 0.45, 0.6]   ## so far aside he looks for room for a swing
+const ROOM_SLACK_M := 0.2              ## and gets no more than this nearer to him or further off
+const ROOM_SPARE_M := 0.06             ## for he does not land quite where he meant to
+const REBOUND_S := 0.035               ## a rack throws what he swung at it so far back in the clip
+const REBOUND_TICKS := 12.0
+const RACK_NS := 160.0                 ## the room hears and feels it as a heavy thing coming down
 const LIES_M := 0.2                    ## so far off the floor is the top of one who lies there, m
 const LYING_WINDUP := 21                ## he has the time to get it all the way up, ticks
 const BROAD_M := 0.8                    ## a board broader than this comes down on its edge
@@ -159,6 +167,8 @@ var _broke := false
 var _burst_v := Vector3.ZERO
 var _over := false                     ## this blow is for somebody on the floor
 var _lies_too_high := 0.0              ## the clip has the thing so far above the one on the floor when it lands, m
+var _struck_rack := -1           ## the tick of this blow it met a rack on, and how far the clip had got
+var _struck_rack_s := 0.0
 var _stuck := 0                        ## ticks it has stood still against him
 var _in_the_way: Opponent              ## who the thing in his hands has just struck and cannot go through
 var _sprayed := Vector3.ZERO
@@ -258,6 +268,8 @@ func _physics_process(delta: float) -> void:
 		Do.SEIZE: _seize()
 	if held is HeldBody:
 		_make_room((held as HeldBody).squeezed)
+	elif held and held.def.held_as and not body.frozen:
+		_make_room(_crowded())
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	move_and_slide()
 	global_position.y = maxf(global_position.y, 0.0)      # squeezed between things he is not pressed down through the floor
@@ -300,7 +312,8 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	var want := intent.move * max_speed * speed_factor()
 	if stun_s > 0.0:
 		want = want.rotated(Vector3.UP, sin(_tick * REELS.x) * REELS.y)
-	var scooping := _bow > 0.0 and intent.move.length() >= 0.2
+	var squares_up := _grab != null and _grab.def.held_as and _touch_tick < 0      # what sticks out to both sides he stops at, and faces
+	var scooping := _bow > 0.0 and intent.move.length() >= 0.2 and not squares_up
 	if scooping:
 		want *= lerpf(SCOOP, 1.0, smoothstep(0.2, 1.0, body.pick))
 		if _grab and _touch_tick < 0:
@@ -325,7 +338,9 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 	velocity.z = flat.z
 	if stun_s > 0.0 and flat.length() > 0.5:
 		face(flat, DIZZY_TURN)            # he has enough to do with where he puts his feet
-	else:
+	elif squares_up:
+		face((_grab.global_position - global_position).slide(Vector3.UP), turn)
+	elif body.pick >= ACROSS_HIM or body.prop == null or not body.prop.def.held_as:
 		face(aim_dir(), turn)
 
 
@@ -479,6 +494,7 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 		combo = 0
 	doing = Do.ATTACK
 	charge = 0
+	_struck_rack = -1
 	zone = intent.zone
 	target = _pick_target(base)
 	begin_attack(base, heavy, from_tick)
@@ -491,7 +507,7 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 		runner.def.windup = maxi(runner.def.windup, LYING_WINDUP)
 		if held.def.grip == Defs.Grip.SHIELD and held.bounds().size.x > BROAD_M:
 			runner.def.clip_down = String(runner.def.clip_down).replace("_down", "_edge_down")
-	runner.glide = _way_to_him(_far(maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK)))
+	runner.glide = _with_room_for_it(_way_to_him(_far(maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK))))
 	if target and base.id == &"kick":
 		runner.sends = (target.body_at() - global_position).slide(Vector3.UP).normalized()      # he steps aside to be seen, and still sends him at the chair he aimed for
 
@@ -522,6 +538,41 @@ func _way_to_him(far: float) -> Vector3:
 	var on := clampf(to.length() - ideal, -room, far)
 	var side := d.side_deg * (COVER_SIDE if cover > 0.0 else 1.0)
 	return to - _beside_the_view(to, side, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
+
+
+## Something heavy he takes no further aside than it needs for the swing to get to whom he is after before it meets a rack. After
+## nobody but the rack, he wants the far end round against it, and not the near one just as it sets off.
+func _with_room_for_it(way: Vector3) -> Vector3:
+	if held == null or not runner.def.racks or _over or target and target.is_down():
+		return way
+	var enough := 1.0 if target else 1.0 - 1.0 / BLOCK_STEPS
+	var best := way
+	var most := _swings_free(way)
+	for out: float in ROOM_M:
+		if most >= enough:
+			break
+		for i in 8:
+			var other := way + facing().rotated(Vector3.UP, i * PI * 0.25) * out
+			if target and absf((_goes_for(target) - other).length() - (_goes_for(target) - way).length()) > ROOM_SLACK_M:
+				continue
+			var free := _swings_free(other)
+			if free > most:
+				most = free
+				best = other
+	return best
+
+
+## How much of the swing, 0..1, is behind it when it meets a rack, for one who has gone `way` first.
+func _swings_free(way: Vector3) -> float:
+	var d := runner.def
+	var clip := ClipLibrary.get_clip(String(d.clip), main_left)
+	var dir := (_goes_for(target) - way).normalized() if target else aim_dir()
+	var there := Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), global_position + way)
+	for i in BLOCK_STEPS + 1:
+		var time := lerpf(d.clip_swing_s, d.clip_contact_s, i / float(BLOCK_STEPS))
+		if _in_rack(there * clip.prop(time) * held.grip_a(main_left).affine_inverse(), ROOM_SPARE_M).is_finite():
+			return i / float(BLOCK_STEPS)
+	return 1.0
 
 
 ## The spot on the floor under what he goes for, from here.
@@ -600,8 +651,11 @@ func _attack() -> void:
 		velocity += intent.move * RUN * keep * speed_factor()
 	_raise()
 	_bow_down()
+	var from := body.action_time
 	body.frozen = runner.frozen() and runner.tick > runner.def.contact_tick()
 	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.recovery_tick() > 0 and _in_the_way and held else runner.clip_time()
+	if held and runner.def.racks and runner.tick > runner.def.windup and not runner.frozen():
+		body.action_time = _as_far_as_a_rack_lets_it(from, body.action_time)
 	if held == null:
 		body.lean = Vector2.ZERO
 		if runner.def.id != &"kick" and target and not target.is_down():
@@ -693,7 +747,7 @@ func sweet() -> bool:
 func _let_fly() -> void:
 	var more := SWEET_MORE if sweet() else CHARGE_MORE * charged()
 	target = _pick_throw_target() if runner.def.impulse_ns <= 0.0 else _pick_target(runner.def)
-	var way := aim_dir() * 0.2 if runner.def.impulse_ns <= 0.0 else _way_to_him(_far(CHARGE_LUNGE))
+	var way := aim_dir() * 0.2 if runner.def.impulse_ns <= 0.0 else _with_room_for_it(_way_to_him(_far(CHARGE_LUNGE)))
 	runner.let_fly(1.0 + more * (1.0 if held else FIST_MORE), roundi(CHARGE_STOP * charged()), way)
 	charge = 0
 	if body.action_upper:
@@ -709,32 +763,25 @@ func _raise() -> void:
 	var up := smoothstep(0.0, 1.0, runner.tick / float(runner.def.windup)) if runner.recovery_tick() <= 0 else 1.0 - smoothstep(0.25, 0.85, runner.recovery_tick() / float(runner.def.recovery))
 	body.crouch = LEGS_DOWN_M * up if zone < 0 else 0.0
 	body.shift = Vector3.UP * float(RAISE_M[zone]) * up
-	if zone > 0 and held.is_heavy():
-		body.shift += facing() * CLEAR_M * up       # clear of his own head
+	if zone > 0 and held.is_heavy() or held.def.held_as:
+		body.shift += facing() * CLEAR_M * up       # clear of his own head, or his knees
 
 
 ## How far on in the clip he gets towards `time` before the thing in his hands is stopped by the one it struck. Held up, he
 ## makes up for it afterwards, but no faster than CATCH_UP times the clip.
 func _as_far_as_he_lets_it(time: float) -> float:
 	var d := runner.def
-	var clip := ClipLibrary.get_clip(body.action, main_left)
 	var from := body.action_time
 	var step := minf(time - from, (d.clip_end_s - d.clip_contact_s) / d.recovery * CATCH_UP) / BLOCK_STEPS
-	var grip := held.grip_a(main_left)
-	# the clip says where the thing goes from here; where it is and which side up, the hands say
-	var now := body.prop_world * grip
-	var was := global_transform * clip.prop(from)
-	var turn := Basis(Quaternion(was.basis.y.normalized(), now.basis.y.normalized()))
-	var roll := (turn * was.basis).inverse() * now.basis
-	var off := now.origin - was.origin - _in_the_way.ragdoll.root_velocity() / 60.0      # he is that much further off when it gets there
+	var goes := _goes_on(from)
+	var off := Transform3D(Basis.IDENTITY, -_in_the_way.ragdoll.root_velocity() / 60.0)      # he is that much further off when it gets there
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = Layers.RAGDOLL
 	q.margin = BLOCK_M
 	for i in BLOCK_STEPS:
 		if _stuck >= STUCK_TICKS:
 			break       # he has sunk down over it: out of him with it, not left standing in him
-		var next := global_transform * clip.prop(from + step * (i + 1))
-		var at := Transform3D(turn * next.basis * roll, next.origin + off) * grip.affine_inverse()
+		var at: Transform3D = off * (goes.call(from + step * (i + 1)) as Transform3D)
 		for c in held.shapes:
 			q.shape = c.shape
 			q.transform = at * c.transform
@@ -746,10 +793,92 @@ func _as_far_as_he_lets_it(time: float) -> float:
 	return from + step * BLOCK_STEPS
 
 
+## Where the thing will be when the clip has got to a given time, as a function of that: the clip says where it goes from here;
+## where it is and which side up, the hands say.
+func _goes_on(from: float) -> Callable:
+	var clip := ClipLibrary.get_clip(body.action, main_left)
+	var grip := held.grip_a(main_left)
+	var now := body.prop_world * grip
+	var was := global_transform * clip.prop(from)
+	var turn := Basis(Quaternion(was.basis.y.normalized(), now.basis.y.normalized()))
+	var roll := (turn * was.basis).inverse() * now.basis
+	return func(time: float) -> Transform3D:
+		var next := global_transform * clip.prop(time)
+		return Transform3D(turn * next.basis * roll, next.origin + now.origin - was.origin) * grip.affine_inverse()
+
+
+## A rack is a wall to something heavy: there the blow lands, whoever stands behind it, and it is thrown back. The rack
+## gives, and what stands on it feels it. What was wound up inside one already comes out of it first.
+func _as_far_as_a_rack_lets_it(from: float, time: float) -> float:
+	if _struck_rack >= 0:
+		var since := runner.recovery_tick() if _struck_rack == runner.def.contact_tick() else runner.tick - _struck_rack
+		return _struck_rack_s - REBOUND_S * sin(minf(since / REBOUND_TICKS, 1.0) * PI * 0.5)
+	if time <= from or _in_rack(body.prop_world).is_finite():
+		return time
+	var goes := _goes_on(from)
+	for i in BLOCK_STEPS:
+		var there := lerpf(from, time, (i + 1.0) / BLOCK_STEPS)
+		var at := _in_rack(goes.call(there))
+		if not at.is_finite():
+			continue
+		_struck_rack = runner.tick
+		_struck_rack_s = there
+		if runner.tick <= runner.def.contact_tick():
+			runner.stop_here(there)
+			_hit_wall_thing = true
+		Events.rack_struck.emit(held, at, facing() * clampf(runner.def.impulse_ns / 30.0, 2.0, 6.0))
+		Events.prop_bumped.emit(held, at, RACK_NS)
+		return there
+	return time
+
+
+## Where the thing would be in a rack, or within `spare_m` of one, if it were at `at`. INF: nowhere.
+func _in_rack(at: Transform3D, spare_m := 0.0) -> Vector3:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.margin = spare_m
+	q.collision_mask = Layers.CASE
+	for c in held.shapes:
+		q.shape = c.shape
+		q.transform = at * c.transform
+		var touch := get_world_3d().direct_space_state.collide_shape(q, 4)
+		if not touch.is_empty():
+			return touch[0]
+	return Vector3.INF
+
+
+## How far he has to go for what he carries to be out of what stands there for good, on the side of it he is on.
+func _crowded() -> Vector3:
+	var out := Vector3.ZERO
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = Layers.WORLD | Layers.CASE
+	for c in held.shapes:
+		q.shape = c.shape
+		q.transform = body.prop_world * c.transform
+		for hit in get_world_3d().direct_space_state.intersect_shape(q, 8):
+			var box := (hit["collider"] as Node).get_child(0) as CollisionShape3D
+			if box == null or not box.shape is BoxShape3D:
+				continue
+			var to_box := box.global_transform.affine_inverse()
+			var half := (box.shape as BoxShape3D).size * 0.5
+			var his := to_box * global_position
+			var its := to_box * q.transform * c.shape.get_debug_mesh().get_aabb()
+			var best := Vector3.INF
+			for axis: int in [0, 2]:
+				var side := signf(his[axis])
+				if absf(his[axis]) > half[axis]:
+					var way := Vector3.ZERO
+					way[axis] = side * (half[axis] - (its.position[axis] if side > 0.0 else -its.end[axis]))
+					best = way if way.length() < best.length() else best
+			if best.is_finite() and best.length() > 0.0:
+				best = box.global_basis * best
+				out += best.normalized() * maxf(best.length() - out.dot(best.normalized()), 0.0)
+	return out
+
+
 ## A blow at somebody on the floor: down in the knees and over him.
 func _bow_down() -> void:
 	if runner.tick <= runner.def.contact_tick():
-		_over = target.is_down() if target else runner.heavy and held != null and held.has_trait(&"SLAM")      # one who goes down from this very blow is not bent over
+		_over = target.is_down() if target else runner.heavy and held != null and held.has_trait(&"SLAM") and not (runner.def.racks and _faces_rack())      # one who goes down from this very blow is not bent over
 	if not _over or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0:
 		return
 	if runner.def.clip_down != &"":
@@ -768,6 +897,11 @@ func _bow_down() -> void:
 	var up := smoothstep(0.0, 1.0, runner.tick / float(runner.def.windup))
 	var down := clampf((runner.tick - runner.def.windup) / float(runner.def.swing), 0.0, 1.0)
 	body.chop = lerpf(-0.45 * up, 1.0, down) if runner.tick <= c else k
+
+
+func _faces_rack() -> bool:
+	var from := global_position + Vector3.UP
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + facing() * runner.reach, Layers.CASE)).is_empty()
 
 
 func _end_attack() -> void:
@@ -1046,8 +1180,10 @@ func _grab_step() -> void:
 	_grab_tick += 1
 	body.reach = smoothstep(0.0, 7.0, _grab_tick)
 	# nothing moves before a hand is on it
-	if _touch_tick < 0 and body.reach >= 1.0 and (body.hand_gap() < TOUCH_M or _grab_tick >= REACH_TICKS):
+	if _touch_tick < 0 and body.reach >= 1.0 and (body.hand_gap() < TOUCH_M or _grab_tick >= (REACH_TICKS if _grab.def.held_as == &"" else SQUARE_TICKS)):
 		_touch_tick = _grab_tick - 1
+		if _grab.def.held_as:
+			_grab.grip_from(-facing())      # he has turned since he reached for it
 		body.grasp = 1.0 if body.hand_gap() < TOUCH_M else 0.0
 	if doing == Do.DODGE or doing == Do.SLIDE:
 		_straighten()
@@ -1059,7 +1195,7 @@ func _grab_step() -> void:
 			_askew = _square_up(_askew) if _grab.is_heavy() else 0.0
 		_bow = clampf(1.25 - (body.pick_from * _grab.hold_frame().origin).y, 0.01, 1.0)
 		_lift()
-	if _grab_tick >= GRAB_TICKS:
+	if _grab_tick >= GRAB_TICKS and (_touch_tick >= 0 or _grab.def.held_as == &""):
 		var p := _grab
 		var pick := body.pick
 		_grab = null

@@ -295,3 +295,9 @@
 - 10 %-grænsen for én ting gælder botten `FASTEST`, som planen skriver; `RANDOM` må gerne ligge over.
 - De blinde dommere får at vide, hvilke ark der er tydeligt forskellige, ikke hvad der er nyt. Ellers bruger de øjnene på ens billeder.
 - `tools/test` er rød, når et script fejler. Før kunne en test, der ikke kunne oversættes, stå som grøn.
+- Vægtstangen har sine egne nøglepositurer (`carry_bar`, `bar_quick`, `bar_swing`, `throw_bar`) og sine egne slag (`bar_light`, `bar_heavy`): krop, arme og stang drejer som ét stykke, og stangen er altid foran ham. Prøvet først i data: fire andre grebssteder med stangens gamle positurer gav stadig 8,5-22 cm inde i kroppen, for skiverne er for brede til en tynd stangs sving.
+- Et nyt felt på tingen, `held_as`, siger, at den bæres og kastes på sin egen måde. Kun vægtstangen har det.
+- En reol er en mur for vægtstangen (`racks` på slaget): slaget lander dér, stangen kastes lidt tilbage, reolen vipper (kun det, man ser; det faste bliver stående), og varerne falder ned. Andre ting går stadig gennem reolen; det er ikke rettet her.
+- Er der en reol i vejen for svinget, flytter spilleren sig op til 60 cm i optrækket for at få plads. Står han med stangen ved en reol eller væg, tipper han den op i den ene ende, og ellers skubbes han fri.
+- Vægtstangen skal han vende sig mod og stå stille ved for at løfte; det må tage op til 4 ticks mere end for andre ting.
+- Med vægtstang og en reol foran sig slår han vandret i reolen, ikke ned i gulvet.

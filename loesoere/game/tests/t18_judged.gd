@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 14:
+	for i in 15:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him][i].call()
 
 
 func close() -> void:
@@ -536,3 +536,22 @@ func _worn_by(o: Opponent) -> Dictionary:
 			for n in at.find_children("*", "MeshInstance3D", true, false):
 				out[n] = ((n as MeshInstance3D).get_active_material(0) as BaseMaterial3D).albedo_color
 	return out
+
+
+## A barbell sticks out to both sides of him, plates and all: carried, run with and swung it is never inside him.
+func _bar_before_him() -> void:
+	for how: String in ["går", "løber", "slår", "slår hårdt", "rammer hårdt", "kaster"]:
+		await fresh(Vector3(0, 0, -1.7) if how == "rammer hårdt" else Vector3.INF)
+		var p := room.player
+		await give(&"barbell")
+		var probe := MotionProbe.new(p)
+		watch(func() -> void: probe.sample(0))
+		match how:
+			"går", "løber": p.intent.move = Vector3.FORWARD * (0.4 if how == "går" else 1.0)
+			"slår": await tap("attack")
+			"kaster": await tap("grab")
+			_: await hard()
+		await frame(70)
+		unwatch()
+		ok(probe.deep_ticks == 0, "han %s med vægtstangen %.0f cm inde i %s" % [how, probe.deep_cm, probe.deep_bone])
+		ok(probe.gap_cm < 3.0, "han %s, og hånden er %.0f cm fra vægtstangen" % [how, probe.gap_cm])

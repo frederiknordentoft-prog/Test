@@ -10,6 +10,7 @@ var glide := Vector3.ZERO      ## how far the attack carries the attacker, sprea
 var reach := 0.0               ## def.reach_m, or less when the thing in the hands is shorter than that
 var power := 1.0               ## how much harder than usual, for having held it back
 var sends := Vector3.ZERO      ## the way it sends whom it hits; zero: the way the attacker then stands to him
+var stopped := false           ## by a rack
 var _from := 0
 
 
@@ -21,6 +22,7 @@ func start(d: AttackDef, is_heavy := false, from_tick := 0) -> void:
 	glide = Vector3.ZERO
 	sends = Vector3.ZERO
 	power = 1.0
+	stopped = false
 	reach = d.reach_m
 	_from = from_tick
 
@@ -34,6 +36,15 @@ func let_fly(times: float, more_stop: int, way: Vector3) -> void:
 		def.hitstop += more_stop
 	glide = way
 	_from = tick
+
+
+## It has met something it cannot go through, at `time` in the clip: it lands here and now, and reaches nobody beyond.
+func stop_here(time: float) -> void:
+	def = def.duplicate() as AttackDef
+	def.swing = tick - def.windup
+	def.clip_contact_s = time
+	reach = -1.0
+	stopped = true
 
 
 func stop() -> void:

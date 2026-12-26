@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/attack_def.gd" id="1_2afgx"]
+
+[resource]
+script = ExtResource("1_2afgx")
+id = &"bar_heavy"
+clip = &"bar_swing"
+clip_down = &"bar_swing_down"
+clip_swing_s = 0.25
+clip_contact_s = 0.35
+clip_end_s = 0.85
+windup = 14
+swing = 7
+hitstop = 12
+recovery = 19
+impulse_ns = 100.0
+reach_m = 1.7
+arc_deg = 150.0
+side_deg = 22.0
+blocked = true
+racks = true

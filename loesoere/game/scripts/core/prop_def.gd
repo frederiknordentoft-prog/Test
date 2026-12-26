@@ -4,6 +4,7 @@ extends Resource
 @export var display_name := ""
 @export var mass_kg := 1.0
 @export var grip := Defs.Grip.ONE_HAND
+@export var held_as := &""             ## carried in "carry_<held_as>" and thrown with "throw_<held_as>". Empty: as its grip says
 @export var round_grip := false       ## the same all the way round: the hand takes the side it gets to
 @export var material := Defs.Mat.WOOD
 @export var anchor := Defs.Anchor.NONE

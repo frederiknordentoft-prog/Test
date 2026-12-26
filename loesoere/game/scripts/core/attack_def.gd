@@ -20,6 +20,7 @@ extends Resource
 @export var side_deg := 0.0          ## at least this far off the camera's own line he strikes from, so his back does not cover the blow
 @export var stretch_m := 0.22         ## how far the back leg may pull his hips down when it is stretched to its foot, m
 @export var blocked := false         ## once it has landed the thing gets no further than the body it struck lets it
+@export var racks := false           ## and no further than a rack that stands in its way: that is struck, and throws it back
 @export var hook_deg := 0.0          ## how far round the side of his head a fist comes, from straight ahead
 @export var drives_m := 0.17         ## how far a fist has driven his head when the hit stop holds them, m
 @export var sinks_m := 0.0           ## and how far down it has gone by then, m

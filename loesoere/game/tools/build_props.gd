@@ -1,7 +1,7 @@
 extends Node
 ## Reads objects.csv and every props/<id>/build.gd, and writes data/props/<id>.tres, <id>.scn and <id>_broken.scn.
 ##   godot --headless --path game res://tools/build_props.tscn [-- --ids a,b,c]
-## build.gd: const MAT, const BREAKS (ids), const ROUND (round_grip), const HOLD_S and BREAK_NS (when not those of its anchor), const ATTACKS (light and heavy, when not those of its grip), static func build(k: PropKit), static func build_broken(k: PropKit).
+## build.gd: const MAT, const BREAKS (ids), const ROUND (round_grip), const HOLD_S and BREAK_NS (when not those of its anchor), const ATTACKS (light and heavy, when not those of its grip), const HELD_AS (when it is not carried and thrown as its grip says), static func build(k: PropKit), static func build_broken(k: PropKit).
 ## Leftovers that are not in the csv bring their own const DATA with the csv columns.
 
 const HOLD := {Defs.Anchor.NONE: [0.0, 0.0], Defs.Anchor.CLIPS: [0.3, 40.0], Defs.Anchor.CABLE: [0.3, 35.0], Defs.Anchor.CASE: [0.5, 60.0],
@@ -83,6 +83,7 @@ static func make_def(id: String, row: Dictionary, c: Dictionary) -> PropDef:
 		d.traits.append(StringName(t))
 	d.price_kr = int(row["pris_kr"])
 	d.material = c.get("MAT", Defs.Mat.WOOD)
+	d.held_as = c.get("HELD_AS", &"")
 	d.round_grip = c.get("ROUND", false)
 	d.bite = c.get("BITE", 1.0)
 	d.breaks_into.assign(c.get("BREAKS", []))
