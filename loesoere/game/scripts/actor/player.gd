@@ -88,7 +88,7 @@ const BLOCK_STEPS := 8                 ## in how many steps a tick it is looked 
 const BLOCK_M := 0.05                  ## and how far from the bones of his trunk: there is a chest and an arm round them
 const ROOM_M: Array[float] = [0.15, 0.3, 0.45, 0.6]   ## so far aside he looks for room for a swing
 const ROOM_SLACK_M := 0.2              ## and gets no more than this nearer to him or further off
-const ROOM_SPARE_M := 0.06             ## for he does not land quite where he meant to
+const ROOM_SPARE_M := 0.08             ## for he does not land quite where he meant to
 const REBOUND_S := 0.035               ## a rack throws what he swung at it so far back in the clip
 const REBOUND_TICKS := 12.0
 const RACK_NS := 160.0                 ## the room hears and feels it as a heavy thing coming down
@@ -218,7 +218,11 @@ func _ready() -> void:
 	wears_s = WEARS_S
 	collision_mask = Layers.WORLD | Layers.ACTOR | Layers.PROPS
 	body.walls = Layers.WORLD | Layers.CASE
-	body.gives_way = func(off: Vector3) -> void: move_and_collide(off)
+	body.gives_way = func(off: Vector3) -> void:
+		var met := move_and_collide(off)
+		var n := met.get_normal().slide(Vector3.UP) if met else Vector3.ZERO
+		if n.length() > 0.01:         # round what lies in his way: it must not hold him with his head in a wall
+			move_and_collide(met.get_remainder().slide(n.normalized()))
 	for i in 2:
 		for n in body.find_children("*", "MeshInstance3D", true, false):
 			for j in (n as MeshInstance3D).get_surface_override_material_count():
@@ -305,7 +309,7 @@ func _physics_process(delta: float) -> void:
 	_nudge_things()
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	_tell_body()
-	body.max_turn = PI if runner.swinging() else deg_to_rad(55.0 if doing == Do.DODGE else 42.0)
+	body.max_turn = PI if runner.swinging() else deg_to_rad(46.0 if doing == Do.DODGE else 42.0)
 	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] or body.action_upper and charge > 0 else Vector3.ZERO
 	body.runs = intent.move.length() >= 0.2
 	if doing != Do.SPRAY:
@@ -367,7 +371,7 @@ func _walk(max_speed := RUN, turn := 0.38) -> void:
 		else:
 			want *= smoothstep(OFF_IT, 1.0, body.pick)
 		rate = RUN / BRAKE_TICKS
-	if want == Vector3.ZERO and body.running > 0.4 and not _grab and body.brake == 0.0 and flat.dot(facing()) > 0.0:
+	if want == Vector3.ZERO and body.running > 0.4 and not _grab and _bow <= 0.0 and body.brake == 0.0 and flat.dot(facing()) > 0.0:
 		var how_hard := minf(flat.length() / RUN, (foot_room(flat.normalized()) - 0.25) / PULL_UP_M)
 		if how_hard > 0.25:
 			body.pull_up(how_hard)
@@ -401,6 +405,22 @@ func _run_up(least: Vector3) -> Vector3:
 ## What one hand takes from the floor he has beside him, not under his chest.
 func _beside(way: Vector3) -> Vector3:
 	return Vector3.UP.cross(way) * BESIDE_M * (-1.0 if main_left else 1.0) if _grab.def.grip == Defs.Grip.ONE_HAND else Vector3.ZERO
+
+
+## Round towards it, but the whole of him no faster than his feet can follow, and up to that speed over a few ticks.
+func face(dir: Vector3, amount := 1.0) -> void:
+	var was := yaw
+	super(dir, amount)
+	if amount >= 1.0 or dir.length_squared() <= 0.001:
+		return
+	var turned := wrapf(yaw - was, -PI, PI)
+	var most := minf(maxf(_spin * signf(turned), 0.0) + SPIN.x, SPIN.y) if doing != Do.DODGE or _dodge_tick > PUSH_OFF else SPIN.x    # the foot he goes off from stands: he comes round in the air
+	_spin = clampf(turned, -most, most)
+	yaw = wrapf(was + _spin, -PI, PI)
+	rotation.y = yaw
+
+const SPIN := Vector2(0.16, 0.42)     ## so much faster each tick, and no faster than this, radians a tick
+var _spin := 0.0
 
 
 func aim_dir() -> Vector3:
@@ -1115,7 +1135,7 @@ func catches(p: Prop) -> bool:
 	# stopped in his hand well out from him and then brought in: turned at his chest it would go round through him
 	body.pick_from = p.global_transform.translated(facing() * CAUGHT_OUT_M)
 	_hold(p)
-	body.pick = 0.4
+	body.pick = 0.2
 	body.grasp = 0.9                       # the arm gives with it until he has it in
 	p.hold_at(body.in_hand(p, body.main_left))
 	body.transition(5)

@@ -46,7 +46,8 @@ var push_left := true            ## which foot sends him off; see push_off
 var frozen := false
 var until_contact := 0            ## ticks left before the blow lands; a step taken now is over by then
 var ahead := Vector3.ZERO         ## how far the blow will still carry him, m (world)
-const MAX_LEG_TURN := 0.9          ## a leg in the air, radians a tick
+const MAX_LEG_TURN := 0.65         ## a leg in the air, radians a tick
+const KICKING_LEG_TURN := 0.9       ## and one that kicks
 const SLAM_M := 0.32               ## how much lower a heavy thing comes down on somebody on the floor, m
 const ASIDE := Vector4(0.5, 0.3, 0.06, 0.06)   ## top outwards and forwards (radians), hand outwards and forwards (m)
 const KNUCKLES := Vector3(0.0, 0.1, 0.0)   ## from the wrist
@@ -267,9 +268,9 @@ func evaluate(delta: float) -> void:
 	_hands(delta)
 	_hold_hood()
 	_punch()
-	for i in 2:           # a hand moved over to its grip may turn too far again
+	for i in (5 if action.begins_with("spray") or grasp > 0.0 and pick < 1.0 else 2):           # a hand moved over to its grip may turn too far again
 		_limit_turning()
-		_follow_hands()
+		_follow_hands(maxf(grasp, minf(i, 1.0)) if pick > 0.0 else grasp)    # what is still out of their reach comes the last bit to them
 	for i in _count:
 		_prev[i] = _cur[i]
 		_cur[i] = skeleton.get_bone_pose(i)
@@ -312,8 +313,9 @@ func _limit_turning() -> void:
 		if a > most:
 			skeleton.set_bone_pose_rotation(i, was.slerp(now, most / a))
 	if planter.enabled:
-		for f in planter.feet:
-			var most := MAX_LEG_TURN * (1.1 if f.planted else 1.0)
+		for n in planter.feet.size():
+			var f := planter.feet[n]
+			var most := KICKING_LEG_TURN if n == planter.kicker else MAX_LEG_TURN * (1.1 if f.planted else 1.0)
 			for i: int in [f.upper, f.lower, f.ankle]:
 				var was := _cur[i].basis.get_rotation_quaternion()
 				var now := skeleton.get_bone_pose_rotation(i)
@@ -405,7 +407,7 @@ func _locomotion(delta: float) -> void:
 	var back := false
 	if speed > 0.25:
 		want_yaw = atan2(local.x, local.z)
-		back = absf(want_yaw) > deg_to_rad(105.0)
+		back = absf(want_yaw) > (BACKWARDS.x if _backs else BACKWARDS.y)
 		if back:
 			want_yaw = wrapf(want_yaw + PI, -PI, PI)
 	if brake > 0.0:
@@ -414,7 +416,17 @@ func _locomotion(delta: float) -> void:
 			brake = 0.0
 			transition(5)
 	else:
-		_leg_yaw = lerp_angle(_leg_yaw, want_yaw, 0.3)
+		# always round by the front: straight across, his hips would turn through his own back
+		_leg_yaw += clampf((want_yaw - _leg_yaw) * 0.3, -HIPS_ROUND, HIPS_ROUND)
+	_backs = back
+	var walks := action == "" or action_upper
+	if speed > 0.25 and _speed_was <= 0.25 and brake <= 0.0 and walks and crouch <= 0.0:
+		_set_off(want_yaw)
+	elif speed <= 0.25 and _speed_was > 0.25 and brake <= 0.0 and not footwork and walks:
+		# the stride he was in ends here, and he comes to stand out of it
+		_speed_now = 0.0
+		_leg_yaw = 0.0
+		transition(8)
 	_speed_was = speed
 	if brake > 0.0:
 		var bp := ClipLibrary.get_clip("brake", not _brake_left).sample(_brake_time, _tmp, _body_bones)
@@ -443,6 +455,19 @@ func _locomotion(delta: float) -> void:
 	var fingers := ClipLibrary.fist if (prop != null and prop.def.grip != Defs.Grip.PUSH or prop == null and _guard_now > 0.5) else ClipLibrary.open_hand
 	for i in _finger_bones:
 		_rot[i] = _rot[i].slerp(fingers[i], 0.3)
+
+
+const BACKWARDS := Vector2(1.4, 1.83)    ## he goes backwards until it is less than this from ahead of him, and from when it is more, radians
+const HIPS_ROUND := 0.21                 ## his hips turn after the way he goes no faster than this, radians a tick
+var _backs := false
+
+## Off from where he stands: the foot that is behind leaves the floor, whichever it is, and the other one has him.
+func _set_off(way: float) -> void:
+	var on := global_basis * Vector3(sin(way), 0.0, cos(way))
+	_speed_now = 1.0            # in the stride at once, and the blend takes him there: with both on their way it would go too fast in between
+	_leg_yaw = way
+	phase = 0.0 if (planter.feet[0].ball_world - planter.feet[1].ball_world).dot(on) >= 0.0 else 0.5
+	transition(6)
 
 
 ## The pose in _tmp over the one he stands in, the legs turned the way he goes and the chest the way he looks.
@@ -561,9 +586,16 @@ func _clear_the_wall() -> void:
 	var way := flat.normalized()
 	var far := prop.beyond_grip(main_left)
 	var at := global_transform * _prop_char.origin
+	var space := get_world_3d().direct_space_state
+	# turning in a corner the hand itself would be in the wall
+	var met := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(global_position.x, at.y, global_position.z), at, Layers.WORLD))
+	if met:
+		var off: Vector3 = met["normal"] * (HAND_OFF_WALL_M - (at - (met["position"] as Vector3)).dot(met["normal"]))
+		at += off
+		_prop_char.origin += turn.inverse() * off
 	var from := at - way * WALL_BEHIND_M       # from inside a wall nothing is hit
 	var q := PhysicsRayQueryParameters3D.create(from, at + way * (far + OFF_WALL_M / GRAZING), Layers.WORLD)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := space.intersect_ray(q)
 	if hit.is_empty():
 		return
 	var gap := from.distance_to(hit["position"]) - WALL_BEHIND_M
@@ -744,6 +776,10 @@ func bears_the_worse() -> void:
 	transition(8)
 
 
+const HIPS_BLEND := 0.3          ## radians a tick, where the blend goes fastest
+const MOST_BLEND := 12
+const WOUND := 4                 ## so long before it lands, ticks
+
 ## Inertial blending: remember how far the last pose was from the new motion, and let that difference fade.
 func _blend_out() -> void:
 	if _want_transition > 0:
@@ -761,8 +797,11 @@ func _blend_out() -> void:
 		if _off_prop_on:
 			_off_prop.origin = _out_prop.origin - _prop_char.origin
 			_off_prop.basis = Basis((_out_prop.basis.get_rotation_quaternion() * _prop_char.basis.get_rotation_quaternion().inverse()).normalized())
-		_off_left = _want_transition
-		_off_total = _want_transition
+		# the further round his hips have to go the longer he is about it, but he is there before the blow comes round
+		var round := Quaternion.IDENTITY.angle_to(_off_rot[_hips])
+		var ticks := maxi(_want_transition, mini(ceili(round * 1.5 / HIPS_BLEND), until_contact - WOUND if until_contact > 0 else MOST_BLEND))
+		_off_left = ticks
+		_off_total = ticks
 		_arm_left = maxi(_want_transition, ARM_BLEND)
 		_arm_total = _arm_left
 		_want_transition = 0
@@ -820,6 +859,7 @@ func _hands(_delta: float) -> void:
 		_place_horn()
 		return
 	var target := _prop_char
+	target.origin += planter.over         # it goes with him
 	_out_prop = _prop_char
 	_tips[left] = _out_prop.basis.y
 	if grip == Defs.Grip.ONE_HAND or grip == Defs.Grip.LONG:
@@ -1039,7 +1079,7 @@ func _pull_in(left: bool, two: bool, amount: float) -> Vector3:
 
 
 ## The arms are where they got to this tick; the thing is where the hands are, not where it would like to be.
-func _follow_hands() -> void:
+func _follow_hands(by: float) -> void:
 	if prop == null or grasp <= 0.0 or reach < 1.0:
 		return
 	var left := main_left
@@ -1065,8 +1105,8 @@ func _follow_hands() -> void:
 		# hands far apart on a pole aim it between them
 		from = grip.origin - (prop_world * prop.grip_b(left)).origin
 		to = hand.origin - LimbIK.grip_from_wrist(hand_world(not left), not left).origin
-	var turn := Quaternion.IDENTITY.slerp(Quaternion(from.normalized(), to.normalized()), grasp)
-	prop_world = Transform3D((Basis(turn) * prop_world.basis).orthonormalized(), at.lerp(goal, grasp) + turn * (prop_world.origin - at))
+	var turn := Quaternion.IDENTITY.slerp(Quaternion(from.normalized(), to.normalized()), by)
+	prop_world = Transform3D((Basis(turn) * prop_world.basis).orthonormalized(), at.lerp(goal, by) + turn * (prop_world.origin - at))
 	_place_horn()
 	if two:
 		_settle_hand(left, prop_world * prop.grip_a(left).origin)

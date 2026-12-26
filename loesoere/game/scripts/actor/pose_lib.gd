@@ -401,8 +401,8 @@ static func all() -> Dictionary:
 			_with(_behind(40, 28, 30, 18), {"t": 0.35}),
 			_with(_behind(52, 31, 33, 20), {"t": 0.455, "e": "in", "hips": Vector3(0.12, 0.69, 0.34), "prop": Vector3(0.36, 1.1, 0.9), "tip": Vector3(-0.24, 0.02, 0.97)}),
 			_with(_behind(62, 32, 36, 20), {"t": 0.534, "e": "lin", "hips": Vector3(0.13, 0.68, 0.37), "hd": Vector3(14, 12, 0), "prop": Vector3(0.46, 1.04, 0.88), "tip": Vector3(0.12, -0.02, 1.0)}),
-			_with(_behind(80, 28, 42, 16), {"t": 0.65, "e": "out", "hips": Vector3(0.13, 0.7, 0.33), "hd": Vector3(14, 28, 0), "rfr": Vector2(34, 10), "prop": Vector3(0.74, 0.94, 0.62), "tip": Vector3(0.95, 0.05, 0.25)}),
-			_with(_behind(38, 12, 26, 8), {"t": 0.76, "hips": Vector3(0.05, 0.78, 0.15), "hd": Vector3(4, 0, 0), "rfr": Vector2(12, 0), "prop": Vector3(0.36, 1.04, 0.54), "tip": Vector3(0.75, 0.5, 0.4)}),
+			_with(_behind(80, 28, 42, 16), {"t": 0.65, "e": "out", "hips": Vector3(0.13, 0.7, 0.33), "hd": Vector3(14, 28, 0), "rfr": Vector2(34, 10), "prop": Vector3(0.7, 1.0, 0.74), "tip": Vector3(0.8, 0.05, 0.6)}),
+			_with(_behind(38, 12, 26, 8), {"t": 0.76, "hips": Vector3(0.05, 0.78, 0.15), "hd": Vector3(4, 0, 0), "rfr": Vector2(12, 0), "prop": Vector3(0.3, 1.16, 0.64), "tip": Vector3(0.6, 0.6, 0.55)}),
 			_rest(0.85, long),
 		],
 		"long_quick_down": _long_down(long, 0.16, 0.24, 0.6, 0.0),
@@ -613,9 +613,11 @@ static func all() -> Dictionary:
 		# 0.14 / 0.21 / 0.50 — over the shoulder with one hand
 		"throw_one": [
 			_rest(0.0, one),
+			{"t": 0.05, "e": "in", "hips": Vector3(-0.02, 0.83, -0.06), "hr": Vector3(2, -40, 0), "cr": Vector3(-2, -14, -2), "prop": Vector3(-0.52, 1.24, 0.4), "tip": Vector3(-0.3, 0.9, 0.2)},
 			{"t": 0.14, "e": "out", "hips": Vector3(-0.05, 0.83, -0.12), "hr": Vector3(-6, -56, 0), "cr": Vector3(-10, -28, -6), "lf": Vector3(0.16, 0.1, 0.36), "prop": Vector3(-0.42, 1.6, -0.3), "tip": Vector3(-0.1, 0.9, -0.5), "lh": Vector3(0.16, 1.4, 0.46)},
-			{"t": 0.21, "e": "in", "hips": Vector3(0.04, 0.82, 0.13), "hr": Vector3(12, 16, 0), "cr": Vector3(12, 14, 0), "prop": Vector3(-0.16, 1.52, 0.6), "tip": Vector3(0.0, 0.7, 0.8), "lh": Vector3(0.4, 1.1, 0.0)},
-			{"t": 0.30, "e": "out", "hr": Vector3(14, 34, 0), "cr": Vector3(16, 26, 0), "prop": Vector3(0.12, 1.1, 0.52), "tip": Vector3(0.2, 0.0, 1.0)},
+			{"t": 0.21, "e": "in", "hips": Vector3(0.04, 0.82, 0.13), "hr": Vector3(12, 16, 0), "cr": Vector3(12, 14, 0), "prop": Vector3(-0.16, 1.52, 0.63), "tip": Vector3(0.0, 0.7, 0.8), "lh": Vector3(0.4, 1.1, 0.0)},
+			{"t": 0.30, "e": "out", "hr": Vector3(14, 34, 0), "cr": Vector3(16, 26, 0), "prop": Vector3(0.0, 1.1, 0.6), "tip": Vector3(0.2, 0.0, 1.0)},
+			{"t": 0.40, "hips": Vector3(0.02, 0.83, 0.05), "hr": Vector3(8, 4, 0), "cr": Vector3(8, 10, 0), "prop": Vector3(-0.14, 1.12, 0.56), "tip": Vector3(0.1, 0.8, 0.6)},
 			_rest(0.5, one),
 		],
 		# 0.16 / 0.23 / 0.55 — something long, slung off flat from low behind him: it whirls away level with the floor
@@ -729,7 +731,7 @@ static func all() -> Dictionary:
 		# comes, and it jumps back in his hands before he leans in behind it. Up at arm's length with the free hand under it
 		"spray_one": _spray(one, {"hr": Vector3(0, -18, 0), "cr": Vector3(8, -14, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.12, 1.34, 0.52), "tip": Vector3(0.0, 1.0, 0.1), "lh": Vector3(0.02, 1.16, 0.46)}, Vector3(0.0, 0.05, -0.14)),
 		# low along the hip on two all but straight arms
-		"spray_long": _spray(long, {"hr": Vector3(0, -24, 0), "cr": Vector3(10, -12, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.24, 1.04, 0.3), "tip": Vector3(0.1, 0.0, 1.0)}, Vector3(-0.02, 0.05, -0.12)),
+		"spray_long": _spray(long, {"hr": Vector3(0, -24, 0), "cr": Vector3(10, -12, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.24, 1.07, 0.32), "tip": Vector3(0.1, 0.0, 1.0)}, Vector3(-0.02, 0.05, -0.12)),
 		# out from the chest with a hand on either side
 		"spray_wide": _spray(wide, {"hr": Vector3(0, -12, 0), "cr": Vector3(6, 4, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 1.2, 0.44), "pr": Vector3(-20, 0, 0)}, Vector3(0.0, 0.05, -0.12)),
 

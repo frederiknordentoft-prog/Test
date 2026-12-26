@@ -22,6 +22,7 @@ func run() -> void:
 		fact("%.1f m/s: i fart på %d ticks, står på %d" % [want, t, s])
 
 	await _gait()
+	await _changes()
 
 	# the roll
 	await fresh()
@@ -108,3 +109,47 @@ func _gait() -> void:
 	ok(least["sink"] > 0.1, "i et stop synker hoften %.0f cm, skal være over 10" % (least["sink"] * 100.0))
 	ok(least["ahead"] > 0.5, "i et stop står bremsefoden %.0f cm foran hoften med hovedet bagved, skal være over 50" % (least["ahead"] * 100.0))
 	fact("løb: i luften %.0f %%, %.0f grader frem; stop: hoften %.0f cm ned, foden %.0f cm foran" % [least["air"] * 100.0, least["lean"], least["sink"] * 100.0, least["ahead"] * 100.0])
+
+
+const LOWER: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"LeftLowerLeg", &"LeftFoot", &"RightUpperLeg", &"RightLowerLeg", &"RightFoot"]
+const TURN_DEG := 45.0           ## no joint from the hips down turns further than this in one tick, but in the swing itself
+
+## From running to a blow, a roll or a chair, the other way round and at every point of the stride: it is one movement and not two
+## put together. And he winds up over the foot that stays on the floor.
+func _changes() -> void:
+	for to: String in ["attack", "kick", "dodge", "grab", "stop", "back"]:
+		var most := {"deg": 0.0, "bone": &"", "over": 0.0}
+		for ticks: int in range(20, 41, 4):
+			await fresh()
+			var p := room.player
+			var b := p.body
+			if to == "grab":
+				room.put(&"office_chair", START + Vector3(ticks * 0.075 + 0.3, 0.52, 0.0))
+			var was := {}
+			watch(func() -> void:
+				if to == "grab" and b.until_contact > 0:
+					most["over"] = maxf(most["over"], b.planter.over.length())
+				for bone in LOWER:
+					var now := b._cur[b.skeleton.find_bone(bone)].basis.get_rotation_quaternion()
+					var deg := rad_to_deg(now.angle_to(was.get(bone, now) as Quaternion))
+					was[bone] = now
+					if deg > most["deg"] and not p.runner.swinging():
+						most["deg"] = deg
+						most["bone"] = bone)
+			p.intent.aim = Vector3.RIGHT
+			p.intent.move = Vector3.RIGHT
+			await frame(ticks)
+			p.intent.move = Vector3.LEFT if to in ["back", "dodge"] else Vector3.ZERO
+			p.intent.aim = Vector3.RIGHT if to in ["grab", "stop"] else Vector3.LEFT
+			if to in ["attack", "kick", "dodge", "grab"]:
+				await tap(to)
+			await frame(20)
+			if to == "grab":
+				p.intent.aim = Vector3.LEFT
+				await tap("attack")
+			await frame(40)
+			unwatch()
+		ok(most["deg"] <= TURN_DEG, "fra løb til %s: %s drejer %.0f grader på et tick (højst %.0f)" % [to, most["bone"], most["deg"], TURN_DEG])
+		fact("fra løb til %s: højst %.0f grader på et tick (%s)" % [to, most["deg"], most["bone"]])
+		if to == "grab":
+			ok(most["over"] > 0.03, "i optrækket går hoften %.1f cm over den fod, der står (mindst 3)" % (most["over"] * 100.0))
