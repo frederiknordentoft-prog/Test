@@ -1,0 +1,45 @@
+# The picture sheets the improvement loop looks at:  tools/optag <mappe> loop
+# One name per line. Always the same ones, so that old and new sheets of a name can be laid side by side.
+# Four windows take every fourth name each: keep the four of a row about equally long.
+
+# What was good and must stay so (the grey room, game/tools/scenarios.gd). First, in fresh windows, so that
+# nothing from the storeroom is left over: they are recorded as they always were.
+gang_loeb_stop
+rul
+jab_cross
+stang_haardt
+stol_haardt
+stol_kast
+rejser_sig
+slukker_spray
+
+# The storeroom (game/tools/room_scenarios.gd)
+rum_rundtur                 # past all seven zones, something outlined in each
+rum_kamp_en                 # the bot at its best against a guard
+rum_kamp_to                 # against two of them by the shop counter
+rum_kamp_fire               # against all four kinds at once, at the fitness rack
+rum_kamp_tilfaeldig         # the bot at random between the furniture
+rum_start                   # as it is when he begins, and the first one comes in
+rum_mand_i_reol             # a man thrown into the office rack
+rum_sving_gennem_hylde      # a barbell swung through a full shelf
+rum_kvittering              # an aquarium breaks and is put on the slip
+rum_vaelger_ting            # one thing among its neighbours
+
+# Things that are unlike each other in use
+ting_rullebord              # push, rolls, 20 kg
+ting_vaegtstang             # two hands, long and heavy
+ting_kaede                  # one hand, limp
+ting_tallerkener            # a stack, thrown one by one
+ting_serveringsbakke        # comes back
+ting_bildaek                # stays round his neck
+ting_madras                 # held in front, soft
+ting_lagkage                # in the face
+ting_cementsaek             # over the head, bursts
+ting_trykluftflaske         # sprays
+
+# The others
+folk_vagt_bag_stol          # the guard behind his chair
+folk_lagermand_kaster       # the warehouse man lifts and throws
+folk_bange_ringer           # the frightened one calls for help
+folk_mand_kastes            # a tired man is taken and thrown at another
+folk_mand_som_skjold        # a man held up in front of him
