@@ -3,8 +3,8 @@ export const meta = {
   description: 'Én forbedringsrunde: bedøm, ret, afprøv, blind A/B, behold eller rul tilbage',
 }
 
-// gengangere: problemer, som panelet har nævnt i mange tidligere runder, uden at de er blevet valgt. De tæller to mere, når panelet selv nævner dem igen.
-const { fase, runde, spring = false, gengangere = [] } = args
+// gengangere: problemer, som panelet har nævnt i mange tidligere runder, uden at de er blevet valgt. De tæller `tillaeg` mere, når panelet selv nævner dem igen.
+const { fase, runde, spring = false, gengangere = [], tillaeg = 2 } = args
 const AKSER = ['kontrol', 'vaegt', 'animation', 'rummet', 'variation', 'laesbarhed']
 const FAELLES = `Projektets regler står i LOESOERE-BUILD-PLAN.md. Læs afsnit 3 (låste beslutninger) og 10 (loopet). Fase ${fase}, runde ${runde}.
 Projektmappen er /home/user/Test/loesoere; alle stier regnes herfra. Den ligger i et repo med andre projekter: rør intet uden for loesoere/, og push aldrig.`
@@ -69,7 +69,7 @@ const grupper = [...((samlet && samlet.grupper) || []), ...alle.map((_, i) => [i
 const opgaver = grupper.map(g => {
   const os = g.map(i => alle[i]).sort((a, b) => b.alvor - a.alvor || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
   const antal = new Set(os.map(o => o.hvem)).size
-  return { ...os[0], antal, vaegt: os[0].alvor + antal - 1 + (g.some(i => igen.has(i)) ? 2 : 0), bevis: os.map(o => o.bevis).join(' | '), ogsaa: os.slice(1).map(o => o.problem) }
+  return { ...os[0], antal, vaegt: os[0].alvor + antal - 1 + (g.some(i => igen.has(i)) ? tillaeg : 0), bevis: os.map(o => o.bevis).join(' | '), ogsaa: os.slice(1).map(o => o.problem) }
 })
   .sort((a, b) => b.vaegt - a.vaegt || svagest.indexOf(a.akse) - svagest.indexOf(b.akse))
   .slice(0, spring ? 1 : 2)
