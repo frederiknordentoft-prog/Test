@@ -11,9 +11,9 @@ var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 11:
+	for i in 15:
 		if mine(i):
-			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot][i].call()
+			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -410,6 +410,8 @@ func _held_over() -> void:
 	r.player.died.emit()
 	await frame(3)
 	ok(r.ledger.left == left and left < r.ledger.owed and r.player != was, "slået ud: gælden er %d, den var %d" % [r.ledger.left, left])
+	PropBreaker.shatter(_shelf(&"potted_plant"), Vector3.ZERO, r.player)
+	ok(r.ledger.left == left - PropRegistry.get_def(&"potted_plant").price_kr, "slået ud, og rummet er helt igen: potteplanten gav kun %d kr." % (left - r.ledger.left))
 	for id: StringName in [&"baseball_bat", &"stapler", &"umbrella", &"printer", &"ladder", &"mattress"]:
 		var p := r.player
 		p.global_position = Vector3(3.3, 0.0, StockPlan.BACK + 0.6)
@@ -525,3 +527,128 @@ func _struck(o: Opponent) -> int:
 	await frame(40)
 	unwatch()
 	return still[0] if o.taken_ns > 0.0 else -1
+
+
+# --- what two judges found -------------------------------------------------------------------------------------------
+
+func _put_down(id: StringName, at: Vector3) -> Prop:
+	var p := room.put(id, at)
+	await frame()
+	p.come_loose()
+	p.sleeping = false
+	return p
+
+
+## Something they want lies behind a low wall, on a shelf, where nobody gets to it: they go round to it or leave it, and
+## nobody stands there pushing.
+func _lured() -> void:
+	for spec: Array in [
+			["bag den lave mur i tekøkkenet", &"trophy", Vector3(-9.0, 0.1, -3.2), Vector3(-9.0, 0, -0.8), true],
+			["på hylden i kontoret", &"trophy", Vector3(-6.7, 1.5, -7.2), Vector3(-7.0, 0, -4.4), true],
+			["på den anden side af reolen", &"baguette", Vector3(-1.3, 0.1, 5.2), Vector3(-1.3, 0, 2.6), true],
+			["øverst på palleholderen", &"trophy", Vector3(-10.4, 2.6, 1.4), Vector3(-8.4, 0, 1.4), false]]:
+		var r := await _open()
+		r.player.global_position = Vector3(3.0, 0, 0)
+		var on := r.put(&"bookshelf", Vector3(-10.4, 1.4, 1.4)) if not spec[4] else null
+		if on:
+			on.freeze = true
+		var t := await _put_down(spec[1], spec[2])
+		t.freeze = not spec[4]
+		var o := r.spawn_opponent(spec[3])
+		await frame(20)
+		var goes := o.tempt(t)
+		var there := false
+		var after := 0
+		while after < 720 and o.bait != null:
+			await frame()
+			r.player.taken_ns = 0.0
+			there = there or o._bait_s < Opponent.BAIT_S
+			after += 1
+		ok(after < 720, "%s: han var stadig efter den efter 12 s, ved %s" % [spec[0], o.global_position.snappedf(0.1)])
+		ok(there == spec[4] and goes == spec[4], "%s: %s" % [spec[0], "han kom ikke hen til den, den er ved %s" % t.global_position.snappedf(0.1) if spec[4] else "han lod sig lokke af noget, han ikke kan nå"])
+
+
+## Where all of them stood and pushed for as long as it lasted: by the fridge, and behind the low wall among the furniture.
+func _nooks() -> void:
+	for spec: Array in [[Vector3(-10.6, 0, -3.2), &"fridge_cheese", Vector3(-9.6, 0.1, -2.0)], [Vector3(3.4, 0, 4.6), &"dummy_tv_screen", Vector3(4.6, 0.1, 5.0)]]:
+		var r := await _open()
+		var p := r.player
+		p.global_position = spec[0]
+		r.wave([&"vagt", &"kontormand", &"lagermand"] as Array[StringName])
+		var hits := [0]
+		var note := func(e: HitEvent) -> void: hits[0] += int(e.victim is Player)
+		Events.hit_landed.connect(note)
+		for i in 1800:
+			await frame()
+			p.taken_ns = 0.0
+			if p.doing == Player.Do.FREE and p.global_position.distance_to(spec[0]) > 0.3:
+				p.global_position = spec[0]
+			if i == 240:
+				var t := await _put_down(spec[1], spec[2])
+				await frame(20)
+				for o: Opponent in tree.get_nodes_in_group("opponents"):
+					o.tempt(t)
+		Events.hit_landed.disconnect(note)
+		ok(hits[0] >= 5, "ved %s blev han kun ramt %d gange på 30 s" % [spec[0], hits[0]])
+		fact("ved %s: ramt %d gange på 30 s" % [spec[0], hits[0]])
+
+
+## He stands in the doorway, or walks into it just then: the next one does not come in on top of him, but he does come in.
+func _in_the_door() -> void:
+	for off: Vector3 in [Vector3.ZERO, Vector3(0.25, 0, 0.1), Vector3(0, 0, -0.2)]:
+		var r := await _open()
+		var p := r.player
+		p.global_position = r.door() + off
+		await frame(20)
+		r.wave([&"vagt"] as Array[StringName])
+		var was := p.global_position
+		var jumped := 0.0
+		var near := INF
+		var came := -1
+		for i in 240:
+			await frame()
+			jumped = maxf(jumped, p.global_position.distance_to(was))
+			was = p.global_position
+			if came < 0 and r.standing() > 0:
+				came = i
+				near = (tree.get_first_node_in_group("opponents") as Opponent).global_position.distance_to(p.global_position)
+			if came >= 0 and i > came + 20:
+				break
+		ok(came >= 0, "der kom ingen ind, mens han stod i døren")
+		ok(came < 0 or near > 0.6, "den næste kom ind %.2f m fra ham" % near)
+		ok(jumped < 0.12, "han blev flyttet %.2f m på et øjeblik" % jumped)
+
+
+## What is pressed into the floor or a wall in a fight, or thrown up over it, comes back in; and a head too.
+func _stays_in() -> void:
+	var r := await _open()
+	r.player.global_position = Vector3(0, 0, 3)
+	var things := {}
+	for spec: Array in [[&"crowbar", Vector3(0, -0.26, 0), Vector3.ZERO], [&"frying_pan", Vector3(-1.5, -0.24, 0), Vector3.ZERO],
+			[&"chain", Vector3(11.14, 0.5, 2.9), Vector3.ZERO], [&"hand_scanner", Vector3(3.3, 1.2, StockPlan.BACK - 0.14), Vector3.ZERO],
+			[&"chain", Vector3(-8.4, 4.6, 0.5), Vector3(-13.5, 1.0, 1.0)]]:
+		var t := await _put_down(spec[0], spec[1])
+		t.linear_velocity = spec[2]
+		things[t] = "%s ved %s" % [spec[0], spec[1]]
+	await frame(120)
+	for t: Variant in things:
+		if not ok(is_instance_valid(t), "%s er væk" % things[t]):
+			continue
+		var at := (t as Prop).global_transform * (t as Prop).center_of_mass
+		ok(at.y > -0.03 and absf(at.x) < 11.02 and absf(at.z) < 7.52, "%s røg ud af rummet, til %s" % [things[t], at.snappedf(0.1)])
+	var o := r.spawn_opponent(Vector3(3.0, 0, -6.6), &"vagt")
+	o.passive = true
+	await frame(20)
+	o._knocked_out()
+	o._go_down()
+	o.ragdoll.release("die")
+	await frame(90)
+	var head := o.ragdoll.bones["Head"] as PhysicalBone3D
+	var back := Vector3(head.global_position.x, 0.4, StockPlan.BACK - 0.25) - head.global_position
+	for b: String in ["Head", "UpperChest", "LeftUpperArm", "RightUpperArm"]:
+		(o.ragdoll.bones[b] as Node3D).global_position += back
+	var out := 0
+	for i in 180:
+		await frame()
+		out += int(head.global_position.z < StockPlan.BACK)
+	ok(out < 60, "hovedet sad i bagvæggen i %d ticks" % out)

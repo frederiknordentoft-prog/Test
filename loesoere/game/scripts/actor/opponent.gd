@@ -48,6 +48,9 @@ const HOP_REELING := 2.4        ## and so much faster than he staggers, when he 
 const BAIT_M := 9.0             ## he sees something he wants from so far
 const BAIT_S := 2.6             ## and stands there with it in his mind for so long
 const BAIT_AT := 0.55            ## so far from it he gets down on one knee, m
+const BAIT_LOW := 0.7            ## what lies higher he stands up to, m
+const BAIT_WAY_S := 9.0          ## when he has not got there by now he forgets it
+const BAIT_STUCK_S := 0.7        ## and when he has got no further for so long
 const REACH_S := 0.6            ## it takes his hand so long to get to it
 const TAKES_KG := 6.0           ## what is no heavier than this he picks up; at the rest he keeps tugging
 const SLIP_UP := 1.9            ## his feet go up this fast when they slide from under him, m/s
@@ -139,6 +142,8 @@ var bait: Prop:                  ## what he goes for instead of the other one; w
 			(bait.get_node("Attached") as Attached).let_go()
 		bait = p
 var _bait_s := 0.0
+var _bait_way := 0.0             ## s he has been on his way to it
+var _bait_stuck := 0.0
 var _shows := ""                 ## the clip for what is the matter with him
 var _sunk := 0.0                 ## see _catch_himself
 var _broke := false
@@ -562,11 +567,14 @@ func _has_bait() -> bool:
 
 ## Told of something he wants, over there on the floor.
 func tempt(by_thing: Prop) -> bool:
-	if is_down() or dead or blind_s > 0.0 or global_position.distance_to(by_thing.global_position) > BAIT_M:
+	if is_down() or dead or blind_s > 0.0 or global_position.distance_to(by_thing.global_position) > BAIT_M \
+			or not (get_parent() as TestRoom).beside(global_position, by_thing.global_position, BAIT_AT).is_finite():
 		return false
 	interrupt()
 	bait = by_thing
 	_bait_s = BAIT_S
+	_bait_way = 0.0
+	_bait_stuck = 0.0
 	return true
 
 
@@ -575,10 +583,20 @@ func _after_bait(delta: float) -> Vector3:
 		_bait_s -= delta
 		return Vector3.ZERO
 	var to := (bait.global_position - global_position).slide(Vector3.UP)
+	var at := (get_parent() as TestRoom).beside(global_position, bait.global_position, BAIT_AT)
+	var way := (at - global_position).slide(Vector3.UP) if at.is_finite() else Vector3.INF
+	if _bait_s == BAIT_S and way.length() > 0.12:
+		_bait_way += delta
+		_bait_stuck = _bait_stuck + delta if get_real_velocity().length() < 0.3 else 0.0
+		if not at.is_finite() or _bait_way > BAIT_WAY_S or _bait_stuck > BAIT_STUCK_S:
+			bait = null
+			return Vector3.ZERO
+		var dir := _way(at)
+		if way.length() > Brain.NEARLY_M:
+			dir = _around(dir)
+		face(dir if way.length() > Brain.NEARLY_M else to, 0.15)
+		return dir * minf(RUN * 0.8, PACE * 0.4 + way.length() * 3.0)       # he does not run it over
 	face(to, 0.15)
-	var far := to.length() - BAIT_AT
-	if far > 0.12:
-		return _around(to.normalized()) * minf(RUN * 0.8, PACE * 0.4 + far * 3.0)       # he does not run it over
 	_bait_s -= delta
 	var been := BAIT_S - _bait_s
 	body.fist_left = false
@@ -711,7 +729,7 @@ func _status() -> String:
 	if look_s > 0.0:
 		return "listening"
 	if is_instance_valid(bait) and _bait_s < BAIT_S:
-		return "beholding" if _has_bait() else "stooping"       # he has got to it
+		return "beholding" if _has_bait() else "stooping" if bait.global_position.y - global_position.y < BAIT_LOW else ""       # he has got to it
 	if root_s > 0.0:
 		return "tangled"
 	if brain.calling():
@@ -991,6 +1009,13 @@ func shove(impulse: Vector3) -> void:
 	_jet = 4
 	_reel = impulse.normalized()
 	_cool = maxi(_cool, 50)
+
+
+func comes_apart(p: Prop) -> void:
+	if brain.thing == p:
+		brain.let_be()
+	else:
+		super(p)
 
 
 func stun_for(s: float) -> void:

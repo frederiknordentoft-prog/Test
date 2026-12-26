@@ -17,6 +17,7 @@ const TRAIL := 0.35                           ## and back where they come from, 
 const SWUNG_NS := 40.0                        ## what it costs him to be struck with
 const ALONG: Array[float] = [-0.25, 0.2, 0.5] ## along him: hips, chest and head, m
 const THICK_M := 0.2                          ## and no closer than this to a wall
+const JUMP_M := 1.0                           ## further than this in one tick is no swing: whoever holds him was put elsewhere
 static var _def: PropDef
 var man: Opponent
 var squeezed := Vector3.ZERO                  ## how far a wall has moved him out of the hands this tick
@@ -96,6 +97,8 @@ func hold_at(xf: Transform3D) -> void:
 		return
 	squeezed = _off_the_walls(xf)
 	xf.origin += squeezed
+	if global_position.distance_to(xf.origin) > JUMP_M:
+		_comes_along(xf.origin - global_position)
 	super(xf)
 	var turn := xf.basis * Basis(Vector3(0.0, _front, 0.0), Vector3.RIGHT, Vector3(0.0, 0.0, -_front))
 	# held by the collar he sags in the middle, more the further down him and the flatter he lies
@@ -114,6 +117,16 @@ func hold_at(xf: Transform3D) -> void:
 	for n in THIGHS:
 		var rest := man.body.skeleton.get_bone_global_rest(man.body.skeleton.find_bone(n))
 		_place(n, Transform3D(swing * rest.basis, at + turn * Vector3(rest.origin.x, rest.origin.y - _up("Hips"), 0.0)) * (man.ragdoll.bones[n] as PhysicalBone3D).body_offset)
+
+
+## All of him at once, so that head, arms and feet are not left behind for the joints to fetch.
+func _comes_along(by: Vector3) -> void:
+	for b: PhysicalBone3D in man.ragdoll.bones.values():
+		PhysicsServer3D.body_set_state(b.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, b.global_transform.translated(by))
+	for n: String in _was:
+		_was[n] += by
+	if _hips.is_finite():
+		_hips += by
 
 
 func _up(n: String) -> float:

@@ -862,6 +862,20 @@ func lose_item() -> void:
 	_other_hand()
 
 
+func comes_apart(p: Prop) -> void:
+	if spare == p:
+		spare = null
+		body.spare = null
+		return
+	if _grab == p and doing == Do.STRAIN:
+		_stop_strain()
+		return
+	if _grab == p:
+		_grab = null
+		_grab_tick = -1
+	super(p)
+
+
 func drop_item() -> void:
 	super()
 	_broke = false
@@ -1408,6 +1422,11 @@ func shock_for(s: float) -> void:
 func hop_from(at: Vector3) -> void:
 	super(at)
 	_slide_on((global_position - at).slide(Vector3.UP).normalized() * 3.0, 12)
+
+
+## Somebody comes in through the door he stands in.
+func shoved_out(v: Vector3, ticks: int) -> void:
+	_slide_on(v, ticks)
 
 
 func _slide_on(v: Vector3, ticks: int, clip := "") -> void:

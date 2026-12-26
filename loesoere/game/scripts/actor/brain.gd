@@ -15,7 +15,7 @@ const ROUND_IT_M := 0.75         ## no nearer than this to it on the way to the 
 const DOWN_TICKS := 13.0         ## to get his hands on it
 const UP_TICKS := 18.0           ## and up with it
 const LIFT_TICKS := 26.0         ## something heavy to his chest, and then as long again to get it over his head
-const GIVES_UP := 260
+const GIVES_UP := 330            ## 8 m round a shelf
 const AGAIN := 100               ## ticks before he looks round once more
 const THROWS_M := Vector2(2.0, 5.5)
 const WAITS_M := Vector2(2.3, 3.1)   ## so far off he goes round until it is his turn
@@ -25,6 +25,7 @@ const TAUNT_TICKS := 64
 const SEEN_COS := 0.94
 const IN_TICKS := 60             ## so long at most he goes straight on in from the door
 const NEARLY_M := 1.1            ## from here he goes straight up to a shelf: it is no longer in the way
+const ROUND_COS := 0.5           ## further off than this from where the thing is, he goes round something
 const HELD_UP := 12              ## ticks he gets nowhere before he tries the other way round
 
 var o: Opponent
@@ -43,6 +44,7 @@ var _after := 0
 var _next := 40
 var _no_use: Prop                ## what he had to give up last: something else first
 var _held_up := 0
+var _round := Vector3.ZERO       ## the way he goes while that is not towards it
 
 
 func _init(of: Opponent) -> void:
@@ -166,9 +168,13 @@ func _fetch() -> Vector3:
 		let_be()
 		return Vector3.ZERO
 	var to := (thing.global_position - o.global_position).slide(Vector3.UP)
-	o.face(to, 0.16)
+	o.face(to if _round == Vector3.ZERO else _round, 0.16)
 	o.body.gaze = thing.global_position
-	seen = seen + 1 if o.facing().dot(to.normalized()) > SEEN_COS else 0
+	var looks := o.facing().dot(to.normalized()) > SEEN_COS
+	if looks or _round != Vector3.ZERO:
+		seen += 1
+	elif seen < STANDS_FIRST:
+		seen = 0
 	if seen < STANDS_FIRST:
 		o.body.fist_left = false
 		o.body.fist_to = thing.global_position
@@ -184,8 +190,11 @@ func _fetch() -> Vector3:
 	if far > 0.08:
 		# there when he has looked long enough, not before
 		var dir := _past(way, to) if not shelved else o._way(at) if far < NEARLY_M else o._around(o._way(at))
+		# he minds his feet when that is another way than where it is
+		_round = dir if far > NEARLY_M and dir.dot(to.normalized()) < ROUND_COS else Vector3.ZERO
 		return dir * minf(Opponent.PACE * 1.5, maxf(far, 0.3) / maxf((LOOKS + 2 - seen) / 60.0, 0.05))
-	if seen <= LOOKS:
+	_round = Vector3.ZERO
+	if seen <= LOOKS or not looks:
 		return Vector3.ZERO
 	_reach = 1
 	thing.grip_from(-o.facing())
@@ -260,13 +269,15 @@ static func carried(who: Opponent, p: Prop) -> String:
 	return "carry_overhead" if who.kind.lifts else "guard_wide" if who.kind.guards and p.def.grip == Defs.Grip.WIDE else ""
 
 
-## Hit, called away or beaten to it.
+## Hit, called away or beaten to it, or it is in pieces.
 func let_be() -> void:
 	if _reach > 0 and is_instance_valid(thing) and thing.holder == o:
 		o.body.prop = null
 		o.body.transition(6)
-		thing.let_go()
+		if thing.state != Defs.PropState.BROKEN:
+			thing.let_go()
 	_reach = 0
+	_round = Vector3.ZERO
 	thing = null
 	seen = 0
 	taunt = 0

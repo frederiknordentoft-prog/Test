@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 10:
+	for i in 11:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands][i].call()
 
 
 func close() -> void:
@@ -362,3 +362,45 @@ func _seen_from_above() -> void:
 	ok(lit == PackedInt32Array(range(lit.size())) and lit.size() >= Clothes.Ringing.DOTS, "prikkerne til døren tændtes sådan: %s" % lit)
 	ok(ringing._dots[-1].global_position.distance_to(TestRoom.DOOR) < 0.3, "de går ikke til døren")
 	ok(hand.size.length() > 0.4, "den frie hånd bevægede sig kun %.2f m" % hand.size.length())
+
+
+## It breaks in the few ticks he bends down for it, or strains to tear it off the wall: his hands are empty the same tick,
+## his and theirs, and he takes the next thing as ever.
+func _under_his_hands() -> void:
+	await fresh()
+	var p := room.player
+	for on_wall: bool in [false, true]:
+		p.global_position = START
+		p.intent.aim = Vector3.FORWARD
+		var t := room.put(&"metal_rod" if on_wall else &"wine_bottle", START + Vector3(0, 1.3 if on_wall else 0.2, -0.7), Vector3(0, 0, 0))
+		if not on_wall:
+			t.come_loose()
+		await frame(20)
+		p.intent.grab = true
+		await frame(5)
+		if ok(p._grab == t and p.body.prop == t, "han fik ikke fat i %s" % t.def.id):
+			PropBreaker.shatter(t, Vector3.ZERO, null)
+			ok(p._grab == null and p.body.prop == null and p.doing == Player.Do.FREE and p._grab_tick < 0, "%s gik i stykker, og han har stadig hænderne på den" % t.def.id)
+		p.intent.grab = false
+		await frame(30)
+		for n in tree.get_nodes_in_group("props"):
+			n.free()
+	var next := room.put(&"hammer", START + Vector3(0, 0.1, -0.6))
+	await frame(20)
+	await tap("grab")
+	await frame(30)
+	ok(p.held == next, "bagefter kunne han ikke tage noget nyt")
+	p.global_position = START + Vector3(0, 0, 3)
+	var o := _foe(OpponentKind.OFFICE, Vector3(0, 0, -1.0))
+	var pot := room.put(&"potted_plant", START + Vector3(0, 0.31, -2.2))
+	await frame(20)
+	o.passive = false
+	o.brain.thing = pot
+	for i in 300:
+		await frame()
+		if o.brain._reach > 4:
+			break
+	if ok(o.body.prop == pot, "han bukkede sig aldrig efter krukken"):
+		PropBreaker.shatter(pot, Vector3.ZERO, p)
+		ok(o.body.prop == null and o.brain.thing == null and not o.brain.reaching(), "krukken gik i stykker, og han har stadig hænderne på den")
+	await frame(30)

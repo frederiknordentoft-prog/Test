@@ -27,6 +27,13 @@ const MAN_M := 0.3
 const KNEE_M := 0.4
 const AHEAD := 6                  ## cells
 const REACH_M := 1.05             ## in over a shelf or a table
+const HIGH_M := 2.0
+const BIG_KG := 3.0               ## what is this heavy and stands on the floor they go round, when there is a way
+const ROUND := Vector2(3.0, 12.0) ## so many cells is that worth, for each cell under it: at least, and for what weighs HUGE_KG
+const HUGE_KG := 15.0
+const ROUND_M := 1.5
+const OVER_M := 0.12              ## anything lower they step over
+const LOOKS := 30                 ## ticks from one time it is seen where that stands to the next
 const CARD: Array[Color] = [Color(0.63, 0.47, 0.31), Color(0.57, 0.42, 0.27), Color(0.68, 0.53, 0.37)]
 
 var ledger := Ledger.new()
@@ -40,6 +47,8 @@ var _came := {}                   ## kind -> how many of them he has had
 var _owes := false                ## he was knocked out: what he has paid stays paid
 var _boxes := {}                  ## id -> how much room it takes
 var _map := AStarGrid2D.new()
+var _big := {}                    ## cell -> the middle of what stands in it just now, when that is in the way
+var _looked := -1000
 var _knee := PhysicsShapeQueryParameters3D.new()
 var _things := {}                 ## id -> the thing itself, until it is known where it goes
 var _by := RandomNumberGenerator.new()          ## whoever put it all there; always the same one
@@ -79,7 +88,9 @@ func _fill() -> void:
 	waves = 0
 	_came.clear()
 	super()
-	if not _owes:
+	if _owes:
+		ledger.again()
+	else:
 		ledger.open(homes.map(func(h: Array) -> StringName: return h[0]))
 	_owes = false
 
@@ -457,8 +468,9 @@ func _spot(c: Vector2) -> Vector3:
 	return Vector3(at.x, 0.0, at.y)
 
 
-## Straight on when nothing that stands there for good is in the way, else along the map round it.
+## Straight on when nothing that stands there for good and nothing big is in the way, else along the map round it.
 func way(from: Vector3, to: Vector3) -> Vector3:
+	_note_big()
 	if _open(from, to):
 		return super(from, to)
 	var path := _map.get_point_path(_free_cell(from), _free_cell(to))
@@ -469,25 +481,75 @@ func way(from: Vector3, to: Vector3) -> Vector3:
 
 
 ## What lies on a shelf he takes from close by it, on the side he comes from, with nothing solid in between.
-func beside(from: Vector3, at: Vector3) -> Vector3:
+func beside(from: Vector3, at: Vector3, near := Brain.PICK_M) -> Vector3:
+	_note_big()
+	var spot := super(from, at, near)
+	if _room_at(_cell(Vector2(spot.x, spot.z)), at) and _in_reach(spot, at):
+		return spot
 	var c := _cell(Vector2(at.x, at.z))
-	if not _map.is_point_solid(c):
-		return super(from, at)
 	var best := Vector3.INF
 	var least := INF
 	for i in 81:
 		var n := c + Vector2i(i % 9 - 4, i / 9 - 4)
-		if not _map.is_in_boundsv(n) or _map.is_point_solid(n):
+		if not _map.is_in_boundsv(n) or not _room_at(n, at):
 			continue
-		var on := _spot(n) + Vector3.UP * at.y
-		var far := on.distance_to(at) + on.distance_to(from) * 0.3
-		if on.distance_to(at) < REACH_M and far < least and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(on, at, Layers.WORLD)).is_empty():
+		var on := _spot(n)
+		var off := (at - on).slide(Vector3.UP).length()
+		var far := absf(off - near) + on.distance_to(from) * 0.3
+		if off >= REACH_M or far >= least or not _in_reach(on, at):
+			continue
+		far += 0.0 if _open(from, on) else ROUND_M      # not on the far side when there is room on this one
+		if far < least:
 			least = far
 			best = on
 	return best
 
 
+## Somebody can stand there, right up against nothing but what he is after, at `at`.
+func _room_at(c: Vector2i, at: Vector3) -> bool:
+	return not _map.is_point_solid(c) and (not _big.has(c) or (_big[c] as Vector3).distance_to(at) < 0.1)
+
+
+## Nothing solid between his hands and it, and not too high up for him.
+func _in_reach(from: Vector3, at: Vector3) -> bool:
+	var y := maxf(at.y, 0.05)
+	return y < HIGH_M and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(from.x, y, from.z), Vector3(at.x, y, at.z), Layers.WORLD)).is_empty()
+
+
 func _open(from: Vector3, to: Vector3) -> bool:
 	_knee.transform.origin = Vector3(from.x, KNEE_M, from.z)
 	_knee.motion = (to - from).slide(Vector3.UP)
-	return get_world_3d().direct_space_state.cast_motion(_knee)[0] >= 1.0
+	return get_world_3d().direct_space_state.cast_motion(_knee)[0] >= 1.0 and not _past_big(from, to)
+
+
+## Whether something big stands on the way there. What he is right up against already, or it is about, does not count.
+func _past_big(from: Vector3, to: Vector3) -> bool:
+	var on := (to - from).slide(Vector3.UP)
+	for i in range(2, int((on.length() - MAN_M) / CELL)):
+		if _big.has(_cell(Vector2(from.x, from.z) + Vector2(on.x, on.z).normalized() * CELL * i)):
+			return true
+	return false
+
+
+## Where the fridge and the like stand now, or lie.
+func _note_big() -> void:
+	if Engine.get_physics_frames() < _looked + LOOKS:
+		return
+	_looked = Engine.get_physics_frames()
+	for c: Vector2i in _big:
+		_map.set_point_weight_scale(c, 1.0)
+	_big.clear()
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if p.def.mass_kg < BIG_KG or p.holder != null or not _boxes.has(p.def.id):
+			continue
+		var b := p.global_transform * (_boxes[p.def.id] as AABB)
+		if b.position.y > KNEE_M or b.end.y < OVER_M:
+			continue
+		var r := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+		for x in range(_cell(r.position).x, _cell(r.end).x + 1):
+			for y in range(_cell(r.position).y, _cell(r.end).y + 1):
+				var c := Vector2i(x, y)
+				if not _map.is_point_solid(c):
+					_big[c] = p.global_position
+					_map.set_point_weight_scale(c, ROUND.y if p.def.mass_kg >= HUGE_KG else maxf(ROUND.x, _map.get_point_weight_scale(c)))

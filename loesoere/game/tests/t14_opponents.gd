@@ -257,7 +257,7 @@ func _timid() -> void:
 		for n in tree.get_nodes_in_group("opponents"):
 			(n as Opponent).passive = n != o
 			if n != o and (n as Opponent).global_position.distance_to(START) < 30.0:
-				(n as Opponent).global_position = Vector3(4.5, 0, -4.0) if n.get_index() % 2 else Vector3(4.5, 0, -2.5)
+				(n as Opponent).global_position = Vector3(4.5, 0, -1.2) if n.get_index() % 2 else Vector3(4.5, 0, -2.5)          # not in the doorway
 	ok(room.standing() == 3, "%d opkald nåede igennem (højst 2)" % (room.standing() - 1))
 	# a blow stops it, and so does a noise
 	for how: String in ["slag", "larm"]:

@@ -61,6 +61,9 @@ func _ready() -> void:
 	body = ActorBody.new()
 	add_child(body)
 	Events.hit_landed.connect(_on_hit_landed)
+	Events.prop_state_changed.connect(func(p: Node3D, _from: Defs.PropState, to: Defs.PropState) -> void:
+		if to == Defs.PropState.BROKEN and (body.prop == p or body.spare == p):
+			comes_apart(p as Prop))
 
 
 func facing() -> Vector3:
@@ -378,6 +381,15 @@ func lose_item() -> void:
 	held = null
 	body.prop = null
 	body.transition(6)
+
+
+## What he has hold of, or is just getting hold of, has gone to pieces and is gone after this tick.
+func comes_apart(p: Prop) -> void:
+	if held == p:
+		lose_item()
+	else:
+		body.prop = null
+		body.transition(6)
 
 
 func drop_item() -> void:

@@ -30,6 +30,12 @@ func open(ids: Array) -> void:
 	_hit.clear()
 
 
+## Everything stands there again, but what he has paid is paid: the next one of each kind is the first.
+func again() -> void:
+	_gone.clear()
+	_hit.clear()
+
+
 ## What the next one of its kind is worth when `gone` of them have gone already.
 static func worth(price: int, gone: int, twice: bool) -> int:
 	return roundi(price * pow(0.5, gone)) * (2 if twice else 1)

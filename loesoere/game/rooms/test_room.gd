@@ -11,6 +11,11 @@ const BETWEEN_S := 0.8            ## from one through the door to the next
 const DOOR_UP := 0.05             ## what is still seen of the shutter when it is rolled up, of all of it
 const DOOR_ROLLS := 0.08          ## a tick
 const DOORWAY_M := 0.9            ## nobody comes in while the one before him stands so near
+const ASKS := 40                  ## ticks somebody waits for the player to get out of the doorway; then he is shoved out of it
+const SHOVED_MS := 4.0
+const SHOVED_TICKS := 14
+const OUT_M := 3.0                ## floor and walls go on so far on the outside: what is pressed into them comes back in, not out behind them
+const UP_M := 12.0                ## and the walls so far up: a thing thrown off somebody's head from close by went over them
 const DOOR_S := 0.25              ## it is opened so long before he comes, and stays open for STAYS_S
 const STAYS_S := 1.1
 const CALLS := 2                  ## help comes no more than so many times
@@ -49,6 +54,7 @@ var _spawned := 0
 var _coming: Array[StringName] = []     ## on their way in, the first one first
 var _door_s := 0.0
 var _door: Node3D
+var _asked := 0
 var _ajar := 0.0                 ## it stands open so much longer, s
 var _calls := 0
 var _in_waves := false           ## several at once, and they take what stands about. Else it is phase 0: one man with his fists
@@ -82,13 +88,17 @@ func _build_shell() -> void:
 	var size := extent()
 	var grey := _mat(Color(0.52, 0.53, 0.54), 0.95)
 	var wall := _mat(Color(0.66, 0.66, 0.65), 0.95)
-	_block(Vector3(size.x, 0.4, size.y), Vector3(0, -0.2, 0), grey)
-	_block(Vector3(size.x + 0.4, 3.0, 0.2), Vector3(0, 1.5, -size.y * 0.5 - 0.1), wall)
-	_block(Vector3(0.2, 3.0, size.y), Vector3(-size.x * 0.5 - 0.1, 1.5, 0), wall)
-	_block(Vector3(0.2, 3.0, size.y), Vector3(size.x * 0.5 + 0.1, 1.5, 0), wall)
-	_block(Vector3(size.x + 0.4, kerb(), 0.2), Vector3(0, kerb() * 0.5, size.y * 0.5 + 0.1), wall)
-	# the low wall towards the camera stops bodies and things all the way up
-	_block(Vector3(size.x + 0.4, 3.0 - kerb(), 0.2), Vector3(0, 1.5 + kerb() * 0.5, size.y * 0.5 + 0.1), null)
+	_mesh(Vector3(size.x, 0.4, size.y), Vector3(0, -0.2, 0), grey)
+	_mesh(Vector3(size.x + 0.4, 3.0, 0.2), Vector3(0, 1.5, -size.y * 0.5 - 0.1), wall)
+	_mesh(Vector3(0.2, 3.0, size.y), Vector3(-size.x * 0.5 - 0.1, 1.5, 0), wall)
+	_mesh(Vector3(0.2, 3.0, size.y), Vector3(size.x * 0.5 + 0.1, 1.5, 0), wall)
+	_mesh(Vector3(size.x + 0.4, kerb(), 0.2), Vector3(0, kerb() * 0.5, size.y * 0.5 + 0.1), wall)
+	var all := size + Vector2.ONE * OUT_M * 2.0
+	_block(Vector3(all.x, OUT_M, all.y), Vector3(0, -OUT_M * 0.5, 0), null)
+	for s: float in [-1.0, 1.0]:
+		# the low wall towards the camera, too, stops bodies and things all the way up
+		_block(Vector3(all.x, UP_M, OUT_M), Vector3(0, UP_M * 0.5, s * (size.y + OUT_M) * 0.5), null)
+		_block(Vector3(OUT_M, UP_M, size.y), Vector3(s * (size.x + OUT_M) * 0.5, UP_M * 0.5, 0), null)
 	# a grid on the floor shows how fast and how far things move
 	var line := _mat(Color(0.44, 0.45, 0.46), 0.95)
 	for i in range(-int(size.x * 0.5) + 1, int(size.x * 0.5), joints()):
@@ -293,7 +303,10 @@ func _physics_process(delta: float) -> void:
 		if _next <= DOOR_S:
 			_ajar = STAYS_S
 		if _next <= 0.0:
-			spawn_opponent(door())
+			if _doorway_free():
+				spawn_opponent(door())
+			else:
+				_next = delta
 	_door_s -= delta
 	if not _coming.is_empty():
 		_ajar = STAYS_S
@@ -309,8 +322,14 @@ func _physics_process(delta: float) -> void:
 			put(r[1][0], r[1][1], r[1][2])
 
 
+## Asked every tick that somebody stands out there and wants in. The player he waits for only so long.
 func _doorway_free() -> bool:
-	return get_tree().get_nodes_in_group("opponents").all(func(o: Opponent) -> bool: return o.is_down() or o.global_position.distance_to(door()) > DOORWAY_M)
+	var off := (player.global_position - door()).slide(Vector3.UP)
+	_asked = _asked + 1 if off.length() <= DOORWAY_M else 0
+	if _asked > ASKS:
+		_asked = 0
+		player.shoved_out((off + Vector3.BACK * 0.3).normalized() * SHOVED_MS, SHOVED_TICKS)
+	return off.length() > DOORWAY_M and get_tree().get_nodes_in_group("opponents").all(func(o: Opponent) -> bool: return o.is_down() or o.global_position.distance_to(door()) > DOORWAY_M)
 
 
 func _free_for(home: Array) -> bool:
@@ -327,6 +346,6 @@ func way(from: Vector3, to: Vector3) -> Vector3:
 	return (to - from).slide(Vector3.UP).normalized()
 
 
-## Where he stands to take what is there, INF when he cannot get to it.
-func beside(from: Vector3, at: Vector3) -> Vector3:
-	return at + (from - at).slide(Vector3.UP).limit_length(Brain.PICK_M)
+## Where he stands to take what is there, `near` it, INF when he cannot get to it.
+func beside(from: Vector3, at: Vector3, near := Brain.PICK_M) -> Vector3:
+	return at + (from - at).slide(Vector3.UP).limit_length(near)

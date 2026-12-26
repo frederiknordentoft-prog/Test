@@ -251,3 +251,15 @@
 - Er der spærret til alle sider, bliver en modstander, der går baglæns, stående i stedet for at gå baglæns ind i det. Set med en malerspand i Legerummet.
 - T15 måler nu, om porten er rullet op; før målte den svingdørens vinkel, og den dør findes ikke mere.
 - Ting, der bæres over hovedet, dækker bærerens hoved fra kameraets 52 grader. Det følger af kameraet i planen og er ladt stå.
+- Lokkemad: en modstander går hen til det ad den vej, rummet viser (`TestRoom.way`), og stiller sig, hvor `TestRoom.beside` siger. Kan han ikke nå det, lader han sig ikke lokke, og han opgiver efter 0,7 s på stedet eller 9 s på vej. Før skubbede alle mod muren, til tingen gik i stykker.
+- Ligger lokkemaden højere end 0,7 m, bliver han stående med hånden ude; på knæ kunne han ikke nå en hylde.
+- Vejen i Legerummet går uden om det, der står på gulvet og vejer 3 kg eller mere, når der er en anden vej; kortet over det fornyes hvert halve sekund. Køleskabet i hullet mellem væg og mur var en låge, ingen kunne komme igennem.
+- `TestRoom.beside` giver aldrig et sted inde i en mur, på den anden side af den eller oven på noget andet, og helst et på hans egen side. En modstander har nu 330 ticks til at hente en ting (før 260), for vejen rundt om en reol er op til 8 m.
+- Gulv og ydervægge er 3 m tykke udad, og væggene går 12 m op (kun de usynlige former; det, man ser, er som før). Ting, der forsvandt, blev næsten altid kastet hen over den 3 m høje væg, og hoveder og tynde ting, der blev presset over halvvejs gennem 20 cm væg, blev skubbet ud på den forkerte side.
+- Står spilleren i porten, venter den næste i 40 ticks og skubber ham så ud på gulvet uden at gøre ham noget. Kun at vente ville gøre porten til et sted, ingen kommer ind; kun at komme ind flyttede spilleren 0,4 m på et øjeblik.
+- Går en ting i stykker, slipper den, der har fat i den eller er ved at tage den, i samme tick (`Actor.comes_apart`). Så behøver ingen anden kode spørge, om tingen findes.
+- Slået ud står alt i rummet igen, så halveringen af gentagelser begynder også forfra; det, han har betalt, er stadig betalt.
+- Skal en modstander gå en omvej til en ting, ser han, hvor han går, og kigger på tingen igen, når han er fremme. Før stirrede han på den hele vejen, gik sidelæns og faldt over et dæk; derfor fik han aldrig fat i trappestigen.
+- Flyttes den, der holder en mand, mere end 1 m på ét tick, flytter hele manden med (`HeldBody._comes_along`). Før blev hoved, arme og ben tilbage, og leddene slyngede hoften gennem væggen.
+- T14 stiller de tilkaldte hjælpere 2,8 m længere væk fra porten. De stod i den, og nu venter den næste, til der er fri.
+- Hammer og svensknøgle holder 10 slag (før 12): når rummet står helt igen undervejs, er der tre af hver, og så gav de i 4 af 15 målinger 10,2-10,7 % af træfferne med ting.
