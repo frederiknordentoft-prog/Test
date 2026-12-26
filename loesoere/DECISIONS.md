@@ -219,3 +219,5 @@
 - Opkaldet vises af en række prikker på gulvet fra ham til døren; de tændes i takt med det, og den sidste lyser, når hjælpen kommer.
 - Vagten tager tavlen op på kant ved siden af hovedet, før han slår. Fladt frem lignede det hans værn og dækkede ham.
 - T18 har én prøve for hver af dommernes fund; de er alle set røde på koden før.
+- T14, flok nr. 3 (botten FASTEST) kræver ikke længere to angreb på samme tid. Målt på 16 frø lå modstanderne ned 70-75 % af tiden mod den bot, og 2 af 16 frø havde aldrig to oppe samtidig; det var held og ikke ventetid. I stedet måler alle tre flokke angreb i minuttet for hver, der er på benene (mindst 10, 10 og 6). Med dobbelt så lang pause efter hvert slag bliver flok 1 og 2 røde.
+- En, der har fået pulver i øjnene og slår i blinde, venter nu også på sin tur. Før kunne han være nr. 3, der angreb på én gang (set på frø 11).

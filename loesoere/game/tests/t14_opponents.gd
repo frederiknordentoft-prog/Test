@@ -7,6 +7,7 @@ const FLOORS_NS := 90.0
 const APART := 12
 const MOST := 2
 const CROWD_TICKS := 3600
+const EACH_MIN := [10.0, 10.0, 6.0]      ## blows a minute from a man who is on his feet and himself; the third bot leaves few of them up
 
 var _landed: Array[Vector2] = []      ## when, and who struck: what opponents landed on the player
 var _last: HitEvent                   ## the last thing that happened to `_whose`
@@ -321,6 +322,7 @@ func _crowd(s: int) -> void:
 	var used := 0
 	var waves := 0
 	var was := {}
+	var up := 0            # ticks they stand and can do as they like
 	for i in CROWD_TICKS:
 		if room.player.source != bot:
 			room.player.source = bot
@@ -336,16 +338,22 @@ func _crowd(s: int) -> void:
 				begun += 1
 				used += int(o.held != null)
 			was[o] = o.runner.active()
+			if o.enemy and not o.kind.timid and o.doing in [Opponent.Do.FIGHT, Opponent.Do.ATTACK]:
+				up += 1
 		most = maxi(most, at_it)
 		alive += room.standing()
 	ok(most <= MOST, "seed %d: %d angreb på én gang (højst %d)" % [s, most, MOST])
-	ok(most == MOST, "seed %d: aldrig mere end %d ad gangen, de venter for meget" % [s, most])
+	# the third puts them on the floor so fast that two are seldom up together; whether they dawdle shows in `each`
+	ok(most == MOST or s == 3, "seed %d: aldrig mere end %d ad gangen, de venter for meget" % [s, most])
+	var each := begun * 3600.0 / maxi(up, 1)
+	ok(each >= EACH_MIN[s - 1], "seed %d: kun %.1f angreb i minuttet for hver, der er på benene (mindst %.0f)" % [s, each, EACH_MIN[s - 1]])
 	ok(alive / float(CROWD_TICKS) > 2.0, "seed %d: kun %.1f i live i snit" % [s, alive / float(CROWD_TICKS)])
 	ok(begun >= 12, "seed %d: kun %d angreb på et minut" % [s, begun])
 	var close_by := 0
 	for i in range(1, _landed.size()):
 		close_by += int(_landed[i].x - _landed[i - 1].x < APART and _landed[i].y != _landed[i - 1].y)
 	ok(close_by == 0, "seed %d: %d gange ramte to forskellige inden for %d ticks" % [s, close_by, APART])
+	fact("seed %d: %.1f angreb i minuttet for hver, der er på benene" % [s, each])
 	fact("seed %d: %.1f i live i snit, %d angreb (%d med ting, %d kast), %d ramte, %d slået ud, spilleren nede %d gange" % [s, alive / float(CROWD_TICKS), begun, used, _flew.size(), _landed.size(), room.total_out, room.total_lost])
 
 

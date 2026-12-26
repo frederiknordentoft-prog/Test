@@ -601,7 +601,7 @@ func fight() -> Vector3:
 	if not seen and blind_s > 0.0:
 		# swings at where he thinks somebody is
 		face(to.rotated(Vector3.UP, sin(_tick * 0.05) * 1.2), 0.06)
-		if _cool <= 0:
+		if _cool <= 0 and may_begin(AttackLib.get_attack(&"foe_swing")):
 			_begin(AttackLib.get_attack(&"foe_swing"))
 		return Vector3.ZERO
 	var d := to.length()
