@@ -1,6 +1,6 @@
 class_name Storeroom
 extends TestRoom
-## Legerummet: everything there is, sorted by where it comes from, with an open floor in the middle. StockPlan says where
+## Legerummet: everything there is, sorted by where it comes from, with room to fight among it in the middle. StockPlan says where
 ## each thing is; here it is set down so it stays.
 
 const IN := Vector3(3.3, 0.0, StockPlan.BACK + 0.6)   ## the door
@@ -22,6 +22,10 @@ const ROCK_SPEED := 0.36          ## radians a tick
 const ROCK_DIES := 0.09
 const ROCK_TICKS := 45
 const NEAR_M := 0.6
+const UPSETS_MS := 1.5            ## whoever comes down this fast sends off what stands in his way
+const UPSETS_MOST := 6.0
+const LIMB_KG := 20.0             ## what is behind the part of him that does it
+const TIPS := 0.9                 ## radians a second it goes over with, for each m/s
 const OFF_MS := 0.6                ## what stands on it comes off this fast, and faster the higher up it stands
 const OFF_MOST := 2.2
 const CARTONS_MS := 4.0            ## struck this hard the cartons come too
@@ -60,6 +64,7 @@ var _cartons: Array[Array] = []   ## the ones on each rack
 var _fallen := {}                 ## carton that came down -> how long until there is a new one, s
 var _falling := {}                ## instance id of what was shaken off a shelf -> how high it stood
 var _rocks := {}                  ## rack -> [ticks since it was struck, how]
+var _over := {}                   ## who fell over a thing: that one stays under him
 var _was := {}                    ## who is flying or falling, and how fast he was lately
 var blocks: Array[Rect2] = []     ## what stands there for good, on the floor plan
 var _came := {}                   ## kind -> how many of them he has had
@@ -96,6 +101,7 @@ func _ready() -> void:
 	super()
 	Events.hit_landed.connect(_swept)
 	Events.rack_struck.connect(_rock)
+	Events.actor_tripped.connect(func(a: Node3D) -> void: _over[a] = true)
 	hud = RoomHud.new(self)
 	add_child(hud)
 
@@ -158,6 +164,8 @@ func _physics_process(delta: float) -> void:
 	for n in get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent
 		if o.is_down() and o.ragdoll and not o.carrier:
+			if not _over.has(o) and o._flung == null:
+				_upset(o)
 			var had: Array = _was.get_or_add(o, [])
 			had.append(o.ragdoll.root_velocity().slide(Vector3.UP))
 			if had.size() > STOPS:
@@ -168,6 +176,29 @@ func _physics_process(delta: float) -> void:
 				Events.rack_struck.emit(o, o.hips(), push)
 		else:
 			_was.erase(o)
+			_over.erase(o)
+
+
+## Knocked down among the furniture he takes it with him: the bin goes over and empties, the chair rolls off, and whoever they
+## hit has had it from the player.
+func _upset(o: Opponent) -> void:
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if p.state != Defs.PropState.LOOSE or p.freeze or p.linear_velocity.length() > UPSETS_MS or p.global_position.distance_squared_to(o.hips()) > 2.5:
+			continue
+		var box := p.bounds().grow(0.09)
+		var inv := p.global_transform.affine_inverse()
+		for pb: PhysicalBone3D in o.ragdoll.bones.values():
+			var v := pb.linear_velocity.slide(Vector3.UP)
+			if v.length() < UPSETS_MS or v.dot(p.global_position - pb.global_position) < 0.0 or not box.has_point(inv * pb.global_position):
+				continue
+			v = v.limit_length(UPSETS_MOST) * LIMB_KG / (LIMB_KG + p.mass)
+			p.launch(v + Vector3.UP * v.length() * 0.3, player)
+			p.angular_velocity = Vector3.UP.cross(v) * TIPS
+			p._hits[o] = p._tick
+			if p.has_trait(&"SPILL"):
+				p.get_trait(&"SPILL").on_ground_hit(p.global_position, p.mass * v.length())
+			break
 
 
 ## How fast he came into a rack that has just taken most of it from him, there at `at`; zero when none has. `had`: his speed until now.

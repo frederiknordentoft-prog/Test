@@ -6,17 +6,19 @@ const MAN := 0.26
 const DAYLIGHT := 0.5            ## so much of a thing is seen from the camera, at least
 const AISLE_M := 2.0
 const NOOK_M := 0.8
+const OPEN := 0.85               ## of the middle, with what stands there
+const AT_HAND_M := 3.0           ## from anywhere in the middle to the nearest thing
 const TICK_MS := 8.0
 const SIGN_ROOM_M := 0.18         ## so much is left on both sides of what is painted on the floor; over and under it 0.15 of its box is empty
 var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 28:
+	for i in 29:
 		if mine(i):
 			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside,
 				_slow_blows, _head_out, _gets_over_it, _past_the_counter, _next_ones, _comes_back_unseen,
-				_heavy_on_a_rack, _heavy_beside_a_rack, _man_against_a_rack, _relieved][i].call()
+				_heavy_on_a_rack, _heavy_beside_a_rack, _man_against_a_rack, _relieved, _upsets][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -189,10 +191,27 @@ func _aisles() -> void:
 	var wide := _free.keys().filter(func(c: Vector2i) -> bool: return _width(c, Vector2i.RIGHT) >= AISLE_M and _width(c, Vector2i.DOWN) >= AISLE_M)
 	var narrow := _free.keys().filter(func(c: Vector2i) -> bool: return not wide.any(func(w: Vector2i) -> bool: return (_at(w) - _at(c)).length() <= NOOK_M))
 	ok(narrow.is_empty(), "%d steder er der under 2 m, fx %s" % [narrow.size(), narrow.slice(0, 6).map(_at)])
-	# an open floor to fight on
+	# an open floor to fight on: nothing there that cannot be moved, and most of it free, but wherever he stands something is at hand
+	var man := CylinderShape3D.new()
+	man.radius = MAN
+	man.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = man
+	q.collision_mask = Layers.WORLD
+	var free := 0
+	var cells := 0
+	var worst := 0.0
 	for x in range(-16, 13):
 		for z in range(-14, 13):
-			ok(_free.has(Vector2i(x, z)), "midten er ikke fri ved %s" % _at(Vector2i(x, z)))
+			var at := _at(Vector2i(x, z))
+			q.transform.origin = at + Vector3.UP * 0.85
+			ok(room.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty(), "midten er spærret for altid ved %s" % at)
+			cells += 1
+			free += int(_free.has(Vector2i(x, z)))
+			worst = maxf(worst, _props().filter(func(p: Prop) -> bool: return p.can_grab()).map(func(p: Prop) -> float: return (p.global_position - at).slide(Vector3.UP).length()).min())
+	ok(free >= cells * OPEN, "kun %d af %d steder på midten er fri" % [free, cells])
+	ok(worst < AT_HAND_M, "på midten er der op til %.1f m til den nærmeste ting" % worst)
+	fact("midten: %d af %d steder er fri, højst %.2f m til en ting" % [free, cells, worst])
 
 
 func _width(c: Vector2i, way: Vector2i) -> float:
@@ -1149,3 +1168,33 @@ func _man_against_a_rack() -> void:
 	r.restart()
 	await frame(3)
 	ok(cartons.all(func(c: Node3D) -> bool: return c.visible), "papkasserne kom ikke op på reolen igen")
+
+
+## Knocked down in the middle of the furniture he takes it with him: a chair rolls off, a bin goes over and empties. Beside it
+## he does not touch it.
+func _upsets() -> void:
+	for spec: Array in [[&"trash_bin", 0.75, true], [&"office_chair", 0.8, true], [&"soda_crate", 0.75, true], [&"trash_bin", -0.9, false]]:
+		var r := await _open()
+		r.player.global_position = Vector3(-1.0, 0, 1.0)
+		var o := r.spawn_opponent(Vector3(-1.0, 0, 0.0), &"kontormand")
+		o.passive = true
+		var t := await _put_down(spec[0], Vector3(-1.0, 0.05, -(spec[1] as float) if spec[2] else 1.9))
+		await frame(20)
+		var from := t.global_position
+		var spilt := [0]
+		var note := func(p: Prop, id: StringName, _at: Vector3) -> void: spilt[0] += int(p == t and id == &"SPILL")
+		Events.trait_fired.connect(note)
+		o._go_down()
+		o.ragdoll.knock(&"UpperChest", Vector3(0, 0, -260), "fall", Vector3(0, 0, -4.5))
+		var most := 0.0
+		for i in 90:
+			await frame()
+			if is_instance_valid(t):
+				most = maxf(most, (t.global_position - from).slide(Vector3.UP).length())
+		Events.trait_fired.disconnect(note)
+		if spec[2]:
+			ok(most > 0.25, "%s flyttede sig kun %.2f m, da han faldt i den" % [spec[0], most])
+			ok(spilt[0] > 0 or not &"SPILL" in t.def.traits, "%s blev ikke tømt, da han faldt i den" % spec[0])
+		else:
+			ok(most < 0.05 and spilt[0] == 0, "%s flyttede sig %.2f m, da han faldt den anden vej" % [spec[0], most])
+		fact("%s: %.2f m, tømt %d gange" % [spec[0], most, spilt[0]])
