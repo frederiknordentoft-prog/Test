@@ -23,6 +23,7 @@ func run() -> void:
 
 	await _gait()
 	await _changes()
+	await _hardly_moves()
 
 	# the roll
 	await fresh()
@@ -68,6 +69,14 @@ func run() -> void:
 				ok(did, "grab %d ticks før rullet slutter tæller ikke" % early)
 			else:
 				ok(did == (early <= 8), "%s %d ticks før rullet slutter: %s" % [button, early, "slår" if did else "glemt"])
+
+
+## What is left of a speed after he has slid along something can be next to nothing, and still be towards the other one. The log hears
+## it when that is asked for its direction.
+func _hardly_moves() -> void:
+	await fresh(Vector3(0, 0, -1.5))
+	for v: Vector3 in [Vector3(0, 0, -1e-23), Vector3(3e-22, 0, -3e-22), Vector3(0, 0, -1e-10)]:
+		ok(room.player.keeps_off(v, room.opponent) == v, "en fart på næsten nul blev til %s" % room.player.keeps_off(v, room.opponent))
 
 
 ## A run has him off the floor between two steps and leaning into it, and a stop costs him a braking step. Stopped at any

@@ -191,7 +191,7 @@ func _covered(at: Vector3) -> bool:
 func keeps_off(v: Vector3, a: Actor) -> Vector3:
 	var to := (a.global_position - global_position).slide(Vector3.UP)
 	var flat := v.slide(Vector3.UP)
-	if a.is_down() or to.length() < 0.01 or flat.dot(to) <= 0.0 or to.slide(flat.normalized()).length() > PAST_M:
+	if a.is_down() or to.length() < 0.01 or flat.dot(to) <= 0.0 or to.cross(flat).length() > PAST_M * flat.length():      # not by its direction: a speed can be too small to have one
 		return v
 	var least := minf(ARMS_M, _stands()) if runner.active() and runner.def.impulse_ns > 0.0 else ARMS_M
 	var way := to.normalized()
