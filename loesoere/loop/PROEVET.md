@@ -53,3 +53,10 @@ Det, der står her, prøves ikke igen.
 - Ved det nye kunne de lide, at de faldne ligger fladt og tungt, især efter kastet (det gamle ender halvt knælende), at modstanderne går tydeligere i gulvet, udfaldet efter slaget i `rum_kamp_en`, og at støvskyen ved cementsækken skjuler mindre.
 - Det flade fald efter kastet talte for det nye. Det og rettelsen af tingen gennem underbenet må gerne prøves igen, hvis den kastede stadig kan ses i reolen.
 - Dommerne så kun stillbilleder. Det hele ligger på mærket `forsoeg-r36-klump-kast`.
+
+## Runde 38 (fase 1, rullet tilbage, blind A/B 1 mod 2)
+
+- Prøvet, animation: en mand hives op med hoften før benene og armene, kastet har 12 ticks sving og 13 tilbage (før 9 og 16), og den kastedes hoved, arme og ben trækkes efter (08d9195); ingen led over livet drejer mere end 30 grader i et tick uden for sving, hænderne går lige efter løse ting, støttefoden glider ikke, manden hænger mere oprejst ved siden af den, der holder ham, og løvblæseren går ikke ind i maven (51da53e).
+- Hvorfor det tabte: vægten og rummet, knebent (alle tre dommere sagde, at udgaverne ligger tæt). I `ting_tallerkener` slynger træffet i den gamle modstanderen længere bagud, så han lander udstrakt; i den nye synker han næsten sammen på stedet (alle tre). I `rum_kamp_en` vælter skraldespanden i den gamle og strør stumper ud, i den nye sker der næsten intet (to). Den ene så desuden en løsere kastet mand i det gamle, den anden en næsten sort mand i reolen i det nye. Dommerne siger ikke, hvilken af de to ændringer der gjorde det; tallerkenen og skraldespanden peger på armene og fødderne i 51da53e (mit skøn, ikke afprøvet hver for sig).
+- Ved det nye kunne dommerne lide `rum_mand_i_reol`: manden rammer reolen med støvpuf og vrider sig rundt, hvor han før lå vandret og stift og så ud til at svæve (den tredje, som valgte det nye), og han var lettere at skelne fra baggrunden (den første, som ellers valgte det gamle; den anden så det modsatte).
+- Hivet og kastet afgjorde intet for sig (`folk_lagermand_kaster` så ens ud for to dommere) og må gerne prøves igen. Det hele ligger på mærket `forsoeg-r38-kast`.
