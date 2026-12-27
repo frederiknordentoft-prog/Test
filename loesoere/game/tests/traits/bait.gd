@@ -18,7 +18,7 @@ func _thrown() -> void:
 	o._cool = 300
 	var p := await give_with(&"plant_stem", [&"BAIT", &"FAST"])
 	from_now()
-	room.player.intent.aim = Vector3(-0.8, 0, -0.6)
+	room.player.intent.aim = Vector3(-1, 0, -0.2)      # not into the corner: from beside the player that is further off than he sees
 	await tap("grab")
 	for i in 150:
 		await frame()

@@ -14,6 +14,13 @@ const CATCH_UP := 1.4           ## and how much faster he goes for each metre th
 const RAISED := {&"shield_bash": &"foe_bash", &"shield_charge": &"foe_charge", &"throw_over": &"foe_throw_over"}   ## what he does to be seen from above
 const SHIELD_STAND_M := 1.32     ## and with it he does not go right up in the other one's fists
 const CROWDED := 24             ## so long he backs off when he could strike, ticks; then he strikes from where he stands
+const SEEN_M := Vector2(1.25, 2.2)  ## a man in a fight fills so much of the picture: to the side, and up it, measured along the floor, m
+const WALKS := 0.12             ## rather a little hidden than a long way round, for each radian
+const BESIDE := 0.3              ## this near where he is best seen he stays, radians,
+const STEP_OUT_M := 0.9          ## when there is no such place near him he goes so much further out,
+const STEP_OUT_TICKS := 25       ## if it is so long until he may strike,
+const STAYS := 0.3               ## and it is so much better there
+const HURRIES := 1.4             ## and else he goes there so fast, m/s
 const BACK_OFF_KG := 8.0
 const TRIP_HEIGHT := 0.15
 const SEAT_HEIGHT := 0.4        ## something this high catches his legs: the rest of him goes on, over and onto it
@@ -125,6 +132,8 @@ var _tick := 0
 var _cool := 60
 var _strafe := 1.0
 var _back_off := 0
+var _place := Vector3.RIGHT      ## from the other one
+var _thinks_at := 0
 var _down_t := 0.0
 var _quiet := 0.0               ## s his hips have lain still
 var _step_v := Vector3.ZERO
@@ -646,10 +655,12 @@ func fight() -> Vector3:
 	if _back_off > 0:
 		_back_off -= 1
 		return -to.normalized() * PACE
-	if d > ring.y:
-		return _around(_way(_last_seen)) * clampf(PACE + (d - ring.y) * CATCH_UP, PACE, RUN)
+	_look_for_a_place(ring)
+	if d > maxf(ring.y, _place.length()):
+		var there := _last_seen - to.normalized().rotated(Vector3.UP, clampf(_astray(), -1.0, 1.0)) * _place.length()
+		return _around(_way(there)) * clampf(PACE + (d - ring.y) * CATCH_UP, PACE, RUN)
 	if d < ring.x and (_cool > -CROWDED or ring == Brain.WAITS_M):
-		return -to.normalized() * PACE * 0.7
+		return (_round_him(to) - to.normalized() * PACE * 0.7).limit_length(HURRIES)
 	if _cool <= 0 and seen and body.pick >= 1.0 and ring != Brain.WAITS_M:
 		var hard := rng.randf() < (HARD if held else kind.swings)
 		var blow := AttackLib.get_attack(kind.swing if hard else kind.jab)
@@ -662,20 +673,69 @@ func fight() -> Vector3:
 			_begin(blow, held != null and hard)
 			return Vector3.ZERO
 	brain.waiting()
+	return _round_him(to)
+
+
+## Over to his place, round the other one and not through him; there he goes a little to and fro.
+func _round_him(to: Vector3) -> Vector3:
 	_change_sides()
-	return to.normalized().cross(Vector3.UP) * _strafe * 0.7
+	var on := to.normalized().cross(Vector3.UP) * _strafe
+	if absf(_astray()) < BESIDE:
+		on *= 0.7 / HURRIES
+	if _place.length() > Brain.WAITS_M.x * 0.85:
+		on -= to.normalized() * clampf(_place.length() - to.length(), 0.0, 1.0)      # and out to it
+	return on.limit_length(1.0) * HURRIES
 
 
-## Round the other way now and then, and at once when there is a wall that way. Straight before or behind the other one, as
-## the camera looks, he goes out to the side he is nearest: there the two are seen beside each other.
+## Round the other way now and then, and at once when there is a wall that way or his place is there.
 func _change_sides() -> void:
-	var to := (_last_seen - global_position).slide(Vector3.UP)
 	if is_on_wall():
 		_strafe = 1.0 if facing().cross(Vector3.UP).dot(get_wall_normal()) > 0.0 else -1.0
-	elif absf(to.x) < absf(to.z) and absf(to.x) > 0.05:
-		_strafe = signf(to.x * to.z)
+	elif absf(_astray()) > BESIDE:
+		_strafe = signf(_astray())
 	elif _tick % 90 == 0:
 		_strafe = 1.0 if rng.randf() < 0.5 else -1.0
+
+
+## How far round the other one it is to his place, radians.
+func _astray() -> float:
+	return (global_position - _last_seen).slide(Vector3.UP).signed_angle_to(_place, Vector3.UP)
+
+
+## His place is where the camera sees him beside the other one and clear of the rest, not one on top of another. Until he may
+## strike again it can be a step further out. It is thought over a few times a second.
+func _look_for_a_place(ring: Vector2) -> void:
+	if _tick < _thinks_at:
+		return
+	_thinks_at = _tick + 10
+	var others := Turns.others(self)
+	var out := (global_position - _last_seen).slide(Vector3.UP).normalized()
+	var least := INF
+	var near := (ring.x + ring.y) * 0.5
+	for r: float in [near, near + STEP_OUT_M] if _cool > STEP_OUT_TICKS else [near]:
+		for i in 16:
+			var turn := wrapf(TAU * i / 16.0, -PI, PI)
+			var place := out.rotated(Vector3.UP, turn) * r
+			var at := _last_seen + place
+			var cost := in_the_way(at, others) + absf(turn) * WALKS + (STAYS if r > near else 0.0)
+			if cost < least and _free_place(at):
+				least = cost
+				_place = place
+
+
+func _free_place(at: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(_last_seen + Vector3.UP * 0.5, at + Vector3.UP * 0.5, Layers.WORLD | Layers.PROPS | Layers.RACK)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## How much he and the rest would hide of one another if he stood there.
+func in_the_way(at: Vector3, others: Array[Opponent]) -> float:
+	return others.reduce(func(sum: float, a: Opponent) -> float: return sum + _hides(at, a.global_position), _hides(at, _last_seen))
+
+
+## How much of a man at one place the camera sees on top of a man at the other, 0..1.
+static func _hides(a: Vector3, b: Vector3) -> float:
+	return maxf(1.0 - absf(a.x - b.x) / SEEN_M.x, 0.0) * maxf(1.0 - absf(a.z - b.z) / SEEN_M.y, 0.0)
 
 
 ## Round what stands there for good.

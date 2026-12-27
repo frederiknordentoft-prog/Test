@@ -137,6 +137,7 @@ const DIZZY_TURN := 0.14
 const KEEPS_OFF: Array[Do] = [Do.FREE, Do.ATTACK, Do.SPRAY]      ## meanwhile he does not walk into anybody
 var _himself := 0                ## ticks he has had himself again
 const HURT_TICKS: Array[int] = [10, 18, 28]   ## for each Defs.Reaction
+const GIVES_WAY_DEG := 28.0            ## what an arm turns in each of the two steps of that, or it is somewhere else at once
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
 const SMUDGE := Color(0.93, 0.89, 0.8, 0.7)   ## what is beaten out of him: lighter than out of an opponent, or it is lost against yellow and a grey floor
 
@@ -699,7 +700,7 @@ func _attack() -> void:
 		_end_attack()
 		return
 	if runner.tick <= runner.def.windup:
-		face(_goes_for(target) - runner.glide_left() if target else aim_dir(), 0.35)
+		face(_goes_for(target) - runner.glide_left() if target else aim_dir(), 0.35 * (smoothstep(OFF_IT, 1.0, body.pick) if held and body.hoists else 1.0))
 	var g := runner.glide_step() * 60.0
 	if held and runner.def.impulse_ns > 0.0 and runner.tick <= runner.def.contact_tick() and target and not target.is_down():
 		# a heavy thing is long under way: keep the distance the glide was aimed at, also when he moves meanwhile
@@ -1805,6 +1806,8 @@ func on_struck(e: HitEvent) -> void:
 	_recoil = doing != Do.DODGE
 	if _recoil:
 		body.frozen = false
+		if body.max_turn < PI:
+			body.max_turn = deg_to_rad(GIVES_WAY_DEG)
 		body.evaluate(0.0)      # he gives way on the very tick it lands, not the one after
 		_place_things()
 

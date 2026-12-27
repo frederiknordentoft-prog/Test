@@ -1229,7 +1229,7 @@ func _hoisted(carried: Transform3D) -> Transform3D:
 	var turn := _lay.basis.get_rotation_quaternion().slerp(carried.basis.get_rotation_quaternion(), with_him)
 	turn = Quaternion(Vector3.RIGHT, TIPS_UP * (with_him if high else 0.0) * (1.0 - smoothstep(0.72, 1.0, over))) * turn
 	var h := Transform3D(Basis(turn), at)
-	_out = move_toward(_out, _in_him(h * hands.affine_inverse()) * (1.0 - smoothstep(0.9, 1.0, pick)), 0.08)
+	_out = move_toward(_out, _in_him(h * hands.affine_inverse()) * (1.0 - smoothstep(0.9, 1.0, pick)), 0.16)
 	h.origin.z += _out
 	return me * h * hands.affine_inverse()
 

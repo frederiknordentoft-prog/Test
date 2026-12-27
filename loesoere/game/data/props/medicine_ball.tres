@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="PropDef" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/overhead_heavy.tres" id="1_wgww4"]
-[ext_resource type="Resource" path="res://data/attacks/overhead_light.tres" id="2_xf0ym"]
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_wgww4"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_xf0ym"]
 [ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_cloxp"]
 
 [resource]
@@ -9,7 +9,7 @@ script = ExtResource("3_cloxp")
 id = &"medicine_ball"
 display_name = "Medicinbold"
 mass_kg = 5.0
-grip = 3
+grip = 2
 material = 6
 durability_hits = 10
 bite = 0.8

@@ -9,6 +9,7 @@ const COLOR := {
 const BEATEN := Color(0.84, 0.8, 0.72, 0.6)   ## the dust that is beaten out of an opponent
 const SWEAT := Color(0.5, 0.77, 0.94)      ## bluer than it is, or it is lost against a grey floor
 const HIS_SWEAT := Color(1.0, 0.76, 0.1)   ## and the player's has his own colour, so it is not taken for that of the one he has just hit
+const BEHIND := Vector3(0, -0.788, -0.616) * 0.5   ## and it hangs so far behind them, straight away from the camera: it is seen round the two and never over them, m
 const FAN := 2.4               ## how wide it opens when the blow went across him, radians
 const FAN_LEANS := 32.0        ## and how far it leans back from upright then: square to the camera it left him for the air, degrees
 static var _soft: Texture2D
@@ -51,7 +52,7 @@ static func slap(room: Node3D, at: Vector3, dir: Vector3, size: float, color := 
 	p.gravity = Vector3(0, -1.0, 0)
 	p.damping_min = size * 12.0
 	p.damping_max = size * 18.0
-	_go(room, p, at)
+	_go(room, p, at + BEHIND)
 
 
 ## The sweat a blow knocks off whoever it hits: it goes on the way the blow went, so it says who was hit, where, and from which
@@ -118,7 +119,7 @@ static func ring(room: Node3D, at: Vector3, size: float, across := Vector3.ZERO)
 	p.damping_min = size * 12.0
 	p.damping_max = size * 18.0
 	p.gravity = Vector3(0, -1.0, 0)
-	_go(room, p, at)
+	_go(room, p, at + BEHIND)
 
 
 static func chips(room: Node3D, at: Vector3, dir: Vector3, mat: Defs.Mat, amount: int, speed := 3.5) -> void:

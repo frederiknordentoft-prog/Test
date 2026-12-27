@@ -118,7 +118,7 @@ dumbbell;Håndvægt;fitnesscenter;8;ONE_HAND;NONE;15;9;SLAM+ROLL;299
 barbell;Vægtstang;fitnesscenter;14;LONG;NONE;12;7.3;SPIN+SLAM;1199
 weight_plate;Vægtskive;fitnesscenter;10;WIDE;NONE;15;8.3;ROLL+SLAM;399
 kettlebell;Kettlebell;fitnesscenter;12;ONE_HAND;NONE;15;7.8;SPIN+SLAM;449
-medicine_ball;Medicinbold;fitnesscenter;5;OVERHEAD;NONE;10;10.3;BOUNCE+STUN;349
+medicine_ball;Medicinbold;fitnesscenter;5;WIDE;NONE;10;10.3;BOUNCE+STUN;349
 jump_rope;Sjippetov;fitnesscenter;0.3;ONE_HAND;NONE;10;14;WRAP+TETHER;99
 resistance_band;Træningselastik;fitnesscenter;0.3;ONE_HAND;NONE;8;14;RETURN+TETHER;79
 yoga_mat;Yogamåtte;fitnesscenter;1;LONG;NONE;4;13.8;WRAP+BOUNCE;199

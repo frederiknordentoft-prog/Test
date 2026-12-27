@@ -11,6 +11,7 @@ const STAR_M := 0.08
 const EDGE := 1.4                          ## a dark one so much bigger under each of them, or yellow is lost beside the player
 const TURN := 5.5                          ## rad/s
 const BOB_M := 0.03
+const AFTER_S := 0.2                       ## they come when the blow has been seen, not on top of it
 const YELLOW := Color(0.98, 0.8, 0.25)
 const BLUE := Color(0.08, 0.26, 0.95)
 static var _stars := {}
@@ -52,6 +53,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _place() -> void:
+	visible = _t >= AFTER_S
 	global_position = who.bone_now(&"Head") * HEAD + Vector3.UP * OVER_M
 	for i in STARS:
 		var a := TAU * i / STARS + _t * TURN

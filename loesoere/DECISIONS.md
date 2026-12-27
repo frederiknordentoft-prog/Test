@@ -250,7 +250,7 @@
 - Reolen mærker den fart, kroppen kom med, når den har mistet halvdelen af den på højst 14 ticks (før: det, den tabte på 6). Målt på 6 ticks blev et kast midt ind i kontorreolen nogle gange slet ikke opdaget.
 - Er der spærret til alle sider, bliver en modstander, der går baglæns, stående i stedet for at gå baglæns ind i det. Set med en malerspand i Legerummet.
 - T15 måler nu, om porten er rullet op; før målte den svingdørens vinkel, og den dør findes ikke mere.
-- Ting, der bæres over hovedet, dækker bærerens hoved fra kameraets 52 grader. Det følger af kameraet i planen og er ladt stå.
+- Ting, der bæres over hovedet, dækker bærerens hoved fra kameraets 52 grader. Det følger af kameraet i planen og er ladt stå. (Medicinbolden, den mindste af dem, er siden runde 35 `WIDE`, se nederst.)
 - Lokkemad: en modstander går hen til det ad den vej, rummet viser (`TestRoom.way`), og stiller sig, hvor `TestRoom.beside` siger. Kan han ikke nå det, lader han sig ikke lokke, og han opgiver efter 0,7 s på stedet eller 9 s på vej. Før skubbede alle mod muren, til tingen gik i stykker.
 - Ligger lokkemaden højere end 0,7 m, bliver han stående med hånden ude; på knæ kunne han ikke nå en hylde.
 - Vejen i Legerummet går uden om det, der står på gulvet og vejer 3 kg eller mere, når der er en anden vej; kortet over det fornyes hvert halve sekund. Køleskabet i hullet mellem væg og mur var en låge, ingen kunne komme igennem.
@@ -368,3 +368,15 @@
 - En spids ting sætter sig kun i flader, der står nogenlunde lodret: undersider er med samme grænse som gulve (vandret del af normalen mindst 0,8), og den falder ned igen. Falder en ting lodret ned på en mand, går slaget bagud fra ham; før havde det ingen retning, og både spidsen i ham og hans egen reaktion regnede med en nulvektor.
 - Slås spilleren ud, mens han er ved at tage noget, slipper han det (`Player._breaks_off`, som ved ethvert andet slag), også det, han rykker i, og den mand, han griber. Før beholdt han grebet: tingen hang i luften, og ét tick bøjede han sig ned efter en ting, hænderne ikke længere havde.
 - Efter runde 33: tre fejl rettet mellem runderne; loop/bedst/ og loop/maaling.json er optaget og målt igen på den rettede udgave, så runde 34 bedømmer det, der faktisk ligger på bedst. scores.jsonl er urørt.
+- En modstander søger hen, hvor kameraet ser ham ved siden af spilleren og fri af de andre (`Opponent._look_for_a_place`: 16 steder rundt om spilleren, hvert 10. tick, 1,25 m til siden eller 2,2 m op ad billedet er helt fri). Er der ingen god plads tæt på, og er der over 25 ticks til hans næste slag, går han 0,9 m længere ud. Han stiller sig heller ikke op og peger på en ting, mens han skjuler nogen (`Brain.IN_THE_WAY`).
+- Han går dertil med højst 1,4 m/s (`HURRIES`): ved 1,8 og 2,2 stod han ikke på fødderne efter sit eget slag (T03).
+- Støvet fra et træf hænger 0,5 m bag de to, lige væk fra kameraet (`ImpactFx.BEHIND`), og svimmelstjernerne kommer først 0,2 s efter slaget (`Dizzy.AFTER_S`), så intet ligger over selve kontakten.
+- Medicinbolden er `WIDE` i stedet for `OVERHEAD` (afviger fra bilag A) og holdes om de nubrede sider: den hænger foran ham og svinges rundt som en hammer, så begges hoveder er fri i optræk og træf. Over skulderen i stedet for over hovedet var ikke nok: gik han mod højre i billedet, lå den stadig foran ansigtet.
+- Slag oppefra træder 40° ud til siden (før 26).
+- Vinflaskens glas er lysere; fra oven ses mest bunden af den, og den var et sort hul i hånden.
+- Glorien sidder på ham, slaget går efter, og ikke på den, der imens kommer nærmest, og den er væk, når slaget har ramt. Kanten om den ting, han kan tage, vises ikke, mens han slår: den tegnes foran alt og lå over den, han ramte (`AimMark`).
+- Flaskehalsen har fået skulderen og en del af maven med og lange, lyse skår, så den kan ses i hånden fra spillets kamera.
+- Løftes en ting op, mens han allerede slår, vender han sig først, når den er oppe, og den skubbes dobbelt så hurtigt fri af ham (0,16 pr. tick): gulvvasen gik ellers 7-8 cm gennem skinnebenet i `rum_kamp_tilfaeldig`. Rammes han, drejer armene højst 28 grader i hvert af de to skridt (`GIVES_WAY_DEG`), ellers sprang de 84 grader på ét tick.
+- T13's lokkemad kastes nu mod sidevæggen i stedet for hjørnet: modstanderen står nu ude ved siden af spilleren, og derfra lå hjørnet 9,4 m væk, længere end han ser (`BAIT_M` 9). Kravene er de samme.
+- Pris, fire frø (11-14) à 10 minutter i snit, efter mod før: `FISTS` slås ud 5,3 mod 3,8 gange, `RANDOM` 3,3 mod 2,3, og `RANDOM` slår 48 ud mod 53. Hele forskellen i, hvor tit de slås ud, kommer fra frø 11; på de tre andre er det 4,0 mod 4,0 og 2,3 mod 2,0. Balancen er ikke rørt i denne runde.
+- Prøvet og valgt fra: altid et skridt ud, mens han venter (han flygtede, `FISTS` slog under halvt så mange ud), at styre spilleren til siden under opladningen (flyttede intet), og en ny positur for slaget oppefra (dunken 3 cm og cementsækken 6 cm inde i hovedet).

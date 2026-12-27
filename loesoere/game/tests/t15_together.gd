@@ -19,6 +19,7 @@ func _more(i: int) -> void:
 		1: await _nothing_in_the_air()
 		2: await _his_chair()
 		5: await _shelf()
+		10: await _beside_each_other()
 
 
 func close() -> void:
@@ -494,3 +495,19 @@ func _two_not_one() -> void:
 		await frame(10 if whose == 0 else AttackLib.get_attack(&"foe_shove").contact_tick())
 		unwatch()
 		ok(most[0] > 0.15, "%s slog fra 0,65 m uden at træde tilbage (%.2f m)" % ["han" if whose == 0 else "modstanderen", most[0]])
+
+
+## Two who come from straight behind him, as the camera looks, one behind the other: they go out to where all three are seen.
+func _beside_each_other() -> void:
+	await fresh(Vector3(0, 0, -1.4))
+	var first := room.opponent
+	first.passive = false
+	var second := _foe(&"kontormand", Vector3(0, 0, -2.6), true)
+	var from := first.in_the_way(first.global_position, [second])
+	await frame(90)
+	var sum := [0.0]
+	watch(func() -> void: sum[0] += first.in_the_way(first.global_position, [second]) + second._hides(second.global_position, second._last_seen))
+	await frame(180)
+	unwatch()
+	ok(sum[0] / 180.0 < 0.5, "de tre dækker hinanden: %.2f mod %.2f da de kom" % [sum[0] / 180.0, from])
+	fact("tre på linje dækker hinanden %.2f" % (sum[0] / 180.0))

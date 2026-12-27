@@ -708,6 +708,29 @@ func _seen_past_him() -> void:
 		ok(_brought_out(thing) != big, "%s er valgt og %s" % [id, "skjuler ham" if big else "bliver bag ryggen på ham"])
 		mark._mark(null)
 		ok(not _lined(thing) and not _brought_out(thing), "%s er ikke valgt mere og tegnes stadig foran ham" % id)
+	await _ring_on_the_struck()
+
+
+## The ring is round the one he strikes at, also when somebody else is nearer, and gone when it has landed.
+func _ring_on_the_struck() -> void:
+	await fresh(Vector3(0, 0, -1.4))
+	var mark := room.player.get_children().filter(func(n: Node) -> bool: return n is AimMark)[0] as AimMark
+	var p := room.player
+	var struck := room.opponent
+	await give(&"metal_rod")
+	p.intent.aim = Vector3.FORWARD
+	p.intent.zone = 1
+	await tap("attack")
+	var other := _foe(&"kontormand", Vector3(0, 0, 0.7))
+	for i in 60:
+		if not p.runner.active() or p.runner.tick >= p.runner.def.contact_tick():
+			break
+		mark._process(0.0)
+		ok(mark._halo.visible and mark._halo.global_position.distance_to(struck.head().origin) < 0.3, "ringen er ikke om ham, slaget går efter")
+		await frame()
+	ok(p.nearest_foe(9.0) == other and p.target == struck and p.runner.active(), "prøven stod forkert")
+	mark._process(0.0)
+	ok(not mark._halo.visible, "ringen ligger stadig over ham, da slaget har ramt")
 
 
 func _brought_out(what: Node3D) -> bool:

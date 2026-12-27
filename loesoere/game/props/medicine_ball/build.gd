@@ -34,9 +34,9 @@ static func build(k: PropKit) -> void:
 		var skin := Round.on(Transform3D(Basis.from_euler(Vector3(w[1]) * PI / 180.0), Vector3(float(w[0]) * 0.014, 0, 0)), R - 0.0035, true)
 		Round.patch(k, WORN, Round.blot(Vector2.ZERO, Vector2(1.0, 0.75) * float(w[2]), int(w[1].y)), skin, {"rough": 1.0})
 	k.solid_ball(R)
-	# under it and a little on his side of the middle: so his face shows
-	k.grip_a(Vector3(-0.1, -0.115, 0.03), Vector3(0, 0, -1), Vector3(1, 0.8, 0))
-	k.grip_b(Vector3(0.1, -0.115, 0.03), Vector3(0, 0, -1), Vector3(-1, 0.8, 0))
+	# by the studs on either side
+	k.grip_a(Vector3(-0.152, 0, 0), Vector3(0, 1, 0), Vector3(1, 0, 0))
+	k.grip_b(Vector3(0.152, 0, 0), Vector3(0, 1, 0), Vector3(-1, 0, 0))
 
 static func badge(k: PropKit, tip: Vector3) -> void:
 	var b := Basis.from_euler(tip * PI / 180.0)

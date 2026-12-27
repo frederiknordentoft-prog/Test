@@ -7,6 +7,7 @@ const LOOKS := 60                ## he has had his eyes on a thing for so many t
 const STANDS_FIRST := 26         ## so many of them he stands still, pointing
 const SEES_M := 6.0
 const RESTS_MS := 0.4            ## what moves faster than this he leaves alone
+const IN_THE_WAY := 0.15         ## he does not stand there and point while he hides so much of somebody
 const HIS_M := 1.0               ## and what the other one stands over
 const CROWDED_M := 1.15          ## with the other one closer than this he has no time for things
 const PICK_M := 0.45             ## from here he bends down for it
@@ -115,6 +116,8 @@ func _minds_his_step(go: Vector3) -> Vector3:
 
 func _want() -> Vector3:
 	_next -= 1
+	if o.sees_enemy():
+		o._last_seen = o.enemy.global_position
 	if o.held == null and (thing != null or _looks_round()):
 		return _fetch()
 	if o.held and means_to_throw and o.sees_enemy():
@@ -162,7 +165,7 @@ func _looks_round() -> bool:
 	if _next > 0 or o.kind.wants.is_empty() or not o.takes_things or not o.sees_enemy() or o.weak():
 		return false
 	_next = AGAIN / 4
-	if o.global_position.distance_to(o.enemy.global_position) < CROWDED_M:
+	if o.global_position.distance_to(o.enemy.global_position) < CROWDED_M or o.in_the_way(o.global_position, Turns.others(o)) > IN_THE_WAY:
 		return false
 	var least := INF
 	for n in o.get_tree().get_nodes_in_group("props"):
@@ -338,8 +341,8 @@ func _aim() -> Vector3:
 		return o._around(to.normalized()) * Opponent.PACE       # round what is in the way
 	if d < THROWS_M.x:
 		return -to.normalized() * Opponent.PACE * 0.8
-	o._change_sides()
-	return to.normalized().cross(Vector3.UP) * o._strafe * 0.7
+	o._look_for_a_place(THROWS_M * Vector2(1.0, 0.7))
+	return o._round_him(to)
 
 
 func _clear(to: Vector3) -> bool:

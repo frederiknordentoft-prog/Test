@@ -130,7 +130,9 @@ static func over(c: Color, flags: int, compare: BaseMaterial3D.StencilCompare, i
 
 
 func _process(_delta: float) -> void:
-	_mark(player.would_take() if player.source is HumanInput else null)
+	var striking := player.runner.active()
+	# not while he strikes: drawn in front of all else it lay over the man he struck
+	_mark(player.would_take() if player.source is HumanInput and not striking else null)
 	_goal.visible = player.charge > Player.CHARGE_FROM
 	_ring.visible = _goal.visible and player.charged() < 1.0
 	if _goal.visible:
@@ -138,7 +140,9 @@ func _process(_delta: float) -> void:
 		_put(_ring, under, lerpf(WIDE_M, CLOSED_M, player.charged()), BUILDS)
 		_put(_goal, under, CLOSED_M, NOW if player.sweet() else (LATE if player.charged() >= 1.0 else WAITS))
 	var at := player.zone if player.charge > 0 else player.intent.zone
-	var o := player.nearest_foe(SEEN_M) as Opponent if at != 0 and player.held else null
+	# whom he strikes at, and not whoever comes nearer meanwhile; and when it has landed one sees what it did to him
+	var foe := player.target if striking else player.nearest_foe(SEEN_M)
+	var o := foe as Opponent if foe and at != 0 and player.held and not (striking and player.runner.tick >= player.runner.def.contact_tick()) else null
 	_halo.visible = o != null
 	if o:
 		_put(_halo, o.head() * Vector3(0.0, 0.12, 0.0) if at > 0 else o.global_position + Vector3.UP * 0.4, HALO_M[at], NOW if player.sweet() else BUILDS)
