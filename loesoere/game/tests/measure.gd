@@ -48,7 +48,6 @@ func _ready() -> void:
 	for k: String in by_thing:
 		if top == "" or by_thing[k] > by_thing[top]:
 			top = k
-	gaps.sort()
 	var r := {
 		"stil": Bot.Style.keys()[style], "minutter": minutes, "traef": hits,
 		"andel_fra_inventar": snappedf(with_things / maxf(hits, 1.0), 0.01),
@@ -56,10 +55,9 @@ func _ready() -> void:
 		"mest_brugte": top, "mest_brugtes_andel": snappedf(float(by_thing.get(top, 0)) / maxf(with_things, 1.0), 0.01),
 		"slaaet_ud": _room.total_out, "sekunder_pr_modstander": snappedf(minutes * 60.0 / maxf(_room.total_out, 1.0), 0.1),
 		"spilleren_slaaet_ud": _room.total_lost,
-		"laengste_pause_s": snappedf(gaps[-1] if gaps else minutes * 60.0, 0.1),
-		"sekunder_uden_haendelser": snappedf(gaps.reduce(func(a: float, b: float) -> float: return a + maxf(b - 2.0, 0.0), 0.0), 0.1),
 		"greb": grabs, "afbrudte_greb": broken_grabs, "ms_pr_tick": snappedf(ms, 0.01),
 	}
+	r.merge(pauses())
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string(JSON.stringify(r))
 	f.close()
@@ -69,6 +67,13 @@ func _ready() -> void:
 		await get_tree().process_frame
 		OS.delay_msec(60)
 	get_tree().quit(0)
+
+
+## Asked when it is over: from the last thing that happened until now counts too, or a game that has come to a stop looks lively.
+func pauses() -> Dictionary:
+	_event()
+	return {"laengste_pause_s": snappedf(gaps.max(), 0.1),
+		"sekunder_uden_haendelser": snappedf(gaps.reduce(func(a: float, b: float) -> float: return a + maxf(b - 2.0, 0.0), 0.0), 0.1)}
 
 
 func _event() -> void:

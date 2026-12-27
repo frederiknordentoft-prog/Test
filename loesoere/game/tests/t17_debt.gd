@@ -7,9 +7,9 @@ var _paid: Array[Array] = []
 
 
 func run() -> void:
-	for i in 4:
+	for i in 5:
 		if mine(i):
-			await [_adds_up, _can_be_paid, _smashed, _written_down][i].call()
+			await [_adds_up, _can_be_paid, _smashed, _written_down, _measured][i].call()
 
 
 func _open() -> Storeroom:
@@ -186,3 +186,14 @@ func _written_down() -> void:
 	fact(text.strip_edges())
 	t.free()
 	DirAccess.remove_absolute(LOG)
+
+
+## tests/measure.gd, which the bots are judged by: a game that comes to a stop has a long pause, also when nothing ever ends it.
+func _measured() -> void:
+	var m: Node = (load("res://tests/measure.gd") as GDScript).new()
+	m._last = now()
+	m._event()
+	await frame(300)
+	var p: Dictionary = m.pauses()
+	ok(p["laengste_pause_s"] == 5.0 and p["sekunder_uden_haendelser"] == 3.0, "5 s uden en hændelse til sidst måles som %s" % p)
+	m.free()
