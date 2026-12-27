@@ -77,6 +77,7 @@ class Coils extends Node3D:
 	var who: Actor
 	var _of: Prop                            ## what it is made of, if it is all of it
 	var _by: Node3D                          ## who had it
+	var _on: Attached                        ## what holds it to him: for as long as his legs are tied, also when they are tied again
 	var _wait := 0
 	var _t := ROUND_TICKS
 	var _loose: Array[MeshInstance3D] = []   ## the pieces of it on their way round
@@ -136,6 +137,8 @@ class Coils extends Node3D:
 
 
 	func _physics_process(_delta: float) -> void:
+		if is_instance_valid(_on):
+			_on.left_s = who.root_s
 		if who.root_s <= 0.0:
 			queue_free()
 		elif _wait > 0:
@@ -166,7 +169,7 @@ class Coils extends Node3D:
 			_from.append((way[int(x)] as Vector3).lerp(way[mini(int(x) + 1, way.size() - 1)], x - int(x)))
 			_loose[i].visible = true
 		_of.visible = false
-		Attached.on(_of, who, &"LeftLowerLeg", Transform3D(Basis.IDENTITY, Vector3(0.0, ON.y, 0.0)), who.root_s, _of.set_visible.bind(true))
+		_on = Attached.on(_of, who, &"LeftLowerLeg", Transform3D(Basis.IDENTITY, Vector3(0.0, ON.y, 0.0)), who.root_s, _of.set_visible.bind(true))
 
 
 	## The slack hangs between the insides of the shins, and what reaches the floor lies on it.

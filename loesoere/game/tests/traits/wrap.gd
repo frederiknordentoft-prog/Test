@@ -10,6 +10,7 @@ func run() -> void:
 	for id: StringName in [&"chain", &"jump_rope"]:
 		for button: String in ["attack", "grab"]:
 			await _all_of_it(id, button)
+	await _tied_again()
 	await _tied()
 
 
@@ -120,6 +121,34 @@ func _all_of_it(id: StringName, button: String) -> void:
 	await frame(110)
 	ok(not o.has_node("Coils") and p.visible and p.can_grab(), "%s: den faldt ikke af ham igen" % how)
 	ok(p.global_position.distance_to(o.body_at()) < 2.0 and p.global_position.y < 0.5, "%s: den ligger ikke ved ham (%s)" % [how, p.global_position - o.body_at()])
+
+
+## Struck by another of the kind while the chain is round his legs: it stays there until they are free, and is nowhere else meanwhile.
+func _tied_again() -> void:
+	await fresh(Vector3(0, 0, -3.2))
+	var o := room.opponent
+	var p := await give(&"chain")
+	from_now()
+	await tap("grab")
+	for i in 90:
+		await frame()
+		if not p.visible:
+			break
+	ok(not p.visible, "kæden kom ikke om benene")
+	await give_with(&"plant_stem", [&"WRAP"])
+	await tap("grab")
+	var twice := 0
+	var n := 0
+	while o.has_node("Coils") and n < 400:
+		await frame()
+		n += 1
+		var coil := o.body.skeleton.get_node_or_null(^"LeftCoil") as Node3D
+		twice += int(coil != null and coil.visible and p.visible)
+	await frame(5)
+	ok(seen(&"WRAP") == 2 and n > 120, "han blev ikke ramt igen (%d gange, bundet i %d ticks)" % [seen(&"WRAP"), n])
+	ok(twice == 0, "bundet igen: kæden er to steder på én gang i %d ticks" % twice)
+	ok(o.root_s <= 0.0 and p.visible and p.can_grab() and p.global_position.distance_to(o.body_at()) < 2.0, "bundet igen: kæden faldt ikke af ham")
+	fact("bundet igen: om benene i %d ticks, to steder i %d" % [n, twice])
 
 
 ## Neither his own blow nor a dive gets anybody off the spot.
