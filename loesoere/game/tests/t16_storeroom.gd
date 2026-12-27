@@ -1097,8 +1097,20 @@ func _heavy_on_a_rack() -> void:
 	await _with_the_bar(Vector3(8.0, 0, -0.75), Vector3(8.0, 0, -1.8))
 	var p := room.player
 	ok(_in_a_rack() < IN_RACK_M, "han står med vægtstangen %.0f cm inde i reolen" % (_in_a_rack() * 100.0))
+	var stood := _props().filter(func(t: Prop) -> bool: return t.state == Defs.PropState.LOOSE and r.has_point(Vector2(t.global_position.x, t.global_position.z)))
+	var struck := []                      # where the blow was, and which way it went
+	Events.rack_struck.connect(func(_who: Node3D, at: Vector3, push: Vector3) -> void: struck.append_array([at, push]), CONNECT_ONE_SHOT)
+	var left := {}                        # thing -> [how far along the shelves from the blow it stood, when it went, which way]
+	var clock := [0]
+	var from := {}
+	for t: Prop in stood:
+		from[t] = t.global_position
 	var seen_at := {"deep": 0.0, "lean": 0.0, "far": 0.0, "was": 0.0, "after": 0.0, "still": 0, "most": 0, "at": Vector3.ZERO, "feet": [Vector3.ZERO, Vector3.ZERO]}
 	watch(func() -> void:
+		clock[0] += 1
+		for t: Variant in from.keys():
+			if is_instance_valid(t) and not left.has(t) and not r.has_point(Vector2(t.global_position.x, t.global_position.z)):
+				left[t] = [absf(from[t].x - struck[0].x), clock[0], signf(t.global_position.z - r.get_center().y)]
 		seen_at["deep"] = maxf(seen_at["deep"], _in_a_rack())
 		seen_at["lean"] = maxf(seen_at["lean"], rad_to_deg(frame_of.basis.get_rotation_quaternion().get_angle()))
 		if p.runner.active() and p.runner.recovery_tick() == 1:
@@ -1119,6 +1131,17 @@ func _heavy_on_a_rack() -> void:
 	ok(seen_at["lean"] > 1.5, "reolen vipper kun %.1f grader af den" % seen_at["lean"])
 	ok(seen_at["after"] < seen_at["was"], "vægtstangen svinger videre, som om reolen ikke var der")
 	ok(frame_of.basis.is_equal_approx(Basis.IDENTITY), "reolen står skævt bagefter")
+	# the rack answers where it was struck: what the bar met goes along with it, the next ones come down in front one after the other,
+	# and the far end stays
+	var over: Array = left.values().filter(func(l: Array) -> bool: return l[2] == signf(struck[1].z))
+	var down: Array = left.values().filter(func(l: Array) -> bool: return l[2] != signf(struck[1].z))
+	fact("vægtstang mod reol: %d af %d ting ryger med slaget, %d falder ned foran" % [over.size(), from.size(), down.size()])
+	ok(struck[1].x < -1.0, "svinget går mod venstre, men slaget regnes lige frem")
+	ok(over.size() >= 2 and over.all(func(l: Array) -> bool: return l[0] < 0.6), "det, stangen rammer, ryger ikke med slaget: %s" % [over])
+	ok(over.size() + down.size() < from.size() - 1, "et slag i den ene ende tømmer hele reolen")
+	for l: Array in left.values():
+		for m: Array in left.values():
+			ok(m[0] < l[0] + 0.25 or m[1] > l[1], "det fjerneste falder ikke senere end det nærmeste: %s og %s" % [l, m])
 	ok(seen_at["most"] <= 3, "han holder vægtstangen stille i %d ticks efter reolen" % seen_at["most"])
 	for i in 2:
 		var back := (p.body.planter.feet[i].actual - (seen_at["feet"][i] as Vector3)).z

@@ -30,6 +30,9 @@ const OFF_MS := 0.6                ## what stands on it comes off this fast, and
 const OFF_MOST := 2.2
 const CARTONS_MS := 4.0            ## struck this hard the cartons come too
 const CARTON_KG := 4.0
+const SWEEPS_M := 0.13             ## what a swing meets goes the way of it, so far from where it struck, for each m/s it came with
+const SHAKES_M := 0.21             ## and out to here it is shaken down in front; further off it stays
+const PASSES := 30.0               ## ticks the blow takes to get a metre along the shelves
 const FALLS_M := 0.4               ## off a shelf and this far down: what bears one blow has had it
 const LIST := "res://data/objects.csv"
 const RACK_D := 0.5
@@ -63,6 +66,7 @@ var _frames: Array[Node3D] = []   ## what is seen of each rack
 var _cartons: Array[Array] = []   ## the ones on each rack
 var _fallen := {}                 ## carton that came down -> how long until there is a new one, s
 var _falling := {}                ## instance id of what was shaken off a shelf -> how high it stood
+var _due := {}                    ## what stands on a rack that was swung at -> [ticks until the blow gets there, how fast it comes off]
 var _rocks := {}                  ## rack -> [ticks since it was struck, how]
 var _over := {}                   ## who fell over a thing: that one stays under him
 var _was := {}                    ## who is flying or falling, and how fast he was lately
@@ -120,6 +124,7 @@ func _run_at(speed: float) -> void:
 func _fill() -> void:
 	waves = 0
 	_came.clear()
+	_due.clear()
 	for c: Node3D in _fallen.keys():
 		_stand(c, true)
 	super()
@@ -147,7 +152,7 @@ func _swept(e: HitEvent) -> void:
 		return
 	for n in get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
-		if p != e.victim and p.sleeping and p.state == Defs.PropState.LOOSE and p.global_position.distance_to(e.point) < SWEEP_M:
+		if p != e.victim and not _due.has(p) and p.sleeping and p.state == Defs.PropState.LOOSE and p.global_position.distance_to(e.point) < SWEEP_M:
 			p.sleeping = false
 			p.apply_central_impulse((e.direction * 2.2 + Vector3.UP * 0.8) * minf(p.mass, 8.0))
 
@@ -156,6 +161,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	_relieve()
 	_step_rocks()
+	_step_due()
 	_step_falling()
 	for c: Node3D in _fallen.keys():
 		_fallen[c] -= delta
@@ -213,17 +219,20 @@ func _into_a_rack(at: Vector3, had: Array) -> Vector3:
 	return Vector3.ZERO
 
 
-## Something heavy came against a rack: it goes over backwards, falls to and shivers, and what stands on it comes off, the cartons
-## too when it was hard. It comes down over whoever did it, or out on the far side when a man went in and there is no wall.
+## Something heavy came against a rack: it goes over backwards, falls to and shivers. A man who goes in empties it, over him or out
+## on the far side when there is no wall, the cartons too when it was hard. What is swung at it takes what it meets along.
 func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 	for i in racks.size():
 		if not racks[i].grow(NEAR_M).has_point(Vector2(at.x, at.z)):
 			continue
-		var out := push if who is Actor and racks[i].position.y > StockPlan.BACK else -push
+		var out := push if racks[i].position.y > StockPlan.BACK else -push
 		if racks[i].grow(0.1).has_point(Vector2(at.x, at.z)):
 			if not _rocks.has(i) or push.length() > (_rocks[i][1] as Vector3).length():
 				_rocks[i] = [0, push]
 			ImpactFx.chips(self, at, -push.normalized(), Defs.Mat.WOOD, 14, 3.0)
+		if who is Prop:
+			_swing_at(i, at, push)
+			continue
 		for n in get_tree().get_nodes_in_group("props"):
 			var p := n as Prop
 			var q := p.global_position
@@ -239,6 +248,53 @@ func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 ## How fast what stands at `from` comes off a rack that is struck at `at`, out the way `out` says.
 func _off(from: Vector3, at: Vector3, out: Vector3) -> Vector3:
 	return (out.normalized() * minf(OFF_MS + from.y * 1.6, OFF_MOST) + Vector3.UP * 0.8) * minf(out.length() / 4.0, 1.4) * (1.0 - 0.15 * absf(from.x - at.x))
+
+
+## The blow is where it struck, and goes on along the shelves from there.
+func _swing_at(i: int, at: Vector3, push: Vector3) -> void:
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if _stands_on(p, i):
+			_due[p] = _knocked(p.global_position, at, push, racks[i].position.y <= StockPlan.BACK)
+	for c: Node3D in _cartons[i]:
+		if not _fallen.has(c) and _reach(c.global_position, at) < SWEEPS_M * push.length():
+			_due[c] = _knocked(c.global_position, at, push, racks[i].position.y <= StockPlan.BACK)
+
+
+func _stands_on(p: Prop, i: int) -> bool:
+	return not p.freeze and p.state in [Defs.PropState.LOOSE, Defs.PropState.THROWN] and racks[i].has_point(Vector2(p.global_position.x, p.global_position.z))
+
+
+## How far from the blow that is: another shelf counts double.
+func _reach(from: Vector3, at: Vector3) -> float:
+	return Vector2(from.x - at.x, (from.y - at.y) * 2.0).length()
+
+
+## When what stands at `from` feels a blow at `at`, and how fast it comes off then: along with it, down in front, or not at all.
+func _knocked(from: Vector3, at: Vector3, push: Vector3, wall: bool) -> Array:
+	var far := _reach(from, at) / push.length()
+	var k := minf(push.length() / 4.0, 1.4)
+	if far < SWEEPS_M:
+		return [0, push * Vector3(1.0, 0.0, -0.4 if wall else 1.0) * (1.0 - 0.4 * far / SWEEPS_M) + Vector3.UP * k]
+	var way := push.normalized()
+	return [roundi(absf(from.x - at.x) * PASSES), Vector3(way.x * 0.6, 0.6, -way.z) * k if far < SHAKES_M else Vector3.ZERO]
+
+
+func _step_due() -> void:
+	for n: Variant in _due.keys():
+		_due[n][0] -= 1
+		if _due[n][0] >= 0:
+			continue
+		var v: Vector3 = _due[n][1]
+		_due.erase(n)
+		if not is_instance_valid(n):
+			continue
+		if not n is Prop:
+			_drop(n, v)
+		elif range(racks.size()).any(func(i: int) -> bool: return _stands_on(n, i)) and (n as Prop).linear_velocity.length() < v.length():
+			_falling[(n as Prop).get_instance_id()] = (n as Prop).global_position.y
+			(n as Prop).launch(v, player)
+			(n as Prop).angular_velocity = Vector3.UP.cross(v) * TIPS
 
 
 ## It is nobody's: it hurts no one, he walks it aside, and it is cleared away with the other bits.

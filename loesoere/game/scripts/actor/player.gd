@@ -934,7 +934,8 @@ func _as_far_as_a_rack_lets_it(from: float, time: float) -> float:
 		if runner.tick <= runner.def.contact_tick():
 			runner.stop_here(there, RACK_STOP)
 			_hit_wall_thing = true
-		Events.rack_struck.emit(held, at, facing() * clampf(runner.def.impulse_ns / 30.0, 2.0, 6.0))
+		var came := (at - (goes.call(from) as Transform3D) * ((goes.call(there) as Transform3D).affine_inverse() * at)).slide(Vector3.UP)
+		Events.rack_struck.emit(held, at, (came.normalized() if came.length() > 0.001 else facing()) * clampf(runner.def.impulse_ns / 30.0, 2.0, 6.0))
 		Events.prop_bumped.emit(held, at, RACK_NS)
 		return there
 	return time
