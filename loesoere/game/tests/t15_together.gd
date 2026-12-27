@@ -19,7 +19,10 @@ func _more(i: int) -> void:
 		1: await _nothing_in_the_air()
 		2: await _his_chair()
 		5: await _shelf()
-		10: await _beside_each_other()
+		10:
+			await _beside_each_other()
+			await _clear_of_the_third()
+			await _things_apart()
 
 
 func close() -> void:
@@ -511,3 +514,46 @@ func _beside_each_other() -> void:
 	unwatch()
 	ok(sum[0] / 180.0 < 0.5, "de tre dækker hinanden: %.2f mod %.2f da de kom" % [sum[0] / 180.0, from])
 	fact("tre på linje dækker hinanden %.2f" % (sum[0] / 180.0))
+
+
+## A third one stands where his own blow would put him in front of that one's legs: he goes in on the other from a clear side.
+func _clear_of_the_third() -> void:
+	for id: StringName in [&"wine_bottle", &"cutlery_tray"]:
+		await fresh()
+		var p := room.player
+		var o := _foe(&"kontormand", Vector3(1.1, 0, 0.6))
+		var third := _foe(&"kontormand", Vector3(0.15, 0, -0.95))
+		await give(id)
+		p.intent.aim = (o.global_position - p.global_position).normalized()
+		await frame(4)
+		var from := third._hides(p.global_position, third.global_position)
+		var was := o.taken_ns
+		await tap("attack", 12)
+		for i in 60:
+			if not p.runner.active() or p.runner.tick >= p.runner.def.contact_tick():
+				break
+			await frame()
+		var at := third._hides(p.global_position, third.global_position)
+		await frame(3)
+		ok(o.taken_ns > was, "%s: han ramte ikke" % id)
+		ok(at < from * 0.6, "%s: han slår oven i den tredje, %.2f mod %.2f før slaget" % [id, at, from])
+		fact("%s: dækker den tredje %.2f i træffet, %.2f før slaget" % [id, at, from])
+
+
+## They do not go for things that lie one behind the other in the picture: whoever comes last finds another or fights.
+func _things_apart() -> void:
+	await fresh()
+	room.put(&"soda_crate", START + Vector3(-1.6, 0.1, -1.6))
+	room.put(&"office_chair", START + Vector3(-1.5, 0.1, -2.7))
+	var a := _foe(&"lagermand", Vector3(-3.0, 0, -1.6), true)
+	var b := _foe(&"vagt", Vector3(-0.2, 0, -2.6), true)
+	var went := [0]
+	var worst := [0.0]
+	watch(func() -> void:
+		went[0] += int(a.brain.thing != null or b.brain.thing != null)
+		if a.brain.thing and b.brain.thing:
+			worst[0] = maxf(worst[0], a._hides(a.brain.thing.global_position, b.brain.thing.global_position)))
+	await frame(120)
+	unwatch()
+	ok(went[0] > 0, "ingen af dem gik efter en ting")
+	ok(worst[0] <= Brain.IN_THE_WAY + 0.05, "de går begge efter ting, der ligger bag hinanden: %.2f" % worst[0])

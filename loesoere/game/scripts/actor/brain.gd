@@ -21,6 +21,7 @@ const AGAIN := 100               ## ticks before he looks round once more
 const THROWS_M := Vector2(2.0, 5.5)
 const WAITS_M := Vector2(2.3, 3.1)   ## so far off he goes round until it is his turn
 const ELBOW_M := 1.2             ## and no closer than this to the others
+const ASIDE_MS := 2.5            ## and straight behind one of them in the picture he goes out to the side, this fast at most
 const HOLDS_OFF_M := 1.15        ## with something up before him he stays where the other one does not stand in it
 const TAUNT_TICKS := 64
 const SEEN_COS := 0.94
@@ -78,6 +79,8 @@ func decide() -> Vector3:
 		var off := (o.global_position - a.global_position).slide(Vector3.UP)
 		if off.length() < ELBOW_M and _reach == 0:
 			go += off.normalized() * (ELBOW_M - off.length()) * 2.0
+		elif _reach == 0:
+			go += Vector3.RIGHT * (1.0 if off.x > 0.0 else -1.0) * Actor._hides(off, Vector3.ZERO) * ASIDE_MS
 	go = _gets_loose(go)
 	return go if thing != null or _loose > 0 else _minds_his_step(go)      # on his way to a thing he has seen to that already
 
@@ -170,7 +173,7 @@ func _looks_round() -> bool:
 	var least := INF
 	for n in o.get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
-		if p == _no_use or not _good(p) or p.linear_velocity.length() > RESTS_MS or Turns.others(o).any(func(a: Opponent) -> bool: return a.brain.thing == p):
+		if p == _no_use or not _good(p) or _hidden_at(p.global_position) > IN_THE_WAY or p.linear_velocity.length() > RESTS_MS or Turns.others(o).any(func(a: Opponent) -> bool: return a.brain.thing == p):
 			continue
 		var d := (p.global_position - o.global_position).slide(Vector3.UP).length() + o.kind.wants.find(p.def.grip) * 1.5
 		if d < least and d < SEES_M and _stand(p).is_finite():
@@ -182,6 +185,12 @@ func _looks_round() -> bool:
 	_reach = 0
 	_after = 0
 	return thing != null
+
+
+## How much he would hide of somebody there, or somebody of him. Who is after something himself is seen where that lies.
+func _hidden_at(at: Vector3) -> float:
+	return Turns.others(o).reduce(func(sum: float, a: Opponent) -> float:
+			return sum + Actor._hides(at, a.brain.thing.global_position if is_instance_valid(a.brain.thing) else a.global_position), 0.0)
 
 
 func _good(p: Prop) -> bool:

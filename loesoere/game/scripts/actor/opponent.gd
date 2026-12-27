@@ -14,7 +14,6 @@ const CATCH_UP := 1.4           ## and how much faster he goes for each metre th
 const RAISED := {&"shield_bash": &"foe_bash", &"shield_charge": &"foe_charge", &"throw_over": &"foe_throw_over"}   ## what he does to be seen from above
 const SHIELD_STAND_M := 1.32     ## and with it he does not go right up in the other one's fists
 const CROWDED := 24             ## so long he backs off when he could strike, ticks; then he strikes from where he stands
-const SEEN_M := Vector2(1.25, 2.2)  ## a man in a fight fills so much of the picture: to the side, and up it, measured along the floor, m
 const WALKS := 0.12             ## rather a little hidden than a long way round, for each radian
 const BESIDE := 0.3              ## this near where he is best seen he stays, radians,
 const STEP_OUT_M := 0.9          ## when there is no such place near him he goes so much further out,
@@ -92,9 +91,8 @@ const STOPS_KG := 25.0           ## what weighs more stops him
 const FLUNG_R := 0.5
 const GONE_Y := -2.0
 const SHOWS: Array[String] = ["UpperChest", "Hips", "LeftLowerLeg", "RightLowerLeg"]     ## when these are seen he is seen to lie there
-const CLEAR_MS := 1.5             ## he slides out from behind a shelf this fast, for so many ticks at most, and what hides him is no
-const CLEAR_TICKS := 90           ## further off than CLEAR_M on the way to the camera
-const CLEAR_M := 3.0
+const CLEAR_MS := 1.5             ## he slides out from behind a shelf this fast, for so many ticks at most
+const CLEAR_TICKS := 90
 const AIR_M := 0.55              ## his hips this near the floor he has stopped kicking, m
 const STAYS_S := 1.7             ## and he lies there so much longer than after a blow
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
@@ -725,7 +723,8 @@ func _look_for_a_place(ring: Vector2) -> void:
 	if _tick < _thinks_at:
 		return
 	_thinks_at = _tick + 10
-	var others := Turns.others(self)
+	var others: Array[Opponent] = []      # who lies there too
+	others.assign(get_tree().get_nodes_in_group("opponents").filter(func(a: Opponent) -> bool: return a != self and a.carrier == null))
 	var out := (global_position - _last_seen).slide(Vector3.UP).normalized()
 	var least := INF
 	var near := (ring.x + ring.y) * 0.5
@@ -747,12 +746,7 @@ func _free_place(at: Vector3) -> bool:
 
 ## How much he and the rest would hide of one another if he stood there.
 func in_the_way(at: Vector3, others: Array[Opponent]) -> float:
-	return others.reduce(func(sum: float, a: Opponent) -> float: return sum + _hides(at, a.global_position), _hides(at, _last_seen))
-
-
-## How much of a man at one place the camera sees on top of a man at the other, 0..1.
-static func _hides(a: Vector3, b: Vector3) -> float:
-	return maxf(1.0 - absf(a.x - b.x) / SEEN_M.x, 0.0) * maxf(1.0 - absf(a.z - b.z) / SEEN_M.y, 0.0)
+	return others.reduce(func(sum: float, a: Opponent) -> float: return sum + _hides(at, a.seen_at()), _hides(at, _last_seen))
 
 
 ## Round what stands there for good.
@@ -799,7 +793,7 @@ func _begin(d: AttackDef, heavy := false) -> void:
 	var far := maxf(d.contact_tick() * LUNGE, d.glide_m)
 	var end := to.length() - clampf(to.length() - _stands(), -Player.BACK_M, far)
 	# to the side that brings his fist round to where the camera sees it, not in behind the other one's head
-	runner.glide = to - _beside_the_view(to, d.side_deg, end, far, -1.0 if to.z > 0.0 else 1.0) * end
+	runner.glide = to - _clear_of_the_rest(to, _beside_the_view(to, d.side_deg, end, far, -1.0 if to.z > 0.0 else 1.0), end, far, enemy) * end
 
 
 ## The arms go where the animation has them, not loosely after it.
@@ -1424,12 +1418,6 @@ func _comes_clear() -> void:
 		return
 	for pb: PhysicalBone3D in ragdoll.bones.values():
 		pb.linear_velocity.z = minf(pb.linear_velocity.z, -CLEAR_MS)
-
-
-## Whether something that stands there for good hides `at` from the camera.
-func _covered(at: Vector3) -> bool:
-	var a := deg_to_rad(CameraRig.PITCH)
-	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3(0.0, sin(a), cos(a)) * CLEAR_M, Layers.WORLD)).is_empty()
 
 
 func _on_the_floor(delta: float) -> void:

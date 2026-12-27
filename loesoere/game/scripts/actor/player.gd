@@ -38,6 +38,7 @@ const HEAVY_AFTER := 9
 const AIM_CONE := 35.0
 const GLIDE_M := 0.5
 const BACK_M := 0.35                   ## how far he backs off to get something big or long between them, m
+const GOES_ROUND := 1.4                 ## to be seen clear of the rest he goes so much further than to be near enough
 const FOLLOW := 1.7                    ## as fast as he can walk, m/s
 const LEAN_DEG := 220.0                ## how far he leans and turns into a punch for each metre he stands short of him
 const LEAN_MAX := 35.0
@@ -618,7 +619,10 @@ func _way_to_him(far: float) -> Vector3:
 		room = BACK_M
 	var on := clampf(to.length() - ideal, -room, far)
 	var side := d.side_deg * (COVER_SIDE if cover > 0.0 else 1.0)
-	return to - _beside_the_view(to, side, to.length() - on, far, -1.0 if main_left else 1.0) * (to.length() - on)
+	var end := to.length() - on
+	var dir := _beside_the_view(to, side, end, far, -1.0 if main_left else 1.0)
+	var all := held != null and held.traits.any(func(t: PropTrait) -> bool: return t.hits_all(runner.heavy))      # then the rest are to be near
+	return to - (dir if cover > 0.0 or all else _clear_of_the_rest(to, dir, end, far * GOES_ROUND, target)) * end
 
 
 ## Something heavy he takes no further aside than it needs for the swing to get to whom he is after before it meets a rack. After

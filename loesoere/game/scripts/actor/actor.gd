@@ -15,6 +15,15 @@ const FIST_OUT := 0.11         ## and how far out from there the knuckles are wh
 const FIST_BACK := 5           ## ticks until the arm is the clip's own again
 const ARMS_M := 0.95           ## two on their feet keep this far apart, from the middle of the one to the middle of the other: any nearer and they are one lump
 const PAST_M := 0.45           ## and who goes this far to the side of him goes past
+const SEEN_M := Vector2(1.25, 2.2)  ## a man in a fight fills so much of the picture: to the side, and up it, measured along the floor, m
+const LIES_LOWER_M := 0.62       ## who lies there is so much further down in it
+const NEAR_BY_M := 3.5           ## who is further off than this from the one he strikes is not in the way,
+const LET_BE := 0.25             ## and so little of somebody hidden does not matter
+const WORTH_IT := 0.2            ## rather that than go another way, for each radian
+const COVERED := 0.6             ## behind a counter he is worse hidden than behind a man
+const FEET_M := 0.2              ## it is his feet a counter hides, so high up, m
+const COVER_M := 3.0             ## what hides him is no further off than this on the way to the camera
+const WAYS := 12                 ## so many ways in he looks at
 const PULLS_UP := 20.0         ## how hard he brakes for him, m/s per m
 const FLAT_ON_S := 0.02        ## what is thrown lands this long after it could have been there
 
@@ -129,6 +138,48 @@ func _beside_the_view(to: Vector3, deg: float, end: float, far: float, hand: flo
 		return to.normalized()
 	var most := acos(clampf((to.length_squared() + end * end - far * far) / (2.0 * to.length() * end), -1.0, 1.0))
 	return to.normalized().rotated(Vector3.UP, minf(minf(least - off, least), most) * -hand)
+
+
+## The way he goes in on `target` so that the camera sees him clear of all the rest too, also of who lies there: `straight` when
+## nobody is near it, else the best way he can get to with `far` metres to go and `end` metres left to him when he is there.
+func _clear_of_the_rest(to: Vector3, straight: Vector3, end: float, far: float, target: Actor) -> Vector3:
+	var rest: Array[Vector3] = []
+	for n in get_tree().get_nodes_in_group("actors"):
+		var a := n as Actor
+		if a != self and a != target and not (a is Opponent and (a as Opponent).carrier) and (a.seen_at() - target.global_position).slide(Vector3.UP).length() < NEAR_BY_M:
+			rest.append(a.seen_at())
+	var hidden := func(dir: Vector3) -> float:
+		var at := global_position + to - dir * end
+		return rest.reduce(func(sum: float, a: Vector3) -> float: return sum + _hides(at, a), COVERED if _covered(at + Vector3.UP * FEET_M) else 0.0)
+	var least: float = hidden.call(straight)
+	if rest.is_empty() or least < LET_BE or to.length() < 0.1:
+		return straight
+	var best := straight
+	var most := acos(clampf((to.length_squared() + end * end - far * far) / (2.0 * to.length() * end), -1.0, 1.0))
+	least += _hides(-straight * end, Vector3.ZERO)
+	for i in WAYS + 1:
+		var dir := to.normalized().rotated(Vector3.UP, lerpf(-most, most, i / float(WAYS)))
+		var cost: float = hidden.call(dir) + _hides(-dir * end, Vector3.ZERO) + absf(dir.signed_angle_to(straight, Vector3.UP)) * WORTH_IT
+		if cost < least and not test_move(global_transform, to - dir * end):
+			least = cost
+			best = dir
+	return best
+
+
+## How much of a man at one place the camera sees on top of a man at the other, 0..1.
+static func _hides(a: Vector3, b: Vector3) -> float:
+	return maxf(1.0 - absf(a.x - b.x) / SEEN_M.x, 0.0) * maxf(1.0 - absf(a.z - b.z) / SEEN_M.y, 0.0)
+
+
+## Where he is in the picture. Who lies there is as far down in it as one on his feet who stands so much nearer to the camera.
+func seen_at() -> Vector3:
+	return body_at() + (Vector3.BACK * LIES_LOWER_M if is_down() else Vector3.ZERO)
+
+
+## Whether something that stands there for good hides `at` from the camera.
+func _covered(at: Vector3) -> bool:
+	var a := deg_to_rad(CameraRig.PITCH)
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3(0.0, sin(a), cos(a)) * COVER_M, Layers.WORLD)).is_empty()
 
 
 ## Of a speed, what does not take him in where `a` stands. A blow lands from where it is struck.
