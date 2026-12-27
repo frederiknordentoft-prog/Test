@@ -31,6 +31,7 @@ func run() -> void:
 	for id: StringName in [&"soda_maker", &"leaf_blower", &"trash_bin"]:
 		await _points(id)
 	await _shows()
+	await _dies()
 
 
 const DEEP_TICKS := 6         ## a thing that turns over close to him may brush him for this long
@@ -370,3 +371,36 @@ func _gap(p: Player, grip: Transform3D, left: bool) -> float:
 
 func _palm(p: Player, left: bool) -> Vector3:
 	return LimbIK.grip_from_wrist(p.body.hand_world(left), left).origin
+
+
+## Knocked out with his hands on something: it is not his any more, and does not hang in the air with him gone.
+func _dies() -> void:
+	for how: String in ["et tungt løft", "et ryk i væggen", "et greb i en mand"]:
+		await fresh(Vector3(0, 0, -1.1))
+		var p := room.player
+		var o := room.opponent
+		var pr: Prop
+		if how == "et greb i en mand":
+			o.taken_ns = o.max_ns * 0.65
+			await frame(20)
+		else:
+			o.global_position = START + Vector3(5, 0, 0)
+			pr = room.put(&"water_jug" if how == "et tungt løft" else &"fire_extinguisher", START + Vector3(0, 0.3 if how == "et tungt løft" else 1.15, -0.7))
+			await frame()
+			if how == "et tungt løft":
+				pr.come_loose()
+				await frame(20)
+		p.intent.grab = true
+		await frame(6)
+		var at_it := p.doing == Player.Do.SEIZE if pr == null else p._grab == pr
+		ok(at_it and (how != "et tungt løft" or p.body.hoists), "%s: han var slet ikke i gang" % how)
+		p.taken_ns = p.max_ns - 1.0
+		hit(p, null, 50.0, Vector3.BACK)
+		await frame(30)
+		ok(p.dead, "%s: slaget slog ham ikke ud" % how)
+		ok(p._grab == null and p._man == null and p.body.prop == null, "%s: slået ud har han stadig fat" % how)
+		if pr:
+			ok(pr.holder == null and (pr.freeze == pr.is_anchored()), "%s: tingen hænger i luften" % how)
+		else:
+			ok(o.carrier == null and room.find_children("*", "HeldBody", true, false).is_empty(), "%s: manden er stadig grebet" % how)
+		p.intent.grab = false

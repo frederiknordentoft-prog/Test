@@ -1847,20 +1847,9 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		return
 	if held and _has_big() and doing == Do.ATTACK and runner.active() and runner.def.id != &"kick" and runner.tick < runner.def.contact_tick():
 		_spill(e)
-	if doing == Do.STRAIN:
-		_stop_strain()
-	elif doing == Do.SHOVE:
-		body.prop = null
-	elif doing == Do.SEIZE:
-		_stop_seizing()
+	_breaks_off()
 	if held is HeldBody and r != Defs.Reaction.FLINCH:
 		drop_item()
-	if _grab:
-		var g := _grab
-		_grab = null
-		_grab_tick = -1
-		body.prop = null
-		g.let_go(Vector3.ZERO)
 	if doing == Do.SLIDE and _slid_by == e:
 		return                          # current or heat: he goes on with that
 	runner.stop()
@@ -1874,6 +1863,22 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	body.planter.enabled = true
 	body.stop_action(4)
 	body.recoil.let_go()
+
+
+## Whatever he is getting hold of, he gets no further with it.
+func _breaks_off() -> void:
+	if doing == Do.STRAIN:
+		_stop_strain()
+	elif doing == Do.SHOVE:
+		body.prop = null
+	elif doing == Do.SEIZE:
+		_stop_seizing()
+	if _grab:
+		var g := _grab
+		_grab = null
+		_grab_tick = -1
+		body.prop = null
+		g.let_go(Vector3.ZERO)
 
 
 ## What fills both his arms, also when he is only getting hold of it.
@@ -1924,6 +1929,7 @@ func _hurt() -> void:
 
 
 func _die(e: HitEvent) -> void:
+	_breaks_off()
 	dead = true
 	doing = Do.DEAD
 	_dead_ticks = 0
