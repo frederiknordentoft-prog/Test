@@ -89,8 +89,10 @@ const BLOCK_M := 0.05                  ## and how far from the bones of his trun
 const ROOM_M: Array[float] = [0.15, 0.3, 0.45, 0.6]   ## so far aside he looks for room for a swing
 const ROOM_SLACK_M := 0.2              ## and gets no more than this nearer to him or further off
 const ROOM_SPARE_M := 0.08             ## for he does not land quite where he meant to
-const REBOUND_S := 0.035               ## a rack throws what he swung at it so far back in the clip
-const REBOUND_TICKS := 12.0
+const REBOUND_MS := 1.6                ## a rack throws what he swung at it back, and him after it so fast to begin with,
+const REBOUND_TICKS := 10.0            ## until he has got his feet under him
+const REBOUND_SLOW := 3.0              ## something that heavy takes so long to get going the other way, ticks
+const RACK_STOP := 6                   ## hit stop when it is a rack it met: what stands there falls from then on, and he hangs in the air no longer, ticks
 const RACK_NS := 160.0                 ## the room hears and feels it as a heavy thing coming down
 const LIES_M := 0.2                    ## so far off the floor is the top of one who lies there, m
 const LYING_WINDUP := 21                ## he has the time to get it all the way up, ticks
@@ -188,6 +190,7 @@ var _over := false                     ## this blow is for somebody on the floor
 var _lies_too_high := 0.0              ## the clip has the thing so far above the one on the floor when it lands, m
 var _struck_rack := -1           ## the tick of this blow it met a rack on, and how far the clip had got
 var _struck_rack_s := 0.0
+var _off_rack := Vector3.ZERO    ## and the way it throws him
 var _stuck := 0                        ## ticks it has stood still against him
 var _in_the_way: Opponent              ## who the thing in his hands has just struck and cannot go through
 var _sprayed := Vector3.ZERO
@@ -881,7 +884,13 @@ func _goes_on(from: float) -> Callable:
 func _as_far_as_a_rack_lets_it(from: float, time: float) -> float:
 	if _struck_rack >= 0:
 		var since := runner.recovery_tick() if _struck_rack == runner.def.contact_tick() else runner.tick - _struck_rack
-		return _struck_rack_s - REBOUND_S * sin(minf(since / REBOUND_TICKS, 1.0) * PI * 0.5)
+		if since < 1:
+			return _struck_rack_s
+		if body.action != String(runner.def.clip_back):
+			body.play(String(runner.def.clip_back), _struck_rack_s, false, 4)
+		velocity += _off_rack * maxf(1.0 - since / REBOUND_TICKS, 0.0)
+		var on := since * since / (since + REBOUND_SLOW)
+		return maxf(_struck_rack_s - on * runner.def.clip_contact_s / runner.def.recovery, 0.0)
 	if time <= from or _in_rack(body.prop_world).is_finite():
 		return time
 	var goes := _goes_on(from)
@@ -890,10 +899,20 @@ func _as_far_as_a_rack_lets_it(from: float, time: float) -> float:
 		var at := _in_rack(goes.call(there))
 		if not at.is_finite():
 			continue
+		var free := lerpf(from, time, float(i) / BLOCK_STEPS)
+		for n in 3:
+			var half := (free + there) * 0.5
+			var met := _in_rack(goes.call(half))
+			if met.is_finite():
+				there = half
+				at = met
+			else:
+				free = half
 		_struck_rack = runner.tick
 		_struck_rack_s = there
+		_off_rack = (global_position - at).slide(Vector3.UP).normalized() * REBOUND_MS
 		if runner.tick <= runner.def.contact_tick():
-			runner.stop_here(there)
+			runner.stop_here(there, RACK_STOP)
 			_hit_wall_thing = true
 		Events.rack_struck.emit(held, at, facing() * clampf(runner.def.impulse_ns / 30.0, 2.0, 6.0))
 		Events.prop_bumped.emit(held, at, RACK_NS)

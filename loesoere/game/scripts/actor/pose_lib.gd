@@ -64,6 +64,23 @@ static func _bar(hips: Vector3, yaw: float, out: float, height: float, turn := 0
 const BAR_HANDS := 0.22            ## half as far as it is between his hands, m
 
 
+## He hangs back from what he swings, so far (degrees) and the way his hips and chest are turned: his weight against its.
+static func _hangs(hips_yaw: float, chest_yaw: float, back: float) -> Dictionary:
+	return {"hr": Vector3(-0.4 * back, hips_yaw, 0), "cr": Vector3(-0.6 * back, chest_yaw, 0)}
+
+
+## A bar that has met a rack, for a clip that is played backwards from there: it is thrown back over him and he goes with it, back
+## hollow, then down in his knees under it until he has it, and up. `gone` is when it has left the rack, `there` is it against it.
+static func _thrown_back(bar: Dictionary, gone: float, there: Dictionary) -> Array:
+	return [
+		_rest(0.0, bar),
+		_with(_with(_behind(-10, 14, 0, 10), _bar(Vector3(0.0, 0.64, -0.06), -4, 0.46, 0.84, 0, 4)), {"t": gone * 0.4, "hd": Vector3(12, 0, 0)}),
+		_with(_with(_hangs(-16, -6, 30), _bar(Vector3(-0.02, 0.72, -0.12), -14, 0.42, 1.2, 0, 14)), {"t": gone * 0.8, "hd": Vector3(-10, 0, 0)}),
+		_with(_with(_hangs(-10, -4, 22), _bar(Vector3(0.0, 0.71, -0.02), -5, 0.44, 1.2, 0, 14)), {"t": gone, "hd": Vector3(-6, 0, 0)}),
+		_with(there.duplicate(), {"e": "in"}),
+	]
+
+
 static func _with(p: Dictionary, more: Dictionary) -> Dictionary:
 	p.merge(more, true)
 	return p
@@ -204,6 +221,24 @@ static func all() -> Dictionary:
 		"lh": Vector3(0.12, 1.42, 0.24), "rh": Vector3(-0.22, 1.32, 0.06)}
 	# across him at the belt on all but straight arms, his back hollow against the weight
 	var bar := _with(_bar(Vector3(0.0, 0.8, 0.02), 0, 0.44, 1.02, 0, 4), {"hr": Vector3(-2, -8, 0), "cr": Vector3(-10, 6, 0)})
+	var quick := [
+		_with(_with(_behind(-14, -4, -6, -8), _bar(Vector3(-0.01, 0.76, -0.12), -10, 0.33, 1.14)), {"t": 0.16, "e": "out", "lf": Vector3(0.32, 0.1, 0.31)}),
+		_with(_with(_behind(8, 20, 4, 14), _bar(Vector3(0.03, 0.76, 0.16), 8, 0.66, 1.24)), {"t": 0.24, "e": "in", "hd": Vector3(4, 0, 0), "rfr": Vector2(30, -18)}),
+		_with(_with(_behind(10, 22, 4, 16), _bar(Vector3(0.04, 0.74, 0.2), 8, 0.68, 1.2)), {"t": 0.32, "e": "out"}),
+		_with(_with(_behind(0, 8, 0, 2), _bar(Vector3(0.02, 0.78, 0.08), 0, 0.5, 1.1)), {"t": 0.45, "rfr": Vector2(8, -25)}),
+		_rest(0.6, bar),
+	]
+	var hard := [
+		_with(_with(_hangs(-40, -8, 8), _bar(Vector3(0.02, 0.74, -0.08), -46, 0.46, 1.04, 0, 12)), {"t": 0.12, "e": "in", "lf": Vector3(0.32, 0.1, 0.31), "lfr": Vector2(0, 26)}),
+		_with(_with(_hangs(-62, -28, 18), _bar(Vector3(0.06, 0.7, -0.12), -94, 0.5, 1.16, 0, 26)), {"t": 0.25, "e": "out", "hd": Vector3(4, -10, 0), "rfr": Vector2(0, -50)}),
+		_with(_with(_behind(4, 10, -34, 6), _bar(Vector3(0.04, 0.7, 0.1), -46, 0.5, 1.18, -8, 14)), {"t": 0.30, "e": "in", "hd": Vector3(4, 0, 0), "rfr": Vector2(16, -30)}),
+		_with(_with(_behind(48, 24, 18, 12), _bar(Vector3(0.08, 0.68, 0.3), 58, 0.52, 1.12, 20, 0)), {"t": 0.35, "e": "lin", "hd": Vector3(10, 0, 0), "rfr": Vector2(38, -10)}),
+		_with(_with(_behind(66, 20, 34, 8), _bar(Vector3(0.14, 0.67, 0.34), 92, 0.52, 1.0, 14, -6)), {"t": 0.41, "e": "lin", "hd": Vector3(14, 16, 0)}),
+		_with(_with(_hangs(86, 34, 4), _bar(Vector3(0.18, 0.67, 0.32), 122, 0.54, 0.94, 8, -8)), {"t": 0.50, "e": "lin", "hd": Vector3(14, 34, 0), "rf": Vector3(-0.06, 0.1, 0.5), "rfr": Vector2(0, 40)}),
+		_with(_with(_hangs(78, 26, 20), _bar(Vector3(0.06, 0.62, 0.26), 118, 0.52, 0.88, 4, -4)), {"t": 0.60, "e": "out", "hd": Vector3(10, 30, 0)}),
+		_with(_with(_hangs(34, 12, 12), _bar(Vector3(0.03, 0.72, 0.1), 48, 0.47, 0.98, 0, 0)), {"t": 0.73, "hd": Vector3(4, 0, 0), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)}),
+		_rest(0.85, bar),
+	]
 	return {
 		"carry_one": [_rest(0.0, one), _rest(0.1)],
 		"carry_long": [_rest(0.0, long), _rest(0.1)],
@@ -325,27 +360,13 @@ static func all() -> Dictionary:
 			_rest(0.6, long),
 		],
 		# 0.16 / 0.24 / 0.60 — a loaded bar, light: in to the chest and straight out against his with the back leg behind it
-		"bar_quick": [
-			_rest(0.0, bar),
-			_with(_with(_behind(-14, -4, -6, -8), _bar(Vector3(-0.01, 0.76, -0.12), -10, 0.33, 1.14)), {"t": 0.16, "e": "out", "lf": Vector3(0.17, 0.1, 0.34)}),
-			_with(_with(_behind(8, 20, 4, 14), _bar(Vector3(0.03, 0.76, 0.16), 8, 0.66, 1.24)), {"t": 0.24, "e": "in", "hd": Vector3(4, 0, 0), "rfr": Vector2(30, -18)}),
-			_with(_with(_behind(10, 22, 4, 16), _bar(Vector3(0.04, 0.74, 0.2), 8, 0.68, 1.2)), {"t": 0.32, "e": "out"}),
-			_with(_with(_behind(0, 8, 0, 2), _bar(Vector3(0.02, 0.78, 0.08), 0, 0.5, 1.1)), {"t": 0.45, "rfr": Vector2(8, -25)}),
-			_rest(0.6, bar),
-		],
-		# 0.25 / 0.35 / 0.85 — a loaded bar, hard: he, his arms and the bar turn as one piece, wound up until its far end is behind
-		# him, and the hips drag it round into him; it goes on and turns him with it until he has it stopped
-		"bar_swing": [
-			_rest(0.0, bar),
-			_with(_with(_behind(-34, 8, -10, 2), _bar(Vector3(-0.05, 0.77, -0.08), -42, 0.42, 1.06, 0, 12)), {"t": 0.12, "e": "in", "lf": Vector3(0.16, 0.1, 0.36)}),
-			_with(_with(_behind(-62, 8, -30, 0), _bar(Vector3(-0.1, 0.75, -0.14), -90, 0.42, 1.18, 0, 26)), {"t": 0.25, "e": "out", "lf": Vector3(0.18, 0.1, 0.48), "hd": Vector3(4, -10, 0), "rfr": Vector2(0, -50)}),
-			_with(_with(_behind(-8, 18, -20, 10), _bar(Vector3(0.0, 0.74, 0.08), -34, 0.46, 1.24, 0, 14)), {"t": 0.30, "e": "in", "hd": Vector3(4, 0, 0), "rfr": Vector2(16, -30)}),
-			_with(_with(_behind(44, 26, 22, 14), _bar(Vector3(0.1, 0.69, 0.32), 58, 0.5, 1.12, 20, 0)), {"t": 0.35, "e": "lin", "hd": Vector3(10, 0, 0), "rfr": Vector2(38, -10)}),
-			_with(_with(_behind(64, 28, 34, 16), _bar(Vector3(0.12, 0.67, 0.34), 90, 0.49, 1.02, 14, -6)), {"t": 0.41, "e": "lin", "hd": Vector3(14, 16, 0)}),
-			_with(_with(_behind(84, 26, 40, 14), _bar(Vector3(0.12, 0.66, 0.32), 116, 0.47, 0.98, 8, -6)), {"t": 0.50, "e": "out", "hd": Vector3(14, 34, 0), "rf": Vector3(-0.14, 0.1, 0.02), "rfr": Vector2(34, 25)}),
-			_with(_with(_behind(44, 10, 24, 4), _bar(Vector3(0.06, 0.74, 0.16), 62, 0.45, 1.0, 0, 0)), {"t": 0.68, "hd": Vector3(4, 0, 0)}),
-			_rest(0.85, bar),
-		],
+		"bar_quick": [_rest(0.0, bar)] + quick,
+		"bar_quick_back": _thrown_back(bar, 0.19, quick[1]) + quick.slice(2),
+		# 0.25 / 0.35 / 0.85 — a loaded bar, hard: he, his arms and the bar turn as one piece. Wound up he hangs back against it
+		# with the hips on the far side of it; they go first and drag it round into him; it goes on, takes the hips and the back
+		# foot round with it, and he sits down against it until he has it stopped
+		"bar_swing": [_rest(0.0, bar)] + hard,
+		"bar_swing_back": _thrown_back(bar, 0.29, hard[3]) + hard.slice(4),
 		# the same at somebody on the floor: hoisted high over the strong side, and the far end down on him with the knees under it
 		"bar_quick_down": _bar_down(bar, 0.16, 0.24, 0.6),
 		"bar_swing_down": _bar_down(bar, 0.25, 0.35, 0.85),

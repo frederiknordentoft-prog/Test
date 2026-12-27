@@ -39,8 +39,9 @@ func let_fly(times: float, more_stop: int, way: Vector3) -> void:
 
 
 ## It has met something it cannot go through, at `time` in the clip: it lands here and now, and reaches nobody beyond.
-func stop_here(time: float) -> void:
+func stop_here(time: float, most_stop: int) -> void:
 	def = def.duplicate() as AttackDef
+	def.hitstop = mini(def.hitstop, most_stop)
 	def.swing = tick - def.windup
 	def.clip_contact_s = time
 	reach = -1.0

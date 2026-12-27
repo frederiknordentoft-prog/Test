@@ -655,13 +655,21 @@ func _worn_by(o: Opponent) -> Dictionary:
 
 
 ## A barbell sticks out to both sides of him, plates and all: carried, run with and swung it is never inside him.
+## A hard blow with it drags him round: the back foot comes up in front of where it stood.
 func _bar_before_him() -> void:
 	for how: String in ["går", "løber", "slår", "slår hårdt", "rammer hårdt", "kaster"]:
 		await fresh(Vector3(0, 0, -1.7) if how == "rammer hårdt" else Vector3.INF)
 		var p := room.player
 		await give(&"barbell")
 		var probe := MotionProbe.new(p)
-		watch(func() -> void: probe.sample(0))
+		var foot := {"from": Vector3.INF, "far": 0.0}
+		watch(func() -> void:
+			probe.sample(0)
+			if p.runner.active() and p.runner.heavy and p.runner.tick >= p.runner.def.contact_tick():
+				var at := p.body.planter.feet[1].actual
+				if p.runner.at_contact():
+					foot["from"] = at
+				foot["far"] = maxf(foot["far"], (at - (foot["from"] as Vector3)).dot(p.facing())))
 		match how:
 			"går", "løber": p.intent.move = Vector3.FORWARD * (0.4 if how == "går" else 1.0)
 			"slår": await tap("attack")
@@ -671,6 +679,7 @@ func _bar_before_him() -> void:
 		unwatch()
 		ok(probe.deep_ticks == 0, "han %s med vægtstangen %.0f cm inde i %s" % [how, probe.deep_cm, probe.deep_bone])
 		ok(probe.gap_cm < 3.0, "han %s, og hånden er %.0f cm fra vægtstangen" % [how, probe.gap_cm])
+		ok(foot["far"] > 0.3 or how != "rammer hårdt", "han %s, og bagfoden følger kun %.0f cm med rundt" % [how, foot["far"] * 100.0])
 
 
 ## In a crowd there is a line round the one, round the other and round what is swung, but not round what has been thrown, or

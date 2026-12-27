@@ -7,6 +7,7 @@ script = ExtResource("1_ejj8p")
 id = &"bar_light"
 clip = &"bar_quick"
 clip_down = &"bar_quick_down"
+clip_back = &"bar_quick_back"
 clip_swing_s = 0.16
 clip_contact_s = 0.24
 clip_end_s = 0.6

@@ -1088,7 +1088,8 @@ func _with_the_bar(at: Vector3, towards: Vector3) -> void:
 	await frame(30)
 
 
-## The heaviest thing against a rack stops there and is thrown back, the rack gives, and he does not stand with it in the shelves.
+## The heaviest thing against a rack stops there and is thrown back, the rack gives, and he does not stand with it in the shelves. It
+## takes him along: he steps back with both feet, and at no time does he stand and hold it still.
 func _heavy_on_a_rack() -> void:
 	var s := await _open()
 	var r: Rect2 = s.racks.filter(func(b: Rect2) -> bool: return b.has_point(Vector2(8.0, -1.8)))[0]
@@ -1096,14 +1097,20 @@ func _heavy_on_a_rack() -> void:
 	await _with_the_bar(Vector3(8.0, 0, -0.75), Vector3(8.0, 0, -1.8))
 	var p := room.player
 	ok(_in_a_rack() < IN_RACK_M, "han står med vægtstangen %.0f cm inde i reolen" % (_in_a_rack() * 100.0))
-	var seen_at := {"deep": 0.0, "lean": 0.0, "far": 0.0, "was": 0.0, "after": 0.0}
+	var seen_at := {"deep": 0.0, "lean": 0.0, "far": 0.0, "was": 0.0, "after": 0.0, "still": 0, "most": 0, "at": Vector3.ZERO, "feet": [Vector3.ZERO, Vector3.ZERO]}
 	watch(func() -> void:
 		seen_at["deep"] = maxf(seen_at["deep"], _in_a_rack())
 		seen_at["lean"] = maxf(seen_at["lean"], rad_to_deg(frame_of.basis.get_rotation_quaternion().get_angle()))
 		if p.runner.active() and p.runner.recovery_tick() == 1:
 			seen_at["was"] = p.body.action_time
 		elif p.runner.active() and p.runner.recovery_tick() > 1:
-			seen_at["after"] = p.body.action_time)
+			seen_at["after"] = p.body.action_time
+		if p.runner.active() and p.runner.at_contact():
+			seen_at["feet"] = p.body.planter.feet.map(func(f: FootPlanter.Foot) -> Vector3: return f.actual)
+		if p.runner.active() and p.runner.recovery_tick() > 0:
+			seen_at["still"] = int(seen_at["still"]) + 1 if p.body.prop_world.origin.distance_to(seen_at["at"]) < 0.004 else 0
+			seen_at["most"] = maxi(seen_at["most"], seen_at["still"])
+		seen_at["at"] = p.body.prop_world.origin)
 	await hard()
 	await frame(110)
 	unwatch()
@@ -1112,6 +1119,10 @@ func _heavy_on_a_rack() -> void:
 	ok(seen_at["lean"] > 1.5, "reolen vipper kun %.1f grader af den" % seen_at["lean"])
 	ok(seen_at["after"] < seen_at["was"], "vægtstangen svinger videre, som om reolen ikke var der")
 	ok(frame_of.basis.is_equal_approx(Basis.IDENTITY), "reolen står skævt bagefter")
+	ok(seen_at["most"] <= 3, "han holder vægtstangen stille i %d ticks efter reolen" % seen_at["most"])
+	for i in 2:
+		var back := (p.body.planter.feet[i].actual - (seen_at["feet"][i] as Vector3)).z
+		ok(back > 0.1, "reolen flytter kun hans %s fod %.0f cm tilbage" % [["venstre", "højre"][i], back * 100.0])
 
 
 ## With a rack beside him he makes room for the swing, and gets the one he was after all the same.
