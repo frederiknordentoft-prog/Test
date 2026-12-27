@@ -44,6 +44,7 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		e.impulse_ns = def.impulse_ns * (prop.strike_bonus() if prop else 1.0)
 		e.power = attacker.runner.power
 		e.hitstop = def.hitstop
+		e.across = prop != null and prop.def.grip != Defs.Grip.OVERHEAD
 		if prop and a is Opponent:
 			e.touch = _touch(prop, attacker.body.prop_world, a)
 			e.aimed_high = attacker is Player and (attacker as Player).zone > 0 and _meets_head(prop, attacker.body.prop_world, a)

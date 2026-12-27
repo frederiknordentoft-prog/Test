@@ -1,9 +1,12 @@
 class_name AttackDef
 extends Resource
 ## Alle varigheder er i physics-ticks (60 Hz). Træffet sker på tick windup + swing.
+const SHORT_M := 1.05
+
 @export var id: StringName
 @export var clip: StringName
 @export var clip_down: StringName   ## mod en, der ligger ned; samme tider som clip. Tom: clip bøjes ned
+@export var clip_short: StringName  ## with something that reaches less than SHORT_M in clip: this in place of it; same times. Empty: clip
 @export var clip_on: StringName     ## when it has landed on somebody standing, from the contact on in place of clip; same times. Empty: clip
 @export var clip_back: StringName   ## thrown back by a rack: played backwards from where in clip it met it, same times
 @export var clip_swing_s := 0.10    ## tid i klippet, hvor svinget begynder

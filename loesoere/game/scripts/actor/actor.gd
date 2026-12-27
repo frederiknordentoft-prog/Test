@@ -121,6 +121,11 @@ func begin_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	runner.start(d, heavy, mini(from_tick, maxi(d.windup - 3, 0)))
 	if d.impulse_ns > 0.0 and held and base.id != &"kick":
 		var clip := ClipLibrary.get_clip(String(d.clip), main_left)
+		if d.clip_short and held.front(clip.prop(d.clip_contact_s), main_left) < AttackDef.SHORT_M:
+			d = d.duplicate() as AttackDef
+			d.clip = d.clip_short
+			runner.def = d
+			clip = ClipLibrary.get_clip(String(d.clip), main_left)
 		if clip.has_prop():
 			runner.reach = minf(d.reach_m, held.front(clip.prop(d.clip_contact_s), main_left) + BITE)
 	sweep.reset()

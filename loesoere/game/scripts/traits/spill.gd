@@ -27,7 +27,9 @@ func _spill(at: Vector3) -> void:
 	if _left <= 0 or not once():
 		return
 	_left -= 1
-	FloorPatch.lay(room(), FloorPatch.Kind.LITTER, at, RADIUS, {"life": LIFE_S, "color": _color(), "prop_id": prop.def.id})
+	var patch := FloorPatch.lay(room(), FloorPatch.Kind.LITTER, at, RADIUS, {"life": LIFE_S, "color": _color(), "prop_id": prop.def.id})
+	if patch and prop.instigator is Actor:
+		patch.spare(prop.instigator as Actor)      # he sees what he does, and gets after the one he struck without tripping in it at once
 	fired(at)
 
 

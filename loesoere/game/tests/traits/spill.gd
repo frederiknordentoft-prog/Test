@@ -9,6 +9,7 @@ func run() -> void:
 	await _thrown()
 	await _breaks()
 	await _trips()
+	await _spared()
 	await _coloured()
 
 
@@ -81,6 +82,21 @@ func _trips() -> void:
 	ok(o.tripped == 1, "han løb gennem småtingene")
 	await frame(20 * 60)
 	ok(patches(HEAP).is_empty(), "småtingene ligger der endnu efter 20 s")
+
+
+## What he shakes out over the one he strikes he does not trip in himself, running on after him.
+func _spared() -> void:
+	await fresh(Vector3(0, 0, -1.4))
+	await give_with(&"metal_rod", [&"SPILL"])
+	var p := room.player
+	await hard()
+	p.intent.move = Vector3.FORWARD
+	for i in 40:
+		await frame()
+		if not ok(p.doing != Player.Do.SLIDE, "han snubler i det, han selv spildte, %d ticks efter" % i):
+			break
+	ok(patches(HEAP).size() == 1 and patches(HEAP)[0].global_position.z > p.global_position.z - 1.0, "han kom aldrig gennem bunken: %s" % p.global_position)
+	p.intent.move = Vector3.ZERO
 
 
 func _coloured() -> void:

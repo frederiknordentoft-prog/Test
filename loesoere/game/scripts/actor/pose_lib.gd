@@ -517,6 +517,21 @@ static func all() -> Dictionary:
 			_with(_slung(Vector3(0.03, 0.78, 0.05), 40, -40, 1.12, 0.42), {"t": 0.98, "hr": Vector3(2, 20, 0), "cr": Vector3(-8, 18, 0), "hd": Vector3(4, 0, 0), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)}),
 			_rest(1.14, wide),
 		],
+		# the same times — with something that hardly sticks out beyond his hands. It gets as far as in "wide_swing", but he does
+		# not: he stays behind it on straight arms, back over the hind leg, or the two of them stand chest to chest. What is flat
+		# lands on its far edge with its face up, or from above it is only a line
+		"wide_swing_short": [
+			_rest(0.0, wide),
+			_with(_slung(Vector3(-0.02, 0.77, 0.0), -58, -40, 1.02, 0.48), {"t": 0.17, "e": "io", "hr": Vector3(0, -42, 0), "cr": Vector3(-6, -20, 0), "lf": Vector3(0.18, 0.1, 0.4)}),
+			_with(_with(_slung(Vector3(-0.09, 0.74, -0.18), -122, -16, 1.0, 0.48), _behind(-80, 0, -40, -4)), {"t": 0.30, "e": "out", "hd": Vector3(4, -30, 0), "rfr": Vector2(0, -60)}),
+			_with(_with(_slung(Vector3(-0.02, 0.71, -0.06), -112, -22, 0.98, 0.52, 12), _behind(-42, 8, -54, 6)), {"t": 0.36, "e": "in", "hd": Vector3(6, -10, 0), "rfr": Vector2(12, -45)}),
+			_with(_with(_slung(Vector3(0.02, 0.68, 0.0), -76, -34, 1.02, 0.58, 14), _behind(-6, 9, -50, 5)), {"t": 0.42, "e": "lin", "hd": Vector3(8, 0, 0), "rfr": Vector2(26, -25)}),
+			_with(_with(_slung(Vector3(0.05, 0.67, 0.05), -18, -46, 1.08, 0.65, 4), _behind(26, 8, -24, 2)), {"t": 0.48, "e": "lin", "hd": Vector3(6, 0, 0), "rfr": Vector2(36, -10)}),
+			_with(_with(_slung(Vector3(0.07, 0.68, 0.07), 34, -40, 1.12, 0.6, -6), _behind(46, 8, 0, 6)), {"t": 0.63, "e": "lin", "hd": Vector3(8, 14, 0), "rf": Vector3(-0.12, 0.1, 0.1), "rfr": Vector2(24, 15)}),
+			_with(_with(_slung(Vector3(0.1, 0.72, 0.1), 92, -30, 1.08, 0.5, -12), _behind(72, 10, 26, 6)), {"t": 0.81, "e": "out", "hd": Vector3(8, 26, 0)}),
+			_with(_slung(Vector3(0.03, 0.78, 0.05), 40, -40, 1.12, 0.42), {"t": 0.98, "hr": Vector3(2, 20, 0), "cr": Vector3(-8, 18, 0), "hd": Vector3(4, 0, 0), "rf": Vector3(-0.14, 0.1, -0.2), "rfr": Vector2(0, -25)}),
+			_rest(1.14, wide),
+		],
 
 		# 0.19 / 0.25 / 0.68 — reared back: down in the knees, and up with it back over the strong shoulder on the back leg. Then the
 		# hips go and it comes over the top and down into the other one's chest, with the arms going straight last

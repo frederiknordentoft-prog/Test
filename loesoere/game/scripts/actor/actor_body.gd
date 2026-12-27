@@ -645,6 +645,7 @@ func _is_clear(at: Transform3D, room: float) -> bool:
 
 const ROLL_TIP := Vector3(0.7, 0.6, 0.4)    ## the far end of what one hand has while he rolls: out from him, clear of his knees
 const FLAILS: Array[String] = ["slipping", "tripping"]
+const FLUNG := 0.5               ## what he has in both hands goes so far ahead of his knees when he stumbles bent double, m
 const EMPTY := Vector2(3.0, 15.0)   ## from here to here after the thing is gone the arms come out of the clip that had it, ticks
 const EMPTY_AFTER_HIM := Vector2(9.0, 24.0)   ## after a man they go on longer
 var _flails := false             ## he has let go with the other hand, and what is in the first one goes where that arm is flung
@@ -690,6 +691,8 @@ func _apply_action() -> void:
 			var chest := skeleton.get_bone_global_pose(_chest)
 			_prop_char = chest * Transform3D(Basis.IDENTITY, Vector3(0.0, -1.3, 0.0)) * carry
 			_prop_char.origin.y = maxf(_prop_char.origin.y, 0.35)
+			if action in FLAILS:
+				_prop_char.origin.z += FLUNG * maxf(-chest.basis.orthonormalized().z.y, 0.0)
 			if prop.def.grip == Defs.Grip.ONE_HAND and action in ["dive_off", "Roll"]:
 				_prop_char.basis = chest.basis.orthonormalized() * Basis(Quaternion(Vector3.UP, (ROLL_TIP * Vector3(1.0 if main_left else -1.0, 1.0, 1.0)).normalized()))
 		elif prop.def.grip != Defs.Grip.PUSH and not hoists:       # what is pushed stands where it stands, and what he bends down to has not come up to him

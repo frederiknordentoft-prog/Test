@@ -2,6 +2,7 @@ extends TestCase
 ## T9: 200 blows from eight directions, 50 of them backwards over the chair: hips in over it, not down in front of it.
 ## What knocks him down decides how: the hips give before the head goes, one foot goes out, and a rod turns him round.
 ## Something heavy carries him off along the blow, feet and all, and a hard blow with the chair further than a light one.
+## With something short they are seen as two in the hit stop, and after a blow at his head he goes off, unless it came from above.
 ## He does not lie there like a thing: he is on his way up as soon as he lies still, and the next one comes at once.
 ## Bodies stay whole, inside the room and slower than 20 m/s, and everybody gets up again or lies still.
 
@@ -62,6 +63,7 @@ func run() -> void:
 		await _causes()
 		await _carries()
 		await _spreads()
+		await _apart()
 		await _rises()
 		await _next_one()
 	ok(_fastest <= 20.0, "en kropsdel når %.1f m/s (højst 20): %s" % [_fastest, _who])
@@ -181,6 +183,41 @@ func _spreads() -> void:
 		ok(maxf(gone["LeftFoot"], gone["RightFoot"]) < 0.02, "%s: en fod flytter sig i selve træffet" % id)
 		ok(gone["turn"] > 15.0 if id == &"metal_rod" else true, "%s fra siden drejer kun skuldrene %.0f grader" % [id, gone["turn"]])
 		fact("%s i træffet: hoved %.0f cm, bryst %.0f, hofte %.0f, skuldre drejet %.0f grader" % [id, gone["Head"] * 100.0, gone["UpperChest"] * 100.0, gone["Hips"] * 100.0, gone["turn"]])
+
+
+## Between the two trunks in the hit stop, and between their hips 24 ticks after it.
+func _apart() -> void:
+	for id: StringName in [&"cutlery_tray", &"mug_tray", &"medicine_ball", &"cash_register", &"wine_bottle", &"traffic_cone"]:
+		await fresh(Vector3(0, 0, -1.4))
+		await give(id)
+		var p := room.player
+		var o := room.opponent
+		p.intent.zone = 1
+		var seen := {"near": INF, "t": 0, "far": -1.0}
+		var bone := func(n: String) -> Vector3:
+			var pb := o.ragdoll.bones[n] as PhysicalBone3D
+			return (pb.global_transform * pb.body_offset.affine_inverse()).origin
+		watch(func() -> void:
+			if o.taken_ns <= 0.0:
+				return
+			if o.freeze_ticks > 0:
+				for a: String in ["Head", "UpperChest", "Hips"]:
+					for b: String in ["Head", "UpperChest", "Hips"]:
+						seen["near"] = minf(seen["near"], p.body.bone_world(a).origin.distance_to(bone.call(b)))
+				return
+			seen["t"] += 1
+			if seen["t"] == 24:
+				seen["far"] = ((bone.call("Hips") as Vector3) - p.body.bone_world(&"Hips").origin).slide(Vector3.UP).length())
+		await hard()
+		await frame(60)
+		unwatch()
+		var d := PropRegistry.get_def(id)
+		ok(seen["near"] >= 0.7 or d.grip != Defs.Grip.WIDE, "%s: %.2f m mellem kroppene i træffet" % [id, seen["near"]])
+		if d.grip == Defs.Grip.OVERHEAD:
+			ok(seen["far"] > 0.0 and seen["far"] < 1.5, "%s ovenfra: han går ikke ned, hvor han står, men %.2f m væk" % [id, seen["far"]])
+		else:
+			ok(seen["far"] >= 1.75, "%s: kun %.2f m mellem dem 24 ticks efter pausen" % [id, seen["far"]])
+		fact("%s i hovedet: %.2f m mellem kroppene i træffet, %.2f m mellem hofterne 24 ticks efter" % [id, seen["near"], seen["far"]])
 
 
 ## From when he is on the floor until he stands: something of him moves all the time.

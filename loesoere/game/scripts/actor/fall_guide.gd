@@ -8,7 +8,8 @@ enum Why {
 	HURLED,        ## something heavy: carried off along the blow faster than his feet can follow, and down on his back
 	DRIVEN,        ## a bare blow: backwards over a late step, and down on his seat
 	SPUN,          ## something light swept across him: round on the spot, and over on his side
-	DROPPED,       ## knocked on the head: the legs go, down on his knees where he stands, then over
+	DROPPED,       ## something comes down on his head: the legs go, down on his knees where he stands, then over
+	REELED,        ## something short swung at his head: it goes first and has him off his heels, away from the one who struck
 	PRESSED,       ## something falls on him: straight down under it
 }
 
@@ -18,13 +19,14 @@ const KEYS := {
 	Why.DRIVEN: [[0.1, 0.22, 0.78, 14.0, 0.4, 8.0], [0.2, 0.44, 0.7, 14.0, 0.8, -10.0], [0.32, 0.68, 0.46, 12.0, 1.0, -26.0], [0.43, 0.84, 0.2, 32.0, 1.0, -24.0]],
 	Why.SPUN: [[0.07, 0.24, 0.79, 18.0, 0.4, 10.0], [0.17, 0.6, 0.66, 32.0, 0.9, 4.0], [0.31, 1.0, 0.3, 62.0, 1.0, 0.0]],
 	Why.DROPPED: [[0.07, 0.02, 0.72, 10.0, 0.1, -2.0], [0.2, -0.02, 0.47, 2.0, 0.5, -22.0], [0.32, 0.02, 0.43, 12.0, 0.8, -26.0], [0.5, 0.16, 0.28, 52.0, 1.0, -14.0]],
+	Why.REELED: [[0.06, 0.2, 0.8, 12.0, 0.3, 14.0], [0.16, 0.62, 0.74, 24.0, 0.7, 10.0], [0.28, 1.0, 0.5, 42.0, 1.0, -4.0], [0.38, 1.22, 0.24, 58.0, 1.0, -12.0]],
 	Why.PRESSED: [[0.07, 0.0, 0.7, 6.0, 0.0, -14.0], [0.17, 0.02, 0.4, 28.0, 0.5, -16.0], [0.29, 0.06, 0.14, 72.0, 1.0, -8.0]],
 }
-const STEP := {Why.HURLED: 0.72, Why.DRIVEN: 0.66, Why.SPUN: 0.58}     ## how far along the way the foot that should catch him lands, m
+const STEP := {Why.HURLED: 0.72, Why.DRIVEN: 0.66, Why.SPUN: 0.58, Why.REELED: 0.66}     ## how far along the way the foot that should catch him lands, m
 const STEP_S := 0.19
 const LAG := 0.05               ## the blow reaches his hips this long after his head, s
 const LAG_HURLED := 0.015       ## something heavy or a pole that takes him along has them already
-const TRAIL := Vector2(0.62, 0.4)       ## hurled, a foot is pulled along when the hips are this far past it: the one left standing, the one that stepped, m
+const TRAIL := Vector2(0.62, 0.4)       ## hurled or reeling, a foot is pulled along when the hips are this far past it: the one left standing, the one that stepped, m
 const TRAIL_LIFT := Vector2(0.3, 0.06) ## and comes this far off the floor
 const REACH := Vector2(0.08, 0.25)     ## from when to when his arms turn from flying out to reaching for the floor, s
 const STEP_LAG := 0.03          ## and his foot this long after them
@@ -71,7 +73,7 @@ static func reason(e: HitEvent, floor_y: float) -> Why:
 	if e.kg >= HEAVY_KG:
 		return Why.HURLED
 	if e.bone == &"Head" or e.point.y - floor_y > HIGH:
-		return Why.DROPPED
+		return Why.REELED if e.across else Why.DROPPED
 	return Why.SPUN
 
 
@@ -204,7 +206,7 @@ func _pose(p: Array) -> void:
 			foot.origin += (Vector3.UP * 0.04 + _way * 0.1) * smoothstep(0.05, 0.2, _t)
 		else:
 			foot.basis = Basis(Vector3.UP, deg_to_rad(_turn * float(p[3]) * 0.6)) * foot.basis
-		if why == Why.HURLED:
+		if why in [Why.HURLED, Why.REELED]:
 			# nothing holds him: his feet leave the floor and come after the hips, toes up
 			var last := side != _step
 			var off := smoothstep(0.06, 0.3, _t)
