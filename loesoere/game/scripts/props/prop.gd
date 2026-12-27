@@ -614,6 +614,8 @@ func _collided(p: Dictionary) -> void:
 	e.bone = p["bone"]
 	e.point = p["point"]
 	e.direction = (p["dir"] as Vector3).slide(Vector3.UP).normalized()
+	if e.direction == Vector3.ZERO:
+		e.direction = -(actor as Actor).facing()      # straight down on him: a blow always goes some way
 	e.impulse_ns = mass * last_dv
 	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, HITSTOP_MAX)
 	hold_still(e.hitstop)

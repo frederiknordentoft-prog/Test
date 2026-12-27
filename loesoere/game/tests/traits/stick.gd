@@ -10,6 +10,8 @@ func run() -> void:
 	await _in_him()
 	await _thrown_in_wall()
 	await _by_the_edge()
+	await _straight_up()
+	await _straight_down()
 	await _thrown_in_wood()
 	await _thrown_in_him()
 	await _again_and_again()
@@ -138,6 +140,51 @@ func _by_the_edge() -> void:
 	await frame(60)
 	ok(h.is_anchored() and absf(m.global_position.z - WALL_Z) < 0.15 and m.global_basis.y.z < -0.9, "æggen er ikke i væggen")
 	ok(h.global_basis.y.y > 0.9, "skaftet hænger ikke ned")
+
+
+## Up under something there is no way in from the side: it falls down again.
+func _straight_up() -> void:
+	await fresh()
+	var over := StaticBody3D.new()
+	var c := CollisionShape3D.new()
+	c.shape = BoxShape3D.new()
+	(c.shape as BoxShape3D).size = Vector3(2.0, 0.2, 2.0)
+	over.add_child(c)
+	over.collision_layer = Layers.WORLD
+	over.position = START + Vector3(0, 2.6, -2.0)
+	room.add_child(over)
+	var h := put_with(&"metal_rod", [&"STICK", &"SWEEP"], START + Vector3(0, 1.2, -2.0))
+	await frame()
+	h.come_loose()
+	from_now()
+	h.launch(Vector3.UP * 9.0, room.player)
+	var top := 0.0
+	for i in 90:
+		await frame()
+		top = maxf(top, h.global_position.y + h.height * 0.5)
+	ok(top > 2.4, "den nåede kun %.2f m op og ramte ikke undersiden" % top)
+	ok(seen(&"STICK") == 0 and not h.is_anchored(), "den satte sig fast i undersiden")
+	ok(h.global_transform.is_finite() and h.global_position.y < 1.0, "den faldt ikke ned igen (%s)" % h.global_position)
+
+
+## Dropped straight down on him there is no way it goes, level. It still sits in him, whole, and falls off.
+func _straight_down() -> void:
+	await fresh(Vector3(0, 0, -2.0))
+	var o := room.opponent
+	var h := put_with(&"metal_rod", [&"STICK", &"SWEEP"], o.global_position + Vector3.UP * 2.7)
+	await frame()
+	h.come_loose()
+	from_now()
+	h.launch(Vector3.DOWN * 8.0, room.player)
+	var sat := 0
+	var worst := 0.0
+	for i in 60:
+		await frame()
+		if h.holder == o:
+			sat += 1
+			worst = maxf(worst, absf(h.global_basis.determinant() - 1.0))
+	ok(sat > 30 and seen(&"STICK") == 1, "den sad i ham i %d ticks" % sat)
+	ok(worst < 0.01, "den blev trykket flad, mens den sad i ham")
 
 
 ## It goes where the wood goes, and falls down when that is gone.

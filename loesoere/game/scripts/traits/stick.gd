@@ -16,7 +16,7 @@ const BACK_M := 0.2               ## and gets his weight so far behind him
 const BITE_S := 0.7               ## thrown, it sits in a body so long
 const SETTLE := 4.0               ## ticks from hitting the wall to sitting in it
 const DROOP := 0.45               ## the shaft hangs so far down from straight out, radians
-const FLOOR := 0.6
+const STEEP := 0.8                ## how far out of the upright a face has to look for it to go in; not floors, and not undersides
 var _bonus := 1.0
 var _next := 1.0
 var _by: Player                   ## stands and wrenches
@@ -186,13 +186,14 @@ func on_ground_hit(point: Vector3, _impulse: float) -> void:
 	q.collision_mask = Layers.WORLD | Layers.PROPS
 	q.exclude = [prop.get_rid()]
 	var hit := prop.get_world_3d().direct_space_state.get_rest_info(q)
-	if hit.is_empty() or (hit["normal"] as Vector3).y > FLOOR:
+	var out := (hit.get("normal", Vector3.ZERO) as Vector3).slide(Vector3.UP)
+	if out.length() < STEEP:
 		return
+	out = out.normalized()
 	var into := instance_from_id(hit["collider_id"]) as Prop
 	if into and (into.def.material != Defs.Mat.WOOD or into.state == Defs.PropState.BROKEN):
 		return
 	_host = into
-	var out := (hit["normal"] as Vector3).slide(Vector3.UP).normalized()
 	_from = prop.global_transform
 	prop.freeze_ticks = 0
 	prop.freeze = true
@@ -243,7 +244,7 @@ func _point() -> Transform3D:
 	return m.transform.orthonormalized() if m else prop.grip_a(false) * Transform3D(Basis.IDENTITY, Vector3(0.0, prop.beyond_grip(false), 0.0))
 
 
-## The point turned to go in along `way`, the hand's end hanging down from it.
+## The point turned to go in along `way` (level), the hand's end hanging down from it.
 func _along(way: Vector3, up: Vector3) -> Basis:
 	var side := way.cross(up).normalized()
 	var p := _point()
