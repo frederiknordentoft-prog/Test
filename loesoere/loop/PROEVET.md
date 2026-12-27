@@ -33,3 +33,13 @@ Det, der står her, prøves ikke igen.
 - Ved det nye kunne dommerne lide bildækket: det vælter modstanderen omkuld, hvor han før blev stående med dækket om hovedet (alle tre). Én så også, at bordet over lagermandens hoved dækker mindre af ham.
 - Kasteoptrækket afgjorde intet for sig og må gerne prøves igen. Fejlen, det rettede, står der stadig: i `folk_lagermand_kaster` er hovedet op til 12,5 cm inde i sofabordet.
 - Dommerne så kun stillbilleder. Alle tests var grønne; `maal.json` var bedre for greb og krop, bortset fra trykluftflasken (inde i kroppen 13 ticks mod 3, men 4,0 cm mod 9,3) og madrassen (største ryk 58,4 mod 51,6 grader). Det hele ligger på mærket `forsoeg-r26-loeft`.
+
+## Runde 34 (fase 1, rullet tilbage, blind A/B 0 mod 3)
+
+- Prøvet, variation: træffet viser, hvad der ramte. Madrassen vælter ham vandret og langt, en sæk ovenfra sætter ham ned, bundne ben får ham til at falde som et træ; dun, splinter, skår, papir og jord i stedet for de samme blå dråber, og støv i tingens farve. Kun næver og hårde, smalle ting slår stadig sved af ham. En kastet ting tager 2,5 gange det, den flytter ham, et hurtigt slag 1,5, og jab og cross er svagere (f8343d1).
+- Prøvet, læsbarhed: modstanderen stiller sig fri af spilleren og de andre i billedet, støv bag de to, stjerner 0,3 s efter slaget, små ting båret over skulderen, slag ovenfra 40 grader til siden, tydeligere flaskehals (a5df024).
+- Hvorfor det tabte: træffet, på vægt og klarhed. Uden de blå dråber så man dårligere, hvor slaget landede og i hvilken retning, så bl.a. bildæk og rullebord virkede lettere. De ramte blev oftere grå, faldt i ét med gulvet og var sværere at skelne fra hinanden.
+- Ved det gamle (beholdte) kunne dommerne lide de lyseblå dråber med støvpust, der viser slagets sted og retning, at modstanderne oftere beholder deres farve, og større støvskyer og flere stjerner i nogle kampe. To så stol og skraldespand vælte i `rum_kvittering`.
+- Ved det nye kunne de lide de hvide splinter og stumper fra madras og cementsæk, der viser materialet og at tingene går i stykker, og at den grå krop med gul ring tydeligt viser, hvem der er ude. Det opvejede ikke de svagere træf.
+- Placeringen i billedet (a5df024) afgjorde intet for sig og må gerne prøves igen, ligesom rettelserne af vasen gennem skinnebenet og armene, der sprang 84 grader i et tick.
+- Dommerne så kun stillbilleder. Det hele ligger på mærket `forsoeg-r34-traef`.
