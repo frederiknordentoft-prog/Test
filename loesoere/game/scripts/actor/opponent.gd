@@ -488,9 +488,9 @@ func on_contact(hits: int) -> void:
 	_broke = held != null and hits > 0 and held.wear()
 
 
-## What he holds up before him takes a light blow from the front. Not a hard one, a kick or a throw.
+## What he holds up before him takes a light blow from the front. Not a hard one, a kick or a throw, of a thing or of a man.
 func _guards(e: HitEvent) -> bool:
-	return e.attacker is Actor and not e.jet and (e.prop == null or (e.prop as Prop).holder == e.attacker) \
+	return e.attacker is Actor and not e.jet and (e.prop == null and e.kg == 0.0 or e.prop and (e.prop as Prop).holder == e.attacker) \
 		and _covers(e.attacker as Actor, e.direction) and (e.attacker as Actor).runner.def.id != &"kick"
 
 

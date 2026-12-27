@@ -28,7 +28,9 @@ func _more(i: int) -> void:
 		1: await _player_dazed()
 		2: await _drops()
 		6: await _any_order()
-		7: await _restart()
+		7:
+			await _man_at_guard()
+			await _restart()
 
 
 func close() -> void:
@@ -501,6 +503,30 @@ func _beaten() -> void:
 	await frame(60)
 	ok(_last != null and other.is_down(), "svinget væltede ham ikke (%.0f N·s)" % (_last.harm_ns() if _last else 0.0))
 	ok(room.player.held == null, "han kan svinges mere end én gang")
+
+
+## No chair stops a whole man: with or without something up before him the guard goes down with him.
+func _man_at_guard() -> void:
+	for id: StringName in [&"office_chair", &"whiteboard"]:
+		await fresh(Vector3(0, 0, -1.1))
+		_weaken(room.opponent)
+		var guard := _foe(&"vagt", Vector3(0, 0, -2.6))
+		await _arm(guard, id)
+		await _seize()
+		await frame(20)
+		ok(guard.held != null and guard.body.pick >= 1.0, "vagten har ikke %s oppe" % id)
+		_listen(guard)
+		await tap("grab")
+		for i in 60:
+			await frame()
+			if _last:
+				break
+		if not ok(_last != null and _last.kg == HeldBody.KG, "%s: den kastede mand ramte ikke vagten" % id):
+			continue
+		var ns := _last.harm_ns()
+		await frame(20)
+		ok(not _last.stopped and guard.taken_ns >= ns, "%s standsede en hel mand (%.0f N·s, tog %.0f)" % [id, ns, guard.taken_ns])
+		ok(guard.is_down() and guard.held == null, "%s: vagten blev stående, da han fik en mand kastet på sig" % id)
 
 
 func _restart() -> void:
