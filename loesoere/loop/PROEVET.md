@@ -43,3 +43,13 @@ Det, der står her, prøves ikke igen.
 - Ved det nye kunne de lide de hvide splinter og stumper fra madras og cementsæk, der viser materialet og at tingene går i stykker, og at den grå krop med gul ring tydeligt viser, hvem der er ude. Det opvejede ikke de svagere træf.
 - Placeringen i billedet (a5df024) afgjorde intet for sig og må gerne prøves igen, ligesom rettelserne af vasen gennem skinnebenet og armene, der sprang 84 grader i et tick.
 - Dommerne så kun stillbilleder. Det hele ligger på mærket `forsoeg-r34-traef`.
+
+## Runde 36 (fase 1, rullet tilbage, blind A/B 1 mod 2)
+
+- Prøvet, læsbarhed: tingens forkant mødte hans bryst i stedet for at stå inde i ham, armene længere frem, spilleren mere til siden i billedet og 0,25-0,35 m tilbage efter et træf med en ting; ting i begge hænder holdt foran knæene, når han snubler (aeb3e83).
+- Prøvet, animation: en mand kastes med hoften først, folder sig over grebet, drejer i luften med hoved, arme og ben trukket efter og rammer den anden med siden (e055858).
+- Hvorfor det tabte: rummet og klarheden, snævert (to dommere sagde selv lille margin, den tredje, der valgte det nye, et snævert valg). Manden kastet i reolen blev en mørk klat, der var svær at læse; trillebøren flyttede sig mindre, færre ting fløj omkring (paraplyen blev hængende), og i `rum_kamp_tilfaeldig` nåede han ikke at ramme modstander nummer to. Dommerne siger ikke, hvilken af de to ændringer der gjorde det; reolen og paraplyen peger på kastet, trillebøren og nummer to på afstanden i kampen (mit skøn, ikke afprøvet hver for sig).
+- Ved det gamle (beholdte) kunne dommerne lide, at man kan følge den kastede hele vejen ind i reolen, at rummet virker mere levende, og at den anden modstander også bliver ramt.
+- Ved det nye kunne de lide, at de faldne ligger fladt og tungt, især efter kastet (det gamle ender halvt knælende), at modstanderne går tydeligere i gulvet, udfaldet efter slaget i `rum_kamp_en`, og at støvskyen ved cementsækken skjuler mindre.
+- Det flade fald efter kastet talte for det nye. Det og rettelsen af tingen gennem underbenet må gerne prøves igen, hvis den kastede stadig kan ses i reolen.
+- Dommerne så kun stillbilleder. Det hele ligger på mærket `forsoeg-r36-klump-kast`.

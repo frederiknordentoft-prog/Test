@@ -33,3 +33,4 @@
 {"fase":1,"runde":33,"tests":true,"beholdt":true,"spring":false,"ab":[3,0],"akser":{"kontrol":77,"vaegt":79,"animation":74,"rummet":82,"variation":81,"laesbarhed":75}}
 {"fase":1,"runde":34,"tests":true,"beholdt":false,"spring":false,"ab":[0,3],"akser":{"kontrol":79,"vaegt":78,"animation":74,"rummet":82,"variation":82,"laesbarhed":75}}
 {"fase":1,"runde":35,"tests":true,"beholdt":true,"spring":false,"ab":[2,1],"akser":{"kontrol":80,"vaegt":79,"animation":75,"rummet":85,"variation":81,"laesbarhed":77}}
+{"fase":1,"runde":36,"tests":true,"beholdt":false,"spring":false,"ab":[1,2],"akser":{"kontrol":75,"vaegt":79,"animation":73,"rummet":82,"variation":80,"laesbarhed":71}}
