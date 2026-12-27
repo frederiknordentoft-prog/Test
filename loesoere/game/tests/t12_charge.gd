@@ -1,6 +1,7 @@
 extends TestCase
 ## T12: a blow or a throw that is held back gets harder, most of all when it is let go just as the ring closes. Where on
-## him it lands counts, and he aims it. A pole is far worse to be hit with than the back of a chair.
+## him it lands counts, and he aims it. A pole is far worse to be hit with than the back of a chair. The first of every kind
+## of thing takes him unprepared.
 
 const WAITS := {"let go at once": 0, "half": 20, "just in time": 40, "too long": 70}
 var _got: HitEvent
@@ -13,6 +14,7 @@ func run() -> void:
 	await _harder(&"office_chair", "grab")
 	await _zones()
 	await _things()
+	await _unprepared()
 	await _meanwhile()
 	Events.hit_landed.disconnect(_note)
 
@@ -93,6 +95,34 @@ func _things() -> void:
 		return
 	fact("stang, fuld kraft, hovedet: %.2f m oppe, %.0f N·s, gør %.0f" % [last.seen_at().y, last.impulse_ns, last.harm_ns()])
 	ok(room.opponent.dead, "stangen i hovedet med fuld kraft slår ham ikke ud (%.0f af %.0f)" % [room.opponent.taken_ns, room.opponent.max_ns])
+
+
+## The first time he is struck with a thing it costs him more than the next time, whatever it is; then it takes another thing.
+## A fist never does, and what only rolls against him hardly.
+func _unprepared() -> void:
+	await fresh(Vector3(0, 0, -1.3))
+	var more: Array[float] = []
+	for id: StringName in [&"", &"chair_back", &"chair_back", &"pillow"]:
+		room.opponent.global_position = START + Vector3(0, 0, -1.3)
+		room.player.drop_item()
+		if id:
+			await give(id)
+		_got = null
+		await tap("attack")
+		await frame(60)
+		if not ok(_got != null, "%s rammer ikke" % (id if id else &"næven")):
+			return
+		more.append(_got.harm_ns() - _got.blow_ns())
+	fact("første gang oveni: næve %.0f, ryglæn %.0f og så %.0f, pude %.0f N·s" % more)
+	ok(more[0] == 0.0 and more[2] == 0.0, "næven eller det samme ryglæn igen overrumpler ham: %s" % [more])
+	ok(more[1] > 20.0 and more[3] > 20.0, "en ny ting overrumpler ham ikke: %s" % [more])
+	var e := HitEvent.new()
+	e.victim = room.opponent
+	e.prop = room.put(&"canned_food", START + Vector3(2.0, 0.5, 0.0))
+	e.point = START
+	e.impulse_ns = e.kg * 1.0
+	HitResolver._weigh(e)
+	ok(e.startles < HitResolver.NEW_NS * (e.prop as Prop).def.bite * 0.3, "en dåse, der triller mod ham, overrumpler ham (%.0f N·s)" % e.startles)
 
 
 ## Holding it back he can walk, roll out of it, and loses it when he is hit or it is stopped.

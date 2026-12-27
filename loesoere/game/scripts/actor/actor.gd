@@ -283,7 +283,7 @@ func _on_hit_landed(e: HitEvent) -> void:
 		_hit_wall_thing = true
 	if e.victim != self or not can_be_hit():
 		return
-	var r := reaction_for(e.harm_ns())
+	var r := reaction_for(e.blow_ns())
 	if _pending == null or r >= _reaction:
 		_reaction = r
 	_pending = e

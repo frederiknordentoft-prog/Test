@@ -8,6 +8,8 @@ const FROM_THEM := 0.7            ## there are more of them than of the player: 
 const HEAD := 1.4                 ## how much worse a thing is against the head than against the body
 const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it than this, it strikes it: arms he has up do not stop it, m
 const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
+const NEW_NS := 60.0              ## what a thing does to him on top the first time he meets one of its kind: nobody is ready for that. Fists he knows
+const EARNEST_MS := 5.0           ## when it comes at him this fast; what only rolls against his foot startles him less
 const CROWN_M := 0.06             ## this far under the joint of the head it is still the head, m
 
 
@@ -126,11 +128,12 @@ static func _weigh(e: HitEvent) -> void:
 		e.hurt = FROM_THEM
 	if o == null or e.prop == null or e.jet:
 		return
-	e.hurt = (e.prop as Prop).def.bite
-	if o.is_down():
-		return
-	if on_head(e, o):
+	var d := (e.prop as Prop).def
+	e.hurt = d.bite
+	if not o.is_down() and on_head(e, o):
 		e.hurt *= HEAD
+	if not o.has_met.has(d.id):
+		e.startles = NEW_NS * d.bite * minf(e.impulse_ns / e.kg / EARNEST_MS, 1.0)
 
 
 ## Something big is against both his head and his chest; then it is what was aimed at that counts.

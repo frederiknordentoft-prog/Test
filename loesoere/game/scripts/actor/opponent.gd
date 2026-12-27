@@ -125,6 +125,7 @@ var doing := Do.FIGHT
 var enemy: Actor
 var rng := RandomNumberGenerator.new()
 var passive := false             ## stands there; for tests and pictures
+var has_met := {}                ## the things he has been struck with: the first of a kind takes him unprepared
 var tripped := 0                 ## how often he fell over something
 var fell_back := 0
 
@@ -1002,6 +1003,8 @@ func on_struck(e: HitEvent) -> void:
 		body.evaluate(1.0 / 60.0)
 		held.hold_at(_in_hand(body.prop_world, held))
 		return
+	if e.startles > 0.0:
+		has_met[(e.prop as Prop).def.id] = true
 	if e.jet or not ragdoll.is_puppet() or is_down() or not _held_v.is_empty():
 		return
 	_at_hood = 0.0
@@ -1015,19 +1018,19 @@ func on_struck(e: HitEvent) -> void:
 
 func _bends(e: HitEvent) -> float:
 	var fist := fist_of(e)
-	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.harm_ns(), 0.0, STRUCK_NS, THING_BENDS if e.kg > 0.0 else 0.2, 1.0), 0.0, 1.0)
+	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.blow_ns(), 0.0, STRUCK_NS, THING_BENDS if e.kg > 0.0 else 0.2, 1.0), 0.0, 1.0)
 
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
 	bait = null
 	brain.let_be()
-	if held and e.harm_ns() >= DROPS_NS:
+	if held and e.blow_ns() >= DROPS_NS:
 		drop_item()
 	# a light blow does not stop a blow he has already begun: bare fists trade, a thing in the hands decides
 	if r != Defs.Reaction.FLINCH or taken_ns >= max_ns:
 		interrupt()
 	if e.kg > 0.0 and held == null and doing == Do.FIGHT:
-		_shaken = lerpf(SHAKEN_S.x, SHAKEN_S.y, sqrt(clampf(maxf(e.harm_ns(), e.impulse_ns) / STRUCK_NS, 0.0, 1.0)))
+		_shaken = lerpf(SHAKEN_S.x, SHAKEN_S.y, sqrt(clampf(maxf(e.blow_ns(), e.impulse_ns) / STRUCK_NS, 0.0, 1.0)))
 		_cool = maxi(_cool, roundi(_shaken * 60.0))
 		_sore = "clutching" if e.bone == &"Head" else "winded"
 	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
