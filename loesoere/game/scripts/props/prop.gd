@@ -65,7 +65,7 @@ func _ready() -> void:
 	mass = def.mass_kg
 	hp = def.durability_hits
 	contact_monitor = true
-	max_contacts_reported = 6
+	max_contacts_reported = 64           # with fewer, the floor and the shelves crowd out the man it strikes
 	continuous_cd = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	hose = Hose.on(self)
@@ -504,14 +504,20 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	if n > 0:
 		var impulse := dv.length() * mass
 		if state == Defs.PropState.THROWN and _prev_v.length() > THROWN_MIN_SPEED:
-			# a body before the floor: they can be touched on the same tick, in any order, and only one of them counts
+			# a body before the floor, and of several the one nearest the middle of it, as in a swing. The solver works on several
+			# threads and lists them in any order: taking the first one, the same fight went differently from run to run.
+			# (The 1000 puts all else behind every body, and where it touches settles a tie.)
 			var at := -1
+			var near_by := Vector4.INF
 			for i in n:
 				var it := s.get_contact_collider_object(i)
-				if it is PhysicalBone3D and it.has_meta(&"actor") or it is Player and it != instigator:
-					at = i
-					break
-				if at < 0 and not (it is PhysicalBone3D) and impulse > mass * 2.2 and absf(_prev_v.y) + _prev_v.length() > 3.0:
+				var body := it is PhysicalBone3D and it.has_meta(&"actor") or it is Player and it != instigator
+				if not body and (it is PhysicalBone3D or impulse <= mass * 2.2 or absf(_prev_v.y) + _prev_v.length() <= 3.0):
+					continue
+				var where := s.get_contact_collider_position(i)
+				var key := Vector4(where.distance_squared_to(s.transform.origin) + (0.0 if body else 1000.0), where.x, where.y, where.z)
+				if key < near_by:
+					near_by = key
 					at = i
 			if at >= 0:
 				var other := s.get_contact_collider_object(at)

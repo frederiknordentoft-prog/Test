@@ -27,6 +27,7 @@ func _more(i: int) -> void:
 		0: await _windups()
 		1: await _player_dazed()
 		2: await _drops()
+		6: await _any_order()
 		7: await _restart()
 
 
@@ -355,6 +356,48 @@ func _crowd(s: int) -> void:
 	ok(close_by == 0, "seed %d: %d gange ramte to forskellige inden for %d ticks" % [s, close_by, APART])
 	fact("seed %d: %.1f angreb i minuttet for hver, der er på benene" % [s, each])
 	fact("seed %d: %.1f i live i snit, %d angreb (%d med ting, %d kast), %d ramte, %d slået ud, spilleren nede %d gange" % [s, alive / float(CROWD_TICKS), begun, used, _flew.size(), _landed.size(), room.total_out, room.total_lost])
+
+
+## What a thing touches in one tick, in whatever order the solver's threads got it listed.
+class Touches extends PhysicsDirectBodyState3DExtension:
+	var at := Transform3D.IDENTITY
+	var what: Array[Node3D] = []
+
+	func _get_step() -> float: return 1.0 / 60.0
+	func _get_total_gravity() -> Vector3: return Vector3.ZERO
+	func _get_linear_velocity() -> Vector3: return Vector3.ZERO
+	func _get_transform() -> Transform3D: return at
+	func _get_contact_count() -> int: return what.size()
+	func _get_contact_collider_object(i: int) -> Object: return what[i]
+	func _get_contact_collider_position(i: int) -> Vector3: return what[i].global_position
+
+
+## The same fight goes the same way every time: which of all it touches a thing strikes is not up to who came first.
+func _any_order() -> void:
+	await fresh(Vector3(0, 0, -2.0))
+	var other := add_foe(Vector3(0.6, 0, -2.0))
+	var p := room.put(&"office_chair", START + Vector3(0.2, 1.2, -1.5))
+	await frame()
+	p.come_loose()
+	ok(p.max_contacts_reported >= 40, "en ting melder kun %d berøringer, og rører den flere, er det tilfældigt hvilke" % p.max_contacts_reported)
+	var touches := Touches.new()
+	touches.at = p.global_transform
+	var floor_body := StaticBody3D.new()
+	room.add_child(floor_body)
+	floor_body.global_position = p.global_position
+	touches.what = [floor_body, room.opponent.ragdoll.bones["Head"], room.opponent.ragdoll.bones["LeftLowerArm"], other.ragdoll.bones["Chest"], other.ragdoll.bones["RightFoot"]]
+	var struck := {}
+	for i in touches.what.size():
+		touches.what.append(touches.what.pop_front())
+		p.state = Defs.PropState.THROWN
+		p._prev_v = Vector3(0, 0, -6)
+		p._pending.clear()
+		p._integrate_forces(touches)
+		ok(p._pending.size() == 1 and p._pending[0]["actor"] != null, "gulvet gik forud for en mand")
+		struck[p._pending[0]["other"]] = true
+	touches.free()
+	p._pending.clear()
+	ok(struck.size() == 1, "de samme berøringer i en anden rækkefølge ramte %d forskellige" % struck.size())
 
 
 # --- a man as a thing ------------------------------------------------------------------------------------------------
