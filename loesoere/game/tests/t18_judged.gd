@@ -8,9 +8,9 @@ var _when := PackedInt32Array()
 
 
 func run() -> void:
-	for i in 23:
+	for i in 26:
 		if mine(i):
-			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _seen_past_him, _arms_full, _heaves, _worth_fetching, _it_stays_with_him, _tires_of_him, _bears_the_blow][i].call()
+			await [_goes_to_pieces, _wall_between, _while_he_reels, _spills, _worn, _hangs, _two_bodies, _takes_hold, _takes_the_blow, _seen_from_above, _under_his_hands, _hot_is_no_blood, _paper_clears, _weak_in_his_clothes, _bar_before_him, _told_apart, _seen_past_him, _arms_full, _heaves, _worth_fetching, _it_stays_with_him, _tires_of_him, _bears_the_blow, _chair_goes_over, _trolley_goes_over, _man_on_man][i].call()
 
 
 func close() -> void:
@@ -898,3 +898,71 @@ func _it_stays_with_him() -> void:
 		lasts.append(ticks)
 	ok(lasts[1] > lasts[0], "et hårdere træf varer ikke længere (%d og %d ticks)" % [lasts[0], lasts[1]])
 	fact("ude af paraden: let ting %d ticks, tung %d, i hovedet %d, næve %d" % [lasts[0], lasts[1], lasts[2], lasts[3]])
+
+
+## Until the thing has struck `o`; false when it never does.
+func _strikes(pr: Prop, o: Opponent) -> bool:
+	for i in 90:
+		await frame()
+		if pr._hits.has(o):
+			return true
+	return false
+
+
+## A thrown chair turns over in the air, is away from him soon after the hit stop, and does not end up standing on its castors.
+func _chair_goes_over() -> void:
+	for far: float in [2.6, 3.6, 4.4]:
+		await fresh(Vector3(0, 0, -far))
+		var o := room.opponent
+		var pr := await give(&"office_chair")
+		await tap("grab")
+		while pr.holder:
+			await frame()
+		var up := pr.global_basis.y
+		if not ok(await _strikes(pr, o), "stolen ramte ikke fra %.1f m" % far):
+			continue
+		var turned := rad_to_deg(up.angle_to(pr.global_basis.y))
+		var gap := (pr.global_position - o.hips()).slide(Vector3.UP).length()
+		await frame(18)
+		var off := (pr.global_position - o.hips()).slide(Vector3.UP).length() - gap
+		await frame(150)
+		ok(turned > 30.0, "%.1f m: stolen drejede kun %.0f grader i luften" % [far, turned])
+		ok(off > 0.3, "%.1f m: 18 ticks efter var stolen kun %.2f m længere fra ham" % [far, off])
+		ok(pr.global_basis.y.y < 0.6, "%.1f m: stolen endte på sine hjul" % far)
+		fact("stol fra %.1f m: drejer %.0f grader, %.2f m fra ham efter 18 ticks, ender med ryggen %.0f grader fra lodret" % [far, turned, off, rad_to_deg(pr.global_basis.y.angle_to(Vector3.UP))])
+
+
+## A trolley run into him falls on its side, and what stood on top slides off it.
+func _trolley_goes_over() -> void:
+	for far: float in [2.2, 3.2]:
+		await fresh(Vector3(0, 0, -far))
+		var pr := room.put(&"food_trolley", START + Vector3(0, 0, -0.9))
+		pr.position.y = pr.height * 0.5 + 0.02
+		await frame(8)
+		from_now()
+		await tap("grab")
+		if not ok(await _strikes(pr, room.opponent), "rullebordet ramte ikke fra %.1f m" % far):
+			continue
+		await frame(70)
+		ok(is_instance_valid(pr) and pr.global_basis.y.y < 0.3, "%.1f m: rullebordet står endnu" % far)
+		ok(seen(&"STACK") == 4 and pr.hp == 1, "%.1f m: %d tallerkener røg af, %d er tilbage" % [far, seen(&"STACK"), pr.hp])
+
+
+## A whole man takes the other one along: off his feet and well back, and both end lying.
+func _man_on_man() -> void:
+	for x: float in [-0.3, 0.0, 0.3]:
+		var o := await _carry()
+		var other := _foe(&"vagt", Vector3(x, 0, -3.6))
+		await frame(20)
+		var from := other.hips()
+		await tap("grab")
+		for i in 90:
+			await frame()
+			if other.is_down():
+				break
+		await frame(60)
+		var back := (from - other.hips()).z
+		var lies := absf((o.bone_now(&"Head").origin - o.hips()).normalized().y)
+		ok(back > 1.1, "vagten kom kun %.2f m tilbage" % back)
+		ok(maxf(o.hips().y, other.hips().y) < 0.4 and lies < 0.6, "de ligger ikke ned: hofter %.2f og %.2f m oppe, den kastedes ryg %.2f" % [o.hips().y, other.hips().y, lies])
+		fact("mand mod vagt: %.2f m tilbage" % back)

@@ -84,7 +84,8 @@ const JARRED := 0.7                ## how hard it goes through him, of the harde
 const GUARD_SHOVE := 1.4         ## what he is sent back when he stops a blow, m/s
 const OWN_TICKS := 24            ## what he threw does not strike himself for so long
 const GIVES := 0.3               ## of the momentum he is thrown with, what the one he strikes gets
-const KEEPS := 0.2               ## and so much of his speed he has left himself after a man
+const KEEPS := 0.35              ## and so much of his speed he has left himself after a man
+const SLEWS := 5.0               ## who stopped the one end of him: the rest comes round and he goes down across, rad/s
 const FLUNG_NS := 55.0           ## and what each thing he strikes costs himself
 const STRIKES_MS := 2.4          ## slower than this he only lands there
 const STOPS_KG := 25.0           ## what weighs more stops him
@@ -1323,7 +1324,8 @@ func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
 	e.bone = (what as Actor).bone_at(at) if what is Actor else &""
 	e.direction = v.slide(Vector3.UP).normalized()
 	e.impulse_ns = HeldBody.KG * v.length() * GIVES
-	e.hitstop = 7 if what is Actor else 0
+	e.kg = HeldBody.KG
+	e.hitstop = 5 if what is Actor else 0
 	Events.hit_landed.emit(e)
 	if what is Prop:
 		(what as Prop).struck(e)
@@ -1331,6 +1333,12 @@ func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
 	for pb: PhysicalBone3D in ragdoll.bones.values():
 		pb.linear_velocity *= KEEPS if what is Actor else 1.0 - GIVES * 0.8
 	if what is Actor:
+		var mid := hips()
+		var lies := ((ragdoll.bones["Head"] as Node3D).global_position - mid).cross(what.global_position - mid).y
+		var spin := Vector3.UP * SLEWS * (-1.0 if lies > 0.0 else 1.0)
+		for pb: PhysicalBone3D in ragdoll.bones.values():
+			pb.linear_velocity += spin.cross(pb.global_position - mid)
+			pb.angular_velocity = spin
 		freeze_ticks = e.hitstop         # both hang there where they met, and part from there
 
 

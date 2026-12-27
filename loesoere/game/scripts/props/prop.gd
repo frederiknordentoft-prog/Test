@@ -12,6 +12,10 @@ const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lyi
 const HIT_COOLDOWN := 20
 const HITSTOP_MAX := 8              ## ticks both hang there when it strikes in flight
 const HEAVY_KG := 8.0
+const HEAVY_OFF := Vector2(0.2, 0.2)       ## how much of its speed something heavy is thrown back off him with, and up
+const OFF_MS := 3.0                        ## when it came no slower than this, m/s
+const GOES_OVER := Vector2(5.0, 9.0)       ## and how fast it turns over then, at least and at most, rad/s
+const ROLLS_OVER := 7.0                    ## and what stands on wheels: its own weight is against it, rad/s
 const CHEST_M := 1.1
 const HANDS_UP := Vector2(0.6, 0.8) ## something heavy is lifted by so far up its sides, share of its height: what is low and what is tall
 const HANDS_IN_M := 0.16            ## and no further in on it than this, m
@@ -575,6 +579,25 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+## Something heavy that comes at him in earnest does not hang there against him and set itself down on its wheels.
+## What goes to pieces on him has that to show for it.
+func _is_thrown_off(v: Vector3) -> bool:
+	return mass >= HEAVY_KG and hp > 1 and v.length() > OFF_MS
+
+
+## How it turns then: about the place that struck him, as a blow of that size there sends it.
+func _over(at: Vector3, dv: Vector3) -> Vector3:
+	var turn := angular_velocity * 0.5 + get_inverse_inertia_tensor() * (at - global_transform * center_of_mass).cross(dv * mass)
+	var flat := turn.slide(Vector3.UP)
+	if def.grip == Defs.Grip.PUSH:
+		# on its wheels it goes over the side it is narrowest to, not end over end on top of him
+		var side := (global_basis * (Vector3.BACK if _box.size.z > _box.size.x else Vector3.RIGHT)).slide(Vector3.UP).normalized()
+		flat = side * ROLLS_OVER * (1.0 if flat.dot(side) >= 0.0 else -1.0) + flat.limit_length(1.5)
+	elif flat.length() < 0.5:
+		flat = Vector3.UP.cross(dv)
+	return flat.normalized() * clampf(flat.length(), GOES_OVER.x, GOES_OVER.y) + Vector3.UP * clampf(turn.y, -3.0, 3.0)
+
+
 func _collided(p: Dictionary) -> void:
 	if state == Defs.PropState.BROKEN or owns_hits:
 		return
@@ -601,11 +624,16 @@ func _collided(p: Dictionary) -> void:
 	var long := def.grip == Defs.Grip.LONG and not is_heavy()
 	var bounce := BOUNCE_LONG if long else BOUNCE
 	var after := Vector3(before.x * -bounce, minf(before.y, 0.0) * 0.3, before.z * -bounce)
+	var stops := (before - after).length()          # what it takes only to stop it
+	if _is_thrown_off(before):
+		after = Vector3(before.x * -HEAVY_OFF.x, before.slide(Vector3.UP).length() * HEAVY_OFF.y, before.z * -HEAVY_OFF.x)
+		angular_velocity = _over(p["point"], after - before)
+	else:
+		# the end that struck him is thrown back too; turning on, a pole would lay itself round him and hang there
+		var on := angular_velocity.cross((p["point"] as Vector3) - global_position).dot(before)
+		angular_velocity *= -0.5 if long and on > 0.0 else 0.5
 	last_dv = (before - after).length()
 	linear_velocity = after
-	# the end that struck him is thrown back too; turning on, a pole would lay itself round him and hang there
-	var on := angular_velocity.cross((p["point"] as Vector3) - global_position).dot(before)
-	angular_velocity *= -0.5 if long and on > 0.0 else 0.5
 	_hits[actor] = _tick
 	var e := HitEvent.new()
 	e.attacker = instigator
@@ -617,6 +645,7 @@ func _collided(p: Dictionary) -> void:
 	if e.direction == Vector3.ZERO:
 		e.direction = -(actor as Actor).facing()      # straight down on him: a blow always goes some way
 	e.impulse_ns = mass * last_dv
+	e.into_him = stops / last_dv
 	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, HITSTOP_MAX)
 	hold_still(e.hitstop)
 	HitResolver.land_prop(e)

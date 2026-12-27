@@ -16,6 +16,7 @@ var direction := Vector3.ZERO
 var swing := Vector3.ZERO  ## how the thing in the hands went through that point, m/s; zero without one
 var impulse_ns := 0.0     ## what moves him
 var hurt := 1.0           ## and how much worse than that it is for him: what it was and where it landed
+var into_him := 1.0       ## of that so much stayed in him; the rest sent the thing back and over, and hurts nobody
 var startles := 0.0       ## and this on top, N·s, when it is a thing he has not been struck with before
 var power := 1.0          ## how much harder it was for having been held back; already in impulse_ns
 var hitstop := 0
@@ -30,7 +31,7 @@ func harm_ns() -> float:
 
 ## And what it is worth by itself: that says whether he goes down and lets go of what he has.
 func blow_ns() -> float:
-	return impulse_ns * hurt
+	return impulse_ns * hurt * into_him
 
 
 ## Where what is beaten out of him comes from.

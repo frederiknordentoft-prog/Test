@@ -5,6 +5,7 @@ extends Node
 const JUMP_M := 1.4
 const THUD_NS := 150.0           ## only the heaviest thing shakes the floor when it comes down
 const THUD_M := 0.1              ## and the camera with it
+const RING_MAN_M := 0.9
 const ACROSS_DEG := 35.0         ## further than this off the line to him, a blow sweeps across him
 
 
@@ -28,6 +29,8 @@ func _room() -> Node3D:
 ## How big a ring of dust a thing beats out of an opponent, m: the heavier the blow, the bigger, and always more than a
 ## fist does. None for what goes to pieces on him; the pieces say it, and dust would hide them.
 static func ring_of(e: HitEvent) -> float:
+	if e.prop == null and e.kg > 0.0:
+		return RING_MAN_M           # a whole man
 	if e.jet or e.prop == null or not e.victim is Opponent or (e.prop as Prop).def.durability_hits == 1:
 		return 0.0
 	return remap(clampf(e.impulse_ns, 55.0, 130.0), 55.0, 130.0, 0.45, 0.75) * sqrt(e.power)
@@ -66,6 +69,8 @@ func _on_hit(e: HitEvent) -> void:
 	if e.impulse_ns < 60.0:
 		return
 	_jump(e.point, JUMP_M, heavy, [e.prop, e.victim])
+	if e.prop == null and e.kg > 0.0:
+		(_room() as TestRoom).camera.kick(e.direction, THUD_M * 2.0)
 
 
 func _jump(at: Vector3, far: float, hard: float, but: Array) -> void:

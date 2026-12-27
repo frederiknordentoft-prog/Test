@@ -35,6 +35,8 @@ const HIGH := 1.28              ## a blow this high above the floor is one on th
 const TURN := 600.0             ## degrees he is turned per m the blow goes past where he stands
 const TURN_MAX := 110.0
 const NS := 110.0               ## the blow the keys are made for; harder ones send him further
+const MAN_KG := 60.0            ## what weighs as much as he does goes down with him,
+const MAN_FAR := 0.85           ## and he gets no further than this share of it
 const PULL := 18.0              ## how fast the body is brought into the pose, 1/s
 const HOLD := 0.6               ## and how firmly
 const LET_GO_S := 0.1           ## the last of it is let go over this long
@@ -83,7 +85,9 @@ func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float, struck: StruckPose 
 	_t = -_lag if _struck else 0.0
 	var push := (e.swing.slide(Vector3.UP).normalized() + e.direction * 0.4).normalized()
 	_way = push
-	_far = clampf(e.impulse_ns / e.power / NS, 0.85, 1.25) * sqrt(e.power)
+	_far = clampf(e.impulse_ns * e.into_him / e.power / NS, 0.85, 1.25) * sqrt(e.power)
+	if e.kg >= MAN_KG:
+		_far = MAN_FAR
 	_hips = _bone("Hips")
 	for n: String in TRUNK:
 		_back[n] = _bone(_doll.physical_parent(n)).basis.inverse() * _bone(n).basis
