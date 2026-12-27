@@ -927,7 +927,7 @@ func _chair_goes_over() -> void:
 		var off := (pr.global_position - o.hips()).slide(Vector3.UP).length() - gap
 		await frame(150)
 		ok(turned > 30.0, "%.1f m: stolen drejede kun %.0f grader i luften" % [far, turned])
-		ok(off > 0.3, "%.1f m: 18 ticks efter var stolen kun %.2f m længere fra ham" % [far, off])
+		ok(off > 0.65, "%.1f m: 18 ticks efter var stolen kun %.2f m længere fra ham" % [far, off])
 		ok(pr.global_basis.y.y < 0.6, "%.1f m: stolen endte på sine hjul" % far)
 		fact("stol fra %.1f m: drejer %.0f grader, %.2f m fra ham efter 18 ticks, ender med ryggen %.0f grader fra lodret" % [far, turned, off, rad_to_deg(pr.global_basis.y.angle_to(Vector3.UP))])
 
@@ -960,9 +960,11 @@ func _man_on_man() -> void:
 			await frame()
 			if other.is_down():
 				break
-		await frame(60)
+		await frame(16)
+		var soon := (from - other.hips()).z
+		await frame(44)
 		var back := (from - other.hips()).z
 		var lies := absf((o.bone_now(&"Head").origin - o.hips()).normalized().y)
-		ok(back > 1.1, "vagten kom kun %.2f m tilbage" % back)
+		ok(soon > 0.85 and back > 1.3, "vagten kom kun %.2f m tilbage på 16 ticks og %.2f i alt" % [soon, back])
 		ok(maxf(o.hips().y, other.hips().y) < 0.4 and lies < 0.6, "de ligger ikke ned: hofter %.2f og %.2f m oppe, den kastedes ryg %.2f" % [o.hips().y, other.hips().y, lies])
-		fact("mand mod vagt: %.2f m tilbage" % back)
+		fact("mand mod vagt: %.2f m tilbage på 16 ticks, %.2f i alt" % [soon, back])
