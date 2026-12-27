@@ -7,6 +7,9 @@ func run() -> void:
 	await _falls(true)
 	await _falls(false)
 	await _torn_down()
+	for id: StringName in [&"chain", &"jump_rope"]:
+		for button: String in ["attack", "grab"]:
+			await _all_of_it(id, button)
 	await _tied()
 
 
@@ -87,6 +90,36 @@ func _torn_down() -> void:
 	room.restart()
 	await frame(20)
 	ok(room.find_children("Coils", "", true, false).is_empty(), "viklinger tilbage efter genstart")
+
+
+## What is limp strikes his legs, and all of it goes round them: there is never one in the hands and another on him.
+func _all_of_it(id: StringName, button: String) -> void:
+	var how := "%s %s" % [id, button]
+	await fresh(Vector3(0, 0, -1.5 if button == "attack" else -3.2))
+	var o := room.opponent
+	var p := await give(id)
+	var hit_at := []
+	var note := func(e: HitEvent) -> void:
+		if e.victim == o:
+			hit_at.append((p.global_transform * p.bounds().get_center()).y)        # a coil of rope reaches from his knees to his hips
+	Events.hit_landed.connect(note)
+	from_now()
+	if button == "attack":
+		await hard()
+	else:
+		await tap(button)
+	var twice := 0
+	for i in 70:
+		await frame()
+		var coil := o.body.skeleton.get_node_or_null(^"LeftCoil") as Node3D
+		twice += int(coil != null and coil.visible and p.visible)
+	Events.hit_landed.disconnect(note)
+	ok(not hit_at.is_empty() and hit_at[0] < 0.95, "%s: rammer ikke benene (%s)" % [how, hit_at])
+	ok(seen(&"WRAP") == 1 and o.has_node("Coils") and twice == 0, "%s: to af dem på én gang i %d ticks" % [how, twice])
+	ok(room.player.held == null and p.holder == o and not p.visible, "%s: den er stadig i hånden" % how)
+	await frame(110)
+	ok(not o.has_node("Coils") and p.visible and p.can_grab(), "%s: den faldt ikke af ham igen" % how)
+	ok(p.global_position.distance_to(o.body_at()) < 2.0 and p.global_position.y < 0.5, "%s: den ligger ikke ved ham (%s)" % [how, p.global_position - o.body_at()])
 
 
 ## Neither his own blow nor a dive gets anybody off the spot.

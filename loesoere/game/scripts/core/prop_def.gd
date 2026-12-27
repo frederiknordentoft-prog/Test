@@ -6,6 +6,7 @@ extends Resource
 @export var grip := Defs.Grip.ONE_HAND
 @export var held_as := &""             ## carried in "carry_<held_as>" and thrown with "throw_<held_as>". Empty: as its grip says
 @export var round_grip := false       ## the same all the way round: the hand takes the side it gets to
+@export var winds := false            ## limp and long: with WRAP all of it is round the legs of whoever it hit, and out of the hands
 @export var material := Defs.Mat.WOOD
 @export var anchor := Defs.Anchor.NONE
 @export var anchor_hold_s := 0.0     ## holdetid før den slipper; 0 når anchor er NONE

@@ -8,6 +8,7 @@ const BLOW := 30               ## within so many ticks of a blow the thing has g
 var id: StringName
 var prop: Prop
 var on_light := true          ## false: only heavy blows and throws set it off
+var zone := 0                 ## where on him it works, and so where he goes with it: 1 the head, -1 the legs, 0 wherever he points
 var _once_done := false       ## it has shown itself in this flight
 var _once_at := -BLOW
 

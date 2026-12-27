@@ -166,6 +166,8 @@ var combo := 0
 var spare: Prop                        ## in the other hand, when a thing has come in two
 var charge := 0                        ## ticks he has held the blow or the throw back
 var zone := 0                          ## where on the other one this one goes, see Intent
+var _raise_after := 0                 ## the tick he changed his mind about it on: up or down there from here (crouch, shift, m)
+var _raise_from := Vector2.ZERO
 var _dodge_tick := 0
 var _dodge_dir := Vector3.ZERO
 var _hurt_ticks := 0
@@ -561,7 +563,11 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	doing = Do.ATTACK
 	charge = 0
 	_struck_rack = -1
-	zone = intent.zone
+	var was := Vector2(body.crouch, body.shift.y)
+	var pointed := zone
+	zone = _goes_to(base, heavy)
+	_raise_after = from_tick if from_tick > 0 and zone != pointed else 0
+	_raise_from = was if _raise_after > 0 else Vector2.ZERO
 	target = _pick_target(base)
 	begin_attack(base, heavy, from_tick)
 	if spare and runner.def.clip == &"one_swing":
@@ -576,6 +582,15 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	runner.glide = _with_room_for_it(_way_to_him(_far(maxf(GLIDE_M, runner.def.contact_tick() * GLIDE_PER_TICK))))
 	if target and base.id == &"kick":
 		runner.sends = (target.body_at() - global_position).slide(Vector3.UP).normalized()      # he steps aside to be seen, and still sends him at the chair he aimed for
+
+
+## Where on the other one this one goes: what only works in his face or round his legs goes there, all else where he points.
+func _goes_to(d: AttackDef, heavy: bool) -> int:
+	if held and d.id != &"kick":
+		for t in held.traits:
+			if t.zone != 0 and (heavy or t.on_light or d.impulse_ns <= 0.0):
+				return t.zone
+	return intent.zone
 
 
 ## A blow that is mostly a run-up carries him further than `usual`.
@@ -788,7 +803,7 @@ func _holds_back() -> bool:
 	velocity.z = v.z
 	target = _pick_throw_target() if throwing else _pick_target(d)
 	face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.3)
-	zone = intent.zone
+	zone = _goes_to(d, true)
 	if held and not throwing:
 		var was := Vector2(body.crouch, body.shift.y)
 		body.lean = Vector2.ZERO
@@ -830,11 +845,12 @@ func _let_fly() -> void:
 ## The whole swing goes higher for his head and lower for his legs.
 func _raise() -> void:
 	body.shift = Vector3.ZERO
-	if zone == 0 or _over or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0 or target and target.is_down():
+	if zone == 0 or zone > 0 and runner.def.at_head or _over or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0 or target and target.is_down():
 		return
-	var up := smoothstep(0.0, 1.0, runner.tick / float(runner.def.windup)) if runner.recovery_tick() <= 0 else 1.0 - smoothstep(0.25, 0.85, runner.recovery_tick() / float(runner.def.recovery))
-	body.crouch = LEGS_DOWN_M * up if zone < 0 else 0.0
-	body.shift = Vector3.UP * float(RAISE_M[zone]) * up
+	var from := _raise_from if runner.recovery_tick() <= 0 else Vector2.ZERO
+	var up := smoothstep(_raise_after, runner.def.windup, runner.tick) if runner.recovery_tick() <= 0 else 1.0 - smoothstep(0.25, 0.85, runner.recovery_tick() / float(runner.def.recovery))
+	body.crouch = lerpf(from.x, LEGS_DOWN_M if zone < 0 else 0.0, up)
+	body.shift = Vector3.UP * lerpf(from.y, RAISE_M[zone], up)
 	if zone > 0 and held.is_heavy() or held.def.held_as:
 		body.shift += facing() * CLEAR_M * up       # clear of his own head, or his knees
 

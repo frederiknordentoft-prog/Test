@@ -304,6 +304,10 @@ func _physics_process(delta: float) -> void:
 		want = _after_bait(delta)
 	elif is_instance_valid(seizer) and seizer.doing == Player.Do.SEIZE:
 		face((seizer.global_position - global_position).slide(Vector3.UP), 0.2)
+	elif _hears_it_coming():
+		var to := (enemy.global_position - global_position).slide(Vector3.UP)
+		face(to, TURNS_TO_IT)
+		body.gaze = enemy.head().origin
 	elif not passive:
 		want = brain.decide()
 	if blind_s > 0.0 and _jet == 0 and doing == Do.FIGHT and stun_s <= 0.0:
@@ -592,6 +596,17 @@ func _has_bait() -> bool:
 	return is_instance_valid(bait) and bait.holder == self
 
 
+## What is thrown at his face from behind he turns round and gets in it. Not one who is bent over something.
+func _hears_it_coming() -> bool:
+	_hears = maxi(_hears - 1, 0)
+	var p := enemy as Player
+	if passive or held or brain.reaching() or p == null or not sees_enemy():
+		return false
+	if p.target == self and p.zone > 0 and p.held and p.runner.active() and p.runner.def.impulse_ns <= 0.0 and p.held.traits.any(func(t: PropTrait) -> bool: return t.zone > 0):
+		_hears = HEARS_TICKS                 # and until it is there
+	return _hears > 0
+
+
 ## Told of something he wants, over there on the floor.
 func tempt(by_thing: Prop) -> bool:
 	if is_down() or dead or blind_s > 0.0 or global_position.distance_to(by_thing.global_position) > BAIT_M \
@@ -850,6 +865,9 @@ func _show_status(delta: float) -> void:
 	_hold_trunk()
 
 
+const TURNS_TO_IT := 0.22
+const HEARS_TICKS := 20
+var _hears := 0
 const AT_HOOD := 1.0 / 8.0
 var _at_hood := 0.0              ## how much of him is drawn straight from the pose, 0..1
 

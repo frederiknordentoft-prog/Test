@@ -4,10 +4,11 @@ class_name Rope
 const SIDES := 5
 
 
-## Round each of his shins and slack between them, for as long as his legs are tied. A chain is made of `links`.
-static func tie(who: Actor, color: Color, links := false) -> void:
+## Round each of his shins and slack between them, for as long as his legs are tied. A chain is made of `links`. `of`: the
+## thing it is made of; it lies against him for `wait` ticks more, then all of it goes round, and falls off him at last.
+static func tie(who: Actor, color: Color, links := false, of: Prop = null, wait := 0) -> void:
 	if not who.has_node("Coils"):
-		who.add_child(Coils.new(who, color, links))
+		who.add_child(Coils.new(who, color, links, of, wait))
 
 
 static func tail(p: Prop, color: Color) -> Tail:
@@ -69,13 +70,23 @@ class Coils extends Node3D:
 	const SLACK := 8                         ## pieces from the one leg to the other
 	const HANGS_M := 0.6                     ## and so long are they
 	const FLOOR := 0.02
+	const ROUND_TICKS := 9.0                 ## from it lets go of the hands until it is round them
+	const LAGS := 0.6                        ## the hands' end comes so much of that after the far one
+	const SWINGS_M := 0.16                   ## so far out it goes round
 
 	var who: Actor
+	var _of: Prop                            ## what it is made of, if it is all of it
+	var _by: Node3D                          ## who had it
+	var _wait := 0
+	var _t := ROUND_TICKS
+	var _loose: Array[MeshInstance3D] = []   ## the pieces of it on their way round
+	var _from: Array[Vector3] = []           ## and where they came from
+	var _to: Array[Transform3D] = []         ## where they go, in the space of his shin
 	var _legs: Array[BoneAttachment3D] = []
 	var _slack: Array[MeshInstance3D] = []
 
 
-	func _init(a: Actor, color: Color, links: bool) -> void:
+	func _init(a: Actor, color: Color, links: bool, of: Prop, wait: int) -> void:
 		name = "Coils"
 		who = a
 		var piece := _piece(links)
@@ -87,7 +98,8 @@ class Coils extends Node3D:
 			leg.name = side + "Coil"
 			leg.bone_name = side + "LowerLeg"
 			who.body.skeleton.add_child(leg)
-			leg.add_child(_shown(_wound(piece, links, side == "Left"), dye))
+			var wound := _wound(links, side == "Left")
+			leg.add_child(_shown(_joined(piece, wound), dye))
 			_legs.append(leg)
 		for i in SLACK:
 			var mi := _shown(piece, dye)
@@ -95,6 +107,26 @@ class Coils extends Node3D:
 			mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			_slack.append(mi)
 			add_child(mi)
+			mi.visible = of == null
+		if of == null:
+			return
+		_of = of
+		_by = of.holder
+		_wait = maxi(wait, 1)
+		_t = 0.0
+		for l in _legs:
+			l.visible = false
+			var wound := _wound(links, l == _legs[0])
+			if l == _legs[1]:
+				wound.reverse()                  # down the one and up the other
+			for at in wound:
+				_to.append(at)
+				var mi := _shown(piece, dye)
+				mi.top_level = true
+				mi.visible = false
+				mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+				_loose.append(mi)
+				add_child(mi)
 
 
 	func _exit_tree() -> void:
@@ -106,10 +138,40 @@ class Coils extends Node3D:
 	func _physics_process(_delta: float) -> void:
 		if who.root_s <= 0.0:
 			queue_free()
+		elif _wait > 0:
+			_wait -= 1
+			if _wait == 0:
+				_let_go_of_the_hands()
+		elif _t < ROUND_TICKS:
+			_t += 1.0
+			if _t >= ROUND_TICKS:
+				for mi in _loose:
+					mi.queue_free()
+				_loose.clear()
+				for n: Node3D in _legs + _slack:
+					n.visible = true
+
+
+	## The thing itself is not seen until it falls off him. Went it to pieces from the blow, this is what is left of it.
+	func _let_go_of_the_hands() -> void:
+		if not is_instance_valid(_of) or _of.state == Defs.PropState.BROKEN or _of.hp <= 0:
+			_t = ROUND_TICKS - 1.0
+			return
+		if _of.holder != null and _of.holder != _by:
+			queue_free()                         # somebody else has got hold of it
+			return
+		var way := _of.shapes.map(func(c: CollisionShape3D) -> Vector3: return c.global_position)
+		for i in _to.size():
+			var x := (way.size() - 1) * (1.0 - i / (_to.size() - 1.0))
+			_from.append((way[int(x)] as Vector3).lerp(way[mini(int(x) + 1, way.size() - 1)], x - int(x)))
+			_loose[i].visible = true
+		_of.visible = false
+		Attached.on(_of, who, &"LeftLowerLeg", Transform3D(Basis.IDENTITY, Vector3(0.0, ON.y, 0.0)), who.root_s, _of.set_visible.bind(true))
 
 
 	## The slack hangs between the insides of the shins, and what reaches the floor lies on it.
 	func _process(_delta: float) -> void:
+		_goes_round()
 		var ends: Array[Vector3] = []
 		for l in _legs:
 			ends.append(l.get_global_transform_interpolated() * _round(PI if l == _legs[0] else 0.0, 1.0))
@@ -123,6 +185,15 @@ class Coils extends Node3D:
 			var d := at[i + 1] - at[i]
 			_slack[i].global_transform = _placed((at[i] + at[i + 1]) * 0.5, d, Vector3.UP, i % 2 == 1).scaled_local(
 				Vector3(1.0, 1.0, maxf(d.length() * SLACK / HANGS_M, 1.0)))
+
+
+	func _goes_round() -> void:
+		for i in _from.size() if not _loose.is_empty() else 0:
+			var k := smoothstep(0.0, 1.0, (_t + Engine.get_physics_interpolation_fraction()) / ROUND_TICKS * (1.0 + LAGS) - LAGS * i / _from.size())
+			var leg := _legs[0 if i < _to.size() / 2 else 1].get_global_transform_interpolated()
+			var there := leg * _to[i]
+			var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * (k + i / 8.0)) * SWINGS_M * sin(PI * k)
+			_loose[i].global_transform = Transform3D(there.basis, _from[i].lerp(there.origin, k) + out)
 
 
 	## A place on the shin, `a` round it and `t` of the way down what is wound (space of the bone).
@@ -165,11 +236,11 @@ class Coils extends Node3D:
 
 
 	## Down the shin and off it on the inside, where the slack begins.
-	static func _wound(piece: Mesh, links: bool, left: bool) -> ArrayMesh:
+	static func _wound(links: bool, left: bool) -> Array[Transform3D]:
 		var turns := TURNS.y if links else TURNS.x
 		var step := LONG.y if links else LONG.x
 		var out := THICK.y if links else THICK.x * 0.7
-		var st := SurfaceTool.new()
+		var all: Array[Transform3D] = []
 		var t := 0.0
 		var a := (PI if left else 0.0) - turns * TAU
 		var i := 0
@@ -177,10 +248,17 @@ class Coils extends Node3D:
 			var here := _round(a, t, out)
 			var on := step / (CALF.lerp(ANKLE, t).x + CALF.lerp(ANKLE, t).y + 2.0 * out) * 2.0
 			var next := _round(a + on, minf(t + on / turns / TAU, 1.0), out)
-			st.append_from(piece, 0, _placed((here + next) * 0.5, next - here, Vector3(cos(a), 0.0, sin(a)), links and i % 2 == 1))
+			all.append(_placed((here + next) * 0.5, next - here, Vector3(cos(a), 0.0, sin(a)), links and i % 2 == 1))
 			a += on
 			t += on / turns / TAU
 			i += 1
+		return all
+
+
+	static func _joined(piece: Mesh, all: Array[Transform3D]) -> ArrayMesh:
+		var st := SurfaceTool.new()
+		for at in all:
+			st.append_from(piece, 0, at)
 		return st.commit()
 
 

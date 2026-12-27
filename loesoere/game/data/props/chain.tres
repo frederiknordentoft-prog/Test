@@ -10,6 +10,7 @@ id = &"chain"
 display_name = "Kæde"
 mass_kg = 4.0
 grip = 1
+winds = true
 material = 1
 durability_hits = 8
 bite = 1.2

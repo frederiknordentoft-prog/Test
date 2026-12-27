@@ -17,4 +17,5 @@ impulse_ns = 50.0
 reach_m = 1.2
 stand_m = 0.9
 side_deg = 22.0
+at_head = true
 arc_deg = 90.0

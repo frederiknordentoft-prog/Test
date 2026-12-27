@@ -12,6 +12,7 @@ const HIS_SWEAT := Color(1.0, 0.76, 0.1)   ## and the player's has his own colou
 const BEHIND := Vector3(0, -0.788, -0.616) * 0.5   ## and it hangs so far behind them, straight away from the camera: it is seen round the two and never over them, m
 const FAN := 2.4               ## how wide it opens when the blow went across him, radians
 const FAN_LEANS := 32.0        ## and how far it leans back from upright then: square to the camera it left him for the air, degrees
+const DIRT_WIDE := deg_to_rad(65.0)   ## so much of his head one handful of it covers
 static var _soft: Texture2D
 static var _blind := DisplayServer.get_name() == "headless"
 
@@ -205,8 +206,9 @@ static func jet(horn: Node3D, mouth: float, white := Color(0.9, 0.9, 0.88)) -> C
 	return p
 
 
-## Something stuck in the face for as long as the victim cannot see.
-static func face_dirt(victim: Actor, mat: Defs.Mat) -> void:
+## Something stuck in the face for as long as the victim cannot see. `from`: the side it came from; there it is too, and all
+## the way round to his eyes.
+static func face_dirt(victim: Actor, mat: Defs.Mat, from := Vector3.ZERO) -> void:
 	if _blind or victim.body == null:
 		return
 	var at := BoneAttachment3D.new()
@@ -216,7 +218,10 @@ static func face_dirt(victim: Actor, mat: Defs.Mat) -> void:
 	var sm := StandardMaterial3D.new()
 	sm.albedo_color = c
 	sm.roughness = 1.0
-	for i in 6:
+	var side := victim.bone_now(&"Head").basis.inverse() * from
+	var turn := atan2(side.x, side.z) if from else 0.0
+	var many := 6 + 6 * ceili(absf(turn) / DIRT_WIDE - 0.5)
+	for i in many:
 		var mi := MeshInstance3D.new()
 		var s := SphereMesh.new()
 		s.radius = 0.055 + 0.012 * (i % 3)
@@ -225,7 +230,8 @@ static func face_dirt(victim: Actor, mat: Defs.Mat) -> void:
 		s.rings = 5
 		s.material = sm
 		mi.mesh = s
-		mi.position = Vector3(sin(i * 2.1) * 0.07, 0.1 + cos(i * 1.7) * 0.07, 0.1)
+		var on := Basis(Vector3.UP, turn * (i / 6) / maxf(many / 6 - 1, 1.0))
+		mi.transform = Transform3D(on, on * Vector3(sin(i * 2.1) * 0.07, 0.1 + cos(i * 1.7) * 0.07, 0.1 - 0.042 * (1.0 - on.z.z)))
 		at.add_child(mi)
 	var t := Timer.new()
 	t.wait_time = 0.1

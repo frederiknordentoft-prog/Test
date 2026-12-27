@@ -139,7 +139,7 @@ func _process(_delta: float) -> void:
 		var under := player.get_global_transform_interpolated().origin + (player.body.bone_world("Hips").origin - player.global_position).slide(Vector3.UP) + Vector3.UP * 0.03
 		_put(_ring, under, lerpf(WIDE_M, CLOSED_M, player.charged()), BUILDS)
 		_put(_goal, under, CLOSED_M, NOW if player.sweet() else (LATE if player.charged() >= 1.0 else WAITS))
-	var at := player.zone if player.charge > 0 else player.intent.zone
+	var at := player.zone if striking else player.intent.zone
 	# whom he strikes at, and not whoever comes nearer meanwhile; and when it has landed one sees what it did to him
 	var foe := player.target if striking else player.nearest_foe(SEEN_M)
 	var o := foe as Opponent if foe and at != 0 and player.held and not (striking and player.runner.tick >= player.runner.def.contact_tick()) else null

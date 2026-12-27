@@ -16,4 +16,5 @@ recovery = 15
 impulse_ns = 75.0
 reach_m = 1.2
 stand_m = 0.96
+at_head = true
 arc_deg = 110.0

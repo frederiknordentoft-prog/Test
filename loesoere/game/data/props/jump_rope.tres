@@ -9,6 +9,7 @@ script = ExtResource("3_w5owi")
 id = &"jump_rope"
 display_name = "Sjippetov"
 mass_kg = 0.3
+winds = true
 material = 4
 durability_hits = 10
 bite = 0.8
