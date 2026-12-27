@@ -14,11 +14,11 @@ var _free := {}                  ## cells he can walk to from where he starts
 
 
 func run() -> void:
-	for i in 29:
+	for i in 30:
 		if mine(i):
 			await [_stands, _reached, _aisles, _knocked_off, _waves, _slow, _named, _held_over, _come_in, _fetches, _underfoot, _lured, _nooks, _in_the_door, _stays_in, _lies_there, _between_the_posts, _rings_beside,
 				_slow_blows, _head_out, _gets_over_it, _past_the_counter, _next_ones, _comes_back_unseen,
-				_heavy_on_a_rack, _heavy_beside_a_rack, _man_against_a_rack, _relieved, _upsets][i].call()
+				_heavy_on_a_rack, _heavy_beside_a_rack, _man_against_a_rack, _relieved, _upsets, _held_in_the_door][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -647,6 +647,57 @@ func _in_the_door() -> void:
 		ok(came >= 0, "der kom ingen ind, mens han stod i døren")
 		ok(came < 0 or near > 0.6, "den næste kom ind %.2f m fra ham" % near)
 		ok(jumped < 0.12, "han blev flyttet %.2f m på et øjeblik" % jumped)
+
+
+## Whatever keeps the doorway from getting empty, the next one is in within a few seconds, and not inside whoever stands there.
+func _held_in_the_door() -> void:
+	for what: String in ["klemt mod radiatoren", "går hele tiden tilbage i døren", "bag et køleskab", "en modstander bliver stående", "en modstander rejser sig", "både han og en modstander"]:
+		var r := await _open()
+		var p := r.player
+		p.global_position = r.door()
+		var there: Opponent = null
+		match what:
+			"klemt mod radiatoren":           # where it was seen: FISTS, seed 17
+				var t := _shelf(&"radiator")
+				t.come_loose()
+				t.global_transform = Transform3D(Basis.from_euler(Vector3(51.0, -4.1, -2.9) * PI / 180.0), Vector3(1.866, 0.277, -7.096))
+				p.global_position = Vector3(2.44, 0.0, -7.09)
+			"bag et køleskab":
+				await _put_down(&"fridge", r.door() + Vector3(0, 0.05, 0.75))
+			"en modstander bliver stående", "en modstander rejser sig":
+				p.global_position = Vector3(0, 0, 3)
+				there = r.spawn_opponent(r.door(), &"kontormand")
+			"både han og en modstander":
+				there = r.spawn_opponent(r.door() + Vector3(0.7, 0, 0), &"kontormand")
+		if there:
+			there.passive = true
+			await frame(20)
+		if what == "en modstander rejser sig":
+			there._go_down()
+			there.ragdoll.release("limp")
+			for i in 600:
+				await frame()
+				if there.doing == Opponent.Do.RISING:
+					break
+			ok(there.doing == Opponent.Do.RISING, "han rejste sig ikke")
+		r.wave([&"vagt"] as Array[StringName])
+		var had := r.standing()
+		var came := -1
+		for i in 300:
+			if what in ["går hele tiden tilbage i døren", "både han og en modstander"]:
+				p.intent.move = (r.door() - p.global_position).slide(Vector3.UP).limit_length(1.0)
+			await frame()
+			if r.standing() > had:
+				came = i
+				break
+		p.intent.move = Vector3.ZERO
+		if not ok(came >= 0, "%s: der kom ingen ind på 5 s" % what):
+			continue
+		var near: float = (tree.get_nodes_in_group("actors") as Array[Node]).filter(func(a: Actor) -> bool: return a != r.opponent).map(func(a: Actor) -> float:
+			return a.global_position.distance_to(r.opponent.global_position)).min()
+		ok(near > 0.5, "%s: den næste kom ind %.2f m fra en anden" % [what, near])
+		ok(r.opponent.global_position.distance_to(r.door()) < 1.5, "%s: han kom ind %.2f m fra døren" % [what, r.opponent.global_position.distance_to(r.door())])
+		fact("%s: den næste kom ind efter %.1f s, %.2f m fra den nærmeste" % [what, came / 60.0, near])
 
 
 ## What is pressed into the floor or a wall in a fight, or thrown up over it, comes back in; and a head too.

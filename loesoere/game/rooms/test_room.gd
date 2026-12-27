@@ -12,6 +12,9 @@ const DOOR_UP := 0.05             ## what is still seen of the shutter when it i
 const DOOR_ROLLS := 0.08          ## a tick
 const DOORWAY_M := 0.9            ## nobody comes in while the one before him stands so near
 const ASKS := 15                  ## ticks somebody waits for the player to get out of the doorway; then he is shoved out of it
+const WAITS := 120                ## and ticks until he comes in all the same, beside whoever it is that stands there
+const ROOM_M := 0.6               ## with so much room from the middle of the one to the middle of the other
+const BESIDE_M: Array[float] = [0.0, 0.7, 1.4]     ## and so far from the middle of the doorway he looks for it
 const SHOVED_MS := 4.0
 const SHOVED_TICKS := 14
 const OUT_M := 3.0                ## floor and walls go on so far on the outside: what is pressed into them comes back in, not out behind them
@@ -224,6 +227,7 @@ func put(id: StringName, at: Vector3, rot := Vector3.ZERO) -> Prop:
 
 
 func spawn_opponent(at: Vector3, kind := OpponentKind.OFFICE) -> Opponent:
+	_asked = 0
 	opponent = Opponent.new()
 	opponent.kind = OpponentKind.of(kind)
 	opponent.takes_things = _in_waves or kind != OpponentKind.OFFICE
@@ -314,7 +318,7 @@ func _physics_process(delta: float) -> void:
 		_ajar = STAYS_S
 		if _door_s <= 0.0 and is_equal_approx(_door.scale.y, DOOR_UP) and _doorway_free():
 			_door_s = BETWEEN_S
-			spawn_opponent(door(), _coming.pop_front() as StringName)
+			spawn_opponent(_way_in(), _coming.pop_front() as StringName)
 	_ajar -= delta
 	_door.scale.y = move_toward(_door.scale.y, DOOR_UP if _ajar > 0.0 else 1.0, DOOR_ROLLS)
 	for r: Array in _refill.duplicate():
@@ -325,17 +329,31 @@ func _physics_process(delta: float) -> void:
 
 
 func _send_next() -> void:
-	spawn_opponent(door())
+	spawn_opponent(_way_in())
 
 
-## Asked every tick that somebody stands out there and wants in. The player he waits for only so long.
+## Asked every tick that somebody stands out there and wants in. The player he waits for only so long, and shoves him straight
+## in from the door: there nothing stands that he could be held against.
 func _doorway_free() -> bool:
-	var off := (player.global_position - door()).slide(Vector3.UP)
-	_asked = _asked + 1 if off.length() <= DOORWAY_M else 0
-	if _asked > ASKS:
-		_asked = 0
-		player.shoved_out((off + Vector3.BACK * 0.3).normalized() * SHOVED_MS, SHOVED_TICKS)
-	return off.length() > DOORWAY_M and get_tree().get_nodes_in_group("opponents").all(func(o: Opponent) -> bool: return o.is_down() or o.global_position.distance_to(door()) > DOORWAY_M)
+	if _way_in().is_finite():
+		return true
+	_asked += 1
+	if _asked % ASKS == 0 and (player.global_position - door()).slide(Vector3.UP).length() <= DOORWAY_M:
+		player.shoved_out(Vector3.BACK * SHOVED_MS, SHOVED_TICKS)
+	return false
+
+
+## Where the next one comes in: in the middle of the doorway when nobody stands near it. INF: not yet.
+func _way_in() -> Vector3:
+	var standing_there := get_tree().get_nodes_in_group("opponents").filter(func(o: Opponent) -> bool: return not o.is_down() or o.doing == Opponent.Do.RISING)
+	standing_there.append(player)
+	var late := _asked >= WAITS
+	for r in BESIDE_M if late else [0.0]:
+		for i in 5:
+			var at := door() + Vector3.RIGHT.rotated(Vector3.DOWN, PI * i / 4.0) * r
+			if standing_there.all(func(a: Actor) -> bool: return (a.global_position - at).slide(Vector3.UP).length() > (ROOM_M if late else DOORWAY_M)):
+				return at
+	return Vector3.INF
 
 
 func _free_for(home: Array) -> bool:
