@@ -1002,9 +1002,6 @@ func _free_body() -> void:
 
 ## He is in the pose of the hit from the tick it lands, and the hit stop holds him there.
 func on_struck(e: HitEvent) -> void:
-	if carrier:
-		carrier.bears(e)
-		return
 	if _guards(e):
 		e.stopped = true
 		taken_ns -= e.harm_ns()
@@ -1018,6 +1015,9 @@ func on_struck(e: HitEvent) -> void:
 		return
 	if e.startles > 0.0:
 		has_met[(e.prop as Prop).def.id] = true
+	if carrier:
+		carrier.bears(e)
+		return
 	if e.jet or not ragdoll.is_puppet() or is_down() or not _held_v.is_empty():
 		return
 	_at_hood = 0.0

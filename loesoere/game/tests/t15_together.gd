@@ -16,7 +16,9 @@ func run() -> void:
 
 func _more(i: int) -> void:
 	match i:
-		1: await _nothing_in_the_air()
+		1:
+			await _nothing_in_the_air()
+			await _met_in_his_hands()
 		2: await _his_chair()
 		5: await _shelf()
 		10:
@@ -207,6 +209,28 @@ func _nothing_in_the_air() -> void:
 		p.come_loose()
 		await frame(4)
 		ok(tree.get_nodes_in_group("torn").size() == int(wall), "beslagene %s" % ["er væk fra væggen" if wall else "hænger i luften"])
+
+
+## Hanging in somebody's hands he learns what strikes him too: the same thing again does not take him unprepared.
+func _met_in_his_hands() -> void:
+	var o := await _carry()
+	var got: Array[float] = []
+	var note := func(e: HitEvent) -> void:
+		if e.victim == o:
+			got.append(e.startles)
+	Events.hit_landed.connect(note)
+	for k in 2:
+		o.taken_ns = o.max_ns * 0.62
+		var w := room.put(&"keyboard", room.player.body.prop_world.origin + Vector3(0, 0.1, -1.8))
+		await frame()
+		w.come_loose()
+		w.let_go(Vector3(0, 0.6, w.def.throw_speed_ms), Vector3.ZERO, true)
+		await frame(40)
+		if is_instance_valid(w):
+			w.queue_free()
+	Events.hit_landed.disconnect(note)
+	ok(room.player.held is HeldBody and got.size() == 2, "to tastaturer mod en mand i hænderne ramte ham %d gange" % got.size())
+	ok(got.size() == 2 and got[0] > 20.0 and got[1] == 0.0, "det samme tastatur igen overrumpler ham i spillerens hænder: %s" % [got])
 
 
 ## Thrown at it he knocks it over away from him, unless there is a wall behind it.
