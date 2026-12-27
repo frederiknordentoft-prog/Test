@@ -8,6 +8,7 @@ func run() -> void:
 	await _strikes_at_nobody()
 	await _with_shock()
 	await _from_behind()
+	await _held_back()
 	for id in PropRegistry.ids():
 		if &"BLIND" in PropRegistry.get_def(id).traits:
 			for how: String in ["let", "hårdt", "kast"]:
@@ -83,6 +84,43 @@ func _from_behind() -> void:
 	if ok(not got.is_empty(), "lagkagen rammer ikke"):
 		ok(got[0][0] > 0.7 and got[0][1], "lagkagen rammer ham ikke i ansigtet: %s" % [got[0]])
 	ok(o.blind_s > 0.0, "han blev ikke blind af lagkagen")
+
+
+## Held back it does not keep him standing there: he comes and strikes meanwhile. And once it is let go he still turns round to it.
+func _held_back() -> void:
+	await fresh(Vector3(0, 0, -2.6))
+	var o := room.opponent
+	await give(&"anniversary_cake")
+	o.takes_things = false
+	o.passive = false
+	room.player.intent.grab = true
+	var struck := false
+	var way := 0.0
+	for i in 400:
+		var at := o.global_position
+		await frame()
+		way += o.global_position.distance_to(at)
+		struck = struck or room.player.taken_ns > 0.0
+	room.player.intent.grab = false
+	ok(way > 1.5 and struck, "han står stille, så længe lagkagen holdes tilbage: gik %.2f m, slog %s" % [way, struck])
+	for far: float in [2.6, 3.6]:
+		await fresh(Vector3(0, 0, -far))
+		o = room.opponent
+		await give(&"anniversary_cake")
+		o.face(Vector3.FORWARD)
+		var got := []
+		var note := func(e: HitEvent) -> void:
+			if e.victim == o:
+				got.append([o.facing().dot(-e.direction), HitResolver.on_head(e, o)])
+		Events.hit_landed.connect(note)
+		room.player.intent.grab = true
+		await frame(60)
+		o.passive = false                    # only now does he hear any of it
+		o._cool = 9999
+		room.player.intent.grab = false
+		await frame(40)
+		Events.hit_landed.disconnect(note)
+		ok(not got.is_empty() and got[0][0] > 0.7 and got[0][1], "holdt tilbage og kastet fra %.1f m rammer den ham ikke i ansigtet: %s" % [far, got])
 
 
 ## Everything that blinds goes for his face, and is near it when it lands.

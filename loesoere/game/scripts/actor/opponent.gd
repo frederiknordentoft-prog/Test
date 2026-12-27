@@ -594,13 +594,14 @@ func _has_bait() -> bool:
 	return is_instance_valid(bait) and bait.holder == self
 
 
-## What is thrown at his face from behind he turns round and gets in it. Not one who is bent over something.
+## What is thrown at his face from behind he turns round and gets in it. Not one who is bent over something, and not for as long
+## as it is held back.
 func _hears_it_coming() -> bool:
 	_hears = maxi(_hears - 1, 0)
 	var p := enemy as Player
 	if passive or held or brain.reaching() or p == null or not sees_enemy():
 		return false
-	if p.target == self and p.zone > 0 and p.held and p.runner.active() and p.runner.def.impulse_ns <= 0.0 and p.held.traits.any(func(t: PropTrait) -> bool: return t.zone > 0):
+	if p.target == self and p.zone > 0 and p.held and p.charge <= Player.CHARGE_FROM and p.runner.active() and p.runner.def.impulse_ns <= 0.0 and p.held.traits.any(func(t: PropTrait) -> bool: return t.zone > 0):
 		_hears = HEARS_TICKS                 # and until it is there
 	return _hears > 0
 
