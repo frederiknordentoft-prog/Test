@@ -82,12 +82,12 @@ func still(what: Variant, from: int, to: int) -> int:
 	return n
 
 
-## Of those ticks, how many in a row the one who struck stands there like a statue, hips and head.
-func statue(from: int, to: int) -> int:
+## Of those ticks, how many in a row the one who struck stands there like a statue, hips and head, and the thing in his hands goes slower than `under`.
+func statue(from: int, to: int, under := INF) -> int:
 	var n := 0
 	var most := 0
 	for t in range(from, to + 1):
-		n = n + 1 if speed("his Hips", t) < STATUE_MS.x and speed("his Head", t) < STATUE_MS.y else 0
+		n = n + 1 if speed("his Hips", t) < STATUE_MS.x and speed("his Head", t) < STATUE_MS.y and speed("thing", t) < under else 0
 		most = maxi(most, n)
 	return most
 

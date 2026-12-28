@@ -28,7 +28,9 @@ const COVER_M := 3.0             ## what hides him is no further off than this o
 const WAYS := 12                 ## so many ways in he looks at
 const PULLS_UP := 20.0         ## how hard he brakes for him, m/s per m
 const SOFT := 0.75              ## a thing that neither hurts nor moves him more than this gives way when it lands
-const CARRIES_MS := 3.2        ## his weight takes him on this fast after a thing that has landed on somebody, m/s
+const CARRIES_MS := Vector2(2.4, 3.2) ## he is taken on this fast after what he swung, when it lands on somebody: a light thing, and one of CARRIES_KG and up
+const CARRIES_KG := 3.0
+const CLOSE_M := 0.88          ## nearer than this he is up against him already, and stays where he is
 const FLAT_ON_S := 0.02        ## what is thrown lands this long after it could have been there
 
 var body: ActorBody
@@ -264,7 +266,7 @@ func strike() -> void:
 	if runner.at_contact() and runner.def.impulse_ns > 0.0:
 		var n := HitResolver.resolve(self, runner.def, held if uses_prop else null, sweep, facing(), runner.heavy)
 		runner.connected = n > 0 or runner.stopped or sweep.drag > 0
-		var full := maxi(runner.def.hitstop, 1)
+		var full := maxi(runner.def.hitstop if runner.def else 0, 1)
 		if n == 0 and sweep.drag > 0 and not runner.stopped:
 			runner.drags_for(sweep.drag)
 		if uses_prop and held and maxf(held.def.bite, held.def.shove) < SOFT:
@@ -273,9 +275,11 @@ func strike() -> void:
 			return                      # what he struck with came back at him
 		on_contact(n)
 		if uses_prop and held and runner.connected and not runner.stopped and runner.def.hitstop > 0:
-			if n > 0 and runner.def.glide_m <= 0.0 and root_s <= 0.0:
-				runner.carries = facing() * CARRIES_MS / 60.0
-			runner.follows = FollowThrough.new(ClipLibrary.get_clip(body.action, main_left), held, main_left, runner.def, swung, 1.0 - runner.def.hitstop / float(full), runner.def.total_ticks(true) - runner.def.contact_tick())
+			if n > 0 and runner.def.glide_m <= 0.0 and root_s <= 0.0 and _way_on() > CLOSE_M:
+				runner.carries = facing() * lerpf(CARRIES_MS.x, CARRIES_MS.y, minf(held.mass / CARRIES_KG, 1.0)) / 60.0
+			var clip := ClipLibrary.get_clip(body.action, main_left)
+			if clip.has_prop():
+				runner.follows = FollowThrough.new(clip, held, main_left, runner.def, swung, 1.0 - runner.def.hitstop / float(full), runner.def.total_ticks(true) - runner.def.contact_tick())
 		if uses_prop and held:
 			for t: PropTrait in held.traits.duplicate():
 				t.on_contact(self, n, runner.heavy)
@@ -402,6 +406,15 @@ func tick_freeze() -> bool:
 		return false
 	freeze_ticks -= 1
 	return true
+
+
+## How far off the nearest of those he has just struck stands, m.
+func _way_on() -> float:
+	var m := INF
+	for who: Variant in sweep.found:
+		if who is Actor:
+			m = minf(m, ((who as Actor).body_at() - global_position).slide(Vector3.UP).length())
+	return m
 
 
 ## A blow has landed on him and does not move him until the next tick.

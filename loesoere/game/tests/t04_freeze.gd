@@ -4,9 +4,9 @@ extends TestCase
 
 const FASTER := 1.25        ## no tick after it may what was hit go this much faster than on the tick it landed
 const DRAG := Vector2(0.1, 0.6)     ## of its speed in the swing the thing has so much left while it drags
-const GOES := 0.15          ## and on an average so much over the first GOES_TICKS ticks,
-const LOADED := 0.12        ## with 90 kg in his hands
+const GOES := 0.18          ## and on an average so much over the first GOES_TICKS ticks
 const GOES_TICKS := 8
+const TURNS := 6            ## so many ticks he and the thing may both all but stand while he turns it round
 const JERK := 0.45          ## and gets no more than this of it back from one tick to the next
 const FAR := 6              ## ticks what was hit goes on for before other things have a hand in it
 
@@ -15,7 +15,7 @@ const BLOWS := [
 	["", "attack", 1.0, 0], ["", "charged", 1.0, 0], ["", "kick", 1.0, 0],
 	["office_chair", "attack", 1.6, 0], ["office_chair", "hard", 1.6, 0], ["office_chair", "charged", 1.6, 0],
 	["metal_rod", "attack", 1.6, 0], ["metal_rod", "hard", 1.6, 0], ["metal_rod", "charged", 1.6, 1], ["metal_rod", "hard", 1.6, -1],
-	["sledgehammer", "hard", 1.5, 0], ["sledgehammer", "charged", 1.5, 0], ["fire_axe", "hard", 1.5, 0], ["plank", "hard", 1.6, 0], ["crowbar", "attack", 1.4, 0], ["hammer", "hard", 1.3, 0],
+	["sledgehammer", "hard", 1.5, 0], ["sledgehammer", "charged", 1.5, 0], ["shovel", "hard", 1.5, 0], ["plank", "hard", 1.6, 0], ["crowbar", "attack", 1.4, 0], ["hammer", "hard", 1.3, 0],
 	["wine_bottle", "charged", 1.3, 1], ["baseball_bat", "hard", 1.3, 0], ["barbell", "hard", 1.6, 0],
 	["office_chair", "grab", 2.5, 0], ["metal_rod", "grab", 2.5, 0],
 ]
@@ -87,7 +87,7 @@ func _one(c: Array) -> void:
 	ok(slowest > 0.03, "%s: stolen i rummet stod også stille" % name_)
 
 
-## What was hit: never still, fastest on the tick it lands, and from there on the way the blow went; an arm drops again.
+## What was hit: never still, fastest on the tick it lands, and from there on the way the blow went.
 func _goes_on(tr: BlowTrace, name_: String) -> void:
 	var what: Variant = tr.key()
 	fact("%s: %s %s m/s" % [name_, what, tr.line(what)])
@@ -106,7 +106,7 @@ func _goes_on(tr: BlowTrace, name_: String) -> void:
 	var at := PackedFloat32Array()
 	for t: int in [0, 3, 8]:
 		at.append(tr.gone(what, t, way))
-	ok(at[0] > 0.0 and at[1] > at[0] and at[2] > (at[0] if "Arm" in str(what) else at[1]), "%s: det ramte sted går ikke med slaget: %s m efter 0, 3 og 8 ticks" % [name_, at])
+	ok(at[0] > 0.0 and at[1] > at[0] and at[2] > at[1], "%s: det ramte sted går ikke med slaget: %s m efter 0, 3 og 8 ticks" % [name_, at])
 
 
 ## The thing in his hands drags, and is on its way again little by little.
@@ -114,7 +114,10 @@ func _through(tr: BlowTrace, name_: String) -> void:
 	var swung := maxf(tr.speed("thing", -1), tr.speed("thing", 0))
 	var ends := _ends - tr.hit
 	fact("%s: han selv, hoften %s, hovedet %s m/s, %d ticks" % [name_, tr.line("his Hips"), tr.line("his Head"), ends])
-	ok(tr.statue(1, 2 * tr.e.hitstop) <= 2, "%s: han står som en statue i %d ticks efter træffet" % [name_, tr.statue(1, 2 * tr.e.hitstop)])
+	ok(tr.statue(1, tr.e.hitstop) <= 1, "%s: han står som en statue i %d ticks, mens den slæber" % [name_, tr.statue(1, tr.e.hitstop)])
+	var dead := tr.statue(1, 16, swung * 0.2)
+	fact("%s: han og tingen står næsten i %d ticks i træk" % [name_, dead])
+	ok(dead <= TURNS, "%s: han og tingen står næsten stille i %d ticks efter træffet" % [name_, dead])
 	var v := PackedFloat32Array()
 	for t in range(1, ends):
 		v.append(tr.speed("thing", t))
@@ -123,7 +126,7 @@ func _through(tr: BlowTrace, name_: String) -> void:
 		for t in GOES_TICKS:
 			sum += v[t]
 		fact("%s: %.0f %% af svingets fart i snit over %d ticks, går i stå %d gange" % [name_, sum / GOES_TICKS / swung * 100.0, GOES_TICKS, BlowTrace.halts(v)])
-		ok(sum / GOES_TICKS > swung * (LOADED if room.player.held and room.player.held.mass > 60.0 else GOES), "%s: tingen har kun %.0f %% af svingets fart de første %d ticks" % [name_, sum / GOES_TICKS / swung * 100.0, GOES_TICKS])
+		ok(sum / GOES_TICKS > swung * GOES, "%s: tingen har kun %.0f %% af svingets fart de første %d ticks" % [name_, sum / GOES_TICKS / swung * 100.0, GOES_TICKS])
 		ok(BlowTrace.halts(v) <= 1, "%s: tingen går i stå og i gang igen %d gange i efterløbet" % [name_, BlowTrace.halts(v)])
 	fact("%s: tingen %s m/s, slæber i %d ticks" % [name_, tr.line("thing"), tr.e.hitstop])
 	for t in range(1, 13):
@@ -166,8 +169,8 @@ func _low(with: StringName, at: StringName, away: float) -> void:
 	for t in range(2, 6):
 		sum += v[t]
 	ok(sum / 4.0 > swung * 0.15, "%s: tingen fryser over den, %.0f %% af svingets fart i 4 ticks" % [name_, sum / 4.0 / swung * 100.0])
-	for t in range(2, 10):
-		ok(v[t] > 0.3, "%s: tingen står stille, %.1f m/s %d ticks efter træffet" % [name_, v[t], t - 1])
+	for t in range(2, 9):
+		ok(maxf(v[t], v[t + 1]) > 1.0, "%s: tingen står stille, %.1f og %.1f m/s %d ticks efter træffet" % [name_, v[t], v[t + 1], t - 1])
 
 
 ## The same goes for the player.

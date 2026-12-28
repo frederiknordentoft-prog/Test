@@ -25,7 +25,7 @@ static func _long_down(rest: Dictionary, swing: float, contact: float, end: floa
 		{"t": contact, "e": "lin", "hips": Vector3(0.08, 0.62 - 0.05 * big, 0.1), "hr": Vector3(24, 34, 0), "cr": Vector3(20, 28, 0), "hd": Vector3(34, 0, 0), "rfr": Vector2(24, -20),
 			"prop": Vector3(0.28, 0.6, 0.66), "tip": Vector3(-0.5, -0.37, 0.88)},
 		# and on along the floor, for as far as its weight takes it
-		{"t": lerpf(contact, end, 0.18), "e": "out", "hips": Vector3(0.1, 0.64 - 0.05 * big, 0.1), "hr": Vector3(22, 50, 0), "cr": Vector3(18, 36, 0), "prop": Vector3(0.5, 0.64, 0.5), "tip": Vector3(0.45, -0.34, 0.82)},
+		{"t": lerpf(contact, end, 0.18), "e": "out", "hips": Vector3(0.1, 0.64 - 0.05 * big, 0.1), "hr": Vector3(22, 50, 0), "cr": Vector3(18, 36, 0), "prop": Vector3(0.5, 0.64, 0.64), "tip": Vector3(0.15, -0.3, 0.94)},
 		{"t": lerpf(contact, end, 0.45), "hips": Vector3(0.0, 0.72, 0.04), "hr": Vector3(16, 6, 0), "cr": Vector3(12, 8, 0), "hd": Vector3(16, 0, 0), "rfr": Vector2(0, -25), "prop": Vector3(0.1, 0.92, 0.6), "tip": Vector3(0.1, 0.3, 0.9)},
 		_rest(end, rest),
 	]

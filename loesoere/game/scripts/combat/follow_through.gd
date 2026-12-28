@@ -7,7 +7,7 @@ extends RefCounted
 const KEEPS := Vector2(0.45, 0.85) ## of the speed of the swing so much is left the tick after: from what weighs like a man, and from what weighs nothing
 const BOUNCE := 0.3                ## where it has no way to run out it comes back this fast
 const TURNS := 0.55                ## it turns no later than after so much of the time there is
-const PRESSES := 0.2               ## up against him it still goes on as fast as this
+const PRESSES := 0.3               ## up against him it still goes on as fast as this
 const CREEPS := 0.12               ## and slower than this it is not before it turns
 const PICKS_UP := 0.1              ## held back meanwhile it gets no more than this of it back in a tick
 const AFTER := 1.25                ## he has himself again before it is all the way back: it goes the last bit while he does the next thing
@@ -75,8 +75,8 @@ func step() -> void:
 	else:
 		var back := _way[-1] - _gone
 		if _gets == 0.0:
-			_v = _v if _out == 0.0 else 0.0
-			_gets = 4.5 * back / (_left * _left)
+			_v = _v if _out == 0.0 else _first * CREEPS
+			_gets = 8.0 * back / (_left * _left)
 		_v = minf(minf(_v + _gets, 2.0 * back / _left), maxf(_first, _v))
 	_go_to(_gone + _v)
 
