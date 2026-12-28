@@ -475,3 +475,19 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Småting på gulvet er aldrig mørkerøde (kapsler og frugt): de lignede blod.
 - Afbrydes en modstander, mens han bukker sig efter en ting, kan han slå igen med det samme; før slog han aldrig mere.
 - Under pausen står der, hvor mange der venter ved døren, og ingen venter på, at en dukke går væk fra den.
+
+## Arme og ben kan brække, og hovedet er værst (efter Frederiks spiltest)
+
+- Planens "ingen lemlæstelse" gælder stadig: intet rives af. Et lem, der har fået nok, brækker og bliver siddende (`scripts/actor/limbs.gd`).
+- Den ramte del er den, hvis overflade ligger nærmest det sted, hvor tingen rører ham, og hvor pixels kommer ud. Før var det den knogle, hvis midte var nærmest, og hammeren sagde altid "venstre underarm", selv midt på brystet. Er arm og bryst lige nær (3 cm), er det armen, for den er foran.
+- Markøren på siden af ham er armen dér, i benhøjde benet (`Intent.side`). Hoved og ben begynder, hvor de altid har gjort; der er ingen ny knap, og en controller sigter som før. Slaget drejes og føres højst 0,5 m ud til lemmet, og lander det inden for 20 cm (næven 30), er det lemmet, der er ramt. Et kast mod armen på den fjerne side kan stadig møde den nære på vejen.
+- Grænserne er 110 N·s for en arm og 130 for et ben mod foreslået 120 og 150: ét hårdt slag med jernstangen giver 135, og det skal brække begge. Forskrækkelsen første gang tæller ikke med, en næve tæller halvt, og bløde ting (`bite` 0,35 eller mindre) tæller slet ikke.
+- Kun halvdelen af et slag på en hel arm eller et helt ben går fra helbredet, så lemmet når at brække, før han er ude. En mand, der kastes, rammer hele kroppen og tæller fuldt.
+- En brækket arm styres ikke længere af kroppen, men hænger i ragdollen. Addon'et er ikke ændret; `Limbs` sætter dens muskler til næsten nul udefra.
+- Han slår med den arm, der er hel, og tager kun enhåndsting. Uden arme sparker han (`foe_kick`). Den bange ringer kun med hel højre arm.
+- Med et brækket ben går han med 0,55 af farten, dykker, hver gang han står på det, og falder af det, andre vakler af.
+- Uden ben, eller uden arme og med kun ét ben, er der intet, han kan gøre. Han bliver liggende og går ud efter 3 s, så bølger og tælling går videre.
+- En hård ting mod hovedet giver ét reaktionstrin mere, 0,6-1 s svimmelhed og et ansigtslys, der flimrer. Han slår til gengæld igen, så snart svimmelheden er ovre.
+- Mod den stærkeste bot når fire modstandere nu 13 angreb i minuttet i snit over fem frø; før var det 16.
+- T3 krævede, at potten slået let i hovedet lod ham stå. Den kræver nu, at han går ned og ryger mindst 0,8 m bagud som før, for hårde ting mod hovedet skal være voldsomme.
+- T24 trak to fulde slag på armen fra helbredet; den trækker nu to halve, for halvdelen tager armen.

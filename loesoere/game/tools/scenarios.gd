@@ -58,7 +58,7 @@ static func all() -> Dictionary:
 		"ben_braekker": {"hold": &"metal_rod", "modstander": Vector3(0, 0, -1.7), "goer": {4: {"zone": -1, "side": -1, "attack": true}, 14: {"attack": false}}, "billeder": [2, 16, 21, 23, 24, 25, 27, 30, 36, 46, 60, 85], "fov": 15.0},
 		"braekket_arm": {"modstander": Vector3(0, 0, -3.2), "vred": true, "sker": {2: _breaks.bind([&"LeftArm"])}, "goer": {}, "billeder": _every(8, 11), "fov": 20.0},
 		"braekkede_arme": {"modstander": Vector3(0, 0, -2.6), "vred": true, "sker": {2: _breaks.bind([&"LeftArm", &"RightArm"])}, "goer": {}, "billeder": _every(8, 11), "fov": 20.0},
-		"braekket_ben": {"modstander": Vector3(0, 0, -4.2), "vred": true, "sker": {2: _breaks.bind([&"LeftLeg"])}, "goer": {}, "billeder": _every(8, 9), "fov": 22.0},
+		"braekket_ben": {"modstander": Vector3(0, 0, -4.2), "vred": true, "sker": {2: _breaks.bind([&"LeftLeg"])}, "goer": {}, "billeder": _every(26, 9), "fov": 17.0},
 		"rejser_sig": {"modstander": front, "slag_ns": 100.0, "goer": {}, "billeder": [4, 14, 24, 40, 60, 80, 100, 115, 130, 150, 170, 200], "fov": 22.0, "midt": Vector3(0, 0.7, -2.0)},
 		"dunk_let": {"hold": &"water_jug", "modstander": Vector3(0, 0, -1.4), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 9, 15, 19, 21, 23, 26, 31, 37, 46, 60, 85], "fov": 14.0},
 		"dunk_haardt": {"hold": &"water_jug", "modstander": Vector3(0, 0, -1.5), "goer": {4: {"attack": true}, 16: {"attack": false}}, "billeder": [2, 11, 18, 25, 28, 30, 32, 35, 44, 52, 66, 95], "fov": 15.0},

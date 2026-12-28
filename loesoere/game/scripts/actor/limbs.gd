@@ -16,6 +16,7 @@ const BACKWARDS := 80.0         ## so far a broken joint turns the wrong way, de
 const PACE := 0.55
 const LIMP_M := 0.17             ## his hips go down so far on the broken leg,
 const LIMP_DEG := 24.0           ## and he tips over to that side
+const DRAGS_M := 0.2             ## and has the foot of it out to the side, where it is seen from above
 const BLINKS := 14               ## ticks the lamp in the joint is lit, and then out
 const DRIPS := Vector2i(40, 420) ## a drop out of the joint every so many ticks, for so long
 
@@ -203,7 +204,7 @@ func bend(sk: Skeleton3D) -> void:
 			_over(sk, out)
 			var foot := StruckPose._pose(sk, side + "Foot")
 			var hips := StruckPose._pose(sk, &"Hips").basis.orthonormalized()
-			LimbIK.solve(sk, sk.find_bone(side + "UpperLeg"), sk.find_bone(side + "LowerLeg"), sk.find_bone(side + "Foot"), foot.origin,
+			LimbIK.solve(sk, sk.find_bone(side + "UpperLeg"), sk.find_bone(side + "LowerLeg"), sk.find_bone(side + "Foot"), foot.origin + hips.x.slide(Vector3.UP).normalized() * out * DRAGS_M,
 				-hips.x * out * 1.5 + hips.z * 0.4, (Basis(Vector3.UP, 0.9 * out) * foot.basis).orthonormalized())
 
 

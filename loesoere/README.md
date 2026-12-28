@@ -14,7 +14,7 @@ Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat
 | Slå. Hold: hårdere og hårdere, slip når ringen bliver orange (slukkeren sprøjter) | venstre knap | X |
 | Saml op, riv løs, vælt. Med noget i hånden: kast, og hold for at kaste hårdere | højre knap | B |
 | Spark | E | Y |
-| Sigt på hoved eller ben | markøren på hans hoved eller ben | RB = hovedet |
+| Sigt på hoved, arm eller ben | markøren på hans hoved, arm eller ben | RB = hovedet |
 | Rul | mellemrum | A |
 | Parér | Shift | LB |
 | Nyt rum. Gælden bliver, hvor den er | R | Start |
