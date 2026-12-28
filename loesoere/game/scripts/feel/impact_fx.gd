@@ -13,6 +13,7 @@ const BEHIND := Vector3(0, -0.788, -0.616) * 0.5   ## and it hangs so far behind
 const FAN := 2.4               ## how wide it opens when the blow went across him, radians
 const FAN_LEANS := 32.0        ## and how far it leans back from upright then: square to the camera it left him for the air, degrees
 const DIRT_WIDE := deg_to_rad(65.0)   ## so much of his head one handful of it covers
+static var chips_flown := 0        ## for the tests, that see nothing
 static var _soft: Texture2D
 static var _blind := DisplayServer.get_name() == "headless"
 
@@ -123,14 +124,16 @@ static func ring(room: Node3D, at: Vector3, size: float, across := Vector3.ZERO)
 	_go(room, p, at + BEHIND)
 
 
-static func chips(room: Node3D, at: Vector3, dir: Vector3, mat: Defs.Mat, amount: int, speed := 3.5) -> void:
+## `color`: when it is not that of the material. `big`: square bits, so much bigger, for what is knocked out of a thing.
+static func chips(room: Node3D, at: Vector3, dir: Vector3, mat: Defs.Mat, amount: int, speed := 3.5, color := Color.TRANSPARENT, big := 0.0) -> void:
+	chips_flown += amount
 	if _blind or room == null:
 		return
 	var p := CPUParticles3D.new()
 	var m := BoxMesh.new()
-	m.size = Vector3(0.035, 0.012, 0.024)
+	m.size = Vector3(0.035, 0.012, 0.024) if big <= 0.0 else Vector3.ONE * 0.035 * big
 	var sm := StandardMaterial3D.new()
-	sm.albedo_color = COLOR[mat]
+	sm.albedo_color = color if color.a > 0.0 else COLOR[mat]
 	sm.roughness = 0.8
 	m.material = sm
 	p.mesh = m

@@ -7,6 +7,7 @@ extends RefCounted
 const MAT := Defs.Mat.METAL            # lyd, spåner, og hvad der river sig løs: WOOD METAL GLASS CERAMIC PLASTIC PAPER FABRIC SOIL
 const BITE := 1.2                      # hvor ondt den gør ud over sin vægt: hård og smal eller tung 1.3-1.8, almindelig 1.0, let og bred 0.3-0.8, blød 0.04-0.35. Den er også, hvor hårdt den går ud over andre ting
 const SHOVE := 0.6                     # hvor meget den flytter ham, når det er mere, end den gør ondt (bløde og brede ting). Uden: som BITE
+const TOUGH := 350.0                   # hvor mange N·s den tager, før den er i stykker, når det ikke er som dens materiale (Harm.TAKES). Uden: som MAT
 const BREAKS: Array[StringName] = [&"wood_stick"]   # det bedste stykke først; det bliver i hånden. Kun hvis der giver mening
 const ROUND := true                    # samme hele vejen rundt om Y: hånden tager den nærmeste side (kun ONE_HAND)
 static func build(k: PropKit) -> void:

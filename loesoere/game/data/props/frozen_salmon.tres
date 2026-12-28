@@ -12,6 +12,7 @@ mass_kg = 5.0
 grip = 1
 material = 2
 durability_hits = 5
+tough = 350.0
 shove = 1.05
 traits = Array[StringName]([&"SLIDE", &"STUN"])
 light = ExtResource("2_sp3oy")

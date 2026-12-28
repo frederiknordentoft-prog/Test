@@ -303,8 +303,8 @@ func on_contact(_hits: int) -> void: pass
 
 
 ## What he holds leaves his hands along `dir`, to be `aim_y` up when it has gone `dist` metres. False when it sent off
-## something else and he keeps it.
-func throw_held(dir: Vector3, dist: float, aim_y: float) -> bool:
+## something else and he keeps it. `right_at`: the way to something so near that it goes straight there.
+func throw_held(dir: Vector3, dist: float, aim_y: float, right_at := Vector3.ZERO) -> bool:
 	var p := held
 	held = null
 	body.prop = null
@@ -312,6 +312,7 @@ func throw_held(dir: Vector3, dist: float, aim_y: float) -> bool:
 	var speed := p.def.throw_speed_ms * runner.power
 	var t := dist / speed
 	var up := clampf((aim_y - p.global_position.y) / t + 0.5 * FALL_G * t, -6.0, speed * 0.6)
+	var v := dir * speed + Vector3.UP * up if right_at == Vector3.ZERO else right_at * speed
 	var round := runner.def.spin.y * (-1.0 if main_left else 1.0)
 	if round != 0.0:
 		# it turns so fast that it comes flat on when it gets there, not end first; too close for that it turns as it will
@@ -322,11 +323,11 @@ func throw_held(dir: Vector3, dist: float, aim_y: float) -> bool:
 			round = signf(round) * flat
 	var spin := Vector3.UP.cross(dir) * runner.def.spin.x + Vector3.UP * round
 	for tr in p.traits:
-		if tr.launches(self, dir * speed + Vector3.UP * up, spin):
+		if tr.launches(self, v, spin):
 			held = p
 			body.prop = p
 			return false
-	p.let_go(dir * speed + Vector3.UP * up, spin, true)
+	p.let_go(v, spin, true)
 	p.instigator = self
 	Events.prop_thrown.emit(p, self)
 	return true

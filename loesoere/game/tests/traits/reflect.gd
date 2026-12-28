@@ -39,6 +39,7 @@ func _back(late: int, on_time: bool) -> void:
 	var p: Prop = null
 	var coming := 0.0
 	var fastest := 0.0
+	var in_time := false
 	for i in 100:
 		if i == maxi(-late, 0):
 			p = _at_him(&"plant_stem", o)
@@ -47,6 +48,7 @@ func _back(late: int, on_time: bool) -> void:
 		if i == maxi(late, 0) + 3:
 			room.player.intent.attack = false
 		await frame()
+		in_time = in_time or seen(&"REFLECT") > 0 and not hits.has(room.player)
 		if p == null:
 			continue
 		if p.instigator != room.player:
@@ -60,7 +62,8 @@ func _back(late: int, on_time: bool) -> void:
 		ok(hits.get(o, 0) == 1 and not hits.has(room.player), "%s: kasteren blev ramt %d gange og spilleren %d" % [when, hits.get(o, 0), hits.get(room.player, 0)])
 		ok(p.instigator == room.player and fastest >= coming * 0.98, "%s: den kom med %.1f m/s og fløj retur med %.1f" % [when, coming, fastest])
 	else:
-		ok(seen(&"REFLECT") == 0 and hits.get(room.player, 0) == 1, "%s, og han blev ramt %d gange, retur %d" % [when, hits.get(room.player, 0), seen(&"REFLECT")])
+		# too late it lies before his feet, and the blow sends it off from there like anything else that lies about
+		ok(not in_time and (late > 0 or seen(&"REFLECT") == 0) and hits.get(room.player, 0) == 1, "%s, og han blev ramt %d gange, retur %d" % [when, hits.get(room.player, 0), seen(&"REFLECT")])
 
 
 ## Whoever threw it is gone, or nobody did: it just goes back the way it came.

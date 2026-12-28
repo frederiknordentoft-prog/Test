@@ -13,6 +13,7 @@ grip = 3
 material = 6
 durability_hits = 8
 bite = 0.5
+tough = 700.0
 shove = 0.8
 traits = Array[StringName]([&"ROLL", &"HOOD"])
 light = ExtResource("2_ske4q")

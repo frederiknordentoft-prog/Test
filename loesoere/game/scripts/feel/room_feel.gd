@@ -11,6 +11,7 @@ const ACROSS_DEG := 35.0         ## further than this off the line to him, a blo
 
 func _ready() -> void:
 	Events.hit_landed.connect(_on_hit)
+	Events.fixed_struck.connect(_on_fixed)
 	Events.cocked.connect(func(_a: Node3D) -> void:
 		if Input.get_connected_joypads().size() > 0:
 			Input.start_joy_vibration(0, 0.3, 0.0, 0.06))
@@ -52,6 +53,9 @@ func _on_hit(e: HitEvent) -> void:
 		ImpactFx.chips(_room(), e.point, -e.direction, (e.met as Prop).def.material, 10, 3.0)
 	if e.prop and not e.jet:
 		ImpactFx.chips(_room(), e.seen_at(), e.direction, (e.prop as Prop).def.material, 4 + int(10.0 * heavy), 2.0 + 3.0 * heavy)
+	if e.victim is Prop:
+		var p := e.victim as Prop
+		_out_of(e, p.def.material, Harm.color_of(p))
 	var size := ring_of(e)
 	if size > 0.0:
 		ImpactFx.ring(_room(), e.seen_at() - e.direction * 0.1, size, across(e))
@@ -71,6 +75,22 @@ func _on_hit(e: HitEvent) -> void:
 	_jump(e.point, JUMP_M, heavy, [e.prop, e.victim])
 	if e.prop == null and e.kg > 0.0:
 		(_room() as TestRoom).camera.kick(e.direction, THUD_M * 2.0)
+
+
+## What a blow knocks out of a thing: squares in its own colour, back at whoever struck it and up. Something soft gives few.
+func _out_of(e: HitEvent, mat: Defs.Mat, color: Color) -> void:
+	var hard := clampf(e.impulse_ns * Harm.hardness(e) / 150.0, 0.0, 1.0)
+	ImpactFx.chips(_room(), e.point - e.direction * 0.05, -e.direction + Vector3.UP * 0.4, mat, 5 + int(13.0 * hard), 2.0 + 2.5 * hard, color, 1.0 + 0.6 * hard)
+
+
+## A wall, a shelf, a counter.
+func _on_fixed(e: HitEvent) -> void:
+	var stuff: Array = e.victim.get_meta(&"stuff")
+	_out_of(e, stuff[0], stuff[1])
+	if e.prop:
+		ImpactFx.chips(_room(), e.point, -e.direction, (e.prop as Prop).def.material, 4, 2.5)
+	if e.attacker is Player and e.impulse_ns >= 60.0:
+		(_room() as TestRoom).camera.kick(-e.direction, 0.04)
 
 
 func _jump(at: Vector3, far: float, hard: float, but: Array) -> void:

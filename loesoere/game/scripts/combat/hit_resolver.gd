@@ -10,6 +10,10 @@ const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it th
 const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
 const NEW_NS := 60.0              ## what a thing does to him on top the first time he meets one of its kind: nobody is ready for that. Fists he knows
 const EARNEST_MS := 5.0           ## when it comes at him this fast; what only rolls against his foot startles him less
+const SPARE_M := 0.15              ## a thing this much further off than he strikes is struck all the same
+const CONE_DEG := 40.0             ## and so far to the side of the way he strikes
+const HIGH_M := Vector2(0.1, 1.9)
+const FIXED_M: Array[float] = [1.2, 0.65, 0.3]     ## how high he looks for what stands there for good
 const CROWN_M := 0.06             ## this far under the joint of the head it is still the head, m
 
 
@@ -68,7 +72,28 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 			e.hitstop = def.hitstop
 		Events.hit_landed.emit(e)
 		p.struck(e)
+	if actors.is_empty() and attacker is Player:
+		sweep.back = _met(attacker, def, prop, sweep, aim, things)
 	return actors.size()
+
+
+## What stands there for good and was struck, when nothing else was or it goes to pieces itself. Gives how hard what he struck is.
+static func _met(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep, aim: Vector3, things: Array[Prop]) -> float:
+	var back := 0.0
+	for p in things:
+		if is_instance_valid(p):
+			back = maxf(back, p.def.bite)
+	if sweep.fixed and is_instance_valid(sweep.fixed) and not attacker.runner.stopped and (things.is_empty() or sweep.fixed.has_meta(&"whole")):
+		var e := HitEvent.new()
+		e.attacker = attacker
+		e.victim = sweep.fixed
+		e.prop = prop
+		e.point = sweep.fixed_at
+		e.direction = aim
+		e.impulse_ns = def.impulse_ns
+		Events.fixed_struck.emit(e)
+		back = maxf(back, 0.3 if (sweep.fixed.get_meta(&"stuff") as Array)[0] == Defs.Mat.PAPER else 1.0)
+	return back
 
 
 ## Where the thing, as the hit stop will hold it, lies against his body: `point` is only somewhere between the middle of
@@ -174,16 +199,63 @@ static func _reach_out(attacker: Actor, def: AttackDef, sweep: HitSweep, aim: Ve
 			continue
 		var kick := def.id == &"kick" and not low      # where the sole is, not up in his chest
 		sweep.found[a] = {"bone": &"" if kick else &"UpperChest", "point": a.body_at() + Vector3.UP * (0.25 if low else (Actor.SOLE_Y if kick else 1.25)) - to.normalized() * 0.15, "d": 0.0}
-	if def.id != &"kick" or not sweep.found.is_empty():
+	if attacker is Player and not sweep.found.keys().any(func(who: Variant) -> bool: return who is Actor):
+		_reach_thing(attacker as Player, def, sweep, aim)
+
+
+## Nobody there: the blow finds the thing he goes for, whatever the arc makes of it, or else what stands there for good.
+static func _reach_thing(by: Player, def: AttackDef, sweep: HitSweep, aim: Vector3) -> void:
+	if by.runner.stopped or not by.goes_for_things(def):
 		return
-	# nobody there: the foot finds what lies on the floor in front of him
+	var far := def.reach_m + SPARE_M
+	var first := by.goal if is_instance_valid(by.goal) and by.goal.can_grab() else null
+	var p := thing_ahead(by, far, aim, first)
+	if p and not sweep.found.has(p):
+		sweep.found[p] = {"bone": &"", "point": p.nearest(_level(by, p.global_position.y)), "d": 0.0}
+	if p == null and sweep.found.is_empty() and sweep.fixed == null:
+		var hit := fixed_ahead(by, far, aim)
+		if not hit.is_empty():
+			sweep.fixed = hit["collider"]
+			sweep.fixed_at = hit["position"]
+
+
+## Out of him, as high as what he goes for or as near to that as his arms and legs get.
+static func _level(by: Actor, y: float) -> Vector3:
+	return by.global_position + Vector3.UP * clampf(y - by.global_position.y, HIGH_M.x, HIGH_M.y)
+
+
+## The thing he means who strikes along `aim`: `first`, when he gets to it, or else the nearest one ahead of him, no further than
+## `far` from the middle of him to the outside of it and `cone` degrees to the side, and with nothing solid in between.
+static func thing_ahead(by: Actor, far: float, aim: Vector3, first: Prop = null, cone := CONE_DEG) -> Prop:
 	var best: Prop = null
-	var near := def.reach_m + 0.15
-	for n in attacker.get_tree().get_nodes_in_group("props"):
+	var least := INF
+	for n in by.get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
-		var to := (p.global_position - attacker.global_position).slide(Vector3.UP)
-		if p.can_grab() and not p.is_anchored() and to.length() < near and rad_to_deg(aim.angle_to(to)) < 40.0:
-			near = to.length()
-			best = p
-	if best:
-		sweep.found[best] = {"bone": &"", "point": best.global_position, "d": 0.0}
+		if p == by.held or not p.can_grab() or p.global_position.distance_to(by.global_position) > far + 3.0:
+			continue
+		var from := _level(by, p.global_position.y)
+		var at := p.nearest(from)
+		var to := (at - from).slide(Vector3.UP)
+		var off := rad_to_deg(minf(aim.angle_to(to), aim.angle_to((p.global_position - from).slide(Vector3.UP)))) if to.length() > 0.05 else 0.0
+		var cost := to.length() + off * 0.01 - (100.0 if p == first else 0.0)
+		if to.length() > far or off > cone or at.y - by.global_position.y > HIGH_M.y + 0.3 or cost >= least:
+			continue
+		if _in_between(by, from, at) and _in_between(by, from, p.global_position):
+			continue
+		least = cost
+		best = p
+	return best
+
+
+static func _in_between(by: Actor, from: Vector3, to: Vector3) -> bool:
+	return not by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)).is_empty()
+
+
+## What stands there for good and is struck by a blow along `aim`: at the height of the blow, or lower when there is nothing.
+static func fixed_ahead(by: Actor, far: float, aim: Vector3) -> Dictionary:
+	for y in FIXED_M:
+		var from := by.global_position + Vector3.UP * y
+		var hit := by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + aim * far, Layers.WORLD))
+		if not hit.is_empty() and (hit["collider"] as Node).has_meta(&"stuff"):
+			return hit
+	return {}

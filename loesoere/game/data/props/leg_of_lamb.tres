@@ -12,6 +12,7 @@ mass_kg = 3.0
 material = 6
 durability_hits = 8
 bite = 0.7
+tough = 500.0
 shove = 0.9
 traits = Array[StringName]([&"STUN", &"FAST"])
 light = ExtResource("2_u48p8")

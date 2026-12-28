@@ -8,12 +8,17 @@ const FAT := 1.12              ## things hit a little wider than they look
 
 ## actor or prop -> {"bone", "point", "swing"}, collected over the ticks of one swing
 var found := {}
+var fixed: Node3D              ## what stands there for good that it met first, see TestRoom.is_of, and where
+var fixed_at := Vector3.ZERO
+var back := 0.0                ## how hard what it struck is, that is not somebody: that goes into what it was struck with
 var _params := PhysicsShapeQueryParameters3D.new()
 var _ball := SphereShape3D.new()
 
 
 func reset() -> void:
 	found.clear()
+	fixed = null
+	back = 0.0
 
 
 func sweep_prop(world: World3D, prop: Prop, from: Transform3D, to: Transform3D, attacker: Node3D) -> void:
@@ -38,6 +43,15 @@ func _between(a: Transform3D, b: Transform3D, x: float) -> Transform3D:
 
 func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop, back := Transform3D.IDENTITY) -> void:
 	_params.transform = xf
+	if fixed == null and attacker is Player:
+		_params.collision_mask = Layers.WORLD
+		for hit in world.direct_space_state.intersect_shape(_params, 8):
+			var body := hit["collider"] as Node3D
+			if body.has_meta(&"stuff"):
+				fixed = body
+				var box := ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size * 0.5
+				fixed_at = body.global_transform * (body.global_transform.affine_inverse() * xf.origin).clamp(-box, box)
+				break
 	_params.collision_mask = Layers.RAGDOLL | Layers.ACTOR | Layers.PROPS
 	for hit in world.direct_space_state.intersect_shape(_params, 24):
 		var c := hit["collider"] as Node3D

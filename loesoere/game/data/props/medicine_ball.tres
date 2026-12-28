@@ -13,6 +13,7 @@ grip = 2
 material = 6
 durability_hits = 10
 bite = 0.55
+tough = 700.0
 shove = 0.8
 traits = Array[StringName]([&"BOUNCE", &"STUN"])
 light = ExtResource("2_xf0ym")

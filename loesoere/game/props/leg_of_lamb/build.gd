@@ -1,6 +1,7 @@
 extends RefCounted
 const BITE := 0.7
 const SHOVE := 0.9
+const TOUGH := 500.0               ## meat on a bone
 const MAT := Defs.Mat.FABRIC           ## soft: no chips, a thud
 const Pot := preload("res://props/stock_pot/build.gd")
 const MEAT := Color(0.7, 0.13, 0.14)

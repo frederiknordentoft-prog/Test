@@ -1,6 +1,7 @@
 extends RefCounted
 const BITE := 1.0
 const SHOVE := 1.05
+const TOUGH := 350.0               ## frozen through: more like wood than like the ice that flies off it
 const MAT := Defs.Mat.GLASS            ## it is ice that flies off it
 const Cone := preload("res://props/traffic_cone/build.gd")
 const SILVER := Color(0.7, 0.76, 0.79)

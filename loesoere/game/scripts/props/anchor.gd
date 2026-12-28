@@ -3,6 +3,9 @@ extends RefCounted
 ## What holds a thing to the building: how long it takes to pull free, and how it shows on the way.
 
 const RETURN_TICKS := 10
+const JOLT_TICKS := 16
+const JOLT_M := Vector2(0.024, 0.05)
+const JOLT_NS := 3000.0            ## N·s to a metre of it
 const GIVE_M := 0.03
 const WALL_M := 0.3                ## no further than this from the bracket there is a wall for it to stay on
 ## What stands on the floor rocks: a little way over at the first heave, back again at HEAVE of the pull, then over its
@@ -19,6 +22,8 @@ var rest := Transform3D.IDENTITY
 var pull_dir := Vector3.ZERO
 var out := Vector3.ZERO           ## the way out of what it sits in; zero: along its own Z
 var mount: Node3D
+var _jolt := Vector3.ZERO        ## a blow it held against: how far out it comes at first, m,
+var _jolts := 0                  ## and for how many ticks yet
 var _mount_rest := Transform3D.IDENTITY
 var _torn: Node3D                ## what is left on the wall, instead of the mount bent as a whole
 
@@ -45,6 +50,12 @@ func pull(dir: Vector3) -> bool:
 	return ticks >= hold_ticks
 
 
+## Struck, and it holds: it starts out from there and shivers.
+func jolt(way: Vector3, ns: float) -> void:
+	_jolt = way.slide(Vector3.UP).normalized() * -clampf(ns / JOLT_NS, JOLT_M.x, JOLT_M.y)
+	_jolts = JOLT_TICKS
+
+
 ## Every tick: show the strain, or fall back when nobody pulls.
 func tick() -> void:
 	var off := ticks > 0.0
@@ -69,6 +80,12 @@ func tick() -> void:
 			mount.global_transform = rest * _mount_rest * Transform3D(Basis.from_scale(Vector3(1.0, 1.0, give)), Vector3(0.0, 0.0, wall * (1.0 - give)))
 		elif mount:
 			mount.transform = _mount_rest * Transform3D(Basis(Vector3.RIGHT, 0.25 * k * k), Vector3.ZERO)
+	if _jolts > 0:
+		_jolts -= 1
+		var x := _jolts / float(JOLT_TICKS)
+		var on := _jolt * x * x * cos((1.0 - x) * 14.0)
+		var at := prop.global_transform if off else rest
+		prop.global_transform = Transform3D(Basis(Vector3.UP.cross(on).normalized(), on.length() * 1.2) * at.basis if on.length() > 0.0001 else at.basis, at.origin + on)
 	pulling = false
 
 
