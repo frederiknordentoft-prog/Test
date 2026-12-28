@@ -9,6 +9,9 @@ const COCK_TICKS := 18       ## held back so long
 const AFTER_TICKS := 12.0    ## from one blow with a thing to the next he walks after him for so long,
 const HOLDS: Array[StringName] = [&"STUN", &"SHOCK", &"HOT", &"WRAP", &"PIN", &"HOOD", &"BLIND", &"DISARM", &"STICKY"]      ## unless it keeps him there
 const SPRAY := preload("res://scripts/traits/spray.gd")
+const SAW := preload("res://scripts/traits/saw.gd")
+const SAW_TICKS := 60
+const SAW_FROM_M := 1.3
 const SPRAY_TICKS := 30      ## held down for this long he cannot see for long enough to be hit
 var room: TestRoom
 var style: Style
@@ -168,13 +171,20 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 		if p.doing == Player.Do.FREE:
 			_press("attack", SPRAY_TICKS)
 		return
+	var saw := p.held.get_trait(&"SAW") as SAW
+	if saw and saw.can_hold():
+		if to.length() > SAW_FROM_M:
+			i.move = _way(p, to)
+		if to.length() < SAW_FROM_M + 0.3 and p.doing == Player.Do.FREE:
+			_press("attack", SAW_TICKS)
+		return
 	# throw when that ends it, or when it is worth more than hitting; else walk up and swing
 	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns * worse if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
 		_press("grab")
 	elif to.length() > (blow.reach_m if blow else 1.0) * 0.8 + 0.25:
 		i.move = _way(p, to)
 	elif _t % 6 == 0 and not p.runner.active():
-		_press("attack", COCK_TICKS if left > 60.0 and not p.held.has_trait(&"SPRAY") else 3)
+		_press("attack", COCK_TICKS if left > 60.0 and not d.can_be_held_down() else 3)
 
 
 ## Ticks to knock him out with bare hands from here.
@@ -186,6 +196,8 @@ func _by_hand(left: float) -> float:
 func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
 	var walk := (t.global_position - p.global_position).slide(Vector3.UP).length() + (t.global_position - near).slide(Vector3.UP).length()
 	var ticks := walk / Player.RUN * 60.0 + 15.0 + (t.def.anchor_hold_s * 60.0 if t.is_anchored() else 0.0)
+	if &"SAW" in t.def.traits and t.traits.any(func(x: PropTrait) -> bool: return x.can_hold()):
+		return ticks + Player.HEAVY_AFTER + left / (SAW.NS[t.def.grip] * HitResolver.HEAD) * SAW.EVERY
 	var blow := _worth(t.def) * t.strike_bonus()
 	if &"SPRAY" in t.def.traits:
 		left -= SPRAY.BURST_NS
@@ -209,12 +221,12 @@ func _takes_ticks(d: PropDef) -> float:
 
 
 func _count_ticks(d: PropDef) -> float:
-	var a := d.light if &"SPRAY" in d.traits else d.heavy
+	var a := d.light if d.can_be_held_down() else d.heavy
 	var t := AttackLib.for_prop(a, d).total_ticks(true) + COCK_TICKS if a else COCK_TICKS
 	return t + (0.0 if d.traits.any(func(id: StringName) -> bool: return id in HOLDS) else AFTER_TICKS)
 
 
-## Its best blow or its throw, whichever is harder. What sprays when held down has no heavy blow.
+## Its best blow or its throw, whichever is harder. What does something else when held down has no heavy blow.
 func _worth(d: PropDef) -> float:
 	if not _worths.has(d):
 		_worths[d] = _count_worth(d)
@@ -222,7 +234,7 @@ func _worth(d: PropDef) -> float:
 
 
 func _count_worth(d: PropDef) -> float:
-	var a := d.light if &"SPRAY" in d.traits else d.heavy
+	var a := d.light if d.can_be_held_down() else d.heavy
 	return maxf(AttackLib.for_prop(a, d).impulse_ns if a else 0.0, d.mass_kg * d.throw_speed_ms) * d.bite * HitResolver.HEAD
 
 

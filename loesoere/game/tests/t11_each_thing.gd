@@ -94,12 +94,12 @@ func _blows() -> void:
 		pr = await give(_d.id)
 		_hits.clear()
 		if heavy:
-			await hard(50 if &"SPRAY" in _d.traits else 40)
+			await hard(50 if _d.can_be_held_down() else 40)
 		else:
 			await tap("attack")
 		await frame(70)
-		if heavy and &"SPRAY" in _d.traits:
-			continue          # held down it sprays
+		if heavy and _d.can_be_held_down():
+			continue          # held down it sprays or runs
 		ok(_hits.size() >= 1, "%s: %s slag ramte ikke" % [_d.id, "hårdt" if heavy else "let"])
 
 
@@ -126,7 +126,7 @@ func _last_chance() -> void:
 			&"SHIELD":
 				hit(p, room.opponent, 30.0, Vector3.BACK)
 				await frame(20)
-			&"SPRAY":
+			&"SPRAY", &"SAW":
 				await tap("attack", 90)
 				await frame(20)
 			&"REFLECT":

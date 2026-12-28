@@ -1762,7 +1762,10 @@ func _spray(delta: float) -> void:
 		_jet_tick += 1
 	var near := nearest_foe(SPRAY_AT.x)
 	body.spraying = true
-	body.jet_at = global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
+	var at := Vector3.INF
+	for t in held.traits if held else []:
+		at = t.aims_at() if t.aims_at().is_finite() else at
+	body.jet_at = at if at.is_finite() else global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
 	body.kick = smoothstep(0.0, KICK_TICKS.x, _jet_tick) * (1.0 - smoothstep(KICK_TICKS.x, KICK_TICKS.y, _jet_tick))
 	_sprayed = _push * (1.0 + body.kick)
 	velocity += _sprayed

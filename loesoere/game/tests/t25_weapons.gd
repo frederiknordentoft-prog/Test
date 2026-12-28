@@ -4,6 +4,7 @@ extends TestCase
 ##   tools/test t25:0/8
 
 const STRUCK: Array[StringName] = [&"splitting_axe", &"cleaver", &"wrecking_ball"]      ## what is only swung
+const HELD: Array[StringName] = [&"chainsaw"]      ## and what is held down
 const OLD: Array[StringName] = [&"sledgehammer", &"fire_axe"]
 const LOT: Array[StringName] = [&"filing_cabinet", &"coffee_table", &"microwave", &"bookshelf", &"office_chair", &"printer", &"fridge", &"partition", &"dummy_tv", &"server_unit"]
 const LONG_S := 10.0
@@ -12,7 +13,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain]
+	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain, _crushes.bind(HELD), _held, _bot]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -85,7 +86,7 @@ func _in_ten_seconds(id: StringName) -> Array:
 		p.intent.aim = Vector3.FORWARD
 		p.intent.on = it
 		held_down = held_down + 1 if not p.runner.heavy or not p.runner.active() and held_down < 6 else 0
-		p.intent.attack = held_down > 1 or p.freeze_ticks > 0 and i % 6 < 3          # stuck in the wood, he wrenches
+		p.intent.attack = p.held.def.can_be_held_down() or held_down > 1 or p.freeze_ticks > 0 and i % 6 < 3          # stuck in the wood, he wrenches
 		await frame()
 	p.intent.attack = false
 	Events.prop_broken.disconnect(broken)
@@ -110,7 +111,46 @@ func _crushes(ids: Array[StringName]) -> void:
 		if id in OLD:
 			best = maxi(best, gone[0])
 		else:
-			ok(gone[0] >= best, "%s knuser %d stykker på 10 s, forhammer eller brandøkse %d" % [id, gone[0], best])
+			ok(gone[0] >= best * (2 if id in HELD and PropRegistry.get_def(id).grip == Defs.Grip.LONG else 1), "%s knuser %d stykker på 10 s, forhammer eller brandøkse %d" % [id, gone[0], best])
+
+
+# --- held down ---------------------------------------------------------------------------------------------------------
+
+## So long until he is out who has never met it, from the press.
+func _held() -> void:
+	for id in HELD:
+		var out := []
+		for kind: StringName in [&"kontormand", &"vagt", &"lagermand"]:
+			await fresh()
+			room.spawn_opponent(START + Vector3(0, 0, -1.35), kind).passive = true
+			await frame(12)
+			await give(id)
+			room.player.intent.attack = true
+			var n := 0
+			while n < 400 and not room.opponent.dead:
+				await frame()
+				n += 1
+			room.player.intent.attack = false
+			out.append(n)
+		ok(out[0] < 110 and out[2] < 200, "%s er for længe om at slå dem ud: %s" % [id, out])
+		fact("%s holdt nede: kontormanden ude på %.1f s, vagten på %.1f, lagermanden på %.1f" % [id, out[0] / 60.0, out[1] / 60.0, out[2] / 60.0])
+
+
+## The bot runs it, and does not swing it.
+func _bot() -> void:
+	for id in HELD:
+		await fresh(Vector3(0, 0, -2.5))
+		room.opponent.passive = false
+		await give(id)
+		_got.clear()
+		var bot := Bot.new(room, Bot.Style.FASTEST, 5)
+		var n := 0
+		while n < 500 and not room.opponent.dead:
+			bot.read(room.player.intent, room.player.global_position)
+			await frame()
+			n += 1
+		ok(room.opponent.dead and _got.filter(func(e: HitEvent) -> bool: return e.grinds).size() >= 5, "%s: robotspilleren bruger den ikke (%d træf, %d ticks)" % [id, _got.size(), n])
+		fact("%s i robotspillerens hænder: %d ticks, %d bid" % [id, n, _got.size()])
 
 
 # --- a ball on a chain -----------------------------------------------------------------------------------------------

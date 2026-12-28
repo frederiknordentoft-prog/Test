@@ -68,6 +68,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _on_hit(e: HitEvent) -> void:
+	if e.grinds:
+		return                          # what bites has its own sound, see Motor
 	var w := clampf(e.harm_ns() / 110.0, 0.0, 1.0)
 	if e.met:
 		_material(e.met as Prop, e.point, lerpf(-2.0, 4.0, w), 1.0)
@@ -82,6 +84,8 @@ func _on_hit(e: HitEvent) -> void:
 
 
 func _on_fixed(e: HitEvent) -> void:
+	if e.grinds:
+		return
 	var w := clampf(e.impulse_ns * Harm.hardness(e) / 150.0, 0.0, 1.0)
 	play(NAMES[(e.victim.get_meta(&"stuff") as Array)[0]], e.point, lerpf(-7.0, 3.0, w), 0.6)
 	if e.prop:

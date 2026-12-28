@@ -217,6 +217,38 @@ static func blast(room: Node3D, at: Vector3, r: float) -> void:
 	dust(room, Vector3(at.x, 0.1, at.z), r * 0.9, 24, Color(0.45, 0.43, 0.4, 0.3))
 
 
+## What something that runs tears out of what it bites: a spray of small squares, back along `way`; `hot`: they are sparks.
+static func grit(room: Node3D, at: Vector3, way: Vector3, color: Color, hot: bool) -> void:
+	chips_flown += 8
+	if _blind or room == null:
+		return
+	var its: Array[Color] = [color, color.darkened(0.25), color.lightened(0.12)]
+	var p := _squares(FIRE if hot else its, 0.025 if hot else 0.035, 0.05 if hot else 0.075)
+	p.amount = 14 if hot else 9
+	p.lifetime = 0.42
+	p.explosiveness = 0.75
+	p.direction = (way + Vector3.UP * 0.5).normalized()
+	p.spread = 24.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 6.5 if hot else 4.0
+	p.gravity = Vector3(0, -9.8, 0)
+	_go(room, p, at)
+
+
+## Grey squares out of a small motor. It is started and stopped by Motor.
+static func exhaust() -> CPUParticles3D:
+	var p := _squares(SMOKE, 0.025, 0.06)
+	p.amount = 14
+	p.lifetime = 0.6
+	p.local_coords = false
+	p.spread = 22.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.4
+	p.gravity = Vector3(0, 1.0, 0)
+	p.emitting = false
+	return p
+
+
 ## A flame out of a broken valve, at `at` on the thing and up from it, for as long as the thing is there.
 static func valve(on: Node3D, at: Vector3) -> CPUParticles3D:
 	if _blind:

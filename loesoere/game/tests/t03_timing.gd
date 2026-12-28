@@ -16,8 +16,8 @@ func run() -> void:
 	for id: StringName in [&"office_chair", &"potted_plant", &"metal_rod", &"fire_extinguisher", &"chair_base", &"chair_back", &"plant_stem", &"shelf_board",
 			&"water_jug", &"trash_bin", &"whiteboard", &"framed_picture", &"broom", &"wood_stick", &"soda_maker"]:
 		for heavy: bool in [false, true]:
-			if heavy and PropRegistry.get_def(id).traits.has(&"SPRAY"):
-				continue          # held down it sprays instead
+			if heavy and PropRegistry.get_def(id).can_be_held_down():
+				continue          # held down it sprays or runs instead
 			for near: bool in [true, false]:
 				await _swing(id, "heavy" if heavy else "attack", &"", near)
 	for id: StringName in [&"foe_jab", &"foe_swing"]:

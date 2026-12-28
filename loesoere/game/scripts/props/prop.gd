@@ -547,6 +547,12 @@ func struck(e: HitEvent) -> void:
 	if is_anchored():
 		_yanked(e)
 		return
+	if e.grinds:                        # it shakes where it stands
+		if has_trait(&"ROCKET"):
+			get_trait(&"ROCKET").on_struck(e)
+		sleeping = false
+		apply_central_impulse((e.direction.cross(Vector3.UP) * (1.0 if _tick % 2 else -1.0) + Vector3.UP * 0.4) * minf(mass, 20.0) * 0.35)
+		return
 	# what a kick or a bat sends off goes to pieces where it comes down, and not on the way
 	for t in traits:
 		if t.on_struck(e):
@@ -558,7 +564,7 @@ func struck(e: HitEvent) -> void:
 
 ## Off what holds it, or it shivers there.
 func _yanked(e: HitEvent) -> void:
-	if e.impulse_ns < def.anchor_break_ns:
+	if e.grinds or e.impulse_ns < def.anchor_break_ns:
 		anchor.jolt(e.direction, e.impulse_ns)
 		return
 	come_loose(e.direction * e.impulse_ns)

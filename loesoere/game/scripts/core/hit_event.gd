@@ -24,6 +24,7 @@ var power := 1.0          ## how much harder it was for having been held back; a
 var hitstop := 0          ## so many ticks the one who struck and his thing are slowed down by it. The one who is hit never is held
 var delay := 0            ## ticks until it gets to him (a wave through the floor); until then he goes on with what he was doing
 var jet := false          ## what came out of the thing hit him, not the thing itself
+var grinds := false       ## one of many small bites of something that runs: he shakes, and nobody is held or thrown by it
 var blast := false        ## it went off beside him: neither a thing nor a fist
 var stopped := false      ## he turned it aside, or what he held up took it: nothing that the thing does to people gets to him
 

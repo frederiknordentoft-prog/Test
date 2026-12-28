@@ -308,7 +308,7 @@ func _hands(id: StringName) -> void:
 		p.intent.move = Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5) * (1.0 if i % 2 == 0 else 0.4)
 		p.intent.aim = p.intent.move.normalized()
 		await frame(24)
-		await tap("attack", 3 if i % 2 == 0 or pr.has_trait(&"SPRAY") else 30)
+		await tap("attack", 3 if i % 2 == 0 or pr.def.can_be_held_down() else 30)
 		await frame(50)
 	unwatch()
 	off.sort()

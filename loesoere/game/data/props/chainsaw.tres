@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/sling_heavy.tres" id="1_h7khp"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_xbqbf"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_3agkt"]
+
+[resource]
+script = ExtResource("3_3agkt")
+id = &"chainsaw"
+display_name = "Motorsav"
+mass_kg = 5.5
+grip = 1
+material = 1
+durability_hits = 14
+shove = 1.2
+traits = Array[StringName]([&"SAW", &"STICK"])
+light = ExtResource("2_xbqbf")
+heavy = ExtResource("1_h7khp")
+throw_speed_ms = 9.0
+price_kr = 2799

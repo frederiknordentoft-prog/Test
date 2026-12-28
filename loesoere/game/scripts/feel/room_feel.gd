@@ -9,6 +9,9 @@ const RING_MAN_M := 0.9
 const ACROSS_DEG := 35.0         ## further than this off the line to him, a blow sweeps across him
 
 
+var _bites := 0
+
+
 func _ready() -> void:
 	Events.hit_landed.connect(_on_hit)
 	Events.crashed.connect(func(e: HitEvent) -> void: PixelBlood.struck(_room(), e))
@@ -45,6 +48,9 @@ static func across(e: HitEvent) -> Vector3:
 
 
 func _on_hit(e: HitEvent) -> void:
+	if e.grinds:
+		_bitten(e)
+		return
 	var heavy := clampf(e.harm_ns() / 110.0, 0.0, 1.0)
 	var human := e.attacker is Player or e.victim is Player
 	if human and Input.get_connected_joypads().size() > 0:
@@ -78,6 +84,20 @@ func _on_hit(e: HitEvent) -> void:
 		(_room() as TestRoom).camera.kick(e.direction, THUD_M * 2.0)
 
 
+## Twelve times a second, so it is little each time: pixels out of a robot, and grit in its own colour, or sparks, out of a thing.
+func _bitten(e: HitEvent) -> void:
+	_bites += 1
+	var back := (-e.direction + e.direction.cross(Vector3.UP) * (0.9 if _bites % 2 else -0.9)).normalized()
+	if e.victim is Opponent:
+		PixelBlood.burst(_room(), e.point, back, 7, int(_bites % 5 == 0))
+	elif e.victim is Prop:
+		_grit(e, back, (e.victim as Prop).def.material, Harm.color_of(e.victim as Prop))
+
+
+func _grit(e: HitEvent, back: Vector3, mat: Defs.Mat, color: Color) -> void:
+	ImpactFx.grit(_room(), e.point, back, color, mat in [Defs.Mat.METAL, Defs.Mat.CERAMIC])
+
+
 ## What a blow knocks out of a thing: squares in its own colour, back at whoever struck it and up. Something soft gives few.
 func _out_of(e: HitEvent, mat: Defs.Mat, color: Color) -> void:
 	var hard := clampf(e.impulse_ns * Harm.hardness(e) / 150.0, 0.0, 1.0)
@@ -87,6 +107,10 @@ func _out_of(e: HitEvent, mat: Defs.Mat, color: Color) -> void:
 ## A wall, a shelf, a counter.
 func _on_fixed(e: HitEvent) -> void:
 	var stuff: Array = e.victim.get_meta(&"stuff")
+	if e.grinds:
+		_bites += 1
+		_grit(e, (-e.direction + e.direction.cross(Vector3.UP) * (0.8 if _bites % 2 else -0.8)).normalized(), stuff[0], stuff[1])
+		return
 	_out_of(e, stuff[0], stuff[1])
 	if e.prop:
 		ImpactFx.chips(_room(), e.point, -e.direction, (e.prop as Prop).def.material, 4, 2.5)

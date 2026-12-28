@@ -31,7 +31,7 @@ const STANDS := [
 	[&"printer", Vector3(0.62, 0.6, -7.15), -6], [&"potted_plant", Vector3(1.32, 0.6, -7.2), 0], [&"umbrella", Vector3(0.4, 0.0, -3.6), 60],
 	[&"car_tire", Vector3(9.08, 0.0, -4.4), 0], [&"wheelbarrow", Vector3(8.3, 0.0, -5.0), 95], [&"air_cylinder", Vector3(10.15, 0.0, -7.25), 0],
 	[&"step_ladder", Vector3(10.6, 0.0, -6.35), -20], [&"hand_truck", Vector3(10.6, 0.0, -5.4), -75], [&"cement_bag", Vector3(10.15, 0.61, -4.55), 12],
-	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"wrecking_ball", Vector3(6.4, 0.0, -6.55), 90], [&"splitting_axe", Vector3(5.2, 0.0, -6.55), 90],
+	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"chainsaw", Vector3(4.55, 0.74, -7.12), 82], [&"wrecking_ball", Vector3(6.6, 0.0, -6.55), 90], [&"splitting_axe", Vector3(4.65, 0.0, -6.4), 90],
 	[&"fridge", Vector3(-10.55, 0.0, -2.55), 0],
 	[&"freezer_lid", Vector3(9.62, 0.75, -1.67), 0], [&"frozen_salmon", Vector3(10.5, 0.75, -1.6), 8],
 	[&"mannequin_doll", Vector3(10.55, 0.0, -0.45), -25], [&"shopping_cart", Vector3(2.4, 0.0, 0.7), 215],
@@ -65,7 +65,7 @@ const HANGS := [
 ]
 ## What stands there for good: a low wall to hang things on, a table, a cupboard, cartons on a pallet. The floor under it, how high.
 const WALLS := [[Rect2(-10.15, -3.0, 2.0, 0.1), 1.1], [Rect2(5.2, -2.2, 1.75, 0.1), 1.1], [Rect2(-10.9, 3.9, 0.8, 0.1), 1.1], [Rect2(-4.35, 3.9, 0.5, 0.1), 2.0], [Rect2(2.75, 3.9, 1.8, 0.1), 1.1]]
-const TABLES := [[Rect2(-5.62, -7.5, 2.45, 0.7), 0.74], [Rect2(-3.6, 6.75, 2.0, 0.5), 0.45], [Rect2(4.95, 4.0, 1.3, 0.5), 0.45]]
+const TABLES := [[Rect2(4.05, -7.5, 1.12, 0.62), 0.74], [Rect2(-5.62, -7.5, 2.45, 0.7), 0.74], [Rect2(-3.6, 6.75, 2.0, 0.5), 0.45], [Rect2(4.95, 4.0, 1.3, 0.5), 0.45]]
 const CUPBOARDS := [[Rect2(0.2, -7.5, 1.35, 0.65), 0.6, Color(0.8, 0.8, 0.78)], [Rect2(-9.45, -2.9, 1.35, 0.5), 0.75, Color(0.86, 0.85, 0.8)], [Rect2(5.25, -2.1, 1.0, 0.6), 0.7, Color(0.35, 0.42, 0.4)],
 	[Rect2(9.2, -2.05, 1.75, 0.75), 0.75, Color(0.62, 0.7, 0.75)], [Rect2(-10.85, 4.0, 0.7, 0.45), 0.7, Color(0.7, 0.72, 0.73)], [Rect2(6.3, 4.0, 0.6, 0.6), 0.3, Color(0.5, 0.36, 0.25)]]
 const LOADS := [[Rect2(9.45, -4.95, 1.5, 0.8), 0.45], [Rect2(-5.9, 0.9, 1.1, 0.9), 0.95], [Rect2(-10.95, 0.9, 1.2, 1.0), 1.15], [Rect2(4.1, 0.95, 1.1, 0.95), 0.9], [Rect2(-6.4, 6.45, 1.2, 1.0), 0.75], [Rect2(1.6, 6.45, 1.0, 1.0), 0.6]]

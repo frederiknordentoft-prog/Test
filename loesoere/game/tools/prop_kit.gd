@@ -10,6 +10,7 @@ extends RefCounted
 ##   k.wear() / k.mount() / k.torn() / k.main()               what follows is only shown worn / stays on the wall / is left there instead of the mount when it is torn off / normal
 ##   k.stack(3)                                              what follows is the third piece from the bottom: gone when fewer are left (STACK)
 ##   k.chain(from, to, r)                                    what follows is a ball `r` big, hanging in a chain from there
+##   k.motor(sound, at, way)  k.blade(at, way, long)  k.disc(at, axis)  k.teeth(1)     what runs, what bites, what goes round
 ##   k.piece(size, at, color, {...})                          in build_broken: a small loose piece
 
 var root: Node3D
@@ -36,6 +37,29 @@ func chain(from: Vector3, to: Vector3, r: float) -> void:
 	ends.set_meta(&"long", from.distance_to(to))
 	ends.set_meta(&"r", r)
 	_layer = "Ball"
+
+
+## It has a motor (see Motor): `sound`: motor or whine; one that `smokes` does so from `at`, along `way`.
+func motor(sound: String, at: Vector3, way: Vector3, smokes := true) -> void:
+	_grip("Motor", at, way, Vector3.BACK if absf(way.normalized().z) < 0.9 else Vector3.UP)
+	root.get_node("Motor").set_meta(&"sound", sound)
+	root.get_node("Motor").set_meta(&"smokes", smokes)
+
+
+## What follows is a disc that goes round `axis` through `at` while the motor runs.
+func disc(at: Vector3, axis: Vector3) -> void:
+	_grip("Axle", at, axis, Vector3.BACK if absf(axis.normalized().z) < 0.9 else Vector3.UP)
+	_layer = "Disc"
+
+
+## What follows is every other tooth of a chain (1 or 2): they are seen by turns while the motor runs.
+func teeth(n: int) -> void: _layer = "Teeth%d" % n
+
+
+## Where it bites (SAW): from `at`, `long` m on along `way`.
+func blade(at: Vector3, way: Vector3, long: float) -> void:
+	nozzle(at, way)
+	root.get_node("Nozzle").set_meta(&"long", long)
 
 
 func box(size: Vector3, at: Vector3, color: Color, o := {}) -> void:

@@ -37,6 +37,11 @@ func _ready() -> void:
 	_save("gas_0", _gas(rng))
 	_save("blast_0", _blast(rng, 1.0))
 	_save("blast_1", _blast(rng, 0.85))
+	rng.seed = 8100
+	_save("motor_idle", _motor(rng, 34, 0.55), true)
+	_save("motor_cut", _motor(rng, 112, 1.0), true)
+	_save("whine_idle", _whine(rng, 0.25), true)
+	_save("whine_cut", _whine(rng, 1.0), true)
 	get_tree().quit()
 
 
@@ -171,7 +176,45 @@ func _blast(rng: RandomNumberGenerator, low: float) -> PackedFloat32Array:
 	return out
 
 
-func _save(file: String, data: PackedFloat32Array) -> void:
+## A small two-stroke, a second of it that goes round: `pops` bangs, no two alike, through a tin silencer.
+func _motor(rng: RandomNumberGenerator, pops: int, hard: float) -> PackedFloat32Array:
+	var n := RATE
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var each := n / pops
+	for k in pops:
+		var loud := rng.randf_range(0.75, 1.0)
+		var tone := rng.randf_range(0.96, 1.04)
+		var lp := 0.0
+		for s in each * 3:                   # it rings on into the next
+			var t := float(s) / RATE
+			lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.35
+			var v := (sin(TAU * 95.0 * tone * t) * 0.9 + sin(TAU * 310.0 * tone * t) * 0.5 * hard + sin(TAU * 780.0 * tone * t) * 0.28 * hard + lp * 0.9) * exp(-t * (38.0 + 45.0 * hard))
+			var i := (k * each + s) % n
+			out[i] += v * loud
+	for s in n:
+		out[s] = tanh(out[s] * 1.3) * 0.6
+	return out
+
+
+## An electric one with a disc on it, half a second that goes round: only whole numbers of hertz x 2, so it does not click.
+func _whine(rng: RandomNumberGenerator, hard: float) -> PackedFloat32Array:
+	var n := RATE / 2
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var grit := PackedFloat32Array()
+	for s in n:
+		grit.append(rng.randf_range(-1.0, 1.0))
+	for s in n:
+		var t := float(s) / RATE
+		var v := 0.0
+		for h: Array in [[220.0, 0.5], [440.0, 0.35], [886.0, 0.3], [1330.0, 0.22 * hard], [2218.0, 0.2 * hard], [3546.0, 0.12 * hard]]:
+			v += sin(TAU * float(h[0]) * t) * float(h[1])
+		out[s] = tanh((v + (grit[s] - grit[(s + 1) % n]) * 0.22 * hard) * (0.8 + 0.2 * sin(TAU * 50.0 * t))) * 0.5
+	return out
+
+
+func _save(file: String, data: PackedFloat32Array, round := false) -> void:
 	var bytes := PackedByteArray()
 	bytes.resize(data.size() * 2)
 	for i in data.size():
@@ -180,5 +223,8 @@ func _save(file: String, data: PackedFloat32Array) -> void:
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = RATE
 	w.data = bytes
+	if round:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = data.size()
 	DirAccess.make_dir_recursive_absolute("res://audio/generated")
 	ResourceSaver.save(w, "res://audio/generated/%s.res" % file)
