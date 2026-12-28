@@ -6,6 +6,7 @@ extends RefCounted
 const FAR := 3.0                     ## he goes so much further, m, for a thing that strikes half as hard again
 const HARD_NS := 120.0
 const COCK := 16                    ## ticks he holds a blow back
+const THINKS := 18                  ## and as long as a man takes to see what it did and where the next one goes, 0.3 s
 const NEAR_M := 0.75                ## from the middle of him to the nearest of what he strikes
 const GIVES_UP := 300               ## ticks at the same one
 const SOUR := 2400
@@ -17,6 +18,7 @@ var _since := 0
 var _sour := {}
 var _hold := 0
 var _stuck := 0
+var _ready_at := 0
 var _tool := 0                      ## the one he is on his way to
 
 
@@ -31,6 +33,7 @@ func read(i: Intent, _at: Vector3) -> void:
 	i.grab = false
 	i.attack = _t < _hold
 	if p.runner.active():
+		_ready_at = _t + THINKS
 		_stuck += 1
 		if _stuck > 90:                 # it bit into the wall: he wrenches it out
 			i.move = -p.facing()
@@ -58,7 +61,7 @@ func read(i: Intent, _at: Vector3) -> void:
 	i.on = _goal as Prop if _goal is Prop else null
 	if to.length() > NEAR_M:
 		i.move = room.way(from, from + to)
-	elif _t > _hold + 2:
+	elif _t > _hold + 2 and _t > _ready_at:
 		_hold = _t + COCK
 		strikes += 1
 

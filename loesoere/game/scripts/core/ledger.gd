@@ -4,12 +4,11 @@ extends Node
 ## what is sold by the row has its fixed price. What goes to pieces on somebody counts twice, and one thing after the other without
 ## a break is worth more on top, up to five times for what is cheap. One in every room; it finds the prices in the definitions.
 
-const SHARE := 0.9                 ## of what the room can give at most, without counting anything twice
 const ROUND_TO := 100
 const ON_HIM := 30                 ## ticks after the blow it still counts as gone to pieces on him
 const COMBO := 180                 ## ticks he has for the next one
 const COMBO_MOST := 5
-const COMBO_KR := 100              ## of the price of one thing a combo multiplies no more than this: it is for going on, not for the one dear thing
+const COMBO_KR := 50               ## of the price of one thing a combo multiplies no more than this: it is for going on, not for the one dear thing
 const BLOW := 24                   ## what goes within so many ticks went by the same blow
 
 signal paid(what: PropDef, who: Actor, kr: int, twice: bool)
@@ -31,6 +30,7 @@ var _blows := 0
 var _last := -COMBO
 var _blow_at := -COMBO
 var _blow_kr := 0
+var _settles := false              ## with this one it is paid
 var _gone := {}                    ## id -> how many of them have gone to pieces
 var _hit := {}                     ## instance id of a thing -> whom it struck last, and when
 var _stock := {}                   ## the ids that belong to the shop
@@ -87,9 +87,9 @@ static func most(ids: Array) -> int:
 	return sum
 
 
-## Rounded down to a whole hundred, so it can always be paid.
+## What the whole shop can give without counting anything twice, down to a whole hundred. With a combo now and then two thirds of it will do.
 static func debt_for(ids: Array, more := 0) -> int:
-	return int((most(ids) + more) * SHARE / ROUND_TO) * ROUND_TO
+	return floori((most(ids) + more) / float(ROUND_TO)) * ROUND_TO
 
 
 ## How much of the shop is smashed, 0..100. All of it is only all of it.
@@ -166,11 +166,11 @@ func _counts(kr: int, many: int, more: int, by_itself := false) -> void:
 		best_times = maxi(best_times, combo())
 		best = maxi(best, _pieces)
 		dearest = maxi(dearest, _blow_kr)
-	_had = left
+	_settles = left > 0 and left <= kr
 	left = maxi(left - kr, 0)
 
-var _had := 0
 
 func _settle() -> void:
-	if _had > 0 and left == 0:
+	if _settles:
+		_settles = false
 		settled.emit()

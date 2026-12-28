@@ -5,7 +5,8 @@ extends Node3D
 ## flight wakes what is round the place it struck: glass and china go to pieces there and then, the rest flies and rolls.
 
 const MOST := 14                       ## no more than this goes at one blow; what stood on top of it comes down after
-const REACH := Vector2(0.17, 0.42)     ## and so far from where it struck, from the lightest blow to the hardest, m
+const REACH := Vector2(0.17, 0.5)     ## and so far round the first one it met, from the lightest blow to the hardest, m
+const STRAY := 0.35                   ## the row he struck at may be so far in from the edge of the still box, m
 const HARDEST_NS := 140.0
 const OFF_MS := Vector2(1.6, 5.2)      ## how fast it goes off
 const A_TICK := 3                      ## what falls down by itself does so one after the other, so many a tick
@@ -15,6 +16,7 @@ const MAN_MS := 1.8
 const MAN_M := 0.36
 const MAN_NS := 110.0
 const BURSTS_MS := 1.7                 ## glass that loses this much speed when it lands goes to pieces
+const FELL_M := 0.2                    ## or any at all, from this far up
 const FOLLOWED := 150                  ## ticks it is listened to
 const SHARDS := 14                     ## pieces of glass that stay on the floor after one blow
 const FIELD := 12                      ## so many to one still box, about
@@ -54,7 +56,7 @@ var _paint := {}
 var _shard: BoxMesh
 var _shard_shape := BoxShape3D.new()
 var _falls: Array[Array] = []          ## [tick, number, how fast]
-var _loose: Array[Array] = []          ## [body, kind, how fast it was, where it was going, ticks left]
+var _loose: Array[Array] = []          ## [body, kind, how fast it was, its colour, ticks left, how high it stood]
 var _flying := {}                      ## thing -> how many it has taken with it
 var _men := {}                         ## the same for who comes flying
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -126,6 +128,7 @@ func _field(ids: Array[int], behind: Node3D = null) -> void:
 	for i in ids:
 		var size: Vector3 = KINDS[_what[i]][4]
 		box = box.merge(AABB(_at[i].origin - size * Vector3(0.5, 0.0, 0.5), size))
+	box = box.grow(0.016)               # no blow slips in between two of them
 	var b := StaticBody3D.new()
 	b.collision_layer = Layers.GOODS
 	b.collision_mask = 0
@@ -212,16 +215,22 @@ func strike(at: Vector3, way: Vector3, ns: float, most := MOST) -> int:
 	var far := lerpf(REACH.x, REACH.y, hard)
 	var near: Array[Array] = []
 	for f in _fields:
-		if f["left"] == 0 or not (f["box"] as AABB).grow(far).has_point(at) or f["behind"] and (f["behind"] as Node3D).visible:
+		if f["left"] == 0 or not (f["box"] as AABB).grow(far + STRAY).has_point(at) or f["behind"] and (f["behind"] as Node3D).visible:
 			continue
 		for i: int in f["ids"]:
 			if _up[i]:
 				var size: Vector3 = KINDS[_what[i]][4]
 				var from := _at[i].origin + Vector3.UP * size.y * 0.5
 				var d := maxf(from.distance_to(at) - size.x * 0.5, 0.0)
-				if d < far:
+				if d < far + STRAY:
 					near.append([d, i, from])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	if not near.is_empty():
+		at = near[0][2]                 # from the first one it met
+		for n in near:
+			n[0] = (n[2] as Vector3).distance_to(at)
+		near = near.filter(func(n: Array) -> bool: return n[0] < far)
+		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	near.resize(mini(near.size(), most))
 	var fast := lerpf(OFF_MS.x, OFF_MS.y, hard)
 	var ids: Array[int] = []
@@ -305,7 +314,7 @@ func _set_off(i: int, v: Vector3) -> void:
 	b.linear_velocity = v
 	b.angular_velocity = Vector3.UP.cross(v) * 3.0 + Vector3(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-3.0, 3.0), _rng.randf_range(-3.0, 3.0))
 	DebrisBudget.add(b, true)
-	_loose.append([b, kind, v, _color[i], FOLLOWED])
+	_loose.append([b, kind, v, _color[i], FOLLOWED, b.global_position.y])
 
 
 ## In pieces: a handful in the air, and some that stay where they fall.
@@ -399,8 +408,9 @@ func _step_loose() -> void:
 			continue
 		var b := l[0] as RigidBody3D
 		var lost := (b.linear_velocity - (l[2] as Vector3)).length()
+		var lands := breaks(l[1]) and (l[5] as float) - b.global_position.y > FELL_M and b.linear_velocity.y > (l[2] as Vector3).y + 0.3
 		l[2] = b.linear_velocity
-		if lost < BURSTS_MS:
+		if lost < BURSTS_MS and not lands:
 			continue
 		if breaks(l[1]):
 			_loose.erase(l)

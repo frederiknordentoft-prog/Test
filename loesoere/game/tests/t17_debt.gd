@@ -40,12 +40,21 @@ func _adds_up() -> void:
 	var three: Array[StringName] = [&"office_chair", &"office_chair", &"stapler"]
 	var most := price + roundi(price * 0.5) + PropRegistry.get_def(&"stapler").price_kr
 	ok(Ledger.most(three) == most, "tre ting kan give %d kr., ikke %d" % [most, Ledger.most(three)])
-	ok(Ledger.debt_for(three) == int(most * 0.7 / 100.0) * 100, "gælden for tre ting er %d" % Ledger.debt_for(three))
+	ok(Ledger.debt_for(three, 0) == int(most / 100.0) * 100, "gælden for tre ting er %d" % Ledger.debt_for(three))
 	var r := await _open()
 	var all := 0
 	for l in FileAccess.get_file_as_string("res://data/objects.csv").strip_edges().split("\n").slice(1):
 		all += int(l.get_slice(";", 9))
-	ok(r.ledger.owed == int(all * 0.7 / 100.0) * 100, "gælden er %d kr., 70 %% af %d er noget andet" % [r.ledger.owed, all])
+	var things := all
+	for k: StringName in r.goods._what:
+		all += int(Goods.KINDS[k][1])
+	var shop := {}
+	for b in r.find_children("*", "StaticBody3D", true, false):
+		if b.has_meta(&"whole"):
+			shop[b.get_meta(&"whole")] = true
+	for c: Node3D in shop:
+		all += (c.get_meta(&"kr") as PropDef).price_kr
+	ok(r.ledger.owed == int(all / 100.0) * 100, "gælden er %d kr., men tingene, varerne og inventaret koster %d" % [r.ledger.owed, all])
 	ok(r.ledger.left == r.ledger.owed, "der er allerede betalt af")
 	ok(r.hud.debt.text == "GÆLD " + RoomHud.kroner(r.ledger.owed) and RoomHud.kroner(41300) == "41.300 kr." and RoomHud.kroner(1041300) == "1.041.300 kr.", "der står %s" % r.hud.debt.text)
 	# what is written comes and goes on a slip of its own, over the edge and never pale on the way
@@ -69,10 +78,10 @@ func _adds_up() -> void:
 		for i in 2:
 			await tree.process_frame
 		ok(not slip.visible, "sedlen bliver liggende")
-	fact("alt i rummet er %s værd, gælden er %s" % [RoomHud.kroner(all), RoomHud.kroner(r.ledger.owed)])
+	fact("tingene er %s værd, hele butikken %s, gælden er %s" % [RoomHud.kroner(things), RoomHud.kroner(all), RoomHud.kroner(r.ledger.owed)])
 
 
-## Everything in the room once, nobody hit, nothing that has come back: the debt is gone, and it is said.
+## Everything in the room once, nobody hit, nothing that has come back and no combo: the debt is gone, and it is said.
 func _can_be_paid() -> void:
 	var r := await _open()
 	var after := [-1]

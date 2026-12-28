@@ -39,8 +39,8 @@ const RACK := ["Reol", 1200, 1500.0]
 const PLINTH := ["Podie", 700, 600.0]
 const STEPS := ["Flaskereol", 1100, 600.0]
 const TILL := ["Kassebånd", 1800, 700.0]
-const CASE_OF_GLASS := ["Glasmontre", 2500, 12.0]
-const PANE := ["Rude", 1200, 12.0]
+const CASE_OF_GLASS := ["Glasmontre", 2500, 4.5]        ## a bare fist goes through these
+const PANE := ["Rude", 1200, 4.5]
 const NEON := ["Lysskilt", 900, 20.0]
 const ON_TOP_M := 1.6              ## what stands so high on something comes down with it
 const THROUGH := 0.55              ## what is thrown through a pane goes on with so much of its speed
@@ -392,11 +392,12 @@ func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way
 	var size: Vector3 = c.get_meta(&"size")
 	var rack := _frames.find(c)
 	var box := AABB(size * Vector3(-0.5, 0.0 if rack >= 0 else -0.5, -0.5), size)
-	if had >= 1.0 and mat == Defs.Mat.GLASS:
-		_shatters(c, size, color, at, way)
-	elif had >= 1.0:
-		Harm.to_bits(self, c.global_transform.translated(Vector3.UP * box.get_center().y), size, color, 6 if paper else 12, way * 2.5)
-		ImpactFx.chips(self, c.global_transform * box.get_center(), Vector3.UP, mat, 18, 4.5, color, 1.6)
+	if had >= 1.0:
+		if mat == Defs.Mat.GLASS:
+			_shatters(c, size, color, at, way)
+		else:
+			Harm.to_bits(self, c.global_transform.translated(Vector3.UP * box.get_center().y), size, color, 6 if paper else 12, way * 2.5)
+			ImpactFx.chips(self, c.global_transform * box.get_center(), Vector3.UP, mat, 18, 4.5, color, 1.6)
 		Events.fixed_broken.emit(mat, c.global_transform * box.get_center(), size.length())
 		_stand(c, false)
 	elif paper and hard > KNOCKS_NS and not c in _loads:

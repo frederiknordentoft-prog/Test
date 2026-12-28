@@ -56,6 +56,7 @@ static func _of_glass(r: Storeroom, kind: Array, at: Vector3, size: Vector3) -> 
 	r.add_child(whole)
 	var b := _body(whole, size)
 	r.is_of(b, Defs.Mat.GLASS, GLASS, whole)
+	b.set_meta(&"glass", true)
 	whole.set_meta(&"glass", true)
 	whole.set_meta(&"color", GLASS)
 	r._mesh(size, Vector3.ZERO, _glass(), whole)

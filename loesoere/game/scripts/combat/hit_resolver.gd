@@ -15,7 +15,7 @@ const SPARE_M := 0.15              ## a thing this much further off than he stri
 const CONE_DEG := 40.0             ## and so far to the side of the way he strikes
 const HIGH_M := Vector2(0.1, 1.9)
 const FIXED_M: Array[float] = [1.2, 0.65, 0.3]     ## how high he looks for what stands there for good
-const GOODS_M: Array[float] = [1.25, 0.8, 0.45, 0.25]    ## and for what stands by the row, on it
+const GOODS_M: Array[float] = [1.25, 0.8, 0.53, 0.25]    ## and for what stands by the row, on it
 const CROWN_M := 0.06             ## this far under the joint of the head it is still the head, m
 
 
@@ -226,7 +226,7 @@ static func _reach_out(attacker: Actor, def: AttackDef, sweep: HitSweep, aim: Ve
 			continue
 		var kick := def.id == &"kick" and not low      # where the sole is, not up in his chest
 		sweep.found[a] = {"bone": &"" if kick else &"UpperChest", "point": a.body_at() + Vector3.UP * (0.25 if low else (Actor.SOLE_Y if kick else 1.25)) - to.normalized() * 0.15, "d": 0.0}
-	if attacker is Player and not sweep.found.keys().any(func(who: Variant) -> bool: return who is Actor):
+	if attacker is Player and not sweep.found.keys().any(func(who: Variant) -> bool: return is_instance_valid(who) and who is Actor):
 		_reach_thing(attacker as Player, def, sweep, aim)
 
 
@@ -239,13 +239,17 @@ static func _reach_thing(by: Player, def: AttackDef, sweep: HitSweep, aim: Vecto
 	var p := thing_ahead(by, far, aim, first)
 	if p and not sweep.found.has(p):
 		sweep.found[p] = {"bone": &"", "point": p.nearest(_level(by, p.global_position.y)), "d": 0.0}
-	if p == null and sweep.found.is_empty() and sweep.goods.is_empty() and (sweep.fixed == null or not sweep.fixed.has_meta(&"whole")):
-		var hit := fixed_ahead(by, far, aim)
-		if not hit.is_empty() and (hit["collider"] as CollisionObject3D).collision_layer == Layers.GOODS:
+	if p or not sweep.found.is_empty():
+		return
+	var hit := fixed_ahead(by, far, aim)
+	if hit.is_empty():
+		return
+	if (hit["collider"] as CollisionObject3D).collision_layer == Layers.GOODS:
+		if sweep.goods.is_empty():
 			sweep.goods_at(hit["collider"], hit["position"])
-		elif not hit.is_empty():
-			sweep.fixed = hit["collider"]
-			sweep.fixed_at = hit["position"]
+	elif sweep.fixed == null or not sweep.fixed.has_meta(&"whole"):
+		sweep.fixed = hit["collider"]
+		sweep.fixed_at = hit["position"]
 
 
 ## Out of him, as high as what he goes for or as near to that as his arms and legs get.
@@ -280,14 +284,22 @@ static func _in_between(by: Actor, from: Vector3, to: Vector3) -> bool:
 	return not by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)).is_empty()
 
 
+## What stands there by the row and would be struck first along `aim`, or the pane of glass before it.
+static func goods_ahead(by: Actor, far: float, aim: Vector3) -> Dictionary:
+	for y in GOODS_M if Goods.one else []:
+		var from := by.global_position + Vector3.UP * y
+		var hit := by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + aim * far, Layers.WORLD | Layers.GOODS))
+		if not hit.is_empty() and ((hit["collider"] as CollisionObject3D).collision_layer == Layers.GOODS or (hit["collider"] as Node).has_meta(&"glass")):
+			return hit
+	return {}
+
+
 ## What stands there by the row, or for good, and is struck by a blow along `aim`: at the height of the blow, or lower when there is nothing
 ## but a wall.
 static func fixed_ahead(by: Actor, far: float, aim: Vector3) -> Dictionary:
-	for y in GOODS_M if Goods.one else []:
-		var at := by.global_position + Vector3.UP * y
-		var row := by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + aim * far, Layers.WORLD | Layers.GOODS))
-		if not row.is_empty() and (row["collider"] as CollisionObject3D).collision_layer == Layers.GOODS:
-			return row
+	var row := goods_ahead(by, far, aim)
+	if not row.is_empty() and not (row["collider"] as Node).has_meta(&"glass"):
+		return row
 	var wall := {}
 	for y in FIXED_M:
 		var from := by.global_position + Vector3.UP * y

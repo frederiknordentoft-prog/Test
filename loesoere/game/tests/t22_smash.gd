@@ -37,7 +37,7 @@ func run() -> void:
 		await _drags()
 		await _thrown()
 		await _walls()
-		await _cartons()
+		await _heap()
 		await _table()
 		await _pays()
 	Events.hit_landed.disconnect(_note)
@@ -453,33 +453,31 @@ func _stands_before(at: Vector3, towards: Vector3) -> void:
 	await frame(10)
 
 
-## On a pallet they go to pieces and the ones on top come down; on a shelf a light blow knocks one off. All of it is there again afterwards.
-func _cartons() -> void:
+## What the shop has standing in a heap: every hard blow takes a good many, the ones on top come down with them. All of it is there again
+## afterwards.
+func _heap() -> void:
 	var s := await _open()
+	var g := s.goods
 	await give(&"hammer")
 	await _stands_before(Vector3(-5.35, 0, 2.45), Vector3.FORWARD)
-	var had := s._loads.size()
-	ok(had > 20, "der er kun %d kasser på pallerne" % had)
+	var here := range(g.count()).filter(func(i: int) -> bool: return StockPlan.PYRAMID.has_point(Vector2(g._at[i].origin.x, g._at[i].origin.z)))
+	ok(here.size() > 20, "der er kun %d dåser i pyramiden" % here.size())
 	for i in 3:
 		await hard()
 		await frame(50)
-	var gone := s._loads.filter(func(c: Node3D) -> bool: return s._fallen.has(c))
-	ok(gone.size() >= 2, "tre hårde slag tog %d kasser" % gone.size())
-	ok(DebrisBudget.count() > 5, "der ligger kun %d stykker pap" % DebrisBudget.count())
-	for c: Node3D in s._loads:
-		if s._fallen.has(c):
+	var gone := here.filter(func(i: int) -> bool: return g._up[i] == 0).size()
+	ok(gone >= 15, "tre hårde slag tog %d dåser" % gone)
+	ok(DebrisBudget.count() > 5, "der ligger kun %d dåser på gulvet" % DebrisBudget.count())
+	for i: int in here:
+		if g._up[i] == 0:
 			continue
-		var size: Vector3 = c.get_meta(&"size")
-		var q := PhysicsShapeQueryParameters3D.new()
-		q.shape = BoxShape3D.new()
-		(q.shape as BoxShape3D).size = Vector3(size.x * 0.8, 0.02, size.z * 0.8)
-		q.transform.origin = c.global_position - Vector3.UP * (size.y * 0.5 + 0.03)
-		q.collision_mask = Layers.WORLD
-		ok(not s.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty(), "en kasse hænger i luften ved %s" % c.global_position)
+		var q := PhysicsRayQueryParameters3D.create(g._at[i].origin + Vector3.UP * 0.05, g._at[i].origin - Vector3.UP * 0.03, Layers.WORLD)
+		var under := here.any(func(o: int) -> bool: return g._up[o] == 1 and o != i and absf(g._at[o].origin.y + (Goods.KINDS[g._what[o]][4] as Vector3).y - g._at[i].origin.y) < 0.02 and (g._at[o].origin - g._at[i].origin).slide(Vector3.UP).length() < 0.16)
+		ok(under or not s.get_world_3d().direct_space_state.intersect_ray(q).is_empty(), "en dåse hænger i luften ved %s" % g._at[i].origin)
 	s.restart()
 	await frame(4)
-	ok(s._fallen.is_empty() and s._loads.all(func(c: Node3D) -> bool: return c.visible), "kasserne er der ikke igen, da det begynder forfra")
-	fact("tre hårde slag med hammeren: %d kasser af %d" % [gone.size(), had])
+	ok(s._fallen.is_empty() and g.left() == g.count(), "dåserne er der ikke igen, da det begynder forfra")
+	fact("tre hårde slag med hammeren: %d dåser af %d" % [gone, here.size()])
 
 
 ## Hard blows with the sledgehammer, and what stands on it comes down with it.
@@ -521,14 +519,14 @@ func _pays() -> void:
 	var blows := {}
 	for b in s.find_children("*", "StaticBody3D", true, false):
 		var whole: Node3D = b.get_meta(&"whole") if b.has_meta(&"whole") else null
-		if whole == null or blows.has((whole.get_meta(&"kr") as PropDef).display_name):
+		if whole == null or not whole.visible or blows.has((whole.get_meta(&"kr") as PropDef).display_name):
 			continue
 		var d := whole.get_meta(&"kr") as PropDef
 		var box := AABB(whole.global_position, Vector3.ZERO).grow(0.0)
 		for c in s.find_children("*", "StaticBody3D", true, false):
 			if c.has_meta(&"whole") and c.get_meta(&"whole") == whole:
 				box = box.merge((c as Node3D).global_transform * AABB((((c as Node3D).get_child(0) as CollisionShape3D).shape as BoxShape3D).size * -0.5, ((c.get_child(0) as CollisionShape3D).shape as BoxShape3D).size))
-		var on_it: Array = tree.get_nodes_in_group("props").filter(func(p: Prop) -> bool: return p.can_grab() and p != hammer and box.grow(-0.02).has_point(p.global_position) and p.global_position.y > 0.4)
+		var on_it: Array = tree.get_nodes_in_group("props").filter(func(p: Prop) -> bool: return p.can_grab() and p != hammer and box.grow(-0.02).abs().has_point(p.global_position) and p.global_position.y > 0.4)
 		var high := on_it.map(func(p: Prop) -> float: return p.global_position.y)
 		var had := s.ledger.left
 		var lines := []
@@ -553,7 +551,7 @@ func _pays() -> void:
 		for i in on_it.size():
 			ok(not is_instance_valid(on_it[i]) or (on_it[i] as Prop).global_position.y < high[i] - 0.2, "%s: %s svævede, hvor den stod" % [d.display_name, on_it[i].def.id if is_instance_valid(on_it[i]) else &""])
 		fact("%s: %d slag, %d kr., %d ting faldt ned" % [d.display_name, n, d.price_kr, on_it.size()])
-	ok(blows.size() == 5, "inventar, der kan smadres: %s" % [blows.keys()])
+	ok(blows.size() == 11 and blows.has_all(["Skillevæg", "Bord", "Skab", "Reol", "Papkasse", "Podie", "Glasmontre", "Flaskereol", "Kassebånd", "Rude", "Lysskilt"]), "inventar, der kan smadres: %s" % [blows.keys()])
 	var left := s.ledger.left
 	s.again()
 	await frame(10)
