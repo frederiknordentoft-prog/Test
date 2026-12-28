@@ -475,3 +475,18 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Småting på gulvet er aldrig mørkerøde (kapsler og frugt): de lignede blod.
 - Afbrydes en modstander, mens han bukker sig efter en ting, kan han slå igen med det samme; før slog han aldrig mere.
 - Under pausen står der, hvor mange der venter ved døren, og ingen venter på, at en dukke går væk fra den.
+
+## Voldsommere våben
+
+- Syv nye ting: kløveøkse, kødøkse, slagkugle på kæde, gasflaske, motorsav, vinkelsliber og plæneklipper. T25 kræver, at de, der svinges, gør mere end forhammer og brandøkse mod en robot, og ødelægger mindst lige så mange stykker inventar på 10 s, motorsaven mindst dobbelt så mange.
+- Kuglen hænger i en rigtig kæde i luften, men er på kontakttikket netop, hvor klippet siger. Ellers ramte den forbi det, der sigtes på.
+- "Holdes nede" er en egenskab ved tingen (`PropDef.can_be_held_down()`), ikke en liste over stråler. T3, T5, T11 og testen af `BLIND` spørger nu om den i stedet for om `SPRAY`; kravene er de samme.
+- Et bid (`HitEvent.grinds`) er et rigtigt træf med knogle og stød, men uden slagets positur, kameraryk og flyvetur. Ellers hakkede det 12 gange i sekundet.
+- Saven og sliberen løber tør efter 14 s. Så er de stadig noget at slå med, og de andre ting i rummet bliver ved med at være værd at tage.
+- Modstandere slår med saven, men kører den ikke: spilleren kunne ikke nå at svare på det.
+- Gasflasken hvisler i 0,8 s, før den går, og flyver den vej, den blev sendt. Den kan ramme spilleren, men tager højst halvdelen af ham, og den springer aldrig uden varsel i hænderne.
+- Eksplosionen tager højst tre ting pr. tick, så den løber ud over flere billeder. Den er orange og grå firkanter, intet blink.
+- Plæneklipperen kører selv i 3,5 s og vender ved det, den ikke kan komme igennem. En, der står i vejen, bliver kørt over; den, der sendte den af sted, er fri i de første 40 ticks.
+- T22 venter et halvt sekund efter hver gasflaske, før den næste ting stilles samme sted, for den springer dér. Kravene til, hvor længe ting holder, er de samme.
+- Pixels, der gled ned ad en væg, faldt gennem bordet, der stod op ad den. De ser nu efter igen.
+- Buskrydder er ikke lavet: i hånden ville den være en sav med længere skaft.
