@@ -40,6 +40,7 @@ const SINKS_ON := 0.2                       ## but down it hardly goes on: his l
 const KEEPS := 0.65                         ## and no more than this of it once the push has spread through him
 const FASTEST := 8.0                        ## m/s
 const SLOWEST := 2.0                        ## though something as light as a jab still gets him this fast, m/s
+const HEAD_M := 0.2                         ## and his head gets no further than this on that tick: the rest of it comes on the next
 const TURNS := 12.0                         ## rad/s
 const ORDER: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Head"]
 
@@ -139,6 +140,11 @@ func hold(all: float) -> void:
 ## It lands: into the pose `share` of the way, and every part goes on the way it was driven, with the speed it got there at.
 func strike(share: float) -> void:
 	hold(share)
+	var whole := _head_gone()
+	if whole > HEAD_M:
+		hold(0.0)
+		var least := _head_gone()
+		hold(share * clampf(inverse_lerp(least, whole, HEAD_M), 0.0, 1.0))
 	for n: String in _from:
 		var pb := _doll.bones[n] as PhysicalBone3D
 		var was := (_from[n] as Transform3D) * pb.body_offset
@@ -156,6 +162,11 @@ func strike(share: float) -> void:
 	if on < 0.0:
 		for pb: PhysicalBone3D in _doll.bones.values():
 			pb.linear_velocity -= _way * on / kg
+
+
+func _head_gone() -> float:
+	var pb := _doll.bones["Head"] as PhysicalBone3D
+	return (pb.global_transform * pb.body_offset.affine_inverse()).origin.distance_to((_from["Head"] as Transform3D).origin)
 
 
 ## What was hit is fastest when it is: whatever pushes it after that only keeps it going.

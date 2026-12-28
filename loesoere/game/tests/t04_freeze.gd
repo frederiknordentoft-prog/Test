@@ -8,6 +8,7 @@ const GOES := 0.18          ## and on an average so much over the first GOES_TIC
 const GOES_TICKS := 8
 const TURNS := 6            ## so many ticks he and the thing may both all but stand while he turns it round
 const JERK := 0.45          ## and gets no more than this of it back from one tick to the next
+const HEAD_MS := 18.0       ## his head is thrown, it is not somewhere else all of a sudden
 const FAR := 6              ## ticks what was hit goes on for before other things have a hand in it
 
 ## Thing, button, how far off (m), zone.
@@ -17,7 +18,7 @@ const BLOWS := [
 	["metal_rod", "attack", 1.6, 0], ["metal_rod", "hard", 1.6, 0], ["metal_rod", "charged", 1.6, 1], ["metal_rod", "hard", 1.6, -1],
 	["sledgehammer", "hard", 1.5, 0], ["sledgehammer", "charged", 1.5, 0], ["shovel", "hard", 1.5, 0], ["plank", "hard", 1.6, 0], ["crowbar", "attack", 1.4, 0], ["hammer", "hard", 1.3, 0],
 	["wine_bottle", "charged", 1.3, 1], ["baseball_bat", "hard", 1.3, 0], ["barbell", "hard", 1.6, 0],
-	["office_chair", "grab", 2.5, 0], ["metal_rod", "grab", 2.5, 0],
+	["office_chair", "grab", 2.5, 0], ["metal_rod", "grab", 2.5, 0], ["kettlebell", "grab", 3.0, 0], ["mattress", "grab", 2.5, 0],
 ]
 
 var _ends := 0              ## the row of the tick he has himself again on
@@ -94,6 +95,7 @@ func _goes_on(tr: BlowTrace, name_: String) -> void:
 	fact("%s: %s %s m/s" % [name_, what, tr.line(what)])
 	ok(tr.still(what, 1, 12) == 0, "%s: det ramte sted står stille i %d ticks efter træffet" % [name_, tr.still(what, 1, 12)])
 	ok(tr.still("head", 1, 12) == 0, "%s: hovedet står stille i %d ticks efter træffet" % [name_, tr.still("head", 1, 12)])
+	ok(tr.speed("head", 0) < HEAD_MS, "%s: hovedet springer med %.0f m/s i træffet og går %.0f lige efter" % [name_, tr.speed("head", 0), tr.speed("head", 1)])
 	var at_first := tr.speed(what, 0)
 	var most := 0.0
 	var sum := 0.0
