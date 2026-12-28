@@ -9,6 +9,7 @@ const LEGS_M := Vector2(-0.35, 0.6)
 const THING_M := 0.3           ## beside a thing by no more than this the cursor means it, m
 const POINTS_M := 1.35         ## the right stick all the way over points this far from his chest on the screen: half way, a lower shelf
 const CHEST_M := 0.9
+const AIMS_M := 1.0            ## on the floor, or at somebody who stands, he aims at what is this far above the cursor's place on the floor
 
 var camera: Camera3D
 var pad := false
@@ -61,11 +62,7 @@ func read(i: Intent, from: Vector3) -> void:
 		var mouse := camera.get_viewport().get_mouse_position()
 		var ro := camera.project_ray_origin(mouse)
 		var rd := camera.project_ray_normal(mouse)
-		if rd.y < -0.01:
-			var at := ro + rd * ((from.y + 1.0 - ro.y) / rd.y)
-			i.aim = (at - from).slide(Vector3.UP).normalized()
-		i.zone = _zone(ro, rd)
-		i.on = _thing(ro, rd)
+		_point(i, from, ro, rd)
 	i.attack = _mouse(MOUSE_BUTTON_LEFT) or _button(JOY_BUTTON_X)
 	i.kick = _key(KEY_E) or _button(JOY_BUTTON_Y)
 	i.grab = _mouse(MOUSE_BUTTON_RIGHT) or _button(JOY_BUTTON_B)
@@ -73,6 +70,53 @@ func read(i: Intent, from: Vector3) -> void:
 	i.parry = _key(KEY_SHIFT) or _button(JOY_BUTTON_LEFT_SHOULDER)
 	i.restart = _key(KEY_R) or _button(JOY_BUTTON_START)
 	_seen.clear()
+
+
+## What it means that the cursor is there.
+func _point(i: Intent, from: Vector3, ro: Vector3, rd: Vector3) -> void:
+	i.zone = _zone(ro, rd)
+	i.on = _thing(ro, rd)
+	if rd.y < -0.01:
+		i.aim = (_place(from, ro, rd, i.on) - from).slide(Vector3.UP).normalized()
+
+
+## The place he goes for: where the cursor is on a thing, on somebody lying down or on what stands there for good. Taken a metre up
+## it was behind his back when the thing was low and near him.
+func _place(from: Vector3, ro: Vector3, rd: Vector3, on: Prop) -> Vector3:
+	var man := _somebody(ro, rd)
+	if man == null:
+		var space := camera.get_world_3d().direct_space_state
+		var into := ro
+		for wall in camera.get_tree().get_nodes_in_group(&"unseen"):
+			into = ro + rd * maxf((float(wall.get_meta(&"inside")) - ro.z) / minf(rd.z, -0.01), 0.0)
+		for mask: int in [Layers.PROPS | Layers.RAGDOLL, Layers.WORLD]:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(into, into + rd * 40.0, mask))
+			if not hit.is_empty() and (mask != Layers.WORLD or (hit["collider"] as Node).has_meta(&"stuff") or _beside(hit["position"])):
+				return hit["position"]
+			if on:
+				return ro + rd * (((on.global_transform * on.center_of_mass).y - ro.y) / rd.y)
+	return ro + rd * ((from.y + AIMS_M - ro.y) / rd.y)
+
+
+## The floor just beside something that stands there and can be smashed.
+func _beside(at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = SphereShape3D.new()
+	(q.shape as SphereShape3D).radius = THING_M
+	q.transform.origin = at
+	q.collision_mask = Layers.WORLD
+	return camera.get_world_3d().direct_space_state.intersect_shape(q, 8).any(func(hit: Dictionary) -> bool:
+		return (hit["collider"] as Node).has_meta(&"whole"))
+
+
+## Who stands under the cursor.
+func _somebody(ro: Vector3, rd: Vector3) -> Opponent:
+	for n in camera.get_tree().get_nodes_in_group("opponents"):
+		var o := n as Opponent
+		var near := Geometry3D.get_closest_points_between_segments(ro, ro + rd * 40.0, o.global_position, o.global_position + Vector3.UP * HEAD_M.y)
+		if not o.is_down() and near[0].distance_to(near[1]) < WIDE_M:
+			return o
+	return null
 
 
 ## What the right stick points at, seen on the screen.

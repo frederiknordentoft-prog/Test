@@ -14,6 +14,7 @@ const LASTS := {
 const OWN := {&"frozen_salmon": [3, 7, 2, 4], &"car_tire": [12, 24, 5, 10], &"leg_of_lamb": [5, 9, 2, 5], &"medicine_ball": [10, 18, 4, 8]}
 var _events: Array[HitEvent] = []
 var _fixed: Array[HitEvent] = []
+var _struck := {}                       ## the ids of all that was struck: what is in pieces is not there to be asked
 
 
 func run() -> void:
@@ -28,6 +29,8 @@ func run() -> void:
 		await _shows()
 		await _on_the_way()
 		await _one_he_means()
+		await _under_the_cursor()
+		await _built_in()
 		await _shivers()
 	if part.y == 1 or part.x == 9:
 		await _drags()
@@ -41,6 +44,7 @@ func run() -> void:
 
 func _note(e: HitEvent) -> void:
 	_events.append(e)
+	_struck[e.victim.get_instance_id()] = true
 
 
 func _note_fixed(e: HitEvent) -> void:
@@ -233,6 +237,65 @@ func _one_he_means() -> void:
 			ok(room.player.goal == null, "han bøjer sig efter en ting, mens en mand står foran ham")
 		else:
 			ok(_events.any(func(e: HitEvent) -> bool: return e.victim == meant), "han rammer ikke den ting, markøren er på")
+
+
+## With the mouse on something low beside him, whichever side of him, he strikes that and not the air on the other side.
+func _under_the_cursor() -> void:
+	var missed := PackedStringArray()
+	var worst := 0.0
+	for id: StringName in [&"trash_bin", &"watermelon", &"kettle"]:
+		for i in 8:
+			await fresh()
+			var mouse := _mouse()
+			await give(&"hammer")
+			var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0)
+			var it := room.put(id, START + way * 0.85 + Vector3.UP * 0.3)
+			await frame(30)
+			mouse.cursor = it.global_transform * it.center_of_mass
+			await frame(2)
+			worst = maxf(worst, rad_to_deg(room.player.intent.aim.angle_to((it.global_position - room.player.global_position).slide(Vector3.UP))))
+			var one := it.get_instance_id()
+			mouse.keys["attack"] = true
+			await frame(3)
+			mouse.keys["attack"] = false
+			await frame(30)
+			if not _struck.has(one):
+				missed.append("%s %d°" % [id, i * 45])
+	fact("sigter højst %.0f grader ved siden af det, markøren er på" % worst)
+	ok(worst < 25.0, "han sigter %.0f grader ved siden af det, markøren er på" % worst)
+	ok(missed.is_empty(), "han slår forbi det, markøren er på, %d gange af 24: %s" % [missed.size(), ", ".join(missed)])
+
+
+## In the shop the same goes for the low tables, for a loaded pallet, and for one against the wall towards the camera, which nobody sees.
+func _built_in() -> void:
+	for c: Array in [["tv-bordet", Vector3(5.5, 0, 5.0), Vector3(5.5, 0.3, 4.45)], ["podiet", Vector3(6.6, 0, 5.15), Vector3(6.6, 0.15, 4.55)],
+			["pallen med cement", Vector3(10.2, 0, -3.65), Vector3(10.2, 0.4, -4.15)], ["pallen ved forkanten", Vector3(3.15, 0, 6.9), Vector3(2.6, 0.4, 6.9)],
+			["den anden palle ved forkanten", Vector3(-4.75, 0, 6.9), Vector3(-5.2, 0.4, 6.9)]]:
+		var s := await _open()
+		var mouse := _mouse()
+		s.player.global_position = c[1]
+		s.player.reset_physics_interpolation()
+		s.camera.jump_to(c[1])
+		mouse.cursor = c[2]
+		await frame(20)
+		var off := rad_to_deg(s.player.intent.aim.angle_to(((c[2] as Vector3) - s.player.global_position).slide(Vector3.UP)))
+		_events.clear()
+		_fixed.clear()
+		for i in 4:
+			mouse.keys["attack"] = true
+			await frame(3)
+			mouse.keys["attack"] = false
+			await frame(40)
+		var whole := _fixed.any(func(e: HitEvent) -> bool: return e.victim.has_meta(&"whole"))
+		fact("%s: sigter %.0f grader ved siden af, %d svar" % [c[0], off, _fixed.size() + _events.size()])
+		ok(off < 60.0 and (whole or not _events.is_empty()), "%s svarer ikke: han sigter %.0f grader ved siden af, og slagene går i %s" % [c[0], off, "væggen" if not _fixed.is_empty() else "luften"])
+
+
+func _mouse() -> ScriptedInput:
+	var mouse := ScriptedInput.new()
+	mouse.camera = room.camera
+	room.player.source = mouse
+	return mouse
 
 
 ## What is screwed fast shivers and is back where it hung.

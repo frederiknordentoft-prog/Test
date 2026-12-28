@@ -112,7 +112,11 @@ func _build_shell() -> void:
 	_block(Vector3(all.x, OUT_M, all.y), Vector3(0, -OUT_M * 0.5, 0), null)
 	for s: float in [-1.0, 1.0]:
 		# the low wall towards the camera, too, stops bodies and things all the way up
-		is_of(_block(Vector3(all.x, UP_M, OUT_M), Vector3(0, UP_M * 0.5, s * (size.y + OUT_M) * 0.5), null), Defs.Mat.SOIL, wall.albedo_color)
+		var across := _block(Vector3(all.x, UP_M, OUT_M), Vector3(0, UP_M * 0.5, s * (size.y + OUT_M) * 0.5), null)
+		is_of(across, Defs.Mat.SOIL, wall.albedo_color)
+		if s > 0:
+			across.add_to_group(&"unseen")       # the camera looks in through this one, and so does the cursor
+			across.set_meta(&"inside", size.y * 0.5 - 0.01)
 		is_of(_block(Vector3(OUT_M, UP_M, size.y), Vector3(s * (size.x + OUT_M) * 0.5, UP_M * 0.5, 0), null), Defs.Mat.SOIL, wall.albedo_color)
 	# a grid on the floor shows how fast and how far things move
 	var line := _mat(Color(0.44, 0.45, 0.46), 0.95)

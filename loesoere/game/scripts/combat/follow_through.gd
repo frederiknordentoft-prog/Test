@@ -4,7 +4,7 @@ extends RefCounted
 ## every key pose. Here it is told by how far the thing itself goes, tick by tick. What it struck takes a part of its speed at
 ## once, never all of it; with the rest it runs out, evenly slower, to where it turns, and from there he brings it back in one go.
 
-const KEEPS := Vector2(0.45, 0.85) ## of the speed of the swing so much is left the tick after: from what weighs like a man, and from what weighs nothing
+const KEEPS := Vector2(0.45, 0.75) ## of the speed of the swing so much is left the tick after: from what weighs like a man, and from what weighs nothing
 const BOUNCE := 0.3                ## where it has no way to run out it comes back this fast
 const TURNS := 0.55                ## it turns no later than after so much of the time there is
 const PRESSES := 0.3               ## up against him it still goes on as fast as this

@@ -18,9 +18,7 @@ func read(i: Intent, from: Vector3) -> void:
 	var at := points_to(from, i.move)
 	var ro := camera.global_position
 	var rd := (at - ro).normalized()
-	i.aim = (ro + rd * ((from.y + 1.0 - ro.y) / rd.y) - from).slide(Vector3.UP).normalized()
-	i.zone = _zone(ro, rd)
-	i.on = _thing(ro, rd)
+	_point(i, from, ro, rd)
 
 
 ## The spot in the room the cursor is on.

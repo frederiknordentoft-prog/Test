@@ -223,7 +223,8 @@ static func _reach_thing(by: Player, def: AttackDef, sweep: HitSweep, aim: Vecto
 	var p := thing_ahead(by, far, aim, first)
 	if p and not sweep.found.has(p):
 		sweep.found[p] = {"bone": &"", "point": p.nearest(_level(by, p.global_position.y)), "d": 0.0}
-	if p == null and sweep.found.is_empty() and sweep.fixed == null:
+	# the wall nobody sees has the blow only when there is nothing else
+	if p == null and sweep.found.is_empty() and (sweep.fixed == null or sweep.fixed.is_in_group(&"unseen")):
 		var hit := fixed_ahead(by, far, aim)
 		if not hit.is_empty():
 			sweep.fixed = hit["collider"]
@@ -264,9 +265,12 @@ static func _in_between(by: Actor, from: Vector3, to: Vector3) -> bool:
 
 ## What stands there for good and is struck by a blow along `aim`: at the height of the blow, or lower when there is nothing.
 static func fixed_ahead(by: Actor, far: float, aim: Vector3) -> Dictionary:
+	var unseen := {}
 	for y in FIXED_M:
 		var from := by.global_position + Vector3.UP * y
 		var hit := by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + aim * far, Layers.WORLD))
-		if not hit.is_empty() and (hit["collider"] as Node).has_meta(&"stuff"):
+		if not hit.is_empty() and (hit["collider"] as Node).is_in_group(&"unseen"):
+			unseen = hit
+		elif not hit.is_empty() and (hit["collider"] as Node).has_meta(&"stuff"):
 			return hit
-	return {}
+	return unseen
