@@ -15,6 +15,8 @@ const FROM_BAR_M := 0.34           ## a bone no further from the bar than this i
 const STAYS_M := 0.16              ## and it stays in the one it is in until another is so much nearer
 const THING_M := 1.55
 const HIGH := {1: 1.6, 0: 1.2, -1: 0.45}     ## where he puts it, by what he aims for, m
+const MEANT := {1: ["Head"], -1: ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"]}
+const MEANT_M := 0.25              ## or in what he points at
 const LEANS_IN := 0.5              ## m/s: it pulls itself in,
 const CLOSE_M := 1.05              ## until he stands so close to him
 const PIXELS := 5
@@ -99,7 +101,7 @@ func _point(by: Actor, dir: Vector3, foe: Actor, thing: Prop) -> Vector3:
 		var high: float = HIGH[(by as Player).zone if by is Player else 0]
 		return foe.body_at().slide(Vector3.UP) + Vector3.UP * (from.y + high)
 	if thing:
-		return thing.nearest(from + dir * 0.5 + Vector3.UP * clampf(thing.global_position.y - from.y, 0.1, 1.3))
+		return thing.nearest(from + dir * 0.5 + Vector3.UP * 1.15)
 	return from + dir * 2.0 + Vector3.UP * 1.05
 
 
@@ -139,11 +141,12 @@ func _bone_at(foe: Actor, from: Vector3, to: Vector3) -> Array:
 		var on := Geometry3D.get_closest_point_to_segment(high, from, to)
 		return [foe.bone_at(high), high - (high - on).limit_length(0.12)] if on.distance_to(high) < FROM_BAR_M + 0.1 else []
 	var best := []
+	var meant: Array = MEANT.get((prop.holder as Player).zone if prop.holder is Player else 0, [])
 	var least := FROM_BAR_M
 	for n: String in o.ragdoll.bones:
 		var at := (o.ragdoll.bones[n] as Node3D).global_position
 		var on := Geometry3D.get_closest_point_to_segment(at, from, to)
-		var d := on.distance_to(at) - (STAYS_M if foe == _in and StringName(n) == _bone else 0.0)
+		var d := on.distance_to(at) - (STAYS_M if foe == _in and StringName(n) == _bone else 0.0) - (MEANT_M if n in meant else 0.0)
 		if d < least:
 			least = d
 			best = [StringName(n), at - (at - on).limit_length(0.05)]

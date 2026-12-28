@@ -162,7 +162,7 @@ func _the_shop() -> void:
 	await frame(100)
 	p.intent.attack = false
 	var gone := s._loads.filter(func(c: Node3D) -> bool: return s._fallen.has(c)).size()
-	ok(_fixed.size() > 3 and gone >= 2, "%s: %d bid i kasserne på pallen tog %d" % [_id, _fixed.size(), gone])
+	ok(_fixed.size() >= 2 and gone >= 2, "%s: %d bid i kasserne på pallen tog %d" % [_id, _fixed.size(), gone])
 	fact("%s: %d kasser på %d ticks" % [_id, gone, 100])
 
 

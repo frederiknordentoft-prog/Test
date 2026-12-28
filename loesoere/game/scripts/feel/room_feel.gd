@@ -90,6 +90,8 @@ func _bitten(e: HitEvent) -> void:
 	var back := (-e.direction + e.direction.cross(Vector3.UP) * (0.9 if _bites % 2 else -0.9)).normalized()
 	if e.victim is Opponent:
 		PixelBlood.burst(_room(), e.point, back, 7, int(_bites % 5 == 0))
+		if (e.prop as Prop).has_node("Disc"):       # a disc on iron
+			ImpactFx.grit(_room(), e.point, back, Color.BLACK, true)
 	elif e.victim is Prop:
 		_grit(e, back, (e.victim as Prop).def.material, Harm.color_of(e.victim as Prop))
 

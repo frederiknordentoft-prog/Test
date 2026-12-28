@@ -4,7 +4,7 @@ extends TestCase
 ##   tools/test t25:0/8
 
 const STRUCK: Array[StringName] = [&"splitting_axe", &"cleaver", &"wrecking_ball"]      ## what is only swung
-const HELD: Array[StringName] = [&"chainsaw"]      ## and what is held down
+const HELD: Array[StringName] = [&"chainsaw", &"angle_grinder"]      ## and what is held down
 const OLD: Array[StringName] = [&"sledgehammer", &"fire_axe"]
 const LOT: Array[StringName] = [&"filing_cabinet", &"coffee_table", &"microwave", &"bookshelf", &"office_chair", &"printer", &"fridge", &"partition", &"dummy_tv", &"server_unit"]
 const LONG_S := 10.0

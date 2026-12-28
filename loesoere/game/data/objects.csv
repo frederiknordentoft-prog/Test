@@ -79,6 +79,7 @@ leaf_blower;Løvblæser;byggemarked;4;LONG;NONE;6;10.8;SPRAY+PAPER;1199
 splitting_axe;Kløveøkse;byggemarked;5;LONG;NONE;14;10;STICK+STUN;799
 gas_bottle;Gasflaske;storkøkken;13;WIDE;NONE;4;7.6;ROCKET+ROLL;449
 chainsaw;Motorsav;byggemarked;5.5;LONG;NONE;14;9;SAW+STICK;2799
+angle_grinder;Vinkelsliber;byggemarked;2.4;ONE_HAND;NONE;14;12;SAW+FAST;999
 wrecking_ball;Slagkugle;byggemarked;7.5;LONG;NONE;14;9;SWEEP+SLAM;1299
 shopping_cart;Indkøbsvogn;supermarked;18;PUSH;NONE;8;0;ROLL+SLAM;1495
 shopping_basket;Indkøbskurv;supermarked;1;ONE_HAND;NONE;4;13.8;HOOD+SPILL;99
