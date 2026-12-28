@@ -33,6 +33,8 @@ func _ready() -> void:
 		_save("floor_%d" % v, _thud(rng))
 		_save("step_%d" % v, _hit(rng, [130.0], 0.03, 0.6, 0.02, 1500.0, 0.35))
 		_save("creak_%d" % v, _creak(rng))
+		rng.seed = 9000 + v
+		_save("snap_%d" % v, _snap(rng))
 	_save("hiss_0", _hiss(rng))
 	get_tree().quit()
 
@@ -118,6 +120,31 @@ func _creak(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		ph += TAU * f * (1.0 + 0.35 * x) / RATE
 		var saw := fposmod(ph / TAU, 1.0) * 2.0 - 1.0
 		out[s] = tanh(saw * sin(ph * 0.043) * 2.0) * sin(x * PI) * 0.35
+	return out
+
+
+## Steel that gives: two dry cracks right after one another, a ring that drops as the metal bends, and grit out of the joint.
+func _snap(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 0.42)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var second := rng.randf_range(0.028, 0.045)
+	var f := rng.randf_range(640.0, 820.0)
+	var ph: Array[float] = [0.0, 0.0, 0.0]
+	var times: Array[float] = [1.0, 2.37, 4.13]
+	var lp := 0.0
+	for s in n:
+		var t := s / float(RATE)
+		var u := t - second
+		var w := rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * 0.55
+		var crack := _env(t, 0.004) + (_env(u, 0.009) * 1.3 if u > 0.0 else 0.0)
+		var ring := 0.0
+		for i in 3:
+			ph[i] += TAU * f * times[i] * (0.62 + 0.38 * exp(-maxf(u, 0.0) * 26.0)) / RATE
+			ring += sin(ph[i]) * _env(t if u < 0.0 else u, 0.085 / (1.0 + i * 0.7)) / (1.0 + i * 0.5)
+		var grit := w * (exp(-maxf(u, 0.0) * 14.0) if u > 0.0 and rng.randf() < 0.1 else 0.0)
+		out[s] = tanh((lp * crack * 3.2 + ring * 0.9 + grit * 0.7) * 1.3) * 0.95
 	return out
 
 
