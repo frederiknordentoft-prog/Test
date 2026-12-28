@@ -21,11 +21,13 @@ const WIRES: Array[Color] = [Color(1.0, 0.42, 0.02), Color(1.0, 0.85, 0.1), Colo
 const ALARM := Color(1.0, 0.1, 0.05)
 static var _dyes := {}
 static var _glows := {}
+static var _whole := {}                   ## kind and bone -> all that is worn there as one mesh
 
 
 static func clear() -> void:
 	_dyes.clear()
 	_glows.clear()
+	_whole.clear()
 
 
 static func dress(o: Opponent) -> void:
@@ -36,6 +38,39 @@ static func dress(o: Opponent) -> void:
 		&"vagt": _guard(o)
 		&"lagermand": _porter(o)
 		&"bange": _clerk(o)
+	for at in o.body.skeleton.get_children():
+		if at.has_meta(&"clothes"):
+			_in_one(at as BoneAttachment3D, o.kind.id)
+
+
+## Twenty small parts on a man are twenty things to move and to draw every tick. All on one bone but the lights and the telephone
+## become one mesh with a surface for each colour, made once for each kind.
+static func _in_one(at: BoneAttachment3D, kind: StringName) -> void:
+	var parts: Array[MeshInstance3D] = []
+	for n in at.get_children():
+		if n is MeshInstance3D and not n.has_meta(&"light") and not n.has_meta(&"alone"):
+			parts.append(n)
+	if parts.is_empty():
+		return
+	var key := "%s %s" % [kind, at.bone_name]
+	if not _whole.has(key):
+		var by := {}
+		for p in parts:
+			for mi: MeshInstance3D in [p] + p.find_children("*", "MeshInstance3D", true, false):
+				var m := mi.mesh.surface_get_material(0)
+				if not by.has(m):
+					by[m] = SurfaceTool.new()
+				(by[m] as SurfaceTool).append_from(mi.mesh, 0, p.transform if mi == p else p.transform * mi.transform)
+		var mesh := ArrayMesh.new()
+		for m: Material in by:
+			(by[m] as SurfaceTool).set_material(m)
+			(by[m] as SurfaceTool).commit(mesh)
+		_whole[key] = mesh
+	for p in parts:
+		p.free()
+	var one := MeshInstance3D.new()
+	one.mesh = _whole[key]
+	at.add_child(one)
 
 
 ## Rounded plates on shoulders, forearms and shins with a ball at every joint between them.
@@ -178,6 +213,7 @@ static func _clerk(o: Opponent) -> void:
 	_belt(o, HAIR, 0.15)
 	var phone := _put(head, _box(0.05, 0.34, 0.12), Vector3(-0.12, 0.09, 0.03), BLACK, Vector3(-28, 0, 0))      # at his ear; the hand is round it
 	_put(phone, _box(0.056, 0.28, 0.09), Vector3.ZERO, CALL)
+	phone.set_meta(&"alone", true)
 	phone.get_parent().add_child(Ringing.new(o, phone))
 
 

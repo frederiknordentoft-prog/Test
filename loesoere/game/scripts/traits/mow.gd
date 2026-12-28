@@ -6,7 +6,8 @@ const RUNS_S := 3.5
 const MS := 4.8
 const CHEWS_MS := 1.5              ## while it has something in it
 const EVERY := 4                   ## ticks between two bites
-const NS := 40.0                   ## out of a robot, a bite
+const LEG_NS := 60.0               ## out of a robot, a bite: three of them are the end of a leg
+const NS := 40.0
 const PUSH := 0.3                  ## how much of that moves him
 const HIM := 0.32                  ## and what it is to the player,
 const HIM_EVERY := 24              ## who is only caught by it now and then
@@ -158,7 +159,7 @@ func _event(victim: Node3D, at: Vector3, ns: float) -> HitEvent:
 
 ## It takes them away under him, and goes over what lies there.
 func _legs(a: Opponent, bone: Node3D) -> void:
-	var e := _event(a, bone.global_position, NS * PUSH)
+	var e := _event(a, bone.global_position, LEG_NS * PUSH)
 	e.bone = StringName(bone.get("bone_name"))
 	e.touch = e.point
 	e.hurt = 1.0 / PUSH

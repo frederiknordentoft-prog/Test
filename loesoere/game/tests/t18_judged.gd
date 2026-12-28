@@ -645,11 +645,12 @@ func _weak_in_his_clothes() -> void:
 		await frame(4)
 		ok(o.weak(), "%s er ikke svækket" % kind)
 		var after := _worn_by(o)
-		for mi: MeshInstance3D in before:
-			var a: Color = before[mi]
-			var b: Color = after[mi]
+		for of: Array in before:
+			var mi := of[0] as MeshInstance3D
+			var a: Color = before[of]
+			var b: Color = after[of]
 			ok(Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.2, "%s er svækket, og noget af det, han kendes på, har skiftet farve fra %s til %s" % [kind, a.to_html(false), b.to_html(false)])
-			ok((mi.get_active_material(0) as BaseMaterial3D).transparency == (mi.mesh.surface_get_material(0) as BaseMaterial3D).transparency, "%s: noget af det, der kunne ses igennem, er blevet til en klods" % kind)
+			ok((mi.get_active_material(of[1]) as BaseMaterial3D).transparency == (mi.mesh.surface_get_material(of[1]) as BaseMaterial3D).transparency, "%s: noget af det, der kunne ses igennem, er blevet til en klods" % kind)
 
 
 func _worn_by(o: Opponent) -> Dictionary:
@@ -657,7 +658,8 @@ func _worn_by(o: Opponent) -> Dictionary:
 	for at in o.body.skeleton.get_children():
 		if at.has_meta(&"clothes"):
 			for n in at.find_children("*", "MeshInstance3D", true, false):
-				out[n] = ((n as MeshInstance3D).get_active_material(0) as BaseMaterial3D).albedo_color
+				for i in (n as MeshInstance3D).get_surface_override_material_count():
+					out[[n, i]] = ((n as MeshInstance3D).get_active_material(i) as BaseMaterial3D).albedo_color
 	return out
 
 

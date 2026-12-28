@@ -154,8 +154,10 @@ static func _at_limb(e: HitEvent, by: Player, o: Opponent) -> void:
 	if by.limb():
 		# a fist can have brushed against his chest on the way down there
 		_lands_on(e, by.body.prop_world if e.prop else by.body.bone_world(by._striking_bone()), o, Limbs.bones_of(by.limb()))
+		e.meant = Limbs.part_of(e.bone) == by.limb()
 	elif by.zone < 0 and e.prop:
 		_lands_on(e, by.body.prop_world, o, Limbs.bones_of(Limbs.LEG_L) + Limbs.bones_of(Limbs.LEG_R))
+		e.meant = Limbs.part_of(e.bone) in [Limbs.LEG_L, Limbs.LEG_R]
 
 
 ## On the one of `bones` that is nearest to it, where the two are nearest one another. `at`: where the thing is, or the fist.
@@ -212,6 +214,7 @@ static func land_prop(e: HitEvent) -> void:
 		(e.prop as Prop).aimed_high = false
 	elif e.prop and (e.prop as Prop).aimed_at and a is Opponent:
 		_lands_on(e, (e.prop as Prop).global_transform, a as Opponent, Limbs.bones_of((e.prop as Prop).aimed_at))
+		e.meant = Limbs.part_of(e.bone) == (e.prop as Prop).aimed_at
 		(e.prop as Prop).aimed_at = &""
 	_land(e, true, true)
 	if is_instance_valid(e.prop) and not (e.prop as Prop).owns_hits and (e.prop as Prop).wear():

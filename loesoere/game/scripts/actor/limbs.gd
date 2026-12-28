@@ -84,10 +84,15 @@ static func struck_by(e: HitEvent) -> StringName:
 	return &"" if e.kg == HeldBody.KG or e.blast else part_of(e.bone)
 
 
-## So much of a blow he feels himself.
+## So much of a blow he feels himself. When it was meant for his body and an arm was only in the way, that keeps no more from him than
+## it can take before it breaks.
 func share(e: HitEvent) -> float:
 	var part := struck_by(e)
-	return COSTS if part and whole(part) else 1.0
+	if part == &"" or not whole(part):
+		return 1.0
+	var ns := e.harm_ns()
+	var stops := ns if e.meant else minf(ns, float(TAKES[part]) - float(hurt.get(part, 0.0)))
+	return 1.0 - (1.0 - COSTS) * stops / maxf(ns, 0.001)
 
 
 ## A blow has landed. The part that broke of it, else "".

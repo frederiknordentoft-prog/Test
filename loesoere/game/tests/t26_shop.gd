@@ -248,7 +248,7 @@ func _shaken() -> void:
 			var e := HitEvent.new()
 			e.attacker = s.player
 			e.victim = (s._frames[i].get_meta(&"bodies") as Array)[0]
-			e.point = Vector3(s.racks[i].get_center().x, 0.7, s.racks[i].end.y)
+			e.point = Vector3(_goods_by_the_middle(s, s.racks[i]), 0.7, s.racks[i].end.y)
 			e.direction = Vector3.FORWARD
 			e.impulse_ns = ns
 			Events.fixed_struck.emit(e)
@@ -257,11 +257,18 @@ func _shaken() -> void:
 			if ns < 100.0:
 				ok(gone.is_empty(), "en næve på træet af reol %d rystede %d varer ned" % [i, gone.size()])
 			else:
-				var near := range(had.size()).filter(func(n: int) -> bool: return had[n] == 1 and s.racks[i].has_point(Vector2(s.goods._at[n].origin.x, s.goods._at[n].origin.z)) and absf(s.goods._at[n].origin.x - e.point.x) < 0.5)
+				var near := range(had.size()).filter(func(n: int) -> bool: return had[n] == 1 and s.racks[i].has_point(Vector2(s.goods._at[n].origin.x, s.goods._at[n].origin.z)) and absf(s.goods._at[n].origin.x - e.point.x) < ns * Storeroom.SHAKES_OUT)
 				ok(near.size() >= 1 and gone.size() == mini(near.size(), Storeroom.SHAKEN), "forhammeren på træet af reol %d rystede %d varer ned, %d stod lige ved" % [i, gone.size(), near.size()])
 				ok(gone.all(func(n: int) -> bool: return s.racks[i].grow(0.02).has_point(Vector2(s.goods._at[n].origin.x, s.goods._at[n].origin.z))), "varer et andet sted end på reol %d faldt ned" % i)
 				took.append(gone.size())
 	fact("forhammer på træet af hver reol: %s varer" % [took])
+
+
+## Where on a rack goods stand, as near the middle as it gets: there are things on it too.
+func _goods_by_the_middle(s: Storeroom, r: Rect2) -> float:
+	var on := range(s.goods.count()).map(func(n: int) -> Vector3: return s.goods._at[n].origin).filter(func(at: Vector3) -> bool: return r.has_point(Vector2(at.x, at.z)))
+	var mid := r.get_center().x
+	return on.reduce(func(a: float, at: Vector3) -> float: return at.x if absf(at.x - mid) < absf(a - mid) else a, INF)
 
 
 func s_rack() -> Rect2:
