@@ -10,6 +10,7 @@ const BOUNCE := 0.1
 const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
+const BUMP_MS := 2.2              ## it has to lose so much speed, or the floor and the walls do not count, m/s
 const ALL_OF_IT := 0.75            ## what it runs into has at least so much of its momentum: end first it goes off again with the rest
 const HITSTOP_MAX := 8              ## ticks both hang there when it strikes in flight
 const HEAVY_KG := 8.0
@@ -600,7 +601,7 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 			for i in n:
 				var it := s.get_contact_collider_object(i)
 				var body := it is PhysicalBone3D and it.has_meta(&"actor") or it is Player and it != instigator
-				if not body and (it is PhysicalBone3D or impulse <= mass * 2.2 or absf(_prev_v.y) + _prev_v.length() <= 3.0):
+				if not body and (it is PhysicalBone3D or impulse <= mass * BUMP_MS and not it is Prop or absf(_prev_v.y) + _prev_v.length() <= 3.0):
 					continue
 				var where := s.get_contact_collider_position(i)
 				var key := Vector4(where.distance_squared_to(s.transform.origin) + (0.0 if body else 500.0 if it is Prop else 1000.0), where.x, where.y, where.z)
@@ -690,8 +691,10 @@ func _collided(p: Dictionary) -> void:
 		return
 	var actor := p["actor"] as Node3D
 	if actor == null:
-		Events.prop_bumped.emit(self, p["point"], p["impulse"])
 		_runs_into(p)
+		if p["impulse"] <= mass * BUMP_MS and suffered < 1.0:
+			return                      # something light, that hardly slowed it
+		Events.prop_bumped.emit(self, p["point"], p["impulse"])
 		for t in traits:
 			t.on_ground_hit(p["point"], p["impulse"])
 		if (p["impulse"] > mass * 4.0 and wear()) or suffered >= 1.0:

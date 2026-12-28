@@ -254,7 +254,7 @@ func _shivers() -> void:
 # --- thrown at, and what stands there for good -----------------------------------------------------------------------
 
 func _thrown() -> void:
-	for l: Array in [[&"sledgehammer", &"floor_vase", true], [&"dumbbell", &"monitor", true], [&"office_chair", &"filing_cabinet", false], [&"pillow", &"wine_bottle", false]]:
+	for l: Array in [[&"sledgehammer", &"floor_vase", true], [&"dumbbell", &"monitor", true], [&"office_chair", &"filing_cabinet", false], [&"office_chair", &"kettle", false], [&"pillow", &"wine_bottle", false]]:
 		await fresh()
 		await give(l[0])
 		var pr := _before_him(l[1], 1.8)
