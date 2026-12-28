@@ -2,6 +2,9 @@ extends PropTrait
 ## Tall and heavy: pushed or struck hard enough it goes over, the way it was pushed, onto whoever stands there.
 
 const PUSH_NS := 85.0
+const TIPS_NS := 45.0               ## struck this hard it goes over; by less it rocks,
+const ROCKS := Vector2(0.38, 0.6)  ## with so much of the speed that would tip it: from next to nothing to all but that,
+const ROCKS_ON := 0.07              ## and nothing more when it leans this far already, radians
 const OFF := 1.7                    ## how fast it starts, rad/s
 const LEANS := 0.45                 ## radians from upright: from here on it hits people
 const BEARS_DOWN := 0.95            ## from here on it lies against whoever it hit and takes him along to the floor
@@ -18,11 +21,24 @@ var _spares: Node3D                 ## whoever pushed it: he stands behind it, o
 func on_struck(e: HitEvent) -> bool:
 	if prop.is_anchored():
 		return false
-	if e.impulse_ns >= 45.0:
+	if e.impulse_ns >= TIPS_NS:
 		push_over(e.direction, e.attacker)
 	else:
-		prop.apply_impulse(e.direction * e.impulse_ns * 0.6, Vector3.UP * prop.height * 0.4)
+		_rock(e.direction.slide(Vector3.UP).normalized(), e.impulse_ns / TIPS_NS)
 	return true
+
+
+## Up on the edge away from the blow, and down again.
+func _rock(way: Vector3, share: float) -> void:
+	var box := prop.global_transform * prop.bounds()
+	var mid := prop.global_transform * prop.center_of_mass
+	var edge := Vector2((absf(way.x) * box.size.x + absf(way.z) * box.size.z) * 0.5, mid.y - box.position.y)      # from there to the middle of it
+	var turns := sqrt(1.5 * 9.8 * (edge.length() - edge.y)) / edge.length() * lerpf(ROCKS.x, ROCKS.y, share) * maxf(1.0 - _tilt() / ROCKS_ON, 0.0)
+	if turns <= 0.0:
+		return
+	prop.sleeping = false
+	prop.linear_velocity = (way * edge.y + Vector3.UP * edge.x) * turns
+	prop.angular_velocity = Vector3.UP.cross(way) * turns
 
 
 ## It rocks back and comes down on the one who staggered into it. One who was thrown at it knocks it over away from him, when

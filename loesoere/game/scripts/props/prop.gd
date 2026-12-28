@@ -11,6 +11,7 @@ const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
 const BUMP_MS := 2.2              ## it has to lose so much speed, or the floor and the walls do not count, m/s
+const LIGHT_KG := 2.8          ## thrown at a thing, what weighs less strikes it as if it weighed this: hard and small it goes in
 const ALL_OF_IT := 0.75            ## what it runs into has at least so much of its momentum: end first it goes off again with the rest
 const OFF_TICKS := 12             ## it springs off him, whatever his arms do in its way meanwhile
 const HEAVY_KG := 8.0
@@ -761,7 +762,7 @@ func _runs_into(p: Dictionary) -> void:
 	e.prop = self
 	e.point = p["point"]
 	e.direction = p["dir"]
-	e.impulse_ns = maxf(p["impulse"], mass * (p["v"] as Vector3).length() * ALL_OF_IT)
+	e.impulse_ns = maxf(p["impulse"], mass * (p["v"] as Vector3).length() * ALL_OF_IT) * maxf(LIGHT_KG / mass, 1.0)
 	if other is Prop:
 		Events.hit_landed.emit(e)
 		(other as Prop).run_into(e)

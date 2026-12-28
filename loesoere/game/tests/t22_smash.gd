@@ -32,6 +32,7 @@ func run() -> void:
 		await _under_the_cursor()
 		await _built_in()
 		await _shivers()
+		await _bare_hands()
 	if part.y == 1 or part.x == 9:
 		await _drags()
 		await _thrown()
@@ -105,6 +106,24 @@ func _answers(id: StringName) -> void:
 			continue
 		ok(seen["moved"] > 0.01 or seen["turned"] > 1.0, "%s: den står stille (%.1f cm, %.1f grader)" % [name_, seen["moved"] * 100.0, seen["turned"]])
 		ok(seen["suffered"] > 0.0 and (seen["scars"] > 0 or seen["suffered"] >= 1.0), "%s: den tager ingen skade (%.3f, %d mærker)" % [name_, seen["suffered"], seen["scars"]])
+
+
+## A fist leaves something in whatever it strikes, and what is taller than he is rocks for it and stays where it is.
+func _bare_hands() -> void:
+	for id: StringName in [&"laptop", &"printer", &"plate_stack", &"stapler", &"microwave", &"coffee_table", &"mattress", &"fridge", &"filing_cabinet"]:
+		await fresh()
+		var pr := _before_him(id)
+		await frame(14)
+		room.player.intent.on = pr
+		var most := [0.0]
+		watch(func() -> void: most[0] = maxf(most[0], rad_to_deg(pr.global_basis.y.angle_to(Vector3.UP))))
+		await tap("attack")
+		await frame(75)
+		unwatch()
+		fact("næve mod %s: %.3f slidt, vipper %.1f grader" % [id, pr.suffered, most[0]])
+		ok(pr.suffered > 0.0, "%s tager ingen skade af en næve" % id)
+		if pr.has_trait(&"TOPPLE"):
+			ok(most[0] > 1.5 and pr.global_basis.y.angle_to(Vector3.UP) < 0.1, "%s vipper %.1f grader for en næve og ender på %.0f" % [id, most[0], rad_to_deg(pr.global_basis.y.angle_to(Vector3.UP))])
 
 
 ## From what he strikes with to the outside of it, m.
@@ -364,7 +383,7 @@ func _drags() -> void:
 # --- thrown at, and what stands there for good -----------------------------------------------------------------------
 
 func _thrown() -> void:
-	for l: Array in [[&"sledgehammer", &"floor_vase", true], [&"dumbbell", &"monitor", true], [&"office_chair", &"filing_cabinet", false], [&"office_chair", &"kettle", false], [&"pillow", &"wine_bottle", false]]:
+	for l: Array in [[&"sledgehammer", &"floor_vase", true], [&"dumbbell", &"monitor", true], [&"hammer", &"mirror", true], [&"hammer", &"monitor", true], [&"hammer", &"aquarium", true], [&"hammer", &"wine_bottle", true], [&"office_chair", &"filing_cabinet", false], [&"office_chair", &"kettle", false], [&"pillow", &"wine_bottle", false]]:
 		await fresh()
 		await give(l[0])
 		var pr := _before_him(l[1], 1.8)

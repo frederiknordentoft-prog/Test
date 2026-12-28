@@ -2,12 +2,14 @@ class_name Harm
 ## What a blow does to a thing, and to what stands there for good: how much of it is used up, and how that looks. A thing's
 ## own blows wear it as its list says (Prop.hp); this is what is done to it.
 
-## By Defs.Mat, N·s: a blow no harder than the first leaves nothing, and the second is what it takes in all, for 3 kg that last 4 blows.
+## By Defs.Mat, N·s: a blow no harder than the first leaves next to nothing, and the second is what it takes in all, for 3 kg that last 4 blows.
 const GIVES: Array[float] = [12.0, 20.0, 3.0, 5.0, 8.0, 4.0, 15.0, 5.0]
 const TAKES: Array[float] = [300.0, 400.0, 40.0, 60.0, 130.0, 70.0, 350.0, 50.0]
+const LEAVES := 0.25                   ## but so much of what is over SOFT_NS is left in it from any blow: with patience everything goes to pieces
+const SOFT_NS := 4.0
 const BIG := Vector2(0.6, 2.0)         ## what is lighter and what is heavier takes so many times that, at least and at most
 const LASTS := Vector2(0.6, 1.8)       ## and what soon wears out and what never does
-const FIST := 0.5                      ## how hard a fist is, or a man who comes flying; a thing is as hard as its bite
+const FIST := 0.8                      ## how hard a fist is, or a man who comes flying; a thing is as hard as its bite
 const SOLE := 0.7
 const BACK := 0.5                      ## so much of the blow what he struck with gets back from what it met
 const WORN: Array[float] = [0.35, 0.7] ## from here on it is seen to be damaged, and badly so
@@ -35,7 +37,7 @@ static func hardness(e: HitEvent) -> float:
 
 ## What of it a blow uses up, 1: all.
 static func done(ns: float, mat: Defs.Mat, takes: float) -> float:
-	return maxf(ns - GIVES[mat], 0.0) / takes
+	return maxf(maxf(ns - GIVES[mat], (ns - SOFT_NS) * LEAVES), 0.0) / takes
 
 
 static func takes(d: PropDef) -> float:
