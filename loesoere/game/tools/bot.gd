@@ -25,6 +25,8 @@ var _side := 0.0
 var _goal_since := 0
 var _takes := {}             ## whom he will pick up, once he can
 var _sour := {}              ## things that could not be had, and until when
+var _ticks := {}             ## PropDef -> what one blow with it takes: the same every time, and there are 125 of them to weigh,
+var _worths := {}            ## and what it is worth
 
 
 func _init(r: TestRoom, s: Style, a_seed: int) -> void:
@@ -201,6 +203,12 @@ func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
 
 ## Ticks for one blow with it: the slow ones for the heavy things, the quick ones for FAST.
 func _takes_ticks(d: PropDef) -> float:
+	if not _ticks.has(d):
+		_ticks[d] = _count_ticks(d)
+	return _ticks[d]
+
+
+func _count_ticks(d: PropDef) -> float:
 	var a := d.light if &"SPRAY" in d.traits else d.heavy
 	var t := AttackLib.for_prop(a, d).total_ticks(true) + COCK_TICKS if a else COCK_TICKS
 	return t + (0.0 if d.traits.any(func(id: StringName) -> bool: return id in HOLDS) else AFTER_TICKS)
@@ -208,6 +216,12 @@ func _takes_ticks(d: PropDef) -> float:
 
 ## Its best blow or its throw, whichever is harder. What sprays when held down has no heavy blow.
 func _worth(d: PropDef) -> float:
+	if not _worths.has(d):
+		_worths[d] = _count_worth(d)
+	return _worths[d]
+
+
+func _count_worth(d: PropDef) -> float:
 	var a := d.light if &"SPRAY" in d.traits else d.heavy
 	return maxf(AttackLib.for_prop(a, d).impulse_ns if a else 0.0, d.mass_kg * d.throw_speed_ms) * d.bite * HitResolver.HEAD
 

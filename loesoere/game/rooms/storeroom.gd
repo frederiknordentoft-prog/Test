@@ -197,6 +197,8 @@ func _physics_process(delta: float) -> void:
 ## Knocked down among the furniture he takes it with him: the bin goes over and empties, the chair rolls off, and whoever they
 ## hit has had it from the player.
 func _upset(o: Opponent) -> void:
+	if not o.ragdoll.bones.values().any(func(pb: PhysicalBone3D) -> bool: return pb.linear_velocity.slide(Vector3.UP).length() >= UPSETS_MS):
+		return                      # he lies still, and there are 125 things to ask
 	for n in get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
 		if p.state != Defs.PropState.LOOSE or p.freeze or p.linear_velocity.length() > UPSETS_MS or p.global_position.distance_squared_to(o.hips()) > 2.5:

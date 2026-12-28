@@ -450,3 +450,14 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Farten fra træffets positur må aldrig sende hele kroppen imod slaget, og nedad går kun en femtedel videre (`SINKS_ON`); ellers faldt en, der fik kæden om benene, hen mod kasteren, og hoften dykkede 12-27 cm og kom op igen.
 - Hænger en slået mand over en disk, glider han af den efter 0,8 s (`HANGS_S`); han kommer nu så langt, at det kan ske.
 - Springer han væk fra noget varmt, trækker slaget ham ikke tilbage i det. T13 (`slam`) kræver nu også, at bølgen først tager ham, når den er der, og at han går videre så længe.
+
+## De tre dele sat sammen (slæb, ting og robotter)
+
+- Slag mod ting og vægge slæber også; før gik de igennem, som om der intet var. Så længe, som det ramte vejer: det, der sidder fast eller vejer 6 kg eller mere (`STOPS_KG`), som en mand, en hæftemaskine højst to ticks, en papkasse en tredjedel. Tingen selv flyver, ryster eller brister på træffets tick. En mand brugt som våben slæber kun mod folk.
+- Hvor længe en blød ting slæber, følger det største af `bite` og `shove`: madrassen gør ikke ondt, men har stadig vægt mod ham.
+- Pixelblodet går den vej, kroppen drives (`HitEvent.way`, samme regel for krop og pixels), og "blød" er nu `bite` 0,35 eller mindre, for de bløde ting ligger der efter, at `bite` blev delt i to.
+- Spillerens næve blev nulstillet hver tick og sprang ud af det, den lige havde ramt. Den bliver nu ved, så længe den slæber.
+- Det, der brister af et slag, går i stykker i slagets retning (`_sent_off`); det gik tabt, da pausen forsvandt.
+- En ting, der falder ned fra en, den har ramt, slides ikke én gang til af gulvet (`last_dv`). Et fald fra brysthøjde er lige over grænsen, så før var det tilfældigt, om et kast kostede ét slag eller to.
+- Reglen om, hvad en væltet tager med sig, spørger kun de 125 ting, når han bevæger sig, og botten regner hver tings værdi ud én gang. Det holder fire på én gang under de 8 ms, mens der slås flere ud end før.
+- `wood_stick` holder til 2 slag, som den hele tiden har gjort i spillet; dens build.gd sagde 4.
