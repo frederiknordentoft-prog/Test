@@ -79,9 +79,9 @@ func done_for() -> bool:
 	return legs() == 0 or arms() == 0 and legs() < 2
 
 
-## The one a blow is on: a whole man through the air is on all of him.
+## The one a blow is on: a whole man through the air is on all of him, and so is what went off beside him.
 static func struck_by(e: HitEvent) -> StringName:
-	return &"" if e.kg == HeldBody.KG else part_of(e.bone)
+	return &"" if e.kg == HeldBody.KG or e.blast else part_of(e.bone)
 
 
 ## So much of a blow he feels himself.

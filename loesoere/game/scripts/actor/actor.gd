@@ -195,13 +195,15 @@ func _covered(at: Vector3) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3(0.0, sin(a), cos(a)) * COVER_M, Layers.WORLD)).is_empty()
 
 
+var arms_m := ARMS_M              ## what he holds down can take him in closer than that
+
 ## Of a speed, what does not take him in where `a` stands. A blow lands from where it is struck.
 func keeps_off(v: Vector3, a: Actor) -> Vector3:
 	var to := (a.global_position - global_position).slide(Vector3.UP)
 	var flat := v.slide(Vector3.UP)
 	if a.is_down() or to.length() < 0.01 or flat.dot(to) <= 0.0 or to.cross(flat).length() > PAST_M * flat.length():      # not by its direction: a speed can be too small to have one
 		return v
-	var least := minf(ARMS_M, _stands()) if runner.active() and runner.def.impulse_ns > 0.0 else ARMS_M
+	var least := minf(ARMS_M, _stands()) if runner.active() and runner.def.impulse_ns > 0.0 else arms_m
 	var way := to.normalized()
 	return v - way * maxf(v.dot(way) - maxf(to.length() - least, 0.0) * (60.0 if runner.active() else PULLS_UP), 0.0)
 

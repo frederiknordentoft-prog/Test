@@ -15,10 +15,11 @@ const FROM_BAR_M := 0.34           ## a bone no further from the bar than this i
 const STAYS_M := 0.16              ## and it stays in the one it is in until another is so much nearer
 const THING_M := 1.55
 const HIGH := {1: 1.6, 0: 1.2, -1: 0.45}     ## where he puts it, by what he aims for, m
-const MEANT := {1: ["Head"], -1: ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"]}
+const MEANT := {1: ["Head"], 0: ["Chest", "UpperChest", "Spine"], -1: ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"]}
 const MEANT_M := 0.25              ## or in what he points at
+const THROUGH_M := 0.3             ## he points it through him, or a short one tips up in front of his chest
 const LEANS_IN := 0.5              ## m/s: it pulls itself in,
-const CLOSE_M := 1.05              ## until he stands so close to him
+const CLOSE_M := {Defs.Grip.LONG: 1.05, Defs.Grip.ONE_HAND: 0.76}     ## until he stands so close to him: a short one has to get past his arms
 const PIXELS := 5
 
 var left := LASTS_S
@@ -63,7 +64,8 @@ func hold(by: Actor, delta: float) -> bool:
 	var thing := HitResolver.thing_ahead(by, THING_M, dir, _in as Prop if is_instance_valid(_in) else null) if foe == null else null
 	_at = _point(by, dir, foe, thing)
 	var away := (foe.body_at() - by.global_position).slide(Vector3.UP).length() if foe else INF
-	by.push_back(dir * (LEANS_IN if away > CLOSE_M else 0.05))
+	by.arms_m = minf(Actor.ARMS_M, float(CLOSE_M.get(prop.def.grip, 1.05)))
+	by.push_back(dir * (LEANS_IN if away > float(CLOSE_M.get(prop.def.grip, 1.05)) else 0.05))
 	if motor.on < READY:
 		return true
 	if foe:
@@ -97,8 +99,11 @@ func _point(by: Actor, dir: Vector3, foe: Actor, thing: Prop) -> Vector3:
 	if foe and foe.is_down():
 		return foe.body_at() + Vector3.UP * 0.1
 	if foe:
-		var high: float = HIGH[(by as Player).zone if by is Player else 0]
-		return foe.body_at().slide(Vector3.UP) + Vector3.UP * (from.y + high)
+		var limb := _limb(foe)
+		if limb:
+			return (foe as Opponent).limbs.joint(limb)
+		var high: float = HIGH[(by as Player).intent.zone if by is Player else 0]
+		return foe.body_at().slide(Vector3.UP) + dir * THROUGH_M + Vector3.UP * (from.y + high)
 	if thing:
 		return thing.nearest(from + dir * 0.5 + Vector3.UP * 1.15)
 	return from + dir * 2.0 + Vector3.UP * 1.05
@@ -132,6 +137,12 @@ func _into_him(by: Actor, dir: Vector3, foe: Actor) -> bool:
 	return true
 
 
+## The arm or the leg he points at now: he can take it from one to the other while it runs.
+func _limb(foe: Actor) -> StringName:
+	var i := (prop.holder as Player).intent if prop.holder is Player else null
+	return (foe as Opponent).limb_on(i.zone, i.side) if i and i.side != 0 and i.zone <= 0 and foe is Opponent and not foe.is_down() else &""
+
+
 ## The bone nearest to the bar, or the one it is in, and where on it. Empty: it does not get to him.
 func _bone_at(foe: Actor, from: Vector3, to: Vector3) -> Array:
 	var o := foe as Opponent
@@ -140,7 +151,8 @@ func _bone_at(foe: Actor, from: Vector3, to: Vector3) -> Array:
 		var on := Geometry3D.get_closest_point_to_segment(high, from, to)
 		return [foe.bone_at(high), high - (high - on).limit_length(0.12)] if on.distance_to(high) < FROM_BAR_M + 0.1 else []
 	var best := []
-	var meant: Array = MEANT.get((prop.holder as Player).zone if prop.holder is Player else 0, [])
+	var limb := _limb(foe)
+	var meant: Array = Limbs.bones_of(limb) if limb else MEANT.get((prop.holder as Player).intent.zone if prop.holder is Player else 0, [])
 	var least := FROM_BAR_M
 	for n: String in o.ragdoll.bones:
 		var at := (o.ragdoll.bones[n] as Node3D).global_position
@@ -173,7 +185,7 @@ func _into_it(by: Actor, dir: Vector3, thing: Prop) -> void:
 	thing.struck(e)
 
 
-## A rack, a table, a wall.
+## What stands there by the row, a rack, a table, a wall.
 func _into_the_shop(by: Actor, dir: Vector3) -> bool:
 	var hit := HitResolver.fixed_ahead(by, THING_M, dir)
 	if hit.is_empty():
@@ -182,6 +194,12 @@ func _into_the_shop(by: Actor, dir: Vector3) -> bool:
 	if hit["collider"] != _in:
 		_in = hit["collider"]
 		fired(hit["position"])
-	if _t % EVERY == 0:
-		Events.fixed_struck.emit(_event(by, dir, hit["collider"], hit["position"]))
+	if _t % EVERY > 0:
+		return true
+	var e := _event(by, dir, hit["collider"], hit["position"])
+	if (hit["collider"] as CollisionObject3D).collision_layer == Layers.GOODS:
+		e.impulse_ns *= PUSH
+		Events.goods_struck.emit(e, [e.point] as Array[Vector3])
+	else:
+		Events.fixed_struck.emit(e)
 	return true

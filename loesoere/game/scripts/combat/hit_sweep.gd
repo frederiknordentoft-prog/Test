@@ -85,9 +85,8 @@ func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop, back :
 			found[who] = {"bone": bone, "point": point, "d": d, "swing": (point - back * point) * 60.0}
 
 
-## The place in the still box `body` nearest to `from`.
+## One more place where it went through, in the still box `body`.
 func goods_at(body: Node3D, from: Vector3) -> void:
-	var half := ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size * 0.5
-	var at := body.global_position + (from - body.global_position).clamp(-half, half)
+	var at := Goods.nearest(body, from)
 	if goods.all(func(g: Vector3) -> bool: return g.distance_to(at) > APART_M):
 		goods.append(at)

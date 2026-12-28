@@ -1038,6 +1038,8 @@ func on_struck(e: HitEvent) -> void:
 	var part := limbs.takes(e)
 	if part:
 		_breaks(part, e.way())
+		if e.grinds and (limbs.done_for() or not part in [Limbs.ARM_L, Limbs.ARM_R]):
+			escalate(Defs.Reaction.KNOCKDOWN)      # what is in it lets him shake where he stands, but not on that
 	if e.prop and not PixelBlood.is_soft(e) and not e.jet and e.bone == &"Head" and e.blow_ns() >= HEAD_NS:
 		# off his feet by that alone only when it was meant for his head: a pot always comes down on it
 		escalate(mini(reaction_for(e.blow_ns()) + 1, Defs.Reaction.KNOCKDOWN if e.meant else Defs.Reaction.STUMBLE) as Defs.Reaction)

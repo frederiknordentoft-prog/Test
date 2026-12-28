@@ -195,6 +195,12 @@ func left() -> int:
 	return _up.count(1)
 
 
+## The place in the still box `body` nearest to `from`.
+static func nearest(body: Node3D, from: Vector3) -> Vector3:
+	var half := ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size * 0.5
+	return body.global_position + (from - body.global_position).clamp(-half, half)
+
+
 static func _solid(f: Dictionary, on: bool) -> void:
 	((f["body"] as Node).get_child(0) as CollisionShape3D).set_deferred("disabled", not on)
 

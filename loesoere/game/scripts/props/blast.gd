@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> void:
 			_had[p] = true
 			_strikes(p, at)
 	_fixtures(out)
-	if out >= FAR_M and many <= A_TICK:
+	if not _goods(out) and out >= FAR_M and many <= A_TICK:
 		queue_free()
 
 
@@ -101,14 +101,30 @@ func _strikes(p: Prop, at: Vector3) -> void:
 		p.linear_velocity = p.linear_velocity.limit_length(LOFTS_MS) + Vector3.UP * 2.0 * _share(at)
 
 
-## Racks, tables, cartons.
-func _fixtures(out: float) -> void:
+## What stands by the row, a still box of it a tick, once the glass before it has had its share. True when it got to one.
+func _goods(out: float) -> bool:
+	for hit in _within(out, Layers.GOODS):
+		var box := hit["collider"] as Node3D
+		if not _had.has(box):
+			_had[box] = true
+			var at := Goods.nearest(box, global_position)
+			Events.goods_struck.emit(_event(null, at, THING_NS), [at] as Array[Vector3])
+			return true
+	return false
+
+
+func _within(out: float, layers: int) -> Array[Dictionary]:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = SphereShape3D.new()
 	(q.shape as SphereShape3D).radius = out
 	q.transform = Transform3D(Basis.IDENTITY, global_position)
-	q.collision_mask = Layers.WORLD | Layers.CASE | Layers.RACK
-	for hit in get_world_3d().direct_space_state.intersect_shape(q, 48):
+	q.collision_mask = layers
+	return get_world_3d().direct_space_state.intersect_shape(q, 48)
+
+
+## Racks, tables, cartons.
+func _fixtures(out: float) -> void:
+	for hit in _within(out, Layers.WORLD | Layers.CASE | Layers.RACK):
 		var body := hit["collider"] as Node3D
 		if body == null or not body.has_meta(&"whole") or _had.has(body.get_meta(&"whole")):
 			continue

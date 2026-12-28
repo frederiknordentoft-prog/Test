@@ -334,6 +334,7 @@ func _physics_process(delta: float) -> void:
 	if doing != Do.SPRAY:
 		body.spraying = false
 		body.kick = 0.0
+		arms_m = ARMS_M
 	body.footwork = doing == Do.SPRAY or charge > 0      # on both feet behind the jet, pushed back in short steps
 	body.guard = 0.0 if _daze != "" else 1.0 if body.footwork or held == null and (nearest_foe(4.0) != null or _since_attack < 40 or doing == Do.ATTACK) else 0.0
 	body.evaluate(delta)

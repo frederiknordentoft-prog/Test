@@ -109,11 +109,12 @@ func _bites() -> bool:
 	var b := prop.bounds()
 	q.transform = Transform3D(Basis.looking_at(way), prop.global_position + way * (b.size.x * 0.5 + 0.16))
 	q.transform.origin.y = FRONT.y * 0.5 + 0.04
-	q.collision_mask = Layers.WORLD | Layers.PROPS | Layers.RAGDOLL
+	q.collision_mask = Layers.WORLD | Layers.PROPS | Layers.RAGDOLL | Layers.GOODS
 	q.exclude = [prop.get_rid()]
 	var bones := {}
 	var things: Array[Prop] = []
 	var stands: Node3D = null
+	var rows: Array[Vector3] = []
 	for hit in prop.get_world_3d().direct_space_state.intersect_shape(q, 40):
 		var it := hit["collider"] as Node3D
 		if it is Prop:
@@ -123,6 +124,9 @@ func _bites() -> bool:
 			var a := it.get_meta(&"actor") as Node3D
 			if a is Opponent and (not bones.has(a) or it.global_position.y < (bones[a] as Node3D).global_position.y):
 				bones[a] = it
+		elif (it as CollisionObject3D).collision_layer == Layers.GOODS:
+			if rows.is_empty():
+				rows.append(Goods.nearest(it, q.transform.origin))
 		elif it.has_meta(&"whole"):
 			stands = it
 	for a: Opponent in bones:
@@ -132,6 +136,8 @@ func _bites() -> bool:
 		var e := _event(p, p.nearest(q.transform.origin), THING_NS / prop.def.bite)
 		Events.hit_landed.emit(e)
 		p.struck(e)
+	if not rows.is_empty():
+		Events.goods_struck.emit(_event(null, rows[0], THING_NS * PUSH / prop.def.bite), rows)
 	_chewed = _chewed + EVERY if stands else 0
 	if stands:
 		Events.fixed_struck.emit(_event(stands, q.transform.origin + Vector3.UP * 0.2, THING_NS / prop.def.bite))

@@ -13,7 +13,7 @@ const PAPER := Color(0.96, 0.95, 0.9)
 const LEFT := Color(0.25, 0.8, 0.4)
 const DOT := Color(1.0, 0.3, 0.75)
 
-var hits: Array[Array] = []      ## [the blow, where it is seen, s left]
+var hits: Array[Array] = []      ## [the blow, where it is seen, s left, what the bites before it took]
 var _sheet := Control.new()
 
 
@@ -32,14 +32,19 @@ func _ready() -> void:
 
 func _on_hit(e: HitEvent) -> void:
 	if visible and e.victim is Actor and not e.jet:
-		hits.append([e, e.seen_at(), SHOWS_S])
+		var before := 0.0
+		if e.grinds and not hits.is_empty():        # a saw bites twelve times a second: one number that goes up
+			var last := hits[-1][0] as HitEvent
+			if last.grinds and last.victim == e.victim and part(last.bone) == part(e.bone):
+				before = hits.pop_back()[3] + last.harm_ns()
+		hits.append([e, e.seen_at(), SHOWS_S, before])
 		if hits.size() > MOST:
 			hits.pop_front()
 
 
 ## "venstre arm 48". What it took is only settled when everybody has heard of the blow, so it is read when it is shown.
-static func says(e: HitEvent) -> String:
-	return "%s %s" % [part(e.bone), "afværget" if e.stopped else str(roundi(e.harm_ns()))]
+static func says(e: HitEvent, before := 0.0) -> String:
+	return "%s %s" % [part(e.bone), "afværget" if e.stopped else str(roundi(before + e.harm_ns()))]
 
 
 static func part(bone: StringName) -> String:
@@ -84,7 +89,7 @@ func _draw_all() -> void:
 		var on := cam.unproject_position(h[1])
 		_sheet.draw_circle(on, 7.0, INK)
 		_sheet.draw_circle(on, 5.0, DOT)
-		_write(says(h[0]), on + Vector2(14.0, 6.0 - (SHOWS_S - h[2]) * 24.0), TEXT)
+		_write(says(h[0], h[3]), on + Vector2(14.0, 6.0 - (SHOWS_S - h[2]) * 24.0), TEXT)
 
 
 func _write(text: String, at: Vector2, size: int) -> void:

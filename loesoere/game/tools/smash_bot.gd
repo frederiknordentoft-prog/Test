@@ -12,6 +12,7 @@ const GIVES_UP := 300               ## ticks at the same one
 const SOUR := 2400
 var room: Storeroom
 var strikes := 0
+var only := &""                     ## he takes nothing else to strike with
 var _t := 0
 var _goal: Variant                  ## a thing, a part of the shop, or the number of a still box of goods
 var _since := 0
@@ -31,7 +32,8 @@ func read(i: Intent, _at: Vector3) -> void:
 	var p := room.player
 	i.move = Vector3.ZERO
 	i.grab = false
-	i.attack = _t < _hold
+	var saws := p.held != null and p.held.traits.any(func(t: PropTrait) -> bool: return t.can_hold())      # he keeps it held down as long as it runs
+	i.attack = _t < _hold or saws and p.runner.active()
 	if p.runner.active():
 		_ready_at = _t + THINKS
 		_stuck += 1
@@ -47,6 +49,8 @@ func read(i: Intent, _at: Vector3) -> void:
 		_goal = _nearest(p)
 		if typeof(was) != typeof(_goal) or was != _goal:
 			_since = _t
+			if saws:
+				_ready_at = _t + THINKS
 	if _goal == null:
 		return
 	if _t - _since > GIVES_UP:
@@ -61,6 +65,8 @@ func read(i: Intent, _at: Vector3) -> void:
 	i.on = _goal as Prop if _goal is Prop else null
 	if to.length() > NEAR_M:
 		i.move = room.way(from, from + to)
+	elif saws:
+		i.attack = _t > _ready_at
 	elif _t > _hold + 2 and _t > _ready_at:
 		_hold = _t + COCK
 		strikes += 1
@@ -75,6 +81,8 @@ func _fetch(i: Intent, p: Player) -> void:
 	var least := INF
 	for n in p.get_tree().get_nodes_in_group("props"):
 		var t := n as Prop
+		if only and t.def.id != only:
+			continue
 		if t.can_grab() and t.def.bite >= 1.0 and t.def.heavy and t.def.durability_hits >= 3 and not t.def.grip == Defs.Grip.PUSH and not t.has_trait(&"SPRAY") and int(_sour.get(t, 0)) < _t:
 			var d := t.global_position.distance_to(p.global_position) - AttackLib.for_prop(t.def.heavy, t.def).impulse_ns * t.def.bite / HARD_NS * 2.0 * FAR
 			if d < least:

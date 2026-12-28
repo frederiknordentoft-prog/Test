@@ -152,7 +152,8 @@ func _the_shop() -> void:
 	var s := room as Storeroom
 	var p := room.player
 	await give(_id)
-	p.global_position = Vector3(-5.35, 0, 2.45)
+	var at := StockPlan.BOTTLES
+	p.global_position = Vector3(at.get_center().x, 0, at.end.y + 0.55)
 	p.yaw = PI
 	p.intent.aim = Vector3.FORWARD
 	await frame(6)
@@ -161,9 +162,9 @@ func _the_shop() -> void:
 	p.intent.move = Vector3.FORWARD
 	await frame(100)
 	p.intent.attack = false
-	var gone := s._loads.filter(func(c: Node3D) -> bool: return s._fallen.has(c)).size()
-	ok(_fixed.size() >= 2 and gone >= 2, "%s: %d bid i kasserne på pallen tog %d" % [_id, _fixed.size(), gone])
-	fact("%s: %d kasser på %d ticks" % [_id, gone, 100])
+	var gone := s.goods.count() - s.goods.left()
+	ok(gone >= 20 and _fixed.size() >= 2, "%s: på 100 ticks tog den %d flasker og %d bid af trappen under dem" % [_id, gone, _fixed.size()])
+	fact("%s: %d flasker og %d bid i træ på 100 ticks" % [_id, gone, _fixed.size()])
 
 
 ## Then it is a thing to strike with, light and hard.
