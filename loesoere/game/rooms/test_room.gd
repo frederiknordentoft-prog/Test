@@ -25,6 +25,7 @@ const CALLS := 2                  ## help comes no more than so many times
 const HELPERS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
 const DOOR := Vector3(DOOR_X, 0.0, -4.4)
 const KERB_M := 1.0               ## how high the wall towards the camera is seen
+const DUMMY_M: Array[float] = [1.8, 1.4, 2.4, 3.2]     ## so far from the player there may be room for the dummy
 const KEEP_OUT := 4               ## knocked-out opponents left lying about
 ## id, place, rotation in degrees. Things on the wall hang with their back (-Z) to it.
 ## Of two alike on the wall, the last is the one the recordings use; it hangs on the far wall.
@@ -50,6 +51,14 @@ var knocked_out := 0
 var total_out := 0             ## since the room was opened, over all attempts
 var total_lost := 0
 
+var foes_paused := false:        ## for trying things out: nobody thinks, and nobody new comes in. Kept until it is let go of, in the next room too
+	set(on):
+		foes_paused = on
+		for n in get_tree().get_nodes_in_group("opponents"):
+			(n as Opponent).paused = on and not (n as Opponent).kind.dummy
+var dummy: Opponent              ## and somebody who only stands there to be struck
+
+var _dummy_at := Vector3.INF     ## his place, for as long as he is wanted
 var _next := -1.0
 var _refill: Array[Array] = []
 var _bodies: Array[Opponent] = []
@@ -69,6 +78,7 @@ func _ready() -> void:
 	add_child(DebrisBudget.new())
 	add_child(ImpactAudio.new())
 	add_child(RoomFeel.new())
+	add_child(PixelBlood.new())
 	camera = CameraRig.new()
 	if human:
 		camera.limit = Vector2(maxf(extent().x * 0.5 - 5.5, 0.0), maxf(extent().y * 0.5 - 3.5, 0.0))
@@ -221,6 +231,8 @@ func _fill() -> void:
 		player.source = h
 	if with_opponent:
 		spawn_opponent(Vector3(0.6, 0, -2.6))
+	if _dummy_at.is_finite():
+		_put_dummy()
 
 
 func put(id: StringName, at: Vector3, rot := Vector3.ZERO) -> Prop:
@@ -245,6 +257,7 @@ func spawn_opponent(at: Vector3, kind := OpponentKind.OFFICE) -> Opponent:
 	opponent.rng.seed = rng_seed * 1000 + _spawned
 	_spawned += 1
 	add_child(opponent)
+	opponent.paused = foes_paused and not opponent.kind.dummy
 	opponent.gone.connect(_on_out.bind(opponent))
 	return opponent
 
@@ -258,7 +271,49 @@ func wave(kinds: Array[StringName]) -> void:
 
 ## How many there are left to fight.
 func standing() -> int:
-	return get_tree().get_nodes_in_group("opponents").filter(func(o: Opponent) -> bool: return not o.dead).size()
+	return get_tree().get_nodes_in_group("opponents").filter(func(o: Opponent) -> bool: return not o.dead and not o.kind.dummy).size()
+
+
+## A dummy in front of the player, or away with the one there is.
+func toggle_dummy() -> void:
+	if _dummy_at.is_finite():
+		_dummy_at = Vector3.INF
+		if dummy.carrier:
+			dummy.carrier.drop_item()
+		for g: String in ["actors", "opponents"]:
+			dummy.remove_from_group(g)
+		dummy.queue_free()
+		return
+	_dummy_at = _room_for_dummy()
+	_put_dummy()
+
+
+func _put_dummy() -> void:
+	var was := opponent
+	dummy = spawn_opponent(_dummy_at, &"dukke")
+	opponent = was
+	dummy.face(player.global_position - _dummy_at)
+	dummy.reset_physics_interpolation()
+	(dummy.brain as DummyBrain).way = dummy.facing()
+
+
+## The first place round the player with room for a man, straight ahead of him if it can be.
+func _room_for_dummy() -> Vector3:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var man := CylinderShape3D.new()
+	man.radius = 0.35
+	man.height = 1.5
+	q.shape = man
+	q.collision_mask = Layers.WORLD | Layers.PROPS | Layers.ACTOR | Layers.RAGDOLL | Layers.RACK
+	var at := player.global_position
+	for m: float in DUMMY_M:
+		for i in 13:
+			var there := at + player.facing().rotated(Vector3.UP, ceili(i * 0.5) * PI / 6.0 * (1.0 if i % 2 else -1.0)) * m
+			q.transform.origin = there + Vector3.UP * 0.95
+			if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() \
+					and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, there + Vector3.UP * 0.5, Layers.WORLD | Layers.RACK)).is_empty():
+				return there
+	return at
 
 
 func can_send() -> bool:
@@ -306,6 +361,7 @@ func _start_again() -> void:
 			n.remove_from_group(g)
 			n.queue_free()
 	DebrisBudget.clear()
+	PixelBlood.of(self).clear()
 	_fill()
 
 
@@ -313,7 +369,7 @@ func _physics_process(delta: float) -> void:
 	if player and player.buffer.take("restart"):
 		again()
 		return
-	if _next > 0.0:
+	if _next > 0.0 and not foes_paused:
 		_next -= delta
 		if _next <= DOOR_S:
 			_ajar = STAYS_S
@@ -323,7 +379,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_next = delta
 	_door_s -= delta
-	if not _coming.is_empty():
+	if not _coming.is_empty() and not foes_paused:
 		_ajar = STAYS_S
 		if _door_s <= 0.0 and is_equal_approx(_door.scale.y, DOOR_UP) and _doorway_free():
 			_door_s = BETWEEN_S

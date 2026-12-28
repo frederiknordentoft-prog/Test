@@ -4,7 +4,7 @@ Et træk er én fil i `game/scripts/traits/<navn>.gd` (`extends PropTrait`, navn
 
 ## Regler for alle træk
 
-1. **Trækket skal kunne ses oppefra uden tekst** (kamera 52° nedad, 14 m væk). Kan man ikke se det på et stillbillede, findes det ikke. Ingen hvide blink, ingen skadestal, ingen squash & stretch, intet blod.
+1. **Trækket skal kunne ses oppefra uden tekst** (kamera 52° nedad, 14 m væk). Kan man ikke se det på et stillbillede, findes det ikke. Ingen hvide blink, ingen skadestal, ingen squash & stretch, ikke rigtigt blod (robotterne har blå firkanter i sig, `PixelBlood`).
 2. **Et kast udløser altid trækket** (med mindre planen siger andet), også når tingen er let. Det første træf er det, der gælder.
 3. Kald `fired(at)` netop én gang, når virkningen indtræder. Test T11 og målingerne tæller det.
 4. Tunge optællinger pr. tick er forbudt. Noder, du laver, rydder op efter sig selv, også når tingen går i stykker eller rummet genstartes.

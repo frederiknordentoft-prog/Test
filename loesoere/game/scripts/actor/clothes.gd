@@ -1,5 +1,6 @@
 class_name Clothes
 ## Simple shapes on the mannequin, so each kind is told from the others from above: what is on his head and shoulders first.
+## Under his clothes everyone is a robot: plates, round joints, a visor, cells on the back and an aerial, all lit in the colour of his kind.
 ## Bone space of a standing body: +Y up, +Z ahead, +X to his left; an arm bone has +Y along the arm.
 
 const BLACK := Color(0.06, 0.06, 0.08)
@@ -12,18 +13,75 @@ const LILAC := Color(0.38, 0.2, 0.5)
 const HAIR := Color(0.22, 0.13, 0.09)
 const CALL := Color(0.2, 0.62, 1.0)
 const LIT := Color(0.02, 0.4, 1.0)
+const MARK := Color(1.0, 0.76, 0.05)
+const DARK := Color(0.2, 0.22, 0.26)       ## the casing the lights sit in
+const OFF := Color(0.16, 0.17, 0.19)      ## a light that is out
 static var _dyes := {}
+static var _glows := {}
 
 
 static func clear() -> void:
 	_dyes.clear()
+	_glows.clear()
 
 
 static func dress(o: Opponent) -> void:
+	_robot(o)
 	match o.kind.id:
+		&"kontormand": _office(o)
+		&"dukke": _dummy(o)
 		&"vagt": _guard(o)
 		&"lagermand": _porter(o)
 		&"bange": _clerk(o)
+
+
+## Rounded plates on shoulders, forearms and shins with a ball at every joint between them.
+static func _robot(o: Opponent) -> void:
+	var k := o.kind
+	for side: String in ["Left", "Right"]:
+		_put(_on(o, side + "UpperArm"), _ball(0.096, 0.17), Vector3(0, 0.03, 0), k.plates)
+		_put(_on(o, side + "LowerArm"), _ball(0.056, 0.11), Vector3.ZERO, k.joints)
+		_put(_on(o, side + "LowerArm"), _capsule(0.063, 0.2), Vector3(0, 0.13, 0), k.plates)
+		_put(_on(o, side + "LowerLeg"), _ball(0.082, 0.16), Vector3(0, 0, 0.012), k.joints)
+		_put(_on(o, side + "LowerLeg"), _capsule(0.084, 0.27), Vector3(0, 0.2, 0.012), k.plates)
+	if k.dummy:
+		return
+	var head := _on(o, "Head")
+	_put(head, _drum(0.045, 0.045, 0.255), Vector3(0, 0.1, 0.0), k.plates, Vector3(0, 0, 90))         # both ears
+	_glow(head, _capsule(0.036, 0.22), Vector3(0, 0.115, 0.093), k.eyes, Vector3(0, 0, 90))
+	_put(head, _drum(0.008, 0.008, 0.2), k.aerial, DARK)
+	_glow(head, _ball(0.032, 0.064), k.aerial + Vector3.UP * 0.12, k.eyes)
+	var chest := _on(o, "UpperChest")
+	_put(chest, _box(0.22, 0.24, 0.09), Vector3(0, 0.03, -k.back_m), DARK)
+	for i in 3:
+		_glow(chest, _box(0.17, 0.045, 0.02), Vector3(0, -0.045 + 0.075 * i, -k.back_m - 0.045), k.eyes)
+
+
+## One who is out has gone out.
+static func lights_out(o: Opponent) -> void:
+	for n in o.body.find_children("*", "MeshInstance3D", true, false):
+		if n.has_meta(&"light"):
+			(n as MeshInstance3D).set_surface_override_material(0, _dye(OFF))
+
+
+## Square as a filing cabinet, with a red tie.
+static func _office(o: Opponent) -> void:
+	_put(_on(o, "Head"), _box(0.215, 0.23, 0.25), Vector3(0, 0.125, -0.02), o.kind.plates)
+	var chest := _on(o, "UpperChest")
+	_put(chest, _box(0.055, 0.28, 0.02), Vector3(0, -0.02, 0.135), o.kind.joints)
+	_belt(o, DARK, 0.165)
+
+
+## Made to be struck: a crash test dummy with yellow and black marks where one aims.
+static func _dummy(o: Opponent) -> void:
+	for at: Array in [["Head", Vector3(0, 0.232, -0.02), 0.09, Vector3.ZERO], ["UpperChest", Vector3(0, 0.02, 0.135), 0.105, Vector3(90, 0, 0)], ["UpperChest", Vector3(0, 0.05, -0.165), 0.115, Vector3(90, 0, 0)]]:
+		var disc := _put(_on(o, at[0]), _drum(at[2], at[2], 0.03), at[1], BLACK, at[3])
+		for way: float in [-1.0, 1.0]:
+			_put(disc, _box(at[2] * 0.68, 0.036, at[2] * 0.68), Vector3(way, 0, way) * at[2] * 0.34, MARK)
+	for side: String in ["Left", "Right"]:
+		_put(_on(o, side + "UpperArm"), _drum(0.066, 0.066, 0.05), Vector3(0, 0.15, 0), MARK)
+		_put(_on(o, side + "UpperLeg"), _drum(0.1, 0.1, 0.07), Vector3(0, 0.22, 0), MARK)
+	_belt(o, BLACK, 0.17)
 
 
 ## A peaked cap with a badge, epaulettes, a tie and a belt with a torch on it.
@@ -101,18 +159,32 @@ static func _on(o: Opponent, bone: String) -> BoneAttachment3D:
 
 
 static func _put(to: Node3D, mesh: PrimitiveMesh, at: Vector3, c: Color, turn := Vector3.ZERO) -> MeshInstance3D:
-	if not _dyes.has(c):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 0.85
-		_dyes[c] = m
-	mesh.material = _dyes[c]
+	mesh.material = _dye(c)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.position = at
 	mi.rotation_degrees = turn
 	to.add_child(mi)
 	return mi
+
+
+static func _dye(c: Color) -> StandardMaterial3D:
+	if not _dyes.has(c):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.85
+		_dyes[c] = m
+	return _dyes[c]
+
+
+## The same, but a light: it shines in the shade too, and keeps its colour until he is out.
+static func _glow(to: Node3D, mesh: PrimitiveMesh, at: Vector3, c: Color, turn := Vector3.ZERO) -> void:
+	var mi := _put(to, mesh, at, c, turn)
+	if not _glows.has(c):
+		_glows[c] = _dye(c).duplicate()
+		(_glows[c] as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = _glows[c]
+	mi.set_meta(&"light", true)
 
 
 static func _box(x: float, y: float, z: float) -> BoxMesh:

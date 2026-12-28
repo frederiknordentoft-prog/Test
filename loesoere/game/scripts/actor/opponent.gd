@@ -124,6 +124,11 @@ var doing := Do.FIGHT
 var enemy: Actor
 var rng := RandomNumberGenerator.new()
 var passive := false             ## stands there; for tests and pictures
+var paused := false:             ## his brain has stopped, and the blow he was at; what is done to him he feels as ever
+	set(on):
+		paused = on
+		if on:
+			interrupt()
 var has_met := {}                ## the things he has been struck with: the first of a kind takes him unprepared
 var tripped := 0                 ## how often he fell over something
 var fell_back := 0
@@ -295,6 +300,8 @@ func _physics_process(delta: float) -> void:
 		_hop -= 1
 		want = _hop_dir * HOP
 	elif shock_s > 0.0 or stun_s > 0.0 or _shaken > SHAKEN_S.x:
+		pass
+	elif paused:
 		pass
 	elif look_s > 0.0:
 		face((look_to - global_position).slide(Vector3.UP), 0.2)
@@ -599,7 +606,7 @@ func _has_bait() -> bool:
 func _hears_it_coming() -> bool:
 	_hears = maxi(_hears - 1, 0)
 	var p := enemy as Player
-	if passive or held or brain.reaching() or p == null or not sees_enemy():
+	if passive or kind.dummy or held or brain.reaching() or p == null or not sees_enemy():
 		return false
 	if p.target == self and p.zone > 0 and p.held and p.charge <= Player.CHARGE_FROM and p.runner.active() and p.runner.def.impulse_ns <= 0.0 and p.held.traits.any(func(t: PropTrait) -> bool: return t.zone > 0):
 		_hears = HEARS_TICKS                 # and until it is there
@@ -608,7 +615,7 @@ func _hears_it_coming() -> bool:
 
 ## Told of something he wants, over there on the floor.
 func tempt(by_thing: Prop) -> bool:
-	if is_down() or dead or blind_s > 0.0 or global_position.distance_to(by_thing.global_position) > BAIT_M \
+	if is_down() or dead or kind.dummy or blind_s > 0.0 or global_position.distance_to(by_thing.global_position) > BAIT_M \
 			or not (get_parent() as TestRoom).beside(global_position, by_thing.global_position, BAIT_AT).is_finite():
 		return false
 	interrupt()
@@ -1049,7 +1056,9 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		_sore = "clutching" if e.bone == &"Head" else "winded"
 	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
 	var at := e.point
-	var out := taken_ns >= max_ns
+	var out := taken_ns >= max_ns and not kind.dummy
+	if taken_ns >= max_ns:
+		r = Defs.Reaction.KNOCKDOWN
 	if root_s > 0.0 and r == Defs.Reaction.STUMBLE:
 		r = Defs.Reaction.KNOCKDOWN       # his legs are tied: there is no step to catch himself with
 	var low := e.bone in LOW
@@ -1402,7 +1411,7 @@ func _go_down() -> void:
 
 
 func _knocked_out() -> void:
-	if dead:
+	if dead or kind.dummy:
 		return
 	dead = true
 	doing = Do.OUT
@@ -1480,6 +1489,8 @@ func _on_the_floor(delta: float) -> void:
 				body.planter.enabled = true
 				body.stop_action(10)
 				_cool = 40
+				if kind.dummy:
+					taken_ns = 0.0
 				Events.actor_up.emit(self)
 
 

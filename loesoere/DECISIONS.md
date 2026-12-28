@@ -421,3 +421,13 @@
 - T13 `reflect`: slår han for sent, ligger tingen for hans fødder, og slaget sender den af sted derfra. Testen kræver derfor, at intet blev slået retur, før han selv var ramt.
 - Serverenheden koster 4.995 kr.
 - Ikke lavet: kr. for inventar, og et kast lige op ad en reol mod en lavere hylde rammer ofte hylden over tingen.
+
+## Robotter, pixelblod og testværktøjer (efter Frederiks spiltest)
+
+- Modstanderne er robotter: `Clothes._robot` lægger plader, kugleled, visir, rygceller og antenne på alle fire, før typens eget tøj kommer på. Lysene har én farve pr. type (cyan, rød, orange, grøn; `eyes` i `data/kinds`) og går ud, når han er slået ud. Kontormanden har fået firkantet hoved og rødt slips. Set fra spillets kamera er det rygceller og antenne, der siger robot; visiret ses kun, når han kigger op. Vagt og lagermand er lysere end før, for sort og gråbrunt forsvandt mod gulvet. Spilleren er stadig et menneske.
+- Planens "intet blod" er ændret af Frederik: der kommer blå firkanter ud af robotterne, hvor de rammes (`scripts/feel/pixel_blood.gd`), i slagets retning. De lægger sig i et gitter på 8 cm og er væk efter 18 s. De erstatter modstandernes blå sveddråber; spillerens gule bliver. Det er ren pynt, ingen glider i det.
+- Mængden følger `harm_ns` (36 ved 110 Ns), halvanden gang i hovedet, og højst 3 fra noget med `bite` 0,6 eller mindre. Fra 60 Ns følger en møtrik eller en ledningsstump med. Er der over 512, ryger de ældste.
+- Alle firkanter i et rum er én MultiMesh, regnet i GDScript: 480 i luften koster 0,3 ms pr. billede, 480 på gulvet 0,04. `GPUParticles3D` blev valgt fra, for de kan ikke lægge sig i et gitter og blive liggende.
+- På pause (P) stopper kun hjernen: kroppen vakler, falder og rejser sig, for det er netop det, man vil se. Det holder også gennem R. Et kald på flere (N) venter ved døren, til pausen er forbi.
+- Dukken (M) er hvid med gule og sorte mærker, ikke gul, for det er spilleren. Den får helbredet igen, når den rejser sig, eller efter 3 s i fred, og går hjem, når den er over 0,5 m væk. Den tager ingen plads fra de fire, tæller ikke som slået ud, og en ting, der går i stykker på den, tæller ikke dobbelt i gælden.
+- Testlaget (F1) er det eneste sted, der står tal for skade; det er slukket fra start, så planens "ingen skadestal" gælder stadig i spillet.

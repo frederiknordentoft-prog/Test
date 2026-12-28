@@ -20,6 +20,9 @@ Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat
 | Nyt rum. Gælden bliver, hvor den er | R | Start |
 | Flere modstandere: én, to, tre og så fire ad gangen. Er de alle ude, kommer lige så mange igen | N | op på krydset |
 | Slowmotion til og fra | T | ned på krydset |
+| **Til at prøve ting af:** fjenderne holder pause, men mærker alt; igen, og de går i gang | P | venstre på krydset |
+| En dukke, der bare står der, rejser sig og bliver som ny; igen fjerner den | M | højre på krydset |
+| Vis, hvor hvert slag ramte, hvor meget det tog, og hvor meget hver har tilbage | F1 | Back |
 
 Du starter i Legerummet: et varehus med alle 125 ting og en gæld, der bliver mindre, hver gang noget går i stykker. Rammer tingen
 nogen, tæller den dobbelt. Ting kommer igen efter fire minutter, når du ikke ser derhen, og så er de det halve værd.
