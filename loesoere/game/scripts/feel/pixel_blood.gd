@@ -34,6 +34,7 @@ var _speed := PackedVector3Array()
 var _size := PackedVector3Array()
 var _axis := PackedVector3Array()
 var _wall := PackedVector4Array()         ## the plane just before it: which way it faces and where; zero for none
+var _next_to := PackedVector4Array()      ## and the one it would come to along that
 var _bounced := PackedByteArray()
 var _next := 0
 var _looks := 0
@@ -50,6 +51,7 @@ func _init() -> void:
 	_size.resize(MOST)
 	_axis.resize(MOST)
 	_wall.resize(MOST)
+	_next_to.resize(MOST)
 	_bounced.resize(MOST)
 	_rng.seed = 5
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # it is moved for every picture as it is
@@ -134,7 +136,8 @@ func _spurt(from: Vector3, way: Vector3, amount: int, bits: int) -> void:
 		multimesh.set_instance_color(i, c)
 		var out := from + _any() * 0.06
 		_wall[i] = _before(from, out + _speed[i] * 0.1)
-		at[i] = _held_back(i, out)
+		_next_to[i] = Vector4.ZERO
+		at[i] = _held(_wall[i], _size[i].x, out)
 	set_process(true)
 
 
@@ -149,10 +152,10 @@ func _before(a: Vector3, b: Vector3) -> Vector4:
 	return Vector4(n.x, n.y, n.z, n.dot(hit["position"]))
 
 
-## `p`, or as near it as the face before it lets it come.
-func _held_back(i: int, p: Vector3) -> Vector3:
-	var n := Vector3(_wall[i].x, _wall[i].y, _wall[i].z)
-	return p + n * maxf(_wall[i].w + _size[i].x * 0.5 - n.dot(p), 0.0) if n != Vector3.ZERO else p
+## `p`, or as near it as the face `w` lets something so big come.
+static func _held(w: Vector4, big: float, p: Vector3) -> Vector3:
+	var n := Vector3(w.x, w.y, w.z)
+	return p + n * maxf(w.w + big * 0.5 - n.dot(p), 0.0) if n != Vector3.ZERO else p
 
 
 func _any() -> Vector3:
@@ -183,18 +186,26 @@ func _fly(i: int, delta: float) -> void:
 	var p := at[i] + v * delta
 	if (i + _looks) % LOOKS == 0:
 		_wall[i] = _before(at[i], p + v * delta * LOOKS + v.normalized() * _size[i].x)
-	if _wall[i] != Vector4.ZERO:
-		var out := _held_back(i, p)
-		if out != p:                      # against it, and down it
+		_next_to[i] = Vector4.ZERO
+		if _wall[i] != Vector4.ZERO:         # and what it would come to along that: the foot of it, or a corner
 			var n := Vector3(_wall[i].x, _wall[i].y, _wall[i].z)
+			var on := (v + Vector3.DOWN * G * delta * LOOKS).slide(n)
+			var here := _held(_wall[i], _size[i].x, at[i])
+			_next_to[i] = _before(here, here + on * delta * (LOOKS + 1) + on.normalized() * _size[i].x)
+	var on_top := false
+	for w: Vector4 in [_wall[i], _next_to[i]]:
+		var out := _held(w, _size[i].x, p)
+		if out != p:                      # against it, and down it
+			var n := Vector3(w.x, w.y, w.z)
 			p = out
 			v -= n * minf(n.dot(v), 0.0)
-			if n.y > 0.7:
-				at[i] = p
-				lies[i] = 1
-				left[i] = minf(left[i], ON_TOP_S)
-				_lie(i, 1.0)
-				return
+			on_top = on_top or n.y > 0.7
+	if on_top:
+		at[i] = p
+		lies[i] = 1
+		left[i] = minf(left[i], ON_TOP_S)
+		_lie(i, 1.0)
+		return
 	if p.y < _size[i].y * 0.5:
 		p.y = _size[i].y * 0.5
 		if _bounced[i] or v.y > -1.5:

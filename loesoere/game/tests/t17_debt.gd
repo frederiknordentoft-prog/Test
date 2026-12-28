@@ -47,7 +47,7 @@ func _adds_up() -> void:
 		all += int(l.get_slice(";", 9))
 	var things := all
 	for k: StringName in r.goods._what:
-		all += int(Goods.KINDS[k][1])
+		all += int(Goods.KINDS[k][2])
 	var shop := {}
 	for b in r.find_children("*", "StaticBody3D", true, false):
 		if b.has_meta(&"whole"):
@@ -94,11 +94,24 @@ func _can_be_paid() -> void:
 			p.def = p.def.duplicate() as PropDef
 			p.def.breaks_into = []                 # nor what is left of it
 			PropBreaker.shatter(p, Vector3.ZERO, null)
+	var things := r.ledger.owed - r.ledger.left
+	# and the shop itself, all by the same blow, so there is no combo in it
+	for i in r.goods.count():
+		if r.goods._up[i]:
+			r.goods._go([i] as Array[int], [Vector3.ZERO] as Array[Vector3], r.goods._at[i].origin, false)
+	for c: Node3D in r._parts + r._frames:
+		if after[0] < 0 and not r._fallen.has(c):
+			r._stand(c, false)
+	for b in r.find_children("*", "StaticBody3D", true, false):
+		if after[0] < 0 and b.has_meta(&"whole") and not r._fallen.has(b.get_meta(&"whole")):
+			r._stand(b.get_meta(&"whole"), false)
 	await frame(3)
 	ok(after[0] > 0 and r.ledger.left == 0, "alt er smadret, og der mangler stadig %d kr." % r.ledger.left)
+	ok(r.ledger.best_times == 1, "det blev til en kombo på x%d" % r.ledger.best_times)
+	ok(things > 0 and things < r.ledger.owed, "tingene alene betalte det hele")
 	ok(_paid.all(func(l: Array) -> bool: return not l[3]), "noget talte dobbelt, uden at nogen blev ramt")
 	ok(r.hud.note.text == "GÆLDEN ER BETALT" and (r.hud.note.get_parent() as Control).visible and r.hud.note.modulate.a > 0.5, "det bliver ikke sagt, at gælden er betalt")
-	fact("betalt efter %d af %d ting" % [after[0], whole.size()])
+	fact("betalt efter %d ting og stykker inventar, tingene var %s" % [after[0], RoomHud.kroner(things)])
 	r.restart()
 	await frame(3)
 	ok(r.ledger.left == r.ledger.owed and r.ledger.owed > 0, "forfra er gælden der ikke igen")

@@ -5,7 +5,7 @@ extends Node
 
 const LIFE_S := 20.0
 const MAX_PIECES := 170
-const SWEEPS := 110
+const SWEEPS := 110                    ## and no more than so many of those that do not stay
 const LOOKS := 3                       ## so many of them are looked at a tick
 const FADE_S := 0.6
 const EDGE_M := 0.5
@@ -20,6 +20,11 @@ static func add(b: RigidBody3D, stays := false) -> void:
 	_born.append(STAYS if stays else Engine.get_physics_frames())
 	while _pieces.size() > MAX_PIECES:
 		_drop(0)
+	if not stays and _born.size() - _born.count(STAYS) > SWEEPS:
+		for i in _born.size():
+			if _born[i] != STAYS:
+				_drop(i)
+				break
 
 
 static func count() -> int:

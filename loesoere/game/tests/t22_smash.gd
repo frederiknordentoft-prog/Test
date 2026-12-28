@@ -286,11 +286,11 @@ func _under_the_cursor() -> void:
 	ok(missed.is_empty(), "han slår forbi det, markøren er på, %d gange af 24: %s" % [missed.size(), ", ".join(missed)])
 
 
-## In the shop the same goes for the low tables, for a loaded pallet, and for one against the wall towards the camera, which nobody sees.
+## In the shop the same goes for the low tables, for a loaded pallet, and for what is shown against the wall towards the camera, which nobody sees.
 func _built_in() -> void:
 	for c: Array in [["tv-bordet", Vector3(5.5, 0, 5.0), Vector3(5.5, 0.3, 4.45)], ["podiet", Vector3(6.6, 0, 5.15), Vector3(6.6, 0.15, 4.55)],
-			["pallen med cement", Vector3(10.2, 0, -3.65), Vector3(10.2, 0.4, -4.15)], ["pallen ved forkanten", Vector3(3.15, 0, 6.9), Vector3(2.6, 0.4, 6.9)],
-			["den anden palle ved forkanten", Vector3(-4.75, 0, 6.9), Vector3(-5.2, 0.4, 6.9)]]:
+			["pallen med cement", Vector3(10.2, 0, -3.65), Vector3(10.2, 0.4, -4.15)], ["legetøjet ved forkanten", Vector3(3.15, 0, 6.9), Vector3(2.6, 0.4, 6.9)],
+			["tallerkenerne ved forkanten", Vector3(-4.75, 0, 6.9), Vector3(-5.2, 0.4, 6.9)]]:
 		var s := await _open()
 		var mouse := _mouse()
 		s.player.global_position = c[1]
@@ -301,13 +301,17 @@ func _built_in() -> void:
 		var off := rad_to_deg(s.player.intent.aim.angle_to(((c[2] as Vector3) - s.player.global_position).slide(Vector3.UP)))
 		_events.clear()
 		_fixed.clear()
+		var goods := [0]
+		var note := func(_e: HitEvent, at: Array[Vector3]) -> void: goods[0] += at.size()
+		Events.goods_struck.connect(note)
 		for i in 4:
 			mouse.keys["attack"] = true
 			await frame(3)
 			mouse.keys["attack"] = false
 			await frame(40)
-		var whole := _fixed.any(func(e: HitEvent) -> bool: return e.victim.has_meta(&"whole"))
-		fact("%s: sigter %.0f grader ved siden af, %d svar" % [c[0], off, _fixed.size() + _events.size()])
+		Events.goods_struck.disconnect(note)
+		var whole: bool = goods[0] > 0 or _fixed.any(func(e: HitEvent) -> bool: return e.victim.has_meta(&"whole"))
+		fact("%s: sigter %.0f grader ved siden af, %d svar" % [c[0], off, _fixed.size() + _events.size() + goods[0]])
 		ok(off < 60.0 and (whole or not _events.is_empty()), "%s svarer ikke: han sigter %.0f grader ved siden af, og slagene går i %s" % [c[0], off, "væggen" if not _fixed.is_empty() else "luften"])
 
 
