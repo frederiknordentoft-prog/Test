@@ -420,3 +420,7 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - T4 krævede, at begge stod stille. Den kræver nu det modsatte for 15 slag og kast og modstanderens to (`BlowTrace` måler tick for tick), for det er stilstanden, Frederik vil af med.
 - T3 og T9 målte på pausens andet tick; de måler på kontakttikket med samme grænser, for pausen findes ikke mere. T3's bagfod ved `foe_swing` skal være i gulvet, til slaget lander, ikke til pausen er forbi.
 - T5 lægger den liggende 10 cm nærmere, for et væltet offer ender 10-14 cm længere væk, og ellers er han uden for rækkevidde.
+- Uden pausen ramte en kastet ting ham igen på vej ned, og et rullebord væltede ikke, fordi han stod i vejen for det. Tingen og den ramte rører derfor ikke hinanden i 12 ticks (`OFF_TICKS`), og dens eget stop tæller ikke som et nyt stød.
+- Farten fra træffets positur må aldrig sende hele kroppen imod slaget, og nedad går kun en femtedel videre (`SINKS_ON`); ellers faldt en, der fik kæden om benene, hen mod kasteren, og hoften dykkede 12-27 cm og kom op igen.
+- Hænger en slået mand over en disk, glider han af den efter 0,8 s (`HANGS_S`); han kommer nu så langt, at det kan ske.
+- Springer han væk fra noget varmt, trækker slaget ham ikke tilbage i det. T13 (`slam`) kræver nu også, at bølgen først tager ham, når den er der, og at han går videre så længe.

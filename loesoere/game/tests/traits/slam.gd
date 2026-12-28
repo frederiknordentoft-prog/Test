@@ -8,6 +8,7 @@ const FAR := Vector3(-3.0, 0, -2.4)
 func run() -> void:
 	await _blow(&"metal_rod", Vector3(0, 0, -1.6), true)
 	await _blow(&"metal_rod", Vector3(0, 0, -1.6), false)
+	await _on_its_way()
 	await _nobody_there()
 	await _past_him()
 	await _at_his_feet()
@@ -45,6 +46,36 @@ func _blow(id: StringName, at: Vector3, heavy: bool) -> void:
 		ok(went.dot(near.global_position - at - START) > 0.0, "bølgen sendte ham ind mod midten")
 	ok(is_zero_approx(near.taken_ns), "bølgen gjorde ondt (%.0f N·s)" % near.taken_ns)
 	ok(far.global_position.distance_to(far_from) < 0.1, "bølgen nåede længere end 1,5 m")
+
+
+## Until the ring is there he goes on with what he was doing, and it takes him when it is.
+func _on_its_way() -> void:
+	var at := Vector3(0, 0, -1.6)
+	await fresh(at)
+	var near := add_foe(at + Vector3(1.05, 0, -0.5))
+	await give_with(&"metal_rod", [&"SLAM"])
+	var sent := {"at": 0, "delay": 0, "took": 0}
+	var note := func(e: HitEvent) -> void:
+		if e.victim == near:
+			sent["at"] = now()
+			sent["delay"] = e.delay
+	Events.hit_landed.connect(note)
+	var was := [near.global_position]
+	var stood := [0]
+	watch(func() -> void:
+		if sent["at"] > 0 and now() > sent["at"] and sent["took"] == 0:
+			if near._pending == null:
+				sent["took"] = now() - sent["at"]
+			else:
+				stood[0] += int(near.global_position.distance_to(was[0]) < 0.005)
+		was[0] = near.global_position
+		near._flat = Vector3(0, 0, -1.4))      # walking
+	await hard()
+	await frame(40)
+	unwatch()
+	Events.hit_landed.disconnect(note)
+	ok(sent["delay"] > 2 and absi(sent["took"] - sent["delay"]) <= 1, "bølgen er %d ticks om at nå ham, skal være %d" % [sent["took"], sent["delay"]])
+	ok(stood[0] == 0, "han står stille i %d ticks, før bølgen når ham" % stood[0])
 
 
 ## Struck at the floor with nobody there, it still sends him who stands close by.
