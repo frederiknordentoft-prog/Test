@@ -186,14 +186,20 @@ static func _squares(colors: Array[Color], from: float, to: float) -> CPUParticl
 static func blast(room: Node3D, at: Vector3, r: float) -> void:
 	if _blind or room == null:
 		return
+	# by an outer wall it goes up and into the room: squares do not stop at a wall
+	var way := Vector3.UP
+	var half := (room as TestRoom).extent() * 0.5 if room is TestRoom else Vector2(INF, INF)
+	way.x = -signf(at.x) * 2.0 * maxf(1.0 - (half.x - absf(at.x)) / r, 0.0)
+	way.z = -signf(at.z) * 2.0 * maxf(1.0 - (half.y - absf(at.z)) / r, 0.0)
+	var open := way == Vector3.UP
 	var fire := _squares(FIRE, 0.1, 0.3)
 	fire.amount = 90
 	fire.lifetime = 0.55
 	fire.explosiveness = 0.95
 	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	fire.emission_sphere_radius = 0.3
-	fire.direction = Vector3.UP
-	fire.spread = 110.0
+	fire.direction = way.normalized()
+	fire.spread = 110.0 if open else 65.0
 	fire.initial_velocity_min = r * 1.2
 	fire.initial_velocity_max = r * 4.4
 	fire.damping_min = r * 3.0
@@ -206,8 +212,8 @@ static func blast(room: Node3D, at: Vector3, r: float) -> void:
 	smoke.explosiveness = 0.85
 	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	smoke.emission_sphere_radius = r * 0.3
-	smoke.direction = Vector3.UP
-	smoke.spread = 75.0
+	smoke.direction = way.normalized()
+	smoke.spread = 75.0 if open else 50.0
 	smoke.initial_velocity_min = r * 0.4
 	smoke.initial_velocity_max = r * 1.5
 	smoke.damping_min = r * 0.7

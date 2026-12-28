@@ -328,6 +328,9 @@ func _signs() -> void:
 	ok(lit.size() == StockPlan.RACKS.size() + 1, "der er %d lysskilte" % lit.size())
 	ok(lit.all(func(p: Node3D) -> bool: return p.visible and not (p.get_meta(&"left") as Node3D).visible), "et skilt er slukket fra begyndelsen")
 	var wall := StockPlan.OFFER[1] as Vector3
+	for t in _props():
+		if t.global_position.distance_to(wall) < 1.3:       # a radiator and more is in front of it, and takes the first blows
+			t.free()
 	await _before(Vector3(wall.x - 0.3, 0, StockPlan.BACK + 0.95), Vector3.FORWARD, &"hammer")
 	var left := s.ledger.left
 	var dark := [0]

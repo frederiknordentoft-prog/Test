@@ -33,6 +33,10 @@ static func build_broken(k: PropKit) -> void:
 
 Rester er ting for sig (egen mappe, egen `build.gd` med `const DATA := {navn, kg, greb, faeste, slag, kast_ms, traek, pris_kr}` og to træk) og tæller ikke med i de 132. Brug først dem, der findes: `wood_stick` (halvt kosteskaft), `shelf_board`, `metal_tube` (stump rør), `glass_neck` (flaskehals), `pot_shard`, `plastic_shell` (stykke kabinet), `bent_plate` (bøjet plade). Ellers lav din egen med id'et `<ting>_<del>`, fx `egg_tray_egg`.
 
+## Varer er ikke ting
+
+Det, der står i rækker på hylder og borde (dåser, flasker, æsker, tallerkener), er `Goods` og bygges ikke her: 12 slags i `KINDS` i `game/scripts/props/goods.gd`, stillet op af `game/rooms/shop_fit.gd` og `StockPlan.SOLD`. De kan ikke tages i hånden og tæller ikke med i de 132. Skal en ny ting stå på en hylde, tager den pladsen fra varer eller kasser i `RACKS`; hvad der står i rummet, regnes selv med i gælden.
+
 ## Regler
 
 Skriv kun i dine egne mapper. Rør ikke `prop_kit.gd` eller anden fælles kode; mangler der noget, så skriv det i rapporten. Kør ikke `--import`, og åbn ikke vinduer i projektmappen. Kode på engelsk, navne på dansk. Kort: de færdige ting er 30-60 linjer.

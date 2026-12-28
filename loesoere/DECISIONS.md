@@ -526,3 +526,20 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - T22 slog på papkassernes paller; de findes ikke, så den slår nu på dåsepyramiden med strengere tal (15 af 50 i tre slag, før 2 kasser), på legetøj og tallerkener ved forkanten, og kræver 11 slags inventar i stedet for 5.
 - T16 `_man_against_a_rack` kræver nu også, at alle varer på reolen ryger med ham.
 - Pixels kunne ende inde i kassedisken eller uden for bagvæggen, når de ramte et hjørne, for de så kun den ene flade. Fejlen var der før (0-6 af prøvens pixels alt efter frø); nu ser de også den næste flade.
+
+## Lemmer, våben og butik på én gang
+
+- Det, der kører eller springer, leder selv efter det, det rammer, og kendte ikke varerne. Saven, klipperen og gasflasken går nu også gennem varer og glas (`Events.goods_struck`): saven en håndfuld pr. bid, eksplosionen én kasse varer pr. tick, så den aldrig tager det hele i ét billede. Gæld og kombo følger med af sig selv.
+- Saven og vinkelsliberen går i den arm eller det ben, der peges på, og ellers i kroppen, og man kan flytte den, mens den kører. Et ben, der brækker under den, vælter ham. Før kunne den stå i en arm uden at nå brystet, da armen var brækket; nu holdes den gennem ham, og med vinkelsliberen kommer han tættere på.
+- En arm, der bare er i vejen for et slag mod kroppen, holder kun så meget tilbage, som den selv kan tage, før den brækker. Ellers slog slagkuglen ikke længere kontormanden ud. Er der sigtet på armen, tager den stadig halvdelen.
+- Det, der springer ved siden af ham, rammer hele ham, ikke én arm. Ellers tog gasflasken kun det halve.
+- Klipperens bid i benene er 60 N·s mod 40: tre bid pr. ben, for hvert helt ben tager nu halvdelen. Den slår kontormand og vagt ud som før og brækker begge lagermandens ben, så han også går ud.
+- F1 lægger en savs bid sammen til ét tal, så længe den er i samme sted; ellers stod der tolv oven i hinanden.
+- Robotternes smådele er ét net pr. knogle med en flade pr. farve; lys og telefon er stadig for sig. Det måler ikke hurtigere uden skærm, men giver færre tegnekald.
+- T13 (`saw`) savede i pallernes papkasser. De findes ikke mere, så den saver nu i flaskereolen og kræver 20 flasker og bid i træet på samme tid.
+- T26 (`_shaken`) slog midt på reolen, men på køkkenreolen står kødøksen nu dér. Den slår nu, hvor der står varer nærmest midten; kravene er de samme.
+- T18 (`_worn_by`) læser nu hver flades farve, for et stykke tøj har flere.
+- T28 prøver det hele sammen: hvert nyt våben mod arm, ben og varer, robotter med brækkede lemmer i butikken, pause, dukke og F1, og fire på én gang omkring en fyldt montre.
+- Skiltet ALT SKAL VÆK hang bag kløveøkse og slagkugle, som har fået pladsen over arbejdsbordet. Det hænger nu på den anden side af døren, over radiatoren, og tingene foran det tager de første slag, så T26 rydder dem væk først.
+- Eksplosionen ved en ydervæg sender sine firkanter op og ind i rummet; før kom de ud på den anden side af væggen.
+- Med våbnene er der 399 varer i 45 kasser (kødøksen har taget en plads på en hylde), og gælden er 204.600 kr. Smadrebotten uden modstandere, tre frø hver, altid et friskt våben, når det gamle er slidt op eller tørt: motorsav 4,7-5,2 minutter, forhammer 4,9-6,0, jernstang 7,9-9,9, og når den selv vælger, 4,9-5,9.

@@ -212,7 +212,7 @@ static func signs(r: Storeroom) -> void:
 		var wide := minf(0.2 * (StockPlan.LIT[i][0] as String).length() * (0.85 if walled else 0.62) + 0.2, k.size.x)
 		var at := Vector3(k.get_center().x, 2.62, StockPlan.BACK + 0.06) if walled else Vector3(k.get_center().x, top + 0.1, k.position.y + 0.02)
 		r._frames[i].set_meta(&"sign", _lit(r, StockPlan.LIT[i], at, Vector2(wide, 0.36 if walled else SIGN_M), 0.0 if walled else FLAT_DEG))
-	_lit(r, StockPlan.OFFER, (StockPlan.OFFER[1] as Vector3) + Vector3.BACK * 0.05, Vector2(1.05, 0.55), 0.0)
+	_lit(r, StockPlan.OFFER, (StockPlan.OFFER[1] as Vector3) + Vector3.BACK * 0.05, Vector2(0.8, 0.5), 0.0)
 
 
 ## A dark board with its words in light, `lean` degrees back. Broken it hangs there askew, and dark.
