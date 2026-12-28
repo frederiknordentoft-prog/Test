@@ -34,6 +34,13 @@ func _ready() -> void:
 		_save("step_%d" % v, _hit(rng, [130.0], 0.03, 0.6, 0.02, 1500.0, 0.35))
 		_save("creak_%d" % v, _creak(rng))
 	_save("hiss_0", _hiss(rng))
+	for v in VARIANTS:
+		rng.seed = 9000 + v
+		_save("crash_glass_%d" % v, _crash(rng, MATERIAL["glass"], 22, 0.75))
+		_save("crash_ceramic_%d" % v, _crash(rng, MATERIAL["ceramic"], 14, 0.5))
+		_save("crash_wood_%d" % v, _crash(rng, MATERIAL["wood"], 9, 0.4))
+		_save("can_%d" % v, _tin(rng))
+		_save("zap_%d" % v, _zap(rng))
 	get_tree().quit()
 
 
@@ -118,6 +125,45 @@ func _creak(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		ph += TAU * f * (1.0 + 0.35 * x) / RATE
 		var saw := fposmod(ph / TAU, 1.0) * 2.0 - 1.0
 		out[s] = tanh(saw * sin(ph * 0.043) * 2.0) * sin(x * PI) * 0.35
+	return out
+
+
+## It breaks, and the pieces come down: one hard blow and `many` small ones after it, higher and weaker the later they are.
+func _crash(rng: RandomNumberGenerator, d: Array, many: int, over: float) -> PackedFloat32Array:
+	var out := _hit(rng, d[0], d[1] * 0.8, d[2], d[3] * 1.6, d[4], 0.9)
+	out.resize(int(RATE * (over + 0.35)))
+	for i in many:
+		var at := over * pow(rng.randf(), 1.6)
+		var up := rng.randf_range(1.0, 1.7)
+		var bit := _hit(rng, (d[0] as Array).map(func(f: float) -> float: return f * up), d[1] * 0.3, d[2] * 0.7, d[3] * 0.4, d[4], rng.randf_range(0.15, 0.5) * (1.0 - 0.6 * at / over))
+		var from := int(at * RATE)
+		for s in mini(bit.size(), out.size() - from):
+			out[from + s] = clampf(out[from + s] + bit[s], -1.0, 1.0)
+	return out
+
+
+## A full tin against something hard: short and hollow, and once more as it rolls over.
+func _tin(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := _hit(rng, [520.0, 1340.0, 2450.0], 0.07, 0.5, 0.012, 5000.0, 0.8)
+	var again := _hit(rng, [560.0, 1410.0, 2600.0], 0.04, 0.4, 0.008, 5000.0, 0.35)
+	var from := int(RATE * rng.randf_range(0.07, 0.12))
+	out.resize(maxi(out.size(), from + again.size()))
+	for s in again.size():
+		out[from + s] = clampf(out[from + s] + again[s], -1.0, 1.0)
+	return out
+
+
+## A light tube that goes out: mains hum that stutters and dies.
+func _zap(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 0.42)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var on := 1.0
+	for s in n:
+		if s % 700 == 0:
+			on = 1.0 if rng.randf() < 0.65 else 0.1
+		var t := s / float(RATE)
+		out[s] = tanh((sin(TAU * 100.0 * t) + sin(TAU * 1300.0 * t) * 0.4) * 3.0 + rng.randf_range(-1.0, 1.0)) * on * exp(-t * 7.0) * 0.4
 	return out
 
 

@@ -68,7 +68,20 @@ const WALLS := [[Rect2(-10.15, -3.0, 2.0, 0.1), 1.1], [Rect2(5.2, -2.2, 1.75, 0.
 const TABLES := [[Rect2(-5.62, -7.5, 2.45, 0.7), 0.74], [Rect2(-3.6, 6.75, 2.0, 0.5), 0.45], [Rect2(4.95, 4.0, 1.3, 0.5), 0.45]]
 const CUPBOARDS := [[Rect2(0.2, -7.5, 1.35, 0.65), 0.6, Color(0.8, 0.8, 0.78)], [Rect2(-9.45, -2.9, 1.35, 0.5), 0.75, Color(0.86, 0.85, 0.8)], [Rect2(5.25, -2.1, 1.0, 0.6), 0.7, Color(0.35, 0.42, 0.4)],
 	[Rect2(9.2, -2.05, 1.75, 0.75), 0.75, Color(0.62, 0.7, 0.75)], [Rect2(-10.85, 4.0, 0.7, 0.45), 0.7, Color(0.7, 0.72, 0.73)], [Rect2(6.3, 4.0, 0.6, 0.6), 0.3, Color(0.5, 0.36, 0.25)]]
-const LOADS := [[Rect2(9.45, -4.95, 1.5, 0.8), 0.45], [Rect2(-5.9, 0.9, 1.1, 0.9), 0.95], [Rect2(-10.95, 0.9, 1.2, 1.0), 1.15], [Rect2(4.1, 0.95, 1.1, 0.95), 0.9], [Rect2(-6.4, 6.45, 1.2, 1.0), 0.75], [Rect2(1.6, 6.45, 1.0, 1.0), 0.6]]
+const LOADS := [[Rect2(9.45, -4.95, 1.5, 0.8), 0.45]]
+## What the shop shows its goods on, see ShopFit; in the places where pallets with cartons stood in the way.
+const SHOWCASE := Rect2(4.1, 0.95, 1.1, 0.95)
+const PYRAMID := Rect2(-5.9, 0.9, 1.1, 0.9)
+const BOTTLES := Rect2(-10.95, 0.9, 1.2, 1.0)
+const PLATES := Rect2(-6.4, 6.45, 1.2, 1.0)
+const TOYS := Rect2(1.6, 6.45, 1.0, 1.0)
+const BELT := Rect2(3.6, -2.1, 1.65, 0.6)                ## up to the till
+const WINDOW := [Vector2(4.95, 3.85), 3, 1.3, 1.1]         ## from where, how many panes, how wide and how high each is
+## On each of RACKS, shelf by shelf from below, what is sold where there would else be a carton. Empty: cartons.
+const SOLD := [[&"ringbind", &"", &"ringbind", &""], [&"maling", &"", &"", &"maling"], [&"aeske", &"", &"krus"], [&"daase", &"", &"flaske"], [&"tallerken", &"", &"glas"], [&"boette", &"", &"shaker"]]
+## Lit, on top of each of RACKS: what it says and its colour. And one on the wall beside the door.
+const LIT := [["KONTORVARER", Color(0.35, 0.85, 1.0)], ["ALT TIL HUSET", Color(1.0, 0.62, 0.15)], ["KAFFE & TE", Color(1.0, 0.75, 0.25)], ["DAGLIGVARER", Color(0.5, 1.0, 0.45)], ["TIL KØKKENET", Color(1.0, 0.5, 0.45)], ["SPORT -30 %", Color(0.9, 0.6, 1.0)]]
+const OFFER := ["ALT SKAL VÆK", Vector3(4.55, 1.55, BACK), Color(1.0, 0.25, 0.3)]
 ## Yellow lines on the floor, from the door in to the middle.
 const LINES := [Rect2(2.72, -7.5, 0.08, 4.5), Rect2(3.82, -7.5, 0.08, 4.5)]
 ## Turned to lie along the shelf instead of across it, or on its side (degrees).

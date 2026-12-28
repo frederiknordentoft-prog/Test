@@ -15,6 +15,7 @@ const SPARE_M := 0.15              ## a thing this much further off than he stri
 const CONE_DEG := 40.0             ## and so far to the side of the way he strikes
 const HIGH_M := Vector2(0.1, 1.9)
 const FIXED_M: Array[float] = [1.2, 0.65, 0.3]     ## how high he looks for what stands there for good
+const GOODS_M: Array[float] = [1.25, 0.8, 0.45, 0.25]    ## and for what stands by the row, on it
 const CROWN_M := 0.06             ## this far under the joint of the head it is still the head, m
 
 
@@ -75,7 +76,22 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		p.struck(e)
 	if actors.is_empty() and attacker is Player:
 		sweep.back = _met(attacker, def, prop, sweep, aim, things)
+	if not sweep.goods.is_empty() and not attacker.runner.stopped:
+		_through_goods(attacker, def, prop, sweep, aim)
 	return actors.size()
+
+
+## What stands by the row goes with whatever else the blow does; what is before it, a pane of glass, has had its share already.
+static func _through_goods(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep, aim: Vector3) -> void:
+	var e := HitEvent.new()
+	e.attacker = attacker
+	e.prop = prop
+	e.point = sweep.goods[0]
+	e.direction = aim
+	e.swing = sweep.goods_way
+	e.impulse_ns = def.impulse_ns
+	sweep.drag = maxi(sweep.drag, 1)
+	Events.goods_struck.emit(e, sweep.goods)
 
 
 ## So long it drags through a thing: as through him when that weighs something or is fast, and through a cup only just.
@@ -223,9 +239,11 @@ static func _reach_thing(by: Player, def: AttackDef, sweep: HitSweep, aim: Vecto
 	var p := thing_ahead(by, far, aim, first)
 	if p and not sweep.found.has(p):
 		sweep.found[p] = {"bone": &"", "point": p.nearest(_level(by, p.global_position.y)), "d": 0.0}
-	if p == null and sweep.found.is_empty() and (sweep.fixed == null or not sweep.fixed.has_meta(&"whole")):
+	if p == null and sweep.found.is_empty() and sweep.goods.is_empty() and (sweep.fixed == null or not sweep.fixed.has_meta(&"whole")):
 		var hit := fixed_ahead(by, far, aim)
-		if not hit.is_empty():
+		if not hit.is_empty() and (hit["collider"] as CollisionObject3D).collision_layer == Layers.GOODS:
+			sweep.goods_at(hit["collider"], hit["position"])
+		elif not hit.is_empty():
 			sweep.fixed = hit["collider"]
 			sweep.fixed_at = hit["position"]
 
@@ -262,9 +280,14 @@ static func _in_between(by: Actor, from: Vector3, to: Vector3) -> bool:
 	return not by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)).is_empty()
 
 
-## What stands there for good and is struck by a blow along `aim`: at the height of the blow, or lower when there is nothing
+## What stands there by the row, or for good, and is struck by a blow along `aim`: at the height of the blow, or lower when there is nothing
 ## but a wall.
 static func fixed_ahead(by: Actor, far: float, aim: Vector3) -> Dictionary:
+	for y in GOODS_M if Goods.one else []:
+		var at := by.global_position + Vector3.UP * y
+		var row := by.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + aim * far, Layers.WORLD | Layers.GOODS))
+		if not row.is_empty() and (row["collider"] as CollisionObject3D).collision_layer == Layers.GOODS:
+			return row
 	var wall := {}
 	for y in FIXED_M:
 		var from := by.global_position + Vector3.UP * y

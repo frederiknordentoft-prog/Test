@@ -2,6 +2,10 @@ extends Node
 @warning_ignore_start("unused_signal")
 signal hit_landed(e: HitEvent)
 signal fixed_struck(e: HitEvent)     ## what stands there for good was struck; the victim is its body, see TestRoom.is_of
+signal goods_struck(e: HitEvent, at: Array[Vector3])     ## a blow went through what stands by the row, at these places
+signal goods_went(mat: Defs.Mat, at: Vector3, many: int, burst: bool)      ## off their shelf, in pieces or whole
+signal goods_landed(mat: Defs.Mat, at: Vector3, speed: float)
+signal fixed_broken(mat: Defs.Mat, at: Vector3, size: float)       ## part of the shop itself went to pieces
 signal crashed(e: HitEvent)          ## a robot flew into something: the victim is himself, and it is what that cost him
 signal prop_state_changed(prop: Node3D, from: Defs.PropState, to: Defs.PropState)
 signal prop_broken(prop: Node3D, by: Node3D)
