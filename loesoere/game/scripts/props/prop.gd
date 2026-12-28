@@ -36,6 +36,7 @@ var holder: Node3D
 var instigator: Node3D:           ## who set it moving, if he is still there
 	get: return instigator if is_instance_valid(instigator) else null
 var aimed_high := false           ## thrown at somebody's head
+var aimed_at := &""               ## or at this arm or leg of his
 var anchor: PropAnchor
 var traits: Array[PropTrait] = []
 var nozzle: Node3D                ## of one that sprays without a hose: where it comes out, +Y the way it goes
@@ -408,6 +409,7 @@ func let_go(v := Vector3.ZERO, w := Vector3.ZERO, thrown := false) -> void:
 	_air_ticks = 0
 	last_dv = 0.0
 	aimed_high = false
+	aimed_at = &""
 	_hits.clear()
 	set_state(Defs.PropState.THROWN if thrown else Defs.PropState.LOOSE)
 

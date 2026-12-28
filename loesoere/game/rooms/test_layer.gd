@@ -76,6 +76,10 @@ func _draw_all() -> void:
 		_sheet.draw_rect(Rect2(at - Vector2.ONE * 2.0, BAR + Vector2.ONE * 4.0), INK)
 		_sheet.draw_rect(Rect2(at, Vector2(BAR.x * left_of(a) / a.max_ns, BAR.y)), LEFT)
 		_write("%d af %d" % [left_of(a), roundi(a.max_ns)], at + Vector2(0.0, -6.0), 15)
+		if a is Opponent:
+			var broken := (a as Opponent).limbs.says()
+			for i in broken.size():
+				_write(broken[i], at + Vector2(BAR.x + 10.0, 10.0 + 17.0 * i), 15)
 	for h in hits:
 		var on := cam.unproject_position(h[1])
 		_sheet.draw_circle(on, 7.0, INK)

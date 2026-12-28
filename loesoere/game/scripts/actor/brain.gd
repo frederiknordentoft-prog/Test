@@ -194,7 +194,7 @@ func _hidden_at(at: Vector3) -> float:
 
 
 func _good(p: Prop) -> bool:
-	return p.def.grip in o.kind.wants and p.def.mass_kg <= o.kind.most_kg and p.can_grab() and not p.is_anchored() and p.def.light != null \
+	return p.def.grip in o.kind.wants and o.limbs.can_hold(p.def.grip) and p.def.mass_kg <= o.kind.most_kg and p.can_grab() and not p.is_anchored() and p.def.light != null \
 		and (p.global_position - o.enemy.global_position).slide(Vector3.UP).length() > HIS_M
 
 
@@ -222,7 +222,7 @@ func _fetch() -> Vector3:
 	elif seen < STANDS_FIRST:
 		seen = 0
 	if seen < STANDS_FIRST:
-		o.body.fist_left = false
+		o.body.fist_left = o.main_left
 		o.body.fist_to = thing.global_position
 		o.body.fist = 0.75 * smoothstep(4.0, 14.0, seen)
 		return Vector3.ZERO

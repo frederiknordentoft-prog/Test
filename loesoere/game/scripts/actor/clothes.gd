@@ -16,6 +16,9 @@ const LIT := Color(0.02, 0.4, 1.0)
 const MARK := Color(1.0, 0.76, 0.05)
 const DARK := Color(0.2, 0.22, 0.26)       ## the casing the lights sit in
 const OFF := Color(0.16, 0.17, 0.19)      ## a light that is out
+const BURNT := Color(0.09, 0.09, 0.1)     ## what is left round a joint that has gone
+const WIRES: Array[Color] = [Color(1.0, 0.42, 0.02), Color(1.0, 0.85, 0.1), Color(0.1, 0.75, 1.0)]
+const ALARM := Color(1.0, 0.1, 0.05)
 static var _dyes := {}
 static var _glows := {}
 
@@ -62,6 +65,42 @@ static func lights_out(o: Opponent) -> void:
 	for n in o.body.find_children("*", "MeshInstance3D", true, false):
 		if n.has_meta(&"light"):
 			(n as MeshInstance3D).set_surface_override_material(0, _dye(OFF))
+
+
+## A limb that has broken over `bone`: black from there out, a plate that hangs by its edge, wires out of the joint and a red lamp in it.
+## Gives the lamp.
+static func broken(o: Opponent, bone: String) -> Node3D:
+	var on := _on(o, bone)
+	for n in on.get_children():
+		if n is MeshInstance3D:
+			(n as MeshInstance3D).material_override = _dye(BURNT)
+	var big := 1.35 if "Leg" in bone else 1.0
+	var all := Node3D.new()
+	all.name = "Broken"
+	all.scale = Vector3.ONE * big
+	on.add_child(all)
+	for i in 6:
+		var a := TAU * i / 6.0
+		_put(all, _capsule(0.014, 0.17), Vector3(cos(a) * 0.075, 0.03 - 0.03 * (i % 2), sin(a) * 0.075), WIRES[i % 3], Vector3(sin(a) * 55.0, 0, -cos(a) * 55.0))
+	_put(all, _box(0.1, 0.17, 0.02), Vector3(0.05, 0.14, 0.11), o.kind.plates, Vector3(42, 25, 18))
+	_glow(all, _ball(0.067, 0.134), Vector3.ZERO, ALARM)
+	return all.get_child(-1) as Node3D
+
+
+## The light he sees with.
+static func visor(o: Opponent) -> MeshInstance3D:
+	for n in _on(o, "Head").get_children():
+		if n.has_meta(&"light"):
+			return n
+	return null
+
+
+static func mended(o: Opponent, bone: String) -> void:
+	var on := _on(o, bone)
+	on.get_node("Broken").free()
+	for n in on.get_children():
+		if n is MeshInstance3D:
+			(n as MeshInstance3D).material_override = null
 
 
 ## Square as a filing cabinet, with a red tie.

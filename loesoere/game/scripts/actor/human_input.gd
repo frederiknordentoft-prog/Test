@@ -1,11 +1,12 @@
 class_name HumanInput
 extends RefCounted
 ## Keyboard and mouse, or the first controller. Whatever was touched last decides how the player aims.
-## With the mouse on an opponent's head or legs that is where he aims; with a controller RB is the head.
+## With the mouse on an opponent's head, on one of his arms or on his legs that is where he aims; with a controller RB is the head.
 
 const WIDE_M := 0.45           ## so far to the side of him the cursor is still on him, m
 const HEAD_M := Vector2(1.35, 2.15)   ## and from here to here up him it is on his head
 const LEGS_M := Vector2(-0.35, 0.6)
+const SIDE_M := {0: 0.15, -1: 0.05}   ## so far to the side of the middle of him it is on that arm, or on that leg
 const THING_M := 0.3           ## beside a thing by no more than this the cursor means it, m
 const POINTS_M := 1.35         ## the right stick all the way over points this far from his chest on the screen: half way, a lower shelf
 const CHEST_M := 0.9
@@ -74,7 +75,9 @@ func read(i: Intent, from: Vector3) -> void:
 
 ## What it means that the cursor is there.
 func _point(i: Intent, from: Vector3, ro: Vector3, rd: Vector3) -> void:
-	i.zone = _zone(ro, rd)
+	var on := _on_him(ro, rd)
+	i.zone = int(on.x)
+	i.side = int(on.y)
 	i.on = _thing(ro, rd)
 	if rd.y < -0.01:
 		i.aim = (_place(from, ro, rd, i.on) - from).slide(Vector3.UP).normalized()
@@ -144,17 +147,19 @@ func _thing(from: Vector3, dir: Vector3) -> Prop:
 	return best
 
 
-## Where on an opponent it is, seen from the camera.
-func _zone(from: Vector3, dir: Vector3) -> int:
+## Where on an opponent it is, seen from the camera: the zone, and the side of him.
+func _on_him(from: Vector3, dir: Vector3) -> Vector2i:
 	for n in camera.get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent
 		if o.is_down() or absf(dir.z) < 0.01:
 			continue
 		var at := from + dir * ((o.global_position.z - from.z) / dir.z)
 		var up := at.y - o.global_position.y
-		if absf(at.x - o.global_position.x) < WIDE_M:
+		var off := at.x - o.global_position.x
+		if absf(off) < WIDE_M:
 			if up > HEAD_M.x and up < HEAD_M.y:
-				return 1
-			if up > LEGS_M.x and up < LEGS_M.y:
-				return -1
-	return 0
+				return Vector2i(1, 0)
+			if up > LEGS_M.x and up <= HEAD_M.x:
+				var zone := -1 if up < LEGS_M.y else 0
+				return Vector2i(zone, int(signf(off)) if absf(off) > float(SIDE_M[zone]) else 0)
+	return Vector2i.ZERO

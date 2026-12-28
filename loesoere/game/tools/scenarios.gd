@@ -8,6 +8,11 @@ static func _every(from: int, step: int) -> Array:
 	return range(from, from + step * 12, step)
 
 
+static func _breaks(r: TestRoom, parts: Array) -> void:
+	for part: StringName in parts:
+		r.opponent._breaks(part, Vector3.LEFT)
+
+
 static func all() -> Dictionary:
 	var front := Vector3(0, 0, -1.25)
 	return {
@@ -49,6 +54,11 @@ static func all() -> Dictionary:
 		"traek_spild": {"hold": &"office_chair", "traek": [&"SPILL"], "modstander": Vector3(0, 0, -3.6), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [12, 24, 32, 38, 42, 46, 52, 60, 70, 90, 110, 140], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -2.2)},
 		"traek_papir": {"hold": &"potted_plant", "traek": [&"PAPER"], "modstander": Vector3(0, 0, -3.6), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [24, 30, 34, 40, 48, 60, 80, 110, 140, 180, 230, 266], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -2.2)},
 		"traek_sky": {"hold": &"potted_plant", "traek": [&"CLOUD", &"BLIND"], "modstander": Vector3(0, 0, -3.6), "goer": {4: {"grab": true}, 7: {"grab": false}}, "billeder": [24, 30, 34, 40, 48, 60, 90, 120, 160, 220, 300, 330], "fov": 22.0, "side_m": 6.2, "side_fov": 48.0, "midt": Vector3(0, 0.9, -2.2)},
+		"arm_braekker": {"hold": &"metal_rod", "modstander": Vector3(0, 0, -1.7), "goer": {4: {"side": 1, "attack": true}, 14: {"attack": false}}, "billeder": [2, 16, 21, 23, 24, 25, 27, 30, 36, 46, 60, 85], "fov": 15.0},
+		"ben_braekker": {"hold": &"metal_rod", "modstander": Vector3(0, 0, -1.7), "goer": {4: {"zone": -1, "side": -1, "attack": true}, 14: {"attack": false}}, "billeder": [2, 16, 21, 23, 24, 25, 27, 30, 36, 46, 60, 85], "fov": 15.0},
+		"braekket_arm": {"modstander": Vector3(0, 0, -3.2), "vred": true, "sker": {2: _breaks.bind([&"LeftArm"])}, "goer": {}, "billeder": _every(8, 11), "fov": 20.0},
+		"braekkede_arme": {"modstander": Vector3(0, 0, -2.6), "vred": true, "sker": {2: _breaks.bind([&"LeftArm", &"RightArm"])}, "goer": {}, "billeder": _every(8, 11), "fov": 20.0},
+		"braekket_ben": {"modstander": Vector3(0, 0, -4.2), "vred": true, "sker": {2: _breaks.bind([&"LeftLeg"])}, "goer": {}, "billeder": _every(8, 9), "fov": 22.0},
 		"rejser_sig": {"modstander": front, "slag_ns": 100.0, "goer": {}, "billeder": [4, 14, 24, 40, 60, 80, 100, 115, 130, 150, 170, 200], "fov": 22.0, "midt": Vector3(0, 0.7, -2.0)},
 		"dunk_let": {"hold": &"water_jug", "modstander": Vector3(0, 0, -1.4), "goer": {4: {"attack": true}, 8: {"attack": false}}, "billeder": [2, 9, 15, 19, 21, 23, 26, 31, 37, 46, 60, 85], "fov": 14.0},
 		"dunk_haardt": {"hold": &"water_jug", "modstander": Vector3(0, 0, -1.5), "goer": {4: {"attack": true}, 16: {"attack": false}}, "billeder": [2, 11, 18, 25, 28, 30, 32, 35, 44, 52, 66, 95], "fov": 15.0},

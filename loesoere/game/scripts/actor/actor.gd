@@ -242,7 +242,7 @@ func foot_room(dir: Vector3) -> float:
 func _striking_bone() -> StringName:
 	if runner.def.id == &"kick":
 		return &"RightFoot"
-	return &"LeftHand" if runner.def.id == &"jab" else &"RightHand"
+	return &"LeftHand" if (runner.def.id == &"jab") != body.main_left else &"RightHand"
 
 
 ## After the pose is worked out: sweep, and land the hit on exactly the contact tick.
@@ -373,8 +373,13 @@ func _on_hit_landed(e: HitEvent) -> void:
 	if _pending == null or r >= _reaction:
 		_reaction = r
 	_pending = e
-	taken_ns += e.harm_ns()
+	taken_ns += costs(e)
 	on_struck(e)
+
+
+## What a blow takes out of him, N·s.
+func costs(e: HitEvent) -> float:
+	return e.harm_ns()
 
 
 ## The blow behind it when it came with bare hands or feet, else null.

@@ -7,6 +7,8 @@ const TOUCH_M: Array[float] = [0.0, 0.05, 0.1, 0.2]   ## how far from him it may
 const FROM_THEM := 0.7            ## there are more of them than of the player: a thing in their hands hurts him so much of what it says
 const HEAD := 1.4                 ## how much worse a thing is against the head than against the body
 const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it than this, it strikes it: arms he has up do not stop it, m
+const NEAR_LIMB_M := 0.2          ## and so it is with an arm or a leg,
+const NEAR_FIST_M := 0.3          ## also for a fist or a foot
 const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
 const NEW_NS := 60.0              ## what a thing does to him on top the first time he meets one of its kind: nobody is ready for that. Fists he knows
 const EARNEST_MS := 5.0           ## when it comes at him this fast; what only rolls against his foot startles him less
@@ -57,8 +59,10 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 				e.bone = &"Head"
 				if e.touch.is_finite():
 					e.touch = e.touch.lerp((a as Opponent).head() * Actor.TEMPLE, 0.5)
-			elif attacker is Player and (attacker as Player).zone < 0 and e.touch.is_finite():
-				e.bone = a.bone_at(e.touch)
+			elif e.touch.is_finite():
+				e.bone = a.bone_at(e.touch)      # what one sees it land on
+		if attacker is Player and a is Opponent and not e.aimed_high and not cover.is_finite():
+			_at_limb(e, attacker as Player, a as Opponent)
 		_land(e, false, heavy)
 	for p in things:
 		var e := HitEvent.new()
@@ -128,6 +132,43 @@ static func _touch(prop: Prop, at: Transform3D, victim: Actor) -> Vector3:
 	return Vector3.INF
 
 
+## Aimed at an arm or a leg it lands on that, when it gets anywhere near it. At his legs but at neither of them: on the nearest.
+static func _at_limb(e: HitEvent, by: Player, o: Opponent) -> void:
+	if by.limb():
+		# a fist can have brushed against his chest on the way down there
+		_lands_on(e, by.body.prop_world if e.prop else by.body.bone_world(by._striking_bone()), o, Limbs.bones_of(by.limb()))
+	elif by.zone < 0 and e.prop:
+		_lands_on(e, by.body.prop_world, o, Limbs.bones_of(Limbs.LEG_L) + Limbs.bones_of(Limbs.LEG_R))
+
+
+## On the one of `bones` that is nearest to it, where the two are nearest one another. `at`: where the thing is, or the fist.
+static func _lands_on(e: HitEvent, at: Transform3D, o: Opponent, bones: Array) -> void:
+	if o.is_down():
+		return
+	var best := &""
+	var near := NEAR_FIST_M if e.prop == null else NEAR_LIMB_M
+	var where := e.point
+	for n: String in bones:
+		var c := o.ragdoll._capsule(o.ragdoll.bones[n])
+		for i in 5:
+			var on := (c[0] as Vector3).lerp(c[1], i / 4.0)
+			var from := at.origin
+			if e.prop:
+				var box := (e.prop as Prop).bounds()
+				from = at * (at.affine_inverse() * on).clamp(box.position, box.end)
+			var d := on.distance_to(from) - float(c[2])
+			if d < near:
+				near = d
+				best = StringName(n)
+				where = on + (from - on).limit_length(float(c[2]))
+	if best == &"":
+		return
+	e.bone = best
+	e.point = where
+	if e.touch.is_finite():
+		e.touch = where
+
+
 static func _meets_head(prop: Prop, at: Transform3D, victim: Actor) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = Layers.RAGDOLL
@@ -151,6 +192,9 @@ static func land_prop(e: HitEvent) -> void:
 		e.aimed_high = true
 		e.bone = &"Head"
 		(e.prop as Prop).aimed_high = false
+	elif e.prop and (e.prop as Prop).aimed_at and a is Opponent:
+		_lands_on(e, (e.prop as Prop).global_transform, a as Opponent, Limbs.bones_of((e.prop as Prop).aimed_at))
+		(e.prop as Prop).aimed_at = &""
 	_land(e, true, true)
 	if is_instance_valid(e.prop) and not (e.prop as Prop).owns_hits and (e.prop as Prop).wear():
 		(e.prop as Prop).break_after(e.hitstop)

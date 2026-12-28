@@ -42,6 +42,10 @@ const FLOOR_Y := 0.5                   ## and what is lower than this he bends d
 const FLAT_M := 0.14                   ## and to what lies flat on the floor so much further, m
 const HOMES_M := 0.7                   ## and what he holds is led no further than this out of its swing
 const FAST_GIVES := 0.25               ## a fist goes on by only so much into what does not move
+const TO_LIMB_M := 0.5                 ## nor this for an arm or a leg
+const OUT_TO_LIMB := 0.6               ## and he turns so much further than the limb is out from the middle of him
+const THIGH_M := 0.22                  ## a fist gets him so much over the knee: further down it does not reach, m
+const THROWN_ASIDE := 0.5              ## a throw at one goes only so much of the way out to it: he is broader than his arm
 const STOOP := Vector3(0.3, 48.0, 20.0)   ## with a fist or a foot: down in the knees, m, and over it with the one and the other, degrees
 const AIM_CONE := 35.0
 const GLIDE_M := 0.5
@@ -176,6 +180,7 @@ var combo := 0
 var spare: Prop                        ## in the other hand, when a thing has come in two
 var charge := 0                        ## ticks he has held the blow or the throw back
 var zone := 0                          ## where on the other one this one goes, see Intent
+var side := 0                          ## and at which side of him, when it is an arm or a leg
 var _raise_after := 0                 ## the tick he changed his mind about it on: up or down there from here (crouch, shift, m)
 var _raise_from := Vector2.ZERO
 var _dodge_tick := 0
@@ -572,6 +577,7 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	var was := Vector2(body.crouch, body.shift.y)
 	var pointed := zone
 	zone = _goes_to(base, heavy)
+	side = _to_the_side()
 	_raise_after = from_tick if from_tick > 0 and zone != pointed else 0
 	_raise_from = was if _raise_after > 0 else Vector2.ZERO
 	target = _pick_target(base)
@@ -598,6 +604,29 @@ func _goes_to(d: AttackDef, heavy: bool) -> int:
 			if t.zone != 0 and (heavy or t.on_light or d.impulse_ns <= 0.0):
 				return t.zone
 	return intent.zone
+
+
+## Not when what he has goes somewhere by itself.
+func _to_the_side() -> int:
+	return intent.side if zone == intent.zone and zone <= 0 else 0
+
+
+## The arm or the leg this one is meant for, "" when it is not for one. A foot goes to the leg on that side.
+func limb() -> StringName:
+	var o := target as Opponent
+	return o.limb_on(-1 if runner.active() and runner.def.id == &"kick" else zone, side) if o and side != 0 and not o.is_down() else &""
+
+
+## And where that is.
+func _limb_at() -> Vector3:
+	var part := limb()
+	return (target as Opponent).limbs.joint(part) if part else Vector3.INF
+
+
+## He turns a little further out than that is: the whole swing comes round to that side of the other one.
+func _to_limb() -> Vector3:
+	var at := _limb_at()
+	return (at - target.body_at()).slide(Vector3.UP) * OUT_TO_LIMB if at.is_finite() else Vector3.ZERO
 
 
 ## A blow that is mostly a run-up carries him further than `usual`.
@@ -742,25 +771,26 @@ func _into_it() -> float:
 	return smoothstep(0.0, 1.0, runner.tick / c) if runner.tick <= c else 1.0 - smoothstep(0.0, 1.0, maxi(runner.recovery_tick(), 0) / float(runner.def.recovery))
 
 
-## In the swing itself what he holds is led the rest of the way to the thing, by where it is on its way to; afterwards it is let go of.
+## In the swing itself what he holds is led the rest of the way to the thing, or to the limb he aims at, by where it is on its way to; afterwards it is let go of.
 func _home_in() -> void:
-	if not goal_at.is_finite() or held == null or runner.def.id == &"kick" or runner.tick <= runner.def.windup:
+	var to := goal_at if goal_at.is_finite() else _limb_at()
+	if not to.is_finite() or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0 or runner.tick <= runner.def.windup:
 		_homes = Vector3.ZERO
 		_homed_at = Vector3.INF
 		return
 	if runner.recovery_tick() > 0:
 		_homes *= 0.8
 	elif runner.swinging():
-		var at := body.prop_world * (body.prop_world.affine_inverse() * goal_at).clamp(held.bounds().position, held.bounds().end)
+		var at := body.prop_world * (body.prop_world.affine_inverse() * to).clamp(held.bounds().position, held.bounds().end)
 		var next := at + (at - _homed_at if _homed_at.is_finite() else Vector3.ZERO)
 		_homed_at = at
-		_homes = (_homes + (goal_at - next) / (runner.def.contact_tick() - runner.tick + 1)).limit_length(HOMES_M)
+		_homes = (_homes + (to - next) / (runner.def.contact_tick() - runner.tick + 1)).limit_length(HOMES_M if goal_at.is_finite() else TO_LIMB_M)
 	body.shift += _homes
 
 
-## His fist or his foot goes to the thing, and he bends down to what is low.
-func _aim_at_goal() -> void:
-	var low := clampf(inverse_lerp(1.0, FLOOR_Y * 0.5, goal_at.y), 0.0, 1.0) * _into_it()
+## His fist or his foot goes to the thing, or his fist to the limb, and he bends down to what is low.
+func _aim_at_goal(to := goal_at) -> void:
+	var low := clampf(inverse_lerp(1.0, FLOOR_Y * 0.5, to.y), 0.0, 1.0) * _into_it()
 	var kicks := runner.def.id == &"kick"
 	body.crouch = (STOOP.x + (FLAT_M if kicks else 0.0)) * low
 	body.lean = Vector2((STOOP.z if kicks else STOOP.y) * low, 0.0)
@@ -768,7 +798,7 @@ func _aim_at_goal() -> void:
 		return
 	if runner.swinging():
 		body.fist_left = _striking_bone() == &"LeftHand"
-		body.fist_to = goal_at
+		body.fist_to = to
 		body.fist = (runner.tick - runner.def.windup) / float(runner.def.swing)
 		_fist_on = aim_dir() * runner.def.drives_m * FIST_ON * (1.0 if goal and not goal.is_anchored() else FAST_GIVES)
 
@@ -792,7 +822,7 @@ func _attack() -> void:
 		_end_attack()
 		return
 	if runner.tick <= runner.def.windup:
-		face(_goes_for(target) - runner.glide_left() if target else (goal_at - global_position).slide(Vector3.UP) if goal else aim_dir(), 0.35 * (smoothstep(OFF_IT, 1.0, body.pick) if held and body.hoists else 1.0))
+		face(_goes_for(target) + _to_limb() - runner.glide_left() if target else (goal_at - global_position).slide(Vector3.UP) if goal else aim_dir(), 0.35 * (smoothstep(OFF_IT, 1.0, body.pick) if held and body.hoists else 1.0))
 	var g := runner.glide_step() * 60.0
 	if held and runner.def.impulse_ns > 0.0 and runner.tick <= runner.def.contact_tick() and target and not target.is_down():
 		# a heavy thing is long under way: keep the distance the glide was aimed at, also when he moves meanwhile
@@ -824,6 +854,8 @@ func _attack() -> void:
 			body.lean = Vector2(1.0, -1.0 if body.fist_left else 1.0) * clampf(far * LEAN_DEG, 0.0, LEAN_MAX) * body.fist
 	if goal_at.is_finite() and (held == null or runner.def.id == &"kick"):
 		_aim_at_goal()
+	elif held == null and runner.def.id != &"kick" and limb():
+		_aim_at_goal(_limb_at() + (Vector3.UP * THIGH_M if zone < 0 else Vector3.ZERO))
 	if runner.can_cancel():
 		if buffer.take("dodge"):
 			_start_dodge()
@@ -885,6 +917,7 @@ func _holds_back() -> bool:
 	_pick_goal(d)
 	face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.3)
 	zone = _goes_to(d, true)
+	side = _to_the_side()
 	if held and not throwing:
 		var was := Vector2(body.crouch, body.shift.y)
 		body.lean = Vector2.ZERO
@@ -1210,6 +1243,10 @@ func _release() -> void:
 		dir = to.normalized()
 		dist = maxf(to.length() - 0.2, 0.4)
 		aim_y = 0.35 if target.is_down() else float(AT_M[zone])
+		var at := _limb_at()
+		if at.is_finite():
+			dir = (to.lerp((at - p.global_position).slide(Vector3.UP), THROWN_ASIDE)).normalized()
+			aim_y = at.y
 	elif not p is HeldBody:
 		var thing := HitResolver.thing_ahead(self, THROWN_M, dir, intent.on as Prop if is_instance_valid(intent.on) else null, THROWN_DEG)
 		if thing:
@@ -1222,6 +1259,7 @@ func _release() -> void:
 			right_at = (at - p.global_position).normalized() if dist < NEAR_BY_M * 0.5 else Vector3.ZERO      # it can lie right before his feet
 	if throw_held(dir, dist, aim_y, right_at):
 		p.aimed_high = zone > 0
+		p.aimed_at = limb()
 
 
 ## What he has in the other hand comes round to be the one he strikes with.

@@ -7,6 +7,7 @@ extends Node3D
 const WIDE_M := 1.0            ## the ring when he begins
 const CLOSED_M := 0.42         ## and when it is as hard as it gets
 const HALO_M := {1: 0.21, -1: 0.3}
+const LIMB_M := 0.17           ## round one arm or one leg
 const SEEN_M := 6.0            ## he does not aim at anybody further off than this
 const WAITS := Color(0.95, 0.62, 0.2, 0.25)
 const BUILDS := Color(0.95, 0.62, 0.2, 0.55)
@@ -140,11 +141,14 @@ func _process(_delta: float) -> void:
 		_put(_ring, under, lerpf(WIDE_M, CLOSED_M, player.charged()), BUILDS)
 		_put(_goal, under, CLOSED_M, NOW if player.sweet() else (LATE if player.charged() >= 1.0 else WAITS))
 	var at := player.zone if striking else player.intent.zone
+	var side := player.side if striking else player.intent.side
 	# whom he strikes at, and not whoever comes nearer meanwhile; and when it has landed one sees what it did to him
 	var foe := player.target if striking else player.nearest_foe(SEEN_M)
-	var o := foe as Opponent if foe and at != 0 and player.held and not (striking and player.runner.tick >= player.runner.def.contact_tick()) else null
+	var o := foe as Opponent if foe and (side != 0 or at != 0 and player.held) and not (striking and player.runner.tick >= player.runner.def.contact_tick()) else null
 	_halo.visible = o != null
-	if o:
+	if o and side != 0:
+		_put(_halo, o.limbs.joint(o.limb_on(at, side)), LIMB_M, NOW if player.sweet() else BUILDS)
+	elif o:
 		_put(_halo, o.head() * Vector3(0.0, 0.12, 0.0) if at > 0 else o.global_position + Vector3.UP * 0.4, HALO_M[at], NOW if player.sweet() else BUILDS)
 
 
