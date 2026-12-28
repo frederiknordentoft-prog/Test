@@ -81,7 +81,7 @@ const WINDOW := [Vector2(4.95, 3.85), 3, 1.3, 1.1]         ## from where, how ma
 const SOLD := [[&"ringbind", &"", &"ringbind", &""], [&"maling", &"", &"", &"maling"], [&"aeske", &"", &"krus"], [&"daase", &"", &"flaske"], [&"tallerken", &"", &"glas"], [&"boette", &"", &"shaker"]]
 ## Lit, on top of each of RACKS: what it says and its colour. And one on the wall beside the door.
 const LIT := [["KONTORVARER", Color(0.35, 0.85, 1.0)], ["ALT TIL HUSET", Color(1.0, 0.62, 0.15)], ["KAFFE & TE", Color(1.0, 0.75, 0.25)], ["DAGLIGVARER", Color(0.5, 1.0, 0.45)], ["TIL KØKKENET", Color(1.0, 0.5, 0.45)], ["SPORT -30 %", Color(0.9, 0.6, 1.0)]]
-const OFFER := ["ALT SKAL VÆK", Vector3(2.03, 1.42, BACK), Color(1.0, 0.25, 0.3)]
+const OFFER := ["ALT SKAL VÆK", Vector3(2.03, 1.6, BACK), Color(1.0, 0.25, 0.3)]
 ## Room on the floor of the builders' market for four things more, a metre each way round these.
 const TO_LET: Array[Vector2] = [Vector2(4.6, -6.3), Vector2(5.8, -5.9), Vector2(7.0, -5.9), Vector2(5.8, -4.6)]
 ## Yellow lines on the floor, from the door in to the middle.

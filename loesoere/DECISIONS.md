@@ -540,6 +540,6 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - T26 (`_shaken`) slog midt på reolen, men på køkkenreolen står kødøksen nu dér. Den slår nu, hvor der står varer nærmest midten; kravene er de samme.
 - T18 (`_worn_by`) læser nu hver flades farve, for et stykke tøj har flere.
 - T28 prøver det hele sammen: hvert nyt våben mod arm, ben og varer, robotter med brækkede lemmer i butikken, pause, dukke og F1, og fire på én gang omkring en fyldt montre.
-- Skiltet ALT SKAL VÆK hang bag kløveøkse og slagkugle, som har fået pladsen over arbejdsbordet. Det hænger nu på den anden side af døren, over radiatoren, og tingene foran det tager de første slag, så T26 rydder dem væk først.
+- Skiltet ALT SKAL VÆK hang bag kløveøkse og slagkugle, som har fået pladsen over arbejdsbordet. Det hænger nu på den anden side af døren, over radiatoren og så højt (1,6 m), at et slag når det uden at ramme radiatoren først.
 - Eksplosionen ved en ydervæg sender sine firkanter op og ind i rummet; før kom de ud på den anden side af væggen.
 - Med våbnene er der 399 varer i 45 kasser (kødøksen har taget en plads på en hylde), og gælden er 204.600 kr. Smadrebotten uden modstandere, tre frø hver, altid et friskt våben, når det gamle er slidt op eller tørt: motorsav 4,7-5,2 minutter, forhammer 4,9-6,0, jernstang 7,9-9,9, og når den selv vælger, 4,9-5,9.
