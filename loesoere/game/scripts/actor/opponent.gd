@@ -144,6 +144,7 @@ var _rise_t := 0.0
 var _rolling := false
 var _struck: StruckPose          ## what the last blow does to him, until it has run through him
 var _struck_t := 0.0             ## s since it landed
+var _struck_on := -1             ## the tick it did: on that one he stands as it left him
 var _guide: FallGuide            ## leads him over the edge when a blow knocks him down
 var _air: AirGuide               ## and this is what he does with his arms and legs when he is thrown
 var _last_seen := Vector3.ZERO
@@ -166,7 +167,7 @@ var _bait_stuck := 0.0
 var _shows := ""                 ## the clip for what is the matter with him
 var _sunk := 0.0                 ## see _catch_himself
 var _broke := false
-var _own: Prop                   ## what he has just thrown
+var _own: Prop                   ## what he has just thrown, or what has just hit him in flight
 var _sent: Prop                  ## and as long as it is on its way to the other one
 var _own_ticks := 0
 var _flung: Actor                ## who threw him
@@ -270,7 +271,7 @@ func _physics_process(delta: float) -> void:
 	if carrier:
 		_hangs()
 		return
-	if tick_freeze() or _pending and _struck_t < 0.0:
+	if tick_freeze() or _struck_on == Engine.get_physics_frames():
 		return
 	if body.recoil:
 		body.recoil.let_go()
@@ -451,9 +452,7 @@ func _send() -> void:
 	var to := (enemy.body_at() + enemy.velocity * 0.12 - p.global_position).slide(Vector3.UP)
 	sent_ticks = _flight(runner.def)
 	_sent = p
-	_own = p
-	_own_ticks = OWN_TICKS
-	passes(p, true)
+	clear_of(p, OWN_TICKS)
 	throw_held(to.normalized(), maxf(to.length() - 0.2, 0.4), 1.1)
 
 
@@ -467,6 +466,15 @@ func _under_way() -> int:
 	var to := (enemy.body_at() - _sent.global_position).slide(Vector3.UP)
 	var on := _sent.linear_velocity.dot(to.normalized())
 	return ceili(maxf(to.length() - Turns.TOUCHES_M - Turns.sticks_out(_sent), 0.0) / on * 60.0) + 1 if on > Prop.THROWN_MIN_SPEED else 0
+
+
+## For so long the two of them do not touch.
+func clear_of(p: Prop, ticks: int) -> void:
+	if is_instance_valid(_own) and _own != p:
+		passes(_own, false)
+	_own = p
+	_own_ticks = ticks
+	passes(p, true)
 
 
 ## His limbs go past it instead of pushing it.
@@ -782,7 +790,7 @@ func _free_way(dir: Vector3) -> Vector3:
 
 func _begin(d: AttackDef, heavy := false) -> void:
 	doing = Do.ATTACK
-	stuns = Player.HURT_TICKS[Defs.Reaction.KNOCKDOWN if _floors(d) else reaction_for(_weighs(d))]
+	stuns = Player.HURT_TICKS[Defs.Reaction.KNOCKDOWN if _floors(d) else reaction_for(_weighs(d))] + 2    # that counts from the tick after, and he is on the move from it
 	begin_attack(d, heavy)
 	_hold_arms()
 	var to := (_last_seen - global_position).slide(Vector3.UP)
@@ -975,6 +983,7 @@ func on_struck(e: HitEvent) -> void:
 		body.recoil = Recoil.new(e.direction, JARRED, false)
 		body.evaluate(1.0 / 60.0)
 		held.hold_at(_in_hand(body.prop_world, held))
+		_struck_on = Engine.get_physics_frames()
 		return
 	if e.startles > 0.0:
 		has_met[(e.prop as Prop).def.id] = true
@@ -986,6 +995,7 @@ func on_struck(e: HitEvent) -> void:
 	_at_hood = 0.0
 	_struck = StruckPose.new(ragdoll, e, _bends(e))
 	_struck_t = -1.0
+	_struck_on = Engine.get_physics_frames()
 	_struck.strike(LANDS if _reaction != Defs.Reaction.KNOCKDOWN and e.kg > 0.0 else 1.0)
 	ragdoll.set_physics_process(false)
 	# what is drawn of a physical bone comes a tick late: this once he is drawn straight from the pose

@@ -735,7 +735,7 @@ func _attack() -> void:
 	var from := body.action_time
 	body.frozen = runner.stopped and runner.frozen()
 	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.tick > runner.def.contact_tick() and _in_the_way and held else runner.clip_time()
-	if held and runner.def.racks and runner.tick > runner.def.windup and not runner.frozen():
+	if held and runner.def.racks and runner.tick > runner.def.windup and not body.frozen:
 		body.action_time = _as_far_as_a_rack_lets_it(from, body.action_time)
 	if held == null:
 		body.lean = Vector2.ZERO

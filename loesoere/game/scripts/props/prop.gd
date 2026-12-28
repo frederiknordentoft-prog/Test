@@ -10,6 +10,7 @@ const BOUNCE := 0.1
 const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
+const OFF_TICKS := 12             ## it springs off him, whatever his arms do in its way meanwhile
 const HEAVY_KG := 8.0
 const HEAVY_OFF := Vector2(0.2, 0.2)       ## how much of its speed something heavy is thrown back off him with, and up
 const OFF_MS := 3.0                        ## when it came no slower than this, m/s
@@ -634,6 +635,8 @@ func _collided(p: Dictionary) -> void:
 	last_dv = (before - after).length()
 	linear_velocity = after
 	_prev_v = after                                # what stopped it is no second blow
+	if actor is Opponent:
+		(actor as Opponent).clear_of(self, OFF_TICKS)
 	_hits[actor] = _tick
 	var e := HitEvent.new()
 	e.attacker = instigator
