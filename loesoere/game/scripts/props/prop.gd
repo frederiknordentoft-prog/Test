@@ -541,7 +541,7 @@ func struck(e: HitEvent) -> void:
 	if bats and state == Defs.PropState.THROWN and freeze_ticks > 0:
 		return                          # on its way back already
 	var out := _hurt_by(e)
-	if out and not ((bats or e.prop == null) and mass <= HEAVY_KG and not is_anchored()):
+	if out and not ((bats or e.prop == null and not e.blast) and mass <= HEAVY_KG and not is_anchored()):
 		_had_it(e)
 		return
 	if is_anchored():

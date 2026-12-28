@@ -34,6 +34,9 @@ func _ready() -> void:
 		_save("step_%d" % v, _hit(rng, [130.0], 0.03, 0.6, 0.02, 1500.0, 0.35))
 		_save("creak_%d" % v, _creak(rng))
 	_save("hiss_0", _hiss(rng))
+	_save("gas_0", _gas(rng))
+	_save("blast_0", _blast(rng, 1.0))
+	_save("blast_1", _blast(rng, 0.85))
 	get_tree().quit()
 
 
@@ -130,6 +133,41 @@ func _hiss(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		var w := rng.randf_range(-1.0, 1.0)
 		lp += (w - lp) * 0.25
 		out[s] = (w - lp) * 0.4 * minf(1.0, minf(s, n - s) / 800.0)
+	return out
+
+
+## A valve that has let go: it starts at once and climbs until the bottle leaves, 0.8 s.
+func _gas(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 1.1)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	var ph := 0.0
+	for s in n:
+		var x := float(s) / n
+		var w := rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * lerpf(0.55, 0.9, x)
+		lp2 += (lp - lp2) * 0.12
+		ph += TAU * lerpf(900.0, 2300.0, x * x) / RATE
+		out[s] = tanh((lp - lp2) * lerpf(0.5, 1.3, x) + sin(ph) * 0.16 * x) * 0.75 * minf(1.0, minf(s / 300.0, (n - s) / 2500.0))
+	return out
+
+
+## A crack, a low thump that falls, and rubble after it.
+func _blast(rng: RandomNumberGenerator, low: float) -> PackedFloat32Array:
+	var n := int(RATE * 1.3)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var ph := 0.0
+	for s in n:
+		var t := float(s) / RATE
+		var w := rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * lerpf(0.5, 0.04, minf(t * 3.0, 1.0))
+		ph += TAU * low * (34.0 + 90.0 * exp(-t * 14.0)) / RATE
+		var rubble := lp * 1.6 * exp(-t * 3.2) * (0.6 + 0.4 * sin(t * 47.0) * sin(t * 71.0))
+		out[s] = tanh(w * exp(-t * 90.0) * 1.2 + sin(ph) * 2.2 * exp(-t * 4.5) + rubble) * 0.95 * minf(1.0, (n - s) / 3000.0)
 	return out
 
 

@@ -1,0 +1,120 @@
+class_name Blast
+extends Node3D
+## Something has gone off. The shock runs out over the floor and takes whatever it gets to: people, things, and what stands there for
+## good, each of them a blow like any other, so what goes to pieces in it comes off the debt. What is near goes first, and it is never
+## all of it on one tick.
+
+const FAR_M := 2.7
+const FULL_M := 0.9               ## nearer than this it is as hard as it gets
+const EDGE := 0.3                 ## and so much of that is left where it ends
+const MS := 22.0                  ## the shock
+const NS := 200.0                 ## what it moves somebody with
+const HURTS := 1.7                ## a robot more than that
+const HIM := 0.5                  ## and the player less: he goes down, and gets up again
+const THING_NS := 550.0
+const A_TICK := 3                 ## no more things than this at a time: each of them can go to twenty pieces
+const LOFTS_MS := 9.0             ## no thing leaves faster than this
+const KICK_M := 0.32              ## the camera
+
+var by: Node3D
+var _t := 0.0
+var _had := {}
+
+
+## Goes off at `at` in `room`. `who` set it off.
+static func off(room: Node3D, at: Vector3, who: Node3D) -> Blast:
+	var b := Blast.new()
+	b.by = who
+	b.position = room.global_transform.affine_inverse() * at
+	room.add_child(b)
+	Events.blasted.emit(at)
+	ImpactFx.blast(room, at, FAR_M)
+	if room is TestRoom and (room as TestRoom).camera:
+		(room as TestRoom).camera.kick(Vector3.DOWN, KICK_M)
+	return b
+
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	var out := minf(_t * MS, FAR_M)
+	for n in get_tree().get_nodes_in_group("actors"):
+		var a := n as Actor
+		if not _had.has(a) and a.can_be_hit() and _off(a.body_at() + Vector3.UP * 0.9) - 0.25 < out:
+			_had[a] = true
+			_takes(a)
+	var many := 0
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if _had.has(p) or p.state == Defs.PropState.BROKEN or p.global_position.distance_to(global_position) > out + 1.5:
+			continue
+		var at := p.nearest(global_position)
+		if at.distance_to(global_position) < out:
+			many += 1
+			if many > A_TICK:
+				break
+			_had[p] = true
+			_strikes(p, at)
+	_fixtures(out)
+	if out >= FAR_M and many <= A_TICK:
+		queue_free()
+
+
+func _off(at: Vector3) -> float:
+	return (at - global_position).length()
+
+
+func _share(at: Vector3) -> float:
+	return lerpf(1.0, EDGE, clampf(inverse_lerp(FULL_M, FAR_M, _off(at)), 0.0, 1.0))
+
+
+func _event(victim: Node3D, at: Vector3, ns: float) -> HitEvent:
+	var e := HitEvent.new()
+	e.attacker = by if is_instance_valid(by) else null
+	e.victim = victim
+	e.blast = true
+	e.point = at
+	var way := (at - global_position).slide(Vector3.UP)
+	e.direction = way.normalized() if way.length() > 0.05 else Vector3.RIGHT
+	e.impulse_ns = ns * _share(at)
+	return e
+
+
+## It gets him from the side it comes from, as high up on him as it went off, and nobody stands in it.
+func _takes(a: Actor) -> void:
+	var his := a.body_at()
+	var out := (global_position - his).slide(Vector3.UP)
+	var e := _event(a, his + out.normalized() * minf(0.15, out.length()) + Vector3.UP * clampf(global_position.y - his.y, 0.2, 1.4), NS)
+	e.direction = -out.normalized() if out.length() > 0.05 else -a.facing()
+	e.bone = a.bone_at(e.point)
+	e.hurt = HIM if a is Player else HURTS
+	e.moves = 1.0
+	Events.hit_landed.emit(e)
+	if a.is_struck() and _share(e.point) > 0.5:
+		a.escalate(Defs.Reaction.KNOCKDOWN)
+
+
+func _strikes(p: Prop, at: Vector3) -> void:
+	var e := _event(p, at, THING_NS)
+	p.struck(e)
+	if is_instance_valid(p) and p.state != Defs.PropState.HELD and p.state != Defs.PropState.BROKEN and not p.freeze:
+		p.linear_velocity = p.linear_velocity.limit_length(LOFTS_MS) + Vector3.UP * 2.0 * _share(at)
+
+
+## Racks, tables, cartons.
+func _fixtures(out: float) -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = SphereShape3D.new()
+	(q.shape as SphereShape3D).radius = out
+	q.transform = Transform3D(Basis.IDENTITY, global_position)
+	q.collision_mask = Layers.WORLD | Layers.CASE | Layers.RACK
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 48):
+		var body := hit["collider"] as Node3D
+		if body == null or not body.has_meta(&"whole") or _had.has(body.get_meta(&"whole")):
+			continue
+		_had[body.get_meta(&"whole")] = true
+		var c := body.get_meta(&"whole") as Node3D
+		var at := c.global_position + (global_position - c.global_position).limit_length(0.4)
+		at.y = clampf(global_position.y, 0.1, 1.5)
+		var e := _event(body, at, THING_NS)
+		e.impulse_ns = THING_NS * lerpf(1.0, EDGE, clampf(inverse_lerp(FULL_M, FAR_M, out), 0.0, 1.0))
+		Events.fixed_struck.emit(e)

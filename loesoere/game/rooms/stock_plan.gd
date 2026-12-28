@@ -35,7 +35,7 @@ const STANDS := [
 	[&"fridge", Vector3(-10.55, 0.0, -2.55), 0],
 	[&"freezer_lid", Vector3(9.62, 0.75, -1.67), 0], [&"frozen_salmon", Vector3(10.5, 0.75, -1.6), 8],
 	[&"mannequin_doll", Vector3(10.55, 0.0, -0.45), -25], [&"shopping_cart", Vector3(2.4, 0.0, 0.7), 215],
-	[&"soup_kettle", Vector3(-9.75, 0.0, 4.35), 0], [&"food_trolley", Vector3(-9.0, 0.0, 4.6), 8],
+	[&"soup_kettle", Vector3(-9.75, 0.0, 4.35), 0], [&"food_trolley", Vector3(-9.0, 0.0, 4.6), 8], [&"gas_bottle", Vector3(-10.6, 0.0, 5.0), 40],
 	[&"soda_crate", Vector3(-3.0, 0.0, -1.9), 15], [&"medicine_ball", Vector3(-3.0, 0.0, 1.6), 0], [&"dumbbell", Vector3(0.1, 0.0, 2.5), 35], [&"watermelon", Vector3(1.75, 0.0, 1.55), 0],
 	[&"barbell", Vector3(-2.6, 0.45, 7.0), 0],
 	[&"dummy_tv", Vector3(5.32, 0.45, 4.25), 4], [&"floor_vase", Vector3(6.6, 0.3, 4.3), 0], [&"mattress", Vector3(7.95, 0.0, 4.25), 0],
