@@ -296,10 +296,10 @@ func _physics_process(delta: float) -> void:
 		body.recoil = null
 	if doing != Do.ATTACK:
 		charge = 0
+		body.fist = 0.0
 	_since_attack += 1
 	parry_ticks += 1
 	_grab_step()
-	body.fist = 0.0
 	match doing:
 		Do.FREE: _free()
 		Do.ATTACK: _attack()
@@ -818,8 +818,11 @@ func _attack() -> void:
 		body.action_time = _as_far_as_a_rack_lets_it(from, body.action_time)
 	if held == null:
 		body.lean = Vector2.ZERO
+		if not runner.swinging():
+			_fist_goes_on()
 		if runner.def.id != &"kick" and target and not target.is_down():
-			_aim_fist(target)
+			if runner.swinging():
+				_aim_fist(target)
 			# what his steps did not reach he leans out for
 			var far := (target.global_position - global_position).slide(Vector3.UP).length() - runner.def.stand_m
 			body.lean = Vector2(1.0, -1.0 if body.fist_left else 1.0) * clampf(far * LEAN_DEG, 0.0, LEAN_MAX) * body.fist

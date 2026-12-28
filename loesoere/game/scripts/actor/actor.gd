@@ -301,8 +301,14 @@ func _aim_fist(at: Actor) -> void:
 			body.fist_to = cover_at - to.normalized() * COVER_OUT
 		body.fist = (runner.tick - d.windup) / float(d.swing)
 		_fist_on = d.drives(to.normalized()) * d.drives_m * FIST_ON
-	elif runner.frozen() and body.fist > 0.0:
-		# the fist stays against him as he goes, slower and slower
+	else:
+		_fist_goes_on()
+
+
+## It has landed.
+func _fist_goes_on() -> void:
+	if runner.frozen() and body.fist > 0.0:
+		# it stays against what it struck, that goes away from under it, slower and slower
 		body.fist_to += _fist_on
 		_fist_on *= FIST_SLOWS
 	elif runner.recovery_tick() > 0 and body.fist > 0.0:

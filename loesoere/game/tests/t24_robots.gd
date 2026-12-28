@@ -7,9 +7,9 @@ const FLYING_MS := 2.0           ## for a room full of pixels in the air, each p
 
 
 func run() -> void:
-	for i in 9:
+	for i in 10:
 		if mine(i):
-			await [_lit, _bleeds, _settles, _how_much, _cheap, _on_hold, _dummy, _dummy_and_player, _keys][i].call()
+			await [_lit, _bleeds, _settles, _how_much, _cheap, _on_hold, _dummy, _dummy_and_player, _keys, _in_earnest][i].call()
 
 
 func _lights(a: Actor) -> Array[MeshInstance3D]:
@@ -149,6 +149,48 @@ func _how_much() -> void:
 	e.impulse_ns = 60.0
 	Events.hit_landed.emit(e)
 	ok(PixelBlood.of(room).count() == 0, "tingen tog slaget, og der kom alligevel pixels")
+
+
+## Blows of the player's own at one on hold and at the dummy: he goes with it at once, and the pixels go the way he does.
+func _in_earnest() -> void:
+	for c: Array in [["", "kick", 1.0], ["metal_rod", "hard", 1.6], ["office_chair", "hard", 1.6], ["metal_rod", "grab", 2.5], ["pillow", "hard", 1.3]]:
+		for dummy: bool in [false, true]:
+			await fresh()
+			var o := room.spawn_opponent(START + Vector3(0, 0, -c[2]), &"dukke" if dummy else &"vagt")
+			room.foes_paused = true
+			if c[0]:
+				await give(StringName(c[0]))
+			await frame(4)
+			var b := PixelBlood.of(room)
+			var tr := BlowTrace.new(room.player, o)
+			watch(tr.look)
+			if c[1] == "hard":
+				await hard()
+			else:
+				await tap(c[1])
+			for i in 60:
+				if tr.e:
+					break
+				await frame()
+			var name_ := "%s %s på %s" % [c[0] if c[0] else "fod", c[1], "dukken" if dummy else "en på pause"]
+			if not ok(tr.e != null, "%s: rammer ikke" % name_):
+				tr.done()
+				continue
+			await frame(2)
+			var many := b.count()
+			var from := tr.e.seen_at()
+			await frame(14)
+			unwatch()
+			tr.done()
+			var way := (_middle(b) - from).slide(Vector3.UP).normalized()
+			var his := ((tr.rows[tr.hit + 12]["hips"] as Vector3) - (tr.rows[tr.hit - 1]["hips"] as Vector3)).slide(Vector3.UP)
+			fact("%s: %d pixels, gør %.0f, %.0f grader fra den vej, han ryger %.2f m" % [name_, many, tr.e.harm_ns(), rad_to_deg(way.angle_to(his)), his.length()])
+			ok(tr.still(tr.key(), 1, 8) == 0, "%s: det ramte sted står stille i %d ticks" % [name_, tr.still(tr.key(), 1, 8)])
+			ok(o.taken_ns > 0.0 and not o.runner.active(), "%s: mærker det ikke, eller slår igen" % name_)
+			if c[0] == "pillow":
+				ok(many <= PixelBlood.SOFT_MOST and his.length() > 0.02, "%s: %d pixels, og han flytter sig %.2f m" % [name_, many, his.length()])
+			else:
+				ok(many >= 10 and way.angle_to(his) < deg_to_rad(35.0), "%s: %d pixels, %.0f grader ved siden af den vej, han ryger" % [name_, many, rad_to_deg(way.angle_to(his))])
 
 
 func _cheap() -> void:

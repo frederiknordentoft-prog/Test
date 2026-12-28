@@ -41,7 +41,7 @@ var nozzle: Node3D                ## of one that sprays without a hose: where it
 var hose: Hose                    ## of one that sprays
 var freeze_ticks := 0             ## it hangs still for so long (hold_still)
 var shapes: Array[CollisionShape3D] = []
-var last_dv := 0.0                ## biggest velocity change of the last flight, for the tests
+var last_dv := 0.0                ## what somebody it struck took off its speed in this flight, m/s; 0: it has struck nobody yet
 var _rod := Vector3.ZERO           ## which way it is long, when it is thin (space of the thing)
 var height := 0.3                 ## how high it stands on the floor, m
 
@@ -427,6 +427,7 @@ func launch(v: Vector3, by: Node3D) -> void:
 	instigator = by
 	_sent_off(v)
 	_air_ticks = 0
+	last_dv = 0.0
 	_hits.clear()
 	set_state(Defs.PropState.THROWN)
 	for t in traits:
@@ -701,7 +702,8 @@ func _collided(p: Dictionary) -> void:
 		Events.prop_bumped.emit(self, p["point"], p["impulse"])
 		for t in traits:
 			t.on_ground_hit(p["point"], p["impulse"])
-		if (p["impulse"] > mass * 4.0 and wear()) or suffered >= 1.0:
+		# what drops off somebody it struck has had its wear from him
+		if last_dv == 0.0 and p["impulse"] > mass * 4.0 and wear() or suffered >= 1.0:
 			PropBreaker.shatter(self, p["v"] * 0.3, instigator)
 		return
 	if _hits.has(actor) and _tick - int(_hits[actor]) < HIT_COOLDOWN:

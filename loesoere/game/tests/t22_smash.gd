@@ -30,6 +30,7 @@ func run() -> void:
 		await _one_he_means()
 		await _shivers()
 	if part.y == 1 or part.x == 9:
+		await _drags()
 		await _thrown()
 		await _walls()
 		await _cartons()
@@ -249,6 +250,52 @@ func _shivers() -> void:
 		most = maxf(most, pr.global_position.distance_to(was.origin))
 	ok(most > 0.01, "serveren rykker sig kun %.1f mm" % (most * 1000.0))
 	ok(pr.global_transform.is_equal_approx(was) and pr.is_anchored(), "serveren hænger ikke, hvor den hang")
+
+
+## A blow drags through a thing and a wall as it does through a man, for as long as what it met weighs: never still, slower than
+## it came, and without a jerk afterwards. INF: the wall.
+func _drags() -> void:
+	var ticks := {}
+	for c: Array in [["hammer", "filing_cabinet"], ["hammer", "server_unit"], ["sledgehammer", "filing_cabinet"], ["sledgehammer", "stapler"], ["office_chair", "bookshelf"], ["", "filing_cabinet"], ["hammer", ""], ["", ""]]:
+		await fresh()
+		var p := room.player
+		if c[0]:
+			await give(StringName(c[0]))
+		if c[1]:
+			p.intent.on = _before_him(StringName(c[1]))
+		else:
+			p.global_position = Vector3(0, 0, -4.2)
+		await frame(12)
+		_events.clear()
+		_fixed.clear()
+		var at := PackedVector3Array()
+		var landed := [-1, 0]
+		watch(func() -> void:
+			at.append(p.body.prop_world * p.held.center_of_mass if p.held else p.body.bone_world(p._striking_bone() if p.runner.active() else &"RightHand").origin)
+			landed[1] += int(p.runner.frozen())
+			if landed[0] < 0 and not (_events.is_empty() and _fixed.is_empty()):
+				landed[0] = at.size() - 1)
+		if c[0]:
+			await hard()
+		else:
+			await tap("attack")
+		await frame(40)
+		unwatch()
+		var name_ := "%s mod %s" % [c[0] if c[0] else "næven", c[1] if c[1] else "væggen"]
+		if not ok(landed[0] > 0, "%s: intet træf" % name_):
+			continue
+		ticks[name_] = landed[1]
+		var v := PackedFloat32Array()
+		for i in range(landed[0], landed[0] + 12):
+			v.append(at[i].distance_to(at[i - 1]) * 60.0)
+		var swung := maxf(v[0], at[landed[0] - 1].distance_to(at[landed[0] - 2]) * 60.0)
+		fact("%s: slæber %d ticks, i svinget %.1f og så %s m/s" % [name_, landed[1], swung, " ".join(Array(v).map(func(x: float) -> String: return "%.1f" % x))])
+		ok(landed[1] > 0, "%s: det går igennem, som om der intet var" % name_)
+		for t in range(1, 12):
+			ok(v[t] > 0.12, "%s: det, han slår med, står stille %d ticks efter træffet" % [name_, t])
+			ok(t > landed[1] or v[t] < swung * 0.5, "%s: det går %.1f m/s, %d ticks efter træffet, i svinget %.1f" % [name_, v[t], t, swung])
+			ok(t == 1 or v[t] - v[t - 1] < swung * 0.5, "%s: det rykker fra %.1f til %.1f m/s" % [name_, v[t - 1], v[t]])
+	ok(ticks["sledgehammer mod filing_cabinet"] > 2 * ticks["sledgehammer mod stapler"], "en hæftemaskine holder igen på forhammeren som et arkivskab: %s" % ticks)
 
 
 # --- thrown at, and what stands there for good -----------------------------------------------------------------------
