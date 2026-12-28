@@ -1,5 +1,5 @@
 extends TestCase
-## T22: the opponents are robots with lights that go out, blue pixels come out of them where they are struck, and what there is for
+## T24: the opponents are robots with lights that go out, blue pixels come out of them where they are struck, and what there is for
 ## trying things out: they can be put on hold, there is a dummy, and a layer that says what a blow did.
 
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand", &"bange"]
