@@ -1,29 +1,44 @@
 class_name BetweenTicks
 extends SkeletonModifier3D
-## A physical body moves once a tick. In slow motion there are four pictures to a tick, and here it is drawn on its way from
-## the last one to this, as everything else is. At full speed it does nothing.
+## A physical body moves once a tick. In slow motion, or on a screen faster than the ticks, there are more pictures than that,
+## and here it is drawn on its way from the last tick to this, as everything else in the room is.
 
-var _was: Array[Transform3D] = []
-var _now: Array[Transform3D] = []
+const JUMPS_M := 1.5             ## further than this in a tick it did not go there, it was put there
+
+var _at_was: PackedVector3Array = []
+var _at: PackedVector3Array = []
+var _turned_was: Array[Quaternion] = []
+var _turned: Array[Quaternion] = []
+var _hips_was: Transform3D       ## in the world: the skeleton itself is drawn between ticks too
+var _hips: Transform3D
+var _bone := -1
 var _tick := -1
 
 
 func _process_modification_with_delta(_delta: float) -> void:
-	if Engine.time_scale >= 1.0:
-		_tick = -1
-		return
+	if Engine.is_in_physics_frame():
+		return                     # nobody sees it, and what asks where he is means now
 	var sk := get_skeleton()
 	var many := sk.get_bone_count()
 	if Engine.get_physics_frames() != _tick:
-		var on := _tick >= 0
+		if _bone < 0:
+			_bone = sk.find_bone("Hips")
 		_tick = Engine.get_physics_frames()
-		_was = _now
-		_now = []
+		_hips_was = _hips
+		_hips = sk.global_transform * sk.get_bone_global_pose(_bone)
+		_at_was = _at
+		_turned_was = _turned
+		_at = PackedVector3Array()
+		_turned = []
 		for i in many:
-			_now.append(sk.get_bone_pose(i))
-		if not on:
-			_was = _now
+			_at.append(sk.get_bone_pose_position(i))
+			_turned.append(sk.get_bone_pose_rotation(i))
+		if _at_was.is_empty() or _hips.origin.distance_to(_hips_was.origin) > JUMPS_M:
+			_at_was = _at
+			_turned_was = _turned
+			_hips_was = _hips
 	var f := Engine.get_physics_interpolation_fraction()
 	for i in many:
-		sk.set_bone_pose_position(i, _was[i].origin.lerp(_now[i].origin, f))
-		sk.set_bone_pose_rotation(i, _was[i].basis.get_rotation_quaternion().slerp(_now[i].basis.get_rotation_quaternion(), f))
+		sk.set_bone_pose_position(i, _at_was[i].lerp(_at[i], f))
+		sk.set_bone_pose_rotation(i, _turned_was[i].slerp(_turned[i], f))
+	sk.set_bone_global_pose(_bone, sk.get_global_transform_interpolated().affine_inverse() * _hips_was.interpolate_with(_hips, f))

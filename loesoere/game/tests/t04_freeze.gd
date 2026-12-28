@@ -34,6 +34,7 @@ func run() -> void:
 	for id: StringName in [&"foe_jab", &"foe_swing"]:
 		await _on_him(id)
 	await _camera()
+	await _drawn()
 
 
 func _one(c: Array) -> void:
@@ -213,3 +214,27 @@ func _camera() -> void:
 	ok(step < 0.065, "kameraet springer %.0f mm i ét billede" % (step * 1000.0))
 	ok(most > 0.07, "kameraet mærker ikke slaget, kun %.0f mm" % (most * 1000.0))
 	ok(absf(x[-1]) < 0.002, "kameraet er ikke tilbage igen")
+
+
+## Who is struck moves in every picture, also on a screen with more pictures than there are ticks, and evenly.
+func _drawn() -> void:
+	await fresh(Vector3(0, 0, -2.0))
+	var o := room.opponent
+	var at := drawn(o, "Head")
+	Engine.physics_ticks_per_second = 20
+	await frame(2)
+	hit(o, room.player, 100.0, Vector3.FORWARD)
+	await frame(10)
+	Engine.physics_ticks_per_second = 60
+	var steps := PackedFloat32Array()
+	for i in range(1, at.size()):
+		steps.append(at[i].distance_to(at[i - 1]))
+	var from := 0
+	while from < steps.size() and steps[from] < 0.01:
+		from += 1
+	steps = steps.slice(from, from + 12)
+	fact("tegnet hoved, tre billeder i hvert tick: %s m" % steps)
+	var still := 0
+	for m in steps:
+		still += 1 if m < 0.003 else 0
+	ok(steps.size() == 12 and still == 0, "det ramte hoved står stille i %d af %d billeder" % [still, steps.size()])

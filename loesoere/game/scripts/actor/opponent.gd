@@ -198,6 +198,9 @@ func _ready() -> void:
 	for bone: String in RADII:
 		profile.bones[bone]["radius"] = RADII[bone]
 	ragdoll = ActiveRagdoll.create(body.skeleton, profile)
+	var world_hips := WorldHips.new(ragdoll)
+	body.skeleton.add_child(world_hips)
+	body.skeleton.move_child(world_hips, ragdoll.simulator.get_index() + 1)
 	body.skeleton.add_child(BetweenTicks.new())
 	ragdoll.collision_layer = Layers.RAGDOLL
 	ragdoll.collision_mask = Layers.WORLD | Layers.PROPS

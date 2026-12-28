@@ -64,6 +64,7 @@ func run() -> void:
 		await _carries()
 		await _spreads()
 		await _apart()
+		await _gets_up()
 		await _rises()
 		await _next_one()
 	ok(_fastest <= 20.0, "en kropsdel når %.1f m/s (højst 20): %s" % [_fastest, _who])
@@ -183,6 +184,32 @@ func _spreads() -> void:
 		ok(maxf(gone["LeftFoot"], gone["RightFoot"]) < 0.02, "%s: en fod flytter sig i selve træffet" % id)
 		ok(gone["turn"] > 15.0 if id == &"metal_rod" else true, "%s fra siden drejer kun skuldrene %.0f grader" % [id, gone["turn"]])
 		fact("%s i træffet: hoved %.0f cm, bryst %.0f, hofte %.0f, skuldre drejet %.0f grader" % [id, gone["Head"] * 100.0, gone["UpperChest"] * 100.0, gone["Hips"] * 100.0, gone["turn"]])
+
+
+## He gets up from where he lies, in every picture of it.
+func _gets_up() -> void:
+	for way: Vector3 in [Vector3.FORWARD, Vector3(1, 0, -0.3)]:
+		await fresh(Vector3(0, 0, -1.0))
+		var o := room.opponent
+		room.player.global_position = Vector3(0, 0, 3.4)
+		hit(o, room.player, 110.0, way.normalized())
+		for i in 200:
+			await frame()
+			if o.doing == Opponent.Do.DOWN and o.ragdoll.root_velocity().length() < 0.3:
+				break
+		var at := drawn(o, "Hips")
+		for i in 200:
+			await frame()
+			if o.doing == Opponent.Do.RISING:
+				break
+		if not ok(o.doing == Opponent.Do.RISING, "han rejser sig ikke"):
+			continue
+		await frame(6)
+		var most := 0.0
+		for i in range(1, at.size()):
+			most = maxf(most, at[i].distance_to(at[i - 1]))
+		fact("rejser sig: tegnet højst %.0f mm fra sig selv fra ét billede til det næste" % (most * 1000.0))
+		ok(most < 0.15, "han hopper %.2f m i ét billede, når han rejser sig" % most)
 
 
 ## Between the two trunks when it lands, and between their hips 24 ticks after.

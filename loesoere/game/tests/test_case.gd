@@ -182,3 +182,14 @@ func hit(victim: Actor, by: Actor, ns: float, dir: Vector3, bone := &"UpperChest
 
 static func now() -> int:
 	return Engine.get_physics_frames()
+
+
+## Where a bone of his is drawn, picture by picture from now on.
+func drawn(a: Actor, bone: String) -> Array[Vector3]:
+	var at: Array[Vector3] = []
+	var sk := a.body.skeleton
+	var i := sk.find_bone(bone)
+	sk.skeleton_updated.connect(func() -> void:
+		if not Engine.is_in_physics_frame():
+			at.append((sk.get_global_transform_interpolated() * sk.get_bone_global_pose(i)).origin))
+	return at
