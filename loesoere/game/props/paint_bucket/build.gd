@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 1.0
 const MAT := Defs.Mat.PLASTIC
 const ROUND := true
 const ATTACKS := ["pot_light", "pot_heavy"]

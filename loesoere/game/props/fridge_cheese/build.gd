@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.3
+const SHOVE := 0.8
 const MAT := Defs.Mat.SOIL
 const DATA := {"navn": "Stykke ost", "kg": 1.5, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 13.0, "traek": "BAIT+FAST", "pris_kr": 89}
 const CHEESE := Color(1.0, 0.76, 0.16)

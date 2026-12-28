@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 1.15
 const MAT := Defs.Mat.WOOD
 const DATA := {"navn": "Halvt sofabord", "kg": 6.0, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 9.8, "traek": "STUN+DISARM", "pris_kr": 200}
 const Table := preload("res://props/coffee_table/build.gd")

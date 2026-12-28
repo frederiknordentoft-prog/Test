@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.95
+const BITE := 0.7
+const SHOVE := 0.95
 const MAT := Defs.Mat.METAL
 const Bits := preload("res://props/stand_mixer/build.gd")
 const IRON := Color(0.13, 0.13, 0.15)

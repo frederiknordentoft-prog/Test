@@ -11,7 +11,6 @@ display_name = "Hyldebræt"
 mass_kg = 4.0
 grip = 1
 durability_hits = 3
-bite = 0.9
 traits = Array[StringName]([&"SPIN", &"STUN"])
 light = ExtResource("2_0mdbp")
 heavy = ExtResource("1_kqh3h")

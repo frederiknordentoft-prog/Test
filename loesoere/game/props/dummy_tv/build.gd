@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.6
+const BITE := 0.06
+const SHOVE := 0.6
 const MAT := Defs.Mat.PAPER
 const BREAKS: Array[StringName] = [&"dummy_tv_screen"]
 const CARD := Color(0.72, 0.5, 0.28)

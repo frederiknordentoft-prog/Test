@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.6
+const BITE := 0.12
+const SHOVE := 0.6
 const MAT := Defs.Mat.PAPER
 const Pot := preload("res://props/stock_pot/build.gd")
 const KRAFT := Color(0.74, 0.54, 0.34)

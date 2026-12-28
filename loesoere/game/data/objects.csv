@@ -21,7 +21,7 @@ coat_stand;Stumtjener;kontor;8;LONG;NONE;5;9;SWEEP+WRAP;799
 umbrella;Paraply;kontor;0.7;LONG;NONE;4;14;SHIELD+REFLECT;199
 framed_picture;Billede;kontor;3;SHIELD;CLIPS;1;11.6;HOOD+SHATTER;1250
 wall_clock;Vægur;kontor;1.5;ONE_HAND;CLIPS;2;13.1;NOISE+SHATTER;349
-server_unit;Serverenhed;kontor;22;WIDE;SCREWS;2;6;SHOCK+SLAM;24995
+server_unit;Serverenhed;kontor;22;WIDE;SCREWS;2;6;SHOCK+SLAM;4995
 paper_shredder;Makulator;kontor;9;WIDE;CABLE;3;8.6;PAPER+TETHER;1899
 projector;Projektor;kontor;4;ONE_HAND;SCREWS;2;10.8;BLIND+SHOCK;5495
 desk_drawer;Skuffe;kontor;5;WIDE;NONE;3;10.3;SPILL+SHIELD;399

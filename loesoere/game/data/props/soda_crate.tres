@@ -12,6 +12,7 @@ mass_kg = 14.0
 grip = 3
 material = 2
 durability_hits = 3
+bite = 1.1
 traits = Array[StringName]([&"SHATTER", &"SPILL"])
 light = ExtResource("2_ny6bb")
 heavy = ExtResource("1_isc0j")

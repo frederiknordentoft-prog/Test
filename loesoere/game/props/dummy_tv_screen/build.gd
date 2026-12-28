@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.6
+const BITE := 0.06
+const SHOVE := 0.6
 const MAT := Defs.Mat.PAPER
 const DATA := {"navn": "Papskærm", "kg": 0.5, "greb": "ONE_HAND", "faeste": "NONE", "slag": 2, "kast_ms": 13.8, "traek": "BAIT+FAST", "pris_kr": 5}
 const Tv := preload("res://props/dummy_tv/build.gd")

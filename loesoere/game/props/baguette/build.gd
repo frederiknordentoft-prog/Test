@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.6
+const BITE := 0.1
+const SHOVE := 0.6
 const MAT := Defs.Mat.PAPER            ## crumbs and paper
 const BREAKS: Array[StringName] = [&"baguette_half", &"baguette_half"]
 const Pot := preload("res://props/stock_pot/build.gd")

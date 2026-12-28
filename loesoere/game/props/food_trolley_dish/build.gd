@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 0.9
+const SHOVE := 1.0
 const MAT := Defs.Mat.CERAMIC
 const DATA := {"navn": "Dækket tallerken", "kg": 1.2, "greb": "ONE_HAND", "faeste": "NONE", "slag": 1, "kast_ms": 13.0, "traek": "SHATTER+SPILL", "pris_kr": 150}
 const PLATE := Color(0.97, 0.96, 0.93)

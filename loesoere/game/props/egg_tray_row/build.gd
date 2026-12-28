@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.7
+const BITE := 0.08
+const SHOVE := 0.7
 const MAT := Defs.Mat.PAPER
 const DATA := {"navn": "Række æg", "kg": 0.35, "greb": "ONE_HAND", "faeste": "NONE", "slag": 1, "kast_ms": 13.8, "traek": "WET+FAST", "pris_kr": 10}
 const PULP := Color(0.36, 0.29, 0.27)

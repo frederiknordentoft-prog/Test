@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.1
+const SHOVE := 0.8
 const MAT := Defs.Mat.PLASTIC
 const GREEN := Color(0.2, 0.78, 0.25)
 const TUBES: Array[Color] = [GREEN, Color(0.95, 0.42, 0.08), Color(0.62, 0.2, 0.75)]

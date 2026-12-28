@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.3
+const BITE := 1.35
 const MAT := Defs.Mat.WOOD
 const DATA := {"navn": "Knækket bat", "kg": 0.5, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 14.0, "traek": "STICK+FAST", "pris_kr": 40}
 const Bat := preload("res://props/baseball_bat/build.gd")

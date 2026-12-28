@@ -1,4 +1,6 @@
 extends RefCounted
+const BITE := 0.75
+const SHOVE := 1.0
 const MAT := Defs.Mat.CERAMIC
 const BREAKS: Array[StringName] = [&"plate_stack_plate"]
 const Plates := preload("res://props/plate_stack/build.gd")

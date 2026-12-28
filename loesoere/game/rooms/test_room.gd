@@ -102,8 +102,8 @@ func _build_shell() -> void:
 	_block(Vector3(all.x, OUT_M, all.y), Vector3(0, -OUT_M * 0.5, 0), null)
 	for s: float in [-1.0, 1.0]:
 		# the low wall towards the camera, too, stops bodies and things all the way up
-		_block(Vector3(all.x, UP_M, OUT_M), Vector3(0, UP_M * 0.5, s * (size.y + OUT_M) * 0.5), null)
-		_block(Vector3(OUT_M, UP_M, size.y), Vector3(s * (size.x + OUT_M) * 0.5, UP_M * 0.5, 0), null)
+		is_of(_block(Vector3(all.x, UP_M, OUT_M), Vector3(0, UP_M * 0.5, s * (size.y + OUT_M) * 0.5), null), Defs.Mat.SOIL, wall.albedo_color)
+		is_of(_block(Vector3(OUT_M, UP_M, size.y), Vector3(s * (size.x + OUT_M) * 0.5, UP_M * 0.5, 0), null), Defs.Mat.SOIL, wall.albedo_color)
 	# a grid on the floor shows how fast and how far things move
 	var line := _mat(Color(0.44, 0.45, 0.46), 0.95)
 	for i in range(-int(size.x * 0.5) + 1, int(size.x * 0.5), joints()):
@@ -154,7 +154,15 @@ static func _mat(c: Color, rough: float) -> StandardMaterial3D:
 	return m
 
 
-func _block(size: Vector3, at: Vector3, m: Material) -> void:
+## What stands there for good answers a blow with this: what it is made of, for the sound, and the colour of what flies off it.
+## `whole`: what goes to pieces when it has had enough; without one it stands for ever.
+static func is_of(b: Node3D, mat: Defs.Mat, color: Color, whole: Node3D = null) -> void:
+	b.set_meta(&"stuff", [mat, color])
+	if whole:
+		b.set_meta(&"whole", whole)
+
+
+func _block(size: Vector3, at: Vector3, m: Material) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.collision_layer = Layers.WORLD
 	b.collision_mask = 0
@@ -167,6 +175,7 @@ func _block(size: Vector3, at: Vector3, m: Material) -> void:
 	add_child(b)
 	if m:
 		_mesh(size, at, m)
+	return b
 
 
 func _mesh(size: Vector3, at: Vector3, m: Material, on: Node3D = self) -> void:

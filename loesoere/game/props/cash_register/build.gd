@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 1.15
 const MAT := Defs.Mat.PLASTIC
 const BREAKS: Array[StringName] = [&"cash_register_drawer", &"plastic_shell"]
 const Pot := preload("res://props/stock_pot/build.gd")

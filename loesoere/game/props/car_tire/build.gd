@@ -1,5 +1,7 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.5
+const SHOVE := 0.8
+const TOUGH := 700.0               ## rubber and steel cord: it gives way and springs back
 const MAT := Defs.Mat.FABRIC           ## nearest to rubber: soft, and dull to hit with
 const Cone := preload("res://props/traffic_cone/build.gd")
 const RUBBER := Color(0.085, 0.085, 0.095)

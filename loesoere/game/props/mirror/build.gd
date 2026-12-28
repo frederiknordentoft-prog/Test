@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 1.0
 const MAT := Defs.Mat.GLASS
 const BREAKS: Array[StringName] = [&"mirror_shard"]
 const GOLD := Color(0.86, 0.6, 0.2)

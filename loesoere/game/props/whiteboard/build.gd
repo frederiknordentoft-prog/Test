@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.6
+const SHOVE := 0.8
 const MAT := Defs.Mat.METAL
 const Chair := preload("res://props/office_chair/build.gd")
 const ALU := Color(0.68, 0.7, 0.73)

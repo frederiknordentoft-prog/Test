@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.3
+const BITE := 1.45
 const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.METAL
 const GOLD := Color(0.92, 0.6, 0.1)

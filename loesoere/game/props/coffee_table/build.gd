@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 1.1
 const MAT := Defs.Mat.WOOD
 const BREAKS: Array[StringName] = [&"coffee_table_half", &"coffee_table_half"]
 const WALNUT := Color(0.36, 0.19, 0.1)

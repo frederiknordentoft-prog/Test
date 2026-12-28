@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 1.1
 const MAT := Defs.Mat.CERAMIC
 const BREAKS: Array[StringName] = [&"floor_vase_neck"]
 const WHITE := Color(0.95, 0.96, 0.98)

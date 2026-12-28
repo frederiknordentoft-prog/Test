@@ -2,7 +2,7 @@ extends Node
 ## All tests, one after the other; exit code 0 only when every one is green and the log is clean.
 ##   tools/g --fixed-fps 60 res://tests/run_all.tscn [-- --kun t03,t04] [--del 0/4]
 
-const TESTS := ["t01_data", "t02_control", "t03_timing", "t04_freeze", "t05_grab", "t06_impulse", "t07_breaking", "t08_anchor", "t09_falls", "t10_endurance", "t11_each_thing", "t12_charge", "t13_traits", "t14_opponents", "t15_together", "t16_storeroom", "t17_debt", "t18_judged", "t19_lift"]
+const TESTS := ["t01_data", "t02_control", "t03_timing", "t04_freeze", "t05_grab", "t06_impulse", "t07_breaking", "t08_anchor", "t09_falls", "t10_endurance", "t11_each_thing", "t12_charge", "t13_traits", "t14_opponents", "t15_together", "t16_storeroom", "t17_debt", "t18_judged", "t19_lift", "t22_smash"]
 
 
 ## Hears everything the engine and the scripts complain about.

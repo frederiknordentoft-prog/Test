@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.6
+const BITE := 0.06
+const SHOVE := 0.6
 const MAT := Defs.Mat.PAPER            ## white in his face, like cream
 const ROUND := true
 const BREAKS: Array[StringName] = [&"anniversary_cake_slice"]

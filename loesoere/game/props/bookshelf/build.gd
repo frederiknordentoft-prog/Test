@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 1.4
 const MAT := Defs.Mat.WOOD
 const HOLD_S := 0.45
 const BREAK_NS := 45.0

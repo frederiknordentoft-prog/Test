@@ -882,6 +882,9 @@ func _head_out() -> void:
 			p.source = null
 			p.intent.clear()
 			p.taken_ns = 0.0
+			for t in _props():             # his own blows bring things down there, and he is not to be put on top of them
+				if t.state == Defs.PropState.LOOSE and t.nearest(spot[1]).distance_to(spot[1]) < 0.8 and not r.racks.any(func(k: Rect2) -> bool: return k.has_point(Vector2(t.global_position.x, t.global_position.z))):
+					t.queue_free()
 			p.global_position = spot[1]
 			p.intent.aim = -to if "forfra" in what else to
 			p.yaw = atan2(p.intent.aim.x, p.intent.aim.z)
@@ -1162,6 +1165,8 @@ func _heavy_on_a_rack() -> void:
 		for t: Variant in from.keys():
 			if is_instance_valid(t) and not left.has(t) and not r.has_point(Vector2(t.global_position.x, t.global_position.z)):
 				left[t] = [absf(from[t].x - struck[0].x), clock[0], signf(t.global_position.z - r.get_center().y)]
+			elif is_instance_valid(t) and not left.has(t) and t.state == Defs.PropState.BROKEN:
+				left[t] = [absf(from[t].x - struck[0].x), clock[0], signf(struck[1].z)]      # burst where the bar met it, and its bits go along
 		seen_at["deep"] = maxf(seen_at["deep"], _in_a_rack())
 		seen_at["lean"] = maxf(seen_at["lean"], rad_to_deg(frame_of.basis.get_rotation_quaternion().get_angle()))
 		if p.runner.active() and p.runner.recovery_tick() == 1:

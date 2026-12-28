@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.3
+const BITE := 1.45
 const MAT := Defs.Mat.METAL
 const ATTACKS := ["bar_light", "bar_heavy"]          # its plates are too wide for a pole's
 const HELD_AS := &"bar"

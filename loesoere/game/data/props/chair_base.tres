@@ -12,6 +12,7 @@ mass_kg = 4.0
 grip = 1
 material = 1
 durability_hits = 4
+bite = 1.2
 traits = Array[StringName]([&"SWEEP", &"ROLL"])
 light = ExtResource("2_l8h13")
 heavy = ExtResource("1_smfa3")

@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 1.0
 const MAT := Defs.Mat.METAL
 const Bits := preload("res://props/paint_bucket/build.gd")
 const ALU := Color(0.88, 0.89, 0.91)

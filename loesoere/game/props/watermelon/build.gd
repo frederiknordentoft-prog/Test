@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.55
+const SHOVE := 0.9
 const MAT := Defs.Mat.SOIL
 const ROUND := true
 const SKIN := Color(0.5, 0.72, 0.26)

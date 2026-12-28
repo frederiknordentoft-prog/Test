@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 1.05
 const MAT := Defs.Mat.GLASS
 const FRAME := Color(0.09, 0.1, 0.11)
 const WATER := Color(0.3, 0.82, 0.88)

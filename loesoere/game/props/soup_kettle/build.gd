@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 0.95
+const BITE := 1.05
 const MAT := Defs.Mat.METAL
 const BREAKS: Array[StringName] = [&"soup_kettle_ladle"]
 const Bits := preload("res://props/stand_mixer/build.gd")

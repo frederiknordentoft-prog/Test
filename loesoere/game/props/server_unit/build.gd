@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.2
+const BITE := 1.25
 const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.METAL
 const BREAKS: Array[StringName] = [&"bent_plate"]

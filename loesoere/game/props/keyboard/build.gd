@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.4
+const SHOVE := 0.9
 const MAT := Defs.Mat.PLASTIC
 const Screen := preload("res://props/monitor/build.gd")
 const SHELL := Color(0.93, 0.9, 0.82)

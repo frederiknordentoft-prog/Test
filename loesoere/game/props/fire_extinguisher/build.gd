@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 1.4
 const MAT := Defs.Mat.METAL
 const HOLD_S := 0.45
 const ATTACKS := ["heave_light", "long_heavy"]

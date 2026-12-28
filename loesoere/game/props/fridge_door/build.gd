@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.15
+const BITE := 1.0
+const SHOVE := 1.15
 const MAT := Defs.Mat.METAL
 const Fridge := preload("res://props/fridge/build.gd")
 const LINER := Color(0.68, 0.78, 0.83)

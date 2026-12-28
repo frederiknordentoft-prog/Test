@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.5
+const SHOVE := 0.8
 const MAT := Defs.Mat.PAPER
 const DATA := {"navn": "Halv flipover", "kg": 3.0, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 11.0, "traek": "SHIELD+PAPER", "pris_kr": 300}
 const Chart := preload("res://props/flipchart/build.gd")

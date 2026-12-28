@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.7
+const BITE := 0.25
+const SHOVE := 0.7
 const MAT := Defs.Mat.PLASTIC
 const ORANGE := Color(1.0, 0.36, 0.04)
 const WHITE := Color(0.97, 0.97, 0.95)

@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.6
+const SHOVE := 0.9
 const MAT := Defs.Mat.PLASTIC
 const ATTACKS := ["long_light", "sling_heavy"]
 const Cone := preload("res://props/traffic_cone/build.gd")

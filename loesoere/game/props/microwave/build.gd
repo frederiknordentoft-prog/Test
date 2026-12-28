@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 1.1
 const MAT := Defs.Mat.METAL
 const BREAKS: Array[StringName] = [&"bent_plate"]
 const SHELL := Color(0.8, 0.79, 0.75)

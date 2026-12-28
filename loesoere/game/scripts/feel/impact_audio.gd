@@ -25,6 +25,7 @@ func _ready() -> void:
 		add_child(p)
 		_voices.append(p)
 	Events.hit_landed.connect(_on_hit)
+	Events.fixed_struck.connect(_on_fixed)
 	Events.prop_broken.connect(func(p: Node3D, _by: Node3D) -> void: _material(p as Prop, p.global_position, 3.0, 0.8))
 	Events.prop_bumped.connect(func(p: Node3D, at: Vector3, ns: float) -> void: _material(p as Prop, at, clampf(ns / 8.0 - 14.0, -14.0, 0.0), 1.0))
 	Events.body_landed.connect(func(_a: Node3D, at: Vector3, speed: float) -> void: play("floor", at, clampf(speed * 2.0 - 6.0, -6.0, 3.0), 1.0))
@@ -75,6 +76,13 @@ func _on_hit(e: HitEvent) -> void:
 		_material(e.victim as Prop, e.point, lerpf(-6.0, 2.0, w), 1.0)
 	if e.prop and not e.jet:
 		_material(e.prop as Prop, e.point, lerpf(-7.0, 2.0, w), 1.0)
+
+
+func _on_fixed(e: HitEvent) -> void:
+	var w := clampf(e.impulse_ns * Harm.hardness(e) / 150.0, 0.0, 1.0)
+	play(NAMES[(e.victim.get_meta(&"stuff") as Array)[0]], e.point, lerpf(-7.0, 3.0, w), 0.6)
+	if e.prop:
+		_material(e.prop as Prop, e.point, lerpf(-7.0, 1.0, w), 1.0)
 
 
 ## Big things sound lower.

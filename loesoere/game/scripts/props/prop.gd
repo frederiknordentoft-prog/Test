@@ -10,6 +10,8 @@ const BOUNCE := 0.1
 const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
+const BUMP_MS := 2.2              ## it has to lose so much speed, or the floor and the walls do not count, m/s
+const ALL_OF_IT := 0.75            ## what it runs into has at least so much of its momentum: end first it goes off again with the rest
 const HITSTOP_MAX := 8              ## ticks both hang there when it strikes in flight
 const HEAVY_KG := 8.0
 const HEAVY_OFF := Vector2(0.2, 0.2)       ## how much of its speed something heavy is thrown back off him with, and up
@@ -28,6 +30,7 @@ const STANDS_M := Vector2(0.38, 0.75) ## and so far from the grips at least, and
 
 var state := Defs.PropState.LOOSE
 var hp := 1
+var suffered := 0.0               ## how much of it blows and falls against it have used up, 1: all. Apart from hp, which its own blows take
 var holder: Node3D
 var instigator: Node3D:           ## who set it moving, if he is still there
 	get: return instigator if is_instance_valid(instigator) else null
@@ -48,6 +51,7 @@ var _grip_turn := Transform3D.IDENTITY   ## which side of a round thing is held,
 var _grip_b: Marker3D
 var near := 0.0                   ## 1: he has hold of it where he lifts it, 0: where he carries it
 var _box := AABB()
+var _rooms: Array[AABB] = []      ## what each of its shapes takes up, in its own space
 var _prev_v := Vector3.ZERO
 var _hits := {}                   ## actor -> tick of the last hit
 var _pending: Array[Dictionary] = []
@@ -81,6 +85,8 @@ func _ready() -> void:
 			traits.append(t)
 			t.setup()
 	_box = bounds()
+	for c in shapes:
+		_rooms.append(c.shape.get_debug_mesh().get_aabb())
 	var size := _box.size
 	height = size.y
 	var axis := size.max_axis_index()
@@ -422,6 +428,8 @@ func launch(v: Vector3, by: Node3D) -> void:
 	sleeping = false
 	linear_velocity = v
 	_prev_v = v
+	if freeze_ticks > 0:
+		_stored_v = v                   # hanging there from another blow it goes off with this one
 	_air_ticks = 0
 	_hits.clear()
 	set_state(Defs.PropState.THROWN)
@@ -465,29 +473,106 @@ var owns_hits := false
 func _show_wear() -> void:
 	var w := get_node_or_null("Wear") as Node3D
 	if w:
-		w.visible = hp <= 1 and def.durability_hits > 1
+		w.visible = hp <= 1 and def.durability_hits > 1 or suffered >= Harm.WORN[1]
 	var i := 1
 	while has_node("Stack%d" % i):
 		(get_node("Stack%d" % i) as Node3D).visible = hp >= i
 		i += 1
 
 
+## So much of it is used up, 1: all. Its blows are fewer for it, but it is not worn out before it has had it. True when it has.
+func suffer(much: float) -> bool:
+	var had := ceili(def.durability_hits * (1.0 - suffered))
+	suffered += much
+	var fell := had - ceili(def.durability_hits * (1.0 - suffered))
+	hp = maxi(hp - fell, 0 if suffered >= 1.0 else mini(hp, 1))
+	_show_wear()
+	return suffered >= 1.0
+
+
+## What a blow does to it, and the mark it leaves. True when that was all it could take.
+func _hurt_by(e: HitEvent) -> bool:
+	var was := suffered
+	var much := Harm.done(e.impulse_ns * Harm.hardness(e), def.material, Harm.takes(def))
+	var out := suffer(much)
+	if out or much <= 0.0:
+		return out
+	var at := _skin(e.point, e.direction)
+	var aside := at[1].cross(Vector3(0.3, 1.0, 0.2)).normalized() * 0.06
+	for i in 3 if was < Harm.WORN[0] and suffered >= Harm.WORN[0] else 1:       # from here on it is seen from afar
+		Harm.scar(self, at[0] + aside.rotated(at[1], i * 2.1) * i, at[1], Harm.color_of(self), minf(much * 2.0, 1.0))
+	return false
+
+
+## Where on the outside of it a blow along `way` through `at` lands, and the way out from there.
+func _skin(at: Vector3, way: Vector3) -> Array[Vector3]:
+	var q := PhysicsRayQueryParameters3D.create(at - way * 0.8, at + way * 0.8, Layers.PROPS)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and hit["collider"] == self:
+		return [hit["position"], hit["normal"]]
+	return [global_transform * (global_transform.affine_inverse() * (at - way * 0.8)).clamp(_box.position, _box.end), -way]
+
+
+## Where on it, or in it, is nearest to `from`.
+func nearest(from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	for i in shapes.size():
+		var xf := global_transform * shapes[i].transform
+		var at := xf * (xf.affine_inverse() * from).clamp(_rooms[i].position, _rooms[i].end)
+		best = at if at.distance_squared_to(from) < best.distance_squared_to(from) else best
+	return best
+
+
 ## Struck by a weapon, a foot or a body.
 func struck(e: HitEvent) -> void:
-	if is_anchored():
-		if e.impulse_ns >= def.anchor_break_ns:
-			come_loose(e.direction * e.impulse_ns)
-			for t in traits:
-				t.on_struck(e)
-		return
 	if state == Defs.PropState.HELD or state == Defs.PropState.BROKEN:
 		return
+	var bats := e.prop != null and (e.prop as Prop).has_trait(&"REFLECT")
+	if bats and state == Defs.PropState.THROWN and freeze_ticks > 0:
+		return                          # on its way back already
+	var out := _hurt_by(e)
+	if out and not ((bats or e.prop == null) and mass <= HEAVY_KG and not is_anchored()):
+		_had_it(e)
+		return
+	if is_anchored():
+		_yanked(e)
+		return
+	# what a kick or a bat sends off goes to pieces where it comes down, and not on the way
 	for t in traits:
 		if t.on_struck(e):
 			return
 	var speed := clampf(e.impulse_ns * 1.73 / mass, 0.6, 9.0)
 	var up := 0.0 if height > 0.6 else 0.12
 	launch(e.direction * speed + Vector3.UP * speed * up, e.attacker)
+
+
+## Off what holds it, or it shivers there.
+func _yanked(e: HitEvent) -> void:
+	if e.impulse_ns < def.anchor_break_ns:
+		anchor.jolt(e.direction, e.impulse_ns)
+		return
+	come_loose(e.direction * e.impulse_ns)
+	for t in traits:
+		t.on_struck(e)
+
+
+## That was the last it could take: it goes to pieces here and now, along the blow.
+func _had_it(e: HitEvent) -> void:
+	come_loose()
+	_stored_v = e.direction * clampf(e.impulse_ns * 1.73 / mass, 2.0, 9.0)
+	if e.attacker:
+		instigator = e.attacker
+	break_after(1)
+
+
+## Something in flight ran into it. The push it has had already from the two of them meeting.
+func run_into(e: HitEvent) -> void:
+	if state == Defs.PropState.HELD or state == Defs.PropState.BROKEN:
+		return
+	if _hurt_by(e):
+		_had_it(e)
+	elif is_anchored():
+		_yanked(e)
 
 
 # --- flight and collisions -------------------------------------------------------------------------------------------
@@ -508,18 +593,18 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 	if n > 0:
 		var impulse := dv.length() * mass
 		if state == Defs.PropState.THROWN and _prev_v.length() > THROWN_MIN_SPEED:
-			# a body before the floor, and of several the one nearest the middle of it, as in a swing. The solver works on several
+			# a body before a thing, and that before the floor, and of several the one nearest the middle of it, as in a swing. The solver works on several
 			# threads and lists them in any order: taking the first one, the same fight went differently from run to run.
-			# (The 1000 puts all else behind every body, and where it touches settles a tie.)
+			# (The 500 and 1000 put all else behind every body, and where it touches settles a tie.)
 			var at := -1
 			var near_by := Vector4.INF
 			for i in n:
 				var it := s.get_contact_collider_object(i)
 				var body := it is PhysicalBone3D and it.has_meta(&"actor") or it is Player and it != instigator
-				if not body and (it is PhysicalBone3D or impulse <= mass * 2.2 or absf(_prev_v.y) + _prev_v.length() <= 3.0):
+				if not body and (it is PhysicalBone3D or impulse <= mass * BUMP_MS and not it is Prop or absf(_prev_v.y) + _prev_v.length() <= 3.0):
 					continue
 				var where := s.get_contact_collider_position(i)
-				var key := Vector4(where.distance_squared_to(s.transform.origin) + (0.0 if body else 1000.0), where.x, where.y, where.z)
+				var key := Vector4(where.distance_squared_to(s.transform.origin) + (0.0 if body else 500.0 if it is Prop else 1000.0), where.x, where.y, where.z)
 				if key < near_by:
 					near_by = key
 					at = i
@@ -574,6 +659,9 @@ func _physics_process(delta: float) -> void:
 			set_state(Defs.PropState.LOOSE)
 			for t in traits:
 				t.on_rest()
+			if suffered >= 1.0 and state != Defs.PropState.BROKEN:
+				PropBreaker.shatter(self, Vector3.ZERO, instigator)
+				return
 	if global_position.y < -5.0:
 		Events.prop_lost.emit(self)
 		queue_free()
@@ -603,10 +691,13 @@ func _collided(p: Dictionary) -> void:
 		return
 	var actor := p["actor"] as Node3D
 	if actor == null:
+		_runs_into(p)
+		if p["impulse"] <= mass * BUMP_MS and suffered < 1.0:
+			return                      # something light, that hardly slowed it
 		Events.prop_bumped.emit(self, p["point"], p["impulse"])
 		for t in traits:
 			t.on_ground_hit(p["point"], p["impulse"])
-		if p["impulse"] > mass * 4.0 and wear():
+		if (p["impulse"] > mass * 4.0 and wear()) or suffered >= 1.0:
 			PropBreaker.shatter(self, p["v"] * 0.3, instigator)
 		return
 	if _hits.has(actor) and _tick - int(_hits[actor]) < HIT_COOLDOWN:
@@ -649,3 +740,23 @@ func _collided(p: Dictionary) -> void:
 	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, HITSTOP_MAX)
 	hold_still(e.hitstop)
 	HitResolver.land_prop(e)
+
+
+## What it meets in flight has its share of it: another thing, or what stands there for good.
+func _runs_into(p: Dictionary) -> void:
+	var other := p["other"] as Node3D
+	if other == null or _hits.has(other) and _tick - int(_hits[other]) < HIT_COOLDOWN or not (other is Prop or other.has_meta(&"stuff")):
+		return
+	_hits[other] = _tick
+	var e := HitEvent.new()
+	e.attacker = instigator
+	e.victim = other
+	e.prop = self
+	e.point = p["point"]
+	e.direction = p["dir"]
+	e.impulse_ns = maxf(p["impulse"], mass * (p["v"] as Vector3).length() * ALL_OF_IT)
+	if other is Prop:
+		Events.hit_landed.emit(e)
+		(other as Prop).run_into(e)
+	else:
+		Events.fixed_struck.emit(e)

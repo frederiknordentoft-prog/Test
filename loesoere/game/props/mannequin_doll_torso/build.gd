@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.6
+const SHOVE := 0.8
 const MAT := Defs.Mat.PLASTIC
 const DATA := {"navn": "Halv mannequin (foroven)", "kg": 4.0, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 10.8, "traek": "BAIT+STUN", "pris_kr": 300}
 const Doll := preload("res://props/mannequin_doll/build.gd")

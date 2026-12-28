@@ -11,6 +11,7 @@ display_name = "Sofabord"
 mass_kg = 16.0
 grip = 3
 durability_hits = 3
+bite = 1.1
 traits = Array[StringName]([&"DOUBLE", &"SLAM"])
 light = ExtResource("2_vi5t7")
 heavy = ExtResource("1_0jes4")

@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.55
+const SHOVE := 0.9
 const MAT := Defs.Mat.METAL
 const DATA := {"navn": "Røreskål", "kg": 1.0, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 13.8, "traek": "HOOD+NOISE", "pris_kr": 149}
 const ROUND := true

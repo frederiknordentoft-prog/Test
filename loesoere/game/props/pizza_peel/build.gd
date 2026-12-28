@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 0.75
+const SHOVE := 1.0
 const MAT := Defs.Mat.WOOD
 const BREAKS: Array[StringName] = [&"wood_stick"]
 const Bits := preload("res://props/stand_mixer/build.gd")

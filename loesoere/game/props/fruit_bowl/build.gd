@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 0.9
+const SHOVE := 1.0
 const MAT := Defs.Mat.CERAMIC
 const ROUND := true
 const BREAKS: Array[StringName] = [&"fruit_bowl_apple"]

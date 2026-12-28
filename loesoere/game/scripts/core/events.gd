@@ -1,6 +1,7 @@
 extends Node
 @warning_ignore_start("unused_signal")
 signal hit_landed(e: HitEvent)
+signal fixed_struck(e: HitEvent)     ## what stands there for good was struck; the victim is its body, see TestRoom.is_of
 signal prop_state_changed(prop: Node3D, from: Defs.PropState, to: Defs.PropState)
 signal prop_broken(prop: Node3D, by: Node3D)
 signal prop_lost(prop: Node3D)       ## out of the room, whole
@@ -30,3 +31,4 @@ func _exit_tree() -> void:
 	HeldBody.clear()
 	OpponentKind.clear()
 	Clothes.clear()
+	Harm.clear()

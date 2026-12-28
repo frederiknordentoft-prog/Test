@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.75
+const SHOVE := 0.9
 const MAT := Defs.Mat.METAL
 const DATA := {"navn": "Frysedør", "kg": 5.0, "greb": "SHIELD", "faeste": "NONE", "slag": 3, "kast_ms": 10.3, "traek": "SHIELD+SLIDE", "pris_kr": 495}
 const Fridge := preload("res://props/fridge/build.gd")

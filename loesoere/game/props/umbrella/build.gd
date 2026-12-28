@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 0.45
+const SHOVE := 1.0
 const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.FABRIC
 const BREAKS: Array[StringName] = [&"umbrella_bones"]

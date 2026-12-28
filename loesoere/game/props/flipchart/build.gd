@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.65
+const SHOVE := 0.9
 const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.PAPER
 const BREAKS: Array[StringName] = [&"flipchart_board", &"metal_tube"]

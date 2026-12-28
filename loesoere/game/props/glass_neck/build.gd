@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.4
+const BITE := 1.5
 const MAT := Defs.Mat.GLASS
 const DATA := {"navn": "Flaskehals", "kg": 0.4, "greb": "ONE_HAND", "faeste": "NONE", "slag": 1, "kast_ms": 14, "traek": "SHATTER+FAST", "pris_kr": 5}
 const Pot := preload("res://props/stock_pot/build.gd")

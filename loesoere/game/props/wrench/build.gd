@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.35
+const BITE := 1.55
 const MAT := Defs.Mat.METAL
 const Bits := preload("res://props/paint_bucket/build.gd")
 const Shovel := preload("res://props/shovel/build.gd")
