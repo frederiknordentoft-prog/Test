@@ -1,7 +1,7 @@
 extends TestCase
 ## T25: the worst there is in the shop. Each of them takes more out of an opponent than a sledgehammer and a fire axe do, and is
 ## through more of the furniture in ten seconds. A ball on a chain hangs and flies like one.
-##   tools/test t25:0/8
+##   tools/test t25:0/7
 
 const STRUCK: Array[StringName] = [&"splitting_axe", &"cleaver", &"wrecking_ball"]      ## what is only swung
 const HELD: Array[StringName] = [&"chainsaw", &"angle_grinder"]      ## and what is held down
@@ -13,7 +13,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain, _crushes.bind(HELD), _held, _bot]
+	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain, _crushes.bind(HELD), _held, _bot, _mows]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -191,3 +191,40 @@ func _chain() -> void:
 	p.drop_item()
 	await frame(90)
 	ok((pr.chain._ball.position as Vector3).length() < 0.02, "på gulvet ligger kuglen %.0f cm fra det, man går ind i" % (pr.chain._ball.position.length() * 100.0))
+
+
+## One shove at each of them in turn, and one down a lane of furniture.
+func _mows() -> void:
+	for kind: StringName in [&"kontormand", &"vagt", &"lagermand"]:
+		await fresh()
+		var foe := room.spawn_opponent(START + Vector3(0, 0, -3.6), kind)
+		foe.passive = true
+		await _shove()
+		var out := -1
+		for i in 240:
+			await frame()
+			if foe.dead:
+				out = i
+				break
+		if kind == &"kontormand":
+			ok(out >= 0, "én tur med plæneklipperen slår ikke kontormanden ud")
+		ok(foe.taken_ns > 150.0, "plæneklipperen tager kun %.0f af %s" % [foe.taken_ns, kind])
+		fact("plæneklipper mod %s: %.0f af %.0f, %s" % [kind, foe.taken_ns, foe.max_ns, "ude efter %d ticks" % out if out >= 0 else "ikke ude"])
+	await fresh()
+	var gone := []
+	var note := func(p: Node3D, _by: Node3D) -> void: gone.append(String((p as Prop).def.id))
+	Events.prop_broken.connect(note)
+	for i in 5:
+		var id: StringName = [&"office_chair", &"coffee_table", &"printer", &"microwave", &"bar_stool"][i]
+		room.put(id, START + Vector3(0.0, 0.45, -2.6 - 1.1 * i))
+	await _shove()
+	await frame(240)
+	Events.prop_broken.disconnect(note)
+	ok(gone.size() >= 4, "én tur gennem fem møbler: kun %s" % [gone])
+	fact("én tur gennem fem møbler: %s" % ", ".join(PackedStringArray(gone)))
+
+
+func _shove() -> void:
+	var pr := room.put(&"lawn_mower", START + Vector3(0, 0.5, -1.05))
+	await frame(20)
+	pr.launch(Vector3.FORWARD * 4.0, room.player)

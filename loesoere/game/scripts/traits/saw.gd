@@ -73,7 +73,6 @@ func hold(by: Actor, delta: float) -> bool:
 		if _t % EVERY == 0:
 			_into_it(by, dir, thing)
 	else:
-		_in = null
 		motor.bites = _into_the_shop(by, dir)
 	return true
 
@@ -114,6 +113,7 @@ func _into_him(by: Actor, dir: Vector3, foe: Actor) -> bool:
 		return false
 	if foe != _in:
 		_in = foe
+		fired(found[1])
 	_bone = found[0]
 	if _t % EVERY > 0:
 		return true
@@ -129,7 +129,6 @@ func _into_him(by: Actor, dir: Vector3, foe: Actor) -> bool:
 	e.impulse_ns = float(NS.get(prop.def.grip, 24.0)) * PUSH
 	e.hurt = (HitResolver.HEAD if _bone == &"Head" else 1.0) / PUSH
 	Events.hit_landed.emit(e)
-	fired(e.point)
 	return true
 
 
@@ -166,19 +165,23 @@ func _event(by: Actor, dir: Vector3, victim: Node3D, at: Vector3) -> HitEvent:
 
 
 func _into_it(by: Actor, dir: Vector3, thing: Prop) -> void:
-	_in = thing
 	var e := _event(by, dir, thing, thing.nearest(prop.nozzle.global_position))
+	if thing != _in:
+		_in = thing
+		fired(e.point)
 	Events.hit_landed.emit(e)
 	thing.struck(e)
-	fired(e.point)
 
 
 ## A rack, a table, a wall.
 func _into_the_shop(by: Actor, dir: Vector3) -> bool:
 	var hit := HitResolver.fixed_ahead(by, THING_M, dir)
 	if hit.is_empty():
+		_in = null
 		return false
+	if hit["collider"] != _in:
+		_in = hit["collider"]
+		fired(hit["position"])
 	if _t % EVERY == 0:
 		Events.fixed_struck.emit(_event(by, dir, hit["collider"], hit["position"]))
-		fired(hit["position"])
 	return true

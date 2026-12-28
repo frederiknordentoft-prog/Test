@@ -31,7 +31,7 @@ const STANDS := [
 	[&"printer", Vector3(0.62, 0.6, -7.15), -6], [&"potted_plant", Vector3(1.32, 0.6, -7.2), 0], [&"umbrella", Vector3(0.4, 0.0, -3.6), 60],
 	[&"car_tire", Vector3(9.08, 0.0, -4.4), 0], [&"wheelbarrow", Vector3(8.3, 0.0, -5.0), 95], [&"air_cylinder", Vector3(10.15, 0.0, -7.25), 0],
 	[&"step_ladder", Vector3(10.6, 0.0, -6.35), -20], [&"hand_truck", Vector3(10.6, 0.0, -5.4), -75], [&"cement_bag", Vector3(10.15, 0.61, -4.55), 12],
-	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"chainsaw", Vector3(4.5, 0.74, -7.3), 88], [&"angle_grinder", Vector3(4.85, 0.74, -7.03), 75], [&"wrecking_ball", Vector3(6.6, 0.0, -6.55), 90], [&"splitting_axe", Vector3(4.65, 0.0, -6.4), 90],
+	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"lawn_mower", Vector3(4.5, 0.0, -5.2), 204], [&"chainsaw", Vector3(4.5, 0.74, -7.3), 88], [&"angle_grinder", Vector3(4.85, 0.74, -7.03), 75], [&"wrecking_ball", Vector3(6.6, 0.0, -6.55), 90], [&"splitting_axe", Vector3(4.75, 0.0, -6.5), 90],
 	[&"fridge", Vector3(-10.55, 0.0, -2.55), 0],
 	[&"freezer_lid", Vector3(9.62, 0.75, -1.67), 0], [&"frozen_salmon", Vector3(10.5, 0.75, -1.6), 8],
 	[&"mannequin_doll", Vector3(10.55, 0.0, -0.45), -25], [&"shopping_cart", Vector3(2.4, 0.0, 0.7), 215],

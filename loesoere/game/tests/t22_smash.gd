@@ -170,7 +170,10 @@ func _blows(id: StringName, with: Prop, most := 60) -> int:
 		n += 1
 	pr.remove_from_group("props")
 	pr.queue_free()
-	return n if pr.suffered >= 1.0 else 999
+	n = n if pr.suffered >= 1.0 else 999
+	if pr.def.traits.has(&"ROCKET"):
+		await frame(30)              # it goes off where the next one is put
+	return n
 
 
 func _lasts(ids: Array) -> void:
