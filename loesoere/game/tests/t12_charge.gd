@@ -149,6 +149,7 @@ func _soft() -> void:
 	# the same in the hands of one of them, against the player
 	await fresh(Vector3(0, 0, -1.3))
 	var cost := {}
+	var shoves := {}
 	for id: StringName in [&"pillow", &"hammer"]:
 		var e := HitEvent.new()
 		e.attacker = room.opponent
@@ -157,7 +158,8 @@ func _soft() -> void:
 		e.impulse_ns = 60.0
 		HitResolver._weigh(e)
 		cost[id] = e.harm_ns()
-		ok(e.blow_ns() == 60.0 * HitResolver.FROM_THEM, "%s i hans hænder skubber spilleren med %.0f" % [id, e.blow_ns()])
+		shoves[id] = e.blow_ns()
+	ok(shoves[&"hammer"] == 60.0 * HitResolver.FROM_THEM and is_equal_approx(shoves[&"pillow"], shoves[&"hammer"] * PropRegistry.get_def(&"pillow").shove), "hans pude skubber spilleren med %.0f og hans hammer med %.0f" % [shoves[&"pillow"], shoves[&"hammer"]])
 	ok(cost[&"pillow"] < 3.0 and cost[&"hammer"] == 60.0 * HitResolver.FROM_THEM, "hans pude koster spilleren %.0f og hans hammer %.0f" % [cost[&"pillow"], cost[&"hammer"]])
 	fact("første hårde slag: " + ", ".join(said))
 

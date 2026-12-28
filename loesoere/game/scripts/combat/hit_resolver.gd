@@ -160,8 +160,10 @@ static func land_prop(e: HitEvent) -> void:
 static func _weigh(e: HitEvent) -> void:
 	var o := e.victim as Opponent
 	if o == null and e.prop and e.attacker is Opponent:
-		e.moves = FROM_THEM
-		e.hurt = FROM_THEM * (1.0 if e.jet else minf((e.prop as Prop).def.bite, 1.0))      # soft is soft in their hands too
+		# soft is soft in their hands too
+		var its := (e.prop as Prop).def
+		e.moves = FROM_THEM * (1.0 if e.jet or its.shove == 0.0 else minf(maxf(its.shove, its.bite), 1.0))
+		e.hurt = FROM_THEM * (1.0 if e.jet else minf(its.bite, 1.0))
 	if o == null or e.prop == null or e.jet:
 		return
 	var d := (e.prop as Prop).def
