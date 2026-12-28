@@ -61,16 +61,24 @@ func _on_hit(e: HitEvent) -> void:
 		_hit[e.prop.get_instance_id()] = [e.victim, Engine.get_physics_frames()]
 
 
+## Part of the shop itself has gone: that is what he is there for, too. `what`: its name and price, and an id of its own, so it pays
+## half as much when it has been put up again and goes once more.
+func fell(what: PropDef) -> void:
+	_pays(what, null, false)
+
+
 func _on_broken(p: Node3D, _by: Node3D) -> void:
-	var d := (p as Prop).def
 	var last: Array = _hit.get(p.get_instance_id(), [null, -1000])
 	var who: Variant = last[0]
 	_hit.erase(p.get_instance_id())
-	var twice := Engine.get_physics_frames() - int(last[1]) <= ON_HIM
+	_pays((p as Prop).def, who as Actor if is_instance_valid(who) else null, Engine.get_physics_frames() - int(last[1]) <= ON_HIM)
+
+
+func _pays(d: PropDef, who: Actor, twice: bool) -> void:
 	var kr := worth(d.price_kr, int(_gone.get(d.id, 0)), twice)
 	_gone[d.id] = int(_gone.get(d.id, 0)) + 1
 	var had := left
 	left = maxi(left - kr, 0)
-	paid.emit(d, who as Actor if is_instance_valid(who) else null, kr, twice)
+	paid.emit(d, who, kr, twice)
 	if had > 0 and left == 0:
 		settled.emit()

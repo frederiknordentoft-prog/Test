@@ -45,11 +45,12 @@ func _between(a: Transform3D, b: Transform3D, x: float) -> Transform3D:
 
 func _query(world: World3D, xf: Transform3D, attacker: Node3D, own: Prop, back := Transform3D.IDENTITY) -> void:
 	_params.transform = xf
-	if fixed == null and attacker is Player:
+	# a wall has the blow only when there is nothing before it that can go to pieces
+	if (fixed == null or not fixed.has_meta(&"whole")) and attacker is Player:
 		_params.collision_mask = Layers.WORLD
 		for hit in world.direct_space_state.intersect_shape(_params, 8):
 			var body := hit["collider"] as Node3D
-			if body.has_meta(&"stuff"):
+			if body.has_meta(&"stuff") and (fixed == null or body.has_meta(&"whole")):
 				fixed = body
 				var box := ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size * 0.5
 				fixed_at = body.global_transform * (body.global_transform.affine_inverse() * xf.origin).clamp(-box, box)

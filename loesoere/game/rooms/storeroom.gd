@@ -30,8 +30,13 @@ const OFF_MS := 0.6                ## what stands on it comes off this fast, and
 const OFF_MOST := 2.2
 const CARTONS_MS := 4.0            ## struck this hard the cartons come too
 const CARTON_KG := 4.0
-const CARTON_NS := 90.0            ## what a carton takes in all, see Harm.done,
-const TABLE_NS := 700.0            ## and a table or a counter
+## What stands there: what it is called when it is taken off the debt, kr., and what it takes in all, see Harm.done.
+const CARTON := ["Papkasse", 25, 90.0]
+const TABLE := ["Bord", 600, 700.0]
+const CUPBOARD := ["Skab", 900, 700.0]
+const WALL := ["Skillevæg", 400, 600.0]
+const RACK := ["Reol", 1200, 1500.0]
+const SWUNG_NS := 30.0             ## a rack that stops what is swung at it has this much of it for each m/s, times how hard that is, see Player
 const KNOCKS_NS := 20.0            ## a blow no harder than this leaves a carton on its shelf
 const SWEEPS_M := 0.13             ## what a swing meets goes the way of it, so far from where it struck, for each m/s it came with
 const SHAKES_M := 0.21             ## and out to here it is shaken down in front; further off it stays
@@ -174,7 +179,7 @@ func _physics_process(delta: float) -> void:
 	_step_falling()
 	for c: Node3D in _fallen.keys():
 		_fallen[c] -= delta
-		if _fallen[c] <= 0.0 and not _in_the_picture(c.global_position, 0.8) and _room_for(c):
+		if _fallen[c] <= 0.0 and not _in_the_picture(c.global_position, 0.8) and _room_for(c) and not _gone_at(c.global_position, c):
 			_stand(c, true)
 	for n in get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent
@@ -220,8 +225,9 @@ func _upset(o: Opponent) -> void:
 
 ## How fast he came into a rack that has just taken most of it from him, there at `at`; zero when none has. `had`: his speed until now.
 func _into_a_rack(at: Vector3, had: Array) -> Vector3:
-	for r in racks:
-		if r.grow(NEAR_M).has_point(Vector2(at.x, at.z)):
+	for i in racks.size():
+		var r := racks[i]
+		if not _fallen.has(_frames[i]) and r.grow(NEAR_M).has_point(Vector2(at.x, at.z)):
 			var side := signf(r.get_center().y - at.z)
 			var most: Vector3 = had.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a if a.z * side > b.z * side else b)
 			var now: float = had[-1].z * side
@@ -234,7 +240,7 @@ func _into_a_rack(at: Vector3, had: Array) -> Vector3:
 ## on the far side when there is no wall, the cartons too when it was hard. What is swung at it takes what it meets along.
 func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 	for i in racks.size():
-		if not racks[i].grow(NEAR_M).has_point(Vector2(at.x, at.z)):
+		if _fallen.has(_frames[i]) or not racks[i].grow(NEAR_M).has_point(Vector2(at.x, at.z)):
 			continue
 		var out := push if racks[i].position.y > StockPlan.BACK else -push
 		if racks[i].grow(0.1).has_point(Vector2(at.x, at.z)):
@@ -243,6 +249,7 @@ func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 			ImpactFx.chips(self, at, -push.normalized(), Defs.Mat.WOOD, 14, 3.0)
 		if who is Prop:
 			_swing_at(i, at, push)
+			_hurt(_frames[i], push.length() * SWUNG_NS * (who as Prop).def.bite, Defs.Mat.WOOD, _wood.albedo_color, at, push.normalized())
 			continue
 		for n in get_tree().get_nodes_in_group("props"):
 			var p := n as Prop
@@ -327,7 +334,8 @@ func _drop(c: Node3D, v: Vector3) -> void:
 
 func _stand(c: Node3D, on: bool) -> void:
 	c.visible = on
-	(c.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D).set_deferred("disabled", not on)
+	for b: Node in c.get_meta(&"bodies") if c.has_meta(&"bodies") else [c]:
+		(b.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D).set_deferred("disabled", not on)
 	for n in c.find_children("Scar*", "MeshInstance3D", false, false):
 		n.queue_free()
 	_harm.erase(c)
@@ -335,6 +343,7 @@ func _stand(c: Node3D, on: bool) -> void:
 		_fallen.erase(c)
 	else:
 		_fallen[c] = BACK_S
+		ledger.fell(c.get_meta(&"kr"))
 
 
 ## A carton or a table, struck again and again, goes to pieces, and what stood on it comes down. A carton on a shelf is knocked off
@@ -344,23 +353,45 @@ func _on_fixed(e: HitEvent) -> void:
 	if c == null or _fallen.has(c):
 		return
 	var stuff: Array = e.victim.get_meta(&"stuff")
-	var paper: bool = stuff[0] == Defs.Mat.PAPER
-	var hard := e.impulse_ns * Harm.hardness(e)
-	var much := Harm.done(hard, stuff[0], CARTON_NS if paper else TABLE_NS)
+	_hurt(c, e.impulse_ns * Harm.hardness(e), stuff[0], stuff[1], e.point, e.direction)
+
+
+func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way: Vector3) -> void:
+	var paper := mat == Defs.Mat.PAPER
+	var much := Harm.done(hard, mat, c.get_meta(&"takes"))
 	var had: float = _harm.get(c, 0.0) + much
 	var size: Vector3 = c.get_meta(&"size")
+	var rack := _frames.find(c)
+	var box := AABB(size * Vector3(-0.5, 0.0 if rack >= 0 else -0.5, -0.5), size)
 	if had >= 1.0:
-		Harm.to_bits(self, c.global_transform, size, stuff[1], 6 if paper else 12, e.direction * 2.5)
-		ImpactFx.chips(self, c.global_position, Vector3.UP, stuff[0], 18, 4.5, stuff[1], 1.6)
+		Harm.to_bits(self, c.global_transform.translated(Vector3.UP * box.get_center().y), size, color, 6 if paper else 12, way * 2.5)
+		ImpactFx.chips(self, c.global_transform * box.get_center(), Vector3.UP, mat, 18, 4.5, color, 1.6)
 		_stand(c, false)
 	elif paper and hard > KNOCKS_NS and not c in _loads:
-		_drop(c, -e.direction * 1.3 + Vector3.UP * 0.8)
+		_drop(c, -way * 1.3 + Vector3.UP * 0.8)
 	else:
 		_harm[c] = had
 		if much > 0.0:
-			Harm.scar(c, e.point, -e.direction, stuff[1], minf(much * 2.0, 1.0))
+			Harm.scar(c, at, -way, color, minf(much * 2.0, 1.0))
 		return
-	_come_down(c.global_transform * AABB(size * -0.5, size))
+	if rack >= 0:
+		_empties(rack, way)
+	_come_down(c.global_transform * box)
+
+
+## A rack in pieces has nothing left to hold what was on it, or what hung behind it.
+func _empties(i: int, way: Vector3) -> void:
+	_rocks.erase(i)
+	_frames[i].basis = Basis.IDENTITY
+	for c: Node3D in _cartons[i]:
+		if not _fallen.has(c):
+			_drop(c, way * 0.8 + Vector3.UP * 0.5)
+	for n in get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if racks[i].grow(0.05).has_point(Vector2(p.global_position.x, p.global_position.z)) and p.can_grab():
+			p.come_loose()
+			_falling[p.get_instance_id()] = p.global_position.y
+			p.launch(way * 0.8, player)
 
 
 ## What stood on something that is gone.
@@ -373,9 +404,19 @@ func _come_down(box: AABB) -> void:
 			_come_down(its)
 	for n in get_tree().get_nodes_in_group("props"):
 		var p := n as Prop
-		if p.can_grab() and over.intersects(p.global_transform * p.bounds()):
+		var its := p.global_transform * p.bounds()
+		if p.can_grab() and (over.intersects(its) or p.is_anchored() and box.grow(0.06).intersects(its)):
 			p.come_loose()
 			p.sleeping = false
+
+
+## What held it up is not there itself.
+func _gone_at(at: Vector3, but: Node3D = null) -> bool:
+	for c: Node3D in _fallen:
+		var size: Vector3 = c.get_meta(&"size")
+		if c != but and c.get_meta(&"bears") and absf(at.x - c.global_position.x) < size.x * 0.5 + 0.15 and absf(at.z - c.global_position.z) < size.z * 0.5 + 0.15:
+			return true
+	return false
 
 
 ## Nothing has come to lie where it stood.
@@ -384,7 +425,7 @@ func _room_for(c: Node3D) -> bool:
 	var s := BoxShape3D.new()
 	s.size = (c.get_meta(&"size") as Vector3) * 0.9
 	q.shape = s
-	q.transform = c.global_transform
+	q.transform = c.global_transform.translated(Vector3.UP * s.size.y * 0.55 if c in _frames else Vector3.ZERO)
 	q.collision_mask = Layers.PROPS | Layers.ACTOR | Layers.RAGDOLL
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
@@ -423,6 +464,8 @@ func _in_the_picture(at: Vector3, r: float) -> bool:
 ## Nothing and nobody where it stood, and nobody looking: it does not pop up out of nowhere. Bits of something that lie there are swept away.
 func _free_for(home: Array) -> bool:
 	var box: AABB = _boxes[home[0]]
+	if _gone_at(home[1]):
+		return false
 	if _in_the_picture((home[1] as Vector3) + Vector3.UP * box.size.y * 0.5, box.size.length() * 0.5 + 0.3):
 		return false
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -529,7 +572,9 @@ func _build_shell() -> void:
 		remove_child(p)
 		_things[p.def.id] = p
 	for w: Array in StockPlan.WALLS:
-		is_of(_solid_box(w[0], w[1], _board), Defs.Mat.WOOD, _board.albedo_color)
+		var before := get_child_count()
+		_solid_box(w[0], w[1], _board)
+		_one_piece(before, w[0], w[1], WALL, _board.albedo_color)
 	for t: Array in StockPlan.TABLES:
 		_table(t[0], t[1])
 	for c: Array in StockPlan.CUPBOARDS:
@@ -632,21 +677,24 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 	blocks.append(racks[-1])
 	_cartons.append([])
 	var before := get_child_count()
+	var frame := Node3D.new()
+	frame.position = Vector3(at.x + wide * 0.5, 0.0, at.y + RACK_D * 0.5)
+	_is_a(frame, RACK, Vector3(wide, top, RACK_D))
 	for x: float in [0.0, wide]:
 		for z: float in [0.03, RACK_D - 0.03]:
-			is_of(_block(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel), Defs.Mat.METAL, _steel.albedo_color)
+			is_of(_block(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel), Defs.Mat.METAL, _steel.albedo_color, frame)
 	_guard(Vector3(wide, top, RACK_D - GUARD_M), Vector3(at.x + wide * 0.5, top * 0.5, at.y + (RACK_D - GUARD_M) * 0.5), Layers.RACK)
 	_guard(Vector3(wide, top, RACK_D), Vector3(at.x + wide * 0.5, top * 0.5, at.y + RACK_D * 0.5), Layers.CASE)
 	for s: Array in shelves:
 		var y: float = s[0]
 		var thick := BOARD_M if y > 0.2 else y            # nothing gets in under the lowest one
-		is_of(_block(Vector3(wide, thick, RACK_D), Vector3(at.x + wide * 0.5, y - thick * 0.5, at.y + RACK_D * 0.5), _wood), Defs.Mat.WOOD, _wood.albedo_color)
+		is_of(_block(Vector3(wide, thick, RACK_D), Vector3(at.x + wide * 0.5, y - thick * 0.5, at.y + RACK_D * 0.5), _wood), Defs.Mat.WOOD, _wood.albedo_color, frame)
 		_mesh(Vector3(wide, 0.06, 0.02), Vector3(at.x + wide * 0.5, y - 0.035, at.y + RACK_D + 0.005), _beam)
 		_fill_shelf(Vector3(at.x + 0.05, y, at.y + RACK_D), wide - 0.1, s[1])
-	var frame := Node3D.new()
-	frame.position = Vector3(at.x + wide * 0.5, 0.0, at.y + RACK_D * 0.5)
 	_frames.append(frame)
-	var seen := get_children().slice(before).filter(func(n: Node) -> bool: return not n is StaticBody3D)
+	var all := get_children().slice(before)
+	frame.set_meta(&"bodies", all.filter(func(n: Node) -> bool: return n is StaticBody3D))
+	var seen := all.filter(func(n: Node) -> bool: return not n is StaticBody3D and not n in _cartons[-1])
 	add_child(frame)
 	for n: Node in seen:
 		n.reparent(frame)
@@ -704,7 +752,7 @@ func _carton(size: Vector3, at: Vector3, askew := 0.0) -> Node3D:
 	(c.shape as BoxShape3D).size = size
 	b.add_child(c)
 	on.add_child(b)
-	on.set_meta(&"size", size)
+	_is_a(on, CARTON, size)
 	is_of(b, Defs.Mat.PAPER, card.albedo_color, on)
 	return on
 
@@ -737,7 +785,7 @@ func _table(r: Rect2, high: float) -> void:
 	for x: float in [-0.5, 0.5]:
 		for z: float in [-0.5, 0.5]:
 			_mesh(Vector3(0.05, high - 0.04, 0.05), mid + Vector3(x * (r.size.x - 0.05), (high - 0.04) * 0.5, z * (r.size.y - 0.05)), _steel)
-	_one_piece(before, r, high, Defs.Mat.WOOD, _wood.albedo_color)
+	_one_piece(before, r, high, TABLE, _wood.albedo_color)
 
 
 ## Doors with a dark line between them.
@@ -749,20 +797,31 @@ func _cupboard(r: Rect2, high: float, m: StandardMaterial3D) -> void:
 		var w := r.size.x / doors
 		_mesh(Vector3(0.012, high - 0.1, 0.01), Vector3(r.position.x + (i + 1) * w - 0.006, high * 0.5, r.end.y), _steel)
 		_mesh(Vector3(0.14, 0.02, 0.03), Vector3(r.position.x + (i + 0.5) * w, high - 0.12, r.end.y + 0.01), _steel)
-	_one_piece(before, r, high, Defs.Mat.WOOD, m.albedo_color)
+	_one_piece(before, r, high, CUPBOARD, m.albedo_color)
 
 
 ## All that was set down since `before` is one piece of furniture, and goes to pieces as one.
-func _one_piece(before: int, r: Rect2, high: float, mat: Defs.Mat, color: Color) -> void:
+func _one_piece(before: int, r: Rect2, high: float, kind: Array, color: Color) -> void:
 	var parts := get_children().slice(before)
 	var whole := Node3D.new()
 	whole.position = Vector3(r.get_center().x, high * 0.5, r.get_center().y)
-	whole.set_meta(&"size", Vector3(r.size.x, high, r.size.y))
+	_is_a(whole, kind, Vector3(r.size.x, high, r.size.y))
 	add_child(whole)
 	for n: Node3D in parts:
 		n.reparent(whole)
 		if n is StaticBody3D:
-			is_of(n, mat, color, whole)
+			is_of(n, Defs.Mat.WOOD, color, whole)
+
+
+func _is_a(c: Node3D, kind: Array, size: Vector3) -> void:
+	c.set_meta(&"size", size)
+	c.set_meta(&"takes", kind[2])
+	c.set_meta(&"bears", kind != CARTON)
+	var d := PropDef.new()
+	d.id = StringName("%s@%d" % [kind[0], c.get_instance_id()])
+	d.display_name = kind[0]
+	d.price_kr = kind[1]
+	c.set_meta(&"kr", d)
 
 
 func _flat(r: Rect2, c: Color, high := 0.003) -> void:

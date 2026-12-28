@@ -39,6 +39,7 @@ func run() -> void:
 		await _walls()
 		await _cartons()
 		await _table()
+		await _pays()
 	Events.hit_landed.disconnect(_note)
 	Events.fixed_struck.disconnect(_note_fixed)
 
@@ -509,3 +510,52 @@ func _table() -> void:
 	ok(n >= 2 and n <= 5, "bordet holder til %d slag med forhammeren" % n)
 	ok(not is_instance_valid(globe) or globe.global_position.y < at - 0.3, "globussen svæver, hvor bordet var")
 	fact("bord: %d slag med forhammeren" % n)
+
+
+## The shop itself goes too, piece by piece, and every piece of it is taken off the debt, once. What a shelf or a partition held comes
+## down, and all of it stands there again when the room begins afresh.
+func _pays() -> void:
+	var s := await _open()
+	var hammer := room.put(&"sledgehammer", Vector3(0, 1.0, 0.5))
+	await frame()
+	var blows := {}
+	for b in s.find_children("*", "StaticBody3D", true, false):
+		var whole: Node3D = b.get_meta(&"whole") if b.has_meta(&"whole") else null
+		if whole == null or blows.has((whole.get_meta(&"kr") as PropDef).display_name):
+			continue
+		var d := whole.get_meta(&"kr") as PropDef
+		var box := AABB(whole.global_position, Vector3.ZERO).grow(0.0)
+		for c in s.find_children("*", "StaticBody3D", true, false):
+			if c.has_meta(&"whole") and c.get_meta(&"whole") == whole:
+				box = box.merge((c as Node3D).global_transform * AABB((((c as Node3D).get_child(0) as CollisionShape3D).shape as BoxShape3D).size * -0.5, ((c.get_child(0) as CollisionShape3D).shape as BoxShape3D).size))
+		var on_it: Array = tree.get_nodes_in_group("props").filter(func(p: Prop) -> bool: return p.can_grab() and p != hammer and box.grow(-0.02).has_point(p.global_position) and p.global_position.y > 0.4)
+		var high := on_it.map(func(p: Prop) -> float: return p.global_position.y)
+		var had := s.ledger.left
+		var lines := []
+		var note := func(what: PropDef, _who: Actor, kr: int, _twice: bool) -> void: lines.append([what.display_name, kr])
+		s.ledger.paid.connect(note)
+		var n := 0
+		while n < 20 and whole.visible:
+			var e := HitEvent.new()
+			e.attacker = s.player
+			e.victim = b
+			e.prop = hammer
+			e.point = (b as Node3D).global_position
+			e.direction = Vector3.FORWARD
+			e.impulse_ns = 155.0
+			Events.fixed_struck.emit(e)
+			n += 1
+		s.ledger.paid.disconnect(note)
+		blows[d.display_name] = n
+		ok(not whole.visible, "%s står endnu efter %d slag med forhammeren" % [d.display_name, n])
+		ok(lines.count([d.display_name, d.price_kr]) == 1 and s.ledger.left <= had - d.price_kr, "%s giver %s kr. på gælden (%d -> %d)" % [d.display_name, lines, had, s.ledger.left])
+		await frame(70)
+		for i in on_it.size():
+			ok(not is_instance_valid(on_it[i]) or (on_it[i] as Prop).global_position.y < high[i] - 0.2, "%s: %s svævede, hvor den stod" % [d.display_name, on_it[i].def.id if is_instance_valid(on_it[i]) else &""])
+		fact("%s: %d slag, %d kr., %d ting faldt ned" % [d.display_name, n, d.price_kr, on_it.size()])
+	ok(blows.size() == 5, "inventar, der kan smadres: %s" % [blows.keys()])
+	var left := s.ledger.left
+	s.again()
+	await frame(10)
+	ok(s.find_children("*", "StaticBody3D", true, false).all(func(b: Node) -> bool: return not b.has_meta(&"whole") or (b.get_meta(&"whole") as Node3D).visible), "noget af butikken mangler, når rummet begynder forfra")
+	ok(s.ledger.left == left or s.ledger.left > left and left == 0, "gælden ændrer sig fra %d til %d, når rummet begynder forfra" % [left, s.ledger.left])
