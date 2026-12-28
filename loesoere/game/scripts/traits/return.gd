@@ -14,7 +14,7 @@ const LEANS := 0.4                  ## radians it leans for each metre it is off
 const CLEAR_M := 0.02               ## so far off the floor meanwhile, or that holds it back
 const LONGEST_S := 4.0
 const BESIDE_M := 0.6                ## whoever stands no further to the side than this when it comes back is pushed along
-var _due: Actor                     ## who it goes back to when the hit stop is over
+var _due: Actor                     ## who it goes back to when nothing holds it
 var _left := 0.0                    ## s until it is there; 0: not on its way
 var _trail: Trail
 var _home: Transform3D
@@ -88,7 +88,7 @@ func _come(delta: float) -> void:
 	_stop()
 	if by == null or not by.catches(prop):
 		prop.linear_velocity = Vector3.ZERO      # his hands are full: down at his feet
-		prop.angular_velocity *= 0.2
+		prop.angular_velocity = Vector3.ZERO     # and it does not roll off from there
 		prop.set_state(Defs.PropState.LOOSE)
 
 

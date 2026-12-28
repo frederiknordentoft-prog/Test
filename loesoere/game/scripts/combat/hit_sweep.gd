@@ -10,6 +10,7 @@ const FAT := 1.12              ## things hit a little wider than they look
 var found := {}
 var fixed: Node3D              ## what stands there for good that it met first, see TestRoom.is_of, and where
 var fixed_at := Vector3.ZERO
+var drag := 0                  ## ticks what he strikes with drags for it, when it is not somebody it struck
 var back := 0.0                ## how hard what it struck is, that is not somebody: that goes into what it was struck with
 var _params := PhysicsShapeQueryParameters3D.new()
 var _ball := SphereShape3D.new()
@@ -19,6 +20,7 @@ func reset() -> void:
 	found.clear()
 	fixed = null
 	back = 0.0
+	drag = 0
 
 
 func sweep_prop(world: World3D, prop: Prop, from: Transform3D, to: Transform3D, attacker: Node3D) -> void:

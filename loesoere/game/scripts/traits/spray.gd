@@ -142,7 +142,6 @@ func _burst(by: Actor, a: Actor, dir: Vector3) -> void:
 	e.point = a.global_position + Vector3.UP * 1.4 - dir * 0.15
 	e.direction = dir
 	e.impulse_ns = BURST_NS
-	e.hitstop = 4
 	Events.hit_landed.emit(e)
 	if _out() == Out.POWDER or _out() == Out.CREAM:
 		ImpactFx.face_dirt(a, Defs.Mat.PAPER)

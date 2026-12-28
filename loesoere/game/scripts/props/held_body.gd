@@ -207,7 +207,6 @@ func takes(e: HitEvent) -> void:
 	on.impulse_ns = e.impulse_ns
 	on.hurt = e.hurt
 	on.moves = e.moves
-	on.hitstop = 1
 	man._on_hit_landed(on)
 
 

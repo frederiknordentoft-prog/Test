@@ -40,7 +40,7 @@ const DEEP_TICKS := 6         ## a thing that turns over close to him may brush 
 ## The limits for a pose, from the press until he stands with it again.
 func _measured(id: StringName, how: String, left: bool) -> void:
 	var down := how == "liggende"
-	await fresh(Vector3(0, 0, {"kast": -3.0, "liggende": -0.6}.get(how, -1.4) as float))
+	await fresh(Vector3(0, 0, {"kast": -3.0, "liggende": -0.5}.get(how, -1.4) as float))
 	var p := room.player
 	p.main_left = left
 	p.body.main_left = left

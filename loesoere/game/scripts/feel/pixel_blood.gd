@@ -17,7 +17,7 @@ const FULL_NS := 110.0           ## a blow that hurts this much gives FULL of th
 const FULL := 36.0
 const HEAD := 1.5
 const BITS_NS := 60.0            ## from here on a nut or a piece of wire comes too
-const SOFT_BITE := 0.6           ## what is no harder than this gets next to nothing out of him
+const SOFT_BITE := 0.35          ## what is no harder than this gets next to nothing out of him
 const SOFT_MOST := 3
 const REACH_M := 4.0             ## how far off it looks for a wall
 const BLUES: Array[Color] = [Color(0.05, 0.78, 1.0), Color(0.0, 0.5, 0.95), Color(0.0, 0.62, 1.0), Color(0.4, 0.92, 1.0), Color(0.08, 0.2, 0.6)]
@@ -76,9 +76,9 @@ static func burst(room: Node, from: Vector3, way: Vector3, amount: int, bits := 
 		b._spurt(from, way, amount, bits)
 
 
-## What a blow gets out of whoever it lands on.
-static func struck(room: Node, e: HitEvent, way: Vector3) -> void:
-	burst(room, e.seen_at(), way, amount_of(e), clampi(int(e.harm_ns() / BITS_NS), 0, 3) if not _soft(e) else 0)
+## What a blow gets out of whoever it lands on, the way he goes from it.
+static func struck(room: Node, e: HitEvent) -> void:
+	burst(room, e.seen_at(), e.way(), amount_of(e), clampi(int(e.harm_ns() / BITS_NS), 0, 3) if not _soft(e) else 0)
 
 
 static func amount_of(e: HitEvent) -> int:

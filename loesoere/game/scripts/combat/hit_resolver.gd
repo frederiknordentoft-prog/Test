@@ -10,6 +10,7 @@ const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it th
 const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
 const NEW_NS := 60.0              ## what a thing does to him on top the first time he meets one of its kind: nobody is ready for that. Fists he knows
 const EARNEST_MS := 5.0           ## when it comes at him this fast; what only rolls against his foot startles him less
+const STOPS_KG := 6.0              ## a loose thing no lighter than this slows what strikes it as much as he does
 const SPARE_M := 0.15              ## a thing this much further off than he strikes is struck all the same
 const CONE_DEG := 40.0             ## and so far to the side of the way he strikes
 const HIGH_M := Vector2(0.1, 1.9)
@@ -67,14 +68,19 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 		e.point = sweep.found[p]["point"]
 		e.direction = aim
 		e.impulse_ns = def.impulse_ns
-		e.hitstop = 0
-		if actors.is_empty() and p.is_anchored() and def.impulse_ns >= p.def.anchor_break_ns:
-			e.hitstop = def.hitstop
+		if actors.is_empty() and not prop is HeldBody:
+			e.hitstop = _drags(def, 1.0 if p.is_anchored() else sqrt(p.mass / STOPS_KG))
+			sweep.drag = maxi(sweep.drag, e.hitstop)
 		Events.hit_landed.emit(e)
 		p.struck(e)
 	if actors.is_empty() and attacker is Player:
 		sweep.back = _met(attacker, def, prop, sweep, aim, things)
 	return actors.size()
+
+
+## So long it drags through a thing: as through him when that weighs something or is fast, and through a cup only just.
+static func _drags(def: AttackDef, share: float) -> int:
+	return clampi(roundi(def.hitstop * share), mini(def.hitstop, 1), def.hitstop)
 
 
 ## What stands there for good and was struck, when nothing else was or it goes to pieces itself. Gives how hard what he struck is.
@@ -91,12 +97,15 @@ static func _met(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep, a
 		e.point = sweep.fixed_at
 		e.direction = aim
 		e.impulse_ns = def.impulse_ns
+		var hard := 0.3 if (sweep.fixed.get_meta(&"stuff") as Array)[0] == Defs.Mat.PAPER else 1.0
+		e.hitstop = _drags(def, hard)
+		sweep.drag = maxi(sweep.drag, e.hitstop)
 		Events.fixed_struck.emit(e)
-		back = maxf(back, 0.3 if (sweep.fixed.get_meta(&"stuff") as Array)[0] == Defs.Mat.PAPER else 1.0)
+		back = maxf(back, hard)
 	return back
 
 
-## Where the thing, as the hit stop will hold it, lies against his body: `point` is only somewhere between the middle of
+## Where the thing, as it lands, lies against his body: `point` is only somewhere between the middle of
 ## the one and the middle of the other, which for a pole is in the air half a metre in front of him. INF if it is not there.
 static func _touch(prop: Prop, at: Transform3D, victim: Actor) -> Vector3:
 	var q := PhysicsShapeQueryParameters3D.new()

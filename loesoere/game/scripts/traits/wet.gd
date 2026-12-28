@@ -15,7 +15,7 @@ func _init() -> void:
 
 
 func on_hit(_e: HitEvent, victim: Actor, _thrown: bool) -> void:
-	if prop.hp > 1:                 # else it goes to pieces when the hit stop is over, and not a drop before
+	if prop.hp > 1:                 # else it goes to pieces when it has dragged through him, and not a drop before
 		_run_out(victim.body_at())
 
 

@@ -104,7 +104,7 @@ func _wave(at: Vector3, by: Node3D) -> void:
 		e.direction = out.normalized() if out.length() > 0.05 else Vector3.RIGHT
 		e.impulse_ns = NS
 		e.hurt = 0.0
-		e.hitstop = maxi(roundi(OUT_TICKS * out.length() / WAVE_M), 2)      # he gives way when the ring is there
+		e.delay = maxi(roundi(OUT_TICKS * out.length() / WAVE_M), 2)      # he gives way when the ring is there
 		Events.hit_landed.emit(e)
 		if a._pending == e:
 			a.escalate(Defs.Reaction.STUMBLE)
@@ -115,7 +115,7 @@ func _wave(at: Vector3, by: Node3D) -> void:
 			if a is Player:
 				ImpactFx.sweat(here, a.head().origin, e.direction, SHOOK)
 			else:
-				PixelBlood.burst(here, a.head().origin, e.direction, SHOOK_OUT)).set_delay(e.hitstop / 60.0)
+				PixelBlood.burst(here, a.head().origin, e.direction, SHOOK_OUT)).set_delay(e.delay / 60.0)
 	_struck.clear()
 	if has:
 		_ring(at)

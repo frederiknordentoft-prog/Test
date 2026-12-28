@@ -21,7 +21,8 @@ var moves := 0.0          ## how much it moves him when that is more than it hur
 var into_him := 1.0       ## of that so much stayed in him; the rest sent the thing back and over, and hurts nobody
 var startles := 0.0       ## and this on top, N·s, when it is a thing he has not been struck with before
 var power := 1.0          ## how much harder it was for having been held back; already in impulse_ns
-var hitstop := 0
+var hitstop := 0          ## so many ticks the one who struck and his thing are slowed down by it. The one who is hit never is held
+var delay := 0            ## ticks until it gets to him (a wave through the floor); until then he goes on with what he was doing
 var jet := false          ## what came out of the thing hit him, not the thing itself
 var stopped := false      ## he turned it aside, or what he held up took it: nothing that the thing does to people gets to him
 
@@ -34,6 +35,12 @@ func harm_ns() -> float:
 ## And what it is worth by itself: that says whether he goes down and lets go of what he has.
 func blow_ns() -> float:
 	return impulse_ns * maxf(hurt, moves) * into_him
+
+
+## Which way it drives him (world, level, of length 1): a thing takes him along with it, a fist sends him where the arm does.
+func way() -> Vector3:
+	var fist := Actor.fist_of(self)
+	return fist.drives(direction) if fist else (swing.slide(Vector3.UP).normalized() + direction * 0.4).slide(Vector3.UP).normalized()
 
 
 ## Where what is beaten out of him comes from.

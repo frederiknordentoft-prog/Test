@@ -2,7 +2,7 @@ extends TestCase
 ## T9: 200 blows from eight directions, 50 of them backwards over the chair: hips in over it, not down in front of it.
 ## What knocks him down decides how: the hips give before the head goes, one foot goes out, and a rod turns him round.
 ## Something heavy carries him off along the blow, feet and all, and a hard blow with the chair further than a light one.
-## With something short they are seen as two in the hit stop, and after a blow at his head he goes off, unless it came from above.
+## With something short they are seen as two when it lands, and after a blow at his head he goes off, unless it came from above.
 ## He does not lie there like a thing: he is on his way up as soon as he lies still, and the next one comes at once.
 ## Bodies stay whole, inside the room and slower than 20 m/s, and everybody gets up again or lies still.
 
@@ -110,7 +110,7 @@ func _causes() -> void:
 		fact("%s: hovedet %.2f m over hoften, når den er nede, den ene fod %.2f m længere end den anden, drejet %.0f grader" % [id, seen["above"], seen["step"], seen["turn"]])
 
 
-## Under way at once when the hit stop lets go, and neither foot is where it stood when his hips come down.
+## Under way at once, and neither foot is where it stood when his hips come down.
 func _carries() -> void:
 	var gone := {}
 	for id: StringName in [&"office_chair", &"fire_extinguisher"]:
@@ -125,7 +125,7 @@ func _carries() -> void:
 			var from := {}
 			var seen := {"t": 0, "soon": 0.0, "foot": INF}
 			watch(func() -> void:
-				if o.taken_ns == 0.0 or o.freeze_ticks > 0:
+				if o.taken_ns == 0.0:
 					for n: String in ["Hips", "LeftFoot", "RightFoot"]:
 						from[n] = at.call(n)
 					return
@@ -152,7 +152,7 @@ func _carries() -> void:
 	ok(gone["office_chair hårdt"] > gone["office_chair let"], "stolens lette slag sender ham lige så langt som det hårde")
 
 
-## In the hit stop the head has gone and the hips have not; a rod from the side turns his shoulders, a ram does not.
+## When it lands the head has gone and the hips have not; a rod from the side turns his shoulders, a ram does not.
 func _spreads() -> void:
 	for id: StringName in [&"metal_rod", &"potted_plant", &"office_chair"]:
 		await fresh(Vector3(0, 0, -1.5))
@@ -166,9 +166,9 @@ func _spreads() -> void:
 			for n: String in ["Head", "UpperChest", "Hips", "LeftFoot", "RightFoot"]:
 				var pb := o.ragdoll.bones[n] as PhysicalBone3D
 				now_[n] = pb.global_transform * pb.body_offset.affine_inverse()
-			if o.freeze_ticks == 0 and gone.is_empty():
+			if o.taken_ns == 0.0:
 				was.merge(now_, true)
-			elif o.freeze_ticks == 2:
+			elif gone.is_empty():
 				for n: String in now_:
 					gone[n] = ((now_[n] as Transform3D).origin - (was[n] as Transform3D).origin).slide(Vector3.UP).length()
 				var a: Vector3 = (was["UpperChest"] as Transform3D).basis.x.slide(Vector3.UP)
@@ -185,7 +185,7 @@ func _spreads() -> void:
 		fact("%s i træffet: hoved %.0f cm, bryst %.0f, hofte %.0f, skuldre drejet %.0f grader" % [id, gone["Head"] * 100.0, gone["UpperChest"] * 100.0, gone["Hips"] * 100.0, gone["turn"]])
 
 
-## Between the two trunks in the hit stop, and between their hips 24 ticks after it.
+## Between the two trunks when it lands, and between their hips 24 ticks after.
 func _apart() -> void:
 	for id: StringName in [&"cutlery_tray", &"mug_tray", &"medicine_ball", &"cash_register", &"wine_bottle", &"traffic_cone"]:
 		await fresh(Vector3(0, 0, -1.4))
@@ -200,7 +200,7 @@ func _apart() -> void:
 		watch(func() -> void:
 			if o.taken_ns <= 0.0:
 				return
-			if o.freeze_ticks > 0:
+			if seen["near"] == INF:
 				for a: String in ["Head", "UpperChest", "Hips"]:
 					for b: String in ["Head", "UpperChest", "Hips"]:
 						seen["near"] = minf(seen["near"], p.body.bone_world(a).origin.distance_to(bone.call(b)))

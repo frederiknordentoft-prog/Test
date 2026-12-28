@@ -127,7 +127,7 @@ func tick(_delta: float) -> void:
 		_sit()
 
 
-## The hit stop goes on until he has it out: he hangs back in his arms, and the thing gives a little each way.
+## He is held there until he has it out: he hangs back in his arms, and the thing gives a little each way.
 func _wrench() -> void:
 	if not is_instance_valid(_by) or _by.held != prop or _by._pending or not _by.runner.active():
 		_let_go()
@@ -152,7 +152,6 @@ func _wrench() -> void:
 		by._end_attack()
 		return
 	_by.freeze_ticks = 2
-	_by._recoil = true
 	var body := _by.body
 	var shake := Basis(Vector3.UP, sin(_t * 0.9) * SHAKE * (1.0 if pulls else 0.0)) * Basis(_by.facing().cross(Vector3.UP), sin(_t * 0.55) * SHAKE * k)
 	body.pick_from = Transform3D(shake, _bite - shake * _bite) * _in

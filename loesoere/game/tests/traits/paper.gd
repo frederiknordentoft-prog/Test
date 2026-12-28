@@ -51,7 +51,7 @@ func _every_blow() -> void:
 	ok(seen(&"PAPER") == seen(&"FAST") and seen(&"PAPER") >= 2, "papir %d gange i %d slag" % [seen(&"PAPER"), seen(&"FAST")])
 
 
-## The longest hit stop there is, and then it goes to pieces: still the same blow.
+## The longest drag there is, and then it goes to pieces: still the same blow.
 func _held_back() -> void:
 	await fresh(Vector3(0, 0, -1.4))
 	await give_with(&"office_chair", [&"PAPER"], 1)

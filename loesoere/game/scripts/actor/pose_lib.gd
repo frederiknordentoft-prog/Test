@@ -420,7 +420,7 @@ static func all() -> Dictionary:
 		"long_swing_on": [
 			_with(_behind(40, 28, 30, 18), {"t": 0.0, "hips": Vector3(0.1, 0.7, 0.28), "hd": Vector3(10, 0, 0), "lf": Vector3(0.18, 0.1, 0.48), "rfr": Vector2(38, -10), "prop": Vector3(0.28, 1.12, 0.84), "tip": Vector3(-0.5, 0.05, 0.88)}),
 			_with(_behind(40, 28, 30, 18), {"t": 0.35}),
-			_with(_behind(52, 31, 33, 20), {"t": 0.455, "e": "in", "hips": Vector3(0.12, 0.69, 0.34), "prop": Vector3(0.36, 1.1, 0.9), "tip": Vector3(-0.24, 0.02, 0.97)}),
+			_with(_behind(52, 31, 33, 20), {"t": 0.4, "e": "lin", "hips": Vector3(0.12, 0.69, 0.34), "prop": Vector3(0.36, 1.1, 0.9), "tip": Vector3(-0.24, 0.02, 0.97)}),
 			_with(_behind(62, 32, 36, 20), {"t": 0.534, "e": "lin", "hips": Vector3(0.13, 0.68, 0.37), "hd": Vector3(14, 12, 0), "prop": Vector3(0.46, 1.04, 0.88), "tip": Vector3(0.12, -0.02, 1.0)}),
 			_with(_behind(80, 28, 42, 16), {"t": 0.65, "e": "out", "hips": Vector3(0.13, 0.7, 0.33), "hd": Vector3(14, 28, 0), "rfr": Vector2(34, 10), "prop": Vector3(0.7, 1.0, 0.74), "tip": Vector3(0.8, 0.05, 0.6)}),
 			_with(_behind(38, 12, 26, 8), {"t": 0.76, "hips": Vector3(0.05, 0.78, 0.15), "hd": Vector3(4, 0, 0), "rfr": Vector2(12, 0), "prop": Vector3(0.3, 1.16, 0.64), "tip": Vector3(0.6, 0.6, 0.55)}),
@@ -755,7 +755,7 @@ static func all() -> Dictionary:
 			_with(_behind(-58, 8, -46, 0), {"t": 0.36, "e": "in", "hips": Vector3(-0.06, 0.69, -0.12), "rfr": Vector2(0, -45)}),
 			_with(_behind(-6, 18, -34, 10), {"t": 0.41, "e": "lin", "hips": Vector3(0.02, 0.67, 0.1), "rf": Vector3(-0.16, 0.1, -0.22), "rfr": Vector2(6, -42), "rh": Vector3(-0.7, 1.42, 0.2), "lh": Vector3(0.3, 1.25, 0.3)}),
 			_with(_behind(46, 25, 32, 17), {"t": 0.46, "e": "lin", "hips": Vector3(0.06, 0.77, 0.34), "hd": Vector3(8, 0, 0), "rf": Vector3(-0.17, 0.135, -0.18), "rfr": Vector2(30, -34), "rh": Vector3(-0.04, 1.42, 0.92), "lh": Vector3(0.44, 1.12, 0.1)}),
-			# the blow has him past his front foot: the back one comes through and is put down ahead of it, eight ticks after the hit stop
+			# the blow has him past his front foot: the back one comes through and is put down ahead of it, eight ticks after his fist has dragged through
 			_with(_behind(58, 26, 36, 16), {"t": 0.56, "e": "lin", "hips": Vector3(0.02, 0.71, 0.36), "rf": Vector3(-0.22, 0.1, 0.52), "rfr": Vector2(0, -8), "rh": Vector3(0.44, 1.16, 0.72), "lh": Vector3(0.44, 1.05, 0.1)}),
 			# and he sinks over it before he comes up again
 			_with(_behind(46, 24, 28, 14), {"t": 0.66, "e": "out", "hips": Vector3(-0.03, 0.68, 0.39), "rh": Vector3(0.36, 1.1, 0.8), "lh": Vector3(0.42, 1.08, 0.26)}),

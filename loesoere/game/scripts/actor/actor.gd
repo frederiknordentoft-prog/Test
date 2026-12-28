@@ -12,6 +12,8 @@ const LEG_M := 1.04            ## from the kicker to his sole on a straight leg,
 const TEMPLE := Vector3(0.0, 0.14, 0.02)   ## the middle of a head, from its joint, high enough to come in over his fists, m
 const COVER_OUT := 0.03 ## the knuckles this far outside what they are stopped by, m
 const FIST_OUT := 0.11         ## and how far out from there the knuckles are when they touch it, m
+const FIST_ON := 0.3              ## how much of what it drives his head it goes on in the tick after it landed,
+const FIST_SLOWS := 0.7           ## and of that in each one after
 const FIST_BACK := 5           ## ticks until the arm is the clip's own again
 const ARMS_M := 0.95           ## two on their feet keep this far apart, from the middle of the one to the middle of the other: any nearer and they are one lump
 const PAST_M := 0.45           ## and who goes this far to the side of him goes past
@@ -25,6 +27,7 @@ const FEET_M := 0.2              ## it is his feet a counter hides, so high up, 
 const COVER_M := 3.0             ## what hides him is no further off than this on the way to the camera
 const WAYS := 12                 ## so many ways in he looks at
 const PULLS_UP := 20.0         ## how hard he brakes for him, m/s per m
+const SOFT := 0.75              ## a thing that neither hurts nor moves him more than this gives way when it lands
 const FLAT_ON_S := 0.02        ## what is thrown lands this long after it could have been there
 
 var body: ActorBody
@@ -36,7 +39,8 @@ var yaw := 0.0
 var max_ns := 220.0
 var taken_ns := 0.0
 var dead := false
-var freeze_ticks := 0
+var freeze_ticks := 0             ## he is held where he is so long: by what he turned aside, or his thing in a wall. Never by a blow
+var _due := 0                     ## the tick the blow that has landed on him begins to move him
 var blind_s := 0.0
 var stun_s := 0.0
 var pin_s := 0.0
@@ -54,6 +58,7 @@ var _shove := Vector3.ZERO
 var _push := Vector3.ZERO
 var _prev_prop := Transform3D.IDENTITY
 var _prev_hand := Vector3.INF
+var _fist_on := Vector3.ZERO      ## where a fist that has landed goes on to in the next tick, m
 var _last_hand := Vector3.ZERO
 
 
@@ -256,8 +261,11 @@ func strike() -> void:
 		_prev_prop = body.prop_world
 	if runner.at_contact() and runner.def.impulse_ns > 0.0:
 		var n := HitResolver.resolve(self, runner.def, held if uses_prop else null, sweep, facing(), runner.heavy)
-		runner.connected = n > 0 or _hit_wall_thing
-		_hit_wall_thing = false
+		runner.connected = n > 0 or runner.stopped or sweep.drag > 0
+		if n == 0 and sweep.drag > 0 and not runner.stopped:
+			runner.drags_for(sweep.drag)
+		if uses_prop and held and maxf(held.def.bite, held.def.shove) < SOFT:
+			runner.is_soft(maxf(held.def.bite, held.def.shove))
 		if not runner.active():
 			return                      # what he struck with came back at him
 		on_contact(n)
@@ -276,7 +284,7 @@ func cover_m(by: Actor) -> float:
 	return (at - body_at()).slide(Vector3.UP).length() if at.is_finite() else 0.0
 
 
-## The fist goes for the side of his head it comes from, and on to where that is when the hit stop holds them.
+## The fist goes for the side of his head it comes from, and on to where that is when it lands.
 ## Out of reach it goes where the clip has it.
 func _aim_fist(at: Actor) -> void:
 	var d := runner.def
@@ -292,12 +300,16 @@ func _aim_fist(at: Actor) -> void:
 		if cover_at.is_finite():
 			body.fist_to = cover_at - to.normalized() * COVER_OUT
 		body.fist = (runner.tick - d.windup) / float(d.swing)
+		_fist_on = d.drives(to.normalized()) * d.drives_m * FIST_ON
+	elif runner.frozen() and body.fist > 0.0:
+		# the fist stays against him as he goes, slower and slower
+		body.fist_to += _fist_on
+		_fist_on *= FIST_SLOWS
 	elif runner.recovery_tick() > 0 and body.fist > 0.0:
 		# the arm goes back into the clip from where it struck
 		body.fist = 0.0
 		body.transition(FIST_BACK)
 
-var _hit_wall_thing := false
 
 func on_contact(_hits: int) -> void: pass
 
@@ -336,16 +348,15 @@ func throw_held(dir: Vector3, dist: float, aim_y: float, right_at := Vector3.ZER
 # --- being hit -------------------------------------------------------------------------------------------------------
 
 func _on_hit_landed(e: HitEvent) -> void:
-	if e.attacker == self and e.victim is Prop and e.hitstop > 0:
-		_hit_wall_thing = true
 	if e.victim != self or not can_be_hit():
 		return
 	var r := reaction_for(e.blow_ns())
+	var due := Engine.get_physics_frames() + maxi(e.delay, 1)
+	_due = due if _pending == null else mini(_due, due)
 	if _pending == null or r >= _reaction:
 		_reaction = r
 	_pending = e
 	taken_ns += e.harm_ns()
-	freeze_ticks = maxi(e.hitstop, 1)
 	on_struck(e)
 
 
@@ -366,17 +377,17 @@ func escalate(r: Defs.Reaction) -> void:
 	_reaction = maxi(_reaction, r) as Defs.Reaction
 
 
-## Called every tick. True while the actor is held still by a hit.
+## Called every tick. True while the actor is held still. The tick after a blow has landed on him it has him.
 func tick_freeze() -> bool:
-	if freeze_ticks <= 0:
-		return false
-	freeze_ticks -= 1
-	if freeze_ticks == 0 and _pending:
+	if _pending and Engine.get_physics_frames() >= _due:
 		var e := _pending
 		_pending = null
 		react(e, _reaction)
 		_reaction = Defs.Reaction.FLINCH
 		return false
+	if freeze_ticks <= 0:
+		return false
+	freeze_ticks -= 1
 	return true
 
 

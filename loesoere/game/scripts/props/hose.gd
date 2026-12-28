@@ -67,7 +67,7 @@ func _part(from_r: float, to_r: float, from: float, to: float, m: Material) -> v
 
 func _physics_process(_delta: float) -> void:
 	_dry += 1
-	if _jet and (_dry > 5 or not is_out()):            # longer than the hit stop, in which it goes on
+	if _jet and (_dry > 5 or not is_out()):            # longer than any blow drags, in which it goes on
 		_jet.emitting = false
 	if (get_parent() as Prop).holder == null and out > 0.0:
 		step(false)

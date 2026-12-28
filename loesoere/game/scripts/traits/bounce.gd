@@ -19,7 +19,7 @@ var _next: Actor
 var _flies := false                 ## on its way to him
 var _took := 0.0                    ## s from the one to the next
 var _left := 0.0                    ## s until it is there
-var _due := false                   ## goes on when the hit stop is over
+var _due := false                   ## goes on when nothing holds it
 var _over := false                  ## has hopped
 var _told := false
 var _off := Vector3.ZERO            ## the way a hop takes it

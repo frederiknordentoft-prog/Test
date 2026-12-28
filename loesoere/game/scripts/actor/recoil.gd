@@ -1,6 +1,6 @@
 class_name Recoil
 extends RefCounted
-## What a blow does to the player. The head goes first, while the hit stop holds him; then the shoulders are turned and
+## What a blow does to the player. The head goes first, on the tick it lands; then the shoulders are turned and
 ## tipped after it, the hips, and last a foot goes out to catch them. Laid over whatever he is doing, so he has himself
 ## back long before it has died out.
 
@@ -10,13 +10,14 @@ const TIP := {                              ## tipped along the blow (minus: ove
 	"UpperChest": Vector2(-6.0, 9.0), "Head": Vector2(-6.0, 26.0),
 }
 const TURN := {"Hips": 16.0, "Spine": 8.0, "Chest": 9.0, "UpperChest": 9.0, "Head": 22.0}  ## round, by one across his face, degrees
-const HELD := {"Hips": 0.16, "Spine": 0.35, "Chest": 0.5, "UpperChest": 0.65, "Head": 0.9}  ## there while the hit stop holds him
-const PEAK := {"Head": 0.04, "UpperChest": 0.07, "Chest": 0.09, "Spine": 0.11, "Hips": 0.15}  ## s after it
+const HELD := {"Hips": 0.16, "Spine": 0.3, "Chest": 0.42, "UpperChest": 0.5, "Head": 0.65}  ## there on the tick it lands
+const PEAK := {"Head": 0.1, "UpperChest": 0.1, "Chest": 0.1, "Spine": 0.11, "Hips": 0.15}  ## s after it
+const SLOWS := 0.5                          ## fast at first, slower and slower, as in ease()
 const FADE := 0.42                          ## and back in his guard after this long, s
 const HIPS_OUT := 0.26                      ## how far the hips go with it, m
 const SINK := 0.12                          ## and down over the foot that catches them, m
 const STEP := 0.24                          ## how far out that foot is put, m
-const STEP_AT := 0.03                       ## s after the hit stop
+const STEP_AT := 0.03                       ## s after it landed
 const STEP_TICKS := 5
 const ARM := 0.49                           ## how far from the shoulder a hand is flung, m
 const FLUNG := 1.4                          ## the arms go further of the way there than the blow is hard
@@ -34,7 +35,7 @@ const HURRY := 3.0                          ## so much quicker it dies out when 
 var _way: Vector3                           ## which way it drives him (world)
 var _amount: float
 var _high: float
-var _t := -1.0                              ## s since the hit stop let him go; less than 0 in it
+var _t := -1.0                              ## s since he began to give way for it; less than 0 on the tick it landed
 var _left := false                          ## which foot catches him
 var _stepped := false
 var _loaded := false
@@ -62,7 +63,7 @@ func advance(delta: float, on_his_way: bool) -> bool:
 
 func _share(n: String) -> float:
 	var peak: float = PEAK[n]
-	return lerpf(HELD[n], 1.0, smoothstep(0.0, peak, _t)) * (1.0 - smoothstep(peak, peak + FADE, _t)) * _amount
+	return lerpf(HELD[n], 1.0, ease(clampf(_t / peak, 0.0, 1.0), SLOWS)) * (1.0 - smoothstep(peak, peak + FADE, _t)) * _amount
 
 
 ## Bends the pose that is on the skeleton. `root`: the actor's own basis.

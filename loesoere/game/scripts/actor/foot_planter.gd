@@ -25,6 +25,7 @@ const PIVOTS := 0.3         ## and no faster than this it comes round, radians a
 const SOFT := 0.04          ## and this far from straight a knee gives, m
 const RISES := 0.05         ## one that was under the floor comes up on it so fast, m a tick
 const LEANS := Vector2(0.05, 0.01)    ## winding up he goes over the foot that has him while the other one is in the air: so far, and so far a tick, m
+const EVENLY := 0.03        ## but in a blow on its way the hips are pulled down, and let up again, no faster than this, m a tick
 const LEAPS := 0.08         ## a step whose end is moved further than this at once begins again from where the foot is, m
 
 const STAND := 0.55         ## a kicker stands on the foot he has, unless the kick carries him further past it than this, m
@@ -68,6 +69,8 @@ var wall := INF             ## how far ahead of the body the kick meets somethin
 var _targets: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _hips := -1
 var _until_was := 0
+var _drop := 0.0            ## how far a leg pulled the hips down last tick, m
+var _strikes := false       ## a blow of his was still on its way last tick
 var over := Vector3.ZERO   ## how far his hips are over to the foot that has him, now, m
 
 
@@ -264,6 +267,10 @@ func apply(sk: Skeleton3D, root: Transform3D, moving: bool, attacking := false, 
 		var flat := to.slide(Vector3.UP).length()
 		if to.length() > leg and flat < leg:
 			drop = maxf(drop, -to.y - sqrt(leg * leg - flat * flat))
+	if not _strikes:
+		drop = move_toward(_drop, drop, EVENLY)      # his head and what he has in his hands go with every jerk of the hips
+	_strikes = attacking and until_contact > 0
+	_drop = minf(drop, sinks)
 	if drop > 0.0:
 		sk.set_bone_pose_position(_hips, sk.get_bone_pose_position(_hips) + Vector3.DOWN * minf(drop, 0.03 if moving else sinks))
 	for i in feet.size():

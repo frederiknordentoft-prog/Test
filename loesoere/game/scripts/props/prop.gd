@@ -12,7 +12,7 @@ const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lyi
 const HIT_COOLDOWN := 20
 const BUMP_MS := 2.2              ## it has to lose so much speed, or the floor and the walls do not count, m/s
 const ALL_OF_IT := 0.75            ## what it runs into has at least so much of its momentum: end first it goes off again with the rest
-const HITSTOP_MAX := 8              ## ticks both hang there when it strikes in flight
+const OFF_TICKS := 12             ## it springs off him, whatever his arms do in its way meanwhile
 const HEAVY_KG := 8.0
 const HEAVY_OFF := Vector2(0.2, 0.2)       ## how much of its speed something heavy is thrown back off him with, and up
 const OFF_MS := 3.0                        ## when it came no slower than this, m/s
@@ -39,7 +39,7 @@ var anchor: PropAnchor
 var traits: Array[PropTrait] = []
 var nozzle: Node3D                ## of one that sprays without a hose: where it comes out, +Y the way it goes
 var hose: Hose                    ## of one that sprays
-var freeze_ticks := 0             ## hit stop
+var freeze_ticks := 0             ## it hangs still for so long (hold_still)
 var shapes: Array[CollisionShape3D] = []
 var last_dv := 0.0                ## biggest velocity change of the last flight, for the tests
 var _rod := Vector3.ZERO           ## which way it is long, when it is thin (space of the thing)
@@ -425,16 +425,20 @@ func _this_side(from: Vector3) -> void:
 ## Kicked or struck: off along `v`.
 func launch(v: Vector3, by: Node3D) -> void:
 	instigator = by
-	sleeping = false
-	linear_velocity = v
-	_prev_v = v
-	if freeze_ticks > 0:
-		_stored_v = v                   # hanging there from another blow it goes off with this one
+	_sent_off(v)
 	_air_ticks = 0
 	_hits.clear()
 	set_state(Defs.PropState.THROWN)
 	for t in traits:
 		t.on_launched(v)
+
+
+func _sent_off(v: Vector3) -> void:
+	sleeping = false
+	linear_velocity = v
+	_prev_v = v
+	if freeze_ticks > 0:
+		_stored_v = v                   # hanging there from another blow it goes off with this one
 
 
 ## Somebody's legs are caught in it: it stands fast and tips instead of getting away under him.
@@ -460,7 +464,7 @@ func strike_bonus() -> float:
 	return k
 
 
-## Worn out by a hit in flight: goes to pieces when the freeze is over.
+## Worn out by a hit in flight: goes to pieces when nothing holds it.
 func break_after(ticks: int) -> void:
 	_break_in = maxi(ticks, 1)
 
@@ -559,7 +563,7 @@ func _yanked(e: HitEvent) -> void:
 ## That was the last it could take: it goes to pieces here and now, along the blow.
 func _had_it(e: HitEvent) -> void:
 	come_loose()
-	_stored_v = e.direction * clampf(e.impulse_ns * 1.73 / mass, 2.0, 9.0)
+	_sent_off(e.direction * clampf(e.impulse_ns * 1.73 / mass, 2.0, 9.0))
 	if e.attacker:
 		instigator = e.attacker
 	break_after(1)
@@ -636,7 +640,7 @@ func _physics_process(delta: float) -> void:
 	if _break_in > 0:
 		_break_in -= 1
 		if _break_in == 0 and holder == null:
-			PropBreaker.shatter(self, _stored_v * 0.25, instigator)
+			PropBreaker.shatter(self, _prev_v * 0.25, instigator)
 			return
 	if anchor and is_anchored():
 		anchor.tick()
@@ -725,6 +729,9 @@ func _collided(p: Dictionary) -> void:
 		angular_velocity *= -0.5 if long and on > 0.0 else 0.5
 	last_dv = (before - after).length()
 	linear_velocity = after
+	_prev_v = after                                # what stopped it is no second blow
+	if actor is Opponent:
+		(actor as Opponent).clear_of(self, OFF_TICKS)
 	_hits[actor] = _tick
 	var e := HitEvent.new()
 	e.attacker = instigator
@@ -737,8 +744,6 @@ func _collided(p: Dictionary) -> void:
 		e.direction = -(actor as Actor).facing()      # straight down on him: a blow always goes some way
 	e.impulse_ns = mass * last_dv
 	e.into_him = stops / last_dv
-	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, HITSTOP_MAX)
-	hold_still(e.hitstop)
 	HitResolver.land_prop(e)
 
 

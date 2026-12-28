@@ -46,7 +46,7 @@ func _dust() -> void:
 	ok(RoomFeel.ring_of(e) == 0.0, "støvet skjuler pottens skår")
 
 
-## What is beaten out of him comes from where the thing lies against him in the hit stop, not from the air between them.
+## What is beaten out of him comes from where the thing lies against him when it lands, not from the air between them.
 func _touches(id: StringName, heavy: bool) -> void:
 	await fresh(Vector3(0, 0, -1.7))
 	var pr := await give(id)
