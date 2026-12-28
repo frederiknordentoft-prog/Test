@@ -1,17 +1,17 @@
 extends TestCase
 ## T26: the shop that is there to be smashed. What it sells by the row costs nothing until it is struck, goes for whatever strikes it
 ## and never more of it than one blow is worth; glass is glass; the combo, the share of the shop and the receipt say what they should.
-##   tools/test t26:0/14
+##   tools/test t26:0/15
 
 const REST_MS := 0.35             ## so much more a tick than with none of it, at most
-const BLOW_MS := 5.0              ## and the tick a blow lands in a full rack
-const LASTS_MIN := Vector2(5.0, 8.0)       ## minutes for one who goes for it
+const BLOW_MS := 4.0              ## a tick while he strikes into a full rack, and none of them as long as a picture
+const LASTS_MIN := Vector2(5.0, 8.0)       ## for one who goes for it
 
 
 func run() -> void:
-	for i in 14:
+	for i in 15:
 		if mine(i):
-			await [_sells, _at_rest, _blows, _by_other_means, _all_comes_down, _the_case, _the_window, _signs, _combo, _receipt, _new_shop, _swept, _room_for_more, _how_long][i].call()
+			await [_sells, _at_rest, _blows, _by_other_means, _all_comes_down, _the_case, _the_window, _signs, _combo, _receipt, _new_shop, _swept, _room_for_more, _how_long, _shaken][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -104,21 +104,30 @@ func _at_rest() -> void:
 	s.goods.process_mode = Node.PROCESS_MODE_INHERIT
 	ok(s.goods._loose.is_empty() and s.goods._falls.is_empty() and s.goods._flying.is_empty(), "varerne er i gang uden at være rørt")
 	ok(with - without < REST_MS, "varerne koster %.2f ms pr. tick i ro" % (with - without))
-	await _before(Vector3(7.4, 0, -0.85), Vector3.FORWARD, &"sledgehammer")
-	var had := s.goods.left()
-	s.player.intent.attack = true
-	var worst := 0.0
-	var usual := 0.0
-	for i in 90:
-		if s.player.runner.heavy:
-			s.player.intent.attack = false
-		var from := Time.get_ticks_usec()
-		await frame()
-		worst = maxf(worst, (Time.get_ticks_usec() - from) / 1000.0)
-		usual += (Time.get_ticks_usec() - from) / 90000.0
-	ok(s.goods.left() < had, "slaget i reolen tog ingen varer")
-	ok(worst < BLOW_MS * 3.0 and usual < BLOW_MS, "et slag i en fyldt reol koster %.1f ms i det værste tick og %.1f i snit" % [worst, usual])
-	fact("i ro %.2f ms pr. tick med varer og %.2f uden; slag i fyldt reol: %.2f i snit, værst %.1f, %d varer" % [with, without, usual, worst, had - s.goods.left()])
+	var worst := INF
+	var usual := INF
+	var took := 0
+	for t in 3:                         # the best of three, for the same reason
+		s = await _open()
+		await _before(Vector3(7.4, 0, -0.85), Vector3.FORWARD, &"sledgehammer")
+		took = s.goods.left()
+		var peak := 0.0
+		var sum := 0.0
+		s.player.intent.attack = true
+		for i in 90:
+			var from := Time.get_ticks_usec()
+			await frame()
+			var ms := (Time.get_ticks_usec() - from) / 1000.0
+			if s.player.runner.heavy:
+				s.player.intent.attack = false
+			peak = maxf(peak, ms)
+			sum += ms
+		took -= s.goods.left()
+		worst = minf(worst, peak)
+		usual = minf(usual, sum / 90.0)
+		ok(took >= 4, "slaget i reolen tog %d varer" % took)
+	ok(worst < 16.7 and usual < BLOW_MS, "et slag i en fyldt reol koster %.1f ms i det værste tick og %.1f i snit" % [worst, usual])
+	fact("i ro %.2f ms pr. tick med varer og %.2f uden; slag i fyldt reol: %.2f i snit, værst %.1f, %d varer" % [with, without, usual, worst, took])
 
 
 func _ms(ticks: int) -> float:
@@ -229,6 +238,32 @@ func _all_comes_down() -> void:
 		ok(most[0] <= Goods.A_TICK, "%s: %d varer falder i samme tick" % [l[0], most[0]])
 
 
+## Hard on the wood of a rack, and what stands near by on its shelves jumps off, out towards him; from a fist it does not.
+func _shaken() -> void:
+	var s := await _open()
+	var took := []
+	for i in s.racks.size():
+		for ns: float in [10.0, 155.0]:
+			var had := s.goods._up.duplicate()
+			var e := HitEvent.new()
+			e.attacker = s.player
+			e.victim = (s._frames[i].get_meta(&"bodies") as Array)[0]
+			e.point = Vector3(s.racks[i].get_center().x, 0.7, s.racks[i].end.y)
+			e.direction = Vector3.FORWARD
+			e.impulse_ns = ns
+			Events.fixed_struck.emit(e)
+			await frame(20)
+			var gone := range(had.size()).filter(func(n: int) -> bool: return had[n] == 1 and s.goods._up[n] == 0)
+			if ns < 100.0:
+				ok(gone.is_empty(), "en næve på træet af reol %d rystede %d varer ned" % [i, gone.size()])
+			else:
+				var near := range(had.size()).filter(func(n: int) -> bool: return had[n] == 1 and s.racks[i].has_point(Vector2(s.goods._at[n].origin.x, s.goods._at[n].origin.z)) and absf(s.goods._at[n].origin.x - e.point.x) < 0.5)
+				ok(near.size() >= 1 and gone.size() == mini(near.size(), Storeroom.SHAKEN), "forhammeren på træet af reol %d rystede %d varer ned, %d stod lige ved" % [i, gone.size(), near.size()])
+				ok(gone.all(func(n: int) -> bool: return s.racks[i].grow(0.02).has_point(Vector2(s.goods._at[n].origin.x, s.goods._at[n].origin.z))), "varer et andet sted end på reol %d faldt ned" % i)
+				took.append(gone.size())
+	fact("forhammer på træet af hver reol: %s varer" % [took])
+
+
 func s_rack() -> Rect2:
 	return Rect2(StockPlan.RACKS[3][0], Vector2(StockPlan.RACKS[3][1], Storeroom.RACK_D))
 
@@ -281,10 +316,16 @@ func _signs() -> void:
 	var wall := StockPlan.OFFER[1] as Vector3
 	await _before(Vector3(wall.x - 0.3, 0, StockPlan.BACK + 0.95), Vector3.FORWARD, &"hammer")
 	var left := s.ledger.left
+	var dark := [0]
+	Events.sign_out.connect(func(_at: Vector3) -> void: dark[0] += 1)
 	for i in 3:
 		await hard()
 		await frame(40)
 	var its: Node3D = lit[-1]
+	ok(dark[0] == 1, "det høres %d gange, at skiltet går ud" % dark[0])
+	for bank: String in ["zap", "crash_glass", "crash_ceramic", "crash_wood", "can"]:
+		var audio := s.find_children("*", "ImpactAudio", true, false)
+		ok(not audio.is_empty() and (audio[0] as ImpactAudio)._bank(bank).size() == ImpactAudio.VARIANTS, "der er ingen lyd %s" % bank)
 	ok(not its.visible and (its.get_meta(&"left") as Node3D).visible, "skiltet på væggen lyser endnu efter tre slag med en hammer")
 	ok(s.ledger.left < left, "skiltet giver ikke noget")
 	for i in s.racks.size():

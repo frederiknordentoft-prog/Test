@@ -31,6 +31,7 @@ func _ready() -> void:
 	Events.prop_broken.connect(func(p: Node3D, _by: Node3D) -> void: _material(p as Prop, p.global_position, 3.0, 0.8))
 	Events.prop_bumped.connect(func(p: Node3D, at: Vector3, ns: float) -> void: _material(p as Prop, at, clampf(ns / 8.0 - 14.0, -14.0, 0.0), 1.0))
 	Events.goods_went.connect(_on_goods)
+	Events.sign_out.connect(func(at: Vector3) -> void: play("zap", at, 0.0, 1.0))
 	Events.goods_landed.connect(func(mat: Defs.Mat, at: Vector3, speed: float) -> void: play(LANDS.get(mat, NAMES[mat]), at, clampf(speed * 2.0 - 16.0, -13.0, -4.0), 1.15))
 	Events.fixed_broken.connect(func(mat: Defs.Mat, at: Vector3, size: float) -> void: play(CRASHES.get(mat, "crash_wood"), at, clampf(size * 3.0 - 1.0, 0.0, 4.0), clampf(1.25 - size * 0.2, 0.75, 1.2)))
 	Events.body_landed.connect(func(_a: Node3D, at: Vector3, speed: float) -> void: play("floor", at, clampf(speed * 2.0 - 6.0, -6.0, 3.0), 1.0))

@@ -5,6 +5,7 @@ signal fixed_struck(e: HitEvent)     ## what stands there for good was struck; t
 signal goods_struck(e: HitEvent, at: Array[Vector3])     ## a blow went through what stands by the row, at these places
 signal goods_went(mat: Defs.Mat, at: Vector3, many: int, burst: bool)      ## off their shelf, in pieces or whole
 signal goods_landed(mat: Defs.Mat, at: Vector3, speed: float)
+signal sign_out(at: Vector3)                       ## a lit sign went dark
 signal fixed_broken(mat: Defs.Mat, at: Vector3, size: float)       ## part of the shop itself went to pieces
 signal crashed(e: HitEvent)          ## a robot flew into something: the victim is himself, and it is what that cost him
 signal prop_state_changed(prop: Node3D, from: Defs.PropState, to: Defs.PropState)

@@ -243,15 +243,15 @@ func strike(at: Vector3, way: Vector3, ns: float, most := MOST) -> int:
 	return ids.size()
 
 
-## What held them up is gone: all in the box come down, one after the other.
-func let_fall(box: AABB, way := Vector3.ZERO) -> void:
+## What held them up is gone, or shook: all in the box come down, or `most` of them, one after the other.
+func let_fall(box: AABB, way := Vector3.ZERO, most := 1000) -> void:
 	var now := Engine.get_physics_frames()
 	var n := 0
 	for f in _fields:
 		if f["left"] == 0 or not box.intersects(f["box"]):
 			continue
 		for i: int in f["ids"]:
-			if _up[i] and box.has_point(_at[i].origin + Vector3.UP * 0.01):
+			if n < most and _up[i] and box.has_point(_at[i].origin + Vector3.UP * 0.01):
 				_falls.append([now + 1 + n / A_TICK, i, way * _rng.randf_range(0.3, 0.8)])
 				n += 1
 

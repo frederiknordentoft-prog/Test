@@ -52,6 +52,9 @@ const PASSES := 30.0               ## ticks the blow takes to get a metre along 
 const FALLS_M := 0.4               ## off a shelf and this far down: what bears one blow has had it
 const LIST := "res://data/objects.csv"
 const RACK_D := 0.5
+const SHAKES_NS := 40.0            ## a blow this hard on the wood of a rack shakes goods off it,
+const SHAKES_OUT := 0.0035          ## so far to each side of it per Ns,
+const SHAKEN := 8                  ## and no more than these
 const HEAP_M := 0.36              ## goods on the top shelf are no higher than this,
 const HEAP := 2                   ## and never more than so many on top of each other, or three times that of what is flat
 const BOARD_M := 0.04
@@ -284,6 +287,8 @@ func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 				_drop(c, _off(c.global_position, at, out))
 		goods.strike(at, out.normalized(), push.length() * SWUNG_NS)
 		if push.length() > CARTONS_MS:
+			var r := racks[i]
+			goods.let_fall(AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, (_frames[i].get_meta(&"size") as Vector3).y + ON_TOP_M, r.size.y)), out.normalized() * 2.2)
 			_goes_out(_frames[i].get_meta(&"sign"), out.normalized())
 
 
@@ -380,6 +385,10 @@ func _on_fixed(e: HitEvent) -> void:
 		return
 	var stuff: Array = e.victim.get_meta(&"stuff")
 	_hurt(c, e.impulse_ns * Harm.hardness(e), stuff[0], stuff[1], e.point, e.direction)
+	var i := _frames.find(c)
+	if i >= 0 and e.impulse_ns > SHAKES_NS and not _fallen.has(c):       # what stands on the shelves near by jumps off, out towards him
+		var wide := e.impulse_ns * SHAKES_OUT
+		goods.let_fall(AABB(Vector3(e.point.x - wide, 0.0, racks[i].position.y), Vector3(wide * 2.0, (c.get_meta(&"size") as Vector3).y + ON_TOP_M, RACK_D)), -e.direction * 1.8, SHAKEN)
 	var p := e.prop as Prop
 	if p and p.state == Defs.PropState.THROWN and c.has_meta(&"glass") and _fallen.has(c):
 		p._sent_off.call_deferred(e.direction * e.impulse_ns / p.mass * THROUGH if e.impulse_ns / p.mass < 12.0 else e.direction * 12.0 * THROUGH)
@@ -399,6 +408,8 @@ func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way
 			Harm.to_bits(self, c.global_transform.translated(Vector3.UP * box.get_center().y), size, color, 6 if paper else 12, way * 2.5)
 			ImpactFx.chips(self, c.global_transform * box.get_center(), Vector3.UP, mat, 18, 4.5, color, 1.6)
 		Events.fixed_broken.emit(mat, c.global_transform * box.get_center(), size.length())
+		if c.has_meta(&"left"):
+			Events.sign_out.emit(c.global_position)
 		_stand(c, false)
 	elif paper and hard > KNOCKS_NS and not c in _loads:
 		_drop(c, -way * 1.3 + Vector3.UP * 0.8)
