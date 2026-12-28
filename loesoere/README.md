@@ -7,6 +7,9 @@ Bygget i Godot 4.8. Planen står i `LOESOERE-BUILD-PLAN.md`, valgene undervejs i
 
 Læg Godot 4.8 (Windows, Standard) i `tools\godot`, og dobbeltklik på `SPIL.bat`. Den starter altid den bedste udgave indtil nu.
 
+Eller nemmere: læg kun `HENT-OG-SPIL.bat` på skrivebordet. Den henter selv Godot og den nyeste udgave fra GitHub, lægger det i
+`%LOCALAPPDATA%\Loesoere` og starter spillet.
+
 | | Tastatur og mus | Controller |
 | --- | --- | --- |
 | Gå | W A S D | venstre pind |
