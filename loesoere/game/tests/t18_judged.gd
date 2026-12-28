@@ -574,6 +574,13 @@ func _hot_is_no_blood() -> void:
 				for c in _over(out, floors[f]):
 					ok(not _bloody(c), "%s: det, der løber ud af %s, ligner blod (%s)" % [f, id, c.to_html(false)])
 			out.free()
+		if PropRegistry.get_def(id).traits.has(&"SPILL"):
+			var p := room.put(id, Vector3(0, 1, -3))
+			for t in p.traits:
+				if t.has_method(&"_color"):
+					var c: Color = t._color()
+					ok(not _bloody(c) or c.v > 0.84, "%s: de små ting ud over gulvet ligner blod (%s)" % [id, c.to_html(false)])
+			p.free()
 		_no_blood_in(id)
 	for id: StringName in [&"watermelon", &"egg_tray", &"oil_bottle", &"paint_bucket"]:
 		var c: Color = Wet.INSIDE.get(id, PatchLook.WATER)

@@ -7,9 +7,9 @@ const FLYING_MS := 2.0           ## for a room full of pixels in the air, each p
 
 
 func run() -> void:
-	for i in 10:
+	for i in 14:
 		if mine(i):
-			await [_lit, _bleeds, _settles, _how_much, _cheap, _on_hold, _dummy, _dummy_and_player, _keys, _in_earnest][i].call()
+			await [_lit, _bleeds, _settles, _how_much, _cheap, _on_hold, _dummy, _dummy_and_player, _keys, _in_earnest, _stops_at_the_shop, _flies_into, _hits_again, _dummy_in_the_door][i].call()
 
 
 func _lights(a: Actor) -> Array[MeshInstance3D]:
@@ -110,6 +110,118 @@ func _settles() -> void:
 	room.restart()
 	await frame(3)
 	ok(b.count() == 0, "de ligger der stadig i et nyt rum")
+
+
+## In the shop: none of them goes in under a rack, through a cupboard or out through a wall, also along it.
+func _stops_at_the_shop() -> void:
+	await close()
+	room = (load("res://rooms/storeroom.tscn") as PackedScene).instantiate() as TestRoom
+	room.human = false
+	room.with_opponent = false
+	host.add_child(room)
+	await frame(3)
+	var s := room as Storeroom
+	var b := PixelBlood.of(room)
+	var solid: Array = (s.racks + s.blocks).map(func(q: Rect2) -> Rect2: return q.abs())
+	var many := 0
+	for r: Rect2 in solid:
+		for way: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+			var half := Vector3(r.size.x, 0.0, r.size.y) * 0.5
+			var from := Vector3(r.get_center().x, 1.0, r.get_center().y) - way * (absf(way.dot(half)) + 0.5)
+			if solid.any(func(q: Rect2) -> bool: return q.grow(0.1).has_point(Vector2(from.x, from.z))) or absf(from.z) > room.extent().y * 0.5 - 0.1 or absf(from.x) > room.extent().x * 0.5 - 0.1:
+				continue
+			b.clear()
+			PixelBlood.burst(room, from, way, 40)
+			await frame(90)
+			for i in PixelBlood.MOST:
+				if b.left[i] > PixelBlood.ON_TOP_S:
+					many += 1
+					ok(minf(r.size.x, r.size.y) < 0.2 or not r.grow(-0.06).has_point(Vector2(b.at[i].x, b.at[i].z)), "en pixel ligger inde under det, der står ved %s (%s, slag mod %s)" % [r.get_center(), b.at[i].snappedf(0.01), way])
+	ok(many > 300, "prøven stod forkert: kun %d pixels på gulvet" % many)
+	var out := room.extent().y * 0.5
+	for z: float in [-out + 0.35, out - 0.35]:
+		for x: float in [-6.0, -1.0, 1.6, 6.0]:
+			b.clear()
+			for k in 4:
+				PixelBlood.burst(room, Vector3(x, 1.3, z), Vector3.RIGHT, 54)
+			await frame(100)
+			for i in PixelBlood.MOST:
+				ok(b.left[i] == 0.0 or absf(b.at[i].z) < out, "en pixel endte uden for rummet, %s" % b.at[i].snappedf(0.01))
+	await close()
+
+
+## Thrown at another man he pays for it, and one sees it on him: pixels out of him, and the layer says how much.
+func _flies_into() -> void:
+	await fresh(Vector3(0, 0, -3.4))
+	var layer := TestLayer.new()
+	room.add_child(layer)
+	layer.visible = true
+	var man := room.opponent
+	var o := room.spawn_opponent(Vector3(0, 0, -1.0))
+	o.passive = true
+	await frame(20)
+	var b := PixelBlood.of(room)
+	var had := o.taken_ns
+	var told := []
+	Events.crashed.connect(func(e: HitEvent) -> void: told.append(e), CONNECT_ONE_SHOT)
+	o.lifted(room.player)
+	o.flung(Vector3(0, 2.0, -8.0), Vector3.ZERO, room.player)
+	for i in 60:
+		await frame()
+		if o.taken_ns > had:
+			break
+	ok(o.taken_ns > had and man.taken_ns > 0.0, "prøven stod forkert: han ramte ikke den anden")
+	ok(told.size() == 1 and told[0].victim == o and is_equal_approx(told[0].harm_ns(), o.taken_ns - had), "han tog %.0f af at ramme en anden, og ingen fik det at vide" % (o.taken_ns - had))
+	ok(layer.hits.any(func(h: Array) -> bool: return (h[0] as HitEvent).victim == o), "F1 viser ikke, hvad det kostede den kastede")
+	var near := range(PixelBlood.MOST).filter(func(i: int) -> bool: return b.left[i] > 0.0).size()
+	ok(near > PixelBlood.amount_of(told[0]) if told else false, "kun %d pixels ud af de to" % near)
+
+
+## Disturbed while he bends down for a thing, by the pause or by a light blow, he is as ready to strike as before.
+func _hits_again() -> void:
+	for how: String in ["pause", "et let slag"]:
+		await fresh()
+		var o := room.spawn_opponent(START + Vector3(0, 0, -1.2), &"vagt")
+		o.takes_things = false
+		await frame(10)
+		o.brain._reach = 3                     # his hands are on their way down to it
+		o.brain.thing = room.put(&"metal_rod", o.global_position + Vector3(0.6, 0.02, 0))
+		o.brain.thing.holder = o
+		o.body.prop = o.brain.thing
+		o.body.pick = 0.0
+		if how == "pause":
+			room.foes_paused = true
+			await frame(30)
+			room.foes_paused = false
+		else:
+			hit(o, room.player, 15.0, Vector3.FORWARD)
+		var struck := false
+		for i in 300:
+			await frame()
+			room.player.taken_ns = 0.0
+			struck = struck or o.runner.active()
+		ok(o.held == null and not o.brain.reaching(), "prøven stod forkert: han fik tingen alligevel")
+		ok(struck, "%s, mens han bukker sig: bagefter slår han ikke i 5 s" % how)
+
+
+## A dummy in the doorway keeps nobody out: four are in as soon as without it.
+func _dummy_in_the_door() -> void:
+	var took := []
+	for dummy: bool in [false, true]:
+		await fresh()
+		if dummy:
+			room._dummy_at = room.door()
+			room._put_dummy()
+			await frame(5)
+		room.wave(KINDS)
+		var t := 0
+		while t < 900 and room.standing() < 4:
+			await frame()
+			room.player.taken_ns = 0.0
+			t += 1
+		took.append(t)
+	fact("fire er inde efter %d ticks, med en dukke i døren %d" % took)
+	ok(took[1] <= took[0] + 30, "en dukke i døren: fire er først inde efter %d ticks mod %d" % [took[1], took[0]])
 
 
 func _amount(ns: float, bone: StringName, id := &"") -> int:

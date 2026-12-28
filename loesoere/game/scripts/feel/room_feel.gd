@@ -11,6 +11,7 @@ const ACROSS_DEG := 35.0         ## further than this off the line to him, a blo
 
 func _ready() -> void:
 	Events.hit_landed.connect(_on_hit)
+	Events.crashed.connect(func(e: HitEvent) -> void: PixelBlood.struck(_room(), e))
 	Events.fixed_struck.connect(_on_fixed)
 	Events.cocked.connect(func(_a: Node3D) -> void:
 		if Input.get_connected_joypads().size() > 0:

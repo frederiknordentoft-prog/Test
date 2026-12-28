@@ -27,6 +27,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	Events.hit_landed.connect(_on_hit)
+	Events.crashed.connect(_on_hit)
 
 
 func _on_hit(e: HitEvent) -> void:

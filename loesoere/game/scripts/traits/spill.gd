@@ -33,7 +33,7 @@ func _spill(at: Vector3) -> void:
 	fired(at)
 
 
-## The one of its colours that is seen best on the floor.
+## The one of its colours that is seen best on the floor. Red or brown and dark it is not: small dark red spots are blood.
 func _color() -> Color:
 	var best := ImpactFx.COLOR[prop.def.material] as Color
 	var most := 0.0
@@ -41,8 +41,14 @@ func _color() -> Color:
 		var mi := n as MeshInstance3D
 		for i in mi.mesh.get_surface_count() if mi.mesh and mi.is_visible_in_tree() else 0:
 			var m := mi.get_active_material(i) as StandardMaterial3D
+			if m and like_blood(m.albedo_color):
+				continue
 			var off := Vector3(m.albedo_color.r - FLOOR.r, m.albedo_color.g - FLOOR.g, m.albedo_color.b - FLOOR.b).length() + m.albedo_color.s * 0.5 if m else 0.0
 			if off > most:
 				most = off
 				best = m.albedo_color
 	return best
+
+
+static func like_blood(c: Color) -> bool:
+	return c.s > 0.3 and c.v < 0.85 and (c.h * 360.0 < 26.0 or c.h * 360.0 > 330.0)

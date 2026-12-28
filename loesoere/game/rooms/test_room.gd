@@ -278,6 +278,11 @@ func standing() -> int:
 	return get_tree().get_nodes_in_group("opponents").filter(func(o: Opponent) -> bool: return not o.dead and not o.kind.dummy).size()
 
 
+## And how many are on their way in.
+func waiting() -> int:
+	return _coming.size()
+
+
 ## A dummy in front of the player, or away with the one there is.
 func toggle_dummy() -> void:
 	if _dummy_at.is_finite():
@@ -416,7 +421,8 @@ func _doorway_free() -> bool:
 func _way_in() -> Vector3:
 	var standing_there := get_tree().get_nodes_in_group("opponents").filter(func(o: Opponent) -> bool: return not o.is_down() or o.doing == Opponent.Do.RISING)
 	standing_there.append(player)
-	var late := _asked >= WAITS
+	# nobody waits for a dummy: it does not go away by itself
+	var late := _asked >= WAITS or is_instance_valid(dummy) and dummy in standing_there and (dummy.global_position - door()).slide(Vector3.UP).length() <= DOORWAY_M
 	for r in BESIDE_M if late else [0.0]:
 		for i in 5:
 			var at := door() + Vector3.RIGHT.rotated(Vector3.DOWN, PI * i / 4.0) * r

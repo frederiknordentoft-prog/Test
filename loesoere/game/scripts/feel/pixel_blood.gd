@@ -19,7 +19,10 @@ const HEAD := 1.5
 const BITS_NS := 60.0            ## from here on a nut or a piece of wire comes too
 const SOFT_BITE := 0.35          ## what is no harder than this gets next to nothing out of him
 const SOFT_MOST := 3
-const REACH_M := 4.0             ## how far off it looks for a wall
+const LOOKS := 4                 ## each of them looks where it is going every so many pictures
+const STOPS := Layers.WORLD | Layers.RACK | Layers.CASE      ## and does not go through these
+const OVER_M := 0.03
+const ON_TOP_S := 1.2            ## on a table it does not stay: the table can be gone under it
 const BLUES: Array[Color] = [Color(0.05, 0.78, 1.0), Color(0.0, 0.5, 0.95), Color(0.0, 0.62, 1.0), Color(0.4, 0.92, 1.0), Color(0.08, 0.2, 0.6)]
 const IRON := Color(0.13, 0.14, 0.17)
 const WIRE := Color(0.85, 0.3, 0.1)
@@ -30,9 +33,11 @@ var lies := PackedByteArray()
 var _speed := PackedVector3Array()
 var _size := PackedVector3Array()
 var _axis := PackedVector3Array()
-var _wall := PackedVector4Array()         ## the plane it does not go through: which way it faces and where; zero for none
+var _wall := PackedVector4Array()         ## the plane just before it: which way it faces and where; zero for none
 var _bounced := PackedByteArray()
 var _next := 0
+var _looks := 0
+var _ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, STOPS)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -110,19 +115,12 @@ func _spurt(from: Vector3, way: Vector3, amount: int, bits: int) -> void:
 	if amount + bits <= 0:
 		return
 	var on := way.slide(Vector3.UP).normalized()
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + on * REACH_M, Layers.WORLD)) if on != Vector3.ZERO else {}
-	var wall := Vector4.ZERO
-	if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.5:
-		var n := hit["normal"] as Vector3
-		wall = Vector4(n.x, n.y, n.z, n.dot(hit["position"]))
 	for k in amount + bits:
 		var i := _next
 		_next = (_next + 1) % MOST
 		left[i] = LIES_S + _rng.randf_range(-1.5, 1.5)
 		lies[i] = 0
 		_bounced[i] = 0
-		_wall[i] = wall
-		at[i] = from + _any() * 0.06
 		_axis[i] = _any() * _rng.randf_range(6.0, 18.0)
 		if _rng.randf() < DRIPS:
 			_speed[i] = on * _rng.randf_range(0.2, 0.9) + _any() * 0.4
@@ -134,7 +132,27 @@ func _spurt(from: Vector3, way: Vector3, amount: int, bits: int) -> void:
 			c = IRON if k % 2 else WIRE
 			_size[i] = Vector3(0.08, 0.035, 0.08) if k % 2 else Vector3(0.022, 0.022, 0.17)
 		multimesh.set_instance_color(i, c)
+		var out := from + _any() * 0.06
+		_wall[i] = _before(from, out + _speed[i] * 0.1)
+		at[i] = _held_back(i, out)
 	set_process(true)
+
+
+## The face of the first thing on the way from `a` to `b`, zero when there is none. It looks over the floor, not into it.
+func _before(a: Vector3, b: Vector3) -> Vector4:
+	_ray.from = a.max(Vector3(-INF, OVER_M, -INF))
+	_ray.to = b.max(Vector3(-INF, OVER_M, -INF))
+	var hit := get_world_3d().direct_space_state.intersect_ray(_ray)
+	if hit.is_empty() or hit["normal"] == Vector3.ZERO:
+		return Vector4.ZERO
+	var n := hit["normal"] as Vector3
+	return Vector4(n.x, n.y, n.z, n.dot(hit["position"]))
+
+
+## `p`, or as near it as the face before it lets it come.
+func _held_back(i: int, p: Vector3) -> Vector3:
+	var n := Vector3(_wall[i].x, _wall[i].y, _wall[i].z)
+	return p + n * maxf(_wall[i].w + _size[i].x * 0.5 - n.dot(p), 0.0) if n != Vector3.ZERO else p
 
 
 func _any() -> Vector3:
@@ -143,6 +161,7 @@ func _any() -> Vector3:
 
 func _process(delta: float) -> void:
 	var any := false
+	_looks += 1
 	for i in MOST:
 		if left[i] <= 0.0:
 			continue
@@ -162,13 +181,20 @@ func _fly(i: int, delta: float) -> void:
 	var v := _speed[i]
 	v.y -= G * delta
 	var p := at[i] + v * delta
-	var w := _wall[i]
-	if w != Vector4.ZERO:
-		var n := Vector3(w.x, w.y, w.z)
-		var deep := w.w + _size[i].x * 0.5 - n.dot(p)
-		if deep > 0.0:                    # against the wall, and down it
-			p += n * deep
+	if (i + _looks) % LOOKS == 0:
+		_wall[i] = _before(at[i], p + v * delta * LOOKS + v.normalized() * _size[i].x)
+	if _wall[i] != Vector4.ZERO:
+		var out := _held_back(i, p)
+		if out != p:                      # against it, and down it
+			var n := Vector3(_wall[i].x, _wall[i].y, _wall[i].z)
+			p = out
 			v -= n * minf(n.dot(v), 0.0)
+			if n.y > 0.7:
+				at[i] = p
+				lies[i] = 1
+				left[i] = minf(left[i], ON_TOP_S)
+				_lie(i, 1.0)
+				return
 	if p.y < _size[i].y * 0.5:
 		p.y = _size[i].y * 0.5
 		if _bounced[i] or v.y > -1.5:
@@ -188,6 +214,9 @@ func _settle(i: int, p: Vector3) -> void:
 		_axis[i].x = 0.0
 		p.x = (floorf(p.x / CELL) + 0.5) * CELL
 		p.z = (floorf(p.z / CELL) + 0.5) * CELL
+		var w := _before(at[i], Vector3(p.x, at[i].y, p.z))
+		if w != Vector4.ZERO:             # the next one, on this side of it
+			p += Vector3(w.x, 0.0, w.z).round() * CELL
 		if _rng.randf() < TILES:
 			_size[i] = Vector3(CELL * 0.94, HIGH.x * 2.0, CELL * 0.94)
 			p.y = HIGH.x + HIGH.y * (i % 16)

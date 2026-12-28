@@ -384,6 +384,7 @@ func _bow_down() -> void:
 		bow = 1.0 - smoothstep(0.0, 1.0, body.pick)
 	elif not brain.reaching():
 		bow = move_toward(bow, 0.0, 0.1)
+		body.pick = 1.0                 # also when something came between and he never got hold of it: his hands are his own again
 	var how := (Player.SQUAT if body.prop and body.prop.is_heavy() else Player.BEND) * low
 	body.crouch = _sunk + kind.stance.y + how.x * bow + (WEAK_SINKS if weak() or _shaken > 0.0 else 0.0) + _under_the_weight()
 	body.stoop = how.y * bow
@@ -1233,7 +1234,7 @@ func _tear_things() -> void:
 				Events.prop_torn.emit(p, self)
 				if _flung and p.def.mass_kg > STOPS_KG:
 					_met[p] = true
-					_costs(FLUNG_NS)
+					_costs(FLUNG_NS, StringName(b), to)
 					for b2: PhysicalBone3D in ragdoll.bones.values():
 						b2.linear_velocity = b2.linear_velocity * 0.2 - to * 0.7
 				break
@@ -1350,7 +1351,7 @@ func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
 	Events.hit_landed.emit(e)
 	if what is Prop:
 		(what as Prop).struck(e)
-	_costs(FLUNG_NS)
+	_costs(FLUNG_NS, bone_at(at), v)
 	for pb: PhysicalBone3D in ragdoll.bones.values():
 		pb.linear_velocity *= KEEPS if what is Actor else 1.0 - GIVES * 0.8
 	if what is Actor:
@@ -1362,8 +1363,17 @@ func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
 			pb.angular_velocity = spin
 
 
-func _costs(ns: float) -> void:
+## `bone`: what of him met it; `way`: where he was going.
+func _costs(ns: float, bone: StringName, way: Vector3) -> void:
 	taken_ns += ns
+	var e := HitEvent.new()
+	e.victim = self
+	e.bone = bone
+	e.point = (ragdoll.bones[bone] as Node3D).global_position
+	e.direction = way.slide(Vector3.UP).normalized()
+	e.swing = way
+	e.impulse_ns = ns
+	Events.crashed.emit(e)
 	if taken_ns >= max_ns:
 		_knocked_out()
 
@@ -1453,7 +1463,7 @@ func _on_the_floor(delta: float) -> void:
 		taken_ns += FloorPatch.fall_ns_at(get_tree(), hips())
 		Events.body_landed.emit(self, hips(), ragdoll.hips_speed())
 		if _flung:
-			_costs(FLUNG_NS * 0.6)
+			_costs(FLUNG_NS * 0.6, &"Hips", ragdoll.root_velocity())
 		if taken_ns >= max_ns and doing != Do.OUT:
 			_knocked_out()
 	match doing:

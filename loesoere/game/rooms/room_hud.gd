@@ -45,7 +45,6 @@ func _init(of: Storeroom) -> void:
 	slow.text = "Slowmotion"
 	_put(_slip(paused, 4.0), Control.PRESET_TOP_LEFT, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_END)
 	(paused.get_parent() as Control).offset_top += 34.0        # there is room for the other one over it
-	paused.text = "Fjenderne holder pause (P)"
 	room.ledger.paid.connect(_on_paid)
 	room.ledger.settled.connect(func() -> void:
 		note.text = "GÆLDEN ER BETALT"
@@ -125,6 +124,7 @@ func _process(delta: float) -> void:
 	_slide(note, _note_s, false)
 	slow.visible = Engine.time_scale < 1.0
 	(paused.get_parent() as Control).visible = room.foes_paused
+	paused.text = "Fjenderne holder pause (P)" + ("   ·   %d venter ved døren" % room.waiting() if room.waiting() else "")
 	var h := room.player.source as HumanInput
 	keys.text = PAD if h and h.pad else KEYS
 	tests.text = PAD_TESTS if h and h.pad else TESTS
