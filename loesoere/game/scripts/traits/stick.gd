@@ -152,7 +152,6 @@ func _wrench() -> void:
 		by._end_attack()
 		return
 	_by.freeze_ticks = 2
-	_by._recoil = true
 	var body := _by.body
 	var shake := Basis(Vector3.UP, sin(_t * 0.9) * SHAKE * (1.0 if pulls else 0.0)) * Basis(_by.facing().cross(Vector3.UP), sin(_t * 0.55) * SHAKE * k)
 	body.pick_from = Transform3D(shake, _bite - shake * _bite) * _in

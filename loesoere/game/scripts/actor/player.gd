@@ -273,8 +273,8 @@ func _physics_process(delta: float) -> void:
 	if doing == Do.DEAD:
 		_dead_tick(delta)
 		return
-	if tick_freeze():
-		body.frozen = true
+	if tick_freeze():                # something holds him by the thing in his hands (STICK)
+		body.frozen = false
 		body.evaluate(delta)
 		_place_things()
 		return

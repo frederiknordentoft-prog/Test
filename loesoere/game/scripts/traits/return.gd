@@ -88,7 +88,7 @@ func _come(delta: float) -> void:
 	_stop()
 	if by == null or not by.catches(prop):
 		prop.linear_velocity = Vector3.ZERO      # his hands are full: down at his feet
-		prop.angular_velocity *= 0.2
+		prop.angular_velocity = Vector3.ZERO     # and it does not roll off from there
 		prop.set_state(Defs.PropState.LOOSE)
 
 

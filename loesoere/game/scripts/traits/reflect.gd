@@ -33,7 +33,7 @@ func _send_back(p: Prop, by: Actor) -> void:
 		up = clampf(to.y / maxf(t, 0.01) + 0.5 * Actor.FALL_G * t, -2.0, speed * 0.6)
 	p.launch(dir * speed + Vector3.UP * up, by)
 	# it waits against the thing in his hands until the blow is there; what the blow itself would do to it is forgotten
-	p.hold_still(by.runner.def.contact_tick() - by.runner.tick)
+	p.hold_still(by.runner.def.contact_tick() - by.runner.tick + 1)
 	ImpactFx.slap(room(), p.global_position, dir, 0.4)
 	fired(p.global_position)
 

@@ -550,7 +550,7 @@ func _physics_process(delta: float) -> void:
 	if _break_in > 0:
 		_break_in -= 1
 		if _break_in == 0 and holder == null:
-			PropBreaker.shatter(self, _stored_v * 0.25, instigator)
+			PropBreaker.shatter(self, _prev_v * 0.25, instigator)
 			return
 	if anchor and is_anchored():
 		anchor.tick()
@@ -633,6 +633,7 @@ func _collided(p: Dictionary) -> void:
 		angular_velocity *= -0.5 if long and on > 0.0 else 0.5
 	last_dv = (before - after).length()
 	linear_velocity = after
+	_prev_v = after                                # what stopped it is no second blow
 	_hits[actor] = _tick
 	var e := HitEvent.new()
 	e.attacker = instigator

@@ -312,7 +312,11 @@ func _physics_process(delta: float) -> void:
 	_flat = _flat.move_toward(want * pace(), (30.0 if _hop > 0 else 9.0) * delta)
 	if ragdoll.stumbling():
 		_hop = maxi(_hop - 1, 0)         # away from the heat now, on whatever feet he has
-		_flat = ragdoll.stumble_velocity() + _hop_dir * (HOP_REELING if _hop > 0 else 0.0)
+		_flat = ragdoll.stumble_velocity()
+		if _hop_dir:                     # and the blow does not carry him back into it
+			_flat += _hop_dir * ((HOP_REELING if _hop > 0 else 0.0) - minf(_flat.dot(_hop_dir), 0.0))
+	elif _hop == 0:
+		_hop_dir = Vector3.ZERO
 	velocity.y = 0.0 if is_on_floor() else velocity.y - FALL_G * delta
 	# the hips were knocked off the animation: step under them, or the feet stay and the body folds
 	# (his own lunge also leaves the body behind the animation for a moment; that is not losing his balance)

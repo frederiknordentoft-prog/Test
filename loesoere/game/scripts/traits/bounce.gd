@@ -11,6 +11,7 @@ const BOW := 32.0                   ## as if it weighed so much on the way, m/sÂ
 const CHEST := Vector3(0.0, 1.2, 0.0)
 const HOP := 3.4
 const BACK := 1.5
+const CLEAR_S := 0.25               ## off him first, whatever his arms do meanwhile
 const ROLLS := 3.2
 const STILL := 4.0                  ## it does not roll on after the hop
 const HARMLESS := 90                ## ticks from the hop on it hits nobody
@@ -19,6 +20,7 @@ var _next: Actor
 var _flies := false                 ## on its way to him
 var _took := 0.0                    ## s from the one to the next
 var _left := 0.0                    ## s until it is there
+var _clears := 0.0                  ## s until it can strike anybody again after the hop
 var _due := false                   ## goes on when nothing holds it
 var _over := false                  ## has hopped
 var _told := false
@@ -74,6 +76,10 @@ func tick(delta: float) -> void:
 			_go()
 	if _flies:
 		_fly(delta)
+	if _clears > 0.0:
+		_clears -= delta
+		if _clears <= 0.0:
+			prop._solid(true)
 
 
 func _who() -> Actor:
@@ -114,6 +120,9 @@ func _hop(along: Vector3) -> void:
 	if not _had.is_empty() and prop.has_trait(&"RETURN"):
 		return                          # it has somewhere to go
 	prop.linear_velocity = along + Vector3.UP * HOP
+	prop.collision_layer = 0
+	prop.collision_mask = Layers.WORLD
+	_clears = CLEAR_S
 	if prop.has_trait(&"ROLL"):          # and off along the floor
 		prop.linear_velocity = along.normalized() * ROLLS + Vector3.UP * HOP
 	else:
@@ -129,8 +138,9 @@ func _tell() -> void:
 
 
 func _stop() -> void:
-	if _flies and prop.holder == null:
+	if (_flies or _clears > 0.0) and prop.holder == null:
 		prop._solid(true)
 	_flies = false
+	_clears = 0.0
 	if is_instance_valid(_trail):
 		_trail.done()

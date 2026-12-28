@@ -146,6 +146,15 @@ func strike(share: float) -> void:
 		_fast[n] = v.length()
 		pb.linear_velocity = (v * GOES_ON).limit_length(FASTEST)
 		pb.angular_velocity = (FallGuide._between(was.basis.orthonormalized(), pb.global_basis) * 60.0 * GOES_ON).limit_length(TURNS)
+	# folded over it his head and back come forward, but all of him together never goes against the blow
+	var on := 0.0
+	var kg := 0.0
+	for pb: PhysicalBone3D in _doll.bones.values():
+		on += pb.linear_velocity.dot(_way) * pb.mass
+		kg += pb.mass
+	if on < 0.0:
+		for pb: PhysicalBone3D in _doll.bones.values():
+			pb.linear_velocity -= _way * on / kg
 
 
 ## What was hit is fastest when it is: whatever pushes it after that only keeps it going.
