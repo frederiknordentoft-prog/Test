@@ -28,24 +28,31 @@ func start(d: AttackDef, is_heavy := false, from_tick := 0) -> void:
 
 
 ## Held back and now let go: from here on, so much harder, and carried so far.
-func let_fly(times: float, more_stop: int, way: Vector3) -> void:
+func let_fly(times: float, more_drag: int, way: Vector3) -> void:
 	power = times
 	def = def.duplicate() as AttackDef
 	def.impulse_ns *= times
 	if def.hitstop > 0:
-		def.hitstop += more_stop
+		def.hitstop += more_drag
 	glide = way
 	_from = tick
 
 
 ## It has met something it cannot go through, at `time` in the clip: it lands here and now, and reaches nobody beyond.
-func stop_here(time: float, most_stop: int) -> void:
+func stop_here(time: float, ticks: int) -> void:
 	def = def.duplicate() as AttackDef
-	def.hitstop = mini(def.hitstop, most_stop)
+	def.hitstop = ticks
+	def.drags = false
 	def.swing = tick - def.windup
 	def.clip_contact_s = time
 	reach = -1.0
 	stopped = true
+
+
+## What gives way when it lands does not hold on to him for long.
+func is_soft(bite: float) -> void:
+	def = def.duplicate() as AttackDef
+	def.hitstop = maxi(roundi(def.hitstop * bite) - 1, mini(def.hitstop, 1))
 
 
 func stop() -> void:
@@ -75,6 +82,7 @@ func at_contact() -> bool:
 	return def != null and tick == def.contact_tick()
 
 
+## It has landed and drags through him, or a rack has stopped it.
 func frozen() -> bool:
 	return def != null and connected and tick > def.contact_tick() and tick <= def.contact_tick() + def.hitstop
 
@@ -98,10 +106,14 @@ func clip_time() -> float:
 	return def.clip_time(tick, connected) if def else 0.0
 
 
-## This tick's share of the glide, m.
+## This tick's share of the glide, m. What is left of it when it lands takes him on against the one he struck.
 func glide_step() -> Vector3:
-	if def == null or tick > def.contact_tick() or tick < 1:
+	if def == null or tick < 1:
 		return Vector3.ZERO
+	if tick > def.contact_tick():
+		if not frozen() or stopped:
+			return Vector3.ZERO
+		return glide * (1.0 - _eased(def.contact_tick() - 1)) / (1.0 - _eased(_from)) * AttackDef.DRAG.y * (1.0 - (tick - def.contact_tick()) / (def.hitstop + 1.0))
 	return glide * (_eased(tick) - _eased(tick - 1)) / (1.0 - _eased(_from))
 
 

@@ -909,7 +909,7 @@ func _strikes(pr: Prop, o: Opponent) -> bool:
 	return false
 
 
-## A thrown chair turns over in the air, is away from him soon after the hit stop, and does not end up standing on its castors.
+## A thrown chair turns over in the air, is away from him soon after it landed, and does not end up standing on its castors.
 func _chair_goes_over() -> void:
 	for far: float in [2.6, 3.6, 4.4]:
 		await fresh(Vector3(0, 0, -far))

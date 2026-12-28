@@ -127,7 +127,7 @@ func tick(_delta: float) -> void:
 		_sit()
 
 
-## The hit stop goes on until he has it out: he hangs back in his arms, and the thing gives a little each way.
+## He is held there until he has it out: he hangs back in his arms, and the thing gives a little each way.
 func _wrench() -> void:
 	if not is_instance_valid(_by) or _by.held != prop or _by._pending or not _by.runner.active():
 		_let_go()

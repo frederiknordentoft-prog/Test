@@ -103,7 +103,7 @@ func _wave(at: Vector3, by: Node3D) -> void:
 		e.direction = out.normalized() if out.length() > 0.05 else Vector3.RIGHT
 		e.impulse_ns = NS
 		e.hurt = 0.0
-		e.hitstop = maxi(roundi(OUT_TICKS * out.length() / WAVE_M), 2)      # he gives way when the ring is there
+		e.delay = maxi(roundi(OUT_TICKS * out.length() / WAVE_M), 2)      # he gives way when the ring is there
 		Events.hit_landed.emit(e)
 		if a._pending == e:
 			a.escalate(Defs.Reaction.STUMBLE)
@@ -111,7 +111,7 @@ func _wave(at: Vector3, by: Node3D) -> void:
 		var here := room()                   # the thing itself may be in pieces by then
 		var shows := a.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		shows.tween_callback(func() -> void:
-			ImpactFx.sweat(here, a.head().origin, e.direction, SHOOK, ImpactFx.HIS_SWEAT if a is Player else ImpactFx.SWEAT)).set_delay(e.hitstop / 60.0)
+			ImpactFx.sweat(here, a.head().origin, e.direction, SHOOK, ImpactFx.HIS_SWEAT if a is Player else ImpactFx.SWEAT)).set_delay(e.delay / 60.0)
 	_struck.clear()
 	if has:
 		_ring(at)

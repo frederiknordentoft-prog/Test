@@ -71,7 +71,7 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 	return actors.size()
 
 
-## Where the thing, as the hit stop will hold it, lies against his body: `point` is only somewhere between the middle of
+## Where the thing, as it lands, lies against his body: `point` is only somewhere between the middle of
 ## the one and the middle of the other, which for a pole is in the air half a metre in front of him. INF if it is not there.
 static func _touch(prop: Prop, at: Transform3D, victim: Actor) -> Vector3:
 	var q := PhysicsShapeQueryParameters3D.new()

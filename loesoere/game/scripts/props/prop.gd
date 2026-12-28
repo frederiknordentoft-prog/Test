@@ -10,7 +10,6 @@ const BOUNCE := 0.1
 const BOUNCE_LONG := 0.25         ## a pole or a board springs off him
 const THROWN_MIN_SPEED := 1.6     ## slower than this a thrown thing is just lying about, m/s
 const HIT_COOLDOWN := 20
-const HITSTOP_MAX := 8              ## ticks both hang there when it strikes in flight
 const HEAVY_KG := 8.0
 const HEAVY_OFF := Vector2(0.2, 0.2)       ## how much of its speed something heavy is thrown back off him with, and up
 const OFF_MS := 3.0                        ## when it came no slower than this, m/s
@@ -36,7 +35,7 @@ var anchor: PropAnchor
 var traits: Array[PropTrait] = []
 var nozzle: Node3D                ## of one that sprays without a hose: where it comes out, +Y the way it goes
 var hose: Hose                    ## of one that sprays
-var freeze_ticks := 0             ## hit stop
+var freeze_ticks := 0             ## it hangs still for so long (hold_still)
 var shapes: Array[CollisionShape3D] = []
 var last_dv := 0.0                ## biggest velocity change of the last flight, for the tests
 var _rod := Vector3.ZERO           ## which way it is long, when it is thin (space of the thing)
@@ -452,7 +451,7 @@ func strike_bonus() -> float:
 	return k
 
 
-## Worn out by a hit in flight: goes to pieces when the freeze is over.
+## Worn out by a hit in flight: goes to pieces when nothing holds it.
 func break_after(ticks: int) -> void:
 	_break_in = maxi(ticks, 1)
 
@@ -646,6 +645,4 @@ func _collided(p: Dictionary) -> void:
 		e.direction = -(actor as Actor).facing()      # straight down on him: a blow always goes some way
 	e.impulse_ns = mass * last_dv
 	e.into_him = stops / last_dv
-	e.hitstop = clampi(roundi(e.impulse_ns / 12.0), 2, HITSTOP_MAX)
-	hold_still(e.hitstop)
 	HitResolver.land_prop(e)

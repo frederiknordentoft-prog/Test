@@ -82,7 +82,6 @@ static func shock(a: Actor, by: Node3D, prop: Prop) -> void:
 	e.point = a.body_at() + Vector3.UP * (0.3 if a.is_down() else 1.2)
 	e.direction = (a.body_at() - by.global_position).slide(Vector3.UP).normalized() if by and by != a else -a.facing()
 	e.impulse_ns = SHOCK_NS
-	e.hitstop = 3
 	Events.hit_landed.emit(e)
 	shake(a)
 

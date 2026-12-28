@@ -509,7 +509,7 @@ func _waves() -> void:
 	fact("fire på én gang: %.1f ms pr. tick, den værste %.1f, %d slået ud" % [ms, worst / 1000.0, r.total_out])
 
 
-## T: a quarter of the speed. A press between two ticks still counts, a hit stop is as many ticks as ever, and it is over
+## T: a quarter of the speed. A press between two ticks still counts, a blow drags for as many ticks as ever, and it is over
 ## when the room is left.
 func _slow() -> void:
 	var r := await _open()

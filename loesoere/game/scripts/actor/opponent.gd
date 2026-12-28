@@ -38,9 +38,10 @@ const RISE_SPEED := 1.35
 const FRONT_FROM_S := 0.25      ## the clip from face down begins with lying still; he has done that already
 const LUNGE_TICKS := 12
 const LUNGE := 0.035            ## how far a blow carries him in on the other one, m a tick
-const LANDED_TICKS := 8         ## after the hit stop his back foot has come through and is down
+const LANDED_TICKS := 8         ## after his fist has dragged through his back foot has come through and is down
 const CAUGHT_UP_M := 0.1
 const BONE_MS := 9.0
+const LANDS := 0.85             ## so far into the pose of the hit a thing that leaves him on his feet has him on the tick it lands; the rest comes after
 const STAGGER := 0.045          ## m/s he is sent backwards per N·s of a blow that makes him stumble
 const STRUCK_NS := 90.0         ## a blow this hard bends him all the way
 const OWN_DRIFT := 0.6
@@ -68,7 +69,7 @@ const LIFTING_PACE := 0.3
 const WEAK_DEG := 20.0
 const WEAK_SINKS := 0.1          ## and his knees give so much, m
 const SHAKEN_S := Vector2(0.55, 1.3)  ## struck by a thing and still on his feet he has the pain of it so long before he is on guard again: after next to nothing (by then he walks) and after a hard one
-const FOLDS_S := 0.1             ## first the blow goes through him for so long after the hit stop
+const FOLDS_S := 0.1             ## first the blow goes through him for so long
 const THING_BENDS := 0.5         ## and however light it was, it bends him so much of the way
 const DROPS_NS := 60.0           ## a blow that hurts this much makes him let go of what he has
 const FLOORS_NS := 90.0          ## what is harder than this puts the other one down
@@ -141,9 +142,8 @@ var _flat := Vector3.ZERO
 var _rise_clip := ""
 var _rise_t := 0.0
 var _rolling := false
-var _held_v := {}
 var _struck: StruckPose          ## what the last blow does to him, until it has run through him
-var _struck_t := 0.0             ## s since the hit stop let him go
+var _struck_t := 0.0             ## s since it landed
 var _guide: FallGuide            ## leads him over the edge when a blow knocks him down
 var _air: AirGuide               ## and this is what he does with his arms and legs when he is thrown
 var _last_seen := Vector3.ZERO
@@ -270,9 +270,8 @@ func _physics_process(delta: float) -> void:
 	if carrier:
 		_hangs()
 		return
-	if _hold_body():
+	if tick_freeze() or _pending and _struck_t < 0.0:
 		return
-	body.frozen = false
 	if body.recoil:
 		body.recoil.let_go()
 		if not body.recoil.advance(delta, doing != Do.FIGHT):
@@ -779,7 +778,7 @@ func _free_way(dir: Vector3) -> Vector3:
 
 func _begin(d: AttackDef, heavy := false) -> void:
 	doing = Do.ATTACK
-	stuns = (d.hitstop if d.impulse_ns > 0.0 else Prop.HITSTOP_MAX) + Player.HURT_TICKS[Defs.Reaction.KNOCKDOWN if _floors(d) else reaction_for(_weighs(d))]
+	stuns = Player.HURT_TICKS[Defs.Reaction.KNOCKDOWN if _floors(d) else reaction_for(_weighs(d))]
 	begin_attack(d, heavy)
 	_hold_arms()
 	var to := (_last_seen - global_position).slide(Vector3.UP)
@@ -898,12 +897,10 @@ func _attack() -> void:
 		return
 	if runner.tick <= runner.def.windup:
 		face((_last_seen - global_position - runner.glide_left()).slide(Vector3.UP), 0.35)
-	body.frozen = runner.frozen()
 	body.action_time = runner.clip_time()
 	if held == null and runner.def.impulse_ns > 0.0:
 		_aim_fist(enemy)
-	# his body comes some 7 ticks after the animation: from the swing until it has caught up again (the hit stop gives it
-	# the time) he is drawn where the blow is, or it would land before the fist does
+	# his body comes some 7 ticks after the animation: from the swing until it has caught up again he is drawn where the blow is, or it would land before the fist does
 	if runner.swinging() or held:
 		for n: String in ragdoll.bones:
 			ragdoll.kinematic[n] = true
@@ -961,47 +958,8 @@ func _on_prop_state(p: Node3D, _from: Defs.PropState, to: Defs.PropState) -> voi
 
 # --- being hit -------------------------------------------------------------------------------------------------------
 
-## Hit stop: every bone stays exactly where the blow put it, and gets its speed back afterwards.
-func _hold_body() -> bool:
-	if freeze_ticks <= 0:
-		return false
-	if _held_v.is_empty() and ragdoll.is_running():
-		for n: String in ragdoll.bones:
-			var pb := ragdoll.bones[n] as PhysicalBone3D
-			_held_v[n] = [pb.linear_velocity, pb.angular_velocity, pb.gravity_scale, pb.global_transform]
-			pb.gravity_scale = 0.0
-		ragdoll.set_physics_process(false)
-	elif _struck and _struck_t == 0.0:
-		# the second picture of the hit: the shoulders and the head have come along, and there he is held
-		_struck_t = 0.001
-		_struck.hold(1.0)
-		for n: String in _held_v:
-			_held_v[n][3] = (ragdoll.bones[n] as Node3D).global_transform
-	for n: String in _held_v:
-		var pb := ragdoll.bones[n] as PhysicalBone3D
-		pb.global_transform = _held_v[n][3]
-		pb.linear_velocity = Vector3.ZERO
-		pb.angular_velocity = Vector3.ZERO
-	body.frozen = true
-	if freeze_ticks <= 2 and not ragdoll.kinematic.is_empty():
-		ragdoll.kinematic.clear()
-		body.show_tick()
-	if freeze_ticks == 1:
-		_free_body()
-	return tick_freeze()
-
-
-func _free_body() -> void:
-	for n: String in _held_v:
-		var pb := ragdoll.bones[n] as PhysicalBone3D
-		pb.linear_velocity = _held_v[n][0]
-		pb.angular_velocity = _held_v[n][1]
-		pb.gravity_scale = _held_v[n][2]
-	_held_v.clear()
-	ragdoll.set_physics_process(ragdoll.is_running())
-
-
-## He is in the pose of the hit from the tick it lands, and the hit stop holds him there.
+## On the tick it lands he is in the pose of the hit, and every part of him has the speed that took it there: what was hit
+## goes fastest, and nothing ever holds him.
 func on_struck(e: HitEvent) -> void:
 	if _guards(e):
 		e.stopped = true
@@ -1009,7 +967,7 @@ func on_struck(e: HitEvent) -> void:
 		_pending = null
 		_broke = held.wear() or _broke
 		_shove += e.direction * GUARD_SHOVE
-		# it goes back in his face, and his shoulders after it: there the hit stop holds them
+		# it goes back in his face, and his shoulders after it
 		body.recoil = Recoil.new(e.direction, JARRED, false)
 		body.evaluate(1.0 / 60.0)
 		held.hold_at(_in_hand(body.prop_world, held))
@@ -1019,12 +977,13 @@ func on_struck(e: HitEvent) -> void:
 	if carrier:
 		carrier.bears(e)
 		return
-	if e.jet or not ragdoll.is_puppet() or is_down() or not _held_v.is_empty():
+	if e.jet or not ragdoll.is_puppet() or is_down():
 		return
 	_at_hood = 0.0
 	_struck = StruckPose.new(ragdoll, e, _bends(e))
-	_struck_t = 0.0
-	_struck.hold(0.5)
+	_struck_t = -1.0
+	_struck.strike(LANDS if _reaction != Defs.Reaction.KNOCKDOWN and e.kg > 0.0 else 1.0)
+	ragdoll.set_physics_process(false)
 	# what is drawn of a physical bone comes a tick late: this once he is drawn straight from the pose
 	for n: String in ragdoll.bones:
 		ragdoll.kinematic[n] = true
@@ -1035,7 +994,27 @@ func _bends(e: HitEvent) -> float:
 	return fist.bends if fist and fist.bends > 0.0 else clampf(remap(e.blow_ns(), 0.0, STRUCK_NS, THING_BENDS if e.kg > 0.0 else 0.2, 1.0), 0.0, 1.0)
 
 
+## The tick after: from here on his muscles, or the fall, have what it left him with.
+func _lets_go() -> void:
+	if _struck_t >= 0.0:
+		return
+	_struck_t = 0.0
+	ragdoll.kinematic.clear()
+	body.show_tick()
+	ragdoll._prev_target_w.clear()   # the blow put him there, not his own muscles: they do not go on with it
+	ragdoll.set_physics_process(ragdoll.is_running())
+
+
 func react(e: HitEvent, r: Defs.Reaction) -> void:
+	_lets_go()
+	var struck := _struck
+	_gives_way(e, r)
+	if struck:
+		struck.slows(e.bone)
+		struck.slows(&"Head")
+
+
+func _gives_way(e: HitEvent, r: Defs.Reaction) -> void:
 	bait = null
 	brain.let_be()
 	if held and e.blow_ns() >= DROPS_NS:
@@ -1047,7 +1026,7 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		_shaken = lerpf(SHAKEN_S.x, SHAKEN_S.y, sqrt(clampf(maxf(e.blow_ns(), e.impulse_ns) / STRUCK_NS, 0.0, 1.0)))
 		_cool = maxi(_cool, roundi(_shaken * 60.0))
 		_sore = "clutching" if e.bone == &"Head" else "winded"
-	var hit := e.direction * e.impulse_ns * float(PUNCH[r])
+	var hit := (_struck.way() if _struck else e.direction) * e.impulse_ns * float(PUNCH[r])
 	var at := e.point
 	var out := taken_ns >= max_ns
 	if root_s > 0.0 and r == Defs.Reaction.STUMBLE:
@@ -1072,6 +1051,10 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 		else:
 			ragdoll.release(how)
 			_guide = FallGuide.new(ragdoll, e, global_position.y, struck)
+			if e.bone == &"Head" or "Arm" in e.bone:
+				# it is torn along the way the thing went, before the rest of him
+				var pb := ragdoll.bones[String(e.bone)] as PhysicalBone3D
+				ActiveRagdoll.push(pb, hit.limit_length(pb.mass * BONE_MS), at)
 		if out:
 			_knocked_out()
 	elif not ragdoll.is_puppet():
@@ -1239,7 +1222,7 @@ func caught(by: Player) -> void:
 ## Off his feet and limp: HeldBody has his trunk from here on.
 func lifted(by: Player) -> void:
 	carrier = by
-	_free_body()                     # he may be in the middle of somebody else's blow
+	_lets_go()                       # he may have been struck this very tick
 	interrupt()
 	_go_down()
 	ragdoll.release("limp")
@@ -1247,7 +1230,6 @@ func lifted(by: Player) -> void:
 
 func _hangs() -> void:
 	_down_t = 0.0
-	freeze_ticks = mini(freeze_ticks, 1)
 	tick_freeze()
 	# off the floor and on his way: he begins to kick in the hands that throw him
 	if carrier.runner.swinging() and carrier.runner.def.impulse_ns <= 0.0 and not dead:
@@ -1338,7 +1320,6 @@ func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
 	e.direction = v.slide(Vector3.UP).normalized()
 	e.impulse_ns = HeldBody.KG * v.length() * GIVES
 	e.kg = HeldBody.KG
-	e.hitstop = 5 if what is Actor else 0
 	Events.hit_landed.emit(e)
 	if what is Prop:
 		(what as Prop).struck(e)
@@ -1352,7 +1333,6 @@ func _strikes(what: Node3D, at: Vector3, v: Vector3) -> void:
 		for pb: PhysicalBone3D in ragdoll.bones.values():
 			pb.linear_velocity += spin.cross(pb.global_position - mid)
 			pb.angular_velocity = spin
-		freeze_ticks = e.hitstop         # both hang there where they met, and part from there
 
 
 func _costs(ns: float) -> void:

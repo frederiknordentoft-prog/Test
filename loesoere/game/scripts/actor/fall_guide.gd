@@ -41,6 +41,7 @@ const MAN_KG := 60.0            ## what weighs as much as he does goes down with
 const MAN_FAR := 0.85           ## and he gets no further than this share of it
 const PULL := 18.0              ## how fast the body is brought into the pose, 1/s
 const HOLD := 0.6               ## and how firmly
+const TAKES_OVER_S := 0.1       ## first he goes with the speed the blow left him; it is brought into the pose little by little over this long
 const LET_GO_S := 0.1           ## the last of it is let go over this long
 const FASTEST := 7.0            ## m/s
 const LOST := 0.35              ## something is in the way when the hips are this far behind: physics has him, m
@@ -109,6 +110,12 @@ func _init(doll: ActiveRagdoll, e: HitEvent, floor_y: float, struck: StruckPose 
 		_room = _hips.origin.distance_to(hit["position"]) - WALL
 	_braces = _doll._brace > 0.0
 	_doll._live = true              # the muscles work towards the pose below too
+	if _struck:
+		# and he is off that way at once, the hips and what stands on them, his legs dragged after
+		var off := _way * minf(float(KEYS[why][0][1]) * _far / float(KEYS[why][0][0]), FASTEST)
+		for n: String in ["Hips", "Spine", "Chest", "UpperChest", "Head"]:
+			var pb := _doll.bones[n] as PhysicalBone3D
+			pb.linear_velocity += _way * maxf(off.length() - pb.linear_velocity.dot(_way), 0.0)
 
 
 ## One tick on. False when physics has him.
@@ -129,7 +136,7 @@ func step(delta: float) -> bool:
 		_struck.fling(_t + _lag)
 		if _braces:
 			_doll._brace = smoothstep(REACH.x, REACH.y, _t)
-	var w := HOLD * clampf((float(last[0]) - _t) / LET_GO_S, 0.0, 1.0)
+	var w := HOLD * clampf((float(last[0]) - _t) / LET_GO_S, 0.0, 1.0) * (smoothstep(0.0, TAKES_OVER_S, _t + _lag) if _struck else 1.0)
 	for n: String in _doll.bones:
 		if "Arm" in n:
 			continue
@@ -188,7 +195,7 @@ func _pose(p: Array) -> void:
 		var to := Basis(over, deg_to_rad(float(p[4]) * float(TRUNK[n]))) * up * rest
 		to = (up * (_back[n] as Basis)).slerp(to, early)
 		if _struck:
-			# what he was bent by it in the hit stop is in there already, less and less of it
+			# what he was bent by it when it landed is in there already, less and less of it
 			to = Basis(_struck.turn(n, _struck.share(n, _t + _lag) - _struck.share(n, -1.0) * (1.0 - early))) * to
 		StruckPose._turn_to(sk, n, inv.basis * to)
 	for side: String in ["Left", "Right"]:

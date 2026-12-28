@@ -28,9 +28,10 @@ const SWEET_MORE := 0.8
 const FIST_MORE := 2.5                 ## with bare hands holding back is worth so many times that
 const CHARGE_WALK := 2.4               ## as fast as he goes meanwhile, m/s
 const CHARGE_LUNGE := 0.35             ## how far he gets with the swing itself, m
-const CHARGE_STOP := 4                 ## hit stop on top for the hardest, ticks
+const CHARGE_DRAG := 2                 ## and so much longer the hardest drags through him, ticks
 const RAISE_M := {1: 0.33, -1: -0.55}  ## a swing at his head goes so much higher than usual, one at his legs so much lower
-const STUCK_TICKS := 3                  ## so long a thing may stand still against him after the blow
+const PRESSES_ON := 0.25               ## up against him a thing still goes on by so much of what the clip says: it never stands still
+const PICKS_UP := 1.35                 ## and is at most so much faster from one tick to the next when he lets it by
 const CLEAR_M := 0.05                  ## so much further out he has a thing he holds back walking, or a big one he lifts over his head, m
 const LEGS_DOWN_M := 0.26              ## for his legs he goes this far down in the knees, m
 const AT_M := {1: 1.6, 0: 1.1, -1: 0.4}   ## and this high a throw comes in
@@ -93,7 +94,7 @@ const ROOM_SPARE_M := 0.08             ## for he does not land quite where he me
 const REBOUND_MS := 1.6                ## a rack throws what he swung at it back, and him after it so fast to begin with,
 const REBOUND_TICKS := 10.0            ## until he has got his feet under him
 const REBOUND_SLOW := 3.0              ## something that heavy takes so long to get going the other way, ticks
-const RACK_STOP := 6                   ## hit stop when it is a rack it met: what stands there falls from then on, and he hangs in the air no longer, ticks
+const RACK_STOP := 6                   ## he hangs there when it is a rack it met: what stands there falls from then on, and he hangs in the air no longer, ticks
 const RACK_NS := 160.0                 ## the room hears and feels it as a heavy thing coming down
 const LIES_M := 0.2                    ## so far off the floor is the top of one who lies there, m
 const LYING_WINDUP := 21                ## he has the time to get it all the way up, ticks
@@ -122,15 +123,13 @@ const SLIDE_FREE := 14                 ## from here on he can throw himself out 
 const TRIP_TICKS := 44
 const TRIP_BRAKE := 0.055              ## and he goes on after his own head, off his speed a tick, m/s
 const SHOCK_TICKS := 34
-const BURST_TICKS := 3                 ## so long a pot is seen whole against his head before it goes to pieces
 const BURST_MS := 3.0                  ## and the pieces go on the way it went, no faster than this
 const RECOIL_NS := 50.0                ## a blow this hard knocks him about all the way, a light one half of it
 const GUARDED := 0.4                   ## and only so much of it comes through his guard
 const STOOPED := 0.5                   ## and bent over something big, with both hands on it, he gives way only so much
 const BURDENED := 0.75                 ## what is meant for the man in his arms knocks him about only so much,
-const BORNE_TICKS := 3                 ## holds him still with that one so long,
 const DRIVEN_MS := 2.4                 ## drives him back so fast to begin with (no faster than FloorPatch.RUNS, or he trips in what was spilt),
-const DRIVEN_TICKS := 11               ## and he has himself again after so long
+const DRIVEN_TICKS := 14               ## and he has himself again after so long
 const TURNS_HIM := 3.0                 ## all the way round for one that lands this near the end of him, 1/m
 const TURNED_MOST := 0.45              ## radians
 const COVER_IN_M := 0.1   ## a blow at him lands this far out from the middle of him anyway
@@ -139,7 +138,7 @@ const REELS := Vector2(0.14, 0.7)  ## dizzy he goes from side to side: how fast,
 const DIZZY_TURN := 0.14
 const KEEPS_OFF: Array[Do] = [Do.FREE, Do.ATTACK, Do.SPRAY]      ## meanwhile he does not walk into anybody
 var _himself := 0                ## ticks he has had himself again
-const HURT_TICKS: Array[int] = [10, 18, 28]   ## for each Defs.Reaction
+const HURT_TICKS: Array[int] = [13, 23, 35]   ## for each Defs.Reaction, from the tick after it landed
 const GIVES_WAY_DEG := 28.0            ## what an arm turns in each of the two steps of that, or it is somewhere else at once
 const CHEST_Y := 1.1                   ## from here up a blow tips him back, below it folds him, m
 const SMUDGE := Color(0.93, 0.89, 0.8, 0.7)   ## what is beaten out of him: lighter than out of an opponent, or it is lost against yellow and a grey floor
@@ -194,12 +193,11 @@ var _lies_too_high := 0.0              ## the clip has the thing so far above th
 var _struck_rack := -1           ## the tick of this blow it met a rack on, and how far the clip had got
 var _struck_rack_s := 0.0
 var _off_rack := Vector3.ZERO    ## and the way it throws him
-var _stuck := 0                        ## ticks it has stood still against him
+var _went := 0.0                       ## how far on in the clip it got last tick
 var _in_the_way: Opponent              ## who the thing in his hands has just struck and cannot go through
 var _sprayed := Vector3.ZERO
 var _spray_tick := 0
 var _jet_tick := 0                     ## since the powder came
-var _recoil := false
 var _slide_tick := 0
 var _slide_last := 0
 var _slide_v := Vector3.ZERO
@@ -276,9 +274,7 @@ func _physics_process(delta: float) -> void:
 		_dead_tick(delta)
 		return
 	if tick_freeze():
-		# as far as the blow has got with him by the second tick of the hit stop, there he is held
-		body.frozen = not _recoil
-		_recoil = false
+		body.frozen = true
 		body.evaluate(delta)
 		_place_things()
 		return
@@ -737,8 +733,8 @@ func _attack() -> void:
 	_raise()
 	_bow_down()
 	var from := body.action_time
-	body.frozen = runner.frozen() and runner.tick > runner.def.contact_tick()
-	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.recovery_tick() > 0 and _in_the_way and held else runner.clip_time()
+	body.frozen = runner.stopped and runner.frozen()
+	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.tick > runner.def.contact_tick() and _in_the_way and held else runner.clip_time()
 	if held and runner.def.racks and runner.tick > runner.def.windup and not runner.frozen():
 		body.action_time = _as_far_as_a_rack_lets_it(from, body.action_time)
 	if held == null:
@@ -839,7 +835,7 @@ func _let_fly() -> void:
 	var more := SWEET_MORE if sweet() else CHARGE_MORE * charged()
 	target = _pick_throw_target() if runner.def.impulse_ns <= 0.0 else _pick_target(runner.def)
 	var way := aim_dir() * 0.2 if runner.def.impulse_ns <= 0.0 else _with_room_for_it(_way_to_him(_far(CHARGE_LUNGE)))
-	runner.let_fly(1.0 + more * (1.0 if held else FIST_MORE), roundi(CHARGE_STOP * charged()), way)
+	runner.let_fly(1.0 + more * (1.0 if held else FIST_MORE), roundi(CHARGE_DRAG * charged()), way)
 	charge = 0
 	if body.action_upper:
 		body.action_upper = false
@@ -849,7 +845,7 @@ func _let_fly() -> void:
 ## The whole swing goes higher for his head and lower for his legs.
 func _raise() -> void:
 	body.shift = Vector3.ZERO
-	if zone == 0 or zone > 0 and runner.def.at_head or _over or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0 or target and target.is_down():
+	if zone == 0 or zone > 0 and runner.def.at_head or _over or held == null or runner.def.id == &"kick" or runner.def.impulse_ns <= 0.0 or runner.tick <= runner.def.contact_tick() and target and target.is_down():
 		return
 	var from := _raise_from if runner.recovery_tick() <= 0 else Vector2.ZERO
 	var up := smoothstep(_raise_after, runner.def.windup, runner.tick) if runner.recovery_tick() <= 0 else 1.0 - smoothstep(0.25, 0.85, runner.recovery_tick() / float(runner.def.recovery))
@@ -860,19 +856,22 @@ func _raise() -> void:
 
 
 ## How far on in the clip he gets towards `time` before the thing in his hands is stopped by the one it struck. Held up, he
-## makes up for it afterwards, but no faster than CATCH_UP times the clip.
+## makes up for it afterwards, little by little and no faster than CATCH_UP times the clip. While it drags he gives way to it.
 func _as_far_as_he_lets_it(time: float) -> float:
 	var d := runner.def
 	var from := body.action_time
-	var step := minf(time - from, (d.clip_end_s - d.clip_contact_s) / d.recovery * CATCH_UP) / BLOCK_STEPS
+	if runner.frozen():
+		_went = time - from
+		return time
+	var even := (d.clip_end_s - d.clip_contact_s) / d.recovery
+	_went = minf(minf(time - from, even * CATCH_UP), _went * PICKS_UP)
+	var step := _went / BLOCK_STEPS
 	var goes := _goes_on(from)
 	var off := Transform3D(Basis.IDENTITY, -_in_the_way.ragdoll.root_velocity() / 60.0)      # he is that much further off when it gets there
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = Layers.RAGDOLL
 	q.margin = BLOCK_M
 	for i in BLOCK_STEPS:
-		if _stuck >= STUCK_TICKS:
-			break       # he has sunk down over it: out of him with it, not left standing in him
 		var at: Transform3D = off * (goes.call(from + step * (i + 1)) as Transform3D)
 		for c in held.shapes:
 			q.shape = c.shape
@@ -880,9 +879,9 @@ func _as_far_as_he_lets_it(time: float) -> float:
 			for hit in get_world_3d().direct_space_state.intersect_shape(q, 16):
 				var pb := hit["collider"] as PhysicalBone3D
 				if pb.get_meta(&"actor") == _in_the_way and not "Arm" in pb.bone_name:
-					_stuck = _stuck + 1 if i == 0 else 0
-					return from + step * i
-	return from + step * BLOCK_STEPS
+					_went = maxf(step * i, minf(_went, even * PRESSES_ON))
+					return from + _went
+	return from + _went
 
 
 ## Where the thing will be when the clip has got to a given time, as a function of that: the clip says where it goes from here;
@@ -1029,7 +1028,6 @@ func _end_attack() -> void:
 
 func on_contact(hits: int) -> void:
 	_in_the_way = null
-	_stuck = 0
 	for who: Variant in sweep.found if runner.def.blocked and not _over else {}:
 		if who is Opponent:
 			_in_the_way = who
@@ -1043,7 +1041,7 @@ func on_contact(hits: int) -> void:
 				_burst_v = (sweep.found[who]["swing"] as Vector3).limit_length(BURST_MS)
 
 
-## The worn-out thing goes to pieces when the freeze is over, and the best part stays in the hand. What shatters does it
+## The worn-out thing goes to pieces when it has dragged through him, and the best part stays in the hand. What shatters does it
 ## against him, while they are both held.
 func _after_strike() -> void:
 	if runner.active() and runner.at_contact() and runner.def.impulse_ns <= 0.0:
@@ -1052,7 +1050,7 @@ func _after_strike() -> void:
 		var man := held
 		lose_item()                      # one swing is all he can hold on to him for
 		man.let_go(facing() * (REBOUNDS_MS if runner.connected else FLINGS_MS) + Vector3.UP * 1.2, Vector3.UP * 3.0, true)
-	var bursts := runner.frozen() and held and held.has_trait(&"SHATTER") and runner.tick > runner.def.contact_tick() + BURST_TICKS
+	var bursts := runner.frozen() and held and held.has_trait(&"SHATTER") and runner.tick > runner.def.contact_tick()
 	if _broke and (bursts or not runner.frozen()) and (not runner.active() or runner.tick > runner.def.contact_tick()):
 		_broke = false
 		var old := held
@@ -1516,7 +1514,6 @@ func _elbow_behind(p: Prop) -> void:
 			e.point = a.global_position + Vector3.UP * 1.25
 			e.direction = to.normalized()
 			e.impulse_ns = YANK_NS
-			e.hitstop = 5
 			Events.hit_landed.emit(e)
 
 
@@ -1806,7 +1803,6 @@ func on_struck(e: HitEvent) -> void:
 		e.stopped = true
 		taken_ns -= e.harm_ns()
 		_pending = null
-		freeze_ticks = 4
 		if e.prop == null or (e.prop as Prop).holder == e.attacker:
 			(e.attacker as Actor).parried(self)
 		return
@@ -1814,7 +1810,6 @@ func on_struck(e: HitEvent) -> void:
 		e.stopped = true
 		taken_ns -= e.harm_ns()
 		_pending = null
-		freeze_ticks = BORNE_TICKS
 		(held as HeldBody).takes(e)
 		return
 	if held and held.traits.any(func(t: PropTrait) -> bool: return t.blocks(e, self)):
@@ -1843,8 +1838,7 @@ func on_struck(e: HitEvent) -> void:
 	if _grab and _has_big():
 		amount *= STOOPED
 	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y, _has_big())
-	_recoil = doing != Do.DODGE
-	if _recoil:
+	if doing != Do.DODGE:
 		body.frozen = false
 		if body.max_turn < PI:
 			body.max_turn = deg_to_rad(GIVES_WAY_DEG)
@@ -1870,11 +1864,9 @@ func bears(e: HitEvent) -> void:
 		body.recoil.turns = clampf(off * TURNS_HIM, -1.0, 1.0) * TURNED_MOST
 		body.bears_the_worse()
 	body.recoil.let_go()
-	freeze_ticks = maxi(freeze_ticks, BORNE_TICKS)
 	_hurt_push = e.direction.slide(Vector3.UP).normalized() * DRIVEN_MS * amount
 	_hurt_ticks = DRIVEN_TICKS
 	doing = Do.HURT
-	_recoil = true
 	body.frozen = false
 	body.evaluate(0.0)
 	_place_things()
@@ -1959,7 +1951,8 @@ func _past(p: Prop) -> void:
 ## Ticks until he can dodge or parry again; below 0: so long since he could.
 func helpless() -> int:
 	var on := HURT_TICKS[_reaction] if _pending else _hurt_ticks if doing == Do.HURT else maxi(SLIDE_FREE - _slide_tick, ceili(shock_s * 60.0)) if doing == Do.SLIDE else 0
-	return freeze_ticks + on if freeze_ticks + on > 0 else -_himself
+	on += maxi(_due - Engine.get_physics_frames(), 0) if _pending else freeze_ticks
+	return on if on > 0 else -_himself
 
 
 func _hurt() -> void:

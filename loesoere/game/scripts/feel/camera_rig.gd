@@ -6,12 +6,14 @@ const PITCH := 52.0
 const DISTANCE := 14.0
 const LEAD_M := 1.2
 const KICK_S := 0.25
+const RISES_S := 0.05                  ## of that it is this long on its way out: three frames, never one
 
 var player: Player
 var focus := Vector3.ZERO
 ## How far from the middle of the room the camera may look; past that it would mostly show what lies outside.
 var limit := Vector2(INF, INF)
 var _kick := Vector3.ZERO
+var _kick_from := Vector3.ZERO         ## where the last one had it when this one came
 var _kick_t := 1.0
 
 
@@ -33,6 +35,7 @@ func jump_to(at: Vector3) -> void:
 
 
 func kick(dir: Vector3, metres: float) -> void:
+	_kick_from = _kicked()
 	_kick = dir * metres
 	_kick_t = 0.0
 
@@ -57,5 +60,9 @@ func _inside(at: Vector3) -> Vector3:
 
 func _place() -> void:
 	var a := deg_to_rad(PITCH)
-	var k := clampf(1.0 - _kick_t / KICK_S, 0.0, 1.0)
-	global_position = focus + Vector3(0.0, sin(a), cos(a)) * DISTANCE + _kick * k * k + Vector3.UP * 0.7
+	global_position = focus + Vector3(0.0, sin(a), cos(a)) * DISTANCE + _kicked() + Vector3.UP * 0.7
+
+
+func _kicked() -> Vector3:
+	var k := clampf((KICK_S - _kick_t) / (KICK_S - RISES_S), 0.0, 1.0)
+	return _kick_from.lerp(_kick, smoothstep(0.0, RISES_S, _kick_t)) * k * k

@@ -1,5 +1,5 @@
 extends TestCase
-## T3: the hit lands exactly on windup + swing for every attack, and a miss freezes nobody.
+## T3: the hit lands exactly on windup + swing for every attack, and a miss slows nobody down.
 ## What lands is seen to touch him: a heavy thing, a pot with its clay and not only its leaves, and an opponent's fist.
 ## A quick and a hard blow with a pot are two things, and so are the throws.
 ## A pole does not go through the one it hits: it takes him along, or springs off him.
@@ -111,14 +111,14 @@ func _swing(thing: StringName, button: String, want: StringName, near: bool) -> 
 	if near:
 		if ok(_hits.size() == 1, "%s rammer %d gange på 1,0 m" % [name_, _hits.size()]):
 			ok(_hits[0] - _start == d.contact_tick(), "%s rammer på tick %d, skal være %d" % [name_, _hits[0] - _start, d.contact_tick()])
-			ok(frozen[0] == d.hitstop, "%s fryser %d ticks, skal være %d" % [name_, frozen[0], d.hitstop])
+			ok(frozen[0] == d.hitstop, "%s slæber %d ticks, skal være %d" % [name_, frozen[0], d.hitstop])
 	else:
 		ok(_hits.is_empty(), "%s rammer luften" % name_)
-		ok(frozen[0] == 0, "%s fryser %d ticks ved et miss" % [name_, frozen[0]])
+		ok(frozen[0] == 0, "%s slæber %d ticks ved et miss" % [name_, frozen[0]])
 		ok(last[0] - _start == d.total_ticks(false), "%s varer %d ticks ved et miss, skal være %d" % [name_, last[0] - _start, d.total_ticks(false)])
 
 
-## Where the thing stands still in the freeze, it is up against him.
+## When the thing lands, it is up against him.
 func _touch(thing: StringName, heavy: bool, away: float) -> void:
 	await fresh(Vector3(0, 0, -away))
 	var p := room.player
@@ -178,7 +178,7 @@ func _pot(heavy: bool, away: float) -> void:
 		seen["burst"] = was.global_position.distance_to(skull.call())
 	Events.prop_broken.connect(burst)
 	watch(func() -> void:
-		if p.runner.active() and p.runner.frozen() and p.runner.tick == p.runner.def.contact_tick() + 2:
+		if p.runner.at_contact():
 			var pot := p.held
 			var at: Vector3 = pot.global_transform.affine_inverse() * (skull.call() as Vector3)
 			var clay := pot.shapes[0]
@@ -255,14 +255,14 @@ func _pot_drawn(away: float) -> void:
 	fact("%s: skuldrene trukket %.0f grader om, %.0f %% af vægten på forreste ben, leret går %.0f cm frem og er mindst %.0f cm fri af ham i kameraets linje" % [name_, seen["wound"], seen["on"] * 100.0, seen["travels"] * 100.0, seen["clear"] * 100.0])
 
 
-## In the freeze his weight is on the front leg and his trunk behind the blow. Gives how far the head is ahead of the hips, m.
+## When it lands his weight is on the front leg and his trunk behind the blow. Gives how far the head is ahead of the hips, m.
 func _weight(thing: StringName, heavy: bool) -> float:
 	await fresh(Vector3(0, 0, -1.6))
 	var p := room.player
 	await give(thing)
 	var seen := {"head": 0.0, "on": 0.0}
 	watch(func() -> void:
-		if p.runner.active() and p.runner.frozen() and p.runner.tick == p.runner.def.contact_tick() + 2:
+		if p.runner.at_contact():
 			var at := func(b: StringName) -> float: return (p.body.bone_world(b).origin - p.global_position).dot(p.facing())
 			seen["head"] = at.call(&"Head") - at.call(&"Hips")
 			seen["on"] = inverse_lerp(at.call(&"RightFoot"), at.call(&"LeftFoot"), at.call(&"Hips")))
@@ -491,7 +491,7 @@ func _fist(id: StringName, away: float) -> void:
 	watch(func() -> void:
 		if o.runner.at_contact():
 			seen["at_once"] = _skull(p.body.bone_world(&"Head")).distance_to(from)
-		if o.runner.active() and o.runner.frozen() and p.freeze_ticks == 2:
+		if o.runner.at_contact():
 			var fist := o.body.bone_world(&"RightHand") * ActorBody.KNUCKLES
 			var at := _skull(p.body.bone_world(&"Head"))
 			seen["gap"] = fist.distance_to(at) - SKULL_R
@@ -545,7 +545,7 @@ func _drives(id: StringName) -> void:
 		if o.runner.tick == o.runner.def.windup:
 			seen["back"] = on.call()
 			seen["wound"] = turned.call()
-		elif o.runner.frozen() and p.freeze_ticks == 2:
+		elif o.runner.at_contact():
 			seen["on"] = on.call()
 			seen["round"] = turned.call() - seen["wound"]
 			seen["head"] = ahead.call("Head") - ahead.call("Hips")
@@ -590,7 +590,7 @@ func _stands(id: StringName) -> void:
 	fact("%s: står på en hel fod %.0f %% af tiden bagefter, hoften synker %.0f cm" % [id, stood * 100.0, sank * 100.0])
 
 
-## The big blow carries him on: the back foot pushes from the floor until the hit stop is over, comes through and is down
+## The big blow carries him on: the back foot pushes from the floor until it lands, comes through and is down
 ## ahead of the front one within 10 ticks, and there he stands on both with his hips over them. Seen on the body he is drawn with.
 func _lands() -> void:
 	await fresh(Vector3(0, 0, -1.25))
@@ -610,7 +610,7 @@ func _lands() -> void:
 		if not r.active() or r.tick < r.def.contact_tick():
 			return
 		var foot: Vector3 = ball.call("Right")
-		if r.recovery_tick() <= 0:
+		if r.at_contact():
 			seen["pushes"] = maxf(seen["pushes"], foot.y)
 		elif r.recovery_tick() > 10:
 			var on := ((at.call("LeftFoot") as Transform3D).origin + (at.call("RightFoot") as Transform3D).origin) * 0.5
@@ -626,7 +626,7 @@ func _lands() -> void:
 	fact("foe_swing: bageste fod er %.0f cm oppe i træffet, lander %.0f cm foran den forreste og er så højst %.0f cm oppe, hoften højst %.0f cm fra midt imellem" % [seen["pushes"] * 100.0, seen["ahead"] * 100.0, seen["up"] * 100.0, seen["hips"] * 100.0])
 
 
-## The blow runs on through the player after the hit stop: shoulders round, hips down and a foot out to catch them, and he
+## The blow runs on through the player: shoulders round, hips down and a foot out to catch them, and he
 ## never just stands there with his arms hanging.
 func _takes(id: StringName) -> void:
 	await fresh(Vector3(0, 0, -1.25))
@@ -666,7 +666,7 @@ func _takes(id: StringName) -> void:
 	fact("%s: skuldrene følger slaget %.0f grader, hoften synker %.0f cm, foden går %.0f cm ud, hænderne %.0f cm over hoften, som går %.0f %% af hovedets vej med" % [id, seen["round"], seen["sank"] * 100.0, seen["out"] * 100.0, seen["hand"] * 100.0, seen["with"] * 100.0])
 
 
-var _hips_y := 0.0              ## how high his hips were in the freeze of the last _punch, m
+var _hips_y := 0.0              ## how high his hips were when the last _punch landed, m
 
 ## The player's own fists the same: at the head, which goes. Gives how far, m. The cross has his body behind it: the hips
 ## come round from the windup and stand over the front leg with the head ahead of them.
@@ -690,7 +690,7 @@ func _punch(id: StringName, away: float) -> float:
 		if p.runner.tick < p.runner.def.contact_tick():
 			seen["from"] = at
 			seen["back"] = minf(seen["back"], turned.call())
-		elif p.runner.frozen() and p.runner.tick == p.runner.def.contact_tick() + 2:
+		elif p.runner.at_contact():
 			seen["gap"] = (p.body.hand_world(id == &"jab") * ActorBody.KNUCKLES).distance_to(at) - SKULL_R
 			seen["gone"] = at.distance_to(seen["from"])
 			seen["head"] = ahead.call(&"Head") - ahead.call(&"Hips")

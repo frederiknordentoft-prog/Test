@@ -138,7 +138,7 @@ extends Resource
 @export var clip_end_s := 0.87
 @export var windup := 6
 @export var swing := 3
-@export var hitstop := 4
+@export var hitstop := 2            ## når det rammer: så mange ticks slæber det, han slår med, gennem den ramte
 @export var recovery := 9
 @export var cancel_after := 4       ## ticks inde i recovery, hvor undvig/grib må afbryde
 @export var impulse_ns := 15.0
@@ -159,9 +159,7 @@ func clip_time(tick: int, connected: bool) -> float:
 		return remap(tick, windup, contact_tick(), clip_swing_s, clip_contact_s)
 	var t := tick - contact_tick()
 	if connected:
-		if t <= hitstop:
-			return clip_contact_s
-		t -= hitstop
+		return _dragged(t)              # 30-60 % af svingets fart i `hitstop` ticks, og jævnt op igen; aldrig stille
 	return remap(mini(t, recovery), 0, recovery, clip_contact_s, clip_end_s)
 ```
 
@@ -206,7 +204,8 @@ var bone: StringName      ## ramt knogle i SkeletonProfileHumanoid
 var point := Vector3.ZERO
 var direction := Vector3.ZERO
 var impulse_ns := 0.0
-var hitstop := 0
+var hitstop := 0          ## ticks, tingen slæber; den ramte holdes aldrig
+var delay := 0            ## ticks, til stødet når ham (en bølge gennem gulvet)
 ```
 
 ```gdscript
@@ -227,19 +226,19 @@ Hver genstandsscene har roden `Prop` (`RigidBody3D`) med `@export var def: PropD
 
 | id | Klip | swing_s / contact_s | windup | swing | hitstop | recovery | N·s | rækkevidde | bue |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `jab` | `Punch_Jab` | 0,10 / 0,20 | 6 | 3 | 4 | 9 | 15 | 0,9 m | 50° |
-| `cross` | `Punch_Cross` | 0,13 / 0,30 | 8 | 3 | 5 | 12 | 30 | 0,9 m | 50° |
-| `kick` | nøglepose `kick_front` | egen | 9 | 3 | 6 | 13 | 60 | 1,1 m | 50° |
-| `one_light` | `Sword_Attack` | 0,30 / 0,43 | 8 | 3 | 5 | 11 | 35 | 1,2 m | 90° |
-| `long_light` | `Sword_Attack` | 0,30 / 0,43 | 11 | 4 | 7 | 14 | 45 | 1,9 m | 110° |
-| `long_heavy` | nøglepose `long_swing` | egen | 15 | 5 | 10 | 19 | 80 | 1,9 m | 150° |
-| `wide_light` | nøglepose `wide_shove` | egen | 10 | 4 | 7 | 14 | 60 | 1,1 m | 60° |
-| `wide_heavy` | nøglepose `wide_swing` | egen | 18 | 6 | 12 | 22 | 110 | 1,4 m | 140° |
-| `one_heavy` * | nøglepose `one_swing` | egen | 12 | 4 | 7 | 15 | 55 | 1,2 m | 110° |
-| `overhead_light` * | nøglepose `overhead_shove` | egen | 14 | 4 | 8 | 16 | 70 | 1,0 m | 60° |
-| `overhead_heavy` * | nøglepose `overhead_slam` | egen | 20 | 6 | 12 | 24 | 120 | 1,2 m | 70° |
-| `shield_light` * | nøglepose `shield_bash` | egen | 10 | 4 | 7 | 14 | 55 | 1,0 m | 80° |
-| `shield_heavy` * | nøglepose `shield_charge` | egen | 12 | 18 | 8 | 18 | 90 | 1,2 m | 80° |
+| `jab` | `Punch_Jab` | 0,10 / 0,20 | 6 | 3 | 2 | 9 | 15 | 0,9 m | 50° |
+| `cross` | `Punch_Cross` | 0,13 / 0,30 | 8 | 3 | 3 | 12 | 30 | 0,9 m | 50° |
+| `kick` | nøglepose `kick_front` | egen | 9 | 3 | 3 | 13 | 60 | 1,1 m | 50° |
+| `one_light` | `Sword_Attack` | 0,30 / 0,43 | 8 | 3 | 3 | 11 | 35 | 1,2 m | 90° |
+| `long_light` | `Sword_Attack` | 0,30 / 0,43 | 11 | 4 | 3 | 14 | 45 | 1,9 m | 110° |
+| `long_heavy` | nøglepose `long_swing` | egen | 15 | 5 | 5 | 19 | 80 | 1,9 m | 150° |
+| `wide_light` | nøglepose `wide_shove` | egen | 10 | 4 | 3 | 14 | 60 | 1,1 m | 60° |
+| `wide_heavy` | nøglepose `wide_swing` | egen | 18 | 6 | 6 | 22 | 110 | 1,4 m | 140° |
+| `one_heavy` * | nøglepose `one_swing` | egen | 12 | 4 | 4 | 15 | 55 | 1,2 m | 110° |
+| `overhead_light` * | nøglepose `overhead_shove` | egen | 14 | 4 | 4 | 16 | 70 | 1,0 m | 60° |
+| `overhead_heavy` * | nøglepose `overhead_slam` | egen | 20 | 6 | 6 | 24 | 120 | 1,2 m | 70° |
+| `shield_light` * | nøglepose `shield_bash` | egen | 10 | 4 | 3 | 14 | 55 | 1,0 m | 80° |
+| `shield_heavy` * | nøglepose `shield_charge` | egen | 12 | 18 | 5 | 18 | 90 | 1,2 m | 80° |
 
 Angreb med * bygges i fase 1, undtagen `one_heavy`, som potteplanten bruger i fase 0.
 
@@ -271,7 +270,7 @@ Punkt 1 til 6 er målt i Godot 4.8. Punkt 13 er læst i tilføjelsens kildekode.
 7. **`PropDef` må ikke pege på en `PackedScene`,** som selv peger på samme `PropDef`. Det giver en cirkulær ressource. Brug id og `PropRegistry`.
 8. **Holdte ting rammer med sweep, ikke med fysisk kontakt.** Frys tingen (`freeze`), og kør formforespørgsler mellem forrige og nuværende position i svingets ticks. Ellers springer hurtige sving forbi.
 9. **Kast bruger rigtig fysik** med `continuous_cd = true` og kontaktovervågning.
-10. **Hit stop må ikke røre `Engine.time_scale`.** Hold angriberens klip på kontakttiden, hold offerets positur, og giv først impulsen, når fryset slutter. Resten af rummet kører videre.
+10. **Et træf holder ingen fast og rører ikke `Engine.time_scale`.** Den ramte har svingets fart fra kontakttikket og får impulsen på det næste. Angriberens klip går videre med 30 til 60 % af svingets fart i `hitstop` ticks og derfra jævnt op igen. Fuldt stop var hak (Frederiks spiltest).
 11. **`CharacterBody3D` skubber ikke selv til `RigidBody3D`.** Giv et lille stød til ting, spilleren går ind i, med loft, så han ikke fejer rummet rent.
 12. **Kald `reset_physics_interpolation()`,** når noget flyttes i ét hug, ellers glider det hen over skærmen.
 13. **Tilføjelsen skal følges af spillet.** I `puppet`-tilstand skal modstanderen flytte sig efter `stumble_velocity()` og `drift()`, ellers folder kroppen sammen. Mønstret står i `demo/character.gd` i dens repo.
@@ -328,7 +327,7 @@ Kameraet følger med et let forspring på 1,2 m mod sigtet og må aldrig dreje.
 
 - `jab` → `cross` som kæde, `kick` og parade (rettidig inden for 8 ticks giver modstanderen `STUMBLE`).
 - Blød sigtehjælp: vælg modstanderen inden for 35° af sigtet, og glid op til 0,5 m, så slaget rammer.
-- Syv ting i træffets tick: frys af de to, krop, genstand, lyd, rum, kamera, controller. Kameraet får et skub på 4 til 10 cm i slagets retning, som er væk efter 0,25 s. Ingen tilfældig rystelse.
+- Syv ting i træffets tick: tingen slæber, krop, genstand, lyd, rum, kamera, controller. Kameraet får et skub på 4 til 10 cm i slagets retning, som når ud over tre billeder og er væk efter 0,25 s. Ingen tilfældig rystelse.
 - `game/tools/gen_audio.gd` laver lyd i to lag, materiale og krop, med 4 varianter hver og fast seed. Filer i `game/audio/recorded/<materiale>/` vinder automatisk over de genererede.
 - `PoseClip.build(skeleton, idle, poses) -> Animation`: generalisér metoden i `getup_front.gd`, hvor en positur er hofteposition og retning pr. knogle. Lav `kick_front`.
 - `game/tools/capture.tscn -- --scenario <navn> --ud <mappe>`: afspiller et fast forløb med fast seed i vindue og gemmer ét PNG-ark med 12 billeder fra spillets kamera og 12 fra siden. Panelet i loopet ser kun disse ark, så de skal vise det, en spiller ville lægge mærke til.
@@ -394,8 +393,8 @@ Efter hvert trin, i denne rækkefølge:
 | --- | --- |
 | T1 Data | Alle `PropDef` består `validate()`, alle id'er i `breaks_into` findes, scenerne har de markører, grebet kræver, ingen ting slår svagere end `cross`, og ingen to har samme greb og samme to træk |
 | T2 Kontrol | Tal for acceleration, stop, rul og input-buffer fra S1 holder |
-| T3 Timing | Træffet sker præcis på `windup + swing` for hvert angreb. Et miss giver intet frys |
-| T4 Frys | Under hit stop står angriber og offer stille, mens en rullende stol i samme rum fortsætter |
+| T3 Timing | Træffet sker præcis på `windup + swing` for hvert angreb. Et miss slæber ikke |
+| T4 Slæb | Efter 15 slag og kast og modstanderens to: det ramte sted står aldrig stille, er hurtigst i træffet og går med slaget; tingen er aldrig stille, slæber med 3 til 60 % af svingets fart og rykker ikke op igen; en rullende stol i samme rum fortsætter |
 | T5 Greb | Højst 15 ticks fra tryk til `HELD`, stående, i løb og under rul. Hænderne er højst 3 cm fra grebspunkterne i 95 % af tiden |
 | T6 Stød | Kast og spark giver impuls inden for ±10 % af `mass * delta_v`, og reaktionen følger tærsklerne |
 | T7 Brud | Ting går i stykker på det rigtige slag. Højst 150 vågne kroppe. Småstykker forsvinder efter 20 s |

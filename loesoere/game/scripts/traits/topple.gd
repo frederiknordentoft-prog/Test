@@ -81,8 +81,6 @@ func tick(_delta: float) -> void:
 				e.point = a.global_position + Vector3.UP * 1.3
 				e.direction = _dir
 				e.impulse_ns = 130.0
-				e.hitstop = 6
-				prop.hold_still(6)
 				HitResolver.land_prop(e)
 	if prop.freeze:
 		return
