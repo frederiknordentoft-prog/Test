@@ -94,6 +94,7 @@ const GONE_Y := -2.0
 const SHOWS: Array[String] = ["UpperChest", "Hips", "LeftLowerLeg", "RightLowerLeg"]     ## when these are seen he is seen to lie there
 const CLEAR_MS := 1.5             ## he slides out from behind a shelf this fast, for so many ticks at most
 const CLEAR_TICKS := 90
+const HANGS_S := 0.8             ## hanging over it he does not come down by himself: off it after so long
 const AIR_M := 0.55              ## his hips this near the floor he has stopped kicking, m
 const STAYS_S := 1.7             ## and he lies there so much longer than after a blow
 ## How much harder than physics a blow moves the body. A film punch, not a real one.
@@ -1406,9 +1407,9 @@ func _knocked_out() -> void:
 ## Knocked out behind a shelf or a counter only his head and shoulders were seen, as if he stood there waiting: he slides on
 ## away from the camera until all of him is.
 func _comes_clear() -> void:
-	if not _hurt_floor or _clear <= 0:
+	if not _hurt_floor and _down_t < HANGS_S or _clear <= 0:
 		return
-	_clear -= 1
+	_clear -= int(_hurt_floor)
 	if not SHOWS.any(func(n: String) -> bool: return _covered((ragdoll.bones[n] as Node3D).global_position)):
 		return
 	for pb: PhysicalBone3D in ragdoll.bones.values():

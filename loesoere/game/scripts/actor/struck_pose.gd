@@ -36,6 +36,7 @@ const ARM_HIT := Vector2(0.24, 0.2)         ## how far the arm that was in the w
 const LEG_HIT := 0.18                       ## and how far a leg that something is swung at goes with it from under him, m
 const ANKLE := 0.09                         ## how high the foot's joint is above the floor, m
 const GOES_ON := 0.8                        ## of the speed that took him into the pose of the hit so much is left the tick after
+const SINKS_ON := 0.2                       ## but down it hardly goes on: his legs hold him yet
 const KEEPS := 0.65                         ## and no more than this of it once the push has spread through him
 const FASTEST := 8.0                        ## m/s
 const SLOWEST := 2.0                        ## though something as light as a jab still gets him this fast, m/s
@@ -144,6 +145,7 @@ func strike(share: float) -> void:
 		var was := (_from[n] as Transform3D) * pb.body_offset
 		var v := (pb.global_position - was.origin) * 60.0
 		_fast[n] = v.length()
+		v.y *= SINKS_ON
 		pb.linear_velocity = (v * GOES_ON).limit_length(FASTEST)
 		pb.angular_velocity = (FallGuide._between(was.basis.orthonormalized(), pb.global_basis) * 60.0 * GOES_ON).limit_length(TURNS)
 	# folded over it his head and back come forward, but all of him together never goes against the blow
