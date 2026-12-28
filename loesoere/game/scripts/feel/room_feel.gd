@@ -6,12 +6,17 @@ const JUMP_M := 1.4
 const THUD_NS := 150.0           ## only the heaviest thing shakes the floor when it comes down
 const THUD_M := 0.1              ## and the camera with it
 const RING_MAN_M := 0.9
+const LIMB_BREAKS := Vector2i(30, 4)     ## so many pixels and bits come out of a joint that breaks
 const ACROSS_DEG := 35.0         ## further than this off the line to him, a blow sweeps across him
 
 
 func _ready() -> void:
 	Events.hit_landed.connect(_on_hit)
 	Events.crashed.connect(func(e: HitEvent) -> void: PixelBlood.struck(_room(), e))
+	Events.limb_broken.connect(func(_o: Node3D, _part: StringName, at: Vector3, way: Vector3) -> void:
+		PixelBlood.burst(_room(), at, way, LIMB_BREAKS.x, LIMB_BREAKS.y)
+		ImpactFx.sparks(_room(), at, 0.28, false, 0.3)
+		(_room() as TestRoom).camera.kick(way, THUD_M))
 	Events.fixed_struck.connect(_on_fixed)
 	Events.cocked.connect(func(_a: Node3D) -> void:
 		if Input.get_connected_joypads().size() > 0:

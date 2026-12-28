@@ -125,6 +125,10 @@ func _process(delta: float) -> void:
 	slow.visible = Engine.time_scale < 1.0
 	(paused.get_parent() as Control).visible = room.foes_paused
 	paused.text = "Fjenderne holder pause (P)" + ("   ·   %d venter ved døren" % room.waiting() if room.waiting() else "")
+	if room.foes_paused:
+		for o: Opponent in get_tree().get_nodes_in_group("opponents"):
+			if not o.dead and not o.limbs.broken.is_empty():
+				paused.text += "\n%s: %s" % [o.kind.display_name, ", ".join(o.limbs.says())]
 	var h := room.player.source as HumanInput
 	keys.text = PAD if h and h.pad else KEYS
 	tests.text = PAD_TESTS if h and h.pad else TESTS

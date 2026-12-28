@@ -49,7 +49,7 @@ func _want() -> Vector3:
 		return o.fight()
 	if _scared > 0 or d < ALARM_M:
 		return _run()
-	if _wait <= 0 and d > CALLS_M + 0.4 and o.sees_enemy() and o.room_can_send():
+	if _wait <= 0 and d > CALLS_M + 0.4 and o.sees_enemy() and o.limbs.whole(Limbs.ARM_R) and o.room_can_send():
 		if _room_at(o.global_position):
 			return _call(to)
 		if _t % 20 == 0 or _spot == Vector3.INF:

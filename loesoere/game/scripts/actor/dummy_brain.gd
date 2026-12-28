@@ -24,6 +24,7 @@ func decide() -> Vector3:
 	_had = o.taken_ns
 	if _rests >= HEALS:
 		o.taken_ns = 0.0
+		o.limbs.mend()
 	var off := (home - o.global_position).slide(Vector3.UP).length()
 	_back = off > (NEAR_M if _back else FAR_M)
 	if not _back:

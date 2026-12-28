@@ -15,7 +15,7 @@ const WIDE := 0.38              ## how far they part on the way
 const DRIPS := 0.35              ## and so many only run off him
 const FULL_NS := 110.0           ## a blow that hurts this much gives FULL of them
 const FULL := 36.0
-const HEAD := 1.5
+const HEAD := 2.0                ## and most of all out of his head
 const BITS_NS := 60.0            ## from here on a nut or a piece of wire comes too
 const SOFT_BITE := 0.35          ## what is no harder than this gets next to nothing out of him
 const SOFT_MOST := 3
@@ -83,15 +83,15 @@ static func burst(room: Node, from: Vector3, way: Vector3, amount: int, bits := 
 
 ## What a blow gets out of whoever it lands on, the way he goes from it.
 static func struck(room: Node, e: HitEvent) -> void:
-	burst(room, e.seen_at(), e.way(), amount_of(e), clampi(int(e.harm_ns() / BITS_NS), 0, 3) if not _soft(e) else 0)
+	burst(room, e.seen_at(), e.way(), amount_of(e), clampi(int(e.harm_ns() / BITS_NS), 0, 3) if not is_soft(e) else 0)
 
 
 static func amount_of(e: HitEvent) -> int:
 	var n := roundi(FULL * minf(e.harm_ns() / FULL_NS, 1.0) * (HEAD if e.bone == &"Head" or e.aimed_high else 1.0))
-	return mini(n, SOFT_MOST) if _soft(e) else n
+	return mini(n, SOFT_MOST) if is_soft(e) else n
 
 
-static func _soft(e: HitEvent) -> bool:
+static func is_soft(e: HitEvent) -> bool:
 	return e.prop != null and (e.prop as Prop).def.bite <= SOFT_BITE
 
 

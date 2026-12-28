@@ -47,6 +47,7 @@ func _struck() -> void:
 	await tap("attack")
 	await frame(50)
 	ok(seen(&"WRAP") == 0 and o.root_s <= 0.0, "et let slag vikler sig om ham")
+	o.taken_ns = o.max_ns - 1.0           # the hard one is his last, so he lies there with it on
 	await hard()
 	await frame(30)
 	ok(seen(&"WRAP") == 1 and o.root_s > 0.0, "det hårde slag udløste det %d gange" % seen(&"WRAP"))
