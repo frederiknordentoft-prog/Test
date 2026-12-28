@@ -9,6 +9,7 @@ const STEEL := Color(0.58, 0.61, 0.67)
 const RUST := Color(0.45, 0.24, 0.12)
 const TURN := -20.0                    ## the edge stands a little out from him, so the wedge is seen from above
 const HEAD := 0.36
+const WALL := -0.11                     ## the face of the wall it hangs on
 
 ## Five kilos of wedge on an orange shaft: edge to +X, as thick as a fist behind.
 static func build(k: PropKit) -> void:
@@ -38,6 +39,15 @@ static func build(k: PropKit) -> void:
 	k.center_of_mass(Vector3(0, 0.27, 0))
 	k.grip_a(Vector3(0, 0.0, 0), Vector3(0, 1, 0), Basis(Vector3.UP, deg_to_rad(TURN)) * Vector3(0, 0, -1))
 	k.grip_b(Vector3(0, -0.32, 0), Vector3(0, 1, 0), Basis(Vector3.UP, deg_to_rad(TURN)) * Vector3(0, 0, -1))
+	k.mount()
+	k.box(Vector3(0.12, 0.66, 0.02), Vector3(0, 0, WALL + 0.01), BLACK.lightened(0.15), {"bevel": 0.008})
+	for y: float in [0.24, -0.26]:
+		for s: float in [1.0, -1.0]:
+			k.rod(Vector3(0.045 * s, y, WALL + 0.02), Vector3(0.045 * s, y, 0.05), 0.011, STEEL)
+	k.torn()
+	k.hole(0.1, Vector3(0.02, 0.2, WALL + 0.002), 5)
+	k.hole(0.11, Vector3(-0.01, -0.2, WALL + 0.002), 9)
+	k.box(Vector3(0.12, 0.66, 0.02), Vector3(-0.07, 0.0, WALL + 0.02), BLACK.lightened(0.15), {"rot": Vector3(0, 0, 24), "bevel": 0.008})
 
 static func _t(x: float, y: float) -> Vector3:
 	return Basis(Vector3.UP, deg_to_rad(TURN)) * Vector3(x, y, 0)

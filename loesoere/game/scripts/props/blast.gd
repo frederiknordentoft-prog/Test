@@ -25,6 +25,7 @@ var _had := {}
 static func off(room: Node3D, at: Vector3, who: Node3D) -> Blast:
 	var b := Blast.new()
 	b.by = who
+	b.add_to_group("blasts")             # gone with the rest when the room starts again
 	b.position = room.global_transform.affine_inverse() * at
 	room.add_child(b)
 	Events.blasted.emit(at)

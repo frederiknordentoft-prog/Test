@@ -76,12 +76,12 @@ duct_tape;Gaffatape;byggemarked;0.4;ONE_HAND;NONE;5;14;STICKY+WRAP;89
 traffic_cone;Kegle;byggemarked;2;OVERHEAD;NONE;6;12.5;HOOD+NOISE;149
 work_light;Arbejdslampe;byggemarked;5;LONG;CABLE;3;10.3;SHOCK+BLIND;549
 leaf_blower;Løvblæser;byggemarked;4;LONG;NONE;6;10.8;SPRAY+PAPER;1199
-splitting_axe;Kløveøkse;byggemarked;5;LONG;NONE;14;10;STICK+STUN;799
+splitting_axe;Kløveøkse;byggemarked;5;LONG;BRACKET;14;10;STICK+STUN;799
 gas_bottle;Gasflaske;storkøkken;13;WIDE;NONE;4;7.6;ROCKET+ROLL;449
 chainsaw;Motorsav;byggemarked;5.5;LONG;NONE;14;9;SAW+STICK;2799
 angle_grinder;Vinkelsliber;byggemarked;2.4;ONE_HAND;NONE;14;12;SAW+FAST;999
 lawn_mower;Plæneklipper;byggemarked;24;PUSH;NONE;4;0;MOW+ROLL;3499
-wrecking_ball;Slagkugle;byggemarked;7.5;LONG;NONE;14;9;SWEEP+SLAM;1299
+wrecking_ball;Slagkugle;byggemarked;7.5;LONG;BRACKET;14;9;SWEEP+SLAM;1299
 shopping_cart;Indkøbsvogn;supermarked;18;PUSH;NONE;8;0;ROLL+SLAM;1495
 shopping_basket;Indkøbskurv;supermarked;1;ONE_HAND;NONE;4;13.8;HOOD+SPILL;99
 frozen_salmon;Frossen laks;supermarked;5;LONG;NONE;5;10.3;SLIDE+STUN;499

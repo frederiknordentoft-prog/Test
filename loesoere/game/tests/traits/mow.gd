@@ -46,8 +46,8 @@ func _way(pr: Prop) -> Vector3:
 ## By the button, from behind, on an open floor.
 func _shoved() -> void:
 	await fresh()
-	room.player.global_position = Vector3(0, 0, 6.0)
-	var pr := await _mower(Vector3(0, 0, 3.95))
+	room.player.global_position = Vector3(0, 0, 4.0)
+	var pr := await _mower(Vector3(0, 0, 1.95))
 	ok(_way(pr) == Vector3.ZERO and pr.sleeping or pr.linear_velocity.length() < 0.05, "den kører, før nogen har rørt den")
 	from_now()
 	await tap("grab")
@@ -65,7 +65,7 @@ func _shoved() -> void:
 		await frame()
 	var s := (now() - from + 20) / 60.0
 	ok(s > 3.0 and s < 4.0, "den kører i %.1f s" % s)
-	ok(aside < 0.45 and fast > 4.0, "den kører ikke ligeud og hurtigt (%.2f m til siden, %.1f m/s)" % [aside, fast])
+	ok(aside < 0.3 and fast > 4.0, "den kører ikke ligeud og hurtigt (%.2f m til siden, %.1f m/s)" % [aside, fast])
 	await frame(90)
 	ok(pr.linear_velocity.length() < 0.3, "den står ikke stille bagefter (%.1f m/s)" % pr.linear_velocity.length())
 	fact("kører %.1f s, %.1f m/s" % [s, fast])
@@ -94,13 +94,13 @@ func _over_them() -> void:
 
 func _through_things() -> void:
 	await fresh()
-	room.player.global_position = Vector3(0, 0, 5.0)
+	room.player.global_position = Vector3(0, 0, 4.0)
 	var gone: Array[StringName] = []
 	var note := func(p: Node3D, _by: Node3D) -> void: gone.append((p as Prop).def.id)
 	Events.prop_broken.connect(note)
 	room.put(&"office_chair", Vector3(0, 0.52, 1.2))
 	room.put(&"coffee_table", Vector3(0, 0.25, -1.0))
-	var pr := await _mower(Vector3(0, 0, 2.95))
+	var pr := await _mower(Vector3(0, 0, 1.95))
 	await tap("grab")
 	await frame(230)
 	Events.prop_broken.disconnect(note)

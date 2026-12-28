@@ -31,7 +31,7 @@ const STANDS := [
 	[&"printer", Vector3(0.62, 0.6, -7.15), -6], [&"potted_plant", Vector3(1.32, 0.6, -7.2), 0], [&"umbrella", Vector3(0.4, 0.0, -3.6), 60],
 	[&"car_tire", Vector3(9.08, 0.0, -4.4), 0], [&"wheelbarrow", Vector3(8.3, 0.0, -5.0), 95], [&"air_cylinder", Vector3(10.15, 0.0, -7.25), 0],
 	[&"step_ladder", Vector3(10.6, 0.0, -6.35), -20], [&"hand_truck", Vector3(10.6, 0.0, -5.4), -75], [&"cement_bag", Vector3(10.15, 0.61, -4.55), 12],
-	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"lawn_mower", Vector3(4.5, 0.0, -5.2), 204], [&"chainsaw", Vector3(4.5, 0.74, -7.3), 88], [&"angle_grinder", Vector3(4.85, 0.74, -7.03), 75], [&"wrecking_ball", Vector3(6.6, 0.0, -6.55), 90], [&"splitting_axe", Vector3(4.75, 0.0, -6.5), 90],
+	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"lawn_mower", Vector3(4.4, 0.0, -5.0), 180], [&"chainsaw", Vector3(4.5, 0.74, -7.3), 88], [&"angle_grinder", Vector3(4.85, 0.74, -7.03), 75],
 	[&"fridge", Vector3(-10.55, 0.0, -2.55), 0],
 	[&"freezer_lid", Vector3(9.62, 0.75, -1.67), 0], [&"frozen_salmon", Vector3(10.5, 0.75, -1.6), 8],
 	[&"mannequin_doll", Vector3(10.55, 0.0, -0.45), -25], [&"shopping_cart", Vector3(2.4, 0.0, 0.7), 215],
@@ -57,7 +57,7 @@ const HANGS := [
 	[&"whiteboard", -5.08, 1.6, BACK], [&"framed_picture", -4.2, 1.5, BACK], [&"wall_clock", -3.1, 1.9, BACK],
 	[&"partition", -2.1, 0.0, BACK], [&"fire_extinguisher", -1.15, 0.8, BACK], [&"fire_axe", -0.75, 0.9, BACK], [&"metal_rod", -0.3, 0.6, BACK], [&"baseball_bat", 0.0, 0.95, BACK],
 	[&"server_unit", 0.65, 1.7, BACK], [&"projector", 1.4, 1.8, BACK], [&"radiator", 1.9, 0.2, BACK], [&"ceiling_speaker", 2.2, 2.1, BACK], [&"paper_shredder", -2.95, 0.3, BACK],
-	[&"work_light", 10.6, 0.0, BACK],
+	[&"work_light", 10.6, 0.0, BACK], [&"splitting_axe", 4.38, 1.2, BACK], [&"wrecking_ball", 4.85, 1.0, BACK],
 	[&"fridge_door", -9.8, 0.03, -2.9], [&"microwave", -9.05, 0.78, -2.9], [&"toaster", -8.45, 0.78, -2.9],
 	[&"cash_register", 5.57, 0.73, -2.1], [&"hand_scanner", 6.05, 0.73, -2.1], [&"price_sign", 6.6, 0.45, -2.08],
 	[&"stand_mixer", -10.5, 0.73, 4.0], [&"punching_bag", -4.1, 0.0, 4.0],
@@ -74,4 +74,4 @@ const LINES := [Rect2(2.72, -7.5, 0.08, 4.5), Rect2(3.82, -7.5, 0.08, 4.5)]
 ## Turned to lie along the shelf instead of across it, or on its side (degrees).
 const TURNED := {&"leaf_blower": Vector3(0, 90, 0), &"pizza_peel": Vector3(0, 90, 0), &"jump_rope": Vector3(0, 90, 0), &"resistance_band": Vector3(0, 90, 0),
 	&"wrench": Vector3(0, 0, 90), &"hammer": Vector3(0, 0, 90), &"yoga_mat": Vector3(0, 0, 90), &"freezer_lid": Vector3(-90, 0, 0), &"pallet": Vector3(-90, 0, 0),
-	&"angle_grinder": Vector3(-90, 0, 0), &"splitting_axe": Vector3(90, 0, 0), &"wrecking_ball": Vector3(90, 0, 0)}
+	&"angle_grinder": Vector3(-90, 0, 0)}

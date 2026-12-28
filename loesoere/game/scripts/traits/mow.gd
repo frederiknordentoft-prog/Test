@@ -18,6 +18,7 @@ const MOST := 3                    ## things in one bite
 const GIVES_UP := 48               ## ticks in the same rack
 const STANDS := 0.3                ## it gets nowhere when it has less of its speed left than this,
 const STANDS_TICKS := 7            ## and for so long
+const BRAKES_S := 1.0
 const TURNS := 9.0
 const RIGHTS := 12.0               ## how it is kept on its wheels
 var motor: Motor
@@ -51,6 +52,9 @@ func on_launched(v: Vector3) -> void:
 
 func tick(delta: float) -> void:
 	if way == Vector3.ZERO:
+		if _left > -BRAKES_S and _left < 0.0:          # the blade takes the way off it
+			_left -= delta
+			prop.linear_velocity *= 0.92
 		return
 	_left -= delta
 	_t += 1

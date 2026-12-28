@@ -10,6 +10,7 @@ const RUST := Color(0.5, 0.25, 0.12)
 const TOP := 0.24                      ## of the shaft
 const BALL := Vector3(0, 0.72, 0)
 const R := 0.125
+const WALL := -0.16                     ## the face of the wall it hangs on
 
 ## A shaft striped like a crane, half a metre of chain that hangs free (ChainBall), and an iron ball with studs on it.
 static func build(k: PropKit) -> void:
@@ -35,6 +36,18 @@ static func build(k: PropKit) -> void:
 	k.center_of_mass(Vector3(0, 0.55, 0))
 	k.grip_a(Vector3(0, 0.02, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
 	k.grip_b(Vector3(0, -0.3, 0), Vector3(0, 1, 0), Vector3(0, 0, -1))
+	k.mount()
+	k.box(Vector3(0.12, 0.6, 0.02), Vector3(0, 0, WALL + 0.01), BLACK.lightened(0.15), {"bevel": 0.008})
+	for y: float in [0.1, -0.3]:
+		for s: float in [1.0, -1.0]:
+			k.rod(Vector3(0.045 * s, y, WALL + 0.02), Vector3(0.045 * s, y, 0.05), 0.011, STUD)
+	k.box(Vector3(0.3, 0.05, 0.02), Vector3(0, BALL.y - R - 0.03, WALL + 0.01), BLACK.lightened(0.15))
+	for x: float in [-0.08, 0.08]:            # and a shelf of two arms for the ball
+		k.rod(Vector3(x, BALL.y - R - 0.01, WALL + 0.02), Vector3(x, BALL.y - R - 0.01, 0.1), 0.014, STUD)
+	k.torn()
+	k.hole(0.1, Vector3(0.02, 0.2, WALL + 0.002), 5)
+	k.hole(0.11, Vector3(-0.01, -0.2, WALL + 0.002), 9)
+	k.box(Vector3(0.12, 0.6, 0.02), Vector3(-0.07, 0.0, WALL + 0.02), BLACK.lightened(0.15), {"rot": Vector3(0, 0, 24), "bevel": 0.008})
 
 static func build_broken(k: PropKit) -> void:
 	k.piece(Vector3(0.05, 0.34, 0.05), Vector3(-0.03, -0.2, 0), YELLOW, {"rot": Vector3(0, 0, -12)})

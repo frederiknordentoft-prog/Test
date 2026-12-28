@@ -488,5 +488,7 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Eksplosionen tager højst tre ting pr. tick, så den løber ud over flere billeder. Den er orange og grå firkanter, intet blink.
 - Plæneklipperen kører selv i 3,5 s og vender ved det, den ikke kan komme igennem. En, der står i vejen, bliver kørt over; den, der sendte den af sted, er fri i de første 40 ticks.
 - T22 venter et halvt sekund efter hver gasflaske, før den næste ting stilles samme sted, for den springer dér. Kravene til, hvor længe ting holder, er de samme.
+- T7 venter fire sekunder ekstra på gasflasken, for efter sit sidste slag hvisler den, før den springer. Antallet af slag er det samme.
+- Kløveøkse og slagkugle hænger på væggen over arbejdsbordet. Lå de på gulvet, faldt robotterne over dem på vej ind (T16). Med klipperen på gulvet falder de lige så tit som før: 2 af 18 indgange over seks frø.
 - Pixels, der gled ned ad en væg, faldt gennem bordet, der stod op ad den. De ser nu efter igen.
 - Buskrydder er ikke lavet: i hånden ville den være en sav med længere skaft.
