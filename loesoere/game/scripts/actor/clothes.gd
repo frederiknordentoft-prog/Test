@@ -39,16 +39,16 @@ static func dress(o: Opponent) -> void:
 static func _robot(o: Opponent) -> void:
 	var k := o.kind
 	for side: String in ["Left", "Right"]:
-		_put(_on(o, side + "UpperArm"), _ball(0.088, 0.15), Vector3(0, 0.03, 0), k.plates)
+		_put(_on(o, side + "UpperArm"), _ball(0.096, 0.17), Vector3(0, 0.03, 0), k.plates)
 		_put(_on(o, side + "LowerArm"), _ball(0.056, 0.11), Vector3.ZERO, k.joints)
-		_put(_on(o, side + "LowerArm"), _capsule(0.056, 0.2), Vector3(0, 0.13, 0), k.plates)
-		_put(_on(o, side + "LowerLeg"), _ball(0.078, 0.15), Vector3(0, 0, 0.012), k.joints)
-		_put(_on(o, side + "LowerLeg"), _capsule(0.074, 0.27), Vector3(0, 0.2, 0.012), k.plates)
+		_put(_on(o, side + "LowerArm"), _capsule(0.063, 0.2), Vector3(0, 0.13, 0), k.plates)
+		_put(_on(o, side + "LowerLeg"), _ball(0.082, 0.16), Vector3(0, 0, 0.012), k.joints)
+		_put(_on(o, side + "LowerLeg"), _capsule(0.084, 0.27), Vector3(0, 0.2, 0.012), k.plates)
 	if k.dummy:
 		return
 	var head := _on(o, "Head")
 	_put(head, _drum(0.045, 0.045, 0.255), Vector3(0, 0.1, 0.0), k.plates, Vector3(0, 0, 90))         # both ears
-	_glow(head, _capsule(0.034, 0.215), Vector3(0, 0.115, 0.088), k.eyes, Vector3(0, 0, 90))
+	_glow(head, _capsule(0.036, 0.22), Vector3(0, 0.115, 0.093), k.eyes, Vector3(0, 0, 90))
 	_put(head, _drum(0.008, 0.008, 0.2), k.aerial, DARK)
 	_glow(head, _ball(0.032, 0.064), k.aerial + Vector3.UP * 0.12, k.eyes)
 	var chest := _on(o, "UpperChest")
@@ -66,7 +66,7 @@ static func lights_out(o: Opponent) -> void:
 
 ## Square as a filing cabinet, with a red tie.
 static func _office(o: Opponent) -> void:
-	_put(_on(o, "Head"), _box(0.2, 0.2, 0.2), Vector3(0, 0.125, -0.015), o.kind.plates)
+	_put(_on(o, "Head"), _box(0.215, 0.23, 0.25), Vector3(0, 0.125, -0.02), o.kind.plates)
 	var chest := _on(o, "UpperChest")
 	_put(chest, _box(0.055, 0.28, 0.02), Vector3(0, -0.02, 0.135), o.kind.joints)
 	_belt(o, DARK, 0.165)
@@ -74,7 +74,7 @@ static func _office(o: Opponent) -> void:
 
 ## Made to be struck: a crash test dummy with yellow and black marks where one aims.
 static func _dummy(o: Opponent) -> void:
-	for at: Array in [["Head", Vector3(0, 0.215, -0.02), 0.09, Vector3.ZERO], ["UpperChest", Vector3(0, 0.02, 0.125), 0.105, Vector3(90, 0, 0)], ["UpperChest", Vector3(0, 0.04, -0.14), 0.115, Vector3(90, 0, 0)]]:
+	for at: Array in [["Head", Vector3(0, 0.232, -0.02), 0.09, Vector3.ZERO], ["UpperChest", Vector3(0, 0.02, 0.135), 0.105, Vector3(90, 0, 0)], ["UpperChest", Vector3(0, 0.05, -0.165), 0.115, Vector3(90, 0, 0)]]:
 		var disc := _put(_on(o, at[0]), _drum(at[2], at[2], 0.03), at[1], BLACK, at[3])
 		for way: float in [-1.0, 1.0]:
 			_put(disc, _box(at[2] * 0.68, 0.036, at[2] * 0.68), Vector3(way, 0, way) * at[2] * 0.34, MARK)
