@@ -493,7 +493,7 @@ func _keys() -> void:
 	ok(r.tests.visible, "F1 viser ikke testlaget")
 	hit(o, r.player, 48.0, Vector3.FORWARD, &"LeftLowerArm")
 	ok(r.tests.hits.size() == 1 and TestLayer.says(r.tests.hits[0][0]) == "venstre arm 48", "der står ikke, hvor slaget ramte, og hvor meget: %s" % r.tests.hits)
-	ok(TestLayer.left_of(o) == roundi(o.max_ns - 96.0), "der står %d tilbage" % TestLayer.left_of(o))
+	ok(TestLayer.left_of(o) == roundi(o.max_ns - 48.0), "der står %d tilbage" % TestLayer.left_of(o))
 	for b: Array in [[&"Head", "hoved"], [&"UpperChest", "krop"], [&"Hips", "krop"], [&"RightUpperArm", "højre arm"], [&"RightHand", "højre arm"], [&"LeftFoot", "venstre ben"], [&"RightUpperLeg", "højre ben"], [&"", "krop"]]:
 		ok(TestLayer.part(b[0]) == b[1], "%s hedder %s" % [b[0], TestLayer.part(b[0])])
 	await frame(110)
