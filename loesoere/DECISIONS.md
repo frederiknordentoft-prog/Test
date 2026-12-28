@@ -273,7 +273,7 @@
 - Tasterne og GÆLDEN ER BETALT står på en papirseddel som gælden og glider ud over kanten i stedet for at tone ud. Halvt gennemsigtig skrift med sort kant bliver grumset på alle gulve.
 - Ydervæggene kaster ingen skygge. Lyset strejfer dem, så de skyggede for sig selv i striber, og deres skygge falder ikke på noget, man ser.
 - Slowmotion er 15 ticks i sekundet ved en kvart hastighed, så hver tick stadig er 1/60 sekund for alt i rummet. Før gik kun fysikken langsomt, mens slag, spark og rul blev talt i ticks og gik i fuld fart.
-- Modstandernes led tegnes mellem to ticks i slowmotion (`BetweenTicks`), ellers hakkede ragdollen. I fuld fart gør den ingenting. Ankre holder i 60-dele sekund, ikke i ticks på uret.
+- Modstandernes led tegnes mellem to ticks (`BetweenTicks`), også i fuld fart: på en skærm over 60 billeder i sekundet stod hvert andet billede stille. Fingre og tæer er undtaget. Ankre holder i 60-dele sekund, ikke i ticks på uret.
 - Spillerens hoved og bryst holdes ude af vægge og reoler ved, at hele han giver sig så langt, som de ville være inde; fødderne bliver, hvor de står. Reolens fulde dybde ligger på et lag for sig (`CASE`), som hænderne ikke mærker.
 - Vinen er hvidvin. Alt fladt og blankt, der ligger tilbage efter en ting, er tjekket mod samme regel som den varme pyt: aldrig rødt eller rødbrunt. Derfor er tomatsovsen orange og kaffen lysere.
 - Det, der løber ud, har tingens farve: melonsaft, æg, olie og maling hver sin; resten er vand. Det er stadig lige glat.
@@ -415,12 +415,12 @@
 - Hvert slag, der tæller, giver firkanter i tingens egen farve og en mørk firkant på den. Fra 0,35 er der tre mere, og fra 0,7 ses revnerne. Forankrede ting ryster, hvor de hænger.
 - Det, der sparkes eller slås med noget, der sender tingen af sted, i stykker, flyver først og brister, hvor det lander; alt andet brister med det samme.
 - Kastede ting skader det, de rammer, også når de næsten ikke bremses af det (en stol mod en elkedel). For gulv og vægge gælder den gamle grænse stadig.
-- Vægge, reoler, borde, skranker, skabe, pallefødder og papkasser svarer med lyd og spåner i egen farve, og våbnet får halvdelen af slaget igen. Papkasser går i stykker, og det, der står på dem, falder; borde, skranker og skabe brister efter få hårde slag. Vægge og reoler står altid. Inventaret giver ingen kr. på gælden og er der igen, når rummet begynder forfra.
+- Vægge, reoler, borde, skranker, skabe, pallefødder og papkasser svarer med lyd og spåner i egen farve, og våbnet får halvdelen af slaget igen. Papkasser går i stykker, og det, der står på dem, falder; borde, skranker og skabe brister efter få hårde slag. Også skillevægge og reoler ryger nu (3 og 7 hårde slag med forhammeren), og ydervæggene står. Hvert stykke tages én gang af gælden, når det ryger (papkasse 25 kr., skillevæg 400, bord 600, skab 900, reol 1.200); selve gælden er stadig prisen på tingene alene.
 - T16 `_heavy_on_a_rack`: en ting, der brister, hvor stangen rammer den, tæller nu som røget med slaget; før kunne den ikke briste.
 - T16 `_head_out`: løse ting, hans egne slag har fået ned, ryddes væk, før han stilles på stedet; ellers blev han sat oven i dem. Kravet om hoved og bryst er det samme.
 - T13 `reflect`: slår han for sent, ligger tingen for hans fødder, og slaget sender den af sted derfra. Testen kræver derfor, at intet blev slået retur, før han selv var ramt.
 - Serverenheden koster 4.995 kr.
-- Ikke lavet: kr. for inventar, og et kast lige op ad en reol mod en lavere hylde rammer ofte hylden over tingen.
+- Ikke lavet: et kast lige op ad en reol mod en lavere hylde rammer ofte hylden over tingen.
 
 ## Robotter, pixelblod og testværktøjer (efter Frederiks spiltest)
 
@@ -437,7 +437,7 @@
 Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det virker mere som om det hakker."
 
 - Den ramte holdes aldrig. På kontakttikket går det ramte sted i svingets retning, hurtigst dér, og resten følger. Før stod han stille i 2-16 ticks midt i bevægelsen. Gælder også kast, spillerens afværgning og manden i hans arme.
-- Tingen beholder 30 til 60 % af svingets fart i klippet (`DRAG`), så længe den slæber (`hitstop`, nu 2-6 ticks, let mindst), og tager farten op igen over 5 ticks. Fuldt opladet slæber den 2 ticks længere (før 4), bløde ting kortere. En lige kort pause blev valgt fra: det er stoppet, der hakker, ikke længden.
+- (Rettet nedenfor: målt beholdt tingen kun 3-20 %, og den stod næsten stille i 11-15 ticks.) Tingen beholder 30 til 60 % af svingets fart i klippet (`DRAG`), så længe den slæber (`hitstop`, nu 2-6 ticks, let mindst), og tager farten op igen over 5 ticks. Fuldt opladet slæber den 2 ticks længere (før 4), bløde ting kortere. En lige kort pause blev valgt fra: det er stoppet, der hakker, ikke længden.
 - Retningen er tingens egen i træffet og bagefter (`StruckPose.way`). Før faldt han langs linjen mellem de to. Hoved og arm får deres stød, også når han vælter, og et ben, en ting svinges mod, går med under ham.
 - Ligger tingen op ad ham i efterløbet, presser den videre med en fjerdedel af farten. Før stod stangen stille og sprang så fri med op til 37 m/s.
 - `slam` har sit eget felt (`HitEvent.delay`) til bølgens vej gennem gulvet; før lånte det hitstoppet. Mod en reol hænger han stadig (`RACK_STOP`), for varerne falder imens, og det, der sidder fast i ham (`STICK`), holder også angriberen, til han har det ude.
@@ -461,3 +461,17 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - En ting, der falder ned fra en, den har ramt, slides ikke én gang til af gulvet (`last_dv`). Et fald fra brysthøjde er lige over grænsen, så før var det tilfældigt, om et kast kostede ét slag eller to.
 - Reglen om, hvad en væltet tager med sig, spørger kun de 125 ting, når han bevæger sig, og botten regner hver tings værdi ud én gang. Det holder fire på én gang under de 8 ms, mens der slås flere ud end før.
 - `wood_stick` holder til 2 slag, som den hele tiden har gjort i spillet; dens build.gd sagde 4.
+
+## Rettet efter gennemgangen af slag, ting og robotter
+
+- Efter træffet løber klippet videre langs sin egen bane (`FollowThrough`): tingen beholder omkring en fjerdedel af farten i snit over 8 ticks (før 8 %), og hans egen vægt følger efter. T4 måler nu tingen selv og kræver mindst 18 % og højst 6 ticks næsten i stå, også mod lave ting; før så den kun på den ramte.
+- En, der rejser sig, blev tegnet op til 4 m væk i ét billede, fordi hoften kom fra den tick, der var gået. `WorldHips` sætter den, hvor kroppen er, og T9 måler det, der tegnes.
+- Et kast flyttede hovedet 25-27 m/s på træffets tick; nu højst 18 (T4), som ved slag.
+- Puden i modstanderens hænder skubbede spilleren lige så hårdt som en hammer. T12 krævede det og kræver nu, at den skubber mindre.
+- Et slag går efter det, markøren er på, ikke et sted en meter over det, og den usynlige forvæg tager kun slaget, når der intet andet er. En væg tager heller ikke slaget fra et bord, der står op ad den.
+- Bare næver og fødder sætter mærke på alt, og høje, tunge ting vipper lidt uden at vælte. En kastet hammer knuser spejl, skærm, vinflaske og akvarium.
+- En robot, der kastes mod noget, bløder, og F1 viser, hvad det kostede ham (`Events.crashed`). Det er ikke et slag, så lyd, kamera og gæld hører det ikke.
+- Pixels stopper ved reoler, skabe og vægge. Dem på en bordplade er væk efter 1 s, for bordet kan ryge under dem.
+- Småting på gulvet er aldrig mørkerøde (kapsler og frugt): de lignede blod.
+- Afbrydes en modstander, mens han bukker sig efter en ting, kan han slå igen med det samme; før slog han aldrig mere.
+- Under pausen står der, hvor mange der venter ved døren, og ingen venter på, at en dukke går væk fra den.
