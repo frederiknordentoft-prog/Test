@@ -9,6 +9,7 @@ extends RefCounted
 ##   k.part(1, at, rot)                                       where breaks_into[0] appears
 ##   k.wear() / k.mount() / k.torn() / k.main()               what follows is only shown worn / stays on the wall / is left there instead of the mount when it is torn off / normal
 ##   k.stack(3)                                              what follows is the third piece from the bottom: gone when fewer are left (STACK)
+##   k.chain(from, to, r)                                    what follows is a ball `r` big, hanging in a chain from there
 ##   k.piece(size, at, color, {...})                          in build_broken: a small loose piece
 
 var root: Node3D
@@ -26,6 +27,15 @@ func wear() -> void: _layer = "Wear"
 func mount() -> void: _layer = "Mount"
 func torn() -> void: _layer = "Torn"
 func stack(n: int) -> void: _layer = "Stack%d" % n
+
+
+## A chain from the top of a shaft to a ball `r` big, stretched out as it lies; what is built after this is the ball. See ChainBall.
+func chain(from: Vector3, to: Vector3, r: float) -> void:
+	_grip("Chain", from, to - from, Vector3.BACK)
+	var ends := root.get_node("Chain")
+	ends.set_meta(&"long", from.distance_to(to))
+	ends.set_meta(&"r", r)
+	_layer = "Ball"
 
 
 func box(size: Vector3, at: Vector3, color: Color, o := {}) -> void:

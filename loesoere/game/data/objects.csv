@@ -76,6 +76,8 @@ duct_tape;Gaffatape;byggemarked;0.4;ONE_HAND;NONE;5;14;STICKY+WRAP;89
 traffic_cone;Kegle;byggemarked;2;OVERHEAD;NONE;6;12.5;HOOD+NOISE;149
 work_light;Arbejdslampe;byggemarked;5;LONG;CABLE;3;10.3;SHOCK+BLIND;549
 leaf_blower;Løvblæser;byggemarked;4;LONG;NONE;6;10.8;SPRAY+PAPER;1199
+splitting_axe;Kløveøkse;byggemarked;5;LONG;NONE;14;10;STICK+STUN;799
+wrecking_ball;Slagkugle;byggemarked;7.5;LONG;NONE;14;9;SWEEP+SLAM;1299
 shopping_cart;Indkøbsvogn;supermarked;18;PUSH;NONE;8;0;ROLL+SLAM;1495
 shopping_basket;Indkøbskurv;supermarked;1;ONE_HAND;NONE;4;13.8;HOOD+SPILL;99
 frozen_salmon;Frossen laks;supermarked;5;LONG;NONE;5;10.3;SLIDE+STUN;499
@@ -104,6 +106,7 @@ oven_rack;Ovnrist;storkøkken;2;SHIELD;NONE;5;12.5;HOT+SHIELD;249
 stand_mixer;Røremaskine;storkøkken;10;WIDE;CABLE;4;8.3;SPIN+TETHER;4995
 cream_siphon;Flødesifon;storkøkken;1;ONE_HAND;NONE;5;13.8;SPRAY+BLIND;499
 food_trolley;Rullebord;storkøkken;20;PUSH;NONE;5;0;ROLL+STACK;1899
+cleaver;Kødøkse;storkøkken;1.2;ONE_HAND;NONE;14;13.5;STICK+DISARM;599
 dummy_tv;Pap-fjernsyn;møbelhus;1;WIDE;NONE;1;13.8;HOOD+BAIT;39
 floor_lamp;Standerlampe;møbelhus;5;LONG;CABLE;3;10.3;SHOCK+SWEEP;699
 bar_stool;Barstol;møbelhus;6;WIDE;NONE;5;9.8;SPIN+DISARM;599

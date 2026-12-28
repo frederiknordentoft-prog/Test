@@ -20,7 +20,7 @@ const RACKS := [
 	[Vector2(5.2, BACK), 2.5, [[0.12, [&"toolbox", 34, &"paint_bucket", &"garden_hose", 40]], [0.72, [&"chain", &"nail_box", &"duct_tape", 45]], [1.32, [&"leaf_blower", &"hammer", &"wrench"]], [1.92, [60, 36, 48, 30]]]],
 	[Vector2(-7.95, -2.9), 2.5, [[0.12, [44, 34, &"dish_rack", 42]], [0.68, [&"mug_tray", &"plate_stack", &"cutlery_tray", &"kettle"]], [1.14, [&"coffee_pot", &"fruit_bowl", 24, &"anniversary_cake", &"soda_maker"]]]],
 	[Vector2(6.95, -2.1), 2.1, [[0.12, [34, 36, &"shopping_basket", 30]], [0.68, [&"egg_tray", &"leg_of_lamb", &"baguette"]], [1.14, [&"wine_bottle", &"oil_bottle", 26, &"flour_bag", &"canned_food"]]]],
-	[Vector2(-8.35, 4.0), 2.6, [[0.12, [&"stock_pot", &"pizza_peel", 30]], [0.68, [&"oven_rack", &"cream_siphon", &"serving_tray", &"meat_mallet"]], [1.14, [&"frying_pan", 30, &"rolling_pin", &"pot_lid"]]]],
+	[Vector2(-8.35, 4.0), 2.6, [[0.12, [&"stock_pot", &"pizza_peel", 30]], [0.68, [&"oven_rack", &"cream_siphon", &"serving_tray", &"meat_mallet"]], [1.14, [&"frying_pan", &"cleaver", &"rolling_pin", &"pot_lid"]]]],
 	[Vector2(-2.6, 4.0), 2.6, [[0.12, [&"weight_plate", 40, 46]], [0.68, [&"jump_rope", &"resistance_band"]], [1.14, [&"yoga_mat", 26, &"kettlebell", &"sports_bottle"]]]],
 ]
 ## Id, where the middle of it stands and on how high a thing, and how far round it is turned (degrees).
@@ -31,7 +31,7 @@ const STANDS := [
 	[&"printer", Vector3(0.62, 0.6, -7.15), -6], [&"potted_plant", Vector3(1.32, 0.6, -7.2), 0], [&"umbrella", Vector3(0.4, 0.0, -3.6), 60],
 	[&"car_tire", Vector3(9.08, 0.0, -4.4), 0], [&"wheelbarrow", Vector3(8.3, 0.0, -5.0), 95], [&"air_cylinder", Vector3(10.15, 0.0, -7.25), 0],
 	[&"step_ladder", Vector3(10.6, 0.0, -6.35), -20], [&"hand_truck", Vector3(10.6, 0.0, -5.4), -75], [&"cement_bag", Vector3(10.15, 0.61, -4.55), 12],
-	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0],
+	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"wrecking_ball", Vector3(6.4, 0.0, -6.55), 90], [&"splitting_axe", Vector3(5.2, 0.0, -6.55), 90],
 	[&"fridge", Vector3(-10.55, 0.0, -2.55), 0],
 	[&"freezer_lid", Vector3(9.62, 0.75, -1.67), 0], [&"frozen_salmon", Vector3(10.5, 0.75, -1.6), 8],
 	[&"mannequin_doll", Vector3(10.55, 0.0, -0.45), -25], [&"shopping_cart", Vector3(2.4, 0.0, 0.7), 215],
@@ -73,4 +73,5 @@ const LOADS := [[Rect2(9.45, -4.95, 1.5, 0.8), 0.45], [Rect2(-5.9, 0.9, 1.1, 0.9
 const LINES := [Rect2(2.72, -7.5, 0.08, 4.5), Rect2(3.82, -7.5, 0.08, 4.5)]
 ## Turned to lie along the shelf instead of across it, or on its side (degrees).
 const TURNED := {&"leaf_blower": Vector3(0, 90, 0), &"pizza_peel": Vector3(0, 90, 0), &"jump_rope": Vector3(0, 90, 0), &"resistance_band": Vector3(0, 90, 0),
-	&"wrench": Vector3(0, 0, 90), &"hammer": Vector3(0, 0, 90), &"yoga_mat": Vector3(0, 0, 90), &"freezer_lid": Vector3(-90, 0, 0), &"pallet": Vector3(-90, 0, 0)}
+	&"wrench": Vector3(0, 0, 90), &"hammer": Vector3(0, 0, 90), &"yoga_mat": Vector3(0, 0, 90), &"freezer_lid": Vector3(-90, 0, 0), &"pallet": Vector3(-90, 0, 0),
+	&"splitting_axe": Vector3(90, 0, 0), &"wrecking_ball": Vector3(90, 0, 0)}

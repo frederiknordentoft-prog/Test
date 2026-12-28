@@ -40,6 +40,7 @@ var anchor: PropAnchor
 var traits: Array[PropTrait] = []
 var nozzle: Node3D                ## of one that sprays without a hose: where it comes out, +Y the way it goes
 var hose: Hose                    ## of one that sprays
+var chain: ChainBall              ## of a ball on a chain
 var freeze_ticks := 0             ## it hangs still for so long (hold_still)
 var shapes: Array[CollisionShape3D] = []
 var last_dv := 0.0                ## what somebody it struck took off its speed in this flight, m/s; 0: it has struck nobody yet
@@ -79,6 +80,7 @@ func _ready() -> void:
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	hose = Hose.on(self)
 	nozzle = get_node_or_null("Nozzle") as Node3D
+	chain = ChainBall.on(self)
 	for id in def.traits:
 		var t := PropTrait.make(id)
 		if t:
@@ -393,6 +395,8 @@ func take(by: Node3D) -> void:
 ## Placed by the hands, once per tick.
 func hold_at(xf: Transform3D) -> void:
 	global_transform = xf
+	if chain:
+		chain.step(xf, holder as Actor)
 
 
 func let_go(v := Vector3.ZERO, w := Vector3.ZERO, thrown := false) -> void:
