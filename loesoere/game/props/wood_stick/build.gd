@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.1
+const BITE := 0.95
+const SHOVE := 1.1
 const MAT := Defs.Mat.WOOD
 const DATA := {"navn": "Knækket kæp", "kg": 0.6, "greb": "ONE_HAND", "faeste": "NONE", "slag": 4, "kast_ms": 13.8, "traek": "FAST+DISARM", "pris_kr": 40}
 const WOOD := Color(0.8, 0.6, 0.36)

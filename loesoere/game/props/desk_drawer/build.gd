@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 0.95
+const SHOVE := 1.0
 const MAT := Defs.Mat.WOOD
 const WALNUT := Color(0.42, 0.24, 0.13)       ## the front, as the desk it came out of
 const PLY := Color(0.86, 0.74, 0.55)

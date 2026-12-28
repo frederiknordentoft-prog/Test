@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.4
+const SHOVE := 0.9
 const MAT := Defs.Mat.PLASTIC
 const DATA := {"navn": "Stykke kabinet", "kg": 1.0, "greb": "ONE_HAND", "faeste": "NONE", "slag": 2, "kast_ms": 13.8, "traek": "FAST+SLIDE", "pris_kr": 20}
 const SHELL := Color(0.78, 0.77, 0.72)

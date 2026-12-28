@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.05
+const BITE := 1.0
+const SHOVE := 1.05
 const MAT := Defs.Mat.GLASS            ## it is ice that flies off it
 const Cone := preload("res://props/traffic_cone/build.gd")
 const SILVER := Color(0.7, 0.76, 0.79)

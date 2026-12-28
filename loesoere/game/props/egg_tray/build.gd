@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.7
+const BITE := 0.08
+const SHOVE := 0.7
 const MAT := Defs.Mat.PAPER
 const BREAKS: Array[StringName] = [&"egg_tray_row"]
 const Pot := preload("res://props/stock_pot/build.gd")

@@ -12,7 +12,6 @@ mass_kg = 6.0
 round_grip = true
 material = 4
 durability_hits = 3
-bite = 0.9
 traits = Array[StringName]([&"WET", &"BLIND"])
 light = ExtResource("2_78hxm")
 heavy = ExtResource("1_4vvl5")

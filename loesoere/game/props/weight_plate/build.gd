@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.1
+const BITE := 1.45
 const MAT := Defs.Mat.METAL
 const IRON := Color(0.11, 0.11, 0.125)
 const STEEL := Color(0.86, 0.88, 0.9)

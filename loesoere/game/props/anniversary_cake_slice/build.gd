@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.5
+const BITE := 0.03
+const SHOVE := 0.5
 const MAT := Defs.Mat.PAPER
 const DATA := {"navn": "Stykke kage", "kg": 0.3, "greb": "ONE_HAND", "faeste": "NONE", "slag": 2, "kast_ms": 13.0, "traek": "FAST+BAIT", "pris_kr": 35}
 const Cake := preload("res://props/anniversary_cake/build.gd")

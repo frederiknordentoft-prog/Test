@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.2
+const BITE := 1.25
 const MAT := Defs.Mat.GLASS
 const BREAKS: Array[StringName] = [&"glass_neck"]
 const ROUND := true

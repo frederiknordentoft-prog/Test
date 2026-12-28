@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.4
+const BITE := 1.5
 const MAT := Defs.Mat.GLASS
 const DATA := {"navn": "Spejlskår", "kg": 0.8, "greb": "ONE_HAND", "faeste": "NONE", "slag": 2, "kast_ms": 14.0, "traek": "FAST+DISARM", "pris_kr": 10}
 const Mirror := preload("res://props/mirror/build.gd")

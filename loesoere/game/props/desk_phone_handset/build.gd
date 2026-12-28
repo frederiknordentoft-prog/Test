@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.2
+const BITE := 0.6
+const SHOVE := 1.2
 const MAT := Defs.Mat.PLASTIC
 const DATA := {"navn": "Telefonrør", "kg": 0.5, "greb": "ONE_HAND", "faeste": "NONE", "slag": 2, "kast_ms": 14, "traek": "FAST+TETHER", "pris_kr": 60}
 const PHONE := preload("res://props/desk_phone/build.gd")

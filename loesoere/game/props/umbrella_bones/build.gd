@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.3
+const BITE := 1.1
+const SHOVE := 1.3
 const MAT := Defs.Mat.METAL
 const DATA := {"navn": "Paraplyskelet", "kg": 0.5, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 14, "traek": "FAST+STICK", "pris_kr": 10}
 const WHOLE := preload("res://props/umbrella/build.gd")

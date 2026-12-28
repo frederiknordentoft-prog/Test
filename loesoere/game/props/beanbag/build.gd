@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.5
+const BITE := 0.08
+const SHOVE := 0.5
 const MAT := Defs.Mat.FABRIC
 const Bits := preload("res://props/stand_mixer/build.gd")
 const CLOTH := Color(0.52, 0.22, 0.62)

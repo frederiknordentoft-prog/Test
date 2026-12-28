@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.3
+const SHOVE := 0.9
 const MAT := Defs.Mat.PAPER
 const COVER := Color(0.02, 0.5, 0.24)
 const PAPER := Color(0.96, 0.95, 0.91)

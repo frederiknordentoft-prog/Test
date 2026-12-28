@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 1.05
 const MAT := Defs.Mat.METAL
 const ROUND := true
 const BREAKS: Array[StringName] = [&"bent_plate"]

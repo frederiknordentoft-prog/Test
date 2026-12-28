@@ -11,6 +11,7 @@ display_name = "Barstol"
 mass_kg = 6.0
 grip = 2
 durability_hits = 5
+bite = 1.05
 traits = Array[StringName]([&"SPIN", &"DISARM"])
 light = ExtResource("2_52op8")
 heavy = ExtResource("1_cghw2")

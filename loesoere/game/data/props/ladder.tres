@@ -12,6 +12,7 @@ mass_kg = 11.0
 grip = 1
 material = 1
 durability_hits = 5
+bite = 1.05
 traits = Array[StringName]([&"SPIN", &"DOUBLE"])
 light = ExtResource("2_y7p4s")
 heavy = ExtResource("1_jxjqs")

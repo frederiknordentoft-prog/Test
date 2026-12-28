@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.8
+const BITE := 0.35
+const SHOVE := 0.8
 const MAT := Defs.Mat.PLASTIC
 const ROUND := true
 const BODY := Color(0.55, 0.88, 0.12)

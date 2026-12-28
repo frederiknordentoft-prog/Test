@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.1
+const BITE := 0.9
+const SHOVE := 1.1
 const MAT := Defs.Mat.METAL
 const DATA := {"navn": "Bøjet plade", "kg": 2.0, "greb": "ONE_HAND", "faeste": "NONE", "slag": 3, "kast_ms": 12.5, "traek": "DISARM+SLIDE", "pris_kr": 30}
 const TIN := Color(0.6, 0.62, 0.64)

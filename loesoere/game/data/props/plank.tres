@@ -11,6 +11,7 @@ display_name = "Planke"
 mass_kg = 7.0
 grip = 1
 durability_hits = 3
+bite = 1.1
 traits = Array[StringName]([&"SPIN", &"STUN"])
 light = ExtResource("2_tn65n")
 heavy = ExtResource("1_5ohdw")

@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 1.1
 const MAT := Defs.Mat.GLASS
 const BREAKS: Array[StringName] = [&"soda_crate_bottle"]
 const Bits := preload("res://props/paint_bucket/build.gd")

@@ -1,4 +1,6 @@
 extends RefCounted
+const BITE := 0.85
+const SHOVE := 1.0
 const MAT := Defs.Mat.CERAMIC
 const BREAKS: Array[StringName] = [&"mug_tray_mug"]
 const TRAY := Color(0.2, 0.12, 0.08)

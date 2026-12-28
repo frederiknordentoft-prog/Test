@@ -13,6 +13,7 @@ extends Resource
 @export var anchor_break_ns := 0.0   ## stød, der river den løs uden holdetid
 @export var durability_hits := 1
 @export var bite := 1.0              ## how much worse it is to be hit with than its momentum says: hard and narrow above 1, soft and broad below
+@export var shove := 0.0             ## how hard it moves him for its momentum when that is more than it hurts: 0 is as bite says
 @export var traits: Array[StringName] = []  ## id'er fra bilag B
 @export var light: AttackDef
 @export var heavy: AttackDef

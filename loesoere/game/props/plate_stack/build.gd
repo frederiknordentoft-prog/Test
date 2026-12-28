@@ -1,4 +1,6 @@
 extends RefCounted
+const BITE := 0.95
+const SHOVE := 1.0
 const MAT := Defs.Mat.CERAMIC
 const BREAKS: Array[StringName] = [&"plate_stack_plate"]
 const ROUND := true

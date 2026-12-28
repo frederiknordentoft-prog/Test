@@ -12,7 +12,6 @@ mass_kg = 6.0
 grip = 2
 material = 1
 durability_hits = 5
-bite = 0.9
 traits = Array[StringName]([&"SHIELD", &"PIN"])
 light = ExtResource("2_2jgvt")
 heavy = ExtResource("1_rgybw")

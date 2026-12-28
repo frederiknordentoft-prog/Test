@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.8
+const SHOVE := 0.9
 const MAT := Defs.Mat.PLASTIC
 const ROUND := true
 const Chair := preload("res://props/office_chair/build.gd")

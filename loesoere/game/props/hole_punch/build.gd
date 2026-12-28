@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.15
+const BITE := 0.8
+const SHOVE := 1.15
 const MAT := Defs.Mat.METAL
 const BODY := Color(0.09, 0.09, 0.11)
 const LEVER := Color(0.4, 0.68, 0.1)       ## the strongest: what flies about when it is struck takes it too

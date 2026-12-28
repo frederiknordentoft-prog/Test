@@ -1,4 +1,6 @@
 extends RefCounted
+const BITE := 0.6
+const SHOVE := 1.0
 const MAT := Defs.Mat.PLASTIC
 const BREAKS: Array[StringName] = [&"desk_phone_handset"]
 const RED := Color(0.72, 0.06, 0.05)

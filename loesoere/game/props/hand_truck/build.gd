@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.1
+const BITE := 1.3
 const MAT := Defs.Mat.METAL
 const BREAKS: Array[StringName] = [&"metal_tube"]
 const Cone := preload("res://props/traffic_cone/build.gd")

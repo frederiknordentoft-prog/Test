@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 1.5
 const MAT := Defs.Mat.METAL
 const Cone := preload("res://props/traffic_cone/build.gd")
 const BODY := Color(0.27, 0.3, 0.32)

@@ -15,6 +15,7 @@ func run() -> void:
 	await _zones()
 	await _things()
 	await _unprepared()
+	await _soft()
 	await _meanwhile()
 	Events.hit_landed.disconnect(_note)
 
@@ -112,10 +113,10 @@ func _unprepared() -> void:
 		await frame(60)
 		if not ok(_got != null, "%s rammer ikke" % (id if id else &"næven")):
 			return
-		more.append(_got.harm_ns() - _got.blow_ns())
+		more.append(_got.startles)
 	fact("første gang oveni: næve %.0f, ryglæn %.0f og så %.0f, pude %.0f N·s" % more)
 	ok(more[0] == 0.0 and more[2] == 0.0, "næven eller det samme ryglæn igen overrumpler ham: %s" % [more])
-	ok(more[1] > 20.0 and more[3] > 20.0, "en ny ting overrumpler ham ikke: %s" % [more])
+	ok(more[1] > 20.0 and more[3] < 5.0, "en ny ting overrumpler ham ikke: %s" % [more])
 	var e := HitEvent.new()
 	e.victim = room.opponent
 	e.prop = room.put(&"canned_food", START + Vector3(2.0, 0.5, 0.0))
@@ -123,6 +124,42 @@ func _unprepared() -> void:
 	e.impulse_ns = e.kg * 1.0
 	HitResolver._weigh(e)
 	ok(e.startles < HitResolver.NEW_NS * (e.prop as Prop).def.bite * 0.3, "en dåse, der triller mod ham, overrumpler ham (%.0f N·s)" % e.startles)
+
+
+const SOFT: Array[StringName] = [&"pillow", &"mattress", &"beanbag", &"rug", &"yoga_mat", &"exercise_ball", &"baguette", &"dummy_tv", &"flour_bag", &"duct_tape", &"resistance_band", &"egg_tray", &"anniversary_cake"]
+const HARD: Array[StringName] = [&"hammer", &"sledgehammer", &"fire_axe", &"kettlebell"]
+
+## A hard blow, the first one: all of what the soft ones cost him, startle and all, is less than one kick; the hard ones take
+## at least half of him. And the soft ones still move him as before.
+func _soft() -> void:
+	var said := PackedStringArray()
+	for id: StringName in SOFT + HARD:
+		await fresh(Vector3(0, 0, -1.3))
+		var h := await give(id)
+		var shove := h.def.shove
+		var e := await _held("attack", 0)
+		if not ok(e != null, "%s rammer ikke" % id):
+			continue
+		said.append("%s %.0f" % [id, e.harm_ns()])
+		if id in HARD:
+			ok(e.harm_ns() > 130.0, "%s er hård og gør kun %.0f" % [id, e.harm_ns()])
+			continue
+		ok(e.harm_ns() < 30.0, "%s er blød og gør %.0f" % [id, e.harm_ns()])
+		ok(shove >= 0.5 and e.blow_ns() >= e.impulse_ns * shove * e.into_him * 0.99, "%s skubber ham ikke mere: %.0f af %.0f" % [id, e.blow_ns(), e.impulse_ns])
+	# the same in the hands of one of them, against the player
+	await fresh(Vector3(0, 0, -1.3))
+	var cost := {}
+	for id: StringName in [&"pillow", &"hammer"]:
+		var e := HitEvent.new()
+		e.attacker = room.opponent
+		e.victim = room.player
+		e.prop = room.put(id, START + Vector3(2.0, 0.5, 0.0))
+		e.impulse_ns = 60.0
+		HitResolver._weigh(e)
+		cost[id] = e.harm_ns()
+		ok(e.blow_ns() == 60.0 * HitResolver.FROM_THEM, "%s i hans hænder skubber spilleren med %.0f" % [id, e.blow_ns()])
+	ok(cost[&"pillow"] < 3.0 and cost[&"hammer"] == 60.0 * HitResolver.FROM_THEM, "hans pude koster spilleren %.0f og hans hammer %.0f" % [cost[&"pillow"], cost[&"hammer"]])
+	fact("første hårde slag: " + ", ".join(said))
 
 
 ## Holding it back he can walk, roll out of it, and loses it when he is hit or it is stopped.

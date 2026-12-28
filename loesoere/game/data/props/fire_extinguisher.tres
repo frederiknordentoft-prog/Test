@@ -15,6 +15,7 @@ anchor = 3
 anchor_hold_s = 0.45
 anchor_break_ns = 90.0
 durability_hits = 6
+bite = 1.4
 traits = Array[StringName]([&"CLOUD", &"SPRAY"])
 light = ExtResource("2_bsrr3")
 heavy = ExtResource("1_jmwn0")

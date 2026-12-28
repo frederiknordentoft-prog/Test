@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.0
+const BITE := 0.95
+const SHOVE := 1.0
 const MAT := Defs.Mat.GLASS
 const Pot := preload("res://props/stock_pot/build.gd")
 const OIL := Color(0.62, 0.52, 0.03)

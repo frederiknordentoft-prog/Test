@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.1
+const BITE := 0.95
+const SHOVE := 1.1
 const MAT := Defs.Mat.CERAMIC
 const DATA := {"navn": "Krus", "kg": 0.5, "greb": "ONE_HAND", "faeste": "NONE", "slag": 1, "kast_ms": 14.0, "traek": "HOT+SHATTER", "pris_kr": 45}
 const Tray := preload("res://props/mug_tray/build.gd")

@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.1
+const BITE := 0.95
+const SHOVE := 1.1
 const MAT := Defs.Mat.PLASTIC
 const Bits := preload("res://props/paint_bucket/build.gd")
 const SHELL := Color(0.9, 0.9, 0.88)

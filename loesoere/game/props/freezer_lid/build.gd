@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.9
+const BITE := 0.75
+const SHOVE := 0.9
 const MAT := Defs.Mat.PLASTIC
 const BREAKS: Array[StringName] = [&"bent_plate"]
 const Pot := preload("res://props/stock_pot/build.gd")

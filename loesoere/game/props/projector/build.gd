@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 1.1
+const BITE := 1.0
+const SHOVE := 1.1
 const Torn := preload("res://props/desk_phone/build.gd")
 const MAT := Defs.Mat.PLASTIC
 const BREAKS: Array[StringName] = [&"plastic_shell"]

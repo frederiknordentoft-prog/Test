@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 1.1
 const MAT := Defs.Mat.PLASTIC
 const BREAKS: Array[StringName] = [&"plastic_shell"]
 const SHELL := Color(0.88, 0.86, 0.79)

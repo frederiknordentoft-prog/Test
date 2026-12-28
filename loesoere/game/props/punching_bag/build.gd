@@ -1,5 +1,6 @@
 extends RefCounted
-const BITE := 0.7
+const BITE := 0.35
+const SHOVE := 0.7
 const MAT := Defs.Mat.FABRIC
 const HIDE := Color(0.42, 0.25, 0.14)       ## brown leather: in red and white and black it was taken for a big fire extinguisher
 const DARK := Color(0.12, 0.12, 0.13)

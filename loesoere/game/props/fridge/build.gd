@@ -1,4 +1,5 @@
 extends RefCounted
+const BITE := 1.6
 const MAT := Defs.Mat.METAL
 const BREAKS: Array[StringName] = [&"fridge_cheese", &"fridge_hatch"]
 const WHITE := Color(0.84, 0.85, 0.85)

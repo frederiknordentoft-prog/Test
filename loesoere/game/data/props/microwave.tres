@@ -15,6 +15,7 @@ anchor = 2
 anchor_hold_s = 0.3
 anchor_break_ns = 35.0
 durability_hits = 2
+bite = 1.1
 traits = Array[StringName]([&"SHOCK", &"NOISE"])
 light = ExtResource("2_tydll")
 heavy = ExtResource("1_iaewf")

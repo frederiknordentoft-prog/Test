@@ -11,6 +11,7 @@ display_name = "Gulvvase"
 mass_kg = 8.0
 grip = 3
 material = 3
+bite = 1.1
 traits = Array[StringName]([&"SHATTER", &"STUN"])
 light = ExtResource("2_88obc")
 heavy = ExtResource("1_futsi")

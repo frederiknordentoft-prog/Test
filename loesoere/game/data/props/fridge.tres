@@ -11,6 +11,7 @@ display_name = "Køleskab"
 mass_kg = 55.0
 grip = 4
 material = 1
+bite = 1.6
 traits = Array[StringName]([&"TOPPLE", &"BAIT"])
 light = ExtResource("2_lhrkc")
 heavy = ExtResource("1_ukhgv")

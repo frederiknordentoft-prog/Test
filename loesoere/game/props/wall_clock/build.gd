@@ -1,4 +1,6 @@
 extends RefCounted
+const BITE := 0.75
+const SHOVE := 1.0
 const MAT := Defs.Mat.GLASS
 const Torn := preload("res://props/desk_phone/build.gd")
 const RIM := Color(0.07, 0.07, 0.08)

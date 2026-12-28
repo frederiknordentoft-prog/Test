@@ -1,5 +1,5 @@
 extends RefCounted
-const BITE := 1.2
+const BITE := 1.3
 const MAT := Defs.Mat.WOOD
 const Bits := preload("res://props/stand_mixer/build.gd")
 const BEECH := Color(0.9, 0.7, 0.43)
