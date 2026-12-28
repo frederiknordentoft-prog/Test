@@ -12,14 +12,19 @@ const EDGE := 20.0               ## from a slip to the edge of the picture
 const PAID_S := 5.0
 const KEYS := "WASD gå   ·   mus sigt   ·   venstre slå   ·   højre tag og kast   ·   E spark   ·   mellemrum rul   ·   Shift parér   ·   N flere modstandere   ·   T slowmotion   ·   R nyt rum, samme gæld"
 const PAD := "X slå   ·   B tag og kast   ·   Y spark   ·   A rul   ·   LB parér   ·   RB hovedet   ·   op på krydset: flere modstandere   ·   ned: slowmotion   ·   Start nyt rum, samme gæld"
+const TESTS := "Til at prøve:   P fjenderne holder pause   ·   M dukke   ·   F1 vis træf og helbred"
+const PAD_TESTS := "Til at prøve, på krydset:   venstre: fjenderne holder pause   ·   højre: dukke   ·   Back: vis træf og helbred"
+const TESTS_UP := 66.0           ## their own small slip, just above the other
 const PAPER := Color(0.96, 0.95, 0.9, 0.93)
 const INK := Color(0.13, 0.13, 0.15)
 
 var room: Storeroom
 var debt := _label(26, INK)
 var keys := _label(20, INK)
+var tests := _label(16, INK)     ## the keys for trying things out
 var note := _label(54, INK)
 var slow := _label(20, Color.WHITE)
+var paused := _label(20, INK)
 var _lines := VBoxContainer.new()
 var _keys_s := KEYS_S
 var _note_s := 0.0
@@ -34,9 +39,13 @@ func _init(of: Storeroom) -> void:
 	all.add_child(_lines)
 	_put(_slip(all, 12.0), Control.PRESET_TOP_RIGHT, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 	_put(_slip(keys, 7.0), Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	_put(_slip(tests, 4.0), Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	_put(_slip(note, 12.0), Control.PRESET_CENTER_TOP, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
 	_put(slow, Control.PRESET_TOP_LEFT, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_END)
 	slow.text = "Slowmotion"
+	_put(_slip(paused, 4.0), Control.PRESET_TOP_LEFT, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_END)
+	(paused.get_parent() as Control).offset_top += 34.0        # there is room for the other one over it
+	paused.text = "Fjenderne holder pause (P)"
 	room.ledger.paid.connect(_on_paid)
 	room.ledger.settled.connect(func() -> void:
 		note.text = "GÆLDEN ER BETALT"
@@ -56,11 +65,11 @@ static func _slip(what: Control, margin: float) -> PanelContainer:
 
 
 ## `left` s before it is gone the slip `what` is on begins to go out over the edge, the lower one or the upper.
-func _slide(what: Label, left: float, down: bool) -> void:
+func _slide(what: Label, left: float, down: bool, edge := EDGE) -> void:
 	var slip := what.get_parent() as Control
 	slip.visible = left > 0.0
-	var out := (slip.size.y + EDGE) * (1.0 - smoothstep(0.0, FADE_S, left))
-	slip.offset_top = out - EDGE if down else EDGE - out
+	var out := (slip.size.y + edge) * (1.0 - smoothstep(0.0, FADE_S, left))
+	slip.offset_top = out - edge if down else edge - out
 	slip.offset_bottom = slip.offset_top
 
 
@@ -115,8 +124,11 @@ func _process(delta: float) -> void:
 	_note_s -= delta
 	_slide(note, _note_s, false)
 	slow.visible = Engine.time_scale < 1.0
+	(paused.get_parent() as Control).visible = room.foes_paused
 	var h := room.player.source as HumanInput
 	keys.text = PAD if h and h.pad else KEYS
+	tests.text = PAD_TESTS if h and h.pad else TESTS
 	_still_s = _still_s + delta if room.player.intent.idle() else 0.0
 	_keys_s = KEYS_S if _still_s >= AGAIN_S else _keys_s - delta
 	_slide(keys, _keys_s, true)
+	_slide(tests, _keys_s, true, TESTS_UP)

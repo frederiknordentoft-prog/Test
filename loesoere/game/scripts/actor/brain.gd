@@ -62,7 +62,7 @@ func _init(of: Opponent) -> void:
 
 
 static func of(who: Opponent) -> Brain:
-	return TimidBrain.new(who) if who.kind.timid else Brain.new(who)
+	return DummyBrain.new(who) if who.kind.dummy else TimidBrain.new(who) if who.kind.timid else Brain.new(who)
 
 
 ## Where he wants to go this tick, m/s.

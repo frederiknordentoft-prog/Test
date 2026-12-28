@@ -1,6 +1,6 @@
 extends PropTrait
 ## The floor carries the blow on: whoever stands near where it came down staggers away from there. The wave moves people and
-## hurts nobody. A ring of dust says it has somebody, and the sweat flies off each of them when it is there: down beside
+## hurts nobody. A ring of dust says it has somebody, and sweat or pixels fly off each of them when it is there: down beside
 ## everybody it only knocks up the dust any heavy thing does, and swung past them through the air it does nothing.
 
 const WAVE_M := 1.5
@@ -10,7 +10,8 @@ const NS := 50.0                  ## what it moves them with
 const THUD_NS := 160.0            ## the room hears and feels it as a heavy thing coming down
 const LOW_M := 0.6                ## in flight it is the floor that counts, not a wall on the way there
 const FLOOR_M := 0.35            ## swung at nobody it struck the floor when it is no higher than this over it
-const SHOOK := 0.5                ## how much sweat it knocks off them, 0..1
+const SHOOK := 0.5                ## how much sweat it knocks off the player, 0..1,
+const SHOOK_OUT := 12             ## and how many pixels out of a robot
 const PUFFS := 64
 const PUFF_M := 0.17
 const FROM_M := 0.25
@@ -111,7 +112,10 @@ func _wave(at: Vector3, by: Node3D) -> void:
 		var here := room()                   # the thing itself may be in pieces by then
 		var shows := a.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		shows.tween_callback(func() -> void:
-			ImpactFx.sweat(here, a.head().origin, e.direction, SHOOK, ImpactFx.HIS_SWEAT if a is Player else ImpactFx.SWEAT)).set_delay(e.hitstop / 60.0)
+			if a is Player:
+				ImpactFx.sweat(here, a.head().origin, e.direction, SHOOK)
+			else:
+				PixelBlood.burst(here, a.head().origin, e.direction, SHOOK_OUT)).set_delay(e.hitstop / 60.0)
 	_struck.clear()
 	if has:
 		_ring(at)

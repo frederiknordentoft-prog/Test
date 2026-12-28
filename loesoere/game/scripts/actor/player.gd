@@ -1839,7 +1839,7 @@ func on_struck(e: HitEvent) -> void:
 		var knuckles := by.body.bone_world(by._striking_bone()) * ActorBody.KNUCKLES
 		ImpactFx.slap(get_parent() as Node3D, knuckles + (Vector3.UP + Vector3.BACK) * 0.04, way - e.direction, 0.36 * fist.bends, SMUDGE)
 	if not e.jet and doing != Do.DODGE:
-		ImpactFx.sweat(get_parent() as Node3D, e.seen_at(), way, amount * 0.7, ImpactFx.HIS_SWEAT)
+		ImpactFx.sweat(get_parent() as Node3D, e.seen_at(), way, amount * 0.7)
 	if _grab and _has_big():
 		amount *= STOOPED
 	body.recoil = Recoil.new(way, amount, e.point.y > global_position.y + CHEST_Y, _has_big())

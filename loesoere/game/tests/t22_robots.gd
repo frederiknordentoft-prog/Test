@@ -1,0 +1,357 @@
+extends TestCase
+## T22: the opponents are robots with lights that go out, blue pixels come out of them where they are struck, and what there is for
+## trying things out: they can be put on hold, there is a dummy, and a layer that says what a blow did.
+
+const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand", &"bange"]
+const FLYING_MS := 2.0           ## for a room full of pixels in the air, each picture
+
+
+func run() -> void:
+	for i in 9:
+		if mine(i):
+			await [_lit, _bleeds, _settles, _how_much, _cheap, _on_hold, _dummy, _dummy_and_player, _keys][i].call()
+
+
+func _lights(a: Actor) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	out.assign(a.body.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return n.has_meta(&"light")))
+	return out
+
+
+func _shade(mi: MeshInstance3D) -> StandardMaterial3D:
+	return mi.get_active_material(0) as StandardMaterial3D
+
+
+# --- robots ----------------------------------------------------------------------------------------------------------
+
+func _lit() -> void:
+	await fresh()
+	ok(_lights(room.player).is_empty(), "spilleren er blevet en robot")
+	var seen: Array[Color] = []
+	for i in KINDS.size():
+		var o := room.spawn_opponent(START + Vector3(i * 1.6 - 2.4, 0, -3.0), KINDS[i])
+		o.passive = true
+		await frame(4)
+		var lights := _lights(o)
+		ok(lights.size() >= 5, "%s har kun %d lys" % [KINDS[i], lights.size()])
+		for mi in lights:
+			ok(_shade(mi).albedo_color == o.kind.eyes and _shade(mi).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED, "%s har et lys i en anden farve eller et, der ikke lyser" % KINDS[i])
+		for c in seen:
+			ok(Vector3(c.r - o.kind.eyes.r, c.g - o.kind.eyes.g, c.b - o.kind.eyes.b).length() > 0.35, "%s har samme lys som en anden" % KINDS[i])
+		seen.append(o.kind.eyes)
+		var m := o.kind.main
+		ok(maxf(m.r, maxf(m.g, m.b)) > 0.4 and maxf(m.r, maxf(m.g, m.b)) - minf(m.r, minf(m.g, m.b)) > 0.12, "%s er mørk eller grå (%s)" % [KINDS[i], m.to_html(false)])
+		o.taken_ns = o.max_ns * 0.7
+		await frame(3)
+		ok(_lights(o).all(func(l: MeshInstance3D) -> bool: return _shade(l).albedo_color == o.kind.eyes), "%s er kun svækket, og lysene er gået ud" % KINDS[i])
+		hit(o, room.player, 9999.0, Vector3.FORWARD)
+		await frame(20)
+		ok(o.dead and _lights(o).all(func(l: MeshInstance3D) -> bool: return _shade(l).albedo_color.get_luminance() < 0.3), "%s er slået ud og lyser stadig" % KINDS[i])
+
+
+# --- what is in them -------------------------------------------------------------------------------------------------
+
+func _middle(b: PixelBlood) -> Vector3:
+	var sum := Vector3.ZERO
+	for i in PixelBlood.MOST:
+		if b.left[i] > 0.0:
+			sum += b.at[i]
+	return sum / maxi(b.count(), 1)
+
+
+## Out of the place where he was struck, on along the blow, and only out of robots.
+func _bleeds() -> void:
+	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD]:
+		await fresh(Vector3(0, 0, -1.6))
+		var b := PixelBlood.of(room)
+		var o := room.opponent
+		ok(b.count() == 0, "der flyver pixels, før nogen er ramt")
+		var head := o.head().origin
+		hit(o, room.player, 60.0, way, &"Head")
+		await tree.process_frame
+		ok(b.count() > 10 and _middle(b).distance_to(head) < 0.4, "%d pixels %.2f m fra hovedet, da det blev ramt" % [b.count(), _middle(b).distance_to(head)])
+		await frame(20)
+		var gone := (_middle(b) - head).slide(Vector3.UP)
+		ok(gone.dot(way) > 0.25 and gone.slide(way).length() < 0.25, "slaget gik mod %s, og pixels fløj mod %s" % [way, gone.snappedf(0.01)])
+	await fresh(Vector3(0, 0, -1.6))
+	hit(room.player, room.opponent, 60.0, Vector3.BACK, &"Head")
+	await frame(3)
+	ok(PixelBlood.of(room).count() == 0, "der kom pixels ud af spilleren")
+
+
+## They come down on the floor and lie there in a grid, stop at a wall, shrink and are gone, and the newest are the ones that are kept.
+func _settles() -> void:
+	await fresh()
+	var b := PixelBlood.of(room)
+	PixelBlood.burst(room, START + Vector3(0, 1.4, 0), Vector3.RIGHT, 40, 3)
+	ok(b.count() == 43, "der kom %d af 43" % b.count())
+	await frame(120)
+	var flat := 0
+	for i in 43:
+		ok(b.lies[i] == 1 and b.at[i].y > 0.0 and b.at[i].y < 0.06, "nr. %d ligger ikke på gulvet (%.2f m)" % [i, b.at[i].y])
+		if i < 40:
+			var on := b.at[i] / PixelBlood.CELL
+			ok(absf(fposmod(on.x, 1.0) - 0.5) < 0.01 and absf(fposmod(on.z, 1.0) - 0.5) < 0.01, "nr. %d ligger ikke i gitteret" % i)
+			flat += int(b._size[i].y < 0.02)
+	ok(flat > 15 and flat < 40, "%d af 40 ligger flade" % flat)
+	b._process(PixelBlood.LIES_S - 6.0)
+	ok(b.count() == 43, "de er væk allerede efter %.0f s" % (PixelBlood.LIES_S - 4.0))
+	b._process(8.0)
+	ok(b.count() == 0 and not b.is_processing(), "der ligger stadig %d efter 22 s, eller der regnes stadig" % b.count())
+	# against the back wall, from 0.4 m off it
+	var wall := -room.extent().y * 0.5
+	PixelBlood.burst(room, Vector3(0, 1.4, wall + 0.4), Vector3.FORWARD, 60)
+	await frame(120)
+	for i in PixelBlood.MOST:
+		if b.left[i] > 0.0:
+			ok(b.at[i].z > wall - 0.01, "en pixel gik %.2f m ind i væggen" % (wall - b.at[i].z))
+	PixelBlood.burst(room, Vector3(0, 1.4, 0), Vector3.RIGHT, 700)
+	ok(b.count() == PixelBlood.MOST, "der er %d på én gang" % b.count())
+	room.restart()
+	await frame(3)
+	ok(b.count() == 0, "de ligger der stadig i et nyt rum")
+
+
+func _amount(ns: float, bone: StringName, id := &"") -> int:
+	var e := HitEvent.new()
+	e.prop = PropRegistry.spawn(id) if id else null
+	e.impulse_ns = ns
+	e.bone = bone
+	var n := PixelBlood.amount_of(e)
+	if e.prop:
+		e.prop.free()
+	return n
+
+
+## The more it hurt, the more; most from the head, and next to nothing for a pillow.
+func _how_much() -> void:
+	var light := _amount(20.0, &"UpperChest")
+	var hard := _amount(110.0, &"UpperChest")
+	ok(light > 0 and hard >= light * 3, "et let slag giver %d og et hårdt %d" % [light, hard])
+	ok(_amount(110.0, &"Head") >= hard * 1.4, "hovedet giver ikke mest")
+	ok(_amount(110.0, &"UpperChest", &"pillow") <= 4 and _amount(110.0, &"UpperChest", &"metal_rod") == hard, "en pude giver %d" % _amount(110.0, &"UpperChest", &"pillow"))
+	for spec: Array in [[100.0, true], [30.0, false]]:
+		await fresh(Vector3(0, 0, -1.6))
+		var b := PixelBlood.of(room)
+		hit(room.opponent, room.player, spec[0], Vector3.FORWARD)
+		var bits := range(PixelBlood.MOST).filter(func(i: int) -> bool: return b.left[i] > 0.0 and not is_equal_approx(b._size[i].x, b._size[i].z) or b.left[i] > 0.0 and not is_equal_approx(b._size[i].x, b._size[i].y)).size()
+		ok((bits > 0) == spec[1] and bits <= 3, "et slag på %d Ns gav %d møtrikker og ledninger" % [spec[0], bits])
+	# one who holds a plate up before him has not been struck
+	var e := HitEvent.new()
+	await fresh(Vector3(0, 0, -1.6))
+	var plate := await give(&"weight_plate")
+	e.attacker = room.player
+	e.victim = room.opponent
+	e.met = plate
+	e.bone = &"UpperChest"
+	e.point = room.opponent.global_position + Vector3.UP
+	e.direction = Vector3.FORWARD
+	e.impulse_ns = 60.0
+	Events.hit_landed.emit(e)
+	ok(PixelBlood.of(room).count() == 0, "tingen tog slaget, og der kom alligevel pixels")
+
+
+func _cheap() -> void:
+	await fresh()
+	var b := PixelBlood.of(room)
+	PixelBlood.burst(room, Vector3(0, 60.0, 0), Vector3.RIGHT, 480)
+	var from := Time.get_ticks_usec()
+	for i in 60:
+		b._process(1.0 / 60.0)
+	var flying := (Time.get_ticks_usec() - from) / 60000.0
+	ok(b.lies.count(1) == 0, "de fløj ikke hele tiden, mens der blev målt")
+	ok(flying < FLYING_MS, "480 i luften tager %.2f ms pr. billede (højst %.1f)" % [flying, FLYING_MS])
+	for i in 160:
+		b._process(0.08)
+	ok(b.lies.count(1) == 480, "de kom ikke ned")
+	from = Time.get_ticks_usec()
+	for i in 60:
+		b._process(0.001)
+	fact("480 pixels: %.2f ms pr. billede i luften, %.3f ms på gulvet" % [flying, (Time.get_ticks_usec() - from) / 60000.0])
+
+
+# --- for trying things out -------------------------------------------------------------------------------------------
+
+## On hold they stand where they are, the blow on its way never lands and nobody new comes in, but they feel what is done to them.
+func _on_hold() -> void:
+	await fresh()
+	var p := room.player
+	var o := room.spawn_opponent(START + Vector3(0, 0, -1.2), &"vagt")
+	await frame(20)
+	for i in 240:
+		if o.runner.active():
+			break
+		await frame()
+	if not ok(o.runner.active(), "prøven stod forkert: han slog aldrig"):
+		return
+	room.foes_paused = true
+	ok(not o.runner.active() and p.taken_ns == 0.0, "slaget, han var i gang med, blev ikke afbrudt")
+	await frame(30)
+	var at := o.global_position
+	room.wave([&"kontormand"] as Array[StringName])
+	await frame(180)
+	ok(p.taken_ns == 0.0 and o.global_position.distance_to(at) < 0.1, "på pause gik han %.2f m og slog for %.0f" % [o.global_position.distance_to(at), p.taken_ns])
+	ok(room.standing() == 1, "der kom en ny ind, mens de holdt pause")
+	hit(o, p, 100.0, Vector3.FORWARD)
+	var down := false
+	for i in 400:
+		await frame()
+		down = down or o.is_down()
+		if down and not o.is_down():
+			break
+	ok(o.taken_ns >= 100.0 and down and not o.is_down(), "på pause mærkede han ikke et slag, der vælter ham (nede: %s, tog %.0f)" % [down, o.taken_ns])
+	room.restart()
+	await frame(3)
+	room.with_opponent = true
+	room.restart()
+	await frame(3)
+	ok(room.foes_paused and room.opponent.paused, "pausen forsvandt i det nye rum")
+	room.wave([&"bange"] as Array[StringName])
+	room.foes_paused = false
+	await frame(120)
+	ok(room.standing() == 2 and not room.opponent.paused, "da pausen var forbi, kom den næste ikke ind")
+
+
+## Down and up again as often as one likes, as good as new, back to his place, and nobody's opponent.
+func _dummy() -> void:
+	await fresh()
+	var p := room.player
+	room.toggle_dummy()
+	var o := room.dummy
+	var home := o.global_position
+	await frame(20)
+	ok(o.kind.id == &"dukke" and o.kind.display_name == "Dukke" and home.distance_to(p.global_position) > 1.0 and home.distance_to(p.global_position) < 3.5, "dukken står %.1f m væk" % home.distance_to(p.global_position))
+	ok(o.facing().dot((p.global_position - home).normalized()) > 0.95, "den vender sig ikke mod spilleren")
+	ok(room.standing() == 0 and room.opponent == null, "den tæller med som modstander")
+	room.foes_paused = true
+	room.foes_paused = false
+	await frame(200)
+	ok(p.taken_ns == 0.0 and not o.runner.active() and o.global_position.distance_to(home) < 0.05, "den gjorde noget af sig selv")
+	hit(o, p, 50.0, Vector3.FORWARD)
+	await frame(20)
+	ok(o.taken_ns == 50.0 and not o.is_down(), "et middel slag tog %.0f" % o.taken_ns)
+	await frame(DummyBrain.HEALS + 60)
+	ok(o.taken_ns == 0.0, "den fik ikke sit helbred igen, da den fik fred")
+	for i in 3:
+		hit(o, p, 400.0, Vector3.FORWARD)
+		var down := false
+		var up := false
+		for t in 700:
+			await frame()
+			down = down or o.is_down()
+			if down and not o.is_down():
+				up = true
+				break
+		ok(down and up and not o.dead and o.taken_ns == 0.0, "gang %d: nede %s, oppe %s, død %s, tog %.0f" % [i + 1, down, up, o.dead, o.taken_ns])
+	for t in 400:
+		if o.global_position.distance_to(home) < DummyBrain.NEAR_M and o.velocity.length() < 0.05:
+			break
+		await frame()
+	await frame(40)
+	ok(o.global_position.distance_to(home) < 0.2 and o.facing().dot((START - home).normalized()) > 0.95, "den gik ikke hjem: %.2f m fra sin plads" % o.global_position.distance_to(home))
+	ok(room.knocked_out == 0 and room.total_out == 0, "den talte som slået ud")
+	room.wave(KINDS)
+	ok(room._coming.size() == TestRoom.WAVE, "den tager en plads fra de fire")
+
+
+## In his arms, gone in the middle of it, there again in the next room, and no way to pay the debt twice over.
+func _dummy_and_player() -> void:
+	await fresh()
+	var p := room.player
+	for how: String in ["i armene", "mens han tager fat"]:
+		room.toggle_dummy()
+		var o := room.dummy
+		await frame(12)
+		o.global_position = p.global_position + p.facing() * 0.7
+		o.taken_ns = o.max_ns * 0.7
+		await frame(4)
+		p.intent.grab = true
+		for i in 90:
+			await frame()
+			if p.held is HeldBody or how != "i armene" and p.doing == Player.Do.SEIZE and p._seize_tick > Player.CAUGHT_TICKS:
+				break
+		ok(p.held is HeldBody or p.doing == Player.Do.SEIZE, "prøven stod forkert: han fik ikke fat i dukken")
+		room.toggle_dummy()
+		p.intent.grab = false
+		await frame(40)
+		ok(not is_instance_valid(o) and p.held == null and p.doing == Player.Do.FREE, "dukken forsvandt %s, og han står stadig med den" % how)
+	room.toggle_dummy()
+	var at := room._dummy_at
+	room.restart()
+	await frame(3)
+	ok(is_instance_valid(room.dummy) and room.dummy.global_position.distance_to(at) < 0.1 and tree.get_nodes_in_group("opponents").size() == 1, "dukken står der ikke i et nyt rum")
+	var l := Ledger.new()
+	host.add_child(l)
+	var twice := []
+	l.paid.connect(func(_w: PropDef, _a: Actor, _k: int, x2: bool) -> void: twice.append(x2))
+	for who: Opponent in [room.dummy, room.spawn_opponent(START + Vector3(3, 0, 0))]:
+		var e := HitEvent.new()
+		e.prop = PropRegistry.spawn(&"wine_bottle")
+		e.victim = who
+		l._on_hit(e)
+		l._on_broken(e.prop, room.player)
+		e.prop.free()
+	ok(twice == [false, true], "på dukken og på en modstander talte flasken dobbelt: %s" % [twice])
+	l.free()
+
+
+func _press(k: Key, b := JOY_BUTTON_INVALID) -> void:
+	var event: InputEvent = InputEventKey.new() if b == JOY_BUTTON_INVALID else InputEventJoypadButton.new()
+	if event is InputEventKey:
+		(event as InputEventKey).physical_keycode = k
+	else:
+		(event as InputEventJoypadButton).button_index = b
+	event.set(&"pressed", true)
+	(room as Storeroom)._input(event)
+
+
+func _keys() -> void:
+	await close()
+	room = (load("res://rooms/storeroom.tscn") as PackedScene).instantiate() as TestRoom
+	room.human = false
+	room.with_opponent = false
+	host.add_child(room)
+	await frame(3)
+	var r := room as Storeroom
+	var slip := r.hud.paused.get_parent() as Control
+	for pad in 2:
+		_press(KEY_P, JOY_BUTTON_DPAD_LEFT if pad else JOY_BUTTON_INVALID)
+		await tree.process_frame
+		await tree.process_frame
+		ok(r.foes_paused and slip.visible and r.hud.paused.text == "Fjenderne holder pause (P)", "P satte dem ikke på pause, eller det står der ikke")
+		_press(KEY_P, JOY_BUTTON_DPAD_LEFT if pad else JOY_BUTTON_INVALID)
+		await tree.process_frame
+		await tree.process_frame
+		ok(not r.foes_paused and not slip.visible, "P igen gjorde det ikke om")
+		_press(KEY_M, JOY_BUTTON_DPAD_RIGHT if pad else JOY_BUTTON_INVALID)
+		await frame(2)
+		ok(is_instance_valid(r.dummy) and r.dummy.is_inside_tree(), "M satte ingen dukke ind")
+		_press(KEY_M, JOY_BUTTON_DPAD_RIGHT if pad else JOY_BUTTON_INVALID)
+		await frame(3)
+		ok(not is_instance_valid(r.dummy) and tree.get_nodes_in_group("opponents").is_empty(), "M igen fjernede den ikke")
+	var o := r.spawn_opponent(r.player.global_position + Vector3(0, 0, -1.6))
+	o.passive = true
+	await frame(10)
+	ok(not r.tests.visible, "testlaget er der fra begyndelsen")
+	hit(o, r.player, 48.0, Vector3.FORWARD, &"LeftLowerArm")
+	ok(r.tests.hits.is_empty(), "der bliver holdt regnskab, uden at nogen har bedt om det")
+	_press(KEY_F1)
+	ok(r.tests.visible, "F1 viser ikke testlaget")
+	hit(o, r.player, 48.0, Vector3.FORWARD, &"LeftLowerArm")
+	ok(r.tests.hits.size() == 1 and TestLayer.says(r.tests.hits[0][0]) == "venstre arm 48", "der står ikke, hvor slaget ramte, og hvor meget: %s" % r.tests.hits)
+	ok(TestLayer.left_of(o) == roundi(o.max_ns - 96.0), "der står %d tilbage" % TestLayer.left_of(o))
+	for b: Array in [[&"Head", "hoved"], [&"UpperChest", "krop"], [&"Hips", "krop"], [&"RightUpperArm", "højre arm"], [&"RightHand", "højre arm"], [&"LeftFoot", "venstre ben"], [&"RightUpperLeg", "højre ben"], [&"", "krop"]]:
+		ok(TestLayer.part(b[0]) == b[1], "%s hedder %s" % [b[0], TestLayer.part(b[0])])
+	await frame(110)
+	ok(r.tests.hits.is_empty(), "det bliver stående")
+	_press(KEY_NONE, JOY_BUTTON_BACK)
+	ok(not r.tests.visible, "Back skjuler det ikke igen")
+	# the keys for it have a small slip of their own that stays clear of the other
+	r.hud._keys_s = 5.0
+	await tree.process_frame
+	await tree.process_frame
+	var one := (r.hud.keys.get_parent() as Control).get_global_rect()
+	var two := (r.hud.tests.get_parent() as Control).get_global_rect()
+	ok((r.hud.tests.get_parent() as Control).visible and not one.intersects(two) and two.get_area() < one.get_area() * 0.5, "testtasterne ligger oven i de andre eller fylder for meget: %s og %s" % [one, two])
+	for k: String in ["P ", "M ", "F1 "]:
+		ok(RoomHud.TESTS.contains(k), "%s står der ikke" % k)

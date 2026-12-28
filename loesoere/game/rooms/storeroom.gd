@@ -59,6 +59,7 @@ const CARD: Array[Color] = [Color(0.63, 0.47, 0.31), Color(0.57, 0.42, 0.27), Co
 
 var ledger := Ledger.new()
 var hud: RoomHud
+var tests := TestLayer.new()       ## what a blow did, in words and numbers; only when it is asked for
 var waves := 0                    ## he has asked for so many
 var homes: Array[Array] = []
 var racks: Array[Rect2] = []
@@ -108,6 +109,7 @@ func _ready() -> void:
 	Events.actor_tripped.connect(func(a: Node3D) -> void: _over[a] = true)
 	hud = RoomHud.new(self)
 	add_child(hud)
+	add_child(tests)
 
 
 func _exit_tree() -> void:
@@ -386,6 +388,12 @@ func _input(event: InputEvent) -> void:
 		next_wave()
 	elif key and key.physical_keycode == KEY_T or pad and pad.button_index == JOY_BUTTON_DPAD_DOWN:
 		_run_at(SLOW if Engine.time_scale == 1.0 else 1.0)
+	elif key and key.physical_keycode == KEY_P or pad and pad.button_index == JOY_BUTTON_DPAD_LEFT:
+		foes_paused = not foes_paused
+	elif key and key.physical_keycode == KEY_M or pad and pad.button_index == JOY_BUTTON_DPAD_RIGHT:
+		toggle_dummy()
+	elif key and key.physical_keycode == KEY_F1 or pad and pad.button_index == JOY_BUTTON_BACK:
+		tests.visible = not tests.visible
 
 
 ## All of them out: he gets his breath back, and as many as last time are at the door.
@@ -398,8 +406,8 @@ func _on_out(o: Opponent) -> void:
 ## Also when they come one at a time: hardly able to stand, and sent flying by something or up in his arms, the last one is out
 ## of it for a while, and the next one comes in meanwhile. There is somebody to go on with, and somebody to throw him at.
 func _relieve() -> void:
-	if with_opponent and not _in_waves and _next <= 0.0 and standing() == 1 \
-			and get_tree().get_nodes_in_group("opponents").any(func(o: Opponent) -> bool: return o.weak() and (o.carrier != null or o.body_at().distance_to(player.global_position) > AWAY_M)):
+	if with_opponent and not foes_paused and not _in_waves and _next <= 0.0 and standing() == 1 \
+			and get_tree().get_nodes_in_group("opponents").any(func(o: Opponent) -> bool: return o.weak() and not o.kind.dummy and (o.carrier != null or o.body_at().distance_to(player.global_position) > AWAY_M)):
 		_next = NEXT_S
 
 

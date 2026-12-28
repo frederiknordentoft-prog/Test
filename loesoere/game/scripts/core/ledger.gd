@@ -57,7 +57,7 @@ static func debt_for(ids: Array) -> int:
 
 
 func _on_hit(e: HitEvent) -> void:
-	if e.prop and e.victim is Opponent and not e.jet:
+	if e.prop and e.victim is Opponent and not (e.victim as Opponent).kind.dummy and not e.jet:
 		_hit[e.prop.get_instance_id()] = [e.victim, Engine.get_physics_frames()]
 
 

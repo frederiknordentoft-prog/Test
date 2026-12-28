@@ -8,8 +8,12 @@ const OFFICE := &"kontormand"
 @export var display_name := ""
 @export var max_ns := 260.0
 @export var pace := 1.0                      ## against the office man
-@export var main := Color(0.2, 0.3, 0.42)
+@export var main := Color(0.18, 0.42, 0.72)
 @export var joints := Color(0.75, 0.2, 0.16)
+@export var plates := Color(0.88, 0.92, 0.97)
+@export var eyes := Color(0.1, 0.95, 1.0)    ## and every other light on him
+@export var aerial := Vector3(0.07, 0.3, -0.05)   ## the middle of it, from the joint of his head, m
+@export var back_m := 0.15                   ## so far behind his spine the cells sit, m
 @export var stance := Vector2.ZERO           ## how he carries himself: leaning ahead (degrees) and down in the knees (m)
 @export var jab := &"foe_jab"
 @export var swing := &"foe_swing"
@@ -20,6 +24,7 @@ const OFFICE := &"kontormand"
 @export var guards := false                  ## holds it up in front of him
 @export var lifts := false                   ## carries it over his head
 @export var timid := false
+@export var dummy := false                   ## stands where he was put, gets up again every time and is nobody's opponent
 static var _all := {}
 
 
