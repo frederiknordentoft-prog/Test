@@ -40,6 +40,8 @@ func _wear_out(id: StringName) -> void:
 			return
 		await tap("attack")
 		await frame(58)
+	if pr and is_instance_valid(pr) and pr.has_trait(&"ROCKET"):
+		await frame(240)                     # it hisses first, and goes off where it lands
 	ok(_broke == 1, "%s holder til mere end %d slag" % [id, need])
 	for part in pr.def.breaks_into if is_instance_valid(pr) else PropRegistry.get_def(id).breaks_into:
 		var found := tree.get_nodes_in_group("props").filter(func(n: Prop) -> bool: return n.def.id == part)

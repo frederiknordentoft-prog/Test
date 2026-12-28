@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_3s6q4"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_2ppyu"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_mqlg8"]
+
+[resource]
+script = ExtResource("3_mqlg8")
+id = &"lawn_mower"
+display_name = "Plæneklipper"
+mass_kg = 24.0
+grip = 4
+material = 1
+durability_hits = 4
+bite = 1.3
+traits = Array[StringName]([&"MOW", &"ROLL"])
+light = ExtResource("2_2ppyu")
+heavy = ExtResource("1_3s6q4")
+throw_speed_ms = 0.0
+price_kr = 3499

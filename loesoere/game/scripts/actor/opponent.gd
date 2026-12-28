@@ -102,6 +102,9 @@ const PUNCH := {Defs.Reaction.FLINCH: 1.8, Defs.Reaction.STUMBLE: 1.25, Defs.Rea
 ## What flies up when he gets something down on him where he lies, and how fast, m/s
 const JOLTED: Array[String] = ["Head", "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg"]
 const JOLT := 4.0
+const SAWN_NS := 9.0             ## what each bite of a saw shakes the bone it is in with
+const SAWN_TICKS := 25
+const STUCK_TICKS := 9            ## and he does not get off it either
 const LOW: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftFoot", &"RightFoot"]
 const HEAD_NS := 15.0            ## what is hard and no lighter than this against his head goes a step further than it would in the chest,
 const FIRST_M := 0.03            ## as near to an arm as to the chest behind it, it was the arm that took it, m
@@ -179,6 +182,8 @@ var _bait_stuck := 0.0
 var _shows := ""                 ## the clip for what is the matter with him
 var _sunk := 0.0                 ## see _catch_himself
 var _broke := false
+var _sawn := 1.0
+var _sawn_until := 0
 var _own: Prop                   ## what he has just thrown, or what has just hit him in flight
 var _sent: Prop                  ## and as long as it is on its way to the other one
 var _own_ticks := 0
@@ -697,6 +702,8 @@ func _after_bait(delta: float) -> Vector3:
 
 ## Round the other one and at him when it is his turn, with what he has in his hands or without.
 func fight() -> Vector3:
+	if _tick < _sawn_until:             # it has hold of him
+		return Vector3.ZERO
 	var seen := sees_enemy()
 	if seen:
 		_last_seen = enemy.global_position
@@ -726,7 +733,7 @@ func fight() -> Vector3:
 		var hard := rng.randf() < (HARD if held else kind.swings)
 		var blow := _bare(hard)
 		if held:
-			hard = hard and held.def.heavy != null and not held.has_trait(&"SPRAY")
+			hard = hard and held.def.heavy != null and not held.def.can_be_held_down()
 			blow = held.def.heavy if hard else held.def.light
 		if d - (blow.stand_m if blow.stand_m > 0.0 else blow.reach_m * 0.78 + 0.1) > maxf(blow.contact_tick() * LUNGE, blow.glide_m):
 			return to.normalized() * PACE       # too far for it to land: a step closer first
@@ -1041,7 +1048,7 @@ func on_struck(e: HitEvent) -> void:
 	if carrier:
 		carrier.bears(e)
 		return
-	if e.jet or not ragdoll.is_puppet() or is_down():
+	if e.jet or e.grinds or not ragdoll.is_puppet() or is_down():
 		return
 	_at_hood = 0.0
 	_struck = StruckPose.new(ragdoll, e, _bends(e))
@@ -1088,6 +1095,9 @@ func _lets_go() -> void:
 
 func react(e: HitEvent, r: Defs.Reaction) -> void:
 	_lets_go()
+	if e.grinds and taken_ns < max_ns and r != Defs.Reaction.KNOCKDOWN:
+		_is_sawn(e)
+		return
 	var struck := _struck
 	_gives_way(e, r)
 	if _dizzy > 0.0 and not is_down():
@@ -1095,6 +1105,18 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	if struck:
 		struck.slows(e.bone)
 		struck.slows(&"Head")
+
+
+## He cannot strike while it is in him, and it shakes him from side to side.
+func _is_sawn(e: HitEvent) -> void:
+	interrupt()
+	_cool = maxi(_cool, SAWN_TICKS)
+	_sawn = -_sawn
+	_sawn_until = _tick + STUCK_TICKS
+	var way := (e.direction.cross(Vector3.UP) * _sawn + e.direction * 0.3).normalized()
+	if ragdoll.is_puppet() and not is_down():
+		ragdoll.puppet_hit(e.bone, way * SAWN_NS, 0.6, 0.3, 0.1, e.point)
+		ragdoll.puppet_hit(&"Head", -way * SAWN_NS * 0.5, 0.6, 0.3, 0.1)
 
 
 func _gives_way(e: HitEvent, r: Defs.Reaction) -> void:

@@ -385,7 +385,7 @@ func costs(e: HitEvent) -> float:
 ## The blow behind it when it came with bare hands or feet, else null.
 static func fist_of(e: HitEvent) -> AttackDef:
 	var by := e.attacker as Actor
-	return by.runner.def if by and by.runner.active() and e.prop == null else null
+	return by.runner.def if by and by.runner.active() and e.prop == null and not e.blast else null
 
 
 static func reaction_for(ns: float) -> Defs.Reaction:

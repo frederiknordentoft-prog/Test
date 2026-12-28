@@ -11,6 +11,7 @@ const BIG := Vector2(0.6, 2.0)         ## what is lighter and what is heavier ta
 const LASTS := Vector2(0.6, 1.8)       ## and what soon wears out and what never does
 const FIST := 0.8                      ## how hard a fist is, or a man who comes flying; a thing is as hard as its bite
 const SOLE := 0.7
+const BLAST := 1.5
 const BACK := 0.5                      ## so much of the blow what he struck with gets back from what it met
 const WORN: Array[float] = [0.35, 0.7] ## from here on it is seen to be damaged, and badly so
 const SCARS := 8                       ## no more marks than that on one thing
@@ -29,6 +30,8 @@ static func clear() -> void:
 
 ## How hard what struck was.
 static func hardness(e: HitEvent) -> float:
+	if e.blast:
+		return BLAST
 	if e.prop:
 		return (e.prop as Prop).def.bite
 	var by := Actor.fist_of(e)

@@ -94,6 +94,7 @@ const LET_GO_M := 0.1                 ## further than this beyond his arms: the 
 const SPRAY_LEAST := 20                ## once he has begun he takes aim and gives him one burst, also when the button is let go
 const SPRAY_AT := Vector2(3.2, 1.5)    ## straight ahead at face height, as far off as the other one or at most this, m
 const SPRAY_CLIP := {Defs.Grip.ONE_HAND: &"spray_one", Defs.Grip.LONG: &"spray_long"}   ## for what has no hose; else "spray_wide"
+const SAWS_FROM_Y := Vector2(1.1, 0.4)  ## what runs he points down to what is lower than this, and at the second he is all the way down, m
 const SPRAY_READY_S := 0.133           ## this far into "spray" the horn is out and the powder comes
 const SPRAY_LOOP := Vector2(0.35, 0.51)   ## from here to here "spray" goes round for as long as it lasts, s
 const BLOCK_STEPS := 8                 ## in how many steps a tick it is looked for where he stops it
@@ -1802,7 +1803,13 @@ func _spray(delta: float) -> void:
 		_jet_tick += 1
 	var near := nearest_foe(SPRAY_AT.x)
 	body.spraying = true
-	body.jet_at = global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
+	var at := Vector3.INF
+	for t in held.traits if held else []:
+		at = t.aims_at() if t.aims_at().is_finite() else at
+	body.jet_at = at if at.is_finite() else global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
+	var low := clampf(inverse_lerp(SAWS_FROM_Y.x, SAWS_FROM_Y.y, at.y - global_position.y), 0.0, 1.0) if at.is_finite() else 0.0
+	body.crouch = move_toward(body.crouch, STOOP.x * low, 0.03)
+	body.lean = body.lean.move_toward(Vector2(STOOP.z * low, 0.0), 2.0)
 	body.kick = smoothstep(0.0, KICK_TICKS.x, _jet_tick) * (1.0 - smoothstep(KICK_TICKS.x, KICK_TICKS.y, _jet_tick))
 	_sprayed = _push * (1.0 + body.kick)
 	velocity += _sprayed
@@ -1813,6 +1820,8 @@ func _spray(delta: float) -> void:
 	if not on:
 		_sprayed = Vector3.ZERO
 		doing = Do.FREE
+		body.crouch = 0.0
+		body.lean = Vector2.ZERO
 		body.stop_action(9)
 
 
@@ -2051,6 +2060,9 @@ func _breaks_off() -> void:
 		body.prop = null
 	elif doing == Do.SEIZE:
 		_stop_seizing()
+	elif doing == Do.SPRAY:
+		body.crouch = 0.0
+		body.lean = Vector2.ZERO
 	if _grab:
 		var g := _grab
 		_grab = null

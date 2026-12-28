@@ -195,6 +195,7 @@ func _fly(i: int, delta: float) -> void:
 				left[i] = minf(left[i], ON_TOP_S)
 				_lie(i, 1.0)
 				return
+			_wall[i] = _before(p, p + v * delta * LOOKS + Vector3.DOWN * _size[i].y)      # down along it there can be a table before it looks again
 	if p.y < _size[i].y * 0.5:
 		p.y = _size[i].y * 0.5
 		if _bounced[i] or v.y > -1.5:

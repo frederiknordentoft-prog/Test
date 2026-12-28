@@ -41,6 +41,7 @@ var anchor: PropAnchor
 var traits: Array[PropTrait] = []
 var nozzle: Node3D                ## of one that sprays without a hose: where it comes out, +Y the way it goes
 var hose: Hose                    ## of one that sprays
+var chain: ChainBall              ## of a ball on a chain
 var freeze_ticks := 0             ## it hangs still for so long (hold_still)
 var shapes: Array[CollisionShape3D] = []
 var last_dv := 0.0                ## what somebody it struck took off its speed in this flight, m/s; 0: it has struck nobody yet
@@ -80,6 +81,7 @@ func _ready() -> void:
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	hose = Hose.on(self)
 	nozzle = get_node_or_null("Nozzle") as Node3D
+	chain = ChainBall.on(self)
 	for id in def.traits:
 		var t := PropTrait.make(id)
 		if t:
@@ -394,6 +396,8 @@ func take(by: Node3D) -> void:
 ## Placed by the hands, once per tick.
 func hold_at(xf: Transform3D) -> void:
 	global_transform = xf
+	if chain:
+		chain.step(xf, holder as Actor)
 
 
 func let_go(v := Vector3.ZERO, w := Vector3.ZERO, thrown := false) -> void:
@@ -539,11 +543,17 @@ func struck(e: HitEvent) -> void:
 	if bats and state == Defs.PropState.THROWN and freeze_ticks > 0:
 		return                          # on its way back already
 	var out := _hurt_by(e)
-	if out and not ((bats or e.prop == null) and mass <= HEAVY_KG and not is_anchored()):
+	if out and not ((bats or e.prop == null and not e.blast) and mass <= HEAVY_KG and not is_anchored()):
 		_had_it(e)
 		return
 	if is_anchored():
 		_yanked(e)
+		return
+	if e.grinds:                        # it shakes where it stands
+		if has_trait(&"ROCKET"):
+			get_trait(&"ROCKET").on_struck(e)
+		sleeping = false
+		apply_central_impulse((e.direction.cross(Vector3.UP) * (1.0 if _tick % 2 else -1.0) + Vector3.UP * 0.4) * minf(mass, 20.0) * 0.35)
 		return
 	# what a kick or a bat sends off goes to pieces where it comes down, and not on the way
 	for t in traits:
@@ -556,7 +566,7 @@ func struck(e: HitEvent) -> void:
 
 ## Off what holds it, or it shivers there.
 func _yanked(e: HitEvent) -> void:
-	if e.impulse_ns < def.anchor_break_ns:
+	if e.grinds or e.impulse_ns < def.anchor_break_ns:
 		anchor.jolt(e.direction, e.impulse_ns)
 		return
 	come_loose(e.direction * e.impulse_ns)

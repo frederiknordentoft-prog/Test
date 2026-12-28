@@ -26,6 +26,7 @@ Et træk er én fil i `game/scripts/traits/<navn>.gd` (`extends PropTrait`, navn
 | `on_break(at, v)` | går i stykker nu |
 | `on_struck(e) -> bool` / `on_bumped(dir, by)` | bliver selv ramt / en krop river den ned |
 | `blocks(e, by) -> bool` | holdt mellem et slag og ham |
+| `aims_at() -> Vector3` | mens den holdes nede: stedet, han retter den mod (SAW) |
 | `hits_all(heavy)`, `strike_bonus()`, `splits()`, `can_hold()`, `hold(by, delta)` | se `prop_trait.gd` |
 
 Hjælp: `room()`, `around(at, r, but)` (levende kroppe inden for r, nærmest først), `fired(at)`.
@@ -66,3 +67,6 @@ Tinge-siden: `prop.nozzle`/`prop.hose`/`prop.mouth()` (SPRAY: mundingen, +Y er v
 | `BAIT` | Kastes eller tabes den på gulvet, går modstandere efter den i stedet for spilleren (`tempt`), til de har stået med den lidt eller er blevet ramt. Virker højst to gange pr. ting. |
 | `SHIELD` | Findes. Holdt op stopper den også ting, der kastes mod ham, og koster et slag. |
 | `SPRAY` | Findes for slange. Skal også virke med `nozzle`: farven og virkningen følger tingens andet træk (WET: vand, blinder ikke, men skubber dobbelt og efterlader pyt; BLIND: fløde i ansigtet; ellers luft/pulver, der skubber). |
+| `SAW` | Holdes nede som `SPRAY` (`PropDef.can_be_held_down()`) og kører, til knappen slippes. Hver 5. tick et bid med rigtigt `HitEvent` (`grinds`, `bone`, `blow_ns`) i det, klingen er i: krop, ting eller fast inventar. Robotten rystes og sidder fast. Motoren er tom efter 14 s; så kan den kun slå. Modstandere kan kun slå med den. |
+| `ROCKET` | Et hårdt slag eller kast åbner ventilen: 0,8 s hvislen, så af sted langs sin egen akse og `Blast` ved det første, den rammer. Lette slag åbner den først, når den er på sit sidste. |
+| `MOW` | PUSH: sendt af sted kører den selv i 3,5 s og mejer ben, ting og inventar ned. Den vender ved det, den ikke kan komme igennem. Hver tur slider den ét slag. |

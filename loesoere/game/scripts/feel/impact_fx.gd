@@ -12,6 +12,8 @@ const BEHIND := Vector3(0, -0.788, -0.616) * 0.5   ## and it hangs so far behind
 const FAN := 2.4               ## how wide it opens when the blow went across him, radians
 const FAN_LEANS := 32.0        ## and how far it leans back from upright then: square to the camera it left him for the air, degrees
 const DIRT_WIDE := deg_to_rad(65.0)   ## so much of his head one handful of it covers
+const FIRE: Array[Color] = [Color(1.0, 0.45, 0.05), Color(1.0, 0.62, 0.08), Color(0.92, 0.28, 0.04), Color(1.0, 0.78, 0.2), Color(0.7, 0.16, 0.03)]
+const SMOKE: Array[Color] = [Color(0.3, 0.3, 0.31), Color(0.42, 0.42, 0.43), Color(0.2, 0.2, 0.21), Color(0.52, 0.51, 0.5)]
 static var chips_flown := 0        ## for the tests, that see nothing
 static var _soft: Texture2D
 static var _blind := DisplayServer.get_name() == "headless"
@@ -149,6 +151,120 @@ static func chips(room: Node3D, at: Vector3, dir: Vector3, mat: Defs.Mat, amount
 	p.scale_amount_max = 1.5
 	p.particle_flag_rotate_y = true
 	_go(room, p, at)
+
+
+## Squares that are drawn as they are: fire and smoke in this game are made of pixels.
+static func _squares(colors: Array[Color], from: float, to: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var m := BoxMesh.new()
+	m.size = Vector3.ONE
+	var sm := StandardMaterial3D.new()
+	sm.vertex_color_use_as_albedo = true
+	sm.vertex_color_is_srgb = true
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.material = sm
+	p.mesh = m
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ramp := Gradient.new()
+	ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	ramp.colors = PackedColorArray(colors)
+	ramp.offsets = PackedFloat32Array(range(colors.size()).map(func(i: int) -> float: return float(i) / colors.size()))
+	p.color_initial_ramp = ramp
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 1.0))
+	curve.add_point(Vector2(0.45, 0.85))
+	curve.add_point(Vector2(1.0, 0.0))
+	p.scale_amount_curve = curve
+	p.scale_amount_min = from
+	p.scale_amount_max = to
+	p.angle_max = 360.0
+	p.particle_flag_rotate_y = true
+	return p
+
+
+## Something goes off, `r` m to each side: a burst of orange squares, grey ones that hang and rise after them, and dust along the floor.
+static func blast(room: Node3D, at: Vector3, r: float) -> void:
+	if _blind or room == null:
+		return
+	var fire := _squares(FIRE, 0.1, 0.3)
+	fire.amount = 90
+	fire.lifetime = 0.55
+	fire.explosiveness = 0.95
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = 0.3
+	fire.direction = Vector3.UP
+	fire.spread = 110.0
+	fire.initial_velocity_min = r * 1.2
+	fire.initial_velocity_max = r * 4.4
+	fire.damping_min = r * 3.0
+	fire.damping_max = r * 6.0
+	fire.gravity = Vector3(0, 1.5, 0)
+	_go(room, fire, at)
+	var smoke := _squares(SMOKE, 0.16, 0.38)
+	smoke.amount = 46
+	smoke.lifetime = 1.5
+	smoke.explosiveness = 0.85
+	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	smoke.emission_sphere_radius = r * 0.3
+	smoke.direction = Vector3.UP
+	smoke.spread = 75.0
+	smoke.initial_velocity_min = r * 0.4
+	smoke.initial_velocity_max = r * 1.5
+	smoke.damping_min = r * 0.7
+	smoke.damping_max = r * 1.2
+	smoke.gravity = Vector3(0, 1.2, 0)
+	_go(room, smoke, at)
+	dust(room, Vector3(at.x, 0.1, at.z), r * 0.9, 24, Color(0.45, 0.43, 0.4, 0.3))
+
+
+## What something that runs tears out of what it bites: a spray of small squares, back along `way`; `hot`: they are sparks.
+static func grit(room: Node3D, at: Vector3, way: Vector3, color: Color, hot: bool) -> void:
+	chips_flown += 8
+	if _blind or room == null:
+		return
+	var its: Array[Color] = [color, color.darkened(0.25), color.lightened(0.12)]
+	var p := _squares(FIRE if hot else its, 0.025 if hot else 0.035, 0.05 if hot else 0.075)
+	p.amount = 14 if hot else 9
+	p.lifetime = 0.42
+	p.explosiveness = 0.75
+	p.direction = (way + Vector3.UP * 0.5).normalized()
+	p.spread = 24.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 6.5 if hot else 4.0
+	p.gravity = Vector3(0, -9.8, 0)
+	_go(room, p, at)
+
+
+## Grey squares out of a small motor. It is started and stopped by Motor.
+static func exhaust() -> CPUParticles3D:
+	var p := _squares(SMOKE, 0.025, 0.06)
+	p.amount = 14
+	p.lifetime = 0.6
+	p.local_coords = false
+	p.spread = 22.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.4
+	p.gravity = Vector3(0, 1.0, 0)
+	p.emitting = false
+	return p
+
+
+## A flame out of a broken valve, at `at` on the thing and up from it, for as long as the thing is there.
+static func valve(on: Node3D, at: Vector3) -> CPUParticles3D:
+	if _blind:
+		return null
+	var p := _squares(FIRE, 0.05, 0.13)
+	p.amount = 60
+	p.lifetime = 0.32
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 16.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 5.0
+	p.gravity = Vector3(0, 2.0, 0)
+	p.position = at
+	on.add_child(p)
+	return p
 
 
 ## Bursts out thick and is gone within half a second; what stays lies low over the floor, so whoever stands in it is

@@ -22,6 +22,12 @@ extends Resource
 @export var breaks_into: Array[StringName] = []  ## id'er i PropRegistry, aldrig PackedScene
 @export var price_kr := 0
 
+## The traits that do something else than a hard blow while the button is held down.
+const HELD_DOWN: Array[StringName] = [&"SPRAY", &"SAW"]
+
+func can_be_held_down() -> bool:
+	return traits.any(func(t: StringName) -> bool: return t in HELD_DOWN)
+
 func validate() -> PackedStringArray:
 	var e := PackedStringArray()
 	if id.is_empty(): e.append("id mangler")

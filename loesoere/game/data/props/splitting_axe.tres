@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/long_heavy.tres" id="1_khv5f"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_1umxo"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_lrqnb"]
+
+[resource]
+script = ExtResource("3_lrqnb")
+id = &"splitting_axe"
+display_name = "Kløveøkse"
+mass_kg = 5.0
+grip = 1
+material = 1
+anchor = 3
+anchor_hold_s = 0.8
+anchor_break_ns = 90.0
+durability_hits = 14
+bite = 2.2
+traits = Array[StringName]([&"STICK", &"STUN"])
+light = ExtResource("2_1umxo")
+heavy = ExtResource("1_khv5f")
+throw_speed_ms = 10.0
+price_kr = 799

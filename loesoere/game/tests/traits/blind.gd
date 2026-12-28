@@ -12,7 +12,7 @@ func run() -> void:
 	for id in PropRegistry.ids():
 		if &"BLIND" in PropRegistry.get_def(id).traits:
 			for how: String in ["let", "hårdt", "kast"]:
-				if how != "hårdt" or not &"SPRAY" in PropRegistry.get_def(id).traits:       # held down it sprays
+				if how != "hårdt" or not PropRegistry.get_def(id).can_be_held_down():       # held down it sprays
 					await _where(id, how)
 
 

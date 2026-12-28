@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_wtit2"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_y5644"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_13x1q"]
+
+[resource]
+script = ExtResource("3_13x1q")
+id = &"cleaver"
+display_name = "Kødøkse"
+mass_kg = 1.2
+material = 1
+durability_hits = 14
+bite = 2.8
+traits = Array[StringName]([&"STICK", &"DISARM"])
+light = ExtResource("2_y5644")
+heavy = ExtResource("1_wtit2")
+throw_speed_ms = 13.5
+price_kr = 599

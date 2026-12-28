@@ -27,7 +27,7 @@ Eller nemmere: læg kun `HENT-OG-SPIL.bat` på skrivebordet. Den henter selv God
 | En dukke, der bare står der, rejser sig og bliver som ny; igen fjerner den | M | højre på krydset |
 | Vis, hvor hvert slag ramte, hvor meget det tog, og hvor meget hver har tilbage | F1 | Back |
 
-Du starter i Legerummet: et varehus med alle 125 ting og en gæld, der bliver mindre, hver gang noget går i stykker. Rammer tingen
+Du starter i Legerummet: et varehus med alle 132 ting og en gæld, der bliver mindre, hver gang noget går i stykker. Rammer tingen
 nogen, tæller den dobbelt. Ting kommer igen efter fire minutter, når du ikke ser derhen, og så er de det halve værd.
 
 Spilleren har ingen livmåler: han mister farven slag for slag og hænger forpustet, når han næsten ikke kan mere. Får han fred i

@@ -491,3 +491,20 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Mod den stærkeste bot når fire modstandere nu 13 angreb i minuttet i snit over fem frø; før var det 16.
 - T24 trak to fulde slag på armen fra helbredet; den trækker nu to halve, for halvdelen tager armen.
 - T13 (`wrap`) målte viklingerne på en, der blev slået ud af to slag på arm og ben. De koster nu det halve, så testen lader ham være svækket først; ellers når han at rejse sig, og dér sad viklingerne også før 11 cm skævt i nogle ticks.
+
+## Voldsommere våben
+
+- Syv nye ting: kløveøkse, kødøkse, slagkugle på kæde, gasflaske, motorsav, vinkelsliber og plæneklipper. T27 kræver, at de, der svinges, gør mere end forhammer og brandøkse mod en robot, og ødelægger mindst lige så mange stykker inventar på 10 s, motorsaven mindst dobbelt så mange.
+- Kuglen hænger i en rigtig kæde i luften, men er på kontakttikket netop, hvor klippet siger. Ellers ramte den forbi det, der sigtes på.
+- "Holdes nede" er en egenskab ved tingen (`PropDef.can_be_held_down()`), ikke en liste over stråler. T3, T5, T11 og testen af `BLIND` spørger nu om den i stedet for om `SPRAY`; kravene er de samme.
+- Et bid (`HitEvent.grinds`) er et rigtigt træf med knogle og stød, men uden slagets positur, kameraryk og flyvetur. Ellers hakkede det 12 gange i sekundet.
+- Saven og sliberen løber tør efter 14 s. Så er de stadig noget at slå med, og de andre ting i rummet bliver ved med at være værd at tage.
+- Modstandere slår med saven, men kører den ikke: spilleren kunne ikke nå at svare på det.
+- Gasflasken hvisler i 0,8 s, før den går, og flyver den vej, den blev sendt. Den kan ramme spilleren, men tager højst halvdelen af ham, og den springer aldrig uden varsel i hænderne.
+- Eksplosionen tager højst tre ting pr. tick, så den løber ud over flere billeder. Den er orange og grå firkanter, intet blink.
+- Plæneklipperen kører selv i 3,5 s og vender ved det, den ikke kan komme igennem. En, der står i vejen, bliver kørt over; den, der sendte den af sted, er fri i de første 40 ticks.
+- T22 venter et halvt sekund efter hver gasflaske, før den næste ting stilles samme sted, for den springer dér. Kravene til, hvor længe ting holder, er de samme.
+- T7 venter fire sekunder ekstra på gasflasken, for efter sit sidste slag hvisler den, før den springer. Antallet af slag er det samme.
+- Kløveøkse og slagkugle hænger på væggen over arbejdsbordet. Lå de på gulvet, faldt robotterne over dem på vej ind (T16). Med klipperen på gulvet falder de lige så tit som før: 2 af 18 indgange over seks frø.
+- Pixels, der gled ned ad en væg, faldt gennem bordet, der stod op ad den. De ser nu efter igen.
+- Buskrydder er ikke lavet: i hånden ville den være en sav med længere skaft.

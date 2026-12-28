@@ -45,9 +45,12 @@ func _ready() -> void:
 			_strained.append(p as Prop)
 		else:
 			_strained.erase(p as Prop))
+	Events.blasted.connect(func(at: Vector3) -> void: play("blast", at, 10.0, 1.0))
 	Events.trait_fired.connect(func(_p: Node3D, id: StringName, at: Vector3) -> void:
 		if id == &"SPRAY" or id == &"CLOUD":
-			play("hiss", at, -4.0, 1.0))
+			play("hiss", at, -4.0, 1.0)
+		elif id == &"ROCKET":
+			play("gas", at, 4.0, 1.0))
 
 
 func _exit_tree() -> void:
@@ -66,6 +69,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _on_hit(e: HitEvent) -> void:
+	if e.grinds:
+		return                          # what bites has its own sound, see Motor
 	var w := clampf(e.harm_ns() / 110.0, 0.0, 1.0)
 	if e.met:
 		_material(e.met as Prop, e.point, lerpf(-2.0, 4.0, w), 1.0)
@@ -80,6 +85,8 @@ func _on_hit(e: HitEvent) -> void:
 
 
 func _on_fixed(e: HitEvent) -> void:
+	if e.grinds:
+		return
 	var w := clampf(e.impulse_ns * Harm.hardness(e) / 150.0, 0.0, 1.0)
 	play(NAMES[(e.victim.get_meta(&"stuff") as Array)[0]], e.point, lerpf(-7.0, 3.0, w), 0.6)
 	if e.prop:

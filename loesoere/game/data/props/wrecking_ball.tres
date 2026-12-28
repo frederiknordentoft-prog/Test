@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/sling_heavy.tres" id="1_lksqo"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_l3q7y"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_tlnu7"]
+
+[resource]
+script = ExtResource("3_tlnu7")
+id = &"wrecking_ball"
+display_name = "Slagkugle"
+mass_kg = 7.5
+grip = 1
+material = 1
+anchor = 3
+anchor_hold_s = 0.8
+anchor_break_ns = 90.0
+durability_hits = 14
+bite = 2.3
+traits = Array[StringName]([&"SWEEP", &"SLAM"])
+light = ExtResource("2_l3q7y")
+heavy = ExtResource("1_lksqo")
+throw_speed_ms = 9.0
+price_kr = 1299

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_lseot"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_njcnw"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_b7ouq"]
+
+[resource]
+script = ExtResource("3_b7ouq")
+id = &"gas_bottle"
+display_name = "Gasflaske"
+mass_kg = 13.0
+grip = 2
+material = 1
+durability_hits = 4
+bite = 1.5
+traits = Array[StringName]([&"ROCKET", &"ROLL"])
+light = ExtResource("2_njcnw")
+heavy = ExtResource("1_lseot")
+throw_speed_ms = 7.6
+price_kr = 449
