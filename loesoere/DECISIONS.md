@@ -415,7 +415,7 @@
 - Hvert slag, der tæller, giver firkanter i tingens egen farve og en mørk firkant på den. Fra 0,35 er der tre mere, og fra 0,7 ses revnerne. Forankrede ting ryster, hvor de hænger.
 - Det, der sparkes eller slås med noget, der sender tingen af sted, i stykker, flyver først og brister, hvor det lander; alt andet brister med det samme.
 - Kastede ting skader det, de rammer, også når de næsten ikke bremses af det (en stol mod en elkedel). For gulv og vægge gælder den gamle grænse stadig.
-- Vægge, reoler, borde, skranker, skabe, pallefødder og papkasser svarer med lyd og spåner i egen farve, og våbnet får halvdelen af slaget igen. Papkasser går i stykker, og det, der står på dem, falder; borde, skranker og skabe brister efter få hårde slag. Også skillevægge og reoler ryger nu (3 og 7 hårde slag med forhammeren), og ydervæggene står. Hvert stykke tages én gang af gælden, når det ryger (papkasse 25 kr., skillevæg 400, bord 600, skab 900, reol 1.200); selve gælden er stadig prisen på tingene alene.
+- Vægge, reoler, borde, skranker, skabe, pallefødder og papkasser svarer med lyd og spåner i egen farve, og våbnet får halvdelen af slaget igen. Papkasser går i stykker, og det, der står på dem, falder; borde, skranker og skabe brister efter få hårde slag. Også skillevægge og reoler ryger nu (3 og 7 hårde slag med forhammeren), og ydervæggene står. Hvert stykke tages én gang af gælden, når det ryger (papkasse 25 kr., skillevæg 400, bord 600, skab 900, reol 1.200); selve gælden var prisen på tingene alene (rettet nedenfor: nu er hele butikken med).
 - T16 `_heavy_on_a_rack`: en ting, der brister, hvor stangen rammer den, tæller nu som røget med slaget; før kunne den ikke briste.
 - T16 `_head_out`: løse ting, hans egne slag har fået ned, ryddes væk, før han stilles på stedet; ellers blev han sat oven i dem. Kravet om hoved og bryst er det samme.
 - T13 `reflect`: slår han for sent, ligger tingen for hans fødder, og slaget sender den af sted derfra. Testen kræver derfor, at intet blev slået retur, før han selv var ramt.
@@ -475,3 +475,21 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Småting på gulvet er aldrig mørkerøde (kapsler og frugt): de lignede blod.
 - Afbrydes en modstander, mens han bukker sig efter en ting, kan han slå igen med det samme; før slog han aldrig mere.
 - Under pausen står der, hvor mange der venter ved døren, og ingen venter på, at en dukke går væk fra den.
+
+## En butik, der er til for at blive smadret (Frederik)
+
+- Varerne (`Goods`) er ikke ting: 407 stk. af 12 slags tegnes som én MultiMesh pr. slags og står i 46 stille kasser på laget GOODS. Først når de rammes, bliver de løse kroppe. Højst 14 går af ét slag, flere jo hårdere, og højst 3 pr. tick falder bagefter, når det, de stod på, er væk.
+- Glas og porcelæn går i stykker i slaget eller, hvor det lander; dåser, æsker og bøtter triller. Slag, spark, kast, en kastet mand og en rystet reol tager dem alle. Et hårdt slag på reolens træ (over 40 N·s) ryster op til 8 varer ned ud mod ham; en næve gør ikke.
+- Rækker af varer har afløst papkasserne på reolerne (kun kontorets øverste hylde og ét hul i byggemarkedet har kasser endnu), og fire af de fem kassepaller er blevet dåsepyramide, flaskereol, tallerkenbord og legetøjstårn, den femte en glasmontre. Cementpallen står der stadig. Dertil et kassebånd, tre ruder på 1,3 x 1,1 m og syv lysskilte, der går ud. Ruderne er ikke højere, for kameraet ser skråt ned over dem.
+- En bar næve knuser montre, ruder og skilte (`takes` 4,5). Det, der kastes gennem en rude, går videre med 55 % af farten.
+- Varer har fast pris (`Ledger.goods`): den tiende dåse er lige så meget værd som den første. De bliver væk, til han trykker R, for ellers var gælden uendelig nem.
+- Gælden er nu, hvad hele butikken koster (194.000 kr.: ting 120.912, varer 38.603, inventar resten), før 70 % af tingene alene. Den kan betales uden kombo ved at smadre alt; med kombo undervejs er det 70-80 %.
+- Kombo: et nyt knust inden for 3 s giver x2 til x5, men kun af de første 30 kr. af hver ting eller vare (`COMBO_KR`). Med fuld pris betalte én server 25.000, og gælden var væk på 2-4 minutter. Det, der falder ned af sig selv, holder komboen i live, men tæller ikke som et nyt slag.
+- Smadrebotten (`SmashBot`) uden modstandere er 5,8-7,3 minutter om det over fem frø. Den venter 0,3 s efter hvert slag, som en spiller, der ser sig om.
+- Kvitteringen ligger i venstre side, til han trykker R, og spillet kører videre bagved. Så længe der er gæld tilbage, giver R stadig samme gæld; er den betalt, åbner en ny butik.
+- Løse varer bliver liggende, så rodet kan ses: højst 170 stykker i alt og højst 110 af dem, der forsvinder efter 20 s. Over 110 fejes dem uden for billedet væk.
+- Glas, porcelæn, træ, dåser og et skilt, der går ud, har fået egne lyde i `gen_audio.gd`.
+- T17 krævede 70 % af tingenes pris og kræver nu prisen på ting, varer og inventar tilsammen, talt uden om `Ledger`; og at alt smadret i ét hug, uden kombo, netop betaler det.
+- T22 slog på papkassernes paller; de findes ikke, så den slår nu på dåsepyramiden med strengere tal (15 af 50 i tre slag, før 2 kasser), på legetøj og tallerkener ved forkanten, og kræver 11 slags inventar i stedet for 5.
+- T16 `_man_against_a_rack` kræver nu også, at alle varer på reolen ryger med ham.
+- Pixels kunne ende inde i kassedisken eller uden for bagvæggen, når de ramte et hjørne, for de så kun den ene flade. Fejlen var der før (0-6 af prøvens pixels alt efter frø); nu ser de også den næste flade.

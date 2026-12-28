@@ -285,6 +285,13 @@ func _the_case() -> void:
 	var plates := range(s.goods.count()).filter(func(i: int) -> bool: return s.goods._what[i] == &"tallerken" and StockPlan.SHOWCASE.has_point(Vector2(s.goods._at[i].origin.x, s.goods._at[i].origin.z)))
 	ok(plates.size() >= 20 and plates.all(func(i: int) -> bool: return s.goods._up[i] == 0), "tallerkenerne svæver, hvor hylden var")
 	ok(DebrisBudget._pieces.all(func(b: RigidBody3D) -> bool: return b.mass < 0.4), "tallerkenerne faldt ned uden at gå i stykker")
+	s = await _open()
+	await _before(_mid(StockPlan.SHOWCASE) + Vector3(0, 0, 1.3), Vector3.FORWARD, &"sledgehammer")
+	await hard()
+	await frame(60)
+	var glasses := range(s.goods.count()).filter(func(i: int) -> bool: return s.goods._what[i] == &"glas" and s.goods._in[i]["behind"] != null and s.goods._up[i] == 0)
+	ok(glasses.size() >= 2, "forhammeren gik gennem montren og tog kun %d glas" % glasses.size())
+	fact("forhammer gennem montren: %d glas og alle tallerkener" % glasses.size())
 
 
 ## Panes no higher than what can be seen over, in front of the furniture; a hammer thrown at one goes through it, and so does a man.

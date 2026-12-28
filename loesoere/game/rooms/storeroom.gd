@@ -389,6 +389,8 @@ func _on_fixed(e: HitEvent) -> void:
 	if i >= 0 and e.impulse_ns > SHAKES_NS and not _fallen.has(c):       # what stands on the shelves near by jumps off, out towards him
 		var wide := e.impulse_ns * SHAKES_OUT
 		goods.let_fall(AABB(Vector3(e.point.x - wide, 0.0, racks[i].position.y), Vector3(wide * 2.0, (c.get_meta(&"size") as Vector3).y + ON_TOP_M, RACK_D)), -e.direction * 1.8, SHAKEN)
+	if c.has_meta(&"holds") and c.has_meta(&"glass") and _fallen.has(c):       # and on into what was behind the glass
+		goods.strike(e.point, e.direction, e.impulse_ns)
 	var p := e.prop as Prop
 	if p and p.state == Defs.PropState.THROWN and c.has_meta(&"glass") and _fallen.has(c):
 		p._sent_off.call_deferred(e.direction * e.impulse_ns / p.mass * THROUGH if e.impulse_ns / p.mass < 12.0 else e.direction * 12.0 * THROUGH)
