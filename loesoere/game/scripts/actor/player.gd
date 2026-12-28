@@ -181,6 +181,7 @@ var spare: Prop                        ## in the other hand, when a thing has co
 var charge := 0                        ## ticks he has held the blow or the throw back
 var zone := 0                          ## where on the other one this one goes, see Intent
 var side := 0                          ## and at which side of him, when it is an arm or a leg
+var means_head := false                ## and he points at the head himself; some things go there whatever he does
 var _raise_after := 0                 ## the tick he changed his mind about it on: up or down there from here (crouch, shift, m)
 var _raise_from := Vector2.ZERO
 var _dodge_tick := 0
@@ -578,6 +579,7 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	var pointed := zone
 	zone = _goes_to(base, heavy)
 	side = _to_the_side()
+	means_head = intent.zone > 0
 	_raise_after = from_tick if from_tick > 0 and zone != pointed else 0
 	_raise_from = was if _raise_after > 0 else Vector2.ZERO
 	target = _pick_target(base)
@@ -613,7 +615,7 @@ func _to_the_side() -> int:
 
 ## The arm or the leg this one is meant for, "" when it is not for one. A foot goes to the leg on that side.
 func limb() -> StringName:
-	var o := target as Opponent
+	var o := target as Opponent if is_instance_valid(target) else null      # he can be gone while the blow is under way
 	return o.limb_on(-1 if runner.active() and runner.def.id == &"kick" else zone, side) if o and side != 0 and not o.is_down() else &""
 
 

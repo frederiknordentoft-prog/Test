@@ -56,6 +56,7 @@ static func resolve(attacker: Actor, def: AttackDef, prop: Prop, sweep: HitSweep
 			e.touch = _touch(prop, attacker.body.prop_world, a)
 			e.aimed_high = attacker is Player and (attacker as Player).zone > 0 and _meets_head(prop, attacker.body.prop_world, a)
 			if e.aimed_high:
+				e.meant = (attacker as Player).means_head
 				e.bone = &"Head"
 				if e.touch.is_finite():
 					e.touch = e.touch.lerp((a as Opponent).head() * Actor.TEMPLE, 0.5)
@@ -190,6 +191,7 @@ static func land_prop(e: HitEvent) -> void:
 		return
 	if e.prop and (e.prop as Prop).aimed_high and e.point.y - a.global_position.y > PAST_ARMS_M and not a.is_down():
 		e.aimed_high = true
+		e.meant = true
 		e.bone = &"Head"
 		(e.prop as Prop).aimed_high = false
 	elif e.prop and (e.prop as Prop).aimed_at and a is Opponent:

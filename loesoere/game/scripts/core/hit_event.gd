@@ -12,6 +12,7 @@ var bone: StringName      ## ramt knogle i SkeletonProfileHumanoid
 var point := Vector3.ZERO
 var touch := Vector3.INF  ## where a thing in the hands lies against him, for what is seen; INF: at `point`
 var aimed_high := false   ## it went for his head and got there
+var meant := false        ## and that was what whoever did it pointed at
 var across := false        ## swung at him by hands that are still on it, and not down from above
 var direction := Vector3.ZERO
 var swing := Vector3.ZERO  ## how the thing in the hands went through that point, m/s; zero without one

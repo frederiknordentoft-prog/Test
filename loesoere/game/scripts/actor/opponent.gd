@@ -1032,7 +1032,8 @@ func on_struck(e: HitEvent) -> void:
 	if part:
 		_breaks(part, e.way())
 	if e.prop and not PixelBlood.is_soft(e) and not e.jet and e.bone == &"Head" and e.blow_ns() >= HEAD_NS:
-		escalate(mini(reaction_for(e.blow_ns()) + 1, Defs.Reaction.KNOCKDOWN) as Defs.Reaction)
+		# off his feet by that alone only when it was meant for his head: a pot always comes down on it
+		escalate(mini(reaction_for(e.blow_ns()) + 1, Defs.Reaction.KNOCKDOWN if e.meant else Defs.Reaction.STUMBLE) as Defs.Reaction)
 		_flickers = FLICKERS
 		_dizzy = lerpf(DIZZY_S.x, DIZZY_S.y, minf(e.blow_ns() / STRUCK_NS, 1.0))
 	if e.startles > 0.0:
@@ -1575,7 +1576,7 @@ func _on_the_floor(delta: float) -> void:
 			body.action_time += delta * RISE_SPEED * lerpf(0.4, 1.0, clampf(_rise_t / 0.45, 0.0, 1.0))
 			body.velocity = Vector3.ZERO
 			body.evaluate(delta)
-			limbs.bend(body.skeleton)
+			limbs.bend(body.skeleton, smoothstep(0.5, 1.0, body.action_time / clip.length))
 			if body.action_time >= clip.length + 0.1:
 				doing = Do.FIGHT
 				collision_layer = Layers.ACTOR

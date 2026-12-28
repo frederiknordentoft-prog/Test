@@ -189,8 +189,8 @@ func _foot(part: StringName) -> Vector3:
 
 
 ## What the pose has to do with it, once it is worked out: a broken arm hangs with the lower part out the wrong way, and a broken
-## leg stands with the knee in and the foot turned out, and the rest of him over it.
-func bend(sk: Skeleton3D) -> void:
+## leg stands with the knee in and the foot turned out, and the rest of him over it. `up`: how far he has got to his feet, 0..1.
+func bend(sk: Skeleton3D, up := 1.0) -> void:
 	for part: StringName in broken:
 		var side := "Left" if part in [ARM_L, LEG_L] else "Right"
 		var out := 1.0 if side == "Left" else -1.0
@@ -205,7 +205,7 @@ func bend(sk: Skeleton3D) -> void:
 			var foot := StruckPose._pose(sk, side + "Foot")
 			var hips := StruckPose._pose(sk, &"Hips").basis.orthonormalized()
 			LimbIK.solve(sk, sk.find_bone(side + "UpperLeg"), sk.find_bone(side + "LowerLeg"), sk.find_bone(side + "Foot"), foot.origin + hips.x.slide(Vector3.UP).normalized() * out * DRAGS_M,
-				-hips.x * out * 1.5 + hips.z * 0.4, (Basis(Vector3.UP, 0.9 * out) * foot.basis).orthonormalized())
+				-hips.x * out * 1.5 + hips.z * 0.4, (Basis(Vector3.UP, 0.9 * out) * foot.basis).orthonormalized(), up)
 
 
 func _over(sk: Skeleton3D, out: float) -> void:

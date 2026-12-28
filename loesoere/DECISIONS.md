@@ -487,7 +487,7 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Han slår med den arm, der er hel, og tager kun enhåndsting. Uden arme sparker han (`foe_kick`). Den bange ringer kun med hel højre arm.
 - Med et brækket ben går han med 0,55 af farten, dykker, hver gang han står på det, og falder af det, andre vakler af.
 - Uden ben, eller uden arme og med kun ét ben, er der intet, han kan gøre. Han bliver liggende og går ud efter 3 s, så bølger og tælling går videre.
-- En hård ting mod hovedet giver ét reaktionstrin mere, 0,6-1 s svimmelhed og et ansigtslys, der flimrer. Han slår til gengæld igen, så snart svimmelheden er ovre.
+- En hård ting mod hovedet giver ét reaktionstrin mere, 0,6-1 s svimmelhed og et ansigtslys, der flimrer. Han slår til gengæld igen, så snart svimmelheden er ovre. Trinnet op til at vælte kræver, at der er sigtet på hovedet; en potteplante rammer det altid og skal stadig kun få ham til at vakle, når den slås let.
 - Mod den stærkeste bot når fire modstandere nu 13 angreb i minuttet i snit over fem frø; før var det 16.
-- T3 krævede, at potten slået let i hovedet lod ham stå. Den kræver nu, at han går ned og ryger mindst 0,8 m bagud som før, for hårde ting mod hovedet skal være voldsomme.
 - T24 trak to fulde slag på armen fra helbredet; den trækker nu to halve, for halvdelen tager armen.
+- T13 (`wrap`) målte viklingerne på en, der blev slået ud af to slag på arm og ben. De koster nu det halve, så testen lader ham være svækket først; ellers når han at rejse sig, og dér sad viklingerne også før 11 cm skævt i nogle ticks.
