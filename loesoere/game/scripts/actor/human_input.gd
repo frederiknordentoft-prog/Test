@@ -92,7 +92,7 @@ func _place(from: Vector3, ro: Vector3, rd: Vector3, on: Prop) -> Vector3:
 		var into := ro
 		for wall in camera.get_tree().get_nodes_in_group(&"unseen"):
 			into = ro + rd * maxf((float(wall.get_meta(&"inside")) - ro.z) / minf(rd.z, -0.01), 0.0)
-		for mask: int in [Layers.PROPS | Layers.RAGDOLL, Layers.WORLD]:
+		for mask: int in [Layers.PROPS | Layers.RAGDOLL | Layers.GOODS, Layers.WORLD]:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(into, into + rd * 40.0, mask))
 			if not hit.is_empty() and (mask != Layers.WORLD or (hit["collider"] as Node).has_meta(&"stuff") or _beside(hit["position"])):
 				return hit["position"]

@@ -1238,7 +1238,7 @@ func _release() -> void:
 	if p == null:
 		return
 	var dir := aim_dir()
-	var dist := 6.0
+	var dist := THROWN_M
 	var aim_y := 0.3
 	var right_at := Vector3.ZERO
 	if target and not target.dead:
@@ -1260,6 +1260,11 @@ func _release() -> void:
 			dist = to.length()
 			aim_y = at.y
 			right_at = (at - p.global_position).normalized() if dist < NEAR_BY_M * 0.5 else Vector3.ZERO      # it can lie right before his feet
+	if dist == THROWN_M:
+		var row := HitResolver.goods_ahead(self, THROWN_M, dir)
+		if not row.is_empty():              # not over the top of what the shop has standing there
+			dist = ((row["position"] as Vector3) - p.global_position).slide(Vector3.UP).length()
+			aim_y = (row["collider"] as Node3D).global_position.y
 	if throw_held(dir, dist, aim_y, right_at):
 		p.aimed_high = zone > 0
 		p.aimed_at = limb()

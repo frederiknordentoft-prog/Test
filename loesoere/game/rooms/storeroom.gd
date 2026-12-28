@@ -36,6 +36,14 @@ const TABLE := ["Bord", 600, 700.0]
 const CUPBOARD := ["Skab", 900, 700.0]
 const WALL := ["Skillevæg", 400, 600.0]
 const RACK := ["Reol", 1200, 1500.0]
+const PLINTH := ["Podie", 700, 600.0]
+const STEPS := ["Flaskereol", 1100, 600.0]
+const TILL := ["Kassebånd", 1800, 700.0]
+const CASE_OF_GLASS := ["Glasmontre", 2500, 4.5]        ## a bare fist goes through these
+const PANE := ["Rude", 1200, 4.5]
+const NEON := ["Lysskilt", 900, 20.0]
+const ON_TOP_M := 1.6              ## what stands so high on something comes down with it
+const THROUGH := 0.55              ## what is thrown through a pane goes on with so much of its speed
 const SWUNG_NS := 30.0             ## a rack that stops what is swung at it has this much of it for each m/s, times how hard that is, see Player
 const KNOCKS_NS := 20.0            ## a blow no harder than this leaves a carton on its shelf
 const SWEEPS_M := 0.13             ## what a swing meets goes the way of it, so far from where it struck, for each m/s it came with
@@ -44,6 +52,11 @@ const PASSES := 30.0               ## ticks the blow takes to get a metre along 
 const FALLS_M := 0.4               ## off a shelf and this far down: what bears one blow has had it
 const LIST := "res://data/objects.csv"
 const RACK_D := 0.5
+const SHAKES_NS := 40.0            ## a blow this hard on the wood of a rack shakes goods off it,
+const SHAKES_OUT := 0.0035          ## so far to each side of it per Ns,
+const SHAKEN := 8                  ## and no more than these
+const HEAP_M := 0.36              ## goods on the top shelf are no higher than this,
+const HEAP := 2                   ## and never more than so many on top of each other, or three times that of what is flat
 const BOARD_M := 0.04
 const GUARD_M := 0.2              ## a body that is thrown in gets no further than this under the shelves
 const EDGE_M := 0.03              ## what is on a shelf stands so near the edge
@@ -67,6 +80,7 @@ const CARD: Array[Color] = [Color(0.63, 0.47, 0.31), Color(0.57, 0.42, 0.27), Co
 
 var ledger := Ledger.new()
 var hud: RoomHud
+var goods := Goods.new()
 var tests := TestLayer.new()       ## what a blow did, in words and numbers; only when it is asked for
 var waves := 0                    ## he has asked for so many
 var homes: Array[Array] = []
@@ -74,6 +88,7 @@ var racks: Array[Rect2] = []
 var _frames: Array[Node3D] = []   ## what is seen of each rack
 var _cartons: Array[Array] = []   ## the ones on each rack
 var _loads: Array[Node3D] = []    ## and the ones on the pallets
+var _parts: Array[Node3D] = []    ## all of the shop itself that can go to pieces
 var _harm := {}                   ## carton or table -> how much of it is used up, 0..1
 var _fallen := {}                 ## carton that came down, or a table in pieces -> how long until there is a new one, s
 var _falling := {}                ## instance id of what was shaken off a shelf -> how high it stood
@@ -109,6 +124,8 @@ func things() -> Array: return homes
 
 func _ready() -> void:
 	add_child(ledger)
+	goods.ledger = ledger
+	add_child(goods)
 	var ball := SphereShape3D.new()
 	ball.radius = MAN_M * 0.8
 	_knee.shape = ball
@@ -141,11 +158,12 @@ func _fill() -> void:
 	_harm.clear()
 	for c: Node3D in _fallen.keys():
 		_stand(c, true)
+	goods.stand_again()
 	super()
 	if _owes:
 		ledger.again()
 	else:
-		ledger.open(homes.map(func(h: Array) -> StringName: return h[0]))
+		ledger.open(homes.map(func(h: Array) -> StringName: return h[0]), goods.worth + _parts.reduce(func(sum: int, c: Node3D) -> int: return sum + (c.get_meta(&"kr") as PropDef).price_kr, 0))
 	_owes = false
 
 
@@ -186,8 +204,12 @@ func _physics_process(delta: float) -> void:
 		if o.is_down() and o.ragdoll and not o.carrier:
 			if not _over.has(o) and o._flung == null:
 				_upset(o)
+			var v := o.ragdoll.root_velocity()
+			goods.fell_in(o, o.hips(), v)
+			if v.length() > Goods.MAN_MS:
+				_through_glass(o.hips(), v)
 			var had: Array = _was.get_or_add(o, [])
-			had.append(o.ragdoll.root_velocity().slide(Vector3.UP))
+			had.append(v.slide(Vector3.UP))
 			if had.size() > STOPS:
 				had.pop_front()
 			var push := _into_a_rack(o.hips(), had)
@@ -197,6 +219,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			_was.erase(o)
 			_over.erase(o)
+			goods.up_again(o)
 
 
 ## Knocked down among the furniture he takes it with him: the bin goes over and empties, the chair rolls off, and whoever they
@@ -249,6 +272,7 @@ func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 			ImpactFx.chips(self, at, -push.normalized(), Defs.Mat.WOOD, 14, 3.0)
 		if who is Prop:
 			_swing_at(i, at, push)
+			goods.strike(at, push.normalized(), push.length() * SWUNG_NS)
 			_hurt(_frames[i], push.length() * SWUNG_NS * (who as Prop).def.bite, Defs.Mat.WOOD, _wood.albedo_color, at, push.normalized())
 			continue
 		for n in get_tree().get_nodes_in_group("props"):
@@ -261,6 +285,11 @@ func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 		for c: Node3D in _cartons[i] if push.length() > CARTONS_MS else []:
 			if not _fallen.has(c):
 				_drop(c, _off(c.global_position, at, out))
+		goods.strike(at, out.normalized(), push.length() * SWUNG_NS)
+		if push.length() > CARTONS_MS:
+			var r := racks[i]
+			goods.let_fall(AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, (_frames[i].get_meta(&"size") as Vector3).y + ON_TOP_M, r.size.y)), out.normalized() * 2.2)
+			_goes_out(_frames[i].get_meta(&"sign"), out.normalized())
 
 
 ## How fast what stands at `from` comes off a rack that is struck at `at`, out the way `out` says.
@@ -334,6 +363,8 @@ func _drop(c: Node3D, v: Vector3) -> void:
 
 func _stand(c: Node3D, on: bool) -> void:
 	c.visible = on
+	if c.has_meta(&"left"):
+		(c.get_meta(&"left") as Node3D).visible = not on
 	for b: Node in c.get_meta(&"bodies") if c.has_meta(&"bodies") else [c]:
 		(b.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D).set_deferred("disabled", not on)
 	for n in c.find_children("Scar*", "MeshInstance3D", false, false):
@@ -354,6 +385,15 @@ func _on_fixed(e: HitEvent) -> void:
 		return
 	var stuff: Array = e.victim.get_meta(&"stuff")
 	_hurt(c, e.impulse_ns * Harm.hardness(e), stuff[0], stuff[1], e.point, e.direction)
+	var i := _frames.find(c)
+	if i >= 0 and e.impulse_ns > SHAKES_NS and not _fallen.has(c):       # what stands on the shelves near by jumps off, out towards him
+		var wide := e.impulse_ns * SHAKES_OUT
+		goods.let_fall(AABB(Vector3(e.point.x - wide, 0.0, racks[i].position.y), Vector3(wide * 2.0, (c.get_meta(&"size") as Vector3).y + ON_TOP_M, RACK_D)), -e.direction * 1.8, SHAKEN)
+	if c.has_meta(&"holds") and c.has_meta(&"glass") and _fallen.has(c):       # and on into what was behind the glass
+		goods.strike(e.point, e.direction, e.impulse_ns)
+	var p := e.prop as Prop
+	if p and p.state == Defs.PropState.THROWN and c.has_meta(&"glass") and _fallen.has(c):
+		p._sent_off.call_deferred(e.direction * e.impulse_ns / p.mass * THROUGH if e.impulse_ns / p.mass < 12.0 else e.direction * 12.0 * THROUGH)
 
 
 func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way: Vector3) -> void:
@@ -364,8 +404,14 @@ func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way
 	var rack := _frames.find(c)
 	var box := AABB(size * Vector3(-0.5, 0.0 if rack >= 0 else -0.5, -0.5), size)
 	if had >= 1.0:
-		Harm.to_bits(self, c.global_transform.translated(Vector3.UP * box.get_center().y), size, color, 6 if paper else 12, way * 2.5)
-		ImpactFx.chips(self, c.global_transform * box.get_center(), Vector3.UP, mat, 18, 4.5, color, 1.6)
+		if mat == Defs.Mat.GLASS:
+			_shatters(c, size, color, at, way)
+		else:
+			Harm.to_bits(self, c.global_transform.translated(Vector3.UP * box.get_center().y), size, color, 6 if paper else 12, way * 2.5)
+			ImpactFx.chips(self, c.global_transform * box.get_center(), Vector3.UP, mat, 18, 4.5, color, 1.6)
+		Events.fixed_broken.emit(mat, c.global_transform * box.get_center(), size.length())
+		if c.has_meta(&"left"):
+			Events.sign_out.emit(c.global_position)
 		_stand(c, false)
 	elif paper and hard > KNOCKS_NS and not c in _loads:
 		_drop(c, -way * 1.3 + Vector3.UP * 0.8)
@@ -376,6 +422,8 @@ func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way
 		return
 	if rack >= 0:
 		_empties(rack, way)
+	if c.has_meta(&"holds"):
+		goods.let_fall(c.get_meta(&"holds"), way)
 	_come_down(c.global_transform * box)
 
 
@@ -383,6 +431,9 @@ func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way
 func _empties(i: int, way: Vector3) -> void:
 	_rocks.erase(i)
 	_frames[i].basis = Basis.IDENTITY
+	var over := _frames[i].get_meta(&"sign") as Node3D
+	_goes_out(over, way)
+	(over.get_meta(&"left") as Node3D).visible = false      # nothing left for it to hang on
 	for c: Node3D in _cartons[i]:
 		if not _fallen.has(c):
 			_drop(c, way * 0.8 + Vector3.UP * 0.5)
@@ -394,8 +445,31 @@ func _empties(i: int, way: Vector3) -> void:
 			p.launch(way * 0.8, player)
 
 
+## A sheet of glass, or a sign with a tube in it: in small pieces all over, most of them from where it was struck.
+func _shatters(c: Node3D, size: Vector3, color: Color, at: Vector3, way: Vector3) -> void:
+	for i in Goods.SHARDS:
+		var on := c.global_transform * (size * Vector3(_by.randf_range(-0.45, 0.45), _by.randf_range(-0.45, 0.45), _by.randf_range(-0.45, 0.45)))
+		goods.shard(on.lerp(at, 0.3), way * 2.2, color, 1.6)
+	ImpactFx.chips(self, at, way, Defs.Mat.GLASS, 26, 5.0, color.lightened(0.2), 1.5)
+	if c.has_meta(&"left"):
+		ImpactFx.sparks(self, c.global_position + Vector3.BACK * 0.1, 0.22)
+
+
+func _goes_out(sign: Node3D, way: Vector3) -> void:
+	if not _fallen.has(sign):
+		_hurt(sign, 1000.0, Defs.Mat.GLASS, sign.get_meta(&"color"), sign.global_position, way)
+
+
+## A man thrown at a pane goes through it.
+func _through_glass(at: Vector3, v: Vector3) -> void:
+	for c in _parts:
+		if c.has_meta(&"glass") and not _fallen.has(c) and AABB((c.get_meta(&"size") as Vector3) * -0.5, c.get_meta(&"size")).grow(Goods.MAN_M).has_point(c.global_transform.affine_inverse() * at):
+			_hurt(c, Goods.MAN_NS, Defs.Mat.GLASS, c.get_meta(&"color"), at, v.normalized())
+
+
 ## What stood on something that is gone.
 func _come_down(box: AABB) -> void:
+	goods.let_fall(AABB(Vector3(box.position.x, box.end.y - 0.03, box.position.z), Vector3(box.size.x, ON_TOP_M, box.size.z)))
 	var over := AABB(Vector3(box.position.x, box.end.y - 0.05, box.position.z), Vector3(box.size.x, 0.12, box.size.z)).grow(-0.01)
 	for c in _loads:
 		var its := c.global_transform * AABB((c.get_meta(&"size") as Vector3) * -0.5, c.get_meta(&"size"))
@@ -581,8 +655,11 @@ func _build_shell() -> void:
 		_cupboard(c[0], c[1], _mat(c[2], 0.6))
 	for l: Array in StockPlan.LOADS:
 		_load(l[0], l[1])
+	ShopFit.build(self)
 	for r: Array in StockPlan.RACKS:
 		_rack(r[0], r[1], r[2])
+	ShopFit.signs(self)
+	goods.show_all()
 	for t: Array in StockPlan.STANDS:
 		_set_down(t[0], t[1], t[2])
 	for t: Array in StockPlan.LEANS:
@@ -685,12 +762,16 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 			is_of(_block(Vector3(0.06, top + 0.05, 0.05), Vector3(at.x + x, (top + 0.05) * 0.5, at.y + z), _steel), Defs.Mat.METAL, _steel.albedo_color, frame)
 	_guard(Vector3(wide, top, RACK_D - GUARD_M), Vector3(at.x + wide * 0.5, top * 0.5, at.y + (RACK_D - GUARD_M) * 0.5), Layers.RACK)
 	_guard(Vector3(wide, top, RACK_D), Vector3(at.x + wide * 0.5, top * 0.5, at.y + RACK_D * 0.5), Layers.CASE)
-	for s: Array in shelves:
+	for n in shelves.size():
+		var s: Array = shelves[n]
 		var y: float = s[0]
 		var thick := BOARD_M if y > 0.2 else y            # nothing gets in under the lowest one
 		is_of(_block(Vector3(wide, thick, RACK_D), Vector3(at.x + wide * 0.5, y - thick * 0.5, at.y + RACK_D * 0.5), _wood), Defs.Mat.WOOD, _wood.albedo_color, frame)
 		_mesh(Vector3(wide, 0.06, 0.02), Vector3(at.x + wide * 0.5, y - 0.035, at.y + RACK_D + 0.005), _beam)
-		_fill_shelf(Vector3(at.x + 0.05, y, at.y + RACK_D), wide - 0.1, s[1])
+		var above: float = shelves[n + 1][0] - BOARD_M if n + 1 < shelves.size() else y + HEAP_M
+		_fill_shelf(Vector3(at.x + 0.05, y, at.y + RACK_D), wide - 0.1, s[1], StockPlan.SOLD[_frames.size()][n], above - y)
+	ShopFit.tags(self, at, wide, shelves)
+	frame.set_meta(&"holds", AABB(Vector3(at.x, 0.0, at.y), Vector3(wide, top + ON_TOP_M, RACK_D)))
 	_frames.append(frame)
 	var all := get_children().slice(before)
 	frame.set_meta(&"bodies", all.filter(func(n: Node) -> bool: return n is StaticBody3D))
@@ -700,7 +781,8 @@ func _rack(at: Vector2, wide: float, shelves: Array) -> void:
 		n.reparent(frame)
 
 
-func _fill_shelf(from: Vector3, wide: float, lot: Array) -> void:
+## `kind`: what is sold in the places for cartons, `high` m at most.
+func _fill_shelf(from: Vector3, wide: float, lot: Array, kind: StringName, high: float) -> void:
 	var turns := {}
 	var left := wide
 	for t: Variant in lot:
@@ -723,7 +805,10 @@ func _fill_shelf(from: Vector3, wide: float, lot: Array) -> void:
 			x += b.size.x
 		else:
 			var w := absi(lot[i]) * 0.01
-			if int(lot[i]) > 0:
+			if int(lot[i]) > 0 and kind:
+				var size: Vector3 = Goods.KINDS[kind][4] + Vector3(0.012, 0.0, 0.012)
+				goods.rows(kind, Vector3(x + w * 0.5, from.y, from.z - EDGE_M), int(w / size.x), mini(int((high - 0.02) / size.y), HEAP if size.y > 0.05 else HEAP * 3), clampi(int((RACK_D - 0.08) / size.z), 1, 2))
+			elif int(lot[i]) > 0:
 				_cartons[-1].append(_carton(Vector3(w, _by.randf_range(0.26, 0.42), _by.randf_range(0.3, 0.4)), Vector3(x + w * 0.5, from.y, from.z - 0.24), _by.randf_range(-3.0, 3.0)))
 			x += w
 		x += left * gaps[i] / all * 0.5
@@ -814,9 +899,10 @@ func _one_piece(before: int, r: Rect2, high: float, kind: Array, color: Color) -
 
 
 func _is_a(c: Node3D, kind: Array, size: Vector3) -> void:
+	_parts.append(c)
 	c.set_meta(&"size", size)
 	c.set_meta(&"takes", kind[2])
-	c.set_meta(&"bears", kind != CARTON)
+	c.set_meta(&"bears", not kind in [CARTON, PANE, CASE_OF_GLASS, NEON])
 	var d := PropDef.new()
 	d.id = StringName("%s@%d" % [kind[0], c.get_instance_id()])
 	d.display_name = kind[0]

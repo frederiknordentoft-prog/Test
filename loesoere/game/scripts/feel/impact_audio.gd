@@ -6,6 +6,8 @@ const VOICES := 20
 const VARIANTS := 4
 const NAMES := {Defs.Mat.WOOD: "wood", Defs.Mat.METAL: "metal", Defs.Mat.GLASS: "glass", Defs.Mat.CERAMIC: "ceramic", Defs.Mat.PLASTIC: "plastic",
 	Defs.Mat.PAPER: "paper", Defs.Mat.FABRIC: "fabric", Defs.Mat.SOIL: "soil"}
+const CRASHES := {Defs.Mat.GLASS: "crash_glass", Defs.Mat.CERAMIC: "crash_ceramic", Defs.Mat.PAPER: "paper"}     ## in pieces
+const LANDS := {Defs.Mat.METAL: "can"}                     ## and whole, off a shelf and down on the floor
 var _voices: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _banks := {}
@@ -29,6 +31,10 @@ func _ready() -> void:
 	Events.limb_broken.connect(func(_a: Node3D, _part: StringName, at: Vector3, _way: Vector3) -> void: play("snap", at, 7.0, 1.0))
 	Events.prop_broken.connect(func(p: Node3D, _by: Node3D) -> void: _material(p as Prop, p.global_position, 3.0, 0.8))
 	Events.prop_bumped.connect(func(p: Node3D, at: Vector3, ns: float) -> void: _material(p as Prop, at, clampf(ns / 8.0 - 14.0, -14.0, 0.0), 1.0))
+	Events.goods_went.connect(_on_goods)
+	Events.sign_out.connect(func(at: Vector3) -> void: play("zap", at, 0.0, 1.0))
+	Events.goods_landed.connect(func(mat: Defs.Mat, at: Vector3, speed: float) -> void: play(LANDS.get(mat, NAMES[mat]), at, clampf(speed * 2.0 - 16.0, -13.0, -4.0), 1.15))
+	Events.fixed_broken.connect(func(mat: Defs.Mat, at: Vector3, size: float) -> void: play(CRASHES.get(mat, "crash_wood"), at, clampf(size * 3.0 - 1.0, 0.0, 4.0), clampf(1.25 - size * 0.2, 0.75, 1.2)))
 	Events.body_landed.connect(func(_a: Node3D, at: Vector3, speed: float) -> void: play("floor", at, clampf(speed * 2.0 - 6.0, -6.0, 3.0), 1.0))
 	Events.rack_struck.connect(func(who: Node3D, at: Vector3, push: Vector3) -> void:
 		if who is Actor:
@@ -82,6 +88,12 @@ func _on_hit(e: HitEvent) -> void:
 		_material(e.victim as Prop, e.point, lerpf(-6.0, 2.0, w), 1.0)
 	if e.prop and not e.jet:
 		_material(e.prop as Prop, e.point, lerpf(-7.0, 2.0, w), 1.0)
+
+
+## The more of them, the louder; one bottle is one bottle.
+func _on_goods(mat: Defs.Mat, at: Vector3, many: int, burst: bool) -> void:
+	var db := clampf(linear_to_db(many) * 0.5 - 6.0, -6.0, 5.0)
+	play(CRASHES[mat] if burst else LANDS.get(mat, NAMES[mat]), at, db, 1.2 if many < 3 else 1.0)
 
 
 func _on_fixed(e: HitEvent) -> void:

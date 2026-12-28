@@ -15,11 +15,19 @@ const PAD := "X slå   ·   B tag og kast   ·   Y spark   ·   A rul   ·   LB 
 const TESTS := "Til at prøve:   P fjenderne holder pause   ·   M dukke   ·   F1 vis træf og helbred"
 const PAD_TESTS := "Til at prøve, på krydset:   venstre: fjenderne holder pause   ·   højre: dukke   ·   Back: vis træf og helbred"
 const TESTS_UP := 66.0           ## their own small slip, just above the other
+const COMBO_WIDE := 150.0         ## the stripe that runs out while he has time for the next one, px
+const RECEIPT_S := 0.8            ## it slides in from the side in so long
+const RED := Color(0.72, 0.1, 0.08)
 const PAPER := Color(0.96, 0.95, 0.9, 0.93)
 const INK := Color(0.13, 0.13, 0.15)
 
 var room: Storeroom
 var debt := _label(26, INK)
+var smashed := _label(17, INK)   ## how much of the shop has gone
+var combo := _label(20, RED)
+var receipt := _label(22, INK)   ## when all is paid; it lies there until there is a new shop
+var _runs_out := ColorRect.new()
+var _paid_s := -1.0
 var keys := _label(20, INK)
 var tests := _label(16, INK)     ## the keys for trying things out
 var note := _label(54, INK)
@@ -36,6 +44,17 @@ func _init(of: Storeroom) -> void:
 	var all := VBoxContainer.new()
 	debt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	all.add_child(debt)
+	all.add_theme_constant_override("separation", 1)
+	var under := HBoxContainer.new()
+	under.custom_minimum_size.y = 24.0
+	smashed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	under.add_child(smashed)
+	under.add_child(combo)
+	all.add_child(under)
+	_runs_out.color = RED
+	_runs_out.custom_minimum_size = Vector2(0.0, 4.0)
+	_runs_out.size_flags_horizontal = Control.SIZE_SHRINK_END
+	all.add_child(_runs_out)
 	all.add_child(_lines)
 	_put(_slip(all, 12.0), Control.PRESET_TOP_RIGHT, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 	_put(_slip(keys, 7.0), Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
@@ -45,9 +64,16 @@ func _init(of: Storeroom) -> void:
 	slow.text = "Slowmotion"
 	_put(_slip(paused, 4.0), Control.PRESET_TOP_LEFT, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_END)
 	(paused.get_parent() as Control).offset_top += 34.0        # there is room for the other one over it
+	receipt.custom_minimum_size.x = 340.0
+	_put(_slip(receipt, 18.0), Control.PRESET_CENTER_LEFT, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH)
+	(receipt.get_parent() as Control).visible = false
 	room.ledger.paid.connect(_on_paid)
+	room.ledger.goods_paid.connect(_on_goods)
+	room.ledger.opened.connect(func() -> void: _paid_s = -1.0)
 	room.ledger.settled.connect(func() -> void:
 		note.text = "GÆLDEN ER BETALT"
+		receipt.text = said(room.ledger)
+		_paid_s = 0.0
 		_note_s = PAID_S)
 
 
@@ -83,7 +109,7 @@ static func _label(size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	if color != INK:
+	if color == Color.WHITE:
 		l.add_theme_color_override("font_outline_color", INK)
 		l.add_theme_constant_override("outline_size", 8)
 	return l
@@ -98,13 +124,40 @@ static func kroner(kr: int) -> String:
 
 
 func _on_paid(what: PropDef, _who: Actor, kr: int, twice: bool) -> void:
+	_line(what.display_name, 0, kr / 2 if twice else kr, room.ledger.bonus, twice)
+
+
+## Tins from one blow, and those that came down after it, are one line.
+func _on_goods(what: String, many: int, kr: int) -> void:
+	var last: Label = _lines.get_child(-1) if _lines.get_child_count() > 0 else null
+	var bonus := room.ledger.bonus
+	if last and last.get_meta(&"what") == what and int(last.get_meta(&"many")) > 0:
+		many += int(last.get_meta(&"many"))
+		kr += int(last.get_meta(&"kr"))
+		bonus += int(last.get_meta(&"bonus"))
+		_lines.remove_child(last)
+		last.queue_free()
+	_line(what, many, kr, bonus, false)
+
+
+## `bonus`: what the combo put on top.
+func _line(what: String, many: int, kr: int, bonus: int, twice: bool) -> void:
 	var l := _label(19, INK)
-	l.text = "%s  %s%s" % [what.display_name, kroner(kr / 2 if twice else kr), "  x2" if twice else ""]
+	l.text = "%s%s  %s%s%s" % ["%d " % many if many > 1 else "", what, kroner(kr), "  + %s" % kroner(bonus) if bonus > 0 else "", "  x2" if twice else ""]
+	for m: Array in [[&"what", what], [&"many", many], [&"kr", kr], [&"bonus", bonus]]:
+		l.set_meta(m[0], m[1])
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.set_meta(&"left", LINE_S)
 	_lines.add_child(l)
 	if _lines.get_child_count() > LINES:
 		_lines.get_child(0).free()
+
+
+## What the receipt says.
+static func said(l: Ledger) -> String:
+	var s := l.ticks / Storeroom.TICKS
+	return "\n".join(["KVITTERING", "", "Gæld betalt   %s" % kroner(l.owed), "Tid   %d.%02d" % [s / 60, s % 60], "Butikken smadret   %d %%" % l.percent(),
+		"Bedste kombo   x%d, %d ting i træk" % [l.best_times, l.best], "Dyreste slag   %s" % kroner(l.dearest), "", "R: ny butik"])
 
 
 func lines() -> PackedStringArray:
@@ -114,6 +167,16 @@ func lines() -> PackedStringArray:
 func _process(delta: float) -> void:
 	delta /= Engine.time_scale           # words are read at the same speed as ever
 	debt.text = "GÆLD " + kroner(room.ledger.left)
+	smashed.text = "%d %% smadret" % room.ledger.percent()
+	var going := room.ledger.combo()
+	combo.text = "KOMBO x%d" % going if going > 1 else ""
+	_runs_out.custom_minimum_size.x = COMBO_WIDE * room.ledger.combo_left() if going > 1 else 0.0
+	var bill := receipt.get_parent() as Control
+	bill.visible = _paid_s >= 0.0
+	if bill.visible:
+		_paid_s += delta
+		bill.offset_left = EDGE - (bill.size.x + EDGE) * (1.0 - smoothstep(0.0, RECEIPT_S, _paid_s))
+		bill.offset_right = bill.offset_left + bill.size.x
 	for l: Label in _lines.get_children():
 		var left: float = l.get_meta(&"left") - delta
 		l.set_meta(&"left", left)
