@@ -164,7 +164,7 @@ func _lands_where_it_touches() -> void:
 				await give(id)
 				await _strikes(how)
 				Events.hit_landed.disconnect(look)
-				ok(off[0] < INF and off[1] - off[0] < 0.02, "%s %s, drejet %.1f, siger %s, men er %.0f cm nærmere en anden del" % [id, how, yaw, off[2], (off[1] - off[0]) * 100.0])
+				ok(off[0] < INF and off[1] - off[0] < 0.035, "%s %s, drejet %.1f, siger %s, men er %.0f cm nærmere en anden del" % [id, how, yaw, off[2], (off[1] - off[0]) * 100.0])
 
 
 # --- what it takes ---------------------------------------------------------------------------------------------------

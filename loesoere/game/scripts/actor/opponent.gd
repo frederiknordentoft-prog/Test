@@ -104,6 +104,7 @@ const JOLTED: Array[String] = ["Head", "LeftLowerArm", "RightLowerArm", "LeftLow
 const JOLT := 4.0
 const LOW: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftFoot", &"RightFoot"]
 const HEAD_NS := 15.0            ## what is hard and no lighter than this against his head goes a step further than it would in the chest,
+const FIRST_M := 0.03            ## as near to an arm as to the chest behind it, it was the arm that took it, m
 const DIZZY_S := Vector2(0.6, 1.0)   ## and he is dizzy for so long once he is on his feet: after next to nothing and after STRUCK_NS
 const FLICKERS := 90             ## ticks his visor does not hold after that
 const SHUTS_DOWN_S := 3.0        ## with nothing left to fight with he lies there so long before he goes out
@@ -239,6 +240,8 @@ func bone_at(point: Vector3) -> StringName:
 	for n: String in ragdoll.bones:
 		var c := ragdoll._capsule(ragdoll.bones[n])      # from the outside of it: seen from its middle a forearm is nearer than the chest it lies on
 		var x := Geometry3D.get_closest_point_to_segment(point, c[0], c[1]).distance_to(point) - float(c[2])
+		if Limbs.part_of(n):
+			x -= FIRST_M
 		if x < d:
 			d = x
 			best = StringName(n)
@@ -1584,6 +1587,7 @@ func _on_the_floor(delta: float) -> void:
 					limbs.mend()
 				if _dizzy > 0.0:
 					_gets_dizzy()
+					_cool = 0          # that is wait enough
 				Events.actor_up.emit(self)
 
 

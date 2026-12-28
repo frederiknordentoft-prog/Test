@@ -78,15 +78,20 @@ func done_for() -> bool:
 	return legs() == 0 or arms() == 0 and legs() < 2
 
 
+## The one a blow is on: a whole man through the air is on all of him.
+static func struck_by(e: HitEvent) -> StringName:
+	return &"" if e.kg == HeldBody.KG else part_of(e.bone)
+
+
 ## So much of a blow he feels himself.
 func share(e: HitEvent) -> float:
-	var part := part_of(e.bone)
+	var part := struck_by(e)
 	return COSTS if part and whole(part) else 1.0
 
 
 ## A blow has landed. The part that broke of it, else "".
 func takes(e: HitEvent) -> StringName:
-	var part := part_of(e.bone)
+	var part := struck_by(e)
 	if part == &"" or not whole(part):
 		return &""
 	hurt[part] = float(hurt.get(part, 0.0)) + worth(e)

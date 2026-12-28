@@ -197,8 +197,8 @@ func _pot(heavy: bool, away: float) -> void:
 	fact("%s: %.0f cm fra hovedet i træffet" % [name_, seen["gap"] * 100.0])
 
 
-## The quick one goes straight in and sends him reeling back, blind but on his feet; the hard one comes round from the
-## side and puts him on the floor.
+## The quick one goes straight in and the hard one comes round from the side; in the head either puts him on the floor,
+## blind, and the quick one a good way back.
 func _pot_after(heavy: bool, away: float) -> void:
 	await fresh(Vector3(0, 0, -away))
 	var p := room.player
@@ -210,19 +210,20 @@ func _pot_after(heavy: bool, away: float) -> void:
 			seen["side"] = maxf(seen["side"], absf(p.held.global_position.x - o.global_position.x))
 		seen["blind"] = seen["blind"] or o.blind_s > 0.0
 		seen["down"] = seen["down"] or o.is_down())
-	var from := o.global_position
+	var from := o.body_at()
 	if heavy:
 		await hard()
 	else:
 		await tap("attack")
 	await frame(60)
 	var name_ := "potten %s på %.1f m" % ["hårdt" if heavy else "let", away]
-	var back := from.z - o.global_position.z
-	ok(seen["down"] == heavy, "%s: han %s" % [name_, "går ned" if seen["down"] else "bliver stående"])
+	var back := from.z - o.body_at().z
+	ok(seen["down"], "%s: han bliver stående" % name_)
 	ok(seen["blind"], "%s: han får ikke jord i øjnene" % name_)
 	ok((seen["side"] > 0.3) == heavy, "%s kommer fra %.0f cm til siden" % [name_, seen["side"] * 100.0])
 	fact("%s: fra %.0f cm til siden" % [name_, seen["side"] * 100.0])
-	ok(heavy or back > 0.8, "%s: han vakler kun %.1f m baglæns" % [name_, back])
+	ok(heavy or back > 0.8, "%s: han ryger kun %.1f m baglæns" % [name_, back])
+	fact("%s: %.2f m baglæns" % [name_, back])
 
 
 ## The quick one is seen coming, straight up the screen: drawn back with the shoulders wound up over the back leg, and
