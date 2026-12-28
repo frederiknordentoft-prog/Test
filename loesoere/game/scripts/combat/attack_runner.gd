@@ -2,6 +2,8 @@ class_name AttackRunner
 extends RefCounted
 ## Counts the ticks of one attack. Knows nothing about bodies, things or sounds.
 
+const CARRY_TICKS := 2.0       ## his own weight goes on for so many times as long as what he swung drags
+
 var def: AttackDef
 var tick := 0
 var connected := false
@@ -11,6 +13,8 @@ var reach := 0.0               ## def.reach_m, or less when the thing in the han
 var power := 1.0               ## how much harder than usual, for having held it back
 var sends := Vector3.ZERO      ## the way it sends whom it hits; zero: the way the attacker then stands to him
 var stopped := false           ## by a rack
+var follows: FollowThrough      ## how what he swung goes on from what it struck; null: as the clip has it
+var carries := Vector3.ZERO    ## and so far on it takes him himself the tick after, m, less and less
 var _from := 0
 
 
@@ -23,6 +27,8 @@ func start(d: AttackDef, is_heavy := false, from_tick := 0) -> void:
 	sends = Vector3.ZERO
 	power = 1.0
 	stopped = false
+	follows = null
+	carries = Vector3.ZERO
 	reach = d.reach_m
 	_from = from_tick
 
@@ -73,6 +79,8 @@ func advance() -> bool:
 	if def == null:
 		return false
 	tick += 1
+	if follows:
+		follows.step()
 	if tick > def.total_ticks(connected):
 		def = null
 		return false
@@ -108,14 +116,18 @@ func can_chain() -> bool:
 
 
 func clip_time() -> float:
+	if def and follows and tick > def.contact_tick():
+		return follows.at
 	return def.clip_time(tick, connected) if def else 0.0
 
 
-## This tick's share of the glide, m. What is left of it when it lands takes him on against the one he struck.
+## This tick's share of the glide, m. When it lands what he swung takes him on after the one he struck, or what is left of it does.
 func glide_step() -> Vector3:
 	if def == null or tick < 1:
 		return Vector3.ZERO
 	if tick > def.contact_tick():
+		if carries and not stopped:
+			return carries * maxf(1.0 - (tick - def.contact_tick()) / (def.hitstop * CARRY_TICKS + 1.0), 0.0)
 		if not frozen() or stopped:
 			return Vector3.ZERO
 		return glide * (1.0 - _eased(def.contact_tick() - 1)) / (1.0 - _eased(_from)) * AttackDef.DRAG.y * (1.0 - (tick - def.contact_tick()) / (def.hitstop + 1.0))

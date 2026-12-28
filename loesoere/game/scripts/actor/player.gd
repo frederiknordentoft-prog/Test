@@ -30,8 +30,6 @@ const CHARGE_WALK := 2.4               ## as fast as he goes meanwhile, m/s
 const CHARGE_LUNGE := 0.35             ## how far he gets with the swing itself, m
 const CHARGE_DRAG := 2                 ## and so much longer the hardest drags through him, ticks
 const RAISE_M := {1: 0.33, -1: -0.55}  ## a swing at his head goes so much higher than usual, one at his legs so much lower
-const PRESSES_ON := 0.25               ## up against him a thing still goes on by so much of what the clip says: it never stands still
-const PICKS_UP := 1.35                 ## and is at most so much faster from one tick to the next when he lets it by
 const CLEAR_M := 0.05                  ## so much further out he has a thing he holds back walking, or a big one he lifts over his head, m
 const LEGS_DOWN_M := 0.26              ## for his legs he goes this far down in the knees, m
 const AT_M := {1: 1.6, 0: 1.1, -1: 0.4}   ## and this high a throw comes in
@@ -94,7 +92,6 @@ const SPRAY_AT := Vector2(3.2, 1.5)    ## straight ahead at face height, as far 
 const SPRAY_CLIP := {Defs.Grip.ONE_HAND: &"spray_one", Defs.Grip.LONG: &"spray_long"}   ## for what has no hose; else "spray_wide"
 const SPRAY_READY_S := 0.133           ## this far into "spray" the horn is out and the powder comes
 const SPRAY_LOOP := Vector2(0.35, 0.51)   ## from here to here "spray" goes round for as long as it lasts, s
-const CATCH_UP := 1.5                  ## a blow held up by the body it struck goes on at most this much faster than its clip afterwards
 const BLOCK_STEPS := 8                 ## in how many steps a tick it is looked for where he stops it
 const BLOCK_M := 0.05                  ## and how far from the bones of his trunk: there is a chest and an arm round them
 const ROOM_M: Array[float] = [0.15, 0.3, 0.45, 0.6]   ## so far aside he looks for room for a swing
@@ -206,7 +203,6 @@ var _lies_too_high := 0.0              ## the clip has the thing so far above th
 var _struck_rack := -1           ## the tick of this blow it met a rack on, and how far the clip had got
 var _struck_rack_s := 0.0
 var _off_rack := Vector3.ZERO    ## and the way it throws him
-var _went := 0.0                       ## how far on in the clip it got last tick
 var _in_the_way: Opponent              ## who the thing in his hands has just struck and cannot go through
 var _sprayed := Vector3.ZERO
 var _spray_tick := 0
@@ -813,7 +809,7 @@ func _attack() -> void:
 	_home_in()
 	var from := body.action_time
 	body.frozen = runner.stopped and runner.frozen()
-	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.tick > runner.def.contact_tick() and _in_the_way and held else runner.clip_time()
+	body.action_time = _as_far_as_he_lets_it(runner.clip_time()) if runner.follows and _in_the_way and held else runner.clip_time()
 	if held and runner.def.racks and runner.tick > runner.def.windup and not body.frozen:
 		body.action_time = _as_far_as_a_rack_lets_it(from, body.action_time)
 	if held == null:
@@ -947,18 +943,13 @@ func _raise() -> void:
 
 
 ## How far on in the clip he gets towards `time` before the thing in his hands is stopped by the one it struck. Held up, he
-## makes up for it afterwards, little by little and no faster than CATCH_UP times the clip. While it drags he gives way to it.
+## goes on from there, little by little.
 func _as_far_as_he_lets_it(time: float) -> float:
-	var d := runner.def
 	var from := body.action_time
-	if runner.frozen():
-		_went = time - from
-		return time
-	var even := (d.clip_end_s - d.clip_contact_s) / d.recovery
-	_went = minf(minf(time - from, even * CATCH_UP), _went * PICKS_UP)
-	var step := _went / BLOCK_STEPS
+	var step := (time - from) / BLOCK_STEPS
 	var goes := _goes_on(from)
-	var off := Transform3D(Basis.IDENTITY, -_in_the_way.ragdoll.root_velocity() / 60.0)      # he is that much further off when it gets there
+	# he is that much further off when it gets there
+	var off := Transform3D(Basis.IDENTITY, -(_in_the_way.ragdoll.bones["UpperChest"] as PhysicalBone3D).linear_velocity / 60.0)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = Layers.RAGDOLL
 	q.margin = BLOCK_M
@@ -970,9 +961,15 @@ func _as_far_as_he_lets_it(time: float) -> float:
 			for hit in get_world_3d().direct_space_state.intersect_shape(q, 16):
 				var pb := hit["collider"] as PhysicalBone3D
 				if pb.get_meta(&"actor") == _in_the_way and not "Arm" in pb.bone_name:
-					_went = maxf(step * i, minf(_went, even * PRESSES_ON))
-					return from + _went
-	return from + _went
+					if _in_the_way.is_down() or _in_the_way.is_struck():
+						runner.follows.presses(i / float(BLOCK_STEPS))
+					else:
+						runner.follows.springs_off()
+						if body.action == String(runner.def.clip_on):
+							body.play(String(runner.def.clip), runner.follows.at)
+						_in_the_way = null
+					return runner.follows.at
+	return time
 
 
 ## Where the thing will be when the clip has got to a given time, as a function of that: the clip says where it goes from here;

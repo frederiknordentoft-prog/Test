@@ -4,6 +4,7 @@ extends RefCounted
 ## hand and the thing that struck him. For t04, and for anybody who wants the numbers (`line()`).
 
 const HEAD_M := 0.1                   ## the middle of the player's head above the joint of it
+const STATUE_MS := Vector2(1.0, 2.0)  ## hips and head
 const STILL_MS := 0.12                ## less than 2 mm in a tick is standing still
 
 var e: HitEvent                       ## the first blow that landed; null: none did
@@ -38,6 +39,8 @@ func look() -> void:
 	var row := {"head": _at(_to, &"Head"), "hips": _at(_to, &"Hips")}
 	for n: StringName in [&"LeftUpperArm", &"LeftLowerArm", &"RightUpperArm", &"RightLowerArm", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"UpperChest", &"Chest", &"Spine"]:
 		row[n] = _at(_to, n)
+	for n: StringName in [&"Hips", &"Head"]:
+		row["his " + n] = _at(_from, n)
 	row["hand"] = _at(_from, _from._striking_bone() if _from.runner.active() else &"RightHand")
 	var p := instance_from_id(_thing) as Prop if _thing else null
 	if p and p.state != Defs.PropState.BROKEN:
@@ -76,6 +79,35 @@ func still(what: Variant, from: int, to: int) -> int:
 	for t in range(from, to + 1):
 		var v := speed(what, t)
 		n += int(v >= 0.0 and v < STILL_MS)
+	return n
+
+
+## Of those ticks, how many in a row the one who struck stands there like a statue, hips and head.
+func statue(from: int, to: int) -> int:
+	var n := 0
+	var most := 0
+	for t in range(from, to + 1):
+		n = n + 1 if speed("his Hips", t) < STATUE_MS.x and speed("his Head", t) < STATUE_MS.y else 0
+		most = maxi(most, n)
+	return most
+
+
+## How often what goes at these speeds all but stops and gets going again: to under a fifth of what it did before, and over three times that.
+static func halts(v: PackedFloat32Array) -> int:
+	var n := 0
+	var high := v[0]
+	var low := INF
+	for x in v:
+		if low == INF:
+			high = maxf(high, x)
+			if x < high * 0.2:
+				low = x
+		else:
+			low = minf(low, x)
+			if x > maxf(low, 0.5) * 3.0:
+				n += 1
+				high = x
+				low = INF
 	return n
 
 

@@ -28,6 +28,7 @@ const COVER_M := 3.0             ## what hides him is no further off than this o
 const WAYS := 12                 ## so many ways in he looks at
 const PULLS_UP := 20.0         ## how hard he brakes for him, m/s per m
 const SOFT := 0.75              ## a thing that neither hurts nor moves him more than this gives way when it lands
+const CARRIES_MS := 3.2        ## his weight takes him on this fast after a thing that has landed on somebody, m/s
 const FLAT_ON_S := 0.02        ## what is thrown lands this long after it could have been there
 
 var body: ActorBody
@@ -257,11 +258,13 @@ func strike() -> void:
 		else:
 			sweep.sweep_ball(get_world_3d(), hand if _prev_hand == Vector3.INF else _prev_hand, hand, 0.17 if runner.def.id == &"kick" else 0.13, self)
 	_prev_hand = hand
+	var swung := global_basis.inverse() * (body.prop_world * held.center_of_mass - _prev_prop * held.center_of_mass) if held else Vector3.ZERO
 	if held:
 		_prev_prop = body.prop_world
 	if runner.at_contact() and runner.def.impulse_ns > 0.0:
 		var n := HitResolver.resolve(self, runner.def, held if uses_prop else null, sweep, facing(), runner.heavy)
 		runner.connected = n > 0 or runner.stopped or sweep.drag > 0
+		var full := maxi(runner.def.hitstop, 1)
 		if n == 0 and sweep.drag > 0 and not runner.stopped:
 			runner.drags_for(sweep.drag)
 		if uses_prop and held and maxf(held.def.bite, held.def.shove) < SOFT:
@@ -269,6 +272,10 @@ func strike() -> void:
 		if not runner.active():
 			return                      # what he struck with came back at him
 		on_contact(n)
+		if uses_prop and held and runner.connected and not runner.stopped and runner.def.hitstop > 0:
+			if n > 0 and runner.def.glide_m <= 0.0 and root_s <= 0.0:
+				runner.carries = facing() * CARRIES_MS / 60.0
+			runner.follows = FollowThrough.new(ClipLibrary.get_clip(body.action, main_left), held, main_left, runner.def, swung, 1.0 - runner.def.hitstop / float(full), runner.def.total_ticks(true) - runner.def.contact_tick())
 		if uses_prop and held:
 			for t: PropTrait in held.traits.duplicate():
 				t.on_contact(self, n, runner.heavy)
@@ -395,6 +402,11 @@ func tick_freeze() -> bool:
 		return false
 	freeze_ticks -= 1
 	return true
+
+
+## A blow has landed on him and does not move him until the next tick.
+func is_struck() -> bool:
+	return _pending != null
 
 
 func on_struck(_e: HitEvent) -> void: pass

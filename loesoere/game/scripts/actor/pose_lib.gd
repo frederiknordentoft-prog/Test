@@ -24,6 +24,8 @@ static func _long_down(rest: Dictionary, swing: float, contact: float, end: floa
 		{"t": lerpf(swing, contact, 0.5), "e": "in", "hips": Vector3(0.0, 0.72, 0.06), "hr": Vector3(16, -20, 0), "cr": Vector3(14, -12, 0), "prop": Vector3(-0.42, 1.1, 0.56), "tip": Vector3(-0.9, 0.35, 0.3)},
 		{"t": contact, "e": "lin", "hips": Vector3(0.08, 0.62 - 0.05 * big, 0.1), "hr": Vector3(24, 34, 0), "cr": Vector3(20, 28, 0), "hd": Vector3(34, 0, 0), "rfr": Vector2(24, -20),
 			"prop": Vector3(0.28, 0.6, 0.66), "tip": Vector3(-0.5, -0.37, 0.88)},
+		# and on along the floor, for as far as its weight takes it
+		{"t": lerpf(contact, end, 0.18), "e": "out", "hips": Vector3(0.1, 0.64 - 0.05 * big, 0.1), "hr": Vector3(22, 50, 0), "cr": Vector3(18, 36, 0), "prop": Vector3(0.5, 0.64, 0.5), "tip": Vector3(0.45, -0.34, 0.82)},
 		{"t": lerpf(contact, end, 0.45), "hips": Vector3(0.0, 0.72, 0.04), "hr": Vector3(16, 6, 0), "cr": Vector3(12, 8, 0), "hd": Vector3(16, 0, 0), "rfr": Vector2(0, -25), "prop": Vector3(0.1, 0.92, 0.6), "tip": Vector3(0.1, 0.3, 0.9)},
 		_rest(end, rest),
 	]
@@ -36,6 +38,7 @@ static func _bar_down(rest: Dictionary, swing: float, contact: float, end: float
 		_with(_with(_behind(-40, -4, -14, -10), _bar(Vector3(-0.04, 0.8, -0.1), -50, 0.36, 1.62, 0, 24)), {"t": swing, "e": "out", "lf": Vector3(0.18, 0.1, 0.36), "hd": Vector3(16, 0, 0), "rfr": Vector2(0, -40)}),
 		_with(_with(_behind(-4, 20, 4, 14), _bar(Vector3(0.02, 0.72, 0.06), 6, 0.5, 1.35, 6, 14)), {"t": lerpf(swing, contact, 0.5), "e": "in"}),
 		_with(_with(_behind(34, 26, 20, 16), _bar(Vector3(0.08, 0.58, 0.14), 52, 0.5, 0.74, 12, -26)), {"t": contact, "e": "lin", "hd": Vector3(30, 0, 0), "rfr": Vector2(30, -20)}),
+		_with(_with(_behind(48, 22, 28, 12), _bar(Vector3(0.1, 0.6, 0.14), 76, 0.5, 0.78, 12, -20)), {"t": lerpf(contact, end, 0.2), "e": "out"}),
 		_with(_with(_behind(8, 14, 8, 6), _bar(Vector3(0.04, 0.7, 0.06), 14, 0.46, 0.9, 4, -6)), {"t": lerpf(contact, end, 0.5), "hd": Vector3(12, 0, 0), "rfr": Vector2(0, -25)}),
 		_rest(end, rest),
 	]
@@ -123,6 +126,7 @@ static func _wide_down(rest: Dictionary, swing: float, contact: float, end: floa
 		_with(_slung(Vector3(-0.06, 0.8, -0.1), -112, 32, 1.4, 0.4), {"t": swing, "e": "out", "hr": Vector3(-4, -70, 0), "cr": Vector3(-6, -34, 0), "hd": Vector3(16, -20, 0)}),
 		_with(_slung(Vector3(0.0, 0.76, 0.04), -62, 12, 1.32, 0.46), {"t": lerpf(swing, contact, 0.5), "e": "in", "hr": Vector3(10, -36, 0), "cr": Vector3(8, -20, 0)}),
 		_with(_slung(Vector3(0.02, 0.56, 0.12), -8, -38, 0.8, 0.6), {"t": contact, "e": "lin", "hr": Vector3(26, 0, 0), "cr": Vector3(22, -4, 0), "hd": Vector3(30, 0, 0), "rfr": Vector2(24, -20)}),
+		_with(_slung(Vector3(0.04, 0.57, 0.13), 22, -36, 0.8, 0.6), {"t": lerpf(contact, end, 0.15), "e": "out", "hr": Vector3(24, 16, 0), "cr": Vector3(20, 6, 0)}),
 		_with(_slung(Vector3(0.01, 0.68, 0.06), 4, -40, 0.98, 0.52), {"t": lerpf(contact, end, 0.4), "hr": Vector3(18, 0, 0), "cr": Vector3(12, 2, 0), "hd": Vector3(20, 0, 0)}),
 		_with(_slung(Vector3(0.0, 0.77, 0.04), 2, -58, 1.1, 0.42), {"t": lerpf(contact, end, 0.72), "hr": Vector3(4, -6, 0), "cr": Vector3(-6, 3, 0), "hd": Vector3(6, 0, 0), "rfr": Vector2(0, -25)}),
 		_rest(end, rest),
@@ -152,7 +156,7 @@ static func _over_down(rest: Dictionary, swing: float, contact: float, end: floa
 		_with(_behind(-20, -12, -6, -14), {"t": swing, "hips": Vector3(-0.02, 0.85, -0.02), "hd": Vector3(14, 0, 0), "lf": Vector3(0.32, 0.1, 0.04), "lfr": Vector2(0, 36), "prop": Vector3(0.0, 1.98, -0.24), "pr": Vector3(-122, 0, 0), "rfr": Vector2(16, -30)}),
 		_with(_behind(-6, 10, -2, 10), {"t": lerpf(swing, contact, 0.5), "e": "in", "hips": Vector3(0.02, 0.74, 0.04), "prop": Vector3(0.0, 1.62, 0.6), "pr": Vector3(-30, 0, 0)}),
 		_with(_behind(2, 46, 0, 30), {"t": contact, "e": "lin", "hips": Vector3(0.04, 0.62, -0.08), "hd": Vector3(8, 0, 0), "prop": Vector3(0.0, 0.62, 0.96), "pr": Vector3(76, 0, 0), "rfr": Vector2(30, -24)}),
-		_with(_behind(2, 48, 0, 32), {"t": lerpf(contact, end, 0.3), "hips": Vector3(0.04, 0.61, -0.08), "prop": Vector3(0.0, 0.61, 0.96), "pr": Vector3(76, 0, 0)}),
+		_with(_behind(2, 44, 0, 28), {"t": lerpf(contact, end, 0.3), "e": "out", "hips": Vector3(0.04, 0.63, -0.08), "prop": Vector3(0.0, 0.8, 0.9), "pr": Vector3(58, 0, 0)}),
 		_with(_behind(0, 12, 0, 4), {"t": lerpf(contact, end, 0.7), "hips": Vector3(0.02, 0.74, 0.02), "hd": Vector3(8, 0, 0), "prop": Vector3(0.0, 1.3, 0.72), "pr": Vector3(-40, 0, 0), "rfr": Vector2(0, -25)}),
 		_with(_behind(0, 2, 0, -2), {"t": lerpf(contact, end, 0.85), "hips": Vector3(0.01, 0.79, 0.01), "prop": Vector3(0.0, 1.86, 0.4), "pr": Vector3(-60, 0, 0), "rfr": Vector2(0, -25)}),
 		_rest(end, rest),
