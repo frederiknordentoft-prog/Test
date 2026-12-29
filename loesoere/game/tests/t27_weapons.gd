@@ -1,7 +1,7 @@
 extends TestCase
 ## T27: the worst there is in the shop. Each of them takes more out of an opponent than a sledgehammer and a fire axe do, and is
 ## through more of the furniture in ten seconds. A ball on a chain hangs and flies like one.
-##   tools/test t27:0/7
+##   tools/test t27:0/12
 
 const STRUCK: Array[StringName] = [&"splitting_axe", &"cleaver", &"wrecking_ball"]      ## what is only swung
 const HELD: Array[StringName] = [&"chainsaw", &"angle_grinder"]      ## and what is held down
@@ -13,7 +13,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain, _crushes.bind(HELD), _held, _bot, _mows]
+	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain, _crushes.bind(HELD), _held, _bot, _mows, _touches, _breaks_off, _stands_still, _says, _bottle]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -228,3 +228,150 @@ func _shove() -> void:
 	var pr := room.put(&"lawn_mower", START + Vector3(0, 0.5, -1.05))
 	await frame(20)
 	pr.launch(Vector3.FORWARD * 4.0, room.player)
+
+
+# --- found by those who looked it over -------------------------------------------------------------------------------
+
+## The bar is in what it saws, whether that lies on the floor or stands on a shelf, high or flat.
+func _touches() -> void:
+	for id in HELD:
+		var off := []
+		for on: float in [0.0, 0.85]:
+			for what: StringName in [&"hammer", &"stapler", &"printer", &"desk_lamp", &"keyboard", &"microwave", &"filing_cabinet", &"office_chair"]:
+				if on > 0.0 and what in [&"filing_cabinet", &"office_chair"]:
+					continue
+				await fresh()
+				var saw := await give(id)
+				var pr := _before_him(what)
+				if on > 0.0:
+					room._block(Vector3(1.6, on, 1.6), START + Vector3(0, on * 0.5, -1.4), null)
+					pr.position += Vector3(0, on, -0.05)
+					if pr.anchor:
+						pr.anchor.rest = pr.transform
+				await frame(3)
+				var far: Array[float] = []
+				var note := func(e: HitEvent) -> void:
+					if e.victim != pr or not e.grinds:
+						return
+					var least := INF
+					for i in 11:
+						var q := saw.nozzle.global_transform.origin + saw.nozzle.global_basis.y.normalized() * float(saw.nozzle.get_meta(&"long", 0.4)) * i * 0.1
+						least = minf(least, pr.nearest(q).distance_to(q))
+					far.append(least)
+				Events.hit_landed.connect(note)
+				room.player.intent.attack = true
+				room.player.intent.on = pr
+				var n := 0
+				while n < 200 and is_instance_valid(pr) and pr.state != Defs.PropState.BROKEN:
+					room.player.intent.aim = (pr.global_position - room.player.global_position).slide(Vector3.UP).normalized()
+					await frame()
+					n += 1
+				room.player.intent.attack = false
+				Events.hit_landed.disconnect(note)
+				if ok(not far.is_empty(), "%s kommer aldrig til %s i %.2f m" % [id, what, on]):
+					far.sort()
+					off.append(far[far.size() / 2])
+					ok(far[-1] < 0.2 and n < 200, "%s saver i %s i %.2f m, %.0f cm fra den, i %d ticks" % [id, what, on, far[-1] * 100.0, n])
+		off.sort()
+		fact("%s: midterste afstand fra blad til ting %.0f cm, længste %.0f" % [id, off[off.size() / 2] * 100.0, off[-1] * 100.0])
+
+
+## With the button down and the thing running he rolls, kicks, parries and throws when he wants to, and it goes on when he has.
+func _breaks_off() -> void:
+	for id: StringName in HELD + ([&"fire_extinguisher"] as Array[StringName]):
+		for key: String in ["dodge", "kick", "parry", "grab"]:
+			await fresh()
+			var pr := await give(id)
+			var p := room.player
+			p.intent.attack = true
+			await frame(40)
+			ok(p.doing == Player.Do.SPRAY, "%s kører ikke" % id)
+			p.intent.set(key, true)
+			var did := false
+			for i in 12:
+				await frame()
+				did = did or (p.doing == Player.Do.DODGE if key == "dodge" else p.body.action == "Punch_Enter" if key == "parry" else p.doing == Player.Do.ATTACK)
+				if i == 3:
+					p.intent.set(key, false)
+			ok(did, "%s kører, og han kan ikke %s" % [id, {"dodge": "rulle", "kick": "sparke", "parry": "parere", "grab": "kaste den"}[key]])
+			await frame(80)
+			if key == "grab":
+				ok(p.held == null and pr.holder == null, "%s sidder fast i hånden" % id)
+			else:
+				ok(p.doing == Player.Do.SPRAY, "%s går ikke i gang igen, efter at han har brugt %s" % [id, key])
+
+
+## It pulls him in to what it can get to, and nowhere else.
+func _stands_still() -> void:
+	for id in HELD:
+		for lies: bool in [false, true]:
+			await fresh(Vector3(0, 0, -1.6) if lies else Vector3.INF)
+			await give(id)
+			if lies:
+				hit(room.opponent, room.player, 4000.0, Vector3.FORWARD)
+				await frame(150)
+				ok(room.opponent.dead, "han er ikke ude")
+			var from := room.player.global_position
+			room.player.intent.attack = true
+			await frame(180)
+			room.player.intent.attack = false
+			var way := room.player.global_position.distance_to(from)
+			ok(way < 0.25, "%s trækker ham %.2f m på 3 s %s" % [id, way, "hen over en, der er ude" if lies else "ud i den tomme luft"])
+
+
+## The slip at the bottom says that it is held down and what is left; other things have none.
+func _says() -> void:
+	await close()
+	var s := (load("res://rooms/storeroom.tscn") as PackedScene).instantiate() as Storeroom
+	s.human = false
+	s.with_opponent = false
+	host.add_child(s)
+	room = s
+	await frame(4)
+	var slip := s.hud.runs.get_parent() as Control
+	ok(not slip.visible, "der står noget om at holde nede, og han har ingenting")
+	await give(&"hammer")
+	ok(not slip.visible, "der står noget om at holde hammeren nede")
+	s.player.drop_item()
+	await frame(4)
+	var pr := await give(&"chainsaw")
+	ok(slip.visible and s.hud.runs.text == "Motorsav: hold venstre nede   ·   14 s tilbage", "med motorsaven står der: %s" % s.hud.runs.text)
+	var others: Array[Label] = [s.hud.keys, s.hud.tests]
+	for l in others:
+		ok(not slip.get_global_rect().intersects((l.get_parent() as Control).get_global_rect()), "sedlen om saven ligger over tasterne")
+	pr.get_trait(&"SAW").set("left", 0.0)
+	await frame(2)
+	ok(s.hud.runs.text.contains("tom"), "den er løbet tør, og der står: %s" % s.hud.runs.text)
+	s.player.drop_item()
+	await frame(3)
+	ok(not slip.visible, "sedlen er der endnu, da han har sluppet saven")
+
+
+## Swung at him and then gone off beside him it takes half of all he can stand and no more, and one he throws does not come back.
+func _bottle() -> void:
+	for kind: StringName in [&"vagt", &"lagermand"]:
+		await fresh()
+		var o := room.spawn_opponent(START + Vector3(0, 0, -4.5), kind)
+		o.takes_things = true
+		var pr := room.put(&"gas_bottle", START + Vector3(1.0, 0.32, -5.0))
+		var took := [0.0, 0.0]                  # by the bottle, and by the blast
+		var note := func(e: HitEvent) -> void:
+			if e.victim is Player and (e.blast or e.prop and (e.prop as Prop).def.id == &"gas_bottle"):
+				took[int(e.blast)] += e.harm_ns()
+		Events.hit_landed.connect(note)
+		var n := 0
+		while is_instance_valid(pr) and n < 700:
+			await frame()
+			n += 1
+		await frame(30)
+		Events.hit_landed.disconnect(note)
+		ok(took[0] > 40.0 and took[0] + took[1] <= room.player.max_ns * 0.5 + 1.0, "%s: slaget med gasflasken tog %.0f og braget %.0f af %.0f" % [kind, took[0], took[1], room.player.max_ns])
+		fact("%s med gasflaske: slaget %.0f, braget %.0f" % [kind, took[0], took[1]])
+	for m: float in [3.0, 4.0, 5.0, 7.0]:
+		await fresh()
+		var p := room.player
+		p.global_position = Vector3(0, 0, -room.extent().y * 0.5 + m)
+		await give(&"gas_bottle")
+		await tap("grab")
+		await frame(150)
+		ok(p.taken_ns < p.max_ns * 0.2, "kastet mod en væg %.0f m væk tager gasflasken %.0f af ham selv" % [m, p.taken_ns])

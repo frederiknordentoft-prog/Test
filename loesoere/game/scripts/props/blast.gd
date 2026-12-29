@@ -10,13 +10,15 @@ const EDGE := 0.3                 ## and so much of that is left where it ends
 const MS := 22.0                  ## the shock
 const NS := 200.0                 ## what it moves somebody with
 const HURTS := 1.7                ## a robot more than that
-const HIM := 0.5                  ## and the player less: he goes down, and gets up again
+const HIM := 0.5                  ## and the player less: he goes down, and gets up again,
+const HALF := 0.5                 ## for it is never more than this of all he can take, with what struck him before it went off
 const THING_NS := 550.0
 const A_TICK := 3                 ## no more things than this at a time: each of them can go to twenty pieces
 const LOFTS_MS := 9.0             ## no thing leaves faster than this
 const KICK_M := 0.32              ## the camera
 
 var by: Node3D
+var took := 0.0                   ## and that was so much
 var _t := 0.0
 var _had := {}
 
@@ -87,7 +89,7 @@ func _takes(a: Actor) -> void:
 	var e := _event(a, his + out.normalized() * minf(0.15, out.length()) + Vector3.UP * clampf(global_position.y - his.y, 0.2, 1.4), NS)
 	e.direction = -out.normalized() if out.length() > 0.05 else -a.facing()
 	e.bone = a.bone_at(e.point)
-	e.hurt = HIM if a is Player else HURTS
+	e.hurt = minf(HIM, maxf(a.max_ns * HALF - took, 0.0) / e.impulse_ns) if a is Player else HURTS
 	e.moves = 1.0
 	Events.hit_landed.emit(e)
 	if a.is_struck() and _share(e.point) > 0.5:

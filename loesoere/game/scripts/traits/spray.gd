@@ -39,6 +39,10 @@ func _out() -> Out:
 	return Out.POWDER if prop.hose else Out.AIR
 
 
+func runs_s() -> float:
+	return maxf(left, 0.0) if prop.hose or prop.nozzle else -1.0
+
+
 func can_hold() -> bool:
 	return left > 0.0 and (prop.hose != null or prop.nozzle != null)
 

@@ -98,6 +98,9 @@ const SPRAY_AT := Vector2(3.2, 1.5)    ## straight ahead at face height, as far 
 const SPRAY_CLIP := {Defs.Grip.ONE_HAND: &"spray_one", Defs.Grip.LONG: &"spray_long"}   ## for what has no hose; else "spray_wide"
 const SAWS_FROM_Y := Vector2(1.1, 0.4)  ## what runs he points down to what is lower than this, and at the second he is all the way down, m
 const SPRAY_READY_S := 0.133           ## this far into "spray" the horn is out and the powder comes
+const LEADS := 0.25                    ## he brings it so much of the way there each tick,
+const LED_M := 1.0                     ## and no further than this
+const LEANS_M := Vector2(0.08, 0.18)   ## he leans out after it when it is further off than the second, and comes back when it is nearer than the first
 const SPRAY_LOOP := Vector2(0.35, 0.51)   ## from here to here "spray" goes round for as long as it lasts, s
 const BLOCK_STEPS := 8                 ## in how many steps a tick it is looked for where he stops it
 const BLOCK_M := 0.05                  ## and how far from the bones of his trunk: there is a chest and an arm round them
@@ -217,6 +220,10 @@ var _off_rack := Vector3.ZERO    ## and the way it throws him
 var _in_the_way: Opponent              ## who the thing in his hands has just struck and cannot go through
 var _sprayed := Vector3.ZERO
 var _spray_tick := 0
+var _led := Vector3.ZERO               ## what runs is brought so far out of the clip to what it is put to, m
+var _bends := 0.0                      ## how far he is down over it, 0..1
+var _leans := 0.0                      ## and how far out over what stands before him
+var _runs_on := false                  ## he broke off to roll or kick, with the button still down: it goes on afterwards
 var _jet_tick := 0                     ## since the powder came
 var _slide_tick := 0
 var _slide_last := 0
@@ -457,6 +464,9 @@ func _free() -> void:
 		_other_hand()
 	_show_daze()
 	_walk()
+	if _led != Vector3.ZERO:
+		_led = _led.move_toward(Vector3.ZERO, 0.05)
+		body.shift = _led
 	if _push != Vector3.ZERO:
 		_push = Vector3.ZERO
 	if buffer.take("dodge"):
@@ -474,8 +484,9 @@ func _free() -> void:
 			_start_grab()
 	elif buffer.take("kick"):
 		_start_attack(AttackLib.get_attack(&"kick"))
-	elif buffer.has("attack") and (_grab == null):
+	elif (buffer.has("attack") or _runs_on and buffer.held("attack") and held and not buffer.has("parry") and body.action != "Punch_Enter") and _grab == null:
 		buffer.take("attack")
+		_runs_on = false
 		_start_attack(_light())
 	elif buffer.take("parry"):
 		parry_ticks = 0
@@ -839,6 +850,9 @@ func _attack() -> void:
 				doing = Do.SPRAY
 				_spray_tick = 0
 				_jet_tick = 0
+				_led = Vector3.ZERO
+				_bends = 0.0
+				_leans = 0.0
 				body.play("spray" if held.hose else String(SPRAY_CLIP.get(held.def.grip, &"spray_wide")), 0.0, true, 7)
 				return
 		_start_attack(held.def.heavy, true, runner.tick)
@@ -1832,7 +1846,8 @@ func _spray(delta: float) -> void:
 	_walk(WALK, 0.2)
 	_spray_tick += 1
 	var on := false
-	if held and (buffer.held("attack") or _spray_tick < SPRAY_LEAST and not buffer.has("dodge")):
+	var does_else := ["dodge", "grab", "kick", "parry"].any(buffer.has) and not dazed()
+	if held and not does_else and (buffer.held("attack") or _spray_tick < SPRAY_LEAST):
 		for t in held.traits:
 			on = t.hold(self, delta) or on
 	if _push != Vector3.ZERO:
@@ -1840,12 +1855,19 @@ func _spray(delta: float) -> void:
 	var near := nearest_foe(SPRAY_AT.x)
 	body.spraying = true
 	var at := Vector3.INF
+	var off := Vector3.ZERO
 	for t in held.traits if held else []:
 		at = t.aims_at() if t.aims_at().is_finite() else at
+		off += t.brought()
+	_led = (_led - body.short + off * LEADS).limit_length(LED_M) if off != Vector3.ZERO else _led * 0.8      # not where his arms do not get
+	body.shift = _led
 	body.jet_at = at if at.is_finite() else global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
 	var low := clampf(inverse_lerp(SAWS_FROM_Y.x, SAWS_FROM_Y.y, at.y - global_position.y), 0.0, 1.0) if at.is_finite() else 0.0
-	body.crouch = move_toward(body.crouch, STOOP.x * low, 0.03)
-	body.lean = body.lean.move_toward(Vector2(STOOP.z * low, 0.0), 2.0)
+	_bends = move_toward(_bends, low, 0.06)
+	body.crouch = (STOOP.x + (0.0 if off == Vector3.ZERO else FLAT_M)) * _bends
+	var out := off.slide(Vector3.UP).length()
+	_leans = move_toward(_leans, 1.0 if out > LEANS_M.y else 0.0, 0.04 if not (out <= LEANS_M.y and out > LEANS_M.x) else 0.0)
+	body.lean = Vector2(maxf((STOOP.z if off == Vector3.ZERO else STOOP.y) * _bends, STOOP.y * _leans), 0.0)
 	body.kick = smoothstep(0.0, KICK_TICKS.x, _jet_tick) * (1.0 - smoothstep(KICK_TICKS.x, KICK_TICKS.y, _jet_tick))
 	_sprayed = _push * (1.0 + body.kick)
 	velocity += _sprayed
@@ -1855,9 +1877,8 @@ func _spray(delta: float) -> void:
 	body.action_time = t if t < SPRAY_LOOP.y else SPRAY_LOOP.x + fmod(t - SPRAY_LOOP.x, SPRAY_LOOP.y - SPRAY_LOOP.x)
 	if not on:
 		_sprayed = Vector3.ZERO
+		_runs_on = does_else and not buffer.has("grab")
 		doing = Do.FREE
-		body.crouch = 0.0
-		body.lean = Vector2.ZERO
 		body.stop_action(9)
 
 

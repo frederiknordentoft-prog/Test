@@ -9,7 +9,7 @@ const FLY_S := 0.6
 const HARD_NS := 45.0             ## a blow no harder than this only rings: a kick is, a quick jab is not
 const BUMP_NS := 60.0
 const LIES := 0.8                 ## steeper than this it does not go the way it points, but away from what struck it
-const BACK_AT := 0.6              ## nor straight back at whoever sent it: then it goes on the way it was sent
+const BACK_AT := 0.3              ## nor back at whoever sent it: then it goes on the way it was sent, or away from him when it has bounced
 const HIGH_M := 0.55
 const TURNS := 14.0
 const MET := 0.6                  ## it has met something when it has less of its speed left than this
@@ -17,6 +17,7 @@ const HIS_OWN := 10               ## ticks before it can go off against whoever 
 const SITS := 0.08                ## so much of its speed it loses a tick while it hisses: it stays about where it was struck to
 const RATTLES := 5.0
 var lit := false
+var _took := 0.0                  ## out of the player, by being swung or thrown at him
 var _t := 0.0
 var _way := Vector3.ZERO          ## it flies; which way
 var _from := Vector3.ZERO         ## the way of the blow that set it off
@@ -25,7 +26,9 @@ var _flame: CPUParticles3D
 
 
 ## A light blow dents it, and the last one it can take sets it off as a hard one does: it never goes to pieces in his hands unwarned.
-func on_hit(e: HitEvent, _victim: Actor, thrown: bool) -> void:
+func on_hit(e: HitEvent, victim: Actor, thrown: bool) -> void:
+	if victim is Player:
+		_took += e.harm_ns()
 	if thrown or lit or prop.hp <= 1 or (e.attacker as Actor).runner.heavy:
 		prop.hp = maxi(prop.hp, 2)
 		_light(e.direction)
@@ -82,8 +85,12 @@ func _go() -> void:
 	if prop.holder:
 		_way = (prop.holder as Actor).facing()
 		(prop.holder as Actor).drop_item()
-	elif prop.instigator and _way.dot((prop.instigator.global_position - prop.global_position).slide(Vector3.UP).normalized()) > BACK_AT:
-		_way = _from.slide(Vector3.UP).normalized()
+	elif prop.instigator:
+		var to_him := (prop.instigator.global_position - prop.global_position).slide(Vector3.UP).normalized()
+		if _way.dot(to_him) > BACK_AT:
+			_way = _from.slide(Vector3.UP).normalized()
+			if _way.dot(to_him) > BACK_AT:
+				_way = -to_him
 	if _way == Vector3.ZERO:
 		_way = Vector3.BACK
 	prop.come_loose()
@@ -104,4 +111,4 @@ func _meets() -> bool:
 
 
 func on_break(at: Vector3, _v: Vector3) -> void:
-	Blast.off(room(), at, prop.instigator)
+	Blast.off(room(), at, prop.instigator).took = _took

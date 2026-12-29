@@ -15,6 +15,7 @@ const PAD := "X slå   ·   B tag og kast   ·   Y spark   ·   A rul   ·   LB 
 const TESTS := "Til at prøve:   P fjenderne holder pause   ·   M dukke   ·   F1 vis træf og helbred"
 const PAD_TESTS := "Til at prøve, på krydset:   venstre: fjenderne holder pause   ·   højre: dukke   ·   Back: vis træf og helbred"
 const TESTS_UP := 66.0           ## their own small slip, just above the other
+const RUNS_UP := 108.0           ## and above that what is held down, while the keys are out
 const COMBO_WIDE := 150.0         ## the stripe that runs out while he has time for the next one, px
 const RECEIPT_S := 0.8            ## it slides in from the side in so long
 const RED := Color(0.72, 0.1, 0.08)
@@ -30,6 +31,7 @@ var _runs_out := ColorRect.new()
 var _paid_s := -1.0
 var keys := _label(20, INK)
 var tests := _label(16, INK)     ## the keys for trying things out
+var runs := _label(20, INK)      ## how the thing in his hands is made to run, and for how long
 var note := _label(54, INK)
 var slow := _label(20, Color.WHITE)
 var paused := _label(20, INK)
@@ -59,6 +61,7 @@ func _init(of: Storeroom) -> void:
 	_put(_slip(all, 12.0), Control.PRESET_TOP_RIGHT, Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 	_put(_slip(keys, 7.0), Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	_put(_slip(tests, 4.0), Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	_put(_slip(runs, 5.0), Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	_put(_slip(note, 12.0), Control.PRESET_CENTER_TOP, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
 	_put(slow, Control.PRESET_TOP_LEFT, Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_END)
 	slow.text = "Slowmotion"
@@ -201,3 +204,17 @@ func _process(delta: float) -> void:
 	_keys_s = KEYS_S if _still_s >= AGAIN_S else _keys_s - delta
 	_slide(keys, _keys_s, true)
 	_slide(tests, _keys_s, true, TESTS_UP)
+	_tell_runs(h != null and h.pad)
+
+
+## What is held down says so for as long as he has it: a press only strikes with it, and nobody would find out.
+func _tell_runs(pad: bool) -> void:
+	var p := room.player.held
+	var left := -1.0
+	for t: PropTrait in p.traits if p else []:
+		left = maxf(left, t.runs_s())
+	_slide(runs, 0.0 if left < 0.0 else INF, true, RUNS_UP if _keys_s > 0.0 else EDGE)
+	if left > 0.0:
+		runs.text = "%s: hold %s nede   ·   %d s tilbage" % [p.def.display_name, "X" if pad else "venstre", ceili(left)]
+	elif left == 0.0:
+		runs.text = "%s: tom, og nu kun til at slå med" % p.def.display_name

@@ -61,8 +61,12 @@ func strike_bonus() -> float: return 1.0
 ## Holding the attack button does something else than a heavy blow. True while it goes on.
 func hold(_by: Actor, _delta: float) -> bool: return false
 func can_hold() -> bool: return false
+## And for how long yet, s; -1: it is not held down at all.
+func runs_s() -> float: return -1.0
 ## Where he points it meanwhile (world). INF: straight ahead, as high as a face.
 func aims_at() -> Vector3: return Vector3.INF
+## And so far he has to bring it nearer to get there.
+func brought() -> Vector3: return Vector3.ZERO
 
 
 ## True the first time in a flight or a blow, and not for what comes of it: the floor it falls to, going to pieces.
