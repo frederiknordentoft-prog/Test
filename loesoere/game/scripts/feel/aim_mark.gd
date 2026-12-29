@@ -2,7 +2,8 @@ class_name AimMark
 extends Node3D
 ## What the player has to see to time and to place a blow: a ring on the floor that closes in on a fixed one round him
 ## while he holds one back, and when they meet it is as hard as it gets; a halo on the part of the other one he aims at; and
-## an edge round the thing the button would take.
+## an edge round the thing the button would take. With a gun there is a thin line to where a shot would stop, grey when something is in
+## the way of what he points at.
 
 const WIDE_M := 1.0            ## the ring when he begins
 const CLOSED_M := 0.42         ## and when it is as hard as it gets
@@ -13,6 +14,11 @@ const WAITS := Color(0.95, 0.62, 0.2, 0.25)
 const BUILDS := Color(0.95, 0.62, 0.2, 0.55)
 const NOW := Color(1.0, 0.36, 0.08, 0.95)
 const LATE := Color(0.75, 0.5, 0.3, 0.45)
+
+const LINE := Color(1.0, 0.3, 0.1, 0.5)
+const BLOCKED := Color(0.55, 0.57, 0.6, 0.5)
+const LINE_M := 0.015
+const DOT_M := 0.075
 
 const TAKE := Color(0.05, 0.9, 1.0)      ## like nothing else in the room
 const EDGE_M := 0.03
@@ -25,6 +31,8 @@ var _marked: Prop
 var _ring := _make(0.03)
 var _goal := _make(0.13)
 var _halo := _make(0.09)
+var _line := ImpactFx.beam(LINE, true)
+var _dot := ImpactFx.beam(LINE, true)
 
 
 func _init(p: Player) -> void:
@@ -34,6 +42,8 @@ func _init(p: Player) -> void:
 	add_child(_ring)
 	add_child(_goal)
 	add_child(_halo)
+	add_child(_line)
+	add_child(_dot)
 
 
 static func _make(thick: float) -> MeshInstance3D:
@@ -140,6 +150,7 @@ func _process(_delta: float) -> void:
 		var under := player.get_global_transform_interpolated().origin + (player.body.bone_world("Hips").origin - player.global_position).slide(Vector3.UP) + Vector3.UP * 0.03
 		_put(_ring, under, lerpf(WIDE_M, CLOSED_M, player.charged()), BUILDS)
 		_put(_goal, under, CLOSED_M, NOW if player.sweet() else (LATE if player.charged() >= 1.0 else WAITS))
+	_show_line()
 	var at := player.zone if striking else player.intent.zone
 	var part := player.part if striking else player.intent.part
 	var limb := part in Limbs.ALL
@@ -151,6 +162,21 @@ func _process(_delta: float) -> void:
 		_put(_halo, o.limbs.joint(part), LIMB_M, NOW if player.sweet() else BUILDS)
 	elif o:
 		_put(_halo, o.head() * Vector3(0.0, 0.12, 0.0) if at > 0 else o.global_position + Vector3.UP * 0.4, HALO_M[at], NOW if player.sweet() else BUILDS)
+
+
+func _show_line() -> void:
+	var gun := player.gun() if player.body.spraying else null
+	_line.visible = gun != null
+	_dot.visible = gun != null
+	if gun == null:
+		return
+	var from := player.held.nozzle.get_global_transform_interpolated().origin
+	var to: Vector3 = gun.get("ends")
+	var c: Color = LINE if gun.get("open") else BLOCKED
+	ImpactFx.stretch(_line, from, to, LINE_M)
+	_dot.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * DOT_M), to)
+	((_line.mesh as BoxMesh).material as StandardMaterial3D).albedo_color = c
+	((_dot.mesh as BoxMesh).material as StandardMaterial3D).albedo_color = Color(c, 0.9)
 
 
 func _put(mi: MeshInstance3D, at: Vector3, r: float, c: Color) -> void:

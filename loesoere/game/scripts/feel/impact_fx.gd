@@ -182,6 +182,105 @@ static func _squares(colors: Array[Color], from: float, to: float) -> CPUParticl
 	return p
 
 
+const TRACE := Color(1.0, 0.66, 0.16, 0.8)
+const TRACE_TICKS := 5
+const TRACE_M := 0.018
+const BRASS := Color(0.95, 0.68, 0.18)
+static var casings := 0            ## for the tests, like chips_flown
+
+## A shot from `mouth` to where it stops: orange squares out of the mouth, a streak that is gone at once and a wisp of grey.
+static func shot(room: Node3D, mouth: Vector3, stop: Vector3, dir: Vector3, big := 1.0) -> void:
+	if _blind or room == null:
+		return
+	var fire := _squares(FIRE, 0.05 * big, 0.14 * big)
+	fire.amount = int(14 * big)
+	fire.lifetime = 0.15
+	fire.explosiveness = 1.0
+	fire.direction = dir
+	fire.spread = 26.0
+	fire.initial_velocity_min = 0.5
+	fire.initial_velocity_max = 6.0 * big
+	fire.gravity = Vector3.ZERO
+	_go(room, fire, mouth)
+	var smoke := _squares(SMOKE, 0.03, 0.07 * big)
+	smoke.amount = 5
+	smoke.lifetime = 0.5
+	smoke.explosiveness = 0.9
+	smoke.direction = dir + Vector3.UP * 0.6
+	smoke.spread = 20.0
+	smoke.initial_velocity_min = 0.3
+	smoke.initial_velocity_max = 1.0
+	smoke.gravity = Vector3(0, 0.8, 0)
+	_go(room, smoke, mouth)
+	trace(room, mouth, stop)
+
+
+static func trace(room: Node3D, from: Vector3, to: Vector3) -> void:
+	if _blind or room == null or from.distance_to(to) < 0.05:
+		return
+	var line := beam(TRACE)
+	room.add_child(line)
+	stretch(line, from, to, TRACE_M)
+	var t := line.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	t.tween_property(line, "transparency", 1.0, TRACE_TICKS / 60.0)
+	t.tween_callback(line.queue_free)
+
+
+## A straight thin line, drawn over everything when `over`. See stretch.
+static func beam(color: Color, over := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3.ONE
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = over
+	m.albedo_color = color
+	b.material = m
+	mi.mesh = b
+	mi.top_level = true
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return mi
+
+
+static func stretch(line: MeshInstance3D, from: Vector3, to: Vector3, thick: float) -> void:
+	var z := to - from
+	if z.length() < 0.01:
+		return
+	line.global_transform = Transform3D(Basis.looking_at(z, Vector3.UP if absf(z.normalized().y) < 0.99 else Vector3.RIGHT).scaled_local(Vector3(thick, thick, z.length())), (from + to) * 0.5)
+
+
+## An empty case hops out to `side`, bounces and lies there until it is swept up.
+static func casing(room: Node3D, at: Vector3, side: Vector3, color := BRASS, size := Vector3(0.028, 0.028, 0.065)) -> void:
+	casings += 1
+	if _blind or room == null:
+		return
+	var b := RigidBody3D.new()
+	b.mass = 0.1
+	b.collision_layer = Layers.DEBRIS
+	b.collision_mask = Layers.WORLD
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.4
+	bm.material = m
+	mi.mesh = bm
+	var c := CollisionShape3D.new()
+	c.shape = BoxShape3D.new()
+	(c.shape as BoxShape3D).size = size
+	b.add_child(mi)
+	b.add_child(c)
+	b.position = room.global_transform.affine_inverse() * at
+	room.add_child(b)
+	var other := fposmod(casings * 0.618, 1.0)          # no two alike
+	b.linear_velocity = side * lerpf(1.4, 2.2, other) + Vector3.UP * lerpf(2.6, 1.8, other)
+	b.angular_velocity = Vector3(12.0, 26.0 * other - 8.0, 18.0)
+	DebrisBudget.add(b)
+
+
 ## Something goes off, `r` m to each side: a burst of orange squares, grey ones that hang and rise after them, and dust along the floor.
 static func blast(room: Node3D, at: Vector3, r: float) -> void:
 	if _blind or room == null:

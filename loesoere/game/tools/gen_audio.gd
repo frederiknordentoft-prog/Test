@@ -44,6 +44,7 @@ func _ready() -> void:
 	_save("motor_cut", _motor(rng, 112, 1.0), true)
 	_save("whine_idle", _whine(rng, 0.25), true)
 	_save("whine_cut", _whine(rng, 1.0), true)
+	_guns(rng)
 	for v in VARIANTS:
 		rng.seed = 9000 + v
 		_save("crash_glass_%d" % v, _crash(rng, MATERIAL["glass"], 22, 0.75))
@@ -278,6 +279,49 @@ func _blast(rng: RandomNumberGenerator, low: float) -> PackedFloat32Array:
 		ph += TAU * low * (34.0 + 90.0 * exp(-t * 14.0)) / RATE
 		var rubble := lp * 1.6 * exp(-t * 3.2) * (0.6 + 0.4 * sin(t * 47.0) * sin(t * 71.0))
 		out[s] = tanh(w * exp(-t * 90.0) * 1.2 + sin(ph) * 2.2 * exp(-t * 4.5) + rubble) * 0.95 * minf(1.0, (n - s) / 3000.0)
+	return out
+
+
+func _guns(rng: RandomNumberGenerator) -> void:
+	for v in VARIANTS:
+		rng.seed = 8200 + v
+		_save("shot_pistol_%d" % v, _shot(rng, 150.0, 0.045, 0.3, 0.62))
+		_save("click_%d" % v, _hit(rng, [1450.0, 3300.0], 0.012, 0.5, 0.004, 7000.0, 0.4))
+		var brass := _hit(rng, [4100.0, 6300.0, 8800.0], 0.07, 0.2, 0.004, 11000.0, 0.22)
+		var late := PackedFloat32Array()
+		late.resize(int(RATE * rng.randf_range(0.36, 0.46)))      # it has to come down first
+		late.append_array(brass)
+		_save("casing_%d" % v, late)
+		_save("shot_shotgun_%d" % v, _shot(rng, 105.0, 0.085, 0.5, 0.78))
+		var rack := _hit(rng, [620.0, 1500.0, 2700.0], 0.03, 0.8, 0.02, 6000.0, 0.45)
+		rack.resize(int(RATE * 0.13))
+		rack.append_array(_hit(rng, [760.0, 1800.0, 3100.0], 0.035, 0.8, 0.016, 6500.0, 0.6))
+		_save("pump_%d" % v, rack)
+		_save("shot_nail_%d" % v, _nail(rng))
+
+
+## A puff of air, a clack, and the nail that is in.
+func _nail(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := _hit(rng, [310.0, 840.0, 2100.0], 0.022, 1.1, 0.008, 5200.0, 0.5)
+	for s in out.size():
+		out[s] += rng.randf_range(-1.0, 1.0) * 0.16 * exp(-s / float(RATE) * 55.0)
+	return out
+
+
+## Short, dry and heavy: a crack, a thump that falls from `low` Hz, and next to no room after it.
+func _shot(rng: RandomNumberGenerator, low: float, crack: float, long: float, gain: float) -> PackedFloat32Array:
+	var n := int(RATE * long)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var ph := 0.0
+	var f := low * rng.randf_range(0.95, 1.05)
+	for s in n:
+		var t := s / float(RATE)
+		var w := rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * lerpf(0.7, 0.08, minf(t / crack, 1.0))
+		ph += TAU * f * (0.35 + 0.65 * exp(-t * 30.0)) / RATE
+		out[s] = tanh((w * exp(-t * 260.0) * 0.9 + lp * 2.0 * exp(-t / crack) + sin(ph) * 1.8 * exp(-t * 15.0)) * 1.3) * gain * minf(1.0, (n - s) / 1200.0)
 	return out
 
 

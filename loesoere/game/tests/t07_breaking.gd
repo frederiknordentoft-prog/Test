@@ -25,6 +25,7 @@ func _note(p: Node3D, _by: Node3D) -> void:
 func _wear_out(id: StringName) -> void:
 	await fresh(Vector3(0, 0, -1.1))
 	var pr := await give(id)
+	unload(pr)
 	var need := pr.def.durability_hits
 	_broke = 0
 	for i in need:

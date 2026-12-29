@@ -35,6 +35,7 @@ const LOOSE_TICKS := 14
 const TRIES := 3
 
 var o: Opponent
+var marks: Marksman
 var thing: Prop:                 ## what he is after; his own legs do not kick it away from him
 	set(p):
 		if is_instance_valid(thing):          # it may have gone to pieces meanwhile
@@ -59,6 +60,7 @@ var _round := Vector3.ZERO       ## the way he goes while that is not towards it
 
 func _init(of: Opponent) -> void:
 	o = of
+	marks = Marksman.new(of)
 
 
 static func of(who: Opponent) -> Brain:
@@ -123,6 +125,8 @@ func _want() -> Vector3:
 		o._last_seen = o.enemy.global_position
 	if o.held == null and (thing != null or _looks_round()):
 		return _fetch()
+	if o.held and marks.step():
+		return Vector3.ZERO
 	if o.held and means_to_throw and o.sees_enemy():
 		return _aim()
 	return o.fight()
@@ -134,6 +138,8 @@ func ring() -> Vector2:
 		return WAITS_M
 	if o.held == null:
 		return Vector2(Opponent.NEAR, Opponent.FAR)
+	if marks.gun():
+		return marks.ring()
 	var r := _next_blow().reach_m
 	var near := maxf(r - 0.4, HOLDS_OFF_M if o.kind.guards and o.held.def.grip in [Defs.Grip.WIDE, Defs.Grip.SHIELD] else 0.8)
 	return Vector2(near, maxf(r, near) + 0.15)
@@ -194,8 +200,14 @@ func _hidden_at(at: Vector3) -> float:
 
 
 func _good(p: Prop) -> bool:
-	return p.def.grip in o.kind.wants and o.limbs.can_hold(p.def.grip) and p.def.mass_kg <= o.kind.most_kg and p.can_grab() and not p.is_anchored() and p.def.light != null \
+	return (p.def.grip in o.kind.wants or o.kind.shoots and _shoots(p)) and o.limbs.can_hold(p.def.grip) and p.def.mass_kg <= o.kind.most_kg and p.can_grab() and not p.is_anchored() and p.def.light != null \
 		and (p.global_position - o.enemy.global_position).slide(Vector3.UP).length() > HIS_M
+
+
+## A pistol with something in it.
+static func _shoots(p: Prop) -> bool:
+	var g := p.get_trait(&"GUN") if p.def.grip == Defs.Grip.ONE_HAND else null
+	return g != null and g.shots() > 0 and not g.auto()
 
 
 ## Where he stands to take it. INF: he cannot get to it.
@@ -306,7 +318,7 @@ func _bend_down() -> Vector3:
 			o.press = 0
 		o.held = p
 		p.take(o)
-		means_to_throw = o.rng.randf() < o.kind.throws
+		means_to_throw = o.rng.randf() < o.kind.throws and not (o.kind.shoots and _shoots(p))
 		o._cool = maxi(o._cool, 80 if o.press == 0 else 30)
 	return Vector3.ZERO
 
@@ -317,6 +329,7 @@ static func carried(who: Opponent, p: Prop) -> String:
 
 ## Hit, called away or beaten to it, or it is in pieces.
 func let_be() -> void:
+	marks.drop()
 	if _reach > 0 and is_instance_valid(thing) and thing.holder == o:
 		o.body.prop = null
 		o.body.transition(6)

@@ -61,6 +61,9 @@ func _on_hit(e: HitEvent) -> void:
 	if e.grinds:
 		_bitten(e)
 		return
+	if e.shot:
+		_is_shot(e)
+		return
 	var heavy := clampf(e.harm_ns() / 110.0, 0.0, 1.0)
 	var human := e.attacker is Player or e.victim is Player
 	if human and Input.get_connected_joypads().size() > 0:
@@ -94,6 +97,16 @@ func _on_hit(e: HitEvent) -> void:
 		(_room() as TestRoom).camera.kick(e.direction, THUD_M * 2.0)
 
 
+## A bullet: what is in the one it gets into comes out of him along it, and a thing gives squares in its own colour.
+func _is_shot(e: HitEvent) -> void:
+	if e.met:
+		ImpactFx.chips(_room(), e.point, -e.direction, (e.met as Prop).def.material, 10, 3.0)
+	elif e.victim is Prop:
+		_out_of(e, (e.victim as Prop).def.material, Harm.color_of(e.victim as Prop))
+	elif e.victim is Opponent:
+		PixelBlood.struck(_room(), e)
+
+
 ## Twelve times a second, so it is little each time: pixels out of a robot, and grit in its own colour, or sparks, out of a thing.
 func _bitten(e: HitEvent) -> void:
 	_bites += 1
@@ -124,6 +137,8 @@ func _on_fixed(e: HitEvent) -> void:
 		_grit(e, (-e.direction + e.direction.cross(Vector3.UP) * (0.8 if _bites % 2 else -0.8)).normalized(), stuff[0], stuff[1])
 		return
 	_out_of(e, stuff[0], stuff[1])
+	if e.shot:
+		return
 	if e.prop:
 		ImpactFx.chips(_room(), e.point, -e.direction, (e.prop as Prop).def.material, 4, 2.5)
 	if e.attacker is Player and e.impulse_ns >= 60.0:

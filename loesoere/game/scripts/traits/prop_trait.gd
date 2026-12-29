@@ -63,6 +63,10 @@ func hold(_by: Actor, _delta: float) -> bool: return false
 func can_hold() -> bool: return false
 ## And for how long yet, s; -1: it is not held down at all.
 func runs_s() -> float: return -1.0
+## It is loaded: he has it up and pointed for as long as he has it, and the button does not strike with it.
+func points() -> bool: return false
+## So many shots are left in it; -1: it does not shoot.
+func shots() -> int: return -1
 ## Where he points it meanwhile (world). INF: straight ahead, as high as a face.
 func aims_at() -> Vector3: return Vector3.INF
 ## And so far he has to bring it nearer to get there.

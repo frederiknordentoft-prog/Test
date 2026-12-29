@@ -7,6 +7,7 @@ var aim := Vector3.ZERO         ## world direction, zero = where the character w
 var on: Node3D                   ## the thing the cursor is on, if there is one
 var stands: Node3D               ## or what stands there for good that it is on: a row of goods, a rack, a table, a pane of glass before them,
 var at := Vector3.ZERO           ## and where on it
+var spot := Vector3.INF          ## the very place in the room the cursor is on; INF: nothing said about it (a controller)
 var zone := 0                    ## where on the other one he aims: 1 the head, 0 the body, -1 the legs
 var part := &""                  ## and at which part: one of Limbs.ALL or Limbs.BODY; "" with nothing said about it (a controller)
 var who: Opponent                ## and who that is, when it is known
@@ -23,6 +24,7 @@ func clear() -> void:
 	aim = Vector3.ZERO
 	on = null
 	stands = null
+	spot = Vector3.INF
 	zone = 0
 	part = &""
 	who = null

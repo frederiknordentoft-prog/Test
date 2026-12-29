@@ -17,7 +17,7 @@ const ZONES := {
 ## than nothing: so much is left free.
 const RACKS := [
 	[Vector2(-8.2, BACK), 2.5, [[0.12, [&"water_jug", 38, &"cable_reel", &"desk_drawer", 30]], [0.72, [&"aquarium", &"cash_box", &"laptop", &"hole_punch"]], [1.32, [34, &"ring_binder", -115, &"stapler"]], [1.92, [55, 40, 62]]]],
-	[Vector2(5.2, BACK), 2.5, [[0.12, [&"toolbox", 34, &"paint_bucket", &"garden_hose", 40]], [0.72, [&"chain", &"nail_box", &"duct_tape", 45]], [1.32, [&"leaf_blower", &"hammer", &"wrench"]], [1.92, [60, 36, 48, 30]]]],
+	[Vector2(5.2, BACK), 2.5, [[0.12, [&"toolbox", 34, &"paint_bucket", &"garden_hose", 40]], [0.72, [&"chain", &"nail_box", &"duct_tape", &"nail_gun"]], [1.32, [&"leaf_blower", &"hammer", &"wrench"]], [1.92, [60, 36, 48, 30]]]],
 	[Vector2(-7.95, -2.9), 2.5, [[0.12, [44, 34, &"dish_rack", 42]], [0.68, [&"mug_tray", &"plate_stack", &"cutlery_tray", &"kettle"]], [1.14, [&"coffee_pot", &"fruit_bowl", 24, &"anniversary_cake", &"soda_maker"]]]],
 	[Vector2(6.95, -2.1), 2.1, [[0.12, [34, 36, &"shopping_basket", 30]], [0.68, [&"egg_tray", &"leg_of_lamb", &"baguette"]], [1.14, [&"wine_bottle", &"oil_bottle", 26, &"flour_bag", &"canned_food"]]]],
 	[Vector2(-8.35, 4.0), 2.6, [[0.12, [&"stock_pot", &"pizza_peel", 30]], [0.68, [&"oven_rack", &"cream_siphon", &"serving_tray", &"meat_mallet"]], [1.14, [&"frying_pan", &"cleaver", &"rolling_pin", &"pot_lid"]]]],
@@ -41,6 +41,7 @@ const STANDS := [
 	[&"dummy_tv", Vector3(5.32, 0.45, 4.25), 4], [&"floor_vase", Vector3(6.6, 0.3, 4.3), 0], [&"mattress", Vector3(7.95, 0.0, 4.25), 0],
 	[&"bar_stool", Vector3(3.3, 0.0, 2.8), 0], [&"beanbag", Vector3(1.95, 0.0, 3.0), 30], [&"coffee_table", Vector3(4.6, 0.0, 6.95), -8],
 	[&"rug", Vector3(10.35, 0.0, 6.95), 90], [&"pillow", Vector3(5.98, 0.45, 4.25), 0],
+	[&"pistol", Vector3(5.9, 0.7, -1.6), -25], [&"pistol", Vector3(-4.9, 0.74, -6.95), -10],
 ]
 ## Leaning, or hanging over an edge, as they came to rest there: id, where, and how they are turned (degrees).
 const LEANS := [
@@ -57,9 +58,9 @@ const HANGS := [
 	[&"whiteboard", -5.08, 1.6, BACK], [&"framed_picture", -4.2, 1.5, BACK], [&"wall_clock", -3.1, 1.9, BACK],
 	[&"partition", -2.1, 0.0, BACK], [&"fire_extinguisher", -1.15, 0.8, BACK], [&"fire_axe", -0.75, 0.9, BACK], [&"metal_rod", -0.3, 0.6, BACK], [&"baseball_bat", 0.0, 0.95, BACK],
 	[&"server_unit", 0.65, 1.7, BACK], [&"projector", 1.4, 1.8, BACK], [&"radiator", 1.9, 0.2, BACK], [&"ceiling_speaker", 2.2, 2.1, BACK], [&"paper_shredder", -2.95, 0.3, BACK],
-	[&"work_light", 10.6, 0.0, BACK], [&"splitting_axe", 4.38, 1.2, BACK], [&"wrecking_ball", 4.85, 1.0, BACK],
+	[&"work_light", 10.6, 0.0, BACK], [&"splitting_axe", 4.38, 1.2, BACK], [&"wrecking_ball", 4.85, 1.0, BACK], [&"shotgun", 9.85, 1.6, BACK],
 	[&"fridge_door", -9.8, 0.03, -2.9], [&"microwave", -9.05, 0.78, -2.9], [&"toaster", -8.45, 0.78, -2.9],
-	[&"cash_register", 5.57, 0.73, -2.1], [&"hand_scanner", 6.05, 0.73, -2.1], [&"price_sign", 6.6, 0.45, -2.08],
+	[&"cash_register", 5.47, 0.73, -2.1], [&"hand_scanner", 6.14, 0.73, -2.1], [&"price_sign", 6.6, 0.45, -2.08],
 	[&"stand_mixer", -10.5, 0.73, 4.0], [&"punching_bag", -4.1, 0.0, 4.0],
 	[&"mirror", 3.15, 0.1, 4.0], [&"floor_lamp", 4.1, 0.0, 4.0],
 ]

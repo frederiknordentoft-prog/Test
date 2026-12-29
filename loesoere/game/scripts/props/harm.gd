@@ -32,6 +32,8 @@ static func clear() -> void:
 static func hardness(e: HitEvent) -> float:
 	if e.blast:
 		return BLAST
+	if e.shot:
+		return e.hurt
 	if e.prop:
 		return (e.prop as Prop).def.bite
 	var by := Actor.fist_of(e)

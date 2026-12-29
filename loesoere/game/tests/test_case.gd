@@ -123,6 +123,12 @@ func give(id: StringName) -> Prop:
 	return h
 
 
+## What shoots does not strike before it is empty.
+static func unload(p: Prop) -> void:
+	if p.has_trait(&"GUN"):
+		p.get_trait(&"GUN").call("empty")
+
+
 ## As give(), but it can do `traits` instead of its own, and holds together for `lasts` blows. For testing one trait at a time.
 func give_with(id: StringName, traits: Array[StringName], lasts := 9) -> Prop:
 	var h := put_with(id, traits, START + Vector3(0, 1.0, -0.6), lasts)

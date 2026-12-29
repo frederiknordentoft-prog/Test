@@ -22,6 +22,7 @@ const OFFICE := &"kontormand"
 @export var most_kg := 8.0
 @export var throws := 0.0                    ## how often he means to throw what he picks up, not strike with it
 @export var guards := false                  ## holds it up in front of him
+@export var shoots := false                  ## with a pistol, see Marksman. The others only strike with it
 @export var lifts := false                   ## carries it over his head
 @export var timid := false
 @export var dummy := false                   ## stands where he was put, gets up again every time and is nobody's opponent

@@ -79,8 +79,10 @@ const HEAVES := 32               ## and what he has over his head he goes down w
 const HARD := 0.3                ## how often he takes the hard blow with it
 const GUARD_COS := 0.35
 const COVER_Y := Vector2(1.0, 1.35)  ## between these heights a fist goes for what he holds up
+const STOPS_SHOT_NS := 90.0      ## and a bullet for his body or his arms that comes with less than this
 const KICK_Y := 0.9                ## and a foot, m
 const JARRED := 0.7                ## how hard it goes through him, of the hardest a fist can do
+const HURLED_UP := 0.22          ## who is sent off goes up with so much of it
 const GUARD_SHOVE := 1.4         ## what he is sent back when he stops a blow, m/s
 const OWN_TICKS := 24            ## what he threw does not strike himself for so long
 const GIVES := 0.3               ## of the momentum he is thrown with, what the one he strikes gets
@@ -296,6 +298,7 @@ func sees_enemy() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_tick += 1
+	brain.marks.tend()
 	_tick_status(delta)
 	limbs.tick()
 	_flicker()
@@ -476,6 +479,8 @@ func may_begin(base: AttackDef) -> bool:
 func lands_in() -> float:
 	if sent_ticks > 0:
 		return sent_ticks
+	if brain.marks.aiming():
+		return brain.marks.lands_in()
 	if not runner.active() or runner.tick >= runner.def.contact_tick():
 		return INF
 	return runner.def.contact_tick() - runner.tick + freeze_ticks + _flight(runner.def)
@@ -539,13 +544,19 @@ func on_contact(hits: int) -> void:
 
 ## What he holds up before him takes a light blow from the front. Not a hard one, a kick or a throw, of a thing or of a man.
 func _guards(e: HitEvent) -> bool:
+	if e.shot:
+		return e.impulse_ns < STOPS_SHOT_NS and e.bone != &"Head" and not e.bone in LOW and _holds_up(e.direction)
 	return e.attacker is Actor and not e.jet and (e.prop == null and e.kg == 0.0 or e.prop and (e.prop as Prop).holder == e.attacker) \
 		and _covers(e.attacker as Actor, e.direction) and (e.attacker as Actor).runner.def.id != &"kick"
 
 
 func _covers(by: Actor, way: Vector3) -> bool:
+	return by.runner.active() and not by.runner.heavy and _holds_up(way)
+
+
+func _holds_up(way: Vector3) -> bool:
 	return kind.guards and held != null and held.def.grip in [Defs.Grip.WIDE, Defs.Grip.SHIELD] and body.pick >= 1.0 and doing == Do.FIGHT and _status() == "" \
-		and by.runner.active() and not by.runner.heavy and facing().dot(-way) > GUARD_COS
+		and facing().dot(-way) > GUARD_COS
 
 
 ## There a light blow or a kick from `by` meets what he holds up before him. INF: nothing is in its way.
@@ -728,7 +739,7 @@ func fight() -> Vector3:
 		return _around(_way(there)) * clampf(PACE + (d - ring.y) * CATCH_UP, PACE, RUN)
 	if d < ring.x and (_cool > -CROWDED or ring == Brain.WAITS_M):
 		return (_round_him(to) - to.normalized() * PACE * 0.7).limit_length(HURRIES)
-	if _cool <= 0 and seen and body.pick >= 1.0 and ring != Brain.WAITS_M:
+	if _cool <= 0 and seen and body.pick >= 1.0 and ring != Brain.WAITS_M and (d < Marksman.FROM_M or brain.marks.gun() == null):
 		var hard := rng.randf() < (HARD if held else kind.swings)
 		var blow := _bare(hard)
 		if held:
@@ -1203,6 +1214,13 @@ func _gives_way(e: HitEvent, r: Defs.Reaction) -> void:
 			_knocked_out()
 		elif doing == Do.RISING:
 			_go_down()
+		return
+	if e.hurls > 0.0 and r == Defs.Reaction.KNOCKDOWN:
+		_go_down()
+		ragdoll.release("limp")
+		if out:
+			_knocked_out()
+		flung(e.direction * e.hurls + Vector3.UP * e.hurls * HURLED_UP, Vector3.ZERO, e.attacker as Actor)
 		return
 	# something big in both arms takes the rest of him along
 	var rammed := is_instance_valid(e.prop) and e.prop is Prop and (e.prop as Prop).def.grip in [Defs.Grip.WIDE, Defs.Grip.OVERHEAD]

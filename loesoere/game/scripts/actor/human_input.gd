@@ -84,7 +84,8 @@ func _point(i: Intent, from: Vector3, ro: Vector3, rd: Vector3) -> void:
 		elif i.part in [Limbs.LEG_L, Limbs.LEG_R]:
 			i.zone = -1
 	if on or rd.y < -0.01:
-		i.aim = ((on["at"] if on else _place(i, from, ro, rd)) - from).slide(Vector3.UP).normalized()
+		i.spot = on["at"] if on else _place(i, from, ro, rd)
+		i.aim = (i.spot - from).slide(Vector3.UP).normalized()
 
 
 ## The place he goes for: where the cursor is on a thing, on somebody lying down or on what stands there for good. Taken a metre up

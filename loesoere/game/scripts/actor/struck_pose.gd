@@ -72,7 +72,7 @@ func _init(doll: ActiveRagdoll, e: HitEvent, amount: float) -> void:
 	_way = e.way()
 	var hips: Vector3 = (_from["Hips"] as Transform3D).origin
 	# he can only fold over what does not reach up in front of his chest
-	var top := e.point.y if p == null else maxf(e.point.y, (p.global_transform * p.bounds()).end.y)
+	var top := e.point.y if p == null or e.shot else maxf(e.point.y, (p.global_transform * p.bounds()).end.y)
 	var ahead := (_from["UpperChest"] as Transform3D).basis.z.slide(Vector3.UP).normalized()
 	# from behind, the chest goes and the head stays: that way he bends over the blow wherever it lands
 	_high = 0.0 if inverse_lerp(hips.y, (_from["Head"] as Transform3D).origin.y, top) < CHEST or _way.dot(ahead) > 0.3 else 1.0

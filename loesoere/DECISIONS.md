@@ -589,3 +589,18 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - T28 (`_axes`) krævede, at et hårdt slag med kløveøkse, kødøkse eller slagkugle brækker det, der peges på. Den kræver nu, at det ryger af, for det er det, Frederik har bedt om. Kun et ben holder kødøksen til at brække.
 - T07 talte alt, der gik i stykker. Gasflasken river nu en arm af, og braget kan også ødelægge den, så prøven tæller kun ting, der ikke er løse lemmer.
 - Målt på samme maskine skiftevis før og efter, tre gange: fire på én gang 5,6-5,8 ms pr. tick før og 5,6-5,9 nu. At rive et lem af tager 3-5 ms den ene tick, og delingen af kroppen 25 ms, én gang, når den første robot bliver til.
+
+### Skydevåben
+
+- Ét træk, `GUN`, til pistol, haglgevær og sømpistol, med et tal pr. våben i `GUNS`. Et skud er et `HitEvent` som et slag, så lemmer, hoved, varer, glas, gæld og kombo følger af de regler, der er. Skud går gennem glas og én række varer og stopper i resten.
+- Det, en kugle gør, er skilt fra det, den skubber med (`hurt`): 115 mod 58 N·s for pistolen. Ellers fløj folk væk af hvert skud.
+- Skuddet går ud fra ham selv og ikke fra mundingen, så det er på vej på det tick, der trykkes, også mens armen drejer. Stregen viser, hvor det ender. Peger musen på en mand, tages han dér, der peges på; står der noget imellem, tager det skuddet, og stregen er grå.
+- Løbet rettes mod noget mindst 2,2 m væk. Rettet mod en, der lå for hans fødder, drejede det op til 179 grader til siden.
+- Haglgeværets hagl tager ikke mange flere varer end pistolen, for der står kun 4-8 af hver på en hylde. Derfor hopper resten af hylden, også ting op til 15 kg, ned efter det.
+- Ammunition er det, der er i våbnet. Intet lades om; et nyt ligger dér igen efter fire minutter som alt andet.
+- Pistolen står to steder, så lageret kan have to af samme ting. Den anden er det halve værd, som når en ting kommer igen.
+- Kun vagten skyder, for der er kun én slags modstander, man skal lære at holde øje med. Han sigter i 53 ticks, stregen står stille de sidste 13, og skuddet lander aldrig samtidig med en andens slag (`Turns`). Rammer han en anden robot, tager den skuddet.
+- T07 og T11 (`_wear_out`) tømmer våbnet først: det, de prøver, er slag, og med skud i skyder det.
+- T16 (`_stands`) kræver de ting, der står på listen, og præcis én til af det, der står to gange; før krævede den én af hver.
+- T16 (`_named`) kræver, at pistolen ligger i kontoret eller ved kassen, for den står begge steder; alt andet skal som før stå i sit eget område.
+- T17 (`_adds_up`) regner den anden pistol med til det halve, for det er dét, den er værd i gælden.

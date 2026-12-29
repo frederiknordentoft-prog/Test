@@ -8,8 +8,10 @@ const HARD_NS := 120.0
 const COCK := 16                    ## ticks he holds a blow back
 const THINKS := 18                  ## and as long as a man takes to see what it did and where the next one goes, 0.3 s
 const NEAR_M := 0.75                ## from the middle of him to the nearest of what he strikes
+const SHOOTS_M := 2.0               ## and from so far off when he shoots at it
 const GIVES_UP := 300               ## ticks at the same one
 const SOUR := 2400
+const GUN := preload("res://scripts/traits/gun.gd")
 var room: Storeroom
 var strikes := 0
 var only := &""                     ## he takes nothing else to strike with
@@ -63,6 +65,18 @@ func read(i: Intent, _at: Vector3) -> void:
 	var to := (at - from).slide(Vector3.UP)
 	i.aim = to.normalized() if to.length() > 0.05 else (box.get_center() - from).slide(Vector3.UP).normalized()
 	i.on = _goal as Prop if _goal is Prop else null
+	var gun := p.held.get_trait(&"GUN") as GUN
+	i.spot = box.get_center() if gun and i.on == null else Vector3.INF
+	if gun and not gun.points():
+		i.grab = _t % 12 < 4            # empty: away with it, and the next
+		return
+	if gun:
+		if to.length() > SHOOTS_M:
+			i.move = room.way(from, from + to)
+		elif _t > _ready_at and (gun.auto() or gun.since() > maxi(int(gun.gun["every"]), THINKS)):
+			i.attack = gun.auto() or _t % 4 < 2
+			strikes += int(not gun.auto() and _t % 4 == 0)
+		return
 	if to.length() > NEAR_M:
 		i.move = room.way(from, from + to)
 	elif saws:
@@ -83,8 +97,12 @@ func _fetch(i: Intent, p: Player) -> void:
 		var t := n as Prop
 		if only and t.def.id != only:
 			continue
-		if t.can_grab() and t.def.bite >= 1.0 and t.def.heavy and t.def.durability_hits >= 3 and not t.def.grip == Defs.Grip.PUSH and not t.has_trait(&"SPRAY") and int(_sour.get(t, 0)) < _t:
-			var d := t.global_position.distance_to(p.global_position) - AttackLib.for_prop(t.def.heavy, t.def).impulse_ns * t.def.bite / HARD_NS * 2.0 * FAR
+		if t.can_grab() and (t.def.bite >= 1.0 or t.has_trait(&"GUN")) and t.def.heavy and t.def.durability_hits >= 3 and not t.def.grip == Defs.Grip.PUSH and not t.has_trait(&"SPRAY") and int(_sour.get(t, 0)) < _t:
+			var g := t.get_trait(&"GUN") as GUN
+			if g and not g.points():
+				continue
+			var hard := GUN.worth(t.def.id, true) if g else AttackLib.for_prop(t.def.heavy, t.def).impulse_ns * t.def.bite
+			var d := t.global_position.distance_to(p.global_position) - hard / HARD_NS * 2.0 * FAR
 			if d < least:
 				least = d
 				best = t

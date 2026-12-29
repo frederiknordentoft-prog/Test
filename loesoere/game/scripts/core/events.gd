@@ -16,6 +16,7 @@ signal prop_lost(prop: Node3D)       ## out of the room, whole
 signal prop_bumped(prop: Node3D, point: Vector3, impulse_ns: float)
 signal rack_struck(who: Node3D, at: Vector3, push: Vector3)     ## something heavy was swung against it, or a man came flying; `push`: how hard, m/s
 signal trait_fired(prop: Node3D, id: StringName, at: Vector3)
+signal heard(bank: String, at: Vector3, db: float, pitch: float)      ## what makes a sound of its own, see ImpactAudio
 signal blasted(at: Vector3)          ## something went off
 signal prop_thrown(prop: Node3D, by: Node3D)
 signal prop_torn(prop: Node3D, by: Node3D)
