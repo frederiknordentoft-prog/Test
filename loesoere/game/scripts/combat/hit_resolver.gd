@@ -238,6 +238,7 @@ static func _weigh(e: HitEvent) -> void:
 	if o == null or e.prop == null or e.jet:
 		return
 	var d := (e.prop as Prop).def
+	e.tears = d.tears
 	e.hurt = d.bite
 	e.moves = d.shove
 	if not o.is_down() and on_head(e, o):

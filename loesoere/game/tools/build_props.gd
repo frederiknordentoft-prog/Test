@@ -1,7 +1,7 @@
 extends Node
 ## Reads objects.csv and every props/<id>/build.gd, and writes data/props/<id>.tres, <id>.scn and <id>_broken.scn.
 ##   godot --headless --path game res://tools/build_props.tscn [-- --ids a,b,c]
-## build.gd: const MAT, const BITE, const SHOVE (when it moves him more than it hurts), const TOUGH (when it takes more or less of a beating than its material), const BREAKS (ids), const ROUND (round_grip), const HOLD_S and BREAK_NS (when not those of its anchor), const ATTACKS (light and heavy, when not those of its grip), const HELD_AS (when it is not carried and thrown as its grip says), const WINDS (when WRAP takes all of it), static func build(k: PropKit), static func build_broken(k: PropKit).
+## build.gd: const MAT, const BITE, const SHOVE (when it moves him more than it hurts), const TOUGH (when it takes more or less of a beating than its material), const BREAKS (ids), const ROUND (round_grip), const HOLD_S and BREAK_NS (when not those of its anchor), const ATTACKS (light and heavy, when not those of its grip), const HELD_AS (when it is not carried and thrown as its grip says), const WINDS (when WRAP takes all of it), const TEARS (when it takes a limb off more easily than its weight says), static func build(k: PropKit), static func build_broken(k: PropKit).
 ## Leftovers that are not in the csv bring their own const DATA with the csv columns.
 
 const HOLD := {Defs.Anchor.NONE: [0.0, 0.0], Defs.Anchor.CLIPS: [0.3, 40.0], Defs.Anchor.CABLE: [0.3, 35.0], Defs.Anchor.CASE: [0.5, 60.0],
@@ -89,6 +89,7 @@ static func make_def(id: String, row: Dictionary, c: Dictionary) -> PropDef:
 	d.shove = c.get("SHOVE", 0.0)
 	d.tough = c.get("TOUGH", 0.0)
 	d.winds = c.get("WINDS", false)
+	d.tears = c.get("TEARS", 1.0)
 	d.breaks_into.assign(c.get("BREAKS", []))
 	for i in 2:
 		var path := "res://data/attacks/%s.tres" % (c.get("ATTACKS", ATTACKS[d.grip]) as Array)[i]

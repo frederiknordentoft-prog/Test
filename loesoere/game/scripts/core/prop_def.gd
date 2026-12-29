@@ -15,6 +15,7 @@ extends Resource
 @export var bite := 1.0              ## how much worse it is to be hit with than its momentum says: hard and narrow above 1, soft and broad below
 @export var tough := 0.0             ## how much of a beating it takes when that is not what its material does, see Harm.TAKES. 0: as its material
 @export var shove := 0.0             ## how hard it moves him for its momentum when that is more than it hurts: 0 is as bite says
+@export var tears := 1.0  ## how much more easily than its weight it takes a limb off
 @export var traits: Array[StringName] = []  ## id'er fra bilag B
 @export var light: AttackDef
 @export var heavy: AttackDef

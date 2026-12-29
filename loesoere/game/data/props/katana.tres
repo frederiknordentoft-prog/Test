@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/blade_heavy.tres" id="1_6ju2d"]
+[ext_resource type="Resource" path="res://data/attacks/blade_light.tres" id="2_g821x"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_igo7x"]
+
+[resource]
+script = ExtResource("3_igo7x")
+id = &"katana"
+display_name = "Katana"
+mass_kg = 1.2
+grip = 1
+material = 1
+durability_hits = 14
+bite = 2.4
+tough = 900.0
+shove = 0.6
+tears = 3.0
+traits = Array[StringName]([&"SLICE", &"FAST"])
+light = ExtResource("2_g821x")
+heavy = ExtResource("1_6ju2d")
+throw_speed_ms = 14.0
+price_kr = 4995
