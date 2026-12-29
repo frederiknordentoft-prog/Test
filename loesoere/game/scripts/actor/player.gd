@@ -1295,7 +1295,9 @@ func _release() -> void:
 	var aim_y := 0.3
 	var right_at := Vector3.ZERO
 	if target and not target.dead:
-		var from := p.global_transform * p.center_of_mass      # that is what flies straight; the rest turns round it
+		var from := p.global_position
+		if zone != 0 or limb():
+			from = p.global_transform * p.center_of_mass      # to get just that: this is what flies straight, the rest turns round it
 		var at := target.body_at() + target.velocity * 0.12
 		aim_y = 0.35 if target.is_down() else float(AT_M[zone])
 		if zone > 0 and not target.is_down():      # one who can hardly stand hangs with it, lower and further out
@@ -1311,6 +1313,7 @@ func _release() -> void:
 			to = (at - from).slide(Vector3.UP)
 		if to.length() < AT_HIM_M:                 # held out to throw it is right over that already
 			right_at = (to + Vector3.UP * (aim_y - from.y)).normalized()
+		aim_y += p.global_position.y - from.y
 	elif is_instance_valid(intent.stands) and (intent.at - global_position).slide(Vector3.UP).length() < THROWN_M:
 		var to := intent.at - p.global_position
 		dir = to.slide(Vector3.UP).normalized() if to.slide(Vector3.UP).length() > 0.1 else dir
