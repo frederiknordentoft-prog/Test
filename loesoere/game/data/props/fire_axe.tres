@@ -16,6 +16,7 @@ anchor_hold_s = 0.5
 anchor_break_ns = 60.0
 durability_hits = 8
 bite = 1.65
+tears = 1.4
 traits = Array[StringName]([&"STICK", &"DISARM"])
 light = ExtResource("2_b07p1")
 heavy = ExtResource("1_rqclu")

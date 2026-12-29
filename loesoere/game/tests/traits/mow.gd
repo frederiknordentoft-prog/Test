@@ -87,7 +87,7 @@ func _over_them() -> void:
 				down[o] = true
 	ok(down.size() == 2, "den tog %d af 2 ned" % down.size())
 	ok(first.taken_ns > 100.0 and second.taken_ns > 60.0, "den tog kun %.0f og %.0f af dem" % [first.taken_ns, second.taken_ns])
-	var low := _bites.filter(func(e: HitEvent) -> bool: return e.victim is Opponent)
+	var low := _bites.filter(func(e: HitEvent) -> bool: return is_instance_valid(e.victim) and e.victim is Opponent)      # what it ran over of theirs is gone
 	ok(not low.is_empty() and (low[0] as HitEvent).bone in Opponent.LOW and low.all(func(e: HitEvent) -> bool: return e.grinds and e.bone != &""), "det første, den tager, er ikke benene")
 	fact("to mand i banen: %.0f og %.0f" % [first.taken_ns, second.taken_ns])
 

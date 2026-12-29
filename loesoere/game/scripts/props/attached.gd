@@ -49,7 +49,7 @@ static func over_head(p: Prop) -> Transform3D:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(who) or left_s <= 0.0:
+	if not is_instance_valid(who) or left_s <= 0.0 or who is Opponent and (who as Opponent).limbs.lacks(bone):
 		let_go()
 		return
 	left_s -= delta

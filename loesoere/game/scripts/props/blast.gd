@@ -10,6 +10,7 @@ const EDGE := 0.3                 ## and so much of that is left where it ends
 const MS := 22.0                  ## the shock
 const NS := 200.0                 ## what it moves somebody with
 const HURTS := 1.7                ## a robot more than that
+const TEARS := 1.5                ## what it gets hold of from close by it takes off him, see Limbs
 const HIM := 0.5                  ## and the player less: he goes down, and gets up again,
 const HALF := 0.5                 ## for it is never more than this of all he can take, with what struck him before it went off
 const THING_NS := 550.0
@@ -91,6 +92,7 @@ func _takes(a: Actor) -> void:
 	e.bone = a.bone_at(e.point)
 	e.hurt = minf(HIM, maxf(a.max_ns * HALF - took, 0.0) / e.impulse_ns) if a is Player else HURTS
 	e.moves = 1.0
+	e.tears = TEARS
 	Events.hit_landed.emit(e)
 	if a.is_struck() and _share(e.point) > 0.5:
 		a.escalate(Defs.Reaction.KNOCKDOWN)

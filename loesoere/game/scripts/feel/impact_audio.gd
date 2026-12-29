@@ -29,6 +29,7 @@ func _ready() -> void:
 	Events.hit_landed.connect(_on_hit)
 	Events.fixed_struck.connect(_on_fixed)
 	Events.limb_broken.connect(func(_a: Node3D, _part: StringName, at: Vector3, _way: Vector3) -> void: play("snap", at, 7.0, 1.0))
+	Events.limb_torn.connect(func(_a: Node3D, _part: StringName, at: Vector3, _way: Vector3) -> void: play("rip", at, 8.0, 1.0))
 	Events.prop_broken.connect(func(p: Node3D, _by: Node3D) -> void: _material(p as Prop, p.global_position, 3.0, 0.8))
 	Events.prop_bumped.connect(func(p: Node3D, at: Vector3, ns: float) -> void: _material(p as Prop, at, clampf(ns / 8.0 - 14.0, -14.0, 0.0), 1.0))
 	Events.goods_went.connect(_on_goods)

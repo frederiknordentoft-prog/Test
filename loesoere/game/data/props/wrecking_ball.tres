@@ -16,6 +16,7 @@ anchor_hold_s = 0.8
 anchor_break_ns = 90.0
 durability_hits = 14
 bite = 2.3
+tears = 1.1
 traits = Array[StringName]([&"SWEEP", &"SLAM"])
 light = ExtResource("2_l3q7y")
 heavy = ExtResource("1_lksqo")

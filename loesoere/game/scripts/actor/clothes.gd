@@ -18,6 +18,7 @@ const DARK := Color(0.2, 0.22, 0.26)       ## the casing the lights sit in
 const OFF := Color(0.16, 0.17, 0.19)      ## a light that is out
 const BURNT := Color(0.09, 0.09, 0.1)     ## what is left round a joint that has gone
 const CRUST_M := 0.066                    ## and so thick is the crust on what hangs from it
+const SOCKETS := {"UpperArm": 1.25, "LowerArm": 0.95, "UpperLeg": 1.55, "LowerLeg": 1.2, "Head": 1.1}      ## how big it is torn open there
 const WIRES: Array[Color] = [Color(1.0, 0.42, 0.02), Color(1.0, 0.85, 0.1), Color(0.1, 0.75, 1.0)]
 const ALARM := Color(1.0, 0.1, 0.05)
 static var _dyes := {}
@@ -42,6 +43,7 @@ static func dress(o: Opponent) -> void:
 	for at in o.body.skeleton.get_children():
 		if at.has_meta(&"clothes"):
 			_in_one(at as BoneAttachment3D, o.kind.id)
+	RobotParts.ready(o)
 
 
 ## Twenty small parts on a man are twenty things to move and to draw every tick. All on one bone but the lights and the telephone
@@ -129,6 +131,37 @@ static func broken(o: Opponent, bone: String) -> Node3D:
 	return all.get_child(-1) as Node3D
 
 
+## What is left of him where `bone` came off: a black socket with wires standing out of it and a red lamp. Gives the lamp.
+static func stump(o: Opponent, bone: String) -> Node3D:
+	var sk := o.body.skeleton
+	var i := sk.find_bone(bone)
+	var all := _socket(bone, sk.get_bone_rest(i).basis.y)
+	all.name = "Stump" + bone
+	all.position = sk.get_bone_rest(i).origin
+	_on(o, sk.get_bone_name(sk.get_bone_parent(i))).add_child(all)
+	_glow(all, _ball(0.05, 0.1), sk.get_bone_rest(i).basis.y * 0.045 * all.scale.x, ALARM)
+	return all.get_child(-1) as Node3D
+
+
+static func unstump(o: Opponent, bone: String) -> void:
+	var sk := o.body.skeleton
+	_on(o, sk.get_bone_name(sk.get_bone_parent(sk.find_bone(bone)))).get_node("Stump" + bone).free()
+
+
+## Torn open along `out`: the same on him and on what came off him.
+static func _socket(bone: String, out: Vector3) -> Node3D:
+	var all := Node3D.new()
+	all.scale = Vector3.ONE * (SOCKETS[bone.trim_prefix("Left").trim_prefix("Right")] as float)
+	_put(all, _ball(0.058, 0.116), Vector3.ZERO, BURNT)
+	var x := out.cross(Vector3.UP if absf(out.y) < 0.9 else Vector3.RIGHT).normalized()
+	for i in 7:
+		var way := (out + x.rotated(out, TAU * i / 7.0) * (0.45 + 0.35 * (i % 3))).normalized()
+		var wire := _put(all, _capsule(0.011, 0.11 + 0.035 * (i % 3)), way * (0.085 + 0.015 * (i % 3)), WIRES[i % 3])
+		wire.basis = Basis(Quaternion(Vector3.UP, way))
+		wire.set_meta(&"torn", true)
+	return all
+
+
 ## The light he sees with.
 static func visor(o: Opponent) -> MeshInstance3D:
 	for n in _on(o, "Head").get_children():
@@ -139,6 +172,8 @@ static func visor(o: Opponent) -> MeshInstance3D:
 
 static func mended(o: Opponent, bone: String) -> void:
 	var on := _on(o, bone)
+	if not on.has_node(^"Broken"):
+		return                          # it came off whole
 	on.get_node("Broken").free()
 	for n in on.get_children():
 		if n is MeshInstance3D:

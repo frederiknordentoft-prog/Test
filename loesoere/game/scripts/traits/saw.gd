@@ -233,6 +233,8 @@ func _bone_at(foe: Actor, from: Vector3, to: Vector3) -> Array:
 	var meant: Array = Limbs.bones_of(limb) if limb else MEANT.get((prop.holder as Player).intent.zone if prop.holder is Player else 0, [])
 	var least := FROM_BAR_M
 	for n: String in o.ragdoll.bones:
+		if o.limbs.lacks(n):
+			continue
 		var at := (o.ragdoll.bones[n] as Node3D).global_position
 		var on := Geometry3D.get_closest_point_to_segment(at, from, to)
 		var d := on.distance_to(at) - (STAYS_M if foe == _in and StringName(n) == _bone else 0.0) - (MEANT_M if n in meant else 0.0)

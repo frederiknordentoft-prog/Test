@@ -565,3 +565,27 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 ## Lemmer, der ryger af, og skydevåben
 
 - Frederik har ophævet planens "ikke med: skydevåben" ("Ingen begrænsninger på voldsomme våben. Prøv også en pistol") og sagt ja til, at arme, ben og hoved ryger helt af, hvis slaget er hårdt nok. Resten af planens "ikke med" gælder stadig.
+- Kast: et slag var kun vægt gange fart, og så er en hammer på 0,8 kg 22 af de 110, en arm holder til, også når den kommer med 15 m/s. Reglen om, at noget let og hårdt går ind, som var det tungere, gjaldt kun ting. Nu gælder det også lemmer: det, der flyver, tæller med kvadratroden af 9 kg over sin vægt, og det, der så er under 62 N·s, giver kun buler. Det er rettet ved lemmet og ikke i skaden, så et kast ikke også slår dem ud. Kast mod kroppen, til han er ude, er højst ét kast fra før for ti ting (hammer 7 og opladet 4 både før og nu).
+
+| Kast mod armen, til den brækker (let, opladet) | før | nu |
+|---|---|---|
+| Hammer | 5, 4 | 2, 1 |
+| Kødøkse | 3, 2 | 1, 1 (af) |
+| Håndvægt, kettlebell | 1, 1 | 1, 1 |
+| Jernstang | 3, 2 | 2, 1 |
+| Vinflaske | 5, 3 | 2, 2 |
+| Skruenøgle | 4, 3 | 2, 1 |
+| Koben | 2, 2 | 2, 1 |
+| Baseballbat | 5, 3 | 2, 1 |
+| Sodavandsmaskine | 5, 3 | aldrig, 2 |
+| Dåse, hæftemaskine, drikkedunk, flutes, pude | aldrig | aldrig |
+
+- Af ryger det, når slaget (gange `tears`) er 270 N·s mod en arm, 320 mod et ben, eller 100 mod et, der er brækket. Et hårdt slag med jernstang, bat eller hammer er 122-135 og brækker; med kløveøkse 311, slagkugle 368, brandøkse 195 (`tears` 1,4) og kødøkse 189 (1,5) ryger det af. Hovedet ryger af ved 400, eller ved 180, når det er dét slag, der slår ham ud. Saven er 0,67 s om en arm, vinkelsliberen 0,92 s. Næver, bløde ting og en mand, der kastes, river aldrig noget af.
+- Rammes overarmen eller låret, ryger det hele lem, ellers fra albuen eller knæet. Mannequinen er ét net; den deles én gang ved leddene i ti stykker (`RobotParts`), og kun den, der mangler noget, tegnes af dem. Hans kroppe for det, der er røget af, bliver i ragdollen uden lag og uden tyngde, for resten regner med dem.
+- Uden hoved er han ude med det samme for bølger og tælling. Kroppen vakler videre i 0,8 s og op til 2 m, hvis den stod på begge ben. Er han ramt med noget stort i begge arme, falder han som før, for ellers står de to op ad hinanden bagefter.
+- Et løst lem er en `Prop` med en `PropDef` lavet i kode, som en grebet mand er det. Det står ikke i `PropRegistry`, koster ingenting og tæller hverken i gælden, i komboen eller blandt bottens forskellige ting. Ti bliver liggende; er der flere, forsvinder det ældste, ingen ser eller holder, og over 16 det ældste under alle omstændigheder.
+- Kontormanden samler løse arme og ben op, fordi han i forvejen tager det, der kan holdes i én hånd eller er langt. De andre leder efter noget andet.
+- T29 prøver kast, grænser, sav, brag, hoved, det sete og hørte, løse dele som ting, gæld og R, og alle blandinger af helt, brækket og af (65 med noget af). Hver blanding prøves på én slags modstander; `--alle` tager alle fire.
+- T28 (`_axes`) krævede, at et hårdt slag med kløveøkse, kødøkse eller slagkugle brækker det, der peges på. Den kræver nu, at det ryger af, for det er det, Frederik har bedt om. Kun et ben holder kødøksen til at brække.
+- T07 talte alt, der gik i stykker. Gasflasken river nu en arm af, og braget kan også ødelægge den, så prøven tæller kun ting, der ikke er løse lemmer.
+- Målt på samme maskine skiftevis før og efter, tre gange: fire på én gang 5,6-5,8 ms pr. tick før og 5,6-5,9 nu. At rive et lem af tager 3-5 ms den ene tick, og delingen af kroppen 25 ms, én gang, når den første robot bliver til.

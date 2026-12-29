@@ -51,6 +51,9 @@ func _ready() -> void:
 		_save("crash_wood_%d" % v, _crash(rng, MATERIAL["wood"], 9, 0.4))
 		_save("can_%d" % v, _tin(rng))
 		_save("zap_%d" % v, _zap(rng))
+	for v in VARIANTS:
+		rng.seed = 9500 + v
+		_save("rip_%d" % v, _rip(rng))
 	get_tree().quit()
 
 
@@ -160,6 +163,35 @@ func _snap(rng: RandomNumberGenerator) -> PackedFloat32Array:
 			ring += sin(ph[i]) * _env(t if u < 0.0 else u, 0.085 / (1.0 + i * 0.7)) / (1.0 + i * 0.5)
 		var grit := w * (exp(-maxf(u, 0.0) * 14.0) if u > 0.0 and rng.randf() < 0.1 else 0.0)
 		out[s] = tanh((lp * crack * 3.2 + ring * 0.9 + grit * 0.7) * 1.3) * 0.95
+	return out
+
+
+## A limb torn out of its joint: the plate shrieks as it is drawn out, the bolt goes with a clang, and the loose wires crackle after it.
+func _rip(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 0.75)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var goes := rng.randf_range(0.085, 0.11)
+	var f := rng.randf_range(520.0, 640.0)
+	var ph := 0.0
+	var lp := 0.0
+	var on := 0.0
+	var clang: Array[float] = [210.0, 533.0, 1187.0, 2310.0, 3870.0]
+	for s in n:
+		var t := s / float(RATE)
+		var u := t - goes
+		var w := rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * 0.6
+		ph += TAU * f * (1.0 + 2.6 * minf(t / goes, 1.0)) * (1.0 + 0.09 * lp) / RATE
+		var shriek := (fposmod(ph / TAU, 1.0) * 2.0 - 1.0 + lp * 0.8) * minf(t / 0.004, 1.0) * (0.75 if u < 0.0 else exp(-u * 45.0))
+		var ring := 0.0
+		if u > 0.0:
+			for i in 5:
+				ring += sin(TAU * clang[i] * (1.0 + 0.05 * exp(-u * 30.0)) * u) * _env(u, 0.2 / (1.0 + i * 0.6)) / (1.0 + i * 0.35)
+			if s % 260 == 0:
+				on = 1.0 if rng.randf() < 0.3 else 0.0
+		var crackle := w * on * exp(-u * 4.5) if u > 0.03 else 0.0
+		out[s] = tanh((shriek * 0.9 + ring * 1.5 + lp * (_env(u, 0.012) * 3.0 if u > 0.0 else 0.0) + crackle * 0.55) * 1.2) * 0.95 * minf(1.0, (n - s) / 1500.0)
 	return out
 
 

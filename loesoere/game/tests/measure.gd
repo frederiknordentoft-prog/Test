@@ -89,6 +89,8 @@ func _hit(e: HitEvent) -> void:
 	hits += 1
 	if e.prop:
 		with_things += 1
+		if e.prop is LooseLimb:
+			return                      # an arm of his is not one of the things of the shop
 		var id := String((e.prop as Prop).def.id)
 		by_thing[id] = int(by_thing.get(id, 0)) + 1
 		ns_by_thing[id] = roundi(float(ns_by_thing.get(id, 0)) + e.impulse_ns)

@@ -12,6 +12,7 @@ mass_kg = 1.2
 material = 1
 durability_hits = 14
 bite = 2.8
+tears = 1.5
 traits = Array[StringName]([&"STICK", &"DISARM"])
 light = ExtResource("2_y5644")
 heavy = ExtResource("1_wtit2")
