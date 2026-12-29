@@ -7,18 +7,22 @@ const ARM_L := &"LeftArm"
 const ARM_R := &"RightArm"
 const LEG_L := &"LeftLeg"
 const LEG_R := &"RightLeg"
+const BODY := &"Body"            ## all the rest of him but the head
+const TRUNK: Array[String] = ["UpperChest", "Chest", "Spine", "Hips"]
 const ALL: Array[StringName] = [ARM_L, ARM_R, LEG_L, LEG_R]
 const TAKES := {ARM_L: 110.0, ARM_R: 110.0, LEG_L: 130.0, LEG_R: 130.0}   ## N·s: one hard blow with the iron bar or two light ones
 const BARE := 0.5                ## how hard a fist or a foot is on it, against something hard
 const COSTS := 0.5               ## and so much of a blow on one that is whole he feels himself: it is to break before he is out
 const SLACK := {"UpperArm": 0.03, "LowerArm": 0.12}      ## what is left of the muscles in a broken arm
+const HEAVY := 6.0               ## it hangs so much heavier than the rest of him falls,
+const DAMPED := 6.0              ## and swings out no faster than this lets it: he does not fling it over his head when he strikes with the other
 const BACKWARDS := 80.0         ## so far a broken joint turns the wrong way, degrees
 const PACE := 0.55
 const LIMP_M := 0.17             ## his hips go down so far on the broken leg,
 const LIMP_DEG := 24.0           ## and he tips over to that side
 const DRAGS_M := 0.2             ## and has the foot of it out to the side, where it is seen from above
-const BLINKS := 14               ## ticks the lamp in the joint is lit, and then out
-const DRIPS := Vector2i(40, 420) ## a drop out of the joint every so many ticks, for so long
+const BLINKS := Vector2i(30, 40) ## ticks the lamp in the joint is lit, and until it is again
+const DRIPS := Vector3i(40, 420, 90) ## a drop out of the joint every so many ticks, for so long, and then every so many: also behind his back one sees which
 
 var broken := {}                 ## part -> ticks since it broke
 var hurt := {}                   ## part -> what it has taken, N·s
@@ -42,6 +46,8 @@ static func part_of(bone: StringName) -> StringName:
 
 ## The physical bones of it, from the trunk out.
 static func bones_of(part: StringName) -> Array[String]:
+	if part == BODY:
+		return TRUNK
 	var side := String(part).trim_suffix("Arm").trim_suffix("Leg")
 	return [side + "UpperArm", side + "LowerArm"] if part in [ARM_L, ARM_R] else [side + "UpperLeg", side + "LowerLeg", side + "Foot"]
 
@@ -143,6 +149,7 @@ func _loosen(part: StringName) -> void:
 		doll._tone_mul[n] = slack
 		doll.tone[n] = slack
 		doll.kinematic.erase(n)
+		(doll.bones[n] as PhysicalBone3D).angular_damp = DAMPED
 
 
 ## He is drawn as his pose has him, all but what hangs.
@@ -163,6 +170,8 @@ func mend() -> void:
 			for n in bones_of(part):
 				doll._group[n] = "arms"
 				doll._hold.erase(n)
+				(doll.bones[n] as PhysicalBone3D).angular_damp = (doll.bones["Hips"] as PhysicalBone3D).angular_damp
+				(doll.bones[n] as PhysicalBone3D).gravity_scale = 1.0
 		Clothes.mended(o, below(part))
 	broken.clear()
 	_lamps.clear()
@@ -173,8 +182,11 @@ func tick() -> void:
 	for part: StringName in broken:
 		var t: int = broken[part] + 1
 		broken[part] = t
-		(_lamps[part] as Node3D).visible = o.dead or t % (BLINKS * 2) < BLINKS
-		if t < DRIPS.y and t % DRIPS.x == 0:
+		if part in [ARM_L, ARM_R]:
+			for n in bones_of(part):
+				(o.ragdoll.bones[n] as PhysicalBone3D).gravity_scale = HEAVY if o.ragdoll.is_puppet() and not o.is_down() else 1.0       # the body sets its own again now and then
+		(_lamps[part] as Node3D).visible = o.dead or t % BLINKS.y < BLINKS.x
+		if t % (DRIPS.x if t < DRIPS.y else DRIPS.z) == 0 and not o.dead:
 			PixelBlood.burst(o.get_parent(), joint(part), Vector3.ZERO, 1)
 
 

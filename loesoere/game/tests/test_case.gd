@@ -180,6 +180,13 @@ func hit(victim: Actor, by: Actor, ns: float, dir: Vector3, bone := &"UpperChest
 	Events.hit_landed.emit(e)
 
 
+## The arm (`zone` 0) or the leg (-1) of his that is on that side of the screen: the left (-1) or the right (1).
+static func limb_on(o: Opponent, zone: int, side: int) -> StringName:
+	var l := Limbs.LEG_L if zone < 0 else Limbs.ARM_L
+	var r := Limbs.LEG_R if zone < 0 else Limbs.ARM_R
+	return l if (o.limbs.joint(l).x - o.limbs.joint(r).x) * side > 0.0 else r
+
+
 static func now() -> int:
 	return Engine.get_physics_frames()
 

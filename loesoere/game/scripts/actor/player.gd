@@ -48,7 +48,9 @@ const THIGH_M := 0.22                  ## a fist gets him so much over the knee:
 const THROWN_ASIDE := 0.5              ## a throw at one goes only so much of the way out to it: he is broader than his arm
 const STOOP := Vector3(0.3, 48.0, 20.0)   ## with a fist or a foot: down in the knees, m, and over it with the one and the other, degrees
 const AIM_CONE := 35.0
+const POINTED_AT := 2.0                ## whom the cursor is on he strikes rather than one who stands so much nearer, m
 const GLIDE_M := 0.5
+const LOW_STEP_M := 0.3                ## and so much further for a leg: down there his arms get him less far
 const BACK_M := 0.35                   ## how far he backs off to get something big or long between them, m
 const GOES_ROUND := 1.4                 ## to be seen clear of the rest he goes so much further than to be near enough
 const FOLLOW := 1.7                    ## as fast as he can walk, m/s
@@ -181,7 +183,8 @@ var combo := 0
 var spare: Prop                        ## in the other hand, when a thing has come in two
 var charge := 0                        ## ticks he has held the blow or the throw back
 var zone := 0                          ## where on the other one this one goes, see Intent
-var side := 0                          ## and at which side of him, when it is an arm or a leg
+var part := &""                        ## and which part of him that is, when he points at one: the same one until it lands, wherever it goes meanwhile
+var whose: Opponent                    ## and whose it is, when that is known
 var means_head := false                ## and he points at the head himself; some things go there whatever he does
 var _raise_after := 0                 ## the tick he changed his mind about it on: up or down there from here (crouch, shift, m)
 var _raise_from := Vector2.ZERO
@@ -580,7 +583,8 @@ func _start_attack(base: AttackDef, heavy := false, from_tick := 0) -> void:
 	var was := Vector2(body.crouch, body.shift.y)
 	var pointed := zone
 	zone = _goes_to(base, heavy)
-	side = _to_the_side()
+	part = _to_the_part()
+	whose = intent.who
 	means_head = intent.zone > 0
 	_raise_after = from_tick if from_tick > 0 and zone != pointed else 0
 	_raise_from = was if _raise_after > 0 else Vector2.ZERO
@@ -611,14 +615,26 @@ func _goes_to(d: AttackDef, heavy: bool) -> int:
 
 
 ## Not when what he has goes somewhere by itself.
-func _to_the_side() -> int:
-	return intent.side if zone == intent.zone and zone <= 0 else 0
+func _to_the_part() -> StringName:
+	return intent.part if zone == intent.zone and zone <= 0 else &""
+
+
+## Whether it is a part of him that this one is meant for.
+func points_at(o: Opponent) -> bool:
+	return part != &"" and (not is_instance_valid(whose) or whose == o)
 
 
 ## The arm or the leg this one is meant for, "" when it is not for one. A foot goes to the leg on that side.
 func limb() -> StringName:
 	var o := target as Opponent if is_instance_valid(target) else null      # he can be gone while the blow is under way
-	return o.limb_on(-1 if runner.active() and runner.def.id == &"kick" else zone, side) if o and side != 0 and not o.is_down() else &""
+	if o == null or o.is_down() or not points_at(o) or part == Limbs.BODY:
+		return &""
+	return StringName(String(part).replace("Arm", "Leg")) if runner.active() and runner.def.id == &"kick" else part
+
+
+## Pointed at his chest that is where the fist goes; else for his head, as always.
+func _fist_goes_for(a: Actor) -> Vector3:
+	return a.bone_now(&"UpperChest").origin if part == Limbs.BODY and points_at(a as Opponent) else super(a)
 
 
 ## And where that is.
@@ -635,7 +651,7 @@ func _to_limb() -> Vector3:
 
 ## A blow that is mostly a run-up carries him further than `usual`.
 func _far(usual: float) -> float:
-	return runner.def.glide_m if runner.def.glide_m > 0.0 else usual
+	return runner.def.glide_m if runner.def.glide_m > 0.0 else usual + (LOW_STEP_M if runner.def.id != &"kick" and limb() in [Limbs.LEG_L, Limbs.LEG_R] else 0.0)
 
 
 ## From here to where this blow is struck from, at most `far`.
@@ -742,7 +758,7 @@ func _pick_target(d: AttackDef) -> Actor:
 		var ang := rad_to_deg(dir.angle_to(to))
 		if ang > AIM_CONE and to.length() > 0.7 or to.length() > d.reach_m + maxf(GLIDE_M, d.glide_m) + 0.35:
 			continue
-		var s := to.length() + ang / 40.0 + (3.0 if a.is_down() else 0.0)
+		var s := to.length() + ang / 40.0 + (3.0 if a.is_down() else 0.0) - (POINTED_AT if a == intent.who else 0.0)
 		if s < score:
 			score = s
 			best = a
@@ -921,7 +937,8 @@ func _holds_back() -> bool:
 	_pick_goal(d)
 	face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.3)
 	zone = _goes_to(d, true)
-	side = _to_the_side()
+	part = _to_the_part()
+	whose = intent.who
 	if held and not throwing:
 		var was := Vector2(body.crouch, body.shift.y)
 		body.lean = Vector2.ZERO
@@ -1228,8 +1245,9 @@ func _pick_throw_target() -> Actor:
 			continue
 		var to := (a.global_position - global_position).slide(Vector3.UP)
 		var ang := rad_to_deg(aim_dir().angle_to(to))
-		if ang < 22.0 and to.length() < 12.0 and to.length() + ang * 0.2 < score:
-			score = to.length() + ang * 0.2
+		var s := to.length() + ang * 0.2 - (POINTED_AT if a == intent.who else 0.0)
+		if ang < 22.0 and to.length() < 12.0 and s < score:
+			score = s
 			best = a
 	return best
 

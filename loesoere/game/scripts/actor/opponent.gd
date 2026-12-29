@@ -253,13 +253,6 @@ func bone_at(point: Vector3) -> StringName:
 	return best
 
 
-## The arm (`zone` 0) or the leg (-1) of his that is on that side of the screen.
-func limb_on(zone: int, side: int) -> StringName:
-	var l := Limbs.LEG_L if zone < 0 else Limbs.ARM_L
-	var r := Limbs.LEG_R if zone < 0 else Limbs.ARM_R
-	return l if (limbs.joint(l).x - limbs.joint(r).x) * side > 0.0 else r
-
-
 ## He can hardly stand any more.
 func weak() -> bool:
 	return not dead and taken_ns >= max_ns * WEAK
@@ -1061,6 +1054,7 @@ func on_struck(e: HitEvent) -> void:
 	# what is drawn of a physical bone comes a tick late: this once he is drawn straight from the pose
 	for n: String in ragdoll.bones:
 		ragdoll.kinematic[n] = true
+	limbs.let_hang()                 # but not a broken arm: that was not in the pose
 
 
 func costs(e: HitEvent) -> float:

@@ -11,8 +11,8 @@ var _landed: Array[HitEvent] = []
 
 
 func run() -> void:
-	var own: Array[Callable] = [_points, _lands_there, _fists_land_there, _lands_where_it_touches, _what_it_takes, _soft, _half, _seen_and_heard,
-		_hangs, _drops_it, _other_hand, _limps, _gives, _no_legs, _head, _mends, _says, _not_the_player, _costs]
+	var own: Array[Callable] = [_points, _lands_on_a_fighter, _lands_there, _fists_land_there, _lands_where_it_touches, _what_it_takes, _soft, _half, _seen_and_heard,
+		_hangs, _hops_not, _drops_it, _other_hand, _limps, _gives, _no_legs, _head, _mends, _says, _not_the_player, _costs]
 	for i in own.size():
 		if mine(i):
 			await own[i].call()
@@ -49,51 +49,123 @@ func _parts(mask: int) -> Array[StringName]:
 func _strikes(how: String, zone := 0, side := 0, waits := 45) -> void:
 	var i := room.player.intent
 	i.zone = zone
-	i.side = side
+	i.part = limb_on(room.opponent, zone, side) if side else &""
 	match how:
 		"let": await tap("attack")
 		"kast": await tap("grab")
 		_: await hard()
 	await frame(waits)
 	i.zone = 0
-	i.side = 0
+	i.part = &""
 
 
 # --- where it lands --------------------------------------------------------------------------------------------------
 
-## The mouse on the side of him is that arm or that leg; the head and the legs begin where they always did.
+## What the mouse is on is what he aims at, from wherever he sees him and however the other one holds his arms; and straight at him he
+## strikes, also with the mouse on his foot. Beside him it is the part it is nearest to, and further off none.
 func _points() -> void:
+	var h := HumanInput.new()
+	var on := {}
+	for fights: bool in [false, true]:
+		for k in 8:
+			var dir := Vector3.FORWARD.rotated(Vector3.UP, k * PI / 4.0)
+			await fresh(dir * 1.3)
+			var o := room.opponent
+			var p := room.player
+			h.camera = room.camera
+			o.face(-dir, 1.0)
+			o.passive = not fights
+			p.max_ns = 1e7
+			for again in 4 if fights else 1:
+				await frame(17 if fights else 25)
+				var eye := room.camera.global_position
+				for y in range(-10, 200, 6):
+					for x in range(-60, 61, 6):
+						var rd := (o.global_position + Vector3(x, y, 0) / 100.0 - eye).normalized()
+						var met := room.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + rd * 40.0, Layers.RAGDOLL))
+						if met.is_empty() or o.is_down():
+							continue
+						var bone: StringName = (met["collider"] as PhysicalBone3D).bone_name
+						var want: StringName = &"Head" if bone == &"Head" else Limbs.part_of(bone) if Limbs.part_of(bone) else Limbs.BODY
+						var i := Intent.new()
+						h._point(i, p.global_position, eye, rd)
+						var gets: StringName = &"Head" if i.zone > 0 else i.part
+						on[want] = int(on.get(want, 0)) + 1
+						ok(gets == want and i.who == o, "fra %d grader: musen på hans %s sigter på %s" % [k * 45, _said(want), _said(gets)])
+						ok((i.zone < 0) == (want in [Limbs.LEG_L, Limbs.LEG_R]), "musen på hans %s sigter i højde %d" % [_said(want), i.zone])
+						var off := rad_to_deg(i.aim.angle_to((o.global_position - p.global_position).slide(Vector3.UP)))
+						ok(off < 30.0, "fra %d grader: med musen på hans %s vender han sig %.0f grader væk fra ham" % [k * 45, _said(want), off])
+	ok(on.size() == 6 and on.values().min() > 60, "der blev ikke peget på det hele: %s" % on)
 	await fresh(Vector3(0, 0, -2.0))
 	var o := room.opponent
-	var h := HumanInput.new()
 	h.camera = room.camera
-	await frame(30)
+	await frame(20)
 	var eye := room.camera.global_position
-	for yaw: float in [0.0, 0.6, -0.6, PI]:
-		o.yaw = yaw
-		o.rotation.y = yaw
-		await frame(20)
-		for y in range(-30, 220, 5):
-			for x in range(-44, 45, 4):
-				var at := o.global_position + Vector3(x, y, 0) / 100.0
-				var i := Intent.new()
-				h._point(i, room.player.global_position, eye, (at - eye).normalized())
-				var zone := 1 if y > 135 and y < 215 else -1 if y < 60 else 0
-				if y in [60, 135, 215]:
+	for c: Array in [[Vector3(0.45, 1.1, 0), limb_on(o, 0, 1)], [Vector3(-0.45, 1.1, 0), limb_on(o, 0, -1)], [Vector3(0.7, 1.0, 0), &""], [Vector3(-0.7, 0.3, 0), &""]]:
+		var i := Intent.new()
+		h._point(i, room.player.global_position, eye, (o.global_position + (c[0] as Vector3) - eye).normalized())
+		ok(i.part == c[1] and i.zone == 0, "musen %.1f m til siden for ham sigter på %s" % [(c[0] as Vector3).x, _said(i.part)])
+
+
+func _said(part: StringName) -> String:
+	return "hoved" if part == &"Head" else "krop" if part == Limbs.BODY else "ingenting" if part == &"" else _da(part)
+
+
+## The mouse is kept on one part of one who fights, moves and has his arms up: that part is struck, and with a fist his body is not his head.
+func _lands_on_a_fighter() -> void:
+	_listen()
+	var h := HumanInput.new()
+	for id: StringName in [&"metal_rod", &"hammer", &""]:
+		for part: StringName in Limbs.ALL + [Limbs.BODY, &"Head"]:
+			var right := 0
+			var all := 0
+			for k in 8:
+				await fresh(Vector3.FORWARD.rotated(Vector3.UP, k * PI / 4.0) * 2.0)
+				var o := room.opponent
+				var p := room.player
+				h.camera = room.camera
+				o.passive = false
+				o.max_ns = 1e6
+				p.max_ns = 1e7
+				if id:
+					await give(id)
+				var eye := func() -> Vector3: return room.camera.global_position
+				var point := func() -> StringName:
+					var at := o.head() * Actor.TEMPLE if part == &"Head" else o.bone_now(&"Chest").origin if part == Limbs.BODY else _middle(o, part)
+					var i := Intent.new()
+					h._point(i, p.global_position, eye.call(), (at - (eye.call() as Vector3)).normalized())
+					p.intent.aim = i.aim
+					p.intent.zone = i.zone
+					p.intent.part = i.part
+					p.intent.who = i.who
+					return &"Head" if i.zone > 0 else i.part
+				_landed.clear()
+				for i in 300:
+					# only when the mouse is on it: his other arm can be before it
+					if point.call() == part and i > 30 + k * 9 and o.global_position.distance_to(p.global_position) < 1.6 and p.doing == Player.Do.FREE and not o.is_down() and not o.runner.active():
+						break
+					await frame()
+				if point.call() != part:
 					continue
-				ok(i.zone == zone, "musen %d cm oppe på ham sigter på %d" % [y, i.zone])
-				var side := 0 if zone > 0 or y > 215 or absi(x) < (5 if zone < 0 else 15) else signi(x)
-				ok(i.side == side or absi(x) in [5, 15], "musen %d cm oppe og %d cm til siden sigter på side %d" % [y, x, i.side])
-		for part: StringName in Limbs.ALL:
-			var joint := o.limbs.joint(part)
-			var out := joint.x - o.global_position.x
-			if absf(out) > 0.2:
-				var i := Intent.new()
-				h._point(i, room.player.global_position, eye, (Vector3(joint.x, joint.y, o.global_position.z) - eye).normalized())
-				ok(i.side != 0 and o.limb_on(i.zone, i.side) == part, "drejet %.1f: musen på hans %s sigter på %s" % [yaw, _da(part), _da(o.limb_on(i.zone, i.side)) if i.side else "ingen af dem"])
-	var beside := Intent.new()
-	h._point(beside, room.player.global_position, eye, (o.global_position + Vector3(0.7, 1.0, 0) - eye).normalized())
-	ok(beside.side == 0 and beside.zone == 0, "musen ved siden af ham sigter på en arm")
+				p.intent.attack = true
+				for i in 3:
+					point.call()
+					await frame()
+				p.intent.attack = false
+				await frame(30)
+				all += 1
+				var by := _landed.filter(func(e: HitEvent) -> bool: return e.attacker == p)
+				if not by.is_empty():
+					var bone: StringName = (by[0] as HitEvent).bone
+					right += int(part == (Limbs.part_of(bone) if Limbs.part_of(bone) else &"Head" if bone == &"Head" else Limbs.BODY))
+			ok(all >= 5 and right >= all - 2, "%s mod hans %s, mens han slås: %d af %d slag rammer den" % [id if id else &"næven", _said(part), right, all])
+			fact("%s mod hans %s, mens han slås: %d af %d" % [id if id else &"næven", _said(part), right, all])
+
+
+## The middle of the lower half of it.
+func _middle(o: Opponent, part: StringName) -> Vector3:
+	var c := o.ragdoll._capsule(o.ragdoll.bones[Limbs.below(part)])
+	return (c[0] as Vector3).lerp(c[1], 0.5)
 
 
 ## Whatever he has in his hands: aimed at an arm or a leg that is what it lands on, and there it is on the screen.
@@ -111,7 +183,7 @@ func _lands_there() -> void:
 					var o := room.opponent
 					o.face(Vector3.BACK.rotated(Vector3.UP, yaw), 1.0)
 					await give(id)
-					var want := o.limb_on(zone, side)
+					var want := limb_on(o, zone, side)
 					_landed.clear()
 					await _strikes(how, zone, side)
 					all += 1
@@ -123,7 +195,7 @@ func _lands_there() -> void:
 						fact("%s %s mod %s, drejet %.1f: %s" % [id, how, _da(want), yaw, e.bone])
 						ok(how == "kast", "%s %s mod %s, drejet %.1f, rammer %s" % [id, how, _da(want), yaw, e.bone])
 	# what flies at the arm on the far side of him can meet the near one on the way
-	ok(wrong <= all / 3 / 7, "%d af %d kast gik i en anden del end den, der blev sigtet på" % [wrong, all / 3])
+	ok(wrong <= all / 3 / 18, "%d af %d kast gik i en anden del end den, der blev sigtet på" % [wrong, all / 3])
 	fact("slag: ingen, kast: %d af %d i en anden del end den, der blev sigtet på" % [wrong, all / 3])
 
 
@@ -134,7 +206,7 @@ func _fists_land_there() -> void:
 			for m: float in [1.2, 1.5]:
 				await fresh(Vector3(0, 0, -m))
 				var o := room.opponent
-				var want := o.limb_on(-(k / 2), 1 if k % 2 else -1)
+				var want := limb_on(o, -(k / 2), 1 if k % 2 else -1)
 				_landed.clear()
 				await _strikes(how, -(k / 2), 1 if k % 2 else -1)
 				if ok(not _landed.is_empty(), "næven mod %s rammer slet ikke" % _da(want)):
@@ -176,7 +248,7 @@ func _until_it_breaks(id: StringName, how: String, zone: int, most: int) -> int:
 	var p := room.player
 	o.max_ns = 1e6
 	o.has_met[id] = true          # it does not startle him any more
-	var part := o.limb_on(zone, 1)
+	var part := limb_on(o, zone, 1)
 	for i in most:
 		if id and (p.held == null or p.held.def.id != id):
 			await give(id)
@@ -190,7 +262,7 @@ func _until_it_breaks(id: StringName, how: String, zone: int, most: int) -> int:
 		p.face(Vector3.FORWARD, 1.0)
 		o.face(Vector3.BACK, 1.0)
 		await frame(8)
-		var side := 1 if o.limb_on(zone, 1) == part else -1
+		var side := 1 if limb_on(o, zone, 1) == part else -1
 		await _strikes(how, zone, side)
 		if not o.limbs.whole(part):
 			return i + 1
@@ -300,10 +372,44 @@ func _hangs() -> void:
 			var z := (o.global_transform.affine_inverse() * (o.ragdoll.bones[bad + "LowerArm"] as Node3D).global_position).z
 			most = maxf(most, z)
 			least = minf(least, z)
+		# nor is it flung up over his head when he strikes with the other
+		var over := [0, 0, -INF]
+		o.passive = false
+		room.player.max_ns = 1e7
+		for i in 900:
+			await frame()
+			if o.runner.active() and not o.is_down():
+				over[0] += 1
+				over[1] += int(_arm(o, bad).y < 0.0)
+				over[2] = maxf(over[2], -_arm(o, bad).y)
+		ok(over[0] > 100 and over[1] < over[0] * 0.05 and over[2] < 0.2, "%s er brækket og over skulderen i %d af %d ticks af hans egne slag, op til %.2f m" % [_da(part), over[1], over[0], over[2]])
 		ok(most - least > 0.04, "%s dingler ikke, når han går: %.3f m" % [_da(part), most - least])
 
 
 # --- what he can do without it ---------------------------------------------------------------------------------------
+
+## Struck again it is not drawn in one place and back in the other in two pictures.
+func _hops_not() -> void:
+	for part: StringName in [Limbs.ARM_L, Limbs.ARM_R]:
+		for k in 8:
+			await fresh(Vector3(0, 0, -1.3))
+			var o := room.opponent
+			o.max_ns = 1e6
+			o._breaks(part, Vector3.LEFT)
+			await give(&"metal_rod")
+			o.has_met[&"metal_rod"] = true
+			await frame(30 + k * 5)
+			var at := drawn(o, String(part).replace("Arm", "Hand"))
+			if k % 2:
+				await tap("attack")
+			else:
+				await hard()
+			await frame(40)
+			for i in range(1, at.size() - 1):
+				var on := at[i] - at[i - 1]
+				var back := at[i + 1] - at[i]
+				ok(on.length() < 0.4 or back.length() < 0.4 or on.normalized().dot(back.normalized()) > -0.5, "hans brækkede %s springer %.2f m frem og %.2f m tilbage" % [_da(part), on.length(), back.length()])
+
 
 func _drops_it() -> void:
 	for k in 6:

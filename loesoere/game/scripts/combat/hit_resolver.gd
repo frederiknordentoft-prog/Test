@@ -9,6 +9,7 @@ const HEAD := 1.4                 ## how much worse a thing is against the head 
 const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it than this, it strikes it: arms he has up do not stop it, m
 const NEAR_LIMB_M := 0.2          ## and so it is with an arm or a leg,
 const NEAR_FIST_M := 0.3          ## also for a fist or a foot
+const NEAR_THROWN_M := 0.4        ## and for what flies at it: a hand that hangs before the leg does not have it instead
 const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
 const NEW_NS := 60.0              ## what a thing does to him on top the first time he meets one of its kind: nobody is ready for that. Fists he knows
 const EARNEST_MS := 5.0           ## when it comes at him this fast; what only rolls against his foot startles him less
@@ -151,21 +152,24 @@ static func _touch(prop: Prop, at: Transform3D, victim: Actor) -> Vector3:
 
 ## Aimed at an arm or a leg it lands on that, when it gets anywhere near it. At his legs but at neither of them: on the nearest.
 static func _at_limb(e: HitEvent, by: Player, o: Opponent) -> void:
-	if by.limb():
-		# a fist can have brushed against his chest on the way down there
-		_lands_on(e, by.body.prop_world if e.prop else by.body.bone_world(by._striking_bone()), o, Limbs.bones_of(by.limb()))
-		e.meant = Limbs.part_of(e.bone) == by.limb()
+	var part := by.limb() if by.limb() or by.runner.def.id == &"kick" else by.part
+	if by.zone > 0 and e.prop == null and by.runner.def.id != &"kick":
+		_lands_on(e, by.body.bone_world(by._striking_bone()), o, ["Head"], NEAR_FIST_M)      # past the arms he has up
+	elif part and by.points_at(o):
+		# a fist can have brushed against his chest on the way down there, and his arms are up before what is meant for his chest
+		var bones: Array = Limbs.bones_of(part)
+		_lands_on(e, by.body.prop_world if e.prop else by.body.bone_world(by._striking_bone()), o, bones, NEAR_LIMB_M if e.prop else NEAR_FIST_M)
+		e.meant = String(e.bone) in bones
 	elif by.zone < 0 and e.prop:
 		_lands_on(e, by.body.prop_world, o, Limbs.bones_of(Limbs.LEG_L) + Limbs.bones_of(Limbs.LEG_R))
 		e.meant = Limbs.part_of(e.bone) in [Limbs.LEG_L, Limbs.LEG_R]
 
 
 ## On the one of `bones` that is nearest to it, where the two are nearest one another. `at`: where the thing is, or the fist.
-static func _lands_on(e: HitEvent, at: Transform3D, o: Opponent, bones: Array) -> void:
+static func _lands_on(e: HitEvent, at: Transform3D, o: Opponent, bones: Array, near := NEAR_LIMB_M) -> void:
 	if o.is_down():
 		return
 	var best := &""
-	var near := NEAR_FIST_M if e.prop == null else NEAR_LIMB_M
 	var where := e.point
 	for n: String in bones:
 		var c := o.ragdoll._capsule(o.ragdoll.bones[n])
@@ -213,7 +217,7 @@ static func land_prop(e: HitEvent) -> void:
 		e.bone = &"Head"
 		(e.prop as Prop).aimed_high = false
 	elif e.prop and (e.prop as Prop).aimed_at and a is Opponent:
-		_lands_on(e, (e.prop as Prop).global_transform, a as Opponent, Limbs.bones_of((e.prop as Prop).aimed_at))
+		_lands_on(e, (e.prop as Prop).global_transform, a as Opponent, Limbs.bones_of((e.prop as Prop).aimed_at), NEAR_THROWN_M)
 		e.meant = Limbs.part_of(e.bone) == (e.prop as Prop).aimed_at
 		(e.prop as Prop).aimed_at = &""
 	_land(e, true, true)
@@ -229,6 +233,8 @@ static func _weigh(e: HitEvent) -> void:
 		var its := (e.prop as Prop).def
 		e.moves = FROM_THEM * (1.0 if e.jet or its.shove == 0.0 else minf(maxf(its.shove, its.bite), 1.0))
 		e.hurt = FROM_THEM * (1.0 if e.jet else minf(its.bite, 1.0))
+	if e.meant and Actor.fist_of(e) and e.bone in Limbs.TRUNK:
+		e.hurt = 1.0 / HEAD         # fists go for the head, unless it is his chest that is pointed at
 	if o == null or e.prop == null or e.jet:
 		return
 	var d := (e.prop as Prop).def

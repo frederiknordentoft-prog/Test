@@ -309,13 +309,17 @@ func _aim_fist(at: Actor) -> void:
 			return
 		var from := -to.normalized().rotated(Vector3.UP, deg_to_rad(d.hook_deg))
 		body.fist_left = _striking_bone() == &"LeftHand"
-		body.fist_to = at.head() * TEMPLE + d.drives(to.normalized()) * d.drives_m + Vector3.DOWN * d.sinks_m + from * FIST_OUT
+		body.fist_to = _fist_goes_for(at) + d.drives(to.normalized()) * d.drives_m + Vector3.DOWN * d.sinks_m + from * FIST_OUT
 		if cover_at.is_finite():
 			body.fist_to = cover_at - to.normalized() * COVER_OUT
 		body.fist = (runner.tick - d.windup) / float(d.swing)
 		_fist_on = d.drives(to.normalized()) * d.drives_m * FIST_ON
 	else:
 		_fist_goes_on()
+
+
+func _fist_goes_for(a: Actor) -> Vector3:
+	return a.head() * TEMPLE
 
 
 ## It has landed.

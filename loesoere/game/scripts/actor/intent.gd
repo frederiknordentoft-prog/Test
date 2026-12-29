@@ -6,7 +6,8 @@ var move := Vector3.ZERO        ## world, length 0..1
 var aim := Vector3.ZERO         ## world direction, zero = where the character walks
 var on: Node3D                   ## the thing the cursor is on, if there is one
 var zone := 0                    ## where on the other one he aims: 1 the head, 0 the body, -1 the legs
-var side := 0                    ## and at which arm or leg of his: the one on the left (-1) or the right (1) of the screen, 0 neither
+var part := &""                  ## and at which part: one of Limbs.ALL or Limbs.BODY; "" with nothing said about it (a controller)
+var who: Opponent                ## and who that is, when it is known
 var attack := false             ## the buttons, held or not
 var kick := false
 var grab := false
@@ -20,7 +21,8 @@ func clear() -> void:
 	aim = Vector3.ZERO
 	on = null
 	zone = 0
-	side = 0
+	part = &""
+	who = null
 	attack = false
 	kick = false
 	grab = false

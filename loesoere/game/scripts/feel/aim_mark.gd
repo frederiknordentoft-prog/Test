@@ -141,13 +141,14 @@ func _process(_delta: float) -> void:
 		_put(_ring, under, lerpf(WIDE_M, CLOSED_M, player.charged()), BUILDS)
 		_put(_goal, under, CLOSED_M, NOW if player.sweet() else (LATE if player.charged() >= 1.0 else WAITS))
 	var at := player.zone if striking else player.intent.zone
-	var side := player.side if striking else player.intent.side
+	var part := player.part if striking else player.intent.part
+	var limb := part in Limbs.ALL
 	# whom he strikes at, and not whoever comes nearer meanwhile; and when it has landed one sees what it did to him
-	var foe := player.target if striking else player.nearest_foe(SEEN_M)
-	var o := foe as Opponent if foe and (side != 0 or at != 0 and player.held) and not (striking and player.runner.tick >= player.runner.def.contact_tick()) else null
+	var foe := player.target if striking else player.intent.who if player.intent.who else player.nearest_foe(SEEN_M)
+	var o := foe as Opponent if foe and (limb or at != 0 and player.held) and not (striking and player.runner.tick >= player.runner.def.contact_tick()) else null
 	_halo.visible = o != null
-	if o and side != 0:
-		_put(_halo, o.limbs.joint(o.limb_on(at, side)), LIMB_M, NOW if player.sweet() else BUILDS)
+	if o and limb:
+		_put(_halo, o.limbs.joint(part), LIMB_M, NOW if player.sweet() else BUILDS)
 	elif o:
 		_put(_halo, o.head() * Vector3(0.0, 0.12, 0.0) if at > 0 else o.global_position + Vector3.UP * 0.4, HALO_M[at], NOW if player.sweet() else BUILDS)
 

@@ -3,10 +3,8 @@ extends RefCounted
 ## Keyboard and mouse, or the first controller. Whatever was touched last decides how the player aims.
 ## With the mouse on an opponent's head, on one of his arms or on his legs that is where he aims; with a controller RB is the head.
 
-const WIDE_M := 0.45           ## so far to the side of him the cursor is still on him, m
-const HEAD_M := Vector2(1.35, 2.15)   ## and from here to here up him it is on his head
-const LEGS_M := Vector2(-0.35, 0.6)
-const SIDE_M := {0: 0.15, -1: 0.05}   ## so far to the side of the middle of him it is on that arm, or on that leg
+const WIDE_M := 0.45           ## so far to the side of him the cursor is still on him: on the part of him it is nearest, m
+const HIGH_M := 2.0
 const THING_M := 0.3           ## beside a thing by no more than this the cursor means it, m
 const POINTS_M := 1.35         ## the right stick all the way over points this far from his chest on the screen: half way, a lower shelf
 const CHEST_M := 0.9
@@ -76,28 +74,32 @@ func read(i: Intent, from: Vector3) -> void:
 ## What it means that the cursor is there.
 func _point(i: Intent, from: Vector3, ro: Vector3, rd: Vector3) -> void:
 	var on := _on_him(ro, rd)
-	i.zone = int(on.x)
-	i.side = int(on.y)
 	i.on = _thing(ro, rd)
-	if rd.y < -0.01:
-		i.aim = (_place(from, ro, rd, i.on) - from).slide(Vector3.UP).normalized()
+	if on:
+		i.who = on["who"]
+		i.zone = 1 if on["bone"] == "Head" else 0
+		i.part = Limbs.part_of(on["bone"]) if i.zone == 0 else &""
+		if i.zone == 0 and i.part == &"":
+			i.part = Limbs.BODY
+		elif i.part in [Limbs.LEG_L, Limbs.LEG_R]:
+			i.zone = -1
+	if on or rd.y < -0.01:
+		i.aim = ((on["at"] if on else _place(from, ro, rd, i.on)) - from).slide(Vector3.UP).normalized()
 
 
 ## The place he goes for: where the cursor is on a thing, on somebody lying down or on what stands there for good. Taken a metre up
 ## it was behind his back when the thing was low and near him.
 func _place(from: Vector3, ro: Vector3, rd: Vector3, on: Prop) -> Vector3:
-	var man := _somebody(ro, rd)
-	if man == null:
-		var space := camera.get_world_3d().direct_space_state
-		var into := ro
-		for wall in camera.get_tree().get_nodes_in_group(&"unseen"):
-			into = ro + rd * maxf((float(wall.get_meta(&"inside")) - ro.z) / minf(rd.z, -0.01), 0.0)
-		for mask: int in [Layers.PROPS | Layers.RAGDOLL | Layers.GOODS, Layers.WORLD]:
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(into, into + rd * 40.0, mask))
-			if not hit.is_empty() and (mask != Layers.WORLD or (hit["collider"] as Node).has_meta(&"stuff") or _beside(hit["position"])):
-				return hit["position"]
-			if on:
-				return ro + rd * (((on.global_transform * on.center_of_mass).y - ro.y) / rd.y)
+	var space := camera.get_world_3d().direct_space_state
+	var into := ro
+	for wall in camera.get_tree().get_nodes_in_group(&"unseen"):
+		into = ro + rd * maxf((float(wall.get_meta(&"inside")) - ro.z) / minf(rd.z, -0.01), 0.0)
+	for mask: int in [Layers.PROPS | Layers.RAGDOLL | Layers.GOODS, Layers.WORLD]:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(into, into + rd * 40.0, mask))
+		if not hit.is_empty() and (mask != Layers.WORLD or (hit["collider"] as Node).has_meta(&"stuff") or _beside(hit["position"])):
+			return hit["position"]
+		if on:
+			return ro + rd * (((on.global_transform * on.center_of_mass).y - ro.y) / rd.y)
 	return ro + rd * ((from.y + AIMS_M - ro.y) / rd.y)
 
 
@@ -110,16 +112,6 @@ func _beside(at: Vector3) -> bool:
 	q.collision_mask = Layers.WORLD
 	return camera.get_world_3d().direct_space_state.intersect_shape(q, 8).any(func(hit: Dictionary) -> bool:
 		return (hit["collider"] as Node).has_meta(&"whole"))
-
-
-## Who stands under the cursor.
-func _somebody(ro: Vector3, rd: Vector3) -> Opponent:
-	for n in camera.get_tree().get_nodes_in_group("opponents"):
-		var o := n as Opponent
-		var near := Geometry3D.get_closest_points_between_segments(ro, ro + rd * 40.0, o.global_position, o.global_position + Vector3.UP * HEAD_M.y)
-		if not o.is_down() and near[0].distance_to(near[1]) < WIDE_M:
-			return o
-	return null
 
 
 ## What the right stick points at, seen on the screen.
@@ -147,19 +139,27 @@ func _thing(from: Vector3, dir: Vector3) -> Prop:
 	return best
 
 
-## Where on an opponent it is, seen from the camera: the zone, and the side of him.
-func _on_him(from: Vector3, dir: Vector3) -> Vector2i:
+## Who of those on their feet it is on, on which bone of his, and where: the first the eye meets there, as he stands this tick with his
+## arms up or down. Beside all of him it is the bone it is nearest to. Empty: on nobody.
+func _on_him(from: Vector3, dir: Vector3) -> Dictionary:
+	var hit := camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * 40.0, Layers.RAGDOLL))
+	if hit:
+		var o := (hit["collider"] as Node).get_meta(&"actor") as Opponent
+		if o and not o.is_down():
+			return {"who": o, "bone": (hit["collider"] as PhysicalBone3D).bone_name, "at": hit["position"]}
+	var best := {}
+	var least := INF
 	for n in camera.get_tree().get_nodes_in_group("opponents"):
 		var o := n as Opponent
-		if o.is_down() or absf(dir.z) < 0.01:
+		var foot := o.global_position
+		var by := Geometry3D.get_closest_points_between_segments(from, from + dir * 40.0, foot, foot + Vector3.UP * HIGH_M)
+		if o.is_down() or by[0].distance_to(by[1]) > WIDE_M:
 			continue
-		var at := from + dir * ((o.global_position.z - from.z) / dir.z)
-		var up := at.y - o.global_position.y
-		var off := at.x - o.global_position.x
-		if absf(off) < WIDE_M:
-			if up > HEAD_M.x and up < HEAD_M.y:
-				return Vector2i(1, 0)
-			if up > LEGS_M.x and up <= HEAD_M.x:
-				var zone := -1 if up < LEGS_M.y else 0
-				return Vector2i(zone, int(signf(off)) if absf(off) > float(SIDE_M[zone]) else 0)
-	return Vector2i.ZERO
+		for bone: String in o.ragdoll.bones:
+			var c := o.ragdoll._capsule(o.ragdoll.bones[bone])
+			var near := Geometry3D.get_closest_points_between_segments(from, from + dir * 40.0, c[0], c[1])
+			var off := near[0].distance_to(near[1]) - float(c[2])
+			if off < least:
+				least = off
+				best = {"who": o, "bone": bone, "at": near[0]}
+	return best

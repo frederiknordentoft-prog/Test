@@ -17,6 +17,7 @@ const MARK := Color(1.0, 0.76, 0.05)
 const DARK := Color(0.2, 0.22, 0.26)       ## the casing the lights sit in
 const OFF := Color(0.16, 0.17, 0.19)      ## a light that is out
 const BURNT := Color(0.09, 0.09, 0.1)     ## what is left round a joint that has gone
+const CRUST_M := 0.066                    ## and so thick is the crust on what hangs from it
 const WIRES: Array[Color] = [Color(1.0, 0.42, 0.02), Color(1.0, 0.85, 0.1), Color(0.1, 0.75, 1.0)]
 const ALARM := Color(1.0, 0.1, 0.05)
 static var _dyes := {}
@@ -118,6 +119,12 @@ static func broken(o: Opponent, bone: String) -> Node3D:
 		var a := TAU * i / 6.0
 		_put(all, _capsule(0.014, 0.17), Vector3(cos(a) * 0.075, 0.03 - 0.03 * (i % 2), sin(a) * 0.075), WIRES[i % 3], Vector3(sin(a) * 55.0, 0, -cos(a) * 55.0))
 	_put(all, _box(0.1, 0.17, 0.02), Vector3(0.05, 0.14, 0.11), o.kind.plates, Vector3(42, 25, 18))
+	# the arm or the leg itself, burnt all the way round and with one more wire out at the far end: seen from any side
+	var long := o.body.skeleton.get_bone_global_rest(o.body.skeleton.find_bone(bone)).origin.distance_to(o.body.skeleton.get_bone_global_rest(o.body.skeleton.find_bone(bone.replace("LowerArm", "Hand").replace("LowerLeg", "Foot"))).origin) / big
+	_put(all, _capsule(CRUST_M, long + CRUST_M), Vector3(0, long * 0.55, 0), BURNT)
+	for i in 3:
+		var a := TAU * i / 3.0
+		_put(all, _capsule(0.013, 0.12), Vector3(cos(a) * CRUST_M, long * 0.75, sin(a) * CRUST_M), WIRES[i], Vector3(sin(a) * 40.0, 0, -cos(a) * 40.0))
 	_glow(all, _ball(0.067, 0.134), Vector3.ZERO, ALARM)
 	return all.get_child(-1) as Node3D
 

@@ -67,13 +67,13 @@ func _sawn_off_his_feet() -> void:
 				var tests := TestLayer.new()
 				room.add_child(tests)
 				tests.visible = true
-				var want := o.limb_on(zone, side)
+				var want := limb_on(o, zone, side)
 				var others := []
 				var count := func(e: HitEvent) -> void: others.append(Limbs.part_of(e.bone) != want)
 				Events.hit_landed.connect(count)
 				_broke.clear()
 				room.player.intent.zone = zone
-				room.player.intent.side = side
+				room.player.intent.part = want
 				room.player.intent.attack = true
 				var n := 0
 				while n < 150 and _broke.is_empty():
@@ -99,10 +99,10 @@ func _axes() -> void:
 			var o := room.opponent
 			o.max_ns = 1000.0
 			await give(id)
-			var want := o.limb_on(zone, 1)
+			var want := limb_on(o, zone, 1)
 			_broke.clear()
 			room.player.intent.zone = zone
-			room.player.intent.side = 1
+			room.player.intent.part = want
 			await hard()
 			await frame(40)
 			ok(_broke.has(want), "%s hårdt mod %s brækker %s" % [id, TestLayer.part(want), _broke])
@@ -247,7 +247,7 @@ func _tried_out() -> void:
 	p.global_position = d.body_at() - p.intent.aim * 1.25
 	_broke.clear()
 	p.intent.zone = -1
-	p.intent.side = 1
+	p.intent.part = limb_on(d, -1, 1)
 	p.intent.attack = true
 	await frame(100)
 	p.intent.attack = false

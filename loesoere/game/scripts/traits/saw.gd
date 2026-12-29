@@ -140,7 +140,7 @@ func _into_him(by: Actor, dir: Vector3, foe: Actor) -> bool:
 ## The arm or the leg he points at now: he can take it from one to the other while it runs.
 func _limb(foe: Actor) -> StringName:
 	var i := (prop.holder as Player).intent if prop.holder is Player else null
-	return (foe as Opponent).limb_on(i.zone, i.side) if i and i.side != 0 and i.zone <= 0 and foe is Opponent and not foe.is_down() else &""
+	return i.part if i and i.part in Limbs.ALL and foe is Opponent and not foe.is_down() else &""
 
 
 ## The bone nearest to the bar, or the one it is in, and where on it. Empty: it does not get to him.
