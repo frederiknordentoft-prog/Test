@@ -599,7 +599,7 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Haglgeværets hagl tager ikke mange flere varer end pistolen, for der står kun 4-8 af hver på en hylde. Derfor hopper resten af hylden, også ting op til 15 kg, ned efter det.
 - Ammunition er det, der er i våbnet. Intet lades om; et nyt ligger dér igen efter fire minutter som alt andet.
 - Pistolen står to steder; den ved kassen er en af dem i `StockPlan.MORE`. Den anden er det halve værd, som når en ting kommer igen.
-- Kun vagten skyder, for der er kun én slags modstander, man skal lære at holde øje med. Han sigter i 53 ticks, stregen står stille de sidste 13, og skuddet lander aldrig samtidig med en andens slag (`Turns`). Rammer han en anden robot, tager den skuddet.
+- Kun vagten skyder, for der er kun én slags modstander, man skal lære at holde øje med. Han sigter i 66 ticks, stregen står stille de sidste 26, og skuddet lander aldrig samtidig med en andens slag (`Turns`). Rammer han en anden robot, tager den skuddet.
 - T07 og T11 (`_wear_out`) tømmer våbnet først: det, de prøver, er slag, og med skud i skyder det.
 
 ## De tunge våben
@@ -638,3 +638,20 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Det, en ting går i stykker til, læses fra disken, når rummet laves (`PropRegistry.keep_pieces`), og ikke i det øjeblik, den knuses. Tre flasker i ét skud gav et tick på 22-28 ms; nu er det værste 11-15. Rummet er 0,17 s længere om at åbne første gang.
 - Målt: fire på én gang 6,2-6,7 ms pr. tick, fire i brand ved en brændende reol 5,1-5,3, haglgeværet i en fyldt reol med fire om sig 4,5-5,0. Det ene tick på 77-96 ms i T16 er rummet, der bygges igen, efter at spilleren er slået ud; ingen andre er over 18.
 - T32 prøver det hele sammen: reglen, skuddene, varer og gæld for hvert våben, en løs arm, robotter i brand og uden lemmer, bølger, R midt i det, pause, dukke og F1, tid til gælden og ms.
+
+## Rettet efter eftersynet af lemmer, skydevåben og tunge våben
+
+- En markeret ting får sine egne farver tilbage: en løs arm blev spillergul, og noget sodet så nyt ud. `AimMark` lægger det materiale tilbage, der var der.
+- Et kast går ud fra tingens tyngdepunkt og mod hovedet, hvor det er nu. Før gik det mod en fast højde, så alt fløj over en svækket, der hænger med hovedet, og lange ting fløj over en frisk på 2,4 m. Kontormandens hoved og højre arm rammes nu i 96 af 96 kast (8 ting, 6 afstande); den venstre arm i 91, for hovedet på en svækket hænger ind foran den.
+- Et opladet slag mod en arm eller et ben drejes derhen som de andre slag. Med brandøkse, kløveøkse og bat endte det i brystet, når armen var til højre.
+- Hovedet ryger af ved det slag, der slår ham ud, men forskrækkelsen første gang tæller ikke med, som den ikke gør for arme. Et hårdt slag med jernstang eller bat på en frisk kontormand slår ham ud og lader hovedet sidde; et fuldt opladet tager det.
+- Pistolen har 8 skud og ikke 12: ét magasin ryddede en bølge på fire på 6-13 s. Nu er den tom efter 10-14 s, og der skal ofte noget andet til.
+- Vagtens streg står stille i 26 ticks og ikke 13, og han sigter i 66 og ikke 53. Med almindelig reaktionstid (12 ticks) nåede hverken et skridt til siden eller en rulning det før. Lige baglæns rammes man stadig.
+- Skuddet venter, til løbet peger derhen (højst 7 ticks, målt 3), for med et hurtigt sving kom det ud af ryggen på ham. Holder han parade, tager trykket den først ned.
+- Den tomme pistol klikker selv lige efter sidste skud, og næste tryk slår. Før gik ét tryk til et klik uden andet. T30 (`_empties`) krævede det ene klik ved trykket; den kræver nu klikket uden tryk og slaget ved det første.
+- Et ekstra højreklik, mens han samler et skydevåben op, smider det ikke. For andre ting er det, som det var.
+- Det, der holdes nede (motorsav, vinkelsliber, buskrydder, ukrudtsbrænder, fyrværkeri), går i gang igen, når han er blevet ramt og stadig holder knappen. Fyrværkeriet er i begge arme og ryger ud af dem, hvis han rammes, mens han hugger med det.
+- Gasflasken ved fyrværkeriet står nu i fitness (`StockPlan.MORE`). Ét skud fra start tog 16-31 % af gælden, nu 2-7 %. Bagfra kan fyrværkeriet stadig tage 12-16 %, for det flyver over i de to flasker ved haveredskaberne. T31 (`_bottles`) stiller selv en flaske ved batteriet, for der står ingen, og kræver det samme af den.
+- Ukrudtsbrænderen retter sig mod det inventar, der står foran ham, når der ikke peges på noget. Med controller gik flammen hen over bænk, podie og skrivebord.
+- T32 (`_how_long`) prøver også det, man ser fra start, fra tre steder: 5,3, 6,1 og 6,0 minutter. Før flasken blev flyttet, var det værste 4,5.
+- Ladt være: ukrudtsbrænderen er næsten uden fare for ham, mens den kører. Det følger af, at en robot i brand taber alt, og den har 12 sekunder.

@@ -40,9 +40,9 @@ på kæde, motorsav og vinkelsliber (14 sekunder på en tank), en katana, der g�
 benene, en ukrudtsbrænder, der sætter ild til robotter, pap, stof og træ, et fyrværkeribatteri, du kan pege med, fem gasflasker, der hvisler,
 flyver, springer og tænder hinanden, og en plæneklipper, du skubber af sted. De smadrer også hylder, glas og varer, og det hele går fra gælden.
 
-Der er også skydevåben: en pistol ved kassen og en på kontorbordet (12 skud), et haglgevær på væggen i byggemarkedet (5) og en sømpistol
+Der er også skydevåben: en pistol ved kassen og en på kontorbordet (8 skud), et haglgevær på væggen i byggemarkedet (5) og en sømpistol
 på hylden dér (60, hold venstre nede). En tynd streg viser, hvor skuddet ender; er den grå, står der noget i vejen. Er den tom, er den til
-at slå med og kaste. Tager vagten en pistol, sigter han med en rød streg, før han skyder: gå, rul eller parér, når den bliver tyk.
+at slå med og kaste. Tager vagten en pistol, sigter han med en rød streg, før han skyder: gå til siden, rul eller parér, når den bliver tyk.
 
 Spilleren har ingen livmåler: han mister farven slag for slag og hænger forpustet, når han næsten ikke kan mere. Får han fred i
 fem sekunder, kommer han sig.
