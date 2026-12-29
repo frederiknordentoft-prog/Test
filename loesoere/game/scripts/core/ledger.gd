@@ -133,6 +133,8 @@ func goods(what: String, many: int, price: int, by_itself := false) -> void:
 
 
 func _on_broken(p: Node3D, _by: Node3D) -> void:
+	if p is LooseLimb:
+		return                          # nobody owes the shop for the robots
 	var last: Array = _hit.get(p.get_instance_id(), [null, -1000])
 	var who: Variant = last[0]
 	_hit.erase(p.get_instance_id())

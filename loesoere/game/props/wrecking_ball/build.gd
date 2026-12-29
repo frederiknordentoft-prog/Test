@@ -1,5 +1,6 @@
 extends RefCounted
 const BITE := 2.3
+const TEARS := 1.1
 const MAT := Defs.Mat.METAL
 const ATTACKS := ["long_light", "sling_heavy"]
 const YELLOW := Color(0.98, 0.78, 0.04)

@@ -160,6 +160,8 @@ func _ready() -> void:
 func tint(main: Color, joints: Color, to := Color.BLACK, clothes := 0.0) -> void:
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
+		if mi.has_meta(&"torn"):
+			continue                    # the wires out of him are bright when he is out too
 		var worn := not mi.owner
 		for i in mi.get_surface_override_material_count():
 			var plain := (mi.mesh.surface_get_material(i) if worn else mi.get_active_material(i)) as BaseMaterial3D

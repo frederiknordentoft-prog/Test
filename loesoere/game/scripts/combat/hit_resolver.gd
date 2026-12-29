@@ -172,6 +172,8 @@ static func _lands_on(e: HitEvent, at: Transform3D, o: Opponent, bones: Array, n
 	var best := &""
 	var where := e.point
 	for n: String in bones:
+		if o.limbs.lacks(n):
+			continue
 		var c := o.ragdoll._capsule(o.ragdoll.bones[n])
 		for i in 5:
 			var on := (c[0] as Vector3).lerp(c[1], i / 4.0)
@@ -220,6 +222,7 @@ static func land_prop(e: HitEvent) -> void:
 		_lands_on(e, (e.prop as Prop).global_transform, a as Opponent, Limbs.bones_of((e.prop as Prop).aimed_at), NEAR_THROWN_M)
 		e.meant = Limbs.part_of(e.bone) == (e.prop as Prop).aimed_at
 		(e.prop as Prop).aimed_at = &""
+	e.flew = true
 	_land(e, true, true)
 	if is_instance_valid(e.prop) and not (e.prop as Prop).owns_hits and (e.prop as Prop).wear():
 		(e.prop as Prop).break_after(e.hitstop)

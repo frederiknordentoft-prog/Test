@@ -9,6 +9,7 @@ signal sign_out(at: Vector3)                       ## a lit sign went dark
 signal fixed_broken(mat: Defs.Mat, at: Vector3, size: float)       ## part of the shop itself went to pieces
 signal crashed(e: HitEvent)          ## a robot flew into something: the victim is himself, and it is what that cost him
 signal limb_broken(actor: Node3D, part: StringName, at: Vector3, way: Vector3)      ## see Limbs; `way`: where the blow went
+signal limb_torn(actor: Node3D, part: StringName, at: Vector3, way: Vector3)        ## and this one came right off him: the head too
 signal prop_state_changed(prop: Node3D, from: Defs.PropState, to: Defs.PropState)
 signal prop_broken(prop: Node3D, by: Node3D)
 signal prop_lost(prop: Node3D)       ## out of the room, whole
@@ -39,4 +40,6 @@ func _exit_tree() -> void:
 	HeldBody.clear()
 	OpponentKind.clear()
 	Clothes.clear()
+	RobotParts.clear()
+	LooseLimb.clear()
 	Harm.clear()

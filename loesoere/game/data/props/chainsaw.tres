@@ -12,6 +12,7 @@ mass_kg = 5.5
 grip = 1
 material = 1
 durability_hits = 14
+tears = 2.0
 shove = 1.2
 traits = Array[StringName]([&"SAW", &"STICK"])
 light = ExtResource("2_xbqbf")

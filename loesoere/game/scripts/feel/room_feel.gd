@@ -7,6 +7,7 @@ const THUD_NS := 150.0           ## only the heaviest thing shakes the floor whe
 const THUD_M := 0.1              ## and the camera with it
 const RING_MAN_M := 0.9
 const LIMB_BREAKS := Vector2i(30, 4)     ## so many pixels and bits come out of a joint that breaks
+const LIMB_OFF := Vector2i(70, 7)        ## and of one that is torn open
 const ACROSS_DEG := 35.0         ## further than this off the line to him, a blow sweeps across him
 
 
@@ -20,6 +21,10 @@ func _ready() -> void:
 		PixelBlood.burst(_room(), at, way, LIMB_BREAKS.x, LIMB_BREAKS.y)
 		ImpactFx.sparks(_room(), at, 0.28, false, 0.3)
 		(_room() as TestRoom).camera.kick(way, THUD_M))
+	Events.limb_torn.connect(func(_o: Node3D, _part: StringName, at: Vector3, way: Vector3) -> void:
+		PixelBlood.burst(_room(), at, way, LIMB_OFF.x, LIMB_OFF.y)
+		ImpactFx.sparks(_room(), at, 0.4, false, 0.35)
+		(_room() as TestRoom).camera.kick(way, THUD_M * 1.6))
 	Events.fixed_struck.connect(_on_fixed)
 	Events.cocked.connect(func(_a: Node3D) -> void:
 		if Input.get_connected_joypads().size() > 0:
@@ -134,6 +139,8 @@ func _jump(at: Vector3, far: float, hard: float, but: Array) -> void:
 
 
 func _on_broken(p: Node3D, _by: Node3D) -> void:
+	if p is LooseLimb:
+		(p as LooseLimb).breaks_open()
 	ImpactFx.chips(_room(), p.global_position, Vector3.UP, (p as Prop).def.material, 18, 4.5)
 	ImpactFx.dust(_room(), p.global_position, 0.9, 10)
 

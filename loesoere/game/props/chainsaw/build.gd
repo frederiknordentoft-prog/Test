@@ -1,5 +1,6 @@
 extends RefCounted
 const BITE := 1.0                     ## as a club: what it does when it runs is up to SAW
+const TEARS := 2.0
 const SHOVE := 1.2
 const MAT := Defs.Mat.METAL
 const ATTACKS := ["long_light", "sling_heavy"]

@@ -1,5 +1,6 @@
 extends RefCounted
 const BITE := 1.1                     ## as a club; running it is SAW that bites
+const TEARS := 2.0
 const MAT := Defs.Mat.METAL
 const Cone := preload("res://props/traffic_cone/build.gd")
 const TEAL := Color(0.02, 0.6, 0.56)

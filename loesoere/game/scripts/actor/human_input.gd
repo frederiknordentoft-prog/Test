@@ -171,6 +171,8 @@ func _on_him(from: Vector3, dir: Vector3) -> Dictionary:
 		if o.is_down() or by[0].distance_to(by[1]) > WIDE_M:
 			continue
 		for bone: String in o.ragdoll.bones:
+			if o.limbs.lacks(bone):
+				continue
 			var c := o.ragdoll._capsule(o.ragdoll.bones[bone])
 			var near := Geometry3D.get_closest_points_between_segments(from, from + dir * 40.0, c[0], c[1])
 			var off := near[0].distance_to(near[1]) - float(c[2])

@@ -111,6 +111,8 @@ const FIRST_M := 0.03            ## as near to an arm as to the chest behind it,
 const DIZZY_S := Vector2(0.6, 1.0)   ## and he is dizzy for so long once he is on his feet: after next to nothing and after STRUCK_NS
 const FLICKERS := 90             ## ticks his visor does not hold after that
 const SHUTS_DOWN_S := 3.0        ## with nothing left to fight with he lies there so long before he goes out
+const HEADLESS := 48             ## ticks the rest of him stays on its feet when his head has gone,
+const HEADLESS_NS := 70.0        ## with no more than this of the blow in it: his head has the rest
 const RADII := {
 	"UpperChest": 0.15, "Head": 0.12, "LeftUpperArm": 0.06, "RightUpperArm": 0.06, "LeftLowerArm": 0.05, "RightLowerArm": 0.05,
 	"LeftFoot": 0.03, "RightFoot": 0.03,          # any thicker and the floor holds the ball of the foot up, toes hanging
@@ -192,6 +194,7 @@ var _met := {}                   ## whom and what he has struck on the way
 var _shaken := 0.0               ## s left of the pain of the last blow
 var _sore := ""                  ## and how it shows: the clip for where it was
 var _flickers := 0
+var _headless := 0               ## ticks until he falls who has lost his head
 var _dizzy := 0.0                ## s he will be dizzy, from when he stands
 var _reel := Vector3.ZERO        ## the way he staggers while he cannot see
 
@@ -243,6 +246,8 @@ func bone_at(point: Vector3) -> StringName:
 	var best := &"UpperChest"
 	var d := INF
 	for n: String in ragdoll.bones:
+		if limbs.lacks(n):
+			continue
 		var c := ragdoll._capsule(ragdoll.bones[n])      # from the outside of it: seen from its middle a forearm is nearer than the chest it lies on
 		var x := Geometry3D.get_closest_point_to_segment(point, c[0], c[1]).distance_to(point) - float(c[2])
 		if Limbs.part_of(n):
@@ -1028,12 +1033,15 @@ func on_struck(e: HitEvent) -> void:
 		held.hold_at(_in_hand(body.prop_world, held))
 		_struck_on = Engine.get_physics_frames()
 		return
+	var lost := limbs.torn_by(e, taken_ns >= max_ns and not kind.dummy)
 	var part := limbs.takes(e)
-	if part:
+	for p in lost:
+		_loses(p, e)
+	if part and not part in lost:
 		_breaks(part, e.way())
 		if e.grinds and (limbs.done_for() or not part in [Limbs.ARM_L, Limbs.ARM_R]):
 			escalate(Defs.Reaction.KNOCKDOWN)      # what is in it lets him shake where he stands, but not on that
-	if e.prop and not PixelBlood.is_soft(e) and not e.jet and e.bone == &"Head" and e.blow_ns() >= HEAD_NS:
+	if e.prop and not PixelBlood.is_soft(e) and not e.jet and e.bone == &"Head" and e.blow_ns() >= HEAD_NS and not limbs.gone.has(Limbs.HEAD):
 		# off his feet by that alone only when it was meant for his head: a pot always comes down on it
 		escalate(mini(reaction_for(e.blow_ns()) + 1, Defs.Reaction.KNOCKDOWN if e.meant else Defs.Reaction.STUMBLE) as Defs.Reaction)
 		_flickers = FLICKERS
@@ -1064,6 +1072,10 @@ func costs(e: HitEvent) -> float:
 ## An arm or a leg has had enough. What he had in it he has no longer.
 func _breaks(part: StringName, way: Vector3) -> void:
 	limbs.breaks(part, way)
+	_does_without(part)
+
+
+func _does_without(part: StringName) -> void:
 	if part in [Limbs.ARM_L, Limbs.ARM_R]:
 		main_left = not limbs.whole(Limbs.ARM_R) and limbs.whole(Limbs.ARM_L)
 		if held == null or held.def.grip != Defs.Grip.ONE_HAND or body.main_left != main_left or limbs.arms() == 0:
@@ -1071,6 +1083,47 @@ func _breaks(part: StringName, way: Vector3) -> void:
 		body.main_left = main_left
 		bait = null
 	interrupt()
+
+
+## And this one is off. Without his head he is out, but for a dummy, who gets it back.
+func _loses(part: StringName, e: HitEvent) -> void:
+	limbs.comes_off(part, e)
+	_does_without(part)
+	escalate(Defs.Reaction.STUMBLE if part in [Limbs.ARM_L, Limbs.ARM_R] else Defs.Reaction.KNOCKDOWN)
+	if part == Limbs.HEAD:
+		stun_s = 0.0
+		_dizzy = 0.0
+		if not kind.dummy:
+			taken_ns = maxf(taken_ns, max_ns)
+
+
+## His head has gone and the rest of him has not heard of it yet: he goes on for a moment, the way the blow sent him, and then falls.
+## He is out all the same, and whoever waits at the door does not wait for this.
+func _goes_on_headless(e: HitEvent) -> void:
+	drop_item()
+	_headless = HEADLESS
+	_reel = e.way()
+	_struck = null
+	body.stop_action(8)
+	body.crouch = 0.0
+	ragdoll.pin_override.clear()
+	ragdoll.puppet_hit(&"UpperChest", e.way() * minf(e.impulse_ns, HEADLESS_NS), 0.7, 0.55, 0.1)
+	_knocked_out()
+
+
+func _headless_on(delta: float) -> void:
+	_headless -= 1
+	_flat = ragdoll.stumble_velocity() if ragdoll.stumbling() else _flat.move_toward(_reel.rotated(Vector3.UP, sin(_tick * 0.12) * 1.3) * PACE * 0.7, 9.0 * delta)
+	velocity = Vector3(_flat.x, 0.0 if is_on_floor() else velocity.y - FALL_G * delta, _flat.z)
+	move_and_slide()
+	body.velocity = Vector3(_flat.x, 0.0, _flat.z)
+	body.guard = 0.0
+	body.evaluate(delta)
+	limbs.bend(body.skeleton)
+	if _headless == 0 or not ragdoll.is_puppet() or hips().y < 0.5:
+		_headless = 0
+		_go_down()
+		ragdoll.release("die")
 
 
 func _bends(e: HitEvent) -> float:
@@ -1148,6 +1201,9 @@ func _gives_way(e: HitEvent, r: Defs.Reaction) -> void:
 			_knocked_out()
 		elif doing == Do.RISING:
 			_go_down()
+		return
+	if out and limbs.gone.has(Limbs.HEAD) and not low and limbs.legs() == 2 and ragdoll.is_puppet() and not dead:
+		_goes_on_headless(e)
 		return
 	if out or r == Defs.Reaction.KNOCKDOWN:
 		var struck := _struck
@@ -1535,6 +1591,9 @@ func _comes_clear() -> void:
 
 
 func _on_the_floor(delta: float) -> void:
+	if _headless > 0:
+		_headless_on(delta)
+		return
 	velocity = Vector3.ZERO
 	_down_t += delta
 	if _guide and not _guide.step(delta):
@@ -1550,6 +1609,8 @@ func _on_the_floor(delta: float) -> void:
 		_fly()
 	# a head or an arm with the whole body coming after it is pressed into the floor: up with it
 	for n: String in LOWEST:
+		if limbs.lacks(n):
+			continue
 		var pb := ragdoll.bones[n] as PhysicalBone3D
 		var deep: float = global_position.y + LOWEST[n] - pb.global_position.y
 		if deep > 0.0:

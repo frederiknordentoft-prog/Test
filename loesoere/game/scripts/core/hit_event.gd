@@ -6,6 +6,7 @@ var prop: Node3D:         ## null ved næver og spark
 	set(p):
 		prop = p
 		kg = (p as RigidBody3D).mass if p else 0.0
+		tears = (p as Prop).def.tears if p is Prop else 1.0
 var kg := 0.0             ## what it weighs: a pot is in pieces before he falls from it
 var met: Node3D           ## what he held up before him that it landed on; null: on himself
 var bone: StringName      ## ramt knogle i SkeletonProfileHumanoid
@@ -20,6 +21,8 @@ var impulse_ns := 0.0     ## what moves him
 var hurt := 1.0           ## and how much worse than that it is for him: what it was and where it landed
 var moves := 0.0          ## how much it moves him when that is more than it hurts
 var into_him := 1.0       ## of that so much stayed in him; the rest sent the thing back and over, and hurts nobody
+var tears := 1.0  ## how much more easily than its weight it takes a limb off
+var flew := false         ## it was let go of and came by itself
 var startles := 0.0       ## and this on top, N·s, when it is a thing he has not been struck with before
 var power := 1.0          ## how much harder it was for having been held back; already in impulse_ns
 var hitstop := 0          ## so many ticks the one who struck and his thing are slowed down by it. The one who is hit never is held
