@@ -17,7 +17,7 @@ var _landed: Array[HitEvent] = []
 
 func run() -> void:
 	var own: Array[Callable] = [_takes_off, _twice, _never, _saws, _bangs, _head, _headless, _gone_from_him, _his_own, _seen_and_heard, _a_thing, _debt,
-		_no_end_of_them, _they_too, _in_the_middle, _hops, _mends, _says, _not_the_player, _costs]
+		_no_end_of_them, _they_too, _in_the_middle, _hops, _mends, _says, _not_the_player, _costs, _keeps_its_colours]
 	for i in THROWN.size():
 		if mine(i):
 			await _throws(THROWN.keys()[i])
@@ -379,6 +379,67 @@ func _his_own() -> void:
 			ok(l.get_child(0).get_child_count() == 1 + worn, "%s: han havde %d ting på sin %s, den løse har %d" % [KINDS[k], worn, _da(part), l.get_child(0).get_child_count() - 1])
 			await frame(120)
 			ok(l.global_position.y > -0.05 and l.global_position.y < 0.5 and l.linear_velocity.length() < 1.5, "den løse %s ligger ikke på gulvet: %s" % [_da(part), l.global_position])
+
+
+## With the cursor on it, in his hand and thrown away again it still looks as it did, also when it has burnt.
+func _keeps_its_colours() -> void:
+	for k in 4:
+		await fresh()
+		var p := room.player
+		var mouse := ScriptedInput.new()
+		mouse.camera = room.camera
+		p.source = mouse
+		var it: Prop
+		if k == 3:
+			it = room.put(&"baseball_bat", START + Vector3(0.6, 0.1, -0.5))
+			await frame()
+			it.come_loose()
+		else:
+			var o := room.spawn_opponent(START + Vector3(0.4, 0, -1.0), KINDS[k])
+			o.passive = true
+			mouse.cursor = START + Vector3(0, 1, 3)
+			await frame(20)
+			_tear(o, Limbs.ARM_L, &"LeftUpperArm")
+			it = _loose()[0]
+		await frame(60)
+		if k > 1:
+			Fires.chars(it, 0.5)
+		var was := _colours(it)
+		var ink := OpponentKind.of(KINDS[k]).main if k < 2 else Color.WHITE
+		ok(k > 1 or was.any(func(c: Color) -> bool: return c.is_equal_approx(ink)), "den løse arm har ikke robottens farve")
+		ok(k != 2 or was[0].v < 0.75 * OpponentKind.of(KINDS[2]).main.v, "den brændte arm er ikke mørkere end robotten: %s" % was[0])
+		it.global_position = p.global_position + Vector3(0.6, 0.1, -0.5)
+		it.linear_velocity = Vector3.ZERO
+		mouse.cursor = it
+		var marked := false
+		for i in 30:
+			await frame()
+			marked = marked or it.find_children("*", "MeshInstance3D", true, false).any(func(n: Node) -> bool: return (n as MeshInstance3D).material_overlay == AimMark._edge(true))
+			ok(_same(_colours(it), was), "%s skifter farve, når musen er på: %s, før %s" % [it.def.id, _colours(it), was])
+		ok(marked, "%s blev ikke markeret" % it.def.id)
+		mouse.keys["grab"] = true
+		await frame(3)
+		mouse.keys["grab"] = false
+		await frame(25)
+		ok(p.held == it and _same(_colours(it), was), "%s har en anden farve i hånden (%s): %s, før %s" % [it.def.id, p.held, _colours(it), was])
+		p.drop_item()
+		mouse.cursor = START + Vector3(0, 1, 3)
+		await frame(60)
+		ok(_same(_colours(it), was), "%s har en anden farve bagefter: %s, før %s" % [it.def.id, _colours(it), was])
+
+
+func _same(a: Array[Color], b: Array[Color]) -> bool:
+	return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return a[i].is_equal_approx(b[i]))
+
+
+## Of all that is on it for good; the lamps go out by themselves.
+func _colours(it: Prop) -> Array[Color]:
+	var out: Array[Color] = []
+	for n in it.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count() if mi.mesh and not mi.name.begins_with("Scar") and not mi.has_meta(&"light") else 0:
+			out.append((mi.get_active_material(i) as BaseMaterial3D).albedo_color)
+	return out
 
 
 func _seen_and_heard() -> void:

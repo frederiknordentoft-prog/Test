@@ -27,6 +27,7 @@ const HIDES_M := 0.6          ## what is broader than this both ways he cannot h
 
 static var _edges := {}       ## whether he can hide it -> what is laid over it
 static var _near := {}        ## a material -> the same, drawn as if it were nearer. Kept: freed along with the thing the renderer still asks for it
+static var _plain := {}       ## and back again
 var player: Player
 var _marked: Prop
 var _ring := _make(0.03)
@@ -86,6 +87,7 @@ func _mark(p: Prop) -> void:
 
 static func clear() -> void:
 	_near.clear()
+	_plain.clear()
 
 
 static func _hides(p: Prop) -> bool:
@@ -111,15 +113,22 @@ static func _edge(hides: bool) -> BaseMaterial3D:
 	return _edges[hides]
 
 
-## His own back does not hide the marked thing: it is drawn as if it were nearer than all else, in the place where it stands.
+## His own back does not hide the marked thing: it is drawn as if it were nearer than all else, in the place where it stands. The
+## colour is what it has on now, and it gets that back: a robot's arm is dyed as he was, and what has burnt is black.
 static func _bring_out(mi: MeshInstance3D, marked: bool) -> void:
 	for i in mi.get_surface_override_material_count():
-		mi.set_surface_override_material(i, null)
-		var own := mi.get_active_material(i) as BaseMaterial3D
-		if marked and own:
-			if not _near.has(own):
-				_near[own] = _nearer(own.duplicate() as BaseMaterial3D)
-			mi.set_surface_override_material(i, _near[own])
+		var own := plain(mi.get_active_material(i))
+		if own == null:
+			continue
+		if marked and not _near.has(own):
+			_near[own] = _nearer(own.duplicate() as BaseMaterial3D)
+			_plain[_near[own]] = own
+		mi.set_surface_override_material(i, _near[own] if marked else own)
+
+
+## `m` as it is when nothing marks what it is on.
+static func plain(m: Material) -> BaseMaterial3D:
+	return _plain.get(m, m) as BaseMaterial3D
 
 
 ## Whoever stands before the marked thing is a thin veil over it: so one sees that it is behind him, and still what it is.

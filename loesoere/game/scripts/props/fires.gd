@@ -22,6 +22,7 @@ const BURNS: Array[Defs.Mat] = [Defs.Mat.PAPER, Defs.Mat.FABRIC, Defs.Mat.WOOD]
 
 static var one: Fires
 static var _coal := {}             ## material -> the same, burnt
+static var _raw := {}              ## and back again
 
 
 class Flame extends RefCounted:
@@ -50,6 +51,7 @@ static func of(room: Node3D) -> Fires:
 
 static func clear() -> void:
 	_coal.clear()
+	_raw.clear()
 
 
 static func can_burn(p: Prop) -> bool:
@@ -243,11 +245,13 @@ static func chars(what: Node3D, k: float) -> void:
 		if mi.mesh == null or mi.name.begins_with("Scar"):
 			continue
 		for i in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+			var on := AimMark.plain(mi.get_active_material(i))
+			var m := _raw.get(on, on) as StandardMaterial3D
 			if m == null:
 				continue
 			var key := [m, k]
 			if not _coal.has(key):
 				_coal[key] = m.duplicate()
 				(_coal[key] as StandardMaterial3D).albedo_color = Color(m.albedo_color.lerp(COAL, k), m.albedo_color.a)
+				_raw[_coal[key]] = m
 			mi.set_surface_override_material(i, _coal[key])
