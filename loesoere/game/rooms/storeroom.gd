@@ -684,7 +684,7 @@ func _build_shell() -> void:
 	for l: Rect2 in StockPlan.LINES:
 		_flat(l, YELLOW, 0.005)
 	for l in FileAccess.get_file_as_string(LIST).strip_edges().split("\n").slice(1):
-		_fetch(l.get_slice(";", 0))
+		_bring(StringName(l.get_slice(";", 0)))
 	for w: Array in StockPlan.WALLS:
 		var before := get_child_count()
 		_solid_box(w[0], w[1], _board)
@@ -702,6 +702,9 @@ func _build_shell() -> void:
 	goods.show_all()
 	for t: Array in StockPlan.STANDS:
 		_set_down(t[0], t[1], t[2])
+	for t: Array in StockPlan.MORE:
+		_bring(t[0])
+		_set_down(t[0], t[1], t[2])
 	for t: Array in StockPlan.LEANS:
 		_home(_things[t[0]], t[1], Basis.from_euler((t[2] as Vector3) * PI / 180.0))
 	for t: Array in StockPlan.HANGS:
@@ -715,14 +718,14 @@ func _build_shell() -> void:
 		_map.fill_solid_region(Rect2i(from, _cell(r.end) - from + Vector2i.ONE))
 
 
-func _fetch(id: StringName) -> void:
+func _bring(id: StringName) -> void:
 	var p := PropRegistry.spawn(id)
-	add_child(p)                       # it knows its size when it is in the room
+	add_child(p)                           # it knows its size when it is in the room
 	remove_child(p)
 	_things[id] = p
 
 
-## With its middle over `at`, standing as it comes to rest there. Named twice in the plan there are two of it.
+## With its middle over `at`, standing as it comes to rest there.
 func _set_down(id: StringName, at: Vector3, round: float) -> void:
 	if not is_instance_valid(_things[id]):
 		_fetch(id)

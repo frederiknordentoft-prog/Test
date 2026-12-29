@@ -134,3 +134,7 @@ sports_bottle;Drikkedunk;fitnesscenter;1;ONE_HAND;NONE;3;13.8;SPRAY+SLIDE;99
 pistol;Pistol;kontor;1.1;ONE_HAND;NONE;10;13.6;GUN+FAST;4999
 shotgun;Haglgevær;byggemarked;3.4;LONG;CLIPS;12;11.3;GUN+STUN;7999
 nail_gun;Sømpistol;byggemarked;2.4;ONE_HAND;NONE;8;12.1;GUN+STICKY;2499
+katana;Katana;fitnesscenter;1.2;LONG;NONE;14;14;SLICE+FAST;4995
+fireworks;Fyrværkeribatteri;supermarked;5;WIDE;NONE;5;9.5;SALVO+SLIDE;599
+brush_cutter;Buskrydder;supermarked;7;LONG;NONE;8;8;REAP+SWEEP;3495
+weed_burner;Ukrudtsbrænder;supermarked;5;LONG;NONE;7;9.5;FIRE+STUN;899

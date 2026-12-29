@@ -10,8 +10,8 @@ const GAP_M := 0.3                      ## what he strikes with is seen to be th
 const LASTS := {
 	Defs.Mat.WOOD: [2, 9, 1, 4], Defs.Mat.METAL: [2, 24, 1, 8], Defs.Mat.GLASS: [1, 5, 1, 3], Defs.Mat.CERAMIC: [1, 2, 1, 1],
 	Defs.Mat.PLASTIC: [1, 5, 1, 2], Defs.Mat.PAPER: [1, 2, 1, 1], Defs.Mat.FABRIC: [2, 24, 1, 12], Defs.Mat.SOIL: [1, 1, 1, 1]}
-## The four that are not as their material.
-const OWN := {&"frozen_salmon": [3, 7, 2, 4], &"car_tire": [12, 24, 5, 10], &"leg_of_lamb": [5, 9, 2, 5], &"medicine_ball": [10, 18, 4, 8]}
+## The five that are not as their material. The box of fireworks has to live through the blow that lights it.
+const OWN := {&"frozen_salmon": [3, 7, 2, 4], &"car_tire": [12, 24, 5, 10], &"leg_of_lamb": [5, 9, 2, 5], &"medicine_ball": [10, 18, 4, 8], &"fireworks": [3, 5, 2, 3]}
 var _events: Array[HitEvent] = []
 var _fixed: Array[HitEvent] = []
 var _struck := {}                       ## the ids of all that was struck: what is in pieces is not there to be asked

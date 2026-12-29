@@ -18,6 +18,8 @@ signal rack_struck(who: Node3D, at: Vector3, push: Vector3)     ## something hea
 signal trait_fired(prop: Node3D, id: StringName, at: Vector3)
 signal heard(bank: String, at: Vector3, db: float, pitch: float)      ## what makes a sound of its own, see ImpactAudio
 signal blasted(at: Vector3)          ## something went off
+signal cracked(at: Vector3)          ## and something small
+signal lit(at: Vector3)              ## a fuse
 signal prop_thrown(prop: Node3D, by: Node3D)
 signal prop_torn(prop: Node3D, by: Node3D)
 signal swing_started(actor: Node3D, heavy: bool)
@@ -44,3 +46,5 @@ func _exit_tree() -> void:
 	RobotParts.clear()
 	LooseLimb.clear()
 	Harm.clear()
+	Fires.clear()
+	AimMark.clear()

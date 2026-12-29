@@ -45,10 +45,10 @@ func _adds_up() -> void:
 	var all := 0
 	for l in FileAccess.get_file_as_string("res://data/objects.csv").strip_edges().split("\n").slice(1):
 		all += int(l.get_slice(";", 9))
-	var had := {}
-	for t: Array in StockPlan.STANDS:              # and what stands there twice is worth half the second time
-		all += Ledger.worth(PropRegistry.get_def(t[0]).price_kr, 1, false) if had.has(t[0]) else 0
-		had[t[0]] = true
+	var again := {}                 # one more of the same is worth half of the one before
+	for m: Array in StockPlan.MORE:
+		again[m[0]] = int(again.get(m[0], 0)) + 1
+		all += roundi(PropRegistry.get_def(m[0]).price_kr * pow(0.5, again[m[0]]))
 	var things := all
 	for k: StringName in r.goods._what:
 		all += int(Goods.KINDS[k][2])

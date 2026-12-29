@@ -307,9 +307,12 @@ func _the_window() -> void:
 	var panes := s._parts.filter(func(p: Node3D) -> bool: return (p.get_meta(&"kr") as PropDef).display_name == "Rude")
 	ok(panes.size() >= 3 and panes.all(func(p: Node3D) -> bool: return (p.get_meta(&"size") as Vector3).y <= 1.11), "der er %d ruder" % panes.size())
 	var mid := (panes[2] as Node3D).global_position
-	await _before(Vector3(mid.x, 0, mid.z - 2.2), Vector3.BACK, &"hammer")
+	await _before(Vector3(mid.x, 0, mid.z - 1.7), Vector3.BACK, &"hammer")       # between the plinth and the window
 	var h := s.player.held
-	await tap("grab")
+	var m := _mouse(mid)
+	m.keys = {"grab": true}
+	await frame(3)
+	m.keys = {}
 	var far := 0.0
 	for i in 70:
 		await frame()

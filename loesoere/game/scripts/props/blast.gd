@@ -19,18 +19,24 @@ const LOFTS_MS := 9.0             ## no thing leaves faster than this
 const KICK_M := 0.32              ## the camera
 
 var by: Node3D
+var size := 1.0                   ## of the bottle that all the above is about: how far it gets, and how hard it is
 var took := 0.0                   ## and that was so much
 var _t := 0.0
 var _had := {}
 
 
-## Goes off at `at` in `room`. `who` set it off.
-static func off(room: Node3D, at: Vector3, who: Node3D) -> Blast:
+## Goes off at `at` in `room`. `who` set it off. A small one is heard and seen as a cracker of `colors`, and puts nobody on the floor.
+static func off(room: Node3D, at: Vector3, who: Node3D, big := 1.0, colors := ImpactFx.FIRE) -> Blast:
 	var b := Blast.new()
 	b.by = who
+	b.size = big
 	b.add_to_group("blasts")             # gone with the rest when the room starts again
 	b.position = room.global_transform.affine_inverse() * at
 	room.add_child(b)
+	if big < 1.0:
+		Events.cracked.emit(at)
+		ImpactFx.burst(room, at, FAR_M * big, colors)
+		return b
 	Events.blasted.emit(at)
 	ImpactFx.blast(room, at, FAR_M)
 	if room is TestRoom and (room as TestRoom).camera:
@@ -38,9 +44,14 @@ static func off(room: Node3D, at: Vector3, who: Node3D) -> Blast:
 	return b
 
 
+## This one it does not touch: what it came out of.
+func spares(what: Node3D) -> void:
+	_had[what] = true
+
+
 func _physics_process(delta: float) -> void:
 	_t += delta
-	var out := minf(_t * MS, FAR_M)
+	var out := minf(_t * MS, FAR_M * size)
 	for n in get_tree().get_nodes_in_group("actors"):
 		var a := n as Actor
 		if not _had.has(a) and a.can_be_hit() and _off(a.body_at() + Vector3.UP * 0.9) - 0.25 < out:
@@ -59,7 +70,7 @@ func _physics_process(delta: float) -> void:
 			_had[p] = true
 			_strikes(p, at)
 	_fixtures(out)
-	if not _goods(out) and out >= FAR_M and many <= A_TICK:
+	if not _goods(out) and out >= FAR_M * size and many <= A_TICK:
 		queue_free()
 
 
@@ -68,7 +79,7 @@ func _off(at: Vector3) -> float:
 
 
 func _share(at: Vector3) -> float:
-	return lerpf(1.0, EDGE, clampf(inverse_lerp(FULL_M, FAR_M, _off(at)), 0.0, 1.0))
+	return lerpf(1.0, EDGE, clampf(inverse_lerp(FULL_M * size, FAR_M * size, _off(at)), 0.0, 1.0))
 
 
 func _event(victim: Node3D, at: Vector3, ns: float) -> HitEvent:
@@ -79,7 +90,7 @@ func _event(victim: Node3D, at: Vector3, ns: float) -> HitEvent:
 	e.point = at
 	var way := (at - global_position).slide(Vector3.UP)
 	e.direction = way.normalized() if way.length() > 0.05 else Vector3.RIGHT
-	e.impulse_ns = ns * _share(at)
+	e.impulse_ns = ns * size * _share(at)
 	return e
 
 
@@ -90,11 +101,11 @@ func _takes(a: Actor) -> void:
 	var e := _event(a, his + out.normalized() * minf(0.15, out.length()) + Vector3.UP * clampf(global_position.y - his.y, 0.2, 1.4), NS)
 	e.direction = -out.normalized() if out.length() > 0.05 else -a.facing()
 	e.bone = a.bone_at(e.point)
-	e.hurt = minf(HIM, maxf(a.max_ns * HALF - took, 0.0) / e.impulse_ns) if a is Player else HURTS
+	e.hurt = minf(HIM * size, maxf(a.max_ns * HALF - took, 0.0) / e.impulse_ns) if a is Player else HURTS
 	e.moves = 1.0
 	e.tears = TEARS
 	Events.hit_landed.emit(e)
-	if a.is_struck() and _share(e.point) > 0.5:
+	if size >= 1.0 and a.is_struck() and _share(e.point) > 0.5:
 		a.escalate(Defs.Reaction.KNOCKDOWN)
 
 
@@ -137,5 +148,5 @@ func _fixtures(out: float) -> void:
 		var at := c.global_position + (global_position - c.global_position).limit_length(0.4)
 		at.y = clampf(global_position.y, 0.1, 1.5)
 		var e := _event(body, at, THING_NS)
-		e.impulse_ns = THING_NS * lerpf(1.0, EDGE, clampf(inverse_lerp(FULL_M, FAR_M, out), 0.0, 1.0))
+		e.impulse_ns = THING_NS * size * lerpf(1.0, EDGE, clampf(inverse_lerp(FULL_M * size, FAR_M * size, out), 0.0, 1.0))
 		Events.fixed_struck.emit(e)

@@ -25,6 +25,8 @@ static func build(r: Storeroom) -> void:
 	r.goods.rows(&"tallerken", Vector3(plates.get_center().x, 0.45, plates.end.y - 0.08), 4, 6, 3, null, 0.03)
 	_toys(r, StockPlan.TOYS)
 	_belt(r, StockPlan.BELT)
+	_plinth(r, StockPlan.FIREWORKS, 0.35, RED)
+	_plinth(r, StockPlan.GARDEN, 0.35, Color(0.2, 0.5, 0.25))
 	var w := StockPlan.WINDOW
 	for i: int in w[1]:
 		_pane(r, w[0] + Vector2(i * w[2], 0.0), w[2], w[3])

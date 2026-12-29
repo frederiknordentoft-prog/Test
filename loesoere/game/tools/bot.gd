@@ -13,8 +13,9 @@ const SAW := preload("res://scripts/traits/saw.gd")
 const GUN := preload("res://scripts/traits/gun.gd")
 const SHOOTS_M := 3.2         ## from here he shoots, or a shotgun is next to nothing
 const SHOOTS_TICKS := 26      ## from one shot to the next: he has to see what it did
-const SAW_TICKS := 60
-const SAW_FROM_M := 1.3
+## What is held down and runs: how near he goes, for how many ticks he presses, how many go before it does anything, and what a robot loses
+## a tick from then on, as T31 has measured it.
+const RUNS := {&"SAW": [1.3, 60, 0.0, 0.0], &"REAP": [1.4, 75, 12.0, 3.3], &"FIRE": [1.9, 60, 9.0, 2.4], &"SALVO": [3.2, 240, 48.0, 4.0]}
 const SPRAY_TICKS := 30      ## held down for this long he cannot see for long enough to be hit
 var room: TestRoom
 var style: Style
@@ -174,19 +175,19 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 		if p.doing == Player.Do.FREE:
 			_press("attack", SPRAY_TICKS)
 		return
-	var saw := p.held.get_trait(&"SAW") as SAW
-	if saw and saw.can_hold():
-		if to.length() > SAW_FROM_M:
-			i.move = _way(p, to)
-		if to.length() < SAW_FROM_M + 0.3 and p.doing == Player.Do.FREE:
-			_press("attack", SAW_TICKS)
-		return
+	for id: StringName in RUNS:
+		if p.held.has_trait(id) and p.held.get_trait(id).can_hold():
+			if to.length() > RUNS[id][0]:
+				i.move = _way(p, to)
+			if to.length() < RUNS[id][0] + 0.3 and p.doing == Player.Do.FREE:
+				_press("attack", RUNS[id][1])
+			return
 	var gun := p.held.get_trait(&"GUN") as GUN
 	if gun and gun.points():
 		if to.length() > SHOOTS_M:
 			i.move = _way(p, to)
 		elif not foe.is_down() and p.doing == Player.Do.FREE and gun.since() > (0 if gun.auto() else maxi(SHOOTS_TICKS, int(gun.gun["every"]))):
-			_press("attack", SAW_TICKS if gun.auto() else 3)
+			_press("attack", RUNS[&"SAW"][1] if gun.auto() else 3)
 		return
 	# throw when that ends it, or when it is worth more than hitting; else walk up and swing
 	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns * worse if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
@@ -211,6 +212,9 @@ func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
 	if &"GUN" in t.def.traits and t.traits.any(func(x: PropTrait) -> bool: return x.points()):
 		var shot := GUN.worth(t.def.id)
 		return ticks + ceilf(left / shot) * maxf(GUN.GUNS[t.def.id]["every"], SHOOTS_TICKS if shot > 60.0 else 0) + _by_hand(maxf(left - shot * (t.get_trait(&"GUN") as GUN).left, 0.0))
+	for id: StringName in [&"REAP", &"FIRE", &"SALVO"]:
+		if t.has_trait(id) and t.get_trait(id).can_hold():
+			return ticks + Player.HEAVY_AFTER + RUNS[id][2] + left / RUNS[id][3]
 	var blow := _worth(t.def) * t.strike_bonus()
 	if &"SPRAY" in t.def.traits:
 		left -= SPRAY.BURST_NS

@@ -26,6 +26,7 @@ const NEARER := 0.85          ## and it is drawn in front of all else (1: where 
 const HIDES_M := 0.6          ## what is broader than this both ways he cannot hide; drawn in front it would hide him
 
 static var _edges := {}       ## whether he can hide it -> what is laid over it
+static var _near := {}        ## a material -> the same, drawn as if it were nearer. Kept: freed along with the thing the renderer still asks for it
 var player: Player
 var _marked: Prop
 var _ring := _make(0.03)
@@ -83,6 +84,10 @@ func _mark(p: Prop) -> void:
 						_bring_out(mi, q == p)
 
 
+static func clear() -> void:
+	_near.clear()
+
+
 static func _hides(p: Prop) -> bool:
 	var s := p.bounds().size
 	return s.x + s.y + s.z - maxf(s.x, maxf(s.y, s.z)) - minf(s.x, minf(s.y, s.z)) < HIDES_M
@@ -112,7 +117,9 @@ static func _bring_out(mi: MeshInstance3D, marked: bool) -> void:
 		mi.set_surface_override_material(i, null)
 		var own := mi.get_active_material(i) as BaseMaterial3D
 		if marked and own:
-			mi.set_surface_override_material(i, _nearer(own.duplicate() as BaseMaterial3D))
+			if not _near.has(own):
+				_near[own] = _nearer(own.duplicate() as BaseMaterial3D)
+			mi.set_surface_override_material(i, _near[own])
 
 
 ## Whoever stands before the marked thing is a thin veil over it: so one sees that it is behind him, and still what it is.

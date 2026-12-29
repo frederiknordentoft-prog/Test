@@ -14,7 +14,7 @@ extends Resource
 @export var durability_hits := 1
 @export var bite := 1.0              ## how much worse it is to be hit with than its momentum says: hard and narrow above 1, soft and broad below
 @export var tough := 0.0             ## how much of a beating it takes when that is not what its material does, see Harm.TAKES. 0: as its material
-@export var tears := 1.0  ## how much more easily than its weight it takes a limb off
+@export var tears := 1.0             ## how much more easily than its weight it takes a limb off
 @export var shove := 0.0             ## how hard it moves him for its momentum when that is more than it hurts: 0 is as bite says
 @export var traits: Array[StringName] = []  ## id'er fra bilag B
 @export var light: AttackDef
@@ -24,7 +24,7 @@ extends Resource
 @export var price_kr := 0
 
 ## The traits that do something else than a hard blow while the button is held down.
-const HELD_DOWN: Array[StringName] = [&"SPRAY", &"SAW"]
+const HELD_DOWN: Array[StringName] = [&"SPRAY", &"SAW", &"SALVO", &"REAP", &"FIRE"]
 
 func can_be_held_down() -> bool:
 	return traits.any(func(t: StringName) -> bool: return t in HELD_DOWN)

@@ -34,14 +34,20 @@ const STANDS := [
 	[&"pallet", Vector3(10.2, 0.45, -4.55), 0], [&"traffic_cone", Vector3(8.5, 0.0, -4.2), 0], [&"lawn_mower", Vector3(4.4, 0.0, -5.0), 180], [&"chainsaw", Vector3(4.5, 0.74, -7.3), 88], [&"angle_grinder", Vector3(4.85, 0.74, -7.03), 75],
 	[&"fridge", Vector3(-10.55, 0.0, -2.55), 0],
 	[&"freezer_lid", Vector3(9.62, 0.75, -1.67), 0], [&"frozen_salmon", Vector3(10.5, 0.75, -1.6), 8],
-	[&"mannequin_doll", Vector3(10.55, 0.0, -0.45), -25], [&"shopping_cart", Vector3(2.4, 0.0, 0.7), 215],
+	[&"fireworks", Vector3(3.74, 0.35, 1.64), 0], [&"brush_cutter", Vector3(6.72, 0.35, 1.25), 0], [&"weed_burner", Vector3(6.5, 0.35, 1.63), 0], [&"mannequin_doll", Vector3(10.55, 0.0, -0.45), -25], [&"shopping_cart", Vector3(2.4, 0.0, 0.7), 215],
 	[&"soup_kettle", Vector3(-9.75, 0.0, 4.35), 0], [&"food_trolley", Vector3(-9.0, 0.0, 4.6), 8], [&"gas_bottle", Vector3(-10.6, 0.0, 5.0), 40],
-	[&"soda_crate", Vector3(-3.0, 0.0, -1.9), 15], [&"medicine_ball", Vector3(-3.0, 0.0, 1.6), 0], [&"dumbbell", Vector3(0.1, 0.0, 2.5), 35], [&"watermelon", Vector3(1.75, 0.0, 1.55), 0],
+	[&"soda_crate", Vector3(-3.0, 0.0, -1.9), 15], [&"medicine_ball", Vector3(-3.0, 0.0, 1.6), 0], [&"dumbbell", Vector3(0.1, 0.0, 2.5), 35], [&"katana", Vector3(-1.5, 0.0, 2.35), 12], [&"watermelon", Vector3(1.75, 0.0, 1.55), 0],
 	[&"barbell", Vector3(-2.6, 0.45, 7.0), 0],
 	[&"dummy_tv", Vector3(5.32, 0.45, 4.25), 4], [&"floor_vase", Vector3(6.6, 0.3, 4.3), 0], [&"mattress", Vector3(7.95, 0.0, 4.25), 0],
 	[&"bar_stool", Vector3(3.3, 0.0, 2.8), 0], [&"beanbag", Vector3(1.95, 0.0, 3.0), 30], [&"coffee_table", Vector3(4.6, 0.0, 6.95), -8],
 	[&"rug", Vector3(10.35, 0.0, 6.95), 90], [&"pillow", Vector3(5.98, 0.45, 4.25), 0],
-	[&"pistol", Vector3(5.9, 0.7, -1.6), -25], [&"pistol", Vector3(-4.9, 0.74, -6.95), -10],
+	[&"pistol", Vector3(-4.9, 0.74, -6.95), -10],
+]
+## And one more of these, as in STANDS: bottles of gas by the fireworks, where he sees it from the start, two next to one another by the
+## torch, and one by the one in the kitchen, so that the one sets off the other. And a pistol in front of the till.
+const MORE := [
+	[&"gas_bottle", Vector3(3.74, 0.35, 1.22), 20], [&"gas_bottle", Vector3(8.2, 0.35, 1.2), -30], [&"gas_bottle", Vector3(8.2, 0.35, 1.64), 50],
+	[&"gas_bottle", Vector3(-10.6, 0.0, 5.6), 10], [&"pistol", Vector3(5.9, 0.7, -1.6), -25],
 ]
 ## Leaning, or hanging over an edge, as they came to rest there: id, where, and how they are turned (degrees).
 const LEANS := [
@@ -74,6 +80,9 @@ const LOADS := [[Rect2(9.45, -4.95, 1.5, 0.8), 0.45]]
 const SHOWCASE := Rect2(4.1, 0.95, 1.1, 0.95)
 const PYRAMID := Rect2(-5.9, 0.9, 1.1, 0.9)
 const BOTTLES := Rect2(-10.95, 0.9, 1.2, 1.0)
+## Two low plinths, one on either side of the showcase: what the shop has in for the season, seen from where he starts.
+const FIREWORKS := Rect2(3.42, 1.0, 0.64, 0.86)
+const GARDEN := Rect2(5.25, 1.0, 3.2, 0.9)
 const PLATES := Rect2(-6.4, 6.45, 1.2, 1.0)
 const TOYS := Rect2(1.6, 6.45, 1.0, 1.0)
 const BELT := Rect2(3.6, -2.1, 1.65, 0.6)                ## up to the till
@@ -90,4 +99,5 @@ const LINES := [Rect2(2.72, -7.5, 0.08, 4.5), Rect2(3.82, -7.5, 0.08, 4.5)]
 ## Turned to lie along the shelf instead of across it, or on its side (degrees).
 const TURNED := {&"leaf_blower": Vector3(0, 90, 0), &"pizza_peel": Vector3(0, 90, 0), &"jump_rope": Vector3(0, 90, 0), &"resistance_band": Vector3(0, 90, 0),
 	&"wrench": Vector3(0, 0, 90), &"hammer": Vector3(0, 0, 90), &"yoga_mat": Vector3(0, 0, 90), &"freezer_lid": Vector3(-90, 0, 0), &"pallet": Vector3(-90, 0, 0),
-	&"angle_grinder": Vector3(-90, 0, 0)}
+	&"angle_grinder": Vector3(-90, 0, 0), &"katana": Vector3(-90, 0, 90),
+	&"brush_cutter": Vector3(-90, 0, 90), &"weed_burner": Vector3(-90, 0, 90)}

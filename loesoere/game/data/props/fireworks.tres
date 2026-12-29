@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/wide_heavy.tres" id="1_rxmx7"]
+[ext_resource type="Resource" path="res://data/attacks/wide_light.tres" id="2_re7w0"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_qijo3"]
+
+[resource]
+script = ExtResource("3_qijo3")
+id = &"fireworks"
+display_name = "Fyrværkeribatteri"
+mass_kg = 5.0
+grip = 2
+material = 5
+durability_hits = 5
+bite = 0.9
+tough = 260.0
+shove = 1.1
+traits = Array[StringName]([&"SALVO", &"SLIDE"])
+light = ExtResource("2_re7w0")
+heavy = ExtResource("1_rxmx7")
+throw_speed_ms = 9.5
+price_kr = 599

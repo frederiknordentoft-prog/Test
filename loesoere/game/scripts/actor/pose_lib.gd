@@ -212,6 +212,7 @@ static func all() -> Dictionary:
 	var shield := {"hips": Vector3(0.0, 0.81, 0.0), "hr": Vector3(2, -8, 0), "cr": Vector3(-4, 4, 0), "prop": Vector3(0.0, 1.12, 0.44), "pr": Vector3(-14, 0, 0)}
 	# the elbow stands out to the side, so the arm over the eyes also shows from above
 	var away := {"cr": Vector3(-8, 34, 4), "hd": Vector3(14, 40, 0), "lh": Vector3(-0.1, 1.6, 0.16), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.16, 1.42, 0.58), "rp": Vector3(-1.0, -0.4, 0.0)}
+	var on_fire := {"cr": Vector3(-6, -14, -5), "hd": Vector3(-10, 0, 0), "lh": Vector3(0.3, 1.9, 0.1), "lp": Vector3(1.0, 0.1, 0.3), "rh": Vector3(-0.5, 1.35, 0.3), "rp": Vector3(-1.0, 0.1, 0.3)}
 	var grope := {"cr": Vector3(6, 14, 0), "hd": Vector3(6, 0, 0), "lh": Vector3(-0.06, 1.6, 0.2), "lp": Vector3(1.0, 0.1, 0.5), "rh": Vector3(-0.45, 1.35, 0.5), "rp": Vector3(-1.0, -0.4, 0.0)}
 	var aim := {"hr": Vector3(0, -13, 0), "cr": Vector3(12, -20, 0), "hd": Vector3(6, 0, 0), "prop": Vector3(-0.41, 0.82, 0.1), "tip": Vector3(0.0, 0.1, 1.0)}
 	var braced := {"cr": Vector3(28, -16, 0)}
@@ -791,6 +792,14 @@ static func all() -> Dictionary:
 		# out from the chest with a hand on either side
 		"spray_wide": _spray(wide, {"hr": Vector3(0, -12, 0), "cr": Vector3(6, 4, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 1.2, 0.44), "pr": Vector3(-20, 0, 0)}, Vector3(0.0, 0.05, -0.12)),
 
+		# loops, upper body only: both arms beating the air over his head
+		"burning": [
+			_rest(0.0, on_fire),
+			{"t": 0.13, "lh": Vector3(0.5, 1.4, 0.3), "rh": Vector3(-0.28, 1.9, 0.05), "cr": Vector3(-10, 14, 7)},
+			_rest(0.26, on_fire),
+			{"t": 0.39, "lh": Vector3(0.2, 1.75, 0.35), "rh": Vector3(-0.55, 1.55, 0.1), "cr": Vector3(12, -10, -6)},
+			_rest(0.52, on_fire),
+		],
 		# loops, upper body only: turned away with the forearm over the eyes, the other hand up against the jet
 		"sprayed": [
 			_rest(0.0, away),

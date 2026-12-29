@@ -49,8 +49,7 @@ func _stands() -> void:
 	for p in _props():
 		ids[p.def.id] = true
 		at[p] = p.global_position
-	var twice: int = StockPlan.STANDS.size() - StockPlan.STANDS.reduce(func(had: Dictionary, t: Array) -> Dictionary: return had.merged({t[0]: true}), {}).size()
-	ok(twice == 1 and ids.size() == listed and _props().size() == listed + twice, "der er %d ting af %d slags, listen har %d, og %d står der to gange" % [_props().size(), ids.size(), listed, twice])
+	ok(ids.size() == listed and _props().size() == listed + StockPlan.MORE.size(), "der er %d ting af %d slags, listen har %d og %d mere" % [_props().size(), ids.size(), listed, StockPlan.MORE.size()])
 	for p in _props():
 		var other := _inside(p)
 		ok(other == null, "%s står inde i %s" % [p.def.id, other])
@@ -383,14 +382,17 @@ func _named() -> void:
 	var from := {}
 	for l in FileAccess.get_file_as_string(Storeroom.LIST).strip_edges().split("\n").slice(1):
 		from[StringName(l.get_slice(";", 0))] = l.get_slice(";", 2)
-	var till := StockPlan.CUPBOARDS[2][0] as Rect2
+	var at_home := {}
 	for p in _props():
 		var b := p.global_transform * p.bounds()
-		# there are two pistols: one in the office where it belongs, and one by the till
-		if p.def.id == &"pistol":
-			from[p.def.id] = "supermarked" if till.grow(0.1).has_point(Vector2(p.global_position.x, p.global_position.z)) else "kontor"
-		var floor_: Rect2 = StockPlan.ZONES[from[p.def.id]][2]
-		ok(floor_.grow(0.15).encloses(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)), "%s står uden for %s" % [p.def.id, from[p.def.id]])
+		var its := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+		if StockPlan.MORE.any(func(m: Array) -> bool: return m[0] == p.def.id):       # one more of it can be somewhere else, but not between two
+			ok(StockPlan.ZONES.values().any(func(z: Array) -> bool: return (z[2] as Rect2).grow(0.15).encloses(its)), "%s står mellem afdelingerne" % p.def.id)
+			at_home[p.def.id] = at_home.get(p.def.id, false) or (StockPlan.ZONES[from[p.def.id]][2] as Rect2).grow(0.15).encloses(its)
+			continue
+		ok((StockPlan.ZONES[from[p.def.id]][2] as Rect2).grow(0.15).encloses(its), "%s står uden for %s" % [p.def.id, from[p.def.id]])
+	for id: StringName in at_home:
+		ok(at_home[id], "ingen %s står i %s" % [id, from[id]])
 	for m: MeshInstance3D in r.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).get_aabb().size.y >= 3.0):
 		ok(m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "ydervæggen ved %s skygger for sig selv og bliver stribet" % m.position)
 	var signs := r.get_children().filter(func(n: Node) -> bool: return n is Label3D)

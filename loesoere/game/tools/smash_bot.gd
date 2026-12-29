@@ -97,7 +97,7 @@ func _fetch(i: Intent, p: Player) -> void:
 		var t := n as Prop
 		if only and t.def.id != only:
 			continue
-		if t.can_grab() and (t.def.bite >= 1.0 or t.has_trait(&"GUN")) and t.def.heavy and t.def.durability_hits >= 3 and not t.def.grip == Defs.Grip.PUSH and not t.has_trait(&"SPRAY") and int(_sour.get(t, 0)) < _t:
+		if t.can_grab() and (t.def.bite >= 1.0 or t.has_trait(&"GUN") or t.has_trait(&"SALVO") and t.get_trait(&"SALVO").can_hold()) and t.def.heavy and t.def.durability_hits >= 3 and not t.def.grip == Defs.Grip.PUSH and not t.has_trait(&"SPRAY") and int(_sour.get(t, 0)) < _t:
 			var g := t.get_trait(&"GUN") as GUN
 			if g and not g.points():
 				continue

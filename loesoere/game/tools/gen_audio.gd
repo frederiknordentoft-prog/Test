@@ -55,6 +55,17 @@ func _ready() -> void:
 	for v in VARIANTS:
 		rng.seed = 9500 + v
 		_save("rip_%d" % v, _rip(rng))
+	for v in VARIANTS:
+		rng.seed = 11000 + v
+		_save("pop_%d" % v, _pop(rng))
+		_save("bang_%d" % v, _bang(rng))
+	rng.seed = 12000
+	_save("fuse_0", _fuse(rng))
+	_save("buzz_idle", _motor(rng, 52, 0.7), true)
+	_save("buzz_cut", _motor(rng, 176, 1.0), true)
+	_save("flame_idle", _flame(rng, 0.0), true)
+	_save("flame_cut", _flame(rng, 1.0), true)
+	_save("burns", _burns(rng), true)
 	get_tree().quit()
 
 
@@ -360,6 +371,96 @@ func _whine(rng: RandomNumberGenerator, hard: float) -> PackedFloat32Array:
 		for h: Array in [[220.0, 0.5], [440.0, 0.35], [886.0, 0.3], [1330.0, 0.22 * hard], [2218.0, 0.2 * hard], [3546.0, 0.12 * hard]]:
 			v += sin(TAU * float(h[0]) * t) * float(h[1])
 		out[s] = tanh((v + (grit[s] - grit[(s + 1) % n]) * 0.22 * hard) * (0.8 + 0.2 * sin(TAU * 50.0 * t))) * 0.5
+	return out
+
+
+## A ball leaves its paper tube.
+func _pop(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := _hit(rng, [150.0, 300.0], 0.05, 0.9, 0.04, 1800.0, 0.8)
+	var up := _whoosh(rng)
+	out.resize(maxi(out.size(), up.size()))
+	for s in up.size():
+		out[s] = clampf(out[s] + up[s] * 0.5, -1.0, 1.0)
+	return out
+
+
+## And bursts: a dry crack that drops, and a handful of small ones after it.
+func _bang(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 0.5)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var ph := 0.0
+	var f := rng.randf_range(80.0, 110.0)
+	var spit := 0.0
+	for s in n:
+		var t := s / float(RATE)
+		var w := rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * lerpf(0.7, 0.15, minf(t * 8.0, 1.0))
+		ph += TAU * (f + 160.0 * exp(-t * 40.0)) / RATE
+		if t > 0.05 and rng.randf() < 0.0016:
+			spit = rng.randf_range(0.3, 0.8)
+		spit *= 0.985
+		out[s] = tanh((lp * 2.2 * exp(-t * 26.0) + sin(ph) * 1.4 * exp(-t * 20.0) + w * spit * exp(-t * 6.0)) * 1.2) * 0.85
+	return out
+
+
+## Sputters for 0.8 s, quicker and quicker.
+func _fuse(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 0.85)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var loud := 0.0
+	for s in n:
+		var x := float(s) / n
+		var w := rng.randf_range(-1.0, 1.0)
+		lp += (w - lp) * 0.3
+		if rng.randf() < lerpf(0.002, 0.008, x):
+			loud = rng.randf_range(0.4, 1.0)
+		loud = maxf(loud * 0.996, 0.22)
+		out[s] = (w - lp) * loud * 0.7 * minf(1.0, minf(s, n - s) / 500.0)
+	return out
+
+
+## Noise that goes round without a click: the end of it fades into what came before the beginning.
+func _round(rng: RandomNumberGenerator, n: int, cut: float) -> PackedFloat32Array:
+	var over := n / 5
+	var raw := PackedFloat32Array()
+	var lp := 0.0
+	for s in n + over:
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * cut
+		raw.append(lp)
+	var out := raw.slice(over)
+	for s in over:
+		var x := float(s) / over
+		out[n - over + s] = raw[n + s] * (1.0 - x) + raw[s] * x
+	return out
+
+
+## Gas that burns at a nozzle: a thin hiss, and a deep flutter under it when it is wide open.
+func _flame(rng: RandomNumberGenerator, wide: float) -> PackedFloat32Array:
+	var n := RATE
+	var thin := _round(rng, n, 0.5)
+	var deep := _round(rng, n, 0.045)
+	for s in n:
+		var t := s / float(RATE)
+		var flutter := 0.75 + 0.15 * sin(TAU * 17.0 * t) + 0.1 * sin(TAU * 29.0 * t)
+		thin[s] = tanh(thin[s] * lerpf(0.5, 0.35, wide) + deep[s] * 5.5 * wide * flutter) * 0.6
+	return thin
+
+
+## Cardboard on fire: a low murmur with cracks in it.
+func _burns(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := RATE * 2
+	var out := _round(rng, n, 0.05)
+	for s in n:
+		out[s] *= 1.6
+	for i in 26:
+		var bit := _hit(rng, [rng.randf_range(900.0, 2400.0)], 0.01, 0.9, 0.008, 6000.0, rng.randf_range(0.2, 0.7))
+		var from := rng.randi() % n
+		for s in mini(bit.size(), 1500):
+			out[(from + s) % n] = clampf(out[(from + s) % n] + bit[s], -1.0, 1.0)
 	return out
 
 
