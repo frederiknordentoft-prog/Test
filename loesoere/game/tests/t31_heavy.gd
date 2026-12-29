@@ -1,7 +1,7 @@
 extends TestCase
 ## T31: the most violent things there are, each in its own way: a blade that goes through all of them and a whole shelf, a box of fireworks, a
 ## brush cutter that takes the legs, a gas torch, and bottles that set one another off. And all of it stops when it is let go of.
-##   tools/test t31:0/4
+##   tools/test t31:0/16
 
 const AXE := &"fire_axe"
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand", &"bange"]
@@ -11,7 +11,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_blade_harm, _blade_through_all, _blade_through_the_row, _blade_in_ten_seconds, _box_harm, _box_in_the_shop, _cutter_harm, _cutter_in_the_shop, _torch_harm, _fire_in_the_shop, _held_in_ten_seconds, _all_of_it_stops, _bottles, _seen_from_the_start]
+	var all: Array[Callable] = [_blade_harm, _blade_through_all, _blade_through_the_row, _blade_in_ten_seconds, _box_harm, _box_in_the_shop, _cutter_harm, _cutter_in_the_shop, _torch_harm, _torch_low_down, _fire_in_the_shop, _held_in_ten_seconds, _all_of_it_stops, _bottles, _seen_from_the_start, _one_shot]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -306,6 +306,23 @@ func _torch_harm() -> void:
 	ok(short[0] >= 0.8, "han har kun mistet %.0f %% af et sekunds flamme" % (short[0] * 100.0))
 
 
+## With a controller, which points at nothing, the flame goes at what stands before him, also when it is lower than his hands.
+func _torch_low_down() -> void:
+	for l: Array in [["bænken", Rect2(-3.6, 6.75, 2.0, 0.5), -1.0], ["podiet", StockPlan.GARDEN, 1.0], ["skrivebordet", Rect2(-5.62, -7.5, 2.45, 0.7), 1.0]]:
+		var s := await _open()
+		var r: Rect2 = l[1]
+		var out: Vector3 = Vector3.BACK * l[2]
+		await _before(_mid(r) + out * (r.size.y * 0.5 + 0.7), -out, &"weed_burner")
+		var bites := [0]
+		var note := func(_e: HitEvent) -> void: bites[0] += 1
+		Events.fixed_struck.connect(note)
+		s.player.intent.attack = true
+		await frame(240)
+		s.player.intent.attack = false
+		Events.fixed_struck.disconnect(note)
+		ok(bites[0] >= 5, "flammen fik kun fat i %s %d gange på 4 s" % [l[0], bites[0]])
+
+
 ## Along a full rack of cardboard with four of them round him, all of it alight: the goods are paid for, no more burns than may, and what it
 ## costs, the best of three.
 func _fire_in_the_shop() -> void:
@@ -391,7 +408,7 @@ func _bottles() -> void:
 		if p.def.id == &"gas_bottle":
 			all.append(p)
 	ok(all.size() >= 4 and all.size() <= 5, "der er %d gasflasker" % all.size())
-	for l: Array in [["ved haveredskaberne", Vector3(8.2, 0.35, 1.2)], ["i storkøkkenet", Vector3(-10.6, 0.0, 5.0)], ["ved fyrværkeriet", Vector3(3.74, 0.35, 1.22)]]:
+	for l: Array in [["ved haveredskaberne", Vector3(8.2, 0.35, 1.2)], ["i storkøkkenet", Vector3(-10.6, 0.0, 5.0)], ["ved batteriet", Vector3(3.74, 0.35, 1.22)]]:
 		s = await _open()
 		s.player.global_position = Vector3(0, 0, 0)
 		var went := [0]
@@ -404,6 +421,8 @@ func _bottles() -> void:
 		for p: Prop in tree.get_nodes_in_group("props"):
 			if p.def.id == &"gas_bottle" and (first == null or p.global_position.distance_to(l[1]) < first.global_position.distance_to(l[1])):
 				first = p
+		if l[0] == "ved batteriet":
+			first.global_position = l[1]          # none stands there, but he can put one
 		var owed := s.ledger.left
 		var e := HitEvent.new()
 		e.attacker = s.player
@@ -416,10 +435,33 @@ func _bottles() -> void:
 		Events.blasted.disconnect(note)
 		Events.cracked.disconnect(pops)
 		fact("en flaske %s: %d sprang, gælden faldt %d kr., %.1f ms pr. tick, værste %.1f" % [l[0], went[0], owed - s.ledger.left, ms.x, ms.y])
-		if l[0] == "ved fyrværkeriet":
+		if l[0] == "ved batteriet":
 			ok(went[0] >= 1 and popped[0] >= 4, "%s sprang %d, og af batteriet %d" % [l[0], went[0], popped[0]])
 		else:
 			ok(went[0] >= 2, "%s sprang kun %d" % [l[0], went[0]])
+
+
+## One shot from where he begins, at what springs, is not the shop: a tenth of the debt at most.
+func _one_shot() -> void:
+	for id: StringName in [&"gas_bottle", &"fireworks"]:
+		for from: Vector3 in [Vector3(1.0, 0, 3.2), Vector3(0, 0, 3.6), Vector3(2.4, 0, 2.2)]:
+			var s := await _open()
+			var near: Prop = null
+			for p: Prop in tree.get_nodes_in_group("props"):
+				if p.def.id == id and (near == null or p.global_position.distance_to(from) < near.global_position.distance_to(from)):
+					near = p
+			var owed := s.ledger.left
+			var e := HitEvent.new()
+			e.attacker = s.player
+			e.victim = near
+			e.point = near.global_transform * near.center_of_mass
+			e.direction = (e.point - from).slide(Vector3.UP).normalized()
+			e.impulse_ns = 80.0
+			near.struck(e)
+			await frame(480)
+			var went := float(owed - s.ledger.left) / owed
+			fact("ét skud mod %s fra %v: %.0f %% af gælden" % [id, from, went * 100.0])
+			ok(went <= 0.1, "ét skud mod %s fra %v tog %.0f %% af gælden" % [id, from, went * 100.0])
 
 
 ## At least three of the most violent things are on the screen before he has taken a step.

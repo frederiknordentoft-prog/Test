@@ -69,7 +69,7 @@ func hold(by: Actor, delta: float) -> bool:
 	return true
 
 
-## At him he points at, or who is ahead, the thing or the shelf, or a little down before him. Far enough off that the nozzle never gets past it.
+## At him he points at, or who is ahead, the thing or the shelf, what stands ahead when he points at nothing, or a little down before him. Far enough off that the nozzle never gets past it.
 func _points(by: Actor) -> Vector3:
 	var i := (by as Player).intent if by is Player else null
 	var to := by.global_position + by.facing() * 3.0 + Vector3.UP * 0.7
@@ -84,6 +84,10 @@ func _points(by: Actor) -> Vector3:
 		to = i.on.global_position
 	elif i and is_instance_valid(i.stands):
 		to = i.at
+	else:
+		var stood := HitResolver.fixed_ahead(by, FAR_M, by.facing())
+		if not stood.is_empty():
+			to = stood["position"]
 	var from := by.global_position + Vector3.UP * 1.0
 	return from + (to - from).normalized() * 8.0
 

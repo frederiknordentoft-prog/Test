@@ -2,7 +2,7 @@ extends TestCase
 ## T32: limbs that come off, guns, fire, fireworks and blades at the same time. One rule says what comes off, whoever is on fire or has no
 ## head never stands idle and is counted once, an arm that lies there burns and is shot like any thing, all of it is paid for, and begun
 ## again nothing of it is left.
-##   tools/test t32:0/13
+##   tools/test t32:0/16
 
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand", &"bange"]
 const TICK_MS := 7.0
@@ -18,6 +18,9 @@ const SHOTS := [
 	[&"pistol", 3.0, &"RightArm", 1, 1], [&"pistol", 3.0, &"RightArm", 2, 2], [&"pistol", 3.0, &"Head", 1, 2], [&"shotgun", 1.5, &"RightArm", 1, 2], [&"shotgun", 1.5, &"RightLeg", 1, 2],
 	[&"shotgun", 1.5, &"Head", 1, 2], [&"shotgun", 6.0, &"RightArm", 1, 0], [&"nail_gun", 2.5, &"RightArm", 30, 1],
 ]
+## What the bot takes first, until each is dry or in pieces: the most violent there is, and what is seen from where he begins.
+const NEW: Array[StringName] = [&"chainsaw", &"katana", &"brush_cutter", &"shotgun", &"angle_grinder", &"weed_burner", &"sledgehammer"]
+const SEEN: Array[StringName] = [&"fireworks", &"katana", &"brush_cutter", &"weed_burner", &"splitting_axe"]
 const NAMES := ["hel", "brækket", "af"]
 
 var _got: Array[HitEvent] = []
@@ -25,7 +28,9 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_one_rule, _shots, _what_runs, _small_bangs, _loose_arm, _never_idle, _a_burning_wave, _paid_for, _how_long, _again_in_the_middle, _tried_out, _four_on_fire, _shotgun_among_four]
+	var here := Vector3(-0.4, 0, 1.2)
+	var all: Array[Callable] = [_one_rule, _shots, _what_runs, _small_bangs, _loose_arm, _never_idle, _a_burning_wave, _paid_for, _how_long.bind(NEW, here), _how_long.bind(SEEN, here),
+		_how_long.bind(SEEN, Vector3(2.4, 0, 2.4)), _how_long.bind(SEEN, Vector3(-2.0, 0, 1.2)), _again_in_the_middle, _tried_out, _four_on_fire, _shotgun_among_four]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -441,20 +446,21 @@ func _paid_for() -> void:
 			fact("%s i 5 s: %d varer, %d kr., kombo x%d" % [name_, had - s.goods.left(), paid[0], x[0]])
 
 
-## One who takes the most violent things there are, each until it is dry or in pieces, is still not done with the shop in five minutes.
-func _how_long() -> void:
+## One who takes the most violent things there are, each until it is dry or in pieces, is still not done with the shop in five minutes, wherever
+## he begins.
+func _how_long(firsts: Array[StringName], from: Vector3) -> void:
 	seed(4)
 	var s := await _open()
 	var bot := SmashBot.new(s)
-	bot.firsts = [&"chainsaw", &"katana", &"brush_cutter", &"shotgun", &"angle_grinder", &"weed_burner", &"sledgehammer"]
-	s.player.global_position = Vector3(-0.4, 0, 1.2)
+	bot.firsts = firsts
+	s.player.global_position = from
 	s.camera.limit = s.extent() * 0.5 - Vector2(5.5, 3.5)
 	while s.ledger.left > 0 and s.ledger.ticks < 12 * 3600:
 		s.player.source = bot
 		await frame()
 	var min_ := s.ledger.ticks / 3600.0
-	fact("med de nye våben er gælden betalt på %.1f min." % min_)
-	ok(s.ledger.left == 0 and min_ > 5.0, "med de nye våben var gælden %d kr. efter %.1f min." % [s.ledger.left, min_])
+	fact("med %s først, fra %v, er gælden betalt på %.1f min." % [firsts[0], from, min_])
+	ok(s.ledger.left == 0 and min_ > 5.0, "med %s først, fra %v, var gælden %d kr. efter %.1f min." % [firsts[0], from, s.ledger.left, min_])
 
 
 # --- begun again -------------------------------------------------------------------------------------------------------

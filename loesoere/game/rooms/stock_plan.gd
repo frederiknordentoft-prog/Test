@@ -43,10 +43,11 @@ const STANDS := [
 	[&"rug", Vector3(10.35, 0.0, 6.95), 90], [&"pillow", Vector3(5.98, 0.45, 4.25), 0],
 	[&"pistol", Vector3(-4.9, 0.74, -6.95), -10],
 ]
-## And one more of these, as in STANDS: bottles of gas by the fireworks, where he sees it from the start, two next to one another by the
-## torch, and one by the one in the kitchen, so that the one sets off the other. And a pistol in front of the till.
+## And one more of these, as in STANDS: a bottle of gas where he sees it from the start, two next to one another by the torch, and one by
+## the one in the kitchen, so that the one sets off the other. None by the fireworks: that was a fifth of the debt for one shot. And a
+## pistol in front of the till.
 const MORE := [
-	[&"gas_bottle", Vector3(3.74, 0.35, 1.22), 20], [&"gas_bottle", Vector3(8.2, 0.35, 1.2), -30], [&"gas_bottle", Vector3(8.2, 0.35, 1.64), 50],
+	[&"gas_bottle", Vector3(-3.9, 0.0, 3.1), 20], [&"gas_bottle", Vector3(8.2, 0.35, 1.2), -30], [&"gas_bottle", Vector3(8.2, 0.35, 1.64), 50],
 	[&"gas_bottle", Vector3(-10.6, 0.0, 5.6), 10], [&"pistol", Vector3(5.9, 0.7, -1.6), -25],
 ]
 ## Leaning, or hanging over an edge, as they came to rest there: id, where, and how they are turned (degrees).
