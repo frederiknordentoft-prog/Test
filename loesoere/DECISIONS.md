@@ -565,7 +565,7 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 ## Lemmer, der ryger af, og skydevåben
 
 - Frederik har ophævet planens "ikke med: skydevåben" ("Ingen begrænsninger på voldsomme våben. Prøv også en pistol") og sagt ja til, at arme, ben og hoved ryger helt af, hvis slaget er hårdt nok. Resten af planens "ikke med" gælder stadig.
-- Kast: et slag var kun vægt gange fart, og så er en hammer på 0,8 kg 22 af de 110, en arm holder til, også når den kommer med 15 m/s. Reglen om, at noget let og hårdt går ind, som var det tungere, gjaldt kun ting. Nu gælder det også lemmer: det, der flyver, tæller med kvadratroden af 9 kg over sin vægt, og det, der så er under 62 N·s, giver kun buler. Det er rettet ved lemmet og ikke i skaden, så et kast ikke også slår dem ud. Hvor mange kast der skal til for at slå en ud, er det samme som før (hammer 7, opladet 4).
+- Kast: et slag var kun vægt gange fart, og så er en hammer på 0,8 kg 22 af de 110, en arm holder til, også når den kommer med 15 m/s. Reglen om, at noget let og hårdt går ind, som var det tungere, gjaldt kun ting. Nu gælder det også lemmer: det, der flyver, tæller med kvadratroden af 9 kg over sin vægt, og det, der så er under 62 N·s, giver kun buler. Det er rettet ved lemmet og ikke i skaden, så et kast ikke også slår dem ud. Kast mod kroppen, til han er ude, er højst ét kast fra før for ti ting (hammer 7 og opladet 4 både før og nu).
 
 | Kast mod armen, til den brækker (let, opladet) | før | nu |
 |---|---|---|
