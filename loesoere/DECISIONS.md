@@ -565,3 +565,17 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 ## Lemmer, der ryger af, og skydevåben
 
 - Frederik har ophævet planens "ikke med: skydevåben" ("Ingen begrænsninger på voldsomme våben. Prøv også en pistol") og sagt ja til, at arme, ben og hoved ryger helt af, hvis slaget er hårdt nok. Resten af planens "ikke med" gælder stadig.
+
+## De tunge våben
+
+- Katana, fyrværkeribatteri, buskrydder og ukrudtsbrænder er nye, og der er fem gasflasker i stedet for én. T31 måler dem, og hvert træk har sin egen test.
+- Buskrydderen var valgt fra som "en sav med længere skaft". Den er det ikke nu: den går fra side til side og tager benene på alle omkring sig (4 af 4 nede på 1,7 s, motorsaven 1), hvor saven går i dybden på én.
+- Katanaen bider som brandøksen (287 mod 294 hårdt), men skubber under tre fjerdedele så meget, slår 18 gange på 5 s mod 8 og går igennem alle i buen og 9 ticks videre gennem varerne. Den er ikke stærkere pr. slag, for så var øksen til ingenting.
+- Fyrværkeriets kugler er `Blast` i lille udgave og vælter ingen alene. Kassen skåner sig selv, ellers sprang den af sin egen første kugle. Sat ned med højre knap tænder den ikke; det gør slag, kast og hold.
+- Ilden er ét sted (`Fires`): højst 16 ildsteder, tre led og højst 6 s pr. ildsted, så den altid går ud. Den skader ikke spilleren, og modstanderne kan slå med brænderen, men ikke tænde den.
+- En robot i brand taber alt og løber forvirret rundt i 4,5 s, bliver sort og tænder dem, han kommer tæt på. Et sekunds flamme koster kontormand og vagt det hele, lagermanden tre fjerdedele.
+- En tændt gasflaske tænder efter 0,3 s de flasker og lunter, der stod inden for 75 cm af den. Uden det afgjorde slagets retning, om parret sprang: den ene var fløjet, før den anden mærkede noget.
+- Pladsen: to lave podier på hver side af montren (`StockPlan.FIREWORKS` og `GARDEN`) og katanaen på gulvet i fitness. Intet nyt i byggemarkedet, for der snubler robotterne på vej ind. Fra start ses katana, fyrværkeri, gasflaske, buskrydder, ukrudtsbrænder og plæneklipper.
+- `StockPlan.MORE` er ting, der står der mere end én af. T16 (`_stands`, `_named`) og T17 regner dem med: der er så mange ting som listen plus `MORE`, de står i en afdeling og ikke imellem to, og den næste af samme slags er det halve værd.
+- T26 (`_the_window`) kastede hammeren fra et sted, hvor det grønne podie nu står. Den kaster nu fra pladsen mellem podiet og ruden med musen på ruden; kravene er de samme. Lige frem fra så tæt på flyver den over en rude på 1,1 m.
+- Var en smal ting (katanaen) markeret, når rummet begyndte forfra, spurgte tegneren efter dens materiale, efter det var væk. `AimMark` gemmer nu de lyse udgaver i stedet for at lave dem hver gang.

@@ -27,6 +27,7 @@ Et træk er én fil i `game/scripts/traits/<navn>.gd` (`extends PropTrait`, navn
 | `on_struck(e) -> bool` / `on_bumped(dir, by)` | bliver selv ramt / en krop river den ned |
 | `blocks(e, by) -> bool` | holdt mellem et slag og ham |
 | `aims_at() -> Vector3` | mens den holdes nede: stedet, han retter den mod (SAW) |
+| `turned() -> float`, `stoops() -> bool` | mens den holdes nede: så langt han drejer sig i hoften (REAP), og om han går i knæ mod det lave |
 | `hits_all(heavy)`, `strike_bonus()`, `splits()`, `can_hold()`, `hold(by, delta)` | se `prop_trait.gd` |
 
 Hjælp: `room()`, `around(at, r, but)` (levende kroppe inden for r, nærmest først), `fired(at)`.
@@ -42,6 +43,8 @@ Et træk, der selv leder efter det, det rammer (som `SAW`, `MOW` og `Blast`), sk
 `Attached.on(prop, actor, bone, offset, seconds, then)`: tingen sidder på ham, til tiden er gået, og falder så af. Noget med åbning opad kommer ned over hovedet med `offset = Attached.over_head(prop)` på `&"Head"`; så har han selv hænderne på det og hiver i det.
 
 `FloorPatch.lay(room, Kind, at, radius, {"life","fall_ns","to","by","prop_id","color","spares_player"})`: SHARDS, WATER, HOT, LITTER, SHEETS, CORD (fra `at` til `to`). Hvad de gør, står i tabellen i `Substances`; skriv ikke særtilfælde. `Substances.power(room, at, by, prop, not_him)`: strøm i jorden ved `at`. `Substances.shake(actor)`: ryster og taber alt. `Cloud.puff(room, at, r, s)`. `ImpactFx` har støv, spåner, gnister, damp, papir.
+
+`Fires.of(room).light(hvad, sted, af)`: noget brænder. `hvad` er en robot, en ting, et stykke inventar (kroppen med meta `whole`) eller `null` for varerne på stedet. Højst 16 ildsteder ad gangen; det, der er tændt af det, der er tændt af flammen, tænder ikke mere efter tredje led, så det går altid ud. En `WATER`-pyt og en `Cloud` slukker. Ildens træf har `e.burns` (og `grinds`): der flyver ingen spåner eller blå firkanter af dem. En gasflaske og en lunte ved ilden tændes. `Fires` findes kun, mens noget brænder, og ryger med R (gruppen `fires`).
 
 Tinge-siden: `prop.nozzle`/`prop.hose`/`prop.mouth()` (SPRAY: mundingen, +Y er vejen ud). STACK: knuderne `Stack1..n` skjules selv, når `hp` falder; det, der kastes, er `def.breaks_into[0]`.
 
@@ -74,3 +77,7 @@ Tinge-siden: `prop.nozzle`/`prop.hose`/`prop.mouth()` (SPRAY: mundingen, +Y er v
 | `SAW` | Holdes nede som `SPRAY` (`PropDef.can_be_held_down()`) og kører, til knappen slippes. Hver 5. tick et bid med rigtigt `HitEvent` (`grinds`, `bone`, `blow_ns`) i det, klingen er i: krop, ting eller fast inventar. Robotten rystes og sidder fast. Motoren er tom efter 14 s; så kan den kun slå. Modstandere kan kun slå med den. Sigter han på en arm eller et ben (`Intent.side`), går den i netop dét, til det brækker; ellers i kroppen. Varer (`Goods`) tager den en håndfuld af pr. bid. |
 | `ROCKET` | Et hårdt slag eller kast åbner ventilen: 0,8 s hvislen, så af sted langs sin egen akse og `Blast` ved det første, den rammer. Lette slag åbner den først, når den er på sit sidste. `Blast` tager folk (hele kroppen, ikke ét lem), ting, fast inventar og varer, en kasse varer pr. tick. |
 | `MOW` | PUSH: sendt af sted kører den selv i 3,5 s og mejer ben, ting og inventar ned. Den vender ved det, den ikke kan komme igennem. Hver tur slider den ét slag. Tre bid (60 N·s) brækker et ben, og varer på lave podier og nederste hylder ryger med. |
+| `SLICE` | Klingen går igennem: et slag, let eller hårdt, rammer alle i buen, og 9 ticks efter træffet går den videre gennem varerne langs hylden. Næsten intet stop i slaget. Ses som en lysende bue efter spidsen (`Trail`). |
+| `SALVO` | Et slag, et stød fra 45 N·s, et kast eller venstre holdt nede tænder lunten: 0,8 s, så 14 kugler (`Cracker`) med et kvart sekund imellem. På gulvet går de til alle sider og op; i hånden derhen, hvor han peger. Hver springer som en lille `Blast` (`big` under 1: ingen vælter af én alene). Knust, mens den er tændt, sender den fem på én gang. |
+| `REAP` | Holdes nede: han drejer sig i hoften fra side til side (58 grader hver vej), og klingen går lige over gulvet. Alt lavt i den vej får et bid hver gang, robotterne i benene, og andet bid får dem ned. Det, der står højt, rører den ikke. 14 s på tanken. |
+| `FIRE` | Holdes nede: en flamme på 2,1 m. Robotter, pap, papir, stof og træ tændes og brænder videre af sig selv, resten får bid. 12 s på flasken. Selve ilden er `Fires`, se nedenfor. |

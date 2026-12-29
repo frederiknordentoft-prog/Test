@@ -83,7 +83,7 @@ func _fetch(i: Intent, p: Player) -> void:
 		var t := n as Prop
 		if only and t.def.id != only:
 			continue
-		if t.can_grab() and t.def.bite >= 1.0 and t.def.heavy and t.def.durability_hits >= 3 and not t.def.grip == Defs.Grip.PUSH and not t.has_trait(&"SPRAY") and int(_sour.get(t, 0)) < _t:
+		if t.can_grab() and (t.def.bite >= 1.0 or t.has_trait(&"SALVO") and t.get_trait(&"SALVO").can_hold()) and t.def.heavy and t.def.durability_hits >= 3 and not t.def.grip == Defs.Grip.PUSH and not t.has_trait(&"SPRAY") and int(_sour.get(t, 0)) < _t:
 			var d := t.global_position.distance_to(p.global_position) - AttackLib.for_prop(t.def.heavy, t.def).impulse_ns * t.def.bite / HARD_NS * 2.0 * FAR
 			if d < least:
 				least = d

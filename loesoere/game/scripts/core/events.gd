@@ -43,3 +43,4 @@ func _exit_tree() -> void:
 	Clothes.clear()
 	Harm.clear()
 	Fires.clear()
+	AimMark.clear()
