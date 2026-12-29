@@ -1,7 +1,7 @@
 extends TestCase
 ## T30: what shoots. The shot is there on the tick he presses and goes where he points; it is a blow like any other, so arms, heads, goods
 ## and glass go by it; it stops in walls and furniture; empty, it clicks once and is a club.
-##   tools/test t30:0/19
+##   tools/test t30:0/20
 
 const LOADED: Array[StringName] = [&"pistol", &"shotgun", &"nail_gun"]
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
@@ -10,7 +10,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by, _nails, _nails_in_all, _guard_shoots, _guard_misses, _one_guard, _guard_fetches]
+	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by, _nails, _nails_in_all, _guard_shoots, _guard_misses, _one_guard, _guard_fetches, _bots]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -661,3 +661,24 @@ func _put(id: StringName, at: Vector3) -> Prop:
 	p.position = at
 	room.add_child(p)
 	return p
+
+
+## Both bots shoot with it, and it gets them somewhere: the one a man on the floor, the other a smaller debt.
+func _bots() -> void:
+	for id in LOADED:
+		var o := await _stage(id, Vector3(0, 0, -4.0))
+		room.player.source = Bot.new(room, Bot.Style.FASTEST, 3)
+		var from := now()
+		while o.taken_ns < o.max_ns and now() - from < 900:
+			await frame()
+		ok(o.taken_ns >= o.max_ns and not _got.is_empty(), "%s: botten fik ham ikke ned, %.0f af %.0f med %d skud" % [id, o.taken_ns, o.max_ns, _got.size()])
+		fact("%s: botten var %.1f s om kontormanden" % [id, (now() - from) / 60.0])
+		var s := await _shop(id)
+		var g: Object = _gun()
+		var had: int = g.get("left")
+		var owed := s.ledger.left
+		s.player.source = SmashBot.new(s)
+		await frame(900)
+		var shots: int = had - int(g.get("left")) if is_instance_valid(g) else had
+		ok(shots >= 5 and (id == &"nail_gun" or owed - s.ledger.left > 1500), "%s: smadrebotten skød %d gange på 15 s og fik %d kr. af gælden" % [id, shots, owed - s.ledger.left])
+		fact("%s: smadrebotten skød %d gange på 15 s og fik %d kr. af gælden" % [id, shots, owed - s.ledger.left])

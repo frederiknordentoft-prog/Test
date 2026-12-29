@@ -10,6 +10,9 @@ const AFTER_TICKS := 12.0    ## from one blow with a thing to the next he walks 
 const HOLDS: Array[StringName] = [&"STUN", &"SHOCK", &"HOT", &"WRAP", &"PIN", &"HOOD", &"BLIND", &"DISARM", &"STICKY"]      ## unless it keeps him there
 const SPRAY := preload("res://scripts/traits/spray.gd")
 const SAW := preload("res://scripts/traits/saw.gd")
+const GUN := preload("res://scripts/traits/gun.gd")
+const SHOOTS_M := 3.2         ## from here he shoots, or a shotgun is next to nothing
+const SHOOTS_TICKS := 26      ## from one shot to the next: he has to see what it did
 const SAW_TICKS := 60
 const SAW_FROM_M := 1.3
 const SPRAY_TICKS := 30      ## held down for this long he cannot see for long enough to be hit
@@ -178,6 +181,13 @@ func _use(i: Intent, p: Player, foe: Opponent, to: Vector3) -> void:
 		if to.length() < SAW_FROM_M + 0.3 and p.doing == Player.Do.FREE:
 			_press("attack", SAW_TICKS)
 		return
+	var gun := p.held.get_trait(&"GUN") as GUN
+	if gun and gun.points():
+		if to.length() > SHOOTS_M:
+			i.move = _way(p, to)
+		elif not foe.is_down() and p.doing == Player.Do.FREE and gun.since() > (0 if gun.auto() else maxi(SHOOTS_TICKS, int(gun.gun["every"]))):
+			_press("attack", SAW_TICKS if gun.auto() else 3)
+		return
 	# throw when that ends it, or when it is worth more than hitting; else walk up and swing
 	if to.length() < 5.0 and not foe.is_down() and (fly >= left or fly > (blow.impulse_ns * worse if blow else 0.0) * (1.0 if p.held.hp <= 1 else 1.3)):
 		_press("grab")
@@ -198,6 +208,9 @@ func _with(t: Prop, p: Player, near: Vector3, left: float) -> float:
 	var ticks := walk / Player.RUN * 60.0 + 15.0 + (t.def.anchor_hold_s * 60.0 if t.is_anchored() else 0.0)
 	if &"SAW" in t.def.traits and t.traits.any(func(x: PropTrait) -> bool: return x.can_hold()):
 		return ticks + Player.HEAVY_AFTER + left / (SAW.NS[t.def.grip] * HitResolver.HEAD) * SAW.EVERY
+	if &"GUN" in t.def.traits and t.traits.any(func(x: PropTrait) -> bool: return x.points()):
+		var shot := GUN.worth(t.def.id)
+		return ticks + ceilf(left / shot) * maxf(GUN.GUNS[t.def.id]["every"], SHOOTS_TICKS if shot > 60.0 else 0) + _by_hand(maxf(left - shot * (t.get_trait(&"GUN") as GUN).left, 0.0))
 	var blow := _worth(t.def) * t.strike_bonus()
 	if &"SPRAY" in t.def.traits:
 		left -= SPRAY.BURST_NS

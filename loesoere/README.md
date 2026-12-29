@@ -27,7 +27,7 @@ Eller nemmere: læg kun `HENT-OG-SPIL.bat` på skrivebordet. Den henter selv God
 | En dukke, der bare står der, rejser sig og bliver som ny; igen fjerner den | M | højre på krydset |
 | Vis, hvor hvert slag ramte, hvor meget det tog, og hvor meget hver har tilbage | F1 | Back |
 
-Du starter i Legerummet: en butik med 132 ting, omkring 400 varer på hylder og borde, glas, skilte og en gæld, der bliver mindre, hver
+Du starter i Legerummet: en butik med 135 ting, omkring 400 varer på hylder og borde, glas, skilte og en gæld, der bliver mindre, hver
 gang noget går i stykker. Rammer en ting nogen, tæller den dobbelt, og smadrer du videre inden for 3 sekunder, bliver det til en kombo
 (x2 op til x5). Ting kommer igen efter fire minutter, når du ikke ser derhen, og så er de det halve værd; varerne er væk, til du trykker
 R. Er gælden betalt, får du en kvittering, og R giver en ny butik med en ny gæld.
@@ -36,6 +36,10 @@ Modstanderne er robotter. Rammer du en arm eller et ben hårdt nok, brækker det
 halter. Hovedet er det værste sted at blive ramt, og bløde ting gør næsten ingenting. De voldsomste våben er kløveøkse, kødøkse, slagkugle
 på kæde, motorsav og vinkelsliber (14 sekunder på en tank), en gasflaske, der hvisler, flyver og springer, og en plæneklipper, du skubber af
 sted. De smadrer også hylder, glas og varer, og det hele går fra gælden.
+
+Der er også skydevåben: en pistol ved kassen og en på kontorbordet (12 skud), et haglgevær på væggen i byggemarkedet (5) og en sømpistol
+på hylden dér (60, hold venstre nede). En tynd streg viser, hvor skuddet ender; er den grå, står der noget i vejen. Er den tom, er den til
+at slå med og kaste. Tager vagten en pistol, sigter han med en rød streg, før han skyder: gå, rul eller parér, når den bliver tyk.
 
 Spilleren har ingen livmåler: han mister farven slag for slag og hænger forpustet, når han næsten ikke kan mere. Får han fred i
 fem sekunder, kommer han sig.

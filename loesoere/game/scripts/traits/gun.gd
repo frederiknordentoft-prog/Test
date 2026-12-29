@@ -12,7 +12,7 @@ const GUNS := {
 	&"pistol": {"shots": 12, "ns": 115.0, "head": 2.3, "push": 58.0, "thing": 95.0, "every": 12, "sound": "shot_pistol", "kick": 0.03, "back": 0.0, "slide": 0.055},
 	&"shotgun": {"shots": 5, "ns": 47.0, "head": 1.9, "push": 28.0, "thing": 62.0, "fan": [0.0, 0.0, -1.5, 1.5, -5.0, 5.0, -11.0, 11.0], "near": 1.8, "far": 6.0, "least": 0.25,
 		"every": 42, "sound": "shot_shotgun", "kick": 0.08, "back": 2.4, "slide": 0.11, "racks": 14, "hurls": 7.5, "sweeps": 0.85, "big": 1.3, "case": Color(0.85, 0.1, 0.08)},
-	&"nail_gun": {"shots": 60, "ns": 17.0, "head": 1.5, "push": 9.0, "thing": 20.0, "every": 8, "auto": true, "nails": true, "sound": "shot_nail", "kick": 0.006, "back": 0.0, "slide": 0.02, "big": 0.45},
+	&"nail_gun": {"shots": 60, "ns": 17.0, "head": 1.5, "push": 9.0, "thing": 30.0, "every": 8, "auto": true, "nails": true, "sound": "shot_nail", "kick": 0.006, "back": 0.0, "slide": 0.02, "big": 0.45},
 }
 const NOBODY := {"who": null, "bone": &"", "what": null}
 const ONE: Array = [0.0]
@@ -58,6 +58,12 @@ func points() -> bool:
 
 func shots() -> int:
 	return left
+
+
+## What one press does to a head or, `things`, to a thing, N·s, when most of it goes where it should.
+static func worth(id: StringName, things := false) -> float:
+	var of: Dictionary = GUNS.get(id, GUNS[&"pistol"])
+	return (float(of["thing"]) if things else float(of["ns"]) * float(of["head"])) * maxf((of.get("fan", ONE) as Array).size() * 0.6, 1.0)
 
 
 func auto() -> bool:
