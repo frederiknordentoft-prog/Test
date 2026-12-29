@@ -8,7 +8,7 @@ const ROUND_TO := 100
 const ON_HIM := 30                 ## ticks after the blow it still counts as gone to pieces on him
 const COMBO := 180                 ## ticks he has for the next one
 const COMBO_MOST := 5
-const COMBO_KR := 30               ## of the price of one thing a combo multiplies no more than this: it is for going on, not for the one dear thing
+const COMBO_KR := 20               ## of the price of one thing a combo multiplies no more than this: it is for going on, not for the one dear thing
 const BLOW := 24                   ## what goes within so many ticks went by the same blow
 
 signal paid(what: PropDef, who: Actor, kr: int, twice: bool)

@@ -720,6 +720,7 @@ func _build_shell() -> void:
 
 func _bring(id: StringName) -> void:
 	var p := PropRegistry.spawn(id)
+	PropRegistry.keep_pieces(id)
 	add_child(p)                           # it knows its size when it is in the room
 	remove_child(p)
 	_things[id] = p

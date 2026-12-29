@@ -53,7 +53,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _place() -> void:
-	visible = _t >= AFTER_S
+	visible = _t >= AFTER_S and not (who is Opponent and (who as Opponent).limbs.gone.has(Limbs.HEAD))       # with no head there is nothing to go round
 	global_position = who.bone_now(&"Head") * HEAD + Vector3.UP * OVER_M
 	for i in STARS:
 		var a := TAU * i / STARS + _t * TURN

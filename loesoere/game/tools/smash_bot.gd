@@ -15,6 +15,7 @@ const GUN := preload("res://scripts/traits/gun.gd")
 var room: Storeroom
 var strikes := 0
 var only := &""                     ## he takes nothing else to strike with
+var firsts: Array[StringName] = []  ## but these before anything else, in that order, for as long as there is one that can still do it
 var _t := 0
 var _goal: Variant                  ## a thing, a part of the shop, or the number of a still box of goods
 var _since := 0
@@ -43,6 +44,14 @@ func read(i: Intent, _at: Vector3) -> void:
 			i.move = -p.facing()
 		return
 	_stuck = 0
+	if firsts:
+		if p.held and _spent(p.held):
+			i.grab = _t % 12 < 4
+			return
+		if p.held == null and _t % 20 == 0:
+			var there := p.get_tree().get_nodes_in_group("props").filter(func(t: Prop) -> bool: return t.can_grab() and not _spent(t)).map(func(t: Prop) -> StringName: return t.def.id)
+			var left := firsts.filter(func(id: StringName) -> bool: return id in there)
+			only = left[0] if left else &""
 	if p.held == null:
 		_fetch(i, p)
 		return
@@ -84,6 +93,11 @@ func read(i: Intent, _at: Vector3) -> void:
 	elif _t > _hold + 2 and _t > _ready_at:
 		_hold = _t + COCK
 		strikes += 1
+
+
+## It has run dry, or there is nothing more in it.
+static func _spent(p: Prop) -> bool:
+	return p.def.can_be_held_down() and not p.traits.any(func(t: PropTrait) -> bool: return t.can_hold()) or p.has_trait(&"GUN") and not (p.get_trait(&"GUN") as GUN).points()
 
 
 func _fetch(i: Intent, p: Player) -> void:

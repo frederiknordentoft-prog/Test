@@ -2,10 +2,11 @@ extends TestCase
 ## T32: limbs that come off, guns, fire, fireworks and blades at the same time. One rule says what comes off, whoever is on fire or has no
 ## head never stands idle and is counted once, an arm that lies there burns and is shot like any thing, all of it is paid for, and begun
 ## again nothing of it is left.
-##   tools/test t32:0/16
+##   tools/test t32:0/13
 
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand", &"bange"]
 const TICK_MS := 7.0
+const WORST_MS := 20.0             ## and no single one is seen as a jerk
 const IDLE_S := 6.0
 ## What one blow does to an arm. id -> [light, hard]: 0 it stays, 1 it breaks at most, 2 it comes off, -1 it is not asked
 const BLOWS := {
@@ -24,7 +25,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_one_rule, _shots, _what_runs, _small_bangs, _loose_arm, _never_idle, _a_burning_wave, _paid_for, _again_in_the_middle, _tried_out, _four_on_fire, _shotgun_among_four]
+	var all: Array[Callable] = [_one_rule, _shots, _what_runs, _small_bangs, _loose_arm, _never_idle, _a_burning_wave, _paid_for, _how_long, _again_in_the_middle, _tried_out, _four_on_fire, _shotgun_among_four]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -167,6 +168,16 @@ func _shots() -> void:
 		ok(o.limbs.gone.size() == int(l[4] == 2), "%s tog %d dele" % [name_, o.limbs.gone.size()])
 		if l[2] == Limbs.HEAD:
 			ok(o.dead, "%s: han er ikke ude" % name_)
+	# nothing goes round a head that has come off
+	await fresh(Vector3(0, 0, -2.0))
+	Dizzy.on(room.opponent)
+	room.opponent.stun_for(3.0)
+	await frame(20)
+	ok((room.opponent.get_node("Dizzy") as Node3D).visible, "stjernerne ses ikke om hovedet på ham")
+	_tear(room.opponent, &"Head", 500.0)
+	room.opponent.stun_for(3.0)
+	await frame(3)
+	ok(not room.opponent.has_node("Dizzy") or not (room.opponent.get_node("Dizzy") as Node3D).visible, "der er stjerner om et hoved, der er røget af")
 	# what is no longer there cannot be pointed at: the shot goes where there still is something of him
 	var o := await _stage(&"pistol", 3.0)
 	o.max_ns = 1e6
@@ -265,7 +276,21 @@ func _loose_arm() -> void:
 			Blast.off(s, arm.global_position + Vector3(0.4, 0.3, 0.0), p)
 			await frame(60)
 		else:
-			ok(Fires.of(s).light(arm, arm.global_position, p) != null, "armen kan ikke brænde")
+			await _before(arm.global_position + Vector3(0, -arm.global_position.y, -1.4), Vector3.BACK, &"weed_burner")
+			owed = s.ledger.left
+			for i in 120:
+				if not is_instance_valid(arm) or is_instance_valid(Fires.one) and Fires.one.burning(arm):
+					break
+				p.intent.on = arm
+				p.intent.aim = (arm.global_position - p.global_position).slide(Vector3.UP).normalized()
+				p.intent.attack = true
+				await frame()
+			p.intent.attack = false
+			p.intent.on = null
+			if not ok(is_instance_valid(arm) and is_instance_valid(Fires.one) and Fires.one.burning(arm) != null, "ukrudtsbrænderen tænder ikke en løs arm"):
+				continue
+			await frame(2)
+			p.drop_item()
 			await frame(60)
 			ok(is_instance_valid(arm) and float(arm.get_meta(&"burnt", 0.0)) > 0.0, "en brændende arm bliver ikke sort")
 			if how == "brændende" and is_instance_valid(arm):
@@ -416,6 +441,22 @@ func _paid_for() -> void:
 			fact("%s i 5 s: %d varer, %d kr., kombo x%d" % [name_, had - s.goods.left(), paid[0], x[0]])
 
 
+## One who takes the most violent things there are, each until it is dry or in pieces, is still not done with the shop in five minutes.
+func _how_long() -> void:
+	seed(4)
+	var s := await _open()
+	var bot := SmashBot.new(s)
+	bot.firsts = [&"chainsaw", &"katana", &"brush_cutter", &"shotgun", &"angle_grinder", &"weed_burner", &"sledgehammer"]
+	s.player.global_position = Vector3(-0.4, 0, 1.2)
+	s.camera.limit = s.extent() * 0.5 - Vector2(5.5, 3.5)
+	while s.ledger.left > 0 and s.ledger.ticks < 12 * 3600:
+		s.player.source = bot
+		await frame()
+	var min_ := s.ledger.ticks / 3600.0
+	fact("med de nye våben er gælden betalt på %.1f min." % min_)
+	ok(s.ledger.left == 0 and min_ > 5.0, "med de nye våben var gælden %d kr. efter %.1f min." % [s.ledger.left, min_])
+
+
 # --- begun again -------------------------------------------------------------------------------------------------------
 
 ## R in the middle of fire, shots, fireworks and a headless one: nothing of it is there afterwards, and the shop stands as it was, less what is paid.
@@ -531,10 +572,10 @@ func _four_on_fire() -> void:
 				for o: Opponent in them:
 					Fires.of(s).light(o, o.body_at(), s.player)))
 		s.player.intent.attack = false
-		if least.x < TICK_MS * 0.8:
+		if least.x < TICK_MS * 0.8 and least.y < WORST_MS:
 			break
 	fact("fire i brand ved en brændende reol: %.1f ms pr. tick, værste %.1f" % [least.x, least.y])
-	ok(least.x <= TICK_MS, "fire i brand: %.1f ms pr. tick" % least.x)
+	ok(least.x <= TICK_MS and least.y < WORST_MS, "fire i brand: %.1f ms pr. tick, værste %.1f" % [least.x, least.y])
 
 
 ## The shotgun into full racks with four of them awake round him.
@@ -544,6 +585,9 @@ func _shotgun_among_four() -> void:
 		var s := await _open()
 		var rack: Array = StockPlan.RACKS[3]
 		await _before(Vector3((rack[0] as Vector2).x + 1.0, 0, (rack[0] as Vector2).y + 1.9), Vector3.FORWARD, &"shotgun")
+		for thing: Prop in tree.get_nodes_in_group("props"):
+			var path := PropRegistry.BROKEN % [thing.def.id, thing.def.id]
+			ok(not ResourceLoader.exists(path) or ResourceLoader.has_cached(path), "stykkerne af %s læses først fra disken, når den går i stykker" % thing.def.id)
 		_four_awake(s)
 		await frame(10)
 		var had := s.goods.left()
@@ -555,7 +599,7 @@ func _shotgun_among_four() -> void:
 		s.player.intent.attack = false
 		if t == 0:
 			fact("haglgeværet i en fyldt reol med fire om sig: %d varer på 5 s" % (had - s.goods.left()))
-		if least.x < TICK_MS * 0.8:
+		if least.x < TICK_MS * 0.8 and least.y < WORST_MS:
 			break
 	fact("haglgeværet i en fyldt reol med fire om sig: %.1f ms pr. tick, værste %.1f" % [least.x, least.y])
-	ok(least.x <= TICK_MS, "haglgeværet: %.1f ms pr. tick" % least.x)
+	ok(least.x <= TICK_MS and least.y < WORST_MS, "haglgeværet: %.1f ms pr. tick, værste %.1f" % [least.x, least.y])

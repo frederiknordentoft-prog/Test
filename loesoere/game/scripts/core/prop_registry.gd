@@ -5,6 +5,7 @@ const DEFS := "res://data/props/"
 const SCENES := "res://props/%s/%s.scn"
 const BROKEN := "res://props/%s/%s_broken.scn"
 var _defs := {}
+var _kept := {}                    ## path -> what a thing goes to pieces as
 
 
 func _ready() -> void:
@@ -35,6 +36,21 @@ func scene_path(id: StringName) -> String:
 
 func spawn(id: StringName) -> Prop:
 	return (load(scene_path(id)) as PackedScene).instantiate() as Prop
+
+
+## Read from the disk now and not on the tick it goes to pieces: several things at once would be seen as a jerk.
+func keep_pieces(id: StringName) -> void:
+	var path := BROKEN % [id, id]
+	if _kept.has(path) or not ResourceLoader.exists(path):
+		return
+	_kept[path] = load(path)
+	for part in get_def(id).breaks_into:
+		_kept[scene_path(part)] = load(scene_path(part))
+		keep_pieces(part)
+
+
+func _exit_tree() -> void:
+	_kept.clear()
 
 
 func spawn_broken(id: StringName) -> Node3D:

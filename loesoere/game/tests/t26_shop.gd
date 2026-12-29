@@ -308,6 +308,9 @@ func _the_window() -> void:
 	ok(panes.size() >= 3 and panes.all(func(p: Node3D) -> bool: return (p.get_meta(&"size") as Vector3).y <= 1.11), "der er %d ruder" % panes.size())
 	var mid := (panes[2] as Node3D).global_position
 	await _before(Vector3(mid.x, 0, mid.z - 1.7), Vector3.BACK, &"hammer")       # between the plinth and the window
+	for p in _props():                  # it is the pane that is asked about, and not the mattress 17 cm behind it
+		if p.def.id == &"mattress":
+			p.free()
 	var h := s.player.held
 	var m := _mouse(mid)
 	m.keys = {"grab": true}
@@ -318,7 +321,7 @@ func _the_window() -> void:
 		await frame()
 		far = maxf(far, h.global_position.z if is_instance_valid(h) else 0.0)
 	ok(not (panes[2] as Node3D).visible, "en kastet hammer smadrer ikke ruden")
-	ok(far > mid.z + 0.15, "hammeren standser ved ruden (%.2f m efter den)" % (far - mid.z))
+	ok(far > mid.z + 0.5, "hammeren standser ved ruden (%.2f m efter den)" % (far - mid.z))
 	s._through_glass((panes[1] as Node3D).global_position, Vector3.BACK * 4.0)
 	ok(not (panes[1] as Node3D).visible, "en mand kastet gennem ruden smadrer den ikke")
 	ok((panes[0] as Node3D).visible, "ruden ved siden af røg også")
@@ -367,7 +370,7 @@ func _combo() -> void:
 		var left := l.left
 		l.goods("Dåser", 10, 25)
 		var x := mini(i + 1, Ledger.COMBO_MOST)
-		ok(l.combo() == x and left - l.left == 250 * x, "slag %d: x%d, og 250 kr. gav %d" % [i + 1, l.combo(), left - l.left])
+		ok(l.combo() == x and left - l.left == 250 + 10 * mini(25, Ledger.COMBO_KR) * (x - 1), "slag %d: x%d, og 250 kr. gav %d" % [i + 1, l.combo(), left - l.left])
 		await frame(8)
 		l.goods("Dåser", 1, 25, true)
 		ok(l.combo() == x, "det, der falder ned bagefter, tæller som et slag for sig")
