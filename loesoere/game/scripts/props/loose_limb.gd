@@ -103,6 +103,7 @@ func _looks_like(o: Opponent, bone: String, at: Transform3D) -> void:
 		if n is MeshInstance3D and not n.has_meta(&"alone"):
 			var worn := n.duplicate() as MeshInstance3D
 			worn.material_override = null
+			worn.material_overlay = null      # the line is round who is in the fight
 			worn.visible = true
 			on.add_child(worn)
 			if n.has_meta(&"light"):

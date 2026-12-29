@@ -17,8 +17,9 @@ func run() -> void:
 	Events.prop_broken.disconnect(_note)
 
 
-func _note(_p: Node3D, _by: Node3D) -> void:
-	_broke += 1
+func _note(p: Node3D, _by: Node3D) -> void:
+	if not p is LooseLimb:               # it is the thing in his hands that is asked about, not the arm it took off somebody
+		_broke += 1
 
 
 func _wear_out(id: StringName) -> void:

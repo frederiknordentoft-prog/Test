@@ -91,7 +91,7 @@ func _sawn_off_his_feet() -> void:
 				fact("%s brækker på %d ticks, %d bid" % [name_, n, others.size()])
 
 
-## One hard blow with any of them on an arm or a leg is the end of that.
+## One hard blow with any of them on an arm or a leg takes that right off; only a leg is too much for the cleaver, which breaks it.
 func _axes() -> void:
 	for id in SWUNG:
 		for zone: int in [0, -1]:
@@ -105,7 +105,10 @@ func _axes() -> void:
 			room.player.intent.part = want
 			await hard()
 			await frame(40)
-			ok(_broke.has(want), "%s hårdt mod %s brækker %s" % [id, TestLayer.part(want), _broke])
+			if id == &"cleaver" and zone < 0:
+				ok(_broke.has(want), "%s hårdt mod %s brækker %s" % [id, TestLayer.part(want), _broke])
+			else:
+				ok(o.limbs.gone.has(want), "%s hårdt mod %s tager den ikke af: %s" % [id, TestLayer.part(want), o.limbs.says()])
 
 
 # --- weapons and shop ------------------------------------------------------------------------------------------------

@@ -340,7 +340,7 @@ func _gone_from_him() -> void:
 			ok(seen_.size() == 10, "han er i %d stykker" % seen_.size())
 			for bone: String in seen_:
 				ok(seen_[bone] == not bone in off, "%s: %s %s" % [name_, bone, "ses" if seen_[bone] else "er væk"])
-			await frame(200)
+			await frame(200 if part != Limbs.HEAD else 60)            # the dummy has its head again before long
 			for bone: String in o.ragdoll.bones:
 				var pb := o.ragdoll.bones[bone] as PhysicalBone3D
 				ok((pb.collision_layer == 0) == (bone in off), "%s: kroppen for %s er på lag %d" % [name_, bone, pb.collision_layer])

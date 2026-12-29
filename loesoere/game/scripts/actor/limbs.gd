@@ -83,7 +83,7 @@ static func worth(e: HitEvent) -> float:
 	var ns := (e.harm_ns() - e.startles) * (1.0 if e.prop or e.tears > 1.0 else BARE)
 	if not e.flew:
 		return ns
-	ns *= maxf(sqrt(FLIES_KG / e.kg), 1.0)
+	ns *= maxf(sqrt(FLIES_KG / maxf(e.kg, 0.1)), 1.0)
 	return ns if ns >= BRUISES else 0.0
 
 

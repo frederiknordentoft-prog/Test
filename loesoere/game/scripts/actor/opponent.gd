@@ -112,7 +112,8 @@ const DIZZY_S := Vector2(0.6, 1.0)   ## and he is dizzy for so long once he is o
 const FLICKERS := 90             ## ticks his visor does not hold after that
 const SHUTS_DOWN_S := 3.0        ## with nothing left to fight with he lies there so long before he goes out
 const HEADLESS := 48             ## ticks the rest of him stays on its feet when his head has gone,
-const HEADLESS_NS := 70.0        ## with no more than this of the blow in it: his head has the rest
+const HEADLESS_NS := 110.0       ## with no more than this of the blow in him: his head has the rest,
+const HEADLESS_KG := 45.0        ## but driven off by all of it
 const RADII := {
 	"UpperChest": 0.15, "Head": 0.12, "LeftUpperArm": 0.06, "RightUpperArm": 0.06, "LeftLowerArm": 0.05, "RightLowerArm": 0.05,
 	"LeftFoot": 0.03, "RightFoot": 0.03,          # any thicker and the floor holds the ball of the foot up, toes hanging
@@ -1103,6 +1104,7 @@ func _goes_on_headless(e: HitEvent) -> void:
 	drop_item()
 	_headless = HEADLESS
 	_reel = e.way()
+	_flat = _reel * clampf(e.impulse_ns / HEADLESS_KG, 1.5, 4.0)
 	_struck = null
 	body.stop_action(8)
 	body.crouch = 0.0
@@ -1113,7 +1115,7 @@ func _goes_on_headless(e: HitEvent) -> void:
 
 func _headless_on(delta: float) -> void:
 	_headless -= 1
-	_flat = _flat.move_toward(_reel.rotated(Vector3.UP, sin(_headless * 0.12) * 1.1) * PACE * 0.8 + ragdoll.stumble_velocity(), 14.0 * delta)
+	_flat = _flat.move_toward(_reel.rotated(Vector3.UP, sin(_headless * 0.12) * 1.1) * PACE + ragdoll.stumble_velocity(), 6.0 * delta)
 	velocity = Vector3(_flat.x, 0.0 if is_on_floor() else velocity.y - FALL_G * delta, _flat.z)
 	move_and_slide()
 	body.velocity = Vector3(_flat.x, 0.0, _flat.z)
@@ -1202,7 +1204,9 @@ func _gives_way(e: HitEvent, r: Defs.Reaction) -> void:
 		elif doing == Do.RISING:
 			_go_down()
 		return
-	if out and limbs.gone.has(Limbs.HEAD) and not low and limbs.legs() == 2 and ragdoll.is_puppet() and not dead:
+	# something big in both arms takes the rest of him along
+	var rammed := is_instance_valid(e.prop) and e.prop is Prop and (e.prop as Prop).def.grip in [Defs.Grip.WIDE, Defs.Grip.OVERHEAD]
+	if out and limbs.gone.has(Limbs.HEAD) and not low and not rammed and limbs.legs() == 2 and ragdoll.is_puppet() and not dead:
 		_goes_on_headless(e)
 		return
 	if out or r == Defs.Reaction.KNOCKDOWN:
