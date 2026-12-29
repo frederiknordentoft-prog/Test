@@ -4,8 +4,8 @@ extends RefCounted
 ## until LOCKS ticks before the shot; from then on it stays where it is, so a step to the side or a roll is enough. One of them at a time,
 ## and never so that it lands together with somebody's blow.
 
-const AIMS := 54                 ## ticks from the line is there until the shot is
-const LOCKS := 14                ## and so many of them it does not move
+const AIMS := 66                 ## ticks from the line is there until the shot is
+const LOCKS := 26                ## and so many of them it does not move: time to see it, and then to get a step or a roll away
 const RESTS := 170               ## before he points again
 const FROM_M := 2.3              ## closer than this he strikes with it
 const TO_M := 7.0

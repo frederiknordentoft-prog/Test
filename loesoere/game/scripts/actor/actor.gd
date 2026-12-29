@@ -346,7 +346,7 @@ func throw_held(dir: Vector3, dist: float, aim_y: float, right_at := Vector3.ZER
 	body.transition(6)
 	var speed := p.def.throw_speed_ms * runner.power
 	var t := dist / speed
-	var up := clampf((aim_y - p.global_position.y) / t + 0.5 * FALL_G * t, -6.0, speed * 0.6)
+	var up := clampf((aim_y - (p.global_transform * p.center_of_mass).y) / t + 0.5 * FALL_G * t, -6.0, speed * 0.6)
 	var v := dir * speed + Vector3.UP * up if right_at == Vector3.ZERO else right_at * speed
 	var round := runner.def.spin.y * (-1.0 if main_left else 1.0)
 	if round != 0.0:

@@ -182,7 +182,7 @@ func _process(_delta: float) -> void:
 
 func _show_line() -> void:
 	var gun := player.gun() if player.body.spraying else null
-	_line.visible = gun != null
+	_line.visible = gun != null and gun.get("up")      # or it would go through himself
 	_dot.visible = gun != null
 	if gun == null:
 		return

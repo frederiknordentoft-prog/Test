@@ -12,7 +12,7 @@ var _landed: Array[HitEvent] = []
 
 func run() -> void:
 	var own: Array[Callable] = [_points, _lands_on_a_fighter, _lands_there, _fists_land_there, _lands_where_it_touches, _what_it_takes, _soft, _half, _seen_and_heard,
-		_hangs, _hops_not, _drops_it, _other_hand, _limps, _gives, _no_legs, _head, _mends, _says, _not_the_player, _costs]
+		_hangs, _hops_not, _drops_it, _other_hand, _limps, _gives, _no_legs, _head, _mends, _says, _not_the_player, _costs, _held_back]
 	for i in own.size():
 		if mine(i):
 			await own[i].call()
@@ -197,6 +197,27 @@ func _lands_there() -> void:
 	# what flies at the arm on the far side of him can meet the near one on the way
 	ok(wrong <= all / 3 / 18, "%d af %d kast gik i en anden del end den, der blev sigtet på" % [wrong, all / 3])
 	fact("slag: ingen, kast: %d af %d i en anden del end den, der blev sigtet på" % [wrong, all / 3])
+
+
+## Held back all the way it lands where the hard one does, from near and far and on either side of him.
+func _held_back() -> void:
+	for id: StringName in [&"fire_axe", &"splitting_axe", &"baseball_bat", &"hammer"]:
+		for side: int in [-1, 1]:
+			for far: float in [1.1, 1.8]:
+				await fresh(Vector3(0, 0, -3.0))
+				var o := room.opponent
+				o.max_ns = 1e6
+				await give(id)
+				room.player.global_position = o.global_position + Vector3(0, 0, far)
+				await frame(30)
+				_listen()
+				var part := limb_on(o, 0, side)
+				room.player.intent.part = part
+				room.player.intent.attack = true
+				await frame(80)
+				room.player.intent.attack = false
+				await frame(40)
+				ok(not _landed.is_empty() and Limbs.part_of(_landed[0].bone) == part and _landed[0].meant, "%s fuldt opladet mod %s fra %.1f m: %s" % [id, _da(part), far, "ramte %s" % _landed[0].bone if _landed else "forbi"])
 
 
 func _fists_land_there() -> void:

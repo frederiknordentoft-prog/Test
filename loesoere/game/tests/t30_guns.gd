@@ -1,7 +1,7 @@
 extends TestCase
 ## T30: what shoots. The shot is there on the tick he presses and goes where he points; it is a blow like any other, so arms, heads, goods
-## and glass go by it; it stops in walls and furniture; empty, it clicks once and is a club.
-##   tools/test t30:0/20
+## and glass go by it; it stops in walls and furniture; empty, it clicks and is a club.
+##   tools/test t30:0/24
 
 const LOADED: Array[StringName] = [&"pistol", &"shotgun", &"nail_gun"]
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
@@ -10,7 +10,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by, _nails, _nails_in_all, _guard_shoots, _guard_misses, _one_guard, _guard_fetches, _bots]
+	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by, _nails, _nails_in_all, _guard_shoots, _guard_misses, _one_guard, _guard_fetches, _bots, _comes_round, _out_of_guard, _pressed_twice, _seen_in_time]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -42,6 +42,10 @@ func _point(o: Opponent, part: StringName, zone := 0) -> void:
 	i.aim = (o.body_at() - room.player.global_position).slide(Vector3.UP).normalized()
 
 
+const GUN := preload("res://scripts/traits/gun.gd")
+const ALL: int = GUN.GUNS[&"pistol"]["shots"]
+
+
 func _gun() -> PropTrait:
 	return room.player.held.get_trait(&"GUN")
 
@@ -66,7 +70,7 @@ func _at_once() -> void:
 	await frame(40)
 	ok(_got.size() == 1, "et tryk gav %d skud" % _got.size())
 	room.player.intent.attack = false
-	ok(_gun().shots() == 11, "%d skud tilbage efter ét" % _gun().shots())
+	ok(_gun().shots() == ALL - 1, "%d skud tilbage efter ét" % _gun().shots())
 	ok(not o.is_down() and o.taken_ns > 0.0, "ét skud i kroppen skal få ham til at rykke, ikke lægge ham ned")
 
 
@@ -80,6 +84,80 @@ func _where_he_points() -> void:
 			continue
 		var at := _got[0].bone
 		ok(at == &"Head" if part[1] == 1 else at in Limbs.TRUNK if part[0] == Limbs.BODY else Limbs.part_of(at) == part[0], "sigtede på %s og ramte %s" % [part[0] if part[0] else &"hovedet", at])
+
+
+## The mouse is flicked round behind him and pressed on the same tick: he gets the gun round first, and it goes off a moment after.
+func _comes_round() -> void:
+	for id in LOADED:
+		for deg: float in [90.0, 135.0, 180.0, -180.0]:
+			await _stage(id, Vector3(0, 0, -8.0))
+			var p := room.player
+			p.intent.aim = Vector3.FORWARD
+			await frame(20)
+			var g := _gun()
+			var had := g.shots()
+			p.intent.aim = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(deg))
+			p.intent.attack = true
+			var ticks := 0
+			var off := 0.0
+			while g.shots() == had and ticks < 20:
+				off = rad_to_deg(p.held.mouth().basis.y.slide(Vector3.UP).angle_to(p.intent.aim))      # as it is seen when it goes off
+				await frame()
+				ticks += 1
+			p.intent.attack = false
+			ok(ticks <= 8, "%s, %.0f grader rundt: %d ticks fra tryk til skud" % [id, deg, ticks])
+			ok(off < 45.0, "%s, %.0f grader rundt: skuddet kommer ud, mens løbet peger %.0f grader forkert" % [id, deg, off])
+
+
+## With his guard up he does not shoot into the air beside him: a press takes it down, and then he shoots.
+func _out_of_guard() -> void:
+	for id in LOADED:
+		await _stage(id)
+		var p := room.player
+		p.intent.aim = Vector3.FORWARD
+		p.intent.parry = true
+		await frame(20)
+		var had := _gun().shots()
+		ok(p.body.action == "Punch_Enter", "%s: han har ikke paraden oppe" % id)
+		p.intent.attack = true
+		var ticks := 0
+		while _gun().shots() == had and ticks < 20:
+			await frame()
+			ticks += 1
+		p.intent.attack = false
+		ok(ticks <= 9, "%s: %d ticks fra tryk til skud" % [id, ticks])
+		ok(p.body.action.begins_with("aim_") and p.body.spraying, "%s: han skyder med våbnet oppe foran ansigtet: %s" % [id, p.body.action])
+		p.intent.parry = false
+
+
+## Pressed twice to have it he keeps it; pressed again when he has it he throws it.
+func _pressed_twice() -> void:
+	for id in LOADED:
+		for later: int in [8, 40]:
+			await fresh()
+			var g := _put(id, START + Vector3(0, 0.1, -0.8))
+			await frame(25)
+			room.player.intent.on = g
+			for i in 90:
+				room.player.intent.grab = i < 3 or i >= later and i < later + 3
+				await frame()
+			ok((room.player.held == g) == (later == 8), "%s: et klik til efter %d ticks, og han %s" % [id, later, "beholder den" if room.player.held == g else "kaster den"])
+
+
+## He sees the line stand still, and a quarter of a second later he does something about it: that is in time, to either side.
+func _seen_in_time() -> void:
+	for how: String in ["skridt til venstre", "skridt til højre", "rul"]:
+		await fresh()
+		var o := await _armed(&"vagt", Vector3(0, 0, -4.0))
+		var p := room.player
+		var saw := await _watch_line(o, 400, func() -> void:
+			await frame(15)
+			_gets_away(p, how))
+		ok(saw["shot"], "%s: vagten skød aldrig" % how)
+		await frame(3)
+		p.intent.move = Vector3.ZERO
+		p.intent.dodge = false
+		ok(p.taken_ns <= 0.0, "%s et kvart sekund efter at stregen står stille, og han bliver ramt: %.0f" % [how, p.taken_ns])
 
 
 # --- what it takes --------------------------------------------------------------------------------------------------------
@@ -121,15 +199,13 @@ func _empties() -> void:
 	var heard: Array[String] = []
 	var hear := func(bank: String, _at: Vector3, _db: float, _pitch: float) -> void: heard.append(bank)
 	Events.heard.connect(hear)
-	for i in 12:
+	for i in ALL:
 		_point(o, Limbs.BODY)
 		await tap("attack")
 		await frame(14)
-	ok(_gun().shots() == 0 and heard.count("shot_pistol") == 12, "12 tryk gav %d skud" % heard.count("shot_pistol"))
-	await frame(30)
-	await tap("attack")
-	await frame(40)
-	ok(heard.count("click") == 1 and heard.count("shot_pistol") == 12, "det trettende tryk klikker ikke")
+	ok(_gun().shots() == 0 and heard.count("shot_pistol") == ALL, "%d tryk gav %d skud" % [ALL, heard.count("shot_pistol")])
+	await frame(2)
+	ok(heard.count("click") == 1, "det klikker ikke, når det sidste skud er ude: %d" % heard.count("click"))
 	ok(not room.player.body.spraying, "han sigter stadig med en tom pistol")
 	var clubs := [0]
 	var club := func(e: HitEvent) -> void: clubs[0] += int(e.prop == room.player.held and not e.shot and e.victim is Opponent)
@@ -141,7 +217,8 @@ func _empties() -> void:
 	_point(o, Limbs.BODY)
 	await tap("attack")
 	await frame(50)
-	ok(clubs[0] == 1, "tom slår han ikke med den: %d slag" % clubs[0])
+	ok(clubs[0] == 1, "tom slår det næste tryk ikke med den: %d slag" % clubs[0])
+	ok(heard.count("shot_pistol") == ALL, "den skød, efter den var tom")
 	Events.hit_landed.disconnect(club)
 	Events.heard.disconnect(hear)
 	var p := room.player.held
@@ -631,7 +708,7 @@ func _one_guard() -> void:
 			await frame()
 			struck = maxi(struck, int(o.runner.active()))
 			ok(not o.brain.marks.aiming(), "%s sigter" % kind) if i % 60 == 0 else true
-		ok(int(g.get("left")) == 12 and struck == 1, "%s har skudt eller slår ikke med den: %s" % [kind, g.get("left")])
+		ok(int(g.get("left")) == ALL and struck == 1, "%s har skudt eller slår ikke med den: %s" % [kind, g.get("left")])
 
 
 ## One that lies there is what he wants, and then he uses it; an empty one he strikes with.

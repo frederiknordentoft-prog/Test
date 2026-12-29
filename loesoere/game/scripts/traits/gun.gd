@@ -1,7 +1,7 @@
 extends PropTrait
 ## It shoots where he points: at the arm, the leg or the head of a robot, at a thing, at what stands on a shelf. A shot is there on the
 ## tick he presses, goes through glass and one row of goods, and stops in the rest. Each is a blow like any other, so what breaks, comes
-## off or is paid for does so by the same rules. Nobody loads it again: it clicks once, and then it is a club.
+## off or is paid for does so by the same rules. Nobody loads it again: after the last one it clicks, and then it is a club.
 
 ## `shots` in it. `ns`: what one bullet does to a robot, `head` so many times that, `push`: what it moves him with, `thing`: what it does to
 ## everything else. `fan`: degrees to the side of each that goes at a time, and all of it is left until `near` m, `least` at `far`.
@@ -10,7 +10,7 @@ extends PropTrait
 ## `tears`: how much more easily than its weight it takes a limb off when all of it goes into that one,
 ## `sweeps`: and so far to each side what stands on the same shelf comes down after it, m.
 const GUNS := {
-	&"pistol": {"shots": 12, "ns": 115.0, "head": 2.3, "push": 58.0, "thing": 95.0, "every": 12, "sound": "shot_pistol", "kick": 0.03, "back": 0.0, "slide": 0.055},
+	&"pistol": {"shots": 8, "ns": 115.0, "head": 2.3, "push": 58.0, "thing": 95.0, "every": 12, "sound": "shot_pistol", "kick": 0.03, "back": 0.0, "slide": 0.055},
 	&"shotgun": {"shots": 5, "ns": 47.0, "head": 1.9, "push": 28.0, "thing": 62.0, "fan": [0.0, 0.0, -1.5, 1.5, -5.0, 5.0, -11.0, 11.0], "near": 1.8, "far": 6.0, "least": 0.25,
 		"every": 42, "sound": "shot_shotgun", "kick": 0.08, "back": 2.4, "slide": 0.11, "racks": 14, "tears": 2.8, "hurls": 7.5, "sweeps": 0.85, "big": 1.3, "case": Color(0.85, 0.1, 0.08)},
 	&"nail_gun": {"shots": 60, "ns": 17.0, "head": 1.5, "push": 9.0, "thing": 30.0, "every": 8, "auto": true, "nails": true, "sound": "shot_nail", "kick": 0.006, "back": 0.0, "slide": 0.02, "big": 0.45},
@@ -31,6 +31,7 @@ const CONE_DEG := 16.0             ## with a controller: whoever stands so near 
 const AIM_M := 1.15                ## and with nobody there it goes off level, this high up
 const ARMS_M := 2.2                ## what is nearer than this he points past: or the barrel would turn in on it
 const OUT_M := 0.45                ## the mouth is at least so far out before him, or the shot is drawn from there
+const ROUND_DEG := 40.0            ## no further off than this the barrel points, and it goes off
 const CLOTHES_M := 0.035             ## so far out over the shape that is struck he is drawn
 const SHOWS := {1: "Head", 0: "UpperChest", -1: "LeftLowerLeg"}
 
@@ -39,6 +40,7 @@ var clicked := false               ## and he knows it
 var shot_at := -999                ## the tick of the last one
 var ends := Vector3.INF            ## where a shot would stop now, for the line that shows it
 var open := true                  ## and that is what he points at
+var up := false                   ## the barrel points there too: he can be on his way round to it
 var gun: Dictionary
 var _aims := Vector3.INF
 var _slide: Node3D
@@ -52,7 +54,7 @@ func setup() -> void:
 	_hand = prop._grip_b.position if prop._grip_b else Vector3.ZERO
 
 
-## Loaded, or not yet known to be empty: the button is the trigger's.
+## Up as long as there is something in it, and until the last shot is over.
 func points() -> bool:
 	return not clicked and prop.nozzle != null
 
@@ -86,6 +88,9 @@ func empty() -> void:
 
 
 func tick(_delta: float) -> void:
+	if left <= 0 and not clicked and since() >= int(gun["every"]):
+		clicked = true
+		Events.heard.emit("click", prop.global_position, -2.0, 1.0)
 	if _slide == null or clicked or since() > 60:
 		return
 	var off := -_way_of() * float(gun["slide"]) * _slid()
@@ -108,6 +113,11 @@ func jump_s() -> float:
 	return since() / 60.0
 
 
+## The barrel is round where he points, or as good as: a shot that is seen to leave it goes the way it points.
+func is_round(by: Actor) -> bool:
+	return prop.mouth().basis.y.slide(Vector3.UP).angle_to(((_target(by)["at"] as Vector3) - _from(by)).slide(Vector3.UP)) < deg_to_rad(ROUND_DEG)
+
+
 func _throws_out(by: Actor) -> void:
 	var out := by.global_basis.x * (1.0 if by.main_left else -1.0)
 	ImpactFx.casing(room(), prop.mouth().origin - prop.mouth().basis.y * 0.25, out, gun.get("case", ImpactFx.BRASS), Vector3(0.028, 0.028, 0.065) * (1.5 if gun.has("case") else 1.0))
@@ -124,19 +134,16 @@ func sight(by: Actor) -> void:
 	var dir := _dir(by, to["at"])
 	_aims = _from(by) + dir * maxf(_from(by).distance_to(to["at"]), ARMS_M)
 	var met := _way(by, to, dir)
+	up = is_round(by)
 	ends = met[-1]["at"] if not met.is_empty() else _from(by) + dir * RANGE_M
 	open = to["free"] or not met.is_empty() and met.any(func(m: Dictionary) -> bool: return _is_it(m, to))
 
 
-## He presses. True when that was a shot, or the click that says there are no more.
+## He presses. True when that was a shot.
 func pull(by: Actor) -> bool:
-	if since() < int(gun["every"]):
+	if left <= 0 or since() < int(gun["every"]):
 		return false
 	shot_at = Engine.get_physics_frames()
-	if left <= 0:
-		clicked = true
-		Events.heard.emit("click", prop.global_position, -2.0, 1.0)
-		return true
 	left -= 1
 	var to := _target(by)
 	_shoot(by, to, _dir(by, to["at"]))

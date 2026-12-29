@@ -10,7 +10,6 @@ const NEAR_HEAD_M := 0.2          ## swung at his head and no further from it th
 const NEAR_LIMB_M := 0.2          ## and so it is with an arm or a leg,
 const NEAR_FIST_M := 0.3          ## also for a fist or a foot
 const NEAR_THROWN_M := 0.4        ## and for what flies at it: a hand that hangs before the leg does not have it instead
-const PAST_ARMS_M := 1.25         ## what is thrown at his head goes on past the arms he has up in front of it
 const NEW_NS := 60.0              ## what a thing does to him on top the first time he meets one of its kind: nobody is ready for that. Fists he knows
 const EARNEST_MS := 5.0           ## when it comes at him this fast; what only rolls against his foot startles him less
 const STOPS_KG := 6.0              ## a loose thing no lighter than this slows what strikes it as much as he does
@@ -213,11 +212,12 @@ static func land_prop(e: HitEvent) -> void:
 	var a := e.victim as Actor
 	if a == null or not a.can_be_hit():
 		return
-	if e.prop and (e.prop as Prop).aimed_high and e.point.y - a.global_position.y > PAST_ARMS_M and not a.is_down():
-		e.aimed_high = true
-		e.meant = true
-		e.bone = &"Head"
-		(e.prop as Prop).aimed_high = false
+	if e.prop and (e.prop as Prop).aimed_high and a is Opponent and not a.is_down():
+		_lands_on(e, (e.prop as Prop).global_transform, a as Opponent, ["Head"], NEAR_THROWN_M)      # past the arms he has up in front of it
+		if e.bone == &"Head":
+			e.aimed_high = true
+			e.meant = true
+			(e.prop as Prop).aimed_high = false
 	elif e.prop and (e.prop as Prop).aimed_at and a is Opponent:
 		_lands_on(e, (e.prop as Prop).global_transform, a as Opponent, Limbs.bones_of((e.prop as Prop).aimed_at), NEAR_THROWN_M)
 		e.meant = Limbs.part_of(e.bone) == (e.prop as Prop).aimed_at

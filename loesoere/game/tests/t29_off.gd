@@ -17,7 +17,8 @@ var _landed: Array[HitEvent] = []
 
 func run() -> void:
 	var own: Array[Callable] = [_takes_off, _twice, _never, _saws, _bangs, _head, _headless, _gone_from_him, _his_own, _seen_and_heard, _a_thing, _debt,
-		_no_end_of_them, _they_too, _in_the_middle, _hops, _mends, _says, _not_the_player, _costs, _keeps_its_colours]
+		_no_end_of_them, _they_too, _in_the_middle, _hops, _mends, _says, _not_the_player, _costs, _keeps_its_colours,
+		_at_his_head.bind(&"hammer"), _at_his_head.bind(&"cleaver"), _at_his_head.bind(&"baseball_bat"), _at_his_head.bind(&"golf_club")]
 	for i in THROWN.size():
 		if mine(i):
 			await _throws(THROWN.keys()[i])
@@ -124,6 +125,31 @@ func _throws(id: StringName) -> void:
 		ok(id != &"hammer" or took < 100.0, "ét kast med hammeren tog %.0f af hans helbred" % took)
 		said.append("%s %d%s" % [how, n, " (af)" if o.limbs.gone else ""])
 	fact("%s kastet mod armen: %s" % [id, ", ".join(said)])
+
+
+## Aimed at his head it gets there, from near and far, just thrown and held back all the way; also when he can hardly stand and hangs
+## with it.
+func _at_his_head(id: StringName) -> void:
+	for worn: float in [0.0, 0.7]:
+		for charged: bool in [false, true]:
+			for far: float in [1.6, 2.4, 4.0]:
+				await fresh(Vector3(0, 0, -3.0))
+				var o := room.opponent
+				o.taken_ns = o.max_ns * worn
+				await give(id)
+				await _before(o, far)
+				await frame(35)
+				room.player.intent.zone = 1
+				room.player.intent.who = o
+				_landed.clear()
+				Events.hit_landed.connect(_note)
+				room.player.intent.grab = true
+				await frame(80 if charged else 3)
+				room.player.intent.grab = false
+				await frame(45)
+				Events.hit_landed.disconnect(_note)
+				ok(not _landed.is_empty() and _landed[0].bone == &"Head" and _landed[0].meant, "%s kastet %s mod hovedet på %.1f m, %s: %s" % [id, "opladet" if charged else "let", far,
+					"svækket" if worn > 0.0 else "frisk", "ramte %s" % _landed[0].bone if _landed else "forbi"])
 
 
 # --- what takes it off -----------------------------------------------------------------------------------------------

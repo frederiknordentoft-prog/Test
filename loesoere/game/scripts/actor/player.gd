@@ -45,6 +45,7 @@ const FAST_GIVES := 0.25               ## a fist goes on by only so much into wh
 const TO_LIMB_M := 0.5                 ## nor this for an arm or a leg
 const OUT_TO_LIMB := 0.6               ## and he turns so much further than the limb is out from the middle of him
 const THIGH_M := 0.22                  ## a fist gets him so much over the knee: further down it does not reach, m
+const AT_HIM_M := 0.55                 ## what leaves his hands no further from him than this goes straight there
 const THROWN_ASIDE := 0.5              ## a throw at one goes only so much of the way out to it: he is broader than his arm
 const STOOP := Vector3(0.3, 48.0, 20.0)   ## with a fist or a foot: down in the knees, m, and over it with the one and the other, degrees
 const AIM_CONE := 35.0
@@ -99,6 +100,7 @@ const SPRAY_CLIP := {Defs.Grip.ONE_HAND: &"spray_one", Defs.Grip.LONG: &"spray_l
 const SAWS_FROM_Y := Vector2(1.1, 0.4)  ## what runs he points down to what is lower than this, and at the second he is all the way down, m
 const POINTS := {Defs.Grip.ONE_HAND: "aim_one", Defs.Grip.LONG: "aim_long"}
 const POINTS_S := 0.1                  ## so far into these it is up; what comes after is the jump of a shot,
+const COMES_ROUND := 7                 ## ticks he has to get the barrel round, or out from before his face, before the shot is off anyway
 const JUMPS_S := 0.3                   ## which is over after this
 const SPRAY_READY_S := 0.133           ## this far into "spray" the horn is out and the powder comes
 const LEADS := 0.25                    ## he brings it so much of the way there each tick,
@@ -488,7 +490,9 @@ func _free() -> void:
 	elif buffer.take("kick"):
 		_start_attack(AttackLib.get_attack(&"kick"))
 	elif gun() and _grab == null and (buffer.has("attack") or gun().auto() and buffer.held("attack") and body.action != "Punch_Enter"):
-		if gun().pull(self):
+		if body.action == "Punch_Enter":
+			body.stop_action(3)             # down from before his face first
+		elif (body.spraying and gun().is_round(self) or buffer.has("attack") and buffer.age("attack") >= COMES_ROUND) and gun().pull(self):
 			buffer.take("attack")
 	elif (buffer.has("attack") or _runs_on and buffer.held("attack") and held and not buffer.has("parry") and body.action != "Punch_Enter") and _grab == null:
 		buffer.take("attack")
@@ -961,10 +965,13 @@ func _holds_back() -> bool:
 	velocity.z = v.z
 	target = _pick_throw_target() if throwing else _pick_target(d)
 	_pick_goal(d)
-	face((target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir(), 0.3)
 	zone = _goes_to(d, true)
 	part = _to_the_part()
 	whose = intent.who
+	var to := (target.body_at() - global_position).slide(Vector3.UP) if target else aim_dir()
+	if limb() and not throwing:         # as far round as he is to be when it is let go and he has gone the last bit: then he turns no more
+		to += _to_limb() - _way_to_him(_far(CHARGE_LUNGE))
+	face(to, 0.3)
 	if held and not throwing:
 		var was := Vector2(body.crouch, body.shift.y)
 		body.lean = Vector2.ZERO
@@ -1287,14 +1294,22 @@ func _release() -> void:
 	var aim_y := 0.3
 	var right_at := Vector3.ZERO
 	if target and not target.dead:
-		var to := (target.body_at() + target.velocity * 0.12 - p.global_position).slide(Vector3.UP)
+		var from := p.global_transform * p.center_of_mass      # that is what flies straight; the rest turns round it
+		var at := target.body_at() + target.velocity * 0.12
+		aim_y = 0.35 if target.is_down() else float(AT_M[zone])
+		if zone > 0 and not target.is_down():      # one who can hardly stand hangs with it, lower and further out
+			at = target.head() * TEMPLE + target.velocity * 0.12
+			aim_y = at.y
+		var to := (at - from).slide(Vector3.UP)
 		dir = to.normalized()
 		dist = maxf(to.length() - 0.2, 0.4)
-		aim_y = 0.35 if target.is_down() else float(AT_M[zone])
-		var at := _limb_at()
+		at = _limb_at()
 		if at.is_finite():
-			dir = (to.lerp((at - p.global_position).slide(Vector3.UP), THROWN_ASIDE)).normalized()
+			dir = to.lerp((at - from).slide(Vector3.UP), THROWN_ASIDE).normalized()
 			aim_y = at.y
+			to = (at - from).slide(Vector3.UP)
+		if to.length() < AT_HIM_M:                 # held out to throw it is right over that already
+			right_at = (to + Vector3.UP * (aim_y - from.y)).normalized()
 	elif is_instance_valid(intent.stands) and (intent.at - global_position).slide(Vector3.UP).length() < THROWN_M:
 		var to := intent.at - p.global_position
 		dir = to.slide(Vector3.UP).normalized() if to.slide(Vector3.UP).length() > 0.1 else dir
@@ -1520,6 +1535,8 @@ func _grab_step() -> void:
 		_grab = null
 		_grab_tick = -1
 		_hold(p)
+		if gun():
+			buffer.take("grab")         # pressed twice to have it he does not throw it away, loaded, on the tick he gets it
 		body.pick = pick
 		if body.hoists:
 			body.grasp = grasp
@@ -1895,7 +1912,7 @@ func _spray(delta: float) -> void:
 
 # --- a gun -----------------------------------------------------------------------------------------------------------
 
-## What he has in his hands and shoots with. Empty, once it has clicked, it is a thing like any other.
+## What he has in his hands and shoots with. Empty it is a thing like any other.
 func gun() -> PropTrait:
 	for t: PropTrait in held.traits if held and not held is HeldBody else []:
 		if t.points():
