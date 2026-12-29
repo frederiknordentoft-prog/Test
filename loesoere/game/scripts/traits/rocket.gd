@@ -44,7 +44,12 @@ func on_struck(e: HitEvent) -> bool:
 
 func on_ground_hit(_point: Vector3, impulse: float) -> void:
 	if impulse > BUMP_NS and prop.instigator and _way == Vector3.ZERO:
-		_light(prop._prev_v.slide(Vector3.UP).normalized())
+		var way := prop._prev_v.slide(Vector3.UP).normalized()
+		_light(way if way.dot(_to_him()) < BACK_AT else -_to_him())
+
+
+func _to_him() -> Vector3:
+	return (prop.instigator.global_position - prop.global_position).slide(Vector3.UP).normalized()
 
 
 func _light(way: Vector3) -> void:
@@ -85,12 +90,8 @@ func _go() -> void:
 	if prop.holder:
 		_way = (prop.holder as Actor).facing()
 		(prop.holder as Actor).drop_item()
-	elif prop.instigator:
-		var to_him := (prop.instigator.global_position - prop.global_position).slide(Vector3.UP).normalized()
-		if _way.dot(to_him) > BACK_AT:
-			_way = _from.slide(Vector3.UP).normalized()
-			if _way.dot(to_him) > BACK_AT:
-				_way = -to_him
+	elif prop.instigator and _way.dot(_to_him()) > BACK_AT:
+		_way = _from.slide(Vector3.UP).normalized()
 	if _way == Vector3.ZERO:
 		_way = Vector3.BACK
 	prop.come_loose()

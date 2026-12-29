@@ -24,6 +24,7 @@ const TOUCH_M := 0.15              ## a thing no further from the bar than this 
 const IN_IT := 0.65                ## so far out on the bar,
 const FROM_M := 1.05               ## held out from this high up on him
 const TRIES := 24                  ## ticks
+const LEAVES := 120
 const PIXELS := 5
 
 var left := LASTS_S
@@ -36,6 +37,9 @@ var _off := Vector3.ZERO           ## and so far from there the bar still is, wh
 var _way := Vector3.ZERO           ## which way it points then,
 var _in_vain := 0                  ## ticks he has tried to get to it,
 var _held_at := 0
+var _tried := 0                   ## and to get to a thing,
+var _leaves: Prop                 ## which he then leaves alone until so far
+var _leaves_to := 0
 var _far := false                  ## and it does not touch it yet
 
 
@@ -80,6 +84,8 @@ func hold(by: Actor, delta: float) -> bool:
 	var foe := _foe(by, dir)
 	var stands := _stands(by, dir) if foe == null else {}
 	var thing := HitResolver.thing_ahead(by, THING_M, dir, _means(by)) if foe == null and not stands.has("meant") else null
+	if thing and not stands.is_empty() and thing == _leaves and _t < _leaves_to:
+		thing = null
 	_at = _point(by, dir, foe, thing) if thing or stands.is_empty() else stands["position"] as Vector3
 	_off = Vector3.ZERO
 	_far = false
@@ -93,6 +99,10 @@ func hold(by: Actor, delta: float) -> bool:
 		_off = _at - bar[0].lerp(bar[1], IN_IT)
 		_way = (_at - by.global_position - Vector3.UP * FROM_M).normalized() * bar[0].distance_to(bar[1])
 	_in_vain += int(_far and thing == null and _in_vain <= TRIES)
+	_tried = _tried + 1 if _far and thing else 0
+	if _tried > TRIES and not stands.is_empty():
+		_leaves = thing              # it lies too far in: first what is before it
+		_leaves_to = _t + LEAVES
 	var close := float(CLOSE_M.get(prop.def.grip, 1.05))
 	by.arms_m = minf(Actor.ARMS_M, close)
 	if _far or foe and (foe.body_at() - by.global_position).slide(Vector3.UP).length() > close:

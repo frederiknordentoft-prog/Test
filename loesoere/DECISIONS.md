@@ -543,3 +543,20 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Skiltet ALT SKAL VÆK hang bag kløveøkse og slagkugle, som har fået pladsen over arbejdsbordet. Det hænger nu på den anden side af døren, over radiatoren og så højt (1,6 m), at et slag når det uden at ramme radiatoren først.
 - Eksplosionen ved en ydervæg sender sine firkanter op og ind i rummet; før kom de ud på den anden side af væggen.
 - Med våbnene er der 399 varer i 45 kasser (kødøksen har taget en plads på en hylde), og gælden er 204.600 kr. Smadrebotten uden modstandere, tre frø hver, altid et friskt våben, når det gamle er slidt op eller tørt: motorsav 4,7-5,2 minutter, forhammer 4,9-6,0, jernstang 7,9-9,9, og når den selv vælger, 4,9-5,9.
+
+## Rettet efter eftersynet af lemmer, butik og våben
+
+- Der sigtes på det, musen er på: først den knogle, strålen fra kameraet rammer, ellers den nærmeste inden for 45 cm. `Intent.side` er blevet til `Intent.part` (arm, ben, krop eller hoved) og `Intent.who`. Før var det faste kasser, og de passede kun, når han stod lige foran: musen på en arm gav armen i 44 af 90 punkter, nu i 90 af 90.
+- Slaget fører sig ind på lemmet, også når han går og slår igen, og han glider op til 30 cm længere frem mod et ben. Næven kender forskel på krop og hoved; et næveslag på kroppen gør 1/1,4 af et i hovedet.
+- En brækket arm er tung og dæmpet (`HEAVY`, `DAMPED`), så hans egne slag ikke slynger den op over hovedet, og den får en sort skorpe og flere ledninger, så den kan ses på afstand.
+- T25 (`_points`) krævede faste højder for arm og ben. Den kræver nu, at det er det, der er under musen, i alle fire retninger, for det var de faste højder, der var fejlen.
+- T25's krav til kast er strammet: højst ét kast af 18 må gå i en anden del end den, der peges på, før ét af 7. Hvor meget et kast gør, er ikke ændret: en hammer er stadig omkring 5 kast om en arm.
+- Løse kroppe, der sover, vågner ikke af, at det, de ligger på, forsvinder. `DebrisBudget.wake` vækker, hvad der lå på et møbel eller en ting, der går i stykker eller tages. Det koster kun noget i det øjeblik.
+- Peges der på varer, et podie eller et møbel (`Intent.stands`), er det dét, der slås på og kastes efter, også med noget bag ved. En robot går stadig forud, og en ting, musen er på, går forud for møblet bag den.
+- En robot, der kastes mod et møbel, slår det med 55 N·s for hver m/s, han mister på det: i T26 holder flaskereolen til 3 kast, et podie til 5 og et bord til 7. En lav, tom reol kan han ryge hen over.
+- Kvitteringens procent er det meste, der har været smadret på én gang, siden gælden begyndte. Hjørnets procent gælder stadig den butik, der står der.
+- Klingen skal røre det, den saver i (`TOUCH_M`, 15 cm): han går i knæ, læner sig frem, fører den derhen og trækkes kun ind mod noget, han kan nå. Når han det ikke på 0,4 s, tager han det, der står i vejen. Før bed saven på 1,55 m afstand af alt.
+- Rul, spark, parér og kast bryder saven og slukkeren af med det samme; holdes knappen stadig nede, går den i gang igen bagefter.
+- Det, der holdes nede, siger det selv på en seddel forneden, med de sekunder, der er tilbage.
+- Slag og brag fra samme gasflaske tager tilsammen højst halvdelen af spilleren. Før gjaldt halvdelen kun braget, og en vagt kunne tage 195 af 220. Flasken flyver heller ikke tilbage mod den, der kastede den. Vagten går stadig selv ud af sin egen flaske.
+- Den bange vender om, når han går ind i en væg. I det grå rum stod han op til 22 s med næsen mod den; i butikken var det højst 5.
