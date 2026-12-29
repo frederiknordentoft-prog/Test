@@ -36,6 +36,13 @@ static func clear() -> void:
 		_drop(0)
 
 
+## What held up all that lies in `box` is gone: what sleeps there would never find out.
+static func wake(box: AABB) -> void:
+	for b in _pieces:
+		if is_instance_valid(b) and b.sleeping and box.has_point(b.global_position):
+			b.sleeping = false
+
+
 static func _drop(i: int) -> void:
 	var b := _pieces[i]
 	_pieces.remove_at(i)

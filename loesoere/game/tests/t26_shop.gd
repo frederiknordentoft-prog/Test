@@ -1,7 +1,7 @@
 extends TestCase
 ## T26: the shop that is there to be smashed. What it sells by the row costs nothing until it is struck, goes for whatever strikes it
 ## and never more of it than one blow is worth; glass is glass; the combo, the share of the shop and the receipt say what they should.
-##   tools/test t26:0/15
+##   tools/test t26:0/20
 
 const REST_MS := 0.35             ## so much more a tick than with none of it, at most
 const BLOW_MS := 4.0              ## a tick while he strikes into a full rack, and none of them as long as a picture
@@ -9,9 +9,9 @@ const LASTS_MIN := Vector2(5.0, 8.0)       ## for one who goes for it
 
 
 func run() -> void:
-	for i in 15:
+	for i in 20:
 		if mine(i):
-			await [_sells, _at_rest, _blows, _by_other_means, _all_comes_down, _the_case, _the_window, _signs, _combo, _receipt, _new_shop, _swept, _room_for_more, _how_long, _shaken][i].call()
+			await [_sells, _at_rest, _blows, _by_other_means, _all_comes_down, _the_case, _the_window, _signs, _combo, _receipt, _new_shop, _swept, _room_for_more, _how_long, _shaken, _nothing_floats, _thrown_at_goods, _low_ones, _the_row_he_points_at, _a_man_into_it][i].call()
 
 
 func _open(foe := false) -> Storeroom:
@@ -413,11 +413,23 @@ func _receipt() -> void:
 	ok(s.player.global_position.distance_to(from) > 0.5 and not tree.paused, "spillet står stille bag kvitteringen")
 	await frame(300)
 	ok(bill.visible and s.hud.receipt.text == said, "kvitteringen blev ikke liggende")
+	ok(s.hud.keys.text.contains("R ny butik") and not s.hud.keys.text.contains("samme gæld"), "gælden er betalt, og tasterne siger: %s" % s.hud.keys.text)
 	await tap("restart")
 	await frame(6)
 	ok(s.ledger.left == s.ledger.owed and s.ledger.owed > 0 and s.ledger.ticks < 10 and s.ledger.percent() == 0, "R gav ikke en ny butik med ny gæld")
 	ok(not bill.visible and s.goods.left() == s.goods.count(), "kvitteringen eller hullerne er der endnu i den nye butik")
 	fact(said.replace("\n", " / "))
+	# half of it smashed, a whole one put up again, and the rest of the debt paid with one tin
+	await frame(3)
+	ok(s.hud.keys.text.contains("samme gæld"), "der er ny gæld, og tasterne siger: %s" % s.hud.keys.text)
+	s.ledger.goods("Dåser", 1, s.ledger.worth_all / 2)
+	s.again()
+	await frame(4)
+	ok(s.ledger.percent() == 0, "%d %% af den hele butik er smadret" % s.ledger.percent())
+	s.ledger.left = 10
+	s.ledger.goods("Dåser", 1, 25)
+	await frame(3)
+	ok(s.hud.receipt.text.contains("Butikken smadret   50 %") or s.hud.receipt.text.contains("Butikken smadret   49 %"), "halvdelen var smadret, før han trykkede R: %s" % s.hud.receipt.text.replace("\n", " / "))
 
 
 ## What is gone stays gone while he is in the shop, also when what it stood on is put up again; with R all of it is back, and struck the same.
@@ -431,9 +443,14 @@ func _new_shop() -> void:
 		s._fallen[c] = 0.0
 	await frame(120)
 	ok(n > 5 and s.goods.left() == left, "varerne kom igen af sig selv")
+	var scars := func() -> int: return s._parts.reduce(func(sum: int, c: Node3D) -> int: return sum + c.find_children("Scar*", "MeshInstance3D", false, false).size(), 0)
+	for c: Node3D in [s._frames[0], s._parts.filter(func(p: Node3D) -> bool: return (p.get_meta(&"kr") as PropDef).display_name == "Bord")[0]]:
+		s._hurt(c, 100.0, Defs.Mat.WOOD, Color.BROWN, c.global_position, Vector3.FORWARD)
+	ok(scars.call() == 2, "der er %d mærker efter to slag" % scars.call())
 	var owed := s.ledger.left
 	s.again()
 	await frame(4)
+	ok(scars.call() == 0, "der sidder %d mærker på møblerne i den nye butik" % scars.call())
 	ok(s.goods.left() == s.goods.count() and s.ledger.left == owed, "R: %d af %d varer, gæld %d mod %d" % [s.goods.left(), s.goods.count(), s.ledger.left, owed])
 	ok(DebrisBudget.count() == 0, "der ligger rester på gulvet i den nye butik")
 	await frame(3)
@@ -494,3 +511,194 @@ func _how_long() -> void:
 	var min_ := s.ledger.ticks / 3600.0
 	ok(s.ledger.left == 0 and min_ > LASTS_MIN.x and min_ < LASTS_MIN.y, "den, der går målrettet efter butikken, var %.1f min. om det, og der mangler %d kr." % [min_, s.ledger.left])
 	fact(RoomHud.said(s.ledger).replace("\n", " / "))
+
+
+# --- found by those who looked it over -------------------------------------------------------------------------------
+
+func _part(name_: String, i := 0) -> Node3D:
+	return (room as Storeroom)._parts.filter(func(p: Node3D) -> bool: return (p.get_meta(&"kr") as PropDef).display_name == name_)[i]
+
+
+## The mouse on `at`, and him before it.
+func _mouse(at: Vector3) -> ScriptedInput:
+	var m := ScriptedInput.new()
+	m.camera = room.camera
+	m.cursor = at
+	room.player.source = m
+	return m
+
+
+## What lies still with nothing under it or against it.
+func _floating() -> PackedStringArray:
+	var out := PackedStringArray()
+	for v: Variant in DebrisBudget._pieces + tree.get_nodes_in_group("props"):
+		var b := v as RigidBody3D if is_instance_valid(v) else null
+		if b == null or b.linear_velocity.length() > 0.05 or b is Prop and ((b as Prop).is_anchored() or (b as Prop).state != Defs.PropState.LOOSE):
+			continue
+		var rests := false
+		for c: CollisionShape3D in b.find_children("*", "CollisionShape3D", true, false):
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = c.shape
+			q.transform = c.global_transform.orthonormalized().translated(Vector3.DOWN * 0.04)
+			q.exclude = [b.get_rid()]
+			q.collision_mask = 0xFFFFFFFF & ~Layers.GOODS & ~Layers.RACK & ~Layers.CASE
+			rests = rests or c.global_position.y < 0.08 or not b.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+		if not rests:
+			out.append("%s i %.2f m" % [(b as Prop).def.id if b is Prop else &"en vare eller et skår", b.global_position.y])
+	return out
+
+
+## Struck until it is gone; what lay loose on it comes down with it.
+func _nothing_floats() -> void:
+	for l: Array in [["Reol", 1], ["Podie", 0], ["Bord", 1], ["Reol", 0], ["Bord", 4]]:
+		await _open()
+		var c := _part(l[0], l[1])
+		var size: Vector3 = c.get_meta(&"size")
+		var way := Vector3.BACK if c.global_position.z + size.z * 0.5 + 0.75 > 7.0 else Vector3.FORWARD
+		var at := Vector3(c.global_position.x, 0, c.global_position.z) - way * (size.z * 0.5 + 0.75)
+		await _before(at, way, &"sledgehammer")
+		var n := 0
+		while not (room as Storeroom)._fallen.has(c) and n < 20:
+			if room.player.held == null:
+				await give(&"sledgehammer")
+			room.player.global_position = at + Vector3((n % 3 - 1) * size.x * 0.25, 0, 0)
+			await hard()
+			await frame(50)
+			n += 1
+		await frame(300)
+		var hang := _floating()
+		ok((room as Storeroom)._fallen.has(c) and hang.is_empty(), "%s væk efter %d slag, og %d hænger i luften: %s" % [l[0], n, hang.size(), ", ".join(hang.slice(0, 5))])
+
+
+## With the mouse on the goods that is where a throw goes, whatever stands further back.
+func _thrown_at_goods() -> void:
+	for l: Array in [["flaskerne", StockPlan.BOTTLES, 0.45, 1.0], ["dåserne", StockPlan.PYRAMID, 0.5, 1.0], ["tallerkenerne", StockPlan.PLATES, 0.5, -1.0], ["glassene i montren", StockPlan.SHOWCASE, 0.55, 1.0]]:
+		for id: StringName in [&"hammer", &"dumbbell"]:
+			var right := 0
+			for far: float in [1.5, 2.0, 2.5, 3.0]:
+				var s := await _open()
+				var r: Rect2 = l[1]
+				if l[1] == StockPlan.SHOWCASE:
+					s._hurt(_part("Glasmontre"), 99.0, Defs.Mat.GLASS, Color.WHITE, _mid(r), Vector3.FORWARD)
+					await frame(40)
+				await _before(_mid(r) + Vector3(0, 0, (r.size.y * 0.5 + far) * float(l[3])), Vector3.FORWARD * float(l[3]), id)
+				room.camera.jump_to(room.player.global_position)
+				var m := _mouse(_mid(r) + Vector3(0, l[2], r.size.y * 0.25 * float(l[3])))
+				var had := s.goods.left()
+				m.keys = {"grab": true}
+				await frame(3)
+				m.keys = {}
+				await frame(80)
+				right += int(s.goods.left() < had)
+			ok(right >= 3, "%s kastet efter %s tog noget i %d af 4 kast" % [id, l[0], right])
+
+
+## The plinths the tins and the toys stood on are no higher than a step, and he gets them too.
+func _low_ones() -> void:
+	for r: Rect2 in [StockPlan.PYRAMID, StockPlan.TOYS]:
+		for id: StringName in [&"sledgehammer", &"splitting_axe" if r == StockPlan.PYRAMID else &"metal_rod", &""]:      # an axe goes on into the wall behind the toys, and has to be wrenched out
+			for points: bool in [true, false]:
+				if id == &"" and not points:
+					continue
+				var s := await _open()
+				var c: Node3D = s._parts.filter(func(p: Node3D) -> bool: return r.grow(0.01).has_point(Vector2(p.global_position.x, p.global_position.z)))[0]
+				s.goods.let_fall(AABB(Vector3(r.position.x, 0, r.position.y), Vector3(r.size.x, 2, r.size.y)))
+				await frame(60)
+				DebrisBudget.clear()
+				var way := Vector3.BACK if r.end.y > 7.0 else Vector3.FORWARD
+				var at := _mid(r) - way * (r.size.y * 0.5 + 0.6)
+				await _before(at, way, id)
+				room.camera.jump_to(at)
+				if points:
+					_mouse(c.global_position + Vector3.UP * (c.get_meta(&"size") as Vector3).y * 0.5)
+				var n := 0
+				while n < 6 and not s._fallen.has(c):
+					if id and room.player.held == null:
+						await give(id)
+					room.player.global_position = at
+					var m := room.player.source as ScriptedInput
+					if m:
+						m.keys = {"attack": true}
+						for i in 40:
+							await frame()
+							if room.player.runner.heavy:
+								m.keys = {}
+						m.keys = {}
+					else:
+						await hard()
+					await frame(45)
+					n += 1
+				ok(s._fallen.has(c) if id else float(s._harm.get(c, 0.0)) > 0.0, "%s mod det tomme podie i %.2f m%s: brugt %.2f efter %d hårde slag" % [id if id else &"næven", (c.get_meta(&"size") as Vector3).y, " med musen på det" if points else "", s._harm.get(c, 0.0), n])
+
+
+## Bare fists at a rack: the row he points at has it, high or low.
+func _the_row_he_points_at() -> void:
+	var right := 0
+	var all := 0
+	for i in range(0, Goods.one._fields.size() if Goods.one else 45, 3):
+		var s := await _open()
+		if i >= s.goods._fields.size():
+			break
+		var f: Dictionary = s.goods._fields[i]
+		var mid := (f["box"] as AABB).get_center()
+		var on := s.racks.filter(func(r: Rect2) -> bool: return r.grow(0.02).has_point(Vector2(mid.x, mid.z)))
+		if on.is_empty() or f["behind"]:
+			continue
+		await _before(Vector3(mid.x, 0, (on[0] as Rect2).end.y + 0.7), Vector3.FORWARD)
+		var m := _mouse(mid)
+		m.keys = {"move": Vector3.FORWARD}
+		await frame(35)
+		m.keys = {"attack": true}
+		await frame(4)
+		m.keys = {}
+		await frame(40)
+		all += 1
+		if f["left"] < (f["ids"] as Array).size():
+			right += 1
+		else:
+			fact("%s i %.2f m blev ikke rørt" % [s.goods._what[f["ids"][0]], mid.y])
+	ok(all >= 6 and right >= all - 1, "næven rørte %d af %d rækker, der blev peget på" % [right, all])
+	fact("næven mod reolernes rækker: %d af %d" % [right, all])
+
+
+## Thrown at a table or a rack he leaves his mark on that too, and in the end it goes.
+func _a_man_into_it() -> void:
+	for l: Array in [["Podie", 1], ["Flaskereol", 0], ["Reol", 0], ["Reol", 2], ["Bord", 3]]:
+		var s := await _open()
+		var c := _part(l[0], l[1])
+		var size: Vector3 = c.get_meta(&"size")
+		var way := Vector3.BACK if c.global_position.z + size.z * 0.5 + 1.7 > 7.0 else Vector3.FORWARD
+		var mid := Vector3(c.global_position.x, 0, c.global_position.z)
+		var had := 0.0
+		var n := 0
+		var rack := c in s._frames      # there the first one has cleared the shelves, and the next can lie down on it or go over
+		for i in 1 if rack else 9:
+			if s._fallen.has(c):
+				break
+			await _before(mid - way * (size.z * 0.5 + 1.7), way)
+			var o := s.spawn_opponent(room.player.global_position + way * 0.85)
+			o.passive = true
+			o.taken_ns = o.max_ns * 0.65
+			await frame(20)
+			var m := _mouse(o.hips())
+			m.keys = {"grab": true}
+			for k in 60:
+				await frame()
+				if room.player.held is HeldBody:
+					break
+			m.keys = {}
+			m.cursor = c.global_position + Vector3.UP * (size.y * 0.5 if c in s._frames else 0.0)
+			await frame(24)
+			if room.player.held is HeldBody:
+				m.keys = {"grab": true}
+				await frame(3)
+				m.keys = {}
+				await frame(117)
+				n += 1
+			if i == 0:
+				had = float(s._harm.get(c, 0.0))
+			o.queue_free()
+			await frame(2)
+		ok(had > 0.08, "en robot kastet mod %s brugte %.2f af den" % [l[0], had])
+		ok(rack or s._fallen.has(c), "%s står endnu efter %d kastede robotter (brugt %.2f)" % [l[0], n, s._harm.get(c, 0.0)])
+		fact("%s: den første robot tog %.2f, %s efter %d" % [l[0], had, "væk" if s._fallen.has(c) else "står", n])

@@ -156,7 +156,7 @@ func _line(what: String, many: int, kr: int, bonus: int, twice: bool) -> void:
 ## What the receipt says.
 static func said(l: Ledger) -> String:
 	var s := l.ticks / Storeroom.TICKS
-	return "\n".join(["KVITTERING", "", "Gæld betalt   %s" % kroner(l.owed), "Tid   %d.%02d" % [s / 60, s % 60], "Butikken smadret   %d %%" % l.percent(),
+	return "\n".join(["KVITTERING", "", "Gæld betalt   %s" % kroner(l.owed), "Tid   %d.%02d" % [s / 60, s % 60], "Butikken smadret   %d %%" % l.percent(true),
 		"Bedste kombo   x%d, %d ting i træk" % [l.best_times, l.best], "Dyreste slag   %s" % kroner(l.dearest), "", "R: ny butik"])
 
 
@@ -194,6 +194,8 @@ func _process(delta: float) -> void:
 				paused.text += "\n%s: %s" % [o.kind.display_name, ", ".join(o.limbs.says())]
 	var h := room.player.source as HumanInput
 	keys.text = PAD if h and h.pad else KEYS
+	if room.ledger.left == 0:
+		keys.text = keys.text.replace("nyt rum, samme gæld", "ny butik")
 	tests.text = PAD_TESTS if h and h.pad else TESTS
 	_still_s = _still_s + delta if room.player.intent.idle() else 0.0
 	_keys_s = KEYS_S if _still_s >= AGAIN_S else _keys_s - delta

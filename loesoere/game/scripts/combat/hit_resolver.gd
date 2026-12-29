@@ -17,7 +17,7 @@ const STOPS_KG := 6.0              ## a loose thing no lighter than this slows w
 const SPARE_M := 0.15              ## a thing this much further off than he strikes is struck all the same
 const CONE_DEG := 40.0             ## and so far to the side of the way he strikes
 const HIGH_M := Vector2(0.1, 1.9)
-const FIXED_M: Array[float] = [1.2, 0.65, 0.3]     ## how high he looks for what stands there for good
+const FIXED_M: Array[float] = [1.2, 0.65, 0.3, 0.07]     ## how high he looks for what stands there for good
 const GOODS_M: Array[float] = [1.25, 0.8, 0.53, 0.25]    ## and for what stands by the row, on it
 const CROWN_M := 0.06             ## this far under the joint of the head it is still the head, m
 
@@ -290,6 +290,9 @@ static func _reach_thing(by: Player, def: AttackDef, sweep: HitSweep, aim: Vecto
 	if by.runner.stopped or not by.goes_for_things(def):
 		return
 	var far := def.reach_m + SPARE_M
+	if is_instance_valid(by.goal_on) and sweep.found.is_empty() and (by.goal_at - by.global_position).slide(Vector3.UP).length() <= far:
+		_at_place(sweep, by.goal_on, by.goal_at)
+		return
 	var first := by.goal if is_instance_valid(by.goal) and by.goal.can_grab() else null
 	var p := thing_ahead(by, far, aim, first)
 	if p and not sweep.found.has(p):
@@ -299,12 +302,16 @@ static func _reach_thing(by: Player, def: AttackDef, sweep: HitSweep, aim: Vecto
 	var hit := fixed_ahead(by, far, aim)
 	if hit.is_empty():
 		return
-	if (hit["collider"] as CollisionObject3D).collision_layer == Layers.GOODS:
-		if sweep.goods.is_empty():
-			sweep.goods_at(hit["collider"], hit["position"])
-	elif sweep.fixed == null or not sweep.fixed.has_meta(&"whole"):
-		sweep.fixed = hit["collider"]
-		sweep.fixed_at = hit["position"]
+	if sweep.fixed == null or not sweep.fixed.has_meta(&"whole") or (hit["collider"] as CollisionObject3D).collision_layer == Layers.GOODS and sweep.goods.is_empty():
+		_at_place(sweep, hit["collider"], hit["position"])
+
+
+static func _at_place(sweep: HitSweep, what: Node3D, at: Vector3) -> void:
+	if (what as CollisionObject3D).collision_layer == Layers.GOODS:
+		sweep.goods_at(what, at)
+	else:
+		sweep.fixed = what
+		sweep.fixed_at = at
 
 
 ## Out of him, as high as what he goes for or as near to that as his arms and legs get.

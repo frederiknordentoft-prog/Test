@@ -16,6 +16,7 @@ const WAVES: Array[Array] = [[&"vagt"], [&"kontormand", &"lagermand"], [&"vagt",
 const SWEEP_NS := 90.0
 const SWEEP_M := 0.75
 const SLAM_MS := 1.8              ## a body stopped this short of a rack shakes it
+const MAN_NS := 55.0             ## and it is struck by him for so much, for each m/s that took off him
 const STOPS := 14                 ## ticks that takes him at most, one limb after the other
 const ROCK_DEG := 5.0             ## a rack struck by something heavy
 const ROCK_SPEED := 0.36          ## radians a tick
@@ -42,6 +43,7 @@ const TILL := ["Kassebånd", 1800, 700.0]
 const CASE_OF_GLASS := ["Glasmontre", 2500, 4.5]        ## a bare fist goes through these
 const PANE := ["Rude", 1200, 4.5]
 const NEON := ["Lysskilt", 900, 20.0]
+const LEANS_M := 0.25              ## and what lies so near it can lean on it
 const ON_TOP_M := 1.6              ## what stands so high on something comes down with it
 const THROUGH := 0.55              ## what is thrown through a pane goes on with so much of its speed
 const SWUNG_NS := 30.0             ## a rack that stops what is swung at it has this much of it for each m/s, times how hard that is, see Player
@@ -134,6 +136,7 @@ func _ready() -> void:
 	Events.hit_landed.connect(_swept)
 	Events.rack_struck.connect(_rock)
 	Events.fixed_struck.connect(_on_fixed)
+	Events.prop_state_changed.connect(_lets_down)
 	Events.actor_tripped.connect(func(a: Node3D) -> void: _over[a] = true)
 	hud = RoomHud.new(self)
 	add_child(hud)
@@ -155,8 +158,7 @@ func _fill() -> void:
 	waves = 0
 	_came.clear()
 	_due.clear()
-	_harm.clear()
-	for c: Node3D in _fallen.keys():
+	for c: Node3D in _fallen.keys() + _harm.keys():
 		_stand(c, true)
 	goods.stand_again()
 	super()
@@ -213,8 +215,9 @@ func _physics_process(delta: float) -> void:
 			if had.size() > STOPS:
 				had.pop_front()
 			var push := _into_a_rack(o.hips(), had)
-			if push != Vector3.ZERO:
+			if push != Vector3.ZERO or _into_a_piece(o, had):
 				had.clear()
+			if push != Vector3.ZERO:
 				Events.rack_struck.emit(o, o.hips(), push)
 		else:
 			_was.erase(o)
@@ -259,6 +262,35 @@ func _into_a_rack(at: Vector3, had: Array) -> Vector3:
 	return Vector3.ZERO
 
 
+## The same for a table, a cupboard, a plinth: that has the blow of him, as of anything else.
+func _into_a_piece(o: Opponent, had: Array) -> bool:
+	var most: Vector3 = had.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a if a.length() > b.length() else b)
+	var lost := most.length() - (had[-1] as Vector3).length()
+	if lost < SLAM_MS or lost < most.length() * 0.5:
+		return false
+	var mid := o.hips()
+	for c in _parts:
+		var size: Vector3 = c.get_meta(&"size")
+		if _fallen.has(c) or c.has_meta(&"glass") or c in _frames or c in _loads:
+			continue
+		var at := c.global_transform * (c.global_transform.affine_inverse() * mid).clamp(size * -0.5, size * 0.5)
+		if at.distance_to(mid) > NEAR_M or (at - mid).slide(Vector3.UP).dot(most) < 0.0:
+			continue
+		var bodies: Array = c.find_children("*", "StaticBody3D", true, false).filter(func(n: Node) -> bool: return n.has_meta(&"whole"))
+		if bodies.is_empty():
+			continue
+		var e := HitEvent.new()
+		e.attacker = player
+		e.victim = bodies[0]
+		e.kg = HeldBody.KG
+		e.point = at
+		e.direction = most.normalized()
+		e.impulse_ns = lost * MAN_NS
+		Events.fixed_struck.emit(e)
+		return true
+	return false
+
+
 ## Something heavy came against a rack: it goes over backwards, falls to and shivers. A man who goes in empties it, over him or out
 ## on the far side when there is no wall, the cartons too when it was hard. What is swung at it takes what it meets along.
 func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
@@ -282,6 +314,9 @@ func _rock(who: Node3D, at: Vector3, push: Vector3) -> void:
 			if not p.freeze and p.state in [Defs.PropState.LOOSE, Defs.PropState.THROWN] and racks[i].has_point(Vector2(q.x, q.z)) and p.linear_velocity.length() < v.length():
 				p.launch(v, player)
 				_falling[p.get_instance_id()] = q.y
+		_hurt(_frames[i], push.length() * MAN_NS * Harm.FIST, Defs.Mat.WOOD, _wood.albedo_color, at, push.normalized())
+		if _fallen.has(_frames[i]):
+			continue
 		for c: Node3D in _cartons[i] if push.length() > CARTONS_MS else []:
 			if not _fallen.has(c):
 				_drop(c, _off(c.global_position, at, out))
@@ -374,6 +409,8 @@ func _stand(c: Node3D, on: bool) -> void:
 		_fallen.erase(c)
 	else:
 		_fallen[c] = BACK_S
+		var size: Vector3 = c.get_meta(&"size")
+		DebrisBudget.wake((c.global_transform * AABB(size * Vector3(-0.5, 0.0 if c in _frames else -0.5, -0.5), size + Vector3.UP * ON_TOP_M)).grow(LEANS_M))
 		ledger.fell(c.get_meta(&"kr"))
 
 
@@ -425,6 +462,12 @@ func _hurt(c: Node3D, hard: float, mat: Defs.Mat, color: Color, at: Vector3, way
 	if c.has_meta(&"holds"):
 		goods.let_fall(c.get_meta(&"holds"), way)
 	_come_down(c.global_transform * box)
+
+
+## A thing that is taken, sent off or in pieces does not hold up what lies on it any more.
+func _lets_down(p: Prop, _from: Defs.PropState, to: Defs.PropState) -> void:
+	if to != Defs.PropState.LOOSE:
+		DebrisBudget.wake((p.global_transform * p.bounds()).grow(LEANS_M))
 
 
 ## A rack in pieces has nothing left to hold what was on it, or what hung behind it.

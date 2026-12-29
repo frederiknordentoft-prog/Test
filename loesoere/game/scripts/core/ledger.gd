@@ -20,6 +20,7 @@ var owed := 0
 var left := 0
 var worth_all := 0                 ## the whole shop, kr.
 var smashed := 0                   ## and so much of it has gone, every place counted once
+var most_smashed := 0              ## the most of it that was gone at one time since the debt began: with R it stands there again, but he has done it
 var bonus := 0                     ## what the combo put on top of the last one
 var best := 0                      ## most pieces without a break,
 var best_times := 1
@@ -60,6 +61,7 @@ func open(ids: Array, more := 0) -> void:
 	dearest = 0
 	ticks = 0
 	again()
+	most_smashed = 0
 	opened.emit()
 
 
@@ -67,6 +69,7 @@ func open(ids: Array, more := 0) -> void:
 func again() -> void:
 	_gone.clear()
 	_hit.clear()
+	most_smashed = maxi(most_smashed, smashed)
 	smashed = 0
 	_last = -COMBO
 	_blow_at = -COMBO
@@ -92,9 +95,9 @@ static func debt_for(ids: Array, more := 0) -> int:
 	return floori((most(ids) + more) / float(ROUND_TO)) * ROUND_TO
 
 
-## How much of the shop is smashed, 0..100. All of it is only all of it.
-func percent() -> int:
-	return mini(int(smashed * 100.0 / maxi(worth_all, 1)), 100)
+## How much of the shop is smashed, 0..100. All of it is only all of it. `in_all`: at the most, also before he asked for a whole one again.
+func percent(in_all := false) -> int:
+	return mini(int((maxi(smashed, most_smashed) if in_all else smashed) * 100.0 / maxi(worth_all, 1)), 100)
 
 
 ## What the next blow counts for, 1: nothing is under way.

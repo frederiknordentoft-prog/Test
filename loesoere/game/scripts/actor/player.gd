@@ -176,6 +176,7 @@ var doing := Do.FREE
 var target: Actor
 var goal: Prop                         ## with nobody there: the thing this blow is for,
 var goal_at := Vector3.INF             ## and where on it, or on what stands there for good
+var goal_on: Node3D                    ## that, when it is what the cursor is on
 var _homes := Vector3.ZERO             ## how far what he holds is led out of its swing to get there, m
 var _homed_at := Vector3.INF
 var combo := 0
@@ -769,10 +770,15 @@ func _pick_target(d: AttackDef) -> Actor:
 ## rack throws back, when it stands before one: that is for the rack.
 func _pick_goal(d: AttackDef) -> void:
 	goal = null
+	goal_on = null
 	goal_at = Vector3.INF
 	if d.impulse_ns <= 0.0 or not goes_for_things(d):
 		return
 	var far := d.reach_m + HitResolver.SPARE_M + STEP_M
+	goal_on = intent.stands if is_instance_valid(intent.stands) and (intent.at - global_position).slide(Vector3.UP).length() < far and not (held and held.has_trait(&"STICK")) else null
+	if goal_on:
+		goal_at = intent.at
+		return
 	goal = HitResolver.thing_ahead(self, far, aim_dir(), intent.on as Prop if is_instance_valid(intent.on) else null)
 	if goal:
 		goal_at = goal.nearest(global_position + Vector3.UP * minf(goal.global_position.y, SWUNG_Y))
@@ -1269,6 +1275,12 @@ func _release() -> void:
 		if at.is_finite():
 			dir = (to.lerp((at - p.global_position).slide(Vector3.UP), THROWN_ASIDE)).normalized()
 			aim_y = at.y
+	elif is_instance_valid(intent.stands) and (intent.at - global_position).slide(Vector3.UP).length() < THROWN_M:
+		var to := intent.at - p.global_position
+		dir = to.slide(Vector3.UP).normalized() if to.slide(Vector3.UP).length() > 0.1 else dir
+		dist = to.slide(Vector3.UP).length()
+		aim_y = intent.at.y
+		right_at = to.normalized() if dist < NEAR_BY_M * 0.5 else Vector3.ZERO
 	elif not p is HeldBody:
 		var thing := HitResolver.thing_ahead(self, THROWN_M, dir, intent.on as Prop if is_instance_valid(intent.on) else null, THROWN_DEG)
 		if thing:

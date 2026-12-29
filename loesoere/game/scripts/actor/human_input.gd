@@ -84,23 +84,38 @@ func _point(i: Intent, from: Vector3, ro: Vector3, rd: Vector3) -> void:
 		elif i.part in [Limbs.LEG_L, Limbs.LEG_R]:
 			i.zone = -1
 	if on or rd.y < -0.01:
-		i.aim = ((on["at"] if on else _place(from, ro, rd, i.on)) - from).slide(Vector3.UP).normalized()
+		i.aim = ((on["at"] if on else _place(i, from, ro, rd)) - from).slide(Vector3.UP).normalized()
 
 
 ## The place he goes for: where the cursor is on a thing, on somebody lying down or on what stands there for good. Taken a metre up
 ## it was behind his back when the thing was low and near him.
-func _place(from: Vector3, ro: Vector3, rd: Vector3, on: Prop) -> Vector3:
+func _place(i: Intent, from: Vector3, ro: Vector3, rd: Vector3) -> Vector3:
 	var space := camera.get_world_3d().direct_space_state
 	var into := ro
 	for wall in camera.get_tree().get_nodes_in_group(&"unseen"):
 		into = ro + rd * maxf((float(wall.get_meta(&"inside")) - ro.z) / minf(rd.z, -0.01), 0.0)
 	for mask: int in [Layers.PROPS | Layers.RAGDOLL | Layers.GOODS, Layers.WORLD]:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(into, into + rd * 40.0, mask))
+		if hit:
+			_stands(i, hit, into)
 		if not hit.is_empty() and (mask != Layers.WORLD or (hit["collider"] as Node).has_meta(&"stuff") or _beside(hit["position"])):
 			return hit["position"]
-		if on:
-			return ro + rd * (((on.global_transform * on.center_of_mass).y - ro.y) / rd.y)
+		if i.on:
+			return ro + rd * (((i.on.global_transform * i.on.center_of_mass).y - ro.y) / rd.y)
 	return ro + rd * ((from.y + AIMS_M - ro.y) / rd.y)
+
+
+## On goods it is these he means, and not a thing near by; through glass it is the glass, for that has to go first.
+func _stands(i: Intent, hit: Dictionary, from: Vector3) -> void:
+	var it := hit["collider"] as CollisionObject3D
+	if it.collision_layer == Layers.GOODS:
+		var before := camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, hit["position"], Layers.WORLD))
+		if before and (before["collider"] as Node).has_meta(&"glass"):
+			hit = before
+	elif i.on or not it.has_meta(&"whole"):
+		return
+	i.stands = hit["collider"]
+	i.at = hit["position"]
 
 
 ## The floor just beside something that stands there and can be smashed.
