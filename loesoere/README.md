@@ -27,7 +27,7 @@ Eller nemmere: læg kun `HENT-OG-SPIL.bat` på skrivebordet. Den henter selv God
 | En dukke, der bare står der, rejser sig og bliver som ny; igen fjerner den | M | højre på krydset |
 | Vis, hvor hvert slag ramte, hvor meget det tog, og hvor meget hver har tilbage | F1 | Back |
 
-Du starter i Legerummet: en butik med omkring 140 ting, omkring 400 varer på hylder og borde, glas, skilte og en gæld, der bliver mindre, hver
+Du starter i Legerummet: en butik med 144 ting af 139 slags, omkring 400 varer på hylder og borde, glas, skilte og en gæld, der bliver mindre, hver
 gang noget går i stykker. Rammer en ting nogen, tæller den dobbelt, og smadrer du videre inden for 3 sekunder, bliver det til en kombo
 (x2 op til x5). Ting kommer igen efter fire minutter, når du ikke ser derhen, og så er de det halve værd; varerne er væk, til du trykker
 R. Er gælden betalt, får du en kvittering, og R giver en ny butik med en ny gæld.

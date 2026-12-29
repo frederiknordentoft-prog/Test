@@ -517,7 +517,7 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - En bar næve knuser montre, ruder og skilte (`takes` 4,5). Det, der kastes gennem en rude, går videre med 55 % af farten.
 - Varer har fast pris (`Ledger.goods`): den tiende dåse er lige så meget værd som den første. De bliver væk, til han trykker R, for ellers var gælden uendelig nem.
 - Gælden er nu, hvad hele butikken koster (194.000 kr.: ting 120.912, varer 38.603, inventar resten), før 70 % af tingene alene. Den kan betales uden kombo ved at smadre alt; med kombo undervejs er det 70-80 %.
-- Kombo: et nyt knust inden for 3 s giver x2 til x5, men kun af de første 30 kr. af hver ting eller vare (`COMBO_KR`). Med fuld pris betalte én server 25.000, og gælden var væk på 2-4 minutter. Det, der falder ned af sig selv, holder komboen i live, men tæller ikke som et nyt slag.
+- Kombo: et nyt knust inden for 3 s giver x2 til x5, men kun af de første 30 kr. af hver ting eller vare (`COMBO_KR`, siden 20). Med fuld pris betalte én server 25.000, og gælden var væk på 2-4 minutter. Det, der falder ned af sig selv, holder komboen i live, men tæller ikke som et nyt slag.
 - Smadrebotten (`SmashBot`) uden modstandere er 5,8-7,3 minutter om det over fem frø. Den venter 0,3 s efter hvert slag, som en spiller, der ser sig om.
 - Kvitteringen ligger i venstre side, til han trykker R, og spillet kører videre bagved. Så længe der er gæld tilbage, giver R stadig samme gæld; er den betalt, åbner en ny butik.
 - Løse varer bliver liggende, så rodet kan ses: højst 170 stykker i alt og højst 110 af dem, der forsvinder efter 20 s. Over 110 fejes dem uden for billedet væk.
@@ -598,12 +598,9 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Løbet rettes mod noget mindst 2,2 m væk. Rettet mod en, der lå for hans fødder, drejede det op til 179 grader til siden.
 - Haglgeværets hagl tager ikke mange flere varer end pistolen, for der står kun 4-8 af hver på en hylde. Derfor hopper resten af hylden, også ting op til 15 kg, ned efter det.
 - Ammunition er det, der er i våbnet. Intet lades om; et nyt ligger dér igen efter fire minutter som alt andet.
-- Pistolen står to steder, så lageret kan have to af samme ting. Den anden er det halve værd, som når en ting kommer igen.
+- Pistolen står to steder; den ved kassen er en af dem i `StockPlan.MORE`. Den anden er det halve værd, som når en ting kommer igen.
 - Kun vagten skyder, for der er kun én slags modstander, man skal lære at holde øje med. Han sigter i 53 ticks, stregen står stille de sidste 13, og skuddet lander aldrig samtidig med en andens slag (`Turns`). Rammer han en anden robot, tager den skuddet.
 - T07 og T11 (`_wear_out`) tømmer våbnet først: det, de prøver, er slag, og med skud i skyder det.
-- T16 (`_stands`) kræver de ting, der står på listen, og præcis én til af det, der står to gange; før krævede den én af hver.
-- T16 (`_named`) kræver, at pistolen ligger i kontoret eller ved kassen, for den står begge steder; alt andet skal som før stå i sit eget område.
-- T17 (`_adds_up`) regner den anden pistol med til det halve, for det er dét, den er værd i gælden.
 
 ## De tunge våben
 
@@ -616,6 +613,28 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - En tændt gasflaske tænder efter 0,3 s de flasker og lunter, der stod inden for 75 cm af den. Uden det afgjorde slagets retning, om parret sprang: den ene var fløjet, før den anden mærkede noget.
 - Pladsen: to lave podier på hver side af montren (`StockPlan.FIREWORKS` og `GARDEN`) og katanaen på gulvet i fitness. Intet nyt i byggemarkedet, for der snubler robotterne på vej ind. Fra start ses katana, fyrværkeri, gasflaske, buskrydder, ukrudtsbrænder og plæneklipper.
 - `StockPlan.MORE` er ting, der står der mere end én af. T16 (`_stands`, `_named`) og T17 regner dem med: der er så mange ting som listen plus `MORE`, de står i en afdeling og ikke imellem to, og den næste af samme slags er det halve værd.
-- T26 (`_the_window`) kastede hammeren fra et sted, hvor det grønne podie nu står. Den kaster nu fra pladsen mellem podiet og ruden med musen på ruden; kravene er de samme. Lige frem fra så tæt på flyver den over en rude på 1,1 m.
+- T26 (`_the_window`) kastede hammeren fra et sted, hvor det grønne podie nu står. Den kaster nu fra pladsen mellem podiet og ruden med musen på ruden; kravene er de samme. Lige frem fra så tæt på flyver den over en rude på 1,1 m. Madrassen 17 cm bag ruden stoppede hammeren snart før og snart efter kravets 15 cm, alt efter skårene; den tages nu væk i prøven, og hammeren skal 50 cm gennem ruden.
 - Var en smal ting (katanaen) markeret, når rummet begyndte forfra, spurgte tegneren efter dens materiale, efter det var væk. `AimMark` gemmer nu de lyse udgaver i stedet for at lave dem hver gang.
 - T22: fyrværkeribatteriet er af pap, men holder til 3-5 slag med en hammer, hvor pap ellers holder til 1-2. Det skal overleve det slag, der tænder det.
+
+## Afrevne lemmer, skydevåben og tunge våben på én gang
+
+- Én regel for, hvad der ryger af: slaget gange `tears`, uanset om det er kast, slag, skud, sav eller brag. Et hårdt slag mod en arm er 135 med jernstang og bat (brækker), 273 med brandøkse, 404 med kløveøkse og 428 med katana (af). Pistolen brækker en arm med ét skud, river den af med to og kan tage hovedet med ét.
+- Haglgeværets `tears` (2,8) hører til skuddet og står i `GUNS`. Stod det på tingen, rev det også arme af som kølle. 2,8 og ikke 2,4, for ellers holdt et ben på 1,5 m afstand.
+- Kun det, der har `tears` over 1, bider sig igennem lidt efter lidt. Ellers savede 30 søm og ilden arme af.
+- Den, haglgeværet slynger væk, flyver også, når hovedet røg af i samme skud. Skud peger aldrig på en del, der er væk, og der er ingen stjerner om et hoved, der er af.
+- En løs arm kan brænde, skydes og kastes som andet. Dukken bliver helt ny igen (`Opponent.mend`): lemmer, sod og søm.
+- Komboen ganger nu de første 20 kr. af hver ting og ikke 30. Med 30 var smadrebotten med friske motorsave hele tiden færdig på 4,3-4,6 minutter og med katana på 4,9. Prisen på butikken er ikke sat op ud over det, de nye ting koster: gælden er 234.400 kr. mod 204.600 før.
+
+| Smadrebotten uden modstandere, tre frø, minutter | 30 kr. | 20 kr. |
+|---|---|---|
+| Vælger selv | 5,6-6,4 | 5,6-7,1 |
+| De voldsomste våben, der står der, ét efter ét, til de er tomme | ikke målt | 6,9-7,3 |
+| Altid en frisk motorsav | 4,3-4,6 | 4,5-5,0 |
+| Altid en frisk katana | 4,9 (ét frø) | 3,8-5,4 |
+
+- De to sidste rækker kan ikke spilles: der er én motorsav med 14 sekunder på tanken og én katana, og de kommer først igen efter fire minutter. Med 10 kr. var de 4,7-6,0, så komboen er ikke det, der afgør dem, og den skal kunne mærkes.
+- T26 (`_combo`) regner med `COMBO_KR` i stedet for 25 kr. pr. vare; tallene er lige så præcise. T32 (`_how_long`) kræver over 5 minutter med de voldsomste våben, der står der.
+- Det, en ting går i stykker til, læses fra disken, når rummet laves (`PropRegistry.keep_pieces`), og ikke i det øjeblik, den knuses. Tre flasker i ét skud gav et tick på 22-28 ms; nu er det værste 11-15. Rummet er 0,17 s længere om at åbne første gang.
+- Målt: fire på én gang 6,2-6,7 ms pr. tick, fire i brand ved en brændende reol 5,1-5,3, haglgeværet i en fyldt reol med fire om sig 4,5-5,0. Det ene tick på 77-96 ms i T16 er rummet, der bygges igen, efter at spilleren er slået ud; ingen andre er over 18.
+- T32 prøver det hele sammen: reglen, skuddene, varer og gæld for hvert våben, en løs arm, robotter i brand og uden lemmer, bølger, R midt i det, pause, dukke og F1, tid til gælden og ms.
