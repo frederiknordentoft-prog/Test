@@ -82,6 +82,7 @@ const COVER_Y := Vector2(1.0, 1.35)  ## between these heights a fist goes for wh
 const STOPS_SHOT_NS := 90.0      ## and a bullet for his body or his arms that comes with less than this
 const KICK_Y := 0.9                ## and a foot, m
 const JARRED := 0.7                ## how hard it goes through him, of the hardest a fist can do
+const HURLED_UP := 0.22          ## who is sent off goes up with so much of it
 const GUARD_SHOVE := 1.4         ## what he is sent back when he stops a blow, m/s
 const OWN_TICKS := 24            ## what he threw does not strike himself for so long
 const GIVES := 0.3               ## of the momentum he is thrown with, what the one he strikes gets
@@ -1155,6 +1156,13 @@ func _gives_way(e: HitEvent, r: Defs.Reaction) -> void:
 			_knocked_out()
 		elif doing == Do.RISING:
 			_go_down()
+		return
+	if e.hurls > 0.0 and r == Defs.Reaction.KNOCKDOWN:
+		_go_down()
+		ragdoll.release("limp")
+		if out:
+			_knocked_out()
+		flung(e.direction * e.hurls + Vector3.UP * e.hurls * HURLED_UP, Vector3.ZERO, e.attacker as Actor)
 		return
 	if out or r == Defs.Reaction.KNOCKDOWN:
 		var struck := _struck

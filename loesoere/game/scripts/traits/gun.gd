@@ -4,18 +4,29 @@ extends PropTrait
 ## off or is paid for does so by the same rules. Nobody loads it again: it clicks once, and then it is a club.
 
 ## `shots` in it. `ns`: what one bullet does to a robot, `head` so many times that, `push`: what it moves him with, `thing`: what it does to
-## everything else. `pellets` at a time, `wide` degrees to each side; whole until `near` m, `least` of it is left at `far`. `every`: ticks
-## between two; `auto`: as long as the button is down; `nails`: they stay, and do no more than shake him. `kick`: how far the camera goes, m,
-## `back`: and he, m/s. `jumps`: ticks the thing jumps in his hands. `racks`: ticks after the shot that the slide goes back by hand.
+## everything else. `fan`: degrees to the side of each that goes at a time, and all of it is left until `near` m, `least` at `far`.
+## `every`: ticks between two; `auto`: as long as the button is down. `kick`: how far the camera goes, m, `back`: and he, m/s. `slide`: how
+## far that goes back, m, `racks`: and so many ticks after the shot when he has to do it himself. `hurls`: and off goes who gets all of it, m/s,
+## `sweeps`: and so far to each side what stands on the same shelf comes down after it, m.
 const GUNS := {
-	&"pistol": {"shots": 12, "ns": 115.0, "head": 2.3, "push": 58.0, "thing": 95.0, "every": 12, "sound": "shot_pistol", "kick": 0.03, "back": 0.0, "jumps": 12, "slide": 0.055},
+	&"pistol": {"shots": 12, "ns": 115.0, "head": 2.3, "push": 58.0, "thing": 95.0, "every": 12, "sound": "shot_pistol", "kick": 0.03, "back": 0.0, "slide": 0.055},
+	&"shotgun": {"shots": 5, "ns": 47.0, "head": 1.9, "push": 28.0, "thing": 62.0, "fan": [0.0, 0.0, -1.5, 1.5, -5.0, 5.0, -11.0, 11.0], "near": 1.8, "far": 6.0, "least": 0.25,
+		"every": 42, "sound": "shot_shotgun", "kick": 0.08, "back": 2.4, "slide": 0.11, "racks": 14, "hurls": 7.5, "sweeps": 0.85, "big": 1.3, "case": Color(0.85, 0.1, 0.08)},
 }
+const ONE: Array = [0.0]
+const UP_DEG := 2.0                ## and every other of them so much higher or lower
+const HURLS_FROM := 0.6            ## it takes so much of all of it to do that
+const SHELF_M := 0.22               ## up and down from where it went in: that is one shelf
+const ON_FLOOR_M := 0.6            ## what is hit lower than this may stand on the floor, and that does not jump
+const JUMPS_KG := 15.0             ## and off it goes what weighs no more than this, so fast, m/s
+const JUMPS_MS := 1.8
 const RANGE_M := 16.0
 const FROM_M := 1.25               ## the shot leaves him this high up, whatever his arms are doing
 const REST := 0.5                  ## what is left of it behind the first row of goods, and the pane of glass before them
 const THROUGH := 6                 ## it goes through no more things than this
 const CONE_DEG := 16.0             ## with a controller: whoever stands so near the way he points is the one he means
 const AIM_M := 1.15                ## and with nobody there it goes off level, this high up
+const ARMS_M := 2.2                ## what is nearer than this he points past: or the barrel would turn in on it
 const OUT_M := 0.45                ## the mouth is at least so far out before him, or the shot is drawn from there
 const SHOWS := {1: "Head", 0: "UpperChest", -1: "LeftLowerLeg"}
 
@@ -27,12 +38,14 @@ var open := true                  ## and that is what he points at
 var gun: Dictionary
 var _aims := Vector3.INF
 var _slide: Node3D
+var _hand := Vector3.ZERO
 
 
 func setup() -> void:
 	gun = GUNS.get(prop.def.id, GUNS[&"pistol"])
 	left = gun["shots"]
 	_slide = prop.get_node_or_null("Slide") as Node3D
+	_hand = prop._grip_b.position if prop._grip_b else Vector3.ZERO
 
 
 ## Loaded, or not yet known to be empty: the button is the trigger's.
@@ -63,14 +76,31 @@ func empty() -> void:
 
 
 func tick(_delta: float) -> void:
-	if _slide and since() < 60:
-		_slide.position = -_way_of() * float(gun["slide"]) * _slid()
+	if _slide == null or clicked or since() > 60:
+		return
+	var off := -_way_of() * float(gun["slide"]) * _slid()
+	_slide.position = off
+	if gun.has("racks"):
+		prop._grip_b.position = _hand + off               # his hand is on it
+		if since() == int(gun["racks"]) and prop.holder:
+			Events.heard.emit("pump", prop.global_position, 0.0, 1.0)
+			_throws_out(prop.holder as Actor)
 
 
 ## How far back the slide is, 0..1.
 func _slid() -> float:
-	var t := since()
-	return clampf(t / 2.0, 0.0, 1.0) * (1.0 - smoothstep(4.0, 9.0, t))
+	var t := float(since() - int(gun.get("racks", 0)))
+	return smoothstep(0.0, 5.0, t) * (1.0 - smoothstep(9.0, 16.0, t)) if gun.has("racks") else clampf(t / 2.0, 0.0, 1.0) * (1.0 - smoothstep(4.0, 9.0, t))
+
+
+## So far into the jump in his hands he is, s. See Player._points.
+func jump_s() -> float:
+	return since() / 60.0
+
+
+func _throws_out(by: Actor) -> void:
+	var out := by.global_basis.x * (1.0 if by.main_left else -1.0)
+	ImpactFx.casing(room(), prop.mouth().origin - prop.mouth().basis.y * 0.25, out, gun.get("case", ImpactFx.BRASS), Vector3(0.028, 0.028, 0.065) * (1.5 if gun.has("case") else 1.0))
 
 
 ## Which way the barrel points on the thing itself.
@@ -81,9 +111,10 @@ func _way_of() -> Vector3:
 ## Every tick it is held up: where he points it, and where a shot would stop.
 func sight(by: Actor) -> void:
 	var to := _target(by)
-	_aims = to["at"]
-	var met := _way(by, to, _dir(by, _aims))
-	ends = met[-1]["at"] if not met.is_empty() else _from(by) + _dir(by, _aims) * RANGE_M
+	var dir := _dir(by, to["at"])
+	_aims = _from(by) + dir * maxf(_from(by).distance_to(to["at"]), ARMS_M)
+	var met := _way(by, to, dir)
+	ends = met[-1]["at"] if not met.is_empty() else _from(by) + dir * RANGE_M
 	open = to["free"] or not met.is_empty() and met.any(func(m: Dictionary) -> bool: return _is_it(m, to))
 
 
@@ -215,28 +246,91 @@ func _shoot(by: Actor, to: Dictionary, dir: Vector3) -> void:
 	var mouth := prop.mouth().origin
 	if (mouth - by.global_position).dot(dir) < OUT_M:      # he is still on his way round
 		mouth = _from(by) + dir * OUT_M
-	var met := _way(by, to, dir)
-	var stop: Vector3 = met[-1]["at"] if not met.is_empty() else _from(by) + dir * RANGE_M
-	ImpactFx.shot(room(), mouth, stop, dir)
-	_lands(by, met, dir, 1.0)
+	var took := {}
+	var n := 0
+	for deg: float in gun.get("fan", ONE):
+		var way := dir.rotated(Vector3.UP, deg_to_rad(deg))
+		if deg != 0.0:
+			way = way.rotated(way.cross(Vector3.UP).normalized(), deg_to_rad(UP_DEG * (1.0 if n % 4 < 2 else -1.0)))
+		var met := _way(by, to if deg == 0.0 else {"who": null, "bone": &""}, way)
+		_adds(took, met, _from(by))
+		var stop: Vector3 = met[-1]["at"] if not met.is_empty() else _from(by) + way * RANGE_M
+		if n == 0:
+			ImpactFx.shot(room(), mouth, stop, dir, gun.get("big", 1.0))
+		else:
+			ImpactFx.trace(room(), mouth, stop)
+		n += 1
+	_lands(by, took, dir, n)
+	_sweeps(took, dir, n)
 	fired(mouth)
 	Events.heard.emit(gun["sound"], mouth, 2.0, 1.0)
-	Events.heard.emit("casing", by.global_position, -8.0, 1.0)
-	ImpactFx.casing(room(), mouth - dir * 0.2, by.global_basis.x * (1.0 if by.main_left else -1.0))
+	if not gun.has("racks"):
+		Events.heard.emit("casing", by.global_position, -8.0, 1.0)
+		_throws_out(by)
 	if float(gun["back"]) > 0.0:
 		by.velocity -= dir.slide(Vector3.UP).normalized() * float(gun["back"])
 	if by is Player and room() is TestRoom and (room() as TestRoom).camera:
 		(room() as TestRoom).camera.kick(-dir, gun["kick"])
 
 
-## `share`: so much of a bullet.
-func _lands(by: Actor, met: Array[Dictionary], dir: Vector3, share: float) -> void:
+## What one of them meets is put with what the others brought to the same place: a row, a thing, or that part of him.
+func _adds(took: Dictionary, met: Array[Dictionary], from: Vector3) -> void:
+	var share := 1.0
 	for m in met:
+		var key: Variant = m["body"]
 		if m["who"]:
-			_hits(by, m, dir, float(gun["ns"]) * share, float(gun["push"]) * share)
-		elif is_instance_valid(m["body"]):
-			_strikes(by, m, dir, share)
+			var part := Limbs.part_of(m["bone"])
+			key = [m["who"], part if part else &"Head" if m["bone"] == &"Head" else Limbs.BODY]
+		var near := float(gun.get("near", RANGE_M))
+		var left_of_it := share * lerpf(1.0, float(gun.get("least", 1.0)), clampf(inverse_lerp(near, float(gun.get("far", RANGE_M + 1.0)), from.distance_to(m["at"])), 0.0, 1.0))
+		if not took.has(key):
+			took[key] = m.merged({"share": 0.0, "all": [] as Array[Vector3]})
+		took[key]["share"] += left_of_it
+		(took[key]["all"] as Array[Vector3]).append(m["at"])
+		if m["who"] == null:
 			share *= REST
+
+
+## The worst of it last: that is the blow he goes down from. All of it pushes him, wherever it went in.
+func _lands(by: Actor, took: Dictionary, dir: Vector3, many: int) -> void:
+	var all := {}
+	var those := took.values()
+	those.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["share"] < b["share"])
+	for m: Dictionary in those:
+		if m["who"]:
+			all[m["who"]] = float(all.get(m["who"], 0.0)) + float(m["share"])
+	for m: Dictionary in those:
+		if m["who"]:
+			_hits(by, m, dir, float(m["share"]), float(all[m["who"]]), many)
+		elif is_instance_valid(m["body"]):
+			_strikes(by, m, dir, float(m["share"]))
+
+
+## Enough of it in one shelf and the board jumps: what the shot itself left there comes down.
+func _sweeps(took: Dictionary, dir: Vector3, many: int) -> void:
+	if not gun.has("sweeps"):
+		return
+	var all := 0.0
+	var at := Vector3.INF
+	var on_shelf := false
+	for m: Dictionary in took.values():
+		if m["who"] or not is_instance_valid(m["body"]):
+			continue
+		var row := (m["body"] as CollisionObject3D).collision_layer == Layers.GOODS
+		if row or m["body"] is Prop:
+			all += float(m["share"])
+			at = m["at"] if not at.is_finite() else at
+			on_shelf = on_shelf or row or (m["at"] as Vector3).y > ON_FLOOR_M
+	if not on_shelf or all < HURLS_FROM * many * REST:
+		return
+	var half := dir.cross(Vector3.UP).normalized().abs() * float(gun["sweeps"]) + Vector3(0.3, SHELF_M, 0.3)
+	var box := AABB(at - half, half * 2.0)
+	if Goods.one:
+		Goods.one.let_fall(box, -dir)
+	for n in prop.get_tree().get_nodes_in_group("props"):
+		var p := n as Prop
+		if p.state == Defs.PropState.LOOSE and p.mass <= JUMPS_KG and box.has_point(p.global_transform * p.center_of_mass):
+			p.launch(-dir.slide(Vector3.UP).normalized() * JUMPS_MS + Vector3.UP * JUMPS_MS * 0.7, prop.holder)
 
 
 func _event(by: Actor, victim: Node3D, at: Vector3, dir: Vector3, push: float, harm: float) -> HitEvent:
@@ -253,13 +347,16 @@ func _event(by: Actor, victim: Node3D, at: Vector3, dir: Vector3, push: float, h
 	return e
 
 
-func _hits(by: Actor, m: Dictionary, dir: Vector3, harm: float, push: float) -> void:
+## `share`: so many bullets on this part of him, and `all` on the whole of him.
+func _hits(by: Actor, m: Dictionary, dir: Vector3, share: float, all: float, many: int) -> void:
 	var o := m["who"] as Opponent
 	var head: bool = m["bone"] == &"Head"
-	var e := _event(by, o, m["at"], dir, push, harm * (float(gun["head"]) if head else 1.0))
+	var e := _event(by, o, m["at"], dir, float(gun["push"]) * all, float(gun["ns"]) * share * (float(gun["head"]) if head else 1.0))
 	e.bone = m["bone"]
 	e.aimed_high = head
 	e.meant = true
+	e.tears = lerpf(1.0, prop.def.tears, minf(share / many * 2.0, 1.0))
+	e.hurls = float(gun.get("hurls", 0.0)) * all / many if all >= HURLS_FROM * many else 0.0
 	e.met = o.held if o._guards(e) else null
 	Events.hit_landed.emit(e)
 
@@ -271,6 +368,9 @@ func _strikes(by: Actor, m: Dictionary, dir: Vector3, share: float) -> void:
 		Events.hit_landed.emit(e)
 		(body as Prop).struck(e)
 	elif body.collision_layer == Layers.GOODS:
-		Events.goods_struck.emit(e, [e.point] as Array[Vector3])
+		# each of them takes its own out of the row
+		e.impulse_ns = float(gun["push"]) * share / (m["all"] as Array).size()
+		for at: Vector3 in m["all"]:
+			Events.goods_struck.emit(e, [at] as Array[Vector3])
 	elif body.has_meta(&"stuff"):
 		Events.fixed_struck.emit(e)

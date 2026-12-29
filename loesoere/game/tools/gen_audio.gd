@@ -260,6 +260,11 @@ func _guns(rng: RandomNumberGenerator) -> void:
 		late.resize(int(RATE * rng.randf_range(0.36, 0.46)))      # it has to come down first
 		late.append_array(brass)
 		_save("casing_%d" % v, late)
+		_save("shot_shotgun_%d" % v, _shot(rng, 105.0, 0.085, 0.5, 0.78))
+		var rack := _hit(rng, [620.0, 1500.0, 2700.0], 0.03, 0.8, 0.02, 6000.0, 0.45)
+		rack.resize(int(RATE * 0.13))
+		rack.append_array(_hit(rng, [760.0, 1800.0, 3100.0], 0.035, 0.8, 0.016, 6500.0, 0.6))
+		_save("pump_%d" % v, rack)
 
 
 ## Short, dry and heavy: a crack, a thump that falls from `low` Hz, and next to no room after it.

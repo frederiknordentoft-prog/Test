@@ -58,7 +58,7 @@ const HANGS := [
 	[&"whiteboard", -5.08, 1.6, BACK], [&"framed_picture", -4.2, 1.5, BACK], [&"wall_clock", -3.1, 1.9, BACK],
 	[&"partition", -2.1, 0.0, BACK], [&"fire_extinguisher", -1.15, 0.8, BACK], [&"fire_axe", -0.75, 0.9, BACK], [&"metal_rod", -0.3, 0.6, BACK], [&"baseball_bat", 0.0, 0.95, BACK],
 	[&"server_unit", 0.65, 1.7, BACK], [&"projector", 1.4, 1.8, BACK], [&"radiator", 1.9, 0.2, BACK], [&"ceiling_speaker", 2.2, 2.1, BACK], [&"paper_shredder", -2.95, 0.3, BACK],
-	[&"work_light", 10.6, 0.0, BACK], [&"splitting_axe", 4.38, 1.2, BACK], [&"wrecking_ball", 4.85, 1.0, BACK],
+	[&"work_light", 10.6, 0.0, BACK], [&"splitting_axe", 4.38, 1.2, BACK], [&"wrecking_ball", 4.85, 1.0, BACK], [&"shotgun", 9.85, 1.6, BACK],
 	[&"fridge_door", -9.8, 0.03, -2.9], [&"microwave", -9.05, 0.78, -2.9], [&"toaster", -8.45, 0.78, -2.9],
 	[&"cash_register", 5.47, 0.73, -2.1], [&"hand_scanner", 6.14, 0.73, -2.1], [&"price_sign", 6.6, 0.45, -2.08],
 	[&"stand_mixer", -10.5, 0.73, 4.0], [&"punching_bag", -4.1, 0.0, 4.0],

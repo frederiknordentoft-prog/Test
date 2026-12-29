@@ -1,15 +1,16 @@
 extends TestCase
 ## T30: what shoots. The shot is there on the tick he presses and goes where he points; it is a blow like any other, so arms, heads, goods
 ## and glass go by it; it stops in walls and furniture; empty, it clicks once and is a club.
-##   tools/test t30:0/8
+##   tools/test t30:0/13
 
+const LOADED: Array[StringName] = [&"pistol", &"shotgun"]
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
 var _got: Array[HitEvent] = []
 
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield]
+	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -173,19 +174,25 @@ func _blocked() -> void:
 
 ## In the shop: through the goods of one shelf, on the bill, and through a pane of glass.
 func _goods() -> void:
-	for id: StringName in [&"pistol"]:
+	for id: StringName in LOADED:
 		var s := await _shop(id)
 		var most := 0
 		for i in StockPlan.RACKS.size():
 			var row := _row_on(s, s.racks[i])
 			if row.is_empty():
 				continue
+			_gun().set("left", 9)
 			var had := s.goods.left()
 			var owed := s.ledger.left
+			var near := _things_by(s, row[0]["position"])
+			var were := near.map(func(n: Prop) -> Vector3: return n.global_position)
 			await _at_row(s, row)
 			ok(s.goods.left() < had and s.ledger.left < owed, "%s: skuddet på reol %d gav %d varer og %d kr." % [id, i, had - s.goods.left(), owed - s.ledger.left])
 			most = maxi(most, had - s.goods.left())
-			fact("%s, reol %d: %d varer og %d kr. på et skud" % [id, i, had - s.goods.left(), owed - s.ledger.left])
+			var stay := near.filter(func(n: Variant) -> bool: return is_instance_valid(n) and (n as Prop).state != Defs.PropState.BROKEN and (n as Prop).global_position.distance_to(were[near.find(n)]) < 0.05).size()
+			if id == &"shotgun":           # half a shelf at a time, goods and things
+				ok(stay == 0 and near.size() + had - s.goods.left() >= 4, "haglgeværet lod %d af %d ting blive på hylden på reol %d" % [stay, near.size(), i])
+			fact("%s, reol %d: %d varer, %d af %d ting og %d kr. på et skud" % [id, i, had - s.goods.left(), near.size() - stay, near.size(), owed - s.ledger.left])
 	await _glass()
 
 
@@ -221,6 +228,13 @@ func _at_row(s: Storeroom, row: Array) -> void:
 	await frame(20)
 	await tap("attack")
 	await frame(60)
+
+
+## What stands on that shelf, 70 cm to each side, that a man can lift with one hand: a full water jug stays.
+func _things_by(s: Storeroom, at: Vector3) -> Array[Node]:
+	return s.get_tree().get_nodes_in_group("props").filter(func(n: Node) -> bool:
+		var to := (n as Node3D).global_position - at
+		return n != s.player.held and (n as Prop).mass <= 15.0 and (n as Prop).state != Defs.PropState.BROKEN and absf(to.x) < 0.7 and absf(to.y) < 0.25 and absf(to.z) < 0.5)
 
 
 ## The pane goes, and what stands behind it with it, by one and the same shot.
@@ -282,3 +296,136 @@ func _shield() -> void:
 		await tap("attack")
 		await frame(6)
 		ok((o.taken_ns > 0.0) == (zone == 1), "skud mod %s bag skjoldet tog %.0f" % ["hovedet" if zone else "kroppen", o.taken_ns])
+
+
+# --- the shotgun -----------------------------------------------------------------------------------------------------------
+
+## All of it close by, and next to nothing across the room.
+func _shotgun() -> void:
+	for kind in KINDS:
+		var took := []
+		var tears := 0.0
+		for far: float in [1.3, 2.5, 4.0, 6.0]:
+			for zone: int in [0, 1]:
+				var o := await _stage(&"shotgun", Vector3(0, 0, -far), kind)
+				o.max_ns = 9999.0
+				_point(o, Limbs.BODY if zone == 0 else &"", zone)
+				await tap("attack")
+				await frame(3)
+				took.append(roundi(o.taken_ns))
+				for e in _got:
+					tears = maxf(tears, e.tears)
+		fact("haglgevær, %s: krop/hoved på 1,3 m %d/%d, 2,5 m %d/%d, 4 m %d/%d, 6 m %d/%d" % ([kind] + took))
+		ok(took[0] >= (260 if kind != &"lagermand" else 200) and took[1] >= 280, "%s: tæt på gør det kun %d i kroppen og %d i hovedet" % [kind, took[0], took[1]])
+		ok(took[6] < took[0] * 0.25, "%s: på 6 m gør det endnu %d" % [kind, took[6]])
+		ok(tears > 1.8, "tæt på river det ikke: %.1f" % tears)
+	for part: Array in [[Limbs.ARM_L, 0], [Limbs.LEG_R, -1]]:
+		var o := await _stage(&"shotgun", Vector3(0, 0, -1.6))
+		_point(o, part[0], part[1])
+		await tap("attack")
+		await frame(3)
+		ok(not o.limbs.whole(part[0]), "et haglskud mod %s på 1,6 m brækker den ikke" % part[0])
+
+
+## He works it between two shots, and there are five of them.
+func _pumps() -> void:
+	var o := await _stage(&"shotgun", Vector3(0, 0, -4.0))
+	o.max_ns = 9999.0
+	var at: Array[int] = []
+	var heard := []
+	var hear := func(bank: String, _at: Vector3, _db: float, _pitch: float) -> void:
+		heard.append(bank)
+		if bank == "shot_shotgun":
+			at.append(now())
+	Events.heard.connect(hear)
+	var p := room.player
+	var apart := [0.0, 0.0]
+	watch(func() -> void:
+		if p.held and p.held._grip_b and _gun().call("points"):
+			apart[0] = maxf(apart[0], (p.held.get_node("Slide") as Node3D).position.length())
+			apart[1] = maxf(apart[1], p.body.hand_gap(false)))
+	for i in 330:
+		p.intent.attack = i % 6 < 3                 # as fast as he can press
+		await frame()
+	Events.heard.disconnect(hear)
+	unwatch()
+	ok(at.size() == 5 and heard.count("click") == 1, "han fik %d skud og %d klik ud af den" % [at.size(), heard.count("click")])
+	for i in at.size() - 1:
+		ok(at[i + 1] - at[i] in range(40, 50), "der gik %d ticks mellem to skud" % (at[i + 1] - at[i]))
+	ok(heard.count("pump") == 5 and apart[0] > 0.08, "han pumper den ikke: %d gange, %.0f cm" % [heard.count("pump"), apart[0] * 100.0])
+	ok(apart[1] < 0.06, "hånden er %.0f cm fra pumpen" % (apart[1] * 100.0))
+
+
+## Off his feet, backwards, and into the shelves behind him.
+func _into_the_rack() -> void:
+	var o := await _stage(&"shotgun", Vector3(0, 0, -1.6))
+	var from := o.hips()
+	_point(o, Limbs.BODY)
+	await tap("attack")
+	await frame(60)
+	fact("haglgevær: han lander %.1f m væk" % from.distance_to(o.hips()))
+	ok(o.is_down() and from.z - o.hips().z > 1.5, "han flyver %.1f m tilbage" % (from.z - o.hips().z))
+	var s := await _shop(&"shotgun")
+	var r := s.racks[0]
+	s.player.global_position = Vector3(r.get_center().x, 0, r.end.y + 2.4)
+	o = s.spawn_opponent(Vector3(r.get_center().x, 0, r.end.y + 0.9))
+	o.passive = true
+	await frame(20)
+	var struck := []
+	var rack := func(_who: Node3D, _at: Vector3, _push: Vector3) -> void: struck.append(true)
+	Events.rack_struck.connect(rack)
+	var had := s.goods.left()
+	_point(o, Limbs.BODY)
+	await tap("attack")
+	await frame(90)
+	Events.rack_struck.disconnect(rack)
+	ok(not struck.is_empty(), "han ramte ikke reolen bag sig")
+	fact("haglgevær: %d varer ned af manden, der ramte reolen" % (had - s.goods.left()))
+
+
+# --- what it costs -----------------------------------------------------------------------------------------------------------
+
+func _costs() -> void:
+	for id in LOADED:
+		var s := await _shop(id)
+		var row := _row_on(s, s.racks[2])
+		var p := s.player
+		p.global_position = row[1]
+		p.intent.stands = row[0]["collider"]
+		p.intent.at = row[0]["position"]
+		p.intent.aim = Vector3.FORWARD
+		await frame(60)
+		var rest := await _ms(60)
+		p.intent.attack = true
+		var worst := 0.0
+		var sum := 0.0
+		for i in 60:
+			var ms := await _ms(1)
+			worst = maxf(worst, ms)
+			sum += ms
+		p.intent.attack = false
+		fact("%s ind i en fyldt reol: %.2f ms pr. tick før, %.2f i sekundet efter skuddet, værste tick %.1f" % [id, rest, sum / 60.0, worst])
+		ok(sum / 60.0 < 8.0, "%s: %.1f ms pr. tick i sekundet efter skuddet" % [id, sum / 60.0])
+
+
+func _ms(ticks: int) -> float:
+	var from := Time.get_ticks_usec()
+	await frame(ticks)
+	return (Time.get_ticks_usec() - from) / 1000.0 / ticks
+
+
+## Whoever he shot is gone from before him, and he points at the floor right by his feet: the barrel still goes his way.
+func _near_by() -> void:
+	for id in LOADED:
+		await _stage(id, Vector3(0, 0, -6.0))
+		var p := room.player
+		var worst := 0.0
+		for far: float in [0.6, 0.9, 1.3]:
+			p.intent.aim = Vector3.FORWARD
+			p.intent.spot = p.global_position + Vector3(0.12, 1.0 if far > 1.0 else 0.4, -far)
+			for i in 20:
+				await frame()
+				if i > 12:
+					worst = maxf(worst, rad_to_deg(p.held.nozzle.global_basis.y.slide(Vector3.UP).angle_to(Vector3.FORWARD)))
+		p.intent.spot = Vector3.INF
+		ok(worst < 25.0, "%s: løbet drejer %.0f grader til siden, når han peger tæt på" % [id, worst])

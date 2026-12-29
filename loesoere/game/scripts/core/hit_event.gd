@@ -29,6 +29,7 @@ var grinds := false       ## one of many small bites of something that runs: he 
 var blast := false        ## it went off beside him: neither a thing nor a fist
 var tears := 1.0          ## how much more easily than its weight it takes a limb off
 var shot := false         ## a bullet out of the thing and not the thing itself: `hurt` says how hard it is, also on what is no robot
+var hurls := 0.0          ## when he goes down from it he leaves the floor this fast, m/s
 var stopped := false      ## he turned it aside, or what he held up took it: nothing that the thing does to people gets to him
 
 

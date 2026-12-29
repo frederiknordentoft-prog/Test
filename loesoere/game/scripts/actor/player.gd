@@ -1909,7 +1909,7 @@ func _points() -> bool:
 	if body.action == "":
 		body.play(clip, 0.0, true, 6)
 	g.sight(self)
-	var jumps: float = g.since() / 60.0
+	var jumps: float = g.jump_s()
 	body.action_time = POINTS_S + jumps if jumps < JUMPS_S else minf(body.action_time + 1.0 / 60.0, POINTS_S)
 	body.spraying = true
 	body.jet_at = g.aims_at()
