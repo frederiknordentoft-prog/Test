@@ -12,6 +12,7 @@ const FALLS_M := 3.2
 const CORNERED_M := 1.7
 const STUCK_MS := 1.2
 const ENOUGH := 40               ## ticks with somebody on his heels; standing still they count three times
+const TURNS_EVERY := 30          ## ticks he pushes against something before he goes the other way
 const RUNS := 3.7                ## m/s
 const ROUND_M := 0.45            ## so much room he needs round him to stand there with a telephone
 const STEPS_OUT := [0.5, 0.9, 1.3, 1.8, 2.4]     ## and so far off he looks for it, m
@@ -59,6 +60,8 @@ func _want() -> Vector3:
 			o.face(way, 0.2)
 			return way.normalized() * STEPS
 	o.face(to, 0.12)
+	if _t % TURNS_EVERY == 0 and o.get_real_velocity().slide(Vector3.UP).length() < 0.15:
+		o._strafe = -o._strafe       # there is a wall that way
 	return _run() * 0.5 if d < KEEPS_M else to.normalized().cross(Vector3.UP) * o._strafe * 0.5
 
 

@@ -302,6 +302,29 @@ func _timid() -> void:
 		if flailed and _last:
 			break
 	ok(flailed and _last != null, "i en krog slår han ikke fra sig")
+	# nobody to ring for, and nobody after him: he does not stand with his nose in the wall
+	for x: float in [-0.5, 0.5]:
+		await close()
+		room = (load("res://rooms/test_room.tscn") as PackedScene).instantiate() as TestRoom
+		room.human = false
+		room.with_opponent = false
+		room.rng_seed = 1 if x < 0.0 else 2
+		host.add_child(room)
+		await frame(3)
+		o = room.spawn_opponent(room.player.global_position + Vector3(x, 0, -2.0), &"bange")
+		room._calls = 2
+		var at := o.global_position
+		var still := 0
+		var longest := 0
+		for i in 1500:
+			await frame()
+			still += 1
+			if o.global_position.distance_to(at) > 0.3:
+				still = 0
+				at = o.global_position
+			longest = maxi(longest, still)
+		ok(longest < 300, "den bange står stille i %.1f s" % (longest / 60.0))
+		fact("den bange står stille højst %.1f s" % (longest / 60.0))
 
 
 # --- together --------------------------------------------------------------------------------------------------------
