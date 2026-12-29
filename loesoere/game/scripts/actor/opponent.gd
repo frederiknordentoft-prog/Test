@@ -1113,7 +1113,7 @@ func _goes_on_headless(e: HitEvent) -> void:
 
 func _headless_on(delta: float) -> void:
 	_headless -= 1
-	_flat = ragdoll.stumble_velocity() if ragdoll.stumbling() else _flat.move_toward(_reel.rotated(Vector3.UP, sin(_tick * 0.12) * 1.3) * PACE * 0.7, 9.0 * delta)
+	_flat = _flat.move_toward(_reel.rotated(Vector3.UP, sin(_headless * 0.12) * 1.1) * PACE * 0.8 + ragdoll.stumble_velocity(), 14.0 * delta)
 	velocity = Vector3(_flat.x, 0.0 if is_on_floor() else velocity.y - FALL_G * delta, _flat.z)
 	move_and_slide()
 	body.velocity = Vector3(_flat.x, 0.0, _flat.z)

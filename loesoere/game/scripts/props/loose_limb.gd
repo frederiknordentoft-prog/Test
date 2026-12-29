@@ -12,12 +12,13 @@ const BENT := {"LowerArm": 0.45, "LowerLeg": -0.35}      ## at the elbow and the
 const FLIES_MS := Vector2(2.6, 6.0)      ## off the way of the blow: by one that just did it, and by the hardest
 const UP_MS := Vector2(2.2, 3.4)
 const SPINS := 13.0
-## name, kg, how it is held, bite, and how thick each half of it is and how far that goes on, m
+## id, name, kg, how it is held and bite
 const KINDS := {
-	"UpperArm": [&"loose_arm", "Arm", 3.6, Defs.Grip.ONE_HAND, 1.1], "LowerArm": [&"loose_forearm", "Underarm", 2.0, Defs.Grip.ONE_HAND, 1.1],
-	"UpperLeg": [&"loose_leg", "Ben", 7.0, Defs.Grip.LONG, 1.1], "LowerLeg": [&"loose_shin", "Underben", 3.8, Defs.Grip.ONE_HAND, 1.2],
-	"Head": [&"loose_head", "Hoved", 4.0, Defs.Grip.ONE_HAND, 1.3],
+	"UpperArm": [&"loose_arm", "Arm", 3.6, Defs.Grip.ONE_HAND, 0.85], "LowerArm": [&"loose_forearm", "Underarm", 2.0, Defs.Grip.ONE_HAND, 0.85],
+	"UpperLeg": [&"loose_leg", "Ben", 7.0, Defs.Grip.LONG, 0.85], "LowerLeg": [&"loose_shin", "Underben", 3.8, Defs.Grip.ONE_HAND, 0.9],
+	"Head": [&"loose_head", "Hoved", 4.0, Defs.Grip.ONE_HAND, 1.0],
 }
+## how thick each half of it is and how far that goes on, m
 const SOLID := {"UpperArm": Vector2(0.06, 0.28), "LowerArm": Vector2(0.05, 0.43), "UpperLeg": Vector2(0.085, 0.4), "LowerLeg": Vector2(0.065, 0.42)}
 const FOOT := Vector3(0.09, 0.07, 0.25)
 const SKULL_M := 0.125

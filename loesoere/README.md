@@ -33,7 +33,9 @@ gang noget går i stykker. Rammer en ting nogen, tæller den dobbelt, og smadrer
 R. Er gælden betalt, får du en kvittering, og R giver en ny butik med en ny gæld.
 
 Modstanderne er robotter. Rammer du en arm eller et ben hårdt nok, brækker det: han taber det, han har, slår med den anden arm eller
-halter. Hovedet er det værste sted at blive ramt, og bløde ting gør næsten ingenting. De voldsomste våben er kløveøkse, kødøkse, slagkugle
+halter. Er slaget voldsomt nok, eller får et brækket lem et hårdt slag til, ryger det helt af, og hovedet kan også ryge af. Det, der
+ligger på gulvet, kan samles op, slås med og kastes. Kastede ting brækker også: en hammer mod en arm tager to kast, eller ét, der er
+ladet helt op. Hovedet er det værste sted at blive ramt, og bløde ting gør næsten ingenting. De voldsomste våben er kløveøkse, kødøkse, slagkugle
 på kæde, motorsav og vinkelsliber (14 sekunder på en tank), en gasflaske, der hvisler, flyver og springer, og en plæneklipper, du skubber af
 sted. De smadrer også hylder, glas og varer, og det hele går fra gælden.
 

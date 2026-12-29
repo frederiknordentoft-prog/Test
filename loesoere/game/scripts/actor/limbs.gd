@@ -35,6 +35,7 @@ const BLINKS := Vector2i(30, 40) ## ticks the lamp in the joint is lit, and unti
 const HOP_M := 0.1               ## on one leg he goes up so far while that one is on its way,
 const HOP_DEG := 9.0             ## and hangs over it
 const SPARKS := Vector3i(28, 300, 130) ## ticks between two showers of sparks out of a stump, for so long, and then
+const NECK := 9                  ## and so many while he goes on without his head
 const DRIPS := Vector3i(40, 420, 90) ## a drop out of the joint every so many ticks, for so long, and then every so many: also behind his back one sees which
 
 var broken := {}                 ## part -> ticks since it broke
@@ -301,8 +302,8 @@ func tick() -> void:
 		var off := gone.has(part)
 		if t % (DRIPS.x if t < DRIPS.y else DRIPS.z) == 0 and (not o.dead or off and t < DRIPS.y):
 			PixelBlood.burst(o.get_parent(), joint(part), Vector3.ZERO, 3 if off else 1)
-		if off and t % (SPARKS.x if t < SPARKS.y else SPARKS.z) == 0 and (not o.dead or t < SPARKS.y):
-			ImpactFx.sparks(o.get_parent(), joint(part), 0.13, false, 0.12)
+		if off and t % (NECK if o.dead and t < NECK * 8 else SPARKS.x if t < SPARKS.y else SPARKS.z) == 0 and (not o.dead or t < SPARKS.y):
+			ImpactFx.sparks(o.get_parent(), joint(part), 0.24, false, 0.14)
 
 
 ## How far he goes down on it this tick, m, for one who walks `v`: every time it is the one he stands on.
