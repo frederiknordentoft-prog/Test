@@ -1071,7 +1071,7 @@ func on_struck(e: HitEvent) -> void:
 		held.hold_at(_in_hand(body.prop_world, held))
 		_struck_on = Engine.get_physics_frames()
 		return
-	var lost := limbs.torn_by(e, taken_ns >= max_ns and not kind.dummy)
+	var lost := limbs.torn_by(e, taken_ns - e.startles >= max_ns and not kind.dummy)      # as with an arm: how it startles him takes nothing off
 	var part := limbs.takes(e)
 	for p in lost:
 		_loses(p, e)

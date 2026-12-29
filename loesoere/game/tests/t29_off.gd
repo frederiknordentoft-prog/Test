@@ -285,6 +285,13 @@ func _head() -> void:
 		var o := await _swings(c[0], c[1], 1, 390.0)
 		ok(o.limbs.gone.has(Limbs.HEAD) == c[2], "%s %s mod hovedet på en på 390: %s" % [c[0], c[1], "af" if o.limbs.gone.has(Limbs.HEAD) else "på"])
 		ok(o.dead == c[2], "%s %s: han er %s" % [c[0], c[1], "ude" if o.dead else "ikke ude"])
+	# the first blow of all startles him, and that can put him out; but it is no harder for that
+	for how: String in ["hårdt", "fuldt"]:
+		await fresh(Vector3(0, 0, -1.3))
+		var o := room.opponent
+		await give(&"metal_rod")
+		await _swing(how, 1)
+		ok(o.dead and o.limbs.gone.has(Limbs.HEAD) == (how == "fuldt"), "jernstangen %s mod hovedet på en frisk: %s, hoved %s" % [how, "ude" if o.dead else "ikke ude", "af" if o.limbs.gone.has(Limbs.HEAD) else "på"])
 	for low: bool in [false, true]:
 		# what puts him out takes it, when it is a hard one
 		await fresh(Vector3(0, 0, -2.0))
