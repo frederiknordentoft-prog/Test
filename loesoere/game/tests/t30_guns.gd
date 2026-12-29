@@ -1,16 +1,16 @@
 extends TestCase
 ## T30: what shoots. The shot is there on the tick he presses and goes where he points; it is a blow like any other, so arms, heads, goods
 ## and glass go by it; it stops in walls and furniture; empty, it clicks once and is a club.
-##   tools/test t30:0/13
+##   tools/test t30:0/15
 
-const LOADED: Array[StringName] = [&"pistol", &"shotgun"]
+const LOADED: Array[StringName] = [&"pistol", &"shotgun", &"nail_gun"]
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
 var _got: Array[HitEvent] = []
 
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by]
+	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by, _nails, _nails_in_all]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -429,3 +429,75 @@ func _near_by() -> void:
 					worst = maxf(worst, rad_to_deg(p.held.nozzle.global_basis.y.slide(Vector3.UP).angle_to(Vector3.FORWARD)))
 		p.intent.spot = Vector3.INF
 		ok(worst < 25.0, "%s: løbet drejer %.0f grader til siden, når han peger tæt på" % [id, worst])
+
+
+# --- the nail gun ------------------------------------------------------------------------------------------------------------
+
+## Held down it runs by itself, sixty of them, and each is next to nothing: it is the many that do it.
+func _nails() -> void:
+	for kind in KINDS:
+		var o := await _stage(&"nail_gun", Vector3(0, 0, -2.5), kind)
+		_point(o, Limbs.BODY)
+		var p := room.player
+		p.intent.attack = true
+		await frame(120)
+		var n := _got.size()
+		ok(n >= 12 and n <= 16, "%s: %d søm på to sekunder" % [kind, n])
+		while not o.is_down() and _got.size() < 60 and now() < 9000:
+			await frame()
+		p.intent.attack = false
+		fact("sømpistol, %s: %d søm i kroppen til han er ude eller nede" % [kind, _got.size()])
+		ok(o.is_down() and _got.size() in range(10, 40), "%s: han er %s efter %d søm" % [kind, "nede" if o.is_down() else "oppe", _got.size()])
+		o = await _stage(&"nail_gun", Vector3(0, 0, -2.5), kind)
+		_point(o, Limbs.ARM_L)
+		p = room.player
+		p.intent.attack = true
+		for i in 240:
+			if not o.limbs.whole(Limbs.ARM_L):
+				break
+			await frame()
+		p.intent.attack = false
+		fact("sømpistol, %s: %d søm i armen, før den knækker" % [kind, _got.size()])
+		ok(not o.limbs.whole(Limbs.ARM_L) and _got.size() >= 4, "%s: armen er %s efter %d søm" % [kind, "hel" if o.limbs.whole(Limbs.ARM_L) else "knækket", _got.size()])
+
+
+## In him, in wood and in the wall they stay where they went in, go with what they are in, and there are never more than so many.
+func _nails_in_all() -> void:
+	var o := await _stage(&"nail_gun", Vector3(0, 0, -2.5))
+	o.max_ns = 9999.0
+	_point(o, Limbs.BODY)
+	await tap("attack")
+	await frame(3)
+	var its := o.body.skeleton.find_children("Nail*", "MeshInstance3D", true, false)
+	ok(its.size() == 1, "der sidder %d søm i brystet på ham" % its.size())
+	ok(its.is_empty() or (its[0] as Node3D).global_position.distance_to(_got[0].point) < 0.25, "sømmet sidder ikke, hvor det ramte")
+	ok(its.is_empty() or String((its[0].get_parent() as BoneAttachment3D).bone_name) == "UpperChest", "sømmet sidder ikke i brystet")
+	var p := room.player
+	p.intent.who = null
+	p.intent.aim = Vector3.RIGHT
+	p.intent.spot = p.global_position + Vector3(4.0, 1.25, 0.0)
+	await frame(20)
+	for i in 3:
+		(p.held.get_trait(&"GUN") as Object).set("left", 60)
+		p.intent.attack = true
+		await frame(400)
+		p.intent.attack = false
+		await frame(2)
+	fact("søm, der sidder: %d" % Nails.count())
+	ok(Nails.count() == Nails.MOST, "der sidder %d søm" % Nails.count())
+	var s := await _shop(&"nail_gun")
+	var row := _row_on(s, s.racks[2])
+	var had := s.goods.left()
+	s.player.global_position = row[1]
+	s.player.intent.aim = Vector3.FORWARD
+	s.player.intent.stands = row[0]["collider"]
+	s.player.intent.at = row[0]["position"]
+	await frame(20)
+	s.player.intent.attack = true
+	for i in 90:                    # along the shelf
+		s.player.intent.at.x += 0.008
+		await frame()
+	s.player.intent.attack = false
+	await frame(40)
+	fact("sømpistol: %d varer på halvandet sekund hen ad en hylde" % (had - s.goods.left()))
+	ok(had - s.goods.left() >= 6, "hen ad hylden tog den kun %d varer" % (had - s.goods.left()))

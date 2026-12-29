@@ -6,12 +6,13 @@ extends PropTrait
 ## `shots` in it. `ns`: what one bullet does to a robot, `head` so many times that, `push`: what it moves him with, `thing`: what it does to
 ## everything else. `fan`: degrees to the side of each that goes at a time, and all of it is left until `near` m, `least` at `far`.
 ## `every`: ticks between two; `auto`: as long as the button is down. `kick`: how far the camera goes, m, `back`: and he, m/s. `slide`: how
-## far that goes back, m, `racks`: and so many ticks after the shot when he has to do it himself. `hurls`: and off goes who gets all of it, m/s,
+## far that goes back, m, `racks`: and so many ticks after the shot when he has to do it himself. `hurls`: and off goes who gets all of it, m/s, `nails`: they sit where they went in,
 ## `sweeps`: and so far to each side what stands on the same shelf comes down after it, m.
 const GUNS := {
 	&"pistol": {"shots": 12, "ns": 115.0, "head": 2.3, "push": 58.0, "thing": 95.0, "every": 12, "sound": "shot_pistol", "kick": 0.03, "back": 0.0, "slide": 0.055},
 	&"shotgun": {"shots": 5, "ns": 47.0, "head": 1.9, "push": 28.0, "thing": 62.0, "fan": [0.0, 0.0, -1.5, 1.5, -5.0, 5.0, -11.0, 11.0], "near": 1.8, "far": 6.0, "least": 0.25,
 		"every": 42, "sound": "shot_shotgun", "kick": 0.08, "back": 2.4, "slide": 0.11, "racks": 14, "hurls": 7.5, "sweeps": 0.85, "big": 1.3, "case": Color(0.85, 0.1, 0.08)},
+	&"nail_gun": {"shots": 60, "ns": 17.0, "head": 1.5, "push": 9.0, "thing": 20.0, "every": 8, "auto": true, "nails": true, "sound": "shot_nail", "kick": 0.006, "back": 0.0, "slide": 0.02, "big": 0.45},
 }
 const ONE: Array = [0.0]
 const UP_DEG := 2.0                ## and every other of them so much higher or lower
@@ -28,6 +29,7 @@ const CONE_DEG := 16.0             ## with a controller: whoever stands so near 
 const AIM_M := 1.15                ## and with nobody there it goes off level, this high up
 const ARMS_M := 2.2                ## what is nearer than this he points past: or the barrel would turn in on it
 const OUT_M := 0.45                ## the mouth is at least so far out before him, or the shot is drawn from there
+const CLOTHES_M := 0.035             ## so far out over the shape that is struck he is drawn
 const SHOWS := {1: "Head", 0: "UpperChest", -1: "LeftLowerLeg"}
 
 var left := 0
@@ -264,7 +266,7 @@ func _shoot(by: Actor, to: Dictionary, dir: Vector3) -> void:
 	_sweeps(took, dir, n)
 	fired(mouth)
 	Events.heard.emit(gun["sound"], mouth, 2.0, 1.0)
-	if not gun.has("racks"):
+	if not gun.has("racks") and not gun.has("nails"):
 		Events.heard.emit("casing", by.global_position, -8.0, 1.0)
 		_throws_out(by)
 	if float(gun["back"]) > 0.0:
@@ -357,13 +359,22 @@ func _hits(by: Actor, m: Dictionary, dir: Vector3, share: float, all: float, man
 	e.meant = true
 	e.tears = lerpf(1.0, prop.def.tears, minf(share / many * 2.0, 1.0))
 	e.hurls = float(gun.get("hurls", 0.0)) * all / many if all >= HURLS_FROM * many else 0.0
+	e.grinds = gun.has("nails")
 	e.met = o.held if o._guards(e) else null
 	Events.hit_landed.emit(e)
+	if gun.has("nails"):
+		if e.met:
+			Nails.stick(e.met as Node3D, e.point, dir)
+		else:
+			Nails.stick_in(o, e.bone, e.point - dir * CLOTHES_M, dir)
 
 
 func _strikes(by: Actor, m: Dictionary, dir: Vector3, share: float) -> void:
 	var body := m["body"] as CollisionObject3D
 	var e := _event(by, body, m["at"], dir, float(gun["push"]) * share, float(gun["thing"]) * share)
+	e.grinds = gun.has("nails")
+	if e.grinds and body.collision_layer != Layers.GOODS and not body.has_meta(&"glass"):
+		Nails.stick(body, m["at"], dir)
 	if body is Prop:
 		Events.hit_landed.emit(e)
 		(body as Prop).struck(e)

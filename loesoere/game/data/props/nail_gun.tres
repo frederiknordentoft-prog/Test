@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_qon5x"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_dqrfy"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_6qjfk"]
+
+[resource]
+script = ExtResource("3_6qjfk")
+id = &"nail_gun"
+display_name = "Sømpistol"
+mass_kg = 2.4
+material = 4
+durability_hits = 8
+traits = Array[StringName]([&"GUN", &"STICKY"])
+light = ExtResource("2_dqrfy")
+heavy = ExtResource("1_qon5x")
+throw_speed_ms = 12.1
+price_kr = 2499

@@ -44,6 +44,13 @@ static func all() -> Dictionary:
 			{"goer": {"grab": true}, "indtil": "holder", "naert": [8, 24]},
 			{"goer": {}, "indtil": 24, "naert": [20], "stort": [20]},
 		]},
+		"rum_soempistol": {"fra": Vector3(6.6, 0, -5.0), "hold": &"nail_gun", "folk": [[&"vagt", Vector3(5.4, 0, -5.9)]], "naer": {"fov": 11.0}, "spil": [
+			{"goer": {"peger": "mod"}, "indtil": 20},
+			{"goer": {"attack": true}, "indtil": 90, "naert": [30, 80], "stort": [60]},
+			{"goer": {"peger": Vector3(5.4, 0.9, -7.2)}, "indtil": 30},
+			{"goer": {"attack": true}, "indtil": 40, "naert": [20]},
+			{"goer": {"attack": true, "peger": Vector3(6.6, 0.9, -7.2)}, "indtil": 60, "naert": [20, 58], "stort": [58]},
+		]},
 		"rum_pistoler_ligger": {"fra": Vector3(5.6, 0, 0.2), "ser": Vector3(6.0, 0, -1.6), "naer": {"fov": 13.0}, "spil": [
 			{"goer": {"peger": &"pistol"}, "indtil": 24, "naert": [20], "stort": [20]},
 			{"goer": {"gaar_til": Vector3(-4.6, 0, -5.9), "peger": Vector3(-4.9, 0.8, -6.9)}, "indtil": "fremme", "stort": [2]},

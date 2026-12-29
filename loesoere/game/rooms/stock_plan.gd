@@ -17,7 +17,7 @@ const ZONES := {
 ## than nothing: so much is left free.
 const RACKS := [
 	[Vector2(-8.2, BACK), 2.5, [[0.12, [&"water_jug", 38, &"cable_reel", &"desk_drawer", 30]], [0.72, [&"aquarium", &"cash_box", &"laptop", &"hole_punch"]], [1.32, [34, &"ring_binder", -115, &"stapler"]], [1.92, [55, 40, 62]]]],
-	[Vector2(5.2, BACK), 2.5, [[0.12, [&"toolbox", 34, &"paint_bucket", &"garden_hose", 40]], [0.72, [&"chain", &"nail_box", &"duct_tape", 45]], [1.32, [&"leaf_blower", &"hammer", &"wrench"]], [1.92, [60, 36, 48, 30]]]],
+	[Vector2(5.2, BACK), 2.5, [[0.12, [&"toolbox", 34, &"paint_bucket", &"garden_hose", 40]], [0.72, [&"chain", &"nail_box", &"duct_tape", &"nail_gun"]], [1.32, [&"leaf_blower", &"hammer", &"wrench"]], [1.92, [60, 36, 48, 30]]]],
 	[Vector2(-7.95, -2.9), 2.5, [[0.12, [44, 34, &"dish_rack", 42]], [0.68, [&"mug_tray", &"plate_stack", &"cutlery_tray", &"kettle"]], [1.14, [&"coffee_pot", &"fruit_bowl", 24, &"anniversary_cake", &"soda_maker"]]]],
 	[Vector2(6.95, -2.1), 2.1, [[0.12, [34, 36, &"shopping_basket", 30]], [0.68, [&"egg_tray", &"leg_of_lamb", &"baguette"]], [1.14, [&"wine_bottle", &"oil_bottle", 26, &"flour_bag", &"canned_food"]]]],
 	[Vector2(-8.35, 4.0), 2.6, [[0.12, [&"stock_pot", &"pizza_peel", 30]], [0.68, [&"oven_rack", &"cream_siphon", &"serving_tray", &"meat_mallet"]], [1.14, [&"frying_pan", &"cleaver", &"rolling_pin", &"pot_lid"]]]],

@@ -265,6 +265,15 @@ func _guns(rng: RandomNumberGenerator) -> void:
 		rack.resize(int(RATE * 0.13))
 		rack.append_array(_hit(rng, [760.0, 1800.0, 3100.0], 0.035, 0.8, 0.016, 6500.0, 0.6))
 		_save("pump_%d" % v, rack)
+		_save("shot_nail_%d" % v, _nail(rng))
+
+
+## A puff of air, a clack, and the nail that is in.
+func _nail(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := _hit(rng, [310.0, 840.0, 2100.0], 0.022, 1.1, 0.008, 5200.0, 0.5)
+	for s in out.size():
+		out[s] += rng.randf_range(-1.0, 1.0) * 0.16 * exp(-s / float(RATE) * 55.0)
+	return out
 
 
 ## Short, dry and heavy: a crack, a thump that falls from `low` Hz, and next to no room after it.
