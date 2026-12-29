@@ -383,8 +383,12 @@ func _named() -> void:
 	var from := {}
 	for l in FileAccess.get_file_as_string(Storeroom.LIST).strip_edges().split("\n").slice(1):
 		from[StringName(l.get_slice(";", 0))] = l.get_slice(";", 2)
+	var till := StockPlan.CUPBOARDS[2][0] as Rect2
 	for p in _props():
 		var b := p.global_transform * p.bounds()
+		# there are two pistols: one in the office where it belongs, and one by the till
+		if p.def.id == &"pistol":
+			from[p.def.id] = "supermarked" if till.grow(0.1).has_point(Vector2(p.global_position.x, p.global_position.z)) else "kontor"
 		var floor_: Rect2 = StockPlan.ZONES[from[p.def.id]][2]
 		ok(floor_.grow(0.15).encloses(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)), "%s står uden for %s" % [p.def.id, from[p.def.id]])
 	for m: MeshInstance3D in r.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).get_aabb().size.y >= 3.0):

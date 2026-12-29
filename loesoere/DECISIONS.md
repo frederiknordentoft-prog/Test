@@ -575,4 +575,5 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Kun vagten skyder, for der er kun én slags modstander, man skal lære at holde øje med. Han sigter i 53 ticks, stregen står stille de sidste 13, og skuddet lander aldrig samtidig med en andens slag (`Turns`). Rammer han en anden robot, tager den skuddet.
 - T07 og T11 (`_wear_out`) tømmer våbnet først: det, de prøver, er slag, og med skud i skyder det.
 - T16 (`_stands`) kræver de ting, der står på listen, og præcis én til af det, der står to gange; før krævede den én af hver.
+- T16 (`_named`) kræver, at pistolen ligger i kontoret eller ved kassen, for den står begge steder; alt andet skal som før stå i sit eget område.
 - T17 (`_adds_up`) regner den anden pistol med til det halve, for det er dét, den er værd i gælden.

@@ -41,7 +41,7 @@ const STANDS := [
 	[&"dummy_tv", Vector3(5.32, 0.45, 4.25), 4], [&"floor_vase", Vector3(6.6, 0.3, 4.3), 0], [&"mattress", Vector3(7.95, 0.0, 4.25), 0],
 	[&"bar_stool", Vector3(3.3, 0.0, 2.8), 0], [&"beanbag", Vector3(1.95, 0.0, 3.0), 30], [&"coffee_table", Vector3(4.6, 0.0, 6.95), -8],
 	[&"rug", Vector3(10.35, 0.0, 6.95), 90], [&"pillow", Vector3(5.98, 0.45, 4.25), 0],
-	[&"pistol", Vector3(5.86, 0.7, -1.74), 88], [&"pistol", Vector3(-4.9, 0.74, -6.95), -10],
+	[&"pistol", Vector3(5.9, 0.7, -1.6), -25], [&"pistol", Vector3(-4.9, 0.74, -6.95), -10],
 ]
 ## Leaning, or hanging over an edge, as they came to rest there: id, where, and how they are turned (degrees).
 const LEANS := [
