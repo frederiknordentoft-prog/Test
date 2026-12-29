@@ -312,7 +312,7 @@ func _shotgun() -> void:
 				_point(o, Limbs.BODY if zone == 0 else &"", zone)
 				await tap("attack")
 				await frame(3)
-				took.append(roundi(o.taken_ns))
+				took.append(roundi(_got.reduce(func(sum: float, e: HitEvent) -> float: return sum + e.harm_ns(), 0.0)))
 				for e in _got:
 					tears = maxf(tears, e.tears)
 		fact("haglgevær, %s: krop/hoved på 1,3 m %d/%d, 2,5 m %d/%d, 4 m %d/%d, 6 m %d/%d" % ([kind] + took))

@@ -150,7 +150,7 @@ func torn_by(e: HitEvent, out: bool) -> Array[StringName]:
 	if part == &"" or gone.has(part):
 		return off
 	var least: float = (HEAD_OUT if out else HEAD_OFF) if part == HEAD else TAKES_OFF[part] if whole(part) else ONCE_BROKEN
-	if e.grinds and (part == HEAD or not whole(part)):
+	if e.grinds and e.tears > 1.0 and (part == HEAD or not whole(part)):      # teeth go on where they were; a nail sits there
 		ns += _sawn.get(part, 0.0)
 		_sawn[part] = ns
 		least = maxf(least, SAWN_OFF)

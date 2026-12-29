@@ -727,8 +727,6 @@ func _bring(id: StringName) -> void:
 
 ## With its middle over `at`, standing as it comes to rest there.
 func _set_down(id: StringName, at: Vector3, round: float) -> void:
-	if not is_instance_valid(_things[id]):
-		_fetch(id)
 	var p: Prop = _things[id]
 	var turn := _settled(p, Basis(Vector3.UP, deg_to_rad(round)) * _turned(id))
 	var b := _box(p, turn)

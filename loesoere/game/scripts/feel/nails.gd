@@ -54,5 +54,12 @@ static func stick(on: Node3D, at: Vector3, dir: Vector3, base := Transform3D()) 
 	_next += 1
 
 
+## All those that sit in him.
+static func out_of(o: Node) -> void:
+	for n: Variant in _all:
+		if is_instance_valid(n) and o.is_ancestor_of(n):
+			(n as Node).queue_free()
+
+
 static func count() -> int:
 	return _all.filter(func(n: Variant) -> bool: return is_instance_valid(n) and not (n as Node).is_queued_for_deletion()).size()

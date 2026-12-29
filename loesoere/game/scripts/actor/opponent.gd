@@ -631,6 +631,14 @@ func burn_for(s: float) -> void:
 	brain.let_be()
 
 
+## As good as new: only a dummy gets that.
+func mend() -> void:
+	taken_ns = 0.0
+	charred = burn_s > 0.0
+	limbs.mend()
+	Nails.out_of(self)
+
+
 ## Both feet on ahead and up, and the rest of him comes down behind them.
 func slip(v: Vector3) -> void:
 	_lose_footing(v, 1.0)
@@ -1675,8 +1683,7 @@ func _on_the_floor(delta: float) -> void:
 			_quiet = _quiet + delta if ragdoll.hips_speed() < ragdoll.settle_speed else 0.0
 			if limbs.done_for() and _down_t > SHUTS_DOWN_S:
 				if kind.dummy:
-					taken_ns = 0.0
-					limbs.mend()
+					mend()
 				else:
 					_knocked_out()
 					return
@@ -1704,8 +1711,7 @@ func _on_the_floor(delta: float) -> void:
 				body.stop_action(10)
 				_cool = 40
 				if kind.dummy:
-					taken_ns = 0.0
-					limbs.mend()
+					mend()
 				if _dizzy > 0.0:
 					_gets_dizzy()
 					_cool = 0          # that is wait enough

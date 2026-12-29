@@ -7,11 +7,12 @@ extends PropTrait
 ## everything else. `fan`: degrees to the side of each that goes at a time, and all of it is left until `near` m, `least` at `far`.
 ## `every`: ticks between two; `auto`: as long as the button is down. `kick`: how far the camera goes, m, `back`: and he, m/s. `slide`: how
 ## far that goes back, m, `racks`: and so many ticks after the shot when he has to do it himself. `hurls`: and off goes who gets all of it, m/s, `nails`: they sit where they went in,
+## `tears`: how much more easily than its weight it takes a limb off when all of it goes into that one,
 ## `sweeps`: and so far to each side what stands on the same shelf comes down after it, m.
 const GUNS := {
 	&"pistol": {"shots": 12, "ns": 115.0, "head": 2.3, "push": 58.0, "thing": 95.0, "every": 12, "sound": "shot_pistol", "kick": 0.03, "back": 0.0, "slide": 0.055},
 	&"shotgun": {"shots": 5, "ns": 47.0, "head": 1.9, "push": 28.0, "thing": 62.0, "fan": [0.0, 0.0, -1.5, 1.5, -5.0, 5.0, -11.0, 11.0], "near": 1.8, "far": 6.0, "least": 0.25,
-		"every": 42, "sound": "shot_shotgun", "kick": 0.08, "back": 2.4, "slide": 0.11, "racks": 14, "hurls": 7.5, "sweeps": 0.85, "big": 1.3, "case": Color(0.85, 0.1, 0.08)},
+		"every": 42, "sound": "shot_shotgun", "kick": 0.08, "back": 2.4, "slide": 0.11, "racks": 14, "tears": 2.8, "hurls": 7.5, "sweeps": 0.85, "big": 1.3, "case": Color(0.85, 0.1, 0.08)},
 	&"nail_gun": {"shots": 60, "ns": 17.0, "head": 1.5, "push": 9.0, "thing": 30.0, "every": 8, "auto": true, "nails": true, "sound": "shot_nail", "kick": 0.006, "back": 0.0, "slide": 0.02, "big": 0.45},
 }
 const NOBODY := {"who": null, "bone": &"", "what": null}
@@ -197,8 +198,10 @@ func _before(by: Actor, way: Vector3) -> Opponent:
 
 func _bone(o: Opponent, part: StringName, zone: int) -> StringName:
 	if part in Limbs.ALL:
-		return StringName(Limbs.below(part))
-	return StringName(SHOWS[1 if zone > 0 else 0 if part == Limbs.BODY else zone])
+		var below := StringName(Limbs.below(part))
+		return below if not o.limbs.lacks(below) else &"UpperChest" if o.limbs.lacks(Limbs.bones_of(part)[0]) else StringName(Limbs.bones_of(part)[0])
+	var shows := StringName(SHOWS[1 if zone > 0 else 0 if part == Limbs.BODY else zone])
+	return shows if not o.limbs.lacks(shows) else &"UpperChest"
 
 
 func _middle(o: Opponent, bone: StringName) -> Vector3:
@@ -418,7 +421,7 @@ func _hits(by: Actor, m: Dictionary, dir: Vector3, share: float, all: float, man
 	e.bone = m["bone"]
 	e.aimed_high = head
 	e.meant = true
-	e.tears = lerpf(1.0, prop.def.tears, minf(share / many * 2.0, 1.0))
+	e.tears = lerpf(1.0, float(gun.get("tears", 1.0)), minf(share / many * 2.0, 1.0))
 	e.hurls = float(gun.get("hurls", 0.0)) * all / many if all >= HURLS_FROM * many else 0.0
 	e.grinds = gun.has("nails")
 	e.met = o.held if o._guards(e) else null

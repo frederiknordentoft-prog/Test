@@ -53,7 +53,7 @@ static func clear() -> void:
 
 
 static func can_burn(p: Prop) -> bool:
-	return p.def.material in BURNS and p.state != Defs.PropState.BROKEN
+	return (p.def.material in BURNS or p is LooseLimb) and p.state != Defs.PropState.BROKEN
 
 
 func _ready() -> void:

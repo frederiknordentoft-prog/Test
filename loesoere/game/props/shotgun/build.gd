@@ -1,7 +1,6 @@
 extends RefCounted
 const BITE := 1.1                     ## as a club
 const MAT := Defs.Mat.METAL
-const TEARS := 2.4                    ## all of it in one place takes an arm along
 const WOOD := Color(0.8, 0.36, 0.1)
 const STEEL := Color(0.2, 0.22, 0.26)
 const DARK := Color(0.09, 0.09, 0.11)
