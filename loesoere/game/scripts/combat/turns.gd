@@ -26,7 +26,7 @@ static func others(o: Opponent) -> Array[Opponent]:
 static func may(o: Opponent, lands_in: int) -> bool:
 	var at_it := 0
 	for a in others(o):
-		at_it += int(a.runner.active() or a.sent_ticks > 0)
+		at_it += int(a.runner.active() or a.sent_ticks > 0 or a.brain.marks.aiming())
 		if a.lands_in() < INF and absf(a.lands_in() - lands_in) < APART:
 			return false
 	return at_it < MOST

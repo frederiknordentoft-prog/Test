@@ -14,6 +14,7 @@ const GUNS := {
 		"every": 42, "sound": "shot_shotgun", "kick": 0.08, "back": 2.4, "slide": 0.11, "racks": 14, "hurls": 7.5, "sweeps": 0.85, "big": 1.3, "case": Color(0.85, 0.1, 0.08)},
 	&"nail_gun": {"shots": 60, "ns": 17.0, "head": 1.5, "push": 9.0, "thing": 20.0, "every": 8, "auto": true, "nails": true, "sound": "shot_nail", "kick": 0.006, "back": 0.0, "slide": 0.02, "big": 0.45},
 }
+const NOBODY := {"who": null, "bone": &"", "what": null}
 const ONE: Array = [0.0]
 const UP_DEG := 2.0                ## and every other of them so much higher or lower
 const HURLS_FROM := 0.6            ## it takes so much of all of it to do that
@@ -240,6 +241,60 @@ func _way(by: Actor, to: Dictionary, dir: Vector3, far := RANGE_M) -> Array[Dict
 func _skin(o: Opponent, bone: StringName, dir: Vector3) -> Vector3:
 	var c := o.ragdoll._capsule(o.ragdoll.bones[String(bone)])
 	return ((c[0] as Vector3) + (c[1] as Vector3)) * 0.5 - dir * float(c[2])
+
+
+# --- in somebody else's hands: see Marksman -------------------------------------------------------------------------------
+
+const FOE_NS := 50.0               ## of the 220 he can take
+const FOE_PUSH := 45.0
+const FOE_M := 0.32                ## he is hit when he stands no further than this from the line
+
+
+func dir_to(by: Actor, at: Vector3) -> Vector3:
+	return _dir(by, at)
+
+
+## Where it would stop now, or in the player.
+func ends_at(by: Actor, dir: Vector3) -> Vector3:
+	var met := _way(by, NOBODY, dir)
+	var p := (by as Opponent).enemy
+	var far := _along(by, p, dir)
+	var end: Vector3 = met[-1]["at"] if not met.is_empty() else _from(by) + dir * RANGE_M
+	return end if far == INF or _from(by).distance_to(end) < far else _from(by) + dir * far
+
+
+## How far along it he stands. INF: beside it.
+func _along(by: Actor, p: Actor, dir: Vector3) -> float:
+	var to := (p.global_position - by.global_position).slide(Vector3.UP)
+	var flat := dir.slide(Vector3.UP).normalized()
+	return to.dot(flat) if to.dot(flat) > 0.0 and to.slide(flat).length() < FOE_M else INF
+
+
+## An opponent's shot, that way and no other: into whoever is in it, the player too.
+func fires(by: Actor, dir: Vector3) -> void:
+	shot_at = Engine.get_physics_frames()
+	left -= 1
+	clicked = left == 0
+	var p := (by as Opponent).enemy
+	var far := _along(by, p, dir)
+	var hits := far < INF and p.can_be_hit()
+	var took := {}
+	for m in _way(by, NOBODY, dir):
+		if hits and _from(by).distance_to(m["at"]) > far:
+			break
+		_adds(took, [m] as Array[Dictionary], _from(by))
+		if m["who"] or not ((m["body"] as CollisionObject3D).collision_layer == Layers.GOODS or (m["body"] as Node).has_meta(&"glass")):
+			hits = false                   # it stopped in that
+	var end := _from(by) + dir * far if hits else ends_at(by, dir)
+	ImpactFx.shot(room(), prop.mouth().origin, end, dir)
+	_lands(by, took, dir, 1)
+	if hits:
+		var e := _event(by, p, end - dir * 0.15, dir, FOE_PUSH, FOE_NS)
+		e.bone = &"UpperChest"
+		Events.hit_landed.emit(e)
+	fired(prop.mouth().origin)
+	Events.heard.emit(gun["sound"], prop.mouth().origin, 0.0, 1.0)
+	_throws_out(by)
 
 
 # --- what it does --------------------------------------------------------------------------------------------------------

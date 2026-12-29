@@ -17,3 +17,4 @@ back_m = 0.16
 wants = Array[int]([5, 2])
 most_kg = 16.0
 guards = true
+shoots = true

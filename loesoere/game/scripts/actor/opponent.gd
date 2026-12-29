@@ -292,6 +292,7 @@ func sees_enemy() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_tick += 1
+	brain.marks.tend()
 	_tick_status(delta)
 	limbs.tick()
 	_flicker()
@@ -472,6 +473,8 @@ func may_begin(base: AttackDef) -> bool:
 func lands_in() -> float:
 	if sent_ticks > 0:
 		return sent_ticks
+	if brain.marks.aiming():
+		return brain.marks.lands_in()
 	if not runner.active() or runner.tick >= runner.def.contact_tick():
 		return INF
 	return runner.def.contact_tick() - runner.tick + freeze_ticks + _flight(runner.def)
@@ -730,7 +733,7 @@ func fight() -> Vector3:
 		return _around(_way(there)) * clampf(PACE + (d - ring.y) * CATCH_UP, PACE, RUN)
 	if d < ring.x and (_cool > -CROWDED or ring == Brain.WAITS_M):
 		return (_round_him(to) - to.normalized() * PACE * 0.7).limit_length(HURRIES)
-	if _cool <= 0 and seen and body.pick >= 1.0 and ring != Brain.WAITS_M:
+	if _cool <= 0 and seen and body.pick >= 1.0 and ring != Brain.WAITS_M and (d < Marksman.FROM_M or brain.marks.gun() == null):
 		var hard := rng.randf() < (HARD if held else kind.swings)
 		var blow := _bare(hard)
 		if held:

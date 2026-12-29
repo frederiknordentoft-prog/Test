@@ -1,7 +1,7 @@
 extends TestCase
 ## T30: what shoots. The shot is there on the tick he presses and goes where he points; it is a blow like any other, so arms, heads, goods
 ## and glass go by it; it stops in walls and furniture; empty, it clicks once and is a club.
-##   tools/test t30:0/15
+##   tools/test t30:0/19
 
 const LOADED: Array[StringName] = [&"pistol", &"shotgun", &"nail_gun"]
 const KINDS: Array[StringName] = [&"kontormand", &"vagt", &"lagermand"]
@@ -10,7 +10,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by, _nails, _nails_in_all]
+	var all: Array[Callable] = [_at_once, _where_he_points, _takes, _empties, _blocked, _goods, _stick, _shield, _shotgun, _pumps, _into_the_rack, _costs, _near_by, _nails, _nails_in_all, _guard_shoots, _guard_misses, _one_guard, _guard_fetches]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -501,3 +501,163 @@ func _nails_in_all() -> void:
 	await frame(40)
 	fact("sømpistol: %d varer på halvandet sekund hen ad en hylde" % (had - s.goods.left()))
 	ok(had - s.goods.left() >= 6, "hen ad hylden tog den kun %d varer" % (had - s.goods.left()))
+
+
+# --- the guard with the pistol -------------------------------------------------------------------------------------------------
+
+## He stands there with one in his hand, `far` off, and may do what he likes.
+func _armed(kind: StringName, at: Vector3) -> Opponent:
+	var o := room.spawn_opponent(START + at, kind)
+	o.passive = true
+	await frame(12)
+	var g: Prop = _put(&"pistol", o.global_position + Vector3(0.3, 0.9, 0.0))
+	o.held = g
+	g.take(o)
+	o.body.pick = 1.0
+	o._cool = 0
+	o.passive = false
+	return o
+
+
+## Ticks the line was there, how many of the last it did not turn, and how many of them the shot came after.
+func _watch_line(o: Opponent, most: int, then := Callable()) -> Dictionary:
+	var out := {"seen": 0, "still": 0, "shot": false, "locked_at": -1}
+	var g := o.held.get_trait(&"GUN")
+	var had: int = g.get("left")
+	var last := Vector3.ZERO
+	for i in most:
+		await frame()
+		var m := o.brain.marks
+		if m.aiming():
+			out["seen"] += 1
+			ok(is_instance_valid(m._line) and m._line.is_visible_in_tree(), "han sigter uden nogen streg") if out["seen"] == 2 else true
+			out["still"] = int(out["still"]) + 1 if m._dir.is_equal_approx(last) else 0
+			last = m._dir
+			if m._t == Marksman.AIMS - Marksman.LOCKS and out["locked_at"] < 0:
+				out["locked_at"] = now()
+				if then.is_valid():
+					then.call()
+		if int(g.get("left")) < had:
+			out["shot"] = true
+			await frame(2)
+			break
+	return out
+
+
+## The line is up for a good while, stands still for the last of it, and the shot takes no more than a quarter of him.
+func _guard_shoots() -> void:
+	for far: float in [3.0, 4.5]:
+		await fresh()
+		var o := await _armed(&"vagt", Vector3(0, 0, -far))
+		var p := room.player
+		_got.clear()
+		var saw := await _watch_line(o, 400, func() -> void: p.intent.move = Vector3.ZERO)
+		ok(saw["shot"], "%.1f m: vagten skød aldrig" % far)
+		ok(int(saw["seen"]) >= 45, "%.1f m: stregen var der kun i %d ticks" % [far, saw["seen"]])
+		ok(int(saw["still"]) >= 12, "%.1f m: stregen stod kun stille i %d ticks" % [far, saw["still"]])
+		ok(p.taken_ns > 20.0 and p.taken_ns <= p.max_ns * 0.25, "%.1f m: skuddet tager %.0f af hans %.0f" % [far, p.taken_ns, p.max_ns])
+		ok(o.held != null and not o.brain.marks.aiming(), "%.1f m: han sigter endnu, da han har skudt" % far)
+		fact("vagtens pistol, %.1f m: streg i %d ticks, stille i %d, %.0f af %.0f" % [far, saw["seen"], saw["still"], p.taken_ns, p.max_ns])
+	# who is struck meanwhile does not shoot, and the line goes
+	await fresh()
+	var o := await _armed(&"vagt", Vector3(0, 0, -3.5))
+	while not o.brain.marks.aiming() and now() < 9000:
+		await frame()
+	await frame(10)
+	hit(o, room.player, 60.0, Vector3.FORWARD)
+	await frame(4)
+	ok(not o.brain.marks.aiming() and o.body.get_parent().find_children("*", "MeshInstance3D", false, false).is_empty(), "han sigter videre med et slag i brystet")
+
+
+## From the tick it stands still a step to the side is enough, so is a roll, and so is Shift.
+func _guard_misses() -> void:
+	for how: String in ["skridt til venstre", "skridt til højre", "rul", "parér"]:
+		await fresh()
+		var o := await _armed(&"vagt", Vector3(0, 0, -4.0))
+		var p := room.player
+		var saw := await _watch_line(o, 400, _gets_away.bind(p, how))
+		ok(saw["shot"], "%s: vagten skød aldrig" % how)
+		await frame(3)
+		p.intent.move = Vector3.ZERO
+		p.intent.dodge = false
+		ok(p.taken_ns <= 0.0, "%s fra det tick, stregen står stille, og han bliver alligevel ramt: %.0f" % [how, p.taken_ns])
+
+
+func _gets_away(p: Player, how: String) -> void:
+	match how:
+		"skridt til venstre":
+			p.intent.move = Vector3.LEFT
+		"skridt til højre":
+			p.intent.move = Vector3.RIGHT
+		"rul":
+			p.intent.move = Vector3.RIGHT
+			p.intent.dodge = true
+		"parér":
+			p.intent.aim = Vector3.FORWARD
+			_parry_late(p)
+
+
+func _parry_late(p: Player) -> void:
+	await frame(Marksman.LOCKS - 4)
+	p.intent.parry = true
+	await frame(3)
+	p.intent.parry = false
+
+
+## Two of them, and never two lines; the others have a pistol to strike with and no more.
+func _one_guard() -> void:
+	await fresh()
+	var a := await _armed(&"vagt", Vector3(-1.5, 0, -4.0))
+	var b := await _armed(&"vagt", Vector3(1.5, 0, -4.0))
+	var both := 0
+	var each := [0, 0]
+	for i in 900:
+		await frame()
+		var on := [a.brain.marks.aiming(), b.brain.marks.aiming()]
+		both += int(on[0] and on[1])
+		each[0] += int(on[0])
+		each[1] += int(on[1])
+		room.player.taken_ns = 0.0
+	ok(both == 0, "der var to streger på én gang i %d ticks" % both)
+	ok(each[0] + each[1] >= 100, "de to sigtede kun i %s ticks" % [each])
+	fact("to vagter: streg i %d og %d af 900 ticks" % each)
+	for kind: StringName in [&"kontormand", &"lagermand"]:
+		await fresh()
+		var o := await _armed(kind, Vector3(0, 0, -3.0))
+		var g := o.held.get_trait(&"GUN")
+		_got.clear()
+		var struck := 0
+		for i in 420:
+			await frame()
+			struck = maxi(struck, int(o.runner.active()))
+			ok(not o.brain.marks.aiming(), "%s sigter" % kind) if i % 60 == 0 else true
+		ok(int(g.get("left")) == 12 and struck == 1, "%s har skudt eller slår ikke med den: %s" % [kind, g.get("left")])
+
+
+## One that lies there is what he wants, and then he uses it; an empty one he strikes with.
+func _guard_fetches() -> void:
+	await fresh()
+	var g: Prop = _put(&"pistol", START + Vector3(1.2, 0.1, -4.5))
+	await frame(30)
+	var o := room.spawn_opponent(START + Vector3(0, 0, -4.0), &"vagt")
+	o.takes_things = true
+	for i in 700:
+		await frame()
+		if o.held == g and o.brain.marks.aiming():
+			break
+	ok(o.held == g, "vagten tog ikke pistolen op")
+	ok(o.brain.marks.aiming(), "vagten tog den op, men sigter ikke med den")
+	unload(g)
+	o._cool = 0
+	var struck := false
+	for i in 400:
+		await frame()
+		struck = struck or o.runner.active()
+	ok(struck, "han slår ikke med den tomme")
+
+
+func _put(id: StringName, at: Vector3) -> Prop:
+	var p := PropRegistry.spawn(id)
+	p.position = at
+	room.add_child(p)
+	return p
