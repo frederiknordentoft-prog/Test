@@ -561,3 +561,7 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - Slag og brag fra samme gasflaske tager tilsammen højst halvdelen af spilleren. Før gjaldt halvdelen kun braget, og en vagt kunne tage 195 af 220. Flasken flyver heller ikke tilbage mod den, der kastede den. Vagten går stadig selv ud af sin egen flaske.
 - Den bange vender om, når han går ind i en væg. I det grå rum stod han op til 22 s med næsen mod den; i butikken var det højst 5.
 - T16 (`_underfoot`) blev rød én gang: spilleren kom 1,18 m op, og grænsen er 1 m. Prøven strøer alle ting ud på et nyt tilfældigt sted hver gang. Målt på 110 frø før og efter bølgen går han op ad bunken, højst 20 cm pr. billede, og bliver ikke skudt op; højest var 0,92 m før og 1,06 m nu. Det sker i omkring én af 200 kørsler. Grænsen er ikke ændret, for den fanger også det, den er sat for.
+
+## Lemmer, der ryger af, og skydevåben
+
+- Frederik har ophævet planens "ikke med: skydevåben" ("Ingen begrænsninger på voldsomme våben. Prøv også en pistol") og sagt ja til, at arme, ben og hoved ryger helt af, hvis slaget er hårdt nok. Resten af planens "ikke med" gælder stadig.

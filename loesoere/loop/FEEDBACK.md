@@ -24,3 +24,9 @@ Eksempel står i LOESOERE-BUILD-PLAN.md under "Mens den kører".
 - [x] En fjende, der bare står stille.
 - [x] Tingene skal kunne ødelægges. Mere en butik, hvor formålet er at ødelægge den og ikke kun at bruge tingene, så gælden falder.
 - [x] Mange ting reagerer ikke, når man slår på dem med andre ting. Det skal de.
+
+## Frederiks svar, da lemmer, butik og våben var klar
+
+- [ ] Arme, ben og hoved må ryge helt af, hvis slaget er hårdt nok.
+- [ ] En arm skal kunne brækkes af en kastet hammer. I dag kræver det omkring fem kast.
+- [ ] Ingen begrænsninger på voldsomme våben. Prøv også en pistol.
