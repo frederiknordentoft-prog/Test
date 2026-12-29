@@ -268,13 +268,13 @@ func strike() -> void:
 	if runner.at_contact() and runner.def.impulse_ns > 0.0:
 		var n := HitResolver.resolve(self, runner.def, held if uses_prop else null, sweep, facing(), runner.heavy)
 		runner.connected = n > 0 or runner.stopped or sweep.drag > 0
-		var full := maxi(runner.def.hitstop if runner.def else 0, 1)
+		if not runner.active():
+			return                      # what he struck with came back at him, or he was struck himself in the same moment
+		var full := maxi(runner.def.hitstop, 1)
 		if n == 0 and sweep.drag > 0 and not runner.stopped:
 			runner.drags_for(sweep.drag)
 		if uses_prop and held and maxf(held.def.bite, held.def.shove) < SOFT:
 			runner.is_soft(maxf(held.def.bite, held.def.shove))
-		if not runner.active():
-			return                      # what he struck with came back at him
 		on_contact(n)
 		if uses_prop and held and runner.connected and not runner.stopped and runner.def.hitstop > 0:
 			if n > 0 and runner.def.glide_m <= 0.0 and root_s <= 0.0 and _way_on() > CLOSE_M:
