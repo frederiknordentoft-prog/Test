@@ -97,6 +97,9 @@ const SPRAY_LEAST := 20                ## once he has begun he takes aim and giv
 const SPRAY_AT := Vector2(3.2, 1.5)    ## straight ahead at face height, as far off as the other one or at most this, m
 const SPRAY_CLIP := {Defs.Grip.ONE_HAND: &"spray_one", Defs.Grip.LONG: &"spray_long"}   ## for what has no hose; else "spray_wide"
 const SAWS_FROM_Y := Vector2(1.1, 0.4)  ## what runs he points down to what is lower than this, and at the second he is all the way down, m
+const POINTS := {Defs.Grip.ONE_HAND: "aim_one", Defs.Grip.LONG: "aim_long"}
+const POINTS_S := 0.1                  ## so far into these it is up; what comes after is the jump of a shot,
+const JUMPS_S := 0.3                   ## which is over after this
 const SPRAY_READY_S := 0.133           ## this far into "spray" the horn is out and the powder comes
 const LEADS := 0.25                    ## he brings it so much of the way there each tick,
 const LED_M := 1.0                     ## and no further than this
@@ -342,7 +345,7 @@ func _physics_process(delta: float) -> void:
 	body.max_turn = PI if runner.swinging() else deg_to_rad(46.0 if doing == Do.DODGE else 42.0)
 	body.velocity = flat if doing in [Do.FREE, Do.SPRAY] or body.action_upper and charge > 0 else Vector3.ZERO
 	body.runs = intent.move.length() >= 0.2
-	if doing != Do.SPRAY:
+	if doing != Do.SPRAY and not _points():
 		body.spraying = false
 		body.kick = 0.0
 		arms_m = ARMS_M
@@ -484,6 +487,9 @@ func _free() -> void:
 			_start_grab()
 	elif buffer.take("kick"):
 		_start_attack(AttackLib.get_attack(&"kick"))
+	elif gun() and _grab == null and (buffer.has("attack") or gun().auto() and buffer.held("attack") and body.action != "Punch_Enter"):
+		if gun().pull(self):
+			buffer.take("attack")
 	elif (buffer.has("attack") or _runs_on and buffer.held("attack") and held and not buffer.has("parry") and body.action != "Punch_Enter") and _grab == null:
 		buffer.take("attack")
 		_runs_on = false
@@ -1880,6 +1886,34 @@ func _spray(delta: float) -> void:
 		_runs_on = does_else and not buffer.has("grab")
 		doing = Do.FREE
 		body.stop_action(9)
+
+
+# --- a gun -----------------------------------------------------------------------------------------------------------
+
+## What he has in his hands and shoots with. Empty, once it has clicked, it is a thing like any other.
+func gun() -> PropTrait:
+	for t: PropTrait in held.traits if held and not held is HeldBody else []:
+		if t.points():
+			return t
+	return null
+
+
+## It is up and follows what he points at for as long as he has it: then the shot is off on the very tick he presses.
+func _points() -> bool:
+	var g := gun() if doing == Do.FREE and _grab == null and body.pick >= 1.0 else null
+	var clip: String = POINTS.get(held.def.grip, "aim_long") if g else ""
+	if g == null or body.action != "" and body.action != clip:
+		if body.action.begins_with("aim_"):
+			body.stop_action(6)
+		return false
+	if body.action == "":
+		body.play(clip, 0.0, true, 6)
+	g.sight(self)
+	var jumps: float = g.since() / 60.0
+	body.action_time = POINTS_S + jumps if jumps < JUMPS_S else minf(body.action_time + 1.0 / 60.0, POINTS_S)
+	body.spraying = true
+	body.jet_at = g.aims_at()
+	return true
 
 
 # --- what things do to him -------------------------------------------------------------------------------------------

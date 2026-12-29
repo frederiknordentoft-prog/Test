@@ -88,6 +88,7 @@ static func make_def(id: String, row: Dictionary, c: Dictionary) -> PropDef:
 	d.bite = c.get("BITE", 1.0)
 	d.shove = c.get("SHOVE", 0.0)
 	d.tough = c.get("TOUGH", 0.0)
+	d.tears = c.get("TEARS", 1.0)
 	d.winds = c.get("WINDS", false)
 	d.breaks_into.assign(c.get("BREAKS", []))
 	for i in 2:

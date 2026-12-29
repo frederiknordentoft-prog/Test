@@ -41,6 +41,7 @@ const STANDS := [
 	[&"dummy_tv", Vector3(5.32, 0.45, 4.25), 4], [&"floor_vase", Vector3(6.6, 0.3, 4.3), 0], [&"mattress", Vector3(7.95, 0.0, 4.25), 0],
 	[&"bar_stool", Vector3(3.3, 0.0, 2.8), 0], [&"beanbag", Vector3(1.95, 0.0, 3.0), 30], [&"coffee_table", Vector3(4.6, 0.0, 6.95), -8],
 	[&"rug", Vector3(10.35, 0.0, 6.95), 90], [&"pillow", Vector3(5.98, 0.45, 4.25), 0],
+	[&"pistol", Vector3(5.86, 0.7, -1.74), 88], [&"pistol", Vector3(-4.9, 0.74, -6.95), -10],
 ]
 ## Leaning, or hanging over an edge, as they came to rest there: id, where, and how they are turned (degrees).
 const LEANS := [
@@ -59,7 +60,7 @@ const HANGS := [
 	[&"server_unit", 0.65, 1.7, BACK], [&"projector", 1.4, 1.8, BACK], [&"radiator", 1.9, 0.2, BACK], [&"ceiling_speaker", 2.2, 2.1, BACK], [&"paper_shredder", -2.95, 0.3, BACK],
 	[&"work_light", 10.6, 0.0, BACK], [&"splitting_axe", 4.38, 1.2, BACK], [&"wrecking_ball", 4.85, 1.0, BACK],
 	[&"fridge_door", -9.8, 0.03, -2.9], [&"microwave", -9.05, 0.78, -2.9], [&"toaster", -8.45, 0.78, -2.9],
-	[&"cash_register", 5.57, 0.73, -2.1], [&"hand_scanner", 6.05, 0.73, -2.1], [&"price_sign", 6.6, 0.45, -2.08],
+	[&"cash_register", 5.47, 0.73, -2.1], [&"hand_scanner", 6.14, 0.73, -2.1], [&"price_sign", 6.6, 0.45, -2.08],
 	[&"stand_mixer", -10.5, 0.73, 4.0], [&"punching_bag", -4.1, 0.0, 4.0],
 	[&"mirror", 3.15, 0.1, 4.0], [&"floor_lamp", 4.1, 0.0, 4.0],
 ]

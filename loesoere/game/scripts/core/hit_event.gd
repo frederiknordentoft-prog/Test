@@ -27,6 +27,8 @@ var delay := 0            ## ticks until it gets to him (a wave through the floo
 var jet := false          ## what came out of the thing hit him, not the thing itself
 var grinds := false       ## one of many small bites of something that runs: he shakes, and nobody is held or thrown by it
 var blast := false        ## it went off beside him: neither a thing nor a fist
+var tears := 1.0          ## how much more easily than its weight it takes a limb off
+var shot := false         ## a bullet out of the thing and not the thing itself: `hurt` says how hard it is, also on what is no robot
 var stopped := false      ## he turned it aside, or what he held up took it: nothing that the thing does to people gets to him
 
 
@@ -37,7 +39,7 @@ func harm_ns() -> float:
 
 ## And what it is worth by itself: that says whether he goes down and lets go of what he has.
 func blow_ns() -> float:
-	return impulse_ns * maxf(hurt, moves) * into_him
+	return impulse_ns * (maxf(moves, 1.0) if shot else maxf(hurt, moves)) * into_him      # a bullet is quick: it hurts far more than it moves him
 
 
 ## Which way it drives him (world, level, of length 1): a thing takes him along with it, a fist sends him where the arm does.

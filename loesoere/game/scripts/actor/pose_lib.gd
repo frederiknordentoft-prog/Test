@@ -133,6 +133,19 @@ static func _wide_down(rest: Dictionary, swing: float, contact: float, end: floa
 	]
 
 
+## Up and pointed, and from 0.1 on what one shot does: it jumps back in his hands by `kick`, his shoulders go with it, and it comes down again.
+static func _aim(rest: Dictionary, at: Dictionary, kick: Vector3, gives: float) -> Array:
+	var trunk: Vector3 = at["cr"]
+	return [
+		_rest(0.0, rest),
+		_rest(0.1, at),
+		{"t": 0.13, "e": "out", "cr": trunk + Vector3(-gives, -gives * 0.4, 0), "hd": Vector3(-gives * 0.3, 0, 0), "prop": at["prop"] + kick},
+		{"t": 0.2, "cr": trunk + Vector3(-gives * 0.6, -gives * 0.2, 0), "prop": at["prop"] + kick * 0.7},
+		_rest(0.4, at),
+		_rest(0.5, at),
+	]
+
+
 ## See "spray". `kick`: how far it jumps back in his hands.
 static func _spray(rest: Dictionary, at: Dictionary, kick: Vector3) -> Array:
 	var trunk: Vector3 = at["cr"]
@@ -772,6 +785,9 @@ static func all() -> Dictionary:
 		"spray_one": _spray(one, {"hr": Vector3(0, -18, 0), "cr": Vector3(8, -14, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.12, 1.34, 0.52), "tip": Vector3(0.0, 1.0, 0.1), "lh": Vector3(0.02, 1.16, 0.46)}, Vector3(0.0, 0.05, -0.14)),
 		# low along the hip on two all but straight arms
 		"spray_long": _spray(long, {"hr": Vector3(0, -24, 0), "cr": Vector3(10, -12, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(-0.24, 1.07, 0.32), "tip": Vector3(0.1, 0.0, 1.0)}, Vector3(-0.02, 0.05, -0.12)),
+		# a gun, as long as it is loaded: straight out before him with the other hand under it, and a long one at the shoulder
+		"aim_one": _aim(one, {"hr": Vector3(0, -10, 0), "cr": Vector3(8, -10, 0), "hd": Vector3(6, 0, 0), "prop": Vector3(-0.08, 1.33, 0.56), "tip": Vector3(0.0, 1.0, 0.1), "lh": Vector3(0.0, 1.26, 0.5)}, Vector3(0.0, 0.07, -0.14), 14.0),
+		"aim_long": _aim(long, {"hr": Vector3(0, -28, 0), "cr": Vector3(10, -14, 0), "hd": Vector3(8, 8, 0), "prop": Vector3(-0.15, 1.2, 0.3), "tip": Vector3(0.05, 0.0, 1.0)}, Vector3(-0.02, 0.06, -0.14), 24.0),
 		# out from the chest with a hand on either side
 		"spray_wide": _spray(wide, {"hr": Vector3(0, -12, 0), "cr": Vector3(6, 4, 0), "hd": Vector3(4, 0, 0), "prop": Vector3(0.0, 1.2, 0.44), "pr": Vector3(-20, 0, 0)}, Vector3(0.0, 0.05, -0.12)),
 

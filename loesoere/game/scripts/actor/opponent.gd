@@ -79,6 +79,7 @@ const HEAVES := 32               ## and what he has over his head he goes down w
 const HARD := 0.3                ## how often he takes the hard blow with it
 const GUARD_COS := 0.35
 const COVER_Y := Vector2(1.0, 1.35)  ## between these heights a fist goes for what he holds up
+const STOPS_SHOT_NS := 90.0      ## and a bullet for his body or his arms that comes with less than this
 const KICK_Y := 0.9                ## and a foot, m
 const JARRED := 0.7                ## how hard it goes through him, of the hardest a fist can do
 const GUARD_SHOVE := 1.4         ## what he is sent back when he stops a blow, m/s
@@ -533,13 +534,19 @@ func on_contact(hits: int) -> void:
 
 ## What he holds up before him takes a light blow from the front. Not a hard one, a kick or a throw, of a thing or of a man.
 func _guards(e: HitEvent) -> bool:
+	if e.shot:
+		return e.impulse_ns < STOPS_SHOT_NS and e.bone != &"Head" and not e.bone in LOW and _holds_up(e.direction)
 	return e.attacker is Actor and not e.jet and (e.prop == null and e.kg == 0.0 or e.prop and (e.prop as Prop).holder == e.attacker) \
 		and _covers(e.attacker as Actor, e.direction) and (e.attacker as Actor).runner.def.id != &"kick"
 
 
 func _covers(by: Actor, way: Vector3) -> bool:
+	return by.runner.active() and not by.runner.heavy and _holds_up(way)
+
+
+func _holds_up(way: Vector3) -> bool:
 	return kind.guards and held != null and held.def.grip in [Defs.Grip.WIDE, Defs.Grip.SHIELD] and body.pick >= 1.0 and doing == Do.FIGHT and _status() == "" \
-		and by.runner.active() and not by.runner.heavy and facing().dot(-way) > GUARD_COS
+		and facing().dot(-way) > GUARD_COS
 
 
 ## There a light blow or a kick from `by` meets what he holds up before him. INF: nothing is in its way.

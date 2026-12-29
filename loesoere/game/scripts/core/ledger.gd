@@ -34,7 +34,7 @@ var _blow_kr := 0
 var _settles := false              ## with this one it is paid
 var _gone := {}                    ## id -> how many of them have gone to pieces
 var _hit := {}                     ## instance id of a thing -> whom it struck last, and when
-var _stock := {}                   ## the ids that belong to the shop
+var _stock := {}                   ## id -> how many of them belong to the shop
 
 
 func _ready() -> void:
@@ -55,7 +55,7 @@ func open(ids: Array, more := 0) -> void:
 	worth_all = most(ids) + more
 	_stock.clear()
 	for id: StringName in ids:
-		_stock[id] = true
+		_stock[id] = int(_stock.get(id, 0)) + 1
 	best = 0
 	best_times = 1
 	dearest = 0
@@ -111,14 +111,14 @@ func combo_left() -> float:
 
 
 func _on_hit(e: HitEvent) -> void:
-	if e.prop and e.victim is Opponent and not (e.victim as Opponent).kind.dummy and not e.jet:
+	if e.prop and e.victim is Opponent and not (e.victim as Opponent).kind.dummy and not e.jet and not e.shot:
 		_hit[e.prop.get_instance_id()] = [e.victim, Engine.get_physics_frames()]
 
 
 ## Part of the shop itself has gone: that is what he is there for, too. `what`: its name and price, and an id of its own, so it pays
 ## half as much when it has been put up again and goes once more.
 func fell(what: PropDef) -> void:
-	_stock[what.id] = true
+	_stock[what.id] = 1
 	_pays(what, null, false)
 
 
@@ -143,8 +143,8 @@ func _pays(d: PropDef, who: Actor, twice: bool) -> void:
 	var gone := int(_gone.get(d.id, 0))
 	var kr := worth(d.price_kr, gone, twice)
 	_gone[d.id] = gone + 1
-	if gone == 0 and _stock.has(d.id):
-		smashed += d.price_kr
+	if gone < int(_stock.get(d.id, 0)):
+		smashed += worth(d.price_kr, gone, false)
 	_counts(kr, 1, mini(kr, COMBO_KR))
 	paid.emit(d, who, kr, twice)
 	_settle()

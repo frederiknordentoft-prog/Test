@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/one_heavy.tres" id="1_vdmmb"]
+[ext_resource type="Resource" path="res://data/attacks/one_light.tres" id="2_n3458"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_guaam"]
+
+[resource]
+script = ExtResource("3_guaam")
+id = &"pistol"
+display_name = "Pistol"
+mass_kg = 1.1
+material = 1
+durability_hits = 10
+bite = 0.9
+traits = Array[StringName]([&"GUN", &"FAST"])
+light = ExtResource("2_n3458")
+heavy = ExtResource("1_vdmmb")
+throw_speed_ms = 13.6
+price_kr = 4999

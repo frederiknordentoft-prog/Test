@@ -211,10 +211,15 @@ func _process(delta: float) -> void:
 func _tell_runs(pad: bool) -> void:
 	var p := room.player.held
 	var left := -1.0
+	var shots := -1
 	for t: PropTrait in p.traits if p else []:
 		left = maxf(left, t.runs_s())
+		shots = maxi(shots, t.shots())
+	left = maxf(left, shots)
 	_slide(runs, 0.0 if left < 0.0 else INF, true, RUNS_UP if _keys_s > 0.0 else EDGE)
-	if left > 0.0:
+	if shots > 0:
+		runs.text = "%s: %s skyder   ·   %d skud tilbage" % [p.def.display_name, "X" if pad else "venstre", shots]
+	elif left > 0.0:
 		runs.text = "%s: hold %s nede   ·   %d s tilbage" % [p.def.display_name, "X" if pad else "venstre", ceili(left)]
 	elif left == 0.0:
 		runs.text = "%s: tom, og nu kun til at slå med" % p.def.display_name

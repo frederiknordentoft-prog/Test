@@ -41,7 +41,7 @@ func kick(dir: Vector3, metres: float) -> void:
 
 
 func _on_hit(e: HitEvent) -> void:
-	if e.grinds:
+	if e.grinds or e.shot:              # a gun kicks him itself
 		return
 	if e.victim is Actor and (e.attacker == player or e.victim == player):
 		kick(e.direction, clampf(remap(e.harm_ns(), 15.0, 110.0, 0.04, 0.1), 0.04, 0.1))

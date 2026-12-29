@@ -183,6 +183,7 @@ func _wear_out() -> void:
 	await fresh(NEAR)
 	_listen(true)
 	var pr := await give(_d.id)
+	unload(pr)
 	while pr.hp > 1:
 		pr.wear()
 	_broke = 0

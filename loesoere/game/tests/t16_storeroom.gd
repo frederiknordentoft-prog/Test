@@ -49,7 +49,8 @@ func _stands() -> void:
 	for p in _props():
 		ids[p.def.id] = true
 		at[p] = p.global_position
-	ok(ids.size() == listed and _props().size() == listed, "der er %d ting af %d slags, listen har %d" % [_props().size(), ids.size(), listed])
+	var twice: int = StockPlan.STANDS.size() - StockPlan.STANDS.reduce(func(had: Dictionary, t: Array) -> Dictionary: return had.merged({t[0]: true}), {}).size()
+	ok(twice == 1 and ids.size() == listed and _props().size() == listed + twice, "der er %d ting af %d slags, listen har %d, og %d står der to gange" % [_props().size(), ids.size(), listed, twice])
 	for p in _props():
 		var other := _inside(p)
 		ok(other == null, "%s står inde i %s" % [p.def.id, other])

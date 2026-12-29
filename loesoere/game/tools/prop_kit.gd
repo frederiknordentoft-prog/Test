@@ -56,6 +56,10 @@ func disc(at: Vector3, axis: Vector3) -> void:
 func teeth(n: int) -> void: _layer = "Teeth%d" % n
 
 
+## What follows goes back along the barrel at every shot: a slide, a pump. See GUN.
+func slide() -> void: _layer = "Slide"
+
+
 ## Where it bites (SAW): from `at`, `long` m on along `way`.
 func blade(at: Vector3, way: Vector3, long: float) -> void:
 	nozzle(at, way)

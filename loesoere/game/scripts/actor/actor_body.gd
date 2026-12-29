@@ -268,7 +268,7 @@ func evaluate(delta: float) -> void:
 	_hands(delta)
 	_hold_hood()
 	_punch()
-	for i in (5 if action.begins_with("spray") or grasp > 0.0 and pick < 1.0 else 2):           # a hand moved over to its grip may turn too far again
+	for i in (5 if action.begins_with("spray") or action.begins_with("aim_") or grasp > 0.0 and pick < 1.0 else 2):           # a hand moved over to its grip may turn too far again
 		_limit_turning()
 		_follow_hands(maxf(grasp, minf(i, 1.0)) if pick > 0.0 else grasp)    # what is still out of their reach comes the last bit to them
 	for i in _count:

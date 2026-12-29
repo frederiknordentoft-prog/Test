@@ -51,6 +51,7 @@ func _ready() -> void:
 			_strained.append(p as Prop)
 		else:
 			_strained.erase(p as Prop))
+	Events.heard.connect(play)
 	Events.blasted.connect(func(at: Vector3) -> void: play("blast", at, 10.0, 1.0))
 	Events.trait_fired.connect(func(_p: Node3D, id: StringName, at: Vector3) -> void:
 		if id == &"SPRAY" or id == &"CLOUD":
@@ -86,7 +87,7 @@ func _on_hit(e: HitEvent) -> void:
 			play("wood", e.point, 1.0, 1.5)      # a skull knocks
 	elif e.victim is Prop:
 		_material(e.victim as Prop, e.point, lerpf(-6.0, 2.0, w), 1.0)
-	if e.prop and not e.jet:
+	if e.prop and not e.jet and not e.shot:
 		_material(e.prop as Prop, e.point, lerpf(-7.0, 2.0, w), 1.0)
 
 
@@ -101,7 +102,7 @@ func _on_fixed(e: HitEvent) -> void:
 		return
 	var w := clampf(e.impulse_ns * Harm.hardness(e) / 150.0, 0.0, 1.0)
 	play(NAMES[(e.victim.get_meta(&"stuff") as Array)[0]], e.point, lerpf(-7.0, 3.0, w), 0.6)
-	if e.prop:
+	if e.prop and not e.shot:
 		_material(e.prop as Prop, e.point, lerpf(-7.0, 1.0, w), 1.0)
 
 

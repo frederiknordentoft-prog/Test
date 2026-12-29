@@ -45,6 +45,10 @@ func _adds_up() -> void:
 	var all := 0
 	for l in FileAccess.get_file_as_string("res://data/objects.csv").strip_edges().split("\n").slice(1):
 		all += int(l.get_slice(";", 9))
+	var had := {}
+	for t: Array in StockPlan.STANDS:              # and what stands there twice is worth half the second time
+		all += Ledger.worth(PropRegistry.get_def(t[0]).price_kr, 1, false) if had.has(t[0]) else 0
+		had[t[0]] = true
 	var things := all
 	for k: StringName in r.goods._what:
 		all += int(Goods.KINDS[k][2])
