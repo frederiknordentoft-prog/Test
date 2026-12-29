@@ -13,7 +13,7 @@ var _got: Array[HitEvent] = []
 
 func run() -> void:
 	Events.hit_landed.connect(_note)
-	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain, _crushes.bind(HELD), _held, _bot, _mows, _touches, _breaks_off, _stands_still, _says, _bottle]
+	var all: Array[Callable] = [_harder, _crushes.bind(STRUCK), _chain, _crushes.bind(HELD), _held, _bot, _mows, _touches, _breaks_off, _stands_still, _says, _bottle, _struck_meanwhile]
 	for i in all.size():
 		if mine(i):
 			await all[i].call()
@@ -299,6 +299,32 @@ func _breaks_off() -> void:
 				ok(p.held == null and pr.holder == null, "%s sidder fast i hånden" % id)
 			else:
 				ok(p.doing == Player.Do.SPRAY, "%s går ikke i gang igen, efter at han har brugt %s" % [id, key])
+
+
+## Struck with the button down, before it runs or while it does, he is thrown out of it, and it goes on when he is himself again. Let go
+## of meanwhile it does not.
+func _struck_meanwhile() -> void:
+	for id: StringName in HELD + ([&"brush_cutter", &"weed_burner", &"fireworks"] as Array[StringName]):
+		for c: Array in [[60.0, 40, true], [110.0, 40, true], [60.0, 6, true], [60.0, 40, false]]:
+			if id == &"fireworks" and c[1] == 6:
+				continue                      # what fills both his arms is knocked out of them on its way back
+			await fresh(Vector3(0, 0, -3.0))
+			var p := room.player
+			p.max_ns = 1e6
+			await give(id)
+			p.intent.attack = true
+			await frame(c[1])
+			hit(p, room.opponent, c[0], Vector3.BACK)
+			await frame(3)
+			ok(p.doing == Player.Do.HURT, "%s: et slag på %.0f stopper ham ikke" % [id, c[0]])
+			p.intent.attack = c[2]
+			var back := -1
+			for i in 90:
+				await frame()
+				if p.doing == Player.Do.SPRAY:
+					back = i
+					break
+			ok(back >= 0 and back < 60 if c[2] else back < 0, "%s, slået med %.0f efter %d ticks, knappen %s: den går i gang igen efter %d ticks" % [id, c[0], c[1], "nede" if c[2] else "sluppet", back])
 
 
 ## It pulls him in to what it can get to, and nowhere else.

@@ -228,7 +228,7 @@ var _spray_tick := 0
 var _led := Vector3.ZERO               ## what runs is brought so far out of the clip to what it is put to, m
 var _bends := 0.0                      ## how far he is down over it, 0..1
 var _leans := 0.0                      ## and how far out over what stands before him
-var _runs_on := false                  ## he broke off to roll or kick, with the button still down: it goes on afterwards
+var _runs_on := false                  ## he broke off to roll or kick, or was struck, with the button still down: it goes on afterwards
 var _jet_tick := 0                     ## since the powder came
 var _slide_tick := 0
 var _slide_last := 0
@@ -469,6 +469,7 @@ func _free() -> void:
 		_other_hand()
 	_show_daze()
 	_walk()
+	_runs_on = _runs_on and held != null and buffer.held("attack")
 	if _led != Vector3.ZERO:
 		_led = _led.move_toward(Vector3.ZERO, 0.05)
 		body.shift = _led
@@ -2019,6 +2020,7 @@ func shoved_out(v: Vector3, ticks: int) -> void:
 func _slide_on(v: Vector3, ticks: int, clip := "") -> void:
 	if dead or doing == Do.DODGE or doing == Do.SLIDE and shock_s <= 0.0:
 		return
+	_runs_on = _runs_on or _holds_down()
 	if doing == Do.STRAIN:
 		_stop_strain()
 	elif doing == Do.SHOVE:
@@ -2165,8 +2167,9 @@ func react(e: HitEvent, r: Defs.Reaction) -> void:
 	body.recoil.let_go()
 
 
-## Whatever he is getting hold of, he gets no further with it.
+## Whatever he is getting hold of, he gets no further with it. What he holds down goes on when he is himself again, if he still does.
 func _breaks_off() -> void:
+	_runs_on = _runs_on or _holds_down()
 	if doing == Do.STRAIN:
 		_stop_strain()
 	elif doing == Do.SHOVE:
@@ -2182,6 +2185,11 @@ func _breaks_off() -> void:
 		_grab_tick = -1
 		body.prop = null
 		g.let_go(Vector3.ZERO)
+
+
+## It runs, or is about to.
+func _holds_down() -> bool:
+	return doing in [Do.SPRAY, Do.ATTACK] and held != null and held.traits.any(func(t: PropTrait) -> bool: return t.can_hold())
 
 
 ## What fills both his arms, also when he is only getting hold of it.
