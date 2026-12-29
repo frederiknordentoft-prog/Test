@@ -49,7 +49,7 @@ func _stands() -> void:
 	for p in _props():
 		ids[p.def.id] = true
 		at[p] = p.global_position
-	ok(ids.size() == listed and _props().size() == listed, "der er %d ting af %d slags, listen har %d" % [_props().size(), ids.size(), listed])
+	ok(ids.size() == listed and _props().size() == listed + StockPlan.MORE.size(), "der er %d ting af %d slags, listen har %d og %d mere" % [_props().size(), ids.size(), listed, StockPlan.MORE.size()])
 	for p in _props():
 		var other := _inside(p)
 		ok(other == null, "%s står inde i %s" % [p.def.id, other])
@@ -384,8 +384,11 @@ func _named() -> void:
 		from[StringName(l.get_slice(";", 0))] = l.get_slice(";", 2)
 	for p in _props():
 		var b := p.global_transform * p.bounds()
-		var floor_: Rect2 = StockPlan.ZONES[from[p.def.id]][2]
-		ok(floor_.grow(0.15).encloses(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)), "%s står uden for %s" % [p.def.id, from[p.def.id]])
+		var its := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+		if StockPlan.MORE.any(func(m: Array) -> bool: return m[0] == p.def.id):       # one more of it can be somewhere else, but not between two
+			ok(StockPlan.ZONES.values().any(func(z: Array) -> bool: return (z[2] as Rect2).grow(0.15).encloses(its)), "%s står mellem afdelingerne" % p.def.id)
+			continue
+		ok((StockPlan.ZONES[from[p.def.id]][2] as Rect2).grow(0.15).encloses(its), "%s står uden for %s" % [p.def.id, from[p.def.id]])
 	for m: MeshInstance3D in r.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).get_aabb().size.y >= 3.0):
 		ok(m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "ydervæggen ved %s skygger for sig selv og bliver stribet" % m.position)
 	var signs := r.get_children().filter(func(n: Node) -> bool: return n is Label3D)

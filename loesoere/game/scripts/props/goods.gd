@@ -249,6 +249,37 @@ func strike(at: Vector3, way: Vector3, ns: float, most := MOST) -> int:
 	return ids.size()
 
 
+## Where the nearest box of cardboard still stands, no more than `r` from `at`. INF: there is none.
+func paper_near(at: Vector3, r: float) -> Vector3:
+	var it := _paper(at, r)
+	return INF * Vector3.ONE if it.is_empty() else _at[it[0][1]].origin + Vector3.UP * float((KINDS[_what[it[0][1]]][4] as Vector3).y) * 0.5
+
+
+## [how far off, number] of each of them, nearest first.
+func _paper(at: Vector3, r: float) -> Array[Array]:
+	var out: Array[Array] = []
+	for f in _fields:
+		if f["left"] == 0 or not (f["box"] as AABB).grow(r).has_point(at) or f["behind"] and (f["behind"] as Node3D).visible:
+			continue
+		for i: int in f["ids"]:
+			if _up[i] and KINDS[_what[i]][1] == Defs.Mat.PAPER and _at[i].origin.distance_to(at) < r:
+				out.append([_at[i].origin.distance_to(at), i])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return out
+
+
+## Fire at `at`: `most` of the boxes round it are used up, and come off the debt. What stood on them comes down.
+func burn(at: Vector3, r: float, most: int) -> int:
+	var ids: Array[int] = []
+	var speeds: Array[Vector3] = []
+	for n: Array in _paper(at, r).slice(0, most):
+		ids.append(n[1])
+		speeds.append(Vector3.UP * 0.6)
+	if not ids.is_empty():
+		_go(ids, speeds, at, true, true)
+	return ids.size()
+
+
 ## What held them up is gone, or shook: all in the box come down, or `most` of them, one after the other.
 func let_fall(box: AABB, way := Vector3.ZERO, most := 1000) -> void:
 	var now := Engine.get_physics_frames()
@@ -262,8 +293,8 @@ func let_fall(box: AABB, way := Vector3.ZERO, most := 1000) -> void:
 				n += 1
 
 
-## Off with them, paid for, and what stood on them is told. `struck`: by a blow, so glass is in pieces at once.
-func _go(ids: Array[int], speeds: Array[Vector3], at: Vector3, struck: bool) -> void:
+## Off with them, paid for, and what stood on them is told. `struck`: by a blow, so glass is in pieces at once; `burnt`: what is left of them is black.
+func _go(ids: Array[int], speeds: Array[Vector3], at: Vector3, struck: bool, burnt := false) -> void:
 	var now := Engine.get_physics_frames()
 	var many := {}
 	var shards := 0
@@ -281,7 +312,9 @@ func _go(ids: Array[int], speeds: Array[Vector3], at: Vector3, struck: bool) -> 
 		for up: int in _bears.get(i, []):
 			if _up[up]:
 				_falls.append([now + AFTER, up, speeds[n] * 0.25])
-		if struck and breaks(kind):
+		if burnt:
+			_burst(kind, Fires.COAL, _at[i].origin, speeds[n], 1)
+		elif struck and breaks(kind):
 			var each := 2 if ids.size() < 8 else 1
 			_burst(kind, _color[i], _at[i].origin, speeds[n], each if shards < SHARDS else 0)
 			shards += each

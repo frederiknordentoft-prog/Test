@@ -1843,7 +1843,12 @@ func _stop_seizing() -> void:
 
 func _spray(delta: float) -> void:
 	velocity -= _sprayed
-	_walk(WALK, 0.2)
+	var aside: float = held.traits.reduce(func(a: float, t: PropTrait) -> float: return a + t.turned(), 0.0) if held else 0.0
+	_walk(WALK, 0.2 if aside == 0.0 else 0.0)
+	if aside != 0.0:                 # he swings it from the hips
+		_spin = 0.0
+		yaw = lerp_angle(yaw, atan2(aim_dir().x, aim_dir().z) + aside, 0.4)
+		rotation.y = yaw
 	_spray_tick += 1
 	var on := false
 	var does_else := ["dodge", "grab", "kick", "parry"].any(buffer.has) and not dazed()
@@ -1862,7 +1867,7 @@ func _spray(delta: float) -> void:
 	_led = (_led - body.short + off * LEADS).limit_length(LED_M) if off != Vector3.ZERO else _led * 0.8      # not where his arms do not get
 	body.shift = _led
 	body.jet_at = at if at.is_finite() else global_position + facing() * (maxf(near.global_position.distance_to(global_position), 1.0) if near else SPRAY_AT.x) + Vector3.UP * SPRAY_AT.y
-	var low := clampf(inverse_lerp(SAWS_FROM_Y.x, SAWS_FROM_Y.y, at.y - global_position.y), 0.0, 1.0) if at.is_finite() else 0.0
+	var low := clampf(inverse_lerp(SAWS_FROM_Y.x, SAWS_FROM_Y.y, at.y - global_position.y), 0.0, 1.0) if at.is_finite() and held.traits.all(func(t: PropTrait) -> bool: return t.stoops()) else 0.0
 	_bends = move_toward(_bends, low, 0.06)
 	body.crouch = (STOOP.x + (0.0 if off == Vector3.ZERO else FLAT_M)) * _bends
 	var out := off.slide(Vector3.UP).length()

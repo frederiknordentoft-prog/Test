@@ -365,7 +365,7 @@ func restart() -> void:
 
 
 func _start_again() -> void:
-	for g: String in ["props", "actors", "patches", "clouds", "blasts", "torn"]:
+	for g: String in ["props", "actors", "patches", "clouds", "blasts", "fires", "torn"]:
 		for n in get_tree().get_nodes_in_group(g):
 			n.remove_from_group(g)
 			n.queue_free()

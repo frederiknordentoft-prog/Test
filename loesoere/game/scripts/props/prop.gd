@@ -543,15 +543,18 @@ func struck(e: HitEvent) -> void:
 	if bats and state == Defs.PropState.THROWN and freeze_ticks > 0:
 		return                          # on its way back already
 	var out := _hurt_by(e)
-	if out and not ((bats or e.prop == null and not e.blast) and mass <= HEAVY_KG and not is_anchored()):
+	if out and not ((bats or e.prop == null and not e.blast and not e.burns) and mass <= HEAVY_KG and not is_anchored()):
 		_had_it(e)
 		return
 	if is_anchored():
 		_yanked(e)
 		return
 	if e.grinds:                        # it shakes where it stands
-		if has_trait(&"ROCKET"):
-			get_trait(&"ROCKET").on_struck(e)
+		for id: StringName in [&"ROCKET", &"SALVO"]:
+			if has_trait(id):
+				get_trait(id).on_struck(e)
+		if e.burns:
+			return
 		sleeping = false
 		apply_central_impulse((e.direction.cross(Vector3.UP) * (1.0 if _tick % 2 else -1.0) + Vector3.UP * 0.4) * minf(mass, 20.0) * 0.35)
 		return

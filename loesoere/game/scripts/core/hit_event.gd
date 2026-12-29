@@ -21,6 +21,7 @@ var hurt := 1.0           ## and how much worse than that it is for him: what it
 var moves := 0.0          ## how much it moves him when that is more than it hurts
 var into_him := 1.0       ## of that so much stayed in him; the rest sent the thing back and over, and hurts nobody
 var tears := 1.0
+var burns := false               ## fire: nothing is knocked out of him or it
 var startles := 0.0       ## and this on top, N·s, when it is a thing he has not been struck with before
 var power := 1.0          ## how much harder it was for having been held back; already in impulse_ns
 var hitstop := 0          ## so many ticks the one who struck and his thing are slowed down by it. The one who is hit never is held

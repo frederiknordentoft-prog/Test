@@ -67,6 +67,10 @@ func runs_s() -> float: return -1.0
 func aims_at() -> Vector3: return Vector3.INF
 ## And so far he has to bring it nearer to get there.
 func brought() -> Vector3: return Vector3.ZERO
+## So far round from where he aims he swings the whole of himself, radians,
+func turned() -> float: return 0.0
+## and whether he bends down to get to what is low.
+func stoops() -> bool: return true
 
 
 ## True the first time in a flight or a blow, and not for what comes of it: the floor it falls to, going to pieces.

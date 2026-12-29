@@ -53,6 +53,8 @@ static func across(e: HitEvent) -> Vector3:
 
 
 func _on_hit(e: HitEvent) -> void:
+	if e.burns:
+		return
 	if e.grinds:
 		_bitten(e)
 		return

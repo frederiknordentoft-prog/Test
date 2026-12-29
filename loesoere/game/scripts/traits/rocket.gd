@@ -16,6 +16,8 @@ const MET := 0.6                  ## it has met something when it has less of it
 const HIS_OWN := 10               ## ticks before it can go off against whoever sent it
 const SITS := 0.08                ## so much of its speed it loses a tick while it hisses: it stays about where it was struck to
 const RATTLES := 5.0
+const NEXT_M := 0.75               ## its flame lights another bottle, or a fuse, that stood no further off than this when it began,
+const NEXT_S := 0.3                ## so long after
 var lit := false
 var _took := 0.0                  ## out of the player, by being swung or thrown at him
 var _t := 0.0
@@ -23,6 +25,7 @@ var _way := Vector3.ZERO          ## it flies; which way
 var _from := Vector3.ZERO         ## the way of the blow that set it off
 var _flown := 0
 var _flame: CPUParticles3D
+var _next: Array[Prop] = []
 
 
 ## A light blow dents it, and the last one it can take sets it off as a hard one does: it never goes to pieces in his hands unwarned.
@@ -57,6 +60,9 @@ func _light(way: Vector3) -> void:
 		return
 	lit = true
 	_from = way
+	for p: Prop in prop.get_tree().get_nodes_in_group("props"):
+		if p != prop and p.global_position.distance_to(prop.global_position) < NEXT_M and (p.has_trait(&"ROCKET") or p.has_trait(&"SALVO")):
+			_next.append(p)
 	_flame = ImpactFx.valve(prop, prop.nozzle.position if prop.nozzle else Vector3.UP * prop.height * 0.5)
 	fired(prop.global_position)
 
@@ -65,6 +71,11 @@ func tick(delta: float) -> void:
 	if not lit:
 		return
 	_t += delta
+	if _t >= NEXT_S:
+		for i in _next.size():
+			if is_instance_valid(_next[i]):
+				_next[i].struck(Fires.event(_next[i], _next[i].global_position, Fires.LIGHTS_NS, prop.instigator))
+		_next.clear()
 	if _way == Vector3.ZERO:
 		if _t >= HISS_S:
 			_go()

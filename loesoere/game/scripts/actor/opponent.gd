@@ -104,6 +104,7 @@ const JOLTED: Array[String] = ["Head", "LeftLowerArm", "RightLowerArm", "LeftLow
 const JOLT := 4.0
 const SAWN_NS := 9.0             ## what each bite of a saw shakes the bone it is in with
 const SAWN_TICKS := 25
+const RUNS_BURNING := 2.4          ## so fast he runs about on fire, m/s
 const STUCK_TICKS := 9            ## and he does not get off it either
 const LOW: Array[StringName] = [&"Hips", &"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftFoot", &"RightFoot"]
 const HEAD_NS := 15.0            ## what is hard and no lighter than this against his head goes a step further than it would in the chest,
@@ -193,6 +194,8 @@ var _shaken := 0.0               ## s left of the pain of the last blow
 var _sore := ""                  ## and how it shows: the clip for where it was
 var _flickers := 0
 var _dizzy := 0.0                ## s he will be dizzy, from when he stands
+var burn_s := 0.0                ## on fire
+var charred := false             ## and black of it from then on
 var _reel := Vector3.ZERO        ## the way he staggers while he cannot see
 
 
@@ -292,6 +295,7 @@ func _physics_process(delta: float) -> void:
 	_tick += 1
 	_tick_status(delta)
 	limbs.tick()
+	burn_s = maxf(burn_s - delta, 0.0)
 	_flicker()
 	sent_ticks = _under_way()
 	_past_himself()
@@ -323,6 +327,9 @@ func _physics_process(delta: float) -> void:
 		want = _hop_dir * HOP
 	elif shock_s > 0.0 or stun_s > 0.0 or _shaken > SHAKEN_S.x:
 		pass
+	elif burn_s > 0.0:
+		want = _around(_stagger_about().normalized()) * RUNS_BURNING
+		face(want, 0.2)
 	elif paused:
 		pass
 	elif look_s > 0.0:
@@ -598,6 +605,15 @@ func hop_from(at: Vector3) -> void:
 	_hop = HOP_TICKS
 
 
+## On fire he drops what he has and runs about, this way and that. Fires sees to the rest.
+func burn_for(s: float) -> void:
+	if burn_s <= 0.0:
+		_reel = facing().rotated(Vector3.UP, 1.9 if _tick % 2 else -1.9)
+	burn_s = maxf(burn_s, s)
+	drop_item()
+	brain.let_be()
+
+
 ## Both feet on ahead and up, and the rest of him comes down behind them.
 func slip(v: Vector3) -> void:
 	_lose_footing(v, 1.0)
@@ -863,6 +879,8 @@ func _status() -> String:
 		return "shocked"
 	if is_instance_valid(hood):
 		return "hooded"
+	if burn_s > 0.0:
+		return "burning"
 	if _jet > 0:
 		return "sprayed"
 	if blind_s > 0.0:
@@ -1092,7 +1110,8 @@ func _lets_go() -> void:
 func react(e: HitEvent, r: Defs.Reaction) -> void:
 	_lets_go()
 	if e.grinds and taken_ns < max_ns and r != Defs.Reaction.KNOCKDOWN:
-		_is_sawn(e)
+		if not e.burns:
+			_is_sawn(e)
 		return
 	var struck := _struck
 	_gives_way(e, r)

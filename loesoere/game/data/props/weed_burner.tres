@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/sling_heavy.tres" id="1_p02k4"]
+[ext_resource type="Resource" path="res://data/attacks/long_light.tres" id="2_6opwa"]
+[ext_resource type="Script" path="res://scripts/core/prop_def.gd" id="3_4tvjn"]
+
+[resource]
+script = ExtResource("3_4tvjn")
+id = &"weed_burner"
+display_name = "Ukrudtsbrænder"
+mass_kg = 5.0
+grip = 1
+material = 1
+durability_hits = 7
+shove = 1.1
+traits = Array[StringName]([&"FIRE", &"STUN"])
+light = ExtResource("2_6opwa")
+heavy = ExtResource("1_p02k4")
+throw_speed_ms = 9.5
+price_kr = 899

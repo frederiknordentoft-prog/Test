@@ -223,6 +223,80 @@ static func blast(room: Node3D, at: Vector3, r: float) -> void:
 	dust(room, Vector3(at.x, 0.1, at.z), r * 0.9, 24, Color(0.45, 0.43, 0.4, 0.3))
 
 
+## A cracker: squares of its own colours out to `r` m, that sink and go out. Nothing white, and nothing that covers anything.
+static func burst(room: Node3D, at: Vector3, r: float, colors: Array[Color]) -> void:
+	if _blind or room == null:
+		return
+	var p := _squares(colors, 0.05, 0.13)
+	p.amount = 30
+	p.lifetime = 0.6
+	p.explosiveness = 0.97
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = r * 2.0
+	p.initial_velocity_max = r * 5.0
+	p.damping_min = r * 4.0
+	p.damping_max = r * 7.0
+	p.gravity = Vector3(0, -2.5, 0)
+	_go(room, p, at)
+
+
+## What a burning ball leaves behind it on its way.
+static func tail(ball: Node3D, colors: Array[Color]) -> void:
+	if _blind:
+		return
+	var p := _squares(colors, 0.03, 0.08)
+	p.amount = 12
+	p.lifetime = 0.3
+	p.local_coords = false
+	p.spread = 180.0
+	p.initial_velocity_max = 0.5
+	p.gravity = Vector3(0, -1.5, 0)
+	ball.add_child(p)
+
+
+## What burns, `r` to each side: squares that rise and get smaller, a few of them smoke. For as long as whoever asked for it wants.
+static func flames(room: Node3D, at: Vector3, r: float) -> CPUParticles3D:
+	if _blind:
+		return null
+	var hot := FIRE.duplicate()
+	hot.append(SMOKE[0])
+	var p := _squares(hot, 0.06, 0.17)
+	p.amount = 34
+	p.lifetime = 0.6
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = r
+	p.direction = Vector3.UP
+	p.spread = 14.0
+	p.initial_velocity_min = 0.7
+	p.initial_velocity_max = 2.2
+	p.gravity = Vector3(0, 1.5, 0)
+	p.position = at
+	room.add_child(p)
+	return p
+
+
+## The flame out of a gas torch, along +Y.
+static func torch(on: Node3D) -> CPUParticles3D:
+	if _blind:
+		return null
+	var p := _squares(FIRE, 0.07, 0.22)
+	(p.scale_amount_curve as Curve).set_point_value(0, 0.3)
+	(p.scale_amount_curve as Curve).set_point_value(1, 1.0)
+	p.amount = 90
+	p.lifetime = 0.35
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 7.0
+	p.initial_velocity_min = 5.0
+	p.initial_velocity_max = 7.0
+	p.gravity = Vector3(0, 2.0, 0)
+	p.emitting = false
+	on.add_child(p)
+	return p
+
+
 ## What something that runs tears out of what it bites: a spray of small squares, back along `way`; `hot`: they are sparks.
 static func grit(room: Node3D, at: Vector3, way: Vector3, color: Color, hot: bool) -> void:
 	chips_flown += 8
@@ -487,7 +561,7 @@ static func sheets(r: float) -> CPUParticles3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	q.material = m
 	p.mesh = q
-	p.amount = 26
+	p.amount = 34
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.lifetime = 0.85

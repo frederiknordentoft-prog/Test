@@ -52,11 +52,15 @@ func _ready() -> void:
 		else:
 			_strained.erase(p as Prop))
 	Events.blasted.connect(func(at: Vector3) -> void: play("blast", at, 10.0, 1.0))
+	Events.cracked.connect(func(at: Vector3) -> void: play("bang", at, 1.0, 1.0))
+	Events.lit.connect(func(at: Vector3) -> void: play("fuse", at, 3.0, 1.0))
 	Events.trait_fired.connect(func(_p: Node3D, id: StringName, at: Vector3) -> void:
 		if id == &"SPRAY" or id == &"CLOUD":
 			play("hiss", at, -4.0, 1.0)
 		elif id == &"ROCKET":
-			play("gas", at, 4.0, 1.0))
+			play("gas", at, 4.0, 1.0)
+		elif id == &"SALVO":
+			play("pop", at, 0.0, 1.0))
 
 
 func _exit_tree() -> void:

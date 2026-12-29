@@ -132,3 +132,6 @@ yoga_mat;Yogamåtte;fitnesscenter;1;LONG;NONE;4;13.8;WRAP+BOUNCE;199
 punching_bag;Boksesæk;fitnesscenter;30;PUSH;SCREWS;6;0;STUN+RETURN;1499
 sports_bottle;Drikkedunk;fitnesscenter;1;ONE_HAND;NONE;3;13.8;SPRAY+SLIDE;99
 katana;Katana;fitnesscenter;1.2;LONG;NONE;14;14;SLICE+FAST;4995
+fireworks;Fyrværkeribatteri;supermarked;5;WIDE;NONE;5;9.5;SALVO+SLIDE;599
+brush_cutter;Buskrydder;supermarked;7;LONG;NONE;8;8;REAP+SWEEP;3495
+weed_burner;Ukrudtsbrænder;supermarked;5;LONG;NONE;7;9.5;FIRE+STUN;899
