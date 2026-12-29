@@ -27,6 +27,6 @@ Eksempel står i LOESOERE-BUILD-PLAN.md under "Mens den kører".
 
 ## Frederiks svar, da lemmer, butik og våben var klar
 
-- [ ] Arme, ben og hoved må ryge helt af, hvis slaget er hårdt nok.
-- [ ] En arm skal kunne brækkes af en kastet hammer. I dag kræver det omkring fem kast.
-- [ ] Ingen begrænsninger på voldsomme våben. Prøv også en pistol.
+- [x] Arme, ben og hoved må ryge helt af, hvis slaget er hårdt nok.
+- [x] En arm skal kunne brækkes af en kastet hammer. I dag kræver det omkring fem kast.
+- [x] Ingen begrænsninger på voldsomme våben. Prøv også en pistol.
