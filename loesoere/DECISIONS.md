@@ -579,3 +579,4 @@ Frederik: "når man slår med ting, og så fryser den lige det, man rammer. Det 
 - `StockPlan.MORE` er ting, der står der mere end én af. T16 (`_stands`, `_named`) og T17 regner dem med: der er så mange ting som listen plus `MORE`, de står i en afdeling og ikke imellem to, og den næste af samme slags er det halve værd.
 - T26 (`_the_window`) kastede hammeren fra et sted, hvor det grønne podie nu står. Den kaster nu fra pladsen mellem podiet og ruden med musen på ruden; kravene er de samme. Lige frem fra så tæt på flyver den over en rude på 1,1 m.
 - Var en smal ting (katanaen) markeret, når rummet begyndte forfra, spurgte tegneren efter dens materiale, efter det var væk. `AimMark` gemmer nu de lyse udgaver i stedet for at lave dem hver gang.
+- T22: fyrværkeribatteriet er af pap, men holder til 3-5 slag med en hammer, hvor pap ellers holder til 1-2. Det skal overleve det slag, der tænder det.
