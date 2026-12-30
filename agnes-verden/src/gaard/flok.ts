@@ -1,8 +1,8 @@
 import type { G, Node } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { sfx } from '../engine/audio';
-import { clamp, ease, pick, rand } from '../engine/util';
-import { PAL, box, circle, clay, fill, oval, path } from '../art/kit';
+import { clamp, ease, rand } from '../engine/util';
+import { PAL, box, clay, oval, path } from '../art/kit';
 import { flok, liv, type Liv } from '../liv';
 import type { Gaard } from '../games/gaard';
 import { STR, TOP, levdyr, type GK } from './dyr';
@@ -70,5 +70,3 @@ export class Spiller {
   get midt() { return { x: this.n.x, y: this.n.y + this.n.hitY * this.n.scale }; }
   hop(h = 40) { const y = this.n.y; void this.s.tween(this.n, { y: y - h }, 0.18, ease.out).then(() => this.s.tween(this.n, { y }, 0.25, ease.bounce)); }
 }
-export const tilfaeldig = <T,>(l: readonly T[]) => pick(l as T[]);
-export const prik = (g: G, x: number, y: number, r: number, c: string) => fill(g, circle(x, y, r), c);

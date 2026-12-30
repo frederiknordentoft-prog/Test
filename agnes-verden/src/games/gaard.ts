@@ -30,6 +30,7 @@ export class Gaard extends Game {
   /** Kaldes, når noget på gården er blevet trykket på. */ vedTryk: ((id: string) => void) | null = null;
   /** Siger opgaven igen med lyde og det hele. */ igen: (() => void) | null = null;
   /** Her må dyrene på gården ikke stille sig lige nu. */ spaerret: [number, number] | null = null;
+  /** Opgaven har to rækker, så gårdens dyr trækker op mod husene. */ private hoejt = false;
   /** 0 = dag, 1 = aften. */ aften = { v: 0 };
   private skiltNode!: Node; private skiltTegn: ((g: G) => void) | null = null; private skiltB = 300; private hoert: { k: GK; t: number }[] = []; private spilNr = 0; private set: GK[] = []; private i_optog = false;
 
@@ -52,6 +53,7 @@ export class Gaard extends Game {
   /** Et frit sted på gården, hvor dyret kan gå hen. Ænder og gæs bliver i dammen. */
   frit(k: GK): Pt {
     const { w, h } = this, D = this.S.dam; if (k === 'and' || k === 'gaas') return { x: D.x + rand(w * 0.075, -w * 0.075), y: D.y + rand(h * 0.022, -h * 0.004) };
+    if (this.hoejt) return { x: rand(w * 0.7, w * 0.33), y: rand(h * 0.6, h * 0.565) };
     let x = rand(w - 70, 250); const sp = this.spaerret; if (sp && x > sp[0] && x < sp[1]) x = Math.random() < 0.3 ? sp[0] - 20 : rand(w - 70, sp[1] + 30); return { x, y: x < w * 0.335 ? h * 0.7 : x > w * 0.7 ? h * 0.7 : rand(h * 0.675, h * 0.61) };
   }
   iDammen(x: number, y: number) { const D = this.S.dam; return Math.abs(x - D.x) < this.w * 0.115 && Math.abs(y - D.y) < this.h * 0.04; }
@@ -90,7 +92,8 @@ export class Gaard extends Game {
 
   async round(i: number) {
     const lv = this.level, ok = (Object.keys(OPGAVER) as Opgave[]).filter((k) => lv >= OPGAVER[k].fra && lv <= (OPGAVER[k].til ?? 8)), type = nyt('gaard.type', ok, Math.min(5, ok.length - 1));
-    this.robot = () => null; this.igen = null; if (!i) await this.wait(0.15); await OPGAVER[type].f(this); this.skilt(0, null); this.robot = () => null; this.igen = null; this.fang = null; this.vedTryk = null; this.spaerret = null; this.hint = null; this.stop();
+    this.robot = () => null; this.igen = null; if (!i) await this.wait(0.15); this.hoejt = !!OPGAVER[type].hoejt; if (this.hoejt) for (const [k, b] of this.flok) if (!['and', 'gaas', 'ugle', 'hane'].includes(k)) { const p = this.frit(k); b.gaaTil(p.x, p.y, () => {}); }
+    await OPGAVER[type].f(this); this.hoejt = false; this.skilt(0, null); this.robot = () => null; this.igen = null; this.fang = null; this.vedTryk = null; this.spaerret = null; this.hint = null; this.stop();
     if (this.aften.v > 0) { stemme('hane', 0.3, 0.7); void this.tween(this.aften, { v: 0 }, 1.6); }
   }
   bot() { return this.i_optog ? null : this.robot(); }

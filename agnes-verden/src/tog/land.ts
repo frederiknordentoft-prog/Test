@@ -62,5 +62,3 @@ export function tegnLand(g: G, id: LandId, w: number, T: number, rul: number, x0
   for (const [key, P, k, zoom, f] of [['f', P1, 0.22, 0.5, L.fjern], ['n', P2, 0.62, 0.62, L.naer]] as const) for (let x = -(((rul * k) % P) + P) % P; x < x1 + 10; x += P) if (x + P > x0) { g.save(); g.translate(x + P / 2, H / 2); flade(key, P, zoom, (q) => f(q, P, T)); g.restore(); }
   g.restore();
 }
-/** Farten på banen lige bag skinnerne: kulisserne følger den. */
-export const NAER = 0.62;

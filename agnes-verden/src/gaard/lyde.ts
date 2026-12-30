@@ -1,5 +1,4 @@
 import { audioCtx, buses, hiss } from '../engine/audio';
-import { rand } from '../engine/util';
 import type { GK, Unge, Voksen } from './dyr';
 
 /**
@@ -60,7 +59,3 @@ export function stemme(k: GK, at = 0, styrke = 1): number {
   if (c && c.state === 'running') { const g = c.createGain(); g.gain.value = styrke; g.connect(buses().sfx); stemmeI(c, g, k, c.currentTime + at); } return varer(k);
 }
 export function varer(k: GK) { const [l, h] = dele(k); return l.length ? Math.max(...l.map((o) => (o.at ?? 0) + o.f[o.f.length - 1][0])) * (h > 1 ? 0.8 : 1) : 0.5; }
-/** Bedre tid mellem to svar, end hvis alt faldt på slaget. */
-export const lidt = () => rand(0.06);
-/** Fårekyllinger til aftenrunden. */
-export const faarekylling = (at = 0) => { for (let i = 0; i < 4; i++) hiss(4600, { dur: 0.04, vol: 0.1, at: at + i * 0.07, q: 14 }); };
