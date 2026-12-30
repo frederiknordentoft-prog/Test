@@ -201,7 +201,7 @@ function rock(g: G, x: number, y: number, end: number) {
   for (const s of [-1, 1]) for (let i = 0; i < 19; i++) { const row = i < 8 ? 0 : i < 14 ? 1 : i < 17 ? 2 : 3, n = [8, 6, 3, 2][row], j = i - [0, 8, 14, 17][row]; coin(s * 236 + (j - (n - 1) / 2) * 21 + Math.sin(i * 3) * 4, 20 - row * 11, i); }
 }
 interface Beast { t: number; open: number; belly: number; chew: number; happy: number; yuck: number; burp: number; look: { x: number; y: number } }
-const GREEN = '#63c878', DEEP = '#48ad63', WING = '#ff9d4d', CREAM = '#fff0c9';
+const GREEN = '#6fcf9a', DEEP = '#52b581', WING = '#ff9a5a', WINGS = '#b58cf0', CREAM = '#fff0c9';
 /** Den store, sultne drage. Origo ved fødderne, ca. 430 høj. open 0–1 åbner gabet. */
 function dragon(g: G, d: Beast) {
   const { t, open: o, belly: b } = d, br = Math.sin(t * 2.1) * 3, joy = d.happy > 0, bob = (joy ? -Math.abs(Math.sin(t * 9)) * 9 : 0) + Math.sin(d.chew > 0 ? t * 11 : t * 2.1) * (d.chew > 0 ? 5 : 2.5);
@@ -212,7 +212,7 @@ function dragon(g: G, d: Beast) {
   g.save(); g.translate(214 + w, -134); g.rotate(w * 0.012 - 0.12); clay(g, path((p) => { p.moveTo(-34, 6); p.quadraticCurveTo(-20, -28, 0, -58); p.quadraticCurveTo(20, -28, 34, 6); p.quadraticCurveTo(0, -10, -34, 6); }), WING, -58, 6, 5); g.restore();
   // Vinger
   const fl = Math.sin(t * (joy ? 15 : 2.6)) * (joy ? 0.24 : 0.07);
-  for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.translate(92, -206); g.rotate(-0.1 + fl); sprite(g, 'ldvinge', 340, 340, (q) => { const p = path((z) => { z.moveTo(-10, 26); z.quadraticCurveTo(30, -96, 134, -112); z.quadraticCurveTo(120, -66, 146, -26); z.quadraticCurveTo(106, -30, 104, 10); z.quadraticCurveTo(66, -4, 56, 42); z.quadraticCurveTo(24, 26, -10, 26); }); clay(q, p, WING, -112, 42, 7); line(q, 'rgba(196,92,30,.45)', 5, (z) => { z.moveTo(4, 14); z.quadraticCurveTo(50, -70, 126, -102); z.moveTo(6, 16); z.quadraticCurveTo(60, -38, 134, -26); z.moveTo(8, 20); z.quadraticCurveTo(60, -10, 98, 6); }); }); g.restore(); }
+  for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.translate(92, -206); g.rotate(-0.1 + fl); sprite(g, 'ldvinge', 340, 340, (q) => { const p = path((z) => { z.moveTo(-10, 26); z.quadraticCurveTo(30, -96, 134, -112); z.quadraticCurveTo(120, -66, 146, -26); z.quadraticCurveTo(106, -30, 104, 10); z.quadraticCurveTo(66, -4, 56, 42); z.quadraticCurveTo(24, 26, -10, 26); }); clay(q, p, WINGS, -112, 42, 7); line(q, 'rgba(196,92,30,.45)', 5, (z) => { z.moveTo(4, 14); z.quadraticCurveTo(50, -70, 126, -102); z.moveTo(6, 16); z.quadraticCurveTo(60, -38, 134, -26); z.moveTo(8, 20); z.quadraticCurveTo(60, -10, 98, 6); }); }); g.restore(); }
   // Krop og mave
   const rx = 116 + b * 46, ry = 124 + b * 7 + br * 0.5, body = oval(0, -124, rx, ry); clay(g, body, GREEN, -248, 0, 10);
   g.save(); g.clip(body); const m = oval(0, -106, 78 + b * 44, 104); clay(g, m, CREAM, -210, -2, 5); g.clip(m); for (let i = 0; i < 5; i++) line(g, 'rgba(222,176,96,.4)', 6, (q) => { const y = -172 + i * 38; q.moveTo(-140, y - 8); q.quadraticCurveTo(0, y + 18 + b * 8, 140, y - 8); }); g.restore();

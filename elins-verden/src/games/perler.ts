@@ -42,6 +42,7 @@ const gemScale = (w: number, n: number) => clamp((w ? 178 : 132) / n / 88, 0.14,
 /** Smykkeskrinet: mønstre. Ponyen skal til fest, og mønsteret kan både ses og høres. */
 export class Perler extends Game {
   id = 'perler' as const;
+  rounds = 6;
   private row!: Row; private model: Row | null = null;
   private horse: Pony | null = null; private ids: PonyId[] = [];
   private tray: { k: number; n: Node }[] = []; private box_!: Node;

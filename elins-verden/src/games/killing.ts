@@ -73,6 +73,7 @@ const BW = 316, BH = 188;
 /** Killingerne gemmer sig: tallenes dele, plus og minus med noget, der kan ses. Efter hvert svar tælles der efter. */
 export class Killing extends Game {
   id = 'killing' as const;
+  rounds = 6;
   private lv = 1; private cats: Kis[] = []; private last = '';
   private boxAt: Pt & { tip: number; shake: number; label: number } | null = null; private boxNodes: Node[] = [];
   private peek: Peek | null = null; private peekIn = 1.5;

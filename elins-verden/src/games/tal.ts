@@ -185,7 +185,8 @@ export class Tal extends Game {
       f.node = this.add((g) => this.tile(g, f, c), { x, y, z: 10 + row * 20, scale: 0, hitW: P, hitH: two ? 200 : 260, hitY: two ? -12 : -30, tag: 'felt:' + n });
       f.node.update = (dt) => { f.lit = Math.max(0, f.lit - dt * 1.4); };
       f.node.onDown = () => this.tap(f); void this.tween(f.node, { scale: 1 }, 0.4, ease.back, i * 0.03);
-      if (f.kind === 'bue') this.props.push(this.add((g) => sprite(g, 'tal-bue' + P, P * 2 + 60, 170, (q) => { q.translate(0, 82); q.scale(1, 0.72); RAIN.forEach((k, j) => line(q, k, 9.5, (v) => v.arc(0, 0, P + 8 - j * 9, Math.PI, 0))); line(q, 'rgba(255,255,255,.4)', 3, (v) => v.arc(0, 0, P + 9, Math.PI * 1.1, Math.PI * 1.6)); }), { x: x + P, y: y - 74, z: 9 + row * 20 }));
+      if (f.kind === 'bue') this.props.push(this.add((g) => sprite(g, 'tal-bue' + P, P * 2 + 60, 170, (q) => { q.translate(0, 82); q.scale(1, 0.72); RAIN.forEach((k, j) => line(q, k, 9.5, (v) => v.arc(0, 0, P + 8 - j * 9, Math.PI, 0))); line(q, 'rgba(255,255,255,.4)', 3, (v) => v.arc(0, 0, P + 9, Math.PI * 1.1, Math.PI * 1.6)); }), { x: x + P, y: y - 74, z: 9 + row * 20, alpha: 0 }));
+      if (f.kind === 'bue') void this.tween(this.props[this.props.length - 1], { alpha: 1 }, 0.3, ease.out, 0.35 + i * 0.03);
       return f;
     });
     const g0 = this.fields[R.N - 1];

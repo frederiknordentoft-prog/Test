@@ -512,7 +512,7 @@ export class Rum extends Play {
     else { p.pace = 215; p.route = [{ x: X(x + d * 250), y: clamp(y - 26, this.gy + 26, this.h - 30) }, { x: X(x + d * 330), y: clamp(y + 22, this.gy + 26, this.h - 30) }, { x: X(x - d * 90), y: clamp(y + 12, this.gy + 26, this.h - 30) }, { x, y }]; }
   }
   /** Flyvehøjde som andel af horisonten, men aldrig højere, end at hovedet (og rytterens) er med i billedet. */
-  private high(a: Ting, f: number) { return Math.max(this.gy * f, (a.h + (a.load[0] ? 70 : 0)) * a.s * this.depth(this.gy) + 12); }
+  private high(a: Ting, f: number) { return Math.max(this.gy * f, (a.h + (a.load[0] ? 105 : 0)) * a.s * this.depth(this.gy) + 12); }
   /** Superhelteloop. */
   private loop(a: Ting) { const { hx: x, hy: y } = a, X = (v: number) => clamp(v, 110, this.w - 110), d = x > this.w / 2 ? -1 : 1; a.back = a.flip; a.tour = true; a.pace = 520; a.route = [{ x: X(x + d * 120), y: this.gy * 0.8 }, { x: X(x + d * 330), y: this.high(a, 0.4) }, { x: X(x + d * 120), y: this.high(a, 0.34) }, { x: X(x - d * 60), y: Math.min(y, this.gy * 0.9) }, { x, y }]; this.do(a, 'fart'); }
 
@@ -637,7 +637,7 @@ export class Rum extends Play {
   }
   /** Intet må ende gemt bag skiltene eller knapperne foroven, for så kan det ikke gribes igen. */
   private uncover(a: Ting) {
-    const half = a.h * this.depth(a.y) * a.s * 0.5; if (a.floats) a.y = Math.max(a.y, 124 + half);
+    const half = a.h * this.depth(a.y) * a.s * 0.5; if (a.floats) a.y = Math.max(a.y, 158 + half);
     for (const n of this.nodes) if ((n.tag === 'btn-left' || n.tag === 'btn-right') && Math.abs(a.x - n.x) < 78 && Math.abs(a.y - half - n.y) < 74) a.x = n.x + (n.tag === 'btn-left' ? 108 : -108);
   }
   private inBox(g: Grip) { return this.duck > 0.4 && dist(g.px, g.py, this.w - 104, this.h - 64) < 112; }
