@@ -7,7 +7,7 @@ import { icon } from '../art/icons';
 import { lump } from '../art/envs';
 import { TAU, clamp, light, mix } from '../engine/util';
 import type { WordId } from '../words';
-import { billede } from './lager';
+import { LOFT, billede } from './lager';
 
 // ---- Levende lærreder -------------------------------------------------------------------------
 /** Levende figurer er tunge at tegne. Hver har sit eget lærred, der fornyes på skift; flytning, hop og størrelse kører altid i fuld fart. */
@@ -18,14 +18,17 @@ export class Live {
   age = 1e4;
   /** base = afstanden fra lærredets overkant til fødderne. */
   constructor(readonly W: number, readonly H: number, readonly base: number) {}
-  paint(q: number, f: (g: G) => void) {
-    const c = (this.c ??= document.createElement('canvas'));
+  /** q er den ønskede opløsning; f får den, der blev plads til. */
+  paint(q: number, f: (g: G, q: number) => void) {
+    q = Math.min(q, Math.sqrt(LOFT / (this.W * this.H))); const c = (this.c ??= document.createElement('canvas'));
     if (this.q !== q) { this.q = q; c.width = Math.ceil(this.W * q); c.height = Math.ceil(this.H * q); }
     const m = c.getContext('2d')!; m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.clearRect(0, 0, c.width, c.height);
-    m.setTransform(q, 0, 0, q, (this.W / 2) * q, this.base * q); m.save(); f(m); m.restore();
+    m.setTransform(q, 0, 0, q, (this.W / 2) * q, this.base * q); m.save(); f(m, q); m.restore();
     this.age = 0;
   }
-  show(g: G) { if (this.c) g.drawImage(this.c, -this.W / 2, -this.base, this.W, this.H); }
+  /** Så mange billedpunkter fylder den lige nu. */
+  get area() { return this.c ? this.c.width * this.c.height : 0; }
+  show(g: G) { if (this.c?.width) g.drawImage(this.c, -this.W / 2, -this.base, this.W, this.H); }
   free() { if (this.c) this.c.width = this.c.height = 0; this.c = null; this.q = 0; this.age = 1e4; }
 }
 let scratch: HTMLCanvasElement | null = null;
@@ -67,8 +70,8 @@ export const thing = (g: G, w: WordId, zoom = 1) => (FLAT[w] ? sticker(g, w, zoo
 // ---- Pynt: ting, der altid er i skuffen --------------------------------------------------------
 /** Vejret er på vej fra a til b; m er, hvor langt det er nået. */
 export interface Vejr { a: { nat: boolean; sne: boolean }; b: { nat: boolean; sne: boolean }; m: number }
-export interface Look { t: number; on: boolean; zoom: number; nat: boolean; wob: number; v?: Vejr }
-export interface Pynt { w: number; h: number; /** Bliver hængende i luften. */ sky?: boolean; /** Ligger fladt på jorden. */ flat?: boolean; seats?: [number, number][]; draw: (g: G, o: Look) => void }
+export interface Look { t: number; on: boolean; zoom: number; nat: boolean; wob: number; v?: Vejr; /** Bogen angiver altid 0. */ sne?: number }
+export interface Pynt { w: number; h: number; /** Bliver hængende i luften. */ sky?: boolean; /** Ligger fladt på jorden. */ flat?: boolean; seats?: [number, number][]; /** Findes ude i rummene, ikke i skuffen. */ skjult?: boolean; draw: (g: G, o: Look) => void }
 /** Kald f for det vejr, der er, og oven på det for det vejr, der er på vej. */
 export function vejret(g: G, o: Look, f: (v: { nat: boolean; sne: boolean }) => void) {
   const v = o.v; if (!v) return f({ nat: o.nat, sne: false }); const same = v.a.nat === v.b.nat && v.a.sne === v.b.sne;
@@ -82,6 +85,8 @@ export function still(g: G, key: string, w: number, h: number, o: Look, f: (q: G
 }
 const blobs = (...c: number[]) => path((p) => { for (let i = 0; i < c.length; i += 3) { p.moveTo(c[i] + c[i + 2], c[i + 1]); p.arc(c[i], c[i + 1], c[i + 2], 0, TAU); } });
 const wood = '#c98a55';
+/** Gulerod med top. Origo ved spidsen. */
+export function gulerod(q: G) { for (const a of [-0.6, -0.15, 0.3, 0.7]) line(q, a > 0 ? '#4fae5c' : '#6cc96a', 6, (c) => { c.moveTo(0, -60); c.quadraticCurveTo(a * 14, -78, a * 30, -92 + Math.abs(a) * 12); }); clay(q, path((p) => { p.moveTo(-16, -60); p.quadraticCurveTo(0, -72, 16, -60); p.quadraticCurveTo(13, -22, 2, 0); p.quadraticCurveTo(0, 2, -2, 0); p.quadraticCurveTo(-13, -22, -16, -60); }), '#ff8f3d', -68, 0, 4); for (const [x, y, w] of [[-11, -46, 10], [2, -34, 9], [-7, -22, 7]]) line(q, 'rgba(180,80,20,.4)', 2.5, (c) => { c.moveTo(x, y); c.lineTo(x + w, y); }); }
 /** Tændte ting tegnes i dagslys, også om natten. */
 const dag = (o: Look): Look => ({ ...o, nat: false, v: o.v && { a: { ...o.v.a, nat: false }, b: { ...o.v.b, nat: false }, m: o.v.m } });
 export const PYNT = {
@@ -140,9 +145,14 @@ export const PYNT = {
     const yy = (x: number) => -84 + Math.cos((x / 140) * 1.4) * 46; line(g, '#5a4a7a', 3.5, (c) => { c.moveTo(-140, yy(-140)); for (let x = -140; x <= 140; x += 10) c.lineTo(x, yy(x)); });
     for (let i = 0; i < 8; i++) { const x = -126 + i * 36, y = yy(x) + 4, a = 0.35 + 0.65 * Math.abs(Math.sin(o.t * 1.6 + i * 1.9)), c = [PAL.yellow, PAL.pink, '#8fe0ff', PAL.green][i % 4]; g.save(); g.translate(x, y + 15); g.rotate(Math.sin(o.t * 1.3 + i) * 0.12); if (o.nat) { const gl = g.createRadialGradient(0, 0, 0, 0, 0, 40); gl.addColorStop(0, 'rgba(255,236,160,.8)'); gl.addColorStop(1, 'rgba(255,236,160,0)'); g.save(); g.globalAlpha *= a; g.fillStyle = gl; g.beginPath(); g.arc(0, 0, 40, 0, TAU); g.fill(); g.restore(); } g.beginPath(); starPath(g, 16); g.fillStyle = light(c, o.nat ? a * 0.6 : 0.1); g.fill(); g.restore(); } } },
   boble: { w: 110, h: 110, sky: true, draw: (g, o) => { g.translate(0, -52); bubble(g, 50, o.t); } },
+  // Det, man kan finde, plukke og få af stederne i kulissen
+  gulerod: { w: 60, h: 96, skjult: true, draw: (g, o) => { g.rotate(0.22 + o.wob * 0.2); still(g, 'gulerod', 60, 96, o, gulerod, 0); } },
+  aeg: { w: 56, h: 62, skjult: true, draw: (g, o) => { g.rotate(o.wob * 0.5 + (o.on ? Math.sin(o.t * 9) * 0.06 : 0)); still(g, 'aeg' + o.on, 56, 62, o, (q) => { shadow(q, 0, 0, 26, 0.24); const e = path((p) => { p.moveTo(0, -60); p.bezierCurveTo(18, -60, 27, -38, 27, -24); p.bezierCurveTo(27, -6, 14, 0, 0, 0); p.bezierCurveTo(-14, 0, -27, -6, -27, -24); p.bezierCurveTo(-27, -38, -18, -60, 0, -60); }); clay(q, e, '#fff1dc', -60, 0, 5); for (const [x, y, r] of [[-12, -38, 3], [9, -20, 4], [12, -42, 2.5], [-8, -14, 2.5]]) fill(q, circle(x, y, r), 'rgba(214,160,110,.45)'); gloss(q, -9, -44, 5, 8, 0.4, 0.6); if (o.on) line(q, '#a9714b', 3.5, (c) => { c.moveTo(-25, -30); c.lineTo(-14, -24); c.lineTo(-7, -34); c.lineTo(2, -23); c.lineTo(11, -33); c.lineTo(25, -26); }); }, 0); } },
+  kylling: { w: 74, h: 74, skjult: true, draw: (g, o) => { const b = Math.abs(Math.sin(o.t * 3)) * 2; still(g, 'kylling', 74, 74, o, (q) => { shadow(q, 0, 0, 30, 0.24); for (const s of [-1, 1]) line(q, '#ff9a3d', 5, (c) => { c.moveTo(s * 9, -14); c.lineTo(s * 9, -2); c.lineTo(s * 16, -1); }); clay(q, path((p) => { p.moveTo(0, -70); p.bezierCurveTo(24, -70, 32, -46, 31, -30); p.bezierCurveTo(30, -12, 16, -7, 0, -7); p.bezierCurveTo(-16, -7, -30, -12, -31, -30); p.bezierCurveTo(-32, -46, -24, -70, 0, -70); }), '#ffd84f', -70, -7, 5); line(q, '#ffc02e', 4, (c) => { c.moveTo(-3, -69); c.quadraticCurveTo(-8, -80, -14, -79); c.moveTo(1, -70); c.quadraticCurveTo(2, -82, 9, -83); }); cheeks(q, 0, -37, 38, 8); }, 0); for (const s of [-1, 1]) { g.save(); g.translate(s * 28, -36 - b); g.rotate(s * (0.5 + Math.abs(o.wob) + Math.sin(o.t * 5) * 0.08)); clay(g, oval(0, 8, 8, 14), o.nat ? '#c9a94f' : '#ffc93a', -6, 22, 2); g.restore(); } eyes(g, 0, -47, 25, 5, { blink: blinkAt(o.t, 3) }); clay(g, poly(-7, -40, 7, -40, 0, -31), '#ff9a3d', -40, -31, 1); } },
+  snebold: { w: 54, h: 48, skjult: true, draw: (g, o) => still(g, 'snebold', 54, 48, o, (q) => { shadow(q, 0, 0, 24, 0.2); clay(q, circle(0, -23, 23), '#f6faff', -46, 0, 5); for (const [x, y] of [[-8, -30], [7, -18], [10, -32], [-6, -12]]) fill(q, circle(x, y, 2.4), 'rgba(150,180,230,.35)'); }, 0) },
 } satisfies Record<string, Pynt>;
 export type PyntId = keyof typeof PYNT;
-export const PYNT_IDS = Object.keys(PYNT) as PyntId[];
+export const PYNT_IDS = (Object.keys(PYNT) as PyntId[]).filter((k) => !(PYNT[k] as Pynt).skjult);
 export const swing = (t: number, wob: number) => Math.sin(t * 2.1) * (0.1 + clamp(Math.abs(wob), 0, 1) * 0.3);
 export function bubble(g: G, r: number, t: number) {
   g.save(); g.scale(1 + Math.sin(t * 2.6) * 0.025, 1 - Math.sin(t * 2.6) * 0.025);

@@ -78,7 +78,7 @@ export abstract class Game extends Scene {
   exit() { go(nav.hub, 72, 72); }
 
   async run() {
-    await this.wait(0.5);
+    await this.wait(0.5); for (let i = 0; i < 15 && speaking; i++) await this.wait(0.1); // lad hubben tale ud
     await this.intro();
     for (let i = 0; i < this.rounds; i++) {
       this.mistakes = 0; this.hints = 0; this.idle = 0; this.treat = null; this.turn = this.canTurn && i === 2 && (store.plays[this.id] ?? 0) > 1;
