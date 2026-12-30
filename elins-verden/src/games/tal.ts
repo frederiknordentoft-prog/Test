@@ -2,7 +2,7 @@ import { Game, type BotMove, type Pt } from '../scenes/game';
 import { Node, type G, type Scene } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
-import { INK, PAL, box, circle, clay, fill, line, oval, path, shadow, sprite } from '../art/kit';
+import { INK, PAL, box, circle, clay, fill, line, oval, path, shadow, sprite, live } from '../art/kit';
 import { Elin, drawElin } from '../art/elin';
 import { drawDryp } from '../art/dryp';
 import { TAU, alpha, clamp, dark, ease, lerp, light, mix, pick, rand, sample, shuffle } from '../engine/util';
@@ -166,7 +166,7 @@ export class Tal extends Game {
   setup() {
     // Fra andet besøg er tredje runde Dryps tur (se drypRound)
     this.rounds = this.level < 3 || (store.plays.tal ?? 0) > 1 ? 3 : 2;
-    this.big = this.add((g) => this.elin.draw(g), { x: this.w - 92, y: this.h - 26, z: 50, scale: 0.68, hitW: 150, hitH: 310, hitY: -150, tag: 'elin' });
+    this.big = this.add((g) => { g.translate(0, -165); live(g, 'tal-elin', 380, 440, (q) => { q.translate(0, 165); this.elin.draw(q); }, 0.75); }, { x: this.w - 92, y: this.h - 26, z: 50, scale: 0.68, hitW: 150, hitH: 310, hitY: -150, tag: 'elin' });
     this.big.onDown = () => { this.elin.react('wave', 1.2); sfx.giggle(); };
     this.run_ = (['dryp', 'elin'] as const).map((who, i) => {
       const r: Runner = { who, pos: 0, happy: 0, n: null! };

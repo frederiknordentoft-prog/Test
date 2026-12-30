@@ -3,7 +3,7 @@ import type { G, Node } from '../engine/scene';
 import { fx, heartPath, starPath } from '../engine/particles';
 import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, mix, pick, rand, seeded, shuffle } from '../engine/util';
-import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite } from '../art/kit';
+import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite, live } from '../art/kit';
 import { dyr, guli, type DyrId } from '../art/dyr';
 import { Elin, drawElin, type Pose } from '../art/elin';
 import type { Life } from '../art/critters';
@@ -172,7 +172,7 @@ export class Venner extends Game {
     const a: Act = { who, node: null!, l: { t: 0, seed: this.acts.length * 1.3 + 0.4 }, mood: o.mood ?? null, face: o.face ?? 1, e: who === 'elin' ? new Elin() : null, ride: null, hat: 0 };
     a.node = this.add((g) => {
       const shaky = a.mood === 'bange' ? Math.sin(this.t * 38) * 1.6 : a.mood === 'vred' ? Math.sin(this.t * 30) * 1.1 : 0; g.translate(shaky, 0); g.scale(a.face, 1);
-      if (a.loud) { g.scale(1.29, 1.29); drawElin(g, { t: this.t, open: 0.75 + Math.sin(this.t * 24) * 0.25, look: { x: 1, y: 0 } }); } else if (a.e) a.e.draw(g); else figure(g, a.who as DyrId, a.l, a.mood); if (a.hat > 0) { g.save(); g.translate(0, -118 - (1 - a.hat) * 260); g.rotate(0.12 * (1 - a.hat)); bucket(g); g.restore(); }
+      if (a.loud) { g.scale(1.29, 1.29); drawElin(g, { t: this.t, open: 0.75 + Math.sin(this.t * 24) * 0.25, look: { x: 1, y: 0 } }); } else { g.save(); g.translate(0, -150); live(g, 've-' + a.who, 400, 440, (q) => { q.translate(0, 150); if (a.e) a.e.draw(q); else figure(q, a.who as DyrId, a.l, a.mood); }); g.restore(); } if (a.hat > 0) { g.save(); g.translate(0, -118 - (1 - a.hat) * 260); g.rotate(0.12 * (1 - a.hat)); bucket(g); g.restore(); }
     }, { x, y: o.y ?? this.gy, z: o.z ?? 24, scale: o.s ?? (who === 'elin' ? 0.92 : 1.45) });
     a.node.update = (dt) => {
       a.l.t = this.t; a.e?.step(dt); if (a.mood === 'ked') a.l.look = { x: 0, y: 0.9 };

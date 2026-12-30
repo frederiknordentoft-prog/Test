@@ -3,7 +3,7 @@ import type { G, Node, Target } from '../engine/scene';
 import { fx, starPath } from '../engine/particles';
 import { say, sfx, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
-import { blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, shadow, sprite } from '../art/kit';
+import { blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, shadow, sprite, live } from '../art/kit';
 import { dyr, type DyrId } from '../art/dyr';
 import { animal } from '../art/critters';
 import { cloud, moon, sun } from '../art/things';
@@ -238,7 +238,7 @@ export class Helt extends Game {
     sprite(g, 'helpod', 230, 110, (q) => { shadow(q, 0, 24, 104, 0.3); clay(q, oval(0, 14, 88, 27), '#4b57b8', -13, 41, 7); clay(q, oval(0, 2, 88, 26), '#7f8df0', -24, 28, 5); fill(q, oval(0, 1, 70, 19), '#a9b6ff'); q.save(); q.translate(0, 2); q.scale(1, 0.32); q.beginPath(); starPath(q, 40); q.fillStyle = 'rgba(255,250,240,.55)'; q.fill(); q.restore(); });
     if (near || f.lit > this.t) { const gr = g.createLinearGradient(0, -230, 0, 8); gr.addColorStop(0, 'rgba(255,246,190,0)'); gr.addColorStop(1, 'rgba(255,240,160,.75)'); g.fillStyle = gr; g.beginPath(); g.moveTo(-104, -230); g.lineTo(104, -230); g.lineTo(76, 4); g.quadraticCurveTo(0, 26, -76, 4); g.fill(); }
     if (this.trip && this.trip.open > 0.98) return;
-    hero(g, f, { t: this.t, seed: i * 1.7, happy: f.happy > 0, open: near ? 0.5 : 0 });
+    g.save(); g.translate(0, -130); live(g, 'he-ven' + i, 340, 380, (q) => { q.translate(0, 130); hero(q, f, { t: this.t, seed: i * 1.7, happy: f.happy > 0, open: near ? 0.5 : 0 }); }); g.restore();
   }
   private drawTable(g: G) {
     const a = this.left, w = this.w - 22 - a, y = this.tableY;
