@@ -75,7 +75,7 @@ async function vaelg(p: Puslespil, kort: { tegn: (g: G) => void; ret: boolean; g
       n.drag = { home: { ...pl[i], scale: s }, targets: () => [maal], accepts: () => k.ret, onAccept: async () => { await p.tween(n, { x: maal.x, y: maal.y, scale: fuld, rot: 0 }, 0.16); p.right(maal.x, maal.y); ok(n); }, onReject: () => p.wrong(k.grund) };
       void p.tween(n, { x: pl[i].x }, 0.45, ease.back, 0.05 + i * 0.07);
     });
-    const god = () => nodes[kort.findIndex((k) => k.ret)], ond = () => nodes[kort.findIndex((k) => !k.ret)]; p.visHint(() => ({ from: god(), to: maal })); p.robot = () => (Math.abs(god().x - pl[kort.findIndex((k) => k.ret)].x) < 3 ? { drag: [{ x: god().x, y: god().y }, { x: maal.x, y: maal.y }], wrong: { drag: [{ x: ond().x, y: ond().y }, { x: maal.x, y: maal.y }] } } as BotMove : null);
+    const god = () => nodes[kort.findIndex((k) => k.ret)], ond = () => nodes[kort.findIndex((k) => !k.ret)]; p.visHint(() => ({ from: god(), to: maal })); p.robot = () => (Math.abs(god().x - pl[kort.findIndex((k) => k.ret)].x) < 3 ? { drag: [{ x: god().x, y: god().y }, { x: maal.x, y: maal.y }], ...(ond() && { wrong: { drag: [{ x: ond().x, y: ond().y }, { x: maal.x, y: maal.y }] } }) } as BotMove : null);
   });
   p.robot = null; p.visHint(null); for (const n of nodes) if (n !== v) { n.enabled = false; void p.tween(n, { x: p.w + 200 }, 0.3, ease.in).then(() => { n.dead = true; }); } return v;
 }

@@ -18,12 +18,12 @@ export const INIT = () => {
     const grad = { addColorStop() {} };
     const noop = () => {};
     const make = (canvas) => { const st = { canvas, globalAlpha: 1, lineWidth: 1, font: '10px x', fillStyle: '#000', strokeStyle: '#000' }; const stack = []; return new Proxy(st, { get(t, k) { if (k === 'save') return () => stack.push(t.globalAlpha); if (k === 'restore') return () => { if (stack.length) t.globalAlpha = stack.pop(); }; if (k in t) return t[k]; if (k === 'measureText') return (s) => ({ width: String(s).length * 20 }); if (k === 'getImageData' || k === 'createImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * Math.max(1, (w | 0) * (h | 0) || (x | 0) * (y | 0))) }); if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createConicGradient') return () => grad; if (k === 'createPattern') return () => ({}); if (k === 'getTransform') return () => new DOMMatrix(); if (k === 'isPointInPath') return () => false; return noop; }, set(t, k, v) { t[k] = v; return true; } }); };
-    const m = new WeakMap(); const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { if (window.__CW && this.width === window.__CW && this.height === window.__CW) return real.apply(this, a); if (!m.has(this)) m.set(this, make(this)); return m.get(this); };
+    const m = new WeakMap(); const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { if (a[1]?.willReadFrequently) return real.apply(this, a); /* spillet måler på billedet: her skal det være ægte */ if (!m.has(this)) m.set(this, make(this)); return m.get(this); };
     HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new Blob(['x'], { type: 'image/jpeg' })); };
     HTMLCanvasElement.prototype.toDataURL = function () { return 'data:image/jpeg;base64,AA=='; };
     window.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
   }
-  window.__CW = 110; /* tøjets masker måles på rigtige lærreder i den størrelse */ window.__cerr = []; const ce = console.error.bind(console); console.error = (...a) => { window.__cerr.push(a.map((x) => x?.stack ?? String(x)).join(' ')); };
+  window.__cerr = []; const ce = console.error.bind(console); console.error = (...a) => { window.__cerr.push(a.map((x) => x?.stack ?? String(x)).join(' ')); };
   window.addEventListener('unhandledrejection', (e) => window.__cerr.push('UR ' + (e.reason?.stack ?? e.reason)));
 };
 export async function page(query, { ls, w = 1180, h = 820, real = false } = {}) {
