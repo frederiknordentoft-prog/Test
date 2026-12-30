@@ -3,7 +3,7 @@ import type { G } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { sfx } from '../engine/audio';
 import { PAL, box, cheeks, circle, clay, eyes, fill, line, mouth, oval, path, poly, shadow, sprite } from '../art/kit';
-import { flok, lampe, liv, musehul, radio, type Liv } from '../liv';
+import { flok, lampe, liv, radio, type Liv } from '../liv';
 import { dyr, type DyrId } from '../art/dyr';
 import { fund } from '../hemmeligheder';
 import { TAU, ease, light, pick, rand, seeded } from '../engine/util';
@@ -26,7 +26,7 @@ export function spejlfjaes(g: G, t: number, k: number) {
   if (k === 3) for (const s of [-1, 1]) { fill(g, circle(s * 15, -12, 11), '#ffffff'); fill(g, circle(s * 15 - s * 5, -10, 5), '#3b2f4a'); } else eyes(g, 0, -12, 32, k === 2 ? 9 : 6, { happy: k === 1, look: { x: Math.sin(t) * 0.6, y: 0 } }, k === 2); if (k === 2) fill(g, oval(0, 20, 8, 12), '#8c2f45'); else mouth(g, 0, 14, 28, k === 1 || k === 3 ? 0.7 : 0.1); if (k === 1) clay(g, box(-8, 22, 16, 26 + Math.sin(t * 20) * 4, 8), '#ff6f8f', 22, 50, 2); cheeks(g, 0, 8, 56, 11);
 }
 export function rummet(p: Toj) {
-  const { w, h, dr: D, sk: S } = p, j = h - 118, fx0 = p.fig.x, vx = (D.x + D.w + 16 + fx0 - 96) / 2, hx = (fx0 + 104 + S.x - 14) / 2;
+  const { w, h, dr: D, sk: S } = p, fx0 = p.fig.x, vx = (D.x + D.w + 16 + fx0 - 96) / 2, hx = (fx0 + 104 + S.x - 14) / 2;
   p.add((g) => { sprite(g, 'toj-taeppe', 460, 110, (q) => { clay(q, oval(0, 0, 212, 40), '#8fd0c4', -40, 40, 6); for (const [r, c] of [[178, '#fff6e6'], [140, '#ff9cc4'], [96, '#fff6e6']] as const) fill(q, oval(0, -2, r, r * 0.18), c); }); }, { x: fx0, y: h - 40, z: 0.7 });
   // ---- Lampen lokker møllet til
   let taendt = 0; const lx = Math.min(fx0 + 150, S.x - 70), la = lampe(p, lx, 64, 0.8, 'pink'), tryk = la.onDown!, moe = { x: S.x - 40, y: S.y - 40, til: 0, dans: 0 };
@@ -50,5 +50,5 @@ export function rummet(p: Toj) {
   const st = { x: -60, d: 1, til: 4, fart: 0 }; let fang = 0; const so: Liv = liv(p, 'sok', (g, n) => { g.scale(st.d, 1); loebesok(g, n.t, n.glad, st.fart > 0 ? 1 : 0); }, { x: -60, y: h - 14, z: 12, w: 84, h: 92, hy: -28 }, [() => tag(), () => tag(), () => tag()]);
   const tag = () => { fang++; st.fart = 0; sfx.giggle(); fx.sparkle(so.x, so.y - 30, PAL.pink, 10, 220); void p.tween(so, { y: h - 90 }, 0.2, ease.out).then(() => p.tween(so, { y: h - 14 }, 0.4, ease.bounce)).then(() => { st.fart = 320; st.d = -st.d; }); if (fang === 3) fund(p, 'toj.sok', so.x, h - 60); }; const su = so.update!;
   so.update = (dt) => { su(dt); if (st.fart > 0) { so.x += st.d * st.fart * dt; if (so.x < -70 || so.x > w + 70) { st.fart = 0; st.til = rand(15, 7); } } else if (so.x < -40 || so.x > w + 40) { st.til -= dt; if (st.til < 0) { st.d = so.x < 0 ? 1 : -1; st.fart = 210; } } };
-  if (vx - D.x - D.w > 40) musehul(p, vx + 4, j - 4, 0.62); radio(p, S.x + S.w - 52, S.y - 18, 0.62, (sek) => p.d.react('cheer', sek));
+  radio(p, S.x + S.w - 52, S.y - 18, 0.62, (sek) => p.d.react('cheer', sek));
 }
