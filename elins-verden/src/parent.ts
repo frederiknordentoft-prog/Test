@@ -3,7 +3,7 @@ import { TAU } from './engine/util';
 import { button } from './art/places';
 import { sprite, line } from './art/kit';
 import { hush, loadMusic, music } from './engine/audio';
-import { resetProgress, save, setSong, store } from './store';
+import { GAMES, drawings, films, levelOf, raps, resetProgress, save, setSong, store, type GameId } from './store';
 import { resetTime } from './app';
 
 declare const __VERSION__: string;
@@ -24,6 +24,7 @@ export function gear(s: Scene) {
   n.update = (dt) => { held = s.held(n) ? held + dt : 0; if (held > 2) { held = 0; openPanel(); } };
 }
 
+const SKILL: Record<GameId, string> = { rim: 'Rim', lyd: 'Forlyd og bogstaver', skriv: 'Skrive bogstaver', tal: 'Tal og tælle videre', killing: 'Plus og minus', perler: 'Mønstre', vej: 'Planlægge', helt: 'Lytte og huske', venner: 'Følelser og venskab' };
 const $ = <T extends HTMLElement>(q: string) => dlg.querySelector<T>(q)!;
 let dlg: HTMLDialogElement;
 const HAIR = ['#d9a35c', '#f0c76e', '#8a5a3b', '#4a332c', '#c8643c'], SKIN = ['#ffd9bd', '#f3c39c', '#d89e72', '#a56f4a', '#7a4e34'], DRESS = ['#ff6b8e', '#9b6bdf', '#3f9cf0', '#4fbf63', '#ff9a3d'];
@@ -41,9 +42,15 @@ export function openPanel() {
   <section><h2>Lyd</h2>
     <label class="row"><span>Titelsang</span><input type="checkbox" id="music" ${store.music ? 'checked' : ''}></label>
     <label class="row"><span>Oplæsning</span><input type="checkbox" id="voice" ${store.voice ? 'checked' : ''}></label>
+    <label class="row"><span>Mikrofon til rap og film</span><input type="checkbox" id="mic" ${store.mic ? 'checked' : ''}></label>
     <div class="row"><label class="btn file">Vælg jeres egen sang<input type="file" id="song" accept="audio/*,.mp3,.m4a"></label><button class="btn quiet" id="nosong">Brug den oprindelige</button></div><p id="songmsg" role="status">Sangen gemmes kun på denne iPad.</p></section>
-  <section><h2>Elin</h2><div class="row"><span>Hår</span><div>${sw('hair', HAIR)}</div></div><div class="row"><span>Hud</span><div>${sw('skin', SKIN)}</div></div><div class="row"><span>Yndlingsfarve</span><div>${sw('dress', DRESS)}</div></div></section>
+  <section><h2>Hvad øver Elin?</h2><p>Sværhedsgraden følger barnet. "Uden hjælp" er andelen af opgaver løst i første forsøg.</p><table>${GAMES.map((g) => `<tr><td>${SKILL[g]}</td><td aria-label="Niveau ${levelOf(g)} af 5">${'●'.repeat(levelOf(g))}${'○'.repeat(5 - levelOf(g))}</td><td>${store.tries[g] ? `${store.tries[g]} opgaver, ${Math.round(100 * (store.clean[g] ?? 0) / store.tries[g]!)} % uden hjælp` : 'ikke prøvet'}</td></tr>`).join('')}</table></section>
+  <section><h2>Jeres egne ord</h2><p>Kommer med i Tryllestaven, hvor Elin skriver bogstaver. Fx navne på familien eller byen. Ordene bliver på iPad'en.</p>
+    <input id="words" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MOR, FAR" aria-label="Egne ord, adskilt med komma" value="${store.ownWords.join(', ')}"><p id="wordmsg" role="status">Op til 12 ord på højst 8 bogstaver, adskilt med komma.</p></section>
+  <section><h2>Elin og Guli-bas</h2><div class="row"><span>Hår</span><div>${sw('hair', HAIR)}</div></div><div class="row"><span>Hud</span><div>${sw('skin', SKIN)}</div></div><div class="row"><span>Yndlingsfarve</span><div>${sw('dress', DRESS)}</div></div>
+    <div class="row"><span>Guli-bas er en</span><div class="seg">${(['bamse', 'kanin', 'kat', 'and'] as const).map((k) => `<button data-guli="${k}" aria-pressed="${store.guli === k}">${k}</button>`).join('')}</div></div></section>
   <section><h2>Tegninger</h2><div id="draw"><p>Her er ingen tegninger endnu.</p></div></section>
+  <section><h2>Optagelser</h2><p>Raps og film ligger kun på denne iPad.</p><button class="btn quiet" id="norec">Slet alle optagelser</button></section>
   <section><h2>Begynd forfra</h2><p>Spillene tilpasser sværhedsgraden efter barnet. ${store.figs.length} figurer er samlet.</p><button class="btn quiet" id="reset">Nulstil figurer, rum og niveauer</button></section>
   <footer>Elins Verden ${__VERSION__}. Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
   document.body.append(dlg);
@@ -51,9 +58,11 @@ export function openPanel() {
     const t = (e.target as HTMLElement).closest('button'); if (!t) return;
     const d = t.dataset;
     if (d.limit) { store.limit = +d.limit; press('[data-limit]', t); }
+    if (d.guli) { store.guli = d.guli as typeof store.guli; press('[data-guli]', t); }
     if (d.k) { (store as unknown as Record<string, string>)[d.k] = d.c!; press(`[data-k=${d.k}]`, t); }
     if (t.id === 'wake') { resetTime(); t.textContent = 'Tiden er nulstillet'; }
     if (t.id === 'reset') { if (t.dataset.sure) { resetProgress(); t.textContent = 'Nulstillet'; } else { t.dataset.sure = '1'; t.textContent = 'Tryk igen for at nulstille'; } }
+    if (t.id === 'norec') { if (d.sure) void Promise.all([raps, films].map(async (h) => { for (const r of await h.all()) await h.remove(r.key); })).then(() => (t.textContent = 'Slettet')); else { d.sure = '1'; t.textContent = 'Tryk igen for at slette'; } }
     if (t.id === 'nosong') void setSong(null).then(() => defaultSong()).then(() => ($('#songmsg').textContent = 'Den oprindelige sang er valgt.'));
     save();
     if (t.classList.contains('x')) dlg.close();
@@ -61,13 +70,28 @@ export function openPanel() {
   const press = (q: string, on: Element) => dlg.querySelectorAll(q).forEach((b) => b.setAttribute('aria-pressed', String(b === on)));
   $<HTMLInputElement>('#music').onchange = (e) => { store.music = (e.target as HTMLInputElement).checked; save(); music.refresh(); };
   $<HTMLInputElement>('#voice').onchange = (e) => { store.voice = (e.target as HTMLInputElement).checked; save(); };
+  $<HTMLInputElement>('#mic').onchange = (e) => { store.mic = (e.target as HTMLInputElement).checked; save(); };
+  $<HTMLInputElement>('#words').onchange = (e) => {
+    const all = (e.target as HTMLInputElement).value.toUpperCase().split(/[^A-ZÆØÅ]+/).filter(Boolean), ok = all.filter((w) => w.length > 1 && w.length <= 8).slice(0, 12);
+    store.ownWords = ok; save(); $('#wordmsg').textContent = ok.length ? `Gemt: ${ok.join(', ')}.${ok.length < all.length ? ' Resten var for korte, for lange eller for mange.' : ''}` : 'Ingen egne ord.';
+  };
   $<HTMLInputElement>('#song').onchange = async (e) => {
     const f = (e.target as HTMLInputElement).files?.[0], m = $('#songmsg'); if (!f) return;
     m.textContent = 'Indlæser …'; const b = await f.arrayBuffer();
     // decodeAudioData tømmer bufferen, så gem en kopi
     if (await loadMusic(b.slice(0))) { await setSong(b); m.textContent = `"${f.name}" er nu titelsangen.`; } else m.textContent = 'Filen kunne ikke afspilles. Prøv en MP3 eller M4A.';
   };
-  // TEGNINGER OG OPTAGELSER
+  void drawings.all().then((list) => {
+    if (!list.length) return; const box = $('#draw'); box.innerHTML = '';
+    for (const { key, v } of list) {
+      const blob = new Blob([v.png], { type: 'image/png' }), url = URL.createObjectURL(blob), fig = document.createElement('figure');
+      fig.innerHTML = `<img src="${url}" alt="Tegning"><div><button class="btn">Del</button><button class="btn quiet">Slet</button></div>`;
+      const [share, del] = fig.querySelectorAll('button');
+      share.onclick = () => { const f = new File([blob], 'tegning.png', { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) void navigator.share({ files: [f] }).catch(() => {}); };
+      del.onclick = () => { void drawings.remove(key); URL.revokeObjectURL(url); fig.remove(); };
+      box.append(fig);
+    }
+  });
   dlg.addEventListener('close', () => { dlg.remove(); onClose(); });
   dlg.showModal();
 }
