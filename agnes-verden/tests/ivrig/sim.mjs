@@ -1,5 +1,5 @@
 // Virtuel tid + tegneattrap: hele spil på få sekunder, uden rasterisering
-const lib = await import('../lib.mjs');
+process.env.URL ??= 'http://localhost:4317/'; const lib = await import('../lib.mjs');
 export const { browser, sleep } = lib;
 export const INIT = () => {
   let now = 1000; const T0 = Date.now(); window.__now = () => now;
