@@ -107,7 +107,7 @@ export abstract class Game extends Scene {
     if (this.idle > 15) this.exit();
   }
   /** Pakken falder ned, ryster, og åbnes med et tryk (eller af sig selv). Indholdet åbner noget nyt et sted i verdenen. */
-  private async gave() {
+  protected async gave() {
     const v = naeste(); if (!v) return;
     let aaben = false; const cx = this.w / 2, y = this.h * 0.36, st = { laag: 0, op: 0 };
     const n = this.add((g) => {
