@@ -59,7 +59,7 @@ export class Bjorne extends Game implements Fortael {
     }, { x: b.x, y: 0, z: b.z, scale: s, hitW: Math.max(150, 104 / s), hitH: 250, hitY: -50, tag: 'bj:' + k });
     b.t.node = b.n; b.n.onDown = () => { if (this.tryk && !this.optaget) this.tryk(b); else this.leg(b); };
     b.n.update = (dt) => {
-      b.glad -= dt; b.aab -= dt; b.gab = Math.max(0, b.gab - dt * 0.7); const S = s * this.zoom.v;
+      b.glad -= dt; b.aab -= dt; b.gab = Math.max(0, b.gab - dt * 0.7); const S = s * this.zoom.v; b.n.hitW = Math.max(150, 112 / S); b.n.hitH = Math.max(250, 118 / S);
       if (!b.n.drag) { b.n.scale = S; if (!b.side) { b.n.x = b.x; b.n.y = this.gulv - 72 * S - b.loeft - b.kasse * this.zoom.v; } }
       b.t.x = b.n.x; b.t.y = b.n.y - 40 * S; b.n.enabled = !b.ude;
       if (k === 'bulder' && !b.ude && !b.glad && !this.tryk && b.sover === 0 && this.idle > 7 && b.gab === 0 && Math.random() < dt * 0.05) { b.gab = 1; } // gaber af sig selv
