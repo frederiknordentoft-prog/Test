@@ -1,0 +1,1334 @@
+{
+ "hello": {
+  "text": "Hej! Velkommen til Agneses verden!",
+  "asr": "hej velkommen til avnesesverden",
+  "cer": 0.0357,
+  "dur": 2.34,
+  "ratio": 0.75,
+  "take": "1",
+  "n": 2
+ },
+ "pick": {
+  "text": "Hvad vil du lege?",
+  "asr": "hvad vil du lege",
+  "cer": 0.0,
+  "dur": 1.31,
+  "ratio": 0.84,
+  "take": "0",
+  "n": 2
+ },
+ "again": {
+  "text": "Vil du lege igen?",
+  "asr": "vil du lege igen",
+  "cer": 0.0,
+  "dur": 1.15,
+  "ratio": 0.61,
+  "take": "0",
+  "n": 2
+ },
+ "yes1": {
+  "text": "Ja, sådan!",
+  "asr": "ja sådan",
+  "cer": 0.0,
+  "dur": 1.17,
+  "ratio": 1.25,
+  "take": "1",
+  "n": 2
+ },
+ "yes2": {
+  "text": "Flot klaret!",
+  "asr": "flot klaret",
+  "cer": 0.0,
+  "dur": 0.9,
+  "ratio": 0.96,
+  "take": "5",
+  "n": 6
+ },
+ "yes3": {
+  "text": "Det passer!",
+  "asr": "det passer",
+  "cer": 0.0,
+  "dur": 0.58,
+  "ratio": 0.62,
+  "take": "0",
+  "n": 2
+ },
+ "yes4": {
+  "text": "Hvor er du god til det!",
+  "asr": "hvor er du god til det",
+  "cer": 0.0,
+  "dur": 1.39,
+  "ratio": 0.74,
+  "take": "0",
+  "n": 2
+ },
+ "yes5": {
+  "text": "Du fandt den!",
+  "asr": "du fandt den",
+  "cer": 0.0,
+  "dur": 1.07,
+  "ratio": 1.14,
+  "take": "1",
+  "n": 2
+ },
+ "yes6": {
+  "text": "Super godt!",
+  "asr": "supergodt",
+  "cer": 0.0,
+  "dur": 0.91,
+  "ratio": 0.98,
+  "take": "0",
+  "n": 2
+ },
+ "retry1": {
+  "text": "Hov! Prøv igen.",
+  "asr": "hov prøv igen",
+  "cer": 0.0,
+  "dur": 1.33,
+  "ratio": 1.06,
+  "take": "1",
+  "n": 2
+ },
+ "retry2": {
+  "text": "Næsten! Prøv en anden.",
+  "asr": "næsten prøv inanden",
+  "cer": 0.0588,
+  "dur": 1.57,
+  "ratio": 0.84,
+  "take": "1",
+  "n": 2
+ },
+ "done1": {
+  "text": "Hurra! Du klarede det hele!",
+  "asr": "hora du klarede det hele",
+  "cer": 0.0952,
+  "dur": 1.74,
+  "ratio": 0.62,
+  "take": "5",
+  "n": 6
+ },
+ "done2": {
+  "text": "Hvor var du dygtig!",
+  "asr": "hvor var du dygtig",
+  "cer": 0.0,
+  "dur": 1.17,
+  "ratio": 0.75,
+  "take": "0",
+  "n": 2
+ },
+ "done3": {
+  "text": "Du blev ved, til det lykkedes!",
+  "asr": "du blev ved til det lykkedes",
+  "cer": 0.0,
+  "dur": 1.86,
+  "ratio": 0.75,
+  "take": "1",
+  "n": 2
+ },
+ "flower": {
+  "text": "Se! Der voksede en blomst til dig.",
+  "asr": "seder voksede en blomsttil dig",
+  "cer": 0.0,
+  "dur": 1.71,
+  "ratio": 0.61,
+  "take": "5",
+  "n": 6
+ },
+ "rainbow": {
+  "text": "Se! En regnbue!",
+  "asr": "se en regnbue",
+  "cer": 0.0,
+  "dur": 1.32,
+  "ratio": 0.84,
+  "take": "4",
+  "n": 6
+ },
+ "balloon": {
+  "text": "Se! En luftballon!",
+  "asr": "ce en luftballon",
+  "cer": 0.0714,
+  "dur": 1.44,
+  "ratio": 0.92,
+  "take": "5",
+  "n": 6
+ },
+ "sleepy": {
+  "text": "Nu er Agnes træt. Vi leger igen en anden dag.",
+  "asr": "nu er avnes træt vi lejer igen en anden dag",
+  "cer": 0.0588,
+  "dur": 3.24,
+  "ratio": 0.74,
+  "take": "1",
+  "n": 2
+ },
+ "dragHint": {
+  "text": "Tag den med fingeren, og træk den derhen.",
+  "asr": "tage den med fingeren og træk den derhen",
+  "cer": 0.0312,
+  "dur": 2.47,
+  "ratio": 0.72,
+  "take": "4",
+  "n": 6
+ },
+ "g.farver": {
+  "text": "Farvemonstrene!",
+  "asr": "farvemonstrene",
+  "cer": 0.0,
+  "dur": 1.23,
+  "ratio": 0.79,
+  "take": "0",
+  "n": 2
+ },
+ "g.bjorne": {
+  "text": "De tre bjørne!",
+  "asr": "de tre bjørne",
+  "cer": 0.0,
+  "dur": 1.09,
+  "ratio": 0.87,
+  "take": "0",
+  "n": 2
+ },
+ "g.kage": {
+  "text": "Fødselsdagskagen!",
+  "asr": "fødselsdagskagen",
+  "cer": 0.0,
+  "dur": 1.08,
+  "ratio": 0.69,
+  "take": "0",
+  "n": 2
+ },
+ "g.tog": {
+  "text": "Formtoget!",
+  "asr": "formtoget",
+  "cer": 0.0,
+  "dur": 0.89,
+  "ratio": 0.95,
+  "take": "0",
+  "n": 2
+ },
+ "g.mal": {
+  "text": "Tegn og mal!",
+  "asr": "tegn og mal",
+  "cer": 0.0,
+  "dur": 1.0,
+  "ratio": 1.06,
+  "take": "2",
+  "n": 6
+ },
+ "g.puslespil": {
+  "text": "Puslespil!",
+  "asr": "pusle spil",
+  "cer": 0.0,
+  "dur": 0.83,
+  "ratio": 0.88,
+  "take": "2",
+  "n": 6
+ },
+ "g.toj": {
+  "text": "Klæd Agnes på!",
+  "asr": "klæd avnis på",
+  "cer": 0.1818,
+  "dur": 1.26,
+  "ratio": 1.0,
+  "take": "3",
+  "n": 6
+ },
+ "g.gaard": {
+  "text": "Bondegården!",
+  "asr": "bondegården",
+  "cer": 0.0,
+  "dur": 0.99,
+  "ratio": 0.79,
+  "take": "0",
+  "n": 2
+ },
+ "g.musik": {
+  "text": "Vi spiller musik!",
+  "asr": "vi spiller musik",
+  "cer": 0.0,
+  "dur": 1.2,
+  "ratio": 0.77,
+  "take": "1",
+  "n": 2
+ },
+ "farver.intro": {
+  "text": "Monstrene er sultne! Giv dem mad i deres egen farve.",
+  "asr": "monstrene er sukne givdem mad i deres egen farve",
+  "cer": 0.0488,
+  "dur": 3.67,
+  "ratio": 0.73,
+  "take": "2",
+  "n": 6
+ },
+ "food.aeble": {
+  "text": "Et rødt æble.",
+  "asr": "et rødt æble",
+  "cer": 0.0,
+  "dur": 1.21,
+  "ratio": 0.97,
+  "take": "3",
+  "n": 6
+ },
+ "food.jordbaer": {
+  "text": "Et rødt jordbær.",
+  "asr": "et rødt jordbær",
+  "cer": 0.0,
+  "dur": 1.48,
+  "ratio": 1.19,
+  "take": "0",
+  "n": 2
+ },
+ "food.blaabaer": {
+  "text": "Et blåbær. Det er blåt.",
+  "asr": "et blåber det er blåt",
+  "cer": 0.0588,
+  "dur": 1.73,
+  "ratio": 0.92,
+  "take": "1",
+  "n": 2
+ },
+ "food.fisk": {
+  "text": "En blå fisk.",
+  "asr": "en blå fisk",
+  "cer": 0.0,
+  "dur": 1.04,
+  "ratio": 1.11,
+  "take": "0",
+  "n": 2
+ },
+ "food.banan": {
+  "text": "En gul banan.",
+  "asr": "en gul banan",
+  "cer": 0.0,
+  "dur": 1.05,
+  "ratio": 0.84,
+  "take": "0",
+  "n": 2
+ },
+ "food.citron": {
+  "text": "En gul citron.",
+  "asr": "en gul sitrom",
+  "cer": 0.1818,
+  "dur": 1.41,
+  "ratio": 1.13,
+  "take": "3",
+  "n": 6
+ },
+ "food.paere": {
+  "text": "En grøn pære.",
+  "asr": "en grøn pære",
+  "cer": 0.0,
+  "dur": 0.87,
+  "ratio": 0.7,
+  "take": "4",
+  "n": 6
+ },
+ "food.agurk": {
+  "text": "En grøn agurk.",
+  "asr": "en grøn ar gurk",
+  "cer": 0.0909,
+  "dur": 1.25,
+  "ratio": 1.0,
+  "take": "0",
+  "n": 6
+ },
+ "only.red": {
+  "text": "Jeg spiser kun rødt!",
+  "asr": "jeg spiser kun rødt",
+  "cer": 0.0,
+  "dur": 1.36,
+  "ratio": 0.87,
+  "take": "1",
+  "n": 2
+ },
+ "only.blue": {
+  "text": "Jeg spiser kun blåt!",
+  "asr": "jeg spiser kun blåt",
+  "cer": 0.0,
+  "dur": 1.3,
+  "ratio": 0.83,
+  "take": "1",
+  "n": 2
+ },
+ "only.yellow": {
+  "text": "Jeg spiser kun gult!",
+  "asr": "jeg spiser kun gult",
+  "cer": 0.0,
+  "dur": 1.4,
+  "ratio": 0.9,
+  "take": "1",
+  "n": 2
+ },
+ "only.green": {
+  "text": "Jeg spiser kun grønt!",
+  "asr": "jeg spiser kun grønt",
+  "cer": 0.0,
+  "dur": 1.15,
+  "ratio": 0.74,
+  "take": "0",
+  "n": 2
+ },
+ "farver.yum": {
+  "text": "Mums! Det smagte godt.",
+  "asr": "moms det smagte godt",
+  "cer": 0.0588,
+  "dur": 1.55,
+  "ratio": 0.99,
+  "take": "0",
+  "n": 2
+ },
+ "bjorne.hat": {
+  "text": "Hver bjørn skal have en hat, der passer.",
+  "asr": "hver bjørn skal have en hat der passer",
+  "cer": 0.0,
+  "dur": 2.26,
+  "ratio": 0.72,
+  "take": "0",
+  "n": 2
+ },
+ "bjorne.skaal": {
+  "text": "Hver bjørn skal have en skål, der passer.",
+  "asr": "hver bjørn skal have en skol der passer",
+  "cer": 0.0312,
+  "dur": 2.52,
+  "ratio": 0.81,
+  "take": "1",
+  "n": 2
+ },
+ "bjorne.ballon": {
+  "text": "Hver bjørn skal have en ballon, der passer.",
+  "asr": "hver bjørn skal have en ballon der passer",
+  "cer": 0.0,
+  "dur": 2.53,
+  "ratio": 0.74,
+  "take": "0",
+  "n": 2
+ },
+ "bjorne.bold": {
+  "text": "Hver bjørn skal have en bold, der passer.",
+  "asr": "hver bjørn skal have en bold der passer",
+  "cer": 0.0,
+  "dur": 2.27,
+  "ratio": 0.73,
+  "take": "1",
+  "n": 2
+ },
+ "size.stor": {
+  "text": "Den er stor.",
+  "asr": "den er stor",
+  "cer": 0.0,
+  "dur": 0.88,
+  "ratio": 0.94,
+  "take": "1",
+  "n": 2
+ },
+ "size.mellem": {
+  "text": "Den er mellemstor.",
+  "asr": "den er mellem stor",
+  "cer": 0.0,
+  "dur": 1.29,
+  "ratio": 0.83,
+  "take": "0",
+  "n": 2
+ },
+ "size.lille": {
+  "text": "Den er lille.",
+  "asr": "den er lille",
+  "cer": 0.0,
+  "dur": 1.03,
+  "ratio": 0.82,
+  "take": "2",
+  "n": 6
+ },
+ "size.tooBig": {
+  "text": "Den er for stor!",
+  "asr": "den er for stor",
+  "cer": 0.0,
+  "dur": 0.93,
+  "ratio": 0.74,
+  "take": "1",
+  "n": 2
+ },
+ "size.tooSmall": {
+  "text": "Den er for lille!",
+  "asr": "den er for lille",
+  "cer": 0.0,
+  "dur": 1.21,
+  "ratio": 0.78,
+  "take": "5",
+  "n": 6
+ },
+ "size.ok.stor": {
+  "text": "Den passer til den store bjørn!",
+  "asr": "den passer til den store bjørn",
+  "cer": 0.0,
+  "dur": 1.86,
+  "ratio": 0.74,
+  "take": "0",
+  "n": 2
+ },
+ "size.ok.mellem": {
+  "text": "Den passer til den mellemste bjørn!",
+  "asr": "den passer til den mellemste bjørn",
+  "cer": 0.0,
+  "dur": 2.04,
+  "ratio": 0.73,
+  "take": "1",
+  "n": 2
+ },
+ "size.ok.lille": {
+  "text": "Den passer til den lille bjørn!",
+  "asr": "den passer til den lille bjørn",
+  "cer": 0.0,
+  "dur": 1.95,
+  "ratio": 0.78,
+  "take": "1",
+  "n": 2
+ },
+ "kage.intro": {
+  "text": "Det er fødselsdag! Vi skal have lys på kagen.",
+  "asr": "det er fødselsdag vi skal have lys på kagen",
+  "cer": 0.0,
+  "dur": 2.48,
+  "ratio": 0.61,
+  "take": "0",
+  "n": 2
+ },
+ "kage.ask1": {
+  "text": "Kagen skal have et lys.",
+  "asr": "kagen skal have et lys",
+  "cer": 0.0,
+  "dur": 1.54,
+  "ratio": 0.7,
+  "take": "1",
+  "n": 2
+ },
+ "kage.ask2": {
+  "text": "Kagen skal have to lys.",
+  "asr": "kagen skal have to lys",
+  "cer": 0.0,
+  "dur": 1.55,
+  "ratio": 0.71,
+  "take": "1",
+  "n": 2
+ },
+ "kage.ask3": {
+  "text": "Kagen skal have tre lys.",
+  "asr": "kagen skal have 3 lys",
+  "cer": 0.0,
+  "dur": 1.45,
+  "ratio": 0.66,
+  "take": "0",
+  "n": 2
+ },
+ "kage.ask4": {
+  "text": "Kagen skal have fire lys.",
+  "asr": "kagen skal have 4 lys",
+  "cer": 0.0,
+  "dur": 1.39,
+  "ratio": 0.56,
+  "take": "4",
+  "n": 6
+ },
+ "kage.ask5": {
+  "text": "Kagen skal have fem lys.",
+  "asr": "kagen skal have 5 lys",
+  "cer": 0.0,
+  "dur": 1.62,
+  "ratio": 0.74,
+  "take": "0",
+  "n": 2
+ },
+ "count1": {
+  "text": "Et lys.",
+  "asr": "et lys",
+  "cer": 0.0,
+  "dur": 0.63,
+  "ratio": 1.01,
+  "take": "0",
+  "n": 2
+ },
+ "count2": {
+  "text": "To lys.",
+  "asr": "to lys",
+  "cer": 0.0,
+  "dur": 0.92,
+  "ratio": 1.46,
+  "take": "0",
+  "n": 2
+ },
+ "count3": {
+  "text": "Tre lys.",
+  "asr": "tre lys",
+  "cer": 0.0,
+  "dur": 0.85,
+  "ratio": 1.37,
+  "take": "1",
+  "n": 2
+ },
+ "count4": {
+  "text": "Fire lys.",
+  "asr": "fire lys",
+  "cer": 0.0,
+  "dur": 0.85,
+  "ratio": 0.9,
+  "take": "1",
+  "n": 2
+ },
+ "count5": {
+  "text": "Fem lys.",
+  "asr": "fem lys",
+  "cer": 0.0,
+  "dur": 0.98,
+  "ratio": 1.57,
+  "take": "4",
+  "n": 6
+ },
+ "kage.howmany": {
+  "text": "Hvor mange lys er der på kagen?",
+  "asr": "hvor mange lys er der på kagen",
+  "cer": 0.0,
+  "dur": 1.8,
+  "ratio": 0.64,
+  "take": "1",
+  "n": 2
+ },
+ "kage.blow": {
+  "text": "Tryk på lysene, og pust dem ud!",
+  "asr": "tryk på lysene og pust dem ud",
+  "cer": 0.0,
+  "dur": 2.1,
+  "ratio": 0.75,
+  "take": "1",
+  "n": 2
+ },
+ "kage.hurra": {
+  "text": "Hurra! Tillykke med fødselsdagen!",
+  "asr": "hora tillykke med fødselsdagen",
+  "cer": 0.0714,
+  "dur": 2.12,
+  "ratio": 0.68,
+  "take": "0",
+  "n": 2
+ },
+ "tog.intro": {
+  "text": "Toget skal have former på. Find det rigtige hul.",
+  "asr": "toget skal have former på find det rigtige hul",
+  "cer": 0.0,
+  "dur": 3.08,
+  "ratio": 0.7,
+  "take": "0",
+  "n": 2
+ },
+ "shape.cirkel": {
+  "text": "Det er en cirkel.",
+  "asr": "det er en cirkel",
+  "cer": 0.0,
+  "dur": 0.85,
+  "ratio": 0.54,
+  "take": "2",
+  "n": 6
+ },
+ "shape.firkant": {
+  "text": "Det er en firkant.",
+  "asr": "det er en firkant",
+  "cer": 0.0,
+  "dur": 1.27,
+  "ratio": 0.82,
+  "take": "1",
+  "n": 2
+ },
+ "shape.trekant": {
+  "text": "Det er en trekant.",
+  "asr": "det er en trekant",
+  "cer": 0.0,
+  "dur": 1.24,
+  "ratio": 0.79,
+  "take": "1",
+  "n": 2
+ },
+ "shape.stjerne": {
+  "text": "Det er en stjerne.",
+  "asr": "det er en stjerne",
+  "cer": 0.0,
+  "dur": 1.24,
+  "ratio": 0.79,
+  "take": "0",
+  "n": 2
+ },
+ "shape.hjerte": {
+  "text": "Det er et hjerte.",
+  "asr": "det er et hjerte",
+  "cer": 0.0,
+  "dur": 1.15,
+  "ratio": 0.74,
+  "take": "1",
+  "n": 2
+ },
+ "shape.maane": {
+  "text": "Det er en måne.",
+  "asr": "det er en måne",
+  "cer": 0.0,
+  "dur": 1.27,
+  "ratio": 0.81,
+  "take": "1",
+  "n": 2
+ },
+ "shape.no": {
+  "text": "Den passer ikke der. Prøv et andet hul.",
+  "asr": "den passer ikke der pøv et andet hul",
+  "cer": 0.0333,
+  "dur": 2.22,
+  "ratio": 0.65,
+  "take": "0",
+  "n": 2
+ },
+ "tog.go": {
+  "text": "Alle med! Toget kører!",
+  "asr": "alle med toget kører",
+  "cer": 0.0,
+  "dur": 1.81,
+  "ratio": 0.83,
+  "take": "0",
+  "n": 2
+ },
+ "mal.intro": {
+  "text": "Hvad vil du tegne?",
+  "asr": "hvad vil du tegne",
+  "cer": 0.0,
+  "dur": 1.25,
+  "ratio": 0.8,
+  "take": "5",
+  "n": 6
+ },
+ "mal.color": {
+  "text": "Tryk på billedet, og mal det.",
+  "asr": "tryk på billedet og mal det",
+  "cer": 0.0,
+  "dur": 1.71,
+  "ratio": 0.68,
+  "take": "4",
+  "n": 6
+ },
+ "mal.new": {
+  "text": "Et nyt stykke papir!",
+  "asr": "et nyt stykke papir",
+  "cer": 0.0,
+  "dur": 1.49,
+  "ratio": 0.8,
+  "take": "0",
+  "n": 2
+ },
+ "mal.nice": {
+  "text": "Hvor er det flot!",
+  "asr": "hvor er det flot",
+  "cer": 0.0,
+  "dur": 1.24,
+  "ratio": 1.0,
+  "take": "1",
+  "n": 2
+ },
+ "paint.red": {
+  "text": "Den røde farve.",
+  "asr": "den røde farve",
+  "cer": 0.0,
+  "dur": 1.21,
+  "ratio": 0.78,
+  "take": "0",
+  "n": 2
+ },
+ "paint.orange": {
+  "text": "Den orange farve.",
+  "asr": "den orange farve",
+  "cer": 0.0,
+  "dur": 1.51,
+  "ratio": 0.81,
+  "take": "0",
+  "n": 2
+ },
+ "paint.yellow": {
+  "text": "Den gule farve.",
+  "asr": "den gule farve",
+  "cer": 0.0,
+  "dur": 1.32,
+  "ratio": 0.85,
+  "take": "2",
+  "n": 6
+ },
+ "paint.green": {
+  "text": "Den grønne farve.",
+  "asr": "den grønne farve",
+  "cer": 0.0,
+  "dur": 1.24,
+  "ratio": 0.79,
+  "take": "1",
+  "n": 2
+ },
+ "paint.blue": {
+  "text": "Den blå farve.",
+  "asr": "den blå farve",
+  "cer": 0.0,
+  "dur": 1.15,
+  "ratio": 0.92,
+  "take": "0",
+  "n": 2
+ },
+ "paint.purple": {
+  "text": "Den lilla farve.",
+  "asr": "den lilla farve",
+  "cer": 0.0,
+  "dur": 1.24,
+  "ratio": 0.79,
+  "take": "1",
+  "n": 2
+ },
+ "paint.pink": {
+  "text": "Den lyserøde farve.",
+  "asr": "den lyserøde farve",
+  "cer": 0.0,
+  "dur": 1.35,
+  "ratio": 0.62,
+  "take": "0",
+  "n": 2
+ },
+ "paint.brown": {
+  "text": "Den brune farve.",
+  "asr": "den brune farve",
+  "cer": 0.0,
+  "dur": 1.41,
+  "ratio": 0.91,
+  "take": "0",
+  "n": 2
+ },
+ "paint.rainbow": {
+  "text": "Alle regnbuens farver!",
+  "asr": "alle regnbuens farver",
+  "cer": 0.0,
+  "dur": 1.45,
+  "ratio": 0.66,
+  "take": "0",
+  "n": 2
+ },
+ "paint.stamp": {
+  "text": "Et stempel!",
+  "asr": "et stempel",
+  "cer": 0.0,
+  "dur": 0.82,
+  "ratio": 0.87,
+  "take": "0",
+  "n": 2
+ },
+ "paint.eraser": {
+  "text": "Et viskelæder.",
+  "asr": "et viskeleder",
+  "cer": 0.0833,
+  "dur": 1.15,
+  "ratio": 0.74,
+  "take": "5",
+  "n": 6
+ },
+ "puslespil.intro": {
+  "text": "Læg brikkerne på plads.",
+  "asr": "læg brikkerne på plads",
+  "cer": 0.0,
+  "dur": 1.5,
+  "ratio": 0.8,
+  "take": "0",
+  "n": 2
+ },
+ "pic.agnes": {
+  "text": "Det er Agnes!",
+  "asr": "det er aunes",
+  "cer": 0.1,
+  "dur": 1.3,
+  "ratio": 1.04,
+  "take": "3",
+  "n": 6
+ },
+ "pic.kat": {
+  "text": "Det er en kat!",
+  "asr": "det er en kat",
+  "cer": 0.0,
+  "dur": 0.88,
+  "ratio": 0.7,
+  "take": "0",
+  "n": 2
+ },
+ "pic.tog": {
+  "text": "Det er et tog!",
+  "asr": "det er et tog",
+  "cer": 0.0,
+  "dur": 0.96,
+  "ratio": 0.77,
+  "take": "1",
+  "n": 2
+ },
+ "pic.gris": {
+  "text": "Det er en gris!",
+  "asr": "det er en gris",
+  "cer": 0.0,
+  "dur": 0.98,
+  "ratio": 0.79,
+  "take": "0",
+  "n": 2
+ },
+ "pic.kage": {
+  "text": "Det er en lagkage!",
+  "asr": "det er en lavkage",
+  "cer": 0.0714,
+  "dur": 1.33,
+  "ratio": 0.71,
+  "take": "1",
+  "n": 2
+ },
+ "pic.and": {
+  "text": "Det er en and!",
+  "asr": "det er en and",
+  "cer": 0.0,
+  "dur": 1.1,
+  "ratio": 0.88,
+  "take": "1",
+  "n": 2
+ },
+ "toj.regn": {
+  "text": "Det regner! Hvad skal Agnes have på?",
+  "asr": "det regner hvad skal avnes have på",
+  "cer": 0.0357,
+  "dur": 2.25,
+  "ratio": 0.72,
+  "take": "1",
+  "n": 2
+ },
+ "toj.sol": {
+  "text": "Solen skinner, og det er varmt. Hvad skal Agnes have på?",
+  "asr": "solen skinder og det er varmt hvad skal avnes have på",
+  "cer": 0.0465,
+  "dur": 3.47,
+  "ratio": 0.74,
+  "take": "0",
+  "n": 2
+ },
+ "toj.sne": {
+  "text": "Det sner, og det er koldt. Hvad skal Agnes have på?",
+  "asr": "det sner og det er kolt hvad skal avnes have på",
+  "cer": 0.0526,
+  "dur": 3.18,
+  "ratio": 0.78,
+  "take": "2",
+  "n": 6
+ },
+ "wear.regnjakke": {
+  "text": "En regnjakke.",
+  "asr": "en regnjakke",
+  "cer": 0.0,
+  "dur": 1.11,
+  "ratio": 0.89,
+  "take": "0",
+  "n": 2
+ },
+ "wear.gummistovler": {
+  "text": "Gummistøvler.",
+  "asr": "gummistøvler",
+  "cer": 0.0,
+  "dur": 1.01,
+  "ratio": 0.81,
+  "take": "0",
+  "n": 2
+ },
+ "wear.regnhat": {
+  "text": "En regnhat.",
+  "asr": "en regn hat",
+  "cer": 0.0,
+  "dur": 0.92,
+  "ratio": 0.98,
+  "take": "1",
+  "n": 2
+ },
+ "wear.vinterjakke": {
+  "text": "En varm vinterjakke.",
+  "asr": "en varm vinterjakke",
+  "cer": 0.0,
+  "dur": 1.5,
+  "ratio": 0.8,
+  "take": "0",
+  "n": 2
+ },
+ "wear.hue": {
+  "text": "En rød hue, der er dejlig varm.",
+  "asr": "en rød hue der er dejlig varm",
+  "cer": 0.0,
+  "dur": 2.16,
+  "ratio": 0.77,
+  "take": "1",
+  "n": 2
+ },
+ "wear.halstorklaede": {
+  "text": "Et varmt halstørklæde.",
+  "asr": "et varmt hal stør klæde",
+  "cer": 0.0,
+  "dur": 1.43,
+  "ratio": 0.76,
+  "take": "2",
+  "n": 6
+ },
+ "wear.vinterstovler": {
+  "text": "Varme vinterstøvler.",
+  "asr": "varme vinterstøvler",
+  "cer": 0.0,
+  "dur": 1.22,
+  "ratio": 0.65,
+  "take": "0",
+  "n": 2
+ },
+ "wear.solhat": {
+  "text": "En solhat.",
+  "asr": "en sol hat",
+  "cer": 0.0,
+  "dur": 1.16,
+  "ratio": 1.24,
+  "take": "1",
+  "n": 2
+ },
+ "wear.solbriller": {
+  "text": "Et par solbriller.",
+  "asr": "et par solbriller",
+  "cer": 0.0,
+  "dur": 1.04,
+  "ratio": 0.67,
+  "take": "1",
+  "n": 2
+ },
+ "wear.sommerkjole": {
+  "text": "En sommerkjole.",
+  "asr": "en sommerkjole",
+  "cer": 0.0,
+  "dur": 1.3,
+  "ratio": 0.83,
+  "take": "0",
+  "n": 2
+ },
+ "wear.sandaler": {
+  "text": "Et par sandaler.",
+  "asr": "et par sandaler",
+  "cer": 0.0,
+  "dur": 1.27,
+  "ratio": 0.81,
+  "take": "1",
+  "n": 2
+ },
+ "toj.forRegn": {
+  "text": "Den er god, når det regner.",
+  "asr": "den er god når det regner",
+  "cer": 0.0,
+  "dur": 1.47,
+  "ratio": 0.67,
+  "take": "2",
+  "n": 6
+ },
+ "toj.forSol": {
+  "text": "Den er god, når solen skinner.",
+  "asr": "den er god når solen skinner",
+  "cer": 0.0,
+  "dur": 1.89,
+  "ratio": 0.75,
+  "take": "1",
+  "n": 2
+ },
+ "toj.forSne": {
+  "text": "Den er god, når det sner.",
+  "asr": "den er god når det sneer",
+  "cer": 0.0556,
+  "dur": 1.3,
+  "ratio": 0.69,
+  "take": "1",
+  "n": 2
+ },
+ "toj.klarRegn": {
+  "text": "Nu kan Agnes hoppe i vandpytter!",
+  "asr": "nu kan avnes hoppe i vandpytter",
+  "cer": 0.0385,
+  "dur": 2.11,
+  "ratio": 0.67,
+  "take": "5",
+  "n": 6
+ },
+ "toj.klarSol": {
+  "text": "Nu er Agnes klar til stranden!",
+  "asr": "nu er avnes klar til stranden",
+  "cer": 0.0417,
+  "dur": 2.02,
+  "ratio": 0.81,
+  "take": "0",
+  "n": 2
+ },
+ "toj.klarSne": {
+  "text": "Nu kan Agnes lege i sneen!",
+  "asr": "nu kan avnes lege i sneen",
+  "cer": 0.05,
+  "dur": 1.92,
+  "ratio": 0.68,
+  "take": "1",
+  "n": 2
+ },
+ "gaard.intro": {
+  "text": "Velkommen på bondegården!",
+  "asr": "velkommen på bondegården",
+  "cer": 0.0,
+  "dur": 1.71,
+  "ratio": 0.68,
+  "take": "1",
+  "n": 2
+ },
+ "find.ko": {
+  "text": "Find koen.",
+  "asr": "find koen",
+  "cer": 0.0,
+  "dur": 0.84,
+  "ratio": 0.89,
+  "take": "4",
+  "n": 6
+ },
+ "find.gris": {
+  "text": "Find grisen.",
+  "asr": "find krisen",
+  "cer": 0.1,
+  "dur": 0.96,
+  "ratio": 1.02,
+  "take": "3",
+  "n": 6
+ },
+ "find.faar": {
+  "text": "Find fåret.",
+  "asr": "find fåret",
+  "cer": 0.0,
+  "dur": 0.83,
+  "ratio": 0.88,
+  "take": "3",
+  "n": 6
+ },
+ "find.and": {
+  "text": "Find den gule and.",
+  "asr": "finden den gole an",
+  "cer": 0.2857,
+  "dur": 1.66,
+  "ratio": 1.06,
+  "take": "1",
+  "n": 2
+ },
+ "find.kat": {
+  "text": "Find katten.",
+  "asr": "find katten",
+  "cer": 0.0,
+  "dur": 0.94,
+  "ratio": 1.0,
+  "take": "4",
+  "n": 6
+ },
+ "find.hund": {
+  "text": "Find hunden.",
+  "asr": "find hunden",
+  "cer": 0.0,
+  "dur": 0.94,
+  "ratio": 1.0,
+  "take": "5",
+  "n": 6
+ },
+ "find.hane": {
+  "text": "Find hanen.",
+  "asr": "find hanen",
+  "cer": 0.0,
+  "dur": 0.88,
+  "ratio": 0.94,
+  "take": "0",
+  "n": 2
+ },
+ "find.fro": {
+  "text": "Find frøen.",
+  "asr": "find frøen",
+  "cer": 0.0,
+  "dur": 0.87,
+  "ratio": 0.93,
+  "take": "1",
+  "n": 2
+ },
+ "who.ko": {
+  "text": "Hvem siger muh?",
+  "asr": "hvem siger mue",
+  "cer": 0.0833,
+  "dur": 1.13,
+  "ratio": 0.91,
+  "take": "0",
+  "n": 6
+ },
+ "who.gris": {
+  "text": "Hvem siger øf øf?",
+  "asr": "hvem siger øf øf",
+  "cer": 0.0,
+  "dur": 1.72,
+  "ratio": 1.1,
+  "take": "0",
+  "n": 2
+ },
+ "who.faar": {
+  "text": "Hvem siger mæh?",
+  "asr": "hvem siger mad",
+  "cer": 0.1667,
+  "dur": 1.38,
+  "ratio": 1.1,
+  "take": "4",
+  "n": 6
+ },
+ "who.and": {
+  "text": "Hvem siger rap rap?",
+  "asr": "hvem siger ha prap",
+  "cer": 0.0667,
+  "dur": 1.51,
+  "ratio": 0.97,
+  "take": "0",
+  "n": 2
+ },
+ "who.kat": {
+  "text": "Hvem siger miav?",
+  "asr": "hvem siger mja",
+  "cer": 0.1538,
+  "dur": 1.59,
+  "ratio": 1.02,
+  "take": "3",
+  "n": 6
+ },
+ "who.hund": {
+  "text": "Hvem siger vov vov?",
+  "asr": "hvem siger vov vov",
+  "cer": 0.0,
+  "dur": 1.7,
+  "ratio": 1.09,
+  "take": "2",
+  "n": 6
+ },
+ "who.hane": {
+  "text": "Hvem siger kykeliky?",
+  "asr": "hvem siger kyggeliky",
+  "cer": 0.1176,
+  "dur": 1.56,
+  "ratio": 0.71,
+  "take": "0",
+  "n": 6
+ },
+ "who.fro": {
+  "text": "Hvem siger kvæk kvæk?",
+  "asr": "hvem siger kvæk kvæk",
+  "cer": 0.0,
+  "dur": 1.78,
+  "ratio": 1.14,
+  "take": "1",
+  "n": 2
+ },
+ "says.ko": {
+  "text": "Koen siger muh!",
+  "asr": "koen siger muh",
+  "cer": 0.0,
+  "dur": 1.33,
+  "ratio": 0.85,
+  "take": "4",
+  "n": 6
+ },
+ "says.gris": {
+  "text": "Grisen siger øf øf!",
+  "asr": "grisen siger øf øf",
+  "cer": 0.0,
+  "dur": 1.94,
+  "ratio": 1.03,
+  "take": "0",
+  "n": 2
+ },
+ "says.faar": {
+  "text": "Fåret siger mæh!",
+  "asr": "fåret siger mæ",
+  "cer": 0.0769,
+  "dur": 1.04,
+  "ratio": 0.67,
+  "take": "0",
+  "n": 6
+ },
+ "says.and": {
+  "text": "Anden siger rap rap!",
+  "asr": "anden siger rap rab",
+  "cer": 0.0625,
+  "dur": 1.8,
+  "ratio": 0.96,
+  "take": "0",
+  "n": 2
+ },
+ "says.kat": {
+  "text": "Katten siger miav!",
+  "asr": "katten siger mia",
+  "cer": 0.0667,
+  "dur": 1.16,
+  "ratio": 0.62,
+  "take": "1",
+  "n": 2
+ },
+ "says.hund": {
+  "text": "Hunden siger vov vov!",
+  "asr": "hunnen siger vov vov",
+  "cer": 0.0588,
+  "dur": 2.12,
+  "ratio": 1.13,
+  "take": "4",
+  "n": 6
+ },
+ "says.hane": {
+  "text": "Hanen siger kykeliky!",
+  "asr": "hanen siger kykgeliki",
+  "cer": 0.1111,
+  "dur": 1.88,
+  "ratio": 0.75,
+  "take": "0",
+  "n": 6
+ },
+ "says.fro": {
+  "text": "Frøen siger kvæk kvæk!",
+  "asr": "frøen siger kvæk kvæk",
+  "cer": 0.0,
+  "dur": 1.59,
+  "ratio": 0.85,
+  "take": "5",
+  "n": 6
+ },
+ "musik.intro": {
+  "text": "Tryk på farverne, og lav musik.",
+  "asr": "tryk på farverne og lev musik",
+  "cer": 0.0417,
+  "dur": 2.19,
+  "ratio": 0.78,
+  "take": "0",
+  "n": 2
+ },
+ "musik.follow": {
+  "text": "Tryk der, hvor stjernen er!",
+  "asr": "tryk der hvor stjernen er",
+  "cer": 0.0,
+  "dur": 2.0,
+  "ratio": 1.07,
+  "take": "1",
+  "n": 2
+ },
+ "musik.jakob": {
+  "text": "Det var Mester Jakob!",
+  "asr": "det var mester jakob",
+  "cer": 0.0,
+  "dur": 1.67,
+  "ratio": 0.89,
+  "take": "1",
+  "n": 2
+ },
+ "musik.stjerne": {
+  "text": "Det var Blinke lille stjerne!",
+  "asr": "det var blinke lille stjerne",
+  "cer": 0.0,
+  "dur": 1.73,
+  "ratio": 0.69,
+  "take": "1",
+  "n": 2
+ }
+}

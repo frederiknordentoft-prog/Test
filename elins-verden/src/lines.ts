@@ -1,0 +1,25 @@
+// Alle replikker. Nøgler og tekster ligger i voice/lines/*.json; typen Line følger automatisk med.
+import bogstaver from '../voice/lines/bogstaver.json';
+import dryp from '../voice/lines/dryp.json';
+import figurer from '../voice/lines/figurer.json';
+import gave from '../voice/lines/gave.json';
+import helt from '../voice/lines/helt.json';
+import kerne from '../voice/lines/kerne.json';
+import killing from '../voice/lines/killing.json';
+import leg from '../voice/lines/leg.json';
+import lyd from '../voice/lines/lyd.json';
+import ord from '../voice/lines/ord.json';
+import papir from '../voice/lines/papir.json';
+import perler from '../voice/lines/perler.json';
+import pony from '../voice/lines/pony.json';
+import rap from '../voice/lines/rap.json';
+import rim from '../voice/lines/rim.json';
+import skriv from '../voice/lines/skriv.json';
+import steder from '../voice/lines/steder.json';
+import tal from '../voice/lines/tal.json';
+import tal20 from '../voice/lines/tal20.json';
+import tur from '../voice/lines/tur.json';
+import vej from '../voice/lines/vej.json';
+import venner from '../voice/lines/venner.json';
+export const lines = { ...bogstaver, ...dryp, ...figurer, ...gave, ...helt, ...kerne, ...killing, ...leg, ...lyd, ...ord, ...papir, ...perler, ...pony, ...rap, ...rim, ...skriv, ...steder, ...tal, ...tal20, ...tur, ...vej, ...venner };
+export type Line = keyof typeof lines;

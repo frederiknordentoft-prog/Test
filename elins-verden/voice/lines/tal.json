@@ -1,0 +1,15 @@
+{
+ "tal.velkommen": "Vi løber om kap! Slå med terningen.",
+ "tal.dig": "Det er din tur. Slå med terningen.",
+ "tal.mig": "Nu er det min tur!",
+ "tal.hop": "Hop! Tryk på felterne, og tæl med.",
+ "tal.vandt": "Du kom først i mål!",
+ "tal.tabte": "Jeg vandt! Tak for et godt spil. Skal vi prøve igen?",
+ "tal.uafgjort": "Næsten samtidig! Sikke et løb.",
+ "tal.mangler": "Et tal er blevet væk. Hvilket tal mangler?",
+ "tal.stoerst": "Hvem har flest gulerødder?",
+ "tal.foer": "Hvilket tal kommer lige efter",
+ "tal.stige": "Juhu, en regnbue! Du ryger frem.",
+ "tal.vandpyt": "Plask! En vandpyt. Et felt tilbage.",
+ "tal.to": "To terninger! Hvor mange er det til sammen?"
+}
