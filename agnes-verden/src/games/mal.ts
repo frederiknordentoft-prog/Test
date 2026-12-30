@@ -7,6 +7,7 @@ import { bell, hiss, say, sfx, speaking, type Line } from '../engine/audio';
 import { TAU, dist, ease, light, pick, rand } from '../engine/util';
 import { addDrawing, save, store } from '../store';
 import { memory } from '../nav';
+import { traet } from '../app';
 import { har } from '../gaver';
 import { fund, fundet } from '../hemmeligheder';
 import { Ark, laerred, pen, spejlinger } from '../mal/ark';
@@ -180,6 +181,7 @@ export class Mal extends Game {
 
   // ---- Tid og tegning ----
   update(dt: number) {
+    if (traet(this) && !this.dans && !this.gemmer) this.exit();
     this.t_.step(dt); this.dans?.step(dt); if (this.bue > 0) { this.bue += dt; if (this.bue > 4.5) this.bue = 0; }
     const p = this.prik; if (p) { p.hop = p.hop.map((h) => Math.max(0, (h ?? 0) - dt * 3)); if (!p.finger.size) p.pause += dt; if (p.pause > 9 && !this.menu.length && !speaking) { p.pause = 0; p.hop[p.naest % p.m.prik.length] = 2; if (!p.vink) { p.vink = true; void say('mal.prik.vink'); } } }
     // Ét lille vink om tryllestaven, når der er tegnet noget, og hånden holder pause
@@ -214,7 +216,7 @@ export class Mal extends Game {
   }
   exit() {
     if (this.gemmer) return; if (this.dans) { void this.stopDans(); } if (this.t_.maengde < 250) return super.exit(); this.agnes.react('cheer', 2); fx.hearts(this.agnesNode.x, this.agnesNode.y - 130, 6); sfx.yes();
-    const sagt = this.after(say('mal.nice')); this.gemmer = this.gem(); void Promise.all([this.gemmer, sagt]).then(() => super.exit()); // den skal nå at blive gemt, før verdenen hænger den på staffeliet
+    const sagt = this.after(say('mal.nice')); this.gemmer = this.gem(); void Promise.race([Promise.all([this.gemmer, sagt]), this.wait(6)]).then(() => { this.exit = () => {}; super.exit(); }); // den skal nå at blive gemt, før verdenen hænger den på staffeliet
   }
   leave() { void this.gem(); this.dans?.slip(); this.dans = null; this.t_.ark.slip(); dropSprites('mal-'); }
 }

@@ -1,5 +1,5 @@
 /**
- * Billedordene. Hvert ord har et ikon (art/icons.ts), en rimfamilie og en forlyd.
+ * Billedordene. Hvert ord har et ikon (art/icons.ts).
  * Kommer fra Elins Verden og kan bruges frit som billeder i spillene.
  */
 export const RHYMES = {
@@ -11,9 +11,3 @@ export const RHYMES = {
 const EXTRA = ['bus', 'fisk', 'maane', 'noegle', 'aeble', 'banan', 'ballon', 'loeve', 'raev', 'slange', 'blomst', 'fe', 'robot', 'drage', 'krone', 'ring', 'hjerte', 'sok', 'elefant', 'egern'] as const;
 export type Rhyme = keyof typeof RHYMES;
 export type WordId = (typeof RHYMES)[Rhyme][number] | (typeof EXTRA)[number];
-export const WORDS = [...Object.values(RHYMES).flat(), ...EXTRA] as WordId[];
-export const rhymeOf = (w: WordId) => (Object.keys(RHYMES) as Rhyme[]).find((r) => (RHYMES[r] as readonly string[]).includes(w));
-/** Danske bogstaver: ae/oe/aa i nøglerne er æ/ø/å. */
-export const spell = (w: WordId) => w.replace(/ae/g, 'æ').replace(/oe/g, 'ø').replace(/aa/g, 'å');
-/** Første bogstav, fx 's' eller 'ae' (nøglen til b.<bogstav>). */
-export const firstOf = (w: WordId) => (/^(ae|oe|aa)/.exec(w)?.[0] ?? w[0]);

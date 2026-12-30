@@ -72,7 +72,6 @@ export const TING: Record<MadId, Ting> = {
   regnbuegulerod: { smag: { regnbue: 1.4, groent: 0.3, soed: 0.6 }, skal: '#ff9a3d', koed: '#ffe08a', snit: 26, h: 34, hel: (g) => gulerod(g, REGN), skive: (g) => { REGN.forEach((c, i) => fill(g, circle(0, 0, 24 - i * 3.8), c)); gloss(g, -8, -10, 6, 3); } },
   tyggegummi: { smag: { tyg: 1.2, soed: 1 }, skal: '#ff7fb8', koed: '#ffb3d6', snit: 26, h: 40, hel: (g) => { clay(g, circle(0, 0, 34), '#ff7fb8', -34, 34, 6); fill(g, path((p) => { p.moveTo(-34, 0); p.bezierCurveTo(-20, -14, 14, -14, 34, -4); p.lineTo(34, 8); p.bezierCurveTo(14, 0, -20, 0, -34, 12); p.closePath(); }), '#fff3f9'); two((s) => clay(g, path((p) => { p.moveTo(s * 32, 0); p.lineTo(s * 58, -18); p.quadraticCurveTo(s * 50, 0, s * 58, 18); p.closePath(); }), '#ffb3d6', -18, 18, 3)); gloss(g, -12, -18, 9, 5, -0.5, 0.65); } },
 };
-export const MADIDER = Object.keys(TING) as MadId[];
 /** Bollens overdel: den kommer øverst, når der bygges en burger. */
 function top(g: G, y: number) { g.save(); g.translate(0, y); clay(g, path((p) => { p.moveTo(-56, 6); p.bezierCurveTo(-58, -54, 58, -54, 56, 6); p.quadraticCurveTo(0, 16, -56, 6); }), '#d98f45', -40, 10, 6); for (const [x, y2, r] of [[-26, -18, 0.5], [-4, -28, -0.3], [20, -22, 0.8], [36, -8, -0.4], [6, -12, 0.2], [-38, -4, 0.9]]) fill(g, oval(x, y2, 5, 3, r), '#fff0cf'); gloss(g, -18, -28, 14, 4, -0.3, 0.4); g.restore(); }
 

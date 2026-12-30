@@ -110,7 +110,7 @@ async function orden(m: Musik) {
   const alle = async () => { let at = m.ur.pos + 0.2; for (const s of S) { m.plan.laeg({ at, lyd: (l, t) => l.spil(klang, s.trin, 2, t, 1, 0.6), vis: () => { s.syng = 1; } }); at += 0.75; } await m.paa(at); };
   await m.sig('musik.orden.1'); await alle(); m.igen(() => void alle());
   m.pegTraek(() => { const s = S.find((q) => q.n.enabled); if (!s) return null; const p = plads.find((q) => q.trin === s.trin)!; return [{ x: s.n.x, y: s.n.y - 50 }, { x: p.x, y: p.y }]; });
-  await new Promise<void>((ok) => { klar = () => { if (plads.every((p) => p.hvem)) ok(); }; }); m.pegTraek(null); m.igen(null); await m.wait(0.5); void m.sig('musik.orden.ja'); await m.wait(1);
+  await new Promise<void>((ok) => { klar = () => { if (plads.every((p) => p.hvem)) ok(); }; klar(); }); m.pegTraek(null); // hun kan være færdig, før de har sunget for m.igen(null); await m.wait(0.5); void m.sig('musik.orden.ja'); await m.wait(1);
   for (const o of [[0, 1, 2, 3], [3, 2, 1, 0], [0, 1, 2, 3]]) for (const k of o) if (plads[k]) { const s = plads[k].hvem!; syng(s, klang); s.glad = 1; void m.tween(s.n, { y: bund - hoej(k) - 44 }, 0.12).then(() => m.tween(s.n, { y: bund - hoej(k) - 4 }, 0.16, ease.in)); await m.wait(0.26); }
   await m.wait(0.4);
 }

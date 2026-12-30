@@ -43,8 +43,6 @@ export const audioState = () => ctx?.state ?? 'none';
 /** Til moduler, der selv planlægger lyd (beats, optagelser). Undefined før første berøring. */
 export const audioCtx = () => (ctx && ctx.state !== 'closed' ? ctx : undefined);
 export const buses = () => ({ music: musicBus, sfx: sfxBus, voice: voiceBus });
-/** Efter brug af mikrofonen: iPadOS kan have ændret lydvejen, så næste berøring bygger en ny. */
-export const renewAudio = () => { stale = true; };
 
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
@@ -137,7 +135,7 @@ function stopVoice() {
 export const say = (...keys: Line[]) => sigSom('', ...keys);
 /** Som say(), men linjer uden egen forstavelse siges med denne figurs stemme: sigSom('monster', 'k.vil', 'mad.ost'). */
 export async function sigSom(som: string, ...keys: Line[]): Promise<void> {
-  stopVoice();
+  stopVoice(); keys = keys.filter((k) => k in lines); // en ukendt nøgle må ikke låse talen
   const id = voiceId;
   speaking = true;
   spoken.push(...keys); if (spoken.length > 60) spoken.splice(0, 20);

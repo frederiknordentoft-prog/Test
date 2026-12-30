@@ -94,6 +94,8 @@ export function blinkAt(t: number, seed = 0) {
 // ---- Forhåndstegnede sprites ----
 /** Safari på iPad lukker siden, hvis lærrederne fylder for meget. Derfor et loft: det, der er længst siden blev brugt, ryger først. */
 const LIMIT = 20e6;
+/** Ét lærred på en iPad må højst have 4096 × 4096 billedpunkter. Er det større, bliver det bare tomt. */
+const STOERST = 16e6;
 interface Sprite { c: HTMLCanvasElement; q: number; at: number; /** Billedet, hvor den sidst blev tegnet (kun live). */ drawn?: number }
 const cache = new Map<string, Sprite>();
 let held = 0, frame = 0;
@@ -106,7 +108,7 @@ export function setQuality(q: number) { if (Math.abs(q - quality) > 0.01) { qual
 export function dropSprites(prefix: string) { for (const [k, e] of [...cache]) if (k.startsWith(prefix)) drop(k, e); }
 /** Tegner fn én gang i skærmens opløsning. fn tegner omkring (0,0); w/h er hele fladen. */
 export function sprite(g: G, key: string, w: number, h: number, fn: (g: G) => void, zoom = 1) {
-  const q = quality * zoom; if (zoom !== 1) key += '@' + zoom.toFixed(3);
+  const q = Math.min(quality * zoom, Math.sqrt(STOERST / (w * h))); if (zoom !== 1) key += '@' + zoom.toFixed(3);
   let e = cache.get(key);
   if (!e || e.q !== q) {
     if (e) drop(key, e);

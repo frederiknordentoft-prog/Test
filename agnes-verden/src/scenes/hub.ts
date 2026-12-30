@@ -6,8 +6,8 @@ import { flower } from '../art/things';
 import { AGNES_SPOT, SPOTS, dayPart, grad, landmark } from '../art/places';
 import { music, say, sfx, speaking, type Line } from '../engine/audio';
 import { clamp, dist, ease, lerp, mix, pick, rand } from '../engine/util';
-import { GAMES, drawings, save, store, type GameId } from '../store';
-import { go, sleepIfTired } from '../app';
+import { GAMES, nyesteTegning, save, store, type GameId } from '../store';
+import { go, sleepIfTired, traet } from '../app';
 import { gear } from '../parent';
 import { memory, nav } from '../nav';
 import { flok, Liv, tomt } from '../liv';
@@ -64,7 +64,7 @@ export class Hub extends Scene {
     himmel(this); skov(this); eng(this); soe(this); bakke(this); dage(this);
     for (const n of this.nodes) if (n instanceof Liv && n.z > 1.1) { const f = n.onDown!; n.onDown = () => { f(); this.hen(n); }; }
     this.have(); this.knapper();
-    void drawings().then((d) => { if (!d[0] || !this.alive) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 272; c.height = 192; c.getContext('2d')!.drawImage(im, 0, 0, 272, 192); this.easel = c; URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(new Blob([d[0].data], { type: 'image/jpeg' })); });
+    void nyesteTegning().then((d) => { if (!d || !this.alive) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 272; c.height = 192; c.getContext('2d')!.drawImage(im, 0, 0, 272, 192); this.easel = c; URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(new Blob([d], { type: 'image/jpeg' })); });
     void this.greet();
   }
   leave() { memory.camX = this.cam; for (const { s } of this.stempler) s.slip(); if (this.easel) this.easel.width = 0; }
@@ -246,6 +246,7 @@ export class Hub extends Scene {
   private vis(n: number) { const u = { 12: 1.95, 16: 1.55, 20: 2.75, 30: 2.9 }[n]; if (u) this.rul(u * this.w - this.w / 2, 5); }
 
   update(dt: number) {
+    if (traet(this) && !this.leaving) { this.leaving = true; sleepIfTired(); }
     this.takt++; this.a.step(dt); this.lys += clamp(this.maal - this.lys, -dt * 0.9, dt * 0.9); this.skridt(dt); const n = this.an;
     if (this.venter && this.t - this.venter.t > 0.15) this.svar();
     for (const s of this.stempler) if (this.takt % 40 === 0 && (s.n.dead || !this.seen(s.n.x, this.w * 0.45))) s.s.slip();

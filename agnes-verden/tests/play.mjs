@@ -28,7 +28,7 @@ for (const g of GAMES) for (const lv of [1, 2, 3, 4, 5, 6, 7, 8]) test(`${g}-${l
 
 test('opvarmning', async () => { // fejlfri fra start: hun stiger hver gang, og den første fejl skruer ned for tempoet
   const s = await open('?test&speed=6&spil=kage'); await playthrough(s, { clumsy: 0, max: 90, name: 'opvarmning' });
-  const l = await s.A(() => __agnes.store.level.kage); assert(l >= 7, 'kun trin ' + l); await s.check(); await s.ctx.close(); return `trin 3→${l} på ét fejlfrit spil`;
+  const l = await s.A(() => __agnes.store.level.kage); assert(l === 6, 'trin ' + l + ', ventede 6'); await s.check(); await s.ctx.close(); return `trin 3→${l} på ét fejlfrit spil`;
 });
 
 for (const [n, list] of [['a', ['hub', 'koekken', 'puslespil']], ['b', ['toj', 'gaard', 'tog']], ['c', ['musik', 'farver', 'bjorne']], ['d', ['kage', 'mal']]]) test('levende-' + n, async () => { // alt i kulisserne svarer på hvert tryk

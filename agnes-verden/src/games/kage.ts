@@ -101,7 +101,7 @@ export class Kage extends Game {
     const y = this.h - (k === 'lys' ? 32 : 52), s = k === 'lys' ? 1.02 : 1.3;
     const n = this.add((g) => K.pynt(g, k, v), { x, y, z: 20, scale: 0, hitW: 92, hitH: k === 'lys' ? 128 : 96, hitY: k === 'lys' ? -52 : -28, tag: 'bakke:' + k });
     this.ting.push(n); void this.tween(n, { scale: s }, 0.35, ease.back, forsink);
-    n.drag = { home: { x, y, scale: s }, targets: () => [this.maal], accepts: () => true, onAccept: () => {
+    n.drag = { home: { x, y, scale: s }, targets: () => [this.maal], accepts: () => this.maal.open?.() !== false, onAccept: () => {
       this.ting.splice(this.ting.indexOf(n), 1); this.forsyn(k, v + 3, x, naar, 0.1); this.saet(n, k, true); naar(this.antal(k));
     } };
     return n;
@@ -134,7 +134,7 @@ export class Kage extends Game {
     this.naeste = f; this.optaget = false;
     this.hint = () => { const m = this.bot(); return !m || 'path' in m ? null : 'tap' in m ? { from: m.tap } : { from: m.drag[0], to: m.drag[1] }; };
   }
-  private slut() { this.naeste = null; this.hint = null; this.optaget = true; this.ring = null; }
+  private slut() { this.naeste = null; this.hint = null; this.optaget = true; this.ring = null; this.maal.open = () => false; for (const n of this.ting) n.enabled = false; }
   private async frem(bakke: boolean, klok: boolean) {
     this.maal = { x: this.cx, y: this.topY + 10, r: 230, node: this.kn, open: () => this.paa.length < 10 };
     void this.tween(this.tavle, { scale: 1 }, 0.45, ease.back);
@@ -243,8 +243,9 @@ export class Kage extends Game {
     this.tegnTavle = (g) => brug.forEach((k, i) => { const d = ns < 3 ? 78 : 54, y = (i - (ns - 1) / 2) * d, s = ns < 3 ? 1 : 0.8; K.ciffer(g, tal[i], -54, y, 58 * s, dark(K.talfarve(tal[i]), 0.1)); for (let j = 0; j < tal[i]; j++) { const e = tal[i] > 3 ? 27 : 32; g.save(); g.translate(-14 + j * e * 0.86, y + 18 * s); g.scale(0.62 * s, 0.62 * s); K.pynt(g, k); g.restore(); } });
     await this.frem(true, true); const gem = l >= 6; void this.ask(gem ? 'kage.husk' : 'kage.opskrift', 'kage.ring').then(() => { if (gem && this.ring) { this.maaGemme = true; this.vis(1.5); } });
     const kryds = shuffle(sl), xs = this.xs(sl.length); kryds.forEach((k, i) => { this.skaal(xs[i]); this.forsyn(k, 0, xs[i], (c) => void say(N(c)), i * 0.08); });
-    await this.afgoer(() => { for (const [i, k] of brug.entries()) { const c = this.antal(k); if (c !== tal[i]) { if (gem) this.vis(3); return this.paa.length ? [`kage.p.${k}` as Line, c < tal[i] ? 'kage.lidtflere' : 'kage.lidtfaerre'] : ['kage.tom']; } } const x = this.paa.find((p) => !brug.includes(p.k)); return x ? [`kage.p.${x.k}` as Line, 'kage.ikkepaa'] : null; },
-      () => { for (const [i, k] of brug.entries()) { const m = this.flyt(k, tal[i]); if (m) return m; } const x = this.paa.find((p) => !brug.includes(p.k) && p.n.enabled); return x ? { drag: [{ x: x.n.x, y: x.n.y - 28 }, { x: 212 + this.bw / 2, y: this.h - 84 }] } : null; });
+    const ekstra = () => this.paa.find((p) => !brug.includes(p.k) && p.n.enabled), formange = () => brug.findIndex((k, i) => this.antal(k) > tal[i]); // er kagen fuld, skal der først noget af
+    await this.afgoer(() => { if (this.paa.length >= 10) { const i = formange(), x = ekstra(); if (i >= 0) return [`kage.p.${brug[i]}` as Line, 'kage.lidtfaerre']; if (x) return [`kage.p.${x.k}` as Line, 'kage.ikkepaa']; } for (const [i, k] of brug.entries()) { const c = this.antal(k); if (c !== tal[i]) { if (gem) this.vis(3); return this.paa.length ? [`kage.p.${k}` as Line, c < tal[i] ? 'kage.lidtflere' : 'kage.lidtfaerre'] : ['kage.tom']; } } const x = this.paa.find((p) => !brug.includes(p.k)); return x ? [`kage.p.${x.k}` as Line, 'kage.ikkepaa'] : null; },
+      () => { const f = formange(), x = ekstra(); if (f >= 0) return this.flyt(brug[f], tal[f]); if (!x) for (const [i, k] of brug.entries()) { const m = this.flyt(k, tal[i]); if (m) return m; } return x ? { drag: [{ x: x.n.x, y: x.n.y - 28 }, { x: 212 + this.bw / 2, y: this.h - 84 }] } : null; });
     this.maaGemme = false; void this.tween(this as unknown as { skjult: number }, { skjult: 0 }, 0.3); this.right(this.cx, this.topY - 30); this.barn.glad = 2; void sigSom(stemme(this.barn.id), pick(['kage.mums1', 'kage.mums2'] as const)); await this.taelHoejt(this.paa.map((p) => p.n), 0, false); await this.wait(0.6);
   }
   /** En lille skål under hver slags pynt. */

@@ -46,7 +46,7 @@ export class Gaard extends Game {
       // Månen skubber solen væk
       g.save(); g.translate(w * 0.925, 96); const q = g.createRadialGradient(0, 0, 50, 0, 0, 104); q.addColorStop(0, '#3a3d92'); q.addColorStop(0.45, '#3a3d92'); q.addColorStop(1, 'rgba(58,61,146,0)'); g.fillStyle = q; g.fillRect(-104, -96, 208, 200); sprite(g, 'gd.nattemaane', 150, 150, (c) => { clay(c, circle(0, 0, 56), '#fff0b8', -56, 56, 5); for (const [x, y, r] of [[-30, -26, 9], [28, 26, 11], [34, -20, 6], [-18, 36, 6]]) fill(c, circle(x, y, r), 'rgba(222,190,110,.45)'); ansigt(c, 0, 2, 1); }); g.restore();
     }, { z: 5 }); sl.enabled = false;
-    this.skiltNode = this.add((g) => this.tegnSkilt(g), { x: this.w / 2, y: -230, z: 44, hitW: 300, hitH: 130, hitY: 66, tag: '' }); this.skiltNode.onDown = () => { this.skiltNode.poke(5); sfx.tap(); this.repeat(); };
+    this.skiltNode = this.add((g) => this.tegnSkilt(g), { x: this.w / 2, y: -230, z: 44, hitW: 300, hitH: 130, hitY: 66, tag: '' }); this.skiltNode.onDown = () => { this.skiltNode.poke(5); sfx.tap(); if (this.vedSkilt && this.finger) this.vedSkilt(this.finger.x); this.repeat(); };
   }
 
   // ---- Flokken ----
@@ -74,7 +74,12 @@ export class Gaard extends Game {
     await Promise.all(l.map(async (q, i) => { await this.wait(i * 0.08); await q.gaaTil(P[i].x, P[i].y, 0.95, P[i].s); if (z !== undefined) q.n.z = z + i * 0.01; q.n.enabled = true; })); return l;
   }
   /** Og går hjem igen. Nogle bliver på gården, resten smutter ud ad siden. */
-  ud(l: Spiller[]) { l.forEach((q, i) => { const n = q.n; if (n.dead) return; q.baer(false); n.enabled = false; n.onDown = undefined; n.drag = undefined; n.tag = ''; q.sover = q.sid = false; q.gaa = 1; const k = q.k, bliv = !(UNGER as GK[]).includes(k) && !['ugle', 'hane', 'hest', 'aesel', 'and', 'gaas'].includes(k) && this.flok.size + i < 7 && !this.flok.has(k), m = bliv ? this.frit(k) : { x: n.x < this.w / 2 ? -160 : this.w + 160, y: n.y }; void this.wait(i * 0.06).then(() => this.tween(n, { ...m, ...(bliv && { scale: 0.56 * STR[k] }) }, 0.9, ease.inOut)).then(() => { n.dead = true; if (bliv && !this.flok.has(k)) this.saet(k, m); }); }); }
+  ud(l: Spiller[]) { l.forEach((q, i) => { const n = q.n; if (n.dead) return; q.baer(false); n.enabled = false; n.onDown = undefined; n.drag = undefined; n.tag = ''; q.sover = q.sid = false; q.gaa = 1; const k = q.k, bliv = !(UNGER as GK[]).includes(k) && !['ugle', 'hane', 'hest', 'aesel', 'and', 'gaas'].includes(k) && this.flok.size + i < 7 && !this.flok.has(k) && !this.iBrug(k), m = bliv ? this.frit(k) : { x: n.x < this.w / 2 ? -160 : this.w + 160, y: n.y }; void this.wait(i * 0.06).then(() => this.tween(n, { ...m, ...(bliv && { scale: 0.56 * STR[k] }) }, 0.9, ease.inOut)).then(() => { n.dead = true; if (bliv && !this.flok.has(k) && !this.iBrug(k)) this.saet(k, m); }); }); }
+  /** Er dyret med i en opgave lige nu? Så må der ikke også gå et magen til på engen. */
+  private iBrug(k: GK) { return this.spillere.some((q) => q.k === k && !q.n.dead && q.n.tag !== ''); }
+  spillere: Spiller[] = [];
+  /** Hvad et tryk på skiltet gør ud over at gentage opgaven. */
+  vedSkilt: ((x: number) => void) | null = null;
 
   // ---- Skiltet ----
   /** Et træskilt i to reb med billeder af opgaven, så den også kan forstås uden lyd. */
@@ -93,7 +98,7 @@ export class Gaard extends Game {
   async round(i: number) {
     const lv = this.level, ok = (Object.keys(OPGAVER) as Opgave[]).filter((k) => lv >= OPGAVER[k].fra && lv <= (OPGAVER[k].til ?? 8)), type = nyt('gaard.type', ok, Math.min(5, ok.length - 1));
     this.robot = () => null; this.igen = null; if (!i) await this.wait(0.15); this.hoejt = !!OPGAVER[type].hoejt; if (this.hoejt) for (const [k, b] of this.flok) if (!['and', 'gaas', 'ugle', 'hane'].includes(k)) { const p = this.frit(k); b.gaaTil(p.x, p.y, () => {}); }
-    await OPGAVER[type].f(this); this.hoejt = false; this.skilt(0, null); this.robot = () => null; this.igen = null; this.fang = null; this.vedTryk = null; this.spaerret = null; this.hint = null; this.stop();
+    await OPGAVER[type].f(this); this.hoejt = false; this.skilt(0, null); this.robot = () => null; this.igen = null; this.fang = null; this.vedTryk = null; this.vedSkilt = null; this.spaerret = null; this.hint = null; this.stop();
     if (this.aften.v > 0) { stemme('hane', 0.3, 0.7); void this.tween(this.aften, { v: 0 }, 1.6); }
   }
   bot() { return this.i_optog ? null : this.robot(); }

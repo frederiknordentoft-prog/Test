@@ -59,14 +59,16 @@ export class Spiller {
   constructor(public s: Gaard, public k: GK, x: number, y: number, skala: number, z = 20 + y / 100, tag = 'dyr') {
     this.s0 = skala * STR[k]; const h = TOP[k] ?? 164, hit = Math.max(150, 128 / this.s0);
     this.n = s.add((g) => { g.scale(this.m, this.m); levdyr(g, 'gs.' + k, k, { t: s.t, seed: k.length * 1.3, happy: this.glad > 0 && this.tal <= 0, open: this.tal > 0 ? 0.3 + Math.abs(Math.sin(s.t * 13)) * 0.65 : 0, walk: this.gaa, asleep: this.sover, sit: this.sid, look: this.blik }, Math.min(1, this.s0 * 1.05)); }, { x, y, z, scale: this.s0, hitW: hit, hitH: Math.max(h + 12, hit), hitY: -h / 2, tag });
-    this.n.update = (dt) => { this.glad -= dt; this.tal -= dt; };
+    this.n.update = (dt) => { this.glad -= dt; this.tal -= dt; }; s.spillere = [...s.spillere.filter((q) => !q.n.dead), this];
   }
   /** Siger sin lyd. Løftet indfries, når den er færdig. */
   sig(styrke = 1) { const d = stemme(this.k, 0, styrke); this.tal = d; this.n.poke(5); return this.s.wait(d + 0.08); }
-  async gaaTil(x: number, y: number, sek = 0.9, skala?: number) { this.gaa = 1; await this.s.tween(this.n, { x, y, ...(skala && { scale: skala * STR[this.k] }) }, sek, ease.out); this.gaa = 0; this.n.z = 20 + y / 100; }
+  async gaaTil(x: number, y: number, sek = 0.9, skala?: number) { this.gaa = 1; this.hopNr++; this.hopTil = -1; await this.s.tween(this.n, { x, y, ...(skala && { scale: skala * STR[this.k] }) }, sek, ease.out); this.gaa = 0; this.n.z = 20 + y / 100; }
   /** Gør dyret klar til at blive båret: knudens egen skala bliver 1, så det ikke vokser voldsomt i hånden. */
   baer(ja = true) { const n = this.n, f = ja ? n.scale : 1 / this.m; if (ja !== (this.m === 1)) return; this.m = ja ? n.scale : 1; n.scale = ja ? 1 : 1 / f; n.hitW *= f; n.hitH *= f; n.hitY *= f; }
   /** Midten af dyret, så hånd og robot rammer. */
   get midt() { return { x: this.n.x, y: this.n.y + this.n.hitY * this.n.scale }; }
-  hop(h = 40) { const y = this.n.y; void this.s.tween(this.n, { y: y - h }, 0.18, ease.out).then(() => this.s.tween(this.n, { y }, 0.25, ease.bounce)); }
+  private jord = 0; private hopTil = -1; private hopNr = 0;
+  /** Hopper fra jorden, også når den allerede er i luften. Ellers ville hurtige tryk løfte den op i himlen. */
+  hop(h = 40) { const y = this.s.t < this.hopTil ? this.jord : this.n.y, nr = ++this.hopNr; this.jord = y; this.hopTil = this.s.t + 0.45; void this.s.tween(this.n, { y: y - h }, 0.18, ease.out).then(() => { if (nr === this.hopNr && this.s.t < this.hopTil) void this.s.tween(this.n, { y }, 0.25, ease.bounce); }); }
 }

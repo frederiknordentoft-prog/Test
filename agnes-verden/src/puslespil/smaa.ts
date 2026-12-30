@@ -40,7 +40,9 @@ async function bytte(p: Puslespil, nx: number, ny: number) {
 
 /** Alle brikker ligger det rigtige sted, men er drejet. Et tryk drejer en kvart gang. */
 async function drej(p: Puslespil) {
-  const [nx, ny, f] = trin(p, [2, 2, 300], [3, 2, 240], [3, 2, 240], [3, 3, 200], [4, 3, 180], [4, 3, 180], [4, 4, 150], [5, 4, 144]), m = p.motiv(), { K, bx, by } = p, s = f * K, W = nx * s, H = ny * s, l = p.laerred(m), ramme = await p.ramme(() => {}, W, H), laes = p.level <= 4;
+  const [nx, ny, f] = trin(p, [2, 2, 300], [3, 2, 240], [3, 2, 240], [3, 3, 200], [4, 3, 180], [4, 3, 180], [4, 4, 150], [5, 4, 144]), m = p.motiv(['skov', 'hule', 'rum', 'sne']), { K, bx, by } = p, s = f * K, W = nx * s, H = ny * s, l = p.laerred(m), ramme = await p.ramme(() => {}, W, H), laes = p.level <= 6;
+  // Forbilledet hænger ved siden af, så hun kan se, hvad der er op og ned
+  const fk = (p.sk.w - 34) / W, forb = p.add((g) => { rammen(g, W * fk, H * fk); g.save(); g.beginPath(); g.rect((-W / 2) * fk, (-H / 2) * fk, W * fk, H * fk); g.clip(); g.scale(fk, fk); l.tegn(g); g.restore(); }, { x: p.sk.x + p.sk.w / 2 - 4, y: by - 40, z: 4, scale: 0, hitW: W * fk + 30, hitH: H * fk + 30, tag: 'forbillede' }); forb.onDown = () => { sfx.tap(); p.repeat(); }; if (p.level >= 3) void p.tween(forb, { scale: 1 }, 0.4, ease.back);
   const t: { n: Node; d: number; las: boolean; r: number }[] = []; let ok!: () => void; const slut = new Promise<void>((r) => (ok = r)), N = nx * ny; let tryk = 0, noed = 0; const vend = shuffle(Array.from({ length: N }, (_, i) => i)).slice(0, Math.max(2, Math.round(N * trin(p, 0.5, 0.67, 0.84, 0.8, 0.8, 0.9, 0.9, 0.95))));
   for (let i = 0; i < N; i++) {
     const x = bx - W / 2 + ((i % nx) + 0.5) * s, y = by - H / 2 + (Math.floor(i / nx) + 0.5) * s, q = { n: null as unknown as Node, d: vend.includes(i) ? pick([1, 2, 3]) : 0, las: false, r: 0 }; noed += (4 - q.d) % 4; q.r = (q.d * Math.PI) / 2;
@@ -50,7 +52,7 @@ async function drej(p: Puslespil) {
   }
   if (laes) for (const q of t) if (!q.d) q.las = true; void p.ask('puslespil.drej');
   const naeste = () => t.find((q) => q.d !== 0); p.visHint(() => { const q = naeste(); return q ? { from: q.n } : null; }); p.robot = () => { const q = naeste(); return q && q.n.scale > 0.9 ? { tap: { x: q.n.x, y: q.n.y } } : null; };
-  await slut; p.robot = null; p.visHint(null); for (const q of t) { q.las = true; q.n.enabled = false; } fx.sparkle(bx, by, '#ffd75e', 22, 500); sfx.yes(4); await p.wait(0.4); await p.cheer(); for (const q of t) q.n.dead = true; await p.leg(m, ramme, 4);
+  await slut; p.robot = null; p.visHint(null); for (const q of t) { q.las = true; q.n.enabled = false; } fx.sparkle(bx, by, '#ffd75e', 22, 500); sfx.yes(4); void p.tween(forb, { scale: 0 }, 0.3, ease.in).then(() => { forb.dead = true; }); await p.wait(0.4); await p.cheer(); for (const q of t) q.n.dead = true; await p.leg(m, ramme, 4);
 }
 
 /** Et rundt billede i ringe, der er drejet hver for sig, som en lås. */
@@ -113,6 +115,10 @@ export function vaesen(g: G, v: Vaesen, t: number, glad = 0) {
 const ens = (a: Vaesen, b: Vaesen) => JSON.stringify(a) === JSON.stringify(b);
 /** En, der ligner. n = hvor mange træk, der er ændret. */
 function ligner(v: Vaesen, n: number, kun?: (keyof Vaesen)[]): Vaesen { const u = { ...v }; for (const k of sample(kun ?? (['oere', 'oeje', 'mund', 'moenster', 'arm', 'fod', 'mc'] as (keyof Vaesen)[]), n)) { if (k === 'mc') u.mc = pick(FV.filter((c) => c !== v.c && c !== v.mc)); else if (k === 'c') u.c = pick(FV.filter((c) => c !== v.c && c !== v.mc)); else { const max = { krop: 4, oere: 5, oeje: 4, mund: 4, moenster: 5, arm: 3, fod: 3 }[k as 'oere']; (u[k] as number) = ((v[k] as number) + 1 + Math.floor(Math.random() * (max - 1))) % max; } } return u; }
+/** Halvdelen mellem y0 og y1, tegnet småt, så to kort kan sammenlignes. */
+function prikker(v: Vaesen, y0: number, y1: number) { const c = document.createElement('canvas'); c.width = 53; c.height = Math.ceil((y1 - y0) / 4); const g = c.getContext('2d', { willReadFrequently: true })!; g.scale(0.25, 0.25); g.translate(0, -y0); vaesen(g, v, 1); const d = g.getImageData(0, 0, c.width, c.height).data; c.width = 0; return d; }
+/** Kan man se forskel i det udsnit, kortet viser? Ellers ville det være ren gætning. Målt i kortets egne mål. */
+const synligForskel = (a: Uint8ClampedArray, b: Uint8ClampedArray) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]) > 90) n += 16; return n; };
 /** Find den anden halvdel, så væsenet bliver helt. På de svære trin er halvdelen delt i top, midte og bund. */
 async function spejl(p: Puslespil) {
   const { bx, by, level } = p, dun = p.tegnSkuffe(() => 0), H = MH * p.K, Z = (H * 0.86) / 480, dele = level >= 6 ? (level >= 8 ? 3 : 2) : 1, snit = dele === 1 ? [-260, 260] : dele === 2 ? [-260, 4, 260] : [-260, -76, 60, 260];
@@ -128,7 +134,8 @@ async function spejl(p: Puslespil) {
     const lagt: Node[] = [];
     for (let d = 0; d < dele; d++) {
       const y0 = snit[d], y1 = snit[d + 1], mid = (Math.max(-214, y0) + Math.min(220, y1)) / 2, kun = dele === 1 ? undefined : ([['oere', 'moenster', 'oeje'], ['oeje', 'mund', 'arm', 'moenster'], ['fod', 'moenster', 'mund']][dele === 2 ? (d ? 2 : 0) : d] as (keyof Vaesen)[]);
-      const ud: Vaesen[] = [v], vil = trin(p, 3, 3, 4, 4, 4, 4, 5, 5); for (let k = 0; ud.length < vil && k < 60; k++) { const u = level <= 2 ? { ...nytVaesen(), krop: v.krop } : ligner(v, level <= 4 ? 2 : 1, kun); if (!ud.some((o) => ens(o, u))) ud.push(u); }
+      const ud: Vaesen[] = [v], vil = trin(p, 3, 3, 4, 4, 4, 4, 5, 5); const Y0 = Math.max(-214, y0), Y1 = Math.min(220, y1), billeder = [prikker(v, Y0, Y1)];
+      for (let k = 0; ud.length < vil && k < 90; k++) { const u = level <= 2 ? { ...nytVaesen(), krop: v.krop } : ligner(v, level <= 4 || k > 50 ? 2 : 1, k > 50 ? [...(kun ?? []), 'c', 'mc'] : kun); if (ud.some((o) => ens(o, u))) continue; const b = prikker(u, Y0, Y1); if (billeder.every((o) => synligForskel(o, b) > (level >= 7 ? 1300 : 1900))) { ud.push(u); billeder.push(b); } }
       void p.ask(dele > 1 ? (d ? 'puslespil.halv3' : 'puslespil.halv2') : 'puslespil.spejl'); const bw = 212, bh = Math.min(220, y1) - Math.max(-214, y0);
       const n = await vaelg(p, shuffle(ud.map((u, j) => ({ ret: j === 0, grund: 'puslespil.halv' as const, tegn: (g: G) => { sprite(g, `puslespil-hkort${i}${d}${JSON.stringify(u)}`, bw + 12, bh + 12, (q) => { fill(q, box(-bw / 2, -bh / 2, bw, bh, 16), light(v.mc, 0.78)); q.save(); q.clip(box(-bw / 2, -bh / 2, bw, bh, 16)); q.translate(-bw / 2 + 2, -mid); halv(q, u, y0, y1); q.restore(); }); } }))), bw, bh, { x: bx + (bw / 2) * Z, y: by + (26 + mid) * Z, r: 230 * p.K }, Z);
       fundet[d] = true; n.z = 5; lagt.push(n); if (d < dele - 1) await p.wait(0.3);

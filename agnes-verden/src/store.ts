@@ -19,6 +19,8 @@ const defaults = {
   limit: 0,
   /** Hvornår Agnes faldt i søvn (ms), 0 = vågen. */
   asleepAt: 0,
+  /** Brugt legetid, og hvornår den blev noteret. */
+  spillet: { sek: 0, at: 0 },
   flowers: 0,
   hair: '#8a5a3b', skin: '#ffd9bd', dress: '#ff6b8e',
   level: {} as Partial<Record<GameId, number>>,
@@ -39,8 +41,11 @@ const defaults = {
 };
 export type Store = typeof defaults;
 function load(): Store {
-  let v = structuredClone(defaults); try { v = { ...v, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* ødelagt lager: begynd forfra */ }
+  const v = structuredClone(defaults); let g: Record<string, unknown> = {}; try { g = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* ødelagt lager: begynd forfra */ }
+  // Kun felter af den rigtige slags kommer med, så et ødelagt lager aldrig kan stoppe spillet
+  for (const [k, std] of Object.entries(defaults)) { const n = g[k]; if (n !== null && typeof n === typeof std && Array.isArray(n) === Array.isArray(std)) (v as Record<string, unknown>)[k] = n; }
   if (v.ver < 2) { for (const g of Object.keys(v.level) as GameId[]) v.level[g] = Math.min(6, Math.max(START, v.level[g]! + 2)); v.streak = {}; v.ver = 2; } // de gamle fire trin svarer til 1-4 nu
+  for (const k of Object.keys(v.level) as GameId[]) v.level[k] = Math.min(TOP, Math.max(1, Math.round(Number(v.level[k])) || START));
   return v;
 }
 export const store: Store = load();
@@ -49,13 +54,13 @@ export function resetProgress() { Object.assign(store, { flowers: 0, level: {}, 
 
 export const levelOf = (g: GameId) => store.level[g] ?? START;
 /**
- * Efter hver opgave. Opvarmning: indtil den første fejl stiger hun hver gang. Derefter skal der need fejlfri i træk til.
+ * Efter hver opgave. Opvarmning: indtil den første fejl stiger hun hver gang op til trin 6. Derefter skal der need fejlfri i træk til, og tre til trin 7 og 8.
  * Tre fejl i én opgave eller to svære i træk gør det lettere. Returnerer ændringen (-1, 0 eller 1).
  */
 export function learn(g: GameId, mistakes: number, max = TOP, need = 2, helped = false): number {
   const l = levelOf(g), flot = !mistakes && !helped, s = flot ? (store.streak[g] ?? 0) + 1 : 0; let n = l;
   store.tung[g] = mistakes >= 2 ? (store.tung[g] ?? 0) + 1 : 0; store.streak[g] = s;
-  if (s >= (store.varm[g] ? need : 1) && l < max) { n++; store.streak[g] = 0; }
+  if (s >= (l >= 6 ? need + 1 : store.varm[g] ? need : 1) && l < max) { n++; store.streak[g] = 0; }
   if (l > 1 && (mistakes >= 3 || store.tung[g]! >= 2)) { n--; store.tung[g] = 0; }
   if (mistakes) store.varm[g] = true;
   store.level[g] = n; save(); return n - l;
@@ -76,7 +81,7 @@ async function op<T>(name: string, mode: IDBTransactionMode, f: (s: IDBObjectSto
   try {
     const s = (await db()).transaction(name, mode).objectStore(name);
     return await new Promise((res, rej) => { const r = f(s); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  } catch { return undefined; }
+  } catch { dbp = null; return undefined; } // Safari kan tabe forbindelsen i baggrunden: åbn en ny næste gang
 }
 // ArrayBuffer i stedet for Blob: Safari har haft fejl med Blobs i IndexedDB.
 export const getSong = () => op<ArrayBuffer>('kv', 'readonly', (s) => s.get('song'));
@@ -86,6 +91,8 @@ export async function addDrawing(b: ArrayBuffer) {
   const keys = (await op('drawings', 'readonly', (s) => s.getAllKeys())) ?? [];
   if (keys.length > 40) await op('drawings', 'readwrite', (s) => s.delete(keys[0]) as IDBRequest);
 }
+/** Kun den nyeste, til staffeliet i verdenen. */
+export async function nyesteTegning() { const k = (await op('drawings', 'readonly', (s) => s.getAllKeys())) ?? []; return k.length ? op<ArrayBuffer>('drawings', 'readonly', (s) => s.get(k[k.length - 1])) : undefined; }
 export async function drawings(): Promise<{ key: IDBValidKey; data: ArrayBuffer }[]> {
   const [k, v] = await Promise.all([op('drawings', 'readonly', (s) => s.getAllKeys()), op<ArrayBuffer[]>('drawings', 'readonly', (s) => s.getAll())]);
   return (k ?? []).map((key, i) => ({ key, data: v![i] })).reverse();

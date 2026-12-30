@@ -11,11 +11,12 @@ import { sok } from './stof';
 
 /** Omklædningsrummet: tapet med knapper og nåle, plankegulv og et rundt tæppe under figuren. */
 export function tegnRum(g: G, w: number, h: number, jord: number) {
-  sprite(g, `toj-rum${w | 0}x${h | 0}`, w * 2, h * 2, (q) => {
+  g.save(); g.translate(w / 2, h / 2); sprite(g, `toj-rum${w | 0}x${h | 0}`, w, h, (q) => {
+    q.translate(-w / 2, -h / 2);
     const l = q.createLinearGradient(0, 0, 0, jord); l.addColorStop(0, '#f6cfe0'); l.addColorStop(1, '#fdeedd'); q.fillStyle = l; q.fillRect(0, 0, w, jord); for (let i = 0; i * 74 < w + 74; i++) if (i % 2) fill(q, box(i * 74 - 37, 0, 74, jord, 0), 'rgba(255,255,255,.24)');
     const r = seeded(12); for (let y = 0; y * 92 < jord; y++) for (let x = 0; x * 148 < w + 148; x++) { q.save(); q.translate(x * 148 + (y % 2) * 74, y * 92 + 34); q.rotate(r() * TAU); q.globalAlpha = 0.3; const c = [PAL.pink, PAL.purple, PAL.blue, PAL.yellow][Math.floor(r() * 4)]; if ((x + y) % 2) { fill(q, circle(0, 0, 11), c); for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) fill(q, circle(a, b, 1.7), '#fffaf0'); } else fill(q, path((p) => { p.moveTo(0, 9); p.bezierCurveTo(-16, -4, -7, -13, 0, -4); p.bezierCurveTo(7, -13, 16, -4, 0, 9); }), c); q.restore(); }
     const f = q.createLinearGradient(0, jord, 0, h); f.addColorStop(0, '#dcae84'); f.addColorStop(1, '#bd8459'); q.fillStyle = f; q.fillRect(0, jord, w, h - jord); q.globalAlpha = 0.16; for (let y = jord + 28; y < h; y += 30) line(q, '#6b4030', 3, (p) => { p.moveTo(0, y); p.lineTo(w, y); }); q.globalAlpha = 1; clay(q, box(-10, jord - 11, w + 20, 20, 3), '#fffaf0', jord - 11, jord + 9, 3);
-  }, 1);
+  }, 1); g.restore();
 }
 const moel = (g: G, t: number, glad: number) => { const v = Math.sin(t * (14 + glad * 20)) * 0.7; for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.rotate(v * 0.6 - 0.2); clay(g, path((p) => { p.moveTo(2, 0); p.bezierCurveTo(10, -34, 46, -34, 40, -6); p.bezierCurveTo(36, 12, 14, 12, 2, 0); }), '#d9cbe8', -28, 8, 3); fill(g, circle(26, -13, 5), '#a98fc8'); g.restore(); } clay(g, oval(0, 0, 8, 17), '#a98fc8', -17, 17, 2); clay(g, circle(0, -15, 10), '#c3aee0', -25, -5, 2); eyes(g, 0, -16, 9, 3.4, { happy: glad > 0 }, true); for (const s of [-1, 1]) line(g, '#8a6fae', 2.5, (q) => { q.moveTo(s * 3, -24); q.quadraticCurveTo(s * 8, -36, s * 15, -34); }); };
 /** Strømpen, der er løbet hjemmefra. */

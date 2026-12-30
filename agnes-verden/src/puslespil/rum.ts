@@ -11,11 +11,12 @@ import { TAU, dark, ease, light, pick, rand, seeded } from '../engine/util';
 
 /** Legeværelset omkring brættet. Væggen har puslespilstapet, og gulvet er fuldt af legetøj. */
 export function tegnRum(g: G, w: number, h: number, jord: number) {
-  sprite(g, 'puslespil-rum' + (w | 0), w * 2, h * 2, (q) => {
+  g.save(); g.translate(w / 2, h / 2); sprite(g, 'puslespil-rum' + (w | 0), w, h, (q) => {
+    q.translate(-w / 2, -h / 2);
     const gr = q.createLinearGradient(0, 0, 0, jord); gr.addColorStop(0, '#bfe3dc'); gr.addColorStop(1, '#e6f3da'); q.fillStyle = gr; q.fillRect(0, 0, w, jord); const r = seeded(9), C = ['#4fbf63', '#3f9cf0', '#ffcb3a', '#ff8fba'];
     q.save(); q.beginPath(); q.rect(0, 0, w, jord); q.clip(); for (let y = 0; y < 8; y++) for (let x = 0; x < 13; x++) { q.save(); q.translate(x * 104 + (y % 2) * 52, y * 104 + 20); q.rotate(Math.floor(r() * 4) * (Math.PI / 2) + 0.2); q.globalAlpha = 0.13; fill(q, jig(48, 48, 1, -1, 1, -1, 9), C[(x + y * 2) % 4]); q.restore(); } q.restore();
     const f = q.createLinearGradient(0, jord, 0, h); f.addColorStop(0, '#e9bd8c'); f.addColorStop(1, '#c98f5e'); q.fillStyle = f; q.fillRect(0, jord, w, h - jord); q.globalAlpha = 0.16; for (let y = jord + 24; y < h; y += 26) line(q, '#6b4030', 3, (p) => { p.moveTo(0, y); p.lineTo(w, y); }); for (let i = 0; i < 26; i++) { const x = r() * w, y = jord + 24 + Math.floor(r() * 3) * 26; line(q, '#6b4030', 3, (p) => { p.moveTo(x, y); p.lineTo(x, y + 26); }); } q.globalAlpha = 1; clay(q, box(-10, jord - 9, w + 20, 17, 3), '#fffaf0', jord - 9, jord + 8, 3);
-  }, 1);
+  }, 1); g.restore();
 }
 /** Billedramme med fire skruer. */
 export function rammen(g: G, w: number, h: number) {

@@ -89,8 +89,6 @@ function poseOf(l: Life, t: number): Pose {
   return p;
 }
 const turn = (p: Pose, x: number, y: number): V => { const c = Math.cos(p.rot), s = Math.sin(p.rot), dx = x - PIVOT[0], dy = y - PIVOT[1]; return [PIVOT[0] + dx * c - dy * s + p.x, PIVOT[1] + dx * s + dy * c + p.y]; };
-/** Sædet følger ryggen, når ponyen traver, stejler eller lægger sig: {x, y, rot}. */
-export function seat(l: Life) { const p = poseOf(l, l.t + (l.seed ?? 0) * 0.9), [x, y] = turn(p, ...SADDLE); return { x, y, rot: p.rot }; }
 
 /** Fire ben: [hofte-x, hvile-x, fjern, bagben, takt]. Trav: diagonale ben følges ad. */
 const LEGS = [[-24, -20, true, true, 0.5], [30, 34, true, false, 0], [-42, -44, false, true, 0], [14, 12, false, false, 0.5]] as const;

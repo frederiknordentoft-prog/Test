@@ -10,7 +10,7 @@ import { HEM, type Hem } from '../hemmeligheder';
 import { save, store, type GameId } from '../store';
 import { lines } from '../lines';
 import { nav } from '../nav';
-import { go } from '../app';
+import { go, traet } from '../app';
 import { Stempel, gem, gemt, ikon } from '../hub/faelles';
 import { krone, vinger } from '../hub/kunst';
 import { ugle } from '../hub/skov';
@@ -169,6 +169,7 @@ export class Bog extends Scene {
   rawDown(_id: number, x: number, y: number) { if (!this.blad) { sfx.tick(); fx.sparkle(x, y, '#ffe9a8', 7, 150); } return true; }
   move(id: number, x: number, y: number) { super.move(id, x, y); const s = this.sv; if (s?.id === id && Math.abs(x - s.x) > 110) { this.sv = null; this.bladr(x < s.x ? 1 : -1); } }
   update(dt: number) {
+    if (traet(this) && !this.leaving) { this.leaving = true; go(nav.hub, 56, 54, '#a9dfa0'); }
     this.takt++; this.a.step(dt); for (const l of this.felter) for (const f of l) { f.ryst = Math.max(0, f.ryst - dt * 1.6); f.kig -= dt; } for (const k in this.maerke) this.maerke[k] = Math.max(0, this.maerke[k] - dt * 1.3);
     if (this.idle > 8 && !this.blad) { this.idle = 3; const l = this.hits.filter((n) => n.tag.startsWith('hem:')), n = pick(l), f = this.felter.flat().find((q) => 'hem:' + q.hem.id === n?.tag); if (f) { if (f.farve < 1) f.kig = 1.8; else void this.tween(f, { hop: 26 }, 0.2, ease.out).then(() => this.tween(f, { hop: 0 }, 0.4, ease.bounce)); } }
   }

@@ -72,7 +72,9 @@ async function moenster(s: Tog) {
   // x23: formen skifter for hver anden og farven for hver tredje. voks: en a, to a'er, tre a'er med b imellem.
   const nr = (i: number): [number, number] => { if (slags === 'x23') return [i % 2, i % 3]; if (slags === 'voks') { const k = [0, 1, 0, 0, 1, 0, 0][i]; return [k, k]; } const k = slags.charCodeAt(i % slags.length) - 97; return [k, k]; };
   const raekke: Tegn[] = Array.from({ length: N }, (_, i) => { const [a, b] = nr(i); return { f: f[a], c: c[b] }; }), navne = [...new Set(raekke.map((r) => r.f + r.c))], tone = (r: Tegn) => [0, 4, 7, 9, 12, 14][navne.indexOf(r.f + r.c) % 6];
-  const huller = lv < 3 ? [N - 1] : lv < 6 ? [N - 2, N - 1] : lv === 6 ? [N - 4, N - 1] : slags === 'x23' ? [N - 2, N - 1] : [N - 5, N - 2, N - 1].slice(slags === 'voks' ? 1 : 0);
+  // Fra trin 6 er der også huller inde i rækken. Hver plads i mønstret skal stå synligt mindst ét sted, ellers er det gætteri
+  const p = slags.length, midt = (k: number) => { for (let i = 0; i < 200; i++) { const h = [...sample(Array.from({ length: N - 2 }, (_, q) => q + 1), k - 1), N - 1].sort((a, b) => a - b); if (h[0] < N - k && h.every((q) => raekke.some((_, j) => j % p === q % p && !h.includes(j)))) return h; } return [N - 2, N - 1]; };
+  const huller = lv < 3 ? [N - 1] : lv < 6 || slags === 'x23' || slags === 'voks' ? [N - 2, N - 1] : midt(lv === 6 ? 2 : 3);
   const fuld = raekke.map((r, i) => (huller.includes(i) ? null : brik(r.f, r.c))), pladser: Plads[] = [], F = VOGNFARVER[hel(6)];
   const spil = (j: number) => { const b = fuld[j]; if (!b) { sfx.tap(); return; } t.vogne[j].poke(7); bell(523.25 * 2 ** (tone(raekke[j]) / 12), 0.4); };
   const t = (s.tog = new Stamme(s, s.T, raekke.map(() => 142), (g, j, a) => {
@@ -126,16 +128,15 @@ export function stedbillede(g: G, id: LandId) {
 const billet = (g: G, id: LandId, s = 1) => { g.save(); g.scale(s, s); still(g, 'billet' + id, 150, 170, (q) => { q.translate(0, -4); boble(q, 116, 116); q.save(); q.translate(0, -58); stedbillede(q, id); q.restore(); }, 44); g.restore(); };
 async function passagerer(s: Tog) {
   const lv = s.level, n = [2, 3, 3, 4, 4, 4, 5, 5][lv - 1], st = lv >= 7 ? 3 : Math.min(3, n), husk = lv >= 4, steder = sample((['skov', 'by', 'strand', 'sne', 'nat', 'mark'] as LandId[]).filter((k) => k !== s.land), st), hvem = sample(GAESTER, n);
-  const til = shuffle([...steder, ...Array.from({ length: n - st }, () => pick(steder))]), inde: boolean[] = hvem.map(() => false), af: boolean[] = hvem.map(() => false), vis = hvem.map(() => 0), F = hvem.map(vognfarve); let spoerg: LandId | null = null;
+  const til = shuffle([...steder, ...Array.from({ length: n - st }, () => pick(steder))]), inde: boolean[] = hvem.map(() => false), af: boolean[] = hvem.map(() => false), vis = hvem.map(() => 0), F = hvem.map(vognfarve); let spoerg: LandId | null = null, tjek: (() => void) | null = null;
   const t = (s.tog = new Stamme(s, s.T, hvem.map(() => VOGN), (g, j, a) => { gaestevogn(g, F[j], a, (q) => { if (!inde[j] || af[j]) return; q.translate(0, -88); q.scale(0.86, 0.86); dyret(q, 'tog.p' + hvem[j], hvem[j], { t: s.t + j, sit: true, happy: t.glad || t.vogne[j].squash > 0.05, open: 0 }, 0.6); }); if (inde[j] && !af[j] && (!husk || vis[j] > 0)) { g.save(); g.translate(0, -242); g.globalAlpha *= husk ? Math.min(1, vis[j] * 4) : 1; billet(g, til[j], 0.86); g.restore(); } }, (j) => tryk(j)));
   s.tog.lok.enabled = true; const P = s.pladser(n, s.T + 96), dyr: Node[] = hvem.map((k, j) => { const d = s.add((g) => { g.save(); g.translate(0, -132); billet(g, til[j], 0.92); g.restore(); g.scale(0.66, 0.66); dyret(g, 'tog.p' + k, k, { t: s.t + j, walk: d.hitW ? 0 : 1 }, 0.6); }, { x: s.w + 120 + j * 90, y: s.h - 46 - (j % 2) * 16, z: 30 + (j % 2 ? 0 : 1), tag: 'gaest' }); return d; });
   void s.ask('tog.pas'); await Promise.all([t.ind(), ...dyr.map((d, j) => s.tween(d, { x: P[j].x }, 1.8, ease.out, j * 0.1))]);
-  const tryk = (j: number) => { // et tryk på en gæst i toget
+  function tryk(j: number) { // et tryk på en gæst i toget. Kan komme, allerede mens toget kører ind
     if (af[j] || !inde[j]) { sfx.tap(); return; } t.vogne[j].poke(5); if (!spoerg) { sfx.giggle(); return; }
     if (til[j] === spoerg) { af[j] = true; const d = s.add((g) => { g.scale(0.72, 0.72); dyret(g, 'tog.p' + hvem[j], hvem[j], { t: s.t + j, happy: true, open: 0.5 }, 0.6); }, { x: t.px(j), y: s.T - 60, z: 31 }); s.right(t.px(j), s.T - 150); fx.hearts(t.px(j), s.T - 190, 4); void s.tween(d, { y: s.h - 70, x: t.px(j) + 40 }, 0.6, ease.bounce).then(() => s.wait(1)).then(() => s.tween(d, { x: s.w + 200 }, 1.5, ease.in)).then(() => { d.dead = true; }); tjek?.(); }
     else { vis[j] = 1; const o = { v: 1 }; vis[j] = 1; void s.tween(o, { v: 0 }, 2.4).then(() => { vis[j] = 0; }); s.wrong('tog.pas.nej'); }
-  };
-  let tjek: (() => void) | null = null;
+  }
   // Ombord: hun hjælper dem ind én for én og når at se hver billet
   await new Promise<void>((ok) => {
     dyr.forEach((d, j) => { d.hitW = 124; d.hitH = 200; d.hitY = -100; d.onDown = async () => { d.enabled = false; d.onDown = undefined; sfx.boing(); await s.tween(d, { x: t.px(j), y: s.T - 90, scale: 1.1 }, 0.5, ease.out); d.dead = true; inde[j] = true; vis[j] = 0; t.vogne[j].poke(8); sfx.snap(); if (inde.every(Boolean)) ok(); }; });

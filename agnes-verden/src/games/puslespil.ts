@@ -58,7 +58,7 @@ export class Puslespil extends Game {
 
   // ---- Fælles for opgaverne ----
   /** Et motiv, hun ikke har set for nylig. Gavemotiver kommer med, når de er pakket ud. */
-  motiv(): Motiv { return motiv(nyt('puslespil.motiv', MOTIVER.map((m) => m.id).filter((k) => !GAVEMOTIV[k] || har(GAVEMOTIV[k])))); }
+  motiv(uden: string[] = []): Motiv { return motiv(nyt('puslespil.motiv', MOTIVER.map((m) => m.id).filter((k) => !uden.includes(k) && (!GAVEMOTIV[k] || har(GAVEMOTIV[k]))))); }
   laerred(m: Motiv, K = this.K, uden?: string[]) { const l = new Laerred(m, K, uden); this.rod.push(l); return l; }
   ryd() { for (const l of this.rod) l.slip(); this.rod = []; this.lev?.l.slip(); this.lev = null; this.brikker = []; this.valgt = null; this.robot = null; }
   /** Den store ramme på væggen. indhold tegnes omkring (0, 0). */
@@ -93,7 +93,7 @@ export class Puslespil extends Game {
 
   // ---- Opgaverne ----
   async round(i: number) {
-    const k = this.plan[i]; this.ryd(); this.bx = (k === 'stor' || k === 'lever' || k === 'mangler' || k === 'spejl' || k === 'vaek' ? this.sk.x - 6 : this.w) / 2 + 67; // midt på væggen, hvis der ikke er brug for skuffen
+    const k = this.plan[i]; this.ryd(); this.bx = (k === 'stor' || k === 'lever' || k === 'mangler' || k === 'spejl' || k === 'vaek' || (k === 'drej' && this.level >= 3) ? this.sk.x - 6 : this.w) / 2 + 67; // midt på væggen, hvis der ikke er brug for skuffen
     try { if (k === 'stor' || k === 'lever') await this.pusle(k === 'lever'); else await SMAA[k].spil(this); } finally { this.ryd(); this.hint = null; }
   }
 

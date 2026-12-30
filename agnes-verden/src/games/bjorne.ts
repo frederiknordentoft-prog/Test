@@ -19,7 +19,7 @@ import { HISTORIER, type Fortael } from '../bjorne/historier';
 type Type = 'pas' | 'to' | 'raekke' | 'vippe' | 'tungest' | 'taarn' | 'groed' | 'mellemst' | 'moenster' | 'husk';
 const TYPER: Typer<Type> = { pas: [1, 6], to: [4, 8], raekke: [2, 8], vippe: [3, 8], tungest: [5, 8], taarn: [3, 8], groed: [4, 8], mellemst: [1, 8], moenster: [3, 8], husk: [4, 8] };
 const FARVE = [PAL.blue, PAL.red, PAL.yellow, PAL.green, PAL.purple, PAL.orange], MOENSTER: Moenster[] = ['ens', 'prikker', 'striber'];
-export interface Bj { k: Hvem; n: Node; x: number; glad: number; gab: number; aab: number; sover: number; gaar: number; loeft: number; paa: Paa[]; t: Target; ude: boolean; z: number; /** Kasse under fødderne. */ kasse: number; vaegt: boolean; groed: boolean; /** Uden kasket, så den ikke forveksles med en hue. */ bar: boolean; /** Sidder på vippen: −1 eller 1. */ side: number }
+export interface Bj { k: Hvem; n: Node; x: number; glad: number; gab: number; aab: number; sover: number; gaar: number; loeft: number; /** Forskudt til siden, mens den fjoller. */ skub: number; paa: Paa[]; t: Target; ude: boolean; z: number; /** Kasse under fødderne. */ kasse: number; vaegt: boolean; groed: boolean; /** Uden kasket, så den ikke forveksles med en hue. */ bar: boolean; /** Sidder på vippen: −1 eller 1. */ side: number }
 type Spor = { ok: (b: Bj) => boolean; line: Line; tegn: (g: G) => void; nej: boolean };
 
 /** Bjørnefamilien i hytten: størrelse, orden, vægt, udelukkelse og mønstre. Bagefter en lille historie. */
@@ -50,7 +50,7 @@ export class Bjorne extends Game implements Fortael {
 
   // ---- Bjørnene ----
   private bjoern(k: Hvem, i: number): Bj {
-    const s = STR[k], b: Bj = { k, n: null!, x: this.w + 160, glad: 0, gab: 0, aab: 0, sover: 0, gaar: 0, loeft: 0, paa: [], t: { x: 0, y: 0, r: 0 }, ude: true, z: 8 + (4 - i) * 0.2, kasse: 0, vaegt: false, groed: false, bar: false, side: 0 };
+    const s = STR[k], b: Bj = { k, n: null!, x: this.w + 160, glad: 0, gab: 0, aab: 0, sover: 0, gaar: 0, loeft: 0, skub: 0, paa: [], t: { x: 0, y: 0, r: 0 }, ude: true, z: 8 + (4 - i) * 0.2, kasse: 0, vaegt: false, groed: false, bar: false, side: 0 };
     b.n = this.add((g) => {
       if (b.kasse > 1) { const h = b.kasse / s; g.save(); g.translate(0, 72); clay(g, box(-74, 0, 148, h, 8), '#d9a066', 0, h, 6); for (let y = 24; y < h - 6; y += 34) line(g, 'rgba(110,60,30,.25)', 4, (c) => { c.moveTo(-70, y); c.lineTo(70, y); }); g.restore(); }
       g.save(); g.translate(0, -56); const st = b.paa.some((p) => (p.k ?? 1) > 1.1); live(g, 'bjorne-b' + k + (st ? 's' : ''), st ? 640 : 330, st ? 800 : 400, (q) => { q.translate(0, 128); bamse(q, k, { t: this.t, seed: i * 1.7, happy: b.glad > 0, open: b.aab > 0 ? 0.8 : b.glad > 0 ? 0.55 : 0, look: this.blik(b.n.x, b.n.y - 60 * s), sover: b.sover, gab: clamp(b.gab), gaar: b.gaar, bar: b.bar }, b.paa, b.groed ? (c) => { for (const [x, y, r] of [[-20, -140, 8], [14, -136, 9], [26, -150, 6], [-4, -130, 6]]) fill(c, circle(x, y, r), '#f6d9a0'); } : undefined); }, s * this.zoom.v > 0.9 ? 1.1 : 0.8); g.restore();
@@ -60,7 +60,7 @@ export class Bjorne extends Game implements Fortael {
     b.t.node = b.n; b.n.onDown = () => { if (this.tryk && !this.optaget) this.tryk(b); else this.leg(b); };
     b.n.update = (dt) => {
       b.glad -= dt; b.aab -= dt; b.gab = Math.max(0, b.gab - dt * 0.7); const S = s * this.zoom.v; b.n.hitW = Math.max(150, 112 / S); b.n.hitH = Math.max(250, 118 / S);
-      if (!b.n.drag) { b.n.scale = S; if (!b.side) { b.n.x = b.x; b.n.y = this.gulv - 72 * S - b.loeft - b.kasse * this.zoom.v; } }
+      if (!b.n.drag) { b.n.scale = S; if (!b.side) { b.n.x = b.x + b.skub; b.n.y = this.gulv - 72 * S - b.loeft - b.kasse * this.zoom.v; } }
       b.t.x = b.n.x; b.t.y = b.n.y - 40 * S; b.n.enabled = !b.ude;
       if (k === 'bulder' && !b.ude && !b.glad && !this.tryk && b.sover === 0 && this.idle > 7 && b.gab === 0 && Math.random() < dt * 0.05) { b.gab = 1; } // gaber af sig selv
     };
@@ -76,7 +76,7 @@ export class Bjorne extends Game implements Fortael {
     if (b.k === 'bulder') { if (b.sover) { b.sover = 0; b.gab = 1.6; sfx.hoot(); tal('bjorne.bulder1'); return; } if (u === 0) { void this.tween(b, { sover: 1 }, 0.5); sfx.purr(); void this.wait(4).then(() => { b.sover = 0; }); } else if (u === 1) { b.gab = 1.8; sfx.coo(); for (const k of FAMILIE) if (k !== 'bulder') void this.wait(0.5 + rand(0.6)).then(() => { this.bj[k].gab = 1.3; }); } else { b.glad = 1.2; sfx.giggle(); tal('bjorne.bulder2'); } }
     else if (b.k === 'brumme') { if (u === 0) { sfx.burp(); b.aab = 0.8; for (let i = 0; i < 5; i++) fx.emit({ x: X, y: Y, vx: rand(60, -20), vy: rand(-40, -110), life: 1, size: 18, color: '#ffe2a0', kind: 'smoke' }); tal('bjorne.brumme1'); } else if (u === 1) { sfx.munch(); b.glad = 1; L.flok(this, X, Y - 40, 'bi', 2, 20); tal('bjorne.brumme2'); } else { b.glad = 1.4; fx.hearts(X, Y - 60, 5); sfx.purr(); } }
     else if (b.k === 'bella') { b.glad = 1.4; if (u === 0) { sfx.magic(); void this.tween(n, { rot: Math.PI * 2 }, 0.7, ease.inOut).then(() => { n.rot = 0; }); tal('bjorne.bella1'); } else if (u === 1) { [1, 3, 5].forEach((v, i) => void this.wait(i * 0.18).then(() => sfx.count(v))); void this.hop(b, 70); tal('bjorne.bella2'); } else { sfx.giggle(); L.flok(this, X, Y - 60, 'sommerfugl', 2, 20); } }
-    else if (b.k === 'bo') { if (u === 0) { sfx.slide(); void this.tween(n, { rot: -Math.PI * 2 }, 0.55, ease.inOut).then(() => { n.rot = 0; }); void this.hop(b, 90); tal('bjorne.bo1'); } else if (u === 1) { sfx.prut(); sfx.giggle(); b.glad = 1.2; fx.puff(X + 40, n.y + 20, '#d9f0b0', 6); } else { b.glad = 1.2; const x0 = b.x; sfx.boing(); void this.tween(b, { x: x0 + 34 }, 0.15).then(() => this.tween(b, { x: x0 - 34 }, 0.2)).then(() => this.tween(b, { x: x0 }, 0.2)); tal('bjorne.bo2'); } }
+    else if (b.k === 'bo') { if (u === 0) { sfx.slide(); void this.tween(n, { rot: -Math.PI * 2 }, 0.55, ease.inOut).then(() => { n.rot = 0; }); void this.hop(b, 90); tal('bjorne.bo1'); } else if (u === 1) { sfx.prut(); sfx.giggle(); b.glad = 1.2; fx.puff(X + 40, n.y + 20, '#d9f0b0', 6); } else { b.glad = 1.2; sfx.boing(); void this.tween(b, { skub: 34 }, 0.15).then(() => this.tween(b, { skub: -34 }, 0.2)).then(() => this.tween(b, { skub: 0 }, 0.2)); tal('bjorne.bo2'); } }
     else if (u === 0) { sfx.squeak(); void this.hop(b, 130); tal('bjorne.bitte1'); } else if (u === 1) { sfx.coo(); b.glad = 1.5; fx.hearts(X, Y - 40, 4); tal('bjorne.bitte2'); } else { let k = 0; const hik = () => { b.aab = 0.2; sfx.plop(); void this.hop(b, 36); if (++k < 3) void this.wait(0.7).then(hik); }; hik(); }
   }
   hop(b: Bj, hoejt = 60, om = 0) { return this.tween(b, { loeft: hoejt }, 0.16, ease.out, om).then(() => this.tween(b, { loeft: 0 }, 0.34, ease.bounce)); }

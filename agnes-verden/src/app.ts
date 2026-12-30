@@ -148,7 +148,7 @@ function frame(now: number) {
     // En tegnefejl må aldrig efterlade barnet med en frossen skærm: log, og byg scenen igen.
     stats.errors.push(String((e as Error)?.stack ?? e)); console.error(e);
     if (now - lastError > 8000) errors = 0; lastError = now;
-    canvas.width = canvas.width; arrive(); // nulstiller også et glemt clip
+    canvas.width = canvas.width; scene.bevar(); arrive(); // nulstiller også et glemt clip
     if (++errors < 4) swap(make); else if (errors < 8 && home) swap(home);
   }
   const cost = performance.now() - t0;
@@ -156,15 +156,19 @@ function frame(now: number) {
 }
 
 // ---- Tidsgrænse ----
-let played = 0, lastPlay = Date.now(), onSleep: () => void = () => {};
+// Den brugte tid gemmes hvert halve minut, så en genstart ikke giver ny legetid
+let played = Date.now() - store.spillet.at < 45 * 60e3 ? store.spillet.sek : 0, lastPlay = Date.now(), onSleep: () => void = () => {};
 export const setSleep = (f: () => void) => (onSleep = f);
-export const resetTime = () => { played = 0; store.asleepAt = 0; save(); };
+export const resetTime = () => { played = 0; store.asleepAt = 0; store.spillet = { sek: 0, at: 0 }; save(); };
 export const timeUp = () => store.limit > 0 && played >= store.limit * 60;
 function clock(dt: number) {
   if (Date.now() - lastPlay > 45 * 60e3) played = 0; // lang pause = ny legetid
   lastPlay = Date.now();
   if (!store.asleepAt) played += dt;
+  if (store.limit && Math.abs(played - store.spillet.sek) > 30) { store.spillet = { sek: Math.round(played), at: Date.now() }; save(); }
 }
+/** Til steder uden runder: sandt, når tiden er gået, og hånden har hvilet lidt. Så stopper det aldrig midt i en streg. */
+export const traet = (s: Scene) => timeUp() && !s.drags.size && s.t - (s.finger?.t ?? 0) > 12;
 /** Kaldes kun ved naturlige pauser, aldrig midt i en opgave. */
 export function sleepIfTired() { if (!timeUp()) return false; onSleep(); return true; }
 

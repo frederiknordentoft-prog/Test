@@ -30,12 +30,14 @@ async function passer(p: Toj) {
 const paaKroppen = (p: Toj) => { const f = p.finger!, F = p.fig; return [(f.x - F.x) / F.scale, (f.y - F.y) / F.scale] as const; };
 /** Hat, paraply og kappe kan også trykkes på, men kun præcis der, hvor de er, så spejlet ved siden af stadig virker. Returnerer oprydningen. */
 function trykbar(p: Toj, f: () => void) { const F = p.fig, foer = F.onDown, naa = F.hits.bind(F); F.onDown = f; F.hits = (x, y, pad) => naa(x, y, pad) || !!ramt(p.d, (x - F.x) / F.scale, (y - F.y) / F.scale); return () => { F.onDown = foer; delete (F as Partial<Node>).hits; }; }
+/** Tøj, der ikke kan forveksles med noget andet. Kun det må være forkert på de lette trin. */
+const TYDELIG: string[] = ['sne', 'strand', 'svoem', 'regn', 'brand', 'rum', 'cirkus', 'fisk', 'ridder'];
 /** Figuren har taget noget helt forkert på. Tryk på det, så ryger det af, og det rigtige hopper på. */
 async function ikke(p: Toj) {
   const s = STEDER[nytSted()], god = rigtige(s.id, trin(p, 3, 3, 4, 5, 5, 6, 6, 6)), antal = trin(p, 1, 1, 1, 2, 2, 2, 3, 3), F = p.fig, d = p.d, ind = new Map<Plads, string>(); for (const t of god) d.tag(t.id);
   // Kun tøj, der tydeligt kan ses, må være forkert. En lang kjole kan ellers skjule skoene
-  for (const t of shuffle(god)) { if (ind.size >= antal || t.plads === 'ben' || t.plads === 'sok') continue; const foer = d.paa; for (const f of forkerte(s.id, 6, p.level >= 5, [t.plads])) { d.tag(f.id); if ([...ind.keys(), t.plads].every((q) => synligt(d, q).n > 24)) { ind.set(t.plads, t.id); break; } d.paa = foer; } }
-  p.aabn(s); void p.ask('toj.ikke');
+  for (const t of shuffle(god)) { if (ind.size >= antal || t.plads === 'ben' || t.plads === 'sok') continue; const foer = d.paa; for (const f of forkerte(s.id, 30, p.level >= 5, [t.plads]).filter((q) => p.level >= 5 || q.til.some((k) => TYDELIG.includes(k)))) { d.tag(f.id); if ([...ind.keys(), t.plads].every((q) => synligt(d, q).n > 24)) { ind.set(t.plads, t.id); break; } d.paa = foer; } }
+  p.aabn(s); void p.ask(`toj.st.${s.id}` as Line, 'toj.ikke');
   await new Promise<void>((klar) => {
     const slip = trykbar(p, async () => {
       const k = ramt(d, ...paaKroppen(p)); if (!k) { sfx.giggle(); return; } const nyt = ind.get(k), id = d.paa[k]!; if (!nyt) { p.wrong('toj.passerfint'); F.poke(-3); return; }

@@ -29,6 +29,8 @@ export abstract class Game extends Scene {
   agnes = new Agnes();
   agnesNode!: Node;
   mistakes = 0;
+  /** Fejl i alt i dette besøg. Bestemmer, hvad der siges til festen. */
+  private fejlIalt = 0;
   done = 0;
   finished = false;
   /** Under denne højde er der jord eller gulv: et tryk ud i det blå får noget til at gro. */
@@ -65,7 +67,8 @@ export abstract class Game extends Scene {
     n.onDown = () => sfx.tap(); n.onTap = f;
     return n;
   }
-  exit() { slap = !this.finished && this.done ? { id: this.id, done: this.done, at: Date.now() } : null; go(nav.hub, 72, 72, '#a9dfa0'); }
+  bevar() { slap = !this.finished && this.done ? { id: this.id, done: this.done, at: Date.now() } : null; }
+  exit() { this.bevar(); go(nav.hub, 72, 72, '#a9dfa0'); }
 
   async run() {
     await this.wait(0.5); for (let i = 0; i < 15 && speaking; i++) await this.wait(0.1); // lad hubben tale ud
@@ -74,13 +77,13 @@ export abstract class Game extends Scene {
     let talt = -9;
     for (let i = this.done; i < this.rounds; i++) {
       this.heard = false; this.mistakes = 0; this.hints = 0; this.idle = 0;
-      try { await this.round(i); } catch (e) { console.error(e); go(this.remake); return; } // hellere forfra end hængende
+      try { await this.round(i); } catch (e) { console.error(e); this.bevar(); go(this.remake); return; } // hellere forfra end hængende
       this.hint = null; this.prompt = [];
-      const d = learn(this.id, this.mistakes, this.maxLevel, this.need, this.hints > 1);
+      this.fejlIalt += this.mistakes; const d = learn(this.id, this.mistakes, this.maxLevel, this.need, this.hints > 1);
       this.done = i + 1;
       sfx.count(Math.min(5, i + 1));
       // Et trin op kan ses og høres, men siges højst hver anden gang
-      if (d > 0 && i < this.rounds - 1) { this.op = 1; sfx.grow(); this.agnes.react('cheer', 1.6); fx.sparkle(this.w / 2, 60, '#ffd75e', 18, 300); if (i - talt > 1) { talt = i; await this.after(say(pick(['op.1', 'op.2', 'op.3'] as const))); } }
+      if (d > 0 && i < this.rounds - 1) { this.op = 1; sfx.grow(); this.agnes.react('cheer', 1.6); fx.sparkle(this.w / 2, 60, '#ffd75e', 18, 300); if (i - talt > 1) { talt = i; await this.after(say(pick(this.level >= 6 ? (['op.2', 'op.3'] as const) : (['op.1', 'op.2'] as const)))); } }
       await this.wait(0.5);
     }
     await this.party();
@@ -93,7 +96,7 @@ export abstract class Game extends Scene {
     const big = this.agnesNode; big.z = 1500;
     void this.tween(big, { x: this.w / 2, y: this.h * 0.86, scale: 1.3 }, 0.7, ease.back);
     this.agnes.react('cheer', 5); sfx.fanfare(); fx.confetti(this.w);
-    await this.after(say(pick(['done1', 'done2', 'done3'] as const)));
+    await this.after(say(this.fejlIalt > 2 ? pick(['done1', 'done3'] as const) : pick(['done1', 'done2'] as const)));
     await this.gave();
     if (timeUp()) return this.exit(); // legetiden er slut: hjem, blomsten vokser, og Agnes går i seng
     if (Math.random() < 0.5) void say('again');
@@ -128,13 +131,13 @@ export abstract class Game extends Scene {
 
   // ---- Tale og feedback ----
   /** Siger opgaven og husker den, så den kan gentages. Lange opgaver må gerne afventes: await this.ask(...). */
-  ask(...l: Line[]) { this.prompt = l; const n = ++this.asking; return this.after(say(...l)).then(() => { if (n === this.asking) { this.asking = 0; if (!speaking) this.heard = true; } }); }
-  /** Siger navnet på den ting, hun tager. Har hun ikke hørt opgaven til ende, siges den igen bagefter. */
-  protected card(l: Line) { void this.after(say(l, ...(this.heard ? [] : this.prompt))).then(() => { if (!speaking) this.heard = true; }); }
+  ask(...l: Line[]) { if (l.join() !== this.prompt.join()) this.heard = false; this.prompt = l; const n = ++this.asking; return this.after(say(...l)).then(() => { if (n === this.asking) { this.asking = 0; if (!speaking) this.heard = true; } }); }
+  /** Siger navnet på den ting, hun tager. Har hun ikke hørt opgaven til ende, siges den igen bagefter, men kun én gang: et kvikt barn er allerede i gang. */
+  protected card(l: Line) { const igen = !this.heard; this.heard = true; void say(l, ...(igen ? this.prompt : [])); }
   private heard = false;
   repeat() { if (this.prompt.length) void say(...this.prompt); }
   /** Rigtigt: lyd + drys + Agnes hepper. Altid ens, så signalet kan læres. */
-  right(x: number, y: number, color = '#ffd75e', step = 0) { sfx.snap(); sfx.yes(step); fx.sparkle(x, y, color); this.agnes.react('cheer', 0.9); }
+  right(x: number, y: number, color = '#ffd75e', step = 0) { this.heard = true; sfx.snap(); sfx.yes(step); fx.sparkle(x, y, color); this.agnes.react('cheer', 0.9); }
   /** Ikke rigtigt: rolig lyd og en forklaring. Ingen rød, ingen kryds. Uden linjer siges en venlig "prøv igen". */
   wrong(...l: Line[]) { this.mistakes++; sfx.no(); this.agnes.react('think', 1.6); void say(...(l.length ? l : [pick(['try1', 'try2', 'try3'] as const)])); if (this.mistakes >= 2) { this.hints = Math.max(this.hints, 1); this.idle = Math.max(this.idle, 4); } }
   cheer() { return this.after(say(this.mistakes ? pick(['yes3', 'yes5', 'yes7'] as const) : this.level >= 6 && Math.random() < 0.4 ? 'yes8' : pick(['yes1', 'yes2', 'yes3', 'yes4', 'yes6'] as const))); }

@@ -22,6 +22,8 @@ export class Agnes {
   protected aL = 0.25; protected aR = 0.25; protected hop = 0; protected open = 0; protected tilt = 0;
   protected until = 0;
   outfit: Outfit = {};
+  /** Åben mund: over 0 gaber hun så meget (0–1), fx efter mad. */
+  gab = 0;
   underwear = false;
 
   /** Kort reaktion, derefter tilbage til idle. */
@@ -40,7 +42,7 @@ export class Agnes {
     this.aL = lerp(this.aL, L, k); this.aR = lerp(this.aR, R, k); this.tilt = lerp(this.tilt, tilt, k);
     this.hop = this.pose === 'cheer' ? hop : lerp(this.hop, 0, k);
     this.look.x = lerp(this.look.x, this.want.x, k); this.look.y = lerp(this.look.y, this.want.y, k);
-    const talk = speaking ? 0.25 + 0.5 * Math.abs(Math.sin(t * 13) * Math.sin(t * 7.3 + 1)) : this.pose === 'cheer' ? 0.85 : 0;
+    const talk = this.gab > 0 ? this.gab : speaking ? 0.25 + 0.5 * Math.abs(Math.sin(t * 13) * Math.sin(t * 7.3 + 1)) : this.pose === 'cheer' ? 0.85 : 0;
     this.open = lerp(this.open, talk, 1 - Math.exp(-22 * dt));
   }
 

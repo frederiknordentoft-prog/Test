@@ -1,5 +1,5 @@
 import type { G } from '../engine/scene';
-import { TAU, dark, light, mix } from '../engine/util';
+import { TAU, dark, light } from '../engine/util';
 import { heartPath } from '../engine/particles';
 import { PAL, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite } from './kit';
 
@@ -41,7 +41,6 @@ export function food(g: G, k: Food) {
 }
 
 export type ShapeKey = 'cirkel' | 'firkant' | 'trekant' | 'stjerne' | 'hjerte' | 'maane';
-export const SHAPES: ShapeKey[] = ['cirkel', 'firkant', 'trekant', 'stjerne', 'hjerte', 'maane'];
 export const SHAPE_COLOR: Record<ShapeKey, string> = { cirkel: PAL.red, firkant: PAL.blue, trekant: PAL.yellow, stjerne: PAL.orange, hjerte: PAL.pink, maane: PAL.purple };
 export const shapePath = (k: ShapeKey, r: number) => path((p) => {
   if (k === 'cirkel') p.arc(0, 0, r * 0.94, 0, TAU);
@@ -51,14 +50,6 @@ export const shapePath = (k: ShapeKey, r: number) => path((p) => {
   else if (k === 'hjerte') heartPath(p, r * 0.98);
   else { p.moveTo(r * 0.42, -r * 0.92); p.bezierCurveTo(-r * 1.35, -r * 1.25, -r * 1.35, r * 1.25, r * 0.42, r * 0.92); p.quadraticCurveTo(r * 0.62, r * 0.84, r * 0.5, r * 0.7); p.bezierCurveTo(-r * 0.12, r * 0.38, -r * 0.12, -r * 0.38, r * 0.5, -r * 0.7); p.quadraticCurveTo(r * 0.62, -r * 0.84, r * 0.42, -r * 0.92); p.closePath(); }
 });
-/** Klods med ansigt. */
-export function shapeBlock(g: G, k: ShapeKey, r: number, color = SHAPE_COLOR[k], face = true) {
-  clay(g, shapePath(k, r), color, -r, r, r * 0.12);
-  if (!face) return;
-  const [x, y, s] = k === 'maane' ? [-r * 0.46, 0, 0.78] : k === 'trekant' ? [0, r * 0.3, 1] : k === 'stjerne' ? [0, r * 0.1, 0.85] : [0, 0, 1];
-  eyes(g, x, y - r * 0.08, r * 0.42 * s, r * 0.105 * s); mouth(g, x, y + r * 0.14, r * 0.26 * s, 0); if (k !== 'maane') cheeks(g, x, y + r * 0.12, r * 0.8 * s, r * 0.14);
-}
-
 /** Ting til bjørnene. Centreret, ca. 100 stor ved scale 1. */
 export type BearThing = 'hat' | 'skaal' | 'ballon' | 'bold';
 export function bearThing(g: G, k: BearThing, c: string) {
@@ -134,24 +125,6 @@ export function loco(g: G, a: number, happy = false) {
   g.restore();
   for (const x of [-84, 8, 88]) wheel(g, x, -26, 29, a);
 }
-/** Vogn med formhul. filled 0..1 = formens "ansigt" tændt. */
-export function wagon(g: G, k: ShapeKey, color: string, a: number, near: boolean, hint: boolean) {
-  g.save(); g.translate(0, -90);
-  sprite(g, `wag${k}${color}${near}${hint}`, 270, 240, (g) => {
-  g.translate(0, 90); shadow(g, 0, 4, 110); line(g, '#5a4a63', 10, (q) => { q.moveTo(96, -46); q.lineTo(124, -46); });
-  clay(g, box(-98, -196, 196, 150, 24), color, -196, -46, 8);
-  const r = 56 * (near ? 1.06 : 1);
-  g.save(); g.translate(0, -122);
-  fill(g, shapePath(k, r + 9), 'rgba(255,250,240,.9)');
-  const p = shapePath(k, r); fill(g, p, hint ? mix(SHAPE_COLOR[k], '#3b2f4a', 0.45) : '#5a4a63');
-  g.save(); g.clip(p); const q = new Path2D(); q.rect(-200, -200, 400, 400); q.addPath(p, new DOMMatrix([1, 0, 0, 1, 0, 9])); g.fillStyle = 'rgba(20,10,35,.35)'; g.fill(q, 'evenodd'); g.restore();
-  g.restore();
-  clay(g, box(-104, -58, 208, 22, 9), '#5a4a63', -58, -36, 3);
-  });
-  g.restore();
-  for (const x of [-56, 56]) wheel(g, x, -26, 27, a);
-}
-
 export function cloud(g: G, s = 1, c = '#ffffff') {
   g.save(); g.scale(s, s);
   const p = path((q) => { for (const [x, y, r] of [[-52, 6, 30], [-20, -14, 38], [24, -10, 34], [56, 8, 26], [0, 14, 34]]) { q.moveTo(x + r, y); q.arc(x, y, r, 0, TAU); } });

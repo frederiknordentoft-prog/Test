@@ -68,7 +68,7 @@ const KAEL: Record<GaestId, (n: number) => void> = {
   drage: (n) => { sfx.purr(); if (n > 0) hiss(500, { to: 200, dur: 0.6, vol: 0.2 }); }, robot: (n) => [0, 1, 2, 3, 4].forEach((i) => tone(n > 1 ? 660 + i * 110 : 520 + (i % 2) * 260, { type: 'square', dur: 0.07, vol: 0.045, at: i * 0.09 })), pirat: (n) => { sfx.giggle(); if (n > 1) sfx.purr(); },
 };
 export const STEMME: Record<GaestId, string> = { monster: 'monster', prinsesse: 'prinsesse', enhjoerning: 'enhjoerning', trold: 'trold', snemand: 'nisse', mus: 'mus', drage: 'drage', robot: 'robot', pirat: 'pirat' };
-const JA: Record<GaestId, number> = { monster: 3, prinsesse: 3, enhjoerning: 3, trold: 2, snemand: 2, mus: 2, drage: 2, robot: 2, pirat: 2 }, NEJ = (id: GaestId) => (JA[id] === 3 ? 3 : 1);
+const NEJ = (id: GaestId) => (['monster', 'prinsesse', 'enhjoerning'].includes(id) ? [1, 2, 3] : [1, 2]);
 const SAERLINE: Partial<Record<Saer, Line>> = { ild: 'koekken.ild', taarer: 'koekken.taarer', sur: 'koekken.sur', boevs: 'koekken.boevs', prut: 'koekken.prut', frys: 'koekken.frys', regnbue: 'koekken.regnbue', boble: 'koekken.boble', slim: 'koekken.slim', popcorn: 'koekken.popcorn', sod: 'koekken.sod', stjerner: 'koekken.stjerner' };
 
 /** En gæst på en plads ved disken. Én ad gangen kan spise; kæl og nysgerrighed kører altid ved siden af. */
@@ -89,7 +89,9 @@ export class Gaest {
   get mund() { const m = LOOK[this.id].fjaes.mund, s = this.s; return { x: this.node.x + (m.x + s.dx + s.hx) * this.k, y: this.node.y + (m.y + s.dy + s.hy) * this.k }; }
   get hovede() { return { x: this.node.x + this.s.dx * this.k, y: this.node.y + (-200 + this.s.dy) * this.k }; }
   /** Rammer (x, y) selve kroppen? */
-  rammer(x: number, y: number, pad = 0) { return Math.abs(x - this.node.x) < 128 * this.k + pad && y < this.node.y + 14 && y > this.node.y - 325 * this.k - pad; }
+  rammer(x: number, y: number, pad = 0) { return Math.abs(x - this.node.x) < 128 * this.k + pad && y < this.node.y + 14 && y > this.node.y - 325 * this.k - pad || this.paaTing(x, y); }
+  /** Hornet, kronen og hatten rager op over kroppen, også ind foran billederne på væggen. */
+  paaTing(x: number, y: number) { const lx = (x - this.node.x) / this.k - this.s.dx, ly = (y - this.node.y) / this.k - this.s.dy; return !this.vaek && LOOK[this.id].prik.some((q) => Math.hypot(lx - q.x, ly - q.y) < q.r); }
   siger(l: Line, vent = false) { if (vent && speaking) return Promise.resolve(); return sigSom(STEMME[this.id], l); }
   /** Udtryk i et stykke tid, evt. med en bevægelse. */
   vis(u: Udtryk, sek: number, bev?: BevId | null, oeje: Oeje = 'norm') { this.udtryk = u; this.udtrykTil = this.koek.t + sek; this.oeje = oeje; if (bev !== undefined) { this.bev = bev ? BEV[bev] : null; this.bevT = 0; } }
@@ -200,14 +202,14 @@ export class Gaest {
     const K = this.koek, top = () => fx.hearts(this.node.x, this.node.y - 260 * this.k, 7);
     if (grad === 'elsker') {
       const [u, o, b] = this.skift('elsker', ELSKER[this.id]); this.vis(u, 3, b, o); top(); sfx.yes(this.plads * 2); if (b === 'horn') { sfx.neigh(); void K.wait(0.5).then(() => fx.sparkle(this.node.x, this.node.y - 350 * this.k, '#ffd75e', 18, 420)); } if (b === 'bank') for (let i = 0; i < 8; i++) void K.wait(0.14 + i * 0.285).then(() => { if (this.vaek) return; tone(150 - (i % 2) * 34, { to: 70, dur: 0.12, vol: 0.45 }); K.bump(); }); if (b === 'snur') sfx.magic(); if (b === 'slik') { this.s.m.tunge = 1.2; void K.wait(0.6).then(() => hiss(700, { to: 1300, dur: 0.3, vol: 0.3, q: 3 })); } if (b === 'flyv') for (let i = 0; i < 6; i++) hiss(280, { to: 140, dur: 0.16, vol: 0.3, at: i * 0.3 }); if (b === 'disko') K.radio(); if (b === 'spaen') for (let i = 0; i < 5; i++) void K.wait(i * 0.4).then(sfx.squeak); if (b === 'hat') sfx.slide();
-      if (oensket) { fx.confetti(K.w, 60); sfx.fanfare(); } void this.siger(oensket ? 'koekken.oensket' : (`koekken.${this.id}.ja${this.skift('ja', JA[this.id] === 3 ? [1, 2, 3] : [1, 2])}` as Line)); void K.wait(1.1).then(() => { if (!this.vaek) top(); });
+      if (oensket) { fx.confetti(K.w, 60); sfx.fanfare(); } void this.siger(oensket ? 'koekken.oensket' : (`koekken.${this.id}.ja${this.skift('ja', [1, 2, 3])}` as Line)); void K.wait(1.1).then(() => { if (!this.vaek) top(); });
       this.optaget = false; await K.wait(2.7); return;
     }
     if (grad === 'god') { const [u, b] = this.skift('god', GOD); this.vis(u, 1.9, b); sfx.coo(); fx.hearts(this.node.x, this.node.y - 250 * this.k, 2); if ((this.brugt.god ?? 0) % 3 !== 2) void this.siger(this.skift('godl', ['koekken.god1', 'koekken.god2'] as const)); this.optaget = false; await K.wait(1.9); return; }
     if (grad === 'sjov') { const [u, b] = this.skift('sjov', SJOV); this.vis(u, 1.5, b); tone(330, { to: 290, dur: 0.3, vol: 0.16, type: 'triangle' }); tone(300, { to: 410, dur: 0.34, vol: 0.16, type: 'triangle', at: 0.32 }); if ((this.brugt.sjov ?? 0) % 3 !== 2) void this.siger(this.skift('sjovl', ['koekken.sjov1', 'koekken.sjov2'] as const)); await K.wait(1.4); if (this.vaek) return; sfx.gulp(); this.vis('hm', 0.8, 'nik'); this.optaget = false; await K.wait(0.8); return; }
     if (grad === 'blandet') { void this.siger('koekken.blandet'); for (let i = 0; i < 3; i++) { this.vis('elsker', 0.8, 'nik', 'hjerte'); sfx.coo(); await K.wait(0.6); if (this.vaek) return; this.vis('puf', 0.8, 'ryst'); sfx.no(); await K.wait(0.6); if (this.vaek) return; } this.vis('griner', 1.2, 'skraa2'); sfx.giggle(); this.optaget = false; await K.wait(1); return; }
     // Bræk! Altid sjovt, aldrig synd for nogen
-    const b = this.skift('braek', BRAEK[this.id]), nej = `koekken.${this.id}.nej${this.skift('nej', NEJ(this.id) === 3 ? [1, 2, 3] : [1])}` as Line, naeste = r.dele.length ? r : null; K.agnes.react('think', 1.4);
+    const b = this.skift('braek', BRAEK[this.id]), nej = `koekken.${this.id}.nej${this.skift('nej', NEJ(this.id))}` as Line, naeste = r.dele.length ? r : null; K.agnes.react('think', 1.4);
     this.vis('puf', 0.9, 'puf'); tone(180, { to: 320, dur: 0.8, vol: 0.2, type: 'triangle' }); hiss(260, { to: 420, dur: 0.8, vol: 0.12 }); await K.wait(0.8); if (this.vaek) return;
     void this.siger(nej); const ud = (kraft = 1) => { this.vis('braek', 0.5, 'spyt'); sfx.splash(); tone(240, { to: 90, dur: 0.25, vol: 0.3, type: 'sawtooth' }); for (let i = 0; i < 12; i++) fx.emit({ x: this.mund.x, y: this.mund.y, vx: rand(240, -240) * kraft, vy: rand(20, -220), g: 800, size: rand(16, 8), life: 0.7, kind: i % 2 ? 'drop' : 'dot', color: i % 3 ? blandet(r.dele) : '#cfe88a' }); if (naeste) K.spyttet(this, naeste); };
     if (b === 'spyt') { ud(); await K.wait(0.45); this.vis('braek', 1.5, 'aad'); await K.wait(1.5); }

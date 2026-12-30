@@ -3,7 +3,6 @@ import { TAU, dark, light } from '../engine/util';
 import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, type Color } from './kit';
 
 export type Animal = 'ko' | 'gris' | 'faar' | 'and' | 'kat' | 'hund' | 'hane' | 'fro';
-export const ANIMALS: Animal[] = ['ko', 'gris', 'faar', 'and', 'kat', 'hund', 'hane', 'fro'];
 export interface Life {
   t: number; look?: { x: number; y: number }; /** Mund 0–1. */ open?: number; happy?: boolean; seed?: number;
   /** 0 = står stille, 1 = går/løber. Benene følger t. */ walk?: number;
@@ -117,7 +116,6 @@ export function animal(g: G, k: Animal, l: Life) {
   }
 }
 
-export type Size = 'lille' | 'mellem' | 'stor';
 /** Bjørn i valgfri størrelse; origo ved fødderne, 250 høj ved scale 1. */
 export function bear(g: G, l: Life, color: string, hatY?: (g: G) => void) {
   const b = Math.sin(l.t * 2 + (l.seed ?? 0)) * 2, f = { look: l.look, blink: blinkAt(l.t, l.seed), happy: l.happy };
