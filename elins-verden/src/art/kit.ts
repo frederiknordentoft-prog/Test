@@ -94,7 +94,7 @@ export function blinkAt(t: number, seed = 0) {
 // ---- Forhåndstegnede sprites ----
 /** Safari på iPad lukker siden, hvis lærrederne fylder for meget. Derfor et loft: det, der er længst siden blev brugt, ryger først. */
 const LIMIT = 20e6;
-interface Sprite { c: HTMLCanvasElement; q: number; at: number }
+interface Sprite { c: HTMLCanvasElement; q: number; at: number; /** Billedet, hvor den sidst blev tegnet (kun live). */ drawn?: number }
 const cache = new Map<string, Sprite>();
 let held = 0, frame = 0;
 /** Kaldes én gang pr. billede. Det, der blev vist for ganske nylig, bliver aldrig smidt ud. */
@@ -119,6 +119,21 @@ export function sprite(g: G, key: string, w: number, h: number, fn: (g: G) => vo
   }
   e.at = frame;
   g.drawImage(e.c, -w / 2, -h / 2, w, h);
+}
+/** Skifter de levende figurer langsommere, når iPad'en er presset (sættes af app.ts). */
+let calmly = 2;
+export const setPace = (n: number) => { calmly = n; };
+/**
+ * En levende figur, der er dyr at tegne: fornyes på hvert andet billede (30 gange i sekundet), mens flytning, hop og størrelse kører i fuld fart.
+ * Kald den med samme nøgle hver gang. Som sprite() tegner fn omkring (0,0) midt på fladen.
+ */
+export function live(g: G, key: string, w: number, h: number, fn: (g: G) => void, zoom = 1) {
+  const k = zoom === 1 ? key : key + '@' + zoom.toFixed(3), e = cache.get(k);
+  if (e && e.q === quality * zoom) {
+    if (e.drawn === undefined) e.drawn = frame - (cache.size % 2); // naboer fornyes ikke på samme billede
+    else if (frame - e.drawn >= calmly) { e.drawn = frame; const m = e.c.getContext('2d')!; m.save(); m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.clearRect(0, 0, e.c.width, e.c.height); m.setTransform(e.q, 0, 0, e.q, (w / 2) * e.q, (h / 2) * e.q); fn(m); m.restore(); }
+  }
+  sprite(g, key, w, h, fn, zoom);
 }
 export function clearSprites() {
   for (const [k, e] of [...cache]) drop(k, e);

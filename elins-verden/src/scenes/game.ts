@@ -1,6 +1,6 @@
 import { Scene, type G, type Node } from '../engine/scene';
 import { fx, starPath } from '../engine/particles';
-import { PAL, clay, path, circle, sprite } from '../art/kit';
+import { PAL, clay, path, circle, sprite, live } from '../art/kit';
 import { Dryp } from '../art/dryp';
 import { hand } from '../art/things';
 import { icon } from '../art/icons';
@@ -55,7 +55,7 @@ export abstract class Game extends Scene {
 
   enter() {
     this.name = this.id; this.tapTwice = true;
-    this.host = this.add((g) => this.dryp.draw(g), { x: 104, y: this.h - 26, z: 50, scale: 0.78, hitW: 180, hitH: 300, hitY: -140, tag: 'host' });
+    this.host = this.add((g) => { g.translate(0, -150); live(g, 'vaert', 360, 400, (q) => { q.translate(0, 150); this.dryp.draw(q); }, this.finished ? 1 : 0.8); }, { x: 104, y: this.h - 26, z: 50, scale: 0.78, hitW: 180, hitH: 300, hitY: -140, tag: 'host' });
     this.host.onDown = () => { this.dryp.react('wave', 1.2); this.repeat(); };
     this.button('home', PAL.purple, 72, 72, () => this.exit());
     store.plays[this.id] = (store.plays[this.id] ?? 0) + 1; save();

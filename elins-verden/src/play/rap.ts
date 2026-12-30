@@ -1,7 +1,7 @@
 import { Play } from '../scenes/play';
 import type { G, Node } from '../engine/scene';
 import { fx, starPath } from '../engine/particles';
-import { PAL, box, circle, clay, fill, line, oval, path, poly, shadow, sprite } from '../art/kit';
+import { PAL, box, circle, clay, fill, line, oval, path, poly, shadow, sprite, live } from '../art/kit';
 import { Elin } from '../art/elin';
 import { Dryp } from '../art/dryp';
 import { FIGS, type FigId } from '../art/figures';
@@ -46,13 +46,13 @@ export class RapScene extends Play {
   setup() {
     music.pause(); const { w, h } = this, cx = w / 2;
     this.add((g) => this.riser(g), { z: 1 });
-    this.dN = this.add((g) => { g.save(); g.translate(0, this.phase === 'optag' || this.phase === 'afspil' ? 0 : -this.hop(6)); this.dryp.draw(g); g.restore(); if (this.phase === 'hoer') { g.save(); g.translate(2, 6); micStand(g, 152); g.restore(); } }, { x: cx - 330, y: h * 0.66, scale: 0.8, z: 5, hitW: 170, hitH: 270, hitY: -135, tag: 'dryp' });
+    this.dN = this.add((g) => { g.save(); g.translate(0, this.phase === 'optag' || this.phase === 'afspil' ? 0 : -this.hop(6)); g.translate(0, -150); live(g, 'rap-dryp', 380, 420, (q) => { q.translate(0, 150); this.dryp.draw(q); }); g.restore(); if (this.phase === 'hoer') { g.save(); g.translate(2, 6); micStand(g, 152); g.restore(); } }, { x: cx - 330, y: h * 0.66, scale: 0.8, z: 5, hitW: 170, hitH: 270, hitY: -135, tag: 'dryp' });
     this.dN.onDown = () => { if (!this.show) { this.dryp.react('wave', 1.2); void say(this.prompt()); } else { this.dryp.react('cheer', 1); this.beatless(this.dryp); } };
-    this.eN = this.add((g) => { const mic = this.holds(), hop = this.hop(mic ? 13 : 7); g.save(); g.translate(0, -hop); g.rotate(Math.sin(this.b * Math.PI) * (mic ? 0.05 : 0.02)); g.scale(1 + (mic ? 0.02 : 0) * (1 - hop / 13), 1); this.elin.draw(g); if (mic && this.elin.pose === 'think') micInHand(g); g.restore(); }, { x: cx + 330, y: h * 0.66, scale: 0.8, z: 6, hitW: 150, hitH: 290, hitY: -145, tag: 'elin' });
+    this.eN = this.add((g) => { const mic = this.holds(), hop = this.hop(mic ? 13 : 7); g.save(); g.translate(0, -hop); g.rotate(Math.sin(this.b * Math.PI) * (mic ? 0.05 : 0.02)); g.scale(1 + (mic ? 0.02 : 0) * (1 - hop / 13), 1); g.save(); g.translate(0, -165); live(g, 'rap-elin', 380, 440, (q) => { q.translate(0, 165); this.elin.draw(q); }); g.restore(); if (mic && this.elin.pose === 'think') micInHand(g); g.restore(); }, { x: cx + 330, y: h * 0.66, scale: 0.8, z: 6, hitW: 150, hitH: 290, hitY: -145, tag: 'elin' });
     this.eN.onDown = () => { this.elin.react('cheer', 1.1); this.beatless(this.elin); if (!this.show?.mic) sfx.giggle(); fx.hearts(this.eN.x, this.eN.y - 260 * this.eN.scale, 4); };
     const mine = store.figs.filter((f) => f !== 'elin' && f !== 'dryp'); this.figs = sample(mine, 3).map((id, i) => {
       const F = FIGS[id], f = { id, joy: 0, n: null! as Node };
-      f.n = this.add((g) => { const o = Math.abs(Math.sin((this.b + i * 0.02) * Math.PI)); g.translate(0, -o * (10 + f.joy * 60)); g.rotate(Math.sin((this.b + i) * Math.PI) * 0.07); g.scale(1 + (1 - o) * 0.03, 1 - (1 - o) * 0.035); F.draw(g, { t: this.t, seed: i * 2.3, happy: f.joy > 0.05 || (this.groove !== null && Math.floor(this.b / 8 + i / 3) % 3 === 0), open: 0.3 + this.power * 0.5 }); }, { x: cx + (i - 1) * 200, y: h * 0.62, scale: 170 / F.h, z: 2, hitW: F.h * 0.8, hitH: F.h, hitY: -F.h / 2, tag: 'fig:' + id });
+      f.n = this.add((g) => { const o = Math.abs(Math.sin((this.b + i * 0.02) * Math.PI)); g.translate(0, -o * (10 + f.joy * 60)); g.rotate(Math.sin((this.b + i) * Math.PI) * 0.07); g.scale(1 + (1 - o) * 0.03, 1 - (1 - o) * 0.035); const k = 170 / F.h, H = F.h * 1.4 + 60; g.translate(0, -F.h * 0.6); live(g, 'rap-' + id, F.h * 1.6 + 70, H, (q) => { q.translate(0, F.h * 0.6); F.draw(q, { t: this.t, seed: i * 2.3, happy: f.joy > 0.05 || (this.groove !== null && Math.floor(this.b / 8 + i / 3) % 3 === 0), open: 0.3 + this.power * 0.5 }); }, Math.min(1, k * 1.15)); }, { x: cx + (i - 1) * 200, y: h * 0.62, scale: 170 / F.h, z: 2, hitW: F.h * 0.8, hitH: F.h, hitY: -F.h / 2, tag: 'fig:' + id });
       f.n.onDown = () => { f.joy = 1; F.tap(); }; f.n.update = (dt) => (f.joy = Math.max(0, f.joy - dt * 1.6)); return f;
     });
     (['beat', 'rim', 'hoer', 'optag'] as const).forEach((p, i) => {
@@ -123,7 +123,7 @@ export class RapScene extends Play {
   private goBeat(first = false) {
     this.keep(); this.go_('beat'); if (this.show) this.halt(); this.stage('beat'); const { w, h } = this, step = Math.min(248, (w - 60) / 4);
     BEATS.forEach((b, i) => {
-      let on = 0; const n = this.pop(this.add((g) => { const [k, s] = this.pulse(), a = on > 0.5; g.translate(0, a ? -this.hop(10) : 0); g.rotate(a ? Math.sin(this.b * Math.PI) * 0.03 : 0); blaster(g, b.id, this.t + i * 1.3, on, a ? k : 0, a ? s : 0); }, { x: w / 2 + (i - 1.5) * step, y: h * 0.835, z: 20, scale: step / 236, hitW: 214, hitH: 270, hitY: -120, tag: 'beat:' + b.id }), i);
+      let on = 0; const n = this.pop(this.add((g) => { const [k, s] = this.pulse(), a = on > 0.5; g.translate(0, a ? -this.hop(10) : 0); g.rotate(a ? Math.sin(this.b * Math.PI) * 0.03 : 0); g.translate(0, -190); live(g, 'rap-bl' + b.id, 400, 480, (q) => { q.translate(0, 190); blaster(q, b.id, this.t + i * 1.3, on, a ? k : 0, a ? s : 0); }, step / 236); }, { x: w / 2 + (i - 1.5) * step, y: h * 0.835, z: 20, scale: step / 236, hitW: 214, hitH: 270, hitY: -120, tag: 'beat:' + b.id }), i);
       n.update = (dt) => { on += ((this.bi === i && this.groove ? 1 : 0) - on) * (1 - Math.exp(-10 * dt)); if (on > 0.5 && Math.random() < 0.05) fx.emit({ x: n.x + rand(80, -80), y: n.y - 190, vx: rand(40, -40), vy: rand(-60, -130), life: 1.4, size: rand(26, 16), color: pick([light(b.color, 0.5), '#fff6d8']), kind: 'note', drag: 0.6 }); };
       n.onDown = () => { n.poke(5); this.start(i); };
     });

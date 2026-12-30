@@ -2,7 +2,7 @@ import { Scene, type G } from './engine/scene';
 import { fx, starPath } from './engine/particles';
 import { TAU, clamp, ease, mix } from './engine/util';
 import { hush, music, sfx, setTimeScale, unlock } from './engine/audio';
-import { clearSprites, nextFrame, setQuality } from './art/kit';
+import { clearSprites, nextFrame, setPace, setQuality } from './art/kit';
 import { save, store } from './store';
 
 /** Skærmen: højden er altid ca. 820 enheder; bredden følger iPad'ens format. */
@@ -21,7 +21,7 @@ let vw = 0, vh = 0;
 let sharp = 2, pace = 16, paceT = 0, before = 0, tried = 0, calm = 0;
 function adapt(raw: number) {
   // Et enkelt langt billede eller en scene, der lige er bygget, siger ikke noget om iPad'en
-  if (raw > 100 || performance.now() < calm) return; pace += (raw - pace) * 0.03; paceT += raw;
+  if (raw > 100 || performance.now() < calm) return; pace += (raw - pace) * 0.03; paceT += raw; setPace(pace > 21 ? 3 : 2);
   if (paceT < 3000 || tried > 1) return;
   if (!tried && pace > 23) { tried = 1; before = pace; sharp = 1.5; paceT = 0; vw = 0; }
   else if (tried === 1) { tried = 2; if (pace > before * 0.88) { sharp = 2; vw = 0; } }
