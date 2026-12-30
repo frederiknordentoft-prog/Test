@@ -108,7 +108,7 @@ export abstract class Game extends Scene {
   }
   /** Pakken falder ned, ryster, og åbnes med et tryk (eller af sig selv). Indholdet åbner noget nyt et sted i verdenen. */
   protected async gave() {
-    const v = naeste(); if (!v) return;
+    const v = naeste(this.id); if (!v) return;
     let aaben = false; const cx = this.w / 2, y = this.h * 0.36, st = { laag: 0, op: 0 };
     const n = this.add((g) => {
       if (st.op > 0) { g.save(); g.translate(0, 40 - st.op * 130); g.scale(st.op * 1.25, st.op * 1.25); g.save(); g.rotate(this.t * 0.6); for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillStyle = 'rgba(255,240,170,.4)'; g.beginPath(); g.moveTo(-12, -60); g.lineTo(12, -60); g.lineTo(28, -170); g.lineTo(-28, -170); g.fill(); } g.restore(); v.tegn(g, this.t); g.restore(); }

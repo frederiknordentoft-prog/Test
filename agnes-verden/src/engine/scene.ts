@@ -67,8 +67,8 @@ export class Scene {
   finger: { x: number; y: number; t: number } | null = null;
   drags = new Map<number, Drag>();
   private presses = new Map<number, Node>();
-  private tweens: Tween[] = [];
-  private selected: Node | null = null;
+  protected tweens: Tween[] = [];
+  protected selected: Node | null = null;
   /** Et tryk mere på en valgt ting sender den til målet, når der kun er ét (spillene). */
   tapTwice = false;
   private floating = new Map<Node, number>();
@@ -206,7 +206,7 @@ export class Scene {
     }
     return best;
   }
-  private resolve(n: Node, t: Target, fly = 0) {
+  protected resolve(n: Node, t: Target, fly = 0) {
     const s = n.drag!;
     if (!s.accepts(t)) { s.onReject?.(t); this.sendHome(n, 0.55); return; }
     n.enabled = false;

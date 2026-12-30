@@ -1,7 +1,7 @@
 // Spiller hele appen igennem med rigtige touch-events på den byggede version.
 //   npm run build && npm test            alt
 //   npm test -- toj kage-svaer           kun nogle dele      URL=… mod en anden adresse, JOBS=n parallelt
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 process.env.URL ??= 'http://localhost:4317/';
 let srv; if (process.env.URL.includes(':4317')) { srv = spawn('npx', ['vite', 'preview', '--port', '4317', '--strictPort'], { stdio: 'ignore', detached: true }); for (let i = 0; i < 60; i++) { try { if ((await fetch(process.env.URL)).ok) break; } catch { await new Promise((r) => setTimeout(r, 100)); } } }
@@ -56,6 +56,8 @@ test('hemmeligheder', async () => { // alle kan findes i bogen, og de har billed
   await s.A(() => __agnes.fund(__agnes.HEM[0].id)); await sleep(700); await s.A(() => { __agnes.store.hem = __agnes.HEM.slice(0, 9).map((h) => h.id); __agnes.bog(); }); await until(s, () => __agnes.scene.name === 'bog'); await sleep(900); await s.shot('bog');
   await s.check(); await s.ctx.close(); return `${n} hemmeligheder, bogen åbner`;
 });
+
+for (const n of ['koekken', 'mal']) test(n, () => new Promise((ok, no) => execFile('node', [`tests/${n}.mjs`], { env: process.env, timeout: 420e3 }, (e, ud) => { const l = ud.trim().split('\n'), galt = l.filter((x) => x.startsWith('✗')); if (e || galt.length) no(new Error(galt.join(' | ') || String(e?.message ?? e))); else ok(`${l.filter((x) => x.startsWith('✓')).length} dele bestået`); }))); // de frie steder har egne prøver
 
 test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sangen stopper og starter
   const s = await open('?test&speed=5'); await until(s, () => __agnes.scene.name === 'title'); await sleep(400); assert((await s.A(() => __agnes.audioState())) === 'none', 'lyd før berøring');
