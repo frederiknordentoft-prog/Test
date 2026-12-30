@@ -33,7 +33,7 @@ export function kage(g: G, sp: Kagespec, m = STK, trin = 5) {
   const P = rand(sp.form), hel = m >= STK, d = N / STK, fra = hel ? N / 2 : Math.round(d / 2), til = fra + (hel ? N : Math.round(m * d)); // en hel kage begynder bagerst, så samlingen ikke ses
   const bue: V[] = []; for (let i = fra; i <= til; i++) { const [x, y] = P[i % N]; bue.push([x * KR, y * KR * FLAD]); }
   const plan = path((p) => { if (!hel) p.moveTo(0, 0); for (const [x, y] of bue) p.lineTo(x, y); p.closePath(); }), ude = path((p) => bue.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))));
-  const side = (c: string) => { const q = g.createLinearGradient(-KR, 0, KR, 0); q.addColorStop(0, dark(c, 0.06)); q.addColorStop(0.24, light(c, 0.3)); q.addColorStop(0.62, c); q.addColorStop(1, dark(c, 0.2)); return q; };
+  const side = (c: string) => { const q = g.createLinearGradient(-KR, 0, KR, 0); q.addColorStop(0, dark(c, 0.06)); q.addColorStop(0.24, light(c, 0.3)); if (sp.form === 'hjerte') { q.addColorStop(0.495, light(c, 0.12)); q.addColorStop(0.505, dark(c, 0.09)); } else q.addColorStop(0.62, c); q.addColorStop(1, dark(c, 0.2)); return q; };
   const L = sp.lag.map(side), S = side(sp.creme), mel = side('#fffaf0'), n = L.length, hh = KH / n;
   g.save(); g.lineJoin = 'round';
   for (let z = 0; z <= KH; z += 1.25) {

@@ -11,16 +11,18 @@ import type { DyrId } from '../art/dyr';
 import { fund } from '../hemmeligheder';
 import { dyb, hue, loev } from './land';
 import { Z, husk, mere, still, ting } from './faelles';
+import type { Dag } from './tid';
 
 /** Skoven: trætophuset, uglen, hulen med ekko, bikuben, bålet, æbletræet med pindsvinet og de tre svampe. */
 export function skov(h: Hub) {
   const L = (i: number, gran = false) => loev({ aar: h.dag.aarstid, sne: h.dag.sne }, i, gran);
   graner(h, L); traehus(h, L(0)); ugletrae(h, L(2)); hulen(h); bikuben(h); baalet(h); aebletraeet(h, L(1)); svampene(h);
-  const b = busk(h, 0.495 * h.w, 0.965 * h.h, 1, { c: L(0), z: Z(0.965 * h.h, h.h), baer: '#ff6258', dyr: ['raev', 'kanin', 'killing', 'pindsvin'] }); snehat(h, b, [[-48, -30, 26], [0, -48, 34], [48, -30, 26]]);
+  const b = busk(h, 0.495 * h.w, 0.965 * h.h, 1, { c: L(0), z: Z(0.965 * h.h, h.h), baer: '#ff6258', dyr: ['raev', 'kanin', 'killing', 'pindsvin'] }); snehat(h, b, BUSK);
   const s = sten(h, 0.795 * h.w, 0.7 * h.h, 0.95, { under: 'froe' }); s.z = Z(s.y, h.h); h.optaget.push([0.495, 0.965], [0.795, 0.7]);
 }
 /** Om vinteren ligger der sne på træer og buske. */
-export function snehat(h: Hub, n: Node, l: [number, number, number][]) { if (h.dag.sne < 1) return; const f = n.draw; n.draw = (g, q) => { g.save(); f(g, q); g.restore(); for (const [x, y, r] of l) hue(g, x, y, r); }; }
+export function snehat(h: { dag: Dag }, n: Node, l: [number, number, number][]) { if (h.dag.sne < 1) return; const f = n.draw; n.draw = (g, q) => { g.save(); f(g, q); g.restore(); for (const [x, y, r] of l) hue(g, x, y, r); }; }
+export const BUSK: [number, number, number][] = [[-48, -30, 26], [0, -48, 34], [48, -30, 26]];
 export const RUND: [number, number, number][] = [[-50, -142, 40], [50, -140, 38], [0, -194, 50]], GRAN: [number, number, number][] = [[0, -232, 22], [-34, -150, 26], [34, -150, 26], [0, -92, 34]];
 function graner(h: Hub, L: (i: number, g?: boolean) => string) {
   for (const [u, v, k, dyr] of [[0.6, 0.462, 0.82, 'egern'], [0.735, 0.49, 0.9, 'sneugle'], [0.035, 0.475, 0.85, 'egern']] as const) { const n = trae(h, u * h.w, v * h.h, k, { gran: true, c: L(1, true), z: Z(v * h.h, h.h), id: 'gran', dyr }); snehat(h, n, GRAN); h.optaget.push([u, v]); }

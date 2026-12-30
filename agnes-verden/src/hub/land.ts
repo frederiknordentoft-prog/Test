@@ -1,7 +1,8 @@
 import type { G } from '../engine/scene';
 import { alpha, clamp, dark, light, mix, seeded } from '../engine/util';
 import { box, circle, clay, fill, line, oval, path, poly, shadow } from '../art/kit';
-import { SPOTS, tree } from '../art/places';
+import { SPOTS, hue, tree } from '../art/places';
+export { hue };
 import type { Aarstid } from './tid';
 
 /**
@@ -43,8 +44,6 @@ export function kurve(p: Path2D | G, l: [number, number][], luk = false) {
   p.moveTo(...P(0)); for (let i = 0; i < (luk ? n : n - 1); i++) { const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)]; p.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]); }
   if (luk) p.closePath();
 }
-/** Sne på toppen af noget rundt: en hvid hætte. */
-export const hue = (g: G, x: number, y: number, r: number) => { fill(g, path((p) => { p.moveTo(x - r, y); p.quadraticCurveTo(x - r * 0.9, y - r * 0.75, x, y - r * 0.8); p.quadraticCurveTo(x + r * 0.9, y - r * 0.75, x + r, y); p.quadraticCurveTo(x + r * 0.62, y + r * 0.22, x + r * 0.36, y - r * 0.05); p.quadraticCurveTo(x, y + r * 0.3, x - r * 0.34, y - r * 0.02); p.quadraticCurveTo(x - r * 0.66, y + r * 0.24, x - r, y); }), '#ffffff'); };
 
 /** Bjerge, slotsbakke og fjerne skove. Fladen er (1 + (BRED − 1) · FJERN) skærme bred. */
 export function fjernt(g: G, w: number, h: number, o: Udseende) {

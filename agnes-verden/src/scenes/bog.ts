@@ -5,6 +5,7 @@ import { button, grad, landmark } from '../art/places';
 import { PAL, box, circle, clay, fill, gloss, line, path, quality, shadow, sprite } from '../art/kit';
 import { Agnes } from '../art/agnes';
 import { animal } from '../art/critters';
+import { hand } from '../art/things';
 import { TAU, clamp, dark, ease, light, pick, rand, seeded } from '../engine/util';
 import { HEM, type Hem } from '../hemmeligheder';
 import { save, store, type GameId } from '../store';
@@ -21,6 +22,10 @@ const EGN: Record<string, Egn> = {
   pindsvin: 'skov', ekko: 'skov', ugle: 'skov', fe: 'skov', boenne: 'eng', gynge: 'eng', melodi: 'eng', snemand: 'eng', vaek: 'eng', krone: 'soe', flaskepost: 'soe', guldfisk: 'soe', froekor: 'soe',
   drage: 'bakke', moelle: 'bakke', faar: 'bakke', nat: 'himmel', regnbue: 'himmel', ufo: 'himmel', stjerneskud: 'himmel', kildre: 'agnes', stille: 'agnes', sol: 'agnes', navn: 'agnes',
 };
+/** Hvordan man finder den: de fleste kræver mange tryk samme sted. Hånden i bogen viser de andre. */
+const GEST: Record<string, 'raek' | 'traek' | 'stille'> = { 'hub.stille': 'stille' };
+for (const k of ['bjorne.trappe', 'hub.melodi', 'hub.froekor', 'hub.faar', 'musik.trappe', 'musik.nattergal', 'musik.orkester', 'puslespil.flag', 'tog.fuglekor', 'tog.spoegelse', 'titel.navn', 'kage.regnbue', 'kage.gaver', 'gaard.orkester', 'koekken.kor']) GEST[k] = 'raek';
+for (const k of ['puslespil.hat', 'toj.skoert', 'koekken.regnbuesuppe', 'koekken.taarn', 'mal.regnbue', 'mal.skaerm', 'farver.slurp']) GEST[k] = 'traek';
 interface Side { sted: GameId | Egn; hem: Hem[] }
 const FARVE: Record<GameId | Egn, string> = { skov: '#7fc98a', eng: '#ffb3cc', soe: '#8fd0f2', bakke: '#c9d96f', himmel: '#b9a5f0', agnes: '#ff9ab8', farver: '#ff9a8a', bjorne: '#d9a87a', kage: '#ffb3d0', tog: '#8fc4f5', mal: '#ffd27a', puslespil: '#a5d98a', toj: '#d5b0f2', gaard: '#f2a08a', musik: '#8fdccb', koekken: '#ffc98a' };
 const RAEKKE: Side['sted'][] = ['agnes', 'eng', 'skov', 'soe', 'bakke', 'himmel', 'koekken', 'bjorne', 'kage', 'gaard', 'farver', 'puslespil', 'toj', 'tog', 'musik', 'mal'];
@@ -70,10 +75,23 @@ export class Bog extends Scene {
   }
   private maerke: Record<number, number> = {};
   private hint(s: Side, hem?: Hem): Line { const egen = `bog.${hem?.id}`; return (hem && egen in lines ? egen : hem?.sted === 'titel' ? 'bog.titel' : `bog.${s.sted}`) as Line; }
+  private haand: Node | null = null;
+  /** En hånd viser bevægelsen oven på skyggen: mange tryk, en række, et træk eller helt stille. */
+  private viser(f: Felt) {
+    if (this.haand) this.haand.dead = true; const t0 = this.t, gest = GEST[f.hem.id] ?? 'tryk', R = 58 * f.k; let slag = -1;
+    const n = (this.haand = this.add((g) => {
+      const t = this.t - t0, a = clamp(Math.min(t * 5, (3.2 - t) * 4)), p = t / 0.45, i = Math.floor(p), ned = gest === 'stille' ? 1 : gest === 'traek' ? 1 : Math.max(0, Math.sin((p - i) * Math.PI)), v = (t % 1.5) / 1.1;
+      const x = gest === 'raek' ? ((i % 3) - 1) * R : gest === 'traek' ? (ease.inOut(clamp(v)) * 2 - 1) * R : 0; g.globalAlpha = a;
+      if (gest !== 'stille' && ned > 0.6) { g.strokeStyle = '#ffb02e'; g.lineWidth = 6; g.beginPath(); g.arc(x, 0, 20 + ned * 14, 0, TAU); g.stroke(); }
+      if (gest === 'stille') for (let k = 0; k < 3; k++) { const u = (t * 0.5 + k / 3) % 1; g.globalAlpha = a * Math.sin(u * Math.PI); g.fillStyle = '#7a6bb8'; g.font = `700 ${Math.round(24 + u * 22)}px Fredoka, sans-serif`; g.fillText('z', 26 + u * 44, -20 - u * 62); }
+      g.globalAlpha = a; g.translate(x, (1 - ned) * -26); g.scale(0.8, 0.8); hand(g);
+    }, { x: f.x, y: f.y, z: 90 })); n.bag = true;
+    n.update = () => { const t = this.t - t0; if (t > 3.2) n.dead = true; const i = Math.floor(t / 0.45 - 0.5); if (i > slag && i < 6 && gest !== 'stille' && gest !== 'traek') { slag = i; if (i >= 0) sfx.tick(); } };
+  }
   private vaelg = 0;
   private tryk(f: Felt, s: Side) {
     if (this.blad || this.leaving) return; const c = FARVE[s.sted];
-    if (f.farve < 1) { f.ryst = 1; f.kig = 1.8; sfx.hoot(); fx.puff(f.x, f.y, light(c, 0.4), 6); this.maerke[this.sider.indexOf(s)] = 1; this.a.react('think', 2); void this.after(say(this.hint(s, f.hem))); return; }
+    if (f.farve < 1) { f.ryst = 1; f.kig = 1.8; sfx.hoot(); fx.puff(f.x, f.y, light(c, 0.4), 6); this.maerke[this.sider.indexOf(s)] = 1; this.a.react('think', 2); this.viser(f); void this.after(say(this.hint(s, f.hem))); return; }
     this.a.react('cheer', 1.4); bell(660 * 2 ** (pick([0, 2, 4, 7, 9]) / 12), 0.25);
     switch (this.vaelg++ % 4) {
       case 0: void this.tween(f, { hop: 60 * this.S }, 0.24, ease.out).then(() => this.tween(f, { hop: 0 }, 0.5, ease.bounce)); sfx.boing(); fx.sparkle(f.x, f.y, '#ffd75e', 14, 300); break;
@@ -88,7 +106,7 @@ export class Bog extends Scene {
     l.forEach((f, i) => void this.wait(i * 0.5).then(() => { sfx.magic(); bell(660 * 2 ** ([0, 4, 7, 12][i % 4] / 12), 0.3); fx.sparkle(f.x, f.y, '#ffd75e', 26, 420); f.farve = 0.01; void this.tween(f, { farve: 1 }, 0.7, ease.lin); void this.tween(f, { hop: 40 }, 0.3, ease.out).then(() => this.tween(f, { hop: 0 }, 0.5, ease.bounce)); this.a.react('cheer', 2); }));
   }
   private bladr(d: number) {
-    const til = this.opslag + d; if (this.blad || this.leaving || til < 0 || til >= this.antal) return; hiss(3200, { to: 900, dur: 0.35, vol: 0.22, q: 0.5 }); this.blad = { fra: this.opslag, til, p: 0 }; this.opslag = til; for (const n of this.hits) n.dead = true;
+    const til = this.opslag + d; if (this.blad || this.leaving || til < 0 || til >= this.antal) return; hiss(3200, { to: 900, dur: 0.35, vol: 0.22, q: 0.5 }); if (this.haand) this.haand.dead = true; this.blad = { fra: this.opslag, til, p: 0 }; this.opslag = til; for (const n of this.hits) n.dead = true;
     void this.tween(this.blad, { p: 1 }, 0.62, ease.inOut).then(() => { this.felter.forEach((l, i) => { if (i >> 1 !== til) for (const f of l) f.s.slip(); }); this.blad = null; this.slots(); this.farv(); });
   }
 

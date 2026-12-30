@@ -9,13 +9,13 @@ import { busk, dyret, flok, liv, snak, titut, trae, type Liv } from '../liv';
 import { fund } from '../hemmeligheder';
 import { hue, kant, loev } from './land';
 import { Z, husk, mere, still, ting } from './faelles';
-import { RUND, snehat } from './skov';
+import { BUSK, RUND, snehat } from './skov';
 
 /** Bakken: møllen, fårene, høstakken, fugleskræmslet og dragen, der sover bagved. */
 export function bakke(h: Hub) {
   dragen(h); moellen(h); faarene(h); hoestakken(h); skraemslet(h); if (store.flowers >= 20) enhjoerningen(h); if (store.flowers >= 30) raketten(h);
   const L = (i: number) => loev({ aar: h.dag.aarstid, sne: h.dag.sne }, i), t = trae(h, 2.965 * h.w, 0.665 * h.h, 0.95, { c: L(1), z: Z(0.665 * h.h, h.h) }), b = busk(h, 2.64 * h.w, 0.965 * h.h, 1, { c: L(2), z: Z(0.965 * h.h, h.h), baer: '#8f7fe0' }), b2 = busk(h, 2.93 * h.w, 0.965 * h.h, 0.9, { c: L(0), z: Z(0.965 * h.h, h.h) });
-  snehat(h, t, RUND); for (const q of [b, b2]) snehat(h, q, [[-48, -30, 26], [0, -48, 34], [48, -30, 26]]); h.optaget.push([2.965, 0.665], [2.64, 0.965], [2.93, 0.965]);
+  snehat(h, t, RUND); for (const q of [b, b2]) snehat(h, q, BUSK); h.optaget.push([2.965, 0.665], [2.64, 0.965], [2.93, 0.965]);
 }
 
 // ---- Møllen: pust, pust, pust, og så letter den ----

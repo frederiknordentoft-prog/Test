@@ -12,14 +12,14 @@ import { fund } from '../hemmeligheder';
 import { har } from '../gaver';
 import { dyb, hue, loev } from './land';
 import { Z, husk, ikon, mere, still, ting } from './faelles';
-import { RUND, snehat } from './skov';
+import { BUSK, RUND, snehat } from './skov';
 
 /** Engen: legepladsen, hvor Agnes selv er med, ønskebrønden, bønnestagen, sangblomsterne og alt det, hun får i gave. */
 export function eng(h: Hub) {
   const L = (i: number) => loev({ aar: h.dag.aarstid, sne: h.dag.sne }, i);
   for (const [u, v, k, i] of [[0.865, 0.455, 0.78, 0], [1.325, 0.45, 0.72, 1], [1.675, 0.465, 0.8, 2]] as const) { const n = trae(h, u * h.w, v * h.h, k, { c: L(i), z: Z(v * h.h, h.h) }); snehat(h, n, RUND); h.optaget.push([u, v]); }
   gyngen(h); rutsjen(h); broenden(h); boennestagen(h); blomsterne(h); posten(h);
-  const s = skud(h, 0.9 * h.w, 0.95 * h.h, 1, 'kanin'); s.z = Z(s.y, h.h); const b = busk(h, 1.665 * h.w, 0.97 * h.h, 1, { c: L(1), z: Z(0.97 * h.h, h.h), baer: '#ff8fba' }); snehat(h, b, [[-48, -30, 26], [0, -48, 34], [48, -30, 26]]); h.optaget.push([0.9, 0.95], [1.665, 0.97]);
+  const s = skud(h, 0.9 * h.w, 0.95 * h.h, 1, 'kanin'); s.z = Z(s.y, h.h); const b = busk(h, 1.665 * h.w, 0.97 * h.h, 1, { c: L(1), z: Z(0.97 * h.h, h.h), baer: '#ff8fba' }); snehat(h, b, BUSK); h.optaget.push([0.9, 0.95], [1.665, 0.97]);
   if (store.flowers >= 16) karrusellen(h); if (har('hub.trampolin')) trampolinen(h); if (har('hub.bobler')) boblemaskinen(h); if (har('hub.hund')) hunden(h);
 }
 

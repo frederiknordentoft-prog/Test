@@ -10,6 +10,7 @@ import { busk, flok, liv, titut, trae, voks, type Liv } from '../liv';
 import { fund } from '../hemmeligheder';
 import { idag } from '../hub/tid';
 import { loev } from '../hub/land';
+import { BUSK, RUND, snehat } from '../hub/skov';
 import { go } from '../app';
 import { gear } from '../parent';
 
@@ -19,7 +20,7 @@ const COLORS: Color[] = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', '
 export class Title extends Scene {
   name = 'title';
   a = new Agnes();
-  private leaving = false; private dag = idag(); private nat = dayPart() === 'nat';
+  private leaving = false; dag = idag(); private nat = dayPart() === 'nat';
   private tast: Liv[] = []; private navn = 0; private leg = 0; private knap = 0;
   constructor(w: number, h: number, private next: () => Scene) { super(w, h); }
   enter() {
@@ -28,7 +29,7 @@ export class Title extends Scene {
     this.add((g) => this.a.draw(g), { x: w / 2, y: h * 0.94, scale: 1.25, z: 5, hitW: 210, hitH: 320, hitY: -140, tag: 'agnes', onDown: () => this.begin() });
     this.add((g) => this.knappen(g), { x: w * 0.76, y: h * 0.72, z: 5, hitW: 190, hitH: 190, tag: 'start', onDown: () => { this.knap = 1; this.begin(); } });
     this.a.react('wave', 3);
-    this.sol(); this.skyer(); trae(this, w * 0.075, h * 0.8, 1.32, { c: L(1), z: 1.5 }); trae(this, w * 0.945, h * 0.71, 1.05, { c: L(2), z: 1.4 }); busk(this, w * 0.19, h * 0.985, 1.05, { c: L(0), z: 2.2, baer: PAL.pink }); busk(this, w * 0.93, h * 0.985, 1, { c: L(3), z: 2.2, baer: PAL.yellow }); this.blomster(); this.sommerfugle();
+    this.sol(); this.skyer(); for (const n of [trae(this, w * 0.075, h * 0.8, 1.32, { c: L(1), z: 1.5 }), trae(this, w * 0.945, h * 0.71, 1.05, { c: L(2), z: 1.4 })]) snehat(this, n, RUND); for (const n of [busk(this, w * 0.19, h * 0.985, 1.05, { c: L(0), z: 2.2, baer: PAL.pink }), busk(this, w * 0.93, h * 0.985, 1, { c: L(3), z: 2.2, baer: PAL.yellow })]) snehat(this, n, BUSK); this.blomster(); this.sommerfugle();
     this.word('Agnes', h * 0.2, 150, 0); this.word('Verden', h * 0.375, 128, 5);
     gear(this);
     // Leger hun med tingene her, fortæller Agnes, hvor man kommer ind
@@ -110,8 +111,7 @@ export class Title extends Scene {
   drawBack(g: G) {
     const { w, h, dag } = this;
     sprite2(g, 'ttlb', w, h, (q) => {
-      q.save(); q.translate(0, -h * 0.02); hubBack2(q, w, h);
-      if (dag.sne === 1) { const m = q.createLinearGradient(0, h * 0.24, 0, h); m.addColorStop(0, 'rgba(236,244,255,0)'); m.addColorStop(0.03, 'rgba(236,244,255,0)'); m.addColorStop(0.25, 'rgba(240,247,255,.78)'); m.addColorStop(1, 'rgba(250,252,255,.86)'); q.globalCompositeOperation = 'source-atop'; q.fillStyle = m; q.fillRect(0, h * 0.27, w, h); }
+      q.save(); q.translate(0, -h * 0.02); hubBack2(q, w, h, dag.sne === 1);
       q.restore();
     });
   }
@@ -137,5 +137,5 @@ export class Title extends Scene {
   }
 }
 function sprite2(g: G, k: string, w: number, h: number, f: (q: G) => void) { g.save(); g.translate(w / 2, h / 2); sprite(g, k, w, h, (q) => { q.translate(-w / 2, -h / 2); f(q); }); g.restore(); }
-function hubBack2(q: G, w: number, h: number) { q.save(); q.beginPath(); q.rect(0, -50, w, h + 100); q.clip(); hubBack(q, w, h * 1.06, dayPart()); q.restore(); }
+function hubBack2(q: G, w: number, h: number, sne: boolean) { q.save(); q.beginPath(); q.rect(0, -50, w, h + 100); q.clip(); hubBack(q, w, h * 1.06, dayPart(), sne); q.restore(); }
 export { sprite2 };

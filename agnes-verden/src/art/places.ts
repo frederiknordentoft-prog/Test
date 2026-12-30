@@ -21,11 +21,14 @@ function hill(g: G, w: number, h: number, y: number, amp: number, n: number, ph:
   const p = path((q) => { q.moveTo(0, h); q.lineTo(0, y); for (let x = 0; x <= w + 20; x += 20) q.lineTo(x, y + Math.sin((x / w) * Math.PI * n + ph) * amp); q.lineTo(w, h); q.closePath(); });
   const gr = g.createLinearGradient(0, y - amp, 0, h); gr.addColorStop(0, light(c, 0.12)); gr.addColorStop(1, dark(c, 0.05)); g.fillStyle = gr; g.fill(p);
 }
-export function tree(g: G, x: number, y: number, s: number, c: string, pine = false) {
+/** Sne på toppen af noget rundt: en hvid hætte. */
+export const hue = (g: G, x: number, y: number, r: number) => { fill(g, path((p) => { p.moveTo(x - r, y); p.quadraticCurveTo(x - r * 0.9, y - r * 0.75, x, y - r * 0.8); p.quadraticCurveTo(x + r * 0.9, y - r * 0.75, x + r, y); p.quadraticCurveTo(x + r * 0.62, y + r * 0.22, x + r * 0.36, y - r * 0.05); p.quadraticCurveTo(x, y + r * 0.3, x - r * 0.34, y - r * 0.02); p.quadraticCurveTo(x - r * 0.66, y + r * 0.24, x - r, y); }), '#ffffff'); };
+export function tree(g: G, x: number, y: number, s: number, c: string, pine = false, sne = false) {
   g.save(); g.translate(x, y); g.scale(s, s); shadow(g, 0, 0, 46, 0.18);
   clay(g, box(-8, -42, 16, 44, 5), '#a9714b', -42, 2, 2);
   if (pine) for (const [yy, r] of [[-34, 42], [-66, 34], [-96, 25]]) clay(g, path((p) => { p.moveTo(-r, yy); p.quadraticCurveTo(-r * 0.3, yy - 24, 0, yy - 52); p.quadraticCurveTo(r * 0.3, yy - 24, r, yy); p.quadraticCurveTo(0, yy + 13, -r, yy); }), c, yy - 52, yy + 8, 4);
   else { clay(g, circle(-20, -62, 28), c, -90, -34, 4); clay(g, circle(22, -60, 27), c, -87, -33, 4); clay(g, circle(0, -84, 34), light(c, 0.08), -118, -50, 5); }
+  if (sne) for (const [X, Y, r] of pine ? [[0, -132, 13], [-17, -82, 13], [17, -82, 13]] : [[-26, -74, 21], [28, -72, 20], [0, -98, 28]]) hue(g, X, Y, r);
   g.restore();
 }
 
@@ -38,21 +41,21 @@ export const SPOTS: Record<GameId, [number, number]> = {
 export const AGNES_SPOT: [number, number] = [1.19, 0.775];
 
 /** Engen på titelskærmen. Selve verdenen tegnes i src/hub/land.ts. */
-export function hubBack(g: G, w: number, h: number, part: Part) {
-  const [a, b, c] = land[part];
+export function hubBack(g: G, w: number, h: number, part: Part, sne = false) {
+  const [a, b, c] = land[part].map((q, i) => (sne ? mix(q, ['#eef4ff', '#f3f7ff', '#ffffff'][Math.min(i, 2)], part === 'nat' ? 0.4 : 0.86) : q)), L = (q: string) => (sne ? mix(q, '#dfeaf6', 0.28) : q), G = land[part];
   grad(g, w, h * 0.42, ...sky[part]);
   const r = seeded(7);
   if (part === 'nat') for (let i = 0; i < 90; i++) { g.globalAlpha = 0.35 + r() * 0.6; fill(g, circle(r() * w, r() * h * 0.26, 1 + r() * 2.2), '#fff8dc'); }
   g.globalAlpha = 1;
   hill(g, w, h, h * 0.25, 26, 2.6, 0.6, mix(a, sky[part][1], 0.5));
   hill(g, w, h, h * 0.285, 20, 3.4, 2.4, a);
-  for (let i = 0; i < 15; i++) { const x = (i + 0.3 + r() * 0.5) * (w / 15); tree(g, x, h * (0.292 + r() * 0.02), 0.36 + r() * 0.16, mix(b, '#2f8a5a', 0.35 + r() * 0.2), i % 3 !== 1); }
+  for (let i = 0; i < 15; i++) { const x = (i + 0.3 + r() * 0.5) * (w / 15); tree(g, x, h * (0.292 + r() * 0.02), 0.36 + r() * 0.16, L(mix(G[1], '#2f8a5a', 0.35 + r() * 0.2)), i % 3 !== 1, sne); }
   hill(g, w, h, h * 0.33, 10, 2.2, 0.2, b);
   // Græstotter
-  for (let i = 0; i < 70; i++) { const x = r() * w, y = h * (0.4 + r() * 0.58); g.globalAlpha = 0.45; line(g, dark(c, 0.16), 3, (q) => { q.moveTo(x - 6, y - 8); q.quadraticCurveTo(x - 2, y - 3, x, y); q.quadraticCurveTo(x + 1, y - 6, x + 6, y - 9); }); }
+  for (let i = 0; i < 70; i++) { const x = r() * w, y = h * (0.4 + r() * 0.58); g.globalAlpha = 0.45; line(g, sne ? '#b9c9e2' : dark(c, 0.16), 3, (q) => { q.moveTo(x - 6, y - 8); q.quadraticCurveTo(x - 2, y - 3, x, y); q.quadraticCurveTo(x + 1, y - 6, x + 6, y - 9); }); }
   g.globalAlpha = 1;
   const T: [number, number, number, boolean][] = [[0.025, 0.5, 0.8, false], [0.975, 0.51, 0.85, true], [0.255, 0.4, 0.62, true], [0.505, 0.375, 0.6, false], [0.752, 0.4, 0.66, true], [0.02, 0.87, 0.95, true], [0.985, 0.88, 0.9, false]];
-  for (const [fx, fy, s, pine] of T) tree(g, fx * w, fy * h, s, mix(c, '#2f8a5a', pine ? 0.45 : 0.2), pine);
+  for (const [fx, fy, s, pine] of T) tree(g, fx * w, fy * h, s, L(mix(G[2], '#2f8a5a', pine ? 0.45 : 0.2)), pine, sne);
 }
 export const jig = (w: number, h: number, t: number, r: number, b: number, l: number, k = Math.min(w, h) * 0.17) => path((p) => {
   // Kanter med tapper: 0 = lige, 1 = ud, -1 = ind. Origo i midten.

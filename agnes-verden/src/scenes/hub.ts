@@ -28,10 +28,12 @@ export const TINT: Record<GameId, string> = { puslespil: '#cdeccd', gaard: '#8fd
 const HIMMEL = [['#7fd0f4', '#c4ebf8', '#fdf3dc'], ['#7f7fd6', '#ffad96', '#ffe0a6'], ['#2b2a72', '#5450a8', '#a08ad8']];
 /** Aften og nat lægges over dagens billede, så intet skal tegnes om, når solen går ned. */
 const SKUMRING = [['#ffffff', '#ffffff'], ['#fff0ea', '#ffd9c0'], ['#dcd8ff', '#8f8ede']];
+/** Orange lys gør sne til sand. Om vinteren er aftenen rosa og blå. */
+const SKUMRING_SNE = [SKUMRING[0], ['#ffeaf2', '#d3d0f6'], SKUMRING[2]];
 type Pt = { x: number; y: number };
 
 /** Her kan Agnes stå, uden at noget skjuler hende, når hun løber med verdenen. */
-const STAA: [number, number][] = [[0.425, 0.7], [0.575, 0.86], [0.935, 0.81], AGNES_SPOT, [1.69, 0.82], [1.985, 0.87], [2.3, 0.975], [2.555, 0.85], [2.92, 0.87]];
+const STAA: [number, number][] = [[0.515, 0.86], AGNES_SPOT, [1.64, 0.87], [1.985, 0.87], [2.335, 0.77], [2.92, 0.87]];
 /** Ting i klynge: her står hun ved siden af, så hun ikke dækker for de andre. */
 const UDSIGT: Record<string, [number, number]> = { froe: [1.7, 0.8], blomst: [1.19, 0.79], svamp: [0.13, 0.79], faar: [2.94, 0.6] };
 export class Hub extends Scene {
@@ -84,7 +86,7 @@ export class Hub extends Scene {
     });
     // Skumringen ligger over verdenen, men under knapper og medaljer
     const m = this.add((g) => {
-      if (this.lys < 0.02) return; const i = Math.min(1, Math.floor(this.lys)), f = this.lys - i, c = [0, 1].map((j) => mix(SKUMRING[i][j], SKUMRING[i + 1][j], f)), gr = g.createLinearGradient(0, h * 0.18, 0, h * 0.42); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
+      if (this.lys < 0.02) return; const i = Math.min(1, Math.floor(this.lys)), f = this.lys - i, S = this.dag.sne ? SKUMRING_SNE : SKUMRING, c = [0, 1].map((j) => mix(S[i][j], S[i + 1][j], f)), gr = g.createLinearGradient(0, h * 0.18, 0, h * 0.42); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
       g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = gr; g.fillRect(-2, -2, w + 4, h + 4); g.restore();
       const a = this.moerkt; g.translate(-this.camX, 0); for (const l of this.lamper) if (this.seen(l.x, l.r)) gloed(g, l.x, l.y, l.r, a * (0.62 + Math.sin(this.t * 2 + l.x) * 0.05));
       if (this.nat) for (let j = 0; j < 14; j++) gloed(g, this.camX + w * (0.5 + 0.48 * Math.sin(j * 7.3 + this.t * 0.11)), h * (0.68 + 0.26 * Math.sin(j * 3.1 + this.t * 0.17)), 15, a * clamp(0.5 + Math.sin(this.t * 2 + j * 2) * 0.5));

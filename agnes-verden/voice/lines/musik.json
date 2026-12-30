@@ -1,5 +1,5 @@
 {
- "musik.intro": "Velkommen til spillestedet! Spil alt det, du vil. Tryk på pingvinen, når du vil have en opgave.",
+ "musik.intro": "Her spiller vi musik! Spil alt det, du vil. Tryk på pingvinen, når du vil have en opgave.",
  "musik.fri": "Nu må du spille, lige hvad du vil.",
  "musik.klar": "Tryk på pingvinen, når du er klar til en opgave mere.",
  "musik.eko.1": "Lyt godt efter! Bagefter spiller du det samme.",
@@ -64,9 +64,9 @@
  "musik.i.trut": "Trutterne!",
  "musik.i.harpe": "Harpen!",
  "musik.i.robot": "Robotklaveret!",
- "musik.gave.harpe": "En harpe! Den ligger i kufferten på spillestedet.",
- "musik.gave.robot": "Et robotklaver! Det ligger i kufferten på spillestedet.",
- "musik.gave.disko": "En diskokugle! Den hænger over scenen på spillestedet.",
- "musik.gave.svaev": "Et rumvæsen, der kan spille! Det er med i bandet på spillestedet.",
- "musik.gave.hatte": "Festhatte til hele bandet på spillestedet!"
+ "musik.gave.harpe": "En harpe! Den ligger i kufferten hos bandet.",
+ "musik.gave.robot": "Et robotklaver! Det ligger i kufferten hos bandet.",
+ "musik.gave.disko": "En diskokugle! Den hænger over scenen.",
+ "musik.gave.svaev": "Et rumvæsen, der kan spille! Det er med i bandet.",
+ "musik.gave.hatte": "Festhatte til hele bandet!"
 }
