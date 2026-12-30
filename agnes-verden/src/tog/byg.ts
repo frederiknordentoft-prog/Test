@@ -33,9 +33,10 @@ export const MOTIVER = {
 } satisfies Record<string, Motiv>;
 export type MotivId = keyof typeof MOTIVER;
 
-const del = (g: G, [f, x, y, w, h, c, d = 0]: Del, stil: 'fuld' | 'hul' | 'skygge', naer = false) => {
+const del = (g: G, [f, x, y, w, h, c, d = 0]: Del, stil: 'fuld' | 'hul' | 'skygge' | 'kant', naer = false) => {
   g.save(); g.translate(x, y); g.rotate((d * Math.PI) / 4); const p = formSti(f, w, h);
   if (stil === 'fuld') clay(g, p, c, -h / 2, h / 2, Math.min(8, Math.min(w, h) * 0.09));
+  else if (stil === 'kant') { g.strokeStyle = '#fffaf0'; g.lineWidth = 15; g.lineJoin = 'round'; g.stroke(p); }
   else if (stil === 'skygge') { fill(g, p, '#5a4a63'); g.strokeStyle = '#5a4a63'; g.lineWidth = 3; g.stroke(p); }
   else { fill(g, p, naer ? alpha('#ffe49a', 0.95) : alpha('#fffaf0', 0.8)); g.strokeStyle = '#8d86a8'; g.lineWidth = 3.5; g.setLineDash([10, 8]); g.stroke(p); g.setLineDash([]); }
   g.restore();
@@ -57,7 +58,7 @@ export async function byg(s: Tog) {
   const t = (s.tog = new Stamme(s, s.T, [350], (g, _j, a) => {
     fladvogn(g, 350, '#4fc2b4', a); g.translate(0, -80);
     if (faerdig) { g.translate(0, -st.op); g.rotate(Math.sin(s.t * 6) * 0.03 + st.r); figur(g, id, true, s.t); return; }
-    if (skygge) m.dele.forEach((d, i) => { if (!lagt[i]) del(g, d, 'skygge'); }); m.dele.forEach((d, i) => { if (lagt[i]) del(g, d, 'fuld'); else if (!skygge || pladser[i]?.near) { g.save(); if (skygge) g.globalAlpha *= 0.5; del(g, d, 'hul', pladser[i]?.near); g.restore(); } });
+    if (skygge) { for (const stil of ['kant', 'skygge'] as const) m.dele.forEach((d, i) => { if (!lagt[i]) del(g, d, stil); }); } m.dele.forEach((d, i) => { if (lagt[i]) del(g, d, 'fuld'); else if (!skygge || pladser[i]?.near) { g.save(); if (skygge) g.globalAlpha *= 0.5; del(g, d, 'hul', pladser[i]?.near); g.restore(); } });
   }));
   const T1 = s.add((g) => tavle(g, id), { x: -160, y: s.T - 4, z: 13, scale: 1.02 }); T1.onDown = () => { T1.poke(5); void s.sig(m.line); }; T1.hitW = 200; T1.hitH = 220; T1.hitY = -160; void s.tween(T1, { x: 118 }, 1.4, ease.out);
   await t.ind();

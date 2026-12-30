@@ -22,7 +22,7 @@ import { LOK, aabning, bjerg, diskovogn, gaestevogn, lokomotiv, still } from './
  */
 interface Bil { b: number; bag: number; y: number; vy: number; rot: number; luft: boolean; tegn: Last['tegn'] }
 interface Oeje { x: number; y: number; k: DyrId; lys: number; fundet: boolean; n: Node }
-const K = 0.64, G0 = 1500, ROLIG = 175, FULD = 520;
+const K = 0.64, G0 = 1500, ROLIG = 215, FULD = 520;
 /** Fem små melodier til den nye fløjte. */
 const MELODI = [[0, 4, 7, 12], [7, 4, 7, 0, 7], [0, 0, 7, 7, 12], [12, 9, 5, 9, 12], [4, 5, 7, 5, 4, 0]];
 
@@ -120,7 +120,7 @@ export class Tur {
   step(dt: number) {
     if (!this.lok) return; const s = this.s, foer = this.X, lx = this.lx, hold = s.held(this.speeder) || s.held(this.lok);
     if (this.slut) {
-      const haeld = (this.hoejde(this.X + 30) - this.hoejde(this.X - 30)) / 60; let maal = (hold ? FULD : ROLIG) + haeld * 260; if (this.stop !== null) maal = Math.min(maal, Math.max(0, (this.stop - this.X) * 1.7)); maal = Math.min(maal, Math.max(0, (this.lang - this.X) * 1.5));
+      const haeld = (this.hoejde(this.X + 30) - this.hoejde(this.X - 30)) / 60; let maal = Math.max(110, (hold ? FULD : ROLIG) + haeld * 260); if (this.stop !== null) maal = Math.min(maal, Math.max(0, (this.stop - this.X) * 1.7)); maal = Math.min(maal, Math.max(0, (this.lang - this.X) * 1.5));
       this.v = lerp(this.v, maal, 1 - Math.exp(-dt * (maal < this.v ? 3.4 : 1.6))); this.X += this.v * dt; if (this.lang - this.X < 6 && this.slut) { const f = this.slut; this.slut = null; void this.ankomst().then(f); }
     }
     // Holder toget for nogen, glider udsigten lidt frem, så man kan se dem. Og intet kan holde det tilbage for evigt
