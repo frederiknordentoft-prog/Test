@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 ORDER = ["kerne", "steder", "ord", "tal20", "figurer", "rap", "rim", "lyd", "helt", "venner", "tal", "killing", "perler", "vej", "skriv", "bogstaver", "leg", "papir", "pony", "dryp"]
+CARRIER = {"w.": "Ordet er", "n.": "Tallet er", "b.": "Bogstavet er"}
 
 def load():
     d, out = Path(__file__).parent / "lines", {}

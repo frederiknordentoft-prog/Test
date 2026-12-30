@@ -1,3 +1,4 @@
+import hits from './rap-hits.json';
 import { clamp } from '../engine/util';
 
 /** Rapscenens lydmaskine: trommer, bas og melodi lavet af rene svingninger, lagt på AudioContext-uret. */
@@ -218,20 +219,26 @@ export function envelope(x: Float32Array | Int16Array, rate: number) {
   for (let j = 0; j < m; j++) { let s = 0; for (let i = j * F; i < (j + 1) * F; i++) s += (x[i] * k) ** 2; e[j] = Math.sqrt(s / F); }
   return e;
 }
-export interface Fit { /** Slaget (0–8), hvor klippet begynder. */ from: number; rate: number; /** Sekunder ind i klippet, hvor rimordet slår an. */ hit: number; dur: number }
+export interface Fit { /** Slaget (0–8), hvor klippet begynder. */ from: number; rate: number; /** Sekunder ind i klippet, hvor rimordet slår an. */ hit: number; dur: number; /** Slaget, hvor hvert ord slår an (kun når ordene er målt). */ words?: number[] }
+/** Målt af voice/rap_hits.py: varighed og hvert ords anslag regnet fra første hørbare lyd. */
+const HITS = hits as unknown as Record<string, [number, number[]]>;
 /** Lægger et klip, så rimordet lander på slaget `on`, og begyndelsen på en ottendedel. Højst 8 % hurtigere eller langsommere. */
-export function fit(b: AudioBuffer | undefined, text: string, spb: number, on = 4): Fit {
-  const words = text.trim().split(/\s+/), last = words[words.length - 1], vowels = (last.match(/[aeiouyæøå]+/gi) ?? ['']).length;
-  let a = 0, z = 0.35 + text.length * 0.058, hit = z - (vowels > 1 ? 0.55 : 0.42);
+export function fit(b: AudioBuffer | undefined, text: string, spb: number, on = 4, key = ''): Fit {
+  const last = text.trim().split(/\s+/).pop()!, long = (last.match(/[aeiouyæøå]+/gi) ?? []).length > 1;
+  let a = 0, z = 0.35 + text.length * 0.058, hit = z - (long ? 0.42 : 0.32), at: number[] | undefined;
   if (b) {
-    const e = envelope(b.getChannelData(0), b.sampleRate), m = e.length;
-    const top = Math.max(...e), first = e.findIndex((v) => v > top * 0.07); let end = m - 1; while (end > 0 && e[end] < top * 0.07) end--;
-    const mean = (i: number, k: number) => { let s = 0; for (let j = i; j < i + k; j++) s += e[clamp(j, 0, m - 1)]; return s / k; };
-    // Rimordets anslag er den største stigning i lydstyrke tæt på slutningen
-    const lo = Math.max(first, end - (vowels > 1 ? 85 : 62)), hi = end - (vowels > 1 ? 24 : 13); let best = -1, at = Math.max(first, end - (vowels > 1 ? 50 : 38));
-    for (let j = lo; j <= hi; j++) { const v = mean(j, 6) - mean(j - 6, 6); if (v > best) { best = v; at = j; } }
-    a = first * 0.01; z = b.duration; hit = at * 0.01;
+    const e = envelope(b.getChannelData(0), b.sampleRate), m = e.length, top = Math.max(...e), h = HITS[key];
+    a = e.findIndex((v) => v > top * 0.07) * 0.01; z = b.duration;
+    if (h && Math.abs(h[0] - z) < 0.12) { at = h[1]; hit = a + at[at.length - 1]; }
+    else {
+      // Ikke målt (ny optagelse): gæt på den største stigning i lydstyrke der, hvor sidste vokal plejer at ligge
+      let end = m - 1; while (end > 0 && e[end] < top * 0.01) end--;
+      const mean = (i: number) => { let s = 0; for (let j = i; j < i + 6; j++) s += Math.log(Math.max(e[clamp(j, 0, m - 1)] / top, 0.1)); return s / 6; };
+      const mid = end - (long ? 34 : 26); let best = -9, i = mid;
+      for (let j = Math.max(6, mid - 20); j <= Math.min(end - 4, mid + 20); j++) { const v = mean(j) - mean(j - 6) - ((j - mid) / 8) ** 2; if (v > best) { best = v; i = j; } }
+      hit = i * 0.01;
+    }
   }
   const p = (hit - a) / spb, from = Math.min(on - 0.5, Math.round((on - p) * 2) / 2), rate = clamp(p / (on - from), 0.92, 1.08);
-  return { from: on - p / rate, rate, hit, dur: z };
+  return { from: on - p / rate, rate, hit, dur: z, words: at?.map((t) => on + (a + t - hit) / rate / spb) };
 }

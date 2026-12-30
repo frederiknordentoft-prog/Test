@@ -9,7 +9,8 @@ from pathlib import Path
 sys.path[:0] = [os.environ["TTS_SRC"], str(Path(__file__).parent)]
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 import soundfile as sf
-import asr_check
+import numpy as np
+import align, asr_check, post
 from da_text import expected_duration
 
 root = Path(__file__).resolve().parents[1]
@@ -24,6 +25,16 @@ VOICE = {
 cache_f = takes / "asr.json"
 cache = json.loads(cache_f.read_text()) if cache_f.exists() else {}
 report, index, blob = {}, {}, b""
+
+def cut(f, key, text):
+    """Klipper det sidste ord ud af bæresætningen. Returnerer (fil, hvad ASR hørte af ordet, fejl 0-1)."""
+    out = takes / "cut" / f.name; out.parent.mkdir(exist_ok=True)
+    x, sr = sf.read(f, dtype="float32"); x16 = asr_check.read_16k(str(f))
+    full = f"{L.CARRIER[key[:2]]} {text}"; words = align.align_words(x16, full)
+    (_, _, _), (a, b, _) = align.segment(x, sr, words, [len(words) - 1, 1])
+    y, st = post.process(x[a:b], sr); sf.write(out, y, post.SR)
+    heard = asr_check.transcribe(x16); r = asr_check.check(text, heard.split()[-1] if heard else "")
+    return out, r["asr"], r["cer"] * 0.6 + (1 - words[-1][3]) * 0.6, len(y) / post.SR
 for key, text in lines.items():
     cands = []
     for f in sorted(takes.glob(f"{key}__*.wav")):
@@ -36,6 +47,12 @@ for key, text in lines.items():
         # Hallucineret hale eller afkortet tale straffes
         pen = 0.5 if not 0.4 < ratio < 2.4 else max(0, 0.8 - ratio) * 0.3  # helst rolig tale
         cands.append((c["cer"] + pen, abs(ratio - 1.1), f, c, ratio))
+    for f in sorted(takes.glob(f"{key}__c*.wav")):
+        if f.name not in cache or cache[f.name]["text"] != text:
+            try: g, asr, err, dur = cut(f, key, text)
+            except Exception as e: print("KLIP", key, repr(e)); continue
+            cache[f.name] = dict(text=text, asr=asr, cer=err, dur=dur)
+        c = cache[f.name]; cands.append((c["cer"] - 0.25, 0, takes / "cut" / f.name, c, 1.0))  # udklip foretrækkes
     if not cands: print("MANGLER", key); continue
     score, _, f, c, ratio = min(cands, key=lambda t: t[:2])
     report[key] = dict(text=text, asr=c["asr"], cer=c["cer"], dur=round(c["dur"], 2), ratio=round(ratio, 2), take=f.stem[-1], n=len(cands))

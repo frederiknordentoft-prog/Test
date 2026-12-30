@@ -232,15 +232,15 @@ export class RapScene extends Play {
     const c = this.ctx(); if (!c) { this.go_('beat'); this.goBeat(); return; }
     this.halt(0.06); hush(); const g = new Groove(c, buses().sfx, beat), at = c.currentTime + 0.18, srcs: AudioScheduledSourceNode[] = [], talk: Voice[] = [];
     g.part = (b) => parts[b] ?? 'stille'; g.start(at); echo.time = spb * 0.75;
-    const lay = (b: AudioBuffer | undefined, text: string, line: number, on: number, vol: number, play = true) => {
-      const f = fit(b, text, spb, on), t = g.time(line + on) - f.hit / f.rate;
+    const lay = (b: AudioBuffer | undefined, key: Line, line: number, on: number, vol: number, play = true) => {
+      const f = fit(b, lines[key], spb, on, key), t = g.time(line + on) - f.hit / f.rate;
       if (b) { talk.push({ from: t, to: t + b.duration / f.rate, env: play ? envelope(b.getChannelData(0), b.sampleRate) : new Float32Array(0), rate: f.rate, vol }); if (play) { const s = c.createBufferSource(), v = c.createGain(); s.buffer = b; s.playbackRate.value = f.rate; v.gain.value = vol; s.connect(v).connect(buses().voice); s.start(Math.max(c.currentTime, t)); srcs.push(s); } }
       return f;
     };
-    ps.forEach((p, i) => { const f = lay(bufs[i], lines[p.key], cues[i].at, 4, 1.05, own), txt = lines[p.key].toLowerCase(), w = (v: WordId) => Math.max(0, txt.search(new RegExp(`(^|[^a-zæøå])${spell(v)}([^a-zæøå]|$)`))); cues[i].fit = f; cues[i].words[0][1] = Math.min(3, Math.round((f.from + (w(p.a) / Math.max(1, w(p.b))) * (4 - f.from)) * 2) / 2); });
-    if (!own) talk.length = 0; for (const b of hooks) { lay(h1, lines['rap.hook'], b, 3, own ? 1 : 0.7); lay(h2, lines['rap.hook2'], b, 7, own ? 1 : 0.7); }
+    ps.forEach((p, i) => { const f = lay(bufs[i], p.key, cues[i].at, 4, 1.05, own), txt = lines[p.key].toLowerCase(), w = (v: WordId) => Math.max(0, txt.search(new RegExp(`(^|[^a-zæøå])${spell(v)}([^a-zæøå]|$)`))); cues[i].fit = f; const n = txt.slice(0, w(p.a)).split(/\s+/).filter(Boolean).length; cues[i].words[0][1] = f.words?.[n] ?? Math.min(3, Math.round((f.from + (w(p.a) / Math.max(1, w(p.b))) * (4 - f.from)) * 2) / 2); });
+    if (!own) talk.length = 0; for (const b of hooks) { lay(h1, 'rap.hook', b, 3, own ? 1 : 0.7); lay(h2, 'rap.hook2', b, 7, own ? 1 : 0.7); }
     const kit = g.kit;
-    if (kind === 'optag') { for (let i = 0; i < 4; i++) kit.stick(g.time(i), i ? 0.8 : 1.1); lay(cnt, lines['rap.taelned'], 0, 3, 0.9); }
+    if (kind === 'optag') { for (let i = 0; i < 4; i++) kit.stick(g.time(i), i ? 0.8 : 1.1); this.countIn(cnt, g, spb, srcs) || lay(cnt, 'rap.taelned', 0, 3, 0.9); }
     // Publikum svarer i den tomme takt efter hvert rim
     if (own) cues.forEach((q, i) => { kit.crowd(g.time(q.at + 6), 'hey', 0.8); if (i % 2) kit.scratch(g.time(q.at + 7), 0.7); else kit.crowd(g.time(q.at + 7), 'hey', 0.8); });
     for (const b of hooks) for (const i of [4, 5, 6, 7]) kit.clap(g.time(b + i), 0.6);
@@ -252,6 +252,14 @@ export class RapScene extends Play {
     if (kind === 'optag' && mic) this.show.t0 = recorder.start();
     if (kind === 'afspil') this.sing();
     this.pose(true);
+  }
+  /** "En, to, tre, og!" klippes i fire, så hvert ord lander på sit eget slag. */
+  private countIn(b: AudioBuffer | undefined, g: Groove, spb: number, srcs: AudioScheduledSourceNode[]) {
+    const f = fit(b, lines['rap.taelned'], spb, 3, 'rap.taelned'), c = this.ctx(); if (!b || !c || f.words?.length !== 4) return false;
+    const at = f.words.map((q) => f.hit + (q - 3) * spb * f.rate), e = envelope(b.getChannelData(0), b.sampleRate);
+    const cut = [0, 1, 2].map((i) => { let best = Math.round(at[i] * 100) + 6; for (let j = best; j < at[i + 1] * 100 - 3; j++) if (e[j] < e[best]) best = j; return best * 0.01; }), from = [Math.max(0, at[0] - 0.12), ...cut], to = [...cut, b.duration];
+    at.forEach((t, i) => { const s = c.createBufferSource(), v = c.createGain(), t0 = g.time(i) - (t - from[i]), t1 = t0 + Math.min(to[i] - from[i], spb + t - from[i]); s.buffer = b; v.gain.setValueAtTime(0, t0); v.gain.linearRampToValueAtTime(1.15, t0 + 0.012); v.gain.setValueAtTime(1.15, t1 - 0.03); v.gain.linearRampToValueAtTime(0, t1); s.connect(v).connect(buses().voice); s.start(t0, from[i], t1 - t0); srcs.push(s); });
+    return true;
   }
   private voiceEnv: Float32Array | null = null; private voiceAt = 0;
   /** Lægger barnets stemme på beatet, eller skifter effekt midt i det hele uden at tabe takten. */

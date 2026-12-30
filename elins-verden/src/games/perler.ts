@@ -184,7 +184,7 @@ export class Perler extends Game {
     if (r.b.every((q) => q.k >= 0)) { this.right(p.x, p.y); this.wake?.(); } else { sfx.snap(); fx.sparkle(p.x, p.y, '#ffd75e', 9, 220); this.dryp.react('cheer', 0.6); }
   }
   private showCheck() {
-    if (this.check) return; const c = (this.check = this.button('check', PAL.green, this.w - 88, this.h * 0.435, () => { if (!this.busy) this.wake?.(); }, 1.25)); c.scale = 0; c.hitW = c.hitH = 120; void this.tween(c, { scale: 1.25 }, 0.4, ease.back);
+    if (this.check) return; const c = (this.check = this.button('check', PAL.green, this.w - 78, this.h * 0.4, () => { if (!this.busy) this.wake?.(); }, 1.25)); c.scale = 0; c.hitW = c.hitH = 120; void this.tween(c, { scale: 1.25 }, 0.4, ease.back);
     c.update = () => { if (this.idle > 3) c.rot = Math.sin(this.t * 6) * 0.07; };
   }
   private next(): { k: number; i: number } | null { const i = this.row.b.findIndex((b) => b.k < 0); return i < 0 ? null : { k: this.row.b[i].want, i }; }
