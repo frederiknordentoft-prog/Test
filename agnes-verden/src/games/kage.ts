@@ -8,6 +8,7 @@ import { say, sfx, sigSom, type Line } from '../engine/audio';
 import { clamp, dark, dist, ease, light, pick, rand, sample, shuffle } from '../engine/util';
 import { har } from '../gaver';
 import { nyt } from '../store';
+import * as L from '../liv';
 import { frisk, opgave, type Typer } from '../kage/valg';
 import { GAESTER, gaest, mundhoejde, stemme, type Gaest } from '../kage/gaester';
 import { stue, type Stue } from '../kage/stue';
@@ -55,7 +56,7 @@ export class Kage extends Game {
     this.kn = this.add((g) => {
       sprite(g, 'kage-fad', 560, 150, (q) => { q.translate(0, 20); K.fad(q); }); if (!this.rest) return; g.translate(0, -112);
       sprite(g, `kage-hel${this.rest}-${Math.min(5, this.pynt)}`, 480, 270, (q) => { q.translate(0, 70); K.kage(q, this.sp, this.rest, Math.min(5, this.pynt)); });
-    }, { x: this.cx, y: this.h - 185, z: 5, hitW: 430, hitH: 200, hitY: -85, tag: 'liv:kage' });
+    }, { x: this.cx, y: this.h - 185, z: 5, hitW: 430, hitH: 200, hitY: -85, tag: 'kagen' });
     this.kn.bag = true; this.kn.onDown = () => this.trykKage();
     this.tavle = this.add((g) => this.skilt(g), { x: 116, y: 322, z: 6, scale: 0, hitW: 190, hitH: 190 });
     this.tavle.onDown = () => { sfx.tap(); if (this.maaGemme) this.vis(3); this.repeat(); };
@@ -70,9 +71,11 @@ export class Kage extends Game {
   // ---- Figurer ----
   private figur(id: Gaest, x: number, y: number, s: number, z = 2.2): Fig {
     const f: Fig = { id, x, y, s, glad: 0, gab: 0, n: null! }, seed = rand(9);
-    f.n = this.add((g) => gaest(g, 'kage-f' + Math.round(x) + '-', id, { t: this.t, seed, happy: f.glad > 0 && f.gab < 0.3, open: f.gab > 0 ? 0.9 : f.glad > 0 ? 0.6 : 0, look: this.blik(x, y - 130) }), { x, y: y + 260, z, scale: s, hitW: 160, hitH: 150, hitY: -130, tag: 'liv:gaest', bag: true });
-    f.n.update = (dt) => { f.glad -= dt; f.gab -= dt; f.n.x = f.x + (f.glad > 0 ? Math.sin(this.t * 7) * 5 : 0); };
-    let k = 0; f.n.onDown = () => { f.glad = 1.4; k++; if (k % 3 === 1) { sfx.giggle(); fx.hearts(f.x, y - 190, 3); } else if (k % 3 === 2) { sfx.boing(); f.n.poke(12); fx.sparkle(f.x, y - 180, '#ffd75e', 10, 240); } else { sfx.blow(); for (let i = 0; i < 10; i++) fx.emit({ x: f.x, y: y - 120, vx: rand(160, -160), vy: rand(-80, -260), g: 260, life: 1.2, size: 12, kind: 'confetti', color: pick([PAL.pink, PAL.yellow, PAL.blue, PAL.green]) }); } };
+    const n = L.liv(this, 'gaest', (g) => gaest(g, 'kage-f' + Math.round(x) + '-', id, { t: this.t, seed, happy: f.glad > 0 && f.gab < 0.3, open: f.gab > 0 ? 0.9 : f.glad > 0 ? 0.6 : 0, look: this.blik(x, y - 130) }), { x, y: y + 260, z, s, w: 160, h: 150, hy: -130 }, [
+      () => { sfx.giggle(); fx.hearts(f.x, y - 190, 3); }, () => { sfx.boing(); n.poke(12); fx.sparkle(f.x, y - 180, '#ffd75e', 10, 240); },
+      () => { sfx.blow(); for (let i = 0; i < 10; i++) fx.emit({ x: f.x, y: y - 120, vx: rand(160, -160), vy: rand(-80, -260), g: 260, life: 1.2, size: 12, kind: 'confetti', color: pick([PAL.pink, PAL.yellow, PAL.blue, PAL.green]) }); },
+      (_, s) => { sfx.slide(); L.flok(s, f.x, y - 190, 'node', 3, 30); },
+    ]), op = n.update!; f.n = n; n.update = (dt) => { op(dt); f.glad = n.glad > 0.95 ? 1.4 : f.glad - dt; f.gab -= dt; n.x = f.x + (f.glad > 0 ? Math.sin(this.t * 7) * 5 : 0); };
     void this.tween(f.n, { y }, 0.6, ease.back, 0.1); return f;
   }
   private blik(x: number, y: number): Face['look'] { const f = this.finger; if (!f || this.t - f.t > 2) return undefined; const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; }
