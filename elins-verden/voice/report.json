@@ -190,12 +190,12 @@
  },
  "hvor": {
   "text": "Hvor skal vi hen?",
-  "asr": "hvor skal vi henne",
-  "cer": 0.1538,
-  "dur": 1.08,
-  "ratio": 0.86,
-  "take": "0",
-  "n": 1
+  "asr": "hvor skal vi hen",
+  "cer": 0.0,
+  "dur": 1.3,
+  "ratio": 1.04,
+  "take": "2",
+  "n": 3
  },
  "bro": {
   "text": "Gå over broen, så kommer du til Legelandet.",
@@ -226,12 +226,12 @@
  },
  "soevnig": {
   "text": "Åh, nu er jeg træt. Vi leger videre en anden dag. Godnat, Elin.",
-  "asr": "åh nu er jeg træt vill ejre videre end anden dag gånat eling",
-  "cer": 0.1739,
-  "dur": 4.2,
-  "ratio": 0.71,
-  "take": "0",
-  "n": 1
+  "asr": "oh nu er jeg træt vi lejre videre en anden dag gonat eling",
+  "cer": 0.1304,
+  "dur": 4.13,
+  "ratio": 0.7,
+  "take": "1",
+  "n": 3
  },
  "laes": {
   "text": "Er du klar?",
@@ -461,11 +461,11 @@
  "w.gris": {
   "text": "Gris.",
   "asr": "kris",
-  "cer": 0.29879999999999995,
-  "dur": 0.49,
+  "cer": 0.2304,
+  "dur": 0.45,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "1",
+  "n": 4
  },
  "w.and": {
   "text": "And.",
@@ -474,7 +474,7 @@
   "dur": 0.22,
   "ratio": 0.72,
   "take": "0",
-  "n": 2
+  "n": 4
  },
  "w.mand": {
   "text": "Mand.",
@@ -586,12 +586,12 @@
  },
  "w.baal": {
   "text": "Bål.",
-  "asr": "båg",
-  "cer": 0.41118,
-  "dur": 0.36,
+  "asr": "bål",
+  "cer": 0.0006000000000000005,
+  "dur": 0.38,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "2",
+  "n": 4
  },
  "w.skaal": {
   "text": "Skål.",
@@ -632,11 +632,11 @@
  "w.ugle": {
   "text": "Ugle.",
   "asr": "ule",
-  "cer": 0.29579999999999995,
+  "cer": 0.2934,
   "dur": 0.49,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "1",
+  "n": 4
  },
  "w.kugle": {
   "text": "Kugle.",
@@ -685,12 +685,12 @@
  },
  "w.rosin": {
   "text": "Rosin.",
-  "asr": "hosin",
-  "cer": 0.2892,
-  "dur": 0.53,
+  "asr": "rosin",
+  "cer": 0.06359999999999999,
+  "dur": 0.59,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "2",
+  "n": 4
  },
  "w.ko": {
   "text": "Ko.",
@@ -713,11 +713,11 @@
  "w.bro": {
   "text": "Bro.",
   "asr": "bru",
-  "cer": 0.40157999999999994,
-  "dur": 0.36,
+  "cer": 0.33858,
+  "dur": 0.35,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "1",
+  "n": 4
  },
  "w.broed": {
   "text": "Brød.",
@@ -847,12 +847,12 @@
  },
  "w.banan": {
   "text": "Banan.",
-  "asr": "banam",
-  "cer": 0.1974,
-  "dur": 0.46,
+  "asr": "banan",
+  "cer": 0.05459999999999998,
+  "dur": 0.43,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "2",
+  "n": 4
  },
  "w.ballon": {
   "text": "Ballon.",
@@ -875,11 +875,11 @@
  "w.raev": {
   "text": "Ræv.",
   "asr": "rev",
-  "cer": 0.39077999999999996,
-  "dur": 0.33,
+  "cer": 0.38658000000000003,
+  "dur": 0.35,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "2",
+  "n": 4
  },
  "w.slange": {
   "text": "Slange.",
@@ -902,11 +902,11 @@
  "w.fe": {
   "text": "Fe.",
   "asr": "f",
-  "cer": 0.6018,
-  "dur": 0.31,
+  "cer": 0.6012,
+  "dur": 0.29,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "2",
+  "n": 4
  },
  "w.robot": {
   "text": "Robot.",
@@ -978,7 +978,7 @@
   "dur": 0.5,
   "ratio": 1.0,
   "take": "0",
-  "n": 2
+  "n": 4
  },
  "w.elin": {
   "text": "Elin.",
@@ -1117,12 +1117,12 @@
  },
  "n.15": {
   "text": "Femten.",
-  "asr": "fe ud",
-  "cer": 0.6667,
-  "dur": 0.6,
-  "ratio": 0.96,
-  "take": "0",
-  "n": 2
+  "asr": "15",
+  "cer": 0.5946,
+  "dur": 0.5,
+  "ratio": 1.0,
+  "take": "2",
+  "n": 4
  },
  "n.16": {
   "text": "Seksten.",
@@ -1135,12 +1135,12 @@
  },
  "n.17": {
   "text": "Sytten.",
-  "asr": "sidten",
-  "cer": 0.3333,
-  "dur": 0.57,
-  "ratio": 0.91,
-  "take": "0",
-  "n": 2
+  "asr": "17",
+  "cer": 0.5801999999999999,
+  "dur": 0.56,
+  "ratio": 1.0,
+  "take": "2",
+  "n": 4
  },
  "n.18": {
   "text": "Atten.",
@@ -1216,21 +1216,21 @@
  },
  "f.gris": {
   "text": "En gris!",
-  "asr": "en kris",
-  "cer": 0.1667,
-  "dur": 0.69,
-  "ratio": 1.1,
-  "take": "0",
-  "n": 1
+  "asr": "en gris",
+  "cer": 0.0,
+  "dur": 0.59,
+  "ratio": 0.95,
+  "take": "2",
+  "n": 3
  },
  "f.faar": {
   "text": "Et får!",
   "asr": "et for",
   "cer": 0.2,
-  "dur": 0.56,
-  "ratio": 0.89,
-  "take": "0",
-  "n": 1
+  "dur": 0.61,
+  "ratio": 0.98,
+  "take": "1",
+  "n": 3
  },
  "f.hane": {
   "text": "En hane!",
@@ -1380,28 +1380,28 @@
   "text": "En sæl!",
   "asr": "en ce",
   "cer": 0.6,
-  "dur": 0.62,
-  "ratio": 0.99,
-  "take": "0",
-  "n": 1
+  "dur": 0.67,
+  "ratio": 1.07,
+  "take": "2",
+  "n": 3
  },
  "f.rensdyr": {
   "text": "Et rensdyr!",
-  "asr": "et handsdyr",
-  "cer": 0.3333,
-  "dur": 1.1,
-  "ratio": 1.17,
-  "take": "0",
-  "n": 1
+  "asr": "et regnstyr",
+  "cer": 0.2222,
+  "dur": 0.96,
+  "ratio": 1.02,
+  "take": "1",
+  "n": 3
  },
  "f.sneugle": {
   "text": "En sneugle!",
-  "asr": "en snøjkle",
+  "asr": "en snævkle",
   "cer": 0.3333,
-  "dur": 0.8,
-  "ratio": 0.86,
-  "take": "0",
-  "n": 1
+  "dur": 1.09,
+  "ratio": 1.17,
+  "take": "1",
+  "n": 3
  },
  "f.enhjoerning": {
   "text": "En enhjørning!",
@@ -1459,12 +1459,12 @@
  },
  "f.egern": {
   "text": "Et egern!",
-  "asr": "et een",
-  "cer": 0.2857,
-  "dur": 0.84,
-  "ratio": 0.89,
-  "take": "0",
-  "n": 1
+  "asr": "et egen",
+  "cer": 0.1429,
+  "dur": 0.97,
+  "ratio": 1.04,
+  "take": "2",
+  "n": 3
  },
  "f.froe": {
   "text": "En frø!",
@@ -1513,12 +1513,12 @@
  },
  "f.superpony": {
   "text": "Superponyen!",
-  "asr": "supper po neen",
-  "cer": 0.1818,
-  "dur": 1.13,
-  "ratio": 0.72,
-  "take": "0",
-  "n": 1
+  "asr": "superponeen",
+  "cer": 0.0909,
+  "dur": 1.36,
+  "ratio": 0.87,
+  "take": "2",
+  "n": 3
  },
  "f.robot": {
   "text": "En robot!",
@@ -1540,12 +1540,12 @@
  },
  "f.superbamse": {
   "text": "Superbamsen!",
-  "asr": "schoberbamsen",
-  "cer": 0.3636,
-  "dur": 0.91,
-  "ratio": 0.73,
-  "take": "0",
-  "n": 1
+  "asr": "superbamsen",
+  "cer": 0.0,
+  "dur": 0.93,
+  "ratio": 0.74,
+  "take": "2",
+  "n": 3
  },
  "f.ispony": {
   "text": "En ispony!",
@@ -1810,39 +1810,39 @@
  },
  "rap.velkommen": {
   "text": "Elin, kan du rime? Vælg et ord!",
-  "asr": "eling kan du rime ved et ord",
-  "cer": 0.1818,
-  "dur": 2.26,
-  "ratio": 0.8,
-  "take": "0",
-  "n": 1
+  "asr": "eling kan du rime vælget ord",
+  "cer": 0.0909,
+  "dur": 2.35,
+  "ratio": 0.84,
+  "take": "2",
+  "n": 3
  },
  "rap.andet": {
   "text": "Og hvad rimer på det?",
-  "asr": "og hvad der emor på det",
-  "cer": 0.25,
-  "dur": 1.24,
-  "ratio": 0.66,
-  "take": "0",
-  "n": 1
+  "asr": "og hvad rimer på det",
+  "cer": 0.0,
+  "dur": 1.25,
+  "ratio": 0.67,
+  "take": "2",
+  "n": 3
  },
  "rap.beat": {
   "text": "Vælg et beat!",
-  "asr": "vælget bat",
-  "cer": 0.2,
-  "dur": 1.4,
-  "ratio": 1.12,
-  "take": "0",
-  "n": 1
+  "asr": "vælget beat",
+  "cer": 0.1,
+  "dur": 1.23,
+  "ratio": 0.98,
+  "take": "2",
+  "n": 3
  },
  "rap.klar": {
   "text": "Sådan! Hør lige din rap.",
-  "asr": "sådan hører lee din hap",
-  "cer": 0.2778,
-  "dur": 1.99,
-  "ratio": 0.91,
-  "take": "0",
-  "n": 1
+  "asr": "sådan hører lige din rap",
+  "cer": 0.1111,
+  "dur": 1.47,
+  "ratio": 0.67,
+  "take": "1",
+  "n": 3
  },
  "rap.dig": {
   "text": "Nu er det dig! Tryk på den røde knap, og rap.",
@@ -1855,21 +1855,21 @@
  },
  "rap.taelned": {
   "text": "En, to, tre, og!",
-  "asr": "1n 2g 3",
-  "cer": 0.4444,
+  "asr": "1 2 3 og",
+  "cer": 0.0,
   "dur": 1.63,
   "ratio": 1.3,
-  "take": "0",
-  "n": 1
+  "take": "2",
+  "n": 3
  },
  "rap.hook": {
   "text": "Elin, Elin, hun kan rime!",
-  "asr": "elin elin hun kan de hjemme",
-  "cer": 0.3333,
-  "dur": 2.31,
-  "ratio": 0.92,
-  "take": "0",
-  "n": 1
+  "asr": "elin elin hun kan rime",
+  "cer": 0.0,
+  "dur": 2.21,
+  "ratio": 0.88,
+  "take": "2",
+  "n": 3
  },
  "rap.hook2": {
   "text": "Klap i hænderne, alle sammen!",
@@ -2008,21 +2008,21 @@
  },
  "rim.sol": {
   "text": "Og jeg er Sol. Jeg tør det op igen!",
-  "asr": "og jege sol jeg tager det op igen",
-  "cer": 0.16,
-  "dur": 2.25,
-  "ratio": 0.72,
-  "take": "0",
-  "n": 1
+  "asr": "og jeg er sol jeg tøger det op igen",
+  "cer": 0.08,
+  "dur": 2.37,
+  "ratio": 0.76,
+  "take": "2",
+  "n": 3
  },
  "rim.flot": {
   "text": "Iskoldt flot!",
-  "asr": "er skolt flot",
-  "cer": 0.2727,
-  "dur": 1.23,
-  "ratio": 1.31,
-  "take": "0",
-  "n": 1
+  "asr": "iskoldt flot",
+  "cer": 0.0,
+  "dur": 1.18,
+  "ratio": 1.26,
+  "take": "1",
+  "n": 3
  },
  "lyd.velkommen": {
   "text": "Åh, jeg er så sulten! Jeg spiser kun ord.",
@@ -2080,12 +2080,12 @@
  },
  "lyd.bogstav": {
   "text": "Find bogstavet",
-  "asr": "finnbug staget",
-  "cer": 0.2308,
-  "dur": 1.03,
-  "ratio": 0.82,
-  "take": "0",
-  "n": 1
+  "asr": "finn bug stavet",
+  "cer": 0.1538,
+  "dur": 1.34,
+  "ratio": 1.07,
+  "take": "2",
+  "n": 3
  },
  "lyd.hvilket": {
   "text": "Hvilket bogstav begynder det med?",
@@ -2112,7 +2112,7 @@
   "dur": 1.51,
   "ratio": 0.97,
   "take": "0",
-  "n": 1
+  "n": 3
  },
  "lyd.to": {
   "text": "Dragen vil have to ting, der begynder ligesom",
@@ -2156,17 +2156,17 @@
   "cer": 0.2222,
   "dur": 0.82,
   "ratio": 0.87,
-  "take": "0",
-  "n": 1
+  "take": "2",
+  "n": 3
  },
  "helt.giv.kanin": {
   "text": "Giv kaninen",
-  "asr": "g kaninen",
-  "cer": 0.2,
-  "dur": 1.02,
-  "ratio": 0.82,
-  "take": "0",
-  "n": 1
+  "asr": "giv kaninen",
+  "cer": 0.0,
+  "dur": 1.12,
+  "ratio": 0.9,
+  "take": "1",
+  "n": 3
  },
  "helt.giv.hund": {
   "text": "Giv hunden",
@@ -2181,10 +2181,10 @@
   "text": "Giv robotten",
   "asr": "g robotten",
   "cer": 0.1818,
-  "dur": 0.93,
-  "ratio": 0.75,
-  "take": "0",
-  "n": 1
+  "dur": 0.99,
+  "ratio": 0.79,
+  "take": "2",
+  "n": 3
  },
  "helt.og.kat": {
   "text": "og giv så katten",
@@ -2379,10 +2379,10 @@
   "text": "hunden",
   "asr": "hunnen",
   "cer": 0.1667,
-  "dur": 0.7,
-  "ratio": 1.12,
-  "take": "0",
-  "n": 1
+  "dur": 0.68,
+  "ratio": 1.09,
+  "take": "1",
+  "n": 3
  },
  "helt.robot": {
   "text": "robotten",
@@ -2436,7 +2436,7 @@
   "dur": 0.77,
   "ratio": 1.24,
   "take": "0",
-  "n": 1
+  "n": 3
  },
  "helt.krone": {
   "text": "kronen",
@@ -2476,21 +2476,21 @@
  },
  "venner.ked": {
   "text": "Ked af det.",
-  "asr": "ked er det",
-  "cer": 0.25,
-  "dur": 0.87,
-  "ratio": 0.93,
-  "take": "0",
-  "n": 1
+  "asr": "ked ef det",
+  "cer": 0.125,
+  "dur": 0.59,
+  "ratio": 0.63,
+  "take": "1",
+  "n": 3
  },
  "venner.vred": {
-  "text": "Vred.",
-  "asr": "vo",
-  "cer": 0.75,
-  "dur": 0.22,
-  "ratio": 0.72,
+  "text": "Den er vred.",
+  "asr": "den er vred",
+  "cer": 0.0,
+  "dur": 0.9,
+  "ratio": 0.96,
   "take": "0",
-  "n": 1
+  "n": 3
  },
  "venner.bange": {
   "text": "Bange.",
@@ -2512,12 +2512,12 @@
  },
  "venner.moerk.lanterne": {
   "text": "Nu er der lys. Guli-bas er ikke bange mere.",
-  "asr": "nurdalys olibas er ikke bange mere",
-  "cer": 0.1562,
-  "dur": 2.85,
-  "ratio": 0.65,
-  "take": "0",
-  "n": 1
+  "asr": "nu er der lys golibas er ikke bange mere",
+  "cer": 0.0312,
+  "dur": 3.1,
+  "ratio": 0.71,
+  "take": "1",
+  "n": 3
  },
  "venner.moerk.kram": {
   "text": "Et kram! Så føles mørket ikke så stort.",
@@ -2764,12 +2764,12 @@
  },
  "venner.v.kram": {
   "text": "Give et kram?",
-  "asr": "gete kram",
-  "cer": 0.4,
+  "asr": "give et kram",
+  "cer": 0.0,
   "dur": 0.72,
   "ratio": 0.58,
-  "take": "0",
-  "n": 1
+  "take": "2",
+  "n": 3
  },
  "venner.v.spand": {
   "text": "En spand på hovedet?",
@@ -2820,10 +2820,10 @@
   "text": "Skubbe?",
   "asr": "skubbet",
   "cer": 0.1667,
-  "dur": 0.54,
-  "ratio": 0.86,
-  "take": "0",
-  "n": 1
+  "dur": 0.61,
+  "ratio": 0.97,
+  "take": "2",
+  "n": 3
  },
  "venner.v.leg": {
   "text": "Spørge, om den vil lege med?",
@@ -2841,7 +2841,7 @@
   "dur": 0.58,
   "ratio": 0.93,
   "take": "0",
-  "n": 1
+  "n": 3
  },
  "venner.v.del": {
   "text": "Dele isen?",
@@ -2856,10 +2856,10 @@
   "text": "Grine ad den?",
   "asr": "grine er den",
   "cer": 0.2,
-  "dur": 0.85,
-  "ratio": 0.68,
-  "take": "0",
-  "n": 1
+  "dur": 0.87,
+  "ratio": 0.7,
+  "take": "2",
+  "n": 3
  },
  "venner.v.vent": {
   "text": "Vente på den?",
@@ -2881,12 +2881,12 @@
  },
  "venner.v.tal": {
   "text": "Spørge, hvorfor den er vred?",
-  "asr": "spørger hvorfor den er vrist",
-  "cer": 0.1818,
-  "dur": 1.83,
-  "ratio": 0.84,
-  "take": "0",
-  "n": 1
+  "asr": "spørger hvorfor den er vred",
+  "cer": 0.0455,
+  "dur": 1.82,
+  "ratio": 0.83,
+  "take": "1",
+  "n": 3
  },
  "venner.v.raab": {
   "text": "Råbe ad den?",
@@ -2895,7 +2895,7 @@
   "dur": 0.82,
   "ratio": 0.66,
   "take": "0",
-  "n": 1
+  "n": 3
  },
  "tal.velkommen": {
   "text": "Vi løber om kap! Slå med terningen.",
@@ -3034,12 +3034,12 @@
  },
  "tal.og": {
   "text": "og så",
-  "asr": "og 7",
+  "asr": "og sjo",
   "cer": 0.5,
-  "dur": 0.48,
-  "ratio": 0.77,
-  "take": "0",
-  "n": 1
+  "dur": 0.71,
+  "ratio": 1.13,
+  "take": "2",
+  "n": 3
  },
  "tal.er": {
   "text": "Det bliver",
@@ -3052,12 +3052,12 @@
  },
  "killing.velkommen": {
   "text": "Mjav! Vi gemmer os.",
-  "asr": "jæv vi gemoros",
-  "cer": 0.2857,
-  "dur": 2.0,
-  "ratio": 1.28,
-  "take": "0",
-  "n": 1
+  "asr": "jav vi gemmer es",
+  "cer": 0.1429,
+  "dur": 1.63,
+  "ratio": 1.04,
+  "take": "1",
+  "n": 3
  },
  "killing.taelt": {
   "text": "Tæl killingerne. Tryk på dem.",
@@ -3097,12 +3097,12 @@
  },
  "killing.gaar": {
   "text": "Nogle går hjem for at sove.",
-  "asr": "nogle går hjel for et sjove",
-  "cer": 0.1905,
-  "dur": 1.67,
-  "ratio": 0.67,
-  "take": "0",
-  "n": 1
+  "asr": "nogle går hjem for et sove",
+  "cer": 0.0952,
+  "dur": 1.75,
+  "ratio": 0.7,
+  "take": "1",
+  "n": 3
  },
  "killing.tilbage": {
   "text": "Hvor mange er der tilbage?",
@@ -3124,12 +3124,12 @@
  },
  "killing.ja": {
   "text": "Der var de!",
-  "asr": "der var d0",
-  "cer": 0.375,
-  "dur": 0.55,
-  "ratio": 0.59,
-  "take": "0",
-  "n": 1
+  "asr": "der var de",
+  "cer": 0.0,
+  "dur": 0.67,
+  "ratio": 0.71,
+  "take": "1",
+  "n": 3
  },
  "killing.var": {
   "text": "Vi tæller efter sammen.",
@@ -3259,12 +3259,12 @@
  },
  "vej.stjerner": {
   "text": "Saml stjernerne på vejen.",
-  "asr": "sammen le stjernerne på vejen",
-  "cer": 0.1905,
-  "dur": 1.91,
-  "ratio": 0.87,
-  "take": "0",
-  "n": 1
+  "asr": "samles stjernerne på vejen",
+  "cer": 0.0952,
+  "dur": 1.79,
+  "ratio": 0.82,
+  "take": "1",
+  "n": 3
  },
  "vej.bump": {
   "text": "Hov! Der stod en busk. Hvilken pil skal være anderledes?",
@@ -3421,12 +3421,12 @@
  },
  "skriv.pust": {
   "text": "Abra ka dabra!",
-  "asr": "apaca dapa",
-  "cer": 0.4545,
-  "dur": 1.57,
-  "ratio": 1.01,
-  "take": "0",
-  "n": 1
+  "asr": "apraka dabra",
+  "cer": 0.0909,
+  "dur": 1.65,
+  "ratio": 1.06,
+  "take": "2",
+  "n": 3
  },
  "skriv.roligt": {
   "text": "Du må gerne tage den med ro.",
@@ -3493,12 +3493,12 @@
  },
  "b.g": {
   "text": "Ge.",
-  "asr": "je",
-  "cer": 0.7031999999999999,
-  "dur": 0.27,
+  "asr": "g",
+  "cer": 0.6,
+  "dur": 0.31,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "1",
+  "n": 4
  },
  "b.h": {
   "text": "Hå.",
@@ -3511,12 +3511,12 @@
  },
  "b.i": {
   "text": "I.",
-  "asr": "ri",
-  "cer": 0.6714,
-  "dur": 0.16,
+  "asr": "i",
+  "cer": 0.1452,
+  "dur": 0.2,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "4",
+  "n": 6
  },
  "b.k": {
   "text": "Kå.",
@@ -3592,12 +3592,12 @@
  },
  "b.u": {
   "text": "U.",
-  "asr": "o",
-  "cer": 0.9834,
-  "dur": 0.22,
+  "asr": "u",
+  "cer": 0.02460000000000002,
+  "dur": 0.31,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "1",
+  "n": 4
  },
  "b.v": {
   "text": "Ve.",
@@ -3656,11 +3656,11 @@
  "b.y": {
   "text": "Y.",
   "asr": "y",
-  "cer": 0.2346,
-  "dur": 0.28,
+  "cer": 0.12359999999999997,
+  "dur": 0.27,
   "ratio": 1.0,
-  "take": "0",
-  "n": 2
+  "take": "2",
+  "n": 4
  },
  "leg.start": {
   "text": "Træk dine venner ind, og leg.",
@@ -3853,12 +3853,12 @@
  },
  "s.stjernefe": {
   "text": "Ønsk dig noget!",
-  "asr": "binsk der noget",
-  "cer": 0.3333,
-  "dur": 0.96,
-  "ratio": 0.77,
-  "take": "0",
-  "n": 1
+  "asr": "ønsk der noget",
+  "cer": 0.1667,
+  "dur": 0.94,
+  "ratio": 0.75,
+  "take": "1",
+  "n": 3
  },
  "s.superpige": {
   "text": "Superkræfter, afsted!",
@@ -3948,7 +3948,7 @@
   "dur": 1.26,
   "ratio": 1.01,
   "take": "0",
-  "n": 1
+  "n": 3
  },
  "papir.bor": {
   "text": "Nu bor den i Legelandet.",
@@ -3988,12 +3988,12 @@
  },
  "pony.man": {
   "text": "Og hvad med manken?",
-  "asr": "og van er mangu",
-  "cer": 0.4667,
-  "dur": 1.12,
-  "ratio": 0.72,
-  "take": "0",
-  "n": 1
+  "asr": "og hvad med manco",
+  "cer": 0.2,
+  "dur": 1.22,
+  "ratio": 0.78,
+  "take": "2",
+  "n": 3
  },
  "pony.pynt": {
   "text": "Pynt den, som du vil.",
@@ -4033,21 +4033,21 @@
  },
  "dryp.1": {
   "text": "Hvad siger en snemand om morgenen? Fryser du også?",
-  "asr": "vas jensen i mand om morgenen fryser du også",
-  "cer": 0.2,
-  "dur": 2.75,
-  "ratio": 0.59,
-  "take": "0",
-  "n": 1
+  "asr": "hvad sigeren sneman om morgenen fryser du også",
+  "cer": 0.025,
+  "dur": 2.79,
+  "ratio": 0.6,
+  "take": "1",
+  "n": 3
  },
  "dryp.2": {
   "text": "Min næse er en gulerod. Vil du smage? Nej, vent!",
-  "asr": "minæse er en gullerød ved du smage  vent",
-  "cer": 0.2286,
-  "dur": 3.18,
-  "ratio": 0.73,
-  "take": "0",
-  "n": 1
+  "asr": "minnæse er en gullerod ved du smage vent",
+  "cer": 0.1714,
+  "dur": 3.49,
+  "ratio": 0.8,
+  "take": "2",
+  "n": 3
  },
  "dryp.3": {
   "text": "Hov, mit hoved faldt af! Så. Nu sidder det igen.",
@@ -4069,21 +4069,21 @@
  },
  "dryp.5": {
   "text": "Dryp, dryp, dryp. Det er mit navn, og det er også min lyd.",
-  "asr": "dr drp det er mit navn og det er også minilyd",
-  "cer": 0.1951,
-  "dur": 4.07,
-  "ratio": 0.93,
-  "take": "0",
-  "n": 1
+  "asr": "drd drep det er mit navn og det er også min lyd",
+  "cer": 0.1463,
+  "dur": 3.68,
+  "ratio": 0.84,
+  "take": "1",
+  "n": 3
  },
  "dryp.6": {
   "text": "Hihi! Det kilder i sneen!",
-  "asr": "hee det kilder i sneen",
-  "cer": 0.1579,
-  "dur": 1.79,
-  "ratio": 0.72,
-  "take": "0",
-  "n": 1
+  "asr": "hehe det kilder i sneen",
+  "cer": 0.1053,
+  "dur": 2.42,
+  "ratio": 0.97,
+  "take": "1",
+  "n": 3
  },
  "dryp.7": {
   "text": "Jeg talte engang til tyve. Så blev jeg svimmel.",

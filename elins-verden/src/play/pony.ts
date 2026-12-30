@@ -62,7 +62,7 @@ export class Salon extends Play {
     const c = tool(466, 'gulerod', (g) => sprite(g, 'pon-gulerod', 150, 150, carrotArt)); c.onDown = () => this.take('gulerod', c, () => this.spec);
     const ok = this.button('check', PAL.green, w - P / 2 - 12, h - 84, () => void this.finish(), 1.45); (ok as Node & { out: number }).out = 400; this.trays.push(ok); ok.update = () => { ok.rot = Math.sin(this.t * 2.2) * 0.04; };
     // Selve ponyen og skiven under den
-    const disk = this.add(() => {}, { x: this.px, y: h * 0.9, z: 1, hitW: w * 0.44, hitH: h * 0.1, tag: 'skive' }); disk.onDown = () => this.spin();
+    const disk = this.add(() => {}, { x: this.px, y: h * 0.9, z: 1, hitW: w * 0.44, hitH: h * 0.13, tag: 'skive' }); disk.onDown = () => this.spin();
     this.pn = this.add((g) => this.drawPony(g), { x: this.px, y: this.py, z: 10, hitW: 180 * this.S, hitH: 200 * this.S, hitY: -100 * this.S, tag: 'pony' });
     this.pn.onDown = () => { if (this.finale?.row) { this.glad = 1.2; sfx.neigh(); return; } this.hop = 1; this.pn.poke(3); if (Math.random() < 0.45) { sfx.neigh(); this.glad = 0.9; } else sfx.giggle(); fx.hearts(this.finger!.x, this.finger!.y - 20, 3); };
     const back = this.button('undo', PAL.blue, 205, 72, () => this.undo()); back.enabled = false; back.alpha = 0; back.update = () => { const on = this.past.length > 0 && !this.finale; back.enabled = on; back.alpha = lerp(back.alpha, on ? 1 : 0, 0.2); };
