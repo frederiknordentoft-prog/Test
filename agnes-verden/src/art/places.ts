@@ -1,5 +1,5 @@
 import type { G } from '../engine/scene';
-import { TAU, dark, light, mix, seeded } from '../engine/util';
+import { dark, light, mix, seeded } from '../engine/util';
 import type { GameId } from '../store';
 import { animal, bear, monster } from './critters';
 import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, shadow, sprite } from './kit';
@@ -148,12 +148,7 @@ export function landmark(g: G, id: GameId, t: number, easel?: CanvasImageSource 
   }
 }
 
-// ---- Baggrunde i spillene ----
-const dots = (g: G, w: number, h: number, c: string, n = 60) => { const r = seeded(3); g.fillStyle = c; for (let i = 0; i < n; i++) { g.beginPath(); g.arc(r() * w, r() * h, 5 + r() * 12, 0, TAU); g.fill(); } };
-function floor(g: G, w: number, h: number, y: number, c: string) {
-  const gr = g.createLinearGradient(0, y, 0, h); gr.addColorStop(0, light(c, 0.12)); gr.addColorStop(1, dark(c, 0.08)); g.fillStyle = gr; g.fillRect(0, y, w, h - y);
-  g.globalAlpha = 0.1; for (let i = 0; i < 5; i++) { const yy = y + (h - y) * ((i + 1) / 5.5); line(g, dark(c, 0.6), 3, (q) => { q.moveTo(0, yy); q.lineTo(w, yy); }); } g.globalAlpha = 1;
-}
+// ---- Fælles pynt og knapper ----
 export function shelf(g: G, x: number, y: number, w: number, c = '#d9a066') {
   g.save(); g.globalAlpha *= 0.1; fill(g, box(x + 10, y + 16, w - 20, 26, 13), '#2e1f47'); g.restore(); for (const f of [0.12, 0.88]) clay(g, box(x + w * f - 9, y + 10, 18, 34, 6), dark(c, 0.15), y, y + 44, 2);
   clay(g, box(x, y, w, 22, 11), c, y, y + 22, 4);
@@ -163,36 +158,6 @@ export function bunting(g: G, w: number, y: number) {
   line(g, '#fffaf0', 4, (q) => { q.moveTo(0, yy(0)); for (let x = 0; x <= w; x += 12) q.lineTo(x, yy(x)); });
   for (let i = 0; i < n; i++) { const x = (i + 0.5) * (w / n); g.save(); g.translate(x, yy(x)); clay(g, poly(-23, 0, 23, 0, 0, 42), cs[i % 6], 0, 42, 3); g.restore(); }
 }
-export function gameBack(g: G, id: GameId, w: number, h: number) {
-  if (id === 'farver') {
-    grad(g, w, h, '#c9b8f2', '#f3d5ea', '#ffe9d2'); g.globalAlpha = 0.35; dots(g, w, h * 0.6, '#fffaf0', 50); g.globalAlpha = 1; hill(g, w, h, h * 0.62, 24, 3, 1, '#b79be0'); hill(g, w, h, h * 0.76, 16, 2.4, 3, '#9d7fd0');
-    for (const [x, y, s, c] of [[0.05, 0.7, 1, PAL.pink], [0.96, 0.7, 1.15, PAL.orange], [0.2, 0.66, 0.6, PAL.yellow]] as const) { g.save(); g.translate(x * w, y * h); g.scale(s, s); clay(g, box(-14, -50, 28, 56, 10), '#fff6e6', -50, 6, 3); clay(g, path((p) => { p.moveTo(-58, -42); p.bezierCurveTo(-52, -118, 52, -118, 58, -42); p.quadraticCurveTo(0, -28, -58, -42); }), c, -102, -34, 5); for (const [a, b, r] of [[-26, -66, 8], [4, -80, 10], [28, -58, 7]]) fill(g, circle(a, b, r), 'rgba(255,250,240,.85)'); g.restore(); }
-    shelf(g, w * 0.17, 306, w * 0.72, '#e0a56e');
-  } else if (id === 'bjorne') {
-    grad(g, w, h * 0.72, '#ffe2bd', '#ffd3a1'); g.globalAlpha = 0.3; for (let x = 0; x < w; x += 92) fill(g, box(x, 0, 46, h * 0.72, 0), '#ffeccf'); g.globalAlpha = 1; floor(g, w, h, h * 0.72, '#c98a5a'); clay(g, box(-10, h * 0.7, w + 20, 18, 4), '#fff6e6', h * 0.7, h * 0.7 + 18, 3);
-    fill(g, oval(w * 0.57, h * 0.93, w * 0.4, 62), '#ff8f8a'); fill(g, oval(w * 0.57, h * 0.93, w * 0.36, 50), '#ffb3a6'); shelf(g, w * 0.17, 316, w * 0.72, '#b97a48');
-  } else if (id === 'kage') {
-    grad(g, w, h * 0.78, '#bfe6fb', '#fde2ef'); g.globalAlpha = 0.45; dots(g, w, h * 0.75, '#ffffff', 46); g.globalAlpha = 1; bunting(g, w, 62); shelf(g, w * 0.56 - 385, 326, 770, '#f0b7c9');
-    clay(g, box(-40, h * 0.8, w + 80, h, 30), '#ff9fbf', h * 0.8, h * 1.1, 0); for (let x = 0; x < w + 60; x += 60) fill(g, circle(x, h * 0.8 + 4, 31), '#ffb7cf'); fill(g, box(-10, h * 0.76, w + 20, h * 0.045, 0), '#ffb7cf');
-  } else if (id === 'tog') {
-    grad(g, w, h * 0.6, '#9fdcf6', '#e4f6ee'); hill(g, w, h, h * 0.48, 34, 2.7, 0.4, '#b4e3a6'); hill(g, w, h, h * 0.6, 22, 3.3, 2, '#96d789'); for (const [x, y, s] of [[0.28, 0.6, 0.7], [0.62, 0.57, 0.6], [0.9, 0.61, 0.85]]) tree(g, x * w, y * h, s, '#5cb865', x < 0.5);
-    hill(g, w, h, h * 0.72, 8, 2, 1, '#7fca72'); fill(g, box(-10, h - 74, w + 20, 90, 0), '#d8bd93'); for (let x = 6; x < w; x += 52) clay(g, box(x, h - 62, 26, 34, 5), '#a9714b', h - 62, h - 28, 2); clay(g, box(-10, h - 60, w + 20, 11, 3), '#9b95a8', h - 60, h - 49, 2);
-  } else if (id === 'puslespil') {
-    grad(g, w, h, '#cdeccd', '#e9f6d8', '#fdf4dc'); g.globalAlpha = 0.16; const r = seeded(9); for (let i = 0; i < 16; i++) { g.save(); g.translate(r() * w, r() * h); g.rotate(r() * 6); fill(g, jig(90, 90, 1, -1, 1, -1), i % 2 ? '#4fbf63' : '#3f9cf0'); g.restore(); } g.globalAlpha = 1; hill(g, w, h, h * 0.9, 8, 2, 0, '#a5dc9a');
-  } else if (id === 'toj') {
-    grad(g, w, h * 0.78, '#ffd9e6', '#ffe9dc'); g.globalAlpha = 0.5; const r = seeded(5); for (let i = 0; i < 40; i++) { const x = r() * w, y = r() * h * 0.75; fill(g, circle(x, y, 5), '#fffaf0'); } g.globalAlpha = 1; floor(g, w, h, h * 0.78, '#e3b581'); clay(g, box(-10, h * 0.765, w + 20, 16, 4), '#fffaf0', h * 0.765, h * 0.785, 2); fill(g, oval(w * 0.43, h * 0.925, 215, 46), '#9b8be0'); fill(g, oval(w * 0.43, h * 0.925, 185, 36), '#b9abf0');
-    clay(g, box(w - 392, 104, 362, h - 210, 28), '#d9a066', 104, h - 106, 8); fill(g, box(w - 374, 122, 326, h - 246, 18), '#a8703f'); for (const y of [0.36, 0.63]) clay(g, box(w - 374, h * y + 24, 326, 13, 4), '#d9a066', h * y + 24, h * y + 37, 2);
-  } else if (id === 'gaard') {
-    grad(g, w, h * 0.55, '#8fd6f5', '#eaf7ea'); hill(g, w, h, h * 0.42, 22, 2.4, 1.2, '#b4e3a6');
-    g.save(); g.translate(w * 0.79, h * 0.52); g.scale(1.35, 1.35); landmark(g, 'gaard', 0); g.restore(); tree(g, w * 0.6, h * 0.5, 0.9, '#5cb865'); tree(g, w * 0.96, h * 0.52, 1.1, '#4fae6a', true); hill(g, w, h, h * 0.53, 9, 2, 0, '#8ed481');
-    for (let x = -10; x < w * 0.52; x += 62) clay(g, box(x, h * 0.42, 17, 104, [8, 8, 3, 3]), '#fff6e6', h * 0.42, h * 0.42 + 104, 2); for (const y of [0.45, 0.5]) clay(g, box(-10, h * y, w * 0.52, 14, 4), '#fff6e6', h * y, h * y + 14, 2);
-  } else if (id === 'musik') {
-    grad(g, w, h * 0.8, '#5b4a9e', '#a57fd0', '#ffb7c6'); const r = seeded(2); for (let i = 0; i < 40; i++) { g.globalAlpha = 0.3 + r() * 0.5; fill(g, circle(r() * w, r() * h * 0.5, 1.5 + r() * 3), '#fff3c4'); } g.globalAlpha = 1; floor(g, w, h, h * 0.76, '#d9925a');
-    for (const d of [0, 1]) { g.save(); if (d) { g.translate(w, 0); g.scale(-1, 1); } for (let i = 0; i < 3; i++) clay(g, path((p) => { p.moveTo(i * 30 - 20, -10); p.lineTo(i * 30 + 34, -10); p.bezierCurveTo(i * 30 + 28, h * 0.4, 48 - i * 4, h * 0.5, 34 - i * 10, h * 0.78); p.lineTo(-20, h * 0.78); p.closePath(); }), i % 2 ? '#d8404f' : '#e85a62', 0, h * 0.78, 5); g.restore(); }
-    for (let x = 0; x < w + 80; x += 82) clay(g, circle(x, -6, 52), '#e85a62', -50, 46, 5);
-  } else { grad(g, w, h, '#ffe9c7', '#ffd9b0'); g.globalAlpha = 0.13; for (let y = 30; y < h; y += 54) line(g, '#a9714b', 3, (q) => { q.moveTo(0, y); q.bezierCurveTo(w * 0.3, y + 16, w * 0.6, y - 14, w, y + 6); }); g.globalAlpha = 1; }
-}
-
 export type Icon = 'home' | 'again' | 'check' | 'gear' | 'pages' | 'new' | 'stop';
 /** Rund knap, 96 i diameter ved scale 1. */
 export function button(g: G, k: Icon, c: string) {

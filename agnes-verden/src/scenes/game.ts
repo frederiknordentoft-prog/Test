@@ -3,7 +3,7 @@ import { fx, starPath } from '../engine/particles';
 import { PAL, box, clay, path, circle, sprite, live } from '../art/kit';
 import { Agnes } from '../art/agnes';
 import { hand } from '../art/things';
-import { button, gameBack, type Icon } from '../art/places';
+import { button, type Icon } from '../art/places';
 import { say, sfx, speaking, type Line } from '../engine/audio';
 import { clamp, ease, lerp, pick } from '../engine/util';
 import { TOP, learn, levelOf, save, store, type GameId } from '../store';
@@ -11,7 +11,6 @@ import { go, timeUp } from '../app';
 import { memory, nav } from '../nav';
 import { naeste } from '../gaver';
 import { tomt } from '../liv';
-import { sprite2 } from './title';
 
 /** Gik hun hjem midt i et spil, fortsætter det, hvor hun slap, hvis hun er tilbage inden for tre minutter. */
 let slap: { id: GameId; done: number; at: number } | null = null;
@@ -155,7 +154,6 @@ export abstract class Game extends Scene {
     }
     if (this.ghost >= 0) { this.ghost += dt / 2.1; if (this.ghost > 1 || this.drags.size) this.ghost = -1; }
   }
-  drawBack(g: G) { sprite2(g, 'bg' + this.id, this.w, this.h, (q) => gameBack(q, this.id, this.w, this.h)); }
   render(g: G) { super.render(g); this.overlay(g); }
   private overlay(g: G) {
     if (!this.finished && this.rounds) {
