@@ -1,0 +1,49 @@
+# Den levende tegnebog — design og arkitektur
+
+Du tegner et væsen frit, det rejser sig fra papiret, og **formen du tegnede bestemmer, hvad det kan**.
+PWA til iPad (Safari, landskab, finger + Pencil), offline, ingen netværkskald efter indlæsning.
+
+## Principper
+1. Ingen tegning bliver afvist. En prik eller en krusedulle får også liv.
+2. 1 tern på papiret = 1 tern i verdenen. Det er spillets skjulte matematik.
+3. Form giver bevægelse, blæk giver materiale.
+4. Hver side har mindst tre vidt forskellige løsninger og et modkrav mod den oplagte.
+
+Forbudt: stjerner, point, konfetti, ros, maskotter, talebobler, tutorial-popups, evne-knapper, bobleskrift, regnbuefarver, emoji, målebjælker, quiz.
+Tone: stemningsfuld, lidt mystisk, smuk, tør. Humor kommer af bevægelse, aldrig af tekst. Intet dør: streger bliver til blæk og løber tilbage.
+Tekst: dansk, tørt, uden udråbstegn, højst 12 ord ad gangen, mindst 20 px.
+
+## Look: levende papir
+Et diorama af klippet, lagt papir med blæk og akvarel i rigtigt lys. Lag på lag med bløde slagskygger, papirkorn, akvarelkanter, luftperspektiv.
+Falmet verden = gråt papir med blyantsstreg. Restaureret = akvarel i fuld farve. Palet i `src/core/palette.ts`. Accentfarven bruges kun på det, spilleren skal se.
+
+## Afvigelser fra den oprindelige plan (se DECISIONS.md)
+- Rå WebGL2 i stedet for PixiJS; egen lille simulation i stedet for Rapier; 40 linjer IndexedDB i stedet for Dexie; håndskrevet service worker.
+- **Kropsbro:** et væsen er støttet, så længe dets tyngdepunkt ligger mellem to kontaktpunkter med jord under. En krop på 8 tern går altså hen over en kløft på 7.
+- **Ternene i verdenen:** når arket er åbent, fader et svagt kvadratnet frem i verdenen i samme mål som på arket.
+- **Farvekilden:** hver side har én indtørret farvekilde i accentfarven. Rører væsnet den, løber farven ud fra dets fødder.
+- **Indbyggere:** gamle væsner bliver boende på siden, hvor de blev tegnet.
+- **Blyanten:** en blyant ligger i sidens nederste venstre hjørne og åbner arket (ud over at holde på væsnet).
+
+## Koordinater
+1 enhed = 1 tern. **y peger nedad overalt** (ark, verden, rig, skærm). Arket er 16 × 12 med (0,0) øverst til venstre. Et væsens verdensposition er `rig.origin`: jordpunktet under tyngdepunktet. Rig-data er altid i ark-koordinater og i den retning, det blev tegnet; spejling sker ved visning.
+
+## Moduler
+| Mappe | Ansvar | Offentlig flade |
+|---|---|---|
+| `core/` | typer, GL-lag, frame-uniforms, pointer, loop, gem, palet | `types.ts`, `gl.ts`, `frame.ts`, … |
+| `rig/` | streg → levende krop. Ren TypeScript, ingen DOM, kører i worker | `buildRig(d): Rig` (kaster aldrig), `rigAsync(d)` |
+| `creature/` | evner, personlighed, animation, tegning af væsnet | `deriveAbilities`, `derivePersonality`, `Animator`, `CreatureView` |
+| `sim/` | deterministisk controller, terræn, sidelogik, bot | `Body`, `stepBody`, `PageRun` |
+| `ink/` | stregen, blækrenderer, arket | `StrokeBuilder`, `InkRenderer`, `Sheet` |
+| `world/` | papirdioramaet, farven der vender tilbage, efterbehandling | `World`, `Post` |
+| `audio/` | alt syntetiseret | `AudioApi` i `api.ts` |
+| `book/` | bordet, hylden, omslaget, feltbogen, indstillinger | `BookScene` |
+| `pages/` | geometri og data pr. side | `PAGES` |
+| `lab/` | isolerede dev-scener til skærmbilleder: `/lab.html?lab=navn` | |
+
+Alle shaders giver premultiplied alpha. Fælles GLSL ligger i `FRAME_GLSL`. Alt GPU-state kan genskabes ud fra CPU-data.
+
+## Værktøjer
+- `node tools/shot.mjs "/lab.html?lab=x" out.png --dpr 2 --eval "js"` starter sin egen server og tager et billede.
+- Chromium bruger software-WebGL her: fps kan ikke måles, kun JS-tid.

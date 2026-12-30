@@ -1,0 +1,9 @@
+node_modules
+dist
+# Private: real drawings and playtest notes never go in this public repo
+fixtures/real
+PLAYTEST.md
+BUILD_PLAN.md
+assets-in
+*.dagmar.json
+/tmp-shots
