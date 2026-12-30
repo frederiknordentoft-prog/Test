@@ -1,0 +1,780 @@
+{
+ "stickman": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "cat": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ],
+  "facing": 1,
+  "tails": [
+   1,
+   1
+  ]
+ },
+ "spider": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   8,
+   8
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "snake": {
+  "loco": [
+   "slither"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "snake-outline": {
+  "loco": [
+   "slither"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": -1
+ },
+ "bird": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   1,
+   2
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": 1
+ },
+ "dragon": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   4
+  ],
+  "wings": [
+   1,
+   2
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": 1,
+  "tails": [
+   1,
+   1
+  ]
+ },
+ "fish": {
+  "loco": [
+   "hop",
+   "slither"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   2
+  ],
+  "eyes": [
+   1,
+   1
+  ],
+  "facing": -1
+ },
+ "ball": {
+  "loco": [
+   "roll"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "blob": {
+  "loco": [
+   "hop"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ]
+ },
+ "giraffe": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": 1
+ },
+ "fly": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   6,
+   6
+  ],
+  "wings": [
+   2,
+   2
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "giant": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "house": {
+  "loco": [
+   "hop"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "car": {
+  "loco": [
+   "hop",
+   "legs",
+   "roll"
+  ],
+  "legs": [
+   0,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "letter-a": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "flower": {
+  "loco": [
+   "hop",
+   "legs"
+  ],
+  "legs": [
+   1,
+   1
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "open-outline": {
+  "loco": [
+   "hop",
+   "roll"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ]
+ },
+ "scribble": {
+  "loco": [
+   "hop",
+   "roll"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "dot": {
+  "loco": [
+   "roll",
+   "hop"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "line": {
+  "loco": [
+   "slither"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "two-figures": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   8
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "off-edge": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "only-eyes": {
+  "loco": [
+   "roll",
+   "hop"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "strokes-400": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   3,
+   5
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "loop-legs": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": -1
+ },
+ "filled-cat": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "gap-body": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ]
+ },
+ "eye-dots": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "eye-pupils": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "horse": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": -1,
+  "tails": [
+   1,
+   1
+  ]
+ },
+ "person-hair": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ],
+  "arms": [
+   2,
+   2
+  ]
+ },
+ "dress": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ],
+  "arms": [
+   2,
+   2
+  ]
+ },
+ "loose-wings": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   2,
+   2
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "rainbow": {
+  "loco": [
+   "legs",
+   "hop",
+   "slither"
+  ],
+  "legs": [
+   0,
+   2
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "two-far": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   6
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "tiny-bug": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   6
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ },
+ "snail": {
+  "loco": [
+   "slither",
+   "hop"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "facing": 1
+ },
+ "text": {
+  "loco": [
+   "legs",
+   "hop",
+   "slither"
+  ],
+  "legs": [
+   0,
+   8
+  ],
+  "wings": [
+   0,
+   1
+  ]
+ },
+ "elephant": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   4
+  ],
+  "wings": [
+   0,
+   1
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": -1
+ },
+ "butterfly": {
+  "loco": [
+   "legs",
+   "hop",
+   "slither"
+  ],
+  "legs": [
+   0,
+   2
+  ],
+  "wings": [
+   2,
+   4
+  ],
+  "eyes": [
+   0,
+   2
+  ]
+ },
+ "stick-dog": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "facing": 1,
+  "tails": [
+   0,
+   1
+  ]
+ },
+ "coloured-cat": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   4,
+   4
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "facing": -1,
+  "eyes": [
+   1,
+   2
+  ]
+ },
+ "bird-side": {
+  "loco": [
+   "legs"
+  ],
+  "legs": [
+   2,
+   2
+  ],
+  "wings": [
+   1,
+   1
+  ],
+  "eyes": [
+   1,
+   1
+  ],
+  "facing": -1
+ },
+ "snowman": {
+  "loco": [
+   "hop",
+   "roll"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   2,
+   2
+  ]
+ },
+ "caterpillar": {
+  "loco": [
+   "slither"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ],
+  "eyes": [
+   1,
+   2
+  ],
+  "facing": 1
+ },
+ "wash-only": {
+  "loco": [
+   "hop",
+   "roll"
+  ],
+  "legs": [
+   0,
+   0
+  ],
+  "wings": [
+   0,
+   0
+  ]
+ }
+}

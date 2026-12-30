@@ -4,10 +4,18 @@ import type { PageId, SolutionTag, Tern } from '../core/types';
 export type Profile = [Tern, Tern][];
 export type Rect = { x0: Tern; y0: Tern; x1: Tern; y1: Tern };
 export type Zone =
-  /** Air stream. fx/fy in tern/s^2 for windFactor 1. */
-  | { kind: 'wind'; rect: Rect; fx: number; fy: number }
+  /** Air stream. fx/fy in tern/s^2 for windFactor 1 at full strength. gust: seconds between two gusts, steady without. */
+  | { kind: 'wind'; rect: Rect; fx: number; fy: number; gust?: number }
   /** Wobbly footing: a creature too tall for its stance topples. */
   | { kind: 'topple'; rect: Rect };
+
+/** How the obstacle was passed, from entering it to the goal. */
+export type Passage = {
+  maxHeightOver: Tern; usedWings: boolean; bridged: boolean;
+  /** Left the ground at some point. */
+  jumped: boolean;
+  mass: number; height: Tern;
+};
 
 export type PageDef = {
   id: PageId;
@@ -30,9 +38,14 @@ export type PageDef = {
   /** Safe places to return to after a fall. */
   checkpoints: { x: Tern; y: Tern }[];
   /** Which kind of solution was this? Read from how the obstacle was passed. */
-  tag: (t: { maxHeightOver: Tern; usedWings: boolean; mass: number; bridged: boolean; height: Tern }) => SolutionTag;
+  tag: (t: Passage) => SolutionTag;
 };
 export const VOID = 40;
+
+/** Strength 0..1 of a wind zone right now. Everything that shows wind breathes with this. */
+export function gustAt(z: Zone, clock: number): number {
+  return z.kind === 'wind' && z.gust ? 0.7 + 0.3 * Math.sin((clock * 6.2831853) / z.gust) : 1;
+}
 
 export function profileAt(p: Profile, x: Tern): Tern {
   if (x <= p[0]![0]) return p[0]![1];

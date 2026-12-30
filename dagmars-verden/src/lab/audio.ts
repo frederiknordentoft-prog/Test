@@ -1,0 +1,131 @@
+// Listening room. Open it on the device: every sound, the pen, the voices, and the music with its layers.
+// The tools render the same engine offline: window.audioLab.scene(name) gives samples back.
+import type { InkId } from '../core/types';
+import type { AudioApi, OneShot, Surface } from '../audio/api';
+import { Bank } from '../audio/bank';
+import { createAudio, Engine } from '../audio/engine';
+import { SHOTS, STEPS } from '../audio/foley';
+import { MOODS } from '../audio/voice';
+import type { Place } from '../audio/score';
+import { SAMPLE_VOICES } from './audio-samples';
+
+type Cue = readonly [at: number, run: (e: Engine) => void];
+export type Scene = { dur: number; every?: (e: Engine, t: number) => void; cues: readonly Cue[] };
+const ramp = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+/** A place on its own: faded, then the colour comes back at `turn`, as in the game. */
+const visit = (place: Place, turn: number, dur: number, wind: number, sea: number): Scene => ({
+  dur, cues: turn < dur ? [[turn - 0.5, (e) => e.play('wellTouch')], [turn, (e) => e.play('reveal')]] : [],
+  every: (e, t) => { e.ambience({ wind, sea }); e.music({ place, pulse: 0.5 + 0.4 * Math.sin(t * 0.4), melody: 1, warmth: ramp(t, turn, turn + 4) }); },
+});
+const only = (place: Place, m: { pulse: number; melody: number; warmth: number }): Scene => ({ dur: 34, cues: [], every: (e) => e.music({ place, ...m }) });
+/** Handwriting: strokes of varying speed with a lift between them. */
+const draw = (tool: InkId | 'wash' | 'eraser'): Scene => {
+  let down = false;
+  return { dur: 7, cues: [], every: (e, t) => {
+    const u = t % 1.4, on = u < 1.15 && t < 6.6;
+    if (on && !down) e.penStart(tool);
+    if (!on && down) e.penStop();
+    down = on;
+    if (on) e.penMove((4 + 24 * Math.sin((Math.PI * u) / 1.15) ** 2 * (0.6 + 0.4 * Math.sin(u * 17))) * Math.min(1, u * 12), 0.3 + 0.5 * Math.sin((Math.PI * u) / 1.15));
+  } };
+};
+const walk = (surface: Surface, mass: number, gap: number): Scene => ({ dur: 6, cues: Array.from({ length: Math.floor(5.4 / gap) }, (_, i): Cue => [0.2 + i * gap, (e) => e.footstep(surface, mass, i % 2 ? 0.05 : -0.05)]) });
+
+const V = SAMPLE_VOICES;
+export const SCENES: Record<string, Scene> = {
+  shore: visit('shore', 34, 80, 0.25, 0.6), chasm: visit('chasm', 31, 66, 0.5, 0.15), crevice: visit('crevice', 37, 78, 0.12, 0.05), gale: visit('gale', 24, 60, 0.85, 0.1), table: visit('table', 1e3, 42, 0, 0),
+  room: only('shore', { pulse: 0, melody: 0, warmth: 0 }), melody: only('shore', { pulse: 0, melody: 1, warmth: 0 }), pulse: only('shore', { pulse: 0.9, melody: 0, warmth: 0 }), warm: only('shore', { pulse: 0, melody: 0, warmth: 1 }),
+  wind: { dur: 20, cues: [], every: (e) => e.ambience({ wind: 0.8, sea: 0 }) }, sea: { dur: 28, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0.8 }) },
+  ink: draw('ink'), feather: draw('feather'), wash: draw('wash'), eraser: draw('eraser'), graphite: draw('graphite'),
+  walkSmall: walk('sand', 2, 0.21), walkBig: walk('rock', 45, 0.62), walkGrass: walk('grass', 12, 0.4), walkWood: walk('wood', 12, 0.4),
+  // Plan 3A: the pen stops, a breath, two blinks, the edge lifts, one bump per leg, its own call, and the music answers.
+  awaken: { dur: 16, every: (e, t) => { e.ambience({ wind: 0.25, sea: 0.5 }); e.duck(t < 4 ? 1 : 1 - ramp(t, 4, 4.8)); e.music({ place: 'shore', pulse: 0.4, melody: 1, warmth: 0 }); if (t > 0.4 && t < 1.8) e.penMove(16 + 8 * Math.sin(t * 9), 0.6); },
+    cues: [[0.4, (e) => e.penStart('ink')], [1.8, (e) => e.penStop()], [2.15, (e) => e.play('breath')], [2.6, (e) => e.play('blink')], [2.9, (e) => e.play('peel')], [3.3, (e) => e.play('shake')],
+      ...[3.32, 3.42, 3.53, 3.62].map((t): Cue => [t, (e) => e.footstep('paper', 9)]), [3.8, (e) => e.speak(V.giraffe, 'wake')], ...[5.6, 6, 6.4, 6.8].map((t): Cue => [t, (e) => e.footstep('sand', 9)]), [8, (e) => e.speak(V.giraffe, 'curious')]] },
+  // Everything at once, louder than the game should ever be: the ceiling must hold.
+  crowd: { dur: 8, every: (e, t) => { e.ambience({ wind: 1, sea: 1 }); e.music({ place: 'gale', pulse: 1, melody: 1, warmth: 1 }); e.footstep('rock', 60); e.penMove(30, 1); if (t > 3) (Object.keys(SHOTS) as OneShot[]).forEach((s) => e.play(s, { gain: 2 })); }, cues: [[0.1, (e) => e.penStart('graphite')]] },
+};
+
+const RATE = 48000;
+let bank: Bank | null = null;
+async function render(name: string): Promise<{ ch: Float32Array[]; sr: number }> {
+  const s = SCENES[name]!, frames = Math.round(s.dur * RATE), ctx = new OfflineAudioContext(2, frames, RATE);
+  const e = new Engine(ctx, (bank ??= Bank.complete()));
+  const cues = [...s.cues].sort((a, b) => a[0] - b[0]);
+  let next = 0, k = 0;
+  e.tick();
+  const step = 1024; // about 47 Hz
+  for (let f = 0; f < frames; f += step) void ctx.suspend(f / RATE).then(() => {
+    const t = ctx.currentTime;
+    s.every?.(e, t);
+    while (next < cues.length && cues[next]![0] <= t) cues[next++]![1](e);
+    if (k++ % 4 === 0) e.tick();
+    void ctx.resume();
+  });
+  const out = await ctx.startRendering();
+  return { sr: RATE, ch: [out.getChannelData(0), out.getChannelData(1)] };
+}
+/** Base64 of interleaved float32. */
+async function scene(name: string): Promise<string> {
+  const { ch } = await render(name), n = ch[0]!.length, inter = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { inter[2 * i] = ch[0]![i]!; inter[2 * i + 1] = ch[1]![i]!; }
+  const bytes = new Uint8Array(inter.buffer);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(s);
+}
+
+function button(to: HTMLElement, label: string, run: () => void) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.style.cssText = 'font:17px Georgia,serif;color:#1B2333;background:#FBF7EC;border:1px solid #C9BFA6;border-radius:3px;padding:9px 13px;margin:0 7px 7px 0;touch-action:manipulation';
+  b.onclick = run;
+  to.append(b);
+}
+function group(root: HTMLElement, title: string): HTMLElement {
+  const h = document.createElement('h2'), d = document.createElement('div');
+  h.textContent = title; h.style.cssText = 'font:italic 21px Georgia,serif;margin:22px 0 9px';
+  root.append(h, d);
+  return d;
+}
+/** Canvas-free: this lab is for ears. */
+export default (canvas: HTMLCanvasElement) => {
+  canvas.remove();
+  const a: AudioApi = createAudio(), root = document.createElement('main');
+  document.body.style.cssText = 'margin:0;overflow:auto;background:#F4EEDF;color:#1B2333;height:100vh;touch-action:pan-y';
+  root.style.cssText = 'padding:24px 32px;max-width:1100px';
+  document.body.append(root);
+  addEventListener('pointerdown', () => a.unlock(), true);
+
+  const m = { place: null as Place | null, pulse: 0.6, melody: 1, warmth: 0 }, w = { wind: 0, sea: 0 };
+  const places = group(root, 'Musik');
+  for (const p of ['table', 'shore', 'chasm', 'crevice', 'gale', null] as const) button(places, p ?? 'stille', () => { m.place = p; a.music(m); });
+  const slide = (label: string, v: number, set: (v: number) => void) => {
+    const l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.01'; i.value = String(v); i.oninput = () => set(Number(i.value));
+    l.style.cssText = 'display:inline-flex;gap:8px;align-items:center;margin:0 20px 8px 0;font:17px Georgia,serif'; l.append(label, i); places.append(l);
+  };
+  slide('puls', m.pulse, (v) => { m.pulse = v; a.music(m); }); slide('melodi', m.melody, (v) => { m.melody = v; a.music(m); }); slide('varme', 0, (v) => { m.warmth = v; a.music(m); });
+  slide('dæmp', 0, (v) => a.duck(v)); slide('vind', 0, (v) => { w.wind = v; a.ambience(w); }); slide('hav', 0, (v) => { w.sea = v; a.ambience(w); });
+
+  const paper = group(root, 'Tegn her'), pad = document.createElement('div');
+  let tool: InkId | 'wash' | 'eraser' = 'ink', last: { x: number; y: number; t: number } | null = null, speed = 0;
+  for (const t of ['ink', 'feather', 'graphite', 'amber', 'glow', 'wash', 'eraser'] as const) button(paper, t, () => { tool = t; });
+  pad.style.cssText = 'height:230px;background:#FBF7EC;box-shadow:0 2px 14px #0002;touch-action:none';
+  pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); last = { x: e.clientX, y: e.clientY, t: e.timeStamp }; speed = 0; if (tool === 'eraser') a.eraserStart(); else a.penStart(tool === 'wash' ? 'ink' : tool, tool === 'wash'); };
+  pad.onpointermove = (e) => {
+    if (!last) return;
+    const dt = Math.max(1, e.timeStamp - last.t) / 1000;
+    speed += (Math.hypot(e.clientX - last.x, e.clientY - last.y) / 60 / dt - speed) * 0.5;
+    last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    a.penMove(speed, e.pointerType === 'pen' ? e.pressure : 0.5);
+  };
+  pad.onpointerup = pad.onpointercancel = () => { last = null; a.penStop(); };
+  paper.append(pad);
+
+  const shots = group(root, 'Lyde'), steps = group(root, 'Fodtrin'), voices = group(root, 'Stemmer');
+  for (const s of Object.keys(SHOTS) as OneShot[]) button(shots, s, () => a.play(s));
+  for (const s of Object.keys(STEPS) as Surface[]) for (const mass of [2, 12, 50]) button(steps, `${s} ${mass}`, () => a.footstep(s, mass));
+  for (const [n, v] of Object.entries(SAMPLE_VOICES)) for (const mood of MOODS) button(voices, `${n} ${mood}`, () => a.speak(v, mood));
+  Object.assign(window, { audioLab: { scene, names: Object.keys(SCENES) }, __ready: true });
+};

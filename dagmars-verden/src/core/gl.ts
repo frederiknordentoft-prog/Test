@@ -113,7 +113,9 @@ export class Target {
   readonly tex: Tex;
   private fbo: WebGLFramebuffer;
   private ms: { fbo: WebGLFramebuffer; rb: WebGLRenderbuffer } | null = null;
-  constructor(readonly gl: GL, readonly w: number, readonly h: number, opts: TexOpts & { msaa?: number } = {}) {
+  private z: WebGLRenderbuffer | null = null;
+  /** depth: the world needs it, to skip paper that lies hidden behind other paper. */
+  constructor(readonly gl: GL, readonly w: number, readonly h: number, opts: TexOpts & { msaa?: number; depth?: boolean } = {}) {
     this.tex = new Tex(gl, w, h, null, opts);
     this.fbo = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
@@ -129,6 +131,13 @@ export class Target {
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
       this.ms = { fbo, rb };
     }
+    if (opts.depth) {
+      this.z = gl.createRenderbuffer()!;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.z);
+      if (opts.msaa) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, gl.getParameter(gl.SAMPLES) as number, gl.DEPTH_COMPONENT24, w, h);
+      else gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.z);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   bind(clear?: readonly [number, number, number, number]) {
@@ -143,11 +152,11 @@ export class Target {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fbo);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fbo);
     gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, this.z ? [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT] : [gl.COLOR_ATTACHMENT0]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   dispose() {
-    this.tex.dispose(); this.gl.deleteFramebuffer(this.fbo);
+    this.tex.dispose(); this.gl.deleteFramebuffer(this.fbo); this.gl.deleteRenderbuffer(this.z);
     if (this.ms) { this.gl.deleteFramebuffer(this.ms.fbo); this.gl.deleteRenderbuffer(this.ms.rb); }
   }
 }

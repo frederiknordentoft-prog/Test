@@ -1,0 +1,176 @@
+import type { RGB } from '../core/palette';
+import { hex } from '../core/palette';
+import { clamp } from '../core/math';
+import { curve, outline, tessellate, type Line, type Pt } from './geom';
+
+/** What a piece is made of. The numbers are read by the shader. */
+export const Mat = {
+  sheet: 0, brush: 1, shadow: 2, ink: 3, pool: 4, crack: 5, blade: 6, gleam: 7, glow: 8, pulse: 9, stream: 10, mist: 11, torn: 12,
+} as const;
+type MatId = (typeof Mat)[keyof typeof Mat];
+export type Paint = string | ((x: number, y: number) => RGB);
+export type Shade = { dx: number; dy: number; soft: number; alpha: number };
+/** How a plant hangs together: every part bends around the same root by an angle that grows with height. */
+export type Bend = { x: number; y: number; height: number; flex: number; wilt: number };
+
+export const mix3 = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const pack = (c: RGB) => (Math.round(clamp(c[0], 0, 1) * 255) << 16) | (Math.round(clamp(c[1], 0, 1) * 255) << 8) | Math.round(clamp(c[2], 0, 1) * 255);
+const painter = (p: Paint) => { if (typeof p === 'function') return (x: number, y: number) => pack(p(x, y)); const k = pack(hex(p)); return () => k; };
+/** Vertical wash between two colours. */
+export const wash = (a: string, b: string, y0: number, y1: number): Paint => {
+  const [p, q] = [hex(a), hex(b)];
+  return (_x, y) => mix3(p, q, clamp((y - y0) / (y1 - y0), 0, 1));
+};
+
+/** position + normal, root + bend, then: distance to the edge, colour, material/line/seed, place in the pile. */
+export const LAYOUT = [4, 4, 4] as const;
+export const ATTRIBS = ['aPos', 'aRoot', 'aSkin'] as const;
+const STRIDE = 12;
+const CHUNK = 8;
+/** Deeper inside a sheet than this there is no edge to blend, and the cheap opaque pass takes over. */
+const SOLID = 0.24, SOLID_TORN = 0.62;
+
+export const NEAR: Shade = { dx: 0.09, dy: 0.15, soft: 0.2, alpha: 0.34 };
+export type Skin = {
+  paint: Paint; mat?: MatId; shade?: Shade | null; bend?: Bend;
+  /** Sideways drift in tern, for water and clouds. */
+  drift?: number; seed?: number;
+  /** Weight of the white cut edge and the pencil contour: 1 play path, 0.5 dunes, 0.2 far away. */
+  line?: number;
+  /** Throws a long shadow on the sand, from this ground height. */
+  cast?: number;
+};
+/** A stretch of the index buffer and the x-range it covers. */
+export type Range = { first: number; count: number; x0: number; x1: number };
+type Bucket = { idx: number[]; x0: number; x1: number; at: number };
+export type Baked = { verts: Float32Array; idx: Uint32Array; solid: Range[]; cast: Range[]; blend: Range[]; orders: number };
+
+/** Collects one parallax layer into a single buffer in painter's order, shadows included. */
+export class LayerBuilder {
+  private verts: number[] = [];
+  private solid = new Map<number, Bucket>();
+  private casts = new Map<number, Bucket>();
+  private runs: Bucket[] = [];
+  private order = 1;
+  /** sortable: false keeps everything in one blended pile, for layers that are seen through. */
+  constructor(private line = 1, private sortable = true) {}
+
+  private vert(x: number, y: number, nx: number, ny: number, d: number, col: number, mat: MatId, seed: number, s: Skin, order = this.order) {
+    let rx = 0, ry = 0, flex = 0, wilt = 0;
+    if (s.bend) {
+      const b = s.bend, h = clamp((b.y - y) / b.height, 0, 1.3) ** 1.5;
+      rx = b.x; ry = b.y; flex = h * b.flex; wilt = h * b.wilt;
+    } else if (s.drift) flex = -s.drift;
+    else if (s.cast !== undefined) ry = s.cast;
+    const line = Math.round(clamp(s.line ?? this.line, 0, 1.5) * 10);
+    this.verts.push(x, y, nx, ny, rx, ry, flex, wilt, d, col, mat + 16 * line + seed * 0.98, order);
+    return this.verts.length / STRIDE - 1;
+  }
+  private seed(s: Skin) { this.order++; return s.seed ?? ((this.order * 0.61803) % 1); }
+
+  private put(b: Bucket, i: number, j: number, k: number) {
+    const X = (n: number) => this.verts[n * STRIDE]!;
+    b.idx.push(i, j, k);
+    b.x0 = Math.min(b.x0, X(i), X(j), X(k)); b.x1 = Math.max(b.x1, X(i), X(j), X(k));
+  }
+  private cell = (i: number, j: number, k: number) => Math.floor((this.verts[i * STRIDE]! + this.verts[j * STRIDE]! + this.verts[k * STRIDE]!) / (3 * CHUNK));
+  private bucket(m: Map<number, Bucket>, at: number) {
+    let b = m.get(at);
+    if (!b) m.set(at, (b = { idx: [], x0: 1e9, x1: -1e9, at }));
+    return b;
+  }
+  /** Triangles of one part of one shape: they never overlap each other, so they may be regrouped by place. */
+  private part(tri: readonly number[], base: number, solidFrom = Infinity) {
+    const local = new Map<number, Bucket>(), D = (n: number) => this.verts[n * STRIDE + 8]!;
+    for (let t = 0; t < tri.length; t += 3) {
+      const i = base + tri[t]!, j = base + tri[t + 1]!, k = base + tri[t + 2]!, at = this.cell(i, j, k);
+      this.put(this.bucket(D(i) >= solidFrom && D(j) >= solidFrom && D(k) >= solidFrom ? this.solid : local, at), i, j, k);
+    }
+    for (const at of [...local.keys()].sort((a, b) => a - b)) {
+      const b = local.get(at)!, last = this.runs[this.runs.length - 1];
+      if (last?.at === at) { for (const i of b.idx) last.idx.push(i); last.x0 = Math.min(last.x0, b.x0); last.x1 = Math.max(last.x1, b.x1); }
+      else this.runs.push(b);
+    }
+  }
+  private throwShadow(tri: readonly number[], base: number) {
+    for (let t = 0; t < tri.length; t += 3) { const i = base + tri[t]!, j = base + tri[t + 1]!, k = base + tri[t + 2]!; this.put(this.bucket(this.casts, this.cell(i, j, k)), i, j, k); }
+  }
+
+  /** A cut sheet. `depth` is how far in the distance field is resolved; `fill` adds inner points so the paint can turn. */
+  sheet(pts: readonly Pt[] | Line, s: Skin & { step?: number; depth?: number; fill?: number; raw?: boolean }) {
+    const seed = this.seed(s), torn = s.mat === Mat.torn;
+    const c = s.raw ? (pts as Line).slice() : outline(pts as Pt[], s.step ?? 0.14);
+    const sh = s.shade === undefined ? NEAR : s.shade;
+    if (sh) {
+      const off = Math.hypot(sh.dx, sh.dy);
+      const t = tessellate(c, [-sh.soft, 0, sh.soft, sh.soft + off], true), base = this.verts.length / STRIDE;
+      t.x.forEach((x, i) => this.vert(x + sh.dx, t.y[i]! + sh.dy, 0, 0, clamp(t.d[i]! / sh.soft, -1, 1), Math.round(sh.alpha * 255), Mat.shadow, seed, s, this.order - 0.5));
+      this.part(t.tri, base);
+    }
+    const col = painter(s.paint), deep = s.depth ?? 1.6;
+    const t = tessellate(c, [torn ? -0.25 : -0.05, 0, 0.1, 0.24, 0.55, 0.64, 1.1, 1.6, 2.6].filter((r) => r <= deep && (r !== 0.64 || torn)), false, s.fill);
+    const base = this.verts.length / STRIDE, mat = s.mat ?? Mat.sheet;
+    t.x.forEach((x, i) => this.vert(x, t.y[i]!, t.nx[i]!, t.ny[i]!, t.d[i]!, col(x, t.y[i]!), mat, seed, s));
+    this.part(t.tri, base, !this.sortable ? Infinity : mat === Mat.sheet ? SOLID - 0.02 : torn ? SOLID_TORN : Infinity);
+    if (s.cast !== undefined) this.throwShadow(t.tri, base);
+  }
+
+  /** Coloured light that only exists once the page is restored. */
+  glow(x: number, y: number, rx: number, ry: number, color: string, mat: MatId = Mat.glow) {
+    const base = this.verts.length / STRIDE, n = 32, s: Skin = { paint: color }, seed = this.seed(s), col = pack(hex(color)), tri: number[] = [];
+    this.vert(x, y, 0, 0, 1, col, mat, seed, s);
+    for (let i = 0; i < n; i++) {
+      const t = (i / n) * Math.PI * 2;
+      this.vert(x + Math.cos(t) * rx, y + Math.sin(t) * ry, 0, 0, -1, col, mat, seed, s);
+      tri.push(0, 1 + i, 1 + ((i + 1) % n));
+    }
+    this.part(tri, base);
+  }
+
+  /** A long thin piece (blade, stem) or a brush line: spine plus half-width along it. */
+  strip(pts: readonly Pt[] | Line, width: (t: number) => number, s: Skin & { step?: number; raw?: boolean }) {
+    const p = s.raw ? (pts as Line) : curve(pts as Pt[], s.step ?? 0.18), seed = this.seed(s);
+    if (s.shade) {
+      const { dx, dy, soft, alpha } = s.shade;
+      this.ribbon(p, (w) => [-(w + soft), 0, w + soft], (w, o) => (o ? -1 : clamp((w / soft) * 1.6 - 0.3, -0.6, 1)), width, dx, dy, () => Math.round(alpha * 255), Mat.shadow, seed, { ...s, cast: undefined }, this.order - 0.5);
+    }
+    this.ribbon(p, (w) => [-w - 0.03, 0, w + 0.03], (w, o) => w - Math.abs(o), width, 0, 0, painter(s.paint), s.mat ?? Mat.blade, seed, s, this.order);
+  }
+  /** A beam of light: soft across, fading by its paint. */
+  beam(pts: readonly Pt[], width: (t: number) => number, paint: Paint) {
+    const s: Skin = { paint };
+    this.ribbon(curve(pts, 0.8), (w) => [-w, -w * 0.5, 0, w * 0.5, w], (w, o) => 1 - 2 * Math.abs(o / w), width, 0, 0, painter(paint), Mat.glow, this.seed(s), s, this.order);
+  }
+  /** A paper streamer carried by the air: dashes travel along the path. */
+  stream(pts: readonly Pt[], w: number, speed: number, phase: number, paint: Paint) {
+    const p = curve(pts, 0.35), len = p.length * 0.35, from = this.verts.length / STRIDE, s: Skin = { paint };
+    this.ribbon(p, () => [-w - 0.05, 0, w + 0.05], (_w, o) => w - Math.abs(o), () => w, 0, 0, painter(paint), Mat.stream, this.seed(s), s, this.order);
+    for (let i = from, k = 0; i < this.verts.length / STRIDE; i++, k++) {
+      const v = i * STRIDE + 4;
+      this.verts[v] = Math.floor(k / 3) / (p.length - 1); this.verts[v + 1] = phase; this.verts[v + 2] = speed / len; this.verts[v + 3] = w;
+    }
+  }
+
+  private ribbon(p: Line, across: (w: number) => number[], dist: (w: number, o: number) => number, width: (t: number) => number, dx: number, dy: number, col: (x: number, y: number) => number, mat: MatId, seed: number, s: Skin, order: number) {
+    const base = this.verts.length / STRIDE, tri: number[] = [];
+    let n = 0;
+    p.forEach((q, i) => {
+      const a = p[Math.max(0, i - 1)]!, b = p[Math.min(p.length - 1, i + 1)]!;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+      const w = width(i / (p.length - 1)), row = across(w), m = row.length;
+      for (const o of row) { const x = q[0] + nx * o + dx, y = q[1] + ny * o + dy, k = Math.sign(o); this.vert(x, y, nx * k, ny * k, dist(w, o), col(x, y), mat, seed, s, order); }
+      if (i) for (let j = 0; j + 1 < m; j++) tri.push(n - m + j, n - m + j + 1, n + j, n - m + j + 1, n + j + 1, n + j);
+      n += m;
+    });
+    this.part(tri, base);
+    if (s.cast !== undefined && mat !== Mat.shadow) this.throwShadow(tri, base);
+  }
+
+  bake(): Baked {
+    const idx: number[] = [];
+    const lay = (bs: Bucket[]): Range[] => bs.map((b) => { const first = idx.length; for (const i of b.idx) idx.push(i); return { first, count: b.idx.length, x0: b.x0, x1: b.x1 }; });
+    const byPlace = (m: Map<number, Bucket>) => [...m.values()].sort((a, b) => a.at - b.at);
+    const solid = lay(byPlace(this.solid)), cast = lay(byPlace(this.casts)), blend = lay(this.runs);
+    return { verts: Float32Array.from(this.verts), idx: Uint32Array.from(idx), solid, cast, blend, orders: this.order + 1 };
+  }
+}

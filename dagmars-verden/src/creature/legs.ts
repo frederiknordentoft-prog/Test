@@ -1,0 +1,205 @@
+// Feet. A planted foot does not move until it is lifted: everything above it adapts.
+import { clamp, damp, lerp, smooth } from '../core/math';
+import type { Limb, Tern } from '../core/types';
+import { isVoid } from '../sim/terrain';
+import type { Pose } from './skeleton';
+
+/** World y of the ground at world x; a huge y where there is none. */
+export type Ground = (x: Tern) => Tern;
+/** Where the body is and what it does, as the feet need to know it. */
+export type Stance = {
+  x: Tern; y: Tern; dir: 1 | -1;
+  /** Speed along the nose, tern/s. */
+  speed: number;
+  /** Top speed of this body. */
+  top: number;
+  grounded: boolean;
+  /** Vertical speed and seconds in the air. */
+  vy: number; airTime: number; gliding: boolean;
+  ground: Ground;
+};
+export type Footfall = { x: Tern; y: Tern; /** 0..1 */ strength: number };
+
+const PLANTED = 0, SWING = 1, FREE = 2;
+const STRETCH = 1.22;
+/** A sole closer to the ground than this counts as standing on it. */
+const SOLE = 0.25;
+
+export type Foot = {
+  upper: number; lower: number; hip: { x: Tern; y: Tern }; home: { x: Tern; y: Tern };
+  l1: Tern; l2: Tern; len: Tern; /** Straight distance from hip to foot at rest. */ chord: Tern; bend: 1 | -1;
+  /** Height of the ankle over the sole, and how far the foot hangs above the ground at rest. */
+  sole: Tern; peg: Tern;
+  /** Width of the leg against its length, 0..1: a fat leg shortens where a thin one bends. */
+  fat: number;
+  phase: number; was: number; state: number;
+  /** World position while planted or swinging. */
+  x: Tern; y: Tern; fromX: Tern; fromY: Tern; u: number; time: number; hold: number;
+  /** Body-space position while free. */
+  bx: Tern; by: Tern;
+  /** The sole in body space after solve, and its turn: it lies on the ground while the leg above it swings. */
+  sx: Tern; sy: Tern; tilt: number; slope: number;
+};
+
+export class Legs {
+  readonly feet: Foot[];
+  readonly falls: Footfall[]; fallCount = 0;
+  /** 0..1 through one full round of steps. */
+  cycle = 0;
+  /** How much the body sinks to let a short leg reach the ground, and to which side it falls. */
+  dip = 0; tip = 0;
+  /** Foot lifted by an idle habit: index or -1, and its offset from home. */
+  idleFoot = -1; idleX = 0; idleY = 0;
+  /** Longest leg, 0 without legs. */
+  readonly length: Tern;
+  /** Only feet below this index may touch the ground: the awakening puts them down one at a time. */
+  allowed = 99;
+  /** Ground covered under the body by one foot at full speed. */
+  private reach: Tern;
+  private stride = 1; private duty = 0.6;
+
+  constructor(private pose: Pose, limbs: readonly Limb[]) {
+    const { rig, joints } = pose;
+    this.feet = limbs.filter((l) => l.kind === 'leg' && l.bones.length > 0).map((l) => {
+      const upper = l.bones[0]!, lower = l.bones[l.bones.length - 1]!, a = joints[upper]!, k = joints[lower]!;
+      const home = { x: (l.tip.x - rig.origin.x) * rig.facing, y: Math.min(0, l.tip.y - rig.origin.y) };
+      const chord = Math.max(0.05, Math.hypot(home.x - a.x, home.y - a.y)), off = ((k.x - a.x) * (home.y - a.y) - (k.y - a.y) * (home.x - a.x)) / chord;
+      const l1 = upper === lower ? chord / 2 : Math.max(0.02, a.len), l2 = upper === lower ? chord / 2 : Math.max(0.02, k.len);
+      return {
+        upper, lower, hip: { x: a.x, y: a.y }, home, l1, l2, len: Math.max(chord, 0.1), chord, bend: (Math.abs(off) > 0.09 * chord ? Math.sign(off) : 0) as 1 | -1,
+        sole: Math.min(SOLE, -home.y), peg: Math.max(0, -home.y - SOLE), fat: clamp((2.2 * l.area) / (chord * chord) - 0.25, 0, 1), phase: 0, was: 0, state: FREE, x: 0, y: 0, fromX: 0, fromY: 0, u: 0, time: 0.2, hold: 0, bx: home.x, by: home.y, sx: home.x, sy: home.y, tilt: 0, slope: 0,
+      };
+    }).sort((a, b) => a.home.x - b.home.x);
+    const n = this.feet.length;
+    this.feet.forEach((f, i) => {
+      f.phase = n <= 1 ? 0 : n === 2 ? i * 0.5 : n === 4 ? (i === 0 || i === 3 ? 0 : 0.5) + (i > 1 ? 0.07 : 0) : n === 3 ? i / 3 : (i * 0.38) % 1;
+      f.was = f.phase;
+      // Straight legs: knees go forward, but the hind legs of a four-legged body fold the other way.
+      f.bend ||= n >= 4 && i < n / 2 ? -1 : 1;
+    });
+    this.length = this.feet.reduce((m, f) => Math.max(m, f.len), 0);
+    this.reach = this.length * (n >= 5 ? 0.42 : 0.95) * (1 - 0.4 * (this.feet[0]?.fat ?? 0));
+    this.falls = Array.from({ length: 16 }, () => ({ x: 0, y: 0, strength: 0 }));
+  }
+
+  /** The body has been turned over like a sheet of paper: the feet went with it. */
+  release(s: Stance): void {
+    for (const f of this.feet) if (f.state !== FREE) this.free(f, (f.x - s.x) * -s.dir, f.y - s.y);
+  }
+  private free(f: Foot, bx: Tern, by: Tern): void { f.state = FREE; f.bx = bx; f.by = by; f.hold = 0; }
+
+  step(dt: number, s: Stance): void {
+    this.fallCount = 0;
+    const n = this.feet.length;
+    if (!n) return;
+    const pace = Math.abs(s.speed), run = clamp(pace / Math.max(s.top, 0.1), 0, 1.3), walking = smooth(0.05, 0.5, pace);
+    this.duty = lerp(n >= 5 ? 0.66 : 0.64, n >= 5 ? 0.55 : 0.42, clamp(run, 0, 1));
+    const travel = this.reach * lerp(0.44, 1, run) + 0.12;
+    // Very short legs must take longer steps than they can reach rather than blur.
+    this.stride = Math.max(travel / this.duty, pace / 5.2);
+    if (s.grounded) this.cycle = (this.cycle + (pace * dt) / this.stride) % 1;
+    const swing = pace > 0.3 ? clamp(((1 - this.duty) * this.stride) / pace, 0.08, 0.3) : 0.17;
+    let up = 0, weight = 0, dip = 0, tip = 0;
+    for (const f of this.feet) if (f.state === SWING) up++;
+    for (let i = 0; i < n; i++) {
+      const f = this.feet[i]!;
+      if (!s.grounded || i >= this.allowed || i === this.idleFoot) { this.fly(f, i, dt, s); continue; }
+      const p = (this.cycle + f.phase) % 1, lead = s.speed * this.duty * (this.stride / Math.max(pace, 0.3)) * 0.5 * walking;
+      const due = pace > 0.3 && p >= this.duty && f.was < this.duty;
+      f.was = p;
+      if (f.state === FREE) this.land(f, s, lead);
+      else if (f.state === PLANTED) {
+        const off = f.home.x - (f.x - s.x) * s.dir;
+        const lost = pace < 0.3 && Math.abs(off) > 0.12 * f.len + 0.05 && up < Math.max(1, n >> 1) && !this.neighbourUp(i);
+        if (due || lost || this.tooFar(f, s)) { f.state = SWING; f.fromX = f.x; f.fromY = f.y; f.u = 0; f.time = swing; up++; }
+      }
+      if (f.state === SWING) this.swing(f, dt, s, lead, walking);
+      if (f.state === PLANTED) { weight++; dip += f.peg * walking; tip += f.peg * walking * Math.sign(f.home.x || 1); }
+    }
+    this.dip = damp(this.dip, weight ? (0.75 * dip) / weight : 0, 14, dt);
+    this.tip = damp(this.tip, weight ? tip / weight : 0, 12, dt);
+  }
+
+  private neighbourUp(i: number): boolean { return this.feet[i - 1]?.state === SWING || this.feet[i + 1]?.state === SWING; }
+  private tooFar(f: Foot, s: Stance): boolean {
+    const hx = this.pose.mapX(this.parent(f), f.hip.x, f.hip.y), hy = this.pose.mapY(this.parent(f), f.hip.x, f.hip.y);
+    if (Math.abs((f.x - s.x) * s.dir - f.home.x) > 0.62 * this.reach + 0.3) return true;
+    return Math.hypot((f.x - s.x) * s.dir - hx, f.y - s.y - hy) > STRETCH * Math.max(f.chord, 0.94 * (f.l1 + f.l2));
+  }
+  private parent(f: Foot): number { return this.pose.joints[f.upper]!.parent; }
+
+  private land(f: Foot, s: Stance, lead: number): void {
+    const x = s.x + s.dir * f.bx, g = s.ground(s.x + s.dir * (f.home.x + lead));
+    if (isVoid(g) || Math.abs(g - s.y) > 1.6 * f.len + 0.4) return this.dangle(f);
+    f.state = SWING; f.fromX = x; f.fromY = s.y + f.by; f.u = 0.45;
+    f.time = clamp(0.05 + 0.1 * Math.abs(g - f.sole - f.fromY), 0.05, 0.16);
+  }
+  /** Over a hole: the leg just hangs there. */
+  private dangle(f: Foot): void { f.bx = lerp(f.bx, f.home.x, 0.2); f.by = lerp(f.by, f.home.y, 0.2); }
+
+  private swing(f: Foot, dt: number, s: Stance, lead: number, walking: number): void {
+    f.u = Math.min(1, f.u + dt / f.time);
+    const left = (1 - f.u) * f.time, to = s.x + s.dir * (f.home.x + lead + s.speed * left), g = s.ground(to);
+    if (isVoid(g) || Math.abs(g - s.y) > 1.6 * f.len + 0.4) return this.free(f, (f.x - s.x) * s.dir, f.y - s.y);
+    f.slope = slopeAt(s, to);
+    const e = smooth(0, 1, f.u), low = g - f.sole - f.peg * (1 - 0.75 * walking);
+    f.x = lerp(f.fromX, to, e);
+    const here = s.ground(f.x), up = (0.05 + (0.1 + 0.13 * walking) * f.len) * Math.sin(Math.PI * f.u ** 0.8);
+    f.y = lerp(f.fromY, low, e) - up;
+    if (!isVoid(here)) f.y = Math.min(f.y, here - f.sole - 0.5 * up);
+    if (f.u < 1) return;
+    f.state = PLANTED; f.y = low;
+    const e2 = this.falls[this.fallCount];
+    if (!e2 || f.peg > 0.6 * f.len) return;
+    e2.x = f.x; e2.y = g; e2.strength = clamp(0.35 + 0.5 * walking + 0.02 * Math.max(0, s.vy), 0, 1); this.fallCount++;
+  }
+
+  private fly(f: Foot, i: number, dt: number, s: Stance): void {
+    if (f.state !== FREE) {
+      const bx = (f.x - s.x) * s.dir, by = f.y - s.y;
+      // Pushing off: the foot stays on the ground until the leg is as long as it gets.
+      if (!s.grounded && f.state === PLANTED && s.vy < 0 && s.airTime < 0.12 && !this.tooFar(f, s) && i < this.allowed) return;
+      this.free(f, bx, by);
+    }
+    const rise = smooth(1, 9, -s.vy), fall = smooth(2, 12, s.vy), L = f.len * (this.feet.length === 1 ? 0.35 : 1), odd = i % 2 ? 1 : -1;
+    let x = f.home.x, y = f.home.y;
+    if (i === this.idleFoot) { x += this.idleX; y += this.idleY; }
+    else if (!s.grounded) {
+      const paddle = fall * 0.12 * Math.sin(s.airTime * 19 + i * 2.4);
+      x += L * (-0.22 * rise + (0.16 + paddle) * fall + 0.09 * odd * (rise + fall)); y += L * (0.04 * rise - (0.14 + 0.05 * odd) * fall);
+      if (s.gliding) { x = f.home.x - 0.34 * L; y = f.home.y - 0.22 * L - 0.05 * L * odd; }
+    }
+    f.hold += dt;
+    const rate = i === this.idleFoot ? 26 : 13;
+    f.bx = damp(f.bx, x, rate, dt); f.by = damp(f.by, y, rate, dt);
+    const g = s.ground(s.x + s.dir * f.bx) - s.y - f.sole;
+    if (s.vy >= 0 && f.by > g && g > -1.2 * L) f.by = g;
+  }
+
+  /** Two-bone IK from the hips the body gives us to the feet. Straight legs mostly shorten, so a line stays a line. k: 0 keeps the knee where it was drawn. */
+  solve(f: Foot, s: Stance, k: number): void {
+    const { pose } = this;
+    const p = this.parent(f), hx = pose.mapX(p, f.hip.x, f.hip.y), hy = pose.mapY(p, f.hip.x, f.hip.y);
+    let dx = (f.state === FREE ? f.bx : (f.x - s.x) * s.dir) - hx, dy = (f.state === FREE ? f.by : f.y - s.y) - hy;
+    const want = Math.max(1e-3, Math.hypot(dx, dy)), far = STRETCH * 1.2 * Math.max(f.chord, f.l1 + f.l2), d = Math.min(want, far);
+    dx /= want; dy /= want;
+    const r = d / f.chord, scale = r < 1 ? Math.max(0.62, lerp(1, r, lerp(0.55, 0.9, f.fat))) : Math.max(1, d / (0.998 * (f.l1 + f.l2)));
+    const a = f.l1 * scale, b = f.l2 * scale, c = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), out = a * Math.sqrt(1 - c * c) * f.bend, { x, y } = pose.joints[f.lower]!;
+    const kx = lerp(pose.mapX(p, x, y), hx + dx * a * c + dy * out, k), ky = lerp(pose.mapY(p, x, y), hy + dy * a * c - dx * out, k);
+    f.sx = hx + dx * d; f.sy = hy + dy * d;
+    if (f.upper === f.lower) pose.span(f.upper, hx, hy, f.sx, f.sy);
+    else { pose.span(f.upper, hx, hy, kx, ky); pose.span(f.lower, kx, ky, f.sx, f.sy); }
+    const shin = 0.75 * pose.turn[f.lower]!;
+    f.tilt = f.state === PLANTED ? f.slope : f.state === SWING ? lerp(f.slope, shin, Math.sin(Math.PI * f.u)) : lerp(f.tilt, shin, 0.3);
+  }
+
+  /** Where foot i is in the world. */
+  worldX(i: number, s: Stance): Tern { const f = this.feet[i]!; return f.state === FREE ? s.x + s.dir * f.bx : f.x; }
+  worldY(i: number, s: Stance): Tern { const f = this.feet[i]!; return f.state === FREE ? s.y + f.by : f.y; }
+}
+
+/** The angle of the ground at x as the body sees it. */
+function slopeAt(s: Stance, x: Tern): number {
+  const a = s.ground(x - 0.15), b = s.ground(x + 0.15);
+  return isVoid(a) || isVoid(b) ? 0 : clamp(Math.atan2(b - a, 0.3), -0.7, 0.7) * s.dir;
+}
