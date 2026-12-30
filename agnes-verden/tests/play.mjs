@@ -140,6 +140,13 @@ test('egen-sang', async () => {
   await s.p.setInputFiles('#song', { name: 'fejl.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ikke lyd') }); await s.p.waitForFunction(() => document.querySelector('#songmsg').textContent.includes('kunne ikke afspilles')); await s.ctx.close(); return 'gemmes; ugyldig fil afvises pænt';
 });
 
+test('tale', async () => { // hver eneste linje kan afkodes og har en rimelig længde
+  const s = await open('?test'); const idx = JSON.parse((await import('node:fs')).readFileSync('src/voice-index.json', 'utf8')), lines = JSON.parse((await import('node:fs')).readFileSync('voice/lines.json', 'utf8'));
+  const miss = Object.keys(lines).filter((k) => !idx[k]); assert(!miss.length, 'mangler tale: ' + miss);
+  const bad = await s.A(async (idx) => { const b = await (await fetch('voice.bin')).arrayBuffer(), c = new OfflineAudioContext(1, 1, 24000), out = []; for (const [k, [o, l]] of Object.entries(idx)) { const a = await c.decodeAudioData(b.slice(o, o + l)), d = a.getChannelData(0); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (a.duration < 0.35 || a.duration > 7 || m < 0.1) out.push([k, a.duration, m]); } return out; }, idx);
+  assert(!bad.length, JSON.stringify(bad)); await s.ctx.close(); return `${Object.keys(idx).length} linjer`;
+});
+
 test('offline', async () => {
   const s = await open('?test&speed=3', { sw: true }); await s.p.evaluate(() => navigator.serviceWorker.ready); await sleep(1200); await s.ctx.setOffline(true); await s.p.reload(); await s.p.waitForFunction(() => window.__agnes?.scene.name === 'title'); await sleep(600);
   await s.tap({ x: 590, y: 560 }); await s.p.waitForFunction(() => __agnes.scene.name === 'hub', null, { timeout: 9000 }); assert(await s.A(() => __agnes.music.playing), 'ingen musik offline'); assert(await s.A(() => document.fonts.check('700 20px Fredoka')), 'skrifttype mangler offline'); await s.check(); await s.ctx.close(); return 'starter og spiller uden net';

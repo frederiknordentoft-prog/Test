@@ -113,7 +113,7 @@
   "wear.gummistovler": "Gummistøvler.",
   "wear.regnhat": "En regnhat.",
   "wear.vinterjakke": "En varm vinterjakke.",
-  "wear.hue": "En varm hue.",
+  "wear.hue": "En rød hue, der er dejlig varm.",
   "wear.halstorklaede": "Et varmt halstørklæde.",
   "wear.vinterstovler": "Varme vinterstøvler.",
   "wear.solhat": "En solhat.",
@@ -131,7 +131,7 @@
   "find.ko": "Find koen.",
   "find.gris": "Find grisen.",
   "find.faar": "Find fåret.",
-  "find.and": "Find anden.",
+  "find.and": "Find den gule and.",
   "find.kat": "Find katten.",
   "find.hund": "Find hunden.",
   "find.hane": "Find hanen.",
@@ -154,7 +154,7 @@
   "says.fro": "Frøen siger kvæk kvæk!",
 
   "musik.intro": "Tryk på farverne, og lav musik.",
-  "musik.follow": "Følg stjernen!",
+  "musik.follow": "Tryk der, hvor stjernen er!",
   "musik.jakob": "Det var Mester Jakob!",
   "musik.stjerne": "Det var Blinke lille stjerne!"
 }
