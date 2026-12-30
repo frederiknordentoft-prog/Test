@@ -2,15 +2,15 @@ import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node, Target } from '../engine/scene';
 import * as L from '../liv';
 import { fx } from '../engine/particles';
-import { INK, PAL, box, circle, clay, fill, line, live, poly, shadow, sprite, type Face } from '../art/kit';
+import { PAL, box, circle, clay, fill, line, live, poly, shadow, sprite, type Face } from '../art/kit';
 import { icon } from '../art/icons';
 import { sprite2 } from '../scenes/title';
 import { bell, say, sfx, sigSom, speaking, type Line } from '../engine/audio';
-import { clamp, ease, light, pick, rand, sample, shuffle } from '../engine/util';
+import { clamp, ease, pick, rand, sample, shuffle } from '../engine/util';
 import { har } from '../gaver';
 import { fund } from '../hemmeligheder';
 import { nyt } from '../store';
-import { frisk, opgave, type Typer } from '../kage/valg';
+import { frisk, opgave, proev, type Typer } from '../kage/valg';
 import { femmere, klokke } from '../kage/kunst';
 import { FAMILIE, STEMME, STR, VAEGT, ansigtet, bamse, tingen, zzz, type Hvem, type Moenster, type Paa, type Stil, type Ting } from '../bjorne/bamser';
 import { hytte, hyttens, lappe, type Hytte } from '../bjorne/hytte';
@@ -19,7 +19,7 @@ import { HISTORIER, type Fortael } from '../bjorne/historier';
 type Type = 'pas' | 'to' | 'raekke' | 'vippe' | 'tungest' | 'taarn' | 'groed' | 'mellemst' | 'moenster' | 'husk';
 const TYPER: Typer<Type> = { pas: [1, 6], to: [4, 8], raekke: [2, 8], vippe: [3, 8], tungest: [5, 8], taarn: [3, 8], groed: [4, 8], mellemst: [1, 8], moenster: [3, 8], husk: [4, 8] };
 const FARVE = [PAL.blue, PAL.red, PAL.yellow, PAL.green, PAL.purple, PAL.orange], MOENSTER: Moenster[] = ['ens', 'prikker', 'striber'];
-export interface Bj { k: Hvem; n: Node; x: number; glad: number; gab: number; aab: number; sover: number; gaar: number; loeft: number; paa: Paa[]; t: Target; ude: boolean; z: number; /** Kasse under fødderne. */ kasse: number; vaegt: boolean; groed: boolean; /** Sidder på vippen: −1 eller 1. */ side: number }
+export interface Bj { k: Hvem; n: Node; x: number; glad: number; gab: number; aab: number; sover: number; gaar: number; loeft: number; paa: Paa[]; t: Target; ude: boolean; z: number; /** Kasse under fødderne. */ kasse: number; vaegt: boolean; groed: boolean; /** Uden kasket, så den ikke forveksles med en hue. */ bar: boolean; /** Sidder på vippen: −1 eller 1. */ side: number }
 type Spor = { ok: (b: Bj) => boolean; line: Line; tegn: (g: G) => void; nej: boolean };
 
 /** Bjørnefamilien i hytten: størrelse, orden, vægt, udelukkelse og mønstre. Bagefter en lille historie. */
@@ -50,10 +50,10 @@ export class Bjorne extends Game implements Fortael {
 
   // ---- Bjørnene ----
   private bjoern(k: Hvem, i: number): Bj {
-    const s = STR[k], b: Bj = { k, n: null!, x: this.w + 160, glad: 0, gab: 0, aab: 0, sover: 0, gaar: 0, loeft: 0, paa: [], t: { x: 0, y: 0, r: 0 }, ude: true, z: 8 + (4 - i) * 0.2, kasse: 0, vaegt: false, groed: false, side: 0 };
+    const s = STR[k], b: Bj = { k, n: null!, x: this.w + 160, glad: 0, gab: 0, aab: 0, sover: 0, gaar: 0, loeft: 0, paa: [], t: { x: 0, y: 0, r: 0 }, ude: true, z: 8 + (4 - i) * 0.2, kasse: 0, vaegt: false, groed: false, bar: false, side: 0 };
     b.n = this.add((g) => {
-      if (b.kasse) sprite(g, 'bjorne-kasse' + Math.round(b.kasse) + k, 200, 300, (q) => { const h = b.kasse / s; q.translate(0, 72 - 150 + 150); clay(q, box(-74, 0, 148, h, 8), '#d9a066', 0, h, 6); for (let y = 24; y < h - 6; y += 34) line(q, 'rgba(110,60,30,.25)', 4, (c) => { c.moveTo(-70, y); c.lineTo(70, y); }); });
-      live(g, 'bjorne-b' + k, 330, 400, (q) => { q.translate(0, 128); bamse(q, k, { t: this.t, seed: i * 1.7, happy: b.glad > 0, open: b.aab > 0 ? 0.8 : b.glad > 0 ? 0.55 : 0, look: this.blik(b.n.x, b.n.y - 60 * s), sover: b.sover, gab: clamp(b.gab), gaar: b.gaar }, b.paa, b.groed ? (c) => { for (const [x, y, r] of [[-20, -140, 8], [14, -136, 9], [26, -150, 6], [-4, -130, 6]]) fill(c, circle(x, y, r), '#f6d9a0'); } : undefined); }, s * this.zoom.v > 0.9 ? 1.1 : 0.8);
+      if (b.kasse > 1) { const h = b.kasse / s; g.save(); g.translate(0, 72); clay(g, box(-74, 0, 148, h, 8), '#d9a066', 0, h, 6); for (let y = 24; y < h - 6; y += 34) line(g, 'rgba(110,60,30,.25)', 4, (c) => { c.moveTo(-70, y); c.lineTo(70, y); }); g.restore(); }
+      g.save(); g.translate(0, -56); const st = b.paa.some((p) => (p.k ?? 1) > 1.1); live(g, 'bjorne-b' + k + (st ? 's' : ''), st ? 640 : 330, st ? 800 : 400, (q) => { q.translate(0, 128); bamse(q, k, { t: this.t, seed: i * 1.7, happy: b.glad > 0, open: b.aab > 0 ? 0.8 : b.glad > 0 ? 0.55 : 0, look: this.blik(b.n.x, b.n.y - 60 * s), sover: b.sover, gab: clamp(b.gab), gaar: b.gaar, bar: b.bar }, b.paa, b.groed ? (c) => { for (const [x, y, r] of [[-20, -140, 8], [14, -136, 9], [26, -150, 6], [-4, -130, 6]]) fill(c, circle(x, y, r), '#f6d9a0'); } : undefined); }, s * this.zoom.v > 0.9 ? 1.1 : 0.8); g.restore();
       if (b.vaegt) sprite(g, 'bjorne-v' + k, 120, 90, (q) => { clay(q, box(-44, -21, 88, 42, 21), '#fffaf0', -21, 21, 4); femmere(q, VAEGT[k], 0, 0, 6.6, PAL.purple); });
       if (b.sover > 0.5) { g.save(); g.translate(56, -170); zzz(g, this.t); g.restore(); }
     }, { x: b.x, y: 0, z: b.z, scale: s, hitW: Math.max(150, 104 / s), hitH: 250, hitY: -50, tag: 'bj:' + k });
@@ -83,7 +83,7 @@ export class Bjorne extends Game implements Fortael {
   /** Stiller netop disse bjørne op i den rækkefølge. Resten går ud af hytten. */
   private async stil(ks: Hvem[], o: { a?: number; b?: number; zoom?: number } = {}) {
     const xs = this.pladser(ks, o.a, o.b); void this.tween(this.zoom, { v: o.zoom ?? 1 }, 0.4); let mest = 0;
-    for (const k of FAMILIE) { const b = this.bj[k], i = ks.indexOf(k), X = i < 0 ? this.w + 170 : xs[i]; b.sover = 0; b.kasse = 0; b.side = 0; b.vaegt = b.groed = false; b.paa = []; b.n.drag = undefined; b.n.z = b.z; b.t.open = undefined; if (b.ude && i < 0) continue; if (b.ude) b.x = this.w + 170 + i * 30; b.ude = false; const d = Math.min(1.1, 0.25 + Math.abs(X - b.x) / 900); mest = Math.max(mest, d); b.gaar = 1; void this.tween(b, { x: X }, d, ease.inOut).then(() => { b.gaar = 0; if (i < 0) b.ude = true; }); }
+    for (const k of FAMILIE) { const b = this.bj[k], i = ks.indexOf(k), X = i < 0 ? this.w + 170 : xs[i]; b.sover = 0; b.kasse = 0; b.side = 0; b.vaegt = b.groed = b.bar = false; b.paa = []; b.n.drag = undefined; b.n.z = b.z; b.t.open = undefined; if (b.ude && i < 0) continue; if (b.ude) b.x = this.w + 170 + i * 30; b.ude = false; const d = Math.min(1.1, 0.25 + Math.abs(X - b.x) / 900); mest = Math.max(mest, d); b.gaar = 1; void this.tween(b, { x: X }, d, ease.inOut).then(() => { b.gaar = 0; if (i < 0) b.ude = true; }); }
     await this.wait(mest + 0.05); return ks.map((k) => this.bj[k]);
   }
   private pladser(ks: Hvem[], a = 224, b = this.w - 26) { const ws = ks.map((k) => 0.3 + STR[k]), sum = ws.reduce((x, y) => x + y); let acc = 0; return ks.map((_, i) => { acc += ws[i]; return a + (b - a) * ((acc - ws[i] / 2) / sum); }); }
@@ -187,7 +187,7 @@ export class Bjorne extends Game implements Fortael {
     for (const b of bs) if (ven.includes(b.k)) op(b, 0); await this.wait(0.3); void this.ask('bjorne.vippe');
     // De andre stiller sig forrest, klar til at blive løftet op
     const fr = bs.filter((b) => fri.includes(b.k)), X = this.pladser(fr.map((b) => b.k), 330, this.w - 60); fr.forEach((b, i) => {
-      const s = S(b.k), home = { x: X[i], y: this.h - 24 - 72 * s, scale: s }; b.x = X[i]; b.n.z = 20 + i; void this.tween(b.n, home, 0.4, ease.out);
+      const s = S(b.k), home = { x: X[i], y: this.h - 38 - 72 * s, scale: s }; b.x = X[i]; b.n.z = 20 + i; void this.tween(b.n, home, 0.4, ease.out);
       b.n.drag = { home, targets: () => (b.side ? [0.3, 0.55, 0.8].map((u) => ({ x: this.w * u, y: this.h - 70, r: 150 })) : [oppe]), accepts: () => true, onAccept: () => { traek++; b.n.enabled = true; if (b.side) { b.side = 0; side[1].splice(side[1].indexOf(b), 1); b.n.z = 20 + i; void this.sendHome(b.n); } else op(b, 1); if (traek > ven.length + 5) this.mistakes = Math.max(this.mistakes, 1); } };
     });
     await new Promise<void>((ok) => {
@@ -233,7 +233,7 @@ export class Bjorne extends Game implements Fortael {
           });
         } };
       });
-      this.vink(() => { const v = n - 1 - taarn.length, f = v - 1; if (falder || this.drags.size || v < 0) return null; T.y = top() - 50; return ns[v].enabled && Math.abs(ns[v].x - hx[v]) < 3 && ns[v].scale > 0.8 * k ? { drag: [ns[v], { x: X, y: T.y }], ...(f >= 0 && !taarn.length && { wrong: { drag: [ns[f], { x: X, y: T.y }] as [Pt, Pt] } }) } : null; });
+      this.vink(() => { const v = Math.max(...br.map((_, j) => (taarn.includes(j) ? -1 : j))), f = v - 1; if (falder || this.drags.size || v < 0) return null; T.y = top() - 50; return ns[v].enabled && Math.abs(ns[v].x - hx[v]) < 3 && ns[v].scale > 0.8 * k ? { drag: [ns[v], { x: X, y: T.y }], ...(f >= 0 && !taarn.length && { wrong: { drag: [ns[f], { x: X, y: T.y }] as [Pt, Pt] } }) } : null; });
     });
     await this.klatre(bo, X, Y, n * H, H, br); await this.cheer(); await this.ned(bo);
   }
@@ -273,7 +273,7 @@ export class Bjorne extends Game implements Fortael {
     const hat = (b: Bj) => b.paa.some((p) => p.t === 'hue'), tk = (b: Bj) => b.paa.some((p) => p.t === 'toerklaede');
     const S: Spor[] = [{ ok: hat, line: 'bjorne.spor.hue', tegn: tt('hue', h), nej: false }, { ok: (b) => !hat(b), line: 'bjorne.spor.ikkehue', tegn: nej(tt('hue', h)), nej: true }, { ok: tk, line: 'bjorne.spor.toerk', tegn: tt('toerklaede', t), nej: false }, { ok: (b) => !tk(b), line: 'bjorne.spor.ikketoerk', tegn: nej(tt('toerklaede', t)), nej: true }, { ok: (b) => b.k !== stoerst, line: 'bjorne.spor.ikkestoerst', tegn: nej(an(stoerst)), nej: true }, { ok: (b) => b.k !== mindst, line: 'bjorne.spor.ikkemindst', tegn: nej(an(mindst)), nej: true }];
     const bs = await this.stil(shuffle(ks)); let spor: Spor[] = [], tyv: Bj = bs[0]; for (let i = 0; i < 400; i++) { for (const b of bs) b.paa = [...(Math.random() < 0.5 ? [{ t: 'hue' as Ting, s: h }] : []), ...(Math.random() < 0.5 ? [{ t: 'toerklaede' as Ting, s: t }] : [])]; spor = sample(S, antal); const uden = (j: number) => bs.filter((b) => spor.every((s, k) => k === j || s.ok(b))).length; tyv = bs.find((b) => spor.every((s) => s.ok(b))) ?? bs[0]; if (uden(-1) === 1 && spor.every((_, j) => uden(j) > 1)) break; }
-    for (const b of bs) b.n.poke(5); sfx.pop(); let vist = 0;
+    for (const b of bs) { b.bar = true; b.n.poke(5); } sfx.pop(); let vist = 0;
     this.frem((g) => { spor.forEach((s, i) => { if (i >= vist) return; g.save(); g.translate(antal < 3 ? 0 : i === 2 ? 0 : i ? 42 : -42, antal < 3 ? (i ? 40 : -44) : i === 2 ? 40 : -38); const k = antal < 3 ? 0.84 : 0.76; g.scale(k, k); s.tegn(g); g.restore(); }); }, false);
     const skaal = this.add((g) => { sprite(g, 'bjorne-tomskaal', 200, 110, (q) => { shadow(q, 0, 38, 76, 0.22); clay(q, box(-62, -8, 124, 44, [8, 8, 44, 44]), PAL.blue, -8, 36, 6); fill(q, box(-62, -20, 124, 24, 12), '#2f6fc0'); for (const [x, y] of [[-30, -10], [18, -6], [40, -12]]) fill(q, circle(x, y, 5), '#f6d9a0'); line(q, '#d8d2e4', 8, (c) => { c.moveTo(30, -10); c.lineTo(70, -46); }); }); }, { x: this.lx, y: this.h - 66, z: 16, scale: 0, hitW: 140, hitH: 90 }); this.loes.push(skaal); void this.tween(skaal, { scale: 1.1 }, 0.4, ease.back); skaal.onDown = () => { sfx.ding(); skaal.poke(9); };
     void this.ask('bjorne.groed', ...spor.map((s) => s.line)); for (let i = 0; i < antal; i++) { void this.wait(1.6 + i * 1.8).then(() => { vist = Math.max(vist, i + 1); sfx.pop(); this.tavle.poke(6); }); }
@@ -332,7 +332,6 @@ export class Bjorne extends Game implements Fortael {
 
   // ---- Historien til sidst ----
   gaaVidere(f: () => BotMove | null) { this.vink(f); }
-  async party() { this.slut(); void this.stil([...FAMILIE]); const l = Object.keys(HISTORIER).filter((k) => k !== 'trampolin' || har('bjorne.trampolin')); await HISTORIER[frisk('bjorne.historie', l)](this); this.slut(); return super.party(); }
+  async party() { this.slut(); void this.stil([...FAMILIE]); const l = Object.keys(HISTORIER).filter((k) => k !== 'trampolin' || har('bjorne.trampolin')); await HISTORIER[proev('historie') ?? frisk('bjorne.historie', l)](this); this.slut(); return super.party(); }
 }
-const krukke = (g: G) => sprite(g, 'bjorne-krukke', 110, 120, (q) => { q.translate(0, 46); clay(q, circle(0, -26, 30), '#c96a3a', -56, 4, 6); clay(q, box(-24, -64, 48, 14, 6), '#e08a50', -64, -50, 2); fill(q, box(-19, -30, 38, 18, 8), '#ffb52e'); clay(q, box(-16, -54, 12, 24, 6), '#ffb52e', -54, -30, 2); });
-void INK; void light;
+const krukke = (g: G) => { g.translate(0, -46); sprite(g, 'bjorne-krukke', 110, 120, (q) => { q.translate(0, 46); clay(q, circle(0, -26, 30), '#c96a3a', -56, 4, 6); clay(q, box(-24, -64, 48, 14, 6), '#e08a50', -64, -50, 2); fill(q, box(-19, -30, 38, 18, 8), '#ffb52e'); clay(q, box(-16, -54, 12, 24, 6), '#ffb52e', -54, -30, 2); }); };

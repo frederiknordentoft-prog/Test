@@ -20,14 +20,14 @@ export interface Stil { c: string; m?: Moenster }
 export interface Paa { t: Ting; s: Stil; k?: number }
 export interface BLiv {
   t: number; seed?: number; look?: { x: number; y: number }; happy?: boolean; open?: number;
-  /** 0–1. */ sover?: number; gab?: number; /** Armene op over hovedet, 0–1. */ op?: number; sid?: boolean; gaar?: number;
+  /** 0–1. */ sover?: number; gab?: number; /** Armene op over hovedet, 0–1. */ op?: number; sid?: boolean; gaar?: number; /** Uden kasket. */ bar?: boolean;
 }
 /** Hvor tingen sidder: x, y og hvor stor den er i forhold til bjørnen. */
 export const SIDDER: Record<Ting, [number, number, number]> = { hue: [0, -224, 1], skaal: [0, -62, 0.95], ballon: [96, -238, 1], bold: [0, -62, 0.95], toerklaede: [0, -112, 1], krus: [70, -72, 0.9], paraply: [74, -226, 1.05], krone: [0, -224, 1] };
 
 export function bamse(g: G, k: Hvem, l: BLiv, paa: Paa[] = [], foran?: (g: G) => void) {
   const c = PELS[k], sv = l.sover ?? 0, gab = l.gab ?? 0, op = l.op ?? (l.happy ? 1 : 0), t = l.t + (l.seed ?? 0), b = Math.sin(t * (sv > 0.5 ? 1.1 : 2)) * (sv > 0.5 ? 3.5 : 2), lys = light(c, 0.55);
-  const f = { look: l.look, blink: sv > 0.5 || gab > 0.3 ? 1 : blinkAt(l.t, l.seed), happy: l.happy && gab < 0.3 }, har = (q: Ting) => paa.find((p) => p.t === q), ting = (q: Ting) => { const p = har(q); if (!p) return; const [x, y, s0] = SIDDER[q], s = s0 * (p.k ?? 1); g.save(); g.translate(x + (s - s0) * 20, y - Math.max(0, s - s0) * 70); g.scale(s, s); if (q === 'ballon') g.rotate(Math.sin(t * 2) * 0.08); tingen(g, q, p.s); g.restore(); };
+  const f = { look: l.look, blink: sv > 0.5 || gab > 0.3 ? 1 : blinkAt(l.t, l.seed), happy: l.happy && gab < 0.3 }, har = (q: Ting) => paa.find((p) => p.t === q), ting = (q: Ting) => { const p = har(q); if (!p) return; const [x, y, s0] = SIDDER[q], s = s0 * (p.k ?? 1); g.save(); g.translate(x + (s - s0) * 20, y - Math.max(0, s - s0) * 95); g.scale(s, s); if (q === 'ballon') g.rotate(Math.sin(t * 2) * 0.08); tingen(g, q, p.s); g.restore(); };
   if (!l.sid) shadow(g, 0, 0, 86);
   if (k === 'bella') for (const s of [-1, 1]) clay(g, path((p) => { p.moveTo(0, -78); p.lineTo(s * 88, -44); p.quadraticCurveTo(s * 70, -26, s * 44, -30); p.quadraticCurveTo(s * 24, -22, 0, -30); p.closePath(); }), '#ffb7d2', -78, -24, 4); // balletskørtet bagtil
   for (const s of [-1, 1]) { const lo = Math.max(0, Math.sin(t * 9 + s * 1.57)) * -14 * (l.gaar ?? 0); clay(g, oval(s * (l.sid ? 50 : 38), -16 + lo, 30, 21), c, -37, 5, 5); fill(g, oval(s * (l.sid ? 53 : 41), -14 + lo, 15, 11), lys); }
@@ -53,7 +53,7 @@ export function bamse(g: G, k: Hvem, l: BLiv, paa: Paa[] = [], foran?: (g: G) =>
   // Hver sin ting på hovedet, når der ikke er plads til hue eller krone
   if (!har('hue') && !har('krone')) {
     if (k === 'bella') { g.save(); g.translate(36, -224); g.rotate(0.3); for (const s of [-1, 1]) clay(g, path((p) => { p.moveTo(0, 0); p.bezierCurveTo(s * 12, -26, s * 36, -24, s * 34, 0); p.bezierCurveTo(s * 36, 20, s * 12, 20, 0, 0); }), '#ff6fa8', -22, 16, 3); clay(g, circle(0, -1, 9), '#ff4f92', -10, 8, 2); g.restore(); }
-    if (k === 'bo') { clay(g, path((p) => { p.moveTo(-46, -208); p.bezierCurveTo(-44, -254, 44, -254, 46, -208); p.quadraticCurveTo(0, -222, -46, -208); }), PAL.green, -246, -208, 4); clay(g, path((p) => { p.moveTo(-44, -214); p.quadraticCurveTo(-88, -220, -84, -204); p.quadraticCurveTo(-62, -200, -42, -206); p.closePath(); }), dark(PAL.green, 0.12), -218, -202, 2); fill(g, circle(0, -242, 5), '#fffaf0'); }
+    if (k === 'bo' && !l.bar) { clay(g, path((p) => { p.moveTo(-46, -208); p.bezierCurveTo(-44, -254, 44, -254, 46, -208); p.quadraticCurveTo(0, -222, -46, -208); }), PAL.green, -246, -208, 4); clay(g, path((p) => { p.moveTo(-44, -214); p.quadraticCurveTo(-88, -220, -84, -204); p.quadraticCurveTo(-62, -200, -42, -206); p.closePath(); }), dark(PAL.green, 0.12), -218, -202, 2); fill(g, circle(0, -242, 5), '#fffaf0'); }
     if (k === 'bitte') line(g, c, 7, (q) => { q.moveTo(-3, -226); q.quadraticCurveTo(-10, -246, 4, -248); q.quadraticCurveTo(14, -244, 6, -236); });
   }
   ting('hue'); ting('krone'); foran?.(g);
