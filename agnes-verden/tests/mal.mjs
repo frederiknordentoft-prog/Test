@@ -1,0 +1,54 @@
+// Prøver Tegn og mal med rigtige berøringer: hvert værktøj, udfyldning, fortryd, spejl, prik til prik, klistermærker, den levende tegning, og at tegninger gemmes.
+//   npm run dev, og så: URL=http://localhost:4316/ node tests/mal.mjs [W H]
+import { open, browser, sleep, assert } from './lib.mjs';
+const [w, h] = process.argv[2] ? [+process.argv[2], +process.argv[3]] : [1180, 820], t0 = Date.now(); let n = 0;
+const ok = (navn) => { n++; console.log('✓ ' + navn); };
+const s = await open('?test&spil=mal', { w, h }), k = await s.A(() => innerWidth / __agnes.scene.w); await sleep(900);
+const until = (f, a, ms = 9000) => s.p.waitForFunction(f, a, { timeout: ms, polling: 60 });
+const find = async (tag) => { const q = (await s.nodes()).find((x) => x.tag === tag); assert(q, 'mangler ' + tag); return q; };
+const tryk = async (tag) => { await s.tap(await find(tag)); await sleep(140); };
+/** Fra arkets koordinater ((0, 0) i midten) til skærmen. */
+const m = await s.A(() => ({ x: __agnes.scene.mx, y: __agnes.scene.my, w: __agnes.scene.pw, h: __agnes.scene.ph, sk: __agnes.scene.t_.sk })), P = (x, y) => ({ x: (m.x + x) * k, y: (m.y + y) * k });
+const bue = (y, a = 0.4) => Array.from({ length: 26 }, (_, i) => P(-m.w * a + (i / 25) * m.w * a * 2, y + Math.sin(i * 0.6) * 22));
+/** Antal farvede punkter på arket og farven i ét punkt. */
+const maling = () => s.A(() => { const c = __agnes.scene.t_.ark.c, d = document.createElement('canvas'); d.width = 160; d.height = 120; const g = d.getContext('2d'); g.drawImage(c, 0, 0, 160, 120); const p = g.getImageData(0, 0, 160, 120).data; let n = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 20) n++; return n; });
+const farve = (x, y) => s.A(([x, y]) => { const a = __agnes.scene.t_.ark, q = a.g.getImageData(Math.round((x + a.w / 2) * a.q), Math.round((y + a.h / 2) * a.q), 1, 1).data; return [...q]; }, [x, y]);
+const tegninger = () => s.A(() => new Promise((r) => { const o = indexedDB.open('agnes-verden', 1); o.onsuccess = () => { const q = o.result.transaction('drawings').objectStore('drawings').count(); q.onsuccess = () => r(q.result); }; }));
+const rolig = () => until(() => !__agnes.scene.t_.travl && !__agnes.scene.t_.spirer.length && !__agnes.scene.t_.korn.length);
+const lig = (a, b) => a[3] > 200 && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 60;
+
+// Hvert værktøj sætter spor, og fortryd fjerner dem igen
+for (const [i, v] of ['pen', 'glitter', 'flowers', 'spor', 'stoev', 'neon', 'stamp'].entries()) {
+  await tryk('tool:' + ['red', 'blue', 'pink', 'green', 'rainbow', 'purple', 'yellow'][i]); await tryk('tool:' + v); if (v === 'stamp') { await sleep(250); await tryk('stempel:killing'); }
+  const foer = await maling(); await s.path(bue(0)); await rolig(); const efter = await maling(); assert(efter > foer + 15, `${v} tegner ikke (${foer} → ${efter})`);
+  await tryk('btn-fortryd'); const igen = await maling(); assert(igen === foer, `fortryd efter ${v}: ${foer} → ${efter} → ${igen}`); if (v === 'neon') { assert(await s.A(() => __agnes.scene.bag === 'nat'), 'neon slukker ikke lyset'); await tryk('tool:neon'); assert(await s.A(() => __agnes.scene.bag === 'hvid'), 'neon tænder ikke lyset igen'); }
+}
+ok('syv pensler tegner og kan fortrydes');
+// Alle farver og størrelser kan vælges
+for (const f of ['orange', 'brown', 'skin', 'black', 'white', 'red']) { await tryk('tool:' + f); } await tryk('tool:pen'); for (let i = 0; i < 3; i++) await tryk('tool:size'); assert(await s.A(() => __agnes.scene.valg.str === 1), 'størrelsen går ikke rundt'); ok('farver og størrelse');
+// To fingre på én gang
+{ const a = await maling(); await s.down(1, P(-200, -120)); await s.down(2, P(200, -120)); for (let i = 1; i < 12; i++) { await s.move(1, P(-200, -120 + i * 18)); await s.move(2, P(200, -120 + i * 18)); } await s.up(1); await s.up(2); await rolig(); assert(lig(await farve(-200, 0), [255, 98, 88]) && lig(await farve(200, 0), [255, 98, 88]), 'to fingre tegner ikke begge'); await tryk('btn-fortryd'); assert((await maling()) === a, 'to fingre er ikke ét fortryd'); ok('to fingre på én gang'); }
+// Malerspanden fylder en lukket form og løber ikke ud
+{ await s.path(Array.from({ length: 40 }, (_, i) => P(Math.cos(i * 0.168) * 120, Math.sin(i * 0.168) * 110))); await rolig(); await tryk('tool:blue'); await tryk('tool:spand'); await s.tap(P(0, 0)); await rolig(); assert(lig(await farve(0, 0), [63, 156, 240]) && lig(await farve(60, -50), [63, 156, 240]), 'spanden fylder ikke'); assert((await farve(-220, 0))[3] < 10, 'farven løb ud'); ok('malerspand'); }
+// Klistermærke: følger fingeren og sættes, når den slippes. Viskelæder
+{ await tryk('tool:klister'); await sleep(250); await tryk('klister:oejne'); await s.drag(P(-60, 60), P(0, -30)); await sleep(150); assert(await s.A(() => __agnes.scene.t_.oejne.length === 1), 'øjnene sidder ikke fast'); await tryk('tool:eraser'); await s.path([P(-160, 0), P(-90, 0), P(-60, 10)]); await rolig(); assert((await farve(-90, 3))[3] < 40, 'viskelæderet visker ikke'); await tryk('btn-fortryd'); ok('klistermærke og viskelæder'); }
+// Tryllestaven: tegningen lever, gemmes med gennemsigtig baggrund og kan kastes
+{ await tryk('btn-tryl'); await until(() => __agnes.scene.dans?.folk.some((f) => f.ny && f.hvad === 'dans'), null, 12000); const u = await s.A(() => __agnes.store.eget['mal.figurer']); assert(u?.length === 1 && u[0].startsWith('data:image/png'), 'figuren er ikke gemt');
+  const b = await s.A(async (u) => { const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return [i.width, i.height, g.getImageData(0, 0, 1, 1).data[3], g.getImageData(i.width >> 1, i.height >> 1, 1, 1).data[3]]; }, u[0]); assert(Math.max(b[0], b[1]) <= 256 && b[2] === 0 && b[3] === 255, 'figuren har forkert størrelse eller baggrund: ' + b);
+  const ny = () => s.A(() => { const f = __agnes.scene.dans.folk.find((q) => q.ny); return { x: f.x, y: f.y, h: f.f.h * f.k, hvad: f.hvad, tryk: f.tryk }; }); let f = await ny(); const tr = f.tryk; await s.tap({ x: f.x * k, y: (f.y - f.h * 0.5) * k }); await sleep(200); assert((await ny()).tryk === tr + 1, 'figuren svarer ikke på et tryk'); await until(() => __agnes.scene.dans.folk.find((q) => q.ny).hvad === 'dans');
+  f = await ny(); const a = { x: f.x * k, y: (f.y - f.h * 0.5) * k }; await s.path([a, { x: a.x, y: a.y - 40 }, { x: a.x - 10, y: a.y - 160 * k }, { x: a.x - 20, y: a.y - 330 * k }]); await sleep(60); assert(['luft', 'skaerm'].includes((await ny()).hvad), 'figuren kan ikke kastes'); await until(() => __agnes.scene.dans.folk.find((q) => q.ny).hvad === 'dans', null, 12000); await tryk('btn-tilbage'); await until(() => !__agnes.scene.dans); assert(lig(await farve(60, 60), [63, 156, 240]), 'tegningen er væk bagefter'); ok('levende tegning: gemt, trykket på, kastet og tilbage på papiret'); }
+// Et nyt ark gemmer det gamle, og fortryd henter det tilbage
+{ const d0 = await tegninger(), a = await maling(); await tryk('btn-new'); await sleep(700); assert((await maling()) === 0, 'arket er ikke tomt'); assert(d0 >= 1, 'tegningen blev ikke gemt'); await tryk('btn-fortryd'); assert((await maling()) === a, 'fortryd henter ikke arket tilbage'); ok('nyt ark, gemt tegning og fortryd'); }
+// Malebog: et tryk fylder området, en streg bliver inden for det
+{ await tryk('btn-pages'); await sleep(400); await tryk('page:fisk'); await sleep(700); await tryk('tool:orange'); await tryk('tool:pen'); await s.tap(P(-60 * m.sk, 30 * m.sk)); await rolig(); assert(lig(await farve(-60 * m.sk, 60 * m.sk), [255, 154, 61]), 'fisken blev ikke farvet'); assert((await farve(-60 * m.sk, -230 * m.sk))[3] < 10, 'farven løb ud af fisken');
+  await tryk('tool:green'); await s.path(Array.from({ length: 14 }, (_, i) => P(-60 * m.sk, (60 - i * 24) * m.sk))); await rolig(); assert(lig(await farve(-60 * m.sk, -60 * m.sk), [79, 191, 99]) && (await farve(-60 * m.sk, -170 * m.sk))[3] < 10, 'stregen holder sig ikke inden for området'); ok('malebog: fyld og streg'); }
+// Bladr til alle motiver
+{ await tryk('btn-pages'); await sleep(350); const sider = new Set(); for (let i = 0; i < 6; i++) { for (const q of await s.nodes()) if (q.tag.startsWith('page:')) sider.add(q.tag); if (!(await s.nodes()).some((q) => q.tag === 'pil:naeste')) break; await tryk('pil:naeste'); await sleep(200); } assert(sider.size >= 21, `kun ${sider.size - 1} motiver`); ok(`${sider.size - 1} motiver i malebogen`);
+  await tryk('fane:spejl'); await sleep(200); await tryk('spejl:6'); await sleep(700); await tryk('tool:pink'); await s.path([P(60, -60), P(90, -90), P(120, -100)]); await rolig(); assert(lig(await farve(-90, 90), [255, 143, 186]) && lig(await farve(90, 90), [255, 143, 186]), 'spejlet tegner ikke med'); ok('spejltegning'); }
+// Prik til prik fra første til sidste tal
+{ await tryk('btn-pages'); await sleep(350); await tryk('fane:prik'); await sleep(200); await tryk('prik:stjerne'); await sleep(700); const p = await s.A(() => __agnes.scene.prik.m.prik.map(([x, y]) => [x, y])); await s.tap(P(p[4][0] * m.sk, p[4][1] * m.sk)); assert(await s.A(() => __agnes.scene.prik.naest === 0), 'en forkert prik blev taget'); const vej = []; for (let i = 0; i <= p.length; i++) { const [a, b] = p[i % p.length], [c, d] = p[(i + 1) % p.length]; for (let j = 0; j < 5; j++) vej.push(P((a + ((c - a) * j) / 5) * m.sk, (b + ((d - b) * j) / 5) * m.sk)); if (i === p.length) break; }
+  await s.path(vej); await until(() => !__agnes.scene.prik); assert(await s.A(() => __agnes.scene.t_.side?.id === 'prik-stjerne'), 'figuren blev ikke til en side'); await tryk('tool:yellow'); await s.tap(P(0, -110 * m.sk)); await rolig(); assert(lig(await farve(0, -110 * m.sk), [255, 203, 58]), 'figuren kan ikke males'); ok('prik til prik'); }
+// Baggrund, og hjem: tegningen gemmes
+{ await tryk('btn-pages'); await sleep(350); await tryk('fane:baggrund'); await sleep(200); await tryk('bag:hav'); await sleep(300); assert(await s.A(() => __agnes.scene.bag === 'hav'), 'baggrunden skifter ikke'); await tryk('btn-tryl'); await until(() => __agnes.scene.dans?.folk.filter((f) => f.hvad === 'dans').length >= 2, null, 14000); assert(await s.A(() => __agnes.store.eget['mal.figurer'].length === 2), 'den anden figur er ikke gemt'); await tryk('btn-tilbage'); await until(() => !__agnes.scene.dans);
+  await tryk('tool:red'); await s.path(bue(-m.h * 0.42)); const d = await tegninger(); await tryk('btn-home'); await until(() => __agnes.scene.name === 'hub', null, 15000); await sleep(400); assert((await tegninger()) > d, 'tegningen blev ikke gemt på vej hjem'); ok('baggrund, to figurer danser, og tegningen er gemt på vej hjem'); }
+await s.check(); console.log(`\n${n} dele bestået på ${((Date.now() - t0) / 1000).toFixed(0)} s (${w}×${h})`); await browser.close();

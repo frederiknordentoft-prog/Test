@@ -165,7 +165,7 @@ const TEGN: Record<Klang, (g: G, f: Flade, s: Tilstand, b: number) => void> = {
 };
 
 /** Små billeder af instrumenterne til kassen og gættekortene, ca. 130 × 120 omkring (0, 0). */
-export function ikon(g: G, k: Klang) { sprite(g, 'musik-ikon-' + k, 180, 180, (q) => IKON[k](q)); }
+export function ikon(g: G, k: Klang) { sprite(g, 'musik-ikon-' + k, 180, 180, (q) => { const z = k === 'trut' ? 0.88 : k === 'kor' ? 0.92 : 1; q.scale(z, z); IKON[k](q); }); }
 const IKON: Record<Klang, (g: G) => void> = {
   xylofon: (g) => { for (const y of [-20, 22]) clay(g, box(-62, y - 6, 124, 12, 6), '#c98a55', y - 6, y + 6, 2); for (let i = 0; i < 6; i++) { const h = 100 - i * 10; clay(g, box(-60 + i * 20.5, -h / 2, 17, h, 7), FARVER[i], -h / 2, h / 2, 3); for (const s of [-1, 1]) fill(g, circle(-51.5 + i * 20.5, s * 21, 3), '#fffaf0'); } g.save(); g.translate(18, 26); g.rotate(-0.7); line(g, '#a9714b', 7, (q) => { q.moveTo(0, 0); q.lineTo(62, 0); }); clay(g, circle(0, 0, 14), PAL.pink, -14, 14, 3); g.restore(); },
   klaver: (g) => { clay(g, box(-64, -54, 128, 104, [18, 18, 8, 8]), '#7b4fc4', -54, 50, 6); clay(g, box(-26, -48, 52, 32, 5), '#fffaf0', -48, -16, 1); line(g, PAL.pink, 4, (q) => { q.moveTo(-12, -28); q.lineTo(-12, -42); q.lineTo(8, -44); q.lineTo(8, -30); }); fill(g, oval(-16, -27, 6, 4.5), PAL.pink); fill(g, oval(4, -29, 6, 4.5), PAL.pink); for (let i = 0; i < 7; i++) clay(g, box(-58 + i * 16.6, -8, 15.6, 52, [1, 1, 5, 5]), '#fffaf0', -8, 44, 2); for (const i of [0, 1, 3, 4, 5]) fill(g, box(-47 + i * 16.6, -8, 9.5, 29, [0, 0, 3, 3]), '#4a3d63'); for (const x of [-54, 42]) clay(g, box(x, 48, 12, 14, 4), dark('#7b4fc4', 0.2), 48, 62, 2); },

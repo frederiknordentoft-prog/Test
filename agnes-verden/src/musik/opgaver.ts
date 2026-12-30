@@ -31,12 +31,12 @@ async function eko(m: Musik) {
     // På de sværeste trin er de sidste toner uden lys: dem må øret klare
     const blind = L(m, [0, 0, 0, 0, 0, 0, 1, 2]); if (r) for (let q = 0; q < blind; q++) t[l - 1 - q].blind = true;
     m.baand = plads(t, 'tom'); await m.sig(r ? 'musik.eko.2' : 'musik.eko.1');
-    let p = 0; const vis = async () => { p = 0; for (const q of m.baand) q.faerdig = false; m.peg(null); await m.fremfoer(t); };
+    let p = 0, fejl = 0; const vis = async () => { if (fejl < 2) p = 0; m.baand.forEach((q, k) => { q.faerdig = k < p; if (fejl > 1) q.vis = 'farve'; }); m.peg(null); await m.fremfoer(t); }; // anden gang det driller, vises farverne, og hun fortsætter, hvor hun er
     await vis(); let omgang = 0; const pege = () => { const id = ++omgang; m.igen(() => { void vis().then(() => { if (id === omgang) m.peg(hen, galt); }); }); m.peg(hen, galt); }, hen = () => m.midt(t[p].i), galt = () => m.midt(t[p].i > lav ? t[p].i - 1 : t[p].i + 1);
     void m.sig('musik.eko.tur'); m.huskSig(['musik.eko.1']); pege();
     while (p < l) {
       const i = await m.naesteTast(); if (i === t[p].i) { const q = m.baand[p]; q.faerdig = true; q.hop = 1; p++; continue; }
-      await m.wait(0.35); m.wrong('musik.eko.nej'); for (const q of t) q.blind = false; m.stop(); await m.wait(1.5); await vis(); pege();
+      fejl++; await m.wait(0.35); m.wrong('musik.eko.nej'); for (const q of t) q.blind = false; m.stop(); await m.wait(1.5); await vis(); pege();
     }
     m.peg(null); m.igen(null); m.stop(); const s = m.midt(t[l - 1].i); m.right(s.x, s.y - 60, '#ffd75e', r * 2); await m.wait(1);
   }
