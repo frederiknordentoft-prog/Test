@@ -1,11 +1,11 @@
 import { Scene, type G } from '../engine/scene';
-import { fx } from '../engine/particles';
+import { fx, starPath } from '../engine/particles';
 import { box, circle, clay, fill, line } from '../art/kit';
 import { Agnes } from '../art/agnes';
 import { moon } from '../art/things';
 import { grad } from '../art/places';
 import { music, say, sfx } from '../engine/audio';
-import { seeded } from '../engine/util';
+import { ease, seeded } from '../engine/util';
 import { save, store } from '../store';
 import { gear } from '../parent';
 
@@ -19,7 +19,8 @@ export class Sleep extends Scene {
     if (!store.asleepAt) { store.asleepAt = Date.now(); save(); }
     music.pause(); this.a.pose = 'sleep'; gear(this);
     const n = this.add((g) => this.a.draw(g), { x: this.w / 2 + 74, y: this.h * 0.685, rot: -1.35, scale: 1.05, z: 2, hitW: 1100, hitH: 700 });
-    n.onDown = () => { sfx.night(); fx.hearts(this.w / 2 - 60, this.h * 0.45, 2); };
+    // Himlen svarer stille: et tryk deroppe giver et langsomt stjerneskud, og et tryk på Agnes giver hjerter
+    n.onDown = () => { const f = this.finger; sfx.night(); if (!f || f.y > this.h * 0.36) { fx.hearts(this.w / 2 - 60, this.h * 0.45, 2); return; } const s = this.add((g) => { starPath(g, 15); g.fillStyle = '#ffe9a8'; g.fill(); }, { x: f.x, y: f.y, z: 1 }); s.update = (dt) => { s.rot += dt; if (Math.random() < 0.3) fx.emit({ x: s.x, y: s.y, vx: 0, vy: 0, life: 1, size: 8, color: '#fff0c0', kind: 'star' }); }; void this.tween(s, { x: f.x - 230, y: f.y + 110, alpha: 0 }, 2.4, ease.inOut).then(() => { s.dead = true; }); };
     this.add((g) => {
       clay(g, box(-168, -20, 498, 215, 40), '#9b6bdf', -20, 170, 10);
       for (const [x, y] of [[-110, 90], [-20, 36], [90, 100], [180, 40], [270, 95]]) fill(g, circle(x, y, 15), 'rgba(255,250,240,.35)');
