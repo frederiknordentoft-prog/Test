@@ -23,15 +23,31 @@ export const on = (top: readonly Pt[]) => { const p = top.map(([a, b]): [number,
 const LEDGE: Shade = { dx: 0.04, dy: -0.14, soft: 0.45, alpha: 0.30 };
 /** Lower beds swell and pinch on their own slow rhythm, ending where the ground is cut. */
 export function bed(b: Block, surface: (x: number) => number, k: number, amp: number, f: number): Pt[] {
-  const p: Pt[] = [], y = (x: number) => surface(x) + k + amp * Math.sin(x * f + k * 3) + amp * 0.4 * Math.sin(x * f * 2.6);
+  const p: Pt[] = [], y = (x: number) => surface(x) + k + amp * Math.sin(x * f + k * 3) + amp * 0.7 * Math.sin(x * f * 2.6 + 1) * Math.sin(x * f * 0.43 + k) + amp * 0.12 * Math.sin(x * 2.9 + k);
   p.push([b.x0, y(b.x0), 1]);
-  for (let x = Math.ceil(b.x0) + 1.5; x < b.x1 - 1; x += 3) p.push([x, y(x)]);
+  for (let x = Math.ceil(b.x0) + 1.5; x < b.x1 - 1; x += 1.6) p.push([x, y(x)]);
   p.push([b.x1, y(b.x1), 1]);
   return p;
 }
 export type Bed = { k: number; amp: number; f: number; paint: Paint };
 export function strata(l: LayerBuilder, b: Block, surface: (x: number) => number, beds: readonly Bed[]) {
-  for (const s of beds) l.sheet(slab(bed(b, surface, s.k, s.amp, s.f)), { paint: s.paint, shade: LEDGE, step: 0.35, line: 0.2, depth: 1.1 });
+  for (const s of beds) l.sheet(slab(bed(b, surface, s.k, s.amp, s.f)), { paint: s.paint, shade: LEDGE, step: 0.35, line: 0.4, depth: 1.1 });
+}
+/** Something lies in the ground here: a lens of pebbles, packed as water left them, large ones in the middle. */
+export function pocket(l: LayerBuilder, r: Rng, x: number, y: number, w: number, paints: readonly string[]) {
+  const n = Math.round(w * 9);
+  for (let i = 0; i < n; i++) {
+    const u = ((i * 0.618) % 1) * 2 - 1, fat = 1 - u * u, s = 0.05 + 0.15 * fat * r() + 0.03 * r(), px = x + u * w + (r() - 0.5) * 0.1, py = y + (r() - 0.5) * 0.55 * fat, k = 0.62 + 0.25 * r();
+    l.sheet([[px - s, py + s * 0.1], [px - s * 0.5, py - s * k], [px + s * 0.5, py - s * k * 0.9], [px + s, py + s * 0.05], [px + s * 0.4, py + s * k], [px - s * 0.5, py + s * k * 0.9]], { paint: paints[i % paints.length]!, step: 0.06, depth: 0.1, shade: s > 0.09 ? THIN : null, line: 0.3 });
+  }
+}
+/** What stands above holds on below: roots that fork and thin out. */
+export function roots(l: LayerBuilder, r: Rng, x: number, y: number, h: number, paint: string) {
+  for (let i = 0; i < 4; i++) {
+    const a = (i - 1.5) * 0.42 + (r() - 0.5) * 0.4, len = h * (0.5 + 0.6 * r()), tip: Pt = [x + a * len * 0.9 + (r() - 0.5) * 0.4, y + len], mid: Pt = [x + a * len * 0.62, y + len * 0.5];
+    l.strip([[x + a * 0.16, y], [x + a * len * 0.22, y + len * 0.2], mid, tip], (t) => 0.026 * (1 - t) + 0.005, { paint, mat: Mat.sheet, line: 0, shade: null, step: 0.14 });
+    l.strip([mid, [mid[0] + (a < 0 ? 0.22 : -0.22) * len * 0.6, mid[1] + len * 0.26], [mid[0] + (a < 0 ? 0.2 : -0.2) * len, mid[1] + len * 0.42]], (t) => 0.018 * (1 - t) + 0.005, { paint, mat: Mat.sheet, line: 0, shade: null, step: 0.12 });
+  }
 }
 
 /** Broad dry strokes that follow the slope and model it. */
@@ -41,13 +57,6 @@ export function slopeStrokes(l: LayerBuilder, r: Rng, top: (x: number) => number
     const y = (u: number) => top(x + w * u) + k * (1 - u * 0.25);
     if (Math.abs(top(x + w) - top(x)) > w * 0.7) continue; // would run through a ledge
     l.strip([[x, y(0)], [x + w * 0.35, y(0.35)], [x + w * 0.7, y(0.7)], [x + w, y(1)]], (t) => (0.02 + 0.07 * k) * Math.sin(Math.PI * clamp(t, 0.02, 0.99)) ** 0.7, { paint: paints[i % paints.length]!, mat: Mat.brush, step: 0.5, shade: null });
-  }
-}
-/** Pebbles sunk in a bed. */
-export function pebbles(l: LayerBuilder, r: Rng, y: (x: number) => number, x0: number, x1: number, n: number, paints: readonly string[], size = 1) {
-  for (let i = 0; i < n; i++) {
-    const x = x0 + r() * (x1 - x0), s = (0.04 + r() * r() * 0.16) * size, v = y(x) + r() * 0.6;
-    l.sheet([[x - s, v], [x - s * 0.3, v - s * 0.7], [x + s * 0.8, v - s * 0.5], [x + s * 0.95, v + s * 0.35], [x, v + s * 0.6]], { paint: paints[i % paints.length]!, step: 0.1, depth: 0.1, shade: null, line: 0.3 });
   }
 }
 

@@ -1,16 +1,20 @@
 // Precache on install, cache-first at runtime. A new build gets a new cache; the old one is dropped on activate.
-// No skipWaiting: an update takes over on the next launch, never under a running game.
+// No skipWaiting on install: an update takes over when the page asks for it at its next start, never under a running game.
 const CACHE = 'dagmar-__VERSION__';
 const FILES = [/*FILES*/];
+// The same origin hosts other apps, perhaps another copy of this one: the cache is named after where it lives.
+const MINE = `${CACHE} ${self.registration.scope}`;
+const isOurs = (k) => k.startsWith('dagmar-') && k.endsWith(` ${self.registration.scope}`);
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+  e.waitUntil(caches.open(MINE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
+self.addEventListener('message', (e) => { if (e.data === 'begin') self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
-  // Same origin hosts other apps: only touch our own caches.
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('dagmar-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => isOurs(k) && k !== MINE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  const key = e.request.mode === 'navigate' ? './' : e.request;
-  e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
+  const { request } = e;
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  const key = request.mode === 'navigate' ? './' : request;
+  e.respondWith(caches.open(MINE).then((c) => c.match(key, { ignoreSearch: true, ignoreVary: true })).then((r) => r || fetch(request)));
 });

@@ -14,7 +14,7 @@ const COMFORT: [string, PageId, InkUse, Redraw | undefined, number][] = [
   ['cat', 'shore', 'ink', undefined, 0], ['dot', 'shore', 'ink', undefined, 0], ['giant', 'shore', 'ink', undefined, 0], ['tiny-bug', 'shore', 'ink', undefined, 0], ['bird', 'shore', 'ink', undefined, 0],
   ['stick-dog', 'chasm', 'ink', undefined, 1], ['stickman', 'chasm', 'ink', undefined, 5], ['bird', 'chasm', 'ink', undefined, 1], ['dragon', 'chasm', 'ink', undefined, 1], ['ball', 'chasm', 'ink', undefined, 1], ['spider', 'chasm', 'ink', undefined, 0], ['blob', 'chasm', 'ink', undefined, 0],
   ['tiny-bug', 'crevice', 'ink', undefined, 2], ['snake', 'crevice', 'ink', undefined, 1], ['cat', 'crevice', 'ink', { h: 2.8 }, 2], ['bird', 'crevice', 'ink', { h: 2.8 }, 2], ['stickman', 'crevice', 'ink', { h: 2.8 }, 2],
-  ['bird', 'gale', 'ink', undefined, 3], ['loose-wings', 'gale', 'ink', undefined, 3], ['butterfly', 'gale', 'ink', undefined, 3], ['snake', 'gale', 'ink', undefined, 1], ['dragon', 'gale', 'feather wings', undefined, 3], ['fly', 'gale', 'feather wings', undefined, 3],
+  ['bird', 'gale', 'ink', undefined, 3], ['loose-wings', 'gale', 'ink', undefined, 3], ['butterfly', 'gale', 'ink', undefined, 3], ['snake', 'gale', 'ink', { w: 14 }, 1], ['dragon', 'gale', 'feather wings', undefined, 3], ['fly', 'gale', 'feather wings', undefined, 3],
 ];
 
 test.each(COMFORT)('%s on %s in %s is comfortable for a human finger', (name, page, ink, size, most) => {

@@ -9,11 +9,11 @@ const VIEW = `uniform vec3 uView; uniform vec2 uSize; uniform vec2 uOff;`; // ox
 
 /** Field texel: signed distance to the edge (tern, + inside), flow, pool, wetness. Blended with MAX: the union of the whole stroke. */
 export const FIELD_VS = `${VIEW}
-in vec4 aA; in vec3 aB; in vec4 bA; in vec3 bB; uniform vec2 uField; uniform float uPad;
+in vec4 aA; in vec3 aB; in vec4 bA; in vec3 bB; uniform vec2 uField; uniform float uPad; uniform float uSwell;
 out vec2 vP; flat out vec4 vA; flat out vec4 vB; flat out vec3 vA2; flat out vec3 vB2;
 void main(){ vec2 d=bA.xy-aA.xy; float l=length(d); d=l>1e-5?d/l:vec2(1,0); vec2 n=vec2(-d.y,d.x);
-  float r=max(aA.z,bA.z)+uPad; vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1);
-  vP=aA.xy+d*mix(-r,l+r,c.x)+n*mix(-r,r,c.y); vA=aA; vB=bA; vA2=aB; vB2=bB;
+  float r=max(aA.z,bA.z)*uSwell+uPad; vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1);
+  vP=aA.xy+d*mix(-r,l+r,c.x)+n*mix(-r,r,c.y); vA=aA; vB=bA; vA.z*=uSwell; vB.z*=uSwell; vA2=aB; vB2=bB;
   vec2 px=(vP-uView.xy)*uView.z; px.y=uSize.y-px.y; gl_Position=vec4((px-uOff)/uField*2.0-1.0,0.0,1.0); }`;
 
 export const FIELD_FS = `in vec2 vP; flat in vec4 vA; flat in vec4 vB; flat in vec3 vA2; flat in vec3 vB2; out vec4 o;
@@ -72,7 +72,7 @@ const PEN = {
   float dust=smoothstep(-0.20,0.05,f.r)*0.10*smoothstep(0.35,0.7,g2.a);
   vec2 n=slope(2.0); float lee=clamp(dot(n,uLight),-1.0,1.0)*smoothstep(0.13,0.0,f.r);
   float relief=clamp((grain(p-uLight*-0.022).r-g.r)*3.2,-1.0,1.0);
-  c=mix(vec3(0.985,0.970,0.935),vec3(0.55,0.62,0.70),clamp(0.50*max(lee,0.0)+0.42*max(relief,0.0)+0.22*(1.0-body)+0.10*(g.b-0.4),0.0,0.85));
+  c=mix(vec3(0.985,0.970,0.935),vec3(0.44,0.53,0.66),clamp(0.72*max(lee,0.0)+0.42*max(relief,0.0)+0.34*(1.0-body)+0.10*(g.b-0.4),0.0,0.85));
   c+=0.03*max(-relief,0.0); a=max(a,dust);`,
   graphite: `
   float tooth=0.65*g.r+0.35*g2.r, body=smoothstep(-0.035,0.05,f.r+(g.a-0.5)*0.045);

@@ -4,18 +4,19 @@ import type { Bend, LayerBuilder, Paint, Shade } from './builder';
 import type { Pt } from './geom';
 
 const THIN: Shade = { dx: 0.1, dy: 0.12, soft: 0.13, alpha: 0.24 };
-const blade = (w: number) => (t: number) => w * Math.min(1, 0.55 + t * 2.2) * (1 - t ** 2.2) + 0.006;
+/** Widest low down, then thinner all the way to nothing. */
+const blade = (w: number) => (t: number) => 1.12 * w * Math.min(1, 0.6 + t * 2.6) * (1 - t) ** 0.72 + 0.005;
 const leaf = (w: number) => (t: number) => w * Math.min(1, 0.25 + t * 3.4) * (1 - t ** 1.7) + 0.006;
 const pick = (r: Rng, a: readonly Paint[]) => a[Math.floor(r() * a.length)]!;
 
 type Tuft = { n: number; h: number; spread?: number; w?: number; lean?: number; paints: readonly Paint[]; shade?: Shade | null; wilt?: number; cast?: boolean; /** Which way the wind blows here. */ dir?: 1 | -1 };
 /** Marram grass: a fan of arching blades, the outer ones shorter and more bent, all swept by the same wind. */
 export function tuft(l: LayerBuilder, r: Rng, x: number, y: number, o: Tuft) {
-  const bend: Bend = { x, y, height: o.h, flex: 0.12, wilt: o.wilt ?? 0.75 }, spread = o.spread ?? 0.95, dir = o.dir ?? 1;
+  const wilt = o.wilt ?? 0.62, spread = o.spread ?? 0.95, dir = o.dir ?? 1;
   for (let i = 0; i < o.n; i++) {
     // Outer blades first, so the upright heart of the tuft lies on top.
     const side = i % 2 ? 1 : -1, k = 1 - i / o.n, a = side * k * spread + dir * (o.lean ?? 0.2) + (r() - 0.5) * 0.34;
-    const h = o.h * (0.55 + 0.45 * (1 - k * k)) * (0.7 + r() * 0.45), dx = Math.sin(a), dy = -Math.cos(a);
+    const h = o.h * (0.55 + 0.45 * (1 - k * k)) * (r() < 0.22 ? 1.1 + r() * 0.2 : 0.5 + r() * 0.5), dx = Math.sin(a), dy = -Math.cos(a), bend: Bend = { x, y, height: o.h, flex: 0.12, wilt: wilt * (0.35 + r() * 0.8) };
     const root = x + side * k * 0.13 * o.h * (0.5 + r()), droop = h * (0.05 + 0.3 * k) * (0.4 + r());
     const sweep = (side * k * 0.8 + dir * 0.5) * droop;
     l.strip([[root, y + 0.12], [root + dx * h * 0.45, y + dy * h * 0.5], [root + dx * h * 0.85 + sweep * 0.5, y + dy * h * 0.88 + droop * 0.18], [root + dx * h + sweep * 1.2, y + dy * h * 0.98 + droop]],
@@ -24,15 +25,21 @@ export function tuft(l: LayerBuilder, r: Rng, x: number, y: number, o: Tuft) {
 }
 
 type Sward = { step: number; h: number; w: number; paints: readonly Paint[]; lean?: number; dense?: number; wilt?: number; dir?: 1 | -1 };
-/** A ridge of single blades: slow clumps and gaps, long loose ones among the short, combed by the wind but not neat. */
+/** Grass along a ridge: tufts that share a root, tall and low ones, bare ground between them, and a few blades that stand alone. */
 export function sward(l: LayerBuilder, r: Rng, x0: number, x1: number, top: (x: number) => number, o: Sward) {
-  for (let x = x0; x < x1; x += o.step * (0.3 + 1.4 * r())) {
-    const clump = 0.5 + 0.5 * Math.sin(x * 1.3 + Math.sin(x * 0.61) * 2.4);
-    if (clump < 0.16 - (o.dense ?? 0)) continue;
-    const h = o.h * (0.25 + 0.75 * clump) * (r() < 0.2 ? 1.25 + r() * 0.35 : 0.4 + r() * 0.6), y = top(x) + 0.14;
-    const dir = o.dir ?? 1, s = dir * (0.05 + (r() - 0.42) * 0.9 + (o.lean ?? 0)) * h, bow = dir * (0.12 + 0.4 * r()) * h, tip = 1 - 0.3 * r() * r() - 0.3 * (o.lean ?? 0);
-    l.strip([[x, y], [x + s * 0.45, y - h * 0.52], [x + s * 0.85 + bow * 0.4, y - h * 0.87 * Math.min(1, tip + 0.1)], [x + s + bow, y - h * tip]], blade(o.w * (0.6 + r() * 0.7)),
-      { paint: pick(r, o.paints), bend: { x, y, height: h, flex: 0.12, wilt: o.wilt ?? 0.7 }, shade: null, step: h / 5 });
+  const dir = o.dir ?? 1, lean = o.lean ?? 0, wide = 0.34 + (o.dense ?? 0) * 1.6;
+  for (let x = x0; x < x1;) {
+    const alone = r() < 0.18, big = alone ? 0.3 : r(), n = alone ? 1 : Math.round(3 + big * big * 10), room = n * o.step, h = o.h * (0.5 + 0.72 * big);
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) - 0.5 : 0, bx = x + (u + (r() - 0.5) * 0.3) * room * wide;
+      if (bx > x1) continue;
+      // The heart of a tuft stands, its edges fall out, and here and there one crosses the others.
+      const hh = h * (1 - 0.5 * Math.abs(u)) * (0.45 + 0.75 * r()), a = u * 1.0 + dir * (0.10 + lean * 0.75) + (r() - 0.5) * (r() < 0.25 ? 1.3 : 0.45), y = top(bx) + 0.12;
+      const dx = Math.sin(a) * hh, dy = Math.cos(a) * hh, bow = dir * (0.03 + 0.2 * r() * r()) * hh, sag = Math.abs(bow) * 0.35;
+      l.strip([[bx, y], [bx + dx * 0.42 - bow * 0.15, y - dy * 0.5], [bx + dx * 0.8 + bow * 0.3, y - dy * 0.86], [bx + dx + bow, y - dy + sag]], blade(o.w * (0.55 + r() * 0.8)),
+        { paint: pick(r, o.paints), bend: { x: bx, y, height: hh, flex: 0.12, wilt: (o.wilt ?? 0.42) * (0.1 + 1.1 * r()) }, shade: null, step: hh / 5 });
+    }
+    x += room * (0.7 + 0.7 * r());
   }
 }
 
@@ -40,7 +47,7 @@ type Reed = { h: number; lean: number; w?: number; stem: Paint; leaf: Paint; lea
 /** Common reed: a stiff stem, long straight leaves streaming downwind, and a feathered head combed to one side. */
 export function reed(l: LayerBuilder, r: Rng, x: number, y: number, o: Reed) {
   const w = o.w ?? 1, shade = o.shade === undefined ? THIN : o.shade, cast = o.cast ? y : undefined;
-  const bend: Bend = { x, y, height: o.h, flex: 0.09, wilt: o.wilt ?? 0.5 };
+  const bend: Bend = { x, y, height: o.h, flex: 0.09, wilt: (o.wilt ?? 0.4) * (0.7 + 0.6 * r()) };
   const at = (t: number): [number, number] => [x + o.lean * t * t + Math.sin(t * 2.6 + x) * 0.012 * o.h, y - o.h * t];
   const n = o.leaves ?? 5;
   for (let i = 0; i < n; i++) {

@@ -21,6 +21,8 @@ const DOT = 0.09;
 export class StrokeBuilder {
   private kept: Point[] = [];
   private out: Point[] = [];
+  /** What points() shows of a finger line, reused from call to call. */
+  private shaped: Point[] = [];
   private tip: Point = { x: 0, y: 0, p: 0, t: 0 };
   private ahead: Point = { x: 0, y: 0, p: 0, t: 0 };
   private rawX = 0; private rawY = 0; private vx = 0; private vy = 0;
@@ -43,7 +45,7 @@ export class StrokeBuilder {
     if (!this.kept.length) {
       this.t0 = tMs; this.pen = isPen;
       this.rawX = tip.x = x; this.rawY = tip.y = y;
-      tip.p = isPen ? penPressure(pressure, tilt) : 0.5;
+      tip.p = isPen ? penPressure(pressure, tilt) : this.style.tool === 'pen' ? 0.32 : 0.5;
       this.pMax = tip.p;
       this.kept.push({ ...tip });
       return;
@@ -59,7 +61,7 @@ export class StrokeBuilder {
     const v = this.speed;
     const a = alpha(MIN_CUTOFF + BETA * v, dt);
     tip.x = lerp(tip.x, x, a); tip.y = lerp(tip.y, y, a); tip.t = t;
-    tip.p = isPen ? lerp(tip.p, penPressure(pressure, tilt), alpha(7, dt)) : lerp(tip.p, fingerPressure(v), alpha(3.5, dt));
+    tip.p = isPen ? lerp(tip.p, penPressure(pressure, tilt), alpha(7, dt)) : lerp(tip.p, this.style.tool === 'pen' ? fingerPressure(v) : brushPressure(v), alpha(3.5, dt));
     this.pMax = Math.max(this.pMax, tip.p);
     if (this.shouldKeep()) this.kept.push({ ...tip });
   }
@@ -84,7 +86,22 @@ export class StrokeBuilder {
     ahead.x = this.rawX + this.vx * reach; ahead.y = this.rawY + this.vy * reach; ahead.p = tip.p; ahead.t = tip.t + 1;
     if (this.travel > DOT && Math.hypot(ahead.x - tip.x, ahead.y - tip.y) > 0.03) out.push(ahead);
     if (out.length === 1) out[0] = { ...kept[0]!, p: this.dotPressure() };
+    else if (!this.pen && this.style.tool === 'pen') this.shape(out);
     return out;
+  }
+
+  /** A finger cannot press lightly. So the line does it: short strokes are thin and both ends run out in a point. */
+  private shape(out: Point[]) {
+    const { shaped } = this, L = pathLength(out), k = lerp(1, 0.22, 1 - smooth(0.7, 2.1, L)), end = Math.min(0.55, 0.4 * L);
+    // A tap that slips a little is still an eye.
+    const slip = 1 - smooth(0.2, 0.5, L), dot = this.dotPressure();
+    let s = 0;
+    for (let i = 0; i < out.length; i++) {
+      const p = out[i]!, q = (shaped[i] ??= { x: 0, y: 0, p: 0, t: 0 });
+      if (i) s += Math.hypot(p.x - shaped[i - 1]!.x, p.y - shaped[i - 1]!.y);
+      q.x = p.x; q.y = p.y; q.t = p.t; q.p = lerp(p.p * k * lerp(0.2, 1, smooth(0, end, Math.min(s, L - s))), dot, slip);
+      out[i] = q;
+    }
   }
 
   finish(): Stroke {
@@ -97,8 +114,9 @@ export class StrokeBuilder {
 }
 
 const penPressure = (raw: number, tilt: number) => clamp(raw ** 0.75 + 0.3 * smooth(0.45, 0.85, tilt), 0.02, 1);
-/** Slow = thick, fast = thin. */
-const fingerPressure = (v: number) => clamp(0.06 + 0.8 / (1 + (v / 7) ** 1.5), 0.04, 0.86);
+/** Slow = thick, fast = thin. The line stays under 0.3 tern, or a face drawn with a finger closes up. */
+const fingerPressure = (v: number) => 0.05 + 0.4 / (1 + (v / 8) ** 1.5);
+const brushPressure = (v: number) => 0.06 + 0.8 / (1 + (v / 7) ** 1.5);
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 const tidy = (p: Point): Point => ({ x: round3(p.x), y: round3(p.y), p: round3(p.p), t: Math.round(p.t) });
 

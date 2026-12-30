@@ -44,7 +44,8 @@ function outline(b: { x0: number; y0: number; x1: number; y1: number }, radius: 
 export function sheetGrid(gl: GL, nx: number, ny: number): Mesh {
   const v: number[] = [], idx: number[] = [];
   for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) v.push(x / nx, y / ny);
-  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const a = y * (nx + 1) + x, b = a + nx + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  // Column by column: a leaf that folds over itself is seen from above, and its free edge is always the higher part.
+  for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) { const a = y * (nx + 1) + x, b = a + nx + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   return new Mesh(gl, [2], new Float32Array(v), new Uint16Array(idx));
 }
 

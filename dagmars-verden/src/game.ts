@@ -9,25 +9,24 @@ import { raise, type Being, type Kit } from './cast';
 import { makeFrame, type Frame } from './core/frame';
 import { createGL, Target, type GL } from './core/gl';
 import { startLoop } from './core/loop';
-import { PAGE_ORDER, PAGE_PIGMENT } from './core/palette';
 import { attachPointers, type Ptr } from './core/pointer';
 import { Governor } from './core/quality';
 import { save } from './core/save';
-import type { Book, Drawing, PageId, Settings, SolutionTag, Stroke } from './core/types';
+import { viewSize } from './core/screen';
+import type { Book, Drawing, InkId, PageId, PigmentId, Settings, Stroke } from './core/types';
 import { warmCreatures } from './creature';
 import { deriveAbilities } from './creature/abilities';
+import { adopt, beside, lines, mend, newBook, solve, usable, type Draft, type Place, type Read } from './flow';
 import { InkRenderer } from './ink/renderer';
 import { Sheet } from './ink/sheet';
 import { rigAsync } from './rig/client';
 import { Stage } from './stage';
 import { Props } from './ui/props';
-import { Post } from './world';
+import { Post, prepareWorld, warmWorld } from './world';
 
-/** Where the player was. */
-type Place = { page: PageId; hero: string | null };
-type Draft = { page: PageId; strokes: Stroke[] };
-/** Before the first sheet unfolds by itself: long enough to see the beach. */
-const FIRST_LOOK = 1.6;
+type Hand = Pick<BookScene, 'down' | 'move' | 'up'>;
+/** Before the first sheet unfolds by itself: long enough to see the beach. If it was put away undrawn, it comes back after a while. */
+const FIRST_LOOK = 1.6, LOOK_AGAIN = 6;
 const LIVING_PPT = 74;
 
 export class Game {
@@ -39,7 +38,11 @@ export class Game {
   private books: Book[] = []; private drawings: Drawing[] = []; private place: Place = { page: 'shore', hero: null };
   private settings: Settings = { volume: 0.9, music: 0.8, reducedMotion: false }; private wokenBefore = false;
   private turn = { t: 0, from: null as Target | null, to: null as Target | null, back: false, done: () => {} };
-  private preparing: Promise<void> | null = null; private look = 0; private news = new Set<PageId>(); private shot: Target | null = null;
+  /** The page being built. Whoever holds an old ticket when it is finished throws its work away. */
+  private preparing: Promise<void> | null = null; private ticket = 0; private loading = false;
+  private look = 0; private drawnOn = new Set<PageId>(); private read: Read = {}; private shown: (InkId | PigmentId)[] = []; private shot: Target | null = null;
+  /** Every finger on the glass belongs to whoever it came down on, until it is lifted. */
+  private fingers = new Map<number, { hand: Hand; at: Ptr }>();
   readonly governor = new Governor(() => { this.f.quality = this.governor.quality; });
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -59,19 +62,23 @@ export class Game {
 
   async start() {
     void save.persist();
-    const [, books, settings, last, woken] = await Promise.all([this.scene.ready(), save.books(), save.settings(), save.get<string>('last'), save.get<boolean>('woken')]);
-    this.books = books; this.wokenBefore = woken ?? false;
+    const [, books, settings, last, woken] = await Promise.all([
+      this.scene.ready(), save.books(), save.settings(), save.get<string>('last'), save.get<boolean>('woken'),
+    ]);
+    this.books = books.map(mend); this.wokenBefore = woken ?? false;
     this.apply(settings);
     const { scene } = this;
-    scene.onNamed = (name, strokes) => this.newBook(name, strokes);
+    scene.onNamed = (name, strokes) => this.addBook(name, strokes);
     scene.onOpen = (b) => { void this.enter(b); };
     scene.onOpened = () => this.opened();
-    scene.onClosed = () => { this.toTable(); };
+    scene.onClosed = () => this.forgetShot();
     scene.onSettings = (s) => { this.apply(s); void save.putSettings(s); };
-    scene.onImported = (b) => { void save.books().then((all) => { this.books = all; this.stage?.dispose(); this.stage = null; this.book = null; scene.show(all, this.settings, b.id); this.expect(b); }); };
+    scene.onImported = (b) => { void this.addImported(b); };
     scene.show(this.books, settings, last);
     void rigAsync({ id: 'warm', bookId: '', createdAt: '', pageId: 'shore', strokes: [], version: 1 });
-    warmCreatures(this.gl);
+    warmCreatures(this.gl); warmWorld(this.gl);
+    if (!this.books.length) void prepareWorld('shore');
+    this.props.update(0.01, this.f);
     this.sheet.warm(['ink'], [], this.f.dpr);
     const now = this.books.find((b) => b.id === last) ?? this.books.at(-1);
     if (now) this.expect(now);
@@ -88,102 +95,136 @@ export class Game {
   private listen() {
     attachPointers(this.canvas, {
       down: (p) => { this.audio.unlock(); this.down(p); },
-      move: (p, s) => this.hand()?.move(p, s),
-      up: (p, c) => this.hand()?.up(p, c),
+      move: (p, samples) => { const f = this.fingers.get(p.id); if (f) { f.at = p; f.hand.move(p, samples); } },
+      up: (p, cancelled) => { const f = this.fingers.get(p.id); this.fingers.delete(p.id); f?.hand.up(p, cancelled); },
     });
-    window.addEventListener('keydown', (e: KeyboardEvent) => { if (this.mode === 'page' && !e.repeat) this.stage?.key(e.code, true); });
+    window.addEventListener('keydown', (e: KeyboardEvent) => { if (this.mode === 'page' && !this.portrait && !e.repeat) this.stage?.key(e.code, true); });
     window.addEventListener('keyup', (e: KeyboardEvent) => this.stage?.key(e.code, false));
-    addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('blur', () => this.stage?.letGo());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.audio.suspend(); else this.audio.resume(); });
-    this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-    this.canvas.addEventListener('webglcontextrestored', () => { if (this.mode !== 'table' && this.book) sessionStorage.setItem('resume', this.book.id); location.reload(); });
   }
   private get portrait() { return this.f.resY > this.f.resX; }
-  private hand(): Pick<BookScene, 'move' | 'up'> | null {
-    return this.mode === 'table' ? this.scene : this.mode === 'field' ? this.field : this.mode === 'page' ? this.stage : null;
-  }
   private down(p: Ptr) {
     if (this.portrait) return;
-    if (this.mode === 'table') this.scene.down(p);
-    else if (this.mode === 'field') this.field.down(p);
-    else if (this.mode === 'page' && this.stage) {
-      const hit = this.idle ? this.props.hit(p.x, p.y, this.f) : null;
+    const { mode, stage } = this;
+    if (mode === 'page' && this.idle) {
+      const hit = this.props.hit(p.x, p.y, this.f);
       if (hit) this.props.press(hit);
-      if (hit === 'pencil') this.stage.openSheet();
-      else if (hit === 'ribbon') this.closeBook();
-      else this.stage.down(p);
+      if (hit === 'pencil') { stage!.openSheet(); return; }
+      if (hit === 'ribbon') { this.closeBook(); return; }
     }
+    const hand = mode === 'table' ? this.scene : mode === 'field' ? this.field : mode === 'page' ? stage : null;
+    if (!hand) return;
+    this.fingers.set(p.id, { hand, at: p });
+    hand.down(p);
   }
-  private get idle() { return this.mode === 'page' && !this.sheet.isOpen && !this.stage?.awake; }
+  /** Nobody is touching the glass any more, whatever the browser forgot to say. */
+  private letGo() {
+    for (const { hand, at } of this.fingers.values()) hand.up(at, true);
+    this.fingers.clear();
+    this.stage?.letGo();
+  }
+  private get idle() { return this.mode === 'page' && this.stage !== null && !this.sheet.isOpen && !this.stage.awake; }
 
   private resize() {
-    const { canvas, f } = this, dpr = Math.min(2, devicePixelRatio || 1), w = Math.max(1, Math.round(innerWidth * dpr)), h = Math.max(1, Math.round(innerHeight * dpr));
+    const { canvas, f } = this, v = viewSize(), { dpr } = v, w = Math.round(v.w * dpr), h = Math.round(v.h * dpr);
     if (canvas.width === w && canvas.height === h && f.resX === w) return;
     canvas.width = w; canvas.height = h;
     f.resX = w; f.resY = h; f.dpr = dpr;
-    this.shot?.dispose(); this.shot = null;
-    this.stage?.resized(f);
+    this.letGo();
+    if (!this.portrait) this.stage?.resized(f);
   }
 
   // ---- books ----
 
-  private newBook(name: string, coverStrokes: Stroke[]): Book {
-    const b: Book = { id: crypto.randomUUID(), name, coverStrokes, pages: PAGE_ORDER.map((pageId) => ({ pageId, restored: false, found: [], attempts: 0 })), inks: ['ink'], pigments: [], finished: false, version: 1, createdAt: new Date().toISOString() };
+  private addBook(name: string, cover: Stroke[]): Book {
+    const b = newBook(crypto.randomUUID(), name, cover, new Date().toISOString());
     this.books.push(b);
     void save.putBook(b);
     return b;
   }
+  private async addImported(b: Book) {
+    this.drop(); this.book = null;
+    this.books = (await save.books()).map(mend);
+    this.scene.show(this.books, this.settings, b.id);
+    const mine = this.books.find((o) => o.id === b.id);
+    if (mine) this.expect(mine);
+  }
   private keep() { if (this.book) void save.putBook(this.book); }
   private state(id: PageId) { return this.book!.pages.find((p) => p.pageId === id)!; }
 
+  /** Forget the page that lies open, and the one that is on its way. */
+  private drop(): number { this.stage?.dispose(); this.stage = null; this.loading = false; return ++this.ticket; }
+
   /** Build the page a book will open on while it still lies closed. */
-  private expect(b: Book) { if (this.book?.id !== b.id || !this.stage) this.preparing = this.load(b); }
+  private expect(b: Book) { if (this.book?.id !== b.id || !(this.stage || this.loading)) this.preparing = this.load(b); }
   private async load(b: Book) {
-    this.stage?.dispose(); this.stage = null;
-    this.book = b;
-    const [drawings, place] = await Promise.all([save.drawings(b.id), save.get<Place>(`place:${b.id}`)]);
-    if (this.book !== b) return;
-    this.drawings = drawings;
-    this.place = place ?? { page: b.pages.find((p) => !p.restored)?.pageId ?? 'shore', hero: null };
-    const hero = drawings.find((d) => d.id === this.place.hero) ?? drawings.at(-1);
-    await this.buildStage(this.place.page, hero ? await raise(this.kit, hero, LIVING_PPT) : null, -1);
+    const mine = this.drop();
+    this.book = b; this.loading = true;
+    const [drawings, place, read, shown] = await Promise.all([save.drawings(b.id), save.get<Place>(`place:${b.id}`), save.get<Read>(`read:${b.id}`), save.get<(InkId | PigmentId)[]>(`shown:${b.id}`)]);
+    if (mine !== this.ticket) return;
+    this.drawings = usable(drawings); this.read = read ?? {}; this.shown = shown ?? []; this.drawnOn.clear();
+    const page = b.pages.find((p) => p.pageId === place?.page) ?? b.pages.find((p) => !p.restored) ?? b.pages[0]!;
+    const hero = this.drawings.find((d) => d.id === place?.hero) ?? this.drawings.at(-1), who = hero ? await raise(this.kit, hero, LIVING_PPT) : null;
+    if (mine !== this.ticket) { who?.dispose(); return; }
+    await this.buildStage(page.pageId, who, -1, mine);
   }
   private async enter(b: Book) {
     this.scene.image = null;
     this.expect(b);
     await this.preparing;
-    if (this.stage && this.book === b && this.scene.mode !== 'open') this.scene.image = this.photograph().tex;
+    if (this.stage && this.book === b && this.scene.mode !== 'open') {
+      // The room and the page are never both held at full size: together they are the most the game ever asks for.
+      this.scene.rest();
+      this.scene.image = this.photograph().tex;
+      this.stage.rest();
+    }
     void save.set('last', b.id);
   }
   /** The camera has gone all the way down into the page. */
   private opened() {
-    const go = () => { this.mode = 'page'; this.look = 0; this.scene.rest(); };
+    const go = () => { this.mode = 'page'; this.look = 0; this.scene.rest(); this.forgetShot(); };
     if (this.stage) go(); else void this.preparing?.then(go);
   }
   private closeBook() {
     if (!this.stage) return;
     this.scene.show(this.books, this.settings, this.book!.id);
     this.scene.close(this.photograph().tex);
+    this.stage.rest();
     this.audio.ambience({ wind: 0, sea: 0 }); this.audio.duck(0);
+    this.letGo();
     this.mode = 'table';
   }
-  private toTable() { this.scene.image = null; }
 
   // ---- pages ----
 
-  private async buildStage(id: PageId, hero: Being | null, from: -1 | 1) {
-    const b = this.book!, st = this.state(id), draft = await save.get<Draft>(`draft:${b.id}`);
-    const others = await Promise.all(this.drawings.filter((d) => d.pageId === id && d.id !== hero?.drawing.id).slice(-3).map((d) => raise(this.kit, d, LIVING_PPT)));
+  private async buildStage(id: PageId, hero: Being | null, from: -1 | 1, mine = ++this.ticket) {
+    const b = this.book!, st = this.state(id);
+    this.loading = true;
+    const [draft, others] = await Promise.all([
+      save.get<Draft>(`draft:${b.id}`),
+      Promise.all(this.drawings.filter((d) => d.pageId === id && d.id !== hero?.drawing.id).slice(-3).map((d) => raise(this.kit, d, LIVING_PPT))),
+      prepareWorld(id),
+    ]);
+    // The leaf after this one is cut while this one is played.
+    const next = beside(id, 1);
+    if (next) void prepareWorld(next);
+    if (mine !== this.ticket) { hero?.dispose(); for (const o of others) o.dispose(); return; }
+    this.loading = false;
     this.stage = new Stage(this.kit, this.post, this.sheet, id, {
       drawn: (d) => this.drawn(d),
       draft: (strokes) => { void save.set(`draft:${b.id}`, strokes ? ({ page: id, strokes } satisfies Draft) : undefined); },
-      solved: (p, tag, first) => this.solved(p, tag, first),
+      solved: (p, tag) => { solve(b, p, tag); this.keep(); },
       attempts: (p, n) => { this.state(p).attempts = n; this.keep(); },
-      left: (side) => { void this.leave(side); },
-      unlocked: () => ({ inks: b.inks, pigments: b.pigments }),
-    }, { restored: st.restored, attempts: st.attempts, hero, from, dwellers: others, draft: draft?.page === id ? draft.strokes : null, bookId: b.id, reducedMotion: this.f.reducedMotion, firstWake: !this.wokenBefore });
+      left: (side) => this.leave(side),
+      unlocked: () => this.unlocked(b),
+    }, {
+      restored: st.restored, attempts: st.attempts, hero, from, dwellers: others, bookId: b.id, reducedMotion: this.f.reducedMotion, firstWake: !this.wokenBefore,
+      draft: draft?.page === id ? adopt(lines(draft.strokes), hero?.drawing.strokes ?? []) : null,
+    });
     this.place = { page: id, hero: hero?.drawing.id ?? null };
-    void save.set(`place:${b.id}`, this.place);
+    void save.set(`place:${b.id}`, { ...this.place });
     this.sheet.warm(b.inks, b.pigments, this.f.dpr);
     // One tick and one update, so that everybody stands where they should in the first picture.
     this.stage.step(); this.f.dt = 1 / 60; this.stage.update(this.f, 1);
@@ -193,76 +234,72 @@ export class Game {
     const i = this.drawings.findIndex((o) => o.id === d.id);
     if (i < 0) this.drawings.push(d); else this.drawings[i] = d;
     this.place.hero = d.id; this.wokenBefore = true;
-    void save.putDrawing(d); void save.set(`place:${d.bookId}`, this.place); void save.set('woken', true);
-    this.news.add(d.pageId);
-  }
-  private solved(id: PageId, tag: SolutionTag, first: boolean) {
-    const b = this.book!, st = this.state(id);
-    if (!st.found.includes(tag)) { st.found.push(tag); this.news.add(id); }
-    if (first) {
-      st.restored = true; this.news.add(id);
-      if (!b.pigments.includes(PAGE_PIGMENT[id])) b.pigments.push(PAGE_PIGMENT[id]);
-      if (id === 'crevice' && !b.inks.includes('feather')) b.inks.push('feather');
-      if (b.pages.every((p) => p.restored)) b.finished = true;
-    }
-    this.keep();
+    void save.putDrawing(d); void save.set(`place:${d.bookId}`, { ...this.place }); void save.set(`draft:${d.bookId}`, undefined); void save.set('woken', true);
+    this.drawnOn.add(d.pageId);
   }
 
-  /** Off the edge of the page. Forwards the field book lies in between when it has something new to say. */
-  private async leave(side: -1 | 1) {
-    const { stage } = this, id = stage!.page.id, next = PAGE_ORDER[PAGE_ORDER.indexOf(id) + side];
-    if (!next && side < 0) { stage!.stayHere(); return; }
-    const from = this.photograph(true);
-    if (side > 0 && (this.news.has(id) || !next)) {
-      const fresh = this.state(id).found.length === 1 && this.colouredNow;
-      this.news.delete(id);
-      const mine = this.drawings.slice(-12);
-      const creatures = await Promise.all(mine.map(async (d) => { const { rig } = await rigAsync(d); return { drawing: d, rig, abilities: deriveAbilities(rig, d) }; }));
-      this.field.open({ page: id, found: this.state(id).found, creatures, restored: true, fresh });
-      const to = new Target(this.gl, this.f.resX, this.f.resY);
-      this.field.draw(this.f, to);
-      this.field.onClose = () => { void this.fromField(next ?? null); };
-      this.startTurn(from, to, false, () => { this.mode = 'field'; });
-      return;
-    }
-    await this.goTo(next!, side < 0 ? 1 : -1, from);
+  /** The tools of this book, and which of them the sheet has not shown before. */
+  private unlocked(b: Book) {
+    const all = [...b.inks, ...b.pigments], fresh = all.filter((t) => t !== 'ink' && !this.shown.includes(t));
+    if (fresh.length) { this.shown = all; void save.set(`shown:${b.id}`, all); }
+    return { inks: b.inks, pigments: b.pigments, fresh };
   }
-  private get colouredNow() { return (this.stage?.colour ?? -1) >= 0; }
 
-  private async fromField(next: PageId | null) {
+  /** Off the edge of the page; false when there is nothing on that side. Forwards the field book lies in between when it has something new to say. */
+  private leave(side: -1 | 1): boolean {
+    if (this.mode !== 'page') return false;
+    const id = this.stage!.page.id, next = beside(id, side);
+    if (!next && side < 0) return false;
+    this.letGo();
+    const from = this.photograph(true), found = this.state(id).found.length;
+    this.mode = 'turn'; this.turn.from = from; this.turn.to = null;
+    this.stage!.rest();
+    if (side > 0 && (!next || this.drawnOn.has(id) || found > (this.read[id] ?? 0))) void this.toField(id, next, from);
+    else void this.goTo(next!, side < 0 ? 1 : -1, from);
+    return true;
+  }
+  private async toField(id: PageId, next: PageId | null, from: Target) {
+    const creatures = await Promise.all(this.drawings.slice(-12).map(async (d) => { const { rig } = await rigAsync(d); return { drawing: d, rig, abilities: deriveAbilities(rig, d) }; }));
+    this.field.open({ page: id, found: this.state(id).found, creatures, restored: true, fresh: !this.read[id] });
+    const to = new Target(this.gl, this.f.resX, this.f.resY);
+    this.field.draw(this.f, to);
+    this.field.onClose = () => { this.fromField(id, next); };
+    this.startTurn(from, to, false, () => { this.mode = 'field'; });
+  }
+
+  private fromField(id: PageId, next: PageId | null) {
     if (this.mode !== 'field') return;
-    this.mode = 'turn';
-    if (next) {
-      const from = new Target(this.gl, this.f.resX, this.f.resY);
-      this.field.draw(this.f, from); this.field.close();
-      await this.goTo(next, -1, from);
-      return;
-    }
+    this.letGo();
+    this.drawnOn.delete(id); this.read[id] = this.state(id).found.length;
+    void save.set(`read:${this.book!.id}`, { ...this.read });
+    const from = new Target(this.gl, this.f.resX, this.f.resY, { mips: next === null });
+    this.field.draw(this.f, from); this.field.close();
+    if (next) { this.mode = 'turn'; this.turn.from = from; this.turn.to = null; void this.goTo(next, -1, from); return; }
     // The last page: the book closes by itself.
+    from.tex.genMips();
+    this.shot?.dispose(); this.shot = from;
     this.scene.show(this.books, this.settings, this.book!.id);
-    const last = new Target(this.gl, this.f.resX, this.f.resY, { mips: true });
-    this.field.draw(this.f, last); last.tex.genMips(); this.field.close();
-    this.shot?.dispose(); this.shot = last;
-    this.scene.close(last.tex); this.mode = 'table';
+    this.scene.close(from.tex); this.mode = 'table';
     this.audio.ambience({ wind: 0, sea: 0 }); this.audio.duck(0);
     const hero = this.stage!.release();
-    this.stage!.dispose(); this.stage = null;
+    this.drop();
     // Next time it opens at the beginning, in full colour, where the first ones live.
     this.preparing = this.buildStage('shore', hero, -1);
   }
 
   private async goTo(id: PageId, from: -1 | 1, picture: Target) {
-    this.mode = 'turn'; this.turn.from = null;
     const hero = this.stage!.release();
-    this.stage!.dispose(); this.stage = null;
+    this.drop();
     await this.buildStage(id, hero, from);
     this.startTurn(picture, this.photograph(true), from > 0, () => { this.mode = 'page'; this.look = 0; });
   }
   private startTurn(from: Target, to: Target, back: boolean, done: () => void) {
     Object.assign(this.turn, { t: 0, from, to, back, done });
-    this.mode = 'turn';
     this.audio.play('pageTurn');
   }
+
+  /** The picture on the open pages is only needed while the book opens or closes. */
+  private forgetShot() { this.scene.image = null; this.shot?.dispose(); this.shot = null; }
 
   /** The page as it looks right now, without the things lying on it. own: the caller disposes of it. */
   private photograph(own = false): Target {
@@ -280,8 +317,9 @@ export class Game {
 
   /** Milliseconds of script in the last frame. */
   js = 0;
-  /** Set by the automated play-through, which calls advance() and picture() itself. */
+  /** Set by the automated play-through, which calls advance() and picture() itself, and waits while something is being built. */
   manual = false;
+  get busy() { return this.loading || this.turn.from !== null && this.turn.to === null; }
   private frame(alpha: number, dt: number) {
     if (this.manual) return;
     const t = performance.now();
@@ -301,11 +339,11 @@ export class Game {
     else if (this.mode === 'field') this.field.update(dt);
     else if (this.mode === 'turn') this.updateTurn(dt);
     else if (stage) {
-      this.look += dt;
-      const lost = stage.lost && !this.sheet.isOpen;
-      if (lost && this.look > FIRST_LOOK && this.look - dt <= FIRST_LOOK) stage.openSheet();
-      props.shown = stage.lost ? (lost && this.look > FIRST_LOOK + 1 ? 1 : 0) : this.idle ? 1 : 0;
-      props.attention = stage.lost || stage.run?.hint !== 'none';
+      this.look = this.sheet.isOpen ? 0 : this.look + dt;
+      // Nobody lives here yet: the paper comes by itself, and comes again.
+      if (stage.lost && this.look > (stage.unfolded ? LOOK_AGAIN : FIRST_LOOK)) stage.openSheet();
+      props.shown = this.idle && (stage.unfolded || !stage.lost) ? 1 : 0;
+      props.attention = stage.asks;
       props.update(dt, f);
       stage.update(f, alpha);
     }
@@ -314,7 +352,7 @@ export class Game {
     const { f, stage, turn } = this;
     if (this.portrait || this.mode === 'table') this.scene.draw(f);
     else if (this.mode === 'field') this.field.draw(f);
-    else if (this.mode === 'turn') { if (turn.from && turn.to) this.turner.draw(turn.from.tex, turn.to.tex, turn.t, f, turn.back); }
+    else if (this.mode === 'turn') { if (turn.from) this.turner.draw(turn.from.tex, (turn.to ?? turn.from).tex, turn.to ? turn.t : 0, f, turn.to !== null && turn.back); }
     else if (stage) { stage.draw(f); this.props.draw(f); }
   }
   private updateTurn(dt: number) {

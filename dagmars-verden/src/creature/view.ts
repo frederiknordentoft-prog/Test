@@ -1,17 +1,32 @@
 // Draws one creature: a cut-out of the paper it was drawn on, standing in the light of the world.
 import { setFrame, type Frame } from '../core/frame';
 import { blendPremultiplied, Mesh, Program, Tex, type GL } from '../core/gl';
-import { clamp, easeInOut, smooth } from '../core/math';
+import { clamp, lerp } from '../core/math';
+import { PIGMENT_COLOR, type RGB } from '../core/palette';
 import { rng } from '../core/rng';
-import type { Drawing, Rig, Tern } from '../core/types';
+import type { Drawing, InkId, Rig, Tern } from '../core/types';
 import type { Baked, InkRenderer } from '../ink/renderer';
+import { isVoid } from '../sim/terrain';
 import type { Animator } from './animator';
-import { around, fillColor, formTexels, inkShare, paintOrder, readEyes, type Eye } from './form';
-import { DROP_FS, DROP_VS, HOLE_FS, PATCH_FS, PATCH_VS, SHADOW_FS, SIDE_FS, SKIN_VS, skinFs } from './glsl';
+import { FLOOR, Footing } from './footing';
+import { around, fillColor, formTexels, inkShare, mixColor, paintOrder, readEyes, type Eye } from './form';
+import { CAST_FS, CAST_VS, DROP_FS, DROP_VS, HOLE_FS, LIQUID_FS, LIQUID_TILES, LIQUID_VS, PATCH_FS, PATCH_VS, SHADOW_FS, SIDE_FS, SKIN_VS, skinFs } from './glsl';
+import { DROPS, Liquid } from './liquid';
+import { STRIDE } from './skeleton';
 
 const LAYOUT = [2, 2, 2, 1] as const, ATTRIBS = ['aPos', 'aSheet', 'aAxis', 'aLift'] as const;
 const CORNERS = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1] as const;
-const DROPS = 56, MARGIN = 0.35, MAX_TEXTURE = 1536;
+const MARGIN = 0.35, MAX_TEXTURE = 1536;
+/** Seconds the page's colour takes from the feet to the ears. */
+const WASH_S = 1.3;
+/** Flying bits: x, y, speed, size, life, kind. */
+const MOTES = 56, MOTE = 7, CHALK = 0, DUST = 1, DROP = 2;
+const STRAIGHT = new Float32Array(2 * DROPS);
+const WHITE: RGB = [0.985, 0.975, 0.94], SAND: RGB = [0.93, 0.90, 0.83];
+/** Running ink where it is deep, and where light gets through. */
+const LIQUID: Record<InkId, readonly [RGB, RGB]> = {
+  ink: [[0.045, 0.062, 0.115], [0.235, 0.315, 0.475]], feather: [[0.87, 0.88, 0.87], [0.60, 0.69, 0.80]], graphite: [[0.20, 0.215, 0.255], [0.42, 0.45, 0.51]], amber: [[0.56, 0.28, 0.06], [0.90, 0.59, 0.20]], glow: [[0.15, 0.56, 0.49], [0.50, 0.95, 0.83]],
+};
 
 // Uniforms are handed over at once, so one of each size serves them all.
 const pair: [number, number] = [0, 0], three: [number, number, number] = [0, 0, 0], quad: [number, number, number, number] = [0, 0, 0, 0];
@@ -24,14 +39,14 @@ let kit: { gl: GL; made: Kit } | null = null;
 function makeKit(gl: GL) {
   const skin = (fs: string) => new Program(gl, SKIN_VS, fs, ATTRIBS);
   return {
-    shadow: skin(SHADOW_FS), side: skin(SIDE_FS), skin: skin(skinFs(false)), eye: skin(skinFs(true)), hole: skin(HOLE_FS),
+    shadow: skin(SHADOW_FS), side: skin(SIDE_FS), skin: skin(skinFs(false)), eye: skin(skinFs(true)), hole: skin(HOLE_FS), cast: new Program(gl, CAST_VS, CAST_FS, ATTRIBS), liquid: new Program(gl, LIQUID_VS, LIQUID_FS),
     patch: new Program(gl, PATCH_VS, PATCH_FS, ['aPatch', 'aC']), drop: new Program(gl, DROP_VS, DROP_FS, ['aDrop', 'aC']),
     none: new Tex(gl, 1, 1, new Uint8Array(4)),
   };
 }
 /** Programs are shared by all creatures. Call early: compiling them takes a moment. */
 export function warmCreatures(gl: GL): Kit {
-  if (kit?.gl !== gl || !gl.isTexture(kit.made.none.tex)) kit = { gl, made: makeKit(gl) };
+  if (kit?.gl !== gl) kit = { gl, made: makeKit(gl) };
   return kit.made;
 }
 
@@ -65,8 +80,11 @@ export class CreatureView {
 
   private baked: Baked; private form: Tex; private body: Mesh; private near: Mesh; private eyes: { eye: Eye; /** Nearest other eye. */ other: [Tern, Tern]; first: number; count: number }[] = [];
   private fill: [number, number, number]; private has: [number, number, number, number]; private seed: number; private rect: [number, number, number, number];
-  private sprites: Sprites; private dust: Float32Array; private dusty: number; private alive = 0; private next = 0; private r = rng(77);
+  private sprites: Sprites; private dust = new Float32Array(MOTE * MOTES); private dusty: number; private alive = 0; private next = 0; private r = rng(77);
   private rest: Mesh | null = null;
+  private footing = new Footing(); /** See uLoose in glsl.ts. */ private loose = 0; private flowing = 1; /** 0..1, the page's colour in its paper; -1 before the first picture. */ private wash = -1;
+  /** Seconds since its last picture, and when that was. */ private passed = 0; private seen = 0;
+  private liquid: Liquid; private tint: readonly [RGB, RGB]; private blank: WebGLVertexArrayObject; private hand = 1; /** The vertex nearest the middle of the body. */ private middle = 0;
 
   constructor(private gl: GL, private ink: InkRenderer, drawing: Drawing, private rig: Rig, o: { /** Texture pixels per tern; give it the sheet's own for an invisible handover. */ ppt?: number } = {}) {
     const m = MARGIN, w = rig.bounds.w + 2 * m, h = rig.bounds.h + 2 * m, ppt = Math.min(o.ppt ?? 92, MAX_TEXTURE / Math.max(w, h));
@@ -82,7 +100,13 @@ export class CreatureView {
     const order = paintOrder(rig);
     this.body = new Mesh(gl, LAYOUT, undefined, order, true);
     this.near = this.eyeMesh(drawing, order);
-    this.sprites = new Sprites(gl, DROPS); this.dust = new Float32Array(DROPS * 6);
+    this.sprites = new Sprites(gl, MOTES);
+    this.liquid = new Liquid(drawing, rig); this.blank = gl.createVertexArray()!;
+    // Somebody painted without a line runs in the colour of the paint.
+    const paint = drawing.strokes.some((s) => s.tool === 'pen') ? undefined : drawing.strokes.find((s) => s.pigment)?.pigment;
+    this.tint = paint ? [mixColor(PIGMENT_COLOR[paint], [0, 0, 0], 0.3), PIGMENT_COLOR[paint]] : LIQUID[(Object.keys(share) as InkId[]).reduce((a, b) => (share[b] > share[a] ? b : a), 'ink')];
+    let near = Infinity;
+    for (let v = 0; v < rig.mesh.pos.length / 2; v++) { const l = Math.hypot(rig.mesh.pos[2 * v]! - rig.torso.x, rig.mesh.pos[2 * v + 1]! - rig.torso.y); if (l < near) { near = l; this.middle = v; } }
     warmCreatures(gl);
   }
 
@@ -91,7 +115,7 @@ export class CreatureView {
     const eyes = readEyes(this.rig, d);
     for (const eye of eyes) {
       const next = eyes.filter((e) => e !== eye).sort((a, b) => Math.hypot(a.x - eye.x, a.y - eye.y) - Math.hypot(b.x - eye.x, b.y - eye.y))[0];
-      const tris = around(this.rig, order, eye.x, eye.y, eye.r * 1.8);
+      const tris = around(this.rig, order, eye.x, eye.y, eye.r * 2.2);
       this.eyes.push({ eye, other: next ? [next.x, next.y] : [1e3, 1e3], first: all.length, count: tris.length });
       all.push(...tris);
     }
@@ -99,87 +123,146 @@ export class CreatureView {
   }
 
   /** Chalk comes off where it is knocked. */
-  puff(x: Tern, y: Tern, n: number, power: number): void {
-    const { r, dust } = this;
-    for (let i = 0; i < Math.round(n * Math.min(1, this.dusty * 2)); i++) {
-      const o = 6 * this.next, a = r() * 6.28;
-      this.next = (this.next + 1) % DROPS;
-      dust[o] = x + (r() - 0.5) * 0.5; dust[o + 1] = y - 0.1 * r(); dust[o + 2] = Math.cos(a) * power * r(); dust[o + 3] = -0.4 - power * 0.6 * r(); dust[o + 4] = 0.07 + 0.2 * r() * r(); dust[o + 5] = 1;
-      this.alive = 1.5;
-    }
-  }
+  puff(x: Tern, y: Tern, n: number, power: number): void { this.add(x, y, Math.round(n * Math.min(1, this.dusty * 2)), power, CHALK); }
 
   /** Into the bound framebuffer. Mind the order: this covers shadow, paper, eyes and drops of one creature. */
   draw(f: Frame, a: Animator): void {
+    if (a.dissolve >= 1) return;
     const { gl } = this, k = warmCreatures(gl), { stage, mind } = a, size = stage.on ? stage.scale : 1;
-    for (let i = 0; i < a.stepCount; i++) { const s = a.steps[i]!; this.puff(s.x, s.y, 3, 0.5 + s.strength); }
+    this.hand = a.hand; this.passed = Math.max(0, f.time - this.seen); this.seen = f.time;
+    this.fling(a);
+    this.stand(f, a);
     blendPremultiplied(gl);
     this.body.setVerts(a.verts);
-    const px = f.ppt * size, solid = this.paper * this.sweep;
-    if (a.patchCount && !a.running) { setFrame(k.patch.use(), f).set('uShade', v4(this.shade[0], this.shade[1], this.shade[2], this.shade[3] * 1.5)); this.sprites.draw(a.patchCount, a.patches); }
-    const cast = 0.10 + 0.05 * Math.min(2, this.rig.torso.r);
-    if (this.shadow * solid > 0.01) {
-      this.common(k.shadow, f, a, px).set('uCast', v4(-f.lightX * cast, -f.lightY * cast * 0.8, -f.lightX * 0.8, -f.lightY * 0.6 + 0.55)).set('uShade', this.shade).set('uLoose', this.shadow * solid);
-      this.body.draw();
-    }
+    const px = f.ppt * size, solid = this.paper * this.sweep * Math.max(0, 1 - 2.5 * a.bare), { shade } = this;
     if (solid > 0.01) {
-      const t = 0.055 * (1 - 0.4 * a.edge);
-      this.common(k.side, f, a, px).set('uCast', v4(-f.lightX * t, -f.lightY * t, 0, 0)).set('uPaper', solid);
+      this.cast(f, a, k.cast, px, solid);
+      if (a.patchCount) { setFrame(k.patch.use(), f).set('uShade', v4(shade[0] * 0.6, shade[1] * 0.6, shade[2] * 0.6, 0.72 * solid)); this.sprites.draw(a.patchCount, a.patches); }
+      const cast = 0.10 + 0.05 * Math.min(2, this.rig.torso.r);
+      if (this.shadow > 0.01) {
+        this.common(k.shadow, f, px).set('uCast', v4(-f.lightX * cast, -f.lightY * cast * 0.8, -f.lightX * 0.8, -f.lightY * 0.6 + 0.55)).set('uShade', shade).set('uPaper', this.shadow * solid);
+        this.body.draw();
+      }
+      const t = 0.055 * (1 - 0.4 * a.edge) * (1 - 0.35 * this.wash);
+      this.common(k.side, f, px).set('uCast', v4(-f.lightX * t, -f.lightY * t, 0, 0)).set('uPaper', solid);
       if (this.sweep >= 1) this.body.draw();
     }
-    this.surface(k.skin, f, a, px); this.body.draw();
-    if (this.eyes.length && this.awake) {
-      this.near.setVerts(a.verts);
-      this.surface(k.eye, f, a, px).set('uGaze', v4(mind.gazeX * (stage.on ? Math.sign(stage.dir) || 1 : a.heading), mind.gazeY, mind.wide, mind.you));
-      for (const { eye: e, other, first, count } of this.eyes) {
-        k.eye.set('uEye', v4(e.x, e.y, e.r, mind.lid)).set('uPupil', v4(e.px, e.py, e.pr, e.ring ? 1 : 0)).set('uOther', other);
-        this.near.draw(gl.TRIANGLES, count, first);
+    this.stains(f, a, k.liquid);
+    if (a.ink > 0) {
+      this.surface(k.skin, f, a, px); this.body.draw();
+      if (this.eyes.length && this.awake) {
+        this.near.setVerts(a.verts);
+        this.surface(k.eye, f, a, px).set('uGaze', v4(mind.gazeX * (stage.on ? Math.sign(stage.dir) || 1 : a.heading), mind.gazeY, mind.wide, mind.you));
+        for (const { eye: e, other, first, count } of this.eyes) {
+          k.eye.set('uEye', v4(e.x, e.y, e.r, mind.lid)).set('uPupil', v4(e.px, e.py, e.pr, e.ring ? 1 : 0)).set('uOther', other).set('uRim', v3(e.w, e.h, e.square));
+          this.near.draw(gl.TRIANGLES, count, first);
+        }
       }
     }
-    if (a.running) this.drops(f, a, k.drop); else if (this.alive > 0) this.motes(f, k.drop);
+    this.drops(f, a, k.liquid);
+    if (this.alive > 0) this.motes(f, k.drop);
   }
+
+  /** Only the ink on its way: once more on top, where the open sheet hides the world it runs through. */
+  drawRunning(f: Frame, a: Animator): void { if (a.running && a.dissolve < 1) { blendPremultiplied(this.gl); this.drops(f, a, warmCreatures(this.gl).liquid); } }
 
   /** The hole it leaves in the sheet. open 0..1. The first call remembers where: make it while the drawing still lies flat. */
   drawHole(f: Frame, a: Animator, open: number): void {
     this.rest ??= new Mesh(this.gl, LAYOUT, a.verts.slice(), paintOrder(this.rig));
-    this.common(warmCreatures(this.gl).hole, f, a, f.ppt * a.stage.scale).set('uCast', v4(0, 0, 0, 0)).set('uOpen', open);
+    this.loose = 1;
+    this.common(warmCreatures(this.gl).hole, f, f.ppt * a.stage.scale).set('uCast', v4(0, 0, 0, 0)).set('uOpen', open);
     this.rest.draw();
   }
 
-  private common(p: Program, f: Frame, a: Animator, px: number): Program {
+  /** The ground around it, how it stands there, and how much of the page's colour has reached it. */
+  private stand(f: Frame, a: Animator): void {
+    const b = a.follows, { footing, rig: { bounds } } = this;
+    if (!b) return;
+    const reach = 0.6 * bounds.w + 1, far = 1.1 * bounds.h * Math.min(2, Math.abs(f.lightX / f.lightY)), ink = b.mode === 'ink', x0 = ink ? Math.min(b.inkFrom.x, b.inkTo.x) : b.x, x1 = ink ? Math.max(b.inkFrom.x, b.inkTo.x) : b.x;
+    footing.read(a.groundAt, x0 - reach - (f.lightX > 0 ? far : 0), x1 + reach + (f.lightX < 0 ? far : 0));
+    const g = a.groundAt(b.x), hole = isVoid(g), flying = b.mode === 'air' || ink;
+    if (!flying) footing.stand(b.x, b.y - b.settle, b.mode === 'topple' ? 0 : b.slope);
+    else if (hole) footing.stand(b.x, Math.min(footing.heights[0]!, footing.heights[FLOOR - 1]!), 0);
+    else footing.stand(b.x, g, (a.groundAt(b.x + 0.4) - a.groundAt(b.x - 0.4)) / 0.8);
+    this.loose = a.stage.on || b.grab || b.blown ? 1 : flying && (hole || ink && !a.home) ? -1 : 0;
+    const [sx, sy] = footing.base, q = f.revealR < 0 || a.stage.on ? 0 : f.revealR >= 1e5 ? 1 : f.revealR > Math.hypot(sx - f.revealX, sy - f.revealY) + 0.4 ? 1 : 0;
+    // Whoever is already here when the page opens in colour has had it all along.
+    this.wash = this.wash < 0 ? q : q ? Math.min(1, this.wash + this.passed / WASH_S) : f.revealR < 0 ? 0 : this.wash;
+  }
+
+  /** Its shape on the ground, away from the sun. The depth buffer keeps two legs from darkening the same spot twice. */
+  private cast(f: Frame, a: Animator, p: Program, px: number, solid: number): void {
+    const b = a.follows, { gl, footing } = this, lift = b ? footing.base[1] - (a.stage.on ? a.stage.y : b.y) : 9;
+    if (!b || this.shadow * solid < 0.1 || lift > 7 || f.quality === 0 || a.running || a.stage.on && a.stage.feet === 0 || b.mode === 'air' && this.loose < 0) return;
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
+    this.common(p, f, px).set('uThrow', v2(clamp(f.lightX / Math.min(-0.3, f.lightY), -1.9, 1.9), 0.27)).set('uShade', v4(this.shade[0], this.shade[1], this.shade[2], lerp(0.24, 0.36, Math.max(0, this.wash)) * this.shadow * (1 - Math.max(0, lift) / 7))).set('uPaper', solid);
+    this.body.draw();
+    gl.depthMask(false); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+  }
+
+  private common(p: Program, f: Frame, px: number): Program {
+    const { footing: g } = this;
     return setFrame(p.use(), f).set('uForm', this.form).set('uInk', this.baked.color.tex).set('uGrain', this.ink.grain).set('uRect', this.rect)
-      .set('uFill', this.fill).set('uHand', a.hand).set('uMelt', a.melt).set('uLevel', a.level).set('uSeed', this.seed).set('uPx', px);
+      .set('uFill', this.fill).set('uHand', this.hand).set('uSeed', this.seed).set('uPx', px).set('uWash', Math.max(0, this.wash))
+      .set('uSpan', g.span).set('uFloor', g.heights).set('uGap', g.gap).set('uBase', g.base).set('uLoose', this.loose);
   }
   private surface(p: Program, f: Frame, a: Animator, px: number): Program {
-    const t = this.rig.torso;
-    return this.common(p, f, a, px).set('uMat', this.baked.material.tex).set('uHas', this.has).set('uCast', v4(0, 0, 0, 0)).set('uPaper', this.paper).set('uSweep', v3(this.sweep * 1.12, t.x, t.y))
-      .set('uGleam', v2(this.gleam, 0.55 * Math.max(this.rig.bounds.w, this.rig.bounds.h))).set('uFlat', this.volume).set('uTurn', a.edge);
+    const { torso: t, bounds: { w, h } } = this.rig, e = a.verts, m = this.middle * STRIDE;
+    return this.common(p, f, px).set('uMat', this.baked.material.tex).set('uHas', this.has).set('uCast', v4(0, 0, 0, 0)).set('uPaper', this.paper).set('uSweep', v3(this.sweep * 1.12, t.x, t.y))
+      .set('uGleam', v2(this.gleam, 0.55 * Math.max(w, h))).set('uFlat', this.volume).set('uTurn', a.edge).set('uBody', v3(e[m]!, e[m + 1]!, 0.5 * Math.hypot(w, h))).set('uWet', v3(a.bare, a.bare, a.ink));
   }
 
-  /** One running line of ink, thick in front and thin behind, and a few drops that lost touch. */
   private drops(f: Frame, a: Animator, p: Program): void {
-    const d = this.sprites.data, t = a.progress, big = clamp(0.27 * Math.sqrt(this.rig.area), 0.2, 0.7), chain = DROPS - 9;
-    let n = 0;
-    for (let i = 0; i < DROPS; i++) {
-      const stray = i >= chain, late = stray ? ((i * 0.618) % 1) * 1.15 : i / chain, u = clamp((t - 0.12 - 0.26 * late) / 0.56, 0, 1), at = a.wayOf(easeInOut(u)), off = stray ? 0.7 * (((i * 0.383) % 1) - 0.5) : 0;
-      const born = smooth(0, 0.12, u) * (1 - smooth(0.93, 1, u)), r = born * big * (stray ? 0.12 + 0.12 * ((i * 0.77) % 1) : (1 - 0.84 * late ** 0.8) * (1 + 0.16 * Math.sin(late * 17 - t * 22)));
-      if (r < 0.004) continue;
-      d[n++] = at.x + off; d[n++] = at.y - 0.12 * big + off * 0.8; d[n++] = r; d[n++] = stray ? 1 : 0.9;
+    const b = a.follows, { liquid } = this;
+    if (!b || !a.running) return;
+    if (a.homeward) liquid.flee(a.dissolve, a.verts, this.hand, a.sheet); else liquid.fall(a.progress, a.verts, this.hand, b.inkFrom, b.inkTo, a.groundAt);
+    this.flowing = a.homeward ? 1 : -1;
+    this.pour(f, p, liquid.drops, liquid.box, 0);
+  }
+  private stains(f: Frame, a: Animator, p: Program): void {
+    if (!a.running) this.liquid.rest(this.passed);
+    if (this.liquid.wet > 0) this.pour(f, p, this.liquid.stain, this.liquid.stainBox, this.liquid.wet);
+  }
+  private pour(f: Frame, p: Program, drops: Float32Array, box: Float32Array, dry: number): void {
+    if (box[2]! < box[0]!) return;
+    this.common(p, f, f.ppt).set('uBox', box).set('uDrop', drops).set('uBow', dry > 0 ? STRAIGHT : this.liquid.bows).set('uDeep', this.tint[0]).set('uThin', this.tint[1]).set('uDry', dry).set('uLoose', this.flowing);
+    this.gl.bindVertexArray(this.blank); this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, LIQUID_TILES * LIQUID_TILES); this.gl.bindVertexArray(null);
+  }
+
+  /** What a landing or a good shake sends flying. */
+  private fling(a: Animator): void {
+    for (let i = 0; i < a.stepCount; i++) { const s = a.steps[i]!; this.puff(s.x, s.y, 3, 0.5 + s.strength); }
+    if (a.thud > 0) { for (let i = 0; i < a.patchCount; i++) this.add(a.patches[4 * i]!, a.patches[4 * i + 1]!, Math.round((2 + 5 * a.thud) * Math.min(1, 4 / a.patchCount)), 0.9 + 1.5 * a.thud, DUST); a.thud = 0; }
+    if (a.spray > 0) { const n = a.bare > 0.2 ? 12 : 7, { rig: { mesh } } = this; for (let i = 0; i < n; i++) { const v = Math.floor(this.r() * (mesh.pos.length / 2)) * STRIDE; this.add(a.verts[v]!, a.verts[v + 1]!, 1, a.bare > 0.2 ? 3.4 : 2, a.bare > 0.2 ? DROP : DUST); } a.spray = 0; }
+  }
+  private add(x: Tern, y: Tern, n: number, power: number, kind: number): void {
+    const { r, dust } = this;
+    for (let i = 0; i < n; i++) {
+      const o = MOTE * this.next, a = kind === DROP ? 3.1416 * (1 + r()) : r() * 6.2832, v = kind === DROP ? 0.5 + 0.5 * r() : r();
+      this.next = (this.next + 1) % MOTES; this.alive = 1.5;
+      dust[o] = x + (kind === DROP ? 0 : (r() - 0.5) * 0.5); dust[o + 1] = y - 0.1 * r(); dust[o + 2] = Math.cos(a) * power * v; dust[o + 3] = kind === DROP ? Math.sin(a) * power * v - 1 : -0.4 - power * 0.6 * r();
+      dust[o + 4] = kind === DROP ? 0.03 + 0.06 * r() * r() : 0.07 + 0.2 * r() * r(); dust[o + 5] = 1; dust[o + 6] = kind;
     }
-    setFrame(p.use(), f).set('uDust', 0);
-    this.sprites.draw(n / 4);
   }
   private motes(f: Frame, p: Program): void {
-    const { dust, sprites: { data } } = this, dt = Math.min(f.dt, 0.05);
+    const { dust, sprites } = this, { data } = sprites, dt = Math.min(f.dt, 0.05);
     this.alive -= dt;
-    for (let i = 0; i < DROPS; i++) {
-      const o = 6 * i;
-      dust[o]! += (dust[o + 2]! + 0.25 * f.windX) * dt; dust[o + 1]! += dust[o + 3]! * dt; dust[o + 2]! *= 1 - 2.5 * dt; dust[o + 3]! += (0.12 - dust[o + 3]! * 2.5) * dt; dust[o + 4]! += 0.1 * dt; dust[o + 5]! = Math.max(0, dust[o + 5]! - 0.8 * dt);
-      data[4 * i] = dust[o]!; data[4 * i + 1] = dust[o + 1]!; data[4 * i + 2] = dust[o + 4]!; data[4 * i + 3] = dust[o + 5]!;
+    setFrame(p.use(), f);
+    for (let kind = CHALK; kind <= DROP; kind++) {
+      let n = 0;
+      for (let i = 0; i < MOTES; i++) {
+        const o = MOTE * i;
+        if (dust[o + 6] !== kind || dust[o + 5]! <= 0) continue;
+        dust[o]! += (dust[o + 2]! + (kind === DROP ? 0 : 0.25 * f.windX)) * dt; dust[o + 1]! += dust[o + 3]! * dt;
+        if (kind === DROP) { dust[o + 3]! += 22 * dt; dust[o + 5]! -= 2 * dt; if (dust[o + 1]! > this.footing.base[1] + 0.1) dust[o + 5] = 0; }
+        else { dust[o + 2]! *= 1 - 2.5 * dt; dust[o + 3]! += (0.12 - dust[o + 3]! * 2.5) * dt; dust[o + 4]! += 0.1 * dt; dust[o + 5]! = Math.max(0, dust[o + 5]! - 0.8 * dt); }
+        data[4 * n] = dust[o]!; data[4 * n + 1] = dust[o + 1]!; data[4 * n + 2] = dust[o + 4]!; data[4 * n + 3] = dust[o + 5]!; n++;
+      }
+      if (!n) continue;
+      const [cr, cg, cb] = kind === DROP ? this.tint[0] : kind === CHALK ? WHITE : SAND;
+      p.set('uTint', v4(cr, cg, cb, kind === DROP ? 0 : 1)); sprites.draw(n);
     }
-    setFrame(p.use(), f).set('uDust', 1);
-    this.sprites.draw(DROPS);
   }
 
-  dispose(): void { this.baked.dispose(); this.form.dispose(); this.body.dispose(); this.near.dispose(); this.rest?.dispose(); this.sprites.dispose(); }
+  dispose(): void { this.baked.dispose(); this.form.dispose(); this.body.dispose(); this.near.dispose(); this.rest?.dispose(); this.sprites.dispose(); this.gl.deleteVertexArray(this.blank); }
 }

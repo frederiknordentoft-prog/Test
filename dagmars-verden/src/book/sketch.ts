@@ -1,12 +1,12 @@
 // A naturalist's hand: contours that swell on the shaded side, hatching that follows a form, and near things that hide far things.
 import { rng, type Rng } from '../core/rng';
-import type { InkId, PigmentId, Point, Stroke } from '../core/types';
+import type { InkId, Point, Stroke } from '../core/types';
+import { SUN, type Glaze } from './glaze';
 import type { XY } from './pencil';
 
-const SUN: XY = [-0.55, -0.83];
-/** Lines are fine and washes broad, so each is written at its own scale: sketch unit = LINE_K line units = 1 / WASH_K wash units. */
-export type Drawn = { lines: Stroke[]; washes: Stroke[] };
-export const LINE_K = 1.55, WASH_K = 2.6;
+/** Lines are finer than the pen draws them, so they are written at their own scale: sketch unit = LINE_K line units. Washes keep sketch units. */
+export type Drawn = { lines: Stroke[]; washes: Glaze[] };
+export const LINE_K = 1.55;
 type Layer = 'search' | 'contour' | 'detail' | 'tone';
 const ORDER: Layer[] = ['search', 'contour', 'detail', 'tone'];
 /** x, y, half width: the middle line of a limb. */
@@ -39,7 +39,7 @@ export class Sketch {
   private r: Rng;
   private kept: { layer: Layer; s: Stroke; id: number }[] = [];
   private id = 0;
-  private washes: Stroke[] = [];
+  private washes: Glaze[] = [];
   constructor(seed: number) { this.r = rng(seed); }
 
   /** Everything drawn so far disappears behind this shape. */
@@ -48,10 +48,11 @@ export class Sketch {
     for (const [x, y] of shape) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     this.kept = this.kept.flatMap((k) => {
       const runs: Point[][] = [[]];
+      let hidden = false;
       for (const p of k.s.pts) {
-        if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && inside(shape, p.x, p.y)) { if (runs.at(-1)!.length) runs.push([]); } else runs.at(-1)!.push(p);
+        if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && inside(shape, p.x, p.y)) { hidden = true; if (runs.at(-1)!.length) runs.push([]); } else runs.at(-1)!.push(p);
       }
-      return runs.length === 1 ? [k] : runs.filter((q) => q.length > 2).map((pts) => ({ ...k, s: { ...k.s, pts } }));
+      return !hidden ? [k] : runs.filter((q) => q.length > 2).map((pts) => ({ ...k, s: { ...k.s, pts } }));
     });
     return this;
   }
@@ -141,24 +142,8 @@ export class Sketch {
     return { left, right, shape, at: (u, side) => off(Math.round(Math.min(1, Math.max(0, u)) * (n - 1)), side) };
   }
 
-  /** A broad, watery touch of colour along a path, on top of anything laid before. */
-  wash(pigment: PigmentId, path: readonly XY[], p = 0.3): this { this.wet(pigment, curve(path, false, 0.8), p); return this; }
-  /** One wash that loosely fills a shape in a single wandering stroke. inset: distance kept to the outline. */
-  fill(pigment: PigmentId, shape: readonly XY[], angle: number, inset = 1.4, p = 0.2): this {
-    const c = Math.cos(angle), s = Math.sin(angle), rows = new Map<number, [number, number]>(), row = 1.9;
-    for (const [x, y] of shape) { const v = Math.round((-x * s + y * c) / row), u = x * c + y * s, w = rows.get(v); rows.set(v, w ? [Math.min(w[0], u), Math.max(w[1], u)] : [u, u]); }
-    const path: XY[] = [];
-    [...rows.keys()].sort((a, b) => a - b).forEach((v, i) => {
-      const [a, b] = rows.get(v)!, lo = a + inset, hi = b - inset;
-      if (hi < lo) return;
-      for (const u of i % 2 ? [hi, (lo + hi) / 2, lo] : [lo, (lo + hi) / 2, hi]) path.push([u * c - v * row * s + (this.r() - 0.5) * 0.5, u * s + v * row * c + (this.r() - 0.5) * 0.5]);
-    });
-    if (path.length > 1) this.wet(pigment, curve(path, false, 0.8), p);
-    return this;
-  }
-  private wet(pigment: PigmentId, path: readonly XY[], p: number) {
-    this.washes.push({ tool: 'wash', ink: 'ink', pigment, pts: path.map(([x, y], i): Point => ({ x: x / WASH_K, y: y / WASH_K, p, t: i * 18 })) });
-  }
+  /** Colour, laid on top of what was laid before and under every line. */
+  glaze(z: Glaze): this { this.washes.push(z); return this; }
 
   done(): Drawn {
     return { lines: this.kept.slice().sort((a, b) => ORDER.indexOf(a.layer) - ORDER.indexOf(b.layer) || a.id - b.id).map(({ s }) => ({ ...s, pts: s.pts.map((p) => ({ ...p, x: p.x * LINE_K, y: p.y * LINE_K })) })), washes: this.washes };

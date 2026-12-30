@@ -27,10 +27,10 @@ describe('observations', () => {
 });
 
 describe('facts', () => {
-  it('are word for word those of the plan', () => expect(FACTS).toEqual({
-    shore: 'Giraf: en nyfødt unge rejser sig typisk inden for en time',
-    chasm: 'Kænguru: senerne i benene virker som fjedre',
-    crevice: 'Blæksprutte: kan klemme sig gennem snævre huller, for den har ingen knogler',
-    gale: 'Albatros: vingefang på op til omkring 3,5 meter',
+  it('are word for word those of the plan, with their full stop', () => expect(FACTS).toEqual({
+    shore: 'Giraf: en nyfødt unge rejser sig typisk inden for en time.',
+    chasm: 'Kænguru: senerne i benene virker som fjedre.',
+    crevice: 'Blæksprutte: kan klemme sig gennem snævre huller, for den har ingen knogler.',
+    gale: 'Albatros: vingefang på op til omkring 3,5 meter.',
   }));
 });

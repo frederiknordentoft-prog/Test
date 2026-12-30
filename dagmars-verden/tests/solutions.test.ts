@@ -5,6 +5,7 @@ import type { PageId } from '../src/core/types';
 import { PAGES } from '../src/pages';
 import { canGlide } from '../src/sim/body';
 import { playPage } from '../src/sim/bot';
+import { PageRun } from '../src/sim/run';
 import { GOLDEN, living, type InkUse, type Living, type Redraw } from './golden';
 
 const INKS: InkUse[] = ['ink', 'feather', 'feather wings'];
@@ -47,6 +48,7 @@ const REDRAWN: [string, PageId, Redraw, InkUse, string][] = [
   ['dragon', 'crevice', { h: 2.8 }, 'ink', 'lavere end 3'], ['caterpillar', 'crevice', { h: 2.8 }, 'ink', 'lavere end 3'],
   ['filled-cat', 'chasm', { w: 15, h: 9 }, 'ink', 'fødder 7 fra hinanden'], ['horse', 'chasm', { w: 15, h: 6 }, 'ink', 'fødder 7 fra hinanden'], ['giraffe', 'chasm', { w: 15, h: 6 }, 'ink', 'fødder 7 fra hinanden'],
   ['fish', 'chasm', { w: 9, h: 4 }, 'ink', 'bredere end 7'], ['house', 'chasm', { w: 9, h: 4 }, 'ink', 'bredere end 7'],
+  ['snake', 'gale', { w: 14 }, 'ink', 'længere end 13'], ['line', 'gale', { w: 14 }, 'ink', 'længere end 13'],
   ['dragon', 'gale', { w: 14 }, 'ink', 'større vinger'], ['dragon', 'gale', {}, 'feather wings', 'fjerkridt i vingerne'], ['fly', 'gale', {}, 'feather wings', 'fjerkridt i vingerne'],
 ];
 
@@ -101,6 +103,14 @@ test('the counter-demands bite', () => {
   expect(play('giraffe', 'chasm').solved).toBe(false);
   // Low enough is not able enough.
   expect(play('dot', 'crevice').solved).toBe(false);
+  // The low snake that fits everywhere is too short for the last wall.
+  for (const n of ['snake', 'line', 'caterpillar', 'text']) expect(play(n, 'gale').solved, n).toBe(false);
+  // Nor by simply holding on, which the bot does not try.
+  for (const w of [9, 11.2, 12.5]) {
+    const l = living('snake', 'ink', { w }), run = new PageRun(PAGES.gale, l.rig, l.a);
+    for (let i = 0; i < 1200; i++) run.step({ move: 1, jump: false, hold: false });
+    expect(run.body.x, `${w}`).toBeLessThan(32.4);
+  }
   // Feather in the wings lifts a heavy flyer; feather everywhere blows the light ones away.
   expect(play('dragon', 'gale').solved).toBe(false);
   expect(play('dragon', 'gale', 'feather wings').solved).toBe(true);

@@ -57,10 +57,12 @@ void main(){ vec2 p=vec2(vL.x,vL.y+SIZE.y*0.5); vec3 N=normalize(vN); float top=
   o=vec4(tone(lit(col,N,vP,gloss,spec,sh,ao)),1); }`;
 
 const BLOCK_FS = `in vec3 vL; in vec3 vLN; in vec3 vP; in vec3 vN; in vec2 vM; out vec4 o; ${ROOM_GLSL} uniform float uTop; uniform float uShut;
-void main(){ vec3 N=normalize(vN); vec4 a=gr(vec2(vM.x*0.25,vM.y*7.0)), b=gr(vec2(vM.x*0.07+3.0,vM.y*2.3)); float leaf=0.5+0.5*sin(vM.y*62.0+a.b*9.0+b.b*14.0);
-  vec3 c=vec3(0.86,0.79,0.655)*(0.70+0.24*leaf+0.22*(a.a-0.5)+0.40*(b.b-0.5)); c*=mix(vec3(0.86,0.80,0.72),vec3(1),smoothstep(0.25,0.65,gr(vec2(vM.x*0.35,1.0)).b));
-  float h=vM.y/max(uTop,0.01); float ao=smoothstep(0.0,0.35,h)*mix(1.0,smoothstep(1.0,0.72,h),uShut); if(vLN.z<0.5) N=normalize(N+vec3(0,0,(leaf-0.5)*0.5));
-  o=vec4(tone(lit(lin(c),N,vP,0.15,0.03,0.30+0.70*ao,0.45+0.55*ao)),1); }`;
+// Sheets lie dead straight; only their edges are a little uneven. Seen from too far off, the lines melt into one tone.
+float sheets(float y,float n,out float shade){ float k=y*n, f=abs(fract(k)-0.5)*2.0, id=floor(k); shade=gr(vec2(id*0.73,vM.x*0.02+n)).b-0.5; float see=smoothstep(0.55,0.22,fwidth(k)); shade*=see; return mix(0.25,smoothstep(0.62,1.0,f),see); }
+void main(){ vec3 N=normalize(vN); float y=vM.y*uTop+(gr(vec2(vM.x*0.035,0.4)).b-0.5)*0.05, t0, t1; y+=(gr(vec2(0.2,y*1.3)).b-0.5)*0.32; float a=sheets(y,4.6,t0)*(0.35+1.1*gr(vec2(vM.x*0.16,floor(y*4.6)*0.37)).b), b=sheets(y+0.013,17.0,t1);
+  vec3 c=vec3(0.945,0.885,0.765)*(1.0-0.26*a-0.14*b+0.30*t0+0.14*t1+0.05*(gr(vM*vec2(1.6,0.0)+vec2(0.0,floor(y*17.0)*0.37)).a-0.5)); c*=mix(vec3(0.95,0.92,0.87),vec3(1),smoothstep(0.3,0.6,gr(vec2(vM.x*0.12,1.0)).b));
+  float ao=smoothstep(0.0,0.16,vM.y)*mix(1.0,smoothstep(1.0,0.80,vM.y),uShut); if(vLN.z<0.5) N=normalize(N+vec3(0,0,0.18*(t0+t1)));
+  o=vec4(tone(lit(lin(c),N,vP,0.12,0.02,0.35+0.65*ao,0.50+0.50*ao)),1); }`;
 
 const SPINE_VS = `in vec2 aP; uniform mat4 uVP; uniform mat4 uModel; uniform vec4 uCast; uniform vec4 uEnd; ${DIM}
 out vec3 vP; out vec3 vN; out vec2 vU; ${LAMP_GLSL}

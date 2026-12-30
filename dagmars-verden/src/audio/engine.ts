@@ -101,13 +101,13 @@ export class Engine {
   }
 }
 
-const TICK_MS = 90;
+const TICK_MS = 90, STUCK_MS = 1500;
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
 /** The live engine. Sounds render in a worker from the moment this is called; nothing is heard before unlock(). */
 export function createAudio(seed = 1): AudioApi {
   const bank = Bank.background();
-  let ctx: AudioContext | null = null, engine: Engine | null = null, asleep = false, askedAt = -1e9, seenTime = 0, seenAt = 0;
+  let ctx: AudioContext | null = null, engine: Engine | null = null, asleep = false, askedAt = -1e9, seenTime = -1, seenAt = 0;
   // Kept, so that what was asked for before the first gesture is in place when the sound opens.
   const volume = { master: 1, music: 1 }, air = { wind: 0, sea: 0 }, score: MusicState = { place: null, pulse: 0, melody: 0, warmth: 0 };
   let ducked = 0;
@@ -132,18 +132,34 @@ export function createAudio(seed = 1): AudioApi {
     e.setVolume(volume.master, volume.music); e.ambience(air); e.music(score); e.duck(ducked);
     hush.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); hush.connect(ctx.destination); hush.start();
     ctx.onstatechange = () => { if (ctx!.state !== 'running') wake(); };
-    window.setInterval(() => { if (ctx!.state === 'running') { seenTime = ctx!.currentTime; seenAt = performance.now(); e.tick(); } }, TICK_MS);
+    window.setInterval(() => { if (watch(ctx!)) e.tick(); }, TICK_MS);
     return e;
   };
+  /** True while the clock moves. After a call, Siri or a while in the background iPadOS may leave the sound asleep, or say 'running' with a clock that stands still. */
+  const watch = (c: AudioContext): boolean => {
+    const now = performance.now();
+    if (asleep) { seenAt = now; return false; }
+    if (c.state === 'running' && c.currentTime !== seenTime) { seenTime = c.currentTime; seenAt = now; return true; }
+    if (now - seenAt > STUCK_MS && now - askedAt > STUCK_MS) {
+      // Only a round trip through suspend() moves a clock that has stopped.
+      if (c.state === 'running') { askedAt = now; c.suspend().then(wake, wake); } else wake();
+    }
+    return false;
+  };
   /** Only while time is actually moving: sounds queued on a stopped clock would all go off at once later. */
-  const live = () => (engine && !asleep && (ctx!.state === 'running' || performance.now() - askedAt < 250) ? engine : null);
+  const live = () => {
+    if (!engine || asleep) return null;
+    const now = performance.now(), moving = ctx!.state === 'running' && (ctx!.currentTime !== seenTime || now - seenAt < 400);
+    return moving || now - askedAt < 250 ? engine : null;
+  };
+
+  // Safari opens the sound when a finger is lifted, not when it comes down. unlock() on the way down makes everything ready; this lets it be heard.
+  for (const t of ['pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(t, () => { if (ctx && ctx.state !== 'running') rise(); }, { capture: true, passive: true });
 
   return {
     unlock() {
       engine ??= open();
       rise();
-      // iOS sometimes comes back 'running' with a clock that stands still. A round trip through suspend() revives it.
-      if (ctx!.state === 'running' && seenAt > 0 && performance.now() - seenAt > 1500 && ctx!.currentTime === seenTime) void ctx!.suspend().then(() => ctx!.resume());
     },
     setVolume(master, music) { volume.master = master; volume.music = music; engine?.setVolume(master, music); },
     penStart(ink, wash) { live()?.penStart(wash ? 'wash' : ink); },

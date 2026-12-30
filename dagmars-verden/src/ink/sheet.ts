@@ -12,16 +12,21 @@ import { ToolSprites, type ToolId } from './tools';
 
 /** Where the sheet lies: top-left and size of one tern, css px. Leave about 60 px free on every side for the tools. */
 export type SheetRect = { x: number; y: number; ppt: number };
-export type SheetOpen = { strokes: readonly Stroke[]; inks: readonly InkId[]; pigments: readonly PigmentId[]; rect: SheetRect };
+export type SheetOpen = { strokes: readonly Stroke[]; inks: readonly InkId[]; pigments: readonly PigmentId[]; rect: SheetRect;
+  /** Unlocked since the sheet was last opened: these come in late, by themselves, with a sound and a glint. */
+  fresh?: readonly (InkId | PigmentId)[];
+};
 export type Tool = { kind: 'pen'; ink: InkId } | { kind: 'wash'; pigment: PigmentId } | { kind: 'eraser' };
 
 const OPEN_S = 0.46, CLOSE_S = 0.36, FLIP_S = 0.5;
 const REST_S = 1.2, CURL = 2.55, ROLL = 2.75;
-const ERASER_R = 0.42, PALM_MS = 10_000, TOUCH = 34;
+const ERASER_R = 0.42, PALM_MS = 10_000, TOUCH = 40;
+/** How far a tool slides, css px. The pans stand in a tin below the sheet. News waits this long, and glints this often. */
+const TRAVEL = 78, PAN_STEP = 84, TRAY_H = 60, NEWS_S = 0.7, GLINT_S = 2.6;
 const PAPER_CLIP: Bounds = { x0: 0, y0: 0, x1: SHEET_W, y1: SHEET_H };
 
 /** One thing beside the sheet. x, y: css px from the sheet's top-left. nx, ny: which way is out from under the paper. */
-type Item = { id: ToolId; x: number; y: number; nx: number; ny: number; angle: number; delay: number; lift: { x: number; v: number }; out: { x: number; v: number }; nudge: number };
+type Item = { id: ToolId; x: number; y: number; nx: number; ny: number; angle: number; delay: number; /** Arrives as news, until it has been picked. */ fresh: boolean; landed: boolean; lift: { x: number; v: number }; out: { x: number; v: number }; nudge: number };
 type Touch =
   | { kind: 'draw'; pen: boolean; builder: StrokeBuilder | null }
   | { kind: 'erase'; x: number; y: number }
@@ -39,6 +44,7 @@ export class Sheet {
   private t = 0; private time = 0;
   private rect: SheetRect = { x: 0, y: 0, ppt: 40 };
   private inks: readonly InkId[] = ['ink']; private pigments: readonly PigmentId[] = [];
+  private fresh: readonly ToolId[] = [];
   private items: Item[] = []; private ids: ToolId[] = [];
   private strokes: Stroke[] = []; private history: Stroke[][] = [];
   /** Finished but still wet: drawn live until they have dried into the layer. */
@@ -49,6 +55,8 @@ export class Sheet {
   private idle = 0; private curled = false; private awake = false; private inkHidden = false;
   private curl = { x: 0, v: 0 }; private stack = { x: 0, v: 0 };
   private flip = 1; private calm = false;
+  /** Paper, stack, shadows and tools at rest, without ink: the same every frame while someone draws. */
+  private still: Target | null = null; private stillGood = false;
   private pose: Pose = { ...FLAT }; private under: [Pose, Pose] = [{ ...FLAT }, { ...FLAT }]; private flying: Pose = { ...FLAT };
 
   constructor(private gl: GL, private ink: InkRenderer, private audio: AudioApi) {
@@ -69,7 +77,7 @@ export class Sheet {
 
   open(o: SheetOpen) {
     this.strokes = o.strokes.slice(); this.history = []; this.wet = []; this.touches.clear();
-    this.inks = o.inks; this.pigments = o.pigments;
+    this.inks = o.inks; this.pigments = o.pigments; this.fresh = o.fresh ?? [];
     const { tool } = this;
     if ((tool.kind === 'pen' && !o.inks.includes(tool.ink)) || (tool.kind === 'wash' && !o.pigments.includes(tool.pigment)) || tool.kind === 'eraser')
       this.tool = { kind: 'pen', ink: o.inks[0] ?? 'ink' };
@@ -84,18 +92,19 @@ export class Sheet {
 
   /** New position or size, also while open (rotation, split view). */
   place(rect: SheetRect) {
-    this.rect = rect;
+    this.rect = rect; this.stillGood = false;
     const old = this.items, w = SHEET_W * rect.ppt, h = SHEET_H * rect.ppt;
     this.items = [];
+    let news = 0;
     const add = (id: ToolId, x: number, y: number, nx: number, ny: number, angle: number) => {
-      const was = old.find((i) => i.id === id);
-      this.items.push({ id, x, y, nx, ny, angle, delay: this.items.length * 0.03, lift: was?.lift ?? { x: 0, v: 0 }, out: was?.out ?? { x: 0, v: 0 }, nudge: 0 });
+      const was = old.find((i) => i.id === id), fresh = was ? was.fresh : this.fresh.includes(id);
+      this.items.push({ id, x, y, nx, ny, angle, fresh, landed: was?.landed ?? !fresh, delay: fresh ? NEWS_S + 0.45 * news++ : this.items.length * 0.03, lift: was?.lift ?? { x: 0, v: 0 }, out: was?.out ?? { x: 0, v: 0 }, nudge: 0 });
     };
-    const step = Math.min(84, (h - 40) / this.inks.length);
-    this.inks.forEach((id, i) => add(id, -25, 48 + step * i, -1, 0, [-0.05, 0.08, -0.04, 0.1, 0.03][i % 5]!));
-    this.pigments.forEach((id, i) => add(id, w * 0.10 + 66 * i, h + 26, 0, 1, [0.03, -0.05, 0.06, -0.02][i % 4]!));
-    add('eraser', w + 24, h * 0.30, 1, 0, 0.5);
-    add('undo', w + 25, h * 0.30 + 92, 1, 0, 0.06);
+    const step = Math.min(108, (h - 60) / this.inks.length);
+    this.inks.forEach((id, i) => add(id, -20, 64 + step * i, -1, 0, [-0.05, 0.08, -0.04, 0.1, 0.03][i % 5]!));
+    this.pigments.forEach((id, i) => add(id, w * 0.08 + 42 + PAN_STEP * i, h + 46, 0, 1, [0.03, -0.04, 0.05, -0.02][i % 4]!));
+    add('eraser', w + 27, h * 0.24, 1, 0, 0.5);
+    add('undo', w + 37, h * 0.24 + 112, 1, 0, 0.05);
     this.ids = this.items.map((i) => i.id);
   }
 
@@ -199,6 +208,8 @@ export class Sheet {
     if (deepOnPaper) return null;
     let best: Item | null = null, bd = TOUCH * 1.25;
     for (const i of this.items) {
+      // Where the arrow was, an impatient finger is still asking for it, not for the sheet to go away.
+      if (i.out.x < 0.5 && i.id !== 'undo') continue;
       const d = Math.hypot(p.x - this.rect.x - i.x - i.nx * 6, p.y - this.rect.y - i.y - i.ny * 6);
       if (d < bd) { bd = d; best = i; }
     }
@@ -217,8 +228,8 @@ export class Sheet {
 
   private use(item: Item) {
     const { id } = item;
-    item.nudge = 1;
-    if (id === 'undo') { this.undo(); return; }
+    item.nudge = 1; item.fresh = false;
+    if (id === 'undo') { if (this.history.length) this.undo(); return; }
     this.tool = id === 'eraser' ? { kind: 'eraser' } : this.inks.includes(id as InkId) ? { kind: 'pen', ink: id as InkId } : { kind: 'wash', pigment: id as PigmentId };
     this.audio.play('pickTool');
   }
@@ -273,6 +284,7 @@ export class Sheet {
     this.audio.play('sheetOpen', { gain: 0.6 });
     if (!this.strokes.length) return;
     this.settle();
+    if (this.layer) this.refresh(this.layerPpt, performance.now()); // The old sheet takes its wet lines along.
     this.remember();
     this.strokes = [];
     [this.layer, this.spare] = [this.spare, this.layer];
@@ -303,7 +315,7 @@ export class Sheet {
     if (this.phase === 'closed') return;
     this.t += dt; this.time += dt; this.flip = Math.min(1, this.flip + dt / FLIP_S);
     if (this.phase === 'opening' && this.t >= OPEN_S) { this.phase = 'open'; this.t = 0; }
-    if (this.phase === 'closing' && this.t >= CLOSE_S) { this.phase = 'closed'; return; }
+    if (this.phase === 'closing' && this.t >= CLOSE_S) { this.phase = 'closed'; this.still?.dispose(); this.still = null; return; }
     let active = false;
     for (const t of this.touches.values()) if (t.kind === 'draw') {
       active = true;
@@ -317,18 +329,29 @@ export class Sheet {
   }
 
   private animate(dt: number) {
-    const open = this.phase === 'open', held = this.touch('corner') !== null;
+    const held = this.touch('corner') !== null, curl = (this.curled || this.awake) && this.phase !== 'closing' ? (held || this.awake ? 1.45 : 1) : 0, stack = this.phase === 'opening' ? 0 : 1;
     const steps = Math.ceil(dt / 0.008), h = dt / steps;
     for (let k = 0; k < steps; k++) {
-      spring(this.curl, (this.curled || this.awake) && this.phase !== 'closing' ? (held || this.awake ? 1.45 : 1) : 0, this.curled ? 1.3 : 3, 0.55, h);
-      spring(this.stack, this.phase === 'opening' ? 0 : 1, 2.4, 0.72, h);
+      spring(this.curl, curl, this.curled ? 1.3 : 3, 0.55, h);
+      spring(this.stack, stack, 2.4, 0.72, h);
       for (const i of this.items) {
-        spring(i.out, this.phase === 'closing' || (open && this.t > i.delay) ? 1 : 0, 3.2, 0.68, h);
-        spring(i.lift, this.chosen(i.id) ? 1 : 0, 3.6, 0.6, h);
+        spring(i.out, this.shows(i) ? 1 : 0, i.fresh ? 1.5 : 3.2, i.fresh ? 0.5 : 0.68, h);
+        spring(i.lift, this.chosen(i.id) ? 1 : i.fresh ? 0.6 : 0, 3.6, 0.6, h);
         i.nudge = Math.max(0, i.nudge - h * 3.2);
       }
     }
+    if (curl === 0 && rests(this.curl, 0)) this.curl.x = this.curl.v = 0;
+    let calm = rests(this.stack, stack);
+    for (const i of this.items) {
+      if (i.fresh && !i.landed && i.out.x > 0.8) { i.landed = true; this.audio.play('pickTool', { rate: 0.8 }); }
+      if (i.lift.x <= 0.5) calm &&= i.nudge === 0 && rests(i.out, this.shows(i) ? 1 : 0) && rests(i.lift, 0);
+    }
+    if (!calm || this.phase !== 'open' || this.flip < 1) this.stillGood = false;
+    this.calmNow = calm;
   }
+  private calmNow = false;
+  /** Taking back is only offered when there is something to take back. */
+  private shows(i: Item) { return this.phase === 'closing' || (this.phase === 'open' && this.t > i.delay && (i.id !== 'undo' || this.history.length > 0)); }
 
   private touch<K extends Touch['kind']>(kind: K): Extract<Touch, { kind: K }> | null {
     for (const t of this.touches.values()) if (t.kind === kind) return t as Extract<Touch, { kind: K }>;
@@ -343,26 +366,17 @@ export class Sheet {
   draw(f: Frame) {
     if (this.phase === 'closed') return;
     this.calm = f.reducedMotion;
-    const view = this.view(f), now = performance.now();
-    const at: Placement = { x: Math.round(this.rect.x * f.dpr), y: Math.round(this.rect.y * f.dpr), ppt: view.ppt, resX: f.resX, resY: f.resY };
+    const view = this.view(f), now = performance.now(), at = this.at;
+    at.x = Math.round(this.rect.x * f.dpr); at.y = Math.round(this.rect.y * f.dpr); at.ppt = view.ppt; at.resX = f.resX; at.resY = f.resY;
     this.sprites.prepare(this.ids, f.dpr);
     this.refresh(view.ppt, now);
-    const pose = this.sheetPose(), flat = this.phase === 'open';
-    const curl = pose.curl, glow = clamp(this.curl.x, 0, 1) * (0.72 + 0.28 * Math.sin(this.time * 2.1));
-    if (flat || this.phase === 'closing') {
-      const covered = flat ? curl : -1;
-      this.stackPoses();
-      this.paper.shadow(at, this.under, 0.42);
-      this.paper.draw(at, this.under[1], { ink: null, seed: 0.7, covered });
-      this.paper.draw(at, this.under[0], { ink: null, seed: 0.4, under: curl, glow, covered });
+    const pose = this.sheetPose(), glow = clamp(this.curl.x, 0, 1) * (0.72 + 0.28 * Math.sin(this.time * 2.1));
+    if (this.phase === 'open' && this.calmNow && this.flip >= 1) this.drawStill(f, pose, glow); else this.drawPaper(f, pose, glow);
+    if (this.phase === 'open' && !this.inkHidden) {
+      this.drawWet('wash', view, now);
+      if (pose.curl <= 0) this.paper.draw(at, pose, { ink: this.layer!.tex, inkOnly: true });
+      this.drawWet('pen', view, now);
     }
-    for (const i of this.items) if (i.lift.x <= 0.5) this.drawItem(i, f);
-    this.paper.shadow(at, [pose], lerp(0.62, 0.5, this.openness));
-    const ink = this.inkHidden ? null : this.layer!.tex;
-    const washing = !this.inkHidden && this.eachLive((tool) => tool === 'wash');
-    this.paper.draw(at, pose, { ink: washing ? null : ink, glow });
-    if (washing) { this.drawWet('wash', view, now); this.paper.draw(at, pose, { ink, inkOnly: true }); }
-    if (!this.inkHidden) this.drawWet('pen', view, now);
     for (const i of this.items) if (i.lift.x > 0.5) this.drawItem(i, f);
     if (this.flip < 1 && this.spare) {
       const p = this.flyingPose();
@@ -370,11 +384,50 @@ export class Sheet {
       this.paper.draw(at, p, { ink: this.spare.tex });
     }
   }
+  private readonly at: Placement = { x: 0, y: 0, ppt: 1, resX: 1, resY: 1 };
 
-  private eachLive(test: (tool: Stroke['tool']) => boolean) {
-    for (const w of this.wet) if (test(w.stroke.tool)) return true;
-    for (const t of this.touches.values()) if (t.kind === 'draw' && t.builder && test(t.builder.style.tool)) return true;
-    return false;
+  /** Everything but the ink on a flat sheet. As soon as the sheet bends, its ink is part of it. */
+  private drawPaper(f: Frame, pose: Pose, glow: number) {
+    const { at } = this, flat = this.phase === 'open';
+    if (flat || this.phase === 'closing') {
+      const covered = flat ? pose.curl : -1;
+      this.stackPoses();
+      this.paper.shadow(at, this.under, 0.42);
+      this.paper.draw(at, this.under[1], { ink: null, seed: 0.7, covered });
+      this.paper.draw(at, this.under[0], { ink: null, seed: 0.4, under: pose.curl, glow, covered });
+    }
+    this.drawTray(f);
+    for (const i of this.items) if (i.lift.x <= 0.5) this.drawItem(i, f);
+    this.paper.shadow(at, [pose], lerp(0.62, 0.5, this.openness));
+    this.paper.draw(at, pose, { ink: (flat && pose.curl <= 0) || this.inkHidden ? null : this.layer!.tex, glow });
+  }
+
+  /** From the kept picture; only the corner that curls is worked out anew. */
+  private drawStill(f: Frame, pose: Pose, glow: number) {
+    const { gl, at } = this;
+    if (!this.still || this.still.w !== f.resX || this.still.h !== f.resY) { this.still?.dispose(); this.still = new Target(gl, f.resX, f.resY); this.stillGood = false; }
+    if (!this.stillGood) {
+      const before = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+      this.still.bind([0, 0, 0, 0]);
+      this.drawPaper(f, FLAT, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, before);
+      gl.viewport(0, 0, f.resX, f.resY);
+      this.stillGood = true;
+    }
+    if (pose.curl <= 0) { this.paper.copy(this.still.tex); return; }
+    // The flap throws a wide, soft shadow of its own.
+    const wide = 1.2 * at.ppt + 110, x = Math.max(0, Math.floor(at.x + (SHEET_W - pose.curl / 0.8137) * at.ppt - wide)), top = Math.max(0, Math.floor(at.y + (SHEET_H - pose.curl / 0.5812) * at.ppt - wide)), h = f.resY - top;
+    gl.enable(gl.SCISSOR_TEST);
+    for (const above of BOTH) {
+      if (above) gl.scissor(x, h, f.resX - x, f.resY - h); else gl.scissor(0, 0, x, f.resY);
+      this.paper.copy(this.still.tex);
+      if (!this.inkHidden) this.paper.draw(at, pose, { ink: this.layer!.tex, inkOnly: true });
+    }
+    gl.scissor(x, 0, f.resX - x, h);
+    this.paper.clipped = true;
+    this.drawPaper(f, pose, glow);
+    this.paper.clipped = false;
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   private drawWet(tool: Stroke['tool'], view: View, now: number) {
@@ -390,6 +443,8 @@ export class Sheet {
       this.layer = new Target(gl, w, h); this.spare = new Target(gl, w, h);
       this.layerPpt = ppt; this.stale = PAPER_CLIP; this.flip = 1;
     }
+    // What was taken back or rubbed out before it had dried never gets there.
+    if (this.wet.length) this.wet = this.wet.filter((w) => this.strokes.includes(w.stroke));
     const isDry = (s: { stroke: Stroke; at: number }) => now - s.at > DRY_MS[s.stroke.tool];
     if (!this.stale && !this.wet.some(isDry)) return;
     const dry = this.wet.filter(isDry);
@@ -446,21 +501,38 @@ export class Sheet {
     return p;
   }
 
+  /** The pans stand in a tin that slides out with the first of them. */
+  private drawTray(f: Frame) {
+    const n = this.pigments.length;
+    if (!n) return;
+    let out = 0, x = 0, y = 0;
+    for (const i of this.items) if (i.ny > 0) { out = Math.max(out, i.out.x); x += i.x / n; y = i.y; }
+    const top = this.rect.y + y - 26 + 118 * (out - 1) + this.dropped * 26 * this.rect.ppt;
+    if (out > 0.02) this.sprites.tray(n, PAN_STEP, this.rect.x + x - this.dropped * 5 * this.rect.ppt, top, TRAY_H + 12, 26, f.dpr, f.resX, f.resY);
+  }
+
   private drawItem(i: Item, f: Frame) {
-    const d = f.dpr, out = i.out.x, lift = clamp(i.lift.x, 0, 1.2), inPlay = i.id === 'eraser' ? this.touch('erase') : null;
-    let x = this.rect.x + i.x + i.nx * (42 * (out - 1) + 3 * lift), y = this.rect.y + i.y + i.ny * (42 * (out - 1) + 3 * lift) - 5 * lift, angle = i.angle - 0.07 * lift, up = lift;
+    const d = f.dpr, out = i.out.x, lift = clamp(i.lift.x, 0, 1.2), inPlay = i.id === 'eraser' ? this.touch('erase') : null, far = i.fresh ? TRAVEL * 1.8 : TRAVEL, over = i.ny ? 0 : 13 * lift, pan = i.ny ? 7 * lift : 0;
+    // Tools slide out from under the paper; news comes from outside, over the edge of the screen.
+    let x = this.rect.x + i.x + i.nx * ((i.fresh ? -far : far) * (out - 1) - over), y = this.rect.y + i.y + i.ny * (i.fresh ? -far : far) * (out - 1) - 4 * lift - pan, angle = i.angle - 0.07 * lift, up = lift;
     y += this.dropped * 26 * this.rect.ppt; x -= this.dropped * 5 * this.rect.ppt; angle += this.dropped * (i.x > 0 ? 0.8 : -0.8);
     if (i.id === 'undo') { angle -= 0.5 * i.nudge * Math.sin(i.nudge * 9); up = Math.sin(i.nudge * Math.PI) * 0.8; }
     if (inPlay) {
       x = this.rect.x + inPlay.x * this.rect.ppt + 16; y = this.rect.y + inPlay.y * this.rect.ppt - 12;
       angle = 3.0 + 0.10 * Math.sin((inPlay.x + inPlay.y) * 6); up = 0.35;
     }
-    this.sprites.draw(i.id, x * d, y * d, angle, up, f.resX, f.resY, clamp(out * 4, 0, 1));
+    const o = this.itemLook, since = i.fresh ? (this.t - i.delay) % GLINT_S : 0;
+    o.alpha = clamp(out * 4, 0, 1); o.glint = i.fresh && this.t - i.delay < 5 * GLINT_S ? clamp((since - 0.5) / 0.7, 0, 1) : 0; o.warm = i.fresh ? 0.55 * smooth(0.5, 1, out) * (0.75 + 0.25 * Math.sin(this.time * 2.1)) : 0; o.dim = lerp(0.84, 1, clamp(lift * 1.5, 0, 1));
+    if (i.id === 'undo') o.dim = 1;
+    this.sprites.draw(i.id, x * d, y * d, angle, up, f.resX, f.resY, o);
   }
+  private readonly itemLook = { alpha: 1, glint: 0, warm: 0, dim: 1 };
 
-  dispose() { this.paper.dispose(); this.sprites.dispose(); this.layer?.dispose(); this.spare?.dispose(); }
+  dispose() { this.still?.dispose(); this.paper.dispose(); this.sprites.dispose(); this.layer?.dispose(); this.spare?.dispose(); }
 }
 
+const BOTH = [false, true] as const;
+const rests = (s: { x: number; v: number }, at: number) => Math.abs(s.x - at) < 0.002 && Math.abs(s.v) < 0.03;
 const inside = (x: number, y: number, m: number) => x > m && y > m && x < SHEET_W - m && y < SHEET_H - m;
 const smooth01 = (a: number, b: number, v: number) => clamp((v - a) / (b - a), 0, 1);
 /** Turn a sheet about its bottom-right corner, so the paper under the curl always reaches the edge. */

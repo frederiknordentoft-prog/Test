@@ -28,14 +28,17 @@ export function climbTop(p: Profile, x: Tern, dir: number, maxSlope: number): Te
   return y;
 }
 
-/** Is there a vertical step of solid ground between the two? */
-export function wallBetween(p: Profile, x0: Tern, x1: Tern): boolean {
+/** The tallest vertical step of solid ground on the way from x0 to x1. Positive goes up, 0 is none. */
+export function wallBetween(p: Profile, x0: Tern, x1: Tern): Tern {
   const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+  let tallest = 0;
   for (let i = 1; i < p.length; i++) {
     const a = p[i - 1]!, b = p[i]!;
-    if (a[0] === b[0] && a[0] >= lo && a[0] <= hi && !isVoid(a[1]) && !isVoid(b[1])) return true;
+    if (a[0] !== b[0] || a[0] < lo || a[0] > hi || isVoid(a[1]) || isVoid(b[1])) continue;
+    const up = x1 > x0 ? a[1] - b[1] : b[1] - a[1];
+    if (Math.abs(up) > Math.abs(tallest)) tallest = up;
   }
-  return false;
+  return tallest;
 }
 
 /** Lowest rock over the span, or -Infinity under open sky. */

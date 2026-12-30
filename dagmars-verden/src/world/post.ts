@@ -35,11 +35,11 @@ export class Post {
     }
     return this.soft;
   }
-  /** dim 0..1: the world steps back while the sheet is open. Draws to the screen, or to `into`. */
-  draw(scene: Target, f: Frame, o: { dim: number }, into: Target | null = null) {
+  /** dim 0..1: the world steps back while the sheet is open. same: the scene has not changed since last time, so neither has its bloom. Draws to the screen, or to `into`. */
+  draw(scene: Target, f: Frame, o: { dim: number; same?: boolean }, into: Target | null = null) {
     const { gl } = this, soft = f.quality === 2 || o.dim > 0;
     gl.disable(gl.BLEND);
-    if (soft) {
+    if (soft && !(o.same && this.soft)) {
       const { a, b, half } = this.targets(scene);
       half.bind(); this.down.use().set('uT', scene.tex).set('uPx', [0.75 / scene.w, 0.75 / scene.h]); drawFull(gl);
       a.bind(); this.down.set('uT', half.tex).set('uPx', [0.7 / half.w, 0.7 / half.h]); drawFull(gl);

@@ -9,7 +9,7 @@ const FEEL: Record<Exclude<LimbKind, 'leg'>, Feel> = {
   tail: { freq: 1.7, damping: 0.34, limit: 0.5, gain: 0.3, drag: 0.55 },
   arm: { freq: 2.1, damping: 0.42, limit: 0.62, gain: 0.26, drag: 0.35 },
   horn: { freq: 3.6, damping: 0.3, limit: 0.36, gain: 0.32, drag: 0.5 },
-  head: { freq: 2.8, damping: 0.55, limit: 0.3, gain: 0.1, drag: 0.05 },
+  head: { freq: 2.8, damping: 0.55, limit: 0.5, gain: 0.1, drag: 0.05 },
   wing: { freq: 4.2, damping: 0.62, limit: 1.15, gain: 0.08, drag: 0 },
 };
 
@@ -27,7 +27,7 @@ export class Soft {
   /** Per bone: index into parts, or -1 - index into loose. */
   private slot: Int16Array;
   readonly wings: Wing[] = [];
-  readonly heads: Part[][] = []; readonly tails: Part[][] = []; readonly arms: { parts: Part[]; side: 1 | -1 }[] = []; readonly horns: Part[] = [];
+  readonly heads: Part[][] = []; readonly tails: Part[][] = []; readonly arms: { parts: Part[]; side: 1 | -1; /** Hangs from the head in front of all legs. */ trunk: boolean }[] = []; readonly horns: Part[] = [];
   /** Seconds one beat takes. */
   readonly beatTime: number;
   private beat = 1; private open = 0; private flutter = 0;
@@ -51,10 +51,10 @@ export class Soft {
       const parts = l.bones.map((b) => made.get(b)).filter((b) => b !== undefined);
       if (!parts.length) continue;
       const rx = (l.root.x - rig.origin.x) * rig.facing, dx = (l.tip.x - l.root.x) * rig.facing, dy = l.tip.y - l.root.y, len = Math.hypot(dx, dy) || 1, side = rx >= (rig.torso.x - rig.origin.x) * rig.facing ? 1 : -1;
-      if (l.kind === 'head') this.heads.push(parts);
+      if (l.kind === 'head') { this.heads.push(parts); this.faces.add(parts[parts.length - 1]!); }
       if (l.kind === 'tail') this.tails.push(parts);
       if (l.kind === 'horn') this.horns.push(...parts);
-      if (l.kind === 'arm') this.arms.push({ parts, side });
+      if (l.kind === 'arm') this.arms.push({ parts, side, trunk: isTrunk(l, limbs, rig) });
       if (l.kind !== 'wing') continue;
       area += l.area;
       const down = dx > 0.3 * len ? 1 : -1, toDown = Math.acos(clamp(dy / len, -1, 1)), folded = l.confidence < 0.5;
@@ -108,13 +108,22 @@ export class Soft {
     }
   }
 
+  /** 0..1: it turns its face to whoever holds the paper, and the head comes a little nearer. */
+  face = 0; private faces = new Set<Part>();
   /** Hangs bone i on its parent, if it is one of ours. k: 0 = exactly as drawn. */
   hang(i: number, k: number): void {
     const { pose } = this, p = this.parts[this.slot[i]!], l = this.loose[-1 - this.slot[i]!];
-    if (!l) { pose.follow(i, p ? k * p.q : 0, p ? lerp(1, p.along, k) : 1); return; }
+    if (!l) { const near = p && this.faces.has(p) ? 1 + 0.1 * k * this.face : 1; pose.follow(i, p ? k * p.q : 0, near * (p ? lerp(1, p.along, k) : 1), near); return; }
     const j = pose.joints[i]!;
     pose.set(i, pose.mapX(j.parent, j.x, j.y) + k * l.x, pose.mapY(j.parent, j.x, j.y) + k * l.y, pose.turn[j.parent]!);
   }
+  /** The body has stopped: ears, tail and arms go on down. */
+  drop(v: number): void { for (const p of this.parts) p.v += v * Math.cos(this.pose.joints[p.bone]!.angle); }
   /** A sudden shudder through everything that is loose. */
   jolt(v: number): void { this.parts.forEach((p, i) => { p.v += v * (i % 2 ? 1 : -1); }); }
+}
+
+function isTrunk(l: Limb, all: readonly Limb[], rig: Pose['rig']): boolean {
+  const legs = all.filter((q) => q.kind === 'leg'), size = Math.max(rig.bounds.w, rig.bounds.h), ahead = legs.every((q) => (l.root.x - q.root.x) * rig.facing > 0.15 * rig.bounds.w);
+  return legs.length > 1 && ahead && l.tip.y > l.root.y + 0.5 * l.length && rig.eyes.some((e) => Math.hypot(e.x - l.root.x, e.y - l.root.y) < 0.28 * size);
 }

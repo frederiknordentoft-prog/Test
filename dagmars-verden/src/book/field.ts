@@ -20,7 +20,7 @@ export class NameField {
     });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.input.blur(); });
     const faint = document.createElement('style');
-    faint.textContent = 'input::placeholder{color:rgba(214,190,156,.38);opacity:1}';
+    faint.textContent = 'input::placeholder{color:rgba(214,190,156,.52);opacity:1}';
     this.box.append(faint, this.input); parent.append(this.box);
     window.visualViewport?.addEventListener('resize', this.place);
     void this.box.offsetWidth;

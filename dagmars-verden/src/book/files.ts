@@ -19,9 +19,11 @@ export async function sendFile(ready: File): Promise<void> {
 export function fetchBook(): Promise<Book | null> {
   return new Promise((res, rej) => {
     const i = document.createElement('input');
-    i.type = 'file'; i.accept = '.json,application/json';
-    i.addEventListener('cancel', () => res(null));
-    i.addEventListener('change', () => { const f = i.files?.[0]; if (f) f.text().then(importBook).then(res, rej); else res(null); });
+    i.type = 'file'; i.accept = '.json,application/json'; i.hidden = true;
+    i.addEventListener('cancel', () => { i.remove(); res(null); });
+    i.addEventListener('change', () => { const f = i.files?.[0]; i.remove(); if (f) f.text().then(importBook).then(res, rej); else res(null); });
+    // Safari may forget an input that nobody holds on to while its picker is open.
+    document.body.append(i);
     i.click();
   });
 }

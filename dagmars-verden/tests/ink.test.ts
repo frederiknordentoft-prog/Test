@@ -21,7 +21,23 @@ describe('StrokeBuilder', () => {
     expect(last.t).toBeGreaterThan(700);
   });
   it('draws slow fingers thick and fast fingers thin', () => {
-    expect(meanP(line(6, 3).finish())).toBeGreaterThan(meanP(line(12, 30).finish()) + 0.3);
+    expect(meanP(line(6, 3).finish())).toBeGreaterThan(meanP(line(12, 30).finish()) + 0.2);
+  });
+  it('keeps finger lines fine, short ones finer, and points both ends', () => {
+    const long = line(8, 3).finish(), whisker = line(1.1, 5).finish(), middle = (s: Stroke) => s.pts[s.pts.length >> 1]!.p;
+    expect(Math.max(...long.pts.map((p) => penWidth(p.p)))).toBeLessThan(0.3);
+    expect(penWidth(middle(whisker))).toBeLessThan(0.2);
+    expect(middle(whisker)).toBeLessThan(middle(long) * 0.6);
+    for (const p of [long.pts[0]!, long.pts.at(-1)!]) expect(p.p).toBeLessThan(middle(long) * 0.5);
+  });
+  it('lets a tap that slips stay a dot', () => {
+    const slip = new StrokeBuilder(penStyle('ink'));
+    for (let i = 0; i < 6; i++) slip.add(3 + i * 0.03, 3, 0.5, i * 12, false);
+    for (const p of slip.finish().pts) expect(penWidth(p.p)).toBeGreaterThan(0.24);
+  });
+  it('shows the line it will keep', () => {
+    const b = line(5, 6), shown = b.points().map((p) => p.p);
+    b.finish().pts.forEach((p, i) => expect(p.p).toBeCloseTo(shown[i]!, 2));
   });
   it('follows real pressure for the pen, whatever the speed', () => {
     expect(meanP(line(8, 30, true, 0.8).finish())).toBeGreaterThan(meanP(line(8, 3, true, 0.15).finish()) + 0.3);

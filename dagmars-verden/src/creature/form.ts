@@ -1,12 +1,11 @@
 // What the drawing is made of, read once on the CPU: its volume, its colour, its eyes and which part lies in front.
 import { clamp, lerp } from '../core/math';
 import { INK_COLOR, PAPER, PIGMENT_COLOR, type RGB } from '../core/palette';
-import { SHEET_H, SHEET_W, type Drawing, type InkId, type Rig, type Stroke, type Tern } from '../core/types';
+import type { Drawing, InkId, Rig, Stroke, Tern } from '../core/types';
 import { pathLength, strokeWidth } from '../ink/strokes';
 import { FORM_LOW, FORM_SPAN } from './glsl';
-import { shinOf } from './skeleton';
 
-const mixColor = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+export const mixColor = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
 /** Three-tap blur in both directions, `passes` times. */
 function blur(a: Float32Array, w: number, h: number, passes: number): Float32Array {
@@ -61,25 +60,30 @@ export function inkShare(d: Drawing): Record<InkId, number> {
 }
 
 /** The dark part of a drawn eye. ring: it sits inside an outline that stays where it is. */
-export type Eye = { x: Tern; y: Tern; r: Tern; px: Tern; py: Tern; pr: Tern; ring: boolean };
+export type Eye = { x: Tern; y: Tern; r: Tern; px: Tern; py: Tern; pr: Tern; ring: boolean; /** Half width and height of what the lid covers, and how square: 2 = an ellipse. */ w: Tern; h: Tern; square: number };
 
 export function readEyes(rig: Rig, d: Drawing): Eye[] {
   const pens = d.strokes.filter((s) => s.tool === 'pen').map(measure);
   return rig.eyes.map((e) => {
     const mine = pens.filter((m) => Math.hypot(m.x - e.x, m.y - e.y) < 0.9 * e.r + 0.05 && m.r < 1.35 * e.r + 0.05), outer = Math.max(e.r, ...mine.map((m) => m.r));
+    const rim = mine.filter((m) => m.r > 0.7 * outer).sort((a, b) => b.r - a.r)[0], form = rim ? { w: rim.w, h: rim.h, square: rim.square } : { w: outer, h: outer, square: 2 };
     const inner = mine.filter((m) => m.r < 0.66 * outer).sort((a, b) => b.r - a.r)[0];
     // An empty ring (a window, say) keeps its frame: only the lid moves, inside it.
-    if (!inner && e.r > 0.33 && mine.some((m) => m.r > 0.7 * e.r)) return { x: e.x, y: e.y, r: outer, px: e.x, py: e.y, pr: 0.01, ring: true };
-    return inner ? { x: e.x, y: e.y, r: outer, px: inner.x, py: inner.y, pr: inner.r, ring: true } : { x: e.x, y: e.y, r: e.r, px: e.x, py: e.y, pr: e.r, ring: false };
+    if (!inner && e.r > 0.33 && mine.some((m) => m.r > 0.7 * e.r)) return { x: e.x, y: e.y, r: outer, px: e.x, py: e.y, pr: 0.01, ring: true, ...form };
+    return inner ? { x: e.x, y: e.y, r: outer, px: inner.x, py: inner.y, pr: inner.r, ring: true, ...form } : { x: e.x, y: e.y, r: e.r, px: e.x, py: e.y, pr: e.r, ring: false, w: e.r, h: e.r, square: 2 };
   });
 }
-function measure(s: Stroke): { x: Tern; y: Tern; r: Tern } {
+function measure(s: Stroke): { x: Tern; y: Tern; r: Tern; w: Tern; h: Tern; square: number } {
   let x0 = 99, y0 = 99, x1 = -99, y1 = -99, p = 0;
   for (const q of s.pts) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); p = Math.max(p, q.p); }
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 + strokeWidth(s.tool, p) / 2 };
+  const pen = strokeWidth(s.tool, p) / 2, x = (x0 + x1) / 2, y = (y0 + y1) / 2, w = Math.max(1e-3, (x1 - x0) / 2), h = Math.max(1e-3, (y1 - y0) / 2), far = [0, 0, 0, 0];
+  // How far it reaches into the four corners of its box: 1 for an ellipse, 1.41 for a square, also a crooked one.
+  for (const q of s.pts) { const u = (q.x - x) / w, v = (q.y - y) / h, k = (u > 0 ? 1 : 0) + (v > 0 ? 2 : 0); far[k] = Math.max(far[k]!, Math.hypot(u, v)); }
+  const corner = clamp((far[0]! + far[1]! + far[2]! + far[3]!) / 4, 1, 1.35);
+  return { x, y, r: Math.max(w, h) + pen, w: Math.max(0.03, w - 0.5 * pen), h: Math.max(0.03, h - 0.5 * pen), square: corner < 1.1 ? 2 : Math.LN2 / Math.log(Math.SQRT2 / corner) };
 }
 
-/** The same triangles, from the far side of the body to the near one, without the blank paper that would tie two feet together. */
+/** The same triangles, from the far side of the body to the near one. */
 export function paintOrder(rig: Rig): Uint16Array {
   const rank = new Float32Array(rig.bones.length).fill(5), { idx, boneIdx } = rig.mesh;
   const legs = rig.limbs.filter((l) => l.kind === 'leg').sort((a, b) => a.tip.x - b.tip.x), wings = rig.limbs.filter((l) => l.kind === 'wing');
@@ -90,24 +94,11 @@ export function paintOrder(rig: Rig): Uint16Array {
     // Within a group every limb keeps its own place, or two that cross would cut each other to shreds.
     for (const b of l.bones) rank[b] = at + (0.6 * rig.limbs.indexOf(l)) / rig.limbs.length;
   }
-  const shins = shinOf(rig), n = idx.length / 3, key = new Float32Array(n), order = Array.from({ length: n }, (_, t) => t).filter((t) => !ties(rig, shins, t)), out = new Uint16Array(3 * order.length);
+  const n = idx.length / 3, key = new Float32Array(n), order = Array.from({ length: n }, (_, t) => t), out = new Uint16Array(3 * n);
   for (let t = 0; t < n; t++) for (let q = 0; q < 3; q++) key[t]! += rank[boneIdx[4 * idx[3 * t + q]!]!]!;
   order.sort((a, b) => key[a]! - key[b]! || a - b);
   order.forEach((t, i) => { for (let q = 0; q < 3; q++) out[3 * i + q] = idx[3 * t + q]!; });
   return out;
-}
-
-function ties(rig: Rig, shins: Int16Array, t: number): boolean {
-  const { mesh: { idx, boneIdx, pos }, sdf: { w, h, data } } = rig;
-  let x = 0, y = 0, first = -1, two = false;
-  for (let q = 3 * t; q < 3 * t + 3; q++) {
-    const v = idx[q]!, shin = shins[boneIdx[4 * v]!]!;
-    x += pos[2 * v]! / 3; y += pos[2 * v + 1]! / 3;
-    two ||= shin >= 0 && first >= 0 && shin !== first;
-    if (shin >= 0) first = shin;
-  }
-  // Where the drawn lines themselves meet, a stretched triangle is better than a hole.
-  return two && data[Math.min(h - 1, Math.floor((y * h) / SHEET_H)) * w + Math.min(w - 1, Math.floor((x * w) / SHEET_W))]! < 0.1;
 }
 
 /** Triangles that may show something of an eye with this reach. */

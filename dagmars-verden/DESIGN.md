@@ -40,6 +40,8 @@ Falmet verden = gråt papir med blyantsstreg. Restaureret = akvarel i fuld farve
 | `audio/` | alt syntetiseret | `AudioApi` i `api.ts` |
 | `book/` | bordet, hylden, omslaget, feltbogen, indstillinger | `BookScene` |
 | `pages/` | geometri og data pr. side | `PAGES` |
+| `flow.ts` | bogens og kladdens regler uden skærm og ur: hvad en side giver, hvem der er hvem | `solve`, `mend`, `adopt`, … |
+| `game.ts`, `stage.ts` | hele bogen; én side under spil | `Game`, `Stage` |
 | `lab/` | isolerede dev-scener til skærmbilleder: `/lab.html?lab=navn` | |
 
 Alle shaders giver premultiplied alpha. Fælles GLSL ligger i `FRAME_GLSL`. Alt GPU-state kan genskabes ud fra CPU-data.

@@ -7,7 +7,7 @@ import { InkRenderer } from '../ink/renderer';
 import { Sheet, type Tool } from '../ink/sheet';
 import { cat } from './ink';
 
-// /lab.html?lab=sheet&ppt=46&state=fold|draw|curl|erase|flip&t=0..1&tool=ink|feather|coral|eraser&inks=ink,feather&pigments=coral,sea&play=1
+// /lab.html?lab=sheet&ppt=46&state=fold|draw|curl|erase|flip&t=0..1&tool=ink|feather|coral|eraser&inks=ink,feather&pigments=coral,sea&fresh=feather,sea&play=1
 const silent = new Proxy({}, { get: () => () => {} }) as AudioApi;
 
 export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
@@ -21,7 +21,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const list = <T extends string>(k: string, d: string) => (q.get(k) ?? d).split(',').filter(Boolean) as T[];
   const inks = list<InkId>('inks', 'ink,feather'), pigments = list<PigmentId>('pigments', 'coral,sea');
   const strokes = q.get('empty') ? [] : cat(7.2, 5.7, 1.25);
-  sheet.open({ strokes, inks, pigments, rect: { x: num('x', (innerWidth - w) / 2), y: num('y', (innerHeight - h) / 2 + 4), ppt } });
+  sheet.open({ strokes, inks, pigments, fresh: list<InkId | PigmentId>('fresh', ''), rect: { x: num('x', (innerWidth - w) / 2), y: num('y', (innerHeight - h) / 2 + 4), ppt } });
   const tool = q.get('tool') ?? 'ink';
   const pick = (): Tool => (tool === 'eraser' ? { kind: 'eraser' } : inks.includes(tool as InkId) ? { kind: 'pen', ink: tool as InkId } : { kind: 'wash', pigment: tool as PigmentId });
   attachPointers(canvas, { down: (p) => sheet.down(p), move: (p, s) => sheet.move(p, s), up: (p, c) => sheet.up(p, c) });

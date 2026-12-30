@@ -143,7 +143,7 @@ export class Props {
   /** The pencil would like to be picked up. */
   attention = false;
 
-  private pencil: Program; private ribbon: Program;
+  private pencil: Program; private ribbon: Program; private readonly bakers: readonly [Program, Program];
   private vao: WebGLVertexArrayObject;
   private pencilArt: Target | null = null; private ribbonArt: Target | null = null;
   private key = '';
@@ -162,6 +162,7 @@ export class Props {
   constructor(private gl: GL) {
     this.pencil = new Program(gl, VS, PENCIL_FS);
     this.ribbon = new Program(gl, VS, RIBBON_FS);
+    this.bakers = [new Program(gl, FULL_VS, PENCIL_BAKE), new Program(gl, FULL_VS, RIBBON_BAKE)];
     this.vao = gl.createVertexArray()!;
   }
 
@@ -251,7 +252,7 @@ export class Props {
     const { gl } = this;
     this.pencilArt?.dispose(); this.ribbonArt?.dispose();
     this.pencilArt = this.ribbonArt = null; this.key = '';
-    gl.deleteProgram(this.pencil.prog); gl.deleteProgram(this.ribbon.prog); gl.deleteVertexArray(this.vao);
+    for (const p of [this.pencil, this.ribbon, ...this.bakers]) gl.deleteProgram(p.prog); gl.deleteVertexArray(this.vao);
   }
 
   private pencilX() { return this.safe.left + (18 + PENCIL_L * 0.5 * Math.cos(REST)) * this.k; }
@@ -272,12 +273,12 @@ export class Props {
     this.key = key;
     this.pencilArt?.dispose(); this.ribbonArt?.dispose();
     const px = f.dpr * this.k * FINE;
-    this.pencilArt = this.bake(PENCIL_BAKE, PENCIL_BOX[0] * px, PENCIL_BOX[1] * ROLLS * px);
-    this.ribbonArt = this.bake(RIBBON_BAKE, RIBBON_BOX[0] * px, RIBBON_BOX[1] * px);
+    this.pencilArt = this.bake(this.bakers[0], PENCIL_BOX[0] * px, PENCIL_BOX[1] * ROLLS * px);
+    this.ribbonArt = this.bake(this.bakers[1], RIBBON_BOX[0] * px, RIBBON_BOX[1] * px);
   }
 
-  private bake(fs: string, w: number, h: number): Target {
-    const { gl } = this, t = new Target(gl, Math.round(w), Math.round(h), { mips: true }), p = new Program(gl, FULL_VS, fs);
+  private bake(p: Program, w: number, h: number): Target {
+    const { gl } = this, t = new Target(gl, Math.round(w), Math.round(h), { mips: true });
     t.bind([0, 0, 0, 0]);
     gl.disable(gl.BLEND);
     p.use(); drawFull(gl);
@@ -285,7 +286,6 @@ export class Props {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     t.tex.genMips();
-    gl.deleteProgram(p.prog);
     return t;
   }
 }

@@ -4,7 +4,7 @@ import type { Settings } from '../core/types';
 import { PAPER_GLSL } from '../ink/paper';
 import type { InkRenderer } from '../ink/renderer';
 import type { Stroke } from '../core/types';
-import { ROOM_GLSL } from './glsl';
+import { CAST, ROOM_GLSL, SHADED } from './glsl';
 import { line, type XY } from './pencil';
 import { sheetGrid } from './solids';
 import type { Lens, Mat4 } from './space';
@@ -14,11 +14,11 @@ const VS = `in vec2 aP; uniform mat4 uVP; uniform mat4 uModel; uniform vec4 uSiz
 float lift(vec2 q){ return uSize.z*(0.5*q.x*q.x*q.x*q.y+0.35*q.y*q.y*q.y*q.y)+uSize.w*pow(max(0.5*(q.x-q.y),0.0),4.0); }
 void main(){ vec2 q=aP*2.0-1.0; float e=0.02; vec2 g=vec2(lift(q+vec2(e,0))-lift(q-vec2(e,0)),lift(q+vec2(0,e))-lift(q-vec2(0,e)))/(2.0*e)/(uSize.xy*0.5);
   vQ=q*uSize.xy*0.5; vFlat=normalize(vec3(-g,1.0)); vN=normalize(mat3(uModel)*vec3(-g,1.0)); vP=(uModel*vec4(vQ,lift(q),1.0)).xyz; gl_Position=uVP*vec4(vP,1.0); }`;
-const FS = `in vec3 vP; in vec3 vN; in vec3 vFlat; in vec2 vQ; out vec4 o; uniform float uHeld; ${ROOM_GLSL} ${PAPER_GLSL} uniform sampler2D uT; uniform vec4 uSize; uniform float uSeed;
+const FS = `in vec3 vP; in vec3 vN; in vec3 vFlat; in vec2 vQ; out vec4 o; uniform float uHeld; ${ROOM_GLSL} ${PAPER_GLSL} uniform sampler2D uT; uniform vec4 uSize; uniform float uSeed; uniform float uSquared; uniform float uFound; uniform sampler2D uSharp; uniform sampler2D uSoft; uniform vec4 uCast; ${SHADED}
 void main(){ vec2 h=uSize.xy*0.5, p=vQ+h; vec2 b=min(p,uSize.xy-p); vec2 rag=vec2(pg(p*0.35+uSeed).a+0.6*pg(p*0.16+uSeed).b,pg(p*0.35+4.0+uSeed).a+0.6*pg(p*0.16+5.0+uSeed).b); float torn=p.y-0.10-0.32*rag.y; vec2 k=b-0.02-0.03*rag; float e=min(min(k.x,k.y),torn); float a=smoothstep(0.0,fwidth(e)*1.2,e); if(a<=0.0) discard;
-  vec3 c=paperSheet(p,vec2(-0.45,-0.89),0.0,uSeed); c*=vec3(0.985,0.965,0.925); c*=1.0-0.09*exp(-pow((p.y-uSize.y*0.5-0.05*pg(vec2(p.x*0.3,1.0)).b)*5.0,2.0)); c=mix(c,vec3(1.0,0.99,0.96),smoothstep(0.10,0.0,torn)*0.7);
+  vec3 c=paperSheet(p,vec2(-0.45,-0.89),uSquared,uSeed); c*=mix(vec3(0.985,0.965,0.925),vec3(0.86,0.81,0.725)*(0.90+0.16*pg(p*0.13+uSeed).b),uFound); c*=1.0-0.09*exp(-pow((p.y-uSize.y*0.5-0.05*pg(vec2(p.x*0.3,1.0)).b)*5.0,2.0)); c=mix(c,vec3(1.0,0.99,0.96),smoothstep(0.10,0.0,torn)*0.7);
   vec4 t=texture(uT,vec2(p.x/uSize.x,1.0-p.y/uSize.y)); c=c*(1.0-t.a)+t.rgb; // Held up, it is still lit like something lying in the pool of light: the lamp's cone is narrow that high up.
-  vec3 Q=mix(vP,vec3(vQ*0.5,3.0),uHeld), N=normalize(mix(vN,vFlat,uHeld)); vec3 r=lit(lin(c),N,Q,0.1,0.02*(1.0-uHeld),1.0-0.32*uHeld,1.0); o=vec4(tone(r),1.0)*a; }`;
+  vec3 Q=mix(vP,vec3(vQ*0.5,3.0),uHeld), N=normalize(mix(vN,vFlat,uHeld)); vec2 dark=shaded(vP.xy)*step(vP.z,1.0); vec3 r=lit(lin(c),N,Q,0.1,0.02*(1.0-uHeld),(1.0-0.32*uHeld)*(1.0-dark.x),1.0-dark.y); o=vec4(tone(r),1.0)*a; }`;
 /** A soft shadow on whatever lies at height uModel.z below: a blurred rectangle, no texture. */
 const DROP_VS = `in vec2 aP; uniform mat4 uVP; uniform mat4 uModel; uniform vec4 uSize; out vec2 vQ; void main(){ vQ=(aP*2.0-1.0)*(uSize.xy*0.5+uSize.z*2.0); gl_Position=uVP*(uModel*vec4(vQ,0.0,1.0)); }`;
 const DROP_FS = `in vec2 vQ; out vec4 o; uniform vec4 uSize; void main(){ vec2 d=(uSize.xy*0.5-abs(vQ))/uSize.z; vec2 s=smoothstep(-1.2,1.2,d); o=vec4(0,0,0,s.x*s.y*uSize.w); }`;
@@ -40,6 +40,10 @@ export type PlacedPaper = {
   curl: number; corner: number;
   /** 1: held up in front of the player. */
   held: number;
+  /** 1: printed with squares, like the player's own paper. */
+  squared: number;
+  /** Has lain on the table for years. */
+  found: boolean;
   /** Where its shadow falls, how soft and how dark. */
   drop: { model: Mat4; soft: number; dark: number };
 };
@@ -50,13 +54,13 @@ export class PaperRenderer {
     this.grid = sheetGrid(gl, 16, 16);
     this.prog = new Program(gl, VS, FS, ['aP']); this.drop = new Program(gl, DROP_VS, DROP_FS, ['aP']);
   }
-  draw(n: PlacedPaper, lens: Lens, lamp: number, time: number) {
+  draw(n: PlacedPaper, lens: Lens, lamp: number, time: number, cast: { sharp: Target; soft: Target }) {
     const { gl } = this, { w, h } = n.paper;
     gl.enable(gl.BLEND);
     this.drop.use().set('uVP', lens.vp).set('uModel', n.drop.model).set('uSize', [w, h, n.drop.soft, n.drop.dark]);
     this.grid.draw();
     this.prog.use().set('uVP', lens.vp).set('uModel', n.model).set('uSize', [w, h, n.curl, n.corner]).set('uEye', lens.eye).set('uLamp', lamp).set('uTime', time)
-      .set('uGrain', this.grain).set('uT', n.paper.content.tex).set('uSeed', n.seed).set('uHeld', n.held);
+      .set('uGrain', this.grain).set('uT', n.paper.content.tex).set('uSeed', n.seed).set('uHeld', n.held).set('uSquared', n.squared).set('uFound', n.found ? 1 : 0).set('uSharp', cast.sharp.tex).set('uSoft', cast.soft.tex).set('uCast', CAST);
     this.grid.draw();
     gl.disable(gl.BLEND);
   }
@@ -119,5 +123,5 @@ export function writeNote(paper: Paper, ink: InkRenderer, type: Typesetter, s: S
 export const SCRAP = 3.1;
 export function writeScrap(paper: Paper, ink: InkRenderer) {
   const k = FINE * 1.3, at = (pts: XY[], seed: number, p: number | number[]) => line(pts.map(([x, y]) => [x / k, y / k] as const), { seed, p, step: 0.16 });
-  paper.mark((res) => ink.draw([at([[2.15, 2.1], [2.5, 1.5], [2.15, 0.95], [1.5, 0.92], [0.85, 1.35]], 5, [0.5, 0.4, 0.3]), at([[1.3, 0.72], [0.78, 1.42], [1.52, 1.68]], 6, 0.38)], { ox: 0, oy: 0, ppt: paper.ppt * k, w: res.resX, h: res.resY }));
+  paper.mark((res) => ink.draw([at([[2.23, 2.17], [2.5, 1.77], [2.38, 1.32], [1.94, 1.11], [1.36, 1.1], [0.84, 1.13]], 5, 0.55), at([[1.34, 0.66], [0.78, 1.13], [1.37, 1.61]], 6, 0.5)], { ox: 0, oy: 0, ppt: paper.ppt * k, w: res.resX, h: res.resY }));
 }

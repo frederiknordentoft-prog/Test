@@ -263,7 +263,8 @@ function findSupport(b: Body, page: PageDef, yref: Tern, up: Tern, down: Tern): 
   let n = 0, lo = 0, hi = 0;
   for (let i = 0; i < c.length; i++) {
     const cx = c[i]! * dir, g = surface(b, page, b.x + cx);
-    const lean = Math.min(2.1, b.shape.maxSlope) * Math.abs(cx);
+    // No leaning on top of a wall: what is up there is only reached by climbing it.
+    const lean = wallBetween(page.ground, b.x, b.x + cx) ? 0 : Math.min(2.1, b.shape.maxSlope) * Math.abs(cx);
     const on = !isVoid(g) && g >= yref - up - lean && g <= yref + down + lean && !tooSteep(b, page, b.x + cx);
     b.contactX[i] = b.x + cx; b.contactY[i] = on ? g : yref; b.contactOn[i] = on ? 1 : 0;
     if (!on || n >= 48) continue;
@@ -337,6 +338,8 @@ function moveX(b: Body, page: PageDef, nx: Tern, reach: Tern): void {
 function hitsWall(b: Body, page: PageDef, nx: Tern, dir: number, ahead: Tern, reach: Tern): boolean {
   const old = surface(b, page, b.x + dir * ahead), g = surface(b, page, nx + dir * ahead);
   const air = b.mode === 'air';
+  // A wall is as high as it stands: neither tilting nor straightening up gets a body past it.
+  if (!air && ahead > 0 && b.ledge < 0 && wallBetween(page.ground, b.x, nx + dir * ahead) > reach) return true;
   // In the air a slope only stops the middle of the body: wings brush along it.
   if (g >= old || air && ahead > 0 && old - g < 0.3) return false;
   const base = air ? b.y : Math.min(old, b.ground + b.slope * dir * ahead);

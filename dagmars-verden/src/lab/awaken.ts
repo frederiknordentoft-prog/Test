@@ -11,7 +11,7 @@ import { Sheet } from '../ink/sheet';
 import { buildRig } from '../rig/build';
 import { createBody, stepBody, type Body } from '../sim/body';
 import { profileAt, type PageDef } from '../sim/page';
-import { BACK, flatPage, golden, silent } from './creature';
+import { BACK, flatPage, golden, groundOf, silent } from './creature';
 
 type Show = { d: Drawing; sheet: Sheet; c: Creature; b: Body; w: Awakening; f: Frame; page: PageDef; closed: boolean };
 const DT = 1 / 60;
@@ -44,7 +44,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   };
   const picture = (s: Show) => {
     scene.bind([0, 0, 0, 1]);
-    setFrame(back.use(), s.f).set('uNight', dark ? 1 : 0).set('uSlope', 0); drawFull(gl);
+    setFrame(back.use(), s.f).set('uNight', dark ? 1 : 0).set('uGround', groundOf(s.f, () => 0)); drawFull(gl);
     if (s.w.layer === 'world') s.w.draw(s.f);
     s.sheet.draw(s.f);
     if (s.w.layer === 'sheet') s.w.draw(s.f);

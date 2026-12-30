@@ -3,7 +3,7 @@ import { rng } from '../core/rng';
 
 const SIZE = 1024;
 
-/** Fibres (red) and two pencil hatchings (green, blue), drawn stroke by stroke and wrapped at the borders. */
+/** Fibres (red) and two pencil hatchings (green light, blue heavy), drawn stroke by stroke along x and wrapped at the borders. */
 function strokes(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
@@ -12,7 +12,9 @@ function strokes(): HTMLCanvasElement {
   g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
   const stroke = (color: string, w: number, x: number, y: number, dx: number, dy: number, bow: number) => {
     g.strokeStyle = color; g.lineWidth = w;
+    const reach = Math.abs(bow) * Math.hypot(dx, dy) + w, over = (p: number, d: number, o: number) => Math.min(p, p + d) + o < SIZE + reach && Math.max(p, p + d) + o > -reach;
     for (const ox of [0, x > SIZE / 2 ? -SIZE : SIZE]) for (const oy of [0, y > SIZE / 2 ? -SIZE : SIZE]) {
+      if (!over(x, dx, ox) || !over(y, dy, oy)) continue;
       g.beginPath(); g.moveTo(x + ox, y + oy);
       g.quadraticCurveTo(x + ox + dx / 2 - dy * bow, y + oy + dy / 2 + dx * bow, x + ox + dx, y + oy + dy); g.stroke();
     }
@@ -22,9 +24,9 @@ function strokes(): HTMLCanvasElement {
     stroke(`rgb(${18 + r() * 46},0,0)`, 0.7 + r() * 1.5, r() * SIZE, r() * SIZE, Math.cos(a) * l, Math.sin(a) * l, (r() - 0.5) * 0.9);
   }
   // A hand hatches in patches: neighbouring strokes share direction, length and pressure.
-  for (let i = 0; i < 520; i++) {
-    const px = r() * SIZE, py = r() * SIZE, dark = i % 2 === 0, a = (dark ? -1.02 : -0.78) + (r() - 0.5) * 0.24, l = 90 + r() * 110, press = 30 + r() * 60;
-    for (let k = 0; k < 9; k++) {
+  for (let i = 0; i < 460; i++) {
+    const px = r() * SIZE, py = r() * SIZE, dark = i % 2 === 0, a = (r() - 0.5) * (dark ? 0.34 : 0.16), l = 70 + r() * 150, press = 34 + r() * 70, n = 4 + Math.floor(r() * 8);
+    for (let k = 0; k < n; k++) {
       const v = Math.round(press * (0.6 + 0.6 * r())), u = k * (7.5 + r() * 2.5), j = (r() - 0.5) * 26;
       stroke(dark ? `rgb(0,0,${v})` : `rgb(0,${v},0)`, 1 + r() * 1.5, px - Math.sin(a) * u + Math.cos(a) * j, py + Math.cos(a) * u + Math.sin(a) * j, Math.cos(a) * l * (0.8 + r() * 0.3), Math.sin(a) * l * (0.8 + r() * 0.3), 0.03);
     }

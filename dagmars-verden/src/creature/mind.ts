@@ -3,7 +3,9 @@ import { clamp, damp, lerp, smooth, spring } from '../core/math';
 import { rng, type Rng } from '../core/rng';
 import type { Personality, Tern } from '../core/types';
 
-export type Habit = 'none' | 'glance' | 'scratch' | 'tap' | 'shift' | 'yawn' | 'sniff' | 'preen' | 'hop' | 'shiver' | 'you';
+export type Habit = 'none' | 'glance' | 'scratch' | 'tap' | 'shift' | 'yawn' | 'sniff' | 'preen' | 'hop' | 'shiver' | 'you' | 'stretch' | 'sit' | 'shake';
+/** After this long without a wish from anybody it sits down. */
+const SIT_S = 8;
 
 /** What the face and body are told this frame. */
 export class Mind {
@@ -24,6 +26,8 @@ export class Mind {
   calm = 0;
   /** Set for one frame when a habit wants the body to jump on the spot. */
   leap = false;
+  /** True in the first picture of a habit. */
+  fresh = false;
 
   private r: Rng; private wait = 1.5; private length = 1; private still = 0;
   private blinkIn = 1.2; private blinkT = 1; private blinks = 1;
@@ -39,41 +43,49 @@ export class Mind {
   lookAtYou(seconds: number): void { this.youFor = Math.max(this.youFor, seconds); }
   blink(times = 1): void { this.blinkT = 0; this.blinks = times; this.blinkIn = Math.max(this.blinkIn, 1.6); }
 
-  /** busy: it is walking, flying, falling. alarm 0..1: about to topple or lost in the wind. */
-  step(dt: number, busy: boolean, alarm: number): void {
+  /** Whatever is on it has to go. */
+  shake(): void { this.begin('shake', 1); this.t = -0.12; }
+
+  /** busy: it is walking, flying, falling. alarm 0..1: about to topple or lost in the wind. air: how far down it looks while it flies, NaN on the ground. */
+  step(dt: number, busy: boolean, alarm: number, air: number): void {
     const { p, r } = this;
-    this.leap = false;
+    this.leap = this.fresh = false;
     this.still = busy ? 0 : this.still + dt;
-    this.calm = damp(this.calm, busy ? 0 : smooth(1.5, 5, this.still) * (0.25 + 0.75 * p.lazy), 2, dt);
+    this.calm = damp(this.calm, busy ? 0 : smooth(1.5, 5, this.still) * (this.habit === 'sit' ? 1.6 : 1) * (0.25 + 0.75 * p.lazy), 2, dt);
     if (busy && this.habit !== 'none') this.wait = 0.8;
     if (busy) this.habit = 'none';
     if (this.habit === 'none') { this.amount = damp(this.amount, 0, 9, dt); this.wait -= busy ? 0 : dt; if (this.wait <= 0) this.pick(); }
     else {
-      this.t += dt / this.length; this.amount = smooth(0, 0.18, this.t) * (1 - smooth(0.8, 1, this.t));
-      if (this.t >= 1) { this.habit = 'none'; this.wait = lerp(3.4, 0.7, clamp(0.5 * p.nervous + 0.6 * p.curious, 0, 1)) * (0.5 + r()) * (1 + 0.8 * p.lazy); }
+      const from = this.t; this.t += dt / this.length; this.fresh = from <= 0 && this.t > 0; this.amount = smooth(0, 0.18, this.t) * (1 - smooth(0.8, 1, this.t));
+      if (this.t >= 1) { this.last = this.habit; this.habit = 'none'; this.wait = lerp(1.7, 0.5, clamp(0.5 * p.nervous + 0.6 * p.curious, 0, 1)) * (0.5 + r()); }
     }
-    this.eyes(dt, busy, alarm);
-    this.lids(dt, alarm);
+    this.eyes(dt, busy, alarm, air);
+    this.lids(dt, alarm, !Number.isNaN(air));
   }
 
   private pick(): void {
     const { p, r, body } = this;
     const bag: [Habit, number, number][] = [
-      ['glance', 0.9 + 1.4 * p.curious, 1.7], ['you', 0.55 + 0.5 * p.curious, 1.9], ['shift', 0.5 + 0.6 * p.heavy, 2.2], ['yawn', 0.12 + 0.75 * p.lazy, 2.6],
+      ['glance', 0.9 + 1.2 * p.curious, 2.4], ['you', 0.45 + 0.4 * p.curious, 1.9], ['shift', 0.2 + 0.4 * p.heavy, 2.2], ['yawn', 0.12 + 0.75 * p.lazy, 2.6],
+      ['stretch', 0.55 + 0.5 * p.lazy, 2.6], ['sit', this.still > SIT_S ? 1.1 + 2 * p.lazy + 0.8 * p.heavy : 0, 4.2], ['shake', 0.35 + 0.3 * p.nervous, 1],
       ['sniff', this.blind ? 2.4 : 0.25 + 0.4 * p.curious, 1.5], ['shiver', 0.9 * p.nervous, 0.8],
-      ['scratch', body.legs >= 3 ? 0.65 : 0, 1.5], ['tap', body.legs >= 2 ? 0.35 + 0.6 * p.proud : 0, 1.4], ['preen', body.wings ? 0.8 : 0, 1.3], ['hop', body.legs ? 0 : body.round ? 0.8 : 0.6, 0.7],
+      ['scratch', body.legs >= 3 ? 0.65 : 0, 1.5], ['tap', body.legs >= 2 ? 0.5 + 0.6 * p.proud : 0, 1.4], ['preen', body.wings ? 0.8 : 0, 1.3], ['hop', body.legs ? (this.blind ? 1 : 0) : body.round ? 0.8 : 0.6, 0.7],
     ];
     let sum = 0;
-    for (const b of bag) sum += b[1];
+    // Never the same thing twice in a row.
+    for (const b of bag) { if (b[0] === this.last) b[1] = 0; sum += b[1]; }
     let at = r() * sum, k = 0;
     while (k < bag.length - 1 && (at -= bag[k]![1]) > 0) k++;
-    this.habit = bag[k]![0]; this.length = bag[k]![2] * lerp(1.15, 0.8, p.nervous) * (0.85 + 0.3 * r()); this.t = 0;
+    this.begin(bag[k]![0], bag[k]![2] * lerp(1.15, 0.8, p.nervous) * (0.85 + 0.3 * r()));
     this.jitterX = r() < 0.55 ? 0.6 + 0.4 * r() : -0.6 - 0.4 * r(); this.jitterY = (r() - 0.62) * 0.9;
     if (this.habit === 'hop') this.leap = true;
     if (this.habit === 'you') this.lookAtYou(this.length);
   }
 
-  private eyes(dt: number, busy: boolean, alarm: number): void {
+  private last: Habit = 'none';
+  private begin(h: Habit, seconds: number): void { this.habit = h; this.length = seconds; this.t = 0; }
+
+  private eyes(dt: number, busy: boolean, alarm: number, air: number): void {
     const { p, r } = this;
     this.youFor = Math.max(0, this.youFor - dt);
     const you = this.youFor > 0 && alarm < 0.5;
@@ -81,7 +93,8 @@ export class Mind {
     this.saccade -= dt;
     let x = busy ? 0.75 : 0.35, y = busy ? 0.05 : 0;
     if (this.aim.on) { const l = Math.hypot(this.aim.x, this.aim.y) || 1, k = smooth(0, 1.2, l); x = (k * this.aim.x) / l; y = (k * this.aim.y) / l; }
-    else if (this.habit === 'glance') { x = this.t < 0.5 ? this.jitterX : -0.7 * this.jitterX; y = this.jitterY; }
+    else if (!Number.isNaN(air)) { x = 0.8; y = air; }
+    else if (this.habit === 'glance') { x = this.t < 0.55 ? this.jitterX : -0.7 * this.jitterX; y = this.t < 0.55 ? this.jitterY : -0.6 * this.jitterY; }
     else if (this.habit === 'scratch' || this.habit === 'preen') { x = -0.6; y = 0.5; }
     if (alarm > 0.2) { if (this.saccade < 0) { this.saccade = 0.12 + 0.2 * r(); this.jitterX = 2 * r() - 1; this.jitterY = 0.8 * r(); } x = this.jitterX; y = 0.2 + this.jitterY; }
     if (you) { x = 0; y = 0.04; }
@@ -89,23 +102,29 @@ export class Mind {
     for (let k = 0; k < n; k++) { spring(this.gx, x, 5.5, 0.72, dt / n); spring(this.gy, y, 5.5, 0.72, dt / n); }
     this.gazeX = clamp(this.gx.x, -1, 1); this.gazeY = clamp(this.gy.x, -1, 1);
     let head = 0.16 * y - 0.07 * (p.proud - 0.4) + (you ? -0.1 - 0.06 * p.curious : 0);
-    if (this.habit === 'yawn') head -= 0.32 * this.amount;
-    if (this.habit === 'sniff') head += this.amount * (-0.12 + 0.09 * Math.sin(this.t * 34) + 0.12 * Math.sin(this.t * 6));
+    // It turns its head and holds it, as one does who has heard something.
+    if (this.habit === 'glance') head += this.amount * (this.t < 0.55 ? 1 : -0.7) * (this.jitterY < -0.1 ? -0.4 : 0.34);
+    if (this.habit === 'stretch') head += this.amount * (this.t < 0.55 ? -0.3 : 0.1);
+    if (this.habit === 'shake') head += 0.3 * this.amount * Math.sin(this.t * 40);
+    if (this.habit === 'yawn') head -= 0.4 * this.amount;
+    if (this.habit === 'sniff') head += this.amount * (0.10 + 0.10 * Math.sin(this.t * 34) + 0.26 * Math.sin(this.t * 6));
     if (this.habit === 'scratch') head -= 0.12 * this.amount;
     head += 0.1 * this.calm * p.lazy;
     for (let k = 0; k < n; k++) spring(this.tilt, head, lerp(2.3, 3.4, p.nervous), 0.6, dt / n);
     this.head = this.tilt.x;
-    this.wide = damp(this.wide, Math.max(you ? 1 : 0, alarm, this.aim.on ? 0.35 : 0), 14, dt);
+    this.wide = damp(this.wide, Math.max(you ? 1 : 0, alarm, this.aim.on ? 0.35 : 0, Number.isNaN(air) ? 0 : 0.55), 14, dt);
   }
 
-  private lids(dt: number, alarm: number): void {
+  /** open: nobody shuts their eyes in the middle of a jump. */
+  private lids(dt: number, alarm: number, open: boolean): void {
     const { p, r } = this;
+    if (open) { this.blinkT = 1; this.blinkIn = Math.max(this.blinkIn, 0.35); }
     this.blinkIn -= dt * (alarm > 0.3 ? 0.3 : 1);
     if (this.blinkIn <= 0) { this.blink(r() < 0.22 ? 2 : 1); this.blinkIn = lerp(4.6, 1.9, p.nervous) * (0.45 + 1.1 * r()); }
     const T = lerp(0.21, 0.3, p.lazy);
     if (this.blinkT < 1) { this.blinkT = Math.min(1, this.blinkT + dt / T); if (this.blinkT === 1 && --this.blinks > 0) this.blinkT = 0; }
     const shut = this.blinkT < 1 ? smooth(0, 0.32, this.blinkT) * (1 - smooth(0.5, 1, this.blinkT)) : 0;
     const sleepy = this.habit === 'yawn' ? smooth(0.2, 0.45, this.t) * (1 - smooth(0.7, 0.85, this.t)) : 0;
-    this.lid = Math.max(shut, sleepy, 0.42 * this.calm * p.lazy * (1 - this.you));
+    this.lid = Math.max(shut, sleepy, 0.42 * this.calm * p.lazy * (1 - this.you) * (open ? 0 : 1));
   }
 }

@@ -28,7 +28,7 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   book.open({ page, found, creatures, restored: !q.has('faded'), fresh: true });
   let t = num('t', 9);
   book.draw(f);
-  for (; t > 0; t -= 1 / 30) { book.update(1 / 30); if (t < 9 && t % 0.5 < 1 / 30) book.draw(f); }
+  for (; t > 0; t -= 1 / 30) { book.update(1 / 30); if (t % 0.5 < 1 / 30) book.draw(f); }
   if (q.has('turn')) {
     const snap = (p: PageId, who: Entry[]) => { const s = new Target(gl, f.resX, f.resY); book.open({ page: p, found, creatures: who, restored: true, fresh: false }); book.draw(f, s); return s.tex; };
     const a = snap(page, creatures), b = snap('gale', creatures.slice(0, 1));
@@ -36,5 +36,5 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     turn(num('turn', 0.5));
     Object.assign(window, { a, b, gl, turn });
   } else book.draw(f);
-  Object.assign(window, { book, __ready: gl.getError() === 0 });
+  Object.assign(window, { book, f, gl, __ready: gl.getError() === 0 });
 };

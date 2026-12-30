@@ -20,6 +20,8 @@ export type DrawOpts = {
   light?: readonly [number, number];
   /** 'under': slide beneath what the target already holds (new washes go under old lines). */
   order?: 'over' | 'under';
+  /** Line width times this: writing that is shown much smaller or larger than it was written keeps its weight. */
+  swell?: number;
 };
 export type Baked = {
   /** Premultiplied colour and the material map: coverage of feather, graphite, amber, glow in RGBA. */
@@ -125,9 +127,9 @@ export class InkRenderer {
 
   private pass(batch: Stroke[], view: View, opts: DrawOpts, cut: number, newest: Stroke, data: number) {
     const b = unite(batch.map((s) => this.line(s).bounds));
-    if (!this.toBox(b, view, opts.clip)) return;
+    if (!this.toBox(b, view, opts.clip, Math.max(0, (opts.swell ?? 1) - 1) * 0.25)) return;
     const head = batch[0]!;
-    this.beginField(view, head.tool, cut);
+    this.beginField(view, head.tool, cut, opts.swell);
     for (const s of batch) {
       const l = this.line(s);
       const wet = opts.age !== undefined && s === newest;
@@ -168,6 +170,9 @@ export class InkRenderer {
   /** Bounds of a finished stroke including its width, sheet tern. */
   bounds(s: Stroke): Bounds { return this.line(s).bounds; }
 
+  /** These will not be drawn again. Everybody else's buffers go when the strokes themselves do, which is up to the browser. */
+  forget(strokes: readonly Stroke[]) { for (const s of strokes) { this.lines.get(s)?.dispose(); this.lines.delete(s); } }
+
   dispose() { this.live.dispose(); this.field.dispose(); this.grain.dispose(); }
 
   private line(s: Stroke): Line {
@@ -177,9 +182,10 @@ export class InkRenderer {
   }
 
   /** Sheet bounds -> this.box in window px, clipped to the target. False if nothing is visible. */
-  private toBox(b: Bounds, v: View, clip?: Bounds) {
-    const x0 = clip ? Math.max(b.x0 - PAD, clip.x0) : b.x0 - PAD, x1 = clip ? Math.min(b.x1 + PAD, clip.x1) : b.x1 + PAD;
-    const y0 = clip ? Math.max(b.y0 - PAD, clip.y0) : b.y0 - PAD, y1 = clip ? Math.min(b.y1 + PAD, clip.y1) : b.y1 + PAD;
+  private toBox(b: Bounds, v: View, clip?: Bounds, more = 0) {
+    const m = PAD + more;
+    const x0 = clip ? Math.max(b.x0 - m, clip.x0) : b.x0 - m, x1 = clip ? Math.min(b.x1 + m, clip.x1) : b.x1 + m;
+    const y0 = clip ? Math.max(b.y0 - m, clip.y0) : b.y0 - m, y1 = clip ? Math.min(b.y1 + m, clip.y1) : b.y1 + m;
     const o = this.box;
     // The nudge keeps a clip that already sits on whole pixels on those pixels.
     const lo = (n: number) => Math.max(0, Math.floor(n + 1e-3)), hi = (n: number, m: number) => Math.min(m, Math.ceil(n - 1e-3));
@@ -189,7 +195,7 @@ export class InkRenderer {
   }
 
   private target: WebGLFramebuffer | null = null;
-  private beginField(v: View, tool: Stroke['tool'], cut: number) {
+  private beginField(v: View, tool: Stroke['tool'], cut: number, swell = 1) {
     const { gl, box } = this;
     this.target = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
     const w = box.x1 - box.x0, h = box.y1 - box.y0;
@@ -202,7 +208,7 @@ export class InkRenderer {
     this.field.bind([-1, 0, 0, 0]);
     gl.blendEquation(gl.MAX);
     this.fieldProg.use().set('uView', [v.ox, v.oy, v.ppt]).set('uSize', [v.w, v.h]).set('uOff', [box.x0, box.y0])
-      .set('uField', [this.field.w, this.field.h]).set('uPad', PAD).set('uCut', Math.min(cut, 1e6)).set('uDry', DRY_MS[tool])
+      .set('uField', [this.field.w, this.field.h]).set('uPad', PAD).set('uSwell', swell).set('uCut', Math.min(cut, 1e6)).set('uDry', DRY_MS[tool])
       .set('uBristle', tool === 'pen' ? 0.035 : 0.14).set('uGrain', this.grain);
   }
 

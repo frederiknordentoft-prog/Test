@@ -7,7 +7,7 @@ import { GH, GN, GW, PPT, nearest } from './grid';
 const MARGIN = 0.18;
 const DIRX = [1, 0, -1, 0] as const, DIRY = [0, 1, 0, -1] as const;
 
-export type Skeleton2D = { pts: number[]; idx: Uint16Array; /** Nearest body pixel per vertex. */ home: Int32Array };
+export type Skeleton2D = { pts: number[]; idx: Uint16Array; /** Nearest body pixel per vertex, and per pixel. */ home: Int32Array; src: Int32Array };
 
 /** Body plus margin, but parts that only happen to pass close to each other keep a slit between them. */
 function skinMask(body: Uint8Array, apart: (a: number, b: number) => boolean): { mask: Uint8Array; src: Int32Array } {
@@ -130,7 +130,41 @@ export function buildMesh(body: Uint8Array, apart: (a: number, b: number) => boo
   }
   const home = new Int32Array(pts.length / 2);
   for (let k = 0; k < home.length; k++) home[k] = src[Math.min(GH - 1, Math.floor(pts[2 * k + 1]! * PPT)) * GW + Math.min(GW - 1, Math.floor(pts[2 * k]! * PPT))]!;
-  return { pts, idx: Uint16Array.from(idx), home };
+  return { pts, idx: Uint16Array.from(idx), home, src };
+}
+
+type Seam = { /** Which limb a body pixel belongs to. */ part: (i: number) => number; /** Do these two body pixels only happen to touch? */ apart: (a: number, b: number) => boolean };
+
+/**
+ * Lines that touch without belonging together (two feet) are still one sheet here. Every triangle across such a seam is cut
+ * along it, and each side gets corners of its own. Grows skin.pts and raw.
+ */
+export function unstitch(skin: Skeleton2D, raw: number[], bones: number, { part, apart }: Seam): Uint16Array {
+  const { pts, idx, home, src } = skin, out: number[] = [], made = new Map<number, number>();
+  const at = (x: number, y: number) => src[Math.min(GH - 1, Math.floor(y * PPT)) * GW + Math.min(GW - 1, Math.floor(x * PPT))]!;
+  /** The point on the seam between corner a and corner b, as a's side sees it. */
+  const on = (a: number, b: number): number => {
+    const key = a * 65536 + b, old = made.get(key);
+    if (old !== undefined) return old;
+    const lo = Math.min(a, b), hi = Math.max(a, b), mine = part(home[lo]!), dx = pts[2 * hi]! - pts[2 * lo]!, dy = pts[2 * hi + 1]! - pts[2 * lo + 1]!;
+    let t = 0.5;
+    for (let k = 1; k < 16; k++) if (part(at(pts[2 * lo]! + (dx * k) / 16, pts[2 * lo + 1]! + (dy * k) / 16)) !== mine) { t = (k - 0.5) / 16; break; }
+    const v = pts.length / 2;
+    pts.push(pts[2 * lo]! + dx * t, pts[2 * lo + 1]! + dy * t);
+    for (let q = 0; q < bones; q++) raw.push(raw[a * bones + q]!);
+    made.set(key, v);
+    return v;
+  };
+  for (let t = 0; t < idx.length; t += 3) {
+    const [a, b, c] = [idx[t]!, idx[t + 1]!, idx[t + 2]!], cut = (u: number, v: number) => part(home[u]!) !== part(home[v]!) && apart(home[u]!, home[v]!);
+    const cuts = [cut(a, b), cut(b, c), cut(c, a)], n = cuts.filter(Boolean).length;
+    if (n === 0 || n === 3) { out.push(a, b, c); continue; }
+    // One cut: from its point to the corner opposite. Two: the corner between them comes off.
+    const r = n === 1 ? cuts.indexOf(true) : (cuts.indexOf(false) + 1) % 3, [u, v, w] = r === 0 ? [a, b, c] : r === 1 ? [b, c, a] : [c, a, b];
+    if (n === 1) out.push(u, on(u, v), w, on(v, u), v, w);
+    else out.push(on(v, u), v, on(v, w), u, on(u, v), on(w, v), u, on(w, v), w);
+  }
+  return Uint16Array.from(out);
 }
 
 /** Diffuses raw weights over the mesh so that joints bend softly, then keeps the four strongest per vertex. */

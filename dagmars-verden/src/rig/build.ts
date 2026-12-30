@@ -3,7 +3,7 @@ import { SHEET_H, SHEET_W, type Bone, type Drawing, type Limb, type Rig } from '
 import { readAnatomy, type Anatomy } from './anatomy';
 import { addBody, type Skin } from './bones';
 import { GH, GN, GW, PPT, cx, cy, nearest, pixelAt } from './grid';
-import { buildMesh, softWeights } from './mesh';
+import { buildMesh, softWeights, unstitch } from './mesh';
 import { findEyes, innerShapes, lineRadius, masses } from './parts';
 import { cleanLines, silhouette, type Line, type Silhouette } from './silhouette';
 import { skeleton, type Node } from './skeleton';
@@ -32,7 +32,19 @@ function readBody(s: Silhouette, id: number, depth: Float32Array, lines: Line[])
   const skel = skeleton(s.group, id, core ? thick : depth, region, seed, Math.max(0.1, Math.min(0.3, 0.05 * size)));
   const { eyes, dots } = findEyes(mine, depth, box.y0, box.y1);
   const anatomy = readAnatomy({ inner: innerShapes(mine, depth), skel, region, blobs, eyes, dots, box, solid: s.solid, line: lineRadius(mine), ownerOf: (x, y) => skel.owner[pixelAt(x, y)]! }, area);
+  claim(region, skel.nodes, skel.owner, anatomy);
   return { region, nodes: skel.nodes, owner: skel.owner, anatomy, eyes, area };
+}
+
+/** The rim of a wing or a head belongs to it, even where another part (a feeler, say) runs closer. */
+function claim(region: Int32Array, nodes: Node[], owner: Int32Array, a: Anatomy): void {
+  const by = new Map(a.parts.filter((p) => p.blob && p.blob.id !== a.mass && (p.kind === 'wing' || p.kind === 'head')).map((p) => [p.blob!.id, p]));
+  for (let i = 0; i < GN; i++) {
+    const p = by.get(region[i]!), o = owner[i]!, now = p && o >= 0 ? a.partOf[o] : null;
+    if (!p || o < 0 || now === p || now?.parent === p) continue;
+    let best = Infinity;
+    for (const k of p.path) { const d = Math.hypot(nodes[k]!.x - cx(i), nodes[k]!.y - cy(i)); if (d < best) { best = d; owner[i] = k; } }
+  }
 }
 
 /** A part that floats along, or a body whose reading failed: one bone, no limbs. */
@@ -93,14 +105,20 @@ function assemble(lines: Line[], simple: boolean): Rig {
     if (p === q) return p !== null && Math.abs(sa - sb) > 0.9;
     if (p && p.parent === q) return sa + (q ? Math.abs(p.parentAt - sb) : 0) > 0.9;
     if (q && q.parent === p) return sb + (p ? Math.abs(q.parentAt - sa) : 0) > 0.9;
-    return sa + sb > 0.9;
+    // Legs come apart as soon as both have left the hip.
+    return p?.kind === 'leg' && q?.kind === 'leg' ? Math.min(sa, sb) > 0.55 : sa + sb > 0.9;
   };
-  const { pts, idx, home } = buildMesh(s.body, far);
-  const n = home.length, raw = new Float32Array(n * bones.length);
-  for (let v = 0; v < n; v++) {
+  const skin = buildMesh(s.body, far), { pts, home } = skin;
+  const weights = new Float32Array(home.length * bones.length);
+  for (let v = 0; v < home.length; v++) {
     const i = home[v]!, k = s.group[i]! - 1, b = bodies[k];
-    if (b) skins[k]!.weigh(b.owner[i]!, i, raw, v * bones.length); else raw[v * bones.length] = 1;
+    if (b) skins[k]!.weigh(b.owner[i]!, i, weights, v * bones.length); else weights[v * bones.length] = 1;
   }
+  const raw = Array.from(weights);
+  // Legs that touch must be free to pass each other. Everything else is closer to one skin than to two.
+  const legOf = (i: number) => { const b = bodyAt(i), p = b && (b.anatomy.partOf[b.owner[i]!] ?? null); return b && p?.kind === 'leg' ? s.group[i]! * 64 + b.anatomy.parts.indexOf(p) : -1; };
+  const idx = unstitch(skin, raw, bones.length, { part: legOf, apart: (a, b) => legOf(a) >= 0 && legOf(b) >= 0 && far(a, b) });
+  const n = pts.length / 2;
   const uv = new Float32Array(2 * n);
   for (let v = 0; v < n; v++) { uv[2 * v] = pts[2 * v]! / SHEET_W; uv[2 * v + 1] = pts[2 * v + 1]! / SHEET_H; }
 
@@ -120,7 +138,7 @@ function assemble(lines: Line[], simple: boolean): Rig {
   const x = Math.max(xs[0]!, Math.min(xs[xs.length - 1]!, mx / count));
   return {
     bones, limbs, eyes: bodies.flatMap((b) => b.eyes), facing, locomotion, fallback: limbs.length === 0,
-    mesh: { pos: Float32Array.from(pts), uv, idx, ...softWeights(idx, raw, bones.length, 3) },
+    mesh: { pos: Float32Array.from(pts), uv, idx, ...softWeights(idx, Float32Array.from(raw), bones.length, 3) },
     bounds: { w: box.x1 - box.x0, h: box.y1 - box.y0 }, min: { x: box.x0, y: box.y0 }, origin: { x, y },
     torso: { x: torso.x, y: torso.y, r: torso.r }, contacts: locomotion === 'roll' ? [0] : xs.map((v) => v - x),
     area, sdf: { w: GW, h: GH, data: s.sdf },

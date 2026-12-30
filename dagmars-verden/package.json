@@ -13,6 +13,7 @@
     "test:rig": "vitest run tests/rig",
     "test:solutions": "vitest run tests/solutions",
     "test:e2e": "npm run build && node tools/e2e.mjs",
+    "test:offline": "node tools/offline.mjs",
     "shots": "node tools/shots.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run test:e2e"
   },

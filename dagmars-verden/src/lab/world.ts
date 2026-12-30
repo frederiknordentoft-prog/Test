@@ -8,16 +8,16 @@ import { outline, type Line, type Pt } from '../world/geom';
 import { getKit } from '../world/resources';
 import { pageLight, Post, World, type Actor } from '../world';
 
-// ?lab=world&page=shore|chasm|crevice|gale&r=<reveal radius, -1 faded, 1e6 restored>&x=&y=&cx=&t=&grid=&view=&dim=&m=<measure 0..1>&wisp=<0..1>&q=<quality>&run=1&nocreature=1
+// ?lab=world&page=shore|chasm|crevice|gale&r=<reveal radius, -1 faded, 1e6 restored>&x=&y=&cx=&foot=&t=&grid=&view=&dim=&m=<measure 0..1>&wisp=<0..1>&q=<quality>&run=1&nocreature=1
 export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const num = (k: string, d: number) => Number(q.get(k) ?? d);
   const page = PAGES[(q.get('page') ?? 'shore') as PageId], f = makeFrame();
   f.dpr = devicePixelRatio;
   canvas.width = f.resX = Math.round(innerWidth * f.dpr); canvas.height = f.resY = Math.round(innerHeight * f.dpr);
   const gl = createGL(canvas), floor = (x: number) => { const y = profileAt(page.ground, x); return y >= VOID ? 0 : y; };
-  f.ppt = f.resX / num('view', 32); f.camX = num('x', page.obstacle.rect.x0 + 2); f.camY = num('y', floor(f.camX) - 5.2);
+  f.ppt = f.resX / num('view', 32); f.camX = num('x', page.obstacle.rect.x0); f.camY = num('y', floor(f.camX) - (0.5 - num('foot', 0.15)) * f.resY / f.ppt);
   f.time = num('t', 3); f.grid = num('grid', 0); f.quality = num('q', 2) as Frame['quality'];
-  const actor: Actor = { x: num('cx', f.camX - 3), y: 0, vx: 0, w: 5.4, h: 5 };
+  const actor: Actor = { x: num('cx', f.camX - 4.5), y: 0, vx: 0, w: 5.4, h: 5 };
   actor.y = num('cy', floor(actor.x));
   f.revealX = num('rx', actor.x); f.revealY = num('ry', actor.y); f.revealR = num('r', 1e6);
   const scene = new Target(gl, f.resX, f.resY, { msaa: 4, depth: true }), post = new Post(gl);
@@ -40,10 +40,15 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     bindScreen(gl);
     post.draw(scene, f, { dim: num('dim', 0) });
   };
+  /** Another place, seen another way, without building the page again. */
+  const set = (x: number, view: number, foot: number, r: number, cx: number) => {
+    f.ppt = f.resX / view; f.camX = x; actor.x = cx; actor.y = floor(cx); f.camY = actor.y - (0.5 - foot) * f.resY / f.ppt;
+    f.revealX = cx; f.revealY = actor.y; f.revealR = r; f.dt = 5; draw(); f.dt = 1 / 60;
+  };
   draw();
   const js = performance.now();
   for (let i = 0; i < 20; i++) world.update(f, actors);
-  Object.assign(window, { __ready: true, __stats: { built: Math.round(built), update: (performance.now() - js) / 20, ...world.stats, err: gl.getError() } });
+  Object.assign(window, { __world: world, __frame: f, __draw: draw, __set: set, __ready: true, __stats: { built: Math.round(built), update: (performance.now() - js) / 20, ...world.stats, err: gl.getError() } });
   if (q.get('run')) { let last = performance.now(); const tick = (now: number) => { f.dt = Math.min(0.05, (now - last) / 1000); last = now; f.time += f.dt; actor.vx = num('v', 0); actor.x += actor.vx * f.dt; actor.y = floor(actor.x); f.camX += actor.vx * f.dt; f.camY += (floor(f.camX) - 5.2 - f.camY) * 0.03; draw(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
 };
 

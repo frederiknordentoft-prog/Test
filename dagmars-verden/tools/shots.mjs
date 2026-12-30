@@ -16,7 +16,7 @@ try {
   await g.draw('cat'); await g.run(0.2); await shot('sheet-drawn');
   await g.run(2.4); await shot('sheet-curl');
   await g.wake();
-  for (const t of [0.4, 0.9, 1.15, 1.4, 1.55, 1.7, 1.9, 2.2]) { await g.until(`window.__game.stage.wake === null || window.__game.stage.wake.t >= ${t}`); await shot(`wake-${t}`); }
+  for (const t of [0.4, 0.9, 1.15, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2]) { await g.until(`window.__game.stage.wake === null || window.__game.stage.wake.t >= ${t}`, 30, 1 / 60); await shot(`wake-${t}`); }
   await g.until(() => !window.__game.stage.awake); await g.run(0.6); await shot('shore-awake');
   await g.hold(1, () => window.__game.stage.run.body.x > 18); await shot('shore-walk');
   await g.hold(1, () => window.__game.stage.run.restored); await g.run(0.9); await shot('shore-front1');

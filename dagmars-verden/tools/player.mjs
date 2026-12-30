@@ -6,8 +6,20 @@ export const golden = (n) => JSON.parse(readFileSync(new URL(`../fixtures/golden
 
 export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = '', page: reuse } = {}) {
   const s = reuse ? null : await serve(mode), b = reuse ? null : await launch(), p = reuse ?? await newPage(b, { w, h, dpr });
-  // Any WebGL error becomes a page error with the call that made it.
+  // The game's own loop never starts: software WebGL would spend all the time on pictures nobody looks at.
   await p.addInitScript(() => {
+    window.requestAnimationFrame = () => 0;
+    // What lives on the GPU: made minus deleted.
+    const live = (window.__live = {}), P = WebGL2RenderingContext.prototype;
+    for (const k of ['Texture', 'Framebuffer', 'Renderbuffer', 'Buffer', 'VertexArray', 'Program']) {
+      const make = P[`create${k}`], drop = P[`delete${k}`], gone = new WeakSet();
+      live[k] = 0;
+      P[`create${k}`] = function () { live[k]++; return make.call(this); };
+      P[`delete${k}`] = function (o) { if (o && !gone.has(o)) { gone.add(o); live[k]--; } return drop.call(this, o); };
+    }
+  });
+  // GLTRACE=1 names the call behind a WebGL error. Slow: it asks after every single call.
+  if (process.env.GLTRACE) await p.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
       const gl = get.call(this, kind, ...a);
@@ -21,24 +33,37 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
       return gl;
     };
   });
+  const cdp = await p.context().newCDPSession(p), fingers = new Map();
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers].map(([id, [x, y]]) => ({ id, x, y, radiusX: 8, radiusY: 8, force: 0.5 })) });
   const g = {
-    page: p, url: s?.url,
+    page: p, url: s?.url, cdp,
+    /** Real touches, any number at once. */
+    async press(x, y, id = 1) { fingers.set(id, [x, y]); await send('touchStart'); },
+    async slide(x, y, id = 1) { fingers.set(id, [x, y]); await send('touchMove'); },
+    async lift(id = 1) { fingers.delete(id); await send('touchEnd'); },
+    async cancel() { fingers.clear(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); },
     async load() {
       await p.goto(`${s.url}/?test=1${query}`);
       await p.waitForFunction(() => window.__ready === true, null, { timeout: 90000, polling: 100 });
-      await p.evaluate(() => { window.__game.manual = true; });
+      // Touch needs one picture first: what is hit is what was seen.
+      await p.evaluate(() => { window.__game.manual = true; window.__game.picture(); document.getElementById('lamp')?.remove(); });
     },
     /** Start inside a saved book: page, golden drawing of the one who is there, and which pages have their colour. */
-    async seed({ page = 'shore', hero = 'cat', done = [], others = [], width, map = (q) => q } = {}) {
-      await p.goto(`${s.url}/?test=1${query}`);
-      await p.waitForFunction(() => window.__ready === true, null, { timeout: 90000, polling: 100 });
+    async seed({ page = 'shore', hero = 'cat', done = [], others = [], map = (q) => q } = {}) {
       const at = (i) => new Date(1.7e12 + i * 1000).toISOString();
       const mk = (name, i, pageId) => { const d = golden(name); return { ...d, id: `d${i}`, bookId: 'b', createdAt: at(i), pageId, strokes: d.strokes.map((q) => ({ ...q, pts: q.pts.map((t) => ({ ...t, ...map(t) })) })) }; };
       const order = ['shore', 'chasm', 'crevice', 'gale'], pig = ['coral', 'sea', 'ochre', 'dusk'];
       const drawings = [...others.map(([n, pg], i) => mk(n, i, pg)), ...(hero ? [mk(hero, 99, page)] : [])];
       const book = { id: 'b', name: 'Dagmar', coverStrokes: golden('letter-a').strokes, pages: order.map((q) => ({ pageId: q, restored: done.includes(q), found: done.includes(q) ? ['over'] : [], attempts: 0 })), inks: done.includes('crevice') ? ['ink', 'feather'] : ['ink'], pigments: pig.filter((_, i) => done.includes(order[i])), finished: done.length === 4, version: 1, createdAt: at(0) };
+      // Same origin, but not the game: the save is in place before it starts.
+      await p.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '' }));
+      await p.goto(`${s.url}/blank`);
       await p.evaluate(async ({ book, drawings, place }) => {
-        const db = await new Promise((r) => { const q = indexedDB.open('dagmars-verden', 1); q.onsuccess = () => r(q.result); });
+        const db = await new Promise((r) => {
+          const q = indexedDB.open('dagmars-verden', 1);
+          q.onupgradeneeded = () => { q.result.createObjectStore('books', { keyPath: 'id' }); q.result.createObjectStore('drawings', { keyPath: 'id' }).createIndex('book', 'bookId'); q.result.createObjectStore('kv'); };
+          q.onsuccess = () => r(q.result);
+        });
         const t = db.transaction(['books', 'drawings', 'kv'], 'readwrite');
         t.objectStore('books').put(book); for (const d of drawings) t.objectStore('drawings').put(d);
         t.objectStore('kv').put(place, 'place:b'); t.objectStore('kv').put('b', 'last');
@@ -50,21 +75,24 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
       for (let i = 0; i < 400 && !(await p.evaluate(() => !!window.__game.stage)); i++) await p.waitForTimeout(50);
       await g.until(() => window.__game.mode === 'page', 12); await g.run(0.8);
     },
-    /** Seconds of game time; yields in between so workers and storage can answer. */
-    async run(seconds) { for (let t = 0; t < seconds; t += 0.25) await p.evaluate((d) => { window.__game.advance(d); }, Math.min(0.25, seconds - t)); },
-    async until(cond, limit = 30) {
-      for (let t = 0; t < limit; t += 0.25) { if (await p.evaluate(cond)) return t; await g.run(0.25); await p.waitForTimeout(5); }
+    /** Seconds of game time. The machine that runs this is far slower than the game: what is being built meanwhile is waited for. */
+    async run(seconds) { for (let t = 0; t < seconds; t += 0.25) { await g.idle(); await p.evaluate((d) => { window.__game.advance(d); }, Math.min(0.25, seconds - t)); } },
+    idle: () => p.waitForFunction(() => !window.__game.busy, null, { timeout: 90000, polling: 20 }),
+    /** step: how closely it looks, for moments that pass quickly. */
+    async until(cond, limit = 30, step = 0.25) {
+      for (let t = 0; t < limit; t += step) { if (await p.evaluate(cond)) return t; await g.run(step); await p.waitForTimeout(5); }
       throw new Error(`waited ${limit} s for ${cond}: ${JSON.stringify(await g.state())}`);
     },
     state: () => p.evaluate(() => { const g = window.__game, r = g.stage?.run; return { mode: g.mode, scene: g.scene.mode, page: g.stage?.page.id, x: r?.body.x, y: r?.body.y, bodyMode: r?.body.mode, restored: r?.restored, attempts: r?.attempts, hint: r?.hint, sheet: g.sheet.isOpen, awake: g.stage?.awake }; }),
-    async shot(path) { await p.evaluate(() => window.__game.picture()); await p.screenshot({ path, timeout: 120000 }); },
-    async stroke(pts) {
-      await p.mouse.move(pts[0][0], pts[0][1]); await p.mouse.down();
-      for (const q of pts.slice(1)) await p.mouse.move(q[0], q[1]);
-      await p.mouse.up();
-    },
-    async tap(x, y) { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.up(); },
-    /** Draw a golden on the open sheet with the mouse. map: optional change of each point. */
+    live: () => p.evaluate(() => ({ ...window.__live })),
+    /** WebGL errors stick until somebody asks. */
+    async glCheck() { const e = await p.evaluate(() => window.__game.gl.getError()); if (e) { p.errors.push(`GL ${e}`); console.error('GL', e, JSON.stringify(await g.state())); } },
+    async shot(path) { await p.evaluate(() => window.__game.picture()); await g.glCheck(); await p.screenshot({ path, timeout: 120000 }); },
+    async stroke(pts) { await g.press(...pts[0]); for (const q of pts.slice(1)) await g.slide(...q); await g.lift(); },
+    async tap(x, y) { await g.press(x, y); await g.lift(); },
+    /** Tern on the open sheet to css px. */
+    async onSheet(x, y) { const r = await p.evaluate(() => ({ ...window.__game.sheet.rect })); return [r.x + x * r.ppt, r.y + y * r.ppt]; },
+    /** Draw a golden on the open sheet with a finger. map: optional change of each point. */
     async draw(name, map = (q) => q) {
       const r = await p.evaluate(() => ({ ...window.__game.sheet.rect }));
       const d = golden(name);
@@ -75,8 +103,7 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
     },
     async wake() {
       await g.run(2.4); // the pen rests, the corner curls
-      const r = await p.evaluate(() => ({ ...window.__game.sheet.rect }));
-      await g.tap(r.x + 15.4 * r.ppt, r.y + 11.4 * r.ppt);
+      await g.tap(...await g.onSheet(15.4, 11.4));
       for (let i = 0; i < 100 && !(await g.state()).awake; i++) await p.waitForTimeout(50);
     },
     async nameBook(name = 'Test') {

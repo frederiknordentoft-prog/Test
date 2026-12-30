@@ -31,7 +31,7 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   plate.write(CREATURE.map((s, i) => hand(penStyle('ink'), s.map(([x, y]) => [x, y]), () => 5, i * 5 + 2, false, 0.02).finish()).map((s) => ({ ...s, pts: s.pts.map((p) => ({ ...p, x: p.x + 0.9, y: p.y + 1.0, p: 1 })) })), '', 0, 0);
   const look = { cloth: hex('#2B5272'), title: plate.cover.tex, spine: null, wet: 0 };
   lens.aim({ x: 0, y: 0, z: THICK, dist: distFor(q.has('mask') ? 27.5 : 23.5), pitch: 0.10, roll: 0, shiftY: 0 }, 1);
-  const view = { lens, books: [{ pose: { x: -8, y: 0.3, z: 0, yaw: -0.07 }, look, open: CLOSED }], pen: null, under: null, over: null, lamp: 1.12, flat: 0 };
+  const view = { lens, books: [{ pose: { x: -8, y: 0.3, z: 0, yaw: -0.07 }, look, open: CLOSED }], pen: null, under: null, over: null, strewn: [], stones: [], lamp: 1.12, flicker: 1, revision: 0, flat: 0 };
   room.draw(view, f);
   let from: HTMLCanvasElement = canvas;
   for (let w = FULL; w > size;) {

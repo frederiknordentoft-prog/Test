@@ -10,6 +10,10 @@ export function createGL(canvas: HTMLCanvasElement): GL {
   gl.getExtension('EXT_color_buffer_float');
   gl.getExtension('EXT_color_buffer_half_float');
   gl.getExtension('OES_texture_float_linear');
+  // Metal has no last-vertex rule for `flat`. Without this, WebKit rewrites every index buffer, and iPadOS 17.4-18.4 loses the context on large ones
+  // (bugs.webkit.org 286297, 289601). All our flat values are the same in every corner of a triangle.
+  const flat = gl.getExtension('WEBGL_provoking_vertex') as { provokingVertexWEBGL(mode: number): void; readonly FIRST_VERTEX_CONVENTION_WEBGL: number } | null;
+  flat?.provokingVertexWEBGL(flat.FIRST_VERTEX_CONVENTION_WEBGL);
   gl.disable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
   gl.enable(gl.BLEND);
@@ -31,26 +35,32 @@ export class Program {
   readonly prog: WebGLProgram;
   private locs = new Map<string, { loc: WebGLUniformLocation; type: number; unit: number } | null>();
   private units = 0;
+  /** Not asked about yet. Asking makes the browser wait, so programs made in a row can compile side by side until the first is used. */
+  private fresh: { shader: WebGLShader; src: string }[] | null = [];
   /** Sources without the #version/precision header. Vertex attributes are bound by the order in `attribs`. */
   constructor(readonly gl: GL, vs: string, fs: string, readonly attribs: readonly string[] = []) {
-    const p = gl.createProgram()!;
-    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, HEAD + src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) {
-        const log = gl.getShaderInfoLog(s) ?? '';
-        const line = Number(/0:(\d+)/.exec(log)?.[1] ?? 0);
-        const near = (HEAD + src).split('\n').slice(Math.max(0, line - 3), line + 2).join('\n');
-        throw new Error(`shader: ${log}\n${near}`);
-      }
-      gl.attachShader(p, s);
-      gl.deleteShader(s);
+    const p = (this.prog = gl.createProgram()!);
+    for (const [type, body] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const shader = gl.createShader(type)!, src = HEAD + body;
+      gl.shaderSource(shader, src);
+      gl.compileShader(shader);
+      gl.attachShader(p, shader);
+      this.fresh!.push({ shader, src });
     }
     attribs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`link: ${gl.getProgramInfoLog(p)}`);
-    this.prog = p;
+  }
+  private finish(fresh: { shader: WebGLShader; src: string }[]) {
+    const { gl, prog: p } = this;
+    this.fresh = null;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+      for (const { shader, src } of fresh) if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(shader) ?? '', line = Number(/0:(\d+)/.exec(log)?.[1] ?? 0);
+        throw new Error(`shader: ${log}\n${src.split('\n').slice(Math.max(0, line - 3), line + 2).join('\n')}`);
+      }
+      throw new Error(`link: ${gl.getProgramInfoLog(p)}`);
+    }
+    for (const { shader } of fresh) gl.deleteShader(shader);
     const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
     for (let i = 0; i < n; i++) {
       const info = gl.getActiveUniform(p, i)!;
@@ -59,7 +69,7 @@ export class Program {
       if (loc) this.locs.set(name, { loc, type: info.type, unit: info.type === gl.SAMPLER_2D ? this.units++ : -1 });
     }
   }
-  use(): this { this.gl.useProgram(this.prog); return this; }
+  use(): this { if (this.fresh) this.finish(this.fresh); this.gl.useProgram(this.prog); return this; }
   /** Set one uniform; unknown names are ignored (the compiler may strip them). Program must be in use. */
   set(name: string, v: UniformValue): this {
     const u = this.locs.get(name);
@@ -114,7 +124,7 @@ export class Target {
   private fbo: WebGLFramebuffer;
   private ms: { fbo: WebGLFramebuffer; rb: WebGLRenderbuffer } | null = null;
   private z: WebGLRenderbuffer | null = null;
-  /** depth: the world needs it, to skip paper that lies hidden behind other paper. */
+  /** depth: the world needs it, to skip paper that lies hidden behind other paper. 16 bits are plenty for a pile of sheets, and half the memory. */
   constructor(readonly gl: GL, readonly w: number, readonly h: number, opts: TexOpts & { msaa?: number; depth?: boolean } = {}) {
     this.tex = new Tex(gl, w, h, null, opts);
     this.fbo = gl.createFramebuffer()!;
@@ -134,8 +144,8 @@ export class Target {
     if (opts.depth) {
       this.z = gl.createRenderbuffer()!;
       gl.bindRenderbuffer(gl.RENDERBUFFER, this.z);
-      if (opts.msaa) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, gl.getParameter(gl.SAMPLES) as number, gl.DEPTH_COMPONENT24, w, h);
-      else gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      if (opts.msaa) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, gl.getParameter(gl.SAMPLES) as number, gl.DEPTH_COMPONENT16, w, h);
+      else gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.z);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -149,10 +159,12 @@ export class Target {
   resolve() {
     if (!this.ms) return;
     const gl = this.gl;
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fbo);
+    // While its pass is still running: afterwards the depth of every sample would already have been written out to memory.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms.fbo);
+    if (this.z) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fbo);
     gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, this.z ? [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT] : [gl.COLOR_ATTACHMENT0]);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   dispose() {

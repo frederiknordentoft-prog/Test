@@ -38,8 +38,8 @@ const crevice: PageDef = {
   tag: (t) => (t.usedWings ? 'light' : t.maxHeightOver > 3.2 ? 'over' : 'through'),
 };
 
-/** Fourteen squares up. The updraft carries wide wings, the shelf gives them rest, the gale over the top takes what is too light. */
-const galeGround: Profile = [[-20, 0.3], [0, 0], [20, 0], [24, -0.6], [28.8, -9], [32, -9.1], [34.9, -14.1], [44, -14.4], [64, -15], [84, -15.4]];
+/** Fourteen squares up. The updraft carries wide wings, the shelf gives them rest, the gale over the top takes what is too light. The upper wall lets a snake over only when it is nearly as long as the paper. */
+const galeGround: Profile = [[-20, 0.3], [0, 0], [20, 0], [24, -0.6], [28.8, -9], [32.4, -9.1], [32.4, -13.6], [36, -14.1], [44, -14.4], [64, -15], [84, -15.4]];
 const gale: PageDef = {
   id: 'gale', width: 64,
   ground: galeGround, ceilings: [], ledges: [],

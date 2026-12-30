@@ -15,10 +15,12 @@ import { NOTE_H, NOTE_W, noteHit, Paper, SCRAP, sliderValue, writeNote, writeScr
 import { PEN_REST, Room, type PenPose, type PlacedBook, type RoomView } from './room';
 import { distFor, heldMatrix, Lens, mat4, PAGE_H, PAGE_W, poseMatrix, seg, spreadView, type Camera, type Pose } from './space';
 import { loadFonts, type Typesetter } from './text';
-import { cleanName } from './title';
+import { STONES, strew } from './things';
+import { cleanName, isWriting } from './title';
 import { TitlePlate } from './titles';
 
-export const MAX_BOOKS = 5;
+/** So many can be made here. Books that come in from files are always welcome. */
+const MAX_BOOKS = 5;
 /** Faded cloth, one per book in the order they were made. */
 const CLOTHS = ['#2B5272', '#7E3B33', '#4F6242', '#94713A', '#5C4A66'].map(hex);
 
@@ -34,7 +36,7 @@ const SHOT = {
 
 type Slot = { book: Book | null; plate: TitlePlate | null; look: BookLook; pose: Pose; from: Pose; to: Pose; t: number };
 type Mode = 'table' | 'naming' | 'sinking' | 'opening' | 'open' | 'closing';
-type Touch = { id: number; kind: 'book' | 'shelf' | 'write' | 'undo' | 'note' | 'outside'; slot?: Slot; row?: NoteHit | null; held: number };
+type Touch = { id: number; kind: 'book' | 'shelf' | 'write' | 'hurry' | 'undo' | 'note' | 'outside'; slot?: Slot; row?: NoteHit | null; held: number; at?: { x: number; y: number } };
 
 const CENTRE: Pose = { x: -PAGE_W / 2, y: 0.4, z: 0, yaw: -0.055 };
 const PEN_ON: PenPose = { x: 1.6, y: 2.6, z: THICK + PEN_REST, yaw: -0.52, roll: 0 };
@@ -76,8 +78,8 @@ export class BookScene {
     this.room = new Room(gl, ink.grain);
     this.scrap = new Paper(gl, SCRAP, SCRAP, 64);
     writeScrap(this.scrap, ink);
-    this.scrapPlace = { paper: this.scrap, model: mat4(), seed: 6.3, curl: 0.12, corner: 0.35, held: 0, drop: { model: mat4(), soft: 0.5, dark: 0.5 } };
-    this.view = { lens: this.lens, books: this.placed, pen: null, under: null, over: null, lamp: 0, flat: 0 };
+    this.scrapPlace = { paper: this.scrap, model: mat4(), seed: 6.3, curl: 0.12, corner: 0.35, held: 0, squared: 0, found: false, drop: { model: mat4(), soft: 0.5, dark: 0.5 } };
+    this.view = { lens: this.lens, books: this.placed, pen: null, under: null, over: null, strewn: strew(gl, ink), stones: STONES, lamp: 0, flicker: 1, revision: 0, flat: 0 };
   }
 
   /** Fonts. Await once before the first frame. */
@@ -87,7 +89,7 @@ export class BookScene {
   show(books: readonly Book[], settings: Settings, current?: string) {
     const old = this.slots;
     this.settings = settings; this.note.dirty = true;
-    this.slots = books.slice(0, MAX_BOOKS).map((b, i) => this.slot(b, i, old.find((s) => s.book?.id === b.id)));
+    this.slots = books.map((b, i) => this.slot(b, i, old.find((s) => s.book?.id === b.id)));
     if (books.length < MAX_BOOKS) this.slots.push(this.slot(null, books.length, old.find((s) => !s.book)));
     for (const s of old) if (!this.slots.includes(s)) s.plate?.dispose();
     this.now = this.slots.find((s) => s.book && s.book.id === current) ?? this.slots.filter((s) => s.book).at(-1) ?? this.slots[0]!;
@@ -108,7 +110,7 @@ export class BookScene {
   private stamp(s: Slot, strokes: readonly Stroke[], name: string) {
     s.plate ??= new TitlePlate(this.gl, this.ink, this.type);
     s.plate.write(strokes, name); s.plate.back(strokes, name);
-    s.look.title = s.plate.cover.tex; s.look.spine = s.plate.spine.tex; s.look.wet = 0;
+    s.look.title = s.plate.cover.tex; s.look.spine = s.plate.spine.tex; s.look.wet = 0; this.view.revision++;
   }
 
   /** The other books lie in two piles behind the light, their backs towards the player. */
@@ -201,8 +203,9 @@ export class BookScene {
   }
   private updateNaming(dt: number) {
     if (this.live) this.audio.penMove(this.live.speed, this.live.pressure);
-    if (this.stale || this.live) { this.now!.plate!.write(this.strokes, '', 0, 0, this.live); this.stale = false; }
-    if (this.live || !this.strokes.length || this.field?.busy) { this.rested = 0; return; }
+    if (this.stale || this.live) { this.view.revision++; this.now!.plate!.write(this.strokes, '', 0, 0, this.live); this.stale = false; }
+    const ready = isWriting(this.strokes) || (this.field?.value.trim() ?? '') !== '';
+    if (this.live || !ready || this.field?.busy) { this.rested = 0; return; }
     this.rested += dt;
     if (this.rested > REST_S) { this.mode = 'sinking'; this.t = 0; this.audio.play('coverInk'); }
   }
@@ -210,7 +213,7 @@ export class BookScene {
     const s = this.now!;
     this.t += dt;
     const u = clamp(this.t / SINK_S, 0, 1), name = cleanName(this.field?.value ?? '');
-    if (u < 1 || this.stale) { s.plate!.write(this.strokes, name, easeInOut(seg(u, 0.1, 0.6)), seg(u, 0.55, 1)); this.stale = u < 1; }
+    if (u < 1 || this.stale) { this.view.revision++; s.plate!.write(this.strokes, name, easeInOut(seg(u, 0.1, 0.6)), seg(u, 0.55, 1)); this.stale = u < 1; }
     s.look.wet = 1 - smooth(0, 0.62, u);
     if (this.field?.busy) { this.wakeInk(); return; }
     if (this.t < SINK_S + ADMIRE_S) return;
@@ -246,7 +249,7 @@ export class BookScene {
     n.t = n.want ? Math.min(1, n.t + dt / 0.95) : Math.max(peek, n.t - dt / 0.6);
     if (peek > n.t) n.t = peek;
     if (n.t > 0 && !n.paper) { n.paper = new Paper(this.gl, NOTE_W, NOTE_H, 76); n.dirty = true; }
-    if (n.paper && n.dirty) { writeNote(n.paper, this.ink, this.type, this.settings, n.word); n.dirty = false; }
+    if (n.paper && n.dirty) { this.view.revision++; writeNote(n.paper, this.ink, this.type, this.settings, n.word); n.dirty = false; }
   }
   private useNote(row: NoteHit, x: number) {
     const n = this.note, s = this.settings;
@@ -310,11 +313,8 @@ export class BookScene {
     if (this.field?.busy) { this.field.blur(); return; }
     if (cover && c.x > 0) {
       if (!p.pen && p.t - lastPenAt < PALM_MS) return;
-      if (this.mode === 'sinking') this.wakeInk();
-      this.touch = { id: p.id, kind: 'write', held: 0 };
-      this.live = new StrokeBuilder(penStyle('ink'));
-      this.live.add(c.x, c.y, p.pressure, p.t, p.pen, p.tilt);
-      this.audio.penStart('ink', false);
+      // While the name sinks, a tap means get on with it. Only a line brings the ink back.
+      if (this.mode === 'sinking') this.touch = { id: p.id, kind: 'hurry', held: 0, at: c }; else this.write(p, c);
       return;
     }
     const n = this.ndc(p), s = this.lens.project(this.scrapPlace.model[12]!, this.scrapPlace.model[13]!, 0);
@@ -323,9 +323,17 @@ export class BookScene {
     if (slot) this.touch = { id: p.id, kind: 'shelf', slot, held: 0 };
   }
 
+  private write(p: Ptr, c: { x: number; y: number }) {
+    this.touch = { id: p.id, kind: 'write', held: 0 };
+    this.live = new StrokeBuilder(penStyle('ink'));
+    this.live.add(c.x, c.y, p.pressure, p.t, p.pen, p.tilt);
+    this.audio.penStart('ink', false);
+  }
+
   move(p: Ptr, samples: readonly Ptr[]) {
     const t = this.touch;
     if (t?.id !== p.id) return;
+    if (t.kind === 'hurry' && this.mode === 'sinking') { const c = this.onCover(p); if (Math.hypot(c.x - t.at!.x, c.y - t.at!.y) > 0.4) { this.wakeInk(); this.write(p, t.at!); } }
     if (t.kind === 'write' && this.live) for (const s of samples) { const c = this.onCover(s); this.live.add(clamp(c.x, 0.3, PAGE_W - 0.3), clamp(c.y, 0.3, PAGE_H - 0.3), s.pressure, s.t, s.pen, s.tilt); }
     else if (t.kind === 'note' && (t.row === 'volume' || t.row === 'music')) this.useNote(t.row, this.onNote(p).x);
   }
@@ -342,6 +350,7 @@ export class BookScene {
     if (cancelled) return;
     if (t.kind === 'note' && (t.row === 'calm' || t.row === 'export' || t.row === 'import')) this.useNote(t.row, 0);
     else if (t.kind === 'outside') { this.note.want = 0; this.audio.play('sheetClose', { gain: 0.8 }); }
+    else if (t.kind === 'hurry' && this.mode === 'sinking') this.t = Math.max(this.t, SINK_S + ADMIRE_S);
     else if (t.kind === 'undo') { this.strokes.pop(); this.stale = true; this.rested = 0; this.audio.play('undo'); }
     else if (t.kind === 'book' && t.held < 0.7) { this.audio.play('paperTap'); if (this.now!.book) this.open(); else this.startNaming(); }
     else if (t.kind === 'shelf') this.take(t.slot!);
@@ -361,10 +370,10 @@ export class BookScene {
     this.res.w = f.resX; this.res.h = f.resY; this.res.dpr = f.dpr;
     if (!this.now) return;
     const v = this.view, aspect = f.resX / f.resY, going = this.mode === 'opening' || this.mode === 'open' || this.mode === 'closing';
-    const u = going && !this.portrait ? this.t : 0, flicker = this.settings.reducedMotion ? 0 : 0.012 * Math.sin(f.time * 7.1) * Math.sin(f.time * 2.3);
+    const u = going && !this.portrait ? this.t : 0, flicker = this.settings.reducedMotion ? 0 : 0.018 * Math.sin(f.time * 7.1) * Math.sin(f.time * 2.3);
     this.aim(u, aspect, going);
     v.flat = smooth(0.70, 0.985, u);
-    v.lamp = easeOut(this.lamp) * (1 + flicker) * lerp(1, 0.74, smooth(0.15, 0.6, u));
+    v.flicker = 1 + flicker; v.lamp = easeOut(this.lamp) * lerp(1, 0.74, smooth(0.15, 0.6, u));
     this.placed.length = 0;
     const others = this.slots.filter((s) => s !== this.now).sort((a, b) => (a.t < 1 ? 1 : 0) - (b.t < 1 ? 1 : 0) || a.pose.z - b.pose.z);
     if (v.flat < 1) for (const s of others) this.placed.push({ pose: s.pose, look: s.look });
@@ -412,7 +421,7 @@ export class BookScene {
     const v = this.view, n = this.note;
     v.under = v.over = null;
     if (n.t > 0 && n.paper) {
-      const place = (this.notePlace ??= { paper: n.paper, model: mat4(), seed: 2.4, curl: 0.35, corner: 0.8, held: 0, drop: { model: mat4(), soft: 1, dark: 0 } });
+      const place = (this.notePlace ??= { paper: n.paper, model: mat4(), seed: 2.4, curl: 0.35, corner: 0.8, held: 0, squared: 0, found: false, drop: { model: mat4(), soft: 1, dark: 0 } });
       const out = easeOut(seg(n.t, 0, 0.42)), up = easeInOut(seg(n.t, 0.36, 1)), o = this.now!.pose, cam = this.camera;
       // Out from between the pages at the foot of the book, then up in front of the player.
       const x0 = o.x + 8.2, y0 = o.y + 1.8 + 16.5 * out, dist = 0.40, e = this.lens.eye, away = 1 - dist;

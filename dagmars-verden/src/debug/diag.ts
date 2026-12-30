@@ -24,7 +24,12 @@ export function diagnose(game: Game) {
     const s = game.stage;
     text.textContent = `${line(gaps, js)}\nrig ${(s?.rigMs ?? 0).toFixed(0)} ms  pen ${lag.toFixed(0)} ms\n${env()}${bench ? `\nmåler ${Math.ceil((bench.until - now) / 1000)}` : result ? `\n\n${result}` : ''}`;
   };
-  const env = () => `${game.f.resX}x${game.f.resY} @${game.f.dpr}  kvalitet ${game.f.quality}  ${game.stage?.page.id ?? game.mode}`;
+  // What iPadOS says about the page: a strip at an edge of an installed app shows here as numbers that disagree.
+  const ruler = document.createElement('div');
+  ruler.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:content-box';
+  document.body.append(ruler);
+  const page = () => { const s = getComputedStyle(ruler); return `side ${innerWidth}x${innerHeight}  vh ${s.height}  skærm ${screen.width}x${screen.height}  kant ${s.padding}  ${matchMedia('(display-mode: standalone)').matches ? 'app' : 'fane'}`; };
+  const env = () => `${page()}\n${game.f.resX}x${game.f.resY} @${game.f.dpr}  kvalitet ${game.f.quality}  ${game.stage?.page.id ?? game.mode}`;
   run.addEventListener('click', () => {
     if (result) { void navigator.clipboard.writeText(`${result}\n${navigator.userAgent}`).then(() => { run.textContent = 'Kopieret'; result = ''; setTimeout(() => { run.textContent = 'Mål i 60 sekunder'; }, 1500); }); return; }
     if (!bench) { bench = { until: performance.now() + 60_000, gaps: [], js: [] }; run.textContent = 'Spil videre imens'; }

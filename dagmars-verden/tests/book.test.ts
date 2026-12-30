@@ -4,7 +4,7 @@ import { giraffe } from '../src/book/animals/giraffe';
 import { kangaroo } from '../src/book/animals/kangaroo';
 import { octopus } from '../src/book/animals/octopus';
 import { distFor, Lens, PAGE_H, PAGE_W, spreadView } from '../src/book/space';
-import { bookTitle, cleanName, genitive, layoutTitle } from '../src/book/title';
+import { bookTitle, cleanName, genitive, isWriting, layoutTitle } from '../src/book/title';
 import type { Stroke } from '../src/core/types';
 import { penStyle } from '../src/ink/strokes';
 
@@ -26,6 +26,11 @@ describe('title', () => {
       expect(l.world.y - l.world.size * 0.7).toBeGreaterThan(d * l.k + l.dy - 0.5);
     }
   });
+  it('brings tiny and huge writing to a readable size and weight', () => {
+    const tiny = layoutTitle([scrawl(6, 10, 7.2, 10.6)]), huge = layoutTitle([scrawl(0.4, 0.5, 15.6, 21)]);
+    expect(tiny.k).toBeGreaterThan(2); expect(tiny.swell).toBeLessThan(1); expect(huge.k).toBeLessThan(0.7); expect(huge.swell).toBeGreaterThan(1);
+  });
+  it('does not take a stray touch for a name', () => { expect(isWriting([scrawl(5, 5, 5.01, 5.01)])).toBe(false); expect(isWriting([scrawl(4, 8, 11, 10)])).toBe(true); });
   it('lays out a cover nobody wrote on', () => expect(Object.values(layoutTitle([]).world).every(Number.isFinite)).toBe(true));
 });
 
@@ -47,6 +52,7 @@ describe('animals', () => {
     const a = draw();
     expect(draw()).toEqual(a);
     expect(a.lines.length).toBeGreaterThan(40); expect(a.washes.length).toBeGreaterThan(0);
-    for (const s of [...a.lines, ...a.washes]) { expect(s.pts.length).toBeGreaterThan(1); expect(s.pts.every((p) => Number.isFinite(p.x + p.y + p.p + p.t))).toBe(true); }
+    for (const s of a.lines) { expect(s.pts.length).toBeGreaterThan(1); expect(s.pts.every((p) => Number.isFinite(p.x + p.y + p.p + p.t))).toBe(true); }
+    for (const z of a.washes) for (const q of z.shapes) { expect(q.length).toBeGreaterThan(2); expect(q.every(([x, y]) => Number.isFinite(x + y))).toBe(true); }
   });
 });

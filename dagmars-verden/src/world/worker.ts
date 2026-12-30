@@ -1,0 +1,8 @@
+import type { PageId } from '../core/types';
+import { PAGES } from '../pages/index';
+import { compose } from './places';
+
+self.onmessage = (e: MessageEvent<PageId>) => {
+  const scene = compose(PAGES[e.data]), sheets = [...scene.far, scene.ground, ...scene.near, ...scene.front];
+  self.postMessage({ id: e.data, scene }, { transfer: sheets.flatMap(({ baked }) => [baked.verts.buffer, baked.idx.buffer]) });
+};

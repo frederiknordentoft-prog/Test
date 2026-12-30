@@ -16,6 +16,8 @@ const REARM_AFTER = 90;
 const TAP_TIME = 260, HOLD_TIME = 500, STILL = 14;
 /** Around the creature, so small bodies are easy to touch. */
 const TOUCH_MARGIN = 22;
+/** Of a long body only the middle is "the creature"; a finger on its head or tail shows the way. */
+const TOUCH_HALF = 100;
 /** Without contact, how long a flicked direction lasts if the creature never leaves the ground. */
 const THROW_TIME = 220;
 
@@ -97,7 +99,7 @@ export class Gestures {
 
   private touches(x: number, y: number): boolean {
     const c = this.at;
-    return Math.abs(x - c.x) < c.halfW + TOUCH_MARGIN && y < c.y + TOUCH_MARGIN && y > c.y - c.height - TOUCH_MARGIN;
+    return Math.abs(x - c.x) < Math.min(c.halfW, TOUCH_HALF) + TOUCH_MARGIN && y < c.y + TOUCH_MARGIN && y > c.y - c.height - TOUCH_MARGIN;
   }
 
   private detectFlick(f: Finger, t: number): void {

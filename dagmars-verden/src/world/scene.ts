@@ -1,5 +1,6 @@
 import type { RGB } from '../core/palette';
 import type { LayerBuilder } from './builder';
+import type { Pose } from './wisp';
 
 /** Direction towards the one low light, y down, and its colour. */
 export type Light = { x: number; y: number; color: RGB };
@@ -13,6 +14,10 @@ export type LayerDef = {
   push?: boolean;
   /** The frame nearest the eye: keeps to the sides of the screen. */
   duck?: boolean;
+  /** The bank under the eye: its heights are measured from the lower edge of the picture. The camera height above which it sinks out of sight. */
+  sill?: number;
+  /** While the page is faded: how light its darkest and its lightest paint is. By default the further away, the paler. */
+  tone?: [number, number];
 };
 export type Sky = {
   top: RGB; mid: RGB; low: RGB; band: RGB; sun: RGB;
@@ -23,7 +28,17 @@ export type Sky = {
   /** Share of bare paper, streakiness (small = long streaks), offset, darkness of undersides. */
   cloud: [number, number, number, number];
 };
-export type Wisp = { x: number; y: number; size: number; veil: RGB; fold: RGB; /** Where it walks to when it leaves, and the strip of white there. */ leave?: { to: number; y0: number; y1: number } };
+export type Wisp = {
+  /** Feet, and size of one unit of the figure, which stands about nine high. */
+  x: number; y: number; size: number; par: number;
+  /** The far layer it stands in front of. */
+  after: number;
+  pose: Pose;
+  /** Bare paper and pencil once the page has its colour, how firmly it was drawn, and between which heights it dissolves. */
+  paper: RGB; graphite: RGB; lead: number; fade: [number, number];
+  /** Where it walks to when it leaves, and the strip of white there. */
+  leave?: { to: number; y0: number; y1: number };
+};
 export type Bird = { x: number; y: number; size: number; /** Flying path radius, or 0 for one that sits on the ground until someone comes. */ fly: number; par: number };
 export type Scene = {
   /** The camera for which far layers were composed. */
@@ -31,6 +46,8 @@ export type Scene = {
   sky: Sky;
   /** From far to near. Layers before `ground` stand behind the path; the shadows on the sand are drawn right after it. */
   far: LayerDef[]; ground: LayerDef; near: LayerDef[]; front: LayerDef[];
+  /** Same plane, but drawn over whoever walks there: the near edge of the well. */
+  over: LayerDef;
   wisp: Wisp; birds: Bird[];
   air: RGB; shade: RGB;
   /** Sun on screen: offset from the screen centre in tern, and reach 0..1. */

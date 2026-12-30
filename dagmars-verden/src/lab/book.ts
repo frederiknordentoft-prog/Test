@@ -10,7 +10,7 @@ import { InkRenderer } from '../ink/renderer';
 import { penStyle } from '../ink/strokes';
 import { hand } from './ink';
 
-// /lab.html?lab=book&state=first|table|many|naming|sinking|opening|note|portrait&t=0..1&time=&play=1&books=3
+// /lab.html?lab=book&state=first|table|many|naming|sinking|opening|note|portrait&t=0..1&time=&play=1&books=3&name=Dagmar&at=4.2,9.4,1.45 (x, baseline, size) or &scribble=x0,y0,x1,y1
 const silent = new Proxy({}, { get: () => () => {} }) as AudioApi;
 
 /** Someone's careful handwriting, one square per x-height. */
@@ -43,6 +43,12 @@ export function written(name: string, x: number, y: number, k: number): Stroke[]
   return out;
 }
 
+function by(q: URLSearchParams): Stroke[] {
+  const box = q.get('scribble')?.split(',').map(Number), [x, y, k] = (q.get('at') ?? '4.2,9.4,1.45').split(',').map(Number) as [number, number, number];
+  if (!box) return written(q.get('name') ?? 'Dagmar', x, y, k);
+  const [x0, y0, x1, y1] = box as [number, number, number, number], mid = (y0 + y1) / 2, h = (y1 - y0) / 2;
+  return [hand(penStyle('ink'), Array.from({ length: 24 }, (_, i): [number, number] => [x0 + (x1 - x0) * (i / 23) + Math.sin(i * 2.4) * 0.8, mid + Math.sin(i * 1.7) * h]), () => 14, 3, false, 0.02).finish()];
+}
 const book = (name: string, i: number, k = 1.45): Book => ({ id: name, name, coverStrokes: written(name, 4.2, 8.6, k), pages: [], inks: ['ink'], pigments: [], finished: false, version: 1, createdAt: `2026-01-0${i + 1}` });
 
 /** A stand-in for the first page: grey sky, sea, a dune. */
@@ -70,7 +76,7 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   s.show(all, settings, all[0]?.id);
   const run = (sec: number) => { for (let i = 0; i < sec * 60; i++) { s.update(1 / 60); } }, raw = s as unknown as Record<string, unknown>;
   s.draw(f); run(3);
-  if (state === 'naming' || state === 'sinking') { (raw.startNaming as () => void).call(s); raw.strokes = q.has('empty') ? [] : written('Dagmar', 4.2, 9.4, 1.45); raw.stale = true; run(state === 'naming' ? 2 : 2.6 + num('t', 1) * 2.3 + 0.1); }
+  if (state === 'naming' || state === 'sinking') { (raw.startNaming as () => void).call(s); raw.strokes = by(q); raw.stale = true; run(state === 'naming' ? 2 : 2.6 + num('t', 1) * 2.3 + 0.1); }
   if (state === 'opening') { s.open(); run(num('t', 0.5) * 2.9); }
   if (state === 'note') { (raw.openNote as () => void).call(s); run(num('t', 1) * 0.95 + 0.02); }
   if (q.get('play')) {

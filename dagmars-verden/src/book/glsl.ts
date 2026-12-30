@@ -2,8 +2,8 @@
 import { PAPER } from '../core/palette';
 
 /** Lamp position in the room (tern), and where it points. */
-export const LAMP = [-22, -25, 68] as const;
-export const AIM = [1.5, 1, 0] as const;
+export const LAMP = [-21, -52, 45] as const;
+export const AIM = [0, 0.5, 0] as const;
 
 const v3 = (c: readonly number[]) => `vec3(${c.map((x) => x.toFixed(4)).join(',')})`;
 
@@ -15,12 +15,17 @@ vec4 gr(vec2 p){ return texture(uGrain,p*0.125); }
 vec3 lin(vec3 c){ return pow(max(c,0.0),vec3(2.2)); }
 // The shade of the lamp: a bright middle, a long soft edge, and never a perfect circle.
 float cone(vec3 P){ vec3 d=normalize(P-LAMP), a=normalize(AIM-LAMP); float ang=acos(clamp(dot(d,a),-1.0,1.0));
-  return 0.86*smoothstep(0.340,0.115,ang)+0.14*smoothstep(0.62,0.22,ang); }
-vec3 lampAt(vec3 P,out vec3 L){ vec3 d=LAMP-P; float r2=dot(d,d); L=d/sqrt(r2); return WARM*(cone(P)*uLamp*5000.0/r2); }
+  return 0.88*smoothstep(0.36,0.06,ang)+0.12*smoothstep(0.60,0.2,ang); }
+// The moon stands in the window: four rows of panes laid across the far side of the table.
+const vec3 MOON=vec3(0.52,-0.50,0.69);
+float moon(vec3 P){ vec2 q=P.xy-MOON.xy/MOON.z*P.z-vec2(21.5,-11.5); q=mat2(0.914,0.407,-0.407,0.914)*q; vec2 d=vec2(8.2,15.0)-abs(q); float in1=smoothstep(-0.6,1.0,d.x)*smoothstep(-0.8,1.4,d.y);
+  float bars=smoothstep(0.30,0.85,abs(q.x))*smoothstep(0.30,0.85,abs(abs(q.y)-7.4))*smoothstep(0.30,0.85,abs(q.y)); return in1*bars; }
+vec3 lampAt(vec3 P,out vec3 L){ vec3 d=LAMP-P; float r2=dot(d,d); L=d/sqrt(r2); return WARM*(cone(P)*uLamp*7600.0/r2); }
 // alb: linear colour. gloss 0..1. sh: how much of the lamp gets here. ao: how open the place is.
 vec3 lit(vec3 alb,vec3 N,vec3 P,float gloss,float spec,float sh,float ao){ vec3 L; vec3 E=lampAt(P,L)*sh; vec3 V=normalize(uEye-P), H=normalize(L+V);
   float nl=dot(N,L), wrap=max((nl+0.12)/1.12,0.0), nh=max(dot(N,H),0.0), e=exp2(2.0+9.0*gloss), fr=pow(1.0-max(dot(N,V),0.0),4.0);
   vec3 c=alb*E*wrap; c+=E*spec*(e+2.0)*0.125*pow(nh,e)*max(nl,0.0);
+  c+=(alb*0.42+spec*0.75)*vec3(0.20,0.32,0.50)*(moon(P)*ao*max(dot(N,MOON),0.0)*uLamp);
   // The room gives a little back: warm from the table, cold from a window far behind the player's left.
   c+=alb*ao*uLamp*(WARM*0.050*(0.6+0.4*N.z)+NIGHT*0.16*(0.55+0.45*dot(N,normalize(vec3(0.6,-0.5,0.6)))));
   // The lit table throws light up under everything that stands on it.
@@ -42,6 +47,10 @@ export const SHADE_FS = `out vec4 o; void main(){ o=vec4(1.0); }`;
 
 /** Table-space area covered by the shadow map: centre and half size. */
 export const CAST = [0, -6, 52, 36] as const;
+
+/** Needs uSharp, uSoft, uCast: how much of the lamp and of the open room is hidden at a place on the table. */
+export const SHADED = `vec2 shaded(vec2 p){ vec2 q=(p-uCast.xy)/uCast.zw*0.5+0.5; float s1=texture(uSharp,vec2(q.x,1.0-q.y)).r, s2=texture(uSoft,vec2(q.x,1.0-q.y)).r; float in1=step(abs(q.x-0.5),0.5)*step(abs(q.y-0.5),0.5);
+  return in1*vec2(clamp(0.55*s1+0.62*s2,0.0,0.985),0.80*clamp(s1*0.65+s2*0.65,0.0,1.0)); }`;
 
 /** One direction of a small Gaussian. uD: step in texture coordinates. */
 export const BLUR_FS = `uniform sampler2D uT; uniform vec2 uD; in vec2 vUv; out vec4 o; void main(){ vec2 t=vec2(vUv.x,1.0-vUv.y); vec4 s=texture(uT,t)*0.227;

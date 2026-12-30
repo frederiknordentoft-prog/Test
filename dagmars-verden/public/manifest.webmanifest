@@ -2,7 +2,6 @@
   "name": "Dagmars verden",
   "short_name": "Dagmars verden",
   "lang": "da",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

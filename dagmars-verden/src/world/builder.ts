@@ -7,6 +7,9 @@ import { curve, outline, tessellate, type Line, type Pt } from './geom';
 export const Mat = {
   sheet: 0, brush: 1, shadow: 2, ink: 3, pool: 4, crack: 5, blade: 6, gleam: 7, glow: 8, pulse: 9, stream: 10, mist: 11, torn: 12,
 } as const;
+/** Which way the pencil went. level: water. slope: along the line in `follow`. fall: down a face. cross: slanted, for foliage. */
+export const Hatch = { none: 0, level: 1, slope: 2, fall: 3, cross: 4 } as const;
+type HatchId = (typeof Hatch)[keyof typeof Hatch];
 type MatId = (typeof Mat)[keyof typeof Mat];
 export type Paint = string | ((x: number, y: number) => RGB);
 export type Shade = { dx: number; dy: number; soft: number; alpha: number };
@@ -30,24 +33,27 @@ const CHUNK = 8;
 /** Deeper inside a sheet than this there is no edge to blend, and the cheap opaque pass takes over. */
 const SOLID = 0.24, SOLID_TORN = 0.62;
 
+/** Line weight of the walking line: drawn in ink where all else is pencil. */
+export const INK = 1.3;
 export const NEAR: Shade = { dx: 0.09, dy: 0.15, soft: 0.2, alpha: 0.34 };
 export type Skin = {
   paint: Paint; mat?: MatId; shade?: Shade | null; bend?: Bend;
   /** Sideways drift in tern, for water and clouds. */
   drift?: number; seed?: number;
-  /** Weight of the white cut edge and the pencil contour: 1 play path, 0.5 dunes, 0.2 far away. */
+  /** Weight of the white cut edge and the pencil contour: 0.5 dunes, 0.2 far away. INK is the one firm line that is walked on. */
   line?: number;
+  hatch?: HatchId; follow?: (x: number) => number;
   /** Throws a long shadow on the sand, from this ground height. */
   cast?: number;
 };
 /** A stretch of the index buffer and the x-range it covers. */
 export type Range = { first: number; count: number; x0: number; x1: number };
 type Bucket = { idx: number[]; x0: number; x1: number; at: number };
-export type Baked = { verts: Float32Array; idx: Uint32Array; solid: Range[]; cast: Range[]; blend: Range[]; orders: number };
+export type Baked = { verts: Float32Array; idx: Uint16Array | Uint32Array; solid: Range[]; cast: Range[]; blend: Range[]; orders: number };
 
 /** Collects one parallax layer into a single buffer in painter's order, shadows included. */
 export class LayerBuilder {
-  private verts: number[] = [];
+  private verts = new Float32Array(STRIDE * 2048); private size = 0;
   private solid = new Map<number, Bucket>();
   private casts = new Map<number, Bucket>();
   private runs: Bucket[] = [];
@@ -55,23 +61,29 @@ export class LayerBuilder {
   /** sortable: false keeps everything in one blended pile, for layers that are seen through. */
   constructor(private line = 1, private sortable = true) {}
 
-  private vert(x: number, y: number, nx: number, ny: number, d: number, col: number, mat: MatId, seed: number, s: Skin, order = this.order) {
+  private vert(x: number, y: number, nx: number, ny: number, d: number, col: number, mat: MatId, seed: number, s: Skin, order = this.order): void {
     let rx = 0, ry = 0, flex = 0, wilt = 0;
     if (s.bend) {
       const b = s.bend, h = clamp((b.y - y) / b.height, 0, 1.3) ** 1.5;
       rx = b.x; ry = b.y; flex = h * b.flex; wilt = h * b.wilt;
-    } else if (s.drift) flex = -s.drift;
-    else if (s.cast !== undefined) ry = s.cast;
+    } else {
+      if (s.follow) rx = s.follow(x);
+      if (s.drift) flex = -s.drift;
+      else if (s.cast !== undefined) ry = s.cast;
+    }
     const line = Math.round(clamp(s.line ?? this.line, 0, 1.5) * 10);
-    this.verts.push(x, y, nx, ny, rx, ry, flex, wilt, d, col, mat + 16 * line + seed * 0.98, order);
-    return this.verts.length / STRIDE - 1;
+    let i = this.size;
+    if (i + STRIDE > this.verts.length) { const more = new Float32Array(this.verts.length * 2); more.set(this.verts); this.verts = more; }
+    const v = this.verts;
+    v[i++] = x; v[i++] = y; v[i++] = nx; v[i++] = ny; v[i++] = rx; v[i++] = ry; v[i++] = flex; v[i++] = wilt; v[i++] = d; v[i++] = col; v[i++] = mat + 16 * line + 256 * (s.hatch ?? 0) + seed * 0.98; v[i++] = order;
+    this.size = i;
   }
   private seed(s: Skin) { this.order++; return s.seed ?? ((this.order * 0.61803) % 1); }
 
   private put(b: Bucket, i: number, j: number, k: number) {
-    const X = (n: number) => this.verts[n * STRIDE]!;
+    const v = this.verts, p = v[i * STRIDE]!, q = v[j * STRIDE]!, r = v[k * STRIDE]!;
     b.idx.push(i, j, k);
-    b.x0 = Math.min(b.x0, X(i), X(j), X(k)); b.x1 = Math.max(b.x1, X(i), X(j), X(k));
+    b.x0 = Math.min(b.x0, p, q, r); b.x1 = Math.max(b.x1, p, q, r);
   }
   private cell = (i: number, j: number, k: number) => Math.floor((this.verts[i * STRIDE]! + this.verts[j * STRIDE]! + this.verts[k * STRIDE]!) / (3 * CHUNK));
   private bucket(m: Map<number, Bucket>, at: number) {
@@ -103,21 +115,21 @@ export class LayerBuilder {
     const sh = s.shade === undefined ? NEAR : s.shade;
     if (sh) {
       const off = Math.hypot(sh.dx, sh.dy);
-      const t = tessellate(c, [-sh.soft, 0, sh.soft, sh.soft + off], true), base = this.verts.length / STRIDE;
+      const t = tessellate(c, [-sh.soft, 0, sh.soft, sh.soft + off], true), base = this.size / STRIDE;
       t.x.forEach((x, i) => this.vert(x + sh.dx, t.y[i]! + sh.dy, 0, 0, clamp(t.d[i]! / sh.soft, -1, 1), Math.round(sh.alpha * 255), Mat.shadow, seed, s, this.order - 0.5));
       this.part(t.tri, base);
     }
     const col = painter(s.paint), deep = s.depth ?? 1.6;
     const t = tessellate(c, [torn ? -0.25 : -0.05, 0, 0.1, 0.24, 0.55, 0.64, 1.1, 1.6, 2.6].filter((r) => r <= deep && (r !== 0.64 || torn)), false, s.fill);
-    const base = this.verts.length / STRIDE, mat = s.mat ?? Mat.sheet;
+    const base = this.size / STRIDE, mat = s.mat ?? Mat.sheet;
     t.x.forEach((x, i) => this.vert(x, t.y[i]!, t.nx[i]!, t.ny[i]!, t.d[i]!, col(x, t.y[i]!), mat, seed, s));
     this.part(t.tri, base, !this.sortable ? Infinity : mat === Mat.sheet ? SOLID - 0.02 : torn ? SOLID_TORN : Infinity);
     if (s.cast !== undefined) this.throwShadow(t.tri, base);
   }
 
-  /** Coloured light that only exists once the page is restored. */
-  glow(x: number, y: number, rx: number, ry: number, color: string, mat: MatId = Mat.glow) {
-    const base = this.verts.length / STRIDE, n = 32, s: Skin = { paint: color }, seed = this.seed(s), col = pack(hex(color)), tri: number[] = [];
+  /** Coloured light that only exists once the page is restored. spring: it comes from the well and goes out with it. */
+  glow(x: number, y: number, rx: number, ry: number, color: string, mat: MatId = Mat.glow, spring = false) {
+    const base = this.size / STRIDE, n = 32, s: Skin = { paint: color, line: spring ? 1 : 0 }, seed = this.seed(s), col = pack(hex(color)), tri: number[] = [];
     this.vert(x, y, 0, 0, 1, col, mat, seed, s);
     for (let i = 0; i < n; i++) {
       const t = (i / n) * Math.PI * 2;
@@ -138,21 +150,21 @@ export class LayerBuilder {
   }
   /** A beam of light: soft across, fading by its paint. */
   beam(pts: readonly Pt[], width: (t: number) => number, paint: Paint) {
-    const s: Skin = { paint };
+    const s: Skin = { paint, line: 0 };
     this.ribbon(curve(pts, 0.8), (w) => [-w, -w * 0.5, 0, w * 0.5, w], (w, o) => 1 - 2 * Math.abs(o / w), width, 0, 0, painter(paint), Mat.glow, this.seed(s), s, this.order);
   }
-  /** A paper streamer carried by the air: dashes travel along the path. */
-  stream(pts: readonly Pt[], w: number, speed: number, phase: number, paint: Paint) {
-    const p = curve(pts, 0.35), len = p.length * 0.35, from = this.verts.length / STRIDE, s: Skin = { paint };
+  /** Carried by the air along a path: a long paper streamer, or a single leaf. */
+  stream(pts: readonly Pt[], w: number, speed: number, phase: number, paint: Paint, leaf = false) {
+    const p = curve(pts, 0.35), len = p.length * 0.35, from = this.size / STRIDE, s: Skin = { paint, line: leaf ? 1.5 : 1 };
     this.ribbon(p, () => [-w - 0.05, 0, w + 0.05], (_w, o) => w - Math.abs(o), () => w, 0, 0, painter(paint), Mat.stream, this.seed(s), s, this.order);
-    for (let i = from, k = 0; i < this.verts.length / STRIDE; i++, k++) {
+    for (let i = from, k = 0; i < this.size / STRIDE; i++, k++) {
       const v = i * STRIDE + 4;
       this.verts[v] = Math.floor(k / 3) / (p.length - 1); this.verts[v + 1] = phase; this.verts[v + 2] = speed / len; this.verts[v + 3] = w;
     }
   }
 
   private ribbon(p: Line, across: (w: number) => number[], dist: (w: number, o: number) => number, width: (t: number) => number, dx: number, dy: number, col: (x: number, y: number) => number, mat: MatId, seed: number, s: Skin, order: number) {
-    const base = this.verts.length / STRIDE, tri: number[] = [];
+    const base = this.size / STRIDE, tri: number[] = [];
     let n = 0;
     p.forEach((q, i) => {
       const a = p[Math.max(0, i - 1)]!, b = p[Math.min(p.length - 1, i + 1)]!;
@@ -167,10 +179,10 @@ export class LayerBuilder {
   }
 
   bake(): Baked {
-    const idx: number[] = [];
-    const lay = (bs: Bucket[]): Range[] => bs.map((b) => { const first = idx.length; for (const i of b.idx) idx.push(i); return { first, count: b.idx.length, x0: b.x0, x1: b.x1 }; });
-    const byPlace = (m: Map<number, Bucket>) => [...m.values()].sort((a, b) => a.at - b.at);
-    const solid = lay(byPlace(this.solid)), cast = lay(byPlace(this.casts)), blend = lay(this.runs);
-    return { verts: Float32Array.from(this.verts), idx: Uint32Array.from(idx), solid, cast, blend, orders: this.order + 1 };
+    const byPlace = (m: Map<number, Bucket>) => [...m.values()].sort((a, b) => a.at - b.at), parts = [byPlace(this.solid), byPlace(this.casts), this.runs];
+    const total = parts.reduce((s, p) => s + p.reduce((n, b) => n + b.idx.length, 0), 0), idx = this.size / STRIDE < 65536 ? new Uint16Array(total) : new Uint32Array(total);
+    let at = 0;
+    const [solid, cast, blend] = parts.map((p) => p.map((b): Range => { const first = at; idx.set(b.idx, at); at += b.idx.length; return { first, count: b.idx.length, x0: b.x0, x1: b.x1 }; })) as [Range[], Range[], Range[]];
+    return { verts: this.verts.slice(0, this.size), idx, solid, cast, blend, orders: this.order + 1 };
   }
 }

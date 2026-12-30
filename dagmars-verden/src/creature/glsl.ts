@@ -2,6 +2,8 @@
 import { FRAME_GLSL } from '../core/frame';
 import { PAPER, type RGB } from '../core/palette';
 import { GRAIN_TILE } from '../ink/grain';
+import { FLOOR } from './footing';
+import { DROPS } from './liquid';
 
 /** The form texture stores the signed distance in red as (sd + FORM_LOW) / FORM_SPAN. */
 export const FORM_LOW = 0.3, FORM_SPAN = 1.2;
@@ -10,17 +12,26 @@ const v3 = (c: RGB) => `vec3(${c.map((x) => x.toFixed(4)).join(',')})`;
 const COMMON = `
 uniform sampler2D uForm; uniform sampler2D uInk; uniform sampler2D uMat; uniform sampler2D uGrain;
 uniform vec4 uRect;   // where the baked ink lies on the sheet: x, y, and sheet -> texture scale
-uniform vec3 uFill; uniform float uHand; uniform float uMelt; uniform float uLevel; uniform float uSeed; uniform float uPx; // uPx: device px per tern of this creature
+uniform vec3 uFill; uniform float uHand; uniform float uSeed; uniform float uPx; // uPx: device px per tern of this creature
+uniform vec3 uBase; uniform float uLoose; // a point of the ground line it stands on and its slope; 1: the ground hides nothing, -1: it has fallen into the hole
+uniform float uWash; // 0..1: how much of the page's colour has run into the paper
 const vec3 PAPER=${v3(PAPER)};
-const float EDGE=0.115;
+const float EDGE=0.115; const int FLOOR=${FLOOR};
+uniform vec2 uSpan; uniform float uFloor[FLOOR]; uniform vec2 uGap; // the ground under it: first x and step, heights, and the hole in it from x to x
 vec4 form(vec2 s){ return texture(uForm,s/vec2(16.,12.)); }
 float dist(vec4 f){ return f.r*${FORM_SPAN.toFixed(3)}-${FORM_LOW.toFixed(3)}; }
 vec2 inkUv(vec2 s){ return vec2((s.x-uRect.x)*uRect.z,1.-(s.y-uRect.y)*uRect.w); }
 vec4 grain(vec2 p){ return texture(uGrain,p/${GRAIN_TILE.toFixed(1)}); }
 // The hand that cut it was good, not perfect.
-float cutAt(vec2 s,float sd){ return sd+EDGE+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
-// While it runs, the body is a vessel: nothing is left of it above the surface of the ink.
-float drained(vec2 w,out float d){ d=w.y-uLevel+.07*sin(w.x*4.3+uTime*13.)+.10*(grain(vec2(w.x*.9,uTime*1.3)).b-.5); return clamp(d*uPx*.7+.5,0.,1.); }
+// Once the page has its colour, less of the bare paper is left around it.
+float cutAt(vec2 s,float sd){ return sd+EDGE-.05*uWash+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
+/** Height of the ground at x, and in y how steep it is there. Over the hole it is very far down. */
+vec2 floorAt(float x){ if(x>uGap.x&&x<uGap.y) return vec2(1e3,0.); float u=clamp((x-uSpan.x)/uSpan.y,0.,float(FLOOR)-1.001); int i=int(u); float a=uFloor[i], b=uFloor[i+1]; return vec2(mix(a,b,u-float(i)),abs(b-a)/uSpan.y); }
+/** Height of the ground line it stands on, carried on past its feet. */
+float base(float x){ return uBase.y+(x-uBase.x)*uBase.z; }
+/** What stands on the ground is pressed a little into it, and what falls into a hole falls behind its edge. */
+float sunk(vec2 w){ if(uLoose>.5) return 1.; vec2 g=floorAt(w.x); float rag=texture(uGrain,vec2(w.x*.31,.37)).a+.6*texture(uGrain,vec2(w.x*1.1,.71)).a-.8;
+  float a=1.-smoothstep(.055,.085,w.y-g.x-.09*rag); return uLoose<-.5?a:mix(a,1.,max(smoothstep(.5,1.,g.y),smoothstep(.2,.4,abs(g.x-base(w.x))))); }
 `;
 
 export const SKIN_VS = FRAME_GLSL + `
@@ -31,13 +42,23 @@ void main(){ vS=aSheet; vAx=aAxis; vZ=aLift; vW=aPos+uCast.xy+uCast.zw*aLift; gl
 
 const IN = `in vec2 vS; in vec2 vAx; in float vZ; in vec2 vW; out vec4 o;`;
 
-/** Soft shadow on whatever lies behind. */
-export const SHADOW_FS = FRAME_GLSL + COMMON + IN + `uniform vec4 uShade; uniform float uLoose;
-void main(){ float sd=dist(form(vS)), q; float blur=.10+.50*vZ, a=smoothstep(-.19,-.19+.22+blur*.6,sd+.02)*uShade.a*(1.+.5*min(vZ*3.,1.))/(1.+.55*vZ)*uLoose*drained(vW,q); o=vec4(uShade.rgb*a,a); }`;
+/** Soft shadow on whatever lies behind: the near ground takes it, the sea and the sky are too far away. */
+export const SHADOW_FS = FRAME_GLSL + COMMON + IN + `uniform vec4 uShade; uniform float uPaper;
+void main(){ float sd=dist(form(vS)), blur=.10+.50*vZ, a=smoothstep(-.19,-.19+.22+blur*.6,sd+.02)*uShade.a*(1.+.5*min(vZ*3.,1.))/(1.+.55*vZ)*uPaper*sunk(vW);
+  a*=uLoose>.5?1.:mix(1.,.22,smoothstep(.2,2.4,base(vW.x)-vW.y)); o=vec4(uShade.rgb*a,a); }`;
+
+/** The same shape laid over the ground, away from the sun. */
+export const CAST_VS = FRAME_GLSL + COMMON + `in vec2 aPos; in vec2 aSheet; in vec2 aAxis; in float aLift; uniform vec2 uThrow; // skew and flattening
+out vec2 vS; out vec2 vW; out float vH;
+void main(){ vS=aSheet; vH=max(base(aPos.x)-aPos.y,0.); float x=aPos.x+vH*uThrow.x; vec2 g=floorAt(x);
+  vW=vec2(x,(abs(g.x-base(x))<1.5?g.x:base(x))+.05+vH*uThrow.y); gl_Position=project(vW,1.); gl_Position.z=-.999; }`;
+export const CAST_FS = FRAME_GLSL + COMMON + `in vec2 vS; in vec2 vW; in float vH; out vec4 o; uniform vec4 uShade; uniform float uPaper;
+void main(){ vec2 g=floorAt(vW.x); float sd=dist(form(vS)), a=smoothstep(-.13,-.07+.035*vH,sd)*exp(-vH*.17)*(1.-smoothstep(.8,1.6,abs(g.x-base(vW.x))))*(1.-smoothstep(.6,1.2,g.y));
+  if(a<.03) discard; a*=uShade.a*uPaper*(1.+.35*(grain(vW*vec2(.7,1.6)).b-.5)); o=vec4(uShade.rgb*a,a); }`;
 
 /** The thickness of the paper, seen where it turns away from the light. */
 export const SIDE_FS = FRAME_GLSL + COMMON + IN + `uniform float uPaper;
-void main(){ float sd=dist(form(vS)), q, a=clamp(cutAt(vS,sd)*uPx+.5,0.,1.)*uPaper*drained(vW,q); vec3 c=mix(vec3(1.),vec3(.10,.13,.2),uMelt)*uFill*mix(vec3(.60,.62,.70),uLightColor*.80,.25)*(.94+.12*grain(vS*2.).r); o=vec4(c*a,a); }`;
+void main(){ float sd=dist(form(vS)), a=clamp(cutAt(vS,sd)*uPx+.5,0.,1.)*uPaper*sunk(vW); vec3 c=uFill*mix(mix(vec3(.60,.62,.70),uLightColor*.80,.25),vec3(.46,.55,.68),uWash)*(.94+.12*grain(vS*2.).r); o=vec4(c*a,a); }`;
 
 /** Everything one sees of the paper and the ink on it. Two programs: the whole body, and once more around each eye with the eye alive. */
 export const skinFs = (eye: boolean) => FRAME_GLSL + COMMON + IN + `
@@ -45,9 +66,12 @@ uniform float uPaper;  // 0: only the ink exists, the sheet is still the paper. 
 uniform vec3 uSweep;   // how far the cut has come round the body, and its centre
 uniform vec2 uGleam;   // a sheen that runs over the ink while it dries: 0..1, and the reach of the body
 uniform float uFlat; uniform float uTurn; uniform vec4 uHas;
+uniform vec3 uBody;    // the middle of the body in the world and its reach
+uniform vec3 uWet;     // how much of the paper is gone, how wet the ink is, and how much of it is left
 ${eye ? `uniform vec4 uEye;     // x, y, r on the sheet, lid 0..1
 uniform vec2 uOther;   // the eye next to it, which draws its own half
 uniform vec4 uPupil;   // x, y, r of the dark part, 1 if it sits inside a drawn ring
+uniform vec3 uRim;     // half width and height of the eye, and how square it is: 2 = an ellipse
 uniform vec4 uGaze;    // where it looks (world axes, -1..1), how wide, and how much it looks at you
 ` : ''}
 vec2 toWorld(vec2 g){ return g.x*vAx+g.y*vec2(-vAx.y,vAx.x)*uHand; }
@@ -59,25 +83,36 @@ void main(){
   vec2 at=vS; float mask=1.;
 ${eye ? `
   // The drawing itself looks: what is dark in the eye glides towards what it sees, and the paper around it gives way.
-  vec2 q=vS-uEye.xy; float r=uEye.z, ring=uPupil.w, R=r*(ring>.5?1.3:1.75), d=length(q); if(d>R||dot(q,q)>dot(vS-uOther,vS-uOther)) discard;
+  vec2 q=vS-uEye.xy; float r=uEye.z, ring=uPupil.w, R=r*(ring>.5?1.3:2.15), d=length(q); if(d>R||dot(q,q)>dot(vS-uOther,vS-uOther)) discard;
   mask=1.-smoothstep(R*.90,R,d);
-  float wide=uGaze.z*(ring>.5?.10:.24);
+  float wide=uGaze.z*(ring>.5?.07:.20)+uGaze.w*(ring>.5?.05:.17);
   vec2 look=toSheet(uGaze.xy), go=look*r*(ring>.5?.34*clamp((1.-uPupil.z/r)*1.5,.25,1.):.40);
   if(ring>.5) go+=(uEye.xy-uPupil.xy)*(.45+.45*uGaze.w);
-  if(ring>.5){ float near=length(vS-uPupil.xy-go), in_=1.-smoothstep(uPupil.z*1.05,max(r*.86,uPupil.z*1.35),near); at-=go*in_; at=uPupil.xy+(at-uPupil.xy)*mix(1.,1.-uGaze.z*.16,in_); at=mix(at,uEye.xy+(at-uEye.xy)*(1.-wide),1.-smoothstep(r*.98,R*.92,d)); }
-  else { float k=1.-smoothstep(r*1.0,R*.94,length(q-go*.5)); at-=go*k; at=mix(at,uEye.xy+(at-uEye.xy)*(1.-wide),k); }
+  if(ring>.5){ float near=length(vS-uPupil.xy-go), in_=1.-smoothstep(uPupil.z*1.05,max(r*.86,uPupil.z*1.35),near); at-=go*in_; at=uPupil.xy+(at-uPupil.xy)*mix(1.,1.-uGaze.z*.13-uGaze.w*.17,in_); at=mix(at,uEye.xy+(at-uEye.xy)*(1.-wide),1.-smoothstep(r*.98,R*.92,d)); }
+  else { float k=1.-smoothstep(r*1.25,R*.94,length(q-go*.5)); at-=go*k; at=mix(at,uEye.xy+(at-uEye.xy)*(1.-wide),k); }
 ` : ''}
   vec4 ink=texture(uInk,inkUv(at));
-  vec3 base=uFill*(1.+(g.b-.5)*.05)*(1.-.05*smoothstep(.45,1.,g.g));
-  base*=1.-.10*(grain(vS-.012).r-grain(vS+vec2(.012)).r)*2.;
+  // The colour climbs from the feet, and what she has painted herself stays hers.
+  float tall=clamp((base(vW.x)-vW.y)/(1.7*uBody.z),0.,1.), tide=uWash*1.35-tall-.30*(g.b-.2), wash=smoothstep(0.,.07,tide)*step(.001,uWash);
+  vec3 paper=uFill*(1.+(g.b-.5)*.05)*(1.-.05*smoothstep(.45,1.,g.g));
+  paper*=1.-.10*(grain(vS-.012).r-grain(vS+vec2(.012)).r)*2.;
   vec2 n=toWorld((F.gb-.5)*2.); float l=dot(n,uLight), body=F.a;
+  // The light of the whole scene: the side towards the sun, the side towards the sky, and what the well throws up from below.
+  vec3 tone=uLightColor/dot(uLightColor,vec3(.333)); tone*=tone; tone*=tone;
+  float sun=smoothstep(-.75,.75,.55*l+.8*dot(vW-uBody.xy,uLight)/uBody.z);
+  vec3 dye=mix(vec3(.70,.81,.88)*mix(vec3(1.),1./tone,.12),vec3(1.,.925,.80)*tone,sun);
+  if(wash>0.){ float near=textureLod(uInk,inkUv(vS),4.).a, pool=smoothstep(.10,.75,near)*(.55+.9*g2.b), k=wash*(.72+.5*(g.b-.5)+.55*pool-.25*(g.r-.5));
+    paper*=pow(clamp(dye,.05,1.3),vec3(k))*mix(vec3(1.),vec3(.80,.85,.93),wash*pool*.45);
+    paper*=1.-.20*exp(-pow((tide-.06)*14.,2.))*step(uWash,.999); }
   // Soft volume: the paper is pressed out from behind and rounds off towards its edge.
-  vec3 lit=mix(vec3(.75,.775,.85),uLightColor*1.04,smoothstep(-.75,.45,l));
+  vec3 lit=mix(mix(vec3(.75,.775,.85),vec3(.75,.81,.90),wash),uLightColor*1.04,smoothstep(-.75,.45,l));
   lit*=.93+.10*body; lit+=uLightColor*.07*max(l,0.);
   float px=1./uPx;
   // The cut edge: a bright line where it meets the light, a cool one where it does not.
-  float rim=1.-smoothstep(.028,.055+px,edge), face=smoothstep(.05,.75,l), away=smoothstep(.05,.8,-l);
-  vec3 c=base*(1.-ink.a)+ink.rgb;
+  float rim=1.-smoothstep(.028+.05*wash,.055+.06*wash+px,edge), face=smoothstep(.05,.75,l), away=smoothstep(.05,.8,-l);
+  vec3 c=paper*(1.-ink.a)+ink.rgb;
+  // Black ink turns indigo in coloured light.
+  c+=ink.a*wash*(1.-smoothstep(.10,.45,dot(ink.rgb,vec3(.34))))*mix(vec3(.012,.035,.115),vec3(.075,.050,.075),sun)*(.7+.9*g.b);
   vec4 mt=vec4(0.);
   if(uHas.x+uHas.y+uHas.z+uHas.w>0.){ mt=texture(uMat,inkUv(at))*uHas;
     // Chalk lies on the tooth and scatters; graphite is a mirror made of dust; amber lets the light through from behind.
@@ -89,39 +124,75 @@ ${eye ? `
   // A spark of light in the dark of the eye, always on the side the light comes from.
   float pr=max(uPupil.z,.03); vec2 pc=uPupil.xy+go, side=toSheet(uLight)*.36+look*.10;
   pr*=1.+wide; float gr=max(pr*(.25+.09*uGaze.w),1.3*px); vec2 gp=vS-pc-side*pr; float dark=ink.a*(1.-smoothstep(.25,.6,dot(ink.rgb/max(ink.a,.01),vec3(.34))));
+  // An eye is wet: pencil goes dark there, and in light ink it needs a pupil to look with.
+  if(uHas.x+uHas.y+uHas.z+uHas.w>0.){ vec4 pm=texture(uMat,inkUv(uPupil.xy))*uHas; float od=length(vS-pc)/pr, spot=(1.-smoothstep(.62-px/pr,.62+px/pr,od))*max(pm.x,max(pm.z,pm.w)), lead=ink.a*mt.y*(1.-smoothstep(1.,1.25,od));
+    c=mix(c,vec3(.10,.115,.15),lead*.82); c=mix(c,vec3(.075,.095,.15),spot*.95); dark=max(dark,max(spot,lead)); }
   float glint=(1.-smoothstep(gr-px,gr+px,length(gp)))+.55*uGaze.w*(1.-smoothstep(gr*.5-px,gr*.5+px,length(vS-pc+side*pr*1.05)));
   glint*=smoothstep(.25,.8,dark);
   c=mix(c,vec3(1.,.995,.97),glint*.96);
   // The lid is a piece of the same paper that comes down over the drawn eye, with a line of ink along its edge.
-  if(uEye.w>.01){ vec2 up=normalize(toSheet(vec2(0.,-1.))+1e-4), sd2=vec2(-up.y,up.x); vec2 e=vS-uEye.xy-go*(ring>.5?.0:.75); float er=(ring>.5?r*.93:r*1.22)*(1.+wide*.6), u=dot(e,sd2)/er, v=dot(e,up)/er;
-    float arc=sqrt(max(0.,1.-u*u)), y=mix(arc,-arc*.42,uEye.w), th=.050+.10*r; float inside=(1.-smoothstep(er-px*1.5,er,length(e)));
-    float w=.15; vec3 around=base*w; for(int i=0;i<4;i++){ float a=float(i)*1.5708+.785; vec4 s=textureLod(uInk,inkUv(uEye.xy+vec2(cos(a),sin(a))*r*(ring>.5?1.35:1.7)),2.); float k=pow(1.02-s.a*(1.-dot(s.rgb,vec3(.33))),6.)+1e-3; around+=k*(base*(1.-s.a)+s.rgb); w+=k; }
+  if(uEye.w>.01){ vec2 up=normalize(toSheet(vec2(0.,-1.))+1e-4), sd2=vec2(-up.y,up.x); vec2 e=vS-uEye.xy-go*(ring>.5?.0:.75); vec2 rim=uRim.xy*(ring>.5?1.:1.22)*(1.+wide*.6); float ex=length(sd2*rim), er=length(up*rim), u=dot(e,sd2)/ex, v=dot(e,up)/er, sq=uRim.z;
+    float arc=pow(max(0.,1.-pow(abs(u),sq)),1./sq), y=mix(arc,-arc*.42,uEye.w), th=.050+.10*r; vec2 en=abs(e/rim); float inside=1.-smoothstep(1.-px*1.5/er,1.,pow(pow(en.x,sq)+pow(en.y,sq),1./sq));
+    float w=.15; vec3 around=paper*w; for(int i=0;i<4;i++){ float a=float(i)*1.5708+.785; vec4 s=textureLod(uInk,inkUv(uEye.xy+vec2(cos(a),sin(a))*r*(ring>.5?1.35:1.7)),2.); float k=pow(1.02-s.a*(1.-dot(s.rgb,vec3(.33))),6.)+1e-3; around+=k*(paper*(1.-s.a)+s.rgb); w+=k; }
     vec3 lid=around/w; float dv=(v-y)*er, lidA=smoothstep(-px,px,dv)*inside; lid*=.965-.07*smoothstep(.0,.9,v)*uEye.w;
     float line=(1.-smoothstep(th*.5-px*.5,th*.5+px,abs(dv)))*smoothstep(1.04,.90,abs(u))*smoothstep(.02,.35,uEye.w); c=mix(c,lid,lidA); c=mix(c,vec3(.075,.095,.15),line*.95); }
 ` : ''}
   c*=mix(vec3(1.),lit,uFlat);
-  c=mix(c,mix(c,vec3(1.,.985,.94)*uLightColor*1.04,.72),rim*face*cut*uFlat); c*=1.-rim*away*.24*cut*uFlat;
+  vec3 glow=mix(vec3(1.,.985,.94)*uLightColor*1.04,vec3(1.04,.985,.90)*mix(vec3(1.),tone,.6),wash);
+  c=mix(c,glow,rim*face*cut*uFlat*mix(.72,.92,wash)); c*=1.-rim*away*.24*cut*uFlat;
+  c+=glow*wash*.16*face*smoothstep(.34,.05,edge)*uFlat; // the sun comes round the edge
+  if(wash>0.){ vec2 q=(vW-uReveal.xy)*vec2(.36,.44); c+=vec3(.62,.23,.06)*wash*exp(-dot(q,q))*smoothstep(-.35,.8,.75*n.y+.5-tall)*(1.-.6*ink.a); }
   c*=1.-.20*uTurn;
   c+=vec3(.36,.88,.75)*mt.w*(.18+.08*sin(uTime*2.3+vS.x*2.)); // glow gives light instead of taking it
   // Before the cut the sheet is still its paper: the body only shows as a tint inside its own lines.
   float skin=uPaper*mix(smoothstep(-.03,.10,sd),clamp(edge*uPx+.5,0.,1.),cut), a=skin;
-  if(skin<1.){ a=max(ink.a,skin); a=mix(a,skin,cut*uPaper); c=mix(ink.rgb/max(ink.a,.004),c,clamp(skin/max(a,.004),0.,1.)); }
+  float whole=1.; if(uWet.x>0.){ float soak=uWet.x*1.24-.12-mix(g.b,g2.b,.35); c=mix(c,c*vec3(.50,.58,.76),smoothstep(-.22,.02,soak)); whole=1.-smoothstep(-.02,.03,soak); skin*=whole; a=skin; }
+  if(skin<1.){ a=max(ink.a,skin); a=mix(a,skin,cut*uPaper*whole); c=mix(ink.rgb/max(ink.a,.004),c,clamp(skin/max(a,.004),0.,1.)); }
   if(uGleam.x>0.){ float at_=dot(vS-uSweep.yz,vec2(.86,.51))/uGleam.y, d=(at_-(uGleam.x*2.8-1.4))*2.6+(g.b-.5)*.8; c+=ink.a*vec3(.62,.72,.90)*exp(-d*d)*(.30+1.1*smoothstep(.02,.09,sd)*(.3+g2.b)); }
-  if(uMelt>0.){ float soak=smoothstep(-.12,.12,uMelt*1.24-.12-mix(g.b,g2.b,.35)), q; a*=drained(vW,q);
-    vec3 wet=vec3(.075,.098,.158)*(1.+.5*(g.b-.5))+vec3(.42,.52,.66)*pow(max(l,0.),3.)*smoothstep(.0,.05,edge)*smoothstep(.22,.08,edge)+vec3(.35,.45,.60)*exp(-abs(q-.05)*30.);
-    c=mix(c,mix(wet,c*vec3(.55,.60,.72),.10),soak); }
+  if(uWet.y>0.){ // the ink runs together and shines
+    c+=ink.a*uWet.y*(vec3(.02,.035,.075)*g2.b+vec3(.36,.44,.56)*pow(max(l,0.),4.)*g.b); }
+  a*=mix(uWet.z,1.,step(1.,uWet.z))*sunk(vW);
   a*=mask; o=vec4(c*a,a); }`;
 
-/** Contact shadows: soft ovals pressed into the ground. */
+/** Contact shadows: under each sole a small dark oval with a soft wide one around it. */
 export const PATCH_VS = FRAME_GLSL + `in vec4 aPatch; in vec2 aC; out vec2 vC; out float vA;
-void main(){ vC=aC; vA=aPatch.w; gl_Position=project(aPatch.xy+aC*vec2(aPatch.z,min(aPatch.z*.34,.17))+vec2(-uLight.x*.10*aPatch.z,.02),1.); }`;
-export const PATCH_FS = `in vec2 vC; in float vA; out vec4 o; uniform vec4 uShade; void main(){ float d=dot(vC,vC), a=exp(-d*2.6)*(1.-smoothstep(.7,1.,d))*vA*uShade.a; o=vec4(uShade.rgb*a,a); }`;
+void main(){ vC=aC*2.2; vA=aPatch.w; gl_Position=project(aPatch.xy+vC*vec2(aPatch.z,min(aPatch.z*.34,.13))+vec2(-uLight.x*.22*aPatch.z,.075),1.); }`;
+export const PATCH_FS = `in vec2 vC; in float vA; out vec4 o; uniform vec4 uShade;
+void main(){ float d=length(vC), a=(.78*smoothstep(1.15,.5,d)+.30*pow(max(1.-d/2.2,0.),1.5))*vA*uShade.a; o=vec4(uShade.rgb*a,a); }`;
 
-/** Drops that ran ahead or fell behind, and the dust that comes off chalk. */
+/** Ink on the run. Every drop knows the next one along its stroke, and a thread as thick as w joins them, bowed by uBow: as wide as the pen it is still the stroke. */
+/** The box around all drops in LIQUID_TILES squared tiles, one instance each. A tile that no drop touches is folded away: most of the box is air. */
+export const LIQUID_TILES = 14;
+export const LIQUID_VS = FRAME_GLSL + `uniform vec4 uBox; uniform highp vec4 uDrop[${DROPS}]; uniform highp vec2 uBow[${DROPS}]; out vec2 vW;
+void main(){ vec2 n=(uBox.zw-uBox.xy)/${LIQUID_TILES}., lo=uBox.xy+n*vec2(gl_InstanceID%${LIQUID_TILES},gl_InstanceID/${LIQUID_TILES}), m=lo+.5*n; float reach=.5*length(n)+.12, hit=0.;
+  for(int i=0;i<${DROPS};i++){ vec4 A=uDrop[i]; if(A.z<=0.) continue; vec2 b=A.w>0.&&i<${DROPS - 1}?uDrop[i+1].xy-A.xy:vec2(0.), p=m-A.xy; float r=b==vec2(0.)?A.z:max(A.z,uDrop[i+1].z)+length(uBow[i]);
+    if(length(p-b*clamp(dot(p,b)/max(dot(b,b),1e-5),0.,1.))<reach+r){ hit=1.; break; } }
+  vW=lo+n*hit*vec2(gl_VertexID&1,gl_VertexID>>1); gl_Position=project(vW,1.); }`;
+export const LIQUID_FS = FRAME_GLSL + COMMON + `in vec2 vW; out vec4 o; uniform highp vec4 uDrop[${DROPS}]; uniform highp vec2 uBow[${DROPS}]; uniform vec3 uDeep; uniform vec3 uThin; uniform float uDry; // uDry: 0 running ink, else a stain that is this far from gone
+float e=-9.; vec2 side=vec2(0.); float R=.1;
+void join(float d,vec2 q,float r){ float s=.075, k=clamp(.5+.5*(d-e)/s,0.,1.); e=mix(e,d,k)+s*k*(1.-k); side=mix(side,q/max(r,.01),k); R=mix(R,r,k); }
+void main(){
+  for(int i=0;i<${DROPS};i++){ vec4 A=uDrop[i]; if(A.z<=0.) continue; vec2 p=vW-A.xy; join(A.z-length(p),p,A.z);
+    if(A.w>0.&&i<${DROPS - 1}){ vec4 B=uDrop[i+1]; vec2 b=B.xy-A.xy; float h=clamp(dot(p,b)/max(dot(b,b),1e-5),0.,1.), q=2.*h-1., w=min(A.w,min(A.z,B.z)), r=mix(w,mix(A.z,B.z,h),pow(abs(q),2.6)); vec2 v=p-b*h-uBow[i]*(1.-q*q); join(r-length(v),v,r); } }
+  vec4 g=grain(vW), g2=grain(vW*2.3+1.7); float px=1./uPpt; e+=(g2.a-.5)*(uDry>0.?.05:.012);
+  if(e<-px) discard;
+  float a=clamp(e*uPpt+.5,0.,1.);
+  if(uDry>0.){ float rim=exp(-e*26.), t=smoothstep(-.10,.12,uDry*1.25-.15-mix(g.r,g.b,.55)); a*=t*(.26+.42*rim+.30*(g.b-.5)+.2*uDry); o=vec4(mix(uDeep,uThin,.45)*a,a); return; }
+  a*=sunk(vW-vec2(0.,.06));
+  float t=clamp(e/max(R,.02),0.,1.), up=dot(side,uLight);
+  // Thin at the rim, where light comes through; then the dark line where pigment gathers; then slow clouds.
+  float pool=exp(-pow((e-.045)*34.,2.)), cloud=smoothstep(.35,.75,g.b*.7+g2.b*.3);
+  vec3 c=mix(uDeep,uThin,(1.-smoothstep(0.,.05,e))*.85+.30*cloud*smoothstep(.03,.12,e))*(1.-.30*pool);
+  c=mix(c,uThin*1.15,.42*smoothstep(.15,.95,-up)*smoothstep(.75,.25,t)*smoothstep(.04,.2,t));
+  float fat=smoothstep(.05,.13,R);
+  c+=vec3(.80,.88,.96)*smoothstep(.45,.80,up)*smoothstep(.10,.26,t)*smoothstep(.62,.34,t)*(.35+.65*fat);
+  a*=mix(.70,.97,smoothstep(0.,.05,e)); o=vec4(c*a,a); }`;
+
+/** What flies off when it lands or shakes itself: chalk, paper dust, or the last of the ink. */
 export const DROP_VS = FRAME_GLSL + `in vec4 aDrop; in vec2 aC; out vec2 vC; out float vA; void main(){ vC=aC; vA=aDrop.w; gl_Position=project(aDrop.xy+aC*aDrop.z,1.); }`;
-export const DROP_FS = `in vec2 vC; in float vA; out vec4 o; uniform float uDust; uniform vec2 uLight;
-void main(){ float d=length(vC); if(uDust>.5){ float a=vA*pow(max(1.-d,0.),1.6)*.55; o=vec4(vec3(.985,.975,.94)*a,a); return; }
-  float a=smoothstep(1.,.86,d), h=vA<1.?0.:pow(max(dot(vC,uLight),0.),2.)*smoothstep(.9,.5,d); o=vec4((vec3(.075,.098,.158)+h*vec3(.6,.72,.86))*a,a); }`;
+export const DROP_FS = `in vec2 vC; in float vA; out vec4 o; uniform vec4 uTint; uniform vec2 uLight; // uTint.a: 1 = dust, 0 = a drop
+void main(){ float d=length(vC); if(uTint.a>.5){ float a=vA*pow(max(1.-d,0.),1.6)*.55; o=vec4(uTint.rgb*a,a); return; }
+  float a=smoothstep(1.,.80,d)*min(vA*4.,1.); vec3 c=uTint.rgb+vec3(.6,.72,.86)*pow(max(dot(vC,uLight),0.),2.)*smoothstep(.9,.5,d); o=vec4(c*a,a); }`;
 
 /** The place in the sheet the creature was lifted out of: a hole with the next sheet below it. */
 export const HOLE_FS = FRAME_GLSL + COMMON + IN + `uniform float uOpen;

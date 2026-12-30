@@ -73,6 +73,8 @@ const BLUR_FS = `uniform sampler2D uT; uniform vec2 uD; in vec2 vUv; out vec4 o;
   s+=(texture(uT,t+uD*1.38)+texture(uT,t-uD*1.38))*0.316+(texture(uT,t+uD*3.23)+texture(uT,t-uD*3.23))*0.0703; o=s; }`;
 const CAST_FS = `uniform sampler2D uT; uniform float uA; in vec2 vUv; out vec4 o; void main(){ o=vec4(0.045,0.055,0.10,1.0)*(texture(uT,vec2(vUv.x,1.0-vUv.y)).a*uA); }`;
 
+export const COPY_FS = `uniform sampler2D uT; in vec2 vUv; out vec4 o; void main(){ o=texture(uT,vec2(vUv.x,1.0-vUv.y)); }`;
+
 /** How the sheet is bent and placed right now. Angles in radians: 0 is flat, PI folded over. */
 export type Pose = {
   foldX: number; foldY: number; bendX: number; bendY: number;
@@ -98,11 +100,14 @@ const NONE = [0, 0, 0, 0];
 
 export class PaperMesh {
   private mesh: Mesh; private prog: Program; private blur: Program; private cast: Program;
-  private shade: [Target, Target] | null = null;
+  private shade: [Target, Target] | null = null; private copier: Program;
+  /** The caller draws through a scissor: it must not cut into what is made on the side. */
+  clipped = false;
   constructor(private gl: GL, private grain: Tex) {
     this.prog = new Program(gl, VS, FS, ['aP', 'aIn']);
     this.blur = new Program(gl, FULL_VS, BLUR_FS);
     this.cast = new Program(gl, FULL_VS, CAST_FS);
+    this.copier = new Program(gl, FULL_VS, COPY_FS);
     const { verts, idx } = grid();
     this.mesh = new Mesh(gl, [2, 2], verts, idx);
   }
@@ -114,14 +119,18 @@ export class PaperMesh {
     this.panels(pose);
   }
 
+  /** A finished picture of the whole screen, laid over what is there. */
+  copy(t: Tex) { this.copier.use().set('uT', t); drawFull(this.gl); }
+
   /** Soft shadow of any number of sheets on whatever lies below. Leaves the screen framebuffer bound. */
   shadow(at: Placement, poses: readonly Pose[], strength: number) {
-    const { gl } = this, w = Math.ceil(at.resX / SHADOW_SCALE), h = Math.ceil(at.resY / SHADOW_SCALE);
+    const { gl } = this, before = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null, w = Math.ceil(at.resX / SHADOW_SCALE), h = Math.ceil(at.resY / SHADOW_SCALE);
     if (this.shade?.[0].w !== w || this.shade[0].h !== h) {
       this.shade?.forEach((t) => t.dispose());
       this.shade = [new Target(gl, w, h), new Target(gl, w, h)];
     }
-    const [a, b] = this.shade!, before = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const [a, b] = this.shade!;
+    if (this.clipped) gl.disable(gl.SCISSOR_TEST);
     a.bind([0, 0, 0, 0]);
     for (const p of poses) { this.setup(at, p, 2, 1); this.panels(p); }
     gl.disable(gl.BLEND);
@@ -133,6 +142,7 @@ export class PaperMesh {
     gl.enable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, before);
     gl.viewport(0, 0, at.resX, at.resY);
+    if (this.clipped) gl.enable(gl.SCISSOR_TEST);
     this.cast.use().set('uT', a.tex).set('uA', strength);
     drawFull(gl);
   }

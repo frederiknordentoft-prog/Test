@@ -27,10 +27,15 @@ export const makeFrame = (): Frame => ({
   windX: 1, grid: 0, quality: 2, reducedMotion: false,
 });
 
+// Uniforms are handed over at once, so one array of each size will do.
+const two = new Float32Array(2), three = new Float32Array(3);
+const v2 = (x: number, y: number) => { two[0] = x; two[1] = y; return two; };
+const v3 = (x: number, y: number, z: number) => { three[0] = x; three[1] = y; three[2] = z; return three; };
+
 /** Set the shared uniforms. Call after prog.use(). */
 export function setFrame(p: Program, f: Frame): Program {
-  return p.set('uCam', [f.camX, f.camY]).set('uPpt', f.ppt).set('uRes', [f.resX, f.resY]).set('uTime', f.time)
-    .set('uReveal', [f.revealX, f.revealY, f.revealR]).set('uLight', [f.lightX, f.lightY]).set('uLightColor', f.lightColor)
+  return p.set('uCam', v2(f.camX, f.camY)).set('uPpt', f.ppt).set('uRes', v2(f.resX, f.resY)).set('uTime', f.time)
+    .set('uReveal', v3(f.revealX, f.revealY, f.revealR)).set('uLight', v2(f.lightX, f.lightY)).set('uLightColor', f.lightColor)
     .set('uWind', f.windX).set('uGrid', f.grid);
 }
 

@@ -3,6 +3,7 @@ import { rng } from '../src/core/rng';
 import type { SimInput } from '../src/core/types';
 import { Animator } from '../src/creature/animator';
 import { derivePersonality } from '../src/creature/personality';
+import { DROPS, Liquid } from '../src/creature/liquid';
 import { STRIDE } from '../src/creature/skeleton';
 import { createBody, stepBody, type Body } from '../src/sim/body';
 import { profileAt, VOID, type PageDef } from '../src/sim/page';
@@ -102,9 +103,77 @@ test('bodies keep their area while they walk, jump and land', () => {
     const rest = area(anim);
     let low = 1, high = 1;
     for (let i = 0; i < 300; i++) { run(go(0.8, i === 120, i > 130 && i < 170)); const k = area(anim) / rest; low = Math.min(low, k); high = Math.max(high, k); }
-    if (low < 0.75 || high > 1.25) bad.push(`${l.name} ${low.toFixed(2)}..${high.toFixed(2)}`);
+    // A drawn wave lies flat on the ground and only shows its whole height in the air.
+    if (low < 0.75 || high > (l.rig.locomotion === 'slither' ? 1.5 : 1.25)) bad.push(`${l.name} ${low.toFixed(2)}..${high.toFixed(2)}`);
   }
   expect(bad).toEqual([]);
+});
+
+test('a snake lies on the ground it is on', () => {
+  for (const name of ['snake', 'snake-outline', 'line']) {
+    const { anim, body, run } = actor(living(name), FLAT);
+    for (let i = 0; i < 120; i++) run(go(0));
+    const low = new Map<number, number>();
+    for (let v = 0; v < anim.verts.length; v += STRIDE) { const k = Math.floor(2 * anim.verts[v]!); low.set(k, Math.max(low.get(k) ?? -99, anim.verts[v + 1]! - body.y)); }
+    // One end is raised as a head and a drawn wave may still be seen, but most of it touches down.
+    const gaps = [...low.values()].map((y) => -y);
+    expect(gaps.filter((g) => g < 0.2).length / gaps.length, name).toBeGreaterThan(0.55);
+    expect(Math.max(...gaps), name).toBeLessThan(2.1);
+    expect(Math.min(...gaps), name).toBeGreaterThan(-0.2);
+  }
+});
+
+test('two legs pass each other, however far apart they were drawn', () => {
+  for (const name of ['stickman', 'person-hair', 'bird']) {
+    const { anim, body, run } = actor(living(name), FLAT), [a, b] = anim['legs'].feet;
+    let ahead = 0;
+    const from = 60, to = 300;
+    for (let i = 0; i < to; i++) { run(go(1)); if (i >= from && (a!.x - b!.x) * body.facing > 0) ahead++; }
+    expect(ahead / (to - from), name).toBeGreaterThan(0.15);
+    expect(ahead / (to - from), name).toBeLessThan(0.85);
+  }
+});
+
+const far = (p: ArrayLike<number>, q: ArrayLike<number>): number => { let m = 0; for (let i = 0; i < p.length; i++) m = Math.max(m, Math.abs(p[i]! - q[i]!)); return m; };
+
+test('dissolving is a function of its value: the drops end where they were drawn', () => {
+  for (const name of ['cat', 'snake-outline', 'ball']) {
+    const l = living(name), { anim, body } = actor(l, FLAT), ink = new Liquid(l.drawing, l.rig), sheet = { x: body.x - 9, y: -7 };
+    anim.update(DT, 1);
+    const still = (d: number): Float32Array => { anim.dissolve = d; anim.update(1e-6, 1); ink.flee(d, anim.verts, 1, sheet); return ink.drops.slice(); };
+    const half = still(0.5);
+    expect(anim.running, name).toBe(true);
+    const end = still(0.94);
+    expect(far(half, still(0.5)), name).toBeLessThan(0.01);
+    const [x0, x1, y0, y1] = [0, 1].flatMap((k) => { const v = l.drawing.strokes.flatMap((q) => q.pts.map((p) => (k ? p.y : p.x))); return [Math.min(...v) - 0.5, Math.max(...v) + 0.5]; }) as [number, number, number, number], spots = Array.from({ length: DROPS }, (_, i) => [end[4 * i]! - sheet.x + 8, end[4 * i + 1]! - sheet.y + 6, end[4 * i + 2]!] as const).filter((q) => q[2] > 0);
+    expect(spots.length, name).toBeGreaterThan(12);
+    expect(spots.every(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1), name).toBe(true);
+    still(0);
+    expect(anim.running, name).toBe(false);
+  }
+});
+
+test('a fall runs out of the hole, over its edge, and stands up where the body is', () => {
+  const ground = (x: number): number => (x > 10 && x < 13 ? VOID : 0);
+  for (const name of ['cat', 'snake-outline', 'ball', 'elephant']) {
+    const l = living(name), { anim, run } = actor(l, FLAT), ink = new Liquid(l.drawing, l.rig);
+    run(go(0));
+    const home = anim.verts.slice(), hole = home.slice();
+    for (let v = 0; v < home.length; v += STRIDE) { home[v] = home[v]! - 86; hole[v] = home[v]! + 7.5; hole[v + 1] = home[v + 1]! + 4; }
+    let before = new Float32Array(0), jump = 0;
+    for (let i = 0; i <= 90; i++) {
+      const t = i / 90;
+      ink.fall(t, t < 0.2 ? hole : home, 1, { x: 11.5, y: 4 }, { x: 4, y: 0 }, ground);
+      if (i) jump = Math.max(jump, far(before, ink.drops.subarray(0, 4 * (DROPS - 8))));
+      before = ink.drops.slice(0, 4 * (DROPS - 8));
+      expect(ink.drops.every(Number.isFinite), name).toBe(true);
+    }
+    expect(jump, name).toBeLessThan(2.5);
+    expect(ink.wet, name).toBe(1);
+    for (let i = 0; i < DROPS; i++) if (ink.stain[4 * i + 2]! > 0) expect(ink.stain[4 * i]!, name).toBeLessThanOrEqual(10.01);
+    for (let i = 0; i < 140; i++) ink.rest(DT);
+    expect(ink.wet, name).toBe(0);
+  }
 });
 
 test('is cheap', () => {

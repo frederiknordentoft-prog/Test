@@ -22,7 +22,7 @@ export class Pose {
     this.joints = rig.bones.map((b) => ({ parent: b.parent, x: (b.x - o.x) * f, y: b.y - o.y, angle: Math.atan2(Math.sin(b.angle), Math.cos(b.angle) * f), len: b.len }));
     this.x = new Float32Array(n); this.y = new Float32Array(n); this.turn = new Float32Array(n);
     this.m = new Float32Array(6 * n); this.dir = new Float32Array(2 * n);
-    this.weight = apart(rig);
+    this.weight = rig.mesh.boneW;
     for (let i = 0; i < n; i++) this.set(i, this.joints[i]!.x, this.joints[i]!.y, 0);
   }
 
@@ -40,9 +40,9 @@ export class Pose {
   mapX(i: number, x: number, y: number): number { const m = this.m, o = 6 * i; return m[o]! * x + m[o + 2]! * y + m[o + 4]!; }
   mapY(i: number, x: number, y: number): number { const m = this.m, o = 6 * i; return m[o + 1]! * x + m[o + 3]! * y + m[o + 5]!; }
   /** Hangs a bone on its parent with an extra turn. */
-  follow(i: number, extra: number, along = 1): void {
+  follow(i: number, extra: number, along = 1, across = 1): void {
     const j = this.joints[i]!, p = j.parent;
-    this.set(i, this.mapX(p, j.x, j.y), this.mapY(p, j.x, j.y), this.turn[p]! + extra, along);
+    this.set(i, this.mapX(p, j.x, j.y), this.mapY(p, j.x, j.y), this.turn[p]! + extra, along, across);
   }
   /** Lays a bone between two points: turned and stretched. */
   span(i: number, x0: number, y0: number, x1: number, y1: number): void {
@@ -65,28 +65,3 @@ export class Pose {
 }
 
 export const wrap = (a: number) => a - 6.2831853 * Math.round(a / 6.2831853);
-
-/** Below the knee: which leg a bone belongs to, or -1. */
-export function shinOf(rig: Rig): Int16Array {
-  const of = new Int16Array(rig.bones.length).fill(-1);
-  rig.limbs.forEach((l, i) => { if (l.kind === 'leg' && l.bones.length) of[l.bones[l.bones.length - 1]!] = i; });
-  return of;
-}
-
-/** Skin weights without the paper that two legs share where they were drawn close together. Below the knee each vertex goes with one of them; hips stay soft. */
-function apart(rig: Rig): Float32Array {
-  const { boneIdx, boneW } = rig.mesh, w = boneW.slice(), shin = shinOf(rig), leg = new Int16Array(rig.bones.length).fill(-1);
-  rig.limbs.forEach((l, i) => { if (l.kind === 'leg') for (const b of l.bones) leg[b] = i; });
-  for (let v = 0; v < w.length; v += 4) {
-    let mine = -1, most = 0, sum = 0, low = false;
-    for (let k = v; k < v + 4; k++) {
-      const b = boneIdx[k]!;
-      low ||= w[k]! > 0.05 && shin[b]! >= 0;
-      if (leg[b]! >= 0 && w[k]! > most) { most = w[k]!; mine = leg[b]!; }
-    }
-    if (!low) continue;
-    for (let k = v; k < v + 4; k++) { const of = leg[boneIdx[k]!]!; if (of >= 0 && of !== mine) w[k] = 0; sum += w[k]!; }
-    for (let k = v; k < v + 4; k++) w[k]! /= sum || 1;
-  }
-  return w;
-}

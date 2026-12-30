@@ -1,7 +1,7 @@
 // The things that lie around the sheet. Each is modelled once as a small solid, lit by the scene's light,
 // baked to a sprite, and from then on just picked up and put down.
 import { FULL_VS, Program, Target, drawFull, type GL } from '../core/gl';
-import { PIGMENT_COLOR } from '../core/palette';
+import { PIGMENT_COLOR, SHORE } from '../core/palette';
 import type { InkId, PigmentId, Stroke } from '../core/types';
 import { GRAIN_TILE } from './grain';
 import type { InkRenderer } from './renderer';
@@ -9,7 +9,7 @@ import type { InkRenderer } from './renderer';
 export type ToolId = InkId | PigmentId | 'eraser' | 'undo';
 
 /** Side of a sprite in css px. The object itself fills about 0.75 of it. */
-export const TOOL_PX = 84;
+export const TOOL_PX = 108;
 
 const SDF = `
 float box(vec3 p,vec3 b,float r){ vec3 q=abs(p)-b+r; return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0)-r; }
@@ -102,29 +102,47 @@ void main(){ vec2 q=(vUv*2.0-1.0)*1.04; float aa=fwidth(q.x); vec2 N=normalize(v
   float roll=clamp(-t/0.30,0.0,1.0); vec3 fc=vec3(0.985,0.965,0.915)*(0.80+0.22*smoothstep(0.0,0.35,roll))*(0.97+0.05*g.a);
   float fs=smoothstep(0.10,-0.02,shape(m+vec2(-0.03,-0.05)))*step(t,0.0)*step(-0.52,t); c*=1.0-0.22*fs*(1.0-f); c=mix(c,fc,f); a=max(a,f); o=vec4(c,1)*a; }`;
 
-const ARROW: Stroke[] = [
-  { tool: 'pen', ink: 'graphite', pigment: null, pts: arc(3.15, 3.55, 1.12, 0.65, -3.05).map(([x, y], i) => ({ x, y, p: 0.42, t: i * 40 })) },
-  { tool: 'pen', ink: 'graphite', pigment: null, pts: [[1.52, 2.55], [2.05, 3.42], [2.92, 2.98]].map(([x, y], i) => ({ x: x!, y: y!, p: 0.42, t: i * 160 })) },
-];
-function arc(cx: number, cy: number, r: number, a0: number, a1: number): [number, number][] {
-  return Array.from({ length: 13 }, (_, i) => { const a = a0 + (a1 - a0) * i / 12; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.92]; });
+/** One step back: the sign is written with the player's own ink, thick enough to be read across the table. */
+const ARROW: Stroke[] = [[[4.45, 4.75], [4.95, 3.95], [4.75, 3.05], [3.9, 2.62], [2.8, 2.6], [1.75, 2.66]], [[2.72, 1.72], [1.66, 2.66], [2.78, 3.62]]]
+  .map((path, k) => ({ tool: 'pen', ink: 'ink', pigment: null, pts: soft(path as [number, number][], k ? 6 : 5).map(([x, y], i) => ({ x, y, p: 0.95, t: i * 30 })) }));
+/** Corners stay, everything else bends. */
+function soft(path: [number, number][], n: number): [number, number][] {
+  if (path.length === 3) return path;
+  const at = (i: number) => path[Math.min(path.length - 1, Math.max(0, i))]!, cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  return path.slice(1).flatMap((_, i) => Array.from({ length: n }, (_v, j): [number, number] => [0, 1].map((k) => cr(at(i - 1)[k]!, at(i)[k]!, at(i + 1)[k]!, at(i + 2)[k]!, (j + 1) / n)) as [number, number]));
 }
+
+/** The tin the pans lie in: white enamel with a blue rim, chipped where it has been knocked. */
+const TRAY_FS = `uniform sampler2D uGrain; uniform vec2 uHalf; uniform vec2 uWell; uniform float uPans; in vec2 vT; out vec4 o; vec4 g8(vec2 p){ return texture(uGrain,p/300.0); }
+float rb(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r; }
+void main(){ vec2 p=(vT*2.0-1.0)*(uHalf+30.0); float d=rb(p,uHalf,15.0); float aa=fwidth(p.x); float a=smoothstep(aa,-aa,d); float s=rb(p-vec2(4.0,9.0),uHalf,15.0); float under=0.50*smoothstep(20.0,-8.0,s); if(a<=0.0){ o=vec4(vec3(0.05,0.06,0.11)*under,under); return; } vec4 g=g8(p), f=g8(p*3.1);
+  // Rolled rim, sloping wall, flat floor; the light comes from the upper left.
+  float e=0.8; vec2 n=vec2(rb(p+vec2(e,0),uHalf,15.0)-rb(p-vec2(e,0),uHalf,15.0),rb(p+vec2(0,e),uHalf,15.0)-rb(p-vec2(0,e),uHalf,15.0))/(2.0*e); float lit=dot(n,vec2(-0.45,-0.89));
+  float rim=smoothstep(-7.0,-5.5,d), roll=sin(clamp((d+7.0)/7.0,0.0,1.0)*3.14159), wall=smoothstep(-16.0,-7.0,d)*(1.0-rim);
+  vec3 c=vec3(0.900,0.890,0.850)*(0.97+0.05*g.b); c*=1.0-wall*(0.20+0.20*lit); vec3 blue=vec3(0.170,0.270,0.385); c=mix(c,blue*(0.72+0.55*roll)+vec3(0.55,0.60,0.62)*pow(roll,3.0)*max(lit,0.0)*0.8,rim);
+  float chip=smoothstep(0.80,0.83,g8(p*3.3+vec2(61.0,20.0)).b)*smoothstep(-9.0,-5.0,d); c=mix(c,vec3(0.17,0.165,0.175)*(0.8+0.5*f.a),chip*0.9);
+  // Each pan throws a shade on the floor of the tin, and has left some of its colour there.
+  float x=p.x-clamp(floor((p.x+uPans*0.5*uWell.x)/uWell.x)+0.5,0.5,uPans-0.5)*uWell.x+uPans*0.5*uWell.x; float w=rb(vec2(x-3.0,p.y-uWell.y-5.0),vec2(34.0),12.0); c*=1.0-0.42*smoothstep(9.0,-5.0,w)*(1.0-rim);
+  c-=0.06*smoothstep(0.55,0.8,g8(p*0.8+7.0).b); o=vec4(c,1.0)*a+vec4(vec3(0.05,0.06,0.11)*under,under)*(1.0-a); }`;
 
 const SPRITE_VS = `uniform vec4 uAt; uniform vec2 uRes; uniform vec2 uRot; out vec2 vT;
 void main(){ vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.0-1.0; vT=c*0.5+0.5; vec2 q=c*uAt.zw; q=vec2(q.x*uRot.x-q.y*uRot.y,q.x*uRot.y+q.y*uRot.x)+uAt.xy; gl_Position=vec4(q.x/uRes.x*2.0-1.0,1.0-q.y/uRes.y*2.0,0.0,1.0); }`;
-const SPRITE_FS = `uniform sampler2D uT; uniform vec4 uShade; in vec2 vT; out vec4 o;
-void main(){ vec2 t=vec2(vT.x,1.0-vT.y); if(uShade.a<=0.0){ o=texture(uT,t); return; }
+const SPRITE_FS = `uniform sampler2D uT; uniform vec4 uShade; uniform vec3 uTone; uniform vec2 uGlint; in vec2 vT; out vec4 o;
+void main(){ vec2 t=vec2(vT.x,1.0-vT.y); if(uShade.a<=0.0){ o=texture(uT,t); o.rgb*=uGlint.y; float b=vT.x+0.45*vT.y-uGlint.x; o.rgb+=vec3(1.0,0.95,0.84)*o.a*(0.85*exp(-b*b*160.0)+0.35*exp(-pow((b+0.17)*22.0,2.0))); return; }
   float s=0.0; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 u=(t-0.5)*1.5+0.5+vec2(x,y)*uShade.b; vec2 in1=step(vec2(0),u)*step(u,vec2(1)); s+=textureLod(uT,u,uShade.g).a*in1.x*in1.y; }
-  o=vec4(0.05,0.06,0.11,1.0)*(s/9.0*uShade.a); }`;
+  o=vec4(uTone,1.0)*(s/9.0*uShade.a); }`;
 
 export class ToolSprites {
   private sprites = new Map<ToolId, Target>();
-  private bakers = new Map<string, Program>();
-  private prog: Program;
+  private readonly bakers: Record<string, Program>;
+  private prog: Program; private tin: Program;
   private vao: WebGLVertexArrayObject;
   private px = 0;
   constructor(private gl: GL, private ink: InkRenderer) {
     this.prog = new Program(gl, SPRITE_VS, SPRITE_FS);
+    this.tin = new Program(gl, SPRITE_VS, TRAY_FS);
+    // Here, not at the first use, so that they compile side by side with everything else.
+    this.bakers = Object.fromEntries(['ink', 'feather', 'graphite', 'amber', 'glow', 'pan', 'eraser', 'undo'].map((k) => [k, new Program(gl, FULL_VS, k === 'undo' ? SCRAP_FS : bakeFs(k))]));
     this.vao = gl.createVertexArray()!;
   }
 
@@ -139,11 +157,9 @@ export class ToolSprites {
     const { gl } = this, t = new Target(gl, px, px, { mips: true });
     const color = id in PIGMENT_COLOR ? PIGMENT_COLOR[id as PigmentId] : null;
     const kind = color ? 'pan' : id;
-    let p = this.bakers.get(kind);
-    if (!p) this.bakers.set(kind, p = new Program(gl, FULL_VS, kind === 'undo' ? SCRAP_FS : bakeFs(kind)));
     t.bind([0, 0, 0, 0]);
     gl.disable(gl.BLEND);
-    p.use().set('uGrain', this.ink.grain).set('uColor', color ?? [0, 0, 0]).set('uTurn', color ? (color[0] * 7 % 1 - 0.5) * 0.24 : 0);
+    this.bakers[kind]!.use().set('uGrain', this.ink.grain).set('uColor', color ?? [0, 0, 0]).set('uTurn', color ? (color[0] * 7 % 1 - 0.5) * 0.24 : 0);
     drawFull(gl);
     gl.enable(gl.BLEND);
     if (id === 'undo') this.ink.draw(ARROW, { ox: 0, oy: 0, ppt: px / 6.4, w: px, h: px });
@@ -152,22 +168,36 @@ export class ToolSprites {
     return t;
   }
 
-  /** x, y: centre in device px. lift 0..1 raises the thing off the ground: larger, and its shadow slides away and softens. */
-  draw(id: ToolId, x: number, y: number, angle: number, lift: number, resX: number, resY: number, alpha = 1) {
+  /**
+   * x, y: centre in device px. lift 0..1 raises the thing off the ground: larger, and its shadow slides away and softens.
+   * glint: a light that runs over it, 0..1. warm: how strongly it glows in the accent colour. dim: 1 fully lit.
+   */
+  draw(id: ToolId, x: number, y: number, angle: number, lift: number, resX: number, resY: number, o: { alpha?: number; glint?: number; warm?: number; dim?: number } = PLAIN) {
     const s = this.sprites.get(id), { gl } = this;
-    if (!s || alpha <= 0) return;
-    const half = this.px / 2 * (1 + 0.10 * lift), u = this.px / 84;
-    const p = this.prog.use().set('uT', s.tex).set('uRes', [resX, resY]).set('uRot', [Math.cos(angle), Math.sin(angle)]);
+    if (!s || o.alpha === 0) return;
+    const half = this.px / 2 * (1 + 0.22 * lift), u = this.px / TOOL_PX;
+    const p = this.prog.use().set('uT', s.tex).set('uRes', [resX, resY]).set('uRot', [Math.cos(angle), Math.sin(angle)]).set('uGlint', [(o.glint ?? 0) * 2.2 - 0.4, o.dim ?? 1]).set('uTone', SHADE);
     gl.bindVertexArray(this.vao);
     const pass = (dx: number, dy: number, k: number, shade: readonly number[]) => {
       p.set('uAt', [x + dx * u, y + dy * u, half * k, half * k]).set('uShade', shade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
     const mip = Math.log2(this.px / 84);
-    pass(3 + 6 * lift, 6 + 12 * lift, 1.5, [0, 2.2 + 0.8 * lift + mip, 0.035 + 0.035 * lift, 0.42]);
+    if (o.warm) { p.set('uTone', SHORE.accent); pass(0, 0, 1.5, [0, 3.2 + mip, 0.075, o.warm]); p.set('uTone', SHADE); }
+    pass(3 + 6 * lift, 6 + 14 * lift, 1.5, [0, 2.2 + 0.8 * lift + mip, 0.035 + 0.035 * lift, 0.42]);
     pass(1 + 2 * lift, 2 + 4 * lift, 1.5, [0, 1 + 1.2 * lift + mip, 0.012 + 0.02 * lift, 0.38 * (1 - 0.6 * lift)]);
-    pass(0, 0, 1, [0, 0, 0, 0]);
+    pass(0, 0, 1, NONE);
+    gl.bindVertexArray(null);
+  }
+
+  /** The tin for `pans` pans, `step` css px apart. x, y: its centre, css px. halfH: css px. wellY: the pans' centre, seen from there. */
+  tray(pans: number, step: number, x: number, y: number, halfH: number, wellY: number, dpr: number, resX: number, resY: number) {
+    const { gl } = this, w = pans * step / 2 + 12;
+    this.tin.use().set('uGrain', this.ink.grain).set('uHalf', [w, halfH]).set('uWell', [step, wellY]).set('uPans', pans).set('uRes', [resX, resY]).set('uRot', [1, 0]).set('uAt', [x * dpr, y * dpr, (w + 30) * dpr, (halfH + 30) * dpr]);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
   }
 
   dispose() { for (const t of this.sprites.values()) t.dispose(); this.sprites.clear(); }
 }
+const PLAIN = {}, NONE = [0, 0, 0, 0], SHADE = [0.05, 0.06, 0.11];

@@ -17,40 +17,22 @@ function makeKit(gl: GL) {
     blend: new Program(gl, S.SHEET_VS, S.sheetFs(false), ATTRIBS),
     sky: new Program(gl, S.SKY_VS, S.SKY_FS),
     skyBake: new Program(gl, FULL_VS, S.SKY_BAKE_FS),
-    wisp: new Program(gl, S.WISP_VS, S.WISP_FS, ['aUV', 'aFront', 'aAway']),
+    wispBody: new Program(gl, S.WISP_BODY_VS, S.WISP_BODY_FS),
+    wispLine: new Program(gl, S.WISP_LINE_VS, S.WISP_LINE_FS, ['aAt', 'aRun', 'aPress']),
     trail: new Program(gl, S.TRAIL_VS, S.TRAIL_FS),
     long: new Program(gl, S.LONG_VS, S.LONG_FS),
     bird: new Program(gl, S.BIRD_VS, S.BIRD_FS, ['aB', 'aTone']),
     dust: new Program(gl, S.DUST_VS, S.DUST_FS, ['aMote']),
     puff: new Program(gl, S.PUFF_VS, S.PUFF_FS, ['aPuff']),
     grid: new Program(gl, FULL_VS, S.GRID_FS),
-    wispMesh: wispMesh(gl), birdMesh: birdMesh(gl), motes: motes(gl),
+    birdMesh: birdMesh(gl), motes: motes(gl),
   };
 }
 
-/** Programs and paper are shared by all pages. After a lost context the old objects are dead and are made again. */
+/** Programs and paper are shared by all pages. */
 export function getKit(gl: GL): Kit {
-  if (kit?.gl !== gl || !gl.isTexture(kit.made.paper.tex)) kit = { gl, made: makeKit(gl) };
+  if (kit?.gl !== gl) kit = { gl, made: makeKit(gl) };
   return kit.made;
-}
-
-/** Outline by height: [height, left, right] for the bowed figure seen from the front, and for its back as it leaves. */
-const STAND: [number, number, number][] = [[0, -6.1, 7.1], [3.2, -5.5, 6.2], [6.3, -4.7, 5.4], [8.8, -3.9, 4.7], [10.1, -3.2, 4.1], [10.8, -2.75, 3.6], [11.5, -2.8, 3.0], [12.4, -3.2, 2.2], [13.6, -3.05, 1.2], [14.6, -2.3, 0.1], [15, -1.6, -0.9]];
-const LEAVE: [number, number, number][] = [[0, -5, 4.6], [3.2, -4.7, 4.2], [6.3, -4.3, 3.7], [8.8, -3.9, 3.1], [10.1, -3.4, 2.5], [10.8, -3, 1.9], [11.5, -2.6, 1.3], [12.4, -2.6, 0.8], [13.6, -2.35, 0.4], [14.6, -1.6, -0.2], [15, -1, -0.6]];
-function wispMesh(gl: GL): Mesh {
-  const rows = 40, cols = 12, v: number[] = [], idx: number[] = [];
-  const at = (p: [number, number, number][], h: number): [number, number, number] => {
-    let i = 1;
-    while (i < p.length - 1 && p[i]![0] < h) i++;
-    const a = p[i - 1]!, b = p[i]!, t = (h - a[0]) / (b[0] - a[0]), s = t * t * (3 - 2 * t) * 0.5 + t * 0.5;
-    return [a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s, h];
-  };
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
-    const h = 15 * (1 - j / rows);
-    v.push((i / cols) * 2 - 1, j / rows, ...at(STAND, h), ...at(LEAVE, h));
-    if (i < cols && j < rows) { const a = j * (cols + 1) + i, b = a + cols + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
-  }
-  return new Mesh(gl, [2, 3, 3], Float32Array.from(v), Uint16Array.from(idx));
 }
 
 /** Triangles of the gull that flies; the rest of the mesh is the one that stands. */
