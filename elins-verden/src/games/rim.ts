@@ -158,7 +158,7 @@ export class Rim extends Game {
     const { s, y, x: at } = cardRow(this.w, this.h, this.cx, t.cards.length);
     this.cards = t.cards.map((w, k) => {
       const x = at(k), c = { w, n: this.add((g) => { wordCard(g, w, s, t.mode === 'ud' ? '#8fd0f5' : '#a9dcf7'); if (t.mode === 'ud') frost(g, s); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + w }) };
-      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.slot]), accepts: () => this.fits(w), onPick: () => { this.chat++; this.who = null; void say(word(w)); }, onAccept: () => this.take(c), onReject: () => this.nope(c) };
+      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.slot]), accepts: () => this.fits(w), onPick: () => { this.chat++; this.who = null; this.card(word(w)); }, onAccept: () => this.take(c), onReject: () => this.nope(c) };
       void this.tween(c.n, { y }, 0.5, ease.back, 0.1 + k * 0.08).then(() => sfx.tick());
       return c;
     });
@@ -166,11 +166,11 @@ export class Rim extends Game {
   private fits(w: WordId) { const t = this.task; return t.mode === 'ud' ? t.good.includes(w) : t.mode === 'par' ? !this.items.length || (fam(w) === fam(this.items[0].w)) : t.good.includes(w); }
   /** Opgaven, og på de første niveauer hvert kort ét for ét, mens det hopper. Alt må afbrydes af barnet. */
   private async present(t: Task, i: number) {
-    const l: Line[] = t.mode === 'ud' ? ['rim.ud'] : t.mode === 'par' ? ['rim.par'] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)], told = this.ask(...l), me = ++this.chat;
+    const l: Line[] = t.mode === 'ud' ? ['rim.ud'] : t.mode === 'par' ? ['rim.par'] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)], me = ++this.chat; this.prompt = l;
     if (!i && (store.plays.rim ?? 1) <= 2) {
       for (const [w, k] of [['rim', 'rim.velkommen'], ['sol', 'rim.sol']] as const) { this.who = w; this.joy[w] = 1.8; await this.after(say(k)); this.who = null; if (speaking) return; }
-      await this.ask(...l);
-    } else await told;
+    }
+    await this.ask(...l);
     if (t.mode === 'par' || t.mode === 'to') return;
     await this.read(me);
   }

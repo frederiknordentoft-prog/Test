@@ -100,8 +100,10 @@ export class Rum extends Play {
       if (this.ref?.startsWith('tegn:')) { await this.hent(this.ref.slice(5)); if (this.alive) this.arrive(this.ref); }
     });
     void this.reol.hent();
+    // Resten af det, hun har lavet og vundet siden sidst, kommer én for én
+    const ind = (store.rooms[this.env]?.ind ?? []).filter((x) => x !== this.ref); ind.forEach((x, i) => void this.wait((this.ref ? 2 : 0.6) + i * 0.8).then(() => { this.arrive(x); this.rydOp(x); }));
     if (this.ref && !this.ref.startsWith('tegn:')) this.arrive(this.ref);
-    else if (!this.ref) void this.wait(0.9).then(() => { const l = this.ting.filter((a) => a.alive); if (!l.length) void say(store.plays.leg === 1 ? 'leg.start' : 'leg.tom'); else for (const a of l.filter((o) => !o.busy && this.seen(o.x, 0)).slice(0, 3)) this.do(a, 'vink'); });
+    else if (!this.ref) void this.wait(0.9).then(() => { const l = this.ting.filter((a) => a.alive); if (ind.length) return; if (!l.length) void say(store.plays.leg === 1 ? 'leg.start' : 'leg.tom'); else for (const a of l.filter((o) => !o.busy && this.seen(o.x, 0)).slice(0, 3)) this.do(a, 'vink'); });
   }
   /** Stederne i kulissen, som barnet sidst efterlod dem. */
   private byg(gemt: Record<string, number> = {}) { for (const id of stederI(this.view)) this.sted(id, gemt[id]); }
@@ -199,6 +201,7 @@ export class Rum extends Play {
 
   /** En ny ven kommer ind: flyvende, i faldskærm eller i en sæbeboble. Er den her allerede, springer den frem. */
   private arrive(ref: string) {
+    const r = store.rooms[this.env]; if (r?.ind) r.ind = r.ind.filter((x) => x !== ref);
     if (!Ting.ok(ref) || (ref.startsWith('tegn:') && !this.papers.has(ref.slice(5)))) return;
     const old = this.has(ref); if (old) { if (!this.seen(old.x, -120)) this.se(old.x); void this.wait(0.7).then(() => { this.do(old, 'tap:hop'); fx.sparkle(old.x, old.y - 100); }); return; }
     const spot = this.free(ref), a = this.put({ ref, x: spot.x, y: -40, s: 1, flip: false }), v0 = this.camX; if (this.ting.filter((o) => !o.S).length > 1) this.skuffe.open = false; this.skuffe.dr = this.skuffe.open ? 1 : 0;
@@ -209,6 +212,11 @@ export class Rum extends Play {
     void this.wait(0.3).then(() => { sfx.magic(); });
     // De første gange: når vennen er landet, viser hånden, at man kan trække flere op af skuffen
     if ((store.plays.leg ?? 0) <= 4) void this.wait(3.4).then(() => this.hjaelp());
+  }
+  /** Højst tre af samme slags af det, hun har lavet, på gulvet: den ældste, der ikke er i brug, smutter op i skuffen til de andre. */
+  private rydOp(ref: string) {
+    const slags = (a: Ting) => (a.kind === 'lavet' ? store.made.find((m) => 'lavet:' + m.id === a.ref)?.k : undefined), ny = this.has(ref), k = ny && slags(ny); if (!k) return;
+    const l = this.ting.filter((a) => a !== ny && slags(a) === k && !a.on && !a.held && !a.load.some(Boolean)); if (l.length < 3) return; const a = l[0]; fx.sparkle(a.x, a.y - 60, '#ffd75e', 14, 260); sfx.whoosh(); this.drop(a);
   }
   /** En replik og hånden, der trækker en ven op af skuffen. Springes over, hvis barnet er i gang. */
   private hjaelp() { if (this.grips.size || this.modal.length || this.optager || this.kino || this.vist > 1) return; const i = this.skuffe.list(0).findIndex((r) => !this.taken(r)); if (i < 0) return; this.vist++; this.skuffe.tab = 0; this.skuffe.roll[0] = Math.max(0, i * CELL - this.w * 0.3); this.skuffe.open = true; void this.after(say('leg.hvem')); void this.wait(0.7).then(() => { if (!this.grips.size) this.ghost = 0; }); }

@@ -72,6 +72,7 @@ export class RapScene extends Play {
   private hop(h: number) { return this.groove ? Math.abs(Math.sin(this.b * Math.PI)) * h : 0; }
   private beatless(a: Elin | Dryp) { void this.wait(1.15).then(() => { if (a.pose === 'idle') this.pose(); }); }
   private prompt(): Line { return this.phase === 'beat' ? 'rap.beat' : this.phase === 'rim' ? (this.first ? 'rap.andet' : 'rap.velkommen') : this.phase === 'afspil' ? 'rap.stemme' : 'rap.dig'; }
+  protected nudge() { if (this.show || this.holds() && this.phase === 'optag') return null; const n = this.ui.find((q) => q.tag === 'videre' && !q.dead); return this.phase === 'beat' && this.bi >= 0 ? { n } : { say: this.prompt(), n: n ?? this.ui.find((q) => q.enabled && !q.dead) }; }
   private once(k: Line) { if (this.told.has(k)) return false; this.told.add(k); return true; }
 
   // ---- Lyd ----
@@ -128,7 +129,7 @@ export class RapScene extends Play {
       n.onDown = () => { n.poke(5); this.start(i); };
     });
     if (this.bi >= 0) { if (!this.groove) this.loop(); this.arrow(); } void this.tapes();
-    if (first) void this.wait(0.5).then(() => { if (this.phase === 'beat' && this.bi < 0) void say('g.rap', 'rap.beat'); });
+    if (first) void this.hils('rap.beat', () => this.phase === 'beat' && this.bi < 0);
   }
   private start(i: number) { hush(); const had = this.bi >= 0 && this.groove; this.bi = i; if (this.ctx()) this.loop(); else void this.wait(0.12).then(() => this.ctx() && this.bi === i && this.loop()); if (!had || !this.ui.some((n) => n.tag === 'videre')) this.arrow(); }
   private arrow() { const n = this.pop(this.button('right', PAL.green, this.w - 78, this.h * 0.4, () => this.goRim(), 1.3)); n.tag = 'videre'; n.update = () => (n.rot = Math.sin(this.t * 4) * 0.05); }

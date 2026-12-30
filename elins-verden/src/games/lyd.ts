@@ -125,14 +125,15 @@ export class Lyd extends Game {
     const { s, y, x: at } = cardRow(this.w, this.h, this.dx, t.cards.length);
     this.cards = t.cards.map((b, k) => {
       const lit = { k: 0 }, x = at(k), c: Card = { b, lit, n: this.add((g) => { if (b.w) { wordCard(g, b.w, s, '#ffd08a'); if (lit.k > 0.01) { g.translate(-s * 0.36, -s * 0.36); g.scale(lit.k, lit.k); badge(g, firstOf(b.w), 38); } } else tile(g, b.l!, s, TILE_C[k % 6]); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + (b.w ?? b.l) }) };
-      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.mouth]), accepts: () => this.fits(b), onPick: () => { this.chat++; this.d.talk = false; void say(nameOf(b)); }, onAccept: () => void this.eat(c), onReject: () => this.spit(c) };
+      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.mouth]), accepts: () => this.fits(b), onPick: () => { this.chat++; this.d.talk = false; this.card(nameOf(b)); }, onAccept: () => void this.eat(c), onReject: () => this.spit(c) };
       void this.tween(c.n, { y }, 0.5, ease.back, 0.1 + k * 0.08).then(() => sfx.tick());
       return c;
     });
   }
   private async present(t: Task, i: number) {
-    const l = this.question(t), told = this.ask(...l), me = ++this.chat;
-    if (!i && (store.plays.lyd ?? 1) <= 2) { this.d.talk = true; await this.after(say('lyd.velkommen')); this.d.talk = false; if (speaking) return; await this.ask(...l); } else await told;
+    const l = this.question(t), me = ++this.chat; this.prompt = l;
+    if (!i && (store.plays.lyd ?? 1) <= 2) { this.d.talk = true; await this.after(say('lyd.velkommen')); this.d.talk = false; if (speaking) return; }
+    await this.ask(...l);
     if (t.mode !== 'hvilket') await this.read(me);
   }
   /** Siger kortene ét for ét, mens de hopper. Barnet må altid afbryde. */

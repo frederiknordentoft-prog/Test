@@ -37,7 +37,7 @@ def cut(f, key, text):
     return out, r["asr"], r["cer"] * 0.6 + (1 - words[-1][3]) * 0.6, len(y) / post.SR
 for key, text in lines.items():
     cands = []
-    for f in sorted(takes.glob(f"{key}__*.wav")):
+    for f in sorted(takes.glob(f"{key}__[0-9]*.wav")):
         if f.name not in cache or cache[f.name]["text"] != text:
             r = asr_check.check(text, asr_check.transcribe(asr_check.read_16k(str(f))))
             info = sf.info(str(f))

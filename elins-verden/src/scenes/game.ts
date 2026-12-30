@@ -16,6 +16,9 @@ import { go, size } from '../app';
 import { nav } from '../nav';
 import { Gave, VAERT, type Show } from './gave';
 
+/** Gik hun hjem midt i et spil, fortsætter det, hvor hun slap, hvis hun er tilbage inden for tre minutter. */
+let slap: { id: GameId; done: number; making: Making | null; at: number } | null = null;
+
 export { silhouette } from '../art/skygge';
 
 export interface Pt { x: number; y: number }
@@ -75,13 +78,14 @@ export abstract class Game extends Scene {
     n.onDown = () => sfx.tap(); n.onTap = f;
     return n;
   }
-  exit() { go(nav.hub, 72, 72); }
+  exit() { slap = !this.finished && this.done ? { id: this.id, done: this.done, making: this.making, at: Date.now() } : null; go(nav.hub, 72, 72); }
 
   async run() {
     await this.wait(0.5); for (let i = 0; i < 15 && speaking; i++) await this.wait(0.1); // lad hubben tale ud
     await this.intro();
-    for (let i = 0; i < this.rounds; i++) {
-      this.mistakes = 0; this.hints = 0; this.idle = 0; this.treat = null; this.turn = this.canTurn && i === 2 && (store.plays[this.id] ?? 0) > 1;
+    if (slap?.id === this.id && Date.now() - slap.at < 180000 && slap.done < this.rounds) { this.done = slap.done; this.making = slap.making; } slap = null;
+    for (let i = this.done; i < this.rounds; i++) {
+      this.heard = false; this.mistakes = 0; this.hints = 0; this.idle = 0; this.treat = null; this.turn = this.canTurn && i === 2 && (store.plays[this.id] ?? 0) > 1;
       try { await this.round(i); } catch (e) { console.error(e); go(this.remake); return; } // hellere forfra end hængende
       this.hint = null;
       if (!this.turn) learn(this.id, this.mistakes, this.maxLevel, this.need, this.hints > 1);
@@ -117,7 +121,10 @@ export abstract class Game extends Scene {
 
   // ---- Tale og feedback ----
   /** Siger opgaven og husker den, så den kan gentages. Lange opgaver må gerne afventes: await this.ask(...). */
-  ask(...l: Line[]) { this.prompt = l; const n = ++this.asking; return this.after(say(...l)).then(() => { if (n === this.asking) this.asking = 0; }); }
+  ask(...l: Line[]) { this.prompt = l; const n = ++this.asking; return this.after(say(...l)).then(() => { if (n === this.asking) { this.asking = 0; if (!speaking) this.heard = true; } }); }
+  /** Siger navnet på kortet, hun tager. Har hun ikke hørt opgaven til ende, siges den igen bagefter. */
+  protected card(l: Line) { void this.after(say(l, ...(this.heard ? [] : this.prompt))).then(() => { if (!speaking) this.heard = true; }); }
+  private heard = false;
   repeat() { if (this.prompt.length) void say(...this.prompt); }
   /** Rigtigt: lyd + drys + Dryp hepper. Altid ens, så signalet kan læres. */
   right(x: number, y: number, color = '#ffd75e', step = 0) { sfx.snap(); sfx.yes(step); fx.sparkle(x, y, color); this.dryp.react('cheer', 0.9); }

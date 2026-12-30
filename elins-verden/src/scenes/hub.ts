@@ -106,7 +106,7 @@ export class Hub extends Scene {
     if (this.leaving) return; this.leaving = true;
     n.poke(9); sfx.yes(); music.pause(); fx.sparkle(n.x, n.y - 90);
     memory.last = id; this.goal = this.cam; this.vel = 0;
-    if (isEnv(id)) { if (!store.rooms[id]?.items.length) void say('leg.tom'); } else void say(`g.${id}` as Line);
+    if (isEnv(id)) { if (!store.rooms[id]?.items.length && !store.rooms[id]?.ind?.length) void say('leg.tom'); } else void say(`g.${id}` as Line);
     // Elin løber derhen og ind
     const e = this.elin.n; this.elin.route = []; this.a.react('walk', 2); this.d.react('cheer', 1.5);
     this.face = n.x < e.x ? -1 : 1; e.z = 890;
@@ -234,9 +234,10 @@ export class Hub extends Scene {
       this.beds.push({ x, y });
     }
     for (let i = 0; i < Math.min(6, Math.floor(store.games / 2)); i++) {
-      const c = PAL[COL[(i * 2 + 1) % 6]], b = this.add((g) => butterfly(g, this.t + i, c), { z: 860, scale: 0.85, hitW: 120, hitH: 120 });
-      b.update = () => { const t = this.t * 0.3 + i * 9; b.x = w * ((i % 2 ? 1.5 : 0.5) + 0.42 * Math.sin(t * 1.1 + i * 2)); b.y = h * (0.6 + 0.26 * Math.sin(t * 1.7 + i)); b.rot = Math.sin(t * 3) * 0.3; };
-      b.onDown = () => { sfx.giggle(); fx.sparkle(b.x, b.y, c, 8, 200); };
+      const c = PAL[COL[(i * 2 + 1) % 6]], b = this.add((g) => butterfly(g, this.t + i, c), { z: 860, scale: 0.85 }); let sidst = -1;
+      b.update = () => { const t = this.t * 0.3 + i * 9; b.x = w * ((i % 2 ? 1.5 : 0.5) + 0.42 * Math.sin(t * 1.1 + i * 2)); b.y = h * (0.6 + 0.26 * Math.sin(t * 1.7 + i)); b.rot = Math.sin(t * 3) * 0.3;
+        // Den fniser, når man rører den, men trykket går videre til det, der er bagved
+        const f = this.finger; if (f && f.t !== sidst && this.t - f.t < 0.1) { sidst = f.t; if (dist(f.x, f.y, b.x, b.y) < 70) { sfx.giggle(); fx.sparkle(b.x, b.y, c, 8, 200); } } };
     }
     // Træerne taber blade (eller slikdrys), når man rusker dem
     for (const [x, y, s, pine] of TREES) { const n = this.add(() => {}, { x: x * w, y: y * h, z: 2, hitW: 96 * s, hitH: 130 * s, hitY: -66 * s }), c = x > 1 ? ['#ff9cc0', '#7fd3cf', '#ffcb3a'] : pine ? ['#3f9e63', '#5cb865'] : ['#5cb865', '#8ed481', '#ff6258']; n.onDown = () => { sfx.blow(); for (let i = 0; i < 8; i++) fx.emit({ x: n.x + rand(34, -34) * s, y: n.y - rand(120, 70) * s, vx: rand(40, -40), vy: rand(40, -20), g: 130, life: rand(1.3, 0.8), size: rand(17, 10), color: pick(c), drag: 0.4 }); }; }

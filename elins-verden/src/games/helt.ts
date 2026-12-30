@@ -211,12 +211,15 @@ export class Helt extends Game {
 
   // ---- Missionen ----
   private nextTrip(i: number): Trip { if (this.except) { const k = this.trips.indexOf('trae'); if (k > i) [this.trips[i], this.trips[k]] = [this.trips[k], this.trips[i]]; } return this.trips[i % 4]; }
+  private hurtig = false;
+  down(id: number, x: number, y: number) { if (this.trip && this.trip.t > 0.5) this.hurtig = true; super.down(id, x, y); }
   private async fly() {
     const tr = this.trip = { k: this.nextTrip(this.done), t: 0, open: 0, team: this.friends.filter((f) => f.who !== this.except), away: this.except }; this.seen = -1;
     sfx.whoosh(); sfx.boing();
     await this.tween(tr, { open: 1 }, 0.42, ease.in);
-    void this.wait(1.9).then(() => say('helt.byen'));
-    await this.tween(tr, { t: 3.3 }, 3.3, ease.lin);
+    // Første tur ses i ro, de næste er korte, og et tryk skynder på
+    const fart = this.done ? 2 : 1; if (!this.done || this.done === this.rounds - 1) void this.wait(1.9 / fart).then(() => say('helt.byen'));
+    while (tr.t < 3.3) { const a = this.t; await this.wait(0.01); tr.t = Math.min(3.3, tr.t + (this.t - a) * (this.hurtig ? 5 : fart)); } this.hurtig = false;
     await this.tween(tr, { open: 0 }, 0.35, ease.out); this.trip = null;
   }
 

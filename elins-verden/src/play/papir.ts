@@ -104,8 +104,9 @@ export class Papir extends Play {
     for (let i = 0; i < 12; i++) this.tray((g, on) => this.pot(g, i, on), this.w - 117 + (i % 2 ? 54 : -54), 20 + cy * (Math.floor(i / 2) + 0.5), 108, cy, 'color:' + (['roed', 'orange', 'gul', 'groen', 'blaa', 'lilla', 'pink', 'brun', 'hud', 'sort', 'regnbue', 'glimmer'][i]), () => this.ink === i && this.tool !== 'viske', () => { this.ink = i; if (this.tool === 'viske') this.tool = 'tusch'; });
     document.addEventListener('visibilitychange', this.hide);
     if (!restored) { restored = true; if (this.empty()) void this.restore(); }
-    void say('papir.start');
+    void this.hils('papir.start');
   }
+  protected nudge() { return this.busy_ || this.alive_ || this.filling ? null : this.drawn > 900 ? { say: 'papir.levende' as const, n: this.wand } : { say: 'papir.start' as const }; }
   /** iPad'en kan lukke en app i baggrunden. Tegningen gemmes derfor, hver gang appen lægges væk, og når barnet går. */
   private hide = () => { if (document.hidden) { this.commit(); this.sketch(); } };
   private sketch() {
@@ -305,11 +306,13 @@ export class Papir extends Play {
     // Udsnittet kan stikke uden for arket. Derfor tegnes det også forskudt, hvis browseren har klippet kilden
     if (bx < 0 || by < 0 || bx + bw > this.pw || by + bh > this.ph) { g.clearRect(0, 0, W, H); g.drawImage(this.s.paper, -bx * k, -by * k, this.pw * k, this.ph * k); }
     const im = g.getImageData(0, 0, W, H), p = im.data, D = distances((i) => p[i * 4 + 3] > 90, W, H), r1 = edge * k, r2 = gap * k;
+    // Alt, der er lukket inde af en streg, er papir: et ansigt må ikke få huller mellem øjne, mund og hovedets kant
+    const ude = flood(W, H, (i) => D[i] > 1, edges(W, H));
     const out = flood(W, H, (i) => D[i] > r2, edges(W, H)), E = distances((i) => D[i] > r2 && !out[i], W, H);
     const mask = ctx2(canvas(W, H)), mi = mask.createImageData(W, H);
     for (let i = 0; i < W * H; i++) {
-      const rim = clamp(r1 - D[i] + 0.5), hole = clamp(r2 - E[i] + 0.5), m = Math.max(rim, hole), o = i * 4, a = p[o + 3] / 255;
-      const line_ = hole > 0.99 ? 0 : clamp(D[i] - r1 + 2.6 * k, 0, 1) * 0.16, wr = lerp(255, 120, line_), wg = lerp(253, 100, line_), wb = lerp(250, 150, line_);
+      const rim = clamp(r1 - D[i] + 0.5), hole = clamp(r2 - E[i] + 0.5), m = ude[i] ? Math.max(rim, hole) : 1, o = i * 4, a = p[o + 3] / 255;
+      const line_ = hole > 0.99 || !ude[i] ? 0 : clamp(D[i] - r1 + 2.6 * k, 0, 1) * 0.16, wr = lerp(255, 120, line_), wg = lerp(253, 100, line_), wb = lerp(250, 150, line_);
       p[o] = p[o] * a + wr * (1 - a); p[o + 1] = p[o + 1] * a + wg * (1 - a); p[o + 2] = p[o + 2] * a + wb * (1 - a); p[o + 3] = m * 255; mi.data[o + 3] = m * 255;
     }
     g.putImageData(im, 0, 0); mask.putImageData(mi, 0, 0);

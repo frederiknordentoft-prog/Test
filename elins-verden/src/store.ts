@@ -33,6 +33,8 @@ export type Made = Making & { id: number };
 export interface Placed { ref: string; x: number; y: number; s: number; flip: boolean }
 export interface Room {
   items: Placed[]; time: 'dag' | 'nat'; weather: 'sol' | 'sne' | 'regnbue';
+  /** Dem, der er på vej ind: ting, hun har lavet, og nye venner. De kommer, næste gang hun er i rummet. */
+  ind?: string[];
   /** Kulissens steder, som de blev efterladt: bit 0 er åben/tændt, resten er stedets eget tal. Mangler det, er rummet fra før stederne. */
   steder?: Record<string, number>;
   /** Dagen, hvor barnet sidst var her, og den lille nyhed, der ligger og venter fra den dag. */
@@ -72,6 +74,8 @@ function load(): Store {
 }
 export const store: Store = load();
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* fuldt lager: spillet kører videre */ } }
+/** Beder noget nyt om at flytte ind i sit miljø. */
+export function flytInd(env: Env, ref: string) { const r = (store.rooms[env] ??= { items: [], time: 'dag', weather: 'sol' }); if (!r.items.some((p) => p.ref === ref)) r.ind = [...new Set([...(r.ind ?? []), ref])]; save(); }
 export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt', 'made', 'draft'] as const) (store as any)[k] = d[k]; save(); }
 
 export const levelOf = (g: GameId) => store.level[g] ?? 1;
@@ -91,7 +95,7 @@ export function addFig(f: FigId) { if (store.figs.includes(f)) return false; sto
 /** Gemmer det, hun har lavet. Kun ting, der ikke står fremme i et rum, må forsvinde, og først når der er mange. */
 export function addMade(m: Making): Made {
   const v = { ...m, id: store.madeNo++ } as Made; store.made.push(v);
-  if (store.made.length > 60) { const used = new Set(Object.values(store.rooms).flatMap((r) => r!.items.map((p) => p.ref))), i = store.made.findIndex((o) => !used.has('lavet:' + o.id)); if (i >= 0 && i < store.made.length - 1) store.made.splice(i, 1); }
+  if (store.made.length > 60) { const used = new Set(Object.values(store.rooms).flatMap((r) => [...r!.items.map((p) => p.ref), ...(r!.ind ?? [])])), i = store.made.findIndex((o) => !used.has('lavet:' + o.id)); if (i >= 0 && i < store.made.length - 1) store.made.splice(i, 1); }
   save(); return v;
 }
 

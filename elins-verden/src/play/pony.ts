@@ -26,10 +26,11 @@ let work: PonySpec = store.draft ?? blank();
 
 /** Gemmer ponyen. Er stalden fuld, flytter den ældste ud, der ikke står i et rum, og numrene i rummene flytter med. */
 export function keepPony(s: PonySpec) {
-  const rooms = Object.values(store.rooms), out = store.ponies.length < 40 ? -1 : store.ponies.findIndex((_, i) => !rooms.some((r) => r!.items.some((p) => p.ref === 'pony:' + i)));
+  const rooms = Object.values(store.rooms), out = store.ponies.length < 40 ? -1 : store.ponies.findIndex((_, i) => !rooms.some((r) => r!.items.some((p) => p.ref === 'pony:' + i) || r!.ind?.includes('pony:' + i)));
   if (out >= 0) {
     store.ponies.splice(out, 1);
-    for (const r of rooms) r!.items = r!.items.map((i) => { const m = /^pony:(\d+)$/.exec(i.ref); return m && +m[1] > out ? { ...i, ref: `pony:${+m[1] - 1}` } : i; });
+    const nyt = (ref: string) => { const m = /^pony:(\d+)$/.exec(ref); return m && +m[1] > out ? `pony:${+m[1] - 1}` : ref; };
+    for (const r of rooms) { r!.items = r!.items.map((i) => ({ ...i, ref: nyt(i.ref) })); r!.ind = r!.ind?.map(nyt); }
   }
   store.ponies.push({ ...s }); save(); return store.ponies.length - 1;
 }
@@ -65,8 +66,10 @@ export class Salon extends Play {
     this.pn = this.add((g) => this.drawPony(g), { x: this.px, y: this.py, z: 10, hitW: 180 * this.S, hitH: 200 * this.S, hitY: -100 * this.S, tag: 'pony' });
     this.pn.onDown = () => { if (this.finale?.row) { this.glad = 1.2; sfx.neigh(); return; } this.hop = 1; this.pn.poke(3); if (Math.random() < 0.45) { sfx.neigh(); this.glad = 0.9; } else sfx.giggle(); fx.hearts(this.finger!.x, this.finger!.y - 20, 3); };
     const back = this.button('undo', PAL.blue, 205, 72, () => this.undo()); back.enabled = false; back.alpha = 0; back.update = () => { const on = this.past.length > 0 && !this.finale; back.enabled = on; back.alpha = lerp(back.alpha, on ? 1 : 0, 0.2); };
-    this.show('krop', true); void say('pony.start');
+    this.show('krop', true); this.ok = ok; void this.hils('pony.start');
   }
+  private ok: Node | null = null;
+  protected nudge() { return this.finale || this.carry ? null : this.past.length ? { say: 'pony.pynt' as const, n: this.ok! } : { say: 'pony.start' as const, n: this.opts[0] }; }
   private once(k: Line) { if (this.told.has(k)) return; this.told.add(k); void say(k); }
 
   // ---- Bakken til højre ----

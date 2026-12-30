@@ -159,9 +159,9 @@ export class Perler extends Game {
     const p = this.horse!, rows = [this.row, this.model].filter(Boolean) as Row[]; sfx.magic();
     if (this.model) { const m = this.model; void this.tween(m, { dy: -420 }, 0.45, ease.in); }
     await this.tween(this.row, { fly: 1 }, 0.62, ease.lin); p.gem = this.row.b.filter((b) => b.k >= 0).map((b) => b.k); if (this.making?.k !== 'kaede' || p.gem.length >= this.making.beads.length) this.making = { k: 'kaede', beads: p.gem }; for (const r of rows) r.n.dead = true; this.model = null;
-    const c = this.gemAt(p, 1, 3); fx.sparkle(c.x, c.y, '#ffd75e', 22, 380); fx.hearts(p.n.x + 60, p.n.y - 330, 5); sfx.neigh(); p.happy = 1.3; p.open = 1; const smuk = said.then(() => this.after(say('perler.smuk')));
+    const c = this.gemAt(p, 1, 3); fx.sparkle(c.x, c.y, '#ffd75e', 22, 380); fx.hearts(p.n.x + 60, p.n.y - 330, 5); sfx.neigh(); p.happy = 1.3; p.open = 1; const smuk = this.done && !this.free ? Promise.resolve() : said.then(() => this.after(say('perler.smuk'))); // kun første og sidste gang
     void this.tween(p.n, { scale: 2 }, 0.3, ease.back); await this.tween(p.n, { y: this.h - 86 }, 0.22, ease.out); await this.tween(p.n, { y: this.h - 48 }, 0.24, ease.bounce); sfx.clop();
-    await Promise.all([smuk, this.wait(0.6)]);
+    await Promise.all([smuk, this.wait(this.done && !this.free ? 0.15 : 0.6)]);
   }
 
   // ---- Opgaver ----

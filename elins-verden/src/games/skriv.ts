@@ -159,7 +159,7 @@ export class Skriv extends Game {
     if (this.turn) { await this.dryps(t, lv); return this.magic(i); }
     for (let k = 0; k < t.text.length; k++) {
       const first = !k && !i, hello: Line[] = first && (store.plays.skriv ?? 1) <= 2 ? ['skriv.velkommen'] : [];
-      if (!k) { const l: Line[] = [...what, ...(lv < 4 ? (i ? [] : ['skriv.foelg'] as Line[]) : [])]; void this.ask(...(l.length ? l : ['skriv.foelg'] as Line[])); if (hello.length) void this.tell('skriv.velkommen').then(() => { if (!speaking) this.repeat(); }); }
+      if (!k) { const l: Line[] = [...what, ...(lv < 4 ? (i ? [] : ['skriv.foelg'] as Line[]) : [])]; const o: Line[] = l.length ? l : ['skriv.foelg']; void this.ask(...hello, ...o); this.prompt = o; }
       await this.write(k, lv);
     }
     await this.magic(i);
