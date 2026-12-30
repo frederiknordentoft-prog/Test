@@ -151,11 +151,11 @@ export const aeble = (g: G) => { clay(g, circle(0, 0, 17), PAL.red, -17, 17, 3);
 
 // ---- Tre svampe: hop på dem alle tre hurtigt, så kommer feen ----
 function svampene(h: Hub) {
-  const slaaet = [-9, -9, -9]; ([[0.068, 0.9, 0.95, PAL.red], [0.128, 0.955, 1.15, PAL.orange], [0.19, 0.905, 0.85, PAL.purple]] as const).forEach(([u, v, k, c], i) => {
-    h.optaget.push([u, v]); const n: Liv = ting(h, 'svamp', { u, v, k, w: 116, h: 120, hy: -50 }, (g, l) => { still(g, 'svamp' + i, 140, 120, 14, (q) => { shadow(q, 0, 2, 46, 0.22); clay(q, box(-17, -52, 34, 54, 11), '#fff6e6', -52, 2, 3); clay(q, path((p) => { p.moveTo(-58, -42); p.bezierCurveTo(-52, -118, 52, -118, 58, -42); p.quadraticCurveTo(0, -26, -58, -42); }), c, -100, -34, 6); for (const [a, b, r] of [[-26, -64, 9], [5, -82, 10], [30, -58, 8]]) fill(q, circle(a, b, r), 'rgba(255,250,240,.92)'); if (h.dag.sne === 1) hue(q, 0, -84, 34); }); eyes(g, 0, -26, 16, 3.4, { happy: l.glad > 0.2, blink: (l.t + i) % 4 < 0.14 ? 1 : 0 }); mouth(g, 0, -17, 9, l.glad * 0.8); }, [() => hop(0), () => hop(1), () => hop(2)]);
+  const slaaet = [-9, -9, -9]; ([[0.054, 0.9, 0.95, PAL.red], [0.13, 0.965, 1.08, PAL.orange], [0.202, 0.9, 0.85, PAL.purple]] as const).forEach(([u, v, k, c], i) => {
+    h.optaget.push([u, v]); const n: Liv = ting(h, 'svamp', { u, v, k, w: 98, h: 120, hy: -50 }, (g, l) => { still(g, 'svamp' + i, 140, 120, 14, (q) => { shadow(q, 0, 2, 46, 0.22); clay(q, box(-17, -52, 34, 54, 11), '#fff6e6', -52, 2, 3); clay(q, path((p) => { p.moveTo(-58, -42); p.bezierCurveTo(-52, -118, 52, -118, 58, -42); p.quadraticCurveTo(0, -26, -58, -42); }), c, -100, -34, 6); for (const [a, b, r] of [[-26, -64, 9], [5, -82, 10], [30, -58, 8]]) fill(q, circle(a, b, r), 'rgba(255,250,240,.92)'); if (h.dag.sne === 1) hue(q, 0, -84, 34); }); eyes(g, 0, -26, 16, 3.4, { happy: l.glad > 0.2, blink: (l.t + i) % 4 < 0.14 ? 1 : 0 }); mouth(g, 0, -17, 9, l.glad * 0.8); }, [() => hop(0), () => hop(1), () => hop(2)]);
     const hop = (m: number) => {
       n.poke(15); sfx.boing(); sfx.count(1 + i * 2); slaaet[i] = h.t; if (m === 0) fx.puff(n.x, n.y - 90 * k, '#fff0c8', 6); else if (m === 1) springer(h, n.x, n.y - 80 * k); else flok(h, n.x, n.y - 80, 'node', 2, 14);
-      if (slaaet.every((t) => h.t - t < 4)) { slaaet.fill(-9); fe(h, 0.128 * h.w, 0.8 * h.h); }
+      if (slaaet.every((t) => h.t - t < 6)) { slaaet.fill(-9); fe(h, 0.128 * h.w, 0.8 * h.h); }
     };
   });
 }

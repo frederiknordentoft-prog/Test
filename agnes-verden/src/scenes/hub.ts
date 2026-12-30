@@ -31,7 +31,9 @@ const SKUMRING = [['#ffffff', '#ffffff'], ['#fff0ea', '#ffd9c0'], ['#dcd8ff', '#
 type Pt = { x: number; y: number };
 
 /** Her kan Agnes stå, uden at noget skjuler hende, når hun løber med verdenen. */
-const STAA: [number, number][] = [[0.425, 0.7], [0.575, 0.86], [0.935, 0.81], AGNES_SPOT, [1.69, 0.82], [1.985, 0.87], [2.3, 0.85], [2.555, 0.85], [2.92, 0.87]];
+const STAA: [number, number][] = [[0.425, 0.7], [0.575, 0.86], [0.935, 0.81], AGNES_SPOT, [1.69, 0.82], [1.985, 0.87], [2.3, 0.975], [2.555, 0.85], [2.92, 0.87]];
+/** Ting i klynge: her står hun ved siden af, så hun ikke dækker for de andre. */
+const UDSIGT: Record<string, [number, number]> = { froe: [1.7, 0.8], blomst: [1.19, 0.79], svamp: [0.13, 0.79], faar: [2.94, 0.6] };
 export class Hub extends Scene {
   name = 'hub';
   worldW: number; dag = idag();
@@ -119,7 +121,7 @@ export class Hub extends Scene {
     const n = this.an = this.add((g) => { g.scale(this.side < 0 && this.rute.length ? -1 : 1, 1); tegn(g); }, { ...p, z: Z(p.y, h), scale: 0.66 * dyb(p.y / h), hitW: 150, hitH: 320, hitY: -150, tag: 'agnes' });
     let traek = 0, sidst = -9;
     n.onTap = () => {
-      if (this.leaving) return; traek = this.t - sidst < 2.5 ? traek + 1 : 1; sidst = this.t; this.slip(); fx.hearts(n.x, n.y - 190, 4); sfx.giggle();
+      if (this.leaving) return; if (this.optagetAf) { fx.hearts(n.x, n.y - 190, 2); if (this.medTryk) this.medTryk(); else sfx.giggle(); return; } traek = this.t - sidst < 2.5 ? traek + 1 : 1; sidst = this.t; this.slip(); fx.hearts(n.x, n.y - 190, 4); sfx.giggle();
       if (traek >= 5) { traek = 0; this.a.react('cheer', 2.2); void this.tween(n, { rot: Math.PI * 2 * (Math.random() < 0.5 ? 1 : -1) }, 0.9, ease.inOut).then(() => { n.rot = 0; }); void this.tween(n, { y: n.y - 90 }, 0.42, ease.out).then(() => this.tween(n, { y: n.y + 90 }, 0.42, ease.in)); void say('hub.kildre'); fund(this, 'hub.kildre', n.x, n.y - 160); return; }
       this.a.react(pick(['wave', 'cheer'] as const), 1.6); if (traek === 1) void say('pick'); else if (traek === 3) void say('hub.hihi');
     };
@@ -137,11 +139,13 @@ export class Hub extends Scene {
   }
   /** Hen til en ting, og så en reaktion, når hun er der. */
   hen(n: Node) {
-    const e = this.an, b = (n.hitW * n.scale) / 2 + 40; let s = e.x < n.x ? -1 : 1; const x = n.x + s * b; if (x < this.camX + 60 || x > this.camX + this.w - 60) s = -s;
+    const e = this.an, fast = UDSIGT[n.tag.slice(4)]; if (fast) { this.gaa(fast[0] * this.w, fast[1] * this.h, () => this.a.react('cheer', 1.2)); return; }
+    const b = (n.hitW * n.scale) / 2 + 40; let s = e.x < n.x ? -1 : 1; const x = n.x + s * b; if (x < this.camX + 60 || x > this.camX + this.w - 60) s = -s;
     this.gaa(n.x + s * b, clamp(n.y + 12, this.h * 0.46, this.h * 0.97), () => { this.a.lookAt((n.x - e.x) * 2, -20); this.a.react(pick(['cheer', 'wave', 'point', 'cheer'] as const), 1.3); if (Math.random() < 0.14 && !speaking) void say(pick(['hub.ih', 'hub.se', 'hub.sjovt'] as const)); });
   }
   /** Agnes er med i legen: styr får et kald pr. billede, til slut kommer hun ned på jorden igen. */
-  med(styr: (dt: number) => boolean, slut?: () => void) { this.rute = []; this.efter = null; this.optagetAf = (dt) => { if (styr(dt)) { this.optagetAf = null; this.an.rot = 0; slut?.(); } }; }
+  private medTryk: (() => void) | null = null;
+  med(styr: (dt: number) => boolean, slut?: () => void, tryk: (() => void) | null = null) { this.medTryk = tryk; this.rute = []; this.efter = null; this.optagetAf = (dt) => { if (styr(dt)) { this.optagetAf = null; this.an.rot = 0; slut?.(); } }; }
   private slip() { this.optagetAf = null; if (this.an) this.an.rot = 0; }
   private skridt(dt: number) {
     const n = this.an, h = this.h; if (this.optagetAf) { this.optagetAf(dt); return; } if (this.leaving) return;
