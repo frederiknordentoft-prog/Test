@@ -80,7 +80,7 @@ export class Farver extends Game implements Maler {
       const x = (a + b) / 2 + (i - (ds.length - 1) / 2) * g, y = this.h - 94, f: Flaske = { d, x, tilt: 0, holdt: false, auto: false, tid: 0, givet: 0, n: null! };
       f.n = this.add((q) => { const s = f.n.x < this.px ? 1 : -1; q.rotate(s * 2.05 * f.tilt); K.flaske(q, d); }, { x, y, z: 25 + i, scale: 0, hitW: 118, hitH: 150, tag: 'flaske:' + d }); void this.tween(f.n, { scale: 0.96 }, 0.35, ease.back, 0.1 + i * 0.07);
       f.n.drag = { home: { x, y, scale: 0.96 }, targets: () => (f.holdt && this.maaHaelde ? [this.T] : []), accepts: () => true, onPick: () => { f.holdt = true; f.givet = 0; f.tid = 0; }, onAccept: () => void this.enGang(f) };
-      f.n.update = (dt) => { this.T.x = this.px; this.T.y = this.py - 190; const over = f.auto || (f.holdt && this.maaHaelde && Math.abs(f.n.x - this.px) < 170 && f.n.y < this.py - 110); f.tilt += ((over ? 1 : 0) - f.tilt) * Math.min(1, dt * 9); if (!over || f.tilt < 0.85) { f.tid = 0; return; } f.tid += dt; if (!f.auto && f.tid > 0.3 + f.givet * 0.75 && !(this.glas && f.givet)) this.del(f); };
+      f.n.update = (dt) => { this.T.x = this.px; this.T.y = this.py - 190; const over = f.auto || (f.holdt && this.maaHaelde && Math.abs(f.n.x - this.px) < 170 && f.n.y < this.py - 110); f.tilt += ((over ? 1 : 0) - f.tilt) * Math.min(1, dt * 9); if (!over || f.tilt < 0.85) { f.tid = 0; return; } f.tid += dt; if (!f.auto && f.tid > 0.35 + f.givet * 0.95 && !(this.glas && f.givet)) this.del(f); };
       return f;
     });
   }
