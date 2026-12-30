@@ -3,8 +3,8 @@ import { setFrame, type Frame } from '../core/frame';
 import { blendPremultiplied, Mesh, Program, Tex, type GL } from '../core/gl';
 import { clamp, lerp } from '../core/math';
 import { PIGMENT_COLOR, type RGB } from '../core/palette';
-import { rng } from '../core/rng';
-import type { Drawing, InkId, Rig, Tern } from '../core/types';
+import { hash, rng } from '../core/rng';
+import type { Drawing, InkId, PageId, Rig, Tern } from '../core/types';
 import type { Baked, InkRenderer } from '../ink/renderer';
 import { isVoid } from '../sim/terrain';
 import type { Animator } from './animator';
@@ -19,6 +19,15 @@ const CORNERS = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1] as const;
 const MARGIN = 0.35, MAX_TEXTURE = 1536;
 /** Seconds the page's colour takes from the feet to the ears. */
 const WASH_S = 1.3;
+/** The pigments of each page in pairs that stay clear when they run into each other. What white paper looks like through them; the first comes from the feet. */
+const TEAL: RGB = [0.40, 0.69, 0.73], OCHRE: RGB = [0.94, 0.75, 0.44], ROSE: RGB = [0.88, 0.60, 0.73], MARRAM: RGB = [0.62, 0.75, 0.46], BLUE: RGB = [0.42, 0.63, 0.82], HEATHER: RGB = [0.71, 0.56, 0.78],
+  FERN: RGB = [0.42, 0.69, 0.55], SLATE: RGB = [0.42, 0.59, 0.71], LICHEN: RGB = [0.87, 0.78, 0.49], DUSK: RGB = [0.63, 0.51, 0.74], APRICOT: RGB = [0.95, 0.74, 0.60];
+const PIGMENTS: Record<PageId, readonly (readonly [RGB, RGB])[]> = {
+  shore: [[TEAL, OCHRE], [OCHRE, MARRAM], [ROSE, TEAL], [ROSE, OCHRE], [TEAL, ROSE], [MARRAM, TEAL]],
+  chasm: [[BLUE, MARRAM], [MARRAM, OCHRE], [HEATHER, BLUE], [BLUE, HEATHER], [OCHRE, BLUE], [MARRAM, BLUE]],
+  crevice: [[FERN, LICHEN], [SLATE, FERN], [LICHEN, FERN], [FERN, SLATE], [SLATE, LICHEN], [FERN, BLUE]],
+  gale: [[DUSK, MARRAM], [APRICOT, SLATE], [SLATE, APRICOT], [DUSK, SLATE], [MARRAM, DUSK], [SLATE, DUSK]],
+};
 /** Flying bits: x, y, speed, size, life, kind. */
 const MOTES = 56, MOTE = 7, CHALK = 0, DUST = 1, DROP = 2;
 const STRAIGHT = new Float32Array(2 * DROPS);
@@ -77,11 +86,14 @@ export class CreatureView {
   shadow = 1;
   /** Colour and strength of all its shadows. */
   shade: [number, number, number, number] = [0.10, 0.17, 0.27, 0.3];
+  /** Whose pigments run into its paper once the colour is back. Until somebody says otherwise: those of the page it was drawn on. */
+  page: PageId;
 
   private baked: Baked; private form: Tex; private body: Mesh; private near: Mesh; private eyes: { eye: Eye; /** Nearest other eye. */ other: [Tern, Tern]; first: number; count: number }[] = [];
   private fill: [number, number, number]; private has: [number, number, number, number]; private seed: number; private rect: [number, number, number, number];
   private sprites: Sprites; private dust = new Float32Array(MOTE * MOTES); private dusty: number; private alive = 0; private next = 0; private r = rng(77);
   private rest: Mesh | null = null;
+  private own: Baked | null = null; private bleed: [number, number, number, number]; private foot: [number, number, number, number]; private face: [number, number, number] = [0, 0, 0]; private pair: number; private line: number; /** How far it has come out into the grey world. */ private cold = 0;
   private footing = new Footing(); /** See uLoose in glsl.ts. */ private loose = 0; private flowing = 1; /** 0..1, the page's colour in its paper; -1 before the first picture. */ private wash = -1;
   /** Seconds since its last picture, and when that was. */ private passed = 0; private seen = 0;
   private liquid: Liquid; private tint: readonly [RGB, RGB]; private blank: WebGLVertexArrayObject; private hand = 1; /** The vertex nearest the middle of the body. */ private middle = 0;
@@ -93,7 +105,20 @@ export class CreatureView {
     const share = inkShare(drawing);
     this.has = [share.feather > 0 ? 1 : 0, share.graphite > 0 ? 1 : 0, share.amber > 0 ? 1 : 0, share.glow > 0 ? 1 : 0];
     this.dusty = share.feather;
-    this.fill = fillColor(drawing); this.seed = (drawing.strokes.length * 1.37 + rig.area) % 8;
+    this.fill = fillColor(drawing); this.seed = (drawing.strokes.length * 1.37 + rig.area) % 8; this.page = drawing.pageId;
+    // Every drawing takes the colour in its own way, and always the same way.
+    const p0 = drawing.strokes[0]?.pts[0], chance = rng(hash(`${drawing.strokes.length} ${rig.area.toFixed(2)} ${p0?.x.toFixed(2)} ${p0?.y.toFixed(2)}`)), turn = -Math.PI / 2 + (chance() - 0.5) * 2.4;
+    this.pair = Math.floor(chance() * 6);
+    const tall = Math.max(0.6, rig.bounds.h), belly = rig.origin.y - rig.torso.y;
+    this.bleed = [(belly + lerp(-0.15, 0.6, chance()) * Math.min(rig.torso.r, 0.5 * tall)) / tall, Math.cos(turn), Math.sin(turn), lerp(-0.05, 0.40, chance())];
+    this.foot = [rig.min.x + rig.bounds.w / 2, rig.origin.y, Math.max(0.5, rig.bounds.w / 2), tall];
+    this.line = clamp((0.75 - rig.torso.r) / 0.35, 0, 1);
+    if (rig.eyes.length) {
+      const n = rig.eyes.length, x = rig.eyes.reduce((s, e) => s + e.x, 0) / n, y = rig.eyes.reduce((s, e) => s + e.y, 0) / n;
+      this.face = [x, y, Math.max(...rig.eyes.map((e) => Math.hypot(e.x - x, e.y - y) + 2.4 * e.r), 0.55)];
+    }
+    const washes = drawing.strokes.filter((s) => s.tool === 'wash');
+    if (washes.length) this.own = ink.bake(washes, this.baked.rect, Math.min(ppt, 14));
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     this.form = new Tex(gl, rig.sdf.w, rig.sdf.h, formTexels(rig));
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -137,7 +162,7 @@ export class CreatureView {
     const px = f.ppt * size, solid = this.paper * this.sweep * Math.max(0, 1 - 2.5 * a.bare), { shade } = this;
     if (solid > 0.01) {
       this.cast(f, a, k.cast, px, solid);
-      if (a.patchCount) { setFrame(k.patch.use(), f).set('uShade', v4(shade[0] * 0.6, shade[1] * 0.6, shade[2] * 0.6, 0.72 * solid)); this.sprites.draw(a.patchCount, a.patches); }
+      if (a.patchCount) { setFrame(k.patch.use(), f).set('uShade', v4(shade[0] * 0.6, shade[1] * 0.6, shade[2] * 0.6, 0.86 * solid)); this.sprites.draw(a.patchCount, a.patches); }
       const cast = 0.10 + 0.05 * Math.min(2, this.rig.torso.r);
       if (this.shadow > 0.01) {
         this.common(k.shadow, f, px).set('uCast', v4(-f.lightX * cast, -f.lightY * cast * 0.8, -f.lightX * 0.8, -f.lightY * 0.6 + 0.55)).set('uShade', shade).set('uPaper', this.shadow * solid);
@@ -188,6 +213,7 @@ export class CreatureView {
     const [sx, sy] = footing.base, q = f.revealR < 0 || a.stage.on ? 0 : f.revealR >= 1e5 ? 1 : f.revealR > Math.hypot(sx - f.revealX, sy - f.revealY) + 0.4 ? 1 : 0;
     // Whoever is already here when the page opens in colour has had it all along.
     this.wash = this.wash < 0 ? q : q ? Math.min(1, this.wash + this.passed / WASH_S) : f.revealR < 0 ? 0 : this.wash;
+    this.cold = (a.stage.on ? a.stage.abroad : 1) * (1 - this.wash);
   }
 
   /** Its shape on the ground, away from the sun. The depth buffer keeps two legs from darkening the same spot twice. */
@@ -203,12 +229,13 @@ export class CreatureView {
   private common(p: Program, f: Frame, px: number): Program {
     const { footing: g } = this;
     return setFrame(p.use(), f).set('uForm', this.form).set('uInk', this.baked.color.tex).set('uGrain', this.ink.grain).set('uRect', this.rect)
-      .set('uFill', this.fill).set('uHand', this.hand).set('uSeed', this.seed).set('uPx', px).set('uWash', Math.max(0, this.wash))
+      .set('uFill', this.fill).set('uHand', this.hand).set('uSeed', this.seed).set('uPx', px).set('uWash', Math.max(0, this.wash)).set('uCold', this.cold)
       .set('uSpan', g.span).set('uFloor', g.heights).set('uGap', g.gap).set('uBase', g.base).set('uLoose', this.loose);
   }
   private surface(p: Program, f: Frame, a: Animator, px: number): Program {
     const { torso: t, bounds: { w, h } } = this.rig, e = a.verts, m = this.middle * STRIDE;
-    return this.common(p, f, px).set('uMat', this.baked.material.tex).set('uHas', this.has).set('uCast', v4(0, 0, 0, 0)).set('uPaper', this.paper).set('uSweep', v3(this.sweep * 1.12, t.x, t.y))
+    const [pa, pb] = PIGMENTS[this.page][this.pair]!;
+    return this.common(p, f, px).set('uPigA', pa).set('uPigB', pb).set('uBleed', this.bleed).set('uFoot', this.foot).set('uFace', this.face).set('uLine', this.line).set('uOwn', this.own?.color.tex ?? warmCreatures(this.gl).none).set('uOwned', this.own ? 1 : 0).set('uMat', this.baked.material.tex).set('uHas', this.has).set('uCast', v4(0, 0, 0, 0)).set('uPaper', this.paper).set('uSweep', v3(this.sweep * 1.12, t.x, t.y))
       .set('uGleam', v2(this.gleam, 0.55 * Math.max(w, h))).set('uFlat', this.volume).set('uTurn', a.edge).set('uBody', v3(e[m]!, e[m + 1]!, 0.5 * Math.hypot(w, h))).set('uWet', v3(a.bare, a.bare, a.ink));
   }
 
@@ -264,5 +291,5 @@ export class CreatureView {
     }
   }
 
-  dispose(): void { this.baked.dispose(); this.form.dispose(); this.body.dispose(); this.near.dispose(); this.rest?.dispose(); this.sprites.dispose(); this.gl.deleteVertexArray(this.blank); }
+  dispose(): void { this.baked.dispose(); this.own?.dispose(); this.form.dispose(); this.body.dispose(); this.near.dispose(); this.rest?.dispose(); this.sprites.dispose(); this.gl.deleteVertexArray(this.blank); }
 }

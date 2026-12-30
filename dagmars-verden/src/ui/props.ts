@@ -79,7 +79,7 @@ void main(){ float fy=vUv.y*${ROLLS}.0, i=min(floor(fy),${ROLLS - 1}.0); roll=(i
   vec2 q=(vec2(vUv.x,fy-i)-0.5)*vec2(${PENCIL_BOX[0]}.0,${PENCIL_BOX[1]}.0); vec2 d=vec2(dFdx(q.x),fwidth(fy)*${PENCIL_BOX[1]}.0)*0.25;
   o=(shot(q+d*vec2(-1,-1))+shot(q+d*vec2(1,1))+shot(q+d*vec2(-1,1))+shot(q+d*vec2(1,-1)))*0.25; }`;
 
-/** Flat silk: colour and weave only. The folds and the sheen are found per frame. v = 0 at the upper end, the tails end at v = 1. */
+/** Flat silk in a bookbinder's oxblood, the same on every page: colour and weave only. The folds and the sheen are found per frame. v = 0 at the upper end, the tails end at v = 1. */
 const RIBBON_BAKE = `in vec2 vUv; out vec4 o; ${NOISE}
 const vec2 BOX=vec2(${RIBBON_BOX[0]}.0,${RIBBON_BOX[1]}.0); const float HW=${(RIBBON_W / 2).toFixed(1)}, FORK=11.0, END=${(RIBBON_BOX[1] - 5).toFixed(1)};
 float inside(vec2 p,float aa){ float e=abs(p.x)-HW-0.25*(nf(vec2(p.y*0.35,p.x>0.0?3.0:9.0))-0.5); float cutLine=END-FORK*(1.0-abs(p.x)/HW)+0.5*(vn(vec2(p.x*1.6,2.0))-0.5);
@@ -88,9 +88,9 @@ float inside(vec2 p,float aa){ float e=abs(p.x)-HW-0.25*(nf(vec2(p.y*0.35,p.x>0.
 void main(){ vec2 p=vec2((vUv.x-0.5)*BOX.x,vUv.y*BOX.y); float aa=fwidth(p.x)*0.6, a=inside(p,aa);
   float ax=abs(p.x), warp=vn(vec2(p.x*2.3,p.y*0.035)), slub=vn(vec2(p.x*0.35,floor(p.y/1.5)*7.0));
   float rib=0.5+0.5*cos(6.2831853*(p.y/1.5+0.06*sin(p.x*0.8))), fil=0.5+0.5*cos(6.2831853*p.x/0.9+3.1416*floor(p.y/1.5));
-  vec3 c=mix(lin(vec3(0.165,0.290,0.345)),lin(vec3(0.215,0.350,0.400)),warp);
+  vec3 c=mix(lin(vec3(0.285,0.082,0.125)),lin(vec3(0.345,0.108,0.150)),warp);
   c*=0.86+0.16*rib+0.10*fil*rib+0.12*(slub-0.5);
-  float fade=smoothstep(0.35,0.75,nf(p*vec2(0.10,0.035)+2.0))*0.5+0.5*smoothstep(END-46.0,END,p.y); c=mix(c,lin(vec3(0.44,0.52,0.52))*(0.9+0.12*rib),fade*0.24);
+  float fade=smoothstep(0.35,0.75,nf(p*vec2(0.10,0.035)+2.0))*0.5+0.5*smoothstep(END-46.0,END,p.y); c=mix(c,lin(vec3(0.46,0.24,0.26))*(0.9+0.12*rib),fade*0.24);
   float sel=smoothstep(HW-2.0,HW-1.5,ax); c=mix(c,c*(1.10+0.10*cos(6.2831853*p.y/1.5)),sel); c*=1.0-0.30*smoothstep(0.45,0.0,abs(ax-(HW-2.1)));
   float cutLine=END-FORK*(1.0-ax/HW); c=mix(c,c*1.35,smoothstep(2.4,0.0,cutLine-p.y)*0.6);
   o=vec4(sqrt(c),1.0)*a; }`;
@@ -103,7 +103,7 @@ const OVER = `const vec3 NIGHT=vec3(0.05,0.06,0.11);
 vec4 over(vec4 a,float shade){ return a+vec4(NIGHT,1.0)*shade*(1.0-a.a); }`;
 
 /** uPose: cos, sin of the angle, roll 0..1 through the frames, lift. uShine: sweep position, sweep strength, tip glint, light. */
-const PENCIL_FS = `uniform sampler2D uT; uniform vec4 uPose; uniform vec4 uShine; uniform vec3 uTint; in vec2 vP; out vec4 o; ${OVER}
+const PENCIL_FS = `uniform sampler2D uT; uniform vec4 uPose; uniform vec4 uShine; uniform vec3 uTint; uniform float uMute; in vec2 vP; out vec4 o; ${OVER}
 const float R=${PENCIL_R.toFixed(2)}, X1=${(PENCIL_L / 2).toFixed(1)};
 vec2 local(vec2 p,float lift){ vec2 q=vec2(p.x*uPose.x+p.y*uPose.y,p.y*uPose.x-p.x*uPose.y); float k=1.0+lift*(0.07+0.07*q.x/X1); return q/vec2(k*(1.0-0.05*lift),k); }
 float body(vec2 q){ float half1=min(R*1.06,(X1+1.6-q.x)*0.24); vec2 d=vec2(abs(q.x)-X1,abs(q.y)-max(half1,0.3)); return length(max(d,0.0))+min(max(d.x,d.y),0.0); }
@@ -113,12 +113,13 @@ void main(){ float lift=uPose.w; vec2 q=local(vP,lift); float f=uPose.z*${ROLLS 
   vec4 c=mix(tap(q,i),tap(q,i+1.0),f-i);
   float l=dot(c.rgb,vec3(0.3,0.59,0.11)); float sweep=exp(-pow((q.x-uShine.x)/11.0,2.0))*uShine.y*smoothstep(3.0,-5.0,q.y); c.rgb+=c.a*vec3(1.0,0.97,0.90)*sweep*(0.05+0.45*l)*smoothstep(-0.02,0.10,c.b-c.r);
   vec2 g=(q-vec2(X1-5.5,-0.9))*vec2(0.30,1.15); c.rgb+=c.a*vec3(1.0,0.98,0.94)*uShine.z*exp(-dot(g,g))*0.85;
+  c.rgb=mix(c.rgb,(vec3(dot(c.rgb,vec3(0.3,0.59,0.11)))*0.80+0.055*c.a)*vec3(0.98,1.0,1.05),0.62*uMute);
   c.rgb=min(c.rgb*uTint,c.a);
   float s1=shade(vec2(0.9,1.9)+lift*vec2(7.0,14.0),2.6+7.0*lift,lift)*0.50*(1.0-0.55*lift), s2=shade(vec2(3.4,6.6)+lift*vec2(9.0,18.0),8.0+9.0*lift,lift)*0.34;
   o=over(c,1.0-(1.0-s1)*(1.0-s2)); }`;
 
 /** uWave: phase, height of the waves, sideways swing, pull. uLen: visible length from the page's top edge to the tips. */
-const RIBBON_FS = `uniform sampler2D uT; uniform vec4 uWave; uniform float uLen; uniform vec3 uTint; in vec2 vP; out vec4 o; ${OVER}
+const RIBBON_FS = `uniform sampler2D uT; uniform vec4 uWave; uniform float uLen; in vec2 vP; out vec4 o; ${OVER}
 const float HW=${(RIBBON_W / 2).toFixed(1)}, FORK=11.0, END=${(RIBBON_BOX[1] - 5).toFixed(1)};
 // y down the ribbon -> height above the page, its slope, sideways drift, twist
 vec4 hang(float y){ float t=clamp(y/uLen,0.0,1.3), a=t*5.6-uWave.x, b=t*3.1-uWave.x*0.63+1.0; float g=uWave.y*(0.35+0.65*t);
@@ -129,7 +130,7 @@ void main(){ vec4 h=hang(vP.y); float u=(vP.x-h.z)/cos(h.w);
   vec3 T=normalize(vec3(0.0,1.0,h.y*3.2)), N=normalize(vec3(-h.w*1.6+u/HW*0.22,-h.y*3.2,1.0)), L=normalize(vec3(-0.45,-0.89,1.05)), H=normalize(L+vec3(0,0,1));
   float dif=max(dot(N,L),0.0), th=dot(T,H), silk=pow(sqrt(max(1.0-th*th,0.0)),16.0);
   vec3 a=c.rgb*(0.50+0.58*dif); a+=c.rgb*silk*0.30+c.a*vec3(0.85,0.88,0.84)*silk*0.045;
-  c.rgb=min(a*uTint,c.a);
+  c.rgb=min(a,c.a);
   float s1=mask(vP-h.x*vec2(0.22,0.42),1.6+0.35*h.x)*0.44, s2=mask(vP-h.x*vec2(0.55,1.0)-vec2(0.8,1.6),4.0+0.8*h.x)*0.30;
   o=over(c,(1.0-(1.0-s1)*(1.0-s2))*smoothstep(1.0,18.0,uLen)); }`;
 
@@ -155,6 +156,8 @@ export class Props {
   private roll: Spring = { x: 0, v: 0 }; private lift: Spring = { x: 0, v: 0 };
   private tug: Spring = { x: 0, v: 0 }; private swing: Spring = { x: 0, v: 0 };
   private wait = 0; private was = 0; private held = 0; private pull = 0; private call = 0; private phase = 0; private calm = 0;
+  /** 1 while the page is grey and the pencil is not needed: then it is as quiet as the page. */
+  private mute = 0;
 
   private at = new Float32Array(4); private box = new Float32Array(4); private pose = new Float32Array(4);
   private shine = new Float32Array(4); private wave = new Float32Array(4); private tint = new Float32Array(3);
@@ -192,6 +195,8 @@ export class Props {
     // A six-sided pencil tips on its edge and falls back; sliding across the page makes it rock too.
     spring(this.roll, clamp(this.inP.v * (still ? 0 : 0.055) + this.lift.x * (still ? 0 : 0.3), -0.3, 0.3), 1.9, 0.26, dt);
 
+    const quiet = f.revealR < 0 && !this.attention ? 1 : 0;
+    this.mute = this.inP.x < 0.01 ? quiet : damp(this.mute, quiet, 1.4, dt);
     this.calm = damp(this.calm, still ? 0.35 : 1, 3, dt);
     this.phase += dt * (0.85 + 0.12 * Math.min(4, Math.abs(f.windX))) * this.calm;
   }
@@ -234,7 +239,7 @@ export class Props {
       this.shine[0] = -PENCIL_L * 0.7 + PENCIL_L * 1.25 * smooth(0.12, 0.72, t);
       this.shine[1] = f.reducedMotion ? 0 : smooth(0, 0.2, t) * (1 - smooth(0.7, 0.85, t));
       this.shine[2] = smooth(0.5, 0.7, t) * (1 - smooth(0.72, 1, t));
-      this.pencil.use().set('uT', pencilArt.tex).set('uAt', at).set('uBox', box).set('uPose', this.pose).set('uShine', this.shine).set('uTint', tint);
+      this.pencil.use().set('uT', pencilArt.tex).set('uAt', at).set('uBox', box).set('uPose', this.pose).set('uShine', this.shine).set('uTint', tint).set('uMute', this.mute);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     if (this.inR.x > 0.002) {
@@ -242,7 +247,7 @@ export class Props {
       at[0] = this.ribbonX(w) / k; at[1] = 0;
       box[0] = -34; box[1] = 0; box[2] = 44; box[3] = len + 34;
       this.wave[0] = this.phase; this.wave[1] = (0.55 + 0.45 * this.calm) * (1 - 0.75 * clamp(this.tug.x, 0, 1)) + 0.05 * Math.min(8, Math.abs(this.swing.x)); this.wave[2] = this.swing.x;
-      this.ribbon.use().set('uT', ribbonArt.tex).set('uAt', at).set('uBox', box).set('uWave', this.wave).set('uLen', len).set('uTint', tint);
+      this.ribbon.use().set('uT', ribbonArt.tex).set('uAt', at).set('uBox', box).set('uWave', this.wave).set('uLen', len);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.bindVertexArray(null);

@@ -28,8 +28,8 @@ function air(): LayerBuilder {
 function sea(): LayerDef[] {
   const a = new LayerBuilder(0.2), b = new LayerBuilder(0.3), r = rng(40), sun = { x: SUN.x + 0.6, spread: 2.0, color: '#FFF0C8' };
   a.sheet([[-14, -6, 1], [-14, -8.4, 1], [-4, -8.2], [2, -7.8], [7, -7.1], [9.5, -6.55, 1], [9.5, -6, 1]], { paint: wash('#CDB3B0', '#E8CDB6', -8.4, -6.6), shade: null, step: 0.3 });
-  water(a, r, -20, 74, { y: HORIZON, amp: 0.012, len: 5, top: '#7E9FAF', low: '#A9B8B6', glint: '#FBE6C0', drift: 0.4, deep: 2.6 }, sun, null);
-  water(b, r, -20, 78, { y: HORIZON + 1.5, amp: 0.06, len: 3.6, top: '#7497A8', low: '#A3B9BA', glint: '#F8E2BE', drift: 0.7, deep: 3 }, { ...sun, spread: 3.2 }, { dx: 0.1, dy: -0.12, soft: 0.4, alpha: 0.16 });
+  water(a, r, -20, 74, { y: HORIZON, amp: 0.012, len: 5, top: '#7E9FAF', low: '#A9B8B6', glint: '#FBE6C0', drift: 0.4, deep: 9 }, sun, null);
+  water(b, r, -20, 78, { y: HORIZON + 1.5, amp: 0.06, len: 3.6, top: '#7497A8', low: '#A3B9BA', glint: '#F8E2BE', drift: 0.7, deep: 7 }, { ...sun, spread: 3.2 }, { dx: 0.1, dy: -0.12, soft: 0.4, alpha: 0.16 });
   surf(b, r, -20, 80, { y: HORIZON + 3.1, amp: 0.13, len: 3.4, top: '#8FB0B6', low: '#BFC9BE', glint: '#FBEBD0', drift: 0.9, deep: 5 }, '#FFF7E6');
   surf(b, r, -20, 80, { y: HORIZON + 4.5, amp: 0.11, len: 3.4, top: '#B4C6C0', low: '#DCD5BE', glint: '#FBEBD0', drift: 1.1, deep: 14 }, '#FFF9EC');
   return [{ paper: a, par: 0.08, thick: 0.03, haze: 0.16, soft: 1.5, tone: [0.58, 0.86] }, { paper: b, par: 0.16, thick: 0.05, haze: 0.06, soft: 1.1, tone: [0.54, 0.93] }];
@@ -37,7 +37,7 @@ function sea(): LayerDef[] {
 /** Sheets of rock standing out of the water, one behind the other: the coast this wind has made. */
 function stacks(par: number): LayerBuilder {
   const near = par > 0.3, l = new LayerBuilder(near ? 0.35 : 0.2), r = rng(near ? 51 : 50);
-  const list: [number, number, number, number][] = near ? [[3.4, 6.6, -9.6, 0.4], [45, 50.5, -19.5, 0.25], [52, 68, -17.4, 0.35]] : [[23.5, 26, -11.4, 0.3], [35, 39.5, -14.6, 0.5], [41, 58, -12.4, 0.6]];
+  const list: [number, number, number, number][] = near ? [[3.4, 6.6, -9.6, 0.4], [48.4, 53.9, -19.5, 0.25], [55.6, 71, -17.4, 0.35]] : [[23.5, 26, -10.2, 0.3], [34.6, 39.8, -10.9, 0.45], [41.5, 58, -9.5, 0.5]];
   for (const [i, [x0, x1, y, amp]] of list.entries()) {
     const top = (x: number) => y + amp * Math.sin(x * 0.9 + y) - 0.6 * smooth(x0, x1, x), foot = near ? 0 : -3.4;
     const side = (x: number, d: 1 | -1): Pt[] => { const p: Pt[] = [[x, top(x), 1]]; let k = 0; for (let v = top(x) + 1.2; v < foot - 1.2; v += 1.1 + r() * 1.7) p.push([x + d * ((v - y) * 0.06 + (r() - 0.3) * 0.5 * (k++ % 2)), v, 1]); p.push([x + d * (foot - y) * 0.08, foot, 1]); return p; };
@@ -45,7 +45,7 @@ function stacks(par: number): LayerBuilder {
     turf(l, r, x0, x1, (x) => top(x) - 0.16, near ? 0.36 : 0.22, near ? '#BDB383' : '#D3C7A2', 0.25);
     if (near) sward(l, r, x0 + 0.2, x1 - 0.2, (x) => top(x) - 0.14, { step: 0.16, h: 0.6, w: 0.03, paints: GRASS, lean: 0.8, dense: 0.2, dir: -1 });
   }
-  if (near) { thorn(l, r, 47.1, -19.75, 1.5, '#AFA878', '#8A8C74', '#7F6F70', -1); thorn(l, r, 58.5, -17.85, 1.7, '#AFA878', '#8A8C74', '#7F6F70', -1); }
+  if (near) { thorn(l, r, 50.5, -19.75, 1.5, '#AFA878', '#8A8C74', '#7F6F70', -1); thorn(l, r, 62, -17.85, 1.7, '#AFA878', '#8A8C74', '#7F6F70', -1); }
   return l;
 }
 function dune(): LayerBuilder {

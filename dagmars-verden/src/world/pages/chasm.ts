@@ -7,7 +7,8 @@ import { reed, seedheads, sward, thrift, tuft } from '../flora';
 import { bank } from '../foreground';
 import type { Pt } from '../geom';
 import { cloud, shaft } from '../heaven';
-import { ammonite, bed, blocks, FLOOR, on, pocket, roots, slab, slopeStrokes, type Block } from '../land';
+import { ammonite, bed, blocks, FLOOR, on, pocket, roots, slopeStrokes, type Block } from '../land';
+import { fringe, gorge, land, type Laid, type Ravine } from '../ravine';
 import { chalk, rock, thorn, turf } from '../rock';
 import type { LayerDef, Scene } from '../scene';
 import { water } from '../sea';
@@ -15,7 +16,7 @@ import { well } from '../well';
 import type { Place } from '../places';
 
 const ANCHOR = { x: 29.5, y: -5.5 }, HORIZON = -4.7;
-const VOID_TOP = '#2A4E74', VOID_LOW = '#0E1B38';
+const VOID_LOW = '#0E1B38';
 const GRASS = ['#8FAA86', '#AFC094', '#7A9C86', '#C3C795'], HEATH = ['#A98FB0', '#C0A6BE', '#8F7CA0'];
 
 function air(): LayerBuilder {
@@ -25,58 +26,73 @@ function air(): LayerBuilder {
   cloud(l, 'scrap', 28, -9.6, 5.5, 0.9, ['#FBF9F2', '#DDE8EA'], 0.5);
   return l;
 }
-/** The plain goes on behind the break, and the break goes on with it: each sheet has its own narrower slot. */
-type Plain = { par: number; y: number; gap: number; bend: number; haze: number; top: string; face: string; rise: number };
-const PLAINS: Plain[] = [
-  { par: 0.22, y: -3.9, gap: 0.8, bend: 1.7, haze: 0.32, top: '#D6DCCB', face: '#8FAFC2', rise: 0.8 },
-  { par: 0.4, y: -3.1, gap: 1.5, bend: 1.1, haze: 0.2, top: '#D3DAC0', face: '#6F97B2', rise: 1.0 },
-  { par: 0.62, y: -2.1, gap: 2.6, bend: 0.1, haze: 0.1, top: '#D2D8B8', face: '#4E7A9C', rise: 1.5 },
-  { par: 0.84, y: -1.0, gap: 4.4, bend: 0.45, haze: 0.04, top: '#CDD3AE', face: '#37608A', rise: 2.3 },
-];
-const surface = (p: Plain, x: number) => p.y - p.rise * (1 - smooth(4, 25, x)) - 0.4 * p.rise * smooth(44, 74, x) + 0.16 * Math.sin(x * 0.7 + p.par * 9) + 0.07 * Math.sin(x * 1.9);
-function plain(p: Plain, i: number): LayerBuilder {
-  const l = new LayerBuilder(0.25 + i * 0.09), r = rng(50 + i), mid = ANCHOR.x + p.bend, a = mid - p.gap / 2, b = mid + p.gap / 2, top = (x: number) => surface(p, x);
-  const [face, low] = [hex(p.face), hex(VOID_LOW)], light = hex(p.top);
-  const paint = (edge: number, side: number): Paint => (x, y) => {
-    const deep = y - top(x), near = 1 - smooth(0, 5, Math.abs(x - edge));
-    return mix3(mix3(light, face, smooth(0.0, 0.7 + 2.2 * (1 - near), deep) * (0.5 + 0.5 * near) * side), low, smooth(0.3, 3.8, deep) * 0.97);
-  };
-  const side = (x0: number, x1: number, dir: 1 | -1) => {
-    const edge = dir > 0 ? x1 : x0, pts: Pt[] = [];
-    for (let x = x0; x < x1 - 0.8; x += 1.4) pts.push([x, top(x)]);
-    pts.push([x1, top(x1), 1]); pts[0]![2] = 1;
-    // The lip of the break, worn uneven.
-    const wall: Pt[] = [];
-    for (let y = top(edge) + 0.8, k = 0; y < FLOOR; y += 0.9 + r() * 1.5, k++) wall.push([edge + (r() - 0.35) * 0.34 * dir * (k % 2 ? 1 : -1), y, 1]);
-    const out: Pt[] = dir > 0 ? [[x0, FLOOR, 1], ...pts, ...wall, [x1, FLOOR, 1]] : [...wall.reverse(), ...pts, [x1, FLOOR, 1], [x0, FLOOR, 1]];
-    l.sheet(out, { paint: paint(edge, dir > 0 ? 0.92 : 0.7), shade: { dx: 0.14, dy: -0.05, soft: 0.6, alpha: 0.30 }, step: 0.4, fill: 1.1, depth: 1.6, hatch: Hatch.fall });
-    slopeStrokes(l, r, (x) => top(x) + 0.05, x0 + 1, x1 - 0.6, 12 + i * 5, 0.35 + i * 0.12, ['#EDEBD6', '#A9BC98', '#C5C69E'], 0.9);
-    sward(l, r, x0 + 1, x1 - 0.3, top, { step: 0.24 - i * 0.02, h: 0.34 + i * 0.27, w: 0.022 + i * 0.007, paints: ['#A9BC98', '#BECAA4', '#98B095'] });
-  };
-  side(-14, a, 1); side(b, 84, -1);
-  if (i === 1) { thorn(l, r, 17.6, top(17.6) + 0.1, 1.0, '#A3B78F', '#7F9F8C', '#87807F'); thorn(l, r, 40.5, top(40.5) + 0.1, 1.25, '#A3B78F', '#7F9F8C', '#87807F'); }
-  if (i === 2) thorn(l, r, 9, top(9) + 0.1, 1.7, '#9DB38A', '#76988A', '#7F7878');
-  if (i === 3) for (const x of [4, 12.5, 19.6, 39.6, 47.5, 55, 63]) tuft(l, r, x, top(x) + 0.12, { n: 12, h: 1.2 + r(), paints: x % 2 ? GRASS : HEATH });
-  return l;
+/** The break as it runs away through the plain. */
+const BREAK: Ravine = {
+  x0: 26, x1: 33, horizon: HORIZON, vx: 30.6, deep: 12.5, seed: 57,
+  lit: ['#F6ECD6', '#B7AFA6'], dim: ['#E3DBCB', '#84889C'], dark: '#101A33', air: '#A9C6D6',
+};
+const LEAVES = ['#A9BC98', '#BECAA4', '#98B095'];
+const hump = (x: number, at: number, wide: number) => Math.exp(-(((x - at) / wide) ** 2));
+/** Three sheets of land, no two alike: a coast far out, a broad down on one side against low heath on the other, and the meadow the path runs along. */
+function lands(): LayerDef[] {
+  const far = new LayerBuilder(0.3), mid = new LayerBuilder(0.4), near = new LayerBuilder(0.5), r = rng(50);
+  const coast = land(far, r, BREAK, { side: 0, from: 0.14, to: 0.38, x0: -16, x1: 78, top: '#CBD9CD', low: '#A9C3BC', rim: '#DDE4DA', shade: '#86A8B4', crest: (x) => 0.05 + 0.62 * hump(x, 13, 7) + 0.9 * hump(x, 66, 9) + 0.05 * Math.sin(x * 0.9) });
+  far.par = 0.14; sward(far, r, 9, 16, coast.crest, { step: 0.2, h: 0.24, w: 0.02, paints: LEAVES }); sward(far, r, 60, 70, coast.crest, { step: 0.2, h: 0.24, w: 0.02, paints: LEAVES }); far.par = null;
+
+  const down = land(mid, r, BREAK, { side: -1, from: 0.33, to: 0.68, x0: -16, x1: 0, top: '#C9D4AE', low: '#94B09C', rim: '#EDE7D2', shade: '#5F8896', crest: (x) => 1.9 * smooth(27, 8, x) + 0.3 * Math.sin(x * 0.33) * smooth(28, 18, x) });
+  const heath = land(mid, r, BREAK, { side: 1, from: 0.26, to: 0.60, x0: 0, x1: 80, top: '#D3D9BC', low: '#A5BBA2', rim: '#EDE7D2', shade: '#6C929C', crest: (x) => 0.55 * hump(x, 45, 6) + 0.95 * smooth(52, 72, x) + 0.05 * Math.sin(x) });
+  grow(mid, down, 0.33, r, [[-9, -1], [4, 12.5], [19, 23]]); grow(mid, heath, 0.26, r, [[36.5, 41], [47, 57], [66, 74]], 0.7);
+  mid.par = 0.33; thorn(mid, r, 9.4, down.crest(9.4) + 0.1, 1.35, '#9DB38A', '#76988A', '#7F7878');
+  mid.par = 0.26; thorn(mid, r, 52.4, heath.crest(52.4) + 0.08, 0.85, '#A3B78F', '#7F9F8C', '#87807F');
+  clumps(mid, r, down, [[15.5, 0.3, 0], [2, 0.45, 1], [20.4, 0.62, 0], [8.4, 0.7, 1]]); clumps(mid, r, heath, [[42, 0.35, 1], [51, 0.45, 0], [40.5, 0.66, 0], [62, 0.6, 1]]);
+
+  const knoll = land(near, r, BREAK, { side: 1, from: 0.57, to: 1, x0: 0, x1: 84, top: '#CFD6AC', low: '#A9BE95', rim: '#F1E9D3', shade: '#7F9F94', crest: (x) => 1.25 * hump(x, 57, 10) + 0.35 * hump(x, 44, 3.5) + 0.07 * Math.sin(x * 1.1) });
+  const slope = land(near, r, BREAK, { side: -1, from: 0.64, to: 1, x0: -18, x1: 0, top: '#C6D0A2', low: '#A2B890', rim: '#F1E9D3', shade: '#7F9F94', crest: (x) => 2.6 * smooth(23, 3, x) + 0.07 * Math.sin(x * 1.2) });
+  grow(near, knoll, 0.57, r, [[36.5, 39], [42, 47.5], [53, 55], [60, 68]], 1.3); grow(near, slope, 0.64, r, [[-12, -3], [2, 5], [10, 17]], 1.4);
+  clumps(near, r, knoll, [[41, 0.16, 1], [49.5, 0.3, 0], [38.4, 0.42, 0], [55, 0.55, 1], [62, 0.4, 0], [44.6, 0.62, 1]]); clumps(near, r, slope, [[8, 0.22, 1], [19.5, 0.18, 0], [14, 0.45, 0], [21.6, 0.5, 1], [2, 0.5, 0]]);
+  for (const [w, x, u, s] of [[knoll, 40, 0.3, 0.5], [knoll, 40.7, 0.34, 0.26], [knoll, 52, 0.42, 0.36], [slope, 18, 0.34, 0.44], [slope, 17.3, 0.37, 0.22]] as const) { const q = w.on(x, u); near.par = q.par; rock(near, r, q.x, q.y, s, s * 0.62); }
+  for (const s of [-1, 1] as const) { fringe(far, r, BREAK, s, 0.21, 0.33, LEAVES); fringe(mid, r, BREAK, s, s < 0 ? 0.35 : 0.28, s < 0 ? 0.63 : 0.56, LEAVES); fringe(near, r, BREAK, s, s < 0 ? 0.66 : 0.59, 0.97, GRASS, 0.85); }
+  far.par = mid.par = near.par = null;
+  return [
+    { paper: far, par: 0.2, thick: 0.03, haze: 0.26, soft: 1.5, tone: [0.46, 0.9] }, { paper: mid, par: 0.4, thick: 0.04, haze: 0.11, soft: 1.1, tone: [0.38, 0.87] }, { paper: near, par: 0.7, thick: 0.06, haze: 0.03, tone: [0.28, 0.83] },
+  ];
 }
-/** Cold air lying in the break. */
-function mist(y: number, seed: number): LayerBuilder {
-  const l = new LayerBuilder(0), r = rng(seed);
-  for (let i = 0; i < 4; i++) { const x = 23.5 + i * 2.1 + r() * 1.4, w = 5 + r() * 4, h = 0.9 + r() * 0.8, v = y + r() * 2.2; l.sheet([[x - w / 2, v], [x - w * 0.2, v - h * 0.7], [x + w * 0.2, v - h * 0.5], [x + w / 2, v], [x + w * 0.15, v + h * 0.6], [x - w * 0.25, v + h * 0.5]], { paint: i % 2 ? '#8FB3CC' : '#6E97B8', mat: Mat.mist, shade: null, depth: 1.1, fill: 0.5, drift: 0.7 }); }
-  return l;
+/** Grass on a crest, in stretches with bare ground between them. */
+function grow(l: LayerBuilder, on: Laid, par: number, r: () => number, at: readonly (readonly [number, number])[], h = 0.8) {
+  l.par = par;
+  for (const [a, b] of at) sward(l, r, a, b, on.crest, { step: 0.12 + par * 0.14, h: h * (0.3 + par * 0.55), w: 0.018 + par * 0.03, paints: LEAVES });
+}
+function clumps(l: LayerBuilder, r: () => number, on: Laid, at: readonly (readonly [number, number, number])[]) {
+  for (const [x, u, k] of at) { const q = on.on(x, u); l.par = q.par; tuft(l, r, q.x, q.y, { n: 10, h: (1.0 + r() * 0.6) * q.par, w: 0.075 * q.par, paints: k ? HEATH : GRASS }); }
+}
+
+/** Where the ground broke off: the lip is true, below it the face has crumbled away, never past the lip. d: the way the gap lies. */
+function broken(x: number, d: 1 | -1, r: () => number): Pt[] {
+  const p: Pt[] = [[x - d * 0.05, 0.34, 1]];
+  let in_ = 0.05;
+  // A piece falls out, and below it the face comes slowly forward again: seen from above there is no ledge.
+  for (let y = 0.7; y < 14; ) { in_ += 0.14 + 0.26 * r(); p.push([x - d * in_, y + 0.12, 1]); const h = 0.9 + 1.7 * r(); in_ -= 0.10 * h; y += h; p.push([x - d * in_, y, 1]); }
+  return [...p, [x - d * in_, FLOOR, 1]];
+}
+/** A slab under `top` that ends at the broken face on the side of the gap. */
+function cutSlab(top: readonly Pt[], face: readonly Pt[], d: 1 | -1): Pt[] {
+  const [a, z] = [top[0]!, top[top.length - 1]!], end = d > 0 ? z : a, low = face.filter((p) => p[1] > end[1] + 0.2);
+  // A bed further down begins where the face has got to by then.
+  const x = end[1] < 0.3 ? end[0] : low[0]![0], corner: Pt = [x, end[1], 1];
+  return d > 0 ? [[a[0], FLOOR, 1], [a[0], a[1], 1], ...top.slice(1, -1), corner, ...low] : [...[...low].reverse(), corner, ...top.slice(1, -1), [z[0], z[1], 1], [z[0], FLOOR, 1]];
 }
 
 function ground(bs: readonly Block[]): LayerBuilder {
   const l = new LayerBuilder(1), r = rng(5), dark = hex(VOID_LOW), rim = hex('#EFE8D6');
   bs.forEach((b, side) => {
-    const top = on(b.pts), cut = side === 0 ? b.x1 : b.x0, wide = b.x1 - b.x0;
+    const top = on(b.pts), d = side === 0 ? 1 : -1, cut = side === 0 ? b.x1 : b.x0, wide = b.x1 - b.x0, face = broken(cut, d, r);
     const deepen = (base: Paint): Paint => { const f = typeof base === 'function' ? base : () => hex(base); return (x, y) => { const k = smooth(0.4, 8, y - top(x)) * (1 - 0.75 * smooth(0, 9, Math.abs(x - cut))); return mix3(mix3(f(x, y), rim, 0.35 * (1 - smooth(0, 1.4, Math.abs(x - cut))) * (1 - k)), dark, k); }; };
-    l.sheet(slab(b.pts), { paint: deepen(wash('#F8F0DC', '#E6DABE', -0.5, 1.8)), shade: { dx: 0.1, dy: -0.06, soft: 0.6, alpha: 0.32 }, step: 0.25, fill: 0.9, line: INK, hatch: Hatch.slope, follow: top });
+    l.sheet(cutSlab(b.pts, face, d), { paint: deepen(wash('#F8F0DC', '#E6DABE', -0.5, 1.8)), shade: { dx: 0.1, dy: -0.06, soft: 0.6, alpha: 0.32 }, step: 0.25, fill: 0.9, line: INK, hatch: Hatch.slope, follow: top });
     slopeStrokes(l, r, (x) => top(x) + 0.3, b.x0, b.x1, Math.round(wide * 0.8), 0.5, ['#DACBA4', '#FFFBEE', '#CFC7A6']);
     const beds: [number, number, number, Paint][] = [
       [1.8, 0.40, 0.27, wash('#DDD6C2', '#C0BAAB', 1.2, 3.4)], [4.1, 0.55, 0.19, wash('#A9A498', '#7C7F84', 3.4, 7)],
     ];
-    for (const [k, amp, f, paint] of beds) l.sheet(slab(bed(b, top, k, amp, f)), { paint: deepen(paint), shade: { dx: 0.04, dy: -0.12, soft: 0.42, alpha: 0.26 }, step: 0.35, line: 0.3, fill: 1.2, depth: 1.1 });
+    for (const [k, amp, f, paint] of beds) l.sheet(cutSlab(bed(b, top, k, amp, f), face, d), { paint: deepen(paint), shade: { dx: 0.04, dy: -0.12, soft: 0.42, alpha: 0.26 }, step: 0.35, line: 0.3, fill: 1.2, depth: 1.1 });
     for (const [x, d, w] of [[2.6, 2.5, 1.2], [10.6, 2.9, 0.8], [18.6, 2.4, 1.4], [23.4, 3.1, 0.7], [36.6, 2.5, 1.0], [44.6, 2.9, 1.4], [52.6, 2.4, 0.9], [59.8, 2.7, 1.3]] as const) if (x > b.x0 && x < b.x1) pocket(l, r, x, top(x) + d, w, ['#F4EEDC', '#93A3AC', '#CDBE9C', '#7F8F9C']);
     for (const [x, h] of [[1, 1.5], [11.6, 1.3], [17.2, 1.1], [24.6, 1.7], [34.2, 1.5], [52.8, 1.4], [57.5, 1.8]] as const) if (x > b.x0 && x < b.x1) roots(l, r, x, top(x) + 0.3, h, '#BBA98C');
   });
@@ -88,7 +104,7 @@ function loose(l: LayerBuilder, page: PageDef, top: (x: number) => number) {
   const z = page.zones.find((q) => q.kind === 'topple')?.rect, r = rng(13);
   if (!z) return;
   for (let x = z.x0 + 0.6; x < z.x1 - 0.3; x += 0.5 + r() * 1.1) rock(l, r, x, top(x) + 0.22 + r() * 0.35, 0.22 + r() * 0.42, 0.12 + r() * 0.10, undefined, { cast: true });
-  for (const x of [z.x0 + 1.4, z.x0 + 3.3, z.x0 + 5.2]) l.strip([[x, top(x) + 0.04], [x + 0.12, top(x) + 0.5], [x - 0.08, top(x) + 0.95], [x + 0.1, top(x) + 1.5]], (t) => 0.03 * (1 - t) + 0.006, { paint: '#6F8794', mat: Mat.brush, shade: null, step: 0.1 });
+  for (const x of [z.x0 + 1.4, z.x0 + 3.3, z.x0 + 5.2]) l.strip([[x, top(x) + 0.1], [x + 0.12, top(x) + 0.5], [x - 0.08, top(x) + 0.95], [x + 0.1, top(x) + 1.5]], (t) => 0.026 * (1 - t) + 0.004, { paint: '#A89C88', mat: Mat.sheet, line: 0, shade: null, step: 0.1 });
 }
 function props(page: PageDef, bs: readonly Block[]): [LayerBuilder, LayerDef] {
   const l = new LayerBuilder(1), r = rng(9), a = on(bs[0]!.pts), b = on(bs[1]!.pts), gx = page.goal.x, top = (x: number) => (x < bs[1]!.x0 ? a(x) : b(x));
@@ -116,16 +132,14 @@ function build(page: PageDef): Scene {
   far.sheet([[8, -4.5, 1], [9, -5.6, 1], [12, -6.3, 1], [17, -6.4], [20, -6.2, 1], [20.8, -5.3, 1], [22.4, -5.1], [23, -4.5, 1]], { paint: wash('#B9CED6', '#D6DFDC', -6.4, -4.6), shade: null, step: 0.3 });
   chalk(far, r, { x0: 40.5, x1: 56, top: (x) => -6.7 - 0.5 * Math.sin(x * 0.4), foot: -4.2, fold: 2.0, wander: 0.3, tones: { light: '#E6EAE4', mid: '#CDDADC', shade: '#A7C0CC', deep: '#BCD0D6', flint: '#A7BCC8' }, line: 0.15, left: [[40.7, -6.5, 1], [40.2, -5.6, 1], [39.9, -4.2, 1]] });
   turf(far, r, 40.6, 56, (x) => -6.86 - 0.5 * Math.sin(x * 0.4), 0.22, '#B7C8B0', 0.15);
-  const deep = new LayerBuilder(0), beam = new LayerBuilder();
-  deep.sheet([[-14, -2.75, 1], [84, -2.75, 1], [84, FLOOR, 1], [-14, FLOOR, 1]], { paint: (_x, y) => mix3(mix3(hex('#6FA3C0'), hex(VOID_TOP), smooth(-2.8, -1.4, y)), hex(VOID_LOW), smooth(-1.8, 4, y)), shade: null, step: 1, fill: 1.2, depth: 2.6 });
+  const beam = new LayerBuilder();
   shaft(beam, 12, -17, 30.5, 7, 0.9, 2.6, [0.16, 0.19, 0.20]); shaft(beam, 20, -17, 38, 1, 0.5, 1.5, [0.12, 0.14, 0.14]);
-  const plains = PLAINS.map((p, i): LayerDef => ({ paper: plain(p, i), par: p.par, thick: 0.035 + i * 0.012, haze: p.haze, soft: i ? 1 : 1.5, tone: [0.42 - i * 0.07, 0.90 - i * 0.035] }));
   return {
     anchor: ANCHOR,
     sky: { top: hex('#3F86B4'), mid: hex('#93C3DA'), low: hex('#DDEAE6'), band: hex('#D7E3E6'), sun: hex('#D8E9EA'), horizon: 0.525, sunAt: [-0.12, -0.62, 0.5, 0.35], cloud: [0.36, 0.55, 0.55, 0.16] },
     far: [
       { paper: air(), par: 0.04, thick: 0.03, haze: 0.04, soft: 1.8 }, { paper: far, par: 0.08, thick: 0.03, haze: 0.22, soft: 1.5 },
-      { paper: deep, par: 0.1, thick: 0.03, tone: [0.20, 0.6] }, ...plains.slice(0, 3), { paper: mist(4.2, 31), par: 0.7, thick: 0.03 }, plains[3]!, { paper: mist(7.4, 32), par: 0.92, thick: 0.03 },
+      { paper: gorge(BREAK), par: 0.5, thick: 0.03, soft: 1.5, tone: [0.24, 0.84] }, ...lands(),
     ],
     ground: { paper: ground(bs), par: 1, thick: 0.1, push: true },
     near: [{ paper: things, par: 1, thick: 0.07, push: true }, { paper: beam, par: 0.95, thick: 0.05 }],

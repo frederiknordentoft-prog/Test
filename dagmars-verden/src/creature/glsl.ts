@@ -15,6 +15,7 @@ uniform vec4 uRect;   // where the baked ink lies on the sheet: x, y, and sheet 
 uniform vec3 uFill; uniform float uHand; uniform float uSeed; uniform float uPx; // uPx: device px per tern of this creature
 uniform vec3 uBase; uniform float uLoose; // a point of the ground line it stands on and its slope; 1: the ground hides nothing, -1: it has fallen into the hole
 uniform float uWash; // 0..1: how much of the page's colour has run into the paper
+uniform float uCold; // 0..1: it stands out in the grey world and takes its light
 const vec3 PAPER=${v3(PAPER)};
 const float EDGE=0.115; const int FLOOR=${FLOOR};
 uniform vec2 uSpan; uniform float uFloor[FLOOR]; uniform vec2 uGap; // the ground under it: first x and step, heights, and the hole in it from x to x
@@ -23,15 +24,14 @@ float dist(vec4 f){ return f.r*${FORM_SPAN.toFixed(3)}-${FORM_LOW.toFixed(3)}; }
 vec2 inkUv(vec2 s){ return vec2((s.x-uRect.x)*uRect.z,1.-(s.y-uRect.y)*uRect.w); }
 vec4 grain(vec2 p){ return texture(uGrain,p/${GRAIN_TILE.toFixed(1)}); }
 // The hand that cut it was good, not perfect.
-// Once the page has its colour, less of the bare paper is left around it.
-float cutAt(vec2 s,float sd){ return sd+EDGE-.05*uWash+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
+// Out in the world, less of the bare paper is left around it than on the sheet.
+float cutAt(vec2 s,float sd){ return sd+EDGE-.05*uWash-.04*uCold+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
 /** Height of the ground at x, and in y how steep it is there. Over the hole it is very far down. */
 vec2 floorAt(float x){ if(x>uGap.x&&x<uGap.y) return vec2(1e3,0.); float u=clamp((x-uSpan.x)/uSpan.y,0.,float(FLOOR)-1.001); int i=int(u); float a=uFloor[i], b=uFloor[i+1]; return vec2(mix(a,b,u-float(i)),abs(b-a)/uSpan.y); }
 /** Height of the ground line it stands on, carried on past its feet. */
 float base(float x){ return uBase.y+(x-uBase.x)*uBase.z; }
 /** What stands on the ground is pressed a little into it, and what falls into a hole falls behind its edge. */
-float sunk(vec2 w){ if(uLoose>.5) return 1.; vec2 g=floorAt(w.x); float rag=texture(uGrain,vec2(w.x*.31,.37)).a+.6*texture(uGrain,vec2(w.x*1.1,.71)).a-.8;
-  float a=1.-smoothstep(.055,.085,w.y-g.x-.09*rag); return uLoose<-.5?a:mix(a,1.,max(smoothstep(.5,1.,g.y),smoothstep(.2,.4,abs(g.x-base(w.x))))); }
+float sunk(vec2 w){ if(uLoose>.5) return 1.; vec2 g=floorAt(w.x); float a=1.-smoothstep(.055,.055+1.3/uPx,w.y-g.x-.05*(texture(uGrain,vec2(w.x*.06,.37)).b-.5)); return uLoose<-.5?a:mix(a,1.,max(smoothstep(.5,1.,g.y),smoothstep(.2,.4,abs(g.x-base(w.x))))); }
 `;
 
 export const SKIN_VS = FRAME_GLSL + `
@@ -58,7 +58,7 @@ void main(){ vec2 g=floorAt(vW.x); float sd=dist(form(vS)), a=smoothstep(-.13,-.
 
 /** The thickness of the paper, seen where it turns away from the light. */
 export const SIDE_FS = FRAME_GLSL + COMMON + IN + `uniform float uPaper;
-void main(){ float sd=dist(form(vS)), a=clamp(cutAt(vS,sd)*uPx+.5,0.,1.)*uPaper*sunk(vW); vec3 c=uFill*mix(mix(vec3(.60,.62,.70),uLightColor*.80,.25),vec3(.46,.55,.68),uWash)*(.94+.12*grain(vS*2.).r); o=vec4(c*a,a); }`;
+void main(){ float sd=dist(form(vS)), a=clamp(cutAt(vS,sd)*uPx+.5,0.,1.)*uPaper*sunk(vW); vec3 c=uFill*mix(1.,.86,uCold)*mix(mix(vec3(.60,.62,.70),uLightColor*.80,.25),vec3(.46,.55,.68),uWash)*(.94+.12*grain(vS*2.).r); o=vec4(c*a,a); }`;
 
 /** Everything one sees of the paper and the ink on it. Two programs: the whole body, and once more around each eye with the eye alive. */
 export const skinFs = (eye: boolean) => FRAME_GLSL + COMMON + IN + `
@@ -68,6 +68,12 @@ uniform vec2 uGleam;   // a sheen that runs over the ink while it dries: 0..1, a
 uniform float uFlat; uniform float uTurn; uniform vec4 uHas;
 uniform vec3 uBody;    // the middle of the body in the world and its reach
 uniform vec3 uWet;     // how much of the paper is gone, how wet the ink is, and how much of it is left
+uniform vec3 uPigA; uniform vec3 uPigB; // two of the page's own pigments: what white paper looks like through them
+uniform vec4 uBleed;   // how high the first has climbed, which way the second came from, and how far it got
+uniform vec4 uFoot;    // the drawing on the sheet: its middle, the line it stands on, half its width, its height
+uniform vec3 uFace;    // around the eyes the paper stays dry
+uniform sampler2D uOwn; uniform float uOwned; // where she has painted herself
+uniform float uLine;   // 1: it is all line and no body, so the ink has to carry the colour
 ${eye ? `uniform vec4 uEye;     // x, y, r on the sheet, lid 0..1
 uniform vec2 uOther;   // the eye next to it, which draws its own half
 uniform vec4 uPupil;   // x, y, r of the dark part, 1 if it sits inside a drawn ring
@@ -93,26 +99,48 @@ ${eye ? `
 ` : ''}
   vec4 ink=texture(uInk,inkUv(at));
   // The colour climbs from the feet, and what she has painted herself stays hers.
-  float tall=clamp((base(vW.x)-vW.y)/(1.7*uBody.z),0.,1.), tide=uWash*1.35-tall-.30*(g.b-.2), wash=smoothstep(0.,.07,tide)*step(.001,uWash);
+  float up=(uFoot.y-vS.y)/uFoot.w, tall=clamp((base(vW.x)-vW.y)/(1.7*uBody.z),0.,1.), tide=uWash*1.35-clamp(up,0.,1.)-.30*(g.b-.2), wash=smoothstep(0.,.07,tide)*step(.001,uWash);
   vec3 paper=uFill*(1.+(g.b-.5)*.05)*(1.-.05*smoothstep(.45,1.,g.g));
   paper*=1.-.10*(grain(vS-.012).r-grain(vS+vec2(.012)).r)*2.;
+  paper*=mix(vec3(1.),vec3(.89,.912,.95),uCold);
   vec2 n=toWorld((F.gb-.5)*2.); float l=dot(n,uLight), body=F.a;
   // The light of the whole scene: the side towards the sun, the side towards the sky, and what the well throws up from below.
   vec3 tone=uLightColor/dot(uLightColor,vec3(.333)); tone*=tone; tone*=tone;
   float sun=smoothstep(-.75,.75,.55*l+.8*dot(vW-uBody.xy,uLight)/uBody.z);
-  vec3 dye=mix(vec3(.70,.81,.88)*mix(vec3(1.),1./tone,.12),vec3(1.,.925,.80)*tone,sun);
-  if(wash>0.){ float near=textureLod(uInk,inkUv(vS),4.).a, pool=smoothstep(.10,.75,near)*(.55+.9*g2.b), k=wash*(.72+.5*(g.b-.5)+.55*pool-.25*(g.r-.5));
-    paper*=pow(clamp(dye,.05,1.3),vec3(k))*mix(vec3(1.),vec3(.80,.85,.93),wash*pool*.45);
-    paper*=1.-.20*exp(-pow((tide-.06)*14.,2.))*step(uWash,.999); }
+  float open=0., rings=0.; vec3 tint=vec3(0.), clean=paper;
+  if(wash>0.){
+    vec4 w1=grain(vS*.55+uSeed*1.7), w2=grain(vS*1.25+uSeed*2.9+2.1); float fine=grain(vS*.9+uSeed).a-.5, slow=(w1.b-.5)*.9+(w2.b-.5)*.45;
+    float texel=uRect.z*float(textureSize(uInk,0).x), near=textureLod(uInk,inkUv(vS),log2(.17*texel)).a;
+    // Two wet fronts, in tern inside each edge. The first rises from the feet, the second comes from somewhere else.
+    vec2 mid=vec2(uFoot.x,uFoot.y-.5*uFoot.w), half_=vec2(uFoot.z,.5*uFoot.w);
+    float e1=(uBleed.x-up)*uFoot.w+slow*(.35+.28*uFoot.w)+fine*.10, e2=(dot((vS-mid)/half_,uBleed.yz)-uBleed.w)*min(half_.x,half_.y)*1.1-slow*(.30+.22*uFoot.w)-(w2.a-.5)*.10;
+    // What is left where a front stopped and dried: a hard dark edge outside, and paler paper behind it.
+    float k1=smoothstep(-.012,.035,e1)*(.40+.50*smoothstep(.0,1.5,e1)+.62*exp(-max(e1,0.)*15.)), k2=smoothstep(-.012,.035,e2)*(.42+.40*smoothstep(0.,1.4,e2)+.55*exp(-max(e2,0.)*15.));
+    // Back-runs: a drop of water pushed the pigment out into a ring.
+    float b=w2.b*.72+grain(vS*2.9+uSeed).b*.28, ring=smoothstep(.555,.60,b)*smoothstep(.68,.60,b), wet=smoothstep(.60,.66,b);
+    float all=1.+.55*ring-.50*wet, grit=1.+1.5*(.5-g.r)+.7*(.5-g2.r), pool=smoothstep(.12,.62,near);
+    float dry=1.-(1.-smoothstep(.55,1.15,length(vS-uFace.xy)/max(uFace.z,.01)+slow*.35))*.78*step(.02,uFace.z);
+    if(uOwned>0.) dry*=1.-smoothstep(.03,.22,texture(uOwn,inkUv(vS)).a);
+    float k=wash*dry*all*grit*(.72+.62*pool);
+    // On rough paper a brush that runs dry only touches the tops.
+    k*=mix(1.,smoothstep(.30,.62,g.r*.6+.4*g2.r+.35*(k1+k2)),.5);
+    paper*=pow(uPigA,vec3(1.15*k*k1))*pow(uPigB,vec3(1.05*k*k2))*mix(mix(vec3(1.),vec3(.93,.965,1.0),wash),mix(vec3(1.),vec3(1.0,.965,.90)*mix(vec3(1.),tone,.35),wash),sun);
+    paper*=1.-.20*exp(-pow((tide-.06)*14.,2.))*step(uWash,.999);
+    // Ink is made of colours too, and water draws them apart: in the middle of the line, never at its edge.
+    float core=smoothstep(.62,.97,textureLod(uInk,inkUv(at),log2(.10*texel)).a), i1=grain(vS*.42+uSeed*3.3).b*.62+w2.b*.38+(g2.b-.5)*.16;
+    open=smoothstep(.37,.66,i1+.12*uLine)*core*(.62+.38*uLine)*dry; rings=exp(-pow((i1+.12*uLine-.40)*26.,2.))*core;
+    tint=mix(uPigA,uPigB,smoothstep(.28,.72,w1.b+(g2.b-.5)*.25)); tint=pow(tint,vec3(2.1)); tint=mix(tint,vec3(dot(tint,vec3(.3,.5,.2)))*vec3(.80,.86,1.15),.05+.38*smoothstep(.15,.7,tint.r-tint.b))*(.62+.16*uLine+.75*(.5-g.r)+.28*wet); }
   // Soft volume: the paper is pressed out from behind and rounds off towards its edge.
-  vec3 lit=mix(mix(vec3(.75,.775,.85),vec3(.75,.81,.90),wash),uLightColor*1.04,smoothstep(-.75,.45,l));
-  lit*=.93+.10*body; lit+=uLightColor*.07*max(l,0.);
+  vec3 beam=mix(uLightColor,vec3(dot(uLightColor,vec3(.333)))*vec3(.985,1.,1.02),.9*uCold);
+  vec3 lit=mix(mix(vec3(.75,.775,.85),vec3(.75,.81,.90),wash),beam*1.04,smoothstep(-.75,.45,l));
+  lit*=.93+.10*body; lit+=beam*.07*max(l,0.);
   float px=1./uPx;
   // The cut edge: a bright line where it meets the light, a cool one where it does not.
-  float rim=1.-smoothstep(.028+.05*wash,.055+.06*wash+px,edge), face=smoothstep(.05,.75,l), away=smoothstep(.05,.8,-l);
+  float rim=1.-smoothstep(.028+.03*wash-.010*uCold,.055+.04*wash-.022*uCold+px,edge), face=smoothstep(.05,.75,l), away=smoothstep(.05,.8,-l);
   vec3 c=paper*(1.-ink.a)+ink.rgb;
-  // Black ink turns indigo in coloured light.
-  c+=ink.a*wash*(1.-smoothstep(.10,.45,dot(ink.rgb,vec3(.34))))*mix(vec3(.012,.035,.115),vec3(.075,.050,.075),sun)*(.7+.9*g.b);
+  // Black ink turns indigo in coloured light, and opens where it was wettest.
+  if(wash>0.){ float black=ink.a*wash*(1.-smoothstep(.10,.45,dot(ink.rgb,vec3(.34))));
+    c+=black*mix(vec3(.012,.035,.115),vec3(.060,.045,.085),sun)*(.7+.9*g.b)*(1.-.6*open); c*=1.-black*.45*rings; c=mix(c,tint+.25*c,black*open*.88); }
   vec4 mt=vec4(0.);
   if(uHas.x+uHas.y+uHas.z+uHas.w>0.){ mt=texture(uMat,inkUv(at))*uHas;
     // Chalk lies on the tooth and scatters; graphite is a mirror made of dust; amber lets the light through from behind.
@@ -138,10 +166,12 @@ ${eye ? `
     float line=(1.-smoothstep(th*.5-px*.5,th*.5+px,abs(dv)))*smoothstep(1.04,.90,abs(u))*smoothstep(.02,.35,uEye.w); c=mix(c,lid,lidA); c=mix(c,vec3(.075,.095,.15),line*.95); }
 ` : ''}
   c*=mix(vec3(1.),lit,uFlat);
-  vec3 glow=mix(vec3(1.,.985,.94)*uLightColor*1.04,vec3(1.04,.985,.90)*mix(vec3(1.),tone,.6),wash);
-  c=mix(c,glow,rim*face*cut*uFlat*mix(.72,.92,wash)); c*=1.-rim*away*.24*cut*uFlat;
+  vec3 glow=mix(mix(vec3(1.,.985,.94)*uLightColor*1.04,beam*.97,uCold),vec3(1.02,.985,.92)*mix(vec3(1.),tone,.45),wash);
+  glow*=mix(vec3(1.),paper/max(clean,.01),.40); c=mix(c,glow,rim*face*cut*uFlat*(mix(.72,.80,wash)-.34*uCold)); c*=1.-rim*away*.24*cut*uFlat;
   c+=glow*wash*.16*face*smoothstep(.34,.05,edge)*uFlat; // the sun comes round the edge
-  if(wash>0.){ vec2 q=(vW-uReveal.xy)*vec2(.36,.44); c+=vec3(.62,.23,.06)*wash*exp(-dot(q,q))*smoothstep(-.35,.8,.75*n.y+.5-tall)*(1.-.6*ink.a); }
+  if(wash>0.){ vec2 q=(vW-uReveal.xy)*vec2(.36,.44); c+=vec3(.30,.13,.05)*wash*exp(-dot(q,q))*smoothstep(-.35,.8,.75*n.y+.5-tall)*(1.-.6*ink.a); }
+  // Where it touches the ground, no light gets in between.
+  if(uLoose<.5){ float gap=floorAt(vW.x).x-vW.y; c*=1.-(.42+.16*uCold)*uFlat*exp(-max(gap+.04,0.)*(11.-3.*uCold)); }
   c*=1.-.20*uTurn;
   c+=vec3(.36,.88,.75)*mt.w*(.18+.08*sin(uTime*2.3+vS.x*2.)); // glow gives light instead of taking it
   // Before the cut the sheet is still its paper: the body only shows as a tint inside its own lines.
@@ -156,9 +186,9 @@ ${eye ? `
 
 /** Contact shadows: under each sole a small dark oval with a soft wide one around it. */
 export const PATCH_VS = FRAME_GLSL + `in vec4 aPatch; in vec2 aC; out vec2 vC; out float vA;
-void main(){ vC=aC*2.2; vA=aPatch.w; gl_Position=project(aPatch.xy+vC*vec2(aPatch.z,min(aPatch.z*.34,.13))+vec2(-uLight.x*.22*aPatch.z,.075),1.); }`;
+void main(){ vC=aC*2.2; vA=aPatch.w; gl_Position=project(aPatch.xy+vC*vec2(aPatch.z,min(aPatch.z*.42,.16))+vec2(-uLight.x*.22*aPatch.z,.085),1.); }`;
 export const PATCH_FS = `in vec2 vC; in float vA; out vec4 o; uniform vec4 uShade;
-void main(){ float d=length(vC), a=(.78*smoothstep(1.15,.5,d)+.30*pow(max(1.-d/2.2,0.),1.5))*vA*uShade.a; o=vec4(uShade.rgb*a,a); }`;
+void main(){ float d=length(vC), a=(.72*smoothstep(1.05,.25,d)+.34*pow(max(1.-d/2.2,0.),1.5))*vA*uShade.a; o=vec4(uShade.rgb*a,a); }`;
 
 /** Ink on the run. Every drop knows the next one along its stroke, and a thread as thick as w joins them, bowed by uBow: as wide as the pen it is still the stroke. */
 /** The box around all drops in LIQUID_TILES squared tiles, one instance each. A tile that no drop touches is folded away: most of the box is air. */

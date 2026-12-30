@@ -28,7 +28,7 @@ const VISTA = { view: 40, foot: 0.09, out: 3, hold: 4.5, back: 7.5 } as const;
 /** Clear sky between Viskeren and the hero, tern, and the reach of the figure to each side, in its own measure. */
 const CLEAR = 3, WISP_R = 2.3;
 /** Those who live here stand a little behind the path: smaller, and higher in the picture. */
-const BEHIND = { size: 0.88, up: 0.4 } as const;
+const BEHIND = { size: 0.88 } as const;
 /** World and sheet always share one scale, so a square is a square. Room for the tools: css px. */
 const SIDE = 72, FOOT = 104, TOP = 52;
 const SURFACE: Record<PageId, Surface> = { shore: 'sand', chasm: 'sand', crevice: 'rock', gale: 'grass' };
@@ -124,7 +124,7 @@ export class Stage {
     else this.run.body.facing = 1;
     this.bind(who, this.run.body);
   }
-  private bind(who: Being, body: Body) { who.animator.stage.on = false; who.view.awake = true; who.animator.bind(body, (x) => this.under(body, x)); }
+  private bind(who: Being, body: Body) { who.animator.stage.on = false; who.view.awake = true; who.view.page = this.page.id; who.animator.bind(body, (x) => this.under(body, x)); }
   private floor = (x: number) => profileAt(this.page.ground, x);
   /** The floor as a body feels it: on a wall it cannot get over, the head slides off well below the rim. */
   private under(b: Body, x: number): number {
@@ -520,10 +520,10 @@ export class Stage {
     if (this.page.obstacle.measure) world.drawMeasure(sf, this.page.obstacle.measure, this.measure);
     scene.resolve();
   }
-  /** The same frame, for somebody a step further in: shrunk towards the feet, and lifted. */
+  /** The same frame, for somebody a step further in: shrunk towards the feet. */
   private behind(f: Frame, b: Body): Frame {
     const k = BEHIND.size, d = Object.assign(this.df, f);
-    d.ppt = f.ppt * k; d.camX = b.x - (b.x - f.camX) / k; d.camY = b.y - (b.y - BEHIND.up - f.camY) / k;
+    d.ppt = f.ppt * k; d.camX = b.x - (b.x - f.camX) / k; d.camY = b.y - (b.y - f.camY) / k;
     return d;
   }
   /** A graphics card prepares its programs anew for every kind of target. One pixel while it still lies on the paper, or the picture halts just as it lands. */

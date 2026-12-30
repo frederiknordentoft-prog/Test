@@ -2,7 +2,7 @@
 // &bg=pale|dark   &slope=0.4   &cols=6   &zoom=1   &look=you   &speed=1   &play=1   &ppt=37 (the scale of the game) &face=1 (keeps the eyes in the middle)
 // &page=chasm&x=21&act=leap   on the profile of a real page: runs from x and jumps at &jump=25.4. &from=grab|jump|land|slip: times count from that event.
 // act=dissolve: runs back to a sheet up on the left and is whole again after 0.6 s. act=touch: a finger touches it at t = 1.
-// A name may carry another ink: cat:feather
+// A name may carry another ink: cat:feather   &restored=chasm: the colour of that page is back
 import type { AudioApi } from '../audio/api';
 import { makeFrame, setFrame, FRAME_GLSL, type Frame } from '../core/frame';
 import { createGL, drawFull, FULL_VS, Program, Target } from '../core/gl';
@@ -53,7 +53,7 @@ type Actor = { name: string; c: Creature; b: Body; t: number; /** When the clock
 export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const num = (k: string, d: number) => Number(q.get(k) ?? d), f = makeFrame(), act = q.get('act') ?? 'stand', dark = q.get('bg') === 'dark';
   f.dpr = devicePixelRatio; canvas.width = innerWidth * f.dpr; canvas.height = innerHeight * f.dpr;
-  const gl = createGL(canvas), ink = new InkRenderer(gl), place = q.get('page') as PageDef['id'] | null, page = place ? PAGES[place] : flatPage(num('slope', 0), act === 'ink'), start = num('x', act === 'ink' ? 97 : 90), ground = (x: number) => profileAt(page.ground, x);
+  const gl = createGL(canvas), ink = new InkRenderer(gl), colours = q.get('restored') as PageDef['id'] | null, place = q.get('page') as PageDef['id'] | null, page = place ? PAGES[place] : flatPage(num('slope', 0), act === 'ink'), start = num('x', act === 'ink' ? 97 : 90), ground = (x: number) => profileAt(page.ground, x);
   const names = q.get('only')?.split(',') ?? NAMES, times = q.get('at')?.split(',').map(Number) ?? null;
   const actors: Actor[] = names.map((name) => {
     const [base, tint] = name.split(':') as [string, InkId?], d = tint ? { ...golden(base), strokes: golden(base).strokes.map((s) => ({ ...s, ink: tint })) } : golden(base);
@@ -61,6 +61,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     const b = createBody(rig, a, start, ground(start) - (act === 'fall' || act === 'glide' ? 14 : 0));
     if (act === 'fall' || act === 'glide') b.mode = 'air';
     c.animator.bind(b, ground);
+    if (colours) c.view.page = colours;
     if (q.get('look') === 'you') c.animator.mind.lookAtYou(99);
     return { name, c, b, t: 0, zero: 0, jumped: false };
   });
@@ -77,6 +78,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const cols = times ? times.length : num('cols', Math.ceil(Math.sqrt(actors.length * 1.3))), rows = times ? actors.length : Math.ceil(actors.length / cols);
   const w = Math.floor(canvas.width / cols), h = Math.floor(canvas.height / rows), scene = new Target(gl, canvas.width, canvas.height, { msaa: 4 });
   const back = new Program(gl, FULL_VS, BACK), copy = new Program(gl, FULL_VS, 'in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o=texture(uT,vec2(vUv.x,1.-vUv.y)); }');
+  if (colours) f.revealR = 1e6;
   if (dark) { f.lightColor = [0.80, 0.90, 1.05]; f.lightX = 0.6; f.lightY = -0.8; }
   f.resX = w; f.resY = h;
   const cell = (a: Actor, col: number, row: number) => {

@@ -33,7 +33,7 @@ export class Awakening {
     this.calm = o.reducedMotion ? 0.25 : 1;
     body.facing = a.rig.facing;
     a.bind(body, ground);
-    Object.assign(st, { on: true, dir: a.rig.facing, turn: 0, alive: 0, peel: 0, height: 0, breath: 0, feet: 0, hover: 0, tilt: 0 });
+    Object.assign(st, { on: true, dir: a.rig.facing, turn: 0, alive: 0, peel: 0, height: 0, breath: 0, feet: 0, hover: 0, tilt: 0, abroad: 0 });
     v.paper = 0; v.sweep = 0; v.volume = 0; v.shadow = 0; v.gleam = 0; v.awake = false;
     const bump = (k: number) => () => { a.knock(-3.2 * k); audio.footstep(surface, (0.5 + 0.5 * k) * a.a.mass); };
     this.cues = [
@@ -67,7 +67,7 @@ export class Awakening {
     v.paper = smooth(0.4, 0.95, t); v.volume = 0.55 * smooth(0.38, 0.62, t) + 0.45 * smooth(T.peel, 1.35, t);
     v.sweep = smooth(T.peel - 0.06, 1.26, t); v.shadow = smooth(T.peel, 1.25, t);
     st.alive = 0.35 * smooth(T.eyes, 1.05, t) + 0.65 * smooth(1.2, T.leap, t);
-    st.peel = smooth(T.peel, 1.36, t);
+    st.peel = smooth(T.peel, 1.36, t); st.abroad = smooth(T.leap, T.down, t);
     this.move(t, calm);
     const n = a.footCount;
     st.feet = t < T.down ? 0 : Math.min(n || 1, 1 + Math.floor(((t - T.down) / (T.stand - T.down)) * n));

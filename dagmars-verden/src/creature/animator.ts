@@ -28,6 +28,8 @@ export type Stage = {
   breath: number;
   /** Feet that may take the ground, and how far the body still hangs over it. */
   feet: number; hover: Tern; tilt: number;
+  /** 0: still in the light of the reader's room. 1: out in the world, in its light. */
+  abroad: number;
 };
 
 export class Animator {
@@ -37,7 +39,7 @@ export class Animator {
   /** Shadows where the body meets the ground: x, y, half width, strength per entry. */
   readonly patches = new Float32Array(4 * PATCHES); patchCount = 0;
   readonly mind: Mind;
-  readonly stage: Stage = { on: false, x: 0, y: 0, scale: 1, dir: 1, turn: 0, alive: 1, peel: 1, height: 0, breath: 0, feet: 99, hover: 0, tilt: 0 };
+  readonly stage: Stage = { on: false, x: 0, y: 0, scale: 1, dir: 1, turn: 0, alive: 1, peel: 1, height: 0, breath: 0, feet: 99, hover: 0, tilt: 0, abroad: 0 };
   /** Feet that came down during the last update. Bodies without legs report their landings here too. */
   steps: readonly Footfall[] = []; stepCount = 0;
   /** 0 whole .. 1 gone: it runs back onto the paper as ink, towards `sheet` (world position). Set both before every update(); any order of values works. */

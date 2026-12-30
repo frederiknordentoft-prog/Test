@@ -42,10 +42,18 @@ function gorge(par: number): LayerBuilder {
   for (const [i, [x0, x1, y, amp]] of walls.entries()) {
     const top = (x: number) => y + amp * (0.6 * Math.sin(x * 0.55 + y) + 0.16 * Math.sin(x * 1.7) + 1.1 * ((2 * x - x0 - x1) / (x1 - x0)) ** 2);
     const side = (x: number, d: 1 | -1): Pt[] => { const p: Pt[] = [[x, top(x), 1]]; for (let v = top(x) + 1.4, k = 0; v < -1.5; v += 1.2 + r() * 1.6, k++) p.push([x + d * ((v - y) * 0.09 + (k % 2 ? 0.35 : 0) * r()), v, 1]); p.push([x + d * (-1.5 - y) * 0.1, 0, 1]); return p; };
-    chalk(l, r, { x0, x1, top, foot: 0, fold: near ? 2.3 : 1.9, wander: 0.3, tones: t, beds: near ? [-9, -6.4, -3.8] : [], sink: [-6.5, -1.5], crack: near && i === 1 ? 0.35 : 0, left: side(x0, -1), right: side(x1, 1), shade: { dx: 0.06, dy: 0.03, soft: 0.3, alpha: near ? 0.24 : 0.14 } });
+    chalk(l, r, { x0, x1, top, foot: 0, fold: near ? 2.3 : 1.9, wander: 0.3, tones: t, beds: near ? [-9, -6.4, -3.8] : [], sink: [-7, -2.6], crack: near && i === 1 ? 0.35 : 0, left: side(x0, -1), right: side(x1, 1), shade: { dx: 0.06, dy: 0.03, soft: 0.3, alpha: near ? 0.24 : 0.14 } });
     turf(l, r, x0, x1, (x) => top(x) - 0.2, near ? 0.5 : 0.3, near ? '#8FAE98' : '#BCD0C0', 0.2);
     if (near) for (let i = 0; i < 4; i++) fern(l, r, x0 + 0.8 + r() * (x1 - x0 - 1.6), top((x0 + x1) / 2) + 2 + r() * 5, 0.8, 0, ['#86A793', '#9AB69C'], true);
   }
+  // The valley they stand in: scree against the feet of each, falling away further than anyone can look down, and mist along it.
+  const base = near ? -2.5 : -3.7, foot = (x: number) => { let h = 0; for (const [x0, x1] of walls) h = Math.max(h, smooth(near ? 5 : 4, 0, Math.max(x0 - x, x - x1, 0))); return base - (near ? 1.5 : 1.0) * h + 0.22 * Math.sin(x * 0.8 + base) + 0.1 * Math.sin(x * 2.1); };
+  const line: Pt[] = [];
+  for (let x = -18; x <= 82; x += 1.4) line.push([x, foot(x)]);
+  l.sheet(slab(line, 12), { paint: near ? wash('#A5C0B8', '#6F9BA2', base - 1.5, 3) : wash('#C6D9D0', '#A3C3C5', base - 1, 1), shade: { dx: 0.05, dy: -0.1, soft: near ? 0.9 : 0.6, alpha: near ? 0.28 : 0.16 }, step: 0.4, fill: 1.6, depth: 1.1, hatch: Hatch.slope, follow: foot });
+  slopeStrokes(l, r, foot, -14, 78, near ? 26 : 12, 0.7, near ? ['#8FB0AC', '#BCD0C2'] : ['#B4CCC8', '#D3E1D8'], 0.7);
+  if (near) { for (const [x0, x1] of walls) for (let i = 0; i < 6; i++) { const x = x0 - 1.4 + r() * (x1 - x0 + 2.8), s = 0.16 + 0.3 * r(); rock(l, r, x, foot(x) + 0.1, s, s * 0.7, [['#B7CAC6', '#7FA0A8'], ['#A4BDBD', '#6F95A0']]); } sward(l, r, -12, 78, foot, { step: 0.2, h: 0.4, w: 0.025, paints: ['#9AB9A2', '#AFC7A8'] }); }
+  for (let i = 0; i < 9; i++) { const x = -6 + i * 9 + r() * 5, w = 6 + r() * 5, h = near ? 0.9 : 0.7, y = base - 0.5 - r() * 0.8; l.sheet([[x - w, y], [x - w * 0.4, y - h * 0.8], [x + w * 0.3, y - h * 0.5], [x + w, y + 0.1], [x + w * 0.3, y + h * 0.7], [x - w * 0.5, y + h * 0.6]], { paint: '#E2EDE4', mat: Mat.mist, shade: null, depth: 1.1, fill: 0.7, step: 0.4, drift: 0.5 }); }
   return l;
 }
 function shoulder(): LayerBuilder {
@@ -67,7 +75,7 @@ function hollow(roof: Pt[]): LayerBuilder {
     const t = clamp((x - x0) / (x1 - x0), 0, 1), floor = 0.6 + 0.4 * smooth(-3.6, 0.2, y);
     return mix3(mix3(mix3(dark, blue, 0.45 * t + 0.75 * (1 - smooth(0, 0.15, t))), amber, smooth(0.45, 0.82, t) * floor * 0.9), WARM, smooth(0.70, 1, t) * floor);
   };
-  l.sheet([[x0 + 0.6, -17, 1], [x1 - 0.5, -17, 1], [x1 - 0.6, -3.6, 1], [x1 - 0.1, -2.3, 1], [x1 + 0.1, -1.2, 1], [x1 + 0.7, -0.4, 1], [x1 + 1.0, 3, 1], [x0 - 0.7, 3, 1], [x0 - 0.5, 0.4, 1], [x0 - 0.1, -0.7, 1], [x0 + 0.1, -1.5, 1], [x0 + 0.75, -2.3, 1], [x0 + 0.7, -3.4, 1]], { paint, shade: { dx: -0.05, dy: 0.1, soft: 0.5, alpha: 0.3 }, step: 0.5, fill: 0.7, line: 0.5, hatch: Hatch.fall });
+  l.sheet([[x0 + 0.6, -17, 1], [x1 - 0.5, -17, 1], [x1 - 0.8, -3.6, 1], [x1 - 1.15, -2.3, 1], [x1 - 0.85, -1.2, 1], [x1 - 0.45, -0.4, 1], [x1 - 0.3, 3, 1], [x0 - 0.7, 3, 1], [x0 - 0.5, 0.4, 1], [x0 - 0.1, -0.7, 1], [x0 + 0.1, -1.5, 1], [x0 + 0.75, -2.3, 1], [x0 + 0.7, -3.4, 1]], { paint, shade: { dx: -0.05, dy: 0.1, soft: 0.5, alpha: 0.3 }, step: 0.5, fill: 0.7, line: 0.5, hatch: Hatch.fall });
   // Ribs of rock standing into the passage, each a little nearer the light.
   for (let i = 0; i < 6; i++) {
     const x = x0 + 1.6 + i * 2.75 + r(), w = 0.7 + r() * 0.8, lean = (r() - 0.5) * 0.7;
@@ -99,10 +107,11 @@ function ledges(l: LayerBuilder, page: PageDef, r: () => number) {
 }
 /** The rock above. Its lower edge is the ceiling exactly; the face over it leans out in folds. */
 function overhang(roof: Pt[]): LayerBuilder {
-  const l = new LayerBuilder(1), r = rng(27), low = on(roof), x0 = roof[0]![0], x1 = roof[roof.length - 1]![0], up = -46;
-  l.sheet([[x0, up, 1], ...roof, [x1, up, 1]], { paint: (x, y) => mix3(hex('#24485F'), hex('#4A7185'), smooth(0.2, 3.5, low(x) - y) * 0.8), shade: { dx: 0.05, dy: 0.22, soft: 0.8, alpha: 0.5 }, step: 0.2, fill: 2.2, line: INK, hatch: Hatch.fall });
+  // High up its end stands straighter than the roof one can bump into: nobody gets there, and it keeps out of the open picture beyond.
+  const l = new LayerBuilder(1), r = rng(27), low = on(roof), x0 = roof[0]![0], x1 = roof[roof.length - 1]![0] - 0.65, up = -46;
+  l.sheet([[x0, up, 1], ...roof.slice(0, -1), [x1, -14, 1], [x1, up, 1]], { paint: (x, y) => mix3(mix3(hex('#24485F'), hex('#4A7185'), smooth(0.2, 3.5, low(x) - y) * 0.8), hex(FACE.light), 0.85 * smooth(x1 - 2.6, x1 - 1.4, x) * smooth(-2.6, -4, y)), shade: { dx: 0.05, dy: 0.22, soft: 0.8, alpha: 0.5 }, step: 0.2, fill: 2.2, line: INK, hatch: Hatch.fall });
   const edge = (x: number) => low(x) - 0.10;
-  chalk(l, r, { x0: x0 + 1.0, x1: x1 - 0.8, top: () => up, foot: edge, fold: 3.0, wander: 0.26, tones: FACE, show: [-22, -3], crack: 1, beds: [-15.4, -13, -10.7, -8.4, -6.3], line: 0.6, shade: { dx: 0.1, dy: 0.08, soft: 0.4, alpha: 0.4 }, left: [[x0 + 0.1, up, 1], [x0 + 0.15, -17, 1], [x0 + 0.4, -10, 1], [x0 + 0.75, -5, 1], [x0 + 1.45, edge(x0 + 1.5), 1]], right: [[x1 - 0.2, up, 1], [x1 - 0.2, -17, 1], [x1 - 0.5, -10, 1], [x1 - 0.95, -5.2, 1], [x1 - 1.65, edge(x1 - 1.65), 1]] });
+  chalk(l, r, { x0: x0 + 1.0, x1: x1 - 0.15, top: () => up, foot: edge, fold: 3.0, wander: 0.26, tones: FACE, show: [-22, -3], crack: 1, beds: [-15.4, -13, -10.7, -8.4, -6.3], line: 0.6, shade: { dx: 0.1, dy: 0.08, soft: 0.4, alpha: 0.4 }, left: [[x0 + 0.1, up, 1], [x0 + 0.15, -17, 1], [x0 + 0.4, -10, 1], [x0 + 0.75, -5, 1], [x0 + 1.45, edge(x0 + 1.5), 1]], right: [[x1 - 0.06, up, 1], [x1 - 0.06, -14, 1], [x1 - 0.12, -9, 1], [x1 - 0.24, -5, 1], [x1 - 1.0, edge(x1 - 1.0), 1]] });
   // What grows in the cracks hangs straight down.
   for (let i = 0; i < 13; i++) { const x = x0 + 0.7 + r() * (x1 - x0 - 1.4), y = i < 9 ? low(x) - 0.1 : -5 - r() * 9, h = 0.3 + r() * (i < 9 ? 0.45 : 1.4); for (let k = 0; k < 6; k++) { const s = (k - 2.5) * 0.13 + (r() - 0.5) * 0.1, q = h * (0.45 + r() * 0.65); l.strip([[x + s * 0.2, y], [x + s * 0.9, y + q * 0.25], [x + s * 1.3, y + q * 0.7], [x + s * 1.2 + 0.04, y + q]], (t) => 0.034 * (1 - t) + 0.005, { paint: MOSS[(i + k) % 4]!, shade: null, step: 0.12 }); } }
   for (const [x, y] of [[x0 + 2.2, -9.2], [x0 + 7.4, -6.6], [x0 + 12.6, -10.4], [x0 + 16, -7]] as const) fern(l, r, x, y, 1.0, 0.1, FERN, true);

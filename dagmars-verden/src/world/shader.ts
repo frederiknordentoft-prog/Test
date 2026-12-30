@@ -1,4 +1,5 @@
 import { FRAME_GLSL } from '../core/frame';
+import { DEPTH_CODE } from './builder';
 
 /** How far a point is from the feet that woke the colour. Water runs downhill, so below them it is nearer. */
 export const FRONT_GLSL = `
@@ -42,7 +43,9 @@ out vec2 vW; out vec2 vP; out vec2 vN; out vec3 vCol; out float vD; out vec4 vR;
 void main(){
   vec2 w=aPos.xy, root=aRoot.xy; vW=w; vN=aPos.zw; vR=aRoot; vK=1.;
   int code=int(aSkin.z), mat=code&15; vMat=vec4(float(mat),float((code>>4)&15)*.1,fract(aSkin.z),float(code>>8));
-  float order=aSkin.w;
+  // A point may lie deeper or nearer than its layer: then the second half of its place in the pile says how deep.
+  float order=floor(aSkin.w*2.)*.5, own=(aSkin.w-order)/${DEPTH_CODE}; vec3 L=uLayer;
+  if(own>0.){ L=vec3(own,uLayer.yz*((1.-own)/(1.-uLayer.x))); if(mat==13) vW=root; else { vW.y*=2.6; vR.x*=2.6; } } // ground seen from low down: its grain lies flat
   if(uSill<0.){ // the bank under the eye: measured from the lower edge of the picture, highest in the corners, gone when the camera climbs
     float sx=abs((aRoot.z>0.?root.x:w.x)-uLayer.y-uCam.x*uLayer.x)*uPpt/(uRes.x*.5);
     float lift=uLayer.z+uCam.y*uLayer.x+uRes.y*.5/uPpt+1.5*(1.-smoothstep(.30,.98,sx))+1.35*max(uSill-uCam.y,0.);
@@ -50,7 +53,7 @@ void main(){
   if(mat==10){ float t=aRoot.x; w+=vec2(.12,.30)*sin(t*7.+aRoot.y*40.-uTime*1.3)*sin(3.14159*t); }
   else if(aRoot.z<0.) w.x+=aRoot.z*sin(uTime*.42+vMat.z*6.283);
   else if(aRoot.z+aRoot.w!=0.||uDuck>0.){
-    vec2 r=w-root, c=uCam+(root-uLayer.yz-uCam*uLayer.x);
+    vec2 r=w-root, c=uCam+(root-L.yz-uCam*L.x);
     float gust=.62*sin(uTime*1.05-aRoot.x*.33)+.28*sin(uTime*2.3-aRoot.x*.9)+.1*sin(uTime*5.1+aRoot.x*7.);
     float e=uReveal.z<0.?-9.:uReveal.z-travel(c,uLayer.x), up=clamp(e/3.5,0.,1.), k=up-1.;
     float rise=1.+2.2*k*k*k+1.2*k*k;
@@ -66,8 +69,8 @@ void main(){
     }
   }
   if(uCast.w>0.){ float h=max(aRoot.y-w.y,0.); vK=h; w=vec2(w.x+h*uCast.x,aRoot.y+h*uCast.y); order=uCast.z; }
-  vec2 l=w-uLayer.yz; vP=uCam+(l-uCam*uLayer.x);
-  gl_Position=project(l,uLayer.x); gl_Position.z=1.-2.*(uPile.x+order)*uPile.y;
+  vec2 l=w-L.yz; vP=uCam+(l-uCam*L.x);
+  gl_Position=project(l,L.x); gl_Position.z=1.-2.*(uPile.x+order)*uPile.y;
   int c=int(aSkin.y+.5); vCol=vec3(c>>16,(c>>8)&255,c&255)/255.;
   vD=aSkin.x;
 }`;
@@ -96,7 +99,7 @@ ${RUN_GLSL}void main(){
     if(runs()) m+=2.2*exp(-pow((uReveal.z-travel(vP,uLayer.x)-2.5)/2.2,2.)); // flares as the colour reaches it
     o=vec4(vCol*t*(mat==8?.30*m:(.10+.34*pow(.5+.5*sin(uTime*1.7),2.))*max(1.-m,0.)),0.); return; }
   if(mat==10){ // a strip of paper turning over in the wind
-    float u=fract(vR.x-uTime*vR.z+vR.y), turn=cos(u*17.+vR.y*50.+uTime*.8), body=smoothstep(0.,.14,u)*(1.-smoothstep(.22,.40,u)), wide=.36+.64*abs(turn), show=uGust;
+    float u=fract(vR.x-uTime*vR.z+vR.y), turn=cos(u*17.+vR.y*50.+uTime*.8), body=smoothstep(0.,.14,u)*(1.-smoothstep(.22,.40,u)), wide=.36+.64*abs(turn), show=uGust*mix(1.,.45,colour(vP,1.)); // on the painted page the wind is only just seen
     if(weight>1.){ float q=(u-.016)/.016; body=max(1.-q*q,0.); turn=cos(uTime*4.6+vR.y*90.); wide=.25+.75*abs(turn); show=.4+.6*uGust; } // a leaf, tumbling
     float d=vD-vR.w*(1.-body*wide), a=clamp(d*uPpt/1.4+.5,0.,1.)*step(.01,body)*smoothstep(0.,.06,vR.x)*(1.-smoothstep(.86,1.,vR.x))*show;
     float m=colour(vP,1.); vec3 c=mix(vec3(dot(vCol,vec3(.33))),vCol,m)*mix(mix(.80,.84,m),1.,smoothstep(-.7,.7,turn))*(.88+.12*smoothstep(0.,.06,d));
@@ -150,7 +153,7 @@ ${RUN_GLSL}void main(){
       // The hand leans on the pencil where a form turns from the light, and lifts it where the light falls. Only the walking line is ink.
       float ink=step(1.05,weight)*smoothstep(-.05,-.45,normalize(vN+1e-5).y), away=smoothstep(.55,-.45,face), press=smoothstep(.34,.70,w.r*.85+w.a*.15+away*.34-.07);
       float wide=mix((.010+.022*weight)*(.5+press),.060*(.65+.7*w.a),ink), at=torn?.10:wide+.012;
-      float line=(1.-smoothstep(wide-.6/uPpt,wide+.8/uPpt,abs(d-at)))*mix(press*(.30+.65*min(weight,1.))*(.45+.7*g.g),.96,ink)*(1.-min(uAir.w*1.4,.7))*(torn?.45*away:1.);
+      float line=(1.-smoothstep(wide-.6/uPpt,wide+.8/uPpt,abs(d-at)))*mix(press*(.30+.65*min(weight,1.))*(.45+.7*g.g),.96,ink)*(1.-min(uAir.w*1.4,.7))*(torn?.45*away:1.)*(weight>1.05?mix(.5,1.,ink):1.); // where the walking line turns down a face it lets go
       v=mix(v,mix(uTone.x*.62,.14,ink),clamp(line,0.,1.)); }
 #endif
     grey=lead(v);
@@ -266,14 +269,14 @@ in vec2 vL; in vec2 vP; in vec3 vPen; out vec4 o; uniform sampler2D uPaper; unif
 void main(){ float m=colour(vP,.05); vec4 g=texture(uPaper,vP*.17);
   float tooth=smoothstep(.75-vPen.z*.75,1.35-vPen.z*.6,g.g*.7+g.r*.6), foot=1.-smoothstep(uFade.x+.6,uFade.y+1.1,vL.y);
   float a=smoothstep(1.,.35,abs(vPen.x))*vPen.z*(.35+.75*tooth)*foot*uWisp.w; o=vec4(mix(vec3(.33,.34,.39),uLead,m)*a,a); }`;
-/** What it leaves behind: the picture rubbed out in long strokes, a smear of lead along the edge, the paper bare. */
+/** What it leaves behind: the picture rubbed out with the side of a hand: a pale, soft band where the paper shows through. */
 export const TRAIL_VS = FRAME_GLSL + `uniform vec4 uRect; uniform float uPar,uZ; uniform vec2 uAnchor; out vec2 vL;
 void main(){ vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1); vec2 w=mix(uRect.xy,uRect.zw,c); vL=w; gl_Position=project(w-uAnchor*(1.-uPar),uPar); gl_Position.z=uZ; }`;
 export const TRAIL_FS = FRAME_GLSL + `in vec2 vL; uniform sampler2D uWash,uPaper; uniform vec4 uRect; out vec4 o;
 void main(){ vec2 q=vec2(vL.x+vL.y*.5,vL.y-vL.x*.10); vec4 w=texture(uWash,vL*vec2(.035,.10)), s=texture(uWash,q*vec2(.03,.42)), g=texture(uPaper,vL*.125);
-  vec2 e=min(vL-uRect.xy,uRect.zw-vL); float rub=smoothstep(.0,1.3,e.y+(s.b-.5)*1.5+(w.g-.5)*.8)*smoothstep(0.,2.2,e.x+(s.b-.5)*2.2);
-  float lead=smoothstep(.02,.5,rub)*(1.-smoothstep(.5,.95,rub))*(.4+.6*s.b)*.34;
-  float a=rub*(.86+.14*s.b); vec3 c=mix(vec3(.985,.975,.945)*(1.+(g.r-.5)*.14),vec3(.50,.50,.55),lead); o=vec4(c*a,a); }`;
+  vec2 e=min(vL-uRect.xy,uRect.zw-vL); float rub=smoothstep(.0,2.2,e.y+(w.g-.5)*2.6+(s.b-.5)*.5)*smoothstep(0.,4.5,e.x+(w.r-.5)*3.);
+  float lead=smoothstep(.02,.5,rub)*(1.-smoothstep(.5,.95,rub))*w.b*.10;
+  float a=rub*(.30+.34*w.b); vec3 c=mix(vec3(.985,.975,.945)*(1.+(g.r-.5)*.14),vec3(.50,.50,.55),lead); o=vec4(c*a,a); }`;
 
 
 export const BIRD_VS = FRAME_GLSL + `in vec3 aB; in float aTone; uniform vec4 uBird; uniform float uLift; uniform vec2 uShift; uniform float uPar; uniform float uZ; uniform vec2 uAnchor; out float vTone;

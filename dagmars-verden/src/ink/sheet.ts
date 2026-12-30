@@ -344,6 +344,8 @@ export class Sheet {
     let calm = rests(this.stack, stack);
     for (const i of this.items) {
       if (i.fresh && !i.landed && i.out.x > 0.8) { i.landed = true; this.audio.play('pickTool', { rate: 0.8 }); }
+      // The tin is part of the kept picture and moves with the pans, also with those held up as news.
+      if (i.ny) calm &&= rests(i.out, this.shows(i) ? 1 : 0);
       if (i.lift.x <= 0.5) calm &&= i.nudge === 0 && rests(i.out, this.shows(i) ? 1 : 0) && rests(i.lift, 0);
     }
     if (!calm || this.phase !== 'open' || this.flip < 1) this.stillGood = false;

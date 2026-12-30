@@ -5,7 +5,7 @@ import { curve, outline, tessellate, type Line, type Pt } from './geom';
 
 /** What a piece is made of. The numbers are read by the shader. */
 export const Mat = {
-  sheet: 0, brush: 1, shadow: 2, ink: 3, pool: 4, crack: 5, blade: 6, gleam: 7, glow: 8, pulse: 9, stream: 10, mist: 11, torn: 12,
+  sheet: 0, brush: 1, shadow: 2, ink: 3, pool: 4, crack: 5, blade: 6, gleam: 7, glow: 8, pulse: 9, stream: 10, mist: 11, torn: 12, face: 13,
 } as const;
 /** Which way the pencil went. level: water. slope: along the line in `follow`. fall: down a face. cross: slanted, for foliage. */
 export const Hatch = { none: 0, level: 1, slope: 2, fall: 3, cross: 4 } as const;
@@ -25,8 +25,10 @@ export const wash = (a: string, b: string, y0: number, y1: number): Paint => {
   return (_x, y) => mix3(p, q, clamp((y - y0) / (y1 - y0), 0, 1));
 };
 
-/** position + normal, root + bend, then: distance to the edge, colour, material/line/seed, place in the pile. */
+/** position + normal, root + bend, then: distance to the edge, colour, material/line/seed, place in the pile and, in its last half, a parallax of its own. */
 export const LAYOUT = [4, 4, 4] as const;
+/** Share of half a step in the pile that says how deep a point lies. */
+export const DEPTH_CODE = 0.49;
 export const ATTRIBS = ['aPos', 'aRoot', 'aSkin'] as const;
 const STRIDE = 12;
 const CHUNK = 8;
@@ -58,6 +60,8 @@ export class LayerBuilder {
   private casts = new Map<number, Bucket>();
   private runs: Bucket[] = [];
   private order = 1;
+  /** Parallax of what is laid from now on, where one sheet runs from near to far; null: that of the layer. Only for layers that are not at 1. */
+  par: number | ((x: number, y: number) => number) | null = null;
   /** sortable: false keeps everything in one blended pile, for layers that are seen through. */
   constructor(private line = 1, private sortable = true) {}
 
@@ -75,7 +79,7 @@ export class LayerBuilder {
     let i = this.size;
     if (i + STRIDE > this.verts.length) { const more = new Float32Array(this.verts.length * 2); more.set(this.verts); this.verts = more; }
     const v = this.verts;
-    v[i++] = x; v[i++] = y; v[i++] = nx; v[i++] = ny; v[i++] = rx; v[i++] = ry; v[i++] = flex; v[i++] = wilt; v[i++] = d; v[i++] = col; v[i++] = mat + 16 * line + 256 * (s.hatch ?? 0) + seed * 0.98; v[i++] = order;
+    v[i++] = x; v[i++] = y; v[i++] = nx; v[i++] = ny; v[i++] = rx; v[i++] = ry; v[i++] = flex; v[i++] = wilt; v[i++] = d; v[i++] = col; v[i++] = mat + 16 * line + 256 * (s.hatch ?? 0) + seed * 0.98; v[i++] = order + (this.par === null ? 0 : DEPTH_CODE * clamp(typeof this.par === 'number' ? this.par : this.par(x, y), 0.01, 1));
     this.size = i;
   }
   private seed(s: Skin) { this.order++; return s.seed ?? ((this.order * 0.61803) % 1); }
@@ -83,9 +87,10 @@ export class LayerBuilder {
   private put(b: Bucket, i: number, j: number, k: number) {
     const v = this.verts, p = v[i * STRIDE]!, q = v[j * STRIDE]!, r = v[k * STRIDE]!;
     b.idx.push(i, j, k);
-    b.x0 = Math.min(b.x0, p, q, r); b.x1 = Math.max(b.x1, p, q, r);
+    // What runs into the depth is never where the layer thinks it is.
+    b.x0 = this.par === null ? Math.min(b.x0, p, q, r) : -1e9; b.x1 = this.par === null ? Math.max(b.x1, p, q, r) : 1e9;
   }
-  private cell = (i: number, j: number, k: number) => Math.floor((this.verts[i * STRIDE]! + this.verts[j * STRIDE]! + this.verts[k * STRIDE]!) / (3 * CHUNK));
+  private cell = (i: number, j: number, k: number) => this.par !== null ? 0 : Math.floor((this.verts[i * STRIDE]! + this.verts[j * STRIDE]! + this.verts[k * STRIDE]!) / (3 * CHUNK));
   private bucket(m: Map<number, Bucket>, at: number) {
     let b = m.get(at);
     if (!b) m.set(at, (b = { idx: [], x0: 1e9, x1: -1e9, at }));
@@ -126,6 +131,20 @@ export class LayerBuilder {
     this.part(t.tri, base, !this.sortable ? Infinity : mat === Mat.sheet ? SOLID - 0.02 : torn ? SOLID_TORN : Infinity);
     if (s.cast !== undefined) this.throwShadow(t.tri, base);
   }
+
+  /** A surface seen in perspective, row behind row. Rows come from far to near, two and two: the end of one step and the beginning of the next. u, v: where the paper's grain is taken from. */
+  face(rows: readonly (readonly { x: number; y: number; par: number; u: number; v: number; c: RGB }[])[]) {
+    const seed = this.seed({ paint: '' }), was = this.par;
+    for (let i = 0; i + 1 < rows.length; i += 2) {
+      const base = this.size / STRIDE, n = rows[i]!.length, tri: number[] = [];
+      this.order++;
+      for (const row of [rows[i]!, rows[i + 1]!]) for (const q of row) { this.par = q.par; this.vert(q.x, q.y, 0, 0, 3, pack(q.c), Mat.face, seed, { paint: '', line: 0, hatch: Hatch.level }); this.root(q.u, q.v); }
+      for (let k = 0; k + 1 < n; k++) tri.push(k, k + 1, n + k, k + 1, n + k + 1, n + k);
+      this.part(tri, base, 0);
+    }
+    this.par = was;
+  }
+  private root(u: number, v: number) { this.verts[this.size - STRIDE + 4] = u; this.verts[this.size - STRIDE + 5] = v; }
 
   /** Coloured light that only exists once the page is restored. spring: it comes from the well and goes out with it. */
   glow(x: number, y: number, rx: number, ry: number, color: string, mat: MatId = Mat.glow, spring = false) {
