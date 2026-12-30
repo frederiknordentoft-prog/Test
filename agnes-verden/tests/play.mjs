@@ -14,7 +14,7 @@ const until = (s, f, a, ms = 15000) => s.p.waitForFunction(f, a, { timeout: ms }
 const find = async (s, tag) => { const n = (await s.nodes()).find((x) => x.tag === tag); assert(n, `mangler ${tag} i ${await s.name()}`); return n; };
 const rnd = (seed) => { let r = seed; return () => (r = (r * 16807) % 2147483647) / 2147483647; };
 
-for (const g of GAMES) for (const lv of [1, 3, 5, 6, 7, 8]) test(`${g}-${lv}`, async () => {
+for (const g of GAMES) for (const lv of [1, 2, 3, 4, 5, 6, 7, 8]) test(`${g}-${lv}`, async () => {
   const [w, h] = lv === 8 ? [1024, 768] : lv === 5 ? [1366, 1024] : [1180, 820];
   const s = await open(`?test&speed=4&spil=${g}`, { ls: { ver: 2, level: { [g]: lv }, varm: { [g]: true } }, w, h });
   const r = await playthrough(s, { max: 110, name: `${g}-${lv}`, shots: 2 });
@@ -37,9 +37,9 @@ for (const [n, list] of [['a', ['hub', 'koekken', 'puslespil']], ['b', ['toj', '
     const s = await open('?test&speed=2&' + (g === 'hub' ? 'hub' : 'spil=' + g), { ls: { ver: 2, flowers: 9 } }); await sleep(1800); const seen = new Map();
     for (const side of g === 'hub' ? [0, 1] : [0]) {
       if (g === 'hub') { await s.A((k) => { const q = __agnes.scene; if (q.worldW) q.cam = q.goal = k * (q.worldW - q.w); }, side); await sleep(700); }
-      const L = await s.A(() => __agnes.scene.nodes.filter((n) => n.bag && n.tag.startsWith('liv:')).map((n, i) => { n.nr = i; return i; }));
+      const L = await s.A(() => { for (const n of __agnes.scene.nodes) n.nr = -1; return __agnes.scene.nodes.filter((n) => n.bag && n.tag.startsWith('liv:')).map((n, i) => { n.nr = i; return i; }); });
       for (const i of L) for (let k = 0; k < 6; k++) {
-        const r = await s.A((i) => { const q = __agnes.scene, n = q.nodes.find((n) => n.nr === i); if (!n || n.dead || n.x < q.camX || n.x > q.camX + q.w) return null; const a = q.nodes.length, p = n.tryk; n.onDown(); return { tag: n.tag, ok: n.tryk > p, ny: q.nodes.length - a }; }, i);
+        const r = await s.A((i) => { const q = __agnes.scene, n = q.nodes.find((n) => n.nr === i); if (!n || n.dead || !n.enabled || !n.onDown || n.x < q.camX || n.x > q.camX + q.w) return null; const a = q.nodes.length, p = n.tryk; n.onDown(); return { tag: n.tag, ok: n.tryk > p, ny: q.nodes.length - a }; }, i);
         if (!r) break; assert(r.ok, r.tag + ' svarede ikke'); seen.set(r.tag, (seen.get(r.tag) ?? 0) + 1); await sleep(70);
       }
     }
