@@ -141,6 +141,8 @@ export class RapScene extends Play {
   private cards: Node[] = [];
   private clearCards(keep?: Node) { for (const n of this.cards) if (n !== keep) { n.enabled = false; void this.tween(n, { y: this.h + 160 }, 0.25, ease.in).then(() => (n.dead = true)); } this.cards = []; }
   private deal(ws: WordId[], tap: (w: WordId, n: Node) => void) {
+    // En linje laves om: afspil-knappen må vige for kortene
+    const p = this.ui.find((n) => n.tag === 'hoer'); if (p) { this.ui = this.ui.filter((n) => n !== p); p.enabled = false; p.update = undefined; void this.tween(p, { scale: 0 }, 0.18, ease.in).then(() => (p.dead = true)); }
     this.clearCards(); const step = Math.min(196, (this.w - 330) / ws.length), cx = this.w / 2 - 10;
     ws.forEach((v, i) => {
       const n = this.add((g) => this.card(g, v), { x: cx + (i - (ws.length - 1) / 2) * step, y: this.h + 160, z: 60 + i, hitW: Math.min(step, 176), hitH: 190, tag: 'ord:' + v }); this.cards.push(n); this.ui.push(n);
