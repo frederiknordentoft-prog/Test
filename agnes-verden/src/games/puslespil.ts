@@ -72,6 +72,6 @@ export class Puslespil extends Game {
     for (const n of this.nodes) if (n.tag === 'piece') n.dead = true;
     await this.tween(board, { y: this.h + 400 }, 0.5, ease.in); board.dead = true;
   }
-  private wrongPlace() { this.mistakes--; this.wrong(...(this.mistakes % 2 ? (['retry1'] as Line[]) : [])); }
+  private wrongPlace() { this.mistakes--; this.wrong(); }
   private pic(g: G, k: Pic) { sprite(g, 'pic' + k + quality, PW, PH, (q) => { q.translate(-PW / 2, -PH / 2); picture(q, k); }); }
 }

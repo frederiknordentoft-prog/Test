@@ -11,6 +11,8 @@ export class Node {
   /** Trykfelt i designenheder, centreret om (0, hitY). */
   hitW = 0; hitH = 0; hitY = 0;
   enabled = true; dead = false;
+  /** Kulisse, der kan trykkes på: må aldrig tage et tryk fra spillets egne ting. */
+  bag = false;
   tag = '';
   onDown?: () => void;
   /** Først når fingeren slippes – til navigation. */
@@ -23,8 +25,12 @@ export class Node {
   }
   poke(v = 7) { this.squashV += v; }
   step(dt: number) {
-    this.squashV += (-this.squash * 320 - this.squashV * 14) * dt;
-    this.squash = clamp(this.squash + this.squashV * dt, -0.45, 0.45);
+    // Små skridt, ellers bliver fjederen ustabil ved lav billedhastighed og i hurtige tests
+    for (let left = dt; left > 0; left -= 1 / 60) {
+      const d = Math.min(left, 1 / 60);
+      this.squashV += (-this.squash * 320 - this.squashV * 14) * d;
+      this.squash = clamp(this.squash + this.squashV * d, -0.45, 0.45);
+    }
     this.update?.(dt);
   }
 }
@@ -45,11 +51,13 @@ export interface DragSpec {
   onReject?: (t: Target) => void;
 }
 
-interface Drag { node: Node; px: number; py: number; ox: number; oy: number; sx: number; sy: number; t: number; far: boolean; near?: Target }
+interface Drag { node: Node; px: number; py: number; ox: number; oy: number; sx: number; sy: number; t: number; far: boolean; near?: Target; /** Trykket på før. */ again: boolean; idle: number }
 interface Tween { target: any; from: Record<string, number>; to: Record<string, number>; t: number; dur: number; delay: number; ease: Ease; done?: () => void }
 
 export class Scene {
   name = '';
+  /** Vandret kamera til scener, der er bredere end skærmen. Alle koordinater er verdenskoordinater. */
+  camX = 0;
   nodes: Node[] = [];
   t = 0;
   alive = true;
@@ -61,6 +69,8 @@ export class Scene {
   private presses = new Map<number, Node>();
   private tweens: Tween[] = [];
   private selected: Node | null = null;
+  /** Et tryk mere på en valgt ting sender den til målet, når der kun er ét (spillene). */
+  tapTwice = false;
   private floating = new Map<Node, number>();
   constructor(public w: number, public h: number) {}
 
@@ -112,9 +122,10 @@ export class Scene {
   }
 
   render(g: G) {
+    g.save(); g.translate(-this.camX, 0);
     this.drawBack(g);
     for (const n of this.nodes) {
-      if (n.alpha <= 0.001 || n.scale === 0) continue;
+      if (n.alpha <= 0.001 || n.scale === 0 || (this.camX && (n.x < this.camX - 320 || n.x > this.camX + this.w + 320))) continue;
       g.save();
       g.globalAlpha *= n.alpha;
       g.translate(n.x, n.y);
@@ -124,19 +135,20 @@ export class Scene {
       g.restore();
     }
     this.drawFront(g);
+    g.restore();
   }
 
   // ---- Fingre ----
-  private at(x: number, y: number, pad: number) {
+  private at(x: number, y: number, pad: number, bag = false) {
     for (let i = this.nodes.length - 1; i >= 0; i--) {
       const n = this.nodes[i];
-      if (n.enabled && !n.dead && (n.onDown || n.onTap || n.drag) && n.hits(x, y, pad)) return n;
+      if (n.enabled && !n.dead && n.bag === bag && (n.onDown || n.onTap || n.drag) && n.hits(x, y, pad)) return n;
     }
   }
   down(id: number, x: number, y: number) {
-    this.idle = 0; this.finger = { x, y, t: this.t };
+    const idle = this.idle; this.idle = 0; this.finger = { x, y, t: this.t };
     // Præcist først, derefter med 22 pt slør: små fingre rammer ved siden af.
-    const n = this.at(x, y, 0) ?? this.at(x, y, 22);
+    const n = this.at(x, y, 0) ?? this.at(x, y, 22) ?? this.at(x, y, 0, true) ?? this.at(x, y, 14, true);
     if (this.selected && !(n?.drag)) {
       const s = this.selected, tg = this.closest(s, x, y, 40);
       if (tg) { this.selected = null; this.resolve(s, tg, 0.35); return; }
@@ -144,9 +156,9 @@ export class Scene {
     if (!n) { this.rawDown(id, x, y); return; }
     if (n.drag) {
       for (const d of this.drags.values()) if (d.node === n) return;
-      this.floating.delete(n); this.selected = null;
+      const again = this.selected === n; this.floating.delete(n); this.selected = null;
       this.tweens = this.tweens.filter((w) => w.target !== n);
-      this.drags.set(id, { node: n, px: x, py: y, ox: n.x - x, oy: n.y - y, sx: x, sy: y, t: 0, far: false });
+      this.drags.set(id, { node: n, px: x, py: y, ox: n.x - x, oy: n.y - y, sx: x, sy: y, t: 0, far: false, again, idle });
       n.z += 1000; n.poke(-2.5);
       sfx.pick(); n.drag.onPick?.();
       return;
@@ -165,16 +177,21 @@ export class Scene {
     this.idle = 0;
     this.rawUp(id);
     const p = this.presses.get(id);
-    if (p) { this.presses.delete(id); if (!cancelled && p.enabled && p.hits(x, y, 60)) p.onTap?.(); }
+    if (p) { this.presses.delete(id); if (!cancelled && p.enabled && !p.dead && p.hits(x, y, 60)) p.onTap?.(); }
     const d = this.drags.get(id);
     if (!d) return;
     this.drags.delete(id);
     const n = d.node;
     n.z -= 1000;
     if (d.near) d.near.near = false;
+    if (n.dead) return; // opgaven blev løst af en anden finger imens
     const tg = d.far ? this.closest(n, x, y) ?? this.closest(n, n.x, n.y) : undefined;
     if (tg) this.resolve(n, tg);
-    else if (!d.far) { this.selected = n; n.poke(8); this.sendHome(n); }   // et tryk = valgt
+    else if (!d.far) { // et tryk = valgt; et tryk mere på det samme = "den der!", og den flyver selv derhen
+      const open = d.again && this.tapTwice && !cancelled ? n.drag!.targets().filter((t) => !t.open || t.open()) : [];
+      if (open.length === 1) return this.resolve(n, open[0], 0.4);
+      this.idle = d.idle + d.t; this.selected = n; n.poke(8); this.sendHome(n);
+    }
     else this.floating.set(n, 1.6);                                            // tabt: vent på fingeren
   }
 
@@ -193,7 +210,8 @@ export class Scene {
     const s = n.drag!;
     if (!s.accepts(t)) { s.onReject?.(t); this.sendHome(n, 0.55); return; }
     n.enabled = false;
-    if (fly) this.tween(n, { x: t.x, y: t.y }, fly, ease.inOut).then(() => s.onAccept(t));
+    // En anden finger kan nå at svare, mens tingen flyver: passer den ikke længere, vender den om
+    if (fly) this.tween(n, { x: t.x, y: t.y }, fly, ease.inOut).then(() => { if (n.dead) return; if ((t.open && !t.open()) || !s.targets().some((o) => o.x === t.x && o.y === t.y) || !s.accepts(t)) { n.enabled = true; this.sendHome(n); } else s.onAccept(t); });
     else s.onAccept(t);
   }
   sendHome(n: Node, dur = 0.45) {
@@ -223,7 +241,10 @@ export class Scene {
       n.y += Math.sin(this.t * 6) * 12 * dt;
       if (left - dt <= 0) this.sendHome(n); else this.floating.set(n, left - dt);
     }
-    if (this.selected?.enabled) this.selected.rot = Math.sin(this.t * 9) * 0.08;
+    if (this.selected?.enabled) {
+      this.selected.rot = Math.sin(this.t * 9) * 0.08;
+      if (Math.floor(this.t / 0.9) !== Math.floor((this.t - dt) / 0.9)) for (const t of this.selected.drag!.targets()) if (!t.open || t.open()) t.node?.poke(2.5); // herhen!
+    }
     else this.selected = null;
   }
 }

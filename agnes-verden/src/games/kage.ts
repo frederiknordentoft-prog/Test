@@ -15,17 +15,17 @@ export class Kage extends Game {
   private lit = 0; // hvor mange er tændt
   private out: number[] = [];
   private cakeNode!: Node;
-  private card!: Node;
+  private tavle!: Node;
   private last = 0;
   private get cx() { return this.w * 0.56; }
   setup() {
     this.cakeNode = this.add((g) => sprite(g, 'cake', 580, 330, (q) => { q.translate(0, 125); cake(q); }), { x: this.cx, y: this.h - 175, z: 5, hitW: 460, hitH: 260 });
     this.cakeNode.onDown = () => { if (this.lit) this.blow(); else sfx.boing(); };
-    this.card = this.add((g) => this.drawCard(g), { x: 118, y: this.h * 0.4, z: 6, scale: 0, hitW: 170, hitH: 190 });
-    this.card.onDown = () => this.repeat();
+    this.tavle = this.add((g) => this.tegnTavle(g), { x: 118, y: this.h * 0.4, z: 6, scale: 0, hitW: 170, hitH: 190 });
+    this.tavle.onDown = () => this.repeat();
   }
   private slot(i: number, n = this.want) { const gap = Math.min(92, 330 / Math.max(1, n)); return { x: this.cx + (i - (n - 1) / 2) * gap, y: this.h - 293 + Math.abs(i - (n - 1) / 2) * -5 }; }
-  private drawCard(g: G) {
+  private tegnTavle(g: G) {
     clay(g, box(-82, -92, 164, 184, 26), '#fffaf0', -92, 92, 6);
     this.numeral(g, this.want, -26, 104, this.count);
   }
@@ -36,7 +36,7 @@ export class Kage extends Game {
   async round(i: number) {
     const max = [2, 3, 4, 5][this.level - 1], pool = shuffle(Array.from({ length: max }, (_, k) => k + 1)).filter((n) => n !== this.last);
     this.want = i === 0 && this.level === 1 ? 1 : pool[0]; this.last = this.want; this.count = 0; this.lit = 0; this.out = [];
-    void this.tween(this.card, { scale: 1 }, 0.5, ease.back);
+    void this.tween(this.tavle, { scale: 1 }, 0.5, ease.back);
     const n = `kage.ask${this.want}` as Line;
     void this.ask(...(i ? [] : ['kage.intro' as Line]), n);
     const spare = Math.min(6, this.want + (this.level > 1 ? 2 : 1)), items: Node[] = [], placed: Node[] = [];
@@ -54,7 +54,7 @@ export class Kage extends Game {
           onAccept: async () => {
             const n = ++this.count, s = this.slot(n - 1); placed.push(it); items.splice(items.indexOf(it), 1); it.z = 7 + n;
             await this.tween(it, { ...s, rot: 0, scale: 1 }, 0.18);
-            sfx.snap(); sfx.count(n); fx.sparkle(s.x, s.y + 40, '#ffd75e', 9, 200); this.cakeNode.poke(3); this.card.poke(5);
+            sfx.snap(); sfx.count(n); fx.sparkle(s.x, s.y + 40, '#ffd75e', 9, 200); this.cakeNode.poke(3); this.tavle.poke(5);
             const said = this.after(say(`count${n}` as Line));
             if (n === this.want) { await said; done(); }
           },
@@ -79,7 +79,7 @@ export class Kage extends Game {
     await this.ask('kage.hurra');
     flames.dead = true; this.lit = 0;
     for (const p of placed) void this.tween(p, { alpha: 0, y: p.y - 60 }, 0.4).then(() => (p.dead = true));
-    await this.tween(this.card, { scale: 0 }, 0.3, ease.in);
+    await this.tween(this.tavle, { scale: 0 }, 0.3, ease.in);
   }
   /** Et tryk hvor som helst på kagen puster det nærmeste lys ud. */
   private blow(x = this.finger?.x ?? this.cx) {
@@ -92,7 +92,7 @@ export class Kage extends Game {
   private async howMany() {
     this.idle = 0;
     const n = this.want, near = shuffle([n - 1, n + 1, n + 2, n - 2].filter((v) => v >= 1 && v <= 5)).slice(0, 2), opts = shuffle([n, ...near]), nodes: Node[] = [];
-    await this.tween(this.card, { scale: 0 }, 0.25, ease.in);
+    await this.tween(this.tavle, { scale: 0 }, 0.25, ease.in);
     await new Promise<void>((done) => {
       opts.forEach((v, k) => {
         const c = this.add((g) => { clay(g, box(-82, -92, 164, 184, 26), '#fffaf0', -92, 92, 6); this.numeral(g, v, -26, 104, v); }, { x: this.cx + (k - 1) * 200, y: 226, z: 40, scale: 0, hitW: 176, hitH: 196, tag: v === n ? 'answer' : 'other' });

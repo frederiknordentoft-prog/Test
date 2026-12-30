@@ -8,7 +8,7 @@ import { flower } from '../art/things';
 import { bell, say, sfx, type Line } from '../engine/audio';
 import { clamp, dark, dist, ease, light, pick } from '../engine/util';
 import { addDrawing, save, store } from '../store';
-import { last } from '../scenes/hub';
+import { memory } from '../nav';
 
 const CRAYONS: [string, string][] = [['red', PAL.red], ['orange', PAL.orange], ['yellow', PAL.yellow], ['green', PAL.green], ['blue', PAL.blue], ['purple', PAL.purple], ['pink', PAL.pink], ['brown', PAL.brown]];
 type Tool = 'pen' | 'rainbow' | 'stamp' | 'eraser';
@@ -159,7 +159,7 @@ export class Mal extends Game {
   private saving: Promise<void> | null = null;
   private async keep() {
     if (this.amount < 250) return;
-    if (!store.plays.mal || !this.rewarded) { this.rewarded = true; store.flowers++; last.bloom = true; save(); }
+    if (!store.plays.mal || !this.rewarded) { this.rewarded = true; store.flowers++; memory.bloom = true; save(); }
     this.amount = 0;
     const c = document.createElement('canvas'); c.width = 1080; c.height = Math.round((1080 * this.ph) / this.pw); const g = c.getContext('2d')!;
     g.drawImage(this.paper, 0, 0, c.width, c.height);

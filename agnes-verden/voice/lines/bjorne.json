@@ -1,0 +1,14 @@
+{
+ "bjorne.hat": "Hver bjørn skal have en hat, der passer.",
+ "bjorne.skaal": "Hver bjørn skal have en skål, der passer.",
+ "bjorne.ballon": "Hver bjørn skal have en ballon, der passer.",
+ "bjorne.bold": "Hver bjørn skal have en bold, der passer.",
+ "size.stor": "Den er stor.",
+ "size.mellem": "Den er mellemstor.",
+ "size.lille": "Den er lille.",
+ "size.tooBig": "Den er for stor!",
+ "size.tooSmall": "Den er for lille!",
+ "size.ok.stor": "Den passer til den store bjørn!",
+ "size.ok.mellem": "Den passer til den mellemste bjørn!",
+ "size.ok.lille": "Den passer til den lille bjørn!"
+}

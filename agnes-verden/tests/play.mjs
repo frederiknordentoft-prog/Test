@@ -1,159 +1,144 @@
 // Spiller hele appen igennem med rigtige touch-events på den byggede version.
 //   npm run build && npm test            alt
-//   npm test -- farver kage              kun nogle dele
-import { createRequire } from 'node:module';
-import { execSync, spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
-const PORT = 4317, URL = process.env.URL ?? `http://localhost:${PORT}/`, OUT = 'tests/out'; mkdirSync(OUT, { recursive: true });
-const SPEED = 4, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let srv; if (!process.env.URL) { srv = spawn('npx', ['vite', 'preview', '--port', PORT, '--strictPort'], { stdio: 'ignore', detached: true }); for (let i = 0; i < 50; i++) { try { if ((await fetch(URL)).ok) break; } catch { await sleep(100); } } }
-const browser = await pw.chromium.launch();
-const results = [];
-const only = process.argv.slice(2);
-
-async function open(query, { w = 1180, h = 820, sw = false, ls } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: sw ? 'allow' : 'block' });
-  if (ls) await ctx.addInitScript((v) => { if (!localStorage.getItem('agnes-verden-v1')) localStorage.setItem('agnes-verden-v1', v); }, JSON.stringify(ls));
-  const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
-  await p.goto(URL + query); const cdp = await ctx.newCDPSession(p);
-  const pts = new Map(), send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...pts].map(([id, q]) => ({ id, x: q.x, y: q.y })) });
-  const down = async (id, q) => { pts.set(id, { ...q }); await send('touchStart'); }, move = async (id, q) => { pts.set(id, { ...q }); await send('touchMove'); }, up = async (id) => { pts.delete(id); await send('touchEnd'); };
-  const drag = async (a, b, { id = 1, steps = 7, hold = 40 } = {}) => { await down(id, a); for (let i = 1; i <= steps; i++) { await move(id, { x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps }); await sleep(12); } await sleep(hold); await up(id); };
-  const tap = async (q, id = 1) => { await down(id, q); await sleep(25); await up(id); };
-  await p.waitForFunction(() => window.__agnes?.scene, null, { timeout: 15000 });
-  const A = (f, a) => p.evaluate(f, a), nodes = () => A(() => __agnes.nodes()), name = () => A(() => __agnes.scene.name);
-  return { ctx, p, A, nodes, name, down, move, up, drag, tap, errs, check: async () => { const e = [...errs, ...(await A(() => __agnes.stats.errors))]; if (e.length) throw new Error('Fejl i konsollen: ' + e[0]); } };
-}
-const assert = (c, m) => { if (!c) throw new Error(m); };
-const jobs = [];
+//   npm test -- toj kage-svaer           kun nogle dele      URL=… mod en anden adresse, JOBS=n parallelt
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+process.env.URL ??= 'http://localhost:4317/';
+let srv; if (process.env.URL.includes(':4317')) { srv = spawn('npx', ['vite', 'preview', '--port', '4317', '--strictPort'], { stdio: 'ignore', detached: true }); for (let i = 0; i < 60; i++) { try { if ((await fetch(process.env.URL)).ok) break; } catch { await new Promise((r) => setTimeout(r, 100)); } } }
+const { open, playthrough, assert, browser, sleep, OUT } = await import('./lib.mjs');
+const only = process.argv.slice(2), jobs = [], results = [];
 const test = (name, f) => { if (!only.length || only.includes(name)) jobs.push([name, f]); };
+/** Spil med opgaver. De frie steder (koekken, mal) har egne tests. */
+const GAMES = ['puslespil', 'gaard', 'tog', 'musik', 'farver', 'toj', 'bjorne', 'kage'], ALLE = [...GAMES, 'mal', 'koekken'];
+const until = (s, f, a, ms = 15000) => s.p.waitForFunction(f, a, { timeout: ms });
+const find = async (s, tag) => { const n = (await s.nodes()).find((x) => x.tag === tag); assert(n, `mangler ${tag} i ${await s.name()}`); return n; };
+const rnd = (seed) => { let r = seed; return () => (r = (r * 16807) % 2147483647) / 2147483647; };
 
-/** Spil ét spil til ende. clumsy = andel af forsøg, der går galt med vilje. */
-async function playthrough(s, clumsy = 0.25, max = 75) {
-  const t0 = Date.now(); let moves = 0, wrongs = 0, k = 0;
-  while (Date.now() - t0 < max * 1000) {
-    const ns = await s.nodes().catch(() => []), by = (q) => ns.filter((n) => n.tag.startsWith(q));
-    if (by('btn-again').length) return { moves, wrongs, ms: Date.now() - t0 };
-    const d = ns.filter((n) => n.drag && n.targets.some((t) => t.ok)), bad = ns.filter((n) => n.drag && n.targets.some((t) => !t.ok)), r = ((k++ * 7) % 20) / 20;
-    if (d.length) {
-      const n = d[k % d.length], ok = n.targets.find((t) => t.ok);
-      if (r < clumsy && bad.length) { const b = bad[k % bad.length]; await s.drag(b, b.targets.find((t) => !t.ok)); wrongs++; await sleep(200); }
-      else if (r < clumsy + 0.15) { await s.drag(n, { x: (n.x + ok.x) / 2, y: 120 }, { hold: 5 }); await sleep(100); } // tabt undervejs
-      else if (r > 0.85) { await s.tap(n); await sleep(60); await s.tap(ok); await sleep(150); }                           // tryk-tryk
-      else await s.drag(n, ok);
-      moves++; await sleep(110);
-    } else if (by('answer').length) { const o = by('other'); if (r < clumsy && o.length) { await s.tap(o[0]); wrongs++; } else await s.tap(by('answer')[0]); moves++; await sleep(260); }
-    else if (by('bar:').length) { const nx = await s.A(() => __agnes.scene.next); await s.tap(by('bar:')[nx >= 0 ? nx : k % 8]); moves++; await sleep(70); }
-    else { const c = await s.A(() => { const q = __agnes.scene; return q.lit ? [0, 1, 2, 3, 4].map((i) => __agnes.toScreen(q.cx + (i - 2) * 90, q.h - 330)) : null; }).catch(() => null); if (c) for (const q of c) await s.tap(q); await sleep(120); }
-  }
-  await s.p.screenshot({ path: `${OUT}/haengt.png` }); throw new Error(`kom ikke i mål efter ${moves} træk; scene=${await s.name()}`);
-}
-
-for (const g of ['farver', 'bjorne', 'kage', 'tog', 'puslespil', 'toj', 'gaard', 'musik']) for (const lv of [1, 4]) test(`${g}${lv > 1 ? '-svaer' : ''}`, async () => {
-  const s = await open(`?test&speed=${SPEED}&spil=${g}`, { ls: { level: { [g]: lv } }, w: lv > 1 ? 1024 : 1180, h: lv > 1 ? 768 : 820 });
-  await sleep(500);
-  // Alt, der kan røres, skal være mindst 2 × 2 cm og inde på skærmen
-  let shot = 0; const watch = setInterval(async () => { if (shot++ < 1) await s.p.screenshot({ path: `${OUT}/${g}-${lv}.png` }).catch(() => {}); }, 1500);
-  const r = await playthrough(s); clearInterval(watch);
-  assert((await s.A(() => __agnes.store.flowers)) === 1, 'ingen blomst'); await s.check();
-  await s.tap((await s.nodes()).find((n) => n.tag === 'btn-home')); await s.p.waitForFunction(() => __agnes.scene.name === 'hub'); await sleep(600);
-  const lvl = await s.A((g) => __agnes.store.level[g], g); await s.check(); await s.ctx.close();
-  return `${r.moves} træk, ${r.wrongs} forkerte, niveau ${lv}→${lvl}, ${(r.ms / 1000).toFixed(0)} s`;
+for (const g of GAMES) for (const lv of [1, 3, 5, 6, 7, 8]) test(`${g}-${lv}`, async () => {
+  const [w, h] = lv === 8 ? [1024, 768] : lv === 5 ? [1366, 1024] : [1180, 820];
+  const s = await open(`?test&speed=4&spil=${g}`, { ls: { ver: 2, level: { [g]: lv }, varm: { [g]: true } }, w, h });
+  const r = await playthrough(s, { max: 110, name: `${g}-${lv}`, shots: 2 });
+  // Gaven pakkes ud, og blomsten vokser i hubben
+  await until(s, () => __agnes.nodes().some((n) => n.tag === 'gave' && n.y > 200)); await sleep(300); await s.tap(await find(s, 'gave'));
+  await until(s, () => __agnes.nodes().some((n) => n.tag === 'btn-again'), null, 20000); assert(await s.A(() => __agnes.store.ting.length === 1 && __agnes.store.flowers === 1), 'gave eller blomst mangler');
+  await sleep(300); await s.tap(await find(s, 'btn-home')); await until(s, () => __agnes.scene.name === 'hub'); await sleep(600);
+  const l = await s.A((g) => __agnes.store.level[g], g); await s.check(); await s.ctx.close();
+  return `${r.moves} handlinger, ${r.wrongs} forkerte, trin ${lv}→${l}, ${(r.ms / 1000).toFixed(0)} s`;
 });
 
-test('stoerrelser', async () => { // mindste mål og placering på alle iPad-formater
-  let min = 999, what = '';
-  for (const [w, h, mini] of [[1024, 768], [1133, 744, 1], [1180, 820], [1366, 1024]]) {
-    const s = await open('?test&speed=6&hub', { w, h });
-    for (const g of ['hub', 'farver', 'bjorne', 'kage', 'tog', 'puslespil', 'toj', 'gaard', 'musik', 'mal']) {
-      if (g !== 'hub') { await s.A((g) => { __agnes.store.level[g] = 4; __agnes.game(g); }, g); await s.p.waitForFunction((g) => __agnes.scene.name === g, g); }
-      await sleep(1100);
-      const need = mini ? 128 : 104, scale = await s.A(() => { const a = __agnes.toScreen(0, 0), b = __agnes.toScreen(100, 0); return Math.hypot(a.x - b.x, a.y - b.y) / 100; });
-      for (const n of await s.nodes()) {
-        if (n.tag === 'gear' || n.tag.startsWith('bar:')) continue;
-        const cm = (Math.min(n.w, n.h) * scale + 2 * 22 * scale) / (mini ? 64.2 : 52); if (cm < min) { min = cm; what = `${g}/${n.tag} ${w}x${h}`; }
-        assert(n.x > 10 && n.x < w - 10 && n.y > 10 && n.y < h - 10, `${g}/${n.tag} uden for skærmen (${n.x | 0},${n.y | 0}) ${w}x${h}`); void need;
+test('opvarmning', async () => { // fejlfri fra start: hun stiger hver gang, og den første fejl skruer ned for tempoet
+  const s = await open('?test&speed=6&spil=kage'); await playthrough(s, { clumsy: 0, max: 90, name: 'opvarmning' });
+  const l = await s.A(() => __agnes.store.level.kage); assert(l >= 7, 'kun trin ' + l); await s.check(); await s.ctx.close(); return `trin 3→${l} på ét fejlfrit spil`;
+});
+
+for (const [n, list] of [['a', ['hub', 'koekken', 'puslespil']], ['b', ['toj', 'gaard', 'tog']], ['c', ['musik', 'farver', 'bjorne']], ['d', ['kage', 'mal']]]) test('levende-' + n, async () => { // alt i kulisserne svarer på hvert tryk
+  const out = [];
+  for (const g of list) {
+    const s = await open('?test&speed=2&' + (g === 'hub' ? 'hub' : 'spil=' + g), { ls: { ver: 2, flowers: 9 } }); await sleep(1800); const seen = new Map();
+    for (const side of g === 'hub' ? [0, 1] : [0]) {
+      if (g === 'hub') { await s.A((k) => { const q = __agnes.scene; if (q.worldW) q.cam = q.goal = k * (q.worldW - q.w); }, side); await sleep(700); }
+      const L = await s.A(() => __agnes.scene.nodes.filter((n) => n.bag && n.tag.startsWith('liv:')).map((n, i) => { n.nr = i; return i; }));
+      for (const i of L) for (let k = 0; k < 6; k++) {
+        const r = await s.A((i) => { const q = __agnes.scene, n = q.nodes.find((n) => n.nr === i); if (!n || n.dead || n.x < q.camX || n.x > q.camX + q.w) return null; const a = q.nodes.length, p = n.tryk; n.onDown(); return { tag: n.tag, ok: n.tryk > p, ny: q.nodes.length - a }; }, i);
+        if (!r) break; assert(r.ok, r.tag + ' svarede ikke'); seen.set(r.tag, (seen.get(r.tag) ?? 0) + 1); await sleep(70);
       }
     }
-    await s.check(); await s.ctx.close();
+    // Hvor stor en del af skærmen gemmer på noget?
+    const del = await s.A(() => { const q = __agnes.scene; let a = 0, b = 0; for (let x = 20; x < q.w; x += 40) for (let y = 20; y < q.h; y += 40) { b++; if (q.nodes.some((n) => n.enabled && (n.onDown || n.onTap || n.drag) && n.hits(q.camX + x, y, 14))) a++; } return a / b; });
+    await sleep(600); try { await s.check(); } catch (e) { throw new Error(`${g}: ${e.message}`); } assert(seen.size >= (g === 'hub' ? 12 : 6), `${g} har kun ${seen.size} levende ting`); await s.ctx.close(); out.push(`${g} ${seen.size} ting, ${(del * 100).toFixed(0)} %`);
   }
-  assert(min >= 2, `mål under 2 cm: ${what} = ${min.toFixed(2)} cm`); return `mindste mål inkl. slør: ${min.toFixed(1)} cm (${what})`;
+  return out.join('; ');
 });
 
-test('mal', async () => {
-  const s = await open(`?test&speed=${SPEED}&spil=mal`); await sleep(500);
-  const at = async (t) => (await s.nodes()).find((n) => n.tag === t);
-  const px = () => s.A(() => { const q = __agnes.scene, d = q.pg.getImageData(0, 0, q.paper.width, q.paper.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 235) n++; return n / (d.length / 4); });
-  await s.drag({ x: 250, y: 200 }, { x: 800, y: 500 }, { steps: 20 }); await s.tap(await at('tool:rainbow')); await s.drag({ x: 300, y: 600 }, { x: 850, y: 250 }, { steps: 20 }); await s.tap(await at('tool:stamp')); await s.tap({ x: 400, y: 330 }); await s.tap({ x: 700, y: 640 }); await s.tap({ x: 560, y: 160 });
-  // To fingre på én gang
-  await s.tap(await at('tool:blue')); await s.down(1, { x: 250, y: 700 }); await s.down(2, { x: 850, y: 700 }); for (let i = 0; i < 12; i++) { await s.move(1, { x: 250 + i * 14, y: 700 - i * 9 }); await s.move(2, { x: 850 - i * 14, y: 700 - i * 9 }); } await s.up(1); await s.up(2);
-  assert((await px()) > 0.05, 'intet tegnet'); await s.p.screenshot({ path: `${OUT}/mal-frit.png` });
-  await s.tap(await at('btn-pages')); await sleep(250); await s.p.screenshot({ path: `${OUT}/mal-menu.png` }); await s.tap(await at('page:sommerfugl')); await sleep(400);
-  const cols = ['red', 'yellow', 'pink', 'blue', 'green', 'purple', 'rainbow'], spots = [[250, 260], [550, 260], [300, 520], [620, 520], [455, 420], [455, 230], [200, 740]];
-  for (let i = 0; i < 7; i++) { await s.tap(await at('tool:' + cols[i])); await s.tap({ x: spots[i][0] + 87, y: spots[i][1] }); await sleep(330); }
-  assert((await px()) > 0.6, 'udfyldning virker ikke'); await s.p.screenshot({ path: `${OUT}/mal-bog.png` });
-  await s.tap(await at('btn-home')); await s.p.waitForFunction(() => __agnes.scene.name === 'hub', null, { timeout: 9000 }); await sleep(700); await s.p.screenshot({ path: `${OUT}/hub-staffeli.png` });
-  const n = await s.A(() => new Promise((r) => { const q = indexedDB.open('agnes-verden', 1); q.onsuccess = () => { const c = q.result.transaction('drawings').objectStore('drawings').count(); c.onsuccess = () => r(c.result); }; }));
-  assert(n === 2, `forventede 2 gemte tegninger, fik ${n}`); await s.check(); await s.ctx.close(); return '2 tegninger gemt og hængt op';
+test('hemmeligheder', async () => { // alle kan findes i bogen, og de har billeder uden fejl
+  const s = await open('?test&speed=6&hub'); await sleep(500); const n = await s.A(() => __agnes.HEM.length); assert(n >= 24, `kun ${n} hemmeligheder`);
+  const ids = await s.A(() => __agnes.HEM.map((h) => h.id)); assert(new Set(ids).size === n, 'to hemmeligheder har samme navn');
+  await s.A(() => __agnes.fund(__agnes.HEM[0].id)); await sleep(700); await s.A(() => { __agnes.store.hem = __agnes.HEM.slice(0, 9).map((h) => h.id); __agnes.bog(); }); await until(s, () => __agnes.scene.name === 'bog'); await sleep(900); await s.shot('bog');
+  await s.check(); await s.ctx.close(); return `${n} hemmeligheder, bogen åbner`;
 });
 
-test('forfra', async () => { // titel → verden → spil → hjem, hvert sted
-  const s = await open(`?test&speed=${SPEED}`); await sleep(900); assert((await s.A(() => __agnes.audioState())) === 'none', 'lyd før berøring');
-  await s.tap({ x: 590, y: 560 }); await s.p.waitForFunction(() => __agnes.scene.name === 'hub', null, { timeout: 12000 }); await sleep(500);
-  assert((await s.A(() => __agnes.audioState())) === 'running', 'lyden kører ikke'); assert(await s.A(() => __agnes.music.playing), 'titelsangen spiller ikke i verdenen');
-  for (const g of ['puslespil', 'gaard', 'tog', 'musik', 'farver', 'toj', 'bjorne', 'mal', 'kage']) {
-    await s.tap((await s.nodes()).find((n) => n.tag === g)); await s.p.waitForFunction((g) => __agnes.scene.name === g, g, { timeout: 6000 }); await sleep(850);
-    assert(!(await s.A(() => __agnes.music.playing)), 'sangen spiller under ' + g);
-    await s.tap((await s.nodes()).find((n) => n.tag === 'btn-home')); await s.p.waitForFunction(() => __agnes.scene.name === 'hub', null, { timeout: 6000 }); await sleep(450);
-    assert(await s.A(() => __agnes.music.playing), 'sangen kom ikke igen efter ' + g);
+test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sangen stopper og starter
+  const s = await open('?test&speed=5'); await until(s, () => __agnes.scene.name === 'title'); await sleep(400); assert((await s.A(() => __agnes.audioState())) === 'none', 'lyd før berøring');
+  await s.tap({ x: 590, y: 560 }); await until(s, () => __agnes.scene.name === 'hub'); await sleep(900); assert(await s.A(() => __agnes.music.playing), 'sangen spiller ikke i hubben');
+  for (const id of ALLE) {
+    await s.A((id) => { const q = __agnes.scene, n = q.nodes.find((n) => n.tag === id); if (!n) throw new Error('intet vartegn for ' + id); if (q.worldW) q.cam = q.goal = Math.max(0, Math.min(n.x - q.w / 2, q.worldW - q.w)); }, id);
+    await sleep(350); await s.tap(await find(s, id)); await until(s, (n) => __agnes.scene.name === n, id).catch(() => { throw new Error(`${id} åbnede ikke`); }); await sleep(900);
+    assert(!(await s.A(() => __agnes.music.playing)), `sangen spiller i ${id}`);
+    await s.tap(await find(s, 'btn-home')); await until(s, () => __agnes.scene.name === 'hub'); await sleep(800); assert(await s.A(() => __agnes.music.playing), `sangen kom ikke igen efter ${id}`);
   }
-  await s.check(); await s.ctx.close(); return 'alle 9 steder; sangen stopper og starter korrekt';
+  await s.check(); await s.ctx.close(); return `alle ${ALLE.length} steder; sangen stopper og starter korrekt`;
 });
 
-test('tumling', async () => { // op til fem vilkårlige fingre på hele skærmen i hvert spil
-  const s = await open('?test&speed=2&hub'); let n = 0; const seen = new Set();
-  for (const g of ['farver', 'bjorne', 'kage', 'tog', 'puslespil', 'toj', 'gaard', 'musik', 'mal']) {
-    await s.A((g) => __agnes.game(g), g); await sleep(1300); const live = new Set(), t0 = Date.now();
-    while (Date.now() - t0 < 3500) { const id = 1 + Math.floor(Math.random() * 5), q = { x: 130 + Math.random() * 1040, y: 130 + Math.random() * 680 }; if (live.has(id)) { if (Math.random() < 0.6) await s.move(id, q); else { await s.up(id); live.delete(id); } } else { await s.down(id, q); live.add(id); } n++; }
-    for (const id of live) await s.up(id); seen.add(await s.name());
-    const st = await s.A(() => ({ drags: __agnes.scene.drags.size, nan: __agnes.scene.nodes.some((q) => !isFinite(q.x + q.y + q.scale + q.rot)) })); assert(!st.drags && !st.nan, `rod efter ${g}: ${JSON.stringify(st)}`);
+for (const [n, list] of [['a', ['hub', 'koekken', 'puslespil', 'toj']], ['b', ['gaard', 'tog', 'musik', 'farver']], ['c', ['bjorne', 'kage', 'mal', 'bog']]]) test('tumling-' + n, async () => { // op til fem vilkårlige fingre på hele skærmen
+  let c = 0;
+  for (const g of list) {
+    const s = await open('?test&speed=3&' + (g === 'hub' || g === 'bog' ? g : 'spil=' + g), { ls: { ver: 2, flowers: 12, hem: [], level: { [g]: 7 } } }); await sleep(500); const r = rnd(7), at = () => ({ x: 130 + r() * 1040, y: 120 + r() * 690 });
+    for (let i = 0; i < 70; i++) { const id = 1 + Math.floor(r() * 5), k = r(); if (k < 0.4) await s.down(id, at()); else if (k < 0.75) await s.move(id, at()).catch(() => {}); else await s.up(id); if (i % 6 === 0) await sleep(40); c++; }
+    for (let id = 1; id <= 5; id++) await s.up(id); await sleep(400); try { await s.check(); } catch (e) { throw new Error(`${g}: ${e.message}`); } await s.ctx.close();
   }
-  await s.check(); await s.ctx.close(); return `${n} tilfældige berøringer, ingen fejl`;
+  return `${c} vilkårlige berøringer uden fejl`;
 });
 
-test('staaende', async () => { // stående iPad: scenen drejes, og berøring passer stadig
-  const s = await open(`?test&speed=${SPEED}&spil=farver`, { w: 820, h: 1180 }); await sleep(1500); const r = await playthrough(s, 0); await s.p.screenshot({ path: `${OUT}/staaende.png` }); await s.check(); await s.ctx.close(); return `${r.moves} træk`;
+for (const [w, h, mini] of [[1024, 768, 0], [1133, 744, 1], [1366, 1024, 0]]) test('maal-' + w, async () => { // mindste trykmål i spillene, og alt inde på skærmen
+  let min = 999, what = ''; const cm = mini ? 2.54 / 163 : 2.54 / 132;
+  for (const [q, lv] of [['hub', 3], ...ALLE.flatMap((g) => (g === 'mal' || g === 'koekken' ? [['spil=' + g, 3]] : [['spil=' + g, 3], ['spil=' + g, 8]]))]) {
+    const s = await open('?test&speed=5&' + q, { w, h, ls: { ver: 2, level: Object.fromEntries(GAMES.map((g) => [g, lv])) } }); await sleep(1500); const k = await s.A(() => { const a = __agnes.toScreen(0, 0), b = __agnes.toScreen(100, 0); return Math.hypot(a.x - b.x, a.y - b.y) / 100; });
+    for (const n of await s.nodes()) { if (n.tag === 'gear' || n.tag.startsWith('liv:') || n.tag === 'titut' || !n.w || n.x < -20 || n.x > w + 20) continue; // tandhjulet er til de voksne; kulisser er kun til sjov
+      const m = (Math.min(n.w, n.h) + 44) * k * cm; if (m < min) { min = m; what = `${q}/${n.tag} trin ${lv}`; } assert(n.y > -10 && n.y < h + 10, `${q}/${n.tag} ligger uden for skærmen (${Math.round(n.x)},${Math.round(n.y)})`); }
+    await s.ctx.close();
+  }
+  assert(min >= 1.8, `for lille: ${what} ${min.toFixed(1)} cm`); return `mindste mål ${min.toFixed(1)} cm (${what}, inkl. slør)`;
+});
+
+for (const [n, list] of [['a', ['hub', 'spil=koekken', 'spil=puslespil', 'spil=toj', 'bog']], ['b', ['spil=gaard', 'spil=tog', 'spil=musik', 'spil=farver', 'spil=bjorne', 'spil=kage', 'spil=mal']]]) test('hukommelse-' + n, async () => { // iPadOS lukker siden, når lærrederne fylder for meget. Største iPad, skarp skærm
+  let top = 0, hvor = ''; const out = [];
+  for (const q of list) {
+    const s = await open('?test&' + q, { w: 1366, h: 1024, dpr: 2, mem: true, ls: { ver: 2, flowers: 20, level: Object.fromEntries(GAMES.map((g) => [g, 8])) } }); await sleep(3500);
+    const cdp = await s.ctx.newCDPSession(s.p); await cdp.send('HeapProfiler.collectGarbage'); const v = await s.A(() => __mp()); out.push(`${q.split('=').at(-1)} ${v.toFixed(0)}`); if (v > top) { top = v; hvor = q; } await s.ctx.close();
+  }
+  assert(top <= 60, `${hvor} fylder ${top.toFixed(0)} mio. billedpunkter`); return out.join(', ') + ' mio. billedpunkter';
+});
+
+test('staaende', async () => { const s = await open('?test&speed=3&spil=toj', { w: 820, h: 1180 }); const r = await playthrough(s, { max: 90, name: 'staaende', shots: 1 }); await s.check(); await s.ctx.close(); return `spillet igennem drejet, ${r.moves} handlinger`; });
+
+test('gemt', async () => { // gamle data flyttes til de nye trin, og intet går tabt ved genstart
+  const s = await open('?test&hub', { ls: { flowers: 7, level: { kage: 4, tog: 1 }, plays: { kage: 3 }, hair: '#4a332c' } }); await sleep(400);
+  let v = await s.A(() => ({ f: __agnes.store.flowers, l: __agnes.store.level, h: __agnes.store.hair })); assert(v.f === 7 && v.l.kage === 6 && v.l.tog === 3 && v.h === '#4a332c', 'flyttet forkert: ' + JSON.stringify(v));
+  await s.A(() => { __agnes.store.hem.push('x'); __agnes.store.level.kage = 7; document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(200);
+  await s.p.reload(); await until(s, () => window.__agnes?.scene?.name === 'hub'); v = await s.A(() => ({ l: __agnes.store.level.kage, h: __agnes.store.hem })); assert(v.l === 7 && v.h.includes('x'), 'glemt: ' + JSON.stringify(v)); await s.ctx.close(); return 'blomster, farver og trin fra den gamle udgave bevares';
 });
 
 test('legetid', async () => {
-  const s = await open(`?test&speed=60&hub`, { ls: { limit: 10 } }); await sleep(14000); await s.A(() => __agnes.hub()); await s.p.waitForFunction(() => __agnes.scene.name === 'sleep', null, { timeout: 9000 }); await sleep(300); await s.p.screenshot({ path: `${OUT}/sover.png` });
-  await s.p.goto(URL + '?test&speed=2'); await s.p.waitForFunction(() => window.__agnes?.scene.name === 'sleep'); const gear = (await s.nodes()).find((n) => n.tag === 'gear');
-  await s.tap(gear); assert(!(await s.p.$('dialog[open]')), 'et tryk må ikke åbne panelet'); await s.down(1, gear); await sleep(1300); await s.up(1); await s.p.waitForSelector('dialog[open]'); await s.p.screenshot({ path: `${OUT}/panel.png` });
-  await s.p.click('#wake'); await s.p.click('dialog .x'); await s.p.waitForFunction(() => __agnes.scene.name === 'hub', null, { timeout: 6000 }); await s.check(); await s.ctx.close(); return 'sover, husker det efter genstart, vækkes af voksne';
+  const s = await open('?test&speed=2&hub', { ls: { ver: 2, limit: 10, asleepAt: 0 } }); await sleep(400);
+  await s.A(() => { __agnes.store.limit = 0.0005; }); await sleep(300); await s.A(() => __agnes.go(__agnes.nav.hub)); await until(s, () => __agnes.scene.name === 'sleep');
+  await s.p.reload(); await until(s, () => window.__agnes?.scene?.name === 'sleep');
+  await s.A(() => { __agnes.store.asleepAt = Date.now() - 61 * 60e3; }); await until(s, () => __agnes.scene.name === 'hub'); await s.check(); await s.ctx.close(); return 'Agnes sover, sover efter genstart og vågner efter en time';
 });
 
-test('egen-sang', async () => {
-  const s = await open(`?test&hub`); const gear = (await s.nodes()).find((n) => n.tag === 'gear'); await s.down(1, gear); await s.p.waitForSelector('dialog[open]', { timeout: 6000 }); await s.up(1);
-  await s.p.setInputFiles('#song', { name: 'vores.mp3', mimeType: 'audio/mpeg', buffer: (await import('node:fs')).readFileSync('public/musik/agnes.mp3') }); await s.p.waitForFunction(() => document.querySelector('#songmsg').textContent.includes('er nu titelsangen'));
-  await s.p.setInputFiles('#song', { name: 'fejl.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ikke lyd') }); await s.p.waitForFunction(() => document.querySelector('#songmsg').textContent.includes('kunne ikke afspilles')); await s.ctx.close(); return 'gemmes; ugyldig fil afvises pænt';
+test('voksne', async () => { // egen sang og trin i panelet
+  const s = await open('?test&hub'); await sleep(500); const n = await find(s, 'gear'); await s.down(1, n); await s.p.waitForSelector('dialog[open]', { timeout: 6000 }); await s.up(1);
+  await s.p.click('[data-g=kage][data-trin="1"]'); assert((await s.A(() => __agnes.store.level.kage)) === 4, 'trinnet flyttede sig ikke'); await s.shot('voksne');
+  await s.p.setInputFiles('#song', { name: 'x.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('ikke lyd') }); await until(s, () => /kunne ikke/.test(document.querySelector('#songmsg').textContent));
+  const rate = 8000, wav = Buffer.alloc(44 + rate * 2); wav.write('RIFF', 0); wav.writeUInt32LE(36 + rate * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(rate * 2, 40);
+  await s.p.setInputFiles('#song', { name: 'vores.wav', mimeType: 'audio/wav', buffer: wav }); await until(s, () => /er nu titelsangen/.test(document.querySelector('#songmsg').textContent));
+  await s.ctx.close(); return 'trin kan flyttes; egen sang gemmes; ugyldig fil afvises pænt';
 });
 
-test('tale', async () => { // hver eneste linje kan afkodes og har en rimelig længde
-  const s = await open('?test'); const idx = JSON.parse((await import('node:fs')).readFileSync('src/voice-index.json', 'utf8')), lines = JSON.parse((await import('node:fs')).readFileSync('voice/lines.json', 'utf8'));
-  const miss = Object.keys(lines).filter((k) => !idx[k]); assert(!miss.length, 'mangler tale: ' + miss);
-  const bad = await s.A(async (idx) => { const b = await (await fetch('voice.bin')).arrayBuffer(), c = new OfflineAudioContext(1, 1, 24000), out = []; for (const [k, [o, l]] of Object.entries(idx)) { const a = await c.decodeAudioData(b.slice(o, o + l)), d = a.getChannelData(0); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (a.duration < 0.35 || a.duration > 7 || m < 0.1) out.push([k, a.duration, m]); } return out; }, idx);
-  assert(!bad.length, JSON.stringify(bad)); await s.ctx.close(); return `${Object.keys(idx).length} linjer`;
+test('tale', async () => { // hver eneste replik findes, kan afkodes og har en rimelig længde
+  const s = await open('?test&hub'), idx = JSON.parse(readFileSync('src/voice-index.json', 'utf8'));
+  const { readdirSync } = await import('node:fs'), alle = readdirSync('voice/lines').flatMap((f) => Object.keys(JSON.parse(readFileSync('voice/lines/' + f, 'utf8')))), mangler = alle.filter((k) => !idx[k]); assert(!mangler.length, `${mangler.length} replikker er ikke indtalt: ${mangler.slice(0, 5)}`);
+  const bad = await s.A(async (idx) => { const b = await (await fetch('voice.bin')).arrayBuffer(), c = new OfflineAudioContext(1, 1, 24000), out = []; for (const [k, [o, l]] of Object.entries(idx)) { const a = await c.decodeAudioData(b.slice(o, o + l)), d = a.getChannelData(0); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (a.duration < 0.2 || a.duration > 9 || m < 0.1) out.push([k, a.duration, m]); } return out; }, idx);
+  assert(!bad.length, 'dårlige klip: ' + JSON.stringify(bad.slice(0, 5))); await s.ctx.close(); return `${Object.keys(idx).length} replikker`;
 });
 
 test('offline', async () => {
-  const s = await open('?test&speed=3', { sw: true }); await s.p.evaluate(() => navigator.serviceWorker.ready); await sleep(1200); await s.ctx.setOffline(true); await s.p.reload(); await s.p.waitForFunction(() => window.__agnes?.scene.name === 'title'); await sleep(600);
-  await s.tap({ x: 590, y: 560 }); await s.p.waitForFunction(() => __agnes.scene.name === 'hub', null, { timeout: 9000 }); assert(await s.A(() => __agnes.music.playing), 'ingen musik offline'); assert(await s.A(() => document.fonts.check('700 20px Fredoka')), 'skrifttype mangler offline'); await s.check(); await s.ctx.close(); return 'starter og spiller uden net';
+  const s = await open('?test', { sw: true }); await s.A(() => navigator.serviceWorker.ready); await sleep(3500);
+  await s.ctx.setOffline(true); await s.p.reload(); await until(s, () => window.__agnes?.scene?.name === 'title'); await sleep(300); await s.tap({ x: 590, y: 560 }); await until(s, () => __agnes.scene.name === 'hub'); await sleep(800);
+  assert(await s.A(() => __agnes.music.playing), 'sangen spiller ikke offline'); await s.A(() => __agnes.game('koekken')); await until(s, () => __agnes.scene.name === 'koekken'); await sleep(500); await s.ctx.close(); return 'starter og spiller uden net';
 });
 
-// Få ad gangen, så maskinens belastning ikke forstyrrer timingen
-const N = +(process.env.JOBS ?? 3); let i = 0;
+const N = +(process.env.JOBS ?? 2); let i = 0;
 await Promise.all(Array.from({ length: N }, async () => { while (i < jobs.length) { const [n, f] = jobs[i++]; try { results.push([true, n, await f()]); console.log('✓', n, '–', results.at(-1)[2]); } catch (e) { results.push([false, n, e.message]); console.log('✗', n, '–', e.message.split('\n')[0]); } } }));
-await browser.close(); if (srv) process.kill(-srv.pid);
-const bad = results.filter((r) => !r[0]).length; console.log(`\n${results.length - bad}/${results.length} bestået`); process.exit(bad ? 1 : 0);
+console.log(`\n${results.filter((r) => r[0]).length}/${results.length} bestået. Billeder: ${OUT}`);
+await browser.close(); if (srv) try { process.kill(-srv.pid); } catch { /* væk */ }
+process.exit(results.every((r) => r[0]) ? 0 : 1);

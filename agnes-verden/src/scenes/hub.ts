@@ -10,11 +10,11 @@ import { clamp, dist, ease, pick, rand, seeded } from '../engine/util';
 import { GAMES, drawings, store, type GameId } from '../store';
 import { go, sleepIfTired } from '../app';
 import { gear } from '../parent';
+import { memory, nav } from '../nav';
 import { sprite2 } from './title';
 
-export const last = { game: null as GameId | null, bloom: false };
 const COL: Color[] = ['pink', 'red', 'yellow', 'purple', 'orange', 'blue'];
-export const TINT: Record<GameId, string> = { puslespil: '#cdeccd', gaard: '#8fd6f5', tog: '#9fdcf6', musik: '#a57fd0', farver: '#c9b8f2', toj: '#ffd9e6', bjorne: '#ffe2bd', mal: '#ffe9c7', kage: '#bfe6fb' };
+export const TINT: Record<GameId, string> = { puslespil: '#cdeccd', gaard: '#8fd6f5', tog: '#9fdcf6', musik: '#a57fd0', farver: '#c9b8f2', toj: '#ffd9e6', bjorne: '#ffe2bd', mal: '#ffe9c7', kage: '#bfe6fb', koekken: '#ffe2bd' };
 
 /** Blomsterpladser: faste, spredte og aldrig oven i stier, steder eller dam. */
 function beds(w: number, h: number) {
@@ -41,7 +41,7 @@ export class Hub extends Scene {
   rainbow = 0;
   private asked = 0;
   private spotNodes = new Map<GameId, Node>();
-  constructor(w: number, h: number, private open: (id: GameId) => () => Scene) { super(w, h); this.beds = beds(w, h); }
+  constructor(w: number, h: number) { super(w, h); this.beds = beds(w, h); }
 
   enter() {
     const { w, h } = this;
@@ -100,8 +100,8 @@ export class Hub extends Scene {
   }
   leave() { for (const c of this.marks.values()) c.width = c.height = 0; }
   private async greet() {
-    if (last.bloom) {
-      last.bloom = false; this.grow = 0;
+    if (memory.bloom) {
+      memory.bloom = false; this.grow = 0;
       const n = store.flowers, b = this.beds[(n - 1) % this.beds.length];
       await this.wait(0.9);
       this.a.lookAt(b.x - this.w / 2, b.y - this.h * 0.5); this.a.react('point', 2); sfx.grow(); fx.sparkle(b.x, b.y - 30, '#ffd75e', 14, 220);
@@ -114,10 +114,10 @@ export class Hub extends Scene {
   }
   private visit(id: GameId, n: Node) {
     for (const o of this.spotNodes.values()) o.enabled = false;
-    this.a.react('cheer', 1.5); n.poke(10); sfx.yes(); music.pause(); last.game = id;
+    this.a.react('cheer', 1.5); n.poke(10); sfx.yes(); music.pause(); memory.last = id;
     fx.sparkle(n.x, n.y - 80);
     void say(`g.${id}` as Line);
-    void this.wait(0.55).then(() => go(this.open(id), n.x, n.y - 80, TINT[id]));
+    void this.wait(0.55).then(() => go(nav.game(id), n.x, n.y - 80, TINT[id]));
   }
   update(dt: number) {
     this.a.step(dt); this.sunHappy -= dt;

@@ -1,0 +1,16 @@
+{
+ "kage.intro": "Det er fødselsdag! Vi skal have lys på kagen.",
+ "kage.ask1": "Kagen skal have et lys.",
+ "kage.ask2": "Kagen skal have to lys.",
+ "kage.ask3": "Kagen skal have tre lys.",
+ "kage.ask4": "Kagen skal have fire lys.",
+ "kage.ask5": "Kagen skal have fem lys.",
+ "count1": "Et lys.",
+ "count2": "To lys.",
+ "count3": "Tre lys.",
+ "count4": "Fire lys.",
+ "count5": "Fem lys.",
+ "kage.howmany": "Hvor mange lys er der på kagen?",
+ "kage.blow": "Tryk på lysene, og pust dem ud!",
+ "kage.hurra": "Hurra! Tillykke med fødselsdagen!"
+}

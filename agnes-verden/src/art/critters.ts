@@ -4,13 +4,18 @@ import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, 
 
 export type Animal = 'ko' | 'gris' | 'faar' | 'and' | 'kat' | 'hund' | 'hane' | 'fro';
 export const ANIMALS: Animal[] = ['ko', 'gris', 'faar', 'and', 'kat', 'hund', 'hane', 'fro'];
-export interface Life { t: number; look?: { x: number; y: number }; open?: number; happy?: boolean; seed?: number }
+export interface Life {
+  t: number; look?: { x: number; y: number }; /** Mund 0–1. */ open?: number; happy?: boolean; seed?: number;
+  /** 0 = står stille, 1 = går/løber. Benene følger t. */ walk?: number;
+  /** I luften (flyver) eller i vand (svømmer). */ air?: boolean; water?: boolean;
+  /** Sidder på en pony. */ sit?: boolean; asleep?: boolean;
+}
 
 /** Dyr set forfra. Origo ved fødderne, ca. 190 høj, 160 bred. */
 export function animal(g: G, k: Animal, l: Life) {
   const b = Math.sin(l.t * 2.2 + (l.seed ?? 0)) * 1.8, open = l.open ?? 0;
   const face = { look: l.look, blink: blinkAt(l.t, l.seed), happy: l.happy };
-  shadow(g, 0, 0, 72);
+  if (!l.air && !l.sit) shadow(g, 0, 0, 72);
   const wag = Math.sin(l.t * (l.happy ? 14 : 3)) * 0.18;
   if (k === 'ko') {
     for (const s of [-1, 1]) { clay(g, box(s * 32 - 15, -34, 30, 34, 9), '#fffaf0', -34, 0, 3); clay(g, box(s * 32 - 16, -12, 32, 13, 6), '#6b5566', -12, 1, 2); }

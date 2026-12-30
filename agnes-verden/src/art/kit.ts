@@ -37,11 +37,14 @@ export function line(g: G, c: string, w: number, f: (g: G) => void) {
 }
 /** Blød kontaktskygge på jorden. */
 export function shadow(g: G, x: number, y: number, rx: number, a = 0.2) {
-  g.save(); g.translate(x, y); g.scale(1, 0.26);
-  const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-  gr.addColorStop(0, `rgba(46,31,71,${a})`); gr.addColorStop(0.6, `rgba(46,31,71,${a * 0.6})`); gr.addColorStop(1, 'rgba(46,31,71,0)');
-  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
+  // Ét fælles billede til alle skygger: langt billigere end en ny gradient pr. figur pr. billede
+  if (!blob) {
+    blob = document.createElement('canvas'); blob.width = blob.height = 160; const b = blob.getContext('2d')!, gr = b.createRadialGradient(80, 80, 0, 80, 80, 80);
+    gr.addColorStop(0, 'rgba(46,31,71,1)'); gr.addColorStop(0.6, 'rgba(46,31,71,.6)'); gr.addColorStop(1, 'rgba(46,31,71,0)'); b.fillStyle = gr; b.fillRect(0, 0, 160, 160);
+  }
+  const was = g.globalAlpha; g.globalAlpha = was * a; g.drawImage(blob, x - rx, y - rx * 0.26, rx * 2, rx * 0.52); g.globalAlpha = was;
 }
+let blob: HTMLCanvasElement | null = null;
 export function gloss(g: G, x: number, y: number, rx: number, ry: number, rot = -0.5, a = 0.55) {
   g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.fill();
 }
@@ -89,23 +92,49 @@ export function blinkAt(t: number, seed = 0) {
 }
 
 // ---- Forhåndstegnede sprites ----
-const cache = new Map<string, { c: HTMLCanvasElement; q: number }>();
+/** Safari på iPad lukker siden, hvis lærrederne fylder for meget. Derfor et loft: det, der er længst siden blev brugt, ryger først. */
+const LIMIT = 20e6;
+interface Sprite { c: HTMLCanvasElement; q: number; at: number; /** Billedet, hvor den sidst blev tegnet (kun live). */ drawn?: number }
+const cache = new Map<string, Sprite>();
+let held = 0, frame = 0;
+/** Kaldes én gang pr. billede. Det, der blev vist for ganske nylig, bliver aldrig smidt ud. */
+export const nextFrame = () => { frame++; };
+const drop = (k: string, e: Sprite) => { held -= e.c.width * e.c.height; e.c.width = e.c.height = 0; cache.delete(k); }; // Safari frigiver først lærreder, når de er tomme
 export let quality = 2;
-export function setQuality(q: number) { if (Math.abs(q - quality) > 0.01) { quality = q; cache.clear(); } }
+export function setQuality(q: number) { if (Math.abs(q - quality) > 0.01) { quality = q; clearSprites(); } }
+/** Smider alle billeder ud, hvis nøgle begynder med prefix. */
+export function dropSprites(prefix: string) { for (const [k, e] of [...cache]) if (k.startsWith(prefix)) drop(k, e); }
 /** Tegner fn én gang i skærmens opløsning. fn tegner omkring (0,0); w/h er hele fladen. */
 export function sprite(g: G, key: string, w: number, h: number, fn: (g: G) => void, zoom = 1) {
-  const q = quality * zoom;
+  const q = quality * zoom; if (zoom !== 1) key += '@' + zoom.toFixed(3);
   let e = cache.get(key);
   if (!e || e.q !== q) {
-    const c = document.createElement('canvas');
-    c.width = Math.ceil(w * q); c.height = Math.ceil(h * q);
-    const cg = c.getContext('2d')!;
+    if (e) drop(key, e);
+    const c = document.createElement('canvas'); c.width = Math.ceil(w * q); c.height = Math.ceil(h * q);
+    let cg = c.getContext('2d'); if (!cg) { for (const [k, o] of [...cache]) drop(k, o); cg = c.getContext('2d'); } // Safari sagde nej: ryd op, og prøv igen
+    if (!cg) return;
     cg.scale(q, q); cg.translate(w / 2, h / 2); fn(cg);
-    e = { c, q }; cache.set(key, e);
+    e = { c, q, at: frame }; cache.set(key, e); held += c.width * c.height;
+    if (held > LIMIT) for (const [k, o] of [...cache].sort((a, b) => a[1].at - b[1].at)) { if (held <= LIMIT * 0.8 || frame - o.at < 3) break; drop(k, o); }
   }
-  g.drawImage(e.c, -w / 2, -h / 2, w, h);
+  e.at = frame;
+  g.drawImage(e.c, -w / 2, -h / 2, e.c.width / q, e.c.height / q); // billedpunkt for billedpunkt, så det står skarpt
+}
+/** Skifter de levende figurer langsommere, når iPad'en er presset (sættes af app.ts). */
+let calmly = 2;
+export const setPace = (n: number) => { calmly = n; };
+/**
+ * En levende figur, der er dyr at tegne: fornyes på hvert andet billede (30 gange i sekundet), mens flytning, hop og størrelse kører i fuld fart.
+ * Kald den med samme nøgle hver gang. Som sprite() tegner fn omkring (0,0) midt på fladen.
+ */
+export function live(g: G, key: string, w: number, h: number, fn: (g: G) => void, zoom = 1) {
+  const k = zoom === 1 ? key : key + '@' + zoom.toFixed(3), e = cache.get(k);
+  if (e && e.q === quality * zoom) {
+    if (e.drawn === undefined) e.drawn = frame - (cache.size % 2); // naboer fornyes ikke på samme billede
+    else if (frame - e.drawn >= calmly) { e.drawn = frame; const m = e.c.getContext('2d')!; m.save(); m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.clearRect(0, 0, e.c.width, e.c.height); m.setTransform(e.q, 0, 0, e.q, (w / 2) * e.q, (h / 2) * e.q); fn(m); m.restore(); }
+  }
+  sprite(g, key, w, h, fn, zoom);
 }
 export function clearSprites() {
-  for (const e of cache.values()) e.c.width = e.c.height = 0; // Safari frigiver først lærreder, når de er tomme
-  cache.clear();
+  for (const [k, e] of [...cache]) drop(k, e);
 }

@@ -1,0 +1,22 @@
+{
+ "toj.regn": "Det regner! Hvad skal Agnes have på?",
+ "toj.sol": "Solen skinner, og det er varmt. Hvad skal Agnes have på?",
+ "toj.sne": "Det sner, og det er koldt. Hvad skal Agnes have på?",
+ "wear.regnjakke": "En regnjakke.",
+ "wear.gummistovler": "Gummistøvler.",
+ "wear.regnhat": "En regnhat.",
+ "wear.vinterjakke": "En varm vinterjakke.",
+ "wear.hue": "En rød hue, der er dejlig varm.",
+ "wear.halstorklaede": "Et varmt halstørklæde.",
+ "wear.vinterstovler": "Varme vinterstøvler.",
+ "wear.solhat": "En solhat.",
+ "wear.solbriller": "Et par solbriller.",
+ "wear.sommerkjole": "En sommerkjole.",
+ "wear.sandaler": "Et par sandaler.",
+ "toj.forRegn": "Den er god, når det regner.",
+ "toj.forSol": "Den er god, når solen skinner.",
+ "toj.forSne": "Den er god, når det sner.",
+ "toj.klarRegn": "Nu kan Agnes hoppe i vandpytter!",
+ "toj.klarSol": "Nu er Agnes klar til stranden!",
+ "toj.klarSne": "Nu kan Agnes lege i sneen!"
+}

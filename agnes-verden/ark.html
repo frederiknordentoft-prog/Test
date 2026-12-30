@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#cfeadf"><canvas id=c width=1600 height=1100></canvas><script type=module>
+// Tegneark til udvikling: ark.html?m=dyr | folk | pony | ikoner | gaver | hemmeligheder
+import { WORDS } from './src/words.ts'; import { icon } from './src/art/icons.ts'; import { dyr } from './src/art/dyr.ts'; import { folk } from './src/art/folk.ts';
+import { PONIES, pony } from './src/art/pony.ts'; import { GAVER } from './src/gaver.ts'; import { HEM } from './src/hemmeligheder.ts';
+const g = document.getElementById('c').getContext('2d'), m = new URLSearchParams(location.search).get('m') ?? 'dyr';
+const grid = (l, w, h, s, f, oy = h - 30) => l.forEach((k, i) => { const n = Math.floor(1600 / w); g.save(); g.translate((i % n + .5) * w, Math.floor(i / n) * h + oy); g.scale(s, s); f(g, k, i); g.restore(); });
+const D = 'ko gris faar hane kanin killing hund svane raev pindsvin egern froe pingvin isbjoern sael rensdyr sneugle guli drage spoegelse robot rumvaesen superkat superkanin superbamse'.split(' ');
+const F = 'rim sol prinsesse prins dronning konge ridder blomsterfe stjernefe superpige superdreng'.split(' ');
+if (m === 'ikoner') grid(WORDS, 145, 145, 1, (q, k) => icon(q, k), 75);
+else if (m === 'dyr') grid(D, 200, 260, 1, (q, k, i) => dyr(q, k, { t: 1 + i * .3, seed: i }));
+else if (m === 'folk') grid(F, 200, 290, 1, (q, k, i) => folk(q, k, { t: 1 + i * .3, seed: i }));
+else if (m === 'pony') grid(Object.keys(PONIES), 260, 290, 1, (q, k) => pony(q, { t: 1 }, PONIES[k]));
+else grid(m === 'gaver' ? GAVER : HEM, 190, 190, 1, (q, k) => k.tegn(q, 1), 95);
+document.title = 'ok';
+</script>

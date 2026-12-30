@@ -3,7 +3,7 @@ import { TAU } from './engine/util';
 import { button } from './art/places';
 import { sprite, line } from './art/kit';
 import { hush, loadMusic, music } from './engine/audio';
-import { deleteDrawing, drawings, resetProgress, save, setSong, store } from './store';
+import { GAMES, TOP, deleteDrawing, drawings, levelOf, resetProgress, save, setSong, store, type GameId } from './store';
 import { resetTime } from './app';
 
 declare const __VERSION__: string;
@@ -24,6 +24,9 @@ export function gear(s: Scene) {
   n.update = (dt) => { held = s.held(n) ? held + dt : 0; if (held > 2) { held = 0; openPanel(); } };
 }
 
+const NAVN: Record<GameId, string> = { puslespil: 'Puslespil', gaard: 'Bondegården', tog: 'Formtoget', musik: 'Musik', farver: 'Farver', toj: 'Klæd på', bjorne: 'Bjørnene', mal: 'Tegn og mal', kage: 'Kagen', koekken: 'Køkkenet' };
+/** Fri leg uden trin. */
+const FRI: GameId[] = ['koekken', 'mal'];
 const $ = <T extends HTMLElement>(q: string) => dlg.querySelector<T>(q)!;
 let dlg: HTMLDialogElement;
 const HAIR = ['#8a5a3b', '#4a332c', '#e8b75a', '#c8643c', '#2f2a35'], SKIN = ['#ffd9bd', '#f3c39c', '#d89e72', '#a56f4a', '#7a4e34'], DRESS = ['#ff6b8e', '#9b6bdf', '#3f9cf0', '#4fbf63', '#ff9a3d'];
@@ -44,16 +47,19 @@ export function openPanel() {
     <div class="row"><label class="btn file">Vælg jeres egen sang<input type="file" id="song" accept="audio/*,.mp3,.m4a"></label><button class="btn quiet" id="nosong">Brug den oprindelige</button></div><p id="songmsg" role="status">Sangen gemmes kun på denne iPad.</p></section>
   <section><h2>Agnes</h2><div class="row"><span>Hår</span><div>${sw('hair', HAIR)}</div></div><div class="row"><span>Hud</span><div>${sw('skin', SKIN)}</div></div><div class="row"><span>Kjole</span><div>${sw('dress', DRESS)}</div></div></section>
   <section><h2>Tegninger</h2><div id="draw"><p>Her er ingen tegninger endnu.</p></div></section>
-  <section><h2>Begynd forfra</h2><p>Spillene tilpasser sværhedsgraden efter barnet. ${store.flowers} blomster er vokset frem.</p><button class="btn quiet" id="reset">Nulstil blomster og niveauer</button></section>
+  <section><h2>Sværhedsgrad</h2><p>Hvert spil har otte trin og følger selv barnet: fejlfri opgaver gør det sværere, mange fejl gør det lettere. Du kan også flytte det her.</p>
+    ${GAMES.filter((g) => !FRI.includes(g)).map((g) => `<div class="row"><span>${NAVN[g]}</span><div class="trin"><button data-trin="-1" data-g="${g}" aria-label="${NAVN[g]} lettere">−</button><b id="t-${g}">${levelOf(g)}</b><button data-trin="1" data-g="${g}" aria-label="${NAVN[g]} sværere">+</button></div></div>`).join('')}</section>
+  <section><h2>Begynd forfra</h2><p>${store.flowers} blomster, ${store.ting.length} gaver og ${store.hem.length} hemmeligheder er fundet.</p><button class="btn quiet" id="reset">Nulstil blomster, gaver, hemmeligheder og trin</button></section>
   <footer>Agnes Verden ${__VERSION__}. Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('button'); if (!t) return;
     const d = t.dataset;
+    if (d.trin) { const g = d.g as GameId; store.level[g] = Math.min(TOP, Math.max(1, levelOf(g) + +d.trin)); store.streak[g] = 0; $('#t-' + g).textContent = String(store.level[g]); }
     if (d.limit) { store.limit = +d.limit; press('[data-limit]', t); }
     if (d.k) { (store as unknown as Record<string, string>)[d.k] = d.c!; press(`[data-k=${d.k}]`, t); }
     if (t.id === 'wake') { resetTime(); t.textContent = 'Tiden er nulstillet'; }
-    if (t.id === 'reset') { if (t.dataset.sure) { resetProgress(); t.textContent = 'Nulstillet'; } else { t.dataset.sure = '1'; t.textContent = 'Tryk igen for at nulstille'; } }
+    if (t.id === 'reset') { if (t.dataset.sure) { resetProgress(); t.textContent = 'Nulstillet'; dlg.querySelectorAll('[id^=t-]').forEach((b) => { b.textContent = String(levelOf(b.id.slice(2) as GameId)); }); } else { t.dataset.sure = '1'; t.textContent = 'Tryk igen for at nulstille'; } }
     if (t.id === 'nosong') void setSong(null).then(() => defaultSong()).then(() => ($('#songmsg').textContent = 'Den oprindelige sang er valgt.'));
     save();
     if (t.classList.contains('x')) dlg.close();

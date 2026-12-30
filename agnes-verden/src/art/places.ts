@@ -30,7 +30,7 @@ export function tree(g: G, x: number, y: number, s: number, c: string, pine = fa
 /** Steder i verdenen som brøker af skærmen. */
 export const SPOTS: Record<GameId, [number, number]> = {
   puslespil: [0.135, 0.44], gaard: [0.375, 0.37], tog: [0.635, 0.37], musik: [0.872, 0.44],
-  farver: [0.115, 0.72], toj: [0.885, 0.72], bjorne: [0.305, 0.915], mal: [0.5, 0.955], kage: [0.698, 0.915],
+  farver: [0.115, 0.72], toj: [0.885, 0.72], bjorne: [0.305, 0.915], mal: [0.5, 0.955], kage: [0.698, 0.915], koekken: [0.5, 0.4],
 };
 export const AGNES_SPOT: [number, number] = [0.5, 0.67];
 
