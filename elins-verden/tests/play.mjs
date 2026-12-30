@@ -58,11 +58,20 @@ for (const [w, h, mini] of [[1024, 768, 0], [1133, 744, 1], [1366, 1024, 0]]) te
   let min = 999, what = ''; const cm = mini ? 2.54 / 163 : 2.54 / 132;
   for (const q of ['hub', ...GAMES.map((g) => 'spil=' + g), ...ENVS.slice(0, 2).map((e) => 'rum=' + e), ...PLAYS.map((p) => 'sted=' + p)]) {
     const s = await open('?test&speed=5&' + q, { w, h, ls: { figs: ALL } }); await sleep(1300); const k = await s.A(() => { const a = __elin.toScreen(0, 0), b = __elin.toScreen(100, 0); return Math.hypot(a.x - b.x, a.y - b.y) / 100; });
-    for (const n of await s.nodes()) { if (n.tag === 'gear' || n.x < -20 || n.x > w + 20) continue; // tandhjulet er til de voksne
+    for (const n of await s.nodes()) { if (n.tag === 'gear' || !n.w || n.x < -20 || n.x > w + 20) continue; // tandhjulet er til de voksne; uden trykflade er det kun til at se på
       const m = (Math.min(n.w, n.h) + 44) * k * cm; if (m < min) { min = m; what = `${q}/${n.tag}`; } assert(n.y > -10 && n.y < h + 10, `${q}/${n.tag} ligger uden for skærmen (${Math.round(n.x)},${Math.round(n.y)})`); }
     await s.ctx.close();
   }
   assert(min >= 1.8, `for lille: ${what} ${min.toFixed(1)} cm`); return `mindste mål ${min.toFixed(1)} cm (${what}, inkl. slør)`;
+});
+
+test('hukommelse', async () => { // iPadOS lukker siden, når lærrederne fylder for meget. Største iPad, skarp skærm, 25 figurer
+  const items = ALL.slice(0, 25).map((f, i) => ({ ref: 'fig:' + f, x: 120 + (i % 13) * 165, y: 560 + (i % 3) * 60, s: 1, flip: false })); let top = 0, hvor = ''; const out = [];
+  for (const q of ['hub', 'rum=gaard', 'rum=by', 'sted=papir', 'sted=bog', 'spil=lyd', 'spil=rim']) {
+    const s = await open('?test&' + q, { w: 1366, h: 1024, dpr: 2, mem: true, ls: { figs: ALL, rooms: { gaard: { time: 'dag', weather: 'sol', items }, by: { time: 'nat', weather: 'sne', items } } } }); await sleep(3500);
+    const cdp = await s.ctx.newCDPSession(s.p); await cdp.send('HeapProfiler.collectGarbage'); const n = await s.A(() => __mp()); out.push(`${q.split('=').at(-1)} ${n.toFixed(0)}`); if (n > top) { top = n; hvor = q; } await s.ctx.close();
+  }
+  assert(top <= 60, `${hvor} fylder ${top.toFixed(0)} mio. billedpunkter`); return out.join(', ') + ' mio. billedpunkter';
 });
 
 test('staaende', async () => { const s = await open('?test&speed=3&spil=rim', { w: 820, h: 1180 }); const r = await playthrough(s, { max: 80, name: 'staaende', shots: 1 }); await s.check(); await s.ctx.close(); return `spillet igennem drejet, ${r.moves} handlinger`; });

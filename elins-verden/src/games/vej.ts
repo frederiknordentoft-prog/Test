@@ -228,7 +228,7 @@ export class Vej extends Game {
     let i = 0; const pop = (n: Node, s = 1) => { n.scale = 0; void this.tween(n, { scale: s }, 0.4, ease.back, 0.12 + i++ * 0.05); return own(n); };
     for (const [c, kind] of b.block) { const p = this.foot(c), v = c % 3; this.things.set(c, pop(this.add((g) => { g.translate(0, -50); sprite(g, 'vej' + kind + v, 170, 170, (q) => { q.translate(0, 50); drawBlock(q, kind, v); }); }, { x: p.x, y: kind === 'vand' ? p.y - this.ch * 0.14 : p.y - this.ch * 0.02 , z: kind === 'vand' ? 7 : 100 + p.y * 0.1 }), k)); }
     b.stars.forEach((c, j) => { const p = this.pos(c); this.stars.push(pop(this.add((g) => drawStar(g, this.t + j), { x: p.x, y: p.y - 4, z: 100 + p.y * 0.1, tag: 'stjerne' }), k)); });
-    const q = this.foot(b.goal); pop(this.add((g) => { if (!this.bow) drawGoal(g, this.t); }, { x: q.x, y: q.y, z: 99 + q.y * 0.1, hitW: 116, hitH: 116, tag: 'maal' }), k);
+    const q = this.foot(b.goal); pop(this.add((g) => { if (!this.bow) drawGoal(g, this.t); }, { x: q.x, y: q.y, z: 99 + q.y * 0.1, tag: 'maal' }), k);
     const s = this.foot(b.start); this.s = { at: b.start, mask: 0 }; this.face = (b.goal % b.cols) >= (b.start % b.cols) ? 1 : -1;
     this.uni = pop(this.add((g) => this.drawUni(g), { x: s.x, y: s.y, z: 100, tag: 'enhjoerning' }), (this.cw * 0.92) / 200);
     this.uni.update = () => { if (this.onBow < 0) this.uni.z = 100.5 + this.uni.y * 0.1; };
