@@ -36,7 +36,9 @@ const TYDELIG: string[] = ['sne', 'strand', 'svoem', 'regn', 'brand', 'rum', 'ci
 async function ikke(p: Toj) {
   const s = STEDER[nytSted()], god = rigtige(s.id, trin(p, 3, 3, 4, 5, 5, 6, 6, 6)), antal = trin(p, 1, 1, 1, 2, 2, 2, 3, 3), F = p.fig, d = p.d, ind = new Map<Plads, string>(); for (const t of god) d.tag(t.id);
   // Kun tøj, der tydeligt kan ses, må være forkert. En lang kjole kan ellers skjule skoene
-  for (const t of shuffle(god)) { if (ind.size >= antal || t.plads === 'ben' || t.plads === 'sok') continue; const foer = d.paa; for (const f of forkerte(s.id, 30, p.level >= 5, [t.plads]).filter((q) => p.level >= 5 || q.til.some((k) => TYDELIG.includes(k)))) { d.tag(f.id); if ([...ind.keys(), t.plads].every((q) => synligt(d, q).n > 24)) { ind.set(t.plads, t.id); break; } d.paa = foer; } }
+  const find = (tydelig: boolean, nok: number) => { for (const t of shuffle(god)) { if (ind.size >= nok || t.plads === 'ben' || t.plads === 'sok') continue; const foer = d.paa; for (const f of forkerte(s.id, 30, p.level >= 5, [t.plads]).filter((q) => !tydelig || q.til.some((k) => TYDELIG.includes(k)))) { d.tag(f.id); if ([...ind.keys(), t.plads].every((q) => synligt(d, q).n > 24)) { ind.set(t.plads, t.id); break; } d.paa = foer; } } };
+  if (p.level < 5) find(true, antal); if (p.level >= 5 || !ind.size) find(false, p.level < 5 ? 1 : antal);
+  if (!ind.size) return moensteropgave(p); // intet synligt at finde: så en anden opgave
   p.aabn(s); void p.ask(`toj.st.${s.id}` as Line, 'toj.ikke');
   await new Promise<void>((klar) => {
     const slip = trykbar(p, async () => {
