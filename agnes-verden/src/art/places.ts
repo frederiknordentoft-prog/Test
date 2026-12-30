@@ -5,6 +5,8 @@ import { animal, bear, monster } from './critters';
 import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, shadow, sprite } from './kit';
 import { bearThing, cake, candle, flame, loco } from './things';
 import { drawWear } from './agnes';
+import { folk } from './folk';
+import { PONIES, pony } from './pony';
 
 export type Part = 'dag' | 'aften' | 'nat';
 export function dayPart(h = new Date().getHours()): Part { return h >= 20 || h < 6 ? 'nat' : h >= 17 ? 'aften' : 'dag'; }
@@ -27,15 +29,16 @@ export function tree(g: G, x: number, y: number, s: number, c: string, pine = fa
   g.restore();
 }
 
-/** Steder i verdenen som brøker af skærmen. */
+/** Steder i verdenen: skærmbredder fra venstre (verdenen er tre skærme bred) og brøk af højden. */
 export const SPOTS: Record<GameId, [number, number]> = {
-  puslespil: [0.135, 0.44], gaard: [0.375, 0.37], tog: [0.635, 0.37], musik: [0.872, 0.44],
-  farver: [0.115, 0.72], toj: [0.885, 0.72], bjorne: [0.305, 0.915], mal: [0.5, 0.955], kage: [0.698, 0.915], koekken: [0.5, 0.4],
+  bjorne: [0.335, 0.845], puslespil: [0.66, 0.93], mal: [1.02, 0.8], koekken: [1.19, 0.54], toj: [1.4, 0.8],
+  musik: [1.8, 0.925], farver: [2.17, 0.925], kage: [2.43, 0.935], gaard: [2.47, 0.5], tog: [2.62, 0.74],
 };
-export const AGNES_SPOT: [number, number] = [0.5, 0.67];
+/** Her står Agnes, når hun er hjemme. */
+export const AGNES_SPOT: [number, number] = [1.19, 0.775];
 
-/** paths=false giver en tom eng (titelskærmen). */
-export function hubBack(g: G, w: number, h: number, part: Part, paths = true) {
+/** Engen på titelskærmen. Selve verdenen tegnes i src/hub/land.ts. */
+export function hubBack(g: G, w: number, h: number, part: Part) {
   const [a, b, c] = land[part];
   grad(g, w, h * 0.42, ...sky[part]);
   const r = seeded(7);
@@ -48,26 +51,9 @@ export function hubBack(g: G, w: number, h: number, part: Part, paths = true) {
   // Græstotter
   for (let i = 0; i < 70; i++) { const x = r() * w, y = h * (0.4 + r() * 0.58); g.globalAlpha = 0.45; line(g, dark(c, 0.16), 3, (q) => { q.moveTo(x - 6, y - 8); q.quadraticCurveTo(x - 2, y - 3, x, y); q.quadraticCurveTo(x + 1, y - 6, x + 6, y - 9); }); }
   g.globalAlpha = 1;
-  if (paths) hubPaths(g, w, h, part);
   const T: [number, number, number, boolean][] = [[0.025, 0.5, 0.8, false], [0.975, 0.51, 0.85, true], [0.255, 0.4, 0.62, true], [0.505, 0.375, 0.6, false], [0.752, 0.4, 0.66, true], [0.02, 0.87, 0.95, true], [0.985, 0.88, 0.9, false]];
   for (const [fx, fy, s, pine] of T) tree(g, fx * w, fy * h, s, mix(c, '#2f8a5a', pine ? 0.45 : 0.2), pine);
 }
-function hubPaths(g: G, w: number, h: number, part: Part) {
-  const sand = land[part][3];
-  // Stier fra Agnes til alle steder
-  const [cx, cy] = [AGNES_SPOT[0] * w, AGNES_SPOT[1] * h];
-  for (const [ww, col] of [[58, dark(sand, 0.1)], [48, sand]] as const) for (const [fx, fy] of Object.values(SPOTS)) {
-    const x = fx * w, y = fy * h - 8;
-    line(g, col, ww, (q) => { q.moveTo(cx, cy); q.bezierCurveTo(cx + (x - cx) * 0.35, cy + (y - cy) * 0.05, cx + (x - cx) * 0.7, cy + (y - cy) * 1.05, x, y); });
-  }
-  fill(g, oval(cx, cy, 118, 52), dark(sand, 0.1)); fill(g, oval(cx, cy - 3, 112, 47), light(sand, 0.2));
-  for (const [fx, fy] of Object.values(SPOTS)) { fill(g, oval(fx * w, fy * h - 2, 112, 34), dark(sand, 0.1)); fill(g, oval(fx * w, fy * h - 5, 106, 30), light(sand, 0.15)); }
-  // Dammen
-  const px = w * 0.265, py = h * 0.6;
-  fill(g, oval(px, py, 88, 38), dark(sand, 0.12)); const gr = g.createLinearGradient(0, py - 34, 0, py + 34); gr.addColorStop(0, part === 'nat' ? '#5a78c4' : '#9fe0f7'); gr.addColorStop(1, part === 'nat' ? '#3a5298' : '#55b9e8'); g.fillStyle = gr; g.fill(oval(px, py - 2, 79, 32));
-  line(g, 'rgba(255,255,255,.6)', 4, (q) => { q.moveTo(px - 46, py - 12); q.lineTo(px - 18, py - 12); q.moveTo(px + 18, py + 12); q.lineTo(px + 42, py + 12); });
-}
-
 export const jig = (w: number, h: number, t: number, r: number, b: number, l: number, k = Math.min(w, h) * 0.17) => path((p) => {
   // Kanter med tapper: 0 = lige, 1 = ud, -1 = ind. Origo i midten.
   const x0 = -w / 2, y0 = -h / 2, x1 = w / 2, y1 = h / 2;
@@ -87,7 +73,7 @@ export function landmark(g: G, id: GameId, t: number, easel?: CanvasImageSource 
   const s = (f: number, x: number, y: number, d: () => void) => { g.save(); g.translate(x, y); g.scale(f, f); d(); g.restore(); };
   shadow(g, 0, 0, 96, 0.2);
   // Alt, der ikke bevæger sig, tegnes én gang og genbruges
-  const still = (k: string, f: (q: G) => void) => { g.save(); g.translate(0, -90); sprite(g, 'lm' + id + k, 250, 250, (q) => { q.translate(0, 90); f(q); }); g.restore(); };
+  const [bb, bh, by] = id === 'koekken' ? [262, 290, 105] : [250, 250, 90], still = (k: string, f: (q: G) => void) => { g.save(); g.translate(0, -by); sprite(g, 'lm' + id + k, bb, bh, (q) => { q.translate(0, by); f(q); }); g.restore(); };
   if (id === 'puslespil') {
     const c = [PAL.red, PAL.yellow, PAL.blue, PAL.green], z = 70, bob = Math.sin(t * 2.2) * 4;
     still('', (q) => { for (const [x, y, p, col] of [[-36, -38, jig(z, z, 1, 1, 0, 0), c[2]], [36, -38, jig(z, z, -1, 0, 0, -1), c[3]], [-36, -110, jig(z, z, 0, 1, -1, 0), c[0]]] as const) { q.save(); q.translate(x, y); clay(q, p, col, -35, 35, 5); q.restore(); } });
@@ -115,7 +101,13 @@ export function landmark(g: G, id: GameId, t: number, easel?: CanvasImageSource 
     });
     for (const d of [0, 1]) { const a = Math.max(0, Math.sin(t * 4 + d * Math.PI)) * 0.35; g.save(); g.translate(d ? 78 : -66, -150); g.rotate((d ? 0.6 : -0.6) - a * (d ? 1 : -1)); clay(g, box(-4, 0, 8, 62, 4), '#a9714b', 0, 62, 1); clay(g, circle(0, 62, 13), d ? PAL.pink : PAL.blue, 49, 75, 3); g.restore(); }
   } else if (id === 'farver') {
-    s(0.62, 48, -58, () => monster(g, 'blue', { t, seed: 3 })); s(0.56, -58, -53, () => monster(g, 'yellow', { t, seed: 5 })); s(0.72, -6, -64, () => monster(g, 'red', { t, open: 0.5 + Math.sin(t * 2) * 0.5, seed: 1 }));
+    // Farvemonstrene rører i troldmandens gryde
+    const C = [PAL.red, PAL.orange, PAL.yellow, PAL.green, PAL.blue, PAL.purple], f = (t * 0.35) % 6, c = mix(C[Math.floor(f)], C[(Math.floor(f) + 1) % 6], f % 1);
+    s(0.6, 62, -76, () => monster(g, 'blue', { t, seed: 3 })); s(0.68, -56, -82, () => monster(g, 'red', { t, open: 0.4 + Math.sin(t * 2) * 0.4, seed: 1 }));
+    g.save(); g.translate(6, -96); g.rotate(Math.sin(t * 1.8) * 0.2); clay(g, box(-5, -62, 10, 82, 5), '#c98a55', -62, 20, 2); g.restore();
+    still('g', (q) => { for (const x of [-34, 34]) clay(q, box(x - 7, -16, 14, 20, 6), '#4a3a63', -16, 4, 2); clay(q, path((p) => { p.moveTo(-58, -82); p.bezierCurveTo(-88, -30, -58, -6, 0, -6); p.bezierCurveTo(58, -6, 88, -30, 58, -82); p.closePath(); }), '#6b5a96', -82, -6, 7); gloss(q, -46, -48, 7, 17, 0.25, 0.3); clay(q, oval(0, -82, 68, 17), '#7d6bab', -99, -65, 3); });
+    fill(g, oval(0, -83, 56, 11.5), dark(c, 0.12)); fill(g, oval(0, -81, 52, 9), c); g.save(); g.translate(40, -72); fill(g, path((p) => { p.moveTo(-9, -4); p.lineTo(-7, 18 + Math.sin(t) * 4); p.quadraticCurveTo(0, 27 + Math.sin(t) * 4, 7, 16 + Math.sin(t) * 4); p.lineTo(9, -6); p.closePath(); }), c); g.restore();
+    for (let i = 0; i < 4; i++) { const p = (t * 0.5 + i * 0.27) % 1; g.save(); g.globalAlpha *= Math.min(1, (1 - p) * 2); const x = -32 + i * 21 + Math.sin(p * 7 + i) * 5, y = -84 - p * 46; fill(g, circle(x, y, 4 + p * 7), C[(i + Math.floor(t * 0.35)) % 6]); gloss(g, x - 2, y - 3, 2.4, 1.6); g.restore(); }
   } else if (id === 'toj') {
     for (const x of [-88, 88]) { clay(g, box(x - 7, -166, 14, 168, 6), '#a9714b', -166, 2, 3); clay(g, circle(x, -168, 10), '#ffcb3a', -178, -158, 2); }
     line(g, '#fffaf0', 4, (q) => { q.moveTo(-88, -152); q.quadraticCurveTo(0, -128, 88, -152); });
@@ -130,6 +122,27 @@ export function landmark(g: G, id: GameId, t: number, easel?: CanvasImageSource 
     if (easel) g.drawImage(easel, -68, -143, 136, 96);
     else { [PAL.red, PAL.orange, PAL.yellow, PAL.green, PAL.blue, PAL.purple].forEach((c, i) => line(g, c, 7, (q) => q.arc(0, -58, 64 - i * 7.2, Math.PI, 0))); }
     clay(g, box(-86, -42, 172, 12, 5), '#a9714b', -42, -30, 2); [PAL.red, PAL.yellow, PAL.blue].forEach((c, i) => clay(g, box(-40 + i * 32, -52, 24, 11, 4), c, -52, -41, 1));
+  } else if (id === 'koekken') {
+    // Røg af skorstenen, og sultne gæster i vinduet
+    for (let i = 0; i < 4; i++) { const p = (t * 0.28 + i / 4) % 1; g.save(); g.globalAlpha *= Math.min(1, p * 6) * (1 - p) * 0.9; fill(g, circle(64 + Math.sin(p * 5 + i) * 9 + p * 16, -222 - p * 62, 9 + p * 17), '#ffffff'); g.restore(); }
+    still('', (q) => {
+      clay(q, box(48, -224, 32, 70, 5), '#d9785a', -224, -154, 3); for (const [x, y] of [[52, -208], [64, -196], [52, -184]]) fill(q, box(x, y, 12, 6, 2), 'rgba(255,240,220,.4)'); clay(q, box(42, -232, 44, 15, 6), '#fff0d8', -232, -217, 3);
+      clay(q, box(-94, -122, 188, 122, [6, 6, 12, 12]), '#ffeccb', -122, 0, 6); fill(q, box(-94, -18, 188, 18, [0, 0, 12, 12]), '#d8b48c'); for (const x of [-74, -40, -4, 90]) fill(q, box(x - 18, -14, 26, 10, 4), 'rgba(255,250,240,.35)');
+      fill(q, box(-80, -100, 106, 68, 8), '#8a4f3a'); const gl = q.createLinearGradient(0, -100, 0, -32); gl.addColorStop(0, '#ffb866'); gl.addColorStop(1, '#ffe9ad'); q.fillStyle = gl; q.fill(box(-75, -96, 96, 62, 6));
+    });
+    g.save(); g.beginPath(); g.rect(-75, -97, 96, 62); g.clip(); const op = (i: number) => 7 - Math.sin(t * 1.1 + i * 2.1) * 8, mums = (i: number) => (Math.sin(t * 1.1 + i * 2.1) > 0.4 ? 0.5 + Math.sin(t * 13) * 0.5 : 0);
+    s(0.31, -53, -22 + op(0), () => monster(g, 'green', { t, seed: 2, open: mums(0) })); s(0.31, -13, -20 + op(1), () => folk(g, 'prinsesse', { t, seed: 4, open: mums(1) })); s(0.27, 0, -28 + op(2), () => pony(g, { t, seed: 1, open: mums(2) }, PONIES.enhjoerning)); g.restore();
+    still('f', (q) => {
+      // Tag af skæl, stribet markise, dør og urtekasse
+      const tag = path((p) => { p.moveTo(-122, -112); p.quadraticCurveTo(-92, -146, -72, -190); p.quadraticCurveTo(-68, -200, -54, -200); p.lineTo(54, -200); p.quadraticCurveTo(68, -200, 72, -190); p.quadraticCurveTo(92, -146, 122, -112); p.quadraticCurveTo(118, -104, 104, -106); p.lineTo(-104, -106); p.quadraticCurveTo(-118, -104, -122, -112); });
+      clay(q, tag, '#35b3ab', -200, -106, 6); q.save(); q.clip(tag); for (let j = 0; j < 5; j++) for (let i = -7; i < 8; i++) line(q, 'rgba(20,90,100,.2)', 3.5, (p) => p.arc(i * 22 + (j % 2) * 11, -194 + j * 21, 11, 0.1, Math.PI - 0.1)); q.restore(); clay(q, box(-62, -207, 124, 13, 6), '#ffcb3a', -207, -194, 3);
+      clay(q, box(-88, -38, 122, 13, 6), '#c98a55', -38, -25, 3);
+      for (let i = 0; i < 6; i++) clay(q, path((p) => { const x = -90 + i * 21; p.moveTo(x + 4, -118); p.lineTo(x + 25 - 4 + (i === 5 ? 0 : 4), -118); p.lineTo(x + 21, -92); p.arc(x + 10.5, -92, 10.5, 0, Math.PI); p.closePath(); }), i % 2 ? '#fffaf0' : '#ff6f78', -118, -82, 2);
+      clay(q, box(42, -90, 44, 90, [22, 22, 3, 3]), '#c9764a', -90, 0, 4); fill(q, circle(64, -66, 11), '#ffe9ad'); line(q, '#a9603a', 3, (p) => { p.moveTo(64, -77); p.lineTo(64, -55); p.moveTo(53, -66); p.lineTo(75, -66); }); fill(q, circle(77, -38, 4), '#ffcb3a');
+      for (let i = 0; i < 5; i++) { const x = -76 + i * 25; for (let k = 0; k < 5; k++) fill(q, circle(x + Math.cos(k * 1.257) * 5, -20 + Math.sin(k * 1.257) * 5, 4), i % 2 ? '#ff8fba' : '#fffaf0'); fill(q, circle(x, -20, 3.2), '#ffcb3a'); }
+      // Skiltet: en pande med spejlæg
+      q.save(); q.translate(0, -156); q.rotate(-0.5); clay(q, box(26, -6, 46, 12, 6), '#8a5a3b', -6, 6, 2); clay(q, circle(0, 0, 32), '#5a5570', -32, 32, 4); fill(q, circle(0, 0, 25), '#6d6886'); q.rotate(0.5); fill(q, path((p) => { p.moveTo(-18, -4); p.bezierCurveTo(-22, -20, 0, -22, 6, -16); p.bezierCurveTo(22, -16, 22, 2, 15, 8); p.bezierCurveTo(12, 22, -10, 18, -12, 12); p.bezierCurveTo(-20, 10, -20, 2, -18, -4); }), '#fffdf6'); clay(q, circle(0, 0, 9), '#ffc52e', -9, 9, 2); gloss(q, -3, -4, 3, 2); q.restore();
+    });
   } else {
     still('', (q) => { q.scale(0.46, 0.46); cake(q); }); s(0.46, 0, -2, () => { for (const x of [-90, 0, 90]) { g.save(); g.translate(x, -250); sprite(g, 'lc' + x, 60, 140, (q) => candle(q, x ? PAL.blue : PAL.yellow), 0.6); g.translate(0, -56); flame(g, t + x); g.restore(); } });
   }

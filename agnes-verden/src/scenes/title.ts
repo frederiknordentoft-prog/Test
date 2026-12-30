@@ -77,5 +77,5 @@ export class Title extends Scene {
   }
 }
 function sprite2(g: G, k: string, w: number, h: number, f: (q: G) => void) { g.save(); g.translate(w / 2, h / 2); sprite(g, k, w, h, (q) => { q.translate(-w / 2, -h / 2); f(q); }); g.restore(); }
-function hubBack2(q: G, w: number, h: number) { q.save(); q.beginPath(); q.rect(0, -50, w, h + 100); q.clip(); hubBack(q, w, h * 1.06, dayPart(), false); q.restore(); }
+function hubBack2(q: G, w: number, h: number) { q.save(); q.beginPath(); q.rect(0, -50, w, h + 100); q.clip(); hubBack(q, w, h * 1.06, dayPart()); q.restore(); }
 export { sprite2 };
