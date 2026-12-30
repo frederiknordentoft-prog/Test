@@ -36,7 +36,7 @@ export interface Hytte { /** Slukker lyset i et par sekunder (gemmelegen). */ mo
 export function hyttens(s: Scene, fy: number): Hytte {
   const { w } = s, moerke = { v: 0 };
   L.vindue(s, w * 0.404, 206, 0.74); L.ur(s, w * 0.752, 178, 0.74); L.musehul(s, w * 0.688, fy + 5, 0.86);
-  doer(s, w * 0.262, fy + 8); pejs(s, w * 0.568, fy + 12); gyngestol(s, w * 0.772, fy + 40); skab(s, w - 84, fy + 14); lem(s, w * 0.4, fy + 58); edderkop(s, w * 0.482); lampe(s, w * 0.662, moerke);
+  doer(s, w * 0.262, fy + 8); pejs(s, w * 0.568, fy + 12); gyngestol(s, w * 0.772, fy + 40); skab(s, w - 84, fy + 14); lem(s, w * 0.404, (290 + fy) / 2 - 14); edderkop(s, w * 0.482); lampe(s, w * 0.662, moerke);
   if (har('bjorne.papegoeje')) papegoeje(s, w * 0.836, 58); if (har('bjorne.tromme')) tromme(s, w * 0.205, fy + 42);
   return { moerke };
 }
@@ -122,12 +122,14 @@ function skab(s: Scene, x: number, y: number) {
   };
   void n;
 }
-// ---- Lemmen i gulvet: under den bor et helt orkester.
+// ---- Den runde lem i væggen: bag den bor et helt orkester.
+export function lemmen(g: G, v: number, hvem: DyrId[], t: number) {
+  clay(g, circle(0, 0, 60), TRAE, -60, 60, 5); const hul = circle(0, 0, 49); fill(g, hul, '#4a3040');
+  if (v > 0.02) { g.save(); g.clip(path((p) => { p.arc(0, 0, 49, 0, Math.PI); p.lineTo(-90, -130); p.lineTo(90, -130); p.closePath(); })); hvem.forEach((id, i) => { g.save(); g.translate((i - (hvem.length - 1) / 2) * 33, 128 - v * 84 + (i % 2 ? 0 : 6) + Math.sin(t * 9 + i * 2) * 4); g.scale(0.36, 0.36); L.dyret(g, 'bjorne-lem' + id, id, { t: t + i, happy: true, open: Math.abs(Math.sin(t * 6 + i)) }, 0.5); g.restore(); }); g.restore(); }
+  g.save(); g.translate(-50, 0); g.transform(1 - v * 1.5, -v * 0.1, 0, 1, 0, 0); g.translate(50, 0); sprite(g, 'bjorne-lem', 116, 116, (q) => { clay(q, circle(0, 0, 51), '#f6a35e', -51, 51, 5); for (const d of [-18, 18]) line(q, 'rgba(120,60,30,.22)', 4, (c) => { c.moveTo(d, -44); c.lineTo(d, 44); }); q.save(); q.beginPath(); heartPath(q, 14); q.fillStyle = '#fff0dc'; q.fill(); q.restore(); clay(q, circle(32, 4, 6), PAL.yellow, -2, 10, 1.5); }); g.restore();
+}
 function lem(s: Scene, x: number, y: number) {
-  const st = { v: 0 }; let k = 0, hvem: DyrId[] = []; const n = L.liv(s, 'lem', (g, l) => {
-    if (st.v > 0.02) { fill(g, oval(0, 0, 74, 24), '#4a3040'); g.save(); g.beginPath(); g.rect(-120, -190, 240, 200); g.clip(); hvem.forEach((id, i) => { g.save(); g.translate((i - (hvem.length - 1) / 2) * 52, 92 - st.v * 82 + Math.sin(l.t * 9 + i * 2) * 4); g.scale(0.46, 0.46); L.dyret(g, 'bjorne-lem' + id, id, { t: l.t + i, happy: true, open: Math.abs(Math.sin(l.t * 6 + i)) }, 0.5); g.restore(); }); g.restore(); g.save(); g.beginPath(); g.rect(-120, 2, 240, 60); g.clip(); fill(g, oval(0, 4, 80, 25), '#c98a55'); g.restore(); }
-    g.save(); g.translate(0, -st.v * 6); g.transform(1, 0, 0, 1 - st.v * 1.5, 0, -st.v * 24); sprite(g, 'bjorne-lem', 190, 80, (q) => { clay(q, oval(0, 0, 82, 26), '#c07f4d', -26, 26, 5); for (const d of [-36, 0, 36]) line(q, 'rgba(90,50,30,.3)', 3, (c) => { c.moveTo(d, -23 + Math.abs(d) * 0.12); c.lineTo(d * 1.08, 21 - Math.abs(d) * 0.12); }); g.lineWidth = 5; line(q, '#5a4a63', 5, (c) => c.ellipse(52, 2, 9, 5, 0, 0, TAU)); }); g.restore();
-  }, { x, y, z: 0.86, w: 170, h: 66 }, [0, 1, 2].map((): L.Svar => (_, q) => op(q)));
+  const st = { v: 0 }; let k = 0, hvem: DyrId[] = []; const n = L.liv(s, 'lem', (g, l) => lemmen(g, st.v, hvem, l.t), { x, y, z: 0.58, w: 126, h: 126 }, [0, 1, 2].map((): L.Svar => (_, q) => op(q)));
   const op = (q: Scene) => {
     if (st.v > 0.1) { sfx.giggle(); return; } k++; hvem = k >= 4 ? ['froe', 'pindsvin', 'kanin'] : [(['pindsvin', 'kanin', 'froe'] as DyrId[])[k % 3]]; sfx.creak(); void q.tween(st, { v: 1 }, 0.4, ease.back).then(() => { if (k >= 4) { k = 0; [1, 3, 5, 3, 5, 1, 3, 5, 5].forEach((t, i) => void q.wait(i * 0.24).then(() => { sfx.count(t); if (i % 2 === 0) L.flok(q, x, y - 90, 'node', 2, 60); })); fund(q, 'bjorne.lem', x, y - 60); return q.wait(3.6); } sfx.squeak(); fx.hearts(x, y - 90, 2); return q.wait(1.8); }).then(() => q.tween(st, { v: 0 }, 0.3, ease.in)).then(() => sfx.snap());
   };
