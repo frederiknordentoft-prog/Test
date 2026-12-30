@@ -118,7 +118,7 @@ export function sprite(g: G, key: string, w: number, h: number, fn: (g: G) => vo
     if (held > LIMIT) for (const [k, o] of [...cache].sort((a, b) => a[1].at - b[1].at)) { if (held <= LIMIT * 0.8 || frame - o.at < 3) break; drop(k, o); }
   }
   e.at = frame;
-  g.drawImage(e.c, -w / 2, -h / 2, w, h);
+  g.drawImage(e.c, -w / 2, -h / 2, e.c.width / q, e.c.height / q); // billedpunkt for billedpunkt, så det står skarpt
 }
 /** Skifter de levende figurer langsommere, når iPad'en er presset (sættes af app.ts). */
 let calmly = 2;

@@ -183,7 +183,7 @@ export function pony(g: G, l: Life, s: PonySpec) {
   const trunk = path((q) => { q.moveTo(-64, -66); q.bezierCurveTo(-67, -97, -42, -103 - br, -20, -96 - br); q.bezierCurveTo(-6, -94, -2, -100, hx - 34, hy + 8); q.lineTo(hx + 20, hy + 18); q.bezierCurveTo(53, -92, 55, -70, 46, -54); q.bezierCurveTo(36, -35, 12, -30, -14, -30); q.bezierCurveTo(-46, -30, -62, -39, -64, -66); });
   clay(g, trunk, body, -104, -30, 6);
   g.save(); g.clip(trunk);
-  if (s.pattern && s.pattern !== 'ingen') pattern(g, s.pattern, far(light(body, 0.75), body) > 0.17 ? light(body, 0.75) : mix(body, hair.c, 0.42));
+  if (s.pattern && s.pattern !== 'ingen') pattern(g, s.pattern, far(light(body, 0.8), body) > 0.3 ? light(body, 0.8) : far(hair.c, body) > 0.22 ? mix(body, hair.c, 0.62) : dark(body, 0.24));
   fill(g, oval(hx - 4, hy + 12, 60, 46), alpha(dark(body, 0.5), 0.1)); // skygge under hovedet
   g.restore();
   if (p.lie) { g.save(); g.translate(0, -p.y); folded(g, body, hoof, false); g.restore(); }

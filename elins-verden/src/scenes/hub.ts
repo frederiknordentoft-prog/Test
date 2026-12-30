@@ -25,7 +25,7 @@ const COL: Color[] = ['pink', 'red', 'yellow', 'purple', 'orange', 'blue'];
 const TINT: Record<Place, string> = { rim: '#cfeaff', lyd: '#f7dcae', skriv: '#b79bf0', tal: '#a9dfa0', killing: '#ffc48a', perler: '#ffc3da', vej: '#bfe6fb', helt: '#8fb8f5', venner: '#a9dfa0', gaard: '#8fd6f5', slot: '#ffc3dd', is: '#cfe4ff', skov: '#a5dcae', by: '#b3a6ee', papir: '#fff6e6', pony: '#ffd3e3', rap: '#7a65c4', bog: '#ffd3e3' };
 /** Buske, der kan rystes, og som en pony kan gemme sig bag. side: hvor halen stikker ud. */
 const BUSHES: { x: number; y: number; side: -1 | 1 }[] = [{ x: 0.265, y: 0.575, side: 1 }, { x: 0.3, y: 0.775, side: 1 }, { x: 0.545, y: 0.78, side: -1 }, { x: 0.565, y: 0.6, side: 1 }, { x: 1.43, y: 0.575, side: 1 }, { x: 1.765, y: 0.6, side: -1 }, { x: 1.525, y: 0.775, side: 1 }, { x: 1.765, y: 0.785, side: -1 }];
-const MEADOW = { x0: 0.775, x1: 1.225, y0: 0.8, y1: 0.965 };
+const MEADOW = { x0: 0.775, x1: 1.225, y0: 0.835, y1: 0.97 };
 
 /** Hvad der allerede er sagt og vist, siden spillet blev åbnet. */
 export const once = { hello: false, bro: false, lege: false, wish: null as FigId | null, games: -1, jokes: [] as number[], lost: null as { who: number; bush: number; told: boolean } | null };
@@ -148,7 +148,7 @@ export class Hub extends Scene {
 
   // ---- Ponyflokken ----
   private flock() {
-    const specs: PonySpec[] = [...store.ponies.slice(-6), ...(Object.keys(PONIES) as PonyId[]).filter((p) => store.figs.includes(p)).map((p) => PONIES[p])].slice(0, 10), z = specs.length > 7 ? 0.4 : 0.47;
+    const specs: PonySpec[] = [...store.ponies.slice(-6), ...(Object.keys(PONIES) as PonyId[]).filter((p) => store.figs.includes(p)).map((p) => PONIES[p])].slice(0, 8), z = specs.length > 6 ? 0.42 : 0.47;
     specs.forEach((spec, i) => {
       const h: Horse = { spec, mood: 'staa', left: rand(2.5, 0.3), face: i % 2 ? 1 : -1, roll: 0, dip: 0, hop: 0 } as Horse;
       const p = this.grass(i % 2 ? 1 : 0), img = this.stamp(290, 290, 40, z * 1.1, () => (h.mood === 'staa' || h.mood === 'graes' ? 8 : 3) + (specs.length > 7 ? 2 : 0), (g) => pony(g, { t: this.t + i * 1.7, seed: i, walk: h.mood === 'gaa' ? 0.7 : h.mood === 'galop' ? 1 : 0, happy: h.mood === 'glad' || h.mood === 'rul' || h.mood === 'galop', open: h.mood === 'graes' ? 0.3 + Math.sin(this.t * 9) * 0.3 : h.mood === 'glad' ? 0.6 : 0 }, spec));
@@ -172,7 +172,10 @@ export class Hub extends Scene {
       const c = this.add(() => {}, { x: B.x + b.side * 30, y: B.y, z: 880, hitW: 124, hitH: 106, hitY: -56, tag: 'gemt' }); c.onDown = () => sfx.tap(); c.onTap = () => { c.dead = true; void this.found(h, B); };
     }
   }
-  private grass(side = Math.random() < 0.78 ? this.side : 1 - this.side): Pt { const a = side ? 1.03 : MEADOW.x0, b = side ? MEADOW.x1 : 0.97; const free = (p: Pt) => Math.min(...this.herd.map((h) => { const q = h.w.route.at(-1) ?? h.n; return dist(q.x, q.y * 2, p.x, p.y * 2); }), 999); return Array.from({ length: 6 }, () => ({ x: rand(b, a) * this.w, y: rand(MEADOW.y1, MEADOW.y0) * this.h })).sort((p, q) => free(q) - free(p))[0]; }
+  /** Et ledigt sted på engen, helst i den halvdel, man kan se, men højst fire ad gangen, så de ikke står oven i hinanden. */
+  private grass(side = Math.random() < 0.78 ? this.side : 1 - this.side, me?: Horse): Pt {
+    const there = (k: number) => this.herd.filter((h) => h !== me && ((h.w.route.at(-1) ?? h.n).x > this.w ? 1 : 0) === k).length; if (there(side) >= 4) side = 1 - side;
+    const a = side ? 1.03 : MEADOW.x0, b = side ? MEADOW.x1 : 0.97; const free = (p: Pt) => Math.min(...this.herd.filter((h) => h !== me).map((h) => { const q = h.w.route.at(-1) ?? h.n; return dist(q.x, q.y * 2, p.x, p.y * 2); }), 999); return Array.from({ length: 14 }, () => ({ x: rand(b, a) * this.w, y: rand(MEADOW.y1, MEADOW.y0) * this.h })).sort((p, q) => free(q) - free(p))[0]; }
   private pet(h: Horse) { if (h.mood === 'galop') return; h.w.route = []; h.mood = 'glad'; h.left = 1.5; sfx.neigh(); fx.hearts(h.n.x, h.n.y - 90, 4); }
   private async found(h: Horse, b: Pt) {
     const n = h.n; this.lost = null; once.lost = null; store.hideAt = store.games; save();
@@ -198,10 +201,10 @@ export class Hub extends Scene {
       if (was && !h.w.busy || (h.left <= 0 && !h.w.busy)) {
         h.hop = 0; const r = Math.random(), next = h.mood === 'staa' || h.mood === 'graes' ? r < 0.5 ? 'gaa' : r < 0.86 ? 'graes' : 'rul' : r < 0.65 ? 'graes' : 'staa';
         h.mood = next; h.left = next === 'graes' ? rand(5, 2.5) : next === 'rul' ? 2.6 : rand(2.4, 0.8);
-        if (next === 'gaa') { h.w.speed = 62; h.w.go([this.grass()]); h.left = 30; } if (next === 'rul') fx.puff(n.x, n.y - 10, '#bfe6a8', 4);
+        if (next === 'gaa') { h.w.speed = 62; h.w.go([this.grass(undefined, h)]); h.left = 30; } if (next === 'rul') fx.puff(n.x, n.y - 10, '#bfe6a8', 4);
       }
       // Giv hinanden plads
-      for (const o of this.herd) if (o !== h && Math.abs(o.n.x - n.x) < 58 && Math.abs(o.n.y - n.y) < 24) { const s = n.x >= o.n.x ? 1 : -1; n.x = clamp(n.x + s * 26 * dt, this.w * MEADOW.x0, this.w * MEADOW.x1); }
+      for (const o of this.herd) if (o !== h && Math.abs(o.n.x - n.x) < 74 && Math.abs(o.n.y - n.y) < 24) { const s = n.x >= o.n.x ? 1 : -1; n.x = clamp(n.x + s * 26 * dt, this.w * MEADOW.x0, this.w * MEADOW.x1); }
       n.z = n.y;
     }
   }

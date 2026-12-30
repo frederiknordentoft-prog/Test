@@ -93,8 +93,10 @@ export class Title extends Scene {
   /** Første berøring åbner for lyden, så sangen og velkomsten kan høres, før verdenen kommer. */
   rawDown() { this.begin(); return true; }
   begin() {
-    if (this.leaving) return; this.leaving = true;
+    if (this.leaving) { if (this.t - this.since > 0.5) this.onward(); return; } this.leaving = true; this.since = this.t; // et tryk mere: videre med det samme
     this.a.react('cheer', 4); this.d.react('cheer', 4); fx.hearts(this.w / 2, this.h * 0.55, 8);
-    void this.wait(0.35).then(() => this.after(say('hello'))).then(() => this.wait(0.2)).then(() => go(this.next, this.w / 2, this.h * 0.7));
+    void this.wait(0.35).then(() => this.after(say('hello'))).then(() => this.wait(0.2)).then(() => this.onward());
   }
+  private since = 0;
+  private onward() { go(this.next, this.w / 2, this.h * 0.7); }
 }

@@ -1,7 +1,7 @@
 import { Play } from '../scenes/play';
 import type { G, Node } from '../engine/scene';
 import { fx, heartPath, starPath } from '../engine/particles';
-import { INK, PAL, box, circle, clay, fill, gloss, line, oval, path, quality, sprite } from '../art/kit';
+import { INK, PAL, box, circle, clay, fill, gloss, line, oval, path, quality, sprite, live } from '../art/kit';
 import { pony } from '../art/pony';
 import { icon } from '../art/icons';
 import { bell, hiss, say, sfx, type Line } from '../engine/audio';
@@ -228,6 +228,13 @@ export class Salon extends Play {
   }
   drawBack(g: G) {
     super.drawBack(g); const { w, h } = this;
+    // Spejlet: ponyen set lidt længere væk, bag glasset
+    if (!this.finale) {
+      const f = h * 0.77, mw = Math.min(520, w * 0.44), mh = f - 128, x = w / 2 - mw / 2, y = f - 26 - mh, r = mw / 2, k = this.S * 0.62;
+      g.save(); g.beginPath(); g.moveTo(x, f - 26); g.lineTo(x, y + r); g.arc(x + r, y + r, r, Math.PI, 0); g.lineTo(x + mw, f - 26); g.closePath(); g.clip();
+      g.globalAlpha = 0.5; g.translate(this.px + (this.pn.x - this.px) * 0.7 - this.face * mw * 0.21, f - 96 - Math.abs(Math.sin(Math.min(1, this.hop) * Math.PI)) * 30); g.scale(this.face * -1, 1);
+      g.translate(0, -118 * k); live(g, 'pon-spejl', 320 * k, 290 * k, (q) => { q.translate(0, 118 * k); q.scale(k, k); pony(q, this.life(), this.spec); }); g.restore();
+    }
     const v = this.finale; if (v) { // Rød løber
       const p = ease.inOut(clamp(v.t / 0.8)), y = h * 0.895; g.save(); g.beginPath(); g.rect(0, 0, w * p, h); g.clip(); fill(g, box(-20, y - 40, w + 40, 88, 6), 'rgba(140,40,80,.25)'); clay(g, box(-20, y - 46, w + 40, 86, 4), '#ff5f7e', y - 46, y + 40, 6); for (const d of [-34, 26]) line(g, '#ffd76a', 6, (q) => { q.moveTo(0, y + d); q.lineTo(w, y + d); }); g.restore();
       if (p < 1) { clay(g, oval(w * p, y - 4, 20, 46), '#e24a6a', y - 50, y + 42, 5); }
