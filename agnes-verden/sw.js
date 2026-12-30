@@ -1,6 +1,6 @@
 // Hele spillet hentes ved første besøg og kører derefter uden net.
 // En ny version hentes i baggrunden og tages i brug ved næste start, aldrig midt i en leg.
-const VERSION = 'a853c075d2', PREFIX = 'agnes-verden-', FILES = ["./","./assets/index-BD3H705C.js","./assets/index-rWtDJ0ey.css","./fonts/fredoka-500.woff2","./fonts/fredoka-700.woff2","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./manifest.webmanifest","./musik/agnes.mp3","./voice.bin"];
+const VERSION = 'b494b7343a', PREFIX = 'agnes-verden-', FILES = ["./","./assets/index-BZXkUCgj.js","./assets/index-DA9RIRKp.css","./fonts/fredoka-500.woff2","./fonts/fredoka-700.woff2","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./manifest.webmanifest","./musik/agnes.mp3","./voice.bin"];
 const NAME = PREFIX + VERSION;
 self.addEventListener('install', (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIX) && k !== NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
