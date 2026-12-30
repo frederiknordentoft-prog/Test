@@ -1,7 +1,7 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node, Target } from '../engine/scene';
-import { fx, starPath } from '../engine/particles';
-import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
+import { fx } from '../engine/particles';
+import { bell, hiss, say, sfx, speaking, spoken, tone, type Line } from '../engine/audio';
 import { TAU, alpha, clamp, dark, ease, lerp, light, pick, rand, seeded, shuffle } from '../engine/util';
 import { PAL, box, circle, clay, fill, gloss, line, oval, path, shadow, sprite } from '../art/kit';
 import { PONIES, pony } from '../art/pony';
@@ -119,9 +119,12 @@ export class Vej extends Game {
       targets: () => (d === 4 ? this.slots.filter((s) => this.prog[s.i]?.cmd.n === 1) : this.slots),
       onAccept: (t) => { this.put((t as Slot).i, d, { x: n.x, y: n.y }); Object.assign(n, { ...at, rot: 0, scale: 0, enabled: !this.busy }); void this.tween(n, { scale: 1 }, 0.3, ease.back); },
     };
-    if (d === 4) { n.enabled = false; n.scale = 0; }
+    // Mens Dryp fortæller om "gange to", hopper brikken, så barnet ved, hvilken han mener
+    if (d === 4) { n.enabled = false; n.scale = 0; n.update = () => { if (n.enabled && speaking && spoken[spoken.length - 1] === 'vej.gentag') n.squash = Math.sin(this.t * 9) * 0.09; }; }
     this.palette.push(n);
   }
+
+  update() { if (this.busy) this.idle = 0; }
 
   // ---- Fingre: et tryk er nok, men man må også trække ----
   up(id: number, x: number, y: number, cancelled = false) {
@@ -132,7 +135,7 @@ export class Vej extends Game {
       return;
     }
     // En brik, der trækkes ud på engen, bliver taget væk
-    if (d && i >= 0 && !this.closest(n!, x, y) && !this.closest(n!, n!.x, n!.y)) { this.drags.delete(id); this.take(i); return; }
+    if (d && i >= 0 && !cancelled && !this.closest(n!, x, y) && !this.closest(n!, n!.x, n!.y)) { this.drags.delete(id); this.take(i); return; }
     super.up(id, x, y, cancelled);
   }
   private tapped(d: number) {
@@ -257,7 +260,7 @@ export class Vej extends Game {
     const kind = inside ? this.b.block.get(y * this.b.cols + x)! : 'busk', hx = p.x + DX[d] * this.cw * 0.52, hy = p.y + DY[d] * this.ch * 0.55; this.walk = 1;
     const far = kind === 'vand' ? 0.62 : 0.3;
     await this.tween(u, { x: p.x + DX[d] * this.cw * far, y: p.y + DY[d] * this.ch * far }, 0.2, ease.in); this.walk = 0; u.poke(10);
-    this.things.get(y * this.b.cols + x)?.poke(inside ? 7 : 0);
+    if (inside) this.things.get(y * this.b.cols + x)?.poke(7);
     if (kind === 'vand') { sfx.splash(); for (let i = 0; i < 16; i++) fx.emit({ x: hx + rand(30, -30), y: hy, vx: rand(170, -170), vy: rand(-140, -360), g: 900, life: 0.7, size: rand(20, 10), vr: 0, rot: 0, color: pick(['#8fd8f7', '#c9effc']), kind: 'drop' }); }
     else if (kind === 'sten') { tone(190, { to: 110, dur: 0.16, vol: 0.5 }); hiss(900, { dur: 0.05, vol: 0.3 }); for (let i = 0; i < 6; i++) fx.emit({ x: hx, y: hy - 40, vx: rand(160, -160), vy: rand(-60, -220), g: 500, life: 0.6, size: 15, color: '#ffe08a', kind: 'star' }); }
     else { sfx.boing(); hiss(2600, { to: 1400, dur: 0.25, vol: 0.3 }); for (let i = 0; i < 14; i++) fx.emit({ x: hx + rand(20, -20), y: hy - 30 + rand(20, -20), vx: rand(150, -150), vy: rand(-40, -240), g: 380, life: rand(1, 0.6), size: rand(13, 7), color: pick(['#6cc46a', '#8edb7a', '#4fae5b']), kind: 'confetti' }); }
@@ -273,9 +276,9 @@ export class Vej extends Game {
     return -1;
   }
   private async hooray() {
-    const u = this.uni, g = this.foot(this.b.goal), side = g.x < this.w * 0.56 ? 1 : -1, end = { x: clamp(g.x + side * this.w * 0.42, 150, this.w - 110), y: 150 };
+    const u = this.uni, g = this.foot(this.b.goal), side = g.x < this.w * 0.56 ? 1 : -1, end = { x: clamp(g.x + side * this.w * 0.42, 150, this.w - 110), y: g.y < 280 ? 250 : 150 };
     this.hint = null; this.glad = true; u.poke(8); this.right(g.x, g.y - 50); void this.after(say(pick(['vej.naaede', 'vej.naaede', 'yes3', 'yes5'] as const)));
-    this.bow = { k: 0, a: 1, p: [{ x: g.x, y: g.y + 6 }, { x: g.x + side * this.w * 0.1, y: Math.max(-70, g.y - 440) }, end] };
+    this.bow = { k: 0, a: 1, p: [{ x: g.x, y: g.y + 6 }, { x: g.x + side * this.w * 0.1, y: Math.max(210 - (g.y + end.y) / 2, g.y - 440) }, end] };
     const bow = this.bow; sfx.magic();
     await this.tween(bow, { k: 1 }, 0.55, ease.inOut);
     // Op ad regnbuen, og ind i skyen
@@ -359,7 +362,7 @@ export class Vej extends Game {
   private drawBow(g: G) {
     const b = this.bow; if (!b || b.a <= 0) return;
     const cs = ['#ff6f6b', '#ffa04d', '#ffd64f', '#6dcf79', '#5fb2f5', '#a884e8'], w = 13, N = 34, m = Math.max(1, Math.round(N * b.k)); g.save(); g.globalAlpha *= b.a; g.lineCap = 'butt'; g.lineJoin = 'round'; g.lineWidth = w + 1;
-    const pt = Array.from({ length: m + 1 }, (_, i) => { const t = (i / N) * (b.k >= 1 ? 1 : 1), p = curve(b.p, t), q = curve(b.p, t + 0.01), l = Math.hypot(q.x - p.x, q.y - p.y); return { x: p.x, y: p.y, nx: (q.y - p.y) / l, ny: -(q.x - p.x) / l }; });
+    const pt = Array.from({ length: m + 1 }, (_, i) => { const t = i / N, p = curve(b.p, t), q = curve(b.p, t + 0.01), l = Math.hypot(q.x - p.x, q.y - p.y); return { x: p.x, y: p.y, nx: (q.y - p.y) / l, ny: -(q.x - p.x) / l }; });
     const s = b.p[2].x > b.p[0].x ? 1 : -1;
     cs.forEach((c, i) => { const o = (2.2 - i) * w * s; g.strokeStyle = c; g.beginPath(); for (const p of pt) g.lineTo(p.x + p.nx * o, p.y + p.ny * o); g.stroke(); });
     g.globalAlpha *= 0.3; g.strokeStyle = '#fffaf0'; g.lineWidth = 5; g.beginPath(); for (const p of pt) g.lineTo(p.x + p.nx * 2.3 * w * s, p.y + p.ny * 2.3 * w * s); g.stroke(); g.globalAlpha /= 0.3;
@@ -442,7 +445,7 @@ function drawStar(g: G, t: number) {
   sprite(g, 'vejstj', 120, 120, (q) => {
     const gl = q.createRadialGradient(0, 0, 8, 0, 0, 56); gl.addColorStop(0, 'rgba(255,240,150,.85)'); gl.addColorStop(1, 'rgba(255,240,150,0)'); q.fillStyle = gl; q.beginPath(); q.arc(0, 0, 56, 0, TAU); q.fill();
     const p = path((c) => { for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 19 : 35; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); });
-    q.lineJoin = 'round'; q.lineWidth = 9; q.strokeStyle = '#f2ae1c'; q.stroke(p); clay(q, p, '#ffcf3f', -36, 32, 4); q.save(); q.beginPath(); starPath(q, 12); q.restore(); gloss(q, -9, -9, 6, 4, -0.5, 0.8);
+    q.lineJoin = 'round'; q.lineWidth = 9; q.strokeStyle = '#f2ae1c'; q.stroke(p); clay(q, p, '#ffcf3f', -36, 32, 4); gloss(q, -9, -9, 6, 4, -0.5, 0.8);
   });
 }
 /** Regnbuen, der er hjem. */

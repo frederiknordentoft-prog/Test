@@ -7,7 +7,6 @@ import { blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, ova
 import { dyr, type DyrId } from '../art/dyr';
 import { animal } from '../art/critters';
 import { cloud, moon, sun } from '../art/things';
-import { sprite2 } from '../art/places';
 
 const WHO = ['kat', 'kanin', 'hund', 'robot'] as const, THINGS = ['kappe', 'maske', 'krone'] as const, COLS = ['roed', 'blaa', 'gul', 'groen'] as const;
 type Who = (typeof WHO)[number]; type Thing = (typeof THINGS)[number]; type Col = (typeof COLS)[number];
@@ -55,6 +54,9 @@ export class Helt extends Game {
     this.dome.onDown = () => this.early();
     this.add((g) => this.drawTrip(g), { z: 880 });
   }
+
+  /** Hjælpehånden må ikke komme, mens barnet lytter eller ser på. */
+  update() { if (this.shut || this.listening || this.busy) this.idle = 0; }
 
   // ---- Beskeden ----
   private message(): Line[] {
@@ -186,7 +188,7 @@ export class Helt extends Game {
   }
   private drawTable(g: G) {
     const a = this.left, w = this.w - 22 - a, y = this.tableY;
-    sprite2(g, 'helbord', this.w, this.h + 40, (q) => {
+    flat(g, 'helbord', 0, y - 70, this.w, 220, 1, (q) => {
       shadow(q, a + w / 2, this.h - 6, w * 0.55, 0.3);
       clay(q, box(a + 16, y + 40, w - 32, 90, [10, 10, 40, 40]), '#4b57b8', y + 40, y + 130, 8);
       clay(q, box(a, y - 58, w, 122, 44), '#aab6ff', y - 58, y + 64, 9); fill(q, box(a + 16, y - 46, w - 32, 90, 34), 'rgba(255,250,240,.28)');
@@ -313,13 +315,15 @@ function drawGear(g: G, { k, c }: Gear) {
 }
 
 // ---- Missionernes verden ----
+/** Forhåndstegnet udsnit med øverste venstre hjørne i (x, y). zoom < 1 sparer hukommelse på bløde baggrunde. */
+function flat(g: G, key: string, x: number, y: number, w: number, h: number, zoom: number, f: (q: G) => void) { g.save(); g.translate(x + w / 2, y + h / 2); sprite(g, key, w, h, (q) => { q.translate(-x - w / 2, -y - h / 2); f(q); }, zoom); g.restore(); }
 function city(g: G, w: number, h: number, night: boolean, dx: number) {
-  const W = w + 520;
-  sprite2(g, 'helhim' + night, w, h, (q) => { const gr = q.createLinearGradient(0, 0, 0, h); (night ? ['#262462', '#4d489c', '#9a88cf'] : ['#5fb9f2', '#a8defa', '#fff0cf']).forEach((c, i) => gr.addColorStop(i / 2, c)); q.fillStyle = gr; q.fillRect(0, 0, w, h); if (night) { const r = seeded(5); for (let i = 0; i < 60; i++) { fill(q, circle(r() * w, r() * h * 0.6, 1.5 + r() * 2.6), `rgba(255,248,214,${0.4 + r() * 0.6})`); } } });
+  const W = w + 520, gr = g.createLinearGradient(0, 0, 0, h); (night ? ['#262462', '#4d489c', '#9a88cf'] : ['#5fb9f2', '#a8defa', '#fff0cf']).forEach((c, i) => gr.addColorStop(i / 2, c)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  if (night) { const r = seeded(5); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,248,214,${0.4 + r() * 0.6})`; g.beginPath(); g.arc(r() * w, r() * h * 0.6, 1.5 + r() * 2.6, 0, TAU); g.fill(); } }
   if (!night) for (const [x, y, s] of [[0.15, 0.16, 1], [0.5, 0.1, 0.75], [0.36, 0.3, 0.6]]) { g.save(); g.translate(w * x + dx * 0.25, h * y); g.globalAlpha *= 0.9; cloud(g, s); g.restore(); }
   for (const lay of [0, 1]) {
     g.save(); g.translate(-260 + dx * (lay ? 1 : 0.5), 0);
-    sprite2(g, `helby${lay}${night}`, W, h, (q) => {
+    flat(g, `helby${lay}${night}`, 0, h * 0.3, W, h * 0.7, lay ? 0.75 : 0.5, (q) => {
       const r = seeded(11 + lay * 7); let x = -30;
       while (x < W) {
         const bw = 90 + r() * 80, bh = (lay ? 120 : 230) + r() * (lay ? 110 : 190), y = h * 0.9 - bh, cs = night ? ['#4a4a94', '#5b4f9e', '#3f4588'] : lay ? ['#ff9d86', '#ffd27a', '#8fd0c4', '#f7a8c6', '#9db4f5'] : ['#b9d3f0', '#c9c4f0', '#b3dbe6'], c = cs[Math.floor(r() * cs.length)], top = Math.floor(r() * 3);

@@ -3,7 +3,6 @@ import type { G, Node, Target } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, oval, path, poly, shadow, sprite } from '../art/kit';
 import { icon } from '../art/icons';
-import { sprite2 } from '../art/places';
 import { hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, shuffle } from '../engine/util';
 import { store } from '../store';
@@ -35,6 +34,7 @@ const same = (a: Bite, b: Bite) => a.w === b.w && a.l === b.l;
 /** Bogstavdragen: sulten efter ord, der begynder med den rigtige lyd. */
 export class Lyd extends Game {
   id = 'lyd' as const;
+  need = 3;
   private task!: Task;
   private cards: Card[] = [];
   private mouth!: Target; private beast!: Node;
@@ -51,8 +51,9 @@ export class Lyd extends Game {
   private get bx() { return { x: Math.max(288, this.dx - 304), y: this.h * 0.36 }; }
 
   setup() {
-    this.beast = this.add((g, n) => dragon(g, { t: this.t, ...this.d, look: this.eye(n) }), { x: this.dx, y: this.dy, z: 5, hitW: 300, hitH: 400, hitY: -200, tag: 'drage' });
+    this.beast = this.add((g, n) => { const q = n.squash; g.scale((1 + q * 0.5) / (1 + q), (1 - q * 0.5) / (1 - q)); dragon(g, { t: this.t, ...this.d, look: this.eye(n) }); }, { x: this.dx, y: this.dy, z: 5, hitW: 300, hitH: 400, hitY: -200, tag: 'drage' });
     this.beast.onDown = () => { if (this.busy) return; this.d.happy = 1; sfx.giggle(); this.repeat(); };
+    this.add((g) => this.fires(g), { z: 100 });
     this.mouth = { ...this.mx, r: 175, node: this.beast };
     this.add((g) => this.thought(g), { ...this.bx, z: 6, hitW: 230, hitH: 230, tag: 'tanke' }).onDown = () => { const t = this.task; if (t) void say(t.model ? word(t.model) : letter(t.l)); };
   }
@@ -139,14 +140,14 @@ export class Lyd extends Game {
     d.open += (want - d.open) * Math.min(1, dt * 14);
     for (const f of this.flames) { f.t += dt; if (f.t < 1.6 && Math.random() < 0.5) { const p = this.flameAt(f); fx.emit({ x: p.x + rand(70, -70), y: p.y + rand(60, -80), vy: rand(-60, -160), vx: rand(30, -30), life: 0.7, size: rand(12, 5), color: pick(['#ffb02e', '#ffe38a']), kind: 'dot' }); } }
   }
-  /** Ildskyen flyver ud af munden, bliver stor og ender som en lille lygte ude til højre. */
+  /** Ildskyen flyver ud af munden, bliver stor og ender som en lille lygte i rækken øverst til højre. */
   private flameAt(f: { t: number; i: number }) {
     const a = ease.out(clamp(f.t / 0.55)), b = ease.inOut(clamp((f.t - 1.75) / 0.7)), m = this.mx, X = Math.min(this.w - 150, this.dx + 300), Y = this.h * 0.35;
-    return { x: lerp(lerp(m.x + 40, X, a), this.w - 58, b), y: lerp(lerp(m.y, Y, a), 128 + f.i * 88, b), s: lerp(lerp(0.2, 2.25, a), 0.52, b), b };
+    return { x: lerp(lerp(m.x + 40, X, a), this.w - 54 - (this.rounds - 1 - f.i) * 74, b), y: lerp(lerp(m.y, Y, a), 116, b), s: lerp(lerp(0.2, 2.25, a), 0.4, b), b };
   }
 
   // ---- Tegning ----
-  drawBack(g: G) { super.drawBack(g); sprite2(g, 'lklippe', this.w, this.h, (q) => rock(q, this.dx, this.dy, this.h * 0.835)); }
+  drawBack(g: G) { super.drawBack(g); g.save(); g.translate(this.dx, this.dy + 40); sprite(g, 'lklippe', 820, 240, (q) => rock(q, 0, -40, this.h * 0.12 - 40)); g.restore(); }
   private thought(g: G) {
     const t = this.task, k = this.b.k, tt = this.t; if (!t || k < 0.01) return; g.scale(k, k);
     for (const [x, y, r] of [[128, 62, 17], [160, 84, 10]]) { g.save(); g.translate(x, y + Math.sin(tt * 2 + x) * 3); sprite(g, 'lprik' + r, r * 2 + 8, r * 2 + 8, (q) => clay(q, circle(0, 0, r), '#fffdf8', -r, r, 3)); g.restore(); }
@@ -155,7 +156,7 @@ export class Lyd extends Game {
     const two = t.mode === 'to'; g.save(); g.translate(0, two ? -26 : 0); const p = 1 + this.b.lit * 0.12 + Math.sin(tt * 3) * 0.02; g.scale(p, p); big(g, t.l, two ? 104 : 136, PAL.purple); g.restore();
     if (two) for (const s of [0, 1]) { g.save(); g.translate(s ? 44 : -44, 66); fill(g, circle(0, 0, 33), 'rgba(155,107,223,.14)'); g.strokeStyle = 'rgba(155,107,223,.55)'; g.lineWidth = 4; g.lineCap = 'round'; g.setLineDash([8, 10]); g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.stroke(); g.setLineDash([]); const w = this.eaten[s]; if (w) { g.scale(0.5, 0.5); sprite(g, 'lord' + w, 134, 134, (z) => icon(z, w), 1.4); } g.restore(); }
   }
-  drawFront(g: G) { for (const f of this.flames) { const p = this.flameAt(f); g.save(); g.translate(p.x, p.y); g.scale(p.s, p.s); fire(g, f.l, this.t + f.i, 1 - p.b * 0.35); g.restore(); } }
+  private fires(g: G) { for (const f of this.flames) { const p = this.flameAt(f); g.save(); g.translate(p.x, p.y); if (p.b > 0.5) { g.save(); g.globalAlpha = p.b * 2 - 1; sprite(g, 'llygte', 90, 90, (q) => { clay(q, circle(0, 0, 36), '#ffc25a', -36, 36, 4); fill(q, circle(0, 0, 30), '#6b3550'); }); g.restore(); } g.scale(p.s, p.s); if (p.b < 1) fire(g, f.l, this.t); else { const k = 1 + Math.sin(this.t * 6 + f.i * 2) * 0.03; g.scale(k, k); sprite(g, 'lild' + f.l, 200, 230, (q) => fire(q, f.l, f.i), 0.6); } g.restore(); } }
 
   bot(): BotMove | null {
     const n = this.next(); if (!n || this.finished || !this.cards.every((c) => c.n.y < this.h)) return null;
@@ -182,11 +183,11 @@ function tile(g: G, l: string, s: number, c: string) {
 }
 /** Bogstavet som ild: små flammetunger langs stregerne og en lys kerne, så det stadig kan læses. */
 const pts = new Map<string, Pt[]>();
-function fire(g: G, l: string, t: number, a = 1) {
+function fire(g: G, l: string, t: number) {
   const ch = upper(l), G0 = GLYPHS[ch]; let p = pts.get(ch); if (!p) pts.set(ch, (p = G0.s.flatMap((s) => walk(s, 7))));
-  g.save(); const gl = g.createRadialGradient(0, 0, 10, 0, 0, 96); gl.addColorStop(0, 'rgba(255,190,70,.5)'); gl.addColorStop(1, 'rgba(255,190,70,0)'); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, 96, 0, TAU); g.fill(); g.globalAlpha = a; g.translate(-G0.w / 2, -50);
+  g.save(); const gl = g.createRadialGradient(0, 0, 10, 0, 0, 96); gl.addColorStop(0, 'rgba(255,190,70,.5)'); gl.addColorStop(1, 'rgba(255,190,70,0)'); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, 96, 0, TAU); g.fill(); g.translate(-G0.w / 2, -50);
   for (const [r, len, c] of [[11, 31, '#f4552b'], [9, 23, '#ff8a2b'], [6.5, 15, '#ffc53d']] as const) fill(g, path((q) => p!.forEach((v, i) => { const h = len * (0.62 + 0.38 * Math.sin(t * 13 + i * 1.7) * Math.sin(t * 7.3 + i * 0.9)), sw = Math.sin(t * 9 + i) * 3; q.moveTo(v.x - r, v.y); q.quadraticCurveTo(v.x - r * 0.9, v.y - h * 0.5, v.x + sw, v.y - h); q.quadraticCurveTo(v.x + r * 0.9, v.y - h * 0.5, v.x + r, v.y); q.arc(v.x, v.y, r, 0, Math.PI); })), c);
-  g.lineCap = g.lineJoin = 'round'; g.globalAlpha = 1; g.strokeStyle = '#fff6cf'; g.lineWidth = 8; g.stroke(glyph(ch)); g.restore();
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#fff6cf'; g.lineWidth = 8; g.stroke(glyph(ch)); g.restore();
 }
 
 // ---- Dragen ----

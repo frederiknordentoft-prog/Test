@@ -4,7 +4,6 @@ import { fx, starPath } from '../engine/particles';
 import { box, circle, clay, fill, line, oval, path, poly, shadow, sprite } from '../art/kit';
 import { icon } from '../art/icons';
 import { FIGS } from '../art/figures';
-import { sprite2 } from '../art/places';
 import { sun } from '../art/things';
 import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
@@ -22,7 +21,7 @@ const NEAR = [
   ['ane', 'maane', 'krone'], ['ave', 'loeve'], ['is', 'in', 'fisk'], ['us', 'bus'],
   ['erne', 'oern', 'oed', 'hjerte'], ['ugle', 'noegle', 'aeble', 'ukke'],
 ];
-export const clash = (a: WordId, b: WordId) => { const x = fam(a), y = fam(b); return x === y || NEAR.some((n) => n.includes(x) && n.includes(y)); };
+const clash = (a: WordId, b: WordId) => { const x = fam(a), y = fam(b); return x === y || NEAR.some((n) => n.includes(x) && n.includes(y)); };
 
 /** Ordkort. s er sidelængden. */
 export function wordCard(g: G, w: WordId, s: number, c = '#a9dcf7') {
@@ -51,6 +50,7 @@ const SPOTS: [number, number, number][][] = [[[0, 0, 1.34]], [[-57, 0, 0.9], [57
 /** Prinsesse Rims isslot: alt, hun fryser, skal rime. */
 export class Rim extends Game {
   id = 'rim' as const;
+  need = 3;
   private task!: Task;
   private items: Item[] = [];
   private cards: Card[] = [];
@@ -204,7 +204,7 @@ export class Rim extends Game {
 
   // ---- Tegning ----
   drawBack(g: G) {
-    super.drawBack(g); const gy = this.ground; sprite2(g, 'rscene', this.w, this.h, (q) => stage(q, this.w, this.h, gy));
+    super.drawBack(g); const gy = this.ground; const sh = this.h * 0.4; g.save(); g.translate(this.w / 2, this.h - sh / 2); sprite(g, 'rscene', this.w, sh, (q) => { q.translate(-this.w / 2, sh / 2 - this.h); stage(q, this.w, this.h, gy); }); g.restore();
     this.towers.forEach((t, i) => {
       if (!t) return; const H = gy - 20 - t.top, off = (1 - t.k) * (H + 40);
       g.save(); g.beginPath(); g.rect(t.x - 90, 0, 180, gy - 12); g.clip(); g.translate(t.x, t.top + off); sprite(g, `rtaarn${i}${Math.round(H)}`, 150, H * 2 + 60, (q) => tower(q, H, i)); g.restore();
@@ -296,7 +296,7 @@ function tower(g: G, H: number, i: number) {
   clay(g, box(-w / 2 - 12, 0, w + 24, 30, 13), light(c, 0.35), 0, 30, 5); clay(g, oval(0, 2, w / 2 + 8, 10), '#ffffff', -8, 12, 2);
 }
 /** Tingene, der rimede, som én isskulptur. Origo i bunden, ca. 150 høj. */
-export function sculpture(g: G, words: WordId[]) {
+function sculpture(g: G, words: WordId[]) {
   g.save(); g.translate(0, -90); sprite(g, 'rskulp' + words.join(), 230, 220, (q) => {
     const put: [number, number, number][] = words.length > 2 ? [[-40, 42, 0.66], [40, 42, 0.66], [0, -26, 0.66]] : [[0, 32, 0.92], [0, -46, 0.7]];
     const all = (dx = 0, dy = 0) => words.slice(0, 3).forEach((w, i) => { const [x, y, s] = put[i]; q.save(); q.translate(x + dx, y + dy); q.scale(s, s); icon(q, w); q.restore(); });

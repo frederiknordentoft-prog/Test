@@ -221,7 +221,6 @@ export class Ting {
   }
   fits(k: string) { return k === 'hoved' ? this.kind === 'ord' && this.id in HATS : k === 'snor' ? this.kind === 'ord' && this.id === 'ballon' : k === 'ryg' ? this.alive && !this.pony : this.alive || this.is('kage'); }
   react(a: Act, d: number) { this.act = a; this.at = 0; this.ad = d; }
-  placed(): Placed { const h = this.on ? this : { x: this.hx, y: this.hy }; return { ref: this.ref, x: Math.round(h.x), y: Math.round(h.y), s: +this.s.toFixed(3), flip: this.flip }; }
 
   /** Kroppen med origo ved fødderne, uden lærred. */
   body(g: G, l: Life, o: Look) {
@@ -301,7 +300,7 @@ export class Rum extends Play {
     this.night = this.time === 'nat' ? 1 : 0; this.sne = this.weather === 'sne' ? 1 : 0; this.bow = this.weather === 'regnbue' ? 1 : 0;
     for (const p of r?.items ?? []) if (Ting.ok(p.ref)) this.put(p);
     this.settle();
-    this.buttons();
+    this.buttons(); document.addEventListener('visibilitychange', this.hide);
     void drawings.all().then(async (all) => {
       for (const { key, v } of all) { const p = await cutout(v); if (p) this.papers.set('' + key, p); }
       if (!this.alive) return;
@@ -312,8 +311,10 @@ export class Rum extends Play {
     if (this.ref && !this.ref.startsWith('tegn:')) this.arrive(this.ref);
     else if (!this.ref) void this.wait(0.9).then(() => { if (!this.ting.length) void say(store.plays.leg === 1 ? 'leg.start' : 'leg.tom'); else for (const a of this.ting.filter((o) => o.alive && !o.busy).slice(0, 3)) this.do(a, 'vink'); });
   }
-  leave() { this.persist(); if (this.rec || this.count) recorder.close(); this.kino?.stop(); for (const a of this.ting) a.live?.free(); }
-  private persist() { if (this.live) { store.rooms[this.env] = { items: this.ting.map((a) => a.placed()), time: this.time, weather: this.weather }; save(); } }
+  /** Lægges iPad'en væk midt i en leg, står alt der endnu bagefter. */
+  private hide = () => { if (document.hidden) { this.persist(); if (this.rec) this.stopFilm(true); } };
+  leave() { document.removeEventListener('visibilitychange', this.hide); this.persist(); if (this.rec || this.count) recorder.close(); this.kino?.stop(); for (const a of this.ting) a.live?.free(); }
+  private persist() { if (this.live) { store.rooms[this.env] = { items: this.ting.map((a) => this.place(a)), time: this.time, weather: this.weather }; save(); } }
   /** Gem om lidt: mange små ændringer bliver til én gemning. */
   private keep() { this.saveT = 0.4; }
 
@@ -327,15 +328,24 @@ export class Rum extends Play {
   }
   /** Finder ud af, hvem der sad på hvad, ud fra hvor de står. */
   settle() {
-    for (const a of this.ting) { if (a.on || a.P) continue; for (const h of this.ting) { if (h === a || a.on) continue; h.slots.forEach((s, i) => { if (a.on || h.load[i] || !a.fits(s.k)) return; const p = this.seat(h, i, true); if (dist(p.x, p.y, a.x, a.y) < 9) this.mount(a, h, i); }); } }
+    for (const pass of [0, 1]) for (const a of this.ting) { if (a.on || (a.P && !a.is('kage')) || (pass && a.alive)) continue; for (const h of this.ting) { if (h === a || a.on) continue; h.slots.forEach((s, i) => { if (a.on || h.load[i] || !a.fits(s.k)) return; const p = this.seat(h, i, true); if (dist(p.x, p.y, a.x, a.y) < 4) this.mount(a, h, i); }); } }
     for (const a of this.ting) if (a.alive && !a.on) { a.water = this.wet(a.x, a.y); if (a.fly && !a.wings && !this.lifted(a)) a.fly = false; }
   }
   private lifted(a: Ting) { return a.load.some((r) => r?.id === 'ballon'); }
+  /** Hvor en ting står, når alt er i ro. Det er dét, der gemmes, så gynger og hop ikke flytter nogen. */
+  private rest(a: Ting): { x: number; y: number; k: number } {
+    if (!a.on) return { x: a.hx, y: a.hy, k: this.depth(a.hy) * a.s };
+    const r = this.rest(a.on), s = a.on.slots[a.slot]; return { x: r.x + s.x * r.k * (a.on.flip ? -1 : 1), y: r.y + s.y * r.k, k: r.k * a.s * this.fit(a) };
+  }
+  /** Hvor meget mindre man er, når man sidder på noget. */
+  private fit(a: Ting) { const k = a.on!.slots[a.slot]?.k; return (k === 'ryg' ? 0.8 : k === 'hoved' ? HATS[a.id as WordId] ?? 0.6 : k === 'snor' ? 0.9 : 0.92) * (a.on!.s > 1.2 ? 0.9 : 1); }
+  private place(a: Ting): Placed { const r = this.rest(a); return { ref: a.ref, x: Math.round(r.x), y: Math.round(r.y), s: +a.s.toFixed(3), flip: a.flip }; }
   private seat(h: Ting, i: number, still = false) {
     const s = h.slots[i], k = this.depth(h.y) * h.s, f = h.flip ? -1 : 1; let x = s.x * f, y = s.y, rot = 0;
     if (i === 0 && h.pony && !still) { const p = saddle(h.last); x = p.x * f; y = p.y; rot = p.rot * f; }
     if (h.id === 'gynge' && !still) { const r = swing(this.t + h.seed, h.wob); x = -Math.sin(r) * 150; y = -210 + Math.cos(r) * 152; rot = r; }
-    if (still) return { x: h.hx + x * k, y: h.hy + y * k, rot };
+    if (still) { const r = this.rest(h); return { x: r.x + s.x * r.k * f, y: r.y + s.y * r.k, rot: 0 }; }
+    if (h.water) y += h.folk ? 72 : 40;
     const c = Math.cos(h.node.rot), n = Math.sin(h.node.rot);
     return { x: h.node.x + (x * c - y * n) * k, y: h.node.y + (x * n + y * c) * k, rot: rot + h.node.rot };
   }
@@ -381,7 +391,7 @@ export class Rum extends Play {
     });
     // Små knapper ved den valgte
     (['small', 'flip', 'big'] as const).forEach((k, i) => {
-      const n = this.add((g) => sprite(g, 'tl' + k, 110, 110, (q) => { q.scale(0.86, 0.86); button(q, k, [PAL.blue, PAL.green, PAL.blue][i]); }), { z: 850, hitW: 100, hitH: 112, alpha: 0, enabled: false, tag: 'btn-' + k });
+      const n = this.add((g) => sprite(g, 'tl' + k, 110, 110, (q) => { q.scale(0.86, 0.86); button(q, k, [PAL.blue, PAL.green, PAL.blue][i]); }), { z: 950, hitW: 100, hitH: 112, alpha: 0, enabled: false, tag: 'btn-' + k });
       n.onDown = () => { const a = this.sel; if (!a) return; this.selT = 4; sfx.pop(); a.node.poke(7); if (k === 'flip') a.flip = !a.flip; else void this.tween(a, { s: clamp(a.s * (k === 'big' ? 1.22 : 1 / 1.22), 0.5, 2) }, 0.25, ease.back).then(() => this.keep()); this.keep(); };
       this.tools.push(n);
     });
@@ -458,7 +468,7 @@ export class Rum extends Play {
 
   // ---- Tryk ----
   private tap(a: Ting) {
-    a.calm = 0; a.wait = rand(10, 5);
+    a.calm = 0; a.wait = rand(10, 5); if (a.on?.asleep) { a.on.asleep = false; a.on.calm = 0; }
     if (a.asleep) { a.asleep = false; a.happy = 2; sfx.boing(); return this.do(a, 'vink'); }
     if (a.fall === 'boble') { a.fall = 'plop'; a.vy = 60; return this.do(a, 'pop'); }
     this.select(a);
@@ -498,11 +508,13 @@ export class Rum extends Play {
   private ride(p: Ting) {
     const { x, y } = { x: p.hx, y: p.hy }, d = x > this.w / 2 ? -1 : 1, X = (v: number) => clamp(v, 130, this.w - 130); p.back = p.flip; p.tour = true;
     this.do(p, 'rid');
-    if (p.wings || p.spec?.wings) { p.pace = 330; p.route = [{ x: X(x + d * 170), y: this.gy * 0.86 }, { x: X(x + d * 420), y: this.gy * 0.6 }, { x: X(x + d * 250), y: this.gy * 0.46 }, { x: X(x - d * 140), y: this.gy * 0.62 }, { x: X(x - d * 100), y: this.gy }, { x, y }]; this.do(p, 'fart'); }
+    if (p.wings || p.spec?.wings) { p.pace = 330; p.route = [{ x: X(x + d * 170), y: this.gy * 0.86 }, { x: X(x + d * 420), y: this.high(p, 0.6) }, { x: X(x + d * 250), y: this.high(p, 0.46) }, { x: X(x - d * 140), y: this.high(p, 0.62) }, { x: X(x - d * 100), y: this.gy }, { x, y }]; this.do(p, 'fart'); }
     else { p.pace = 215; p.route = [{ x: X(x + d * 250), y: clamp(y - 26, this.gy + 26, this.h - 30) }, { x: X(x + d * 330), y: clamp(y + 22, this.gy + 26, this.h - 30) }, { x: X(x - d * 90), y: clamp(y + 12, this.gy + 26, this.h - 30) }, { x, y }]; }
   }
+  /** Flyvehøjde som andel af horisonten, men aldrig højere, end at hovedet (og rytterens) er med i billedet. */
+  private high(a: Ting, f: number) { return Math.max(this.gy * f, (a.h + (a.load[0] ? 70 : 0)) * a.s * this.depth(this.gy) + 12); }
   /** Superhelteloop. */
-  private loop(a: Ting) { const { hx: x, hy: y } = a, X = (v: number) => clamp(v, 110, this.w - 110), d = x > this.w / 2 ? -1 : 1; a.back = a.flip; a.tour = true; a.pace = 520; a.route = [{ x: X(x + d * 120), y: this.gy * 0.8 }, { x: X(x + d * 330), y: this.gy * 0.4 }, { x: X(x + d * 120), y: this.gy * 0.34 }, { x: X(x - d * 60), y: Math.min(y, this.gy * 0.9) }, { x, y }]; this.do(a, 'fart'); }
+  private loop(a: Ting) { const { hx: x, hy: y } = a, X = (v: number) => clamp(v, 110, this.w - 110), d = x > this.w / 2 ? -1 : 1; a.back = a.flip; a.tour = true; a.pace = 520; a.route = [{ x: X(x + d * 120), y: this.gy * 0.8 }, { x: X(x + d * 330), y: this.high(a, 0.4) }, { x: X(x + d * 120), y: this.high(a, 0.34) }, { x: X(x - d * 60), y: Math.min(y, this.gy * 0.9) }, { x, y }]; this.do(a, 'fart'); }
 
   // ---- Mad ----
   private mouthAt(a: Ting) { const k = this.depth(a.y) * a.s; return { x: a.x + (a.pony ? 78 * (a.flip ? -1 : 1) * k : 0), y: a.node.y - a.h * k * 0.54 }; }
@@ -757,11 +769,11 @@ export class Rum extends Play {
 
   // ---- Livet i rummet ----
   update(dt: number) {
-    this.turn++;
+    this.turn++; this.pressed = lerp(this.pressed, dt, 0.04);
     if (this.kino) { this.kino.step(dt); this.stepSky(dt); return; }
     this.stepGrips(dt); this.stepDrawer(dt); this.stepSky(dt);
     if ((this.saveT -= dt) < 0 && this.saveT > -dt * 2) this.persist();
-    this.band(dt);
+    this.band(dt); this.ambient(dt);
     if ((this.scan -= dt) < 0) { this.scan = 0.5; if (!this.count) this.look_(); }
     for (const a of [...this.ting]) this.live_(a, dt);
     for (const a of this.ting) if (!a.on) this.pose(a); for (const a of this.ting) if (a.on) this.pose(a);
@@ -778,6 +790,15 @@ export class Rum extends Play {
     // Tomt rum: hånden viser, hvordan man trækker en ven ind. Senere en venlig invitation til at lave film.
     if (!this.ting.length && this.idle > 5 && this.ghost < 0 && this.open && !this.modal.length) { this.ghost = 0; this.idle = 0; } if (this.ghost >= 0) { this.ghost += dt / 2.2; if (this.ghost > 1 || this.grips.size) this.ghost = -1; }
     if (!this.asked && !this.posters.length && this.t > 40 && this.idle > 7 && this.ting.filter((a) => a.alive).length > 1 && !this.modal.length && !this.rec) { this.asked = true; void say('leg.film'); }
+  }
+  /** Stedets egne små lyde, langt væk og sjældent. Aldrig under en optagelse. */
+  private hum = 5;
+  private ambient(dt: number) {
+    if ((this.hum -= dt) > 0 || this.rec || this.count || speaking) return; this.hum = rand(13, 6); const n = this.time === 'nat', e = this.env, v = 0.045;
+    if (n && e !== 'by' && Math.random() < 0.5) { for (let i = 0; i < 6; i++) tone(4300, { dur: 0.03, vol: v * 0.7, at: i * 0.055 }); return; }
+    if (e === 'gaard' || e === 'skov') { const f = rand(2900, 2100); for (let i = 0; i < 3 + Math.floor(rand(3)); i++) tone(f * rand(1.15, 0.9), { to: f * rand(1.4, 1.05), dur: 0.09, vol: v, at: i * 0.13 }); }
+    else if (e === 'is') { hiss(500, { to: 900, dur: 2.2, vol: v * 0.9, q: 2 }); bell(1568, v * 0.6, 0.6); bell(2093, v * 0.5, 0.85); }
+    else if (e === 'slot') [0, 4, 7, 12, 7].forEach((k, i) => bell(1046 * 2 ** (k / 12), v * 0.7, i * 0.24, 0.8)); else hiss(260, { to: 420, dur: 1.8, vol: v * 1.4, q: 1.2 });
   }
   /** Musikken fra ghettoblasteren: én takt ad gangen, og alle danser. */
   private band(dt: number) {
@@ -837,7 +858,7 @@ export class Rum extends Play {
   /** Fører tingens tilstand over på dens node. */
   pose(a: Ting) {
     const n = a.node, k = this.depth(a.y) * a.s; let sc = k;
-    if (a.on) { const p = this.seat(a.on, a.slot), sk = a.on.slots[a.slot]?.k; sc = a.on.node.scale * a.s * (sk === 'ryg' ? 0.8 : sk === 'hoved' ? HATS[a.id as WordId] ?? 0.6 : sk === 'snor' ? 0.9 : 0.92) * (a.on.s > 1.2 ? 0.9 : 1); n.x = p.x; n.y = p.y - a.lift; n.rot = p.rot * 0.7 + (sk === 'snor' ? Math.sin(this.t * 1.5) * 0.08 : 0); if (sk === 'hoved') { n.y += 26 * sc; } n.z = a.on.node.z + 0.1 + a.slot * 0.01; }
+    if (a.on) { const p = this.seat(a.on, a.slot), sk = a.on.slots[a.slot]?.k; sc = a.on.node.scale * a.s * this.fit(a); n.x = p.x; n.y = p.y - a.lift; n.rot = p.rot * 0.7 + (sk === 'snor' ? Math.sin(this.t * 1.5) * 0.08 : 0); if (sk === 'hoved') { n.y += 26 * sc; } n.z = a.on.node.z + 0.1 + a.slot * 0.01; }
     else { n.x = a.x; n.y = a.y - a.lift; n.rot = a.rot; n.z = a.held ? 600 + a.y * 0.01 : a.P?.flat ? a.y * 0.001 : a.y * 0.5; }
     const p = a.act ? a.at / a.ad : 0;
     if (a.act === 'hop') n.y -= Math.abs(Math.sin(p * TAU)) * 62 * k * (1 - p * 0.35); else if (a.act === 'snur' || a.act === 'salto') { n.y -= Math.sin(p * Math.PI) * 74 * k; if (a.act === 'salto') n.rot += ease.inOut(p) * TAU * (a.flip ? -1 : 1); }
@@ -881,11 +902,11 @@ export class Rum extends Play {
     const r = a.pony ? 92 : 72, x = a.pony ? -8 : 0, c = [PAL.red, PAL.yellow, PAL.green, PAL.purple, PAL.orange][a.seed % 5], k = front ? 0 : Math.PI;
     g.save(); g.translate(x, -46); sprite(g, `ring${r}${c}${front}`, r * 3, r * 1.6, (q) => { const e = (w: number, col: string, d = 0) => { q.strokeStyle = col; q.lineWidth = w; q.lineCap = 'butt'; q.beginPath(); q.ellipse(0, d, r, r * 0.24, 0, k, k + Math.PI); q.stroke(); }; e(30, dark(c, 0.16), 3); e(25, c); for (let i = 0; i < 3; i++) { const m = k + ((i + 0.5) / 3) * Math.PI; q.strokeStyle = '#fffaf0'; q.lineWidth = 25; q.beginPath(); q.ellipse(0, 0, r, r * 0.24, 0, m - 0.17, m + 0.17); q.stroke(); } q.lineCap = 'round'; q.strokeStyle = 'rgba(255,255,255,.4)'; q.lineWidth = 6; q.beginPath(); q.ellipse(-1, -7, r, r * 0.24, 0, k + 0.25, k + Math.PI - 0.25); q.stroke(); }); g.restore();
   }
-  private due = new Set<Ting>();
-  /** Højst fem figurer fornyes pr. billede: de aktive først, så de ældste. */
+  private due = new Set<Ting>(); private pressed = 0.016;
+  /** Højst fire figurer fornyes pr. billede (tre, hvis iPad'en er presset): de aktive først, så de ældste. */
   private queue() {
     this.due.clear(); const f = this.finger, hot = (a: Ting) => (a.held || a.act || a.yum > 0 || a.walk > 0.1 || this.snap === a ? 3 : f && this.t - f.t < 0.6 && dist(f.x, f.y, a.x, a.node.y - 80) < 220 ? 2 : 0) + a.live!.age / 3;
-    for (const a of this.ting.filter((o) => o.live).sort((p, q) => hot(q) - hot(p)).slice(0, 5)) this.due.add(a);
+    for (const a of this.ting.filter((o) => o.live).sort((p, q) => hot(q) - hot(p)).slice(0, this.pressed > 0.024 ? 3 : 4)) this.due.add(a);
   }
 
   // ---- Tegning ----
@@ -902,8 +923,11 @@ export class Rum extends Play {
   /** Sne på jorden: et tyndt lag, bløde driver og en vold helt fremme. Aldrig på vandet. */
   private snowfield(g: G) {
     const { w, h, gy } = this, r = seeded(9), c = this.time === 'nat' ? '#b9bfe8' : '#ffffff', wash = g.createLinearGradient(0, gy, 0, h); wash.addColorStop(0, 'rgba(244,250,255,0)'); wash.addColorStop(0.12, 'rgba(244,250,255,.30)'); wash.addColorStop(1, 'rgba(244,250,255,.38)'); g.fillStyle = wash; g.globalAlpha = this.time === 'nat' ? 0.5 : 1; g.fillRect(0, gy, w, h - gy); g.globalAlpha = 1;
-    const spots = Array.from({ length: 54 }, () => ({ x: r() * w, y: gy + 16 + r() * (h - gy - 20), k: 0.7 + r() * 0.8, n: 2 + Math.floor(r() * 3), a: r() })).sort((a, b) => a.y - b.y);
-    for (const s of spots) { const k = s.k * this.depth(s.y); if ([[0, 0], [-90, 0], [90, 0], [0, 22], [0, -22]].some(([x, y]) => isWater(this.view, s.x + x * k, s.y + y * k, w, h))) continue; const p = path((q) => { for (let i = 0; i < s.n; i++) { const x = s.x + (i - (s.n - 1) / 2) * 40 * k, rx = (34 + ((i * 17 + s.a * 30) % 20)) * k, ry = rx * 0.3; q.moveTo(x + rx, s.y); q.ellipse(x, s.y - (i % 2) * 5 * k, rx, ry, 0, 0, TAU); } }); g.save(); g.translate(0, 5 * k); fill(g, p, 'rgba(90,110,180,.16)'); g.restore(); lump(g, p, c, s.y - 14 * k, s.y + 14 * k, 3); }
+    const spots = Array.from({ length: 70 }, () => ({ x: r() * w, y: gy + 34 + r() * (h - gy - 40), k: 0.6 + r() * 1.1, n: 1 + Math.floor(r() * 3), a: r() })).sort((a, b) => a.y - b.y), rgb = this.time === 'nat' ? '188,196,236' : '255,255,255';
+    for (const s of spots) {
+      const k = s.k * this.depth(s.y); if ([[0, 0], [-100, 0], [100, 0], [0, 26], [0, -26]].some(([x, y]) => isWater(this.view, s.x + x * k, s.y + y * k, w, h))) continue;
+      for (let i = 0; i < s.n; i++) { g.save(); g.translate(s.x + (i - (s.n - 1) / 2) * 54 * k, s.y + (i % 2 ? -7 : 3) * k); g.scale(1, 0.3); const R = (58 + s.a * 34 - i * 8) * k, q = g.createRadialGradient(0, 0, 0, 0, -R * 0.1, R); q.addColorStop(0, `rgba(${rgb},.95)`); q.addColorStop(0.55, `rgba(${rgb},.86)`); q.addColorStop(0.8, `rgba(${rgb},.4)`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); g.restore(); }
+    }
     const v = path((q) => { q.moveTo(-20, h + 40); for (let x = -20; x <= w + 60; x += 60) q.quadraticCurveTo(x + 30, h - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.031) * 8, x + 60, h - 12 - Math.sin((x + 60) * 0.013) * 14); q.lineTo(w + 120, h + 40); q.closePath(); }); lump(g, v, c, h - 50, h + 30, 6);
   }
   drawFront(g: G) { if (!this.kino) this.hud(g); }
@@ -943,7 +967,7 @@ export class Rum extends Play {
   }
   private askNew() {
     if (!this.ting.length) { void say('leg.tom'); return; }
-    this.veil(() => this.closeModal()); void say('leg.ny'); const W = 370, H = 257, y = this.h * 0.48, now = this.snapshot(this.env, this.time, this.ting.map((a) => a.placed()), W, H), empty = this.snapshot(this.env, 'dag', [], W, H);
+    this.veil(() => this.closeModal()); void say('leg.ny'); const W = 370, H = 257, y = this.h * 0.48, now = this.snapshot(this.env, this.time, this.ting.map((a) => this.place(a)), W, H), empty = this.snapshot(this.env, 'dag', [], W, H);
     const mark = (k: 'check' | 'new', c: string) => (g: G) => { g.translate(0, H / 2 + 6); sprite(g, 'mrk' + k, 140, 140, (q) => button(q, k, c), 1); };
     this.card(() => now, W, H, this.w / 2 - 215, y, 'behold', () => { sfx.yes(); this.closeModal(); }, mark('check', PAL.green));
     this.card(() => empty, W, H, this.w / 2 + 215, y, 'frisk', () => { this.closeModal(); this.clear(); }, mark('new', PAL.pink), 1);
@@ -963,7 +987,7 @@ export class Rum extends Play {
       for (let i = 0; i < 3; i++) { this.count = 1 + i; bell(520, 0.35, 0, 0.3); await this.wait(0.72); }
       this.count = 4; this.clap = 0; await this.wait(0.28); tone(900, { to: 300, dur: 0.05, vol: 0.5 }); hiss(2200, { dur: 0.08, vol: 0.5 }); await this.wait(0.42); this.count = 0; this.clap = -1;
       for (const a of this.ting) { a.asleep = false; a.calm = 0; }
-      const start = this.ting.map((a) => ({ ...a.placed(), x: Math.round(a.on ? a.placed().x : a.x), y: Math.round(a.on ? a.placed().y : a.y), flip: a.flip }));
+      const start = this.ting.map((a) => this.place(a));
       this.rec = { film: { env: this.env, time: this.time, weather: this.weather, start, moves: [], dur: 0, voice: null }, t: 0, next: 0, list: [...this.ting], last: this.ting.map((a) => this.mark(a)), voice }; if (voice) recorder.start();
     });
   }
@@ -993,7 +1017,7 @@ export class Rum extends Play {
     l.forEach((p, i) => { this.card(() => { if (!p.c && this.turn !== busy) { busy = this.turn; p.c = this.snapshot(p.f.env, p.f.time, p.f.start, W, H); } return p.c; }, W, H, this.w / 2 + ((i % 4) - (cols - 1) / 2) * (W + 34), this.h * 0.46 + (Math.floor(i / 4) - (rows - 1) / 2) * (H + 54), 'film' + i, () => { this.closeModal(); this.show(p.f); }, (g) => { g.translate(0, H / 2 + 2); sprite(g, 'kortplay', 110, 110, (q) => { q.globalAlpha = 0.92; q.scale(0.8, 0.8); button(q, 'play', PAL.green); }); }, i); });
     const n = this.button('home', PAL.purple, this.w - 72, 72, () => this.closeModal()); n.draw = (g) => sprite(g, 'lukfilm', 140, 140, (q) => button(q, 'check', PAL.green)); n.z = 1500; n.tag = 'btn-luk'; this.modal.push(n);
   }
-  show(f: Film, how: 'ny' | 'vent' | '' = '') { const k = new Kino(this, f); this.kino = k; k.begin(how); }
+  show(f: Film, how: 'ny' | 'vent' | '' = '') { this.persist(); const k = new Kino(this, f); this.kino = k; k.begin(how); }
   /** Filmen har sit eget rum imens; barnets rum står urørt bagved. */
   stage(env: Env, time: Room['time'], weather: Room['weather']) {
     const old = { ting: this.ting, view: this.view, time: this.time, weather: this.weather, ice: { ...this.ice }, sprout: this.sprout }; for (const a of old.ting) { this.nodes.splice(this.nodes.indexOf(a.node), 1); a.live?.free(); }

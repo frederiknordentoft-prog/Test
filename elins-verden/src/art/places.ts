@@ -32,7 +32,7 @@ const GREEN: Record<Part, Land> = {
 /** Legelandet er et stort, syet legetæppe, så det tydeligt er et andet sted. */
 const QUILT: Record<Part, Land> = {
   dag: { far: '#e3cdf7', mid: '#d3bdf4', near: '#f9c6da', sand: '#fff3dc', tree: '#ff9cc0', tree2: '#7fd3cf' },
-  aften: { far: '#d9b0d8', mid: '#cf9fd0', near: '#f2acb0', sand: '#ffe6c8', tree: '#f08fae', tree2: '#7dbcb8' },
+  aften: { far: '#dcbce0', mid: '#cfa8d6', near: '#efbcd0', sand: '#ffe6c8', tree: '#f08fae', tree2: '#7dbcb8' },
   nat: { far: '#6d63a8', mid: '#675a9f', near: '#7a5f9c', sand: '#b9b0d0', tree: '#9a6fae', tree2: '#5a8fae' },
 };
 /** Hvor stederne ligger: x i skærmbredder (0–2), y i skærmhøjder. */
@@ -80,8 +80,8 @@ export function hubBack(g: G, w: number, h: number, part: Part) {
   for (const [x, y, k, pine] of TREES) { const q = x > 1 ? Q : L; if (x > 1) lolly(g, x * s, y * h, k, pine ? q.tree2 : q.tree); else tree(g, x * s, y * h, k, pine ? q.tree2 : q.tree, pine); }
 }
 /** Træer, der kan rystes: x i skærme, y i højder, størrelse, gran (i Legelandet: slikpind i anden farve). */
-export const TREES: [number, number, number, boolean][] = [[0.215, 0.375, 0.62, true], [0.428, 0.37, 0.58, false], [0.633, 0.375, 0.62, true], [0.012, 0.56, 0.85, true], [0.012, 0.9, 1, false], [0.245, 0.66, 0.72, false], [0.565, 0.72, 0.62, true], [0.835, 0.5, 0.7, false],
-  [1.39, 0.365, 0.62, false], [1.59, 0.365, 0.62, true], [1.79, 0.37, 0.62, false], [1.985, 0.55, 0.85, true], [1.985, 0.86, 0.9, false], [1.445, 0.66, 0.7, true], [1.745, 0.69, 0.7, false]];
+export const TREES: [number, number, number, boolean][] = [[0.215, 0.375, 0.62, true], [0.428, 0.37, 0.58, false], [0.633, 0.375, 0.62, true], [0.012, 0.56, 0.85, true], [0.012, 0.9, 1, false], [0.835, 0.5, 0.7, false],
+  [1.39, 0.365, 0.62, false], [1.59, 0.365, 0.62, true], [1.79, 0.37, 0.62, false], [1.985, 0.55, 0.85, true], [1.985, 0.86, 0.9, false]];
 function lolly(g: G, x: number, y: number, s: number, c: string) {
   g.save(); g.translate(x, y); g.scale(s, s); shadow(g, 0, 0, 44, 0.18); clay(g, box(-5, -62, 10, 64, 5), '#fffaf0', -62, 2, 2);
   const p = circle(0, -86, 38); clay(g, p, c, -124, -48, 5); g.save(); g.clip(p); line(g, 'rgba(255,255,255,.7)', 7, (q) => { for (let a = 0; a < 13; a += 0.25) q.lineTo(Math.cos(a) * a * 2.9, -86 + Math.sin(a) * a * 2.9); }); g.restore(); gloss(g, -15, -104, 9, 5, -0.6, 0.6);
@@ -113,7 +113,7 @@ function mountain(g: G, x: number, h: number, part: Part) {
   const c = part === 'nat' ? '#6a66ae' : part === 'aften' ? '#b993bd' : '#a9b8e2', top = h * 0.14, y = h * 0.42;
   const p = path((q) => { q.moveTo(x - 205, y); q.bezierCurveTo(x - 150, y - 40, x - 130, top + 66, x - 74, top + 22); q.quadraticCurveTo(x - 44, top - 8, x - 26, top + 14); q.quadraticCurveTo(x, top + 34, x + 28, top + 8); q.quadraticCurveTo(x + 52, top - 14, x + 84, top + 34); q.bezierCurveTo(x + 136, top + 84, x + 150, y - 40, x + 205, y); q.quadraticCurveTo(x, y + 34, x - 205, y); });
   shadow(g, x, y, 235, 0.2); clay(g, p, c, top, y, 7); g.save(); g.clip(p);
-  fill(g, path((q) => { q.moveTo(x - 220, top - 40); q.lineTo(x + 220, top - 40); q.lineTo(x + 104, top + 56); q.quadraticCurveTo(x + 84, top + 84, x + 66, top + 58); q.quadraticCurveTo(x + 48, top + 88, x + 32, top + 48); q.lineTo(x - 30, top + 48); q.quadraticCurveTo(x - 48, top + 90, x - 66, top + 62); q.quadraticCurveTo(x - 84, top + 80, x - 104, top + 60); q.closePath(); }), part === 'nat' ? '#cfd0f4' : '#ffffff');
+  fill(g, path((q) => { q.moveTo(x - 220, top - 40); q.lineTo(x + 220, top - 40); q.lineTo(x + 104, top + 56); q.quadraticCurveTo(x + 84, top + 84, x + 66, top + 58); q.quadraticCurveTo(x + 48, top + 88, x + 30, top + 60); q.quadraticCurveTo(x + 14, top + 44, x, top + 62); q.quadraticCurveTo(x - 14, top + 76, x - 30, top + 58); q.quadraticCurveTo(x - 48, top + 90, x - 66, top + 62); q.quadraticCurveTo(x - 84, top + 80, x - 104, top + 60); q.closePath(); }), part === 'nat' ? '#cfd0f4' : '#ffffff');
   for (const [a, b, r] of [[-120, 150, 16], [-92, 118, 11], [112, 160, 18], [92, 120, 10], [-150, 190, 13], [148, 196, 12]]) fill(g, box(x + a - r, top + b, r * 2, r * 0.9, 6), 'rgba(255,255,255,.2)');
   g.restore();
   const L = GREEN[part]; for (const [dx, dy, r] of [[-196, 0, 22], [-168, -6, 28], [-136, 2, 24], [-106, 6, 19], [192, 0, 20], [166, -6, 27], [134, 2, 24], [106, 6, 18]]) clay(g, circle(x + dx, y + dy + 6, r), dx % 4 ? L.tree : light(L.tree, 0.1), y + dy + 6 - r, y + dy + 6 + r, 4);

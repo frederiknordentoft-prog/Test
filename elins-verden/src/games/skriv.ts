@@ -47,7 +47,7 @@ export const GLYPHS: Record<string, { w: number; s: Pt[][] }> = {
   Z: { w: 72, s: [L(6, 0, 66, 0, 6, 100, 66, 100)] },
   Æ: { w: 118, s: [L(60, 0, 4, 100), L(60, 0, 60, 100), L(60, 0, 114, 0), L(24, 60, 104, 60), L(60, 100, 114, 100)] },
   Ø: { w: 92, s: [A(46, 50, 42, 50, -90, -450), L(84, 4, 8, 96)] },
-  Å: { w: 84, s: [L(42, 28, 4, 100), L(42, 28, 80, 100), L(17, 74, 67, 74), A(42, 10, 12, 12, -90, -450)] },
+  Å: { w: 84, s: [L(42, 34, 6, 100), L(42, 34, 78, 100), L(18, 78, 66, 78), A(42, 12, 14, 14, -90, -450)] },
 };
 /** 'ae' → 'Æ'. */
 export const upper = (l: string) => ({ ae: 'Æ', oe: 'Ø', aa: 'Å' } as Record<string, string>)[l] ?? l.toUpperCase();
@@ -95,13 +95,13 @@ interface Slot { ch: string; x: number; k: number; c: string }
 /** Tryllestaven: skriv store bogstaver ad en glitrende bane, og se ordet blive levende. */
 export class Skriv extends Game {
   id = 'skriv' as const;
-  rounds = 3;
+  rounds = 3; need = 3;
   private box = { x: 0, y: 0, w: 0, h: 0 };
   private cur: Cur | null = null;
   private slots: Slot[] = [];
   private job!: Task;
   /** lane: banens synlighed, dot: startprikken, demo: stjernen skriver selv (0–1), row: rækken → det store ord. */
-  private v = { lane: 1, dot: 1, demo: 0, row: 0, clear: 0 };
+  private v = { lane: 1, dot: 1, demo: 0, row: 0 };
   private fairy!: Node; private fay = { happy: 0, cast: 0 };
   private pens = new Map<number, { x: number; y: number; lost: number }>();
   private wand = { x: 0, y: 0, on: 0 };
@@ -119,6 +119,7 @@ export class Skriv extends Game {
     this.box = { x: 218, y: 82, w: this.w - 218 - 46, h: this.h - 82 - 26 };
     this.fairy = this.add((g, n) => { const t = this.t; g.translate(0, Math.sin(t * 1.9) * 9); g.rotate(-this.fay.cast * 0.16); FIGS.blomsterfe.draw(g, { t, air: true, happy: this.fay.happy > 0 || this.fay.cast > 0.2, open: this.talk && speaking ? 0.35 + Math.abs(Math.sin(t * 13)) * 0.6 : 0, look: this.look(n) }); }, { x: this.w - 122, y: this.h * 0.45, z: 20, scale: 0.92, hitW: 170, hitH: 220, hitY: -110, tag: 'fe' });
     this.fairy.onDown = () => { this.fay.happy = 1; void this.tell('skriv.pust'); fx.sparkle(this.fairy.x - 60, this.fairy.y - 120, '#ff8fc4', 10, 200); };
+    this.add((g) => this.top(g), { z: 100 });
     this.rowIcon = this.add((g) => { if (this.job?.w) { g.globalAlpha *= 0.55; sprite(g, 'skico' + this.job.w, 130, 130, (q) => icon(q, this.job.w!)); } }, { x: 0, y: this.rowY, z: 5, scale: 0, hitW: 130, hitH: 130, tag: 'ord' });
     this.rowIcon.onDown = () => { if (this.job.w) void say(word(this.job.w)); };
   }
@@ -136,7 +137,7 @@ export class Skriv extends Game {
   }
 
   async round(i: number) {
-    const lv = this.level, t = (this.job = this.choose(i)); this.used.push(t.text.join('')); this.treat = t.w; this.v.row = 0; this.v.clear = 0; this.act = null;
+    const lv = this.level, t = (this.job = this.choose(i)); this.used.push(t.text.join('')); this.treat = t.w; this.v.row = 0; this.act = null;
     const sz = Math.min(0.74, (this.ww - 230) / t.text.reduce((s, c) => s + GLYPHS[c].w + 22, 0)), W = t.text.reduce((s, c) => s + (GLYPHS[c].w + 22) * sz, 0);
     let x = this.cx - W / 2 + (t.w ? 62 : 0); this.rowS = sz;
     this.rowIcon.x = x - 74; this.rowIcon.scale = 0; if (t.w) void this.tween(this.rowIcon, { scale: 0.74 }, 0.45, ease.back);
@@ -213,15 +214,15 @@ export class Skriv extends Game {
 
   // ---- Magien ----
   private async magic(i: number) {
-    const t = this.job, w = t.w, x = this.cx, y = this.box.y + this.box.h * 0.36; this.v.clear = 0;
-    void this.tween(this.rowIcon, { scale: 0 }, 0.3); void this.tween(this.v, { row: 1, clear: 1 }, 0.6, ease.inOut);
+    const t = this.job, w = t.w, x = this.cx, y = this.box.y + this.box.h * 0.36;
+    void this.tween(this.rowIcon, { scale: 0 }, 0.3); void this.tween(this.v, { row: 1 }, 0.6, ease.inOut);
     void this.tween(this.fay, { cast: 1 }, 0.3);
     if (i !== 1) await this.tell('skriv.pust'); else await this.wait(0.55);
     for (let k = 0; k < 14; k++) fx.emit({ x: lerp(this.fairy.x - 60, x, k / 14), y: lerp(this.fairy.y - 110, y, k / 14) - Math.sin((k / 14) * 3) * 60, vy: -20, g: 90, life: 0.4 + k * 0.05, size: 18, color: pick(INKS), kind: 'star' });
     this.right(x, y); sfx.magic(); fx.sparkle(x, y, '#fff3b0', 26, 520);
     this.act = { w, me: t.me, kind: w ? ACT[w] ?? 'voks' : 'lys', t: 0, x, y, k: 0 }; void this.tween(this.act, { k: 1 }, 0.7, ease.elastic); void this.tween(this.fay, { cast: 0 }, 0.6); this.fay.happy = 3;
     if (w) VOICE[w]?.();
-    if (t.me) { sfx.neigh(); this.rain(); } else if (!w) { fx.hearts(x, y, 16); this.shower(22, (g) => { g.fillStyle = pick2(g); g.beginPath(); heartPath(g, 20); g.fill(); }, 1); }
+    if (t.me) { sfx.neigh(); this.rain(); } else if (!w) { fx.hearts(x, y, 16); this.shower(22, (g) => { g.fillStyle = '#ff8fc4'; g.beginPath(); heartPath(g, 20); g.fill(); }, 1); }
     else if (this.act.kind === 'fald') this.shower(12, (g) => sprite(g, 'skico' + w, 130, 130, (q) => icon(q, w)), 0.62);
     else if (this.act.kind === 'voks') { sfx.boing(); fx.puff(x, y + 90, '#ffffff', 12); }
     this.slots.forEach((s, k) => { s.k = 1; void this.wait(0.5 + k * 0.12).then(() => { this.hop[k] = 1; bell(523 * 2 ** ([0, 4, 7, 12, 16, 19, 24, 28][k % 8] / 12), 0.2); }); });
@@ -261,7 +262,7 @@ export class Skriv extends Game {
     for (let i = 0; i < 9; i++) { const x = b.x + 40 + ((i * 0.618) % 1) * (b.w - 80), y = b.y + 60 + ((i * 0.37) % 1) * (b.h - 120), a = Math.max(0, Math.sin(t * 1.3 + i * 2.1)); if (a > 0.02) { g.save(); g.globalAlpha = a * 0.5; g.translate(x, y); starPath(g, 6, 0.3, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); } }
     this.bubbles.forEach((q, i) => { g.save(); g.translate(this.w - 118, this.h - 92 - i * 114 + Math.sin(t * 1.7 + i) * 3); g.scale(q.k, q.k); bubble(g, () => { if (q.w) { g.scale(0.66, 0.66); sprite(g, 'skico' + q.w, 130, 130, (z) => icon(z, q.w!)); } else if (q.me) { g.translate(0, 38); g.scale(0.32, 0.32); drawElin(g, { t, happy: true }); } else { g.fillStyle = PAL.pink; g.beginPath(); heartPath(g, 26); g.fill(); } }); g.restore(); });
   }
-  drawFront(g: G) {
+  private top(g: G) {
     const c = this.cur, v = this.v, t = this.t;
     if (this.act?.kind === 'lys' || this.act?.me) this.rays(g);
     if (c) this.letter(g, c);
@@ -289,9 +290,8 @@ export class Skriv extends Game {
     const a = c.pts[c.si], p = c.p[c.si];
     // Stjernen løber foran og viser retningen
     if (v.lane > 0.3 && (lv < 3 || this.helped || this.idle > 2.2)) {
-      const go = this.pens.size > 0 && this.wand.on > 0, far = a.length - 1 - p, u = (t % 1.7) / 1.25, i = go ? Math.min(a.length - 1, p + 14 + Math.round(Math.sin(t * 7) * 2)) : p + Math.round(Math.min(far, 70) * ease.inOut(clamp(u))), q = a[Math.min(i, a.length - 1)];
+      const go = this.pens.size > 0 && this.wand.on > 0, far = a.length - 1 - p, u = (t % 1.7) / 1.25, i = go ? Math.min(a.length - 1, p + 14 + Math.round(Math.sin(t * 7) * 2)) : p + Math.round(Math.min(far, 70) * ease.inOut(clamp(u)));
       for (let k = 5; k >= 0; k--) { const j = Math.max(p, i - k * 4), z = a[Math.min(j, a.length - 1)]; if (z) { g.save(); g.globalAlpha = (go ? 0.9 : clamp(Math.min(u * 6, (1.36 - u) * 6))) * (k ? 0.32 - k * 0.05 : 1); g.translate(z.x, z.y); g.rotate(t * 2); starPath(g, k ? 13 - k : 21); g.fillStyle = k ? '#fff3b0' : '#fffaf0'; g.fill(); g.restore(); } }
-      void q;
     }
     if (v.dot > 0.01 && p < 3) { const s = a[0], r = 25 + Math.sin(t * 5) * 3; g.save(); g.globalAlpha = v.dot; g.translate(s.x, s.y); fill(g, circle(0, 0, r + 13 + Math.sin(t * 5) * 5), 'rgba(110,230,120,.3)'); clay(g, circle(0, 0, r), PAL.green, -r, r, 4); gloss(g, -8, -10, 7, 4); g.restore(); }
   }
@@ -347,7 +347,6 @@ export class Skriv extends Game {
     const a = c.pts[c.si].slice(c.p[c.si]), r = a.filter((_, i) => i % 4 === 0); r.push(a[a.length - 1]); return { path: r };
   }
 }
-const pick2 = (g: G) => { void g; return '#ff8fc4'; };
 
 function bubble(g: G, f: () => void) {
   sprite(g, 'skboble', 130, 130, (q) => { const gr = q.createRadialGradient(-14, -18, 6, 0, 0, 54); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.75, 'rgba(255,240,250,.85)'); gr.addColorStop(1, 'rgba(214,190,255,.9)'); q.fillStyle = gr; q.beginPath(); q.arc(0, 0, 53, 0, TAU); q.fill(); });

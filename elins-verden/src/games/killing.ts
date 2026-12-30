@@ -221,7 +221,7 @@ export class Killing extends Game {
 
   async round(i: number) {
     this.lv = this.level; this.treat = treatOf(i ? ['kat', 'mus', 'sok', 'fisk', 'spande', 'skaal', 'kugle'] : ['kat']); this.counted = 0; this.peek = null; this.repeatLines = null;
-    this.hint = () => { const m = this.bot(); return m && 'tap' in m ? { from: m.tap } : null; };
+    this.hint = () => { const m = this.bot(); return !m ? null : 'tap' in m ? { from: m.tap } : 'drag' in m ? { from: m.drag[0], to: m.drag[1] } : null; };
     const task = this.plan(i), furs = sample(FUR.map((_, k) => k), 12), out = (k: number): Pt => ({ x: k % 2 ? this.w + 90 : this.w + 40, y: this.h * (0.79 + (k % 3) * 0.06) });
     if (task === 'taelt') {
       const n = this.fresh(() => this.int(3, 5)), seats = this.seats(n, 236, this.w - 50, true);

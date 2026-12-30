@@ -8,7 +8,6 @@ import { dyr, guli, type DyrId } from '../art/dyr';
 import { Elin, drawElin, type Pose } from '../art/elin';
 import type { Life } from '../art/critters';
 import { flame, flower } from '../art/things';
-import { sprite2 } from '../art/places';
 import { store } from '../store';
 import type { WordId } from '../words';
 
@@ -27,7 +26,8 @@ const SITS: Record<SitId, Sit> = {
   fange: { who: 'hund', feel: ['ked'], good: ['vent', 'haand'], bad: 'loeb', treat: 'sko' },
   drage: { who: 'drage', feel: ['vred'], good: ['pust', 'tal'], bad: 'raab', treat: 'drage' },
 };
-interface Act { who: Who; node: Node; l: Life; mood: Mood | null; face: number; e: Elin | null; ride: number | null; hat: number }
+interface Act { who: Who; node: Node; l: Life; mood: Mood | null; face: number; e: Elin | null; ride: number | null; hat: number; /** Elin råber: åben mund uden glade arme. */ loud?: boolean }
+const still = () => ({ night: 0, lamp: 0, lx: 0, ly: 0, cold: 0, ring: 0, breath: 0, circle: 0, swing: 0, jerk: 0, tower: 0, split: 0, arm: 0, bubble: 0, shout: 0, calm: 0 });
 interface Block { x: number; y: number; r: number; c: string }
 let recent: SitId[] = [];
 
@@ -37,19 +37,19 @@ export class Venner extends Game {
   rounds = 3;
   private bag: SitId[] = []; private sit: SitId = 'moerk';
   private acts: Act[] = []; private props: Node[] = []; private cards: { key: string; node: Node; seen: boolean }[] = []; private faces: { m: Mood; node: Node }[] = [];
-  private busy = true; private run_ = 0; private fresh = true; private solved = false; private more!: Node; private go_: (() => void) | null = null; private felt: (() => void) | null = null;
+  private busy = true; private turn = 0; private fresh = true; private solved = false; private more!: Node; private onward: (() => void) | null = null; private felt: (() => void) | null = null;
   /** Lys og stemning på scenen. */
-  private air = { night: 0, lamp: 0, lx: 0, ly: 0, cold: 0, ring: 0, breath: 0, circle: 0, swing: 0, jerk: 0, tower: 0, split: 0, arm: 0, bubble: 0, shout: 0, calm: 0 };
+  private air = still();
   private blocks: Block[] = []; private hug: [Act, Act] | null = null; private smoke = 0; private ball: { x: number; y: number } | null = null;
   private get gy() { return this.h - 252; }
   private get cx() { return this.w * 0.54; }
 
   setup() {
     this.bag = shuffle((Object.keys(SITS) as SitId[]).filter((s) => !recent.includes(s))).slice(0, 3); recent = [...this.bag];
-    this.add((g) => sprite2(g, 'vebund', this.w, this.h, (q) => ground(q, this.w, this.h, this.gy)), { z: 1 });
+    const top = this.gy - 90, H = this.h - top; this.add((g) => sprite(g, 'vebund', this.w, H, (q) => { q.translate(-this.w / 2, -H / 2 - top); ground(q, this.w, this.h, this.gy); }), { x: this.w / 2, y: top + H / 2, z: 1 });
     this.add((g) => this.drawSky(g), { z: 45 });
     this.add((g) => this.drawFrontStage(g), { z: 44 });
-    this.more = this.button('right', PAL.green, this.w - 86, this.h - 306, () => { this.more.enabled = false; this.go_?.(); }, 1.25);
+    this.more = this.button('right', PAL.green, this.w - 86, this.h - 306, () => { this.more.enabled = false; this.onward?.(); }, 1.25);
     this.more.tag = 'videre'; this.more.enabled = false; this.more.alpha = 0; this.more.update = () => { this.more.scale = 1.25 + Math.sin(this.t * 4.5) * 0.06; };
   }
 
@@ -67,8 +67,8 @@ export class Venner extends Game {
       c.node.onDown = () => sfx.tap(); c.node.onTap = () => void this.choose(c); void this.tween(c.node, { y: this.h - 108 }, 0.45, ease.back, j * 0.08); return c;
     });
     await this.wait(0.3); this.busy = false;
-    await new Promise<void>((r) => (this.go_ = r));
-    this.run_++; this.go_ = null; this.hint = null; this.busy = true; void this.tween(this.more, { alpha: 0 }, 0.2);
+    await new Promise<void>((r) => (this.onward = r));
+    this.turn++; this.onward = null; this.hint = null; this.busy = true; void this.tween(this.more, { alpha: 0 }, 0.2);
     for (const c of this.cards) { c.node.enabled = false; void this.tween(c.node, { y: this.h + 150 }, 0.3, ease.in).then(() => { c.node.dead = true; }); }
     this.cards = []; this.lightUp(0.3, 0); await this.wait(0.3); this.clear();
   }
@@ -94,20 +94,20 @@ export class Venner extends Game {
   private async shake(n: Node) { for (const r of [0.09, -0.08, 0.05, 0]) await this.tween(n, { rot: r }, 0.08, ease.inOut); }
 
   private async choose(c: { key: string; node: Node; seen: boolean }) {
-    if (this.busy) return; this.busy = true; const id = this.sit, S = SITS[id], good = S.good.includes(c.key), run = ++this.run_, on = `venner.${id}.${c.key}` as Line;
+    if (this.busy) return; this.busy = true; const id = this.sit, S = SITS[id], good = S.good.includes(c.key), run = ++this.turn, on = `venner.${id}.${c.key}` as Line;
     c.node.poke(8); if (!this.fresh) { this.clear(); this.build(id); this.lightUp(0.2); }
     this.fresh = false; if (good) this.more.enabled = false;
     const said = this.after(say(on)); this.dryp.react(good ? 'point' : 'think', 1.6);
     if (!good && !this.solved) this.mistakes++;
     await this.act(`${id}.${c.key}`);
-    if (run !== this.run_) return;
+    if (run !== this.turn) return;
     c.seen = true;
     if (good) {
-      const n = this.acts.find((a) => a.who === S.who)!.node; this.right(n.x, n.y - 130, '#ff8fba'); fx.hearts(n.x, n.y - 170, 7); this.solved = true;
+      const n = this.acts.find((a) => a.who === S.who)!.node; const top = n.y - n.scale * (S.who === 'pindsvin' ? 130 : 178); this.right(n.x, top, '#ff8fba'); fx.hearts(n.x, top - 20, 7); this.solved = true;
     }
     this.busy = false; if (this.solved) { this.more.enabled = true; void this.tween(this.more, { alpha: 1 }, 0.3); }
     // Efter et mindre godt valg går scenen tilbage, når linjen er sagt. Vælger barnet før, sker det med det samme.
-    if (!good) { await said; await this.wait(0.35); if (run !== this.run_ || this.busy) return; this.clear(); this.build(id); this.lightUp(0.3); this.fresh = true; }
+    if (!good) { await said; await this.wait(0.35); if (run !== this.turn || this.busy) return; this.clear(); this.build(id); this.lightUp(0.3); this.fresh = true; }
   }
   bot(strict = false): BotMove | null {
     if (this.busy || this.finished) return null; const at = (n: Node) => ({ x: n.x, y: n.y }), S = SITS[this.sit];
@@ -121,7 +121,7 @@ export class Venner extends Game {
     const a: Act = { who, node: null!, l: { t: 0, seed: this.acts.length * 1.3 + 0.4 }, mood: o.mood ?? null, face: o.face ?? 1, e: who === 'elin' ? new Elin() : null, ride: null, hat: 0 };
     a.node = this.add((g) => {
       const shaky = a.mood === 'bange' ? Math.sin(this.t * 38) * 1.6 : a.mood === 'vred' ? Math.sin(this.t * 30) * 1.1 : 0; g.translate(shaky, 0); g.scale(a.face, 1);
-      if (a.e) a.e.draw(g); else figure(g, a.who as DyrId, a.l, a.mood); if (a.hat > 0) { g.save(); g.translate(0, -118 - (1 - a.hat) * 260); g.rotate(0.12 * (1 - a.hat)); bucket(g); g.restore(); }
+      if (a.loud) { g.scale(1.29, 1.29); drawElin(g, { t: this.t, open: 0.75 + Math.sin(this.t * 24) * 0.25, look: { x: 1, y: 0 } }); } else if (a.e) a.e.draw(g); else figure(g, a.who as DyrId, a.l, a.mood); if (a.hat > 0) { g.save(); g.translate(0, -118 - (1 - a.hat) * 260); g.rotate(0.12 * (1 - a.hat)); bucket(g); g.restore(); }
     }, { x, y: o.y ?? this.gy, z: o.z ?? 24, scale: o.s ?? (who === 'elin' ? 0.92 : 1.45) });
     a.node.update = (dt) => {
       a.l.t = this.t; a.e?.step(dt); if (a.mood === 'ked') a.l.look = { x: 0, y: 0.9 };
@@ -130,7 +130,7 @@ export class Venner extends Game {
     this.acts.push(a); return a;
   }
   private prop(draw: (g: G, n: Node) => void, init: Partial<Node>) { const n = this.add(draw, { z: 22, ...init }); this.props.push(n); return n; }
-  private clear() { for (const n of [...this.acts.map((a) => a.node), ...this.props]) n.dead = true; this.acts = []; this.props = []; this.hug = null; this.blocks = []; this.ball = null; Object.assign(this.air, { night: 0, lamp: 0, cold: 0, ring: 0, breath: 0, circle: 0, swing: 0, jerk: 0, tower: 0, split: 0, arm: 0, bubble: 0, shout: 0, calm: 0 }); }
+  private clear() { for (const n of [...this.acts.map((a) => a.node), ...this.props]) n.dead = true; this.acts = []; this.props = []; this.hug = null; this.blocks = []; this.ball = null; this.air = still(); }
   /** Bløder scenen ind (eller ud). */
   private lightUp(s: number, to = 1) { for (const n of [...this.acts.map((a) => a.node), ...this.props]) { if (to) n.alpha = 0; void this.tween(n, { alpha: to }, s); } }
   private feelGood(...a: Act[]) { for (const q of a) { q.mood = null; q.l.look = undefined; if (q.e) q.e.react('cheer', 99); else q.l.happy = true; q.node.poke(5); } }
@@ -145,7 +145,7 @@ export class Venner extends Game {
   }
   /** Et kram: a går hen til b, læner sig ind og lægger armen om. */
   private async embrace(a: Act, b: Act, s = 0.9) {
-    const side = a.node.x < b.node.x ? 1 : -1, gap = a.e ? 96 : 104; await this.walk(a, b.node.x - side * gap, s); a.face = side; b.face = a.e || b.who === 'gris' || b.who === 'guli' ? b.face : -side; b.l.look = undefined;
+    const side = a.node.x < b.node.x ? 1 : -1, gap = a.e ? 126 : 116; await this.walk(a, b.node.x - side * gap, s); a.face = side; b.face = a.e || b.who === 'gris' || b.who === 'guli' ? b.face : -side; b.l.look = undefined;
     this.hug = [a, b]; void this.tween(a.node, { rot: side * 0.09 }, 0.3); void this.tween(b.node, { rot: -side * 0.09 }, 0.3); await this.tween(this.air, { arm: 1 }, 0.35, ease.back);
     b.mood = null; b.l.happy = true; if (!a.e) { a.mood = null; a.l.happy = true; } bell(660, 0.25); bell(880, 0.25, 0.12); fx.hearts(b.node.x, b.node.y - 210, 8); await this.wait(0.9);
   }
@@ -157,7 +157,7 @@ export class Venner extends Game {
     if (id === 'moerk') {
       A.night = 1; this.actor('elin', x - 260); this.actor('guli', x + 60, { mood: 'bange' });
       this.prop((g) => this.drawOwl(g), { x: x + 300, y: y - 6, z: 20 });
-      this.prop((g) => { if (A.lamp > 0 || this.acts[0]?.node.alpha < 0) lantern(g, this.t, A.lamp); }, { x: x - 210, y: y - 88, z: 26, tag: 'lygte' });
+      this.prop((g) => { if (A.lamp > 0) lantern(g, this.t, A.lamp); }, { x: x - 210, y: y - 88, z: 26, tag: 'lygte' });
     } else if (id === 'taarn') {
       this.actor('kanin', x - 230, { mood: 'bange' }); this.actor('killing', x + 235, { mood: 'ked' });
       const spots = [[-92, 31, 0.1], [-24, 30, 1.5], [44, 33, -0.24], [112, 30, 0.35], [2, 90, 0.5]]; this.blocks = spots.map(([a, b, r], i) => ({ x: x + a, y: y - b, r, c: [PAL.red, PAL.blue, PAL.yellow, PAL.green, PAL.purple][i] }));
@@ -180,7 +180,7 @@ export class Venner extends Game {
       this.prop((g) => { for (let i = 0; i < 3; i++) { const k = (this.t * 1.6 + i * 0.33) % 1; line(g, `rgba(255,255,255,${0.7 * (1 - k)})`, 7, (q) => { q.moveTo(x + 60 - k * 90, y - 60 - i * 62); q.lineTo(x + 10 - k * 120, y - 60 - i * 62); }); } }, { z: 19, tag: 'fart' });
     } else {
       this.actor('elin', x - 250); this.actor('drage', x + 110, { mood: 'vred', s: 1.65 }); this.prop((g) => this.drawBreath(g), { x: x + 110, y: y - 130, z: 17 });
-      this.prop((g) => { if (A.bubble <= 0) return; g.scale(A.bubble, A.bubble); speech(g, this.t); }, { x: x - 60, y: y - 330, z: 30 });
+      this.prop((g) => { if (A.bubble <= 0) return; g.scale(A.bubble, A.bubble); speech(g, this.t); }, { x: x - 40, y: y - 345, z: 30 });
       this.prop((g) => { if (A.shout <= 0) return; shoutLines(g, this.t, A.shout); }, { x: x - 165, y: y - 200, z: 30 });
     }
   }
@@ -195,7 +195,7 @@ export class Venner extends Game {
       }
       case 'moerk.kram': void this.tween(A, { night: 0.62 }, 1.4); await this.embrace(a, b); break;
       case 'moerk.spand':
-        a.e!.react('think', 3); sfx.whoosh(); await this.tween(b, { hat: 1 }, 0.4, ease.in); tone(320, { to: 180, dur: 0.3, vol: 0.4, type: 'triangle' }); tone(1100, { dur: 0.2, vol: 0.15 }); b.node.poke(10); void this.tween(A, { night: 1.4 }, 0.5);
+        a.e!.react('think', 3); sfx.whoosh(); await this.tween(b, { hat: 1 }, 0.4, ease.in); tone(320, { to: 180, dur: 0.3, vol: 0.4, type: 'triangle' }); tone(1100, { dur: 0.2, vol: 0.15 }); b.node.poke(10); void this.tween(A, { night: 1.16 }, 0.5);
         for (const o of [-34, 30, -20, 0]) { await this.tween(b.node, { x: x + 60 + o, rot: o * 0.004 }, 0.3, ease.inOut); } break;
       case 'taarn.byg':
         this.calm(a); void this.walk(a, x - 150, 0.6); void this.walk(b, x + 150, 0.6); await this.wait(0.45); this.calm(b); a.face = 1; b.face = -1;
@@ -212,25 +212,25 @@ export class Venner extends Game {
         A.jerk = 0; this.calm(a, b); void this.hop(a, x - 48, this.seat().y + 10, 0.42); await this.hop(b, x + 48, this.seat().y + 10, 0.42); for (const [q, o] of [[a, -48], [b, 48]] as const) { q.ride = o; q.l.sit = true; q.l.happy = true; q.face = 1; }
         fx.hearts(x, y - 320, 6); await this.tween(A, { swing: 0.4 }, 0.6, ease.out); sfx.whoosh(); await this.wait(0.7); sfx.giggle(); await this.wait(0.7); break;
       case 'gynge.skub':
-        A.jerk = 0; await this.walk(a, x + 110, 0.35, ease.in); tone(180, { to: 90, dur: 0.18, vol: 0.5 }); fx.sparkle(x + 165, y - 120, '#fff0a8', 8, 220); b.mood = 'ked'; b.node.poke(8);
-        await this.tween(b.node, { x: x + 330, rot: 1.25, y: y - 22 }, 0.35, ease.out); a.mood = 'bange'; void this.tween(A, { cold: 0.7 }, 0.8); await this.wait(1.1); void this.tween(b.node, { rot: 0, y }, 0.4, ease.back); b.l.sit = true; await this.wait(0.6); break;
+        A.jerk = 0; await this.walk(a, x + 40, 0.4, ease.in); tone(180, { to: 90, dur: 0.18, vol: 0.5 }); fx.sparkle(x + 130, y - 120, '#fff0a8', 8, 220); b.mood = 'ked'; b.node.poke(8);
+        await this.tween(b.node, { x: x + 250, rot: 1.2, y: y - 22 }, 0.35, ease.out); a.mood = 'bange'; void this.tween(a.node, { x: x - 60 }, 0.6); void this.tween(A, { cold: 0.7 }, 0.8); await this.wait(1.1); void this.tween(b.node, { rot: 0, y }, 0.4, ease.back); b.l.sit = true; await this.wait(0.6); break;
       case 'alene.leg': {
         void this.walk(c, x + 90, 0.8); await this.wait(0.75); this.calm(d); d.l.look = { x: -0.7, y: -0.3 }; this.ball = { x: x + 130, y: y - 60 }; const q = this.ball; sfx.pop(); this.feelGood(d); d.l.look = undefined;
         for (let i = 0; i < 3; i++) { const to = i % 2 ? x + 140 : x + 240, p = { k: 0 }, from = q.x; const n = this.tween(p, { k: 1 }, 0.42, ease.lin); const tick = this.props[1]; tick.update = () => { q.x = lerp(from, to, p.k); q.y = y - 60 - Math.sin(p.k * Math.PI) * 95; }; await n; tone(420, { to: 260, dur: 0.1, vol: 0.3 }); }
         c.e!.react('cheer', 9); break;
       }
-      case 'alene.vink': c.e!.react('wave', 9); sfx.pop(); await this.wait(0.7); this.calm(d); d.l.look = { x: -0.8, y: -0.5 }; d.node.poke(6); await this.wait(0.3); d.l.happy = true; await this.wait(0.7); d.l.happy = false; await this.walk(d, x + 120, 0.9); this.feelGood(d); break;
-      case 'alene.loeb': void this.tween(A, { cold: 1 }, 1.4); c.e!.react('walk', 9); await this.walk(c, -160, 1.4, ease.in); void this.walk(a, -200, 0.9); await this.walk(b, -160, 1, ease.in); await this.wait(0.5); break;
+      case 'alene.vink': c.e!.react('wave', 9); sfx.pop(); await this.wait(0.7); this.calm(d); d.l.look = { x: -0.8, y: -0.5 }; d.node.poke(6); await this.wait(0.3); d.l.happy = true; await this.wait(0.7); d.l.happy = false; await this.walk(d, x + 172, 0.9); this.feelGood(d); break;
+      case 'alene.loeb': void this.tween(A, { cold: 1 }, 1.4); c.e!.react('walk', 9); await this.walk(c, -160, 1.4, ease.in); void this.tween(this.props[0], { alpha: 0 }, 0.4); void this.walk(a, -200, 0.9); await this.walk(b, -160, 1, ease.in); await this.wait(0.5); break;
       case 'is.del': await this.walk(a, x - 95, 0.5); a.e!.react('point', 9); await this.wait(0.35); sfx.tick(); tone(1500, { to: 700, dur: 0.06, vol: 0.4 }); hiss(3000, { dur: 0.05, vol: 0.3 }); await this.tween(A, { split: 1 }, 0.6, ease.back); this.calm(b); b.l.happy = true; a.e!.react('idle', 9); sfx.munch(); await this.wait(0.8); this.feelGood(b); break;
       case 'is.kram': void this.tween(A, { split: -1 }, 0.2); await this.embrace(a, b); break;
       case 'is.grin':
         a.e!.react('cheer', 2.4); sfx.giggle(); void this.tween(A, { cold: 0.8, shout: 1 }, 0.6); await this.wait(0.5); b.node.poke(-6); void this.tween(b.node, { x: x + 235 }, 0.8); await this.wait(0.5); sfx.giggle(); await this.wait(1.2); break;
       case 'fange.vent':
-        this.still(); a.l.walk = 0; b.e!.react('wave', 9); b.face = -1; c.l.walk = 1; c.mood = null; await this.walk(c, x + 10, 1); c.l.happy = true; sfx.woof(); await this.wait(0.45); c.l.happy = false; b.face = 1; a.l.walk = 1; void this.walk(a, x + 420, 1); void this.walk(b, x + 260, 1); await this.walk(c, x + 90, 1); this.feelGood(b, c); break;
+        this.noWind(); a.l.walk = 0; b.e!.react('wave', 9); b.face = -1; c.l.walk = 1; c.mood = null; await this.walk(c, x - 42, 1); c.l.happy = true; sfx.woof(); await this.wait(0.45); c.l.happy = false; b.face = 1; a.l.walk = 1; void this.walk(a, x + 390, 1); void this.walk(b, x + 215, 1); await this.walk(c, x + 45, 1); this.feelGood(b, c); break;
       case 'fange.haand':
-        this.still(); await this.walk(b, x - 185, 0.8); b.face = 1; this.calm(c); c.l.look = { x: 0.7, y: -0.6 }; this.hug = [c, b]; await this.tween(A, { arm: 1 }, 0.25); sfx.woof(); fx.hearts(x - 230, y - 190, 6); a.l.walk = 1; b.e!.react('walk', 9); c.l.walk = 1;
-        void this.tween(a.node, { x: x + 390 }, 1.1, ease.inOut); void this.tween(b.node, { x: x + 170 }, 1.1, ease.inOut); await this.tween(c.node, { x: x + 65 }, 1.1, ease.inOut); this.hug = null; this.feelGood(b, c); break;
-      case 'fange.loeb': c.l.walk = 0; void this.walk(a, this.w + 200, 0.9, ease.in); await this.walk(b, this.w + 200, 1.1, ease.in); this.still(); c.l.sit = true; void this.tween(A, { cold: 1 }, 0.8); c.node.poke(6); await this.wait(1); break;
+        this.noWind(); await this.walk(b, x - 122, 0.8); b.face = 1; this.calm(c); c.l.look = { x: 0.7, y: -0.6 }; this.hug = [c, b]; await this.tween(A, { arm: 1 }, 0.25); sfx.woof(); fx.hearts(x - 205, y - 210, 6); a.l.walk = 1; b.e!.react('walk', 9); c.l.walk = 1;
+        void this.tween(a.node, { x: x + 390 }, 1.1, ease.inOut); void this.tween(b.node, { x: x + 215 }, 1.1, ease.inOut); await this.tween(c.node, { x: x + 47 }, 1.1, ease.inOut); this.hug = null; this.feelGood(b, c); break;
+      case 'fange.loeb': c.l.walk = 0; void this.walk(a, this.w + 200, 0.9, ease.in); await this.walk(b, this.w + 200, 1.1, ease.in); this.noWind(); c.l.sit = true; void this.tween(A, { cold: 1 }, 0.8); c.node.poke(6); await this.wait(1); break;
       case 'drage.pust': {
         // Rigtig åndedrætsøvelse: ind på ca. 2,4 s, ud på ca. 3 s, to gange
         a.e!.react('idle', 99); void this.tween(A, { circle: 1 }, 0.5);
@@ -240,15 +240,18 @@ export class Venner extends Game {
         }
         void this.tween(A, { circle: 0 }, 0.5); this.feelGood(b, a); break;
       }
-      case 'drage.tal': a.e!.react('think', 1.2); await this.tween(A, { bubble: 1 }, 0.45, ease.back); for (let i = 0; i < 4; i++) { b.l.open = 0.7; tone(rand(260, 200), { to: rand(300, 180), dur: 0.12, vol: 0.18, type: 'triangle' }); await this.wait(0.16); b.l.open = 0; await this.wait(0.12); void this.tween(A, { calm: (i + 1) / 4 }, 0.3); if (i === 1) b.mood = 'ked'; } await this.walk(a, x - 130, 0.5); this.calm(b); await this.wait(0.35); b.l.happy = true; break;
+      case 'drage.tal': a.e!.react('think', 1.2); await this.tween(A, { bubble: 1 }, 0.45, ease.back); for (let i = 0; i < 4; i++) { b.l.open = 0.7; tone(rand(260, 200), { to: rand(300, 180), dur: 0.12, vol: 0.18, type: 'triangle' }); await this.wait(0.16); b.l.open = 0; await this.wait(0.12); void this.tween(A, { calm: (i + 1) / 4 }, 0.3); if (i === 1) b.mood = 'ked'; } await this.walk(a, x - 205, 0.4); this.calm(b); await this.wait(0.35); b.l.happy = true; break;
       case 'drage.raab':
-        a.e!.react('cheer', 1.6); void this.tween(A, { shout: 1 }, 0.25, ease.back); tone(420, { to: 520, type: 'sawtooth', dur: 0.5, vol: 0.12 }); await this.wait(0.7); this.smoke = -1; b.node.poke(12); hiss(300, { to: 900, dur: 0.8, vol: 0.5, q: 0.6 }); void this.tween(b.node, { scale: 1.85 }, 0.4, ease.back); void this.tween(A, { shout: 0 }, 0.4, ease.out, 0.5);
-        await this.wait(0.7); a.e!.react('think', 3); await this.tween(a.node, { x: x - 330 }, 0.4); await this.wait(0.7); this.smoke = 0; break;
+        a.loud = true; void this.tween(a.node, { rot: 0.07 }, 0.2); void this.tween(A, { shout: 1 }, 0.25, ease.back); tone(420, { to: 520, type: 'sawtooth', dur: 0.5, vol: 0.12 }); await this.wait(0.7); this.smoke = -1; b.node.poke(5); hiss(300, { to: 900, dur: 0.8, vol: 0.5, q: 0.6 }); void this.tween(b.node, { scale: 1.85 }, 0.4, ease.back); void this.tween(A, { shout: 0 }, 0.4, ease.out, 0.5);
+        await this.wait(0.7); a.loud = false; a.e!.react('think', 3); await this.tween(a.node, { x: x - 330, rot: 0 }, 0.4); await this.wait(0.7); this.smoke = 0; break;
     }
   }
-  private still() { const p = this.props[0]; if (p) void this.tween(p, { alpha: 0 }, 0.2); }
+  private noWind() { const p = this.props[0]; if (p) void this.tween(p, { alpha: 0 }, 0.2); }
 
   update(dt: number) {
+    if (this.busy) this.idle = 0;
+    // Når opgaven er løst, viser den grønne pil vejen. Bliver der helt stille, går vi selv videre.
+    if (this.solved && this.onward) { this.hint = null; if (this.idle > 14 && !this.busy) this.onward(); }
     // Røg fra den vrede drage: mindre og mindre, efterhånden som den falder til ro
     const d = this.sit === 'drage' && this.acts[1]; if (!d || d.node.alpha < 0.9 || (d.l.happy)) return;
     this.smoke += dt * (this.smoke < 0 ? 0 : 1); const hot = this.smoke < 0, gap = hot ? 0 : 0.13 + this.air.calm * 0.5; if ((!hot && this.smoke < gap) || this.air.calm > 0.95) return; if (!hot) this.smoke = 0;
@@ -267,8 +270,8 @@ export class Venner extends Game {
     const A = this.air, a = Math.max(...this.acts.map((q) => q.node.alpha), 0), H = this.h;
     if (A.night > 0.01) {
       // Multiplicér giver en rigtig nat: farverne bliver blå og dybe i stedet for tågede
-      const n = clamp(A.night, 0, 1.25) * a, k = A.lamp, r = 360 + Math.sin(this.t * 7) * 6, gx = k > 0 ? A.lx : this.cx + 60, gy = k > 0 ? A.ly : this.gy - 90, deep = mix('#ffffff', '#3b3f96', clamp(n * 0.86, 0, 0.98));
-      const gr = g.createRadialGradient(gx, gy, 20, gx, gy, k > 0 ? r + 320 * k : 360); gr.addColorStop(0, k > 0 ? mix(deep, '#fff6e0', k) : mix(deep, '#ffffff', 0.3 * clamp(1.6 - A.night))); if (k > 0) gr.addColorStop(0.45, mix(deep, '#ffe6b8', k * 0.75)); gr.addColorStop(1, deep);
+      const n = clamp(A.night, 0, 1.25) * a, k = A.lamp, r = 360 + Math.sin(this.t * 7) * 6, gx = k > 0 ? A.lx : this.cx + 10, gy = k > 0 ? A.ly : this.gy - 110, deep = mix('#ffffff', '#3b3f96', clamp(n * 0.86, 0, 0.98));
+      const gr = g.createRadialGradient(gx, gy, 20, gx, gy, k > 0 ? r + 320 * k : 520); gr.addColorStop(0, k > 0 ? mix(deep, '#fff6e0', k) : mix(deep, '#ffffff', 0.42 * clamp(2 - A.night))); if (k > 0) gr.addColorStop(0.45, mix(deep, '#ffe6b8', k * 0.75)); gr.addColorStop(1, deep);
       g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = gr; g.fillRect(0, 0, this.w, H); g.restore(); if (n > 0.7) { g.fillStyle = `rgba(22,20,66,${(n - 0.7) * 0.7 * (1 - k * 0.8)})`; g.fillRect(0, 0, this.w, H); }
       const rs = seeded(8); for (let i = 0; i < 34; i++) { const x = rs() * this.w, y = rs() * H * 0.36 + 20, s = 1.6 + rs() * 2.4; g.fillStyle = `rgba(255,248,214,${a * clamp(A.night) * (0.45 + Math.sin(this.t * 2 + i) * 0.3)})`; g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill(); }
       if (k > 0) { const w = g.createRadialGradient(gx, gy, 0, gx, gy, r); w.addColorStop(0, `rgba(255,214,120,${0.34 * k * a})`); w.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = w; g.fillRect(gx - r, gy - r, r * 2, r * 2); }
@@ -281,9 +284,9 @@ export class Venner extends Game {
   private drawOwl(g: G) { const k = this.air.lamp, on = k > 0.5; clay(g, circle(-54, -34, 46), '#57b35f', -80, 12, 7); clay(g, circle(56, -30, 44), '#4fa95a', -74, 14, 7); if (k > 0.02) { g.save(); g.globalAlpha *= clamp(k * 1.6); g.translate(0, -14); g.scale(1.1, 1.1); dyr(g, 'sneugle', { t: this.t, happy: on, open: on ? 0.4 : 0 }); g.restore(); } clay(g, circle(-14, -16, 34), '#66c06a', -50, 18, 6); clay(g, circle(30, -12, 32), '#5db865', -44, 20, 6); }
   private drawPops(g: G) {
     const A = this.air, [a, b] = this.acts; if (!a || A.split < -0.95) return; const k = clamp(A.split), hx = a.node.x + (a.e!.pose === 'point' ? 104 : 56), hy = this.gy - (a.e!.pose === 'point' ? 150 : 104), al = A.split < 0 ? 1 + A.split : 1; g.globalAlpha *= al;
-    if (k < 0.05) { g.translate(hx, hy); g.scale(1.1, 1.1); pops(g, 0, 'begge'); return; }
-    g.save(); g.translate(lerp(hx, a.node.x + 58, k), lerp(hy, this.gy - 112, k)); g.rotate(-0.1 * k); g.scale(1.1, 1.1); pops(g, 0, 'v'); g.restore();
-    g.save(); g.translate(lerp(hx + 8, b.node.x - 66, k), lerp(hy, this.gy - 116, k) - Math.sin(k * Math.PI) * 60); g.rotate(0.12 * k); g.scale(1.1, 1.1); pops(g, 0, 'h'); g.restore();
+    if (k < 0.05) { g.translate(hx, hy); g.scale(1.1, 1.1); pops(g, 'begge'); return; }
+    g.save(); g.translate(lerp(hx, a.node.x + 58, k), lerp(hy, this.gy - 112, k)); g.rotate(-0.1 * k); g.scale(1.1, 1.1); pops(g, 'v'); g.restore();
+    g.save(); g.translate(lerp(hx + 8, b.node.x - 66, k), lerp(hy, this.gy - 116, k) - Math.sin(k * Math.PI) * 60); g.rotate(0.12 * k); g.scale(1.1, 1.1); pops(g, 'h'); g.restore();
   }
   /** Åndecirklen: vokser, når vi trækker vejret ind, og skrumper, når vi puster ud. */
   private drawBreath(g: G) {
@@ -377,14 +380,18 @@ function ball(g: G, a: number) { shadow(g, 0, 40, 30, 0.14); g.rotate(a); sprite
 /** Is på jorden: vaflen på hovedet i en smeltet klat. */
 function spilt(g: G) { shadow(g, 0, 2, 80, 0.2); clay(g, path((p) => { p.moveTo(-74, 0); p.bezierCurveTo(-80, -22, -36, -20, -30, -28); p.bezierCurveTo(-10, -44, 30, -36, 38, -24); p.bezierCurveTo(70, -26, 84, 0, 62, 6); p.bezierCurveTo(30, 18, -50, 18, -74, 0); }), '#ffa9c6', -40, 14, 5); g.save(); g.translate(4, -28); g.rotate(0.24); const c = path((p) => { p.moveTo(-30, 6); p.lineTo(-3, -78); p.quadraticCurveTo(0, -84, 3, -78); p.lineTo(30, 6); p.quadraticCurveTo(0, 16, -30, 6); }); clay(g, c, '#eeb266', -80, 12, 5); g.save(); g.clip(c); for (let i = -3; i < 5; i++) line(g, 'rgba(160,96,36,.4)', 3, (q) => { q.moveTo(i * 16 - 30, 12); q.lineTo(i * 16 + 20, -84); q.moveTo(i * 16 + 20, 12); q.lineTo(i * 16 - 30, -84); }); g.restore(); g.restore(); }
 /** Ispind med to pinde, som kan knækkes midt over. */
-function pops(g: G, _t: number, k: 'begge' | 'v' | 'h') {
+function pops(g: G, k: 'begge' | 'v' | 'h') {
   for (const s of k === 'begge' ? [-1, 1] : [k === 'v' ? -1 : 1]) { const o = k === 'begge' ? 0 : -s * 15; g.save(); g.translate(o, 0); clay(g, box(s * 15 - 6, 20, 12, 38, 6), '#eec48e', 20, 58, 2); clay(g, path((p) => p.roundRect(s > 0 ? 0 : -30, -52, 30, 82, s > 0 ? [4, 26, 12, 4] : [26, 4, 4, 12])), '#ff7f9f', -52, 30, 4); fill(g, path((p) => p.roundRect(s > 0 ? 0 : -30, -52, 30, 32, s > 0 ? [4, 26, 0, 0] : [26, 4, 0, 0])), '#ffd45e'); gloss(g, s * 15 - 5, -30, 4, 12, 0.1, 0.5); g.restore(); }
   if (k === 'begge') line(g, 'rgba(120,40,70,.25)', 3, (q) => { q.moveTo(0, -46); q.lineTo(0, 28); });
 }
 const bubblePath = () => path((p) => { p.ellipse(0, 0, 104, 74, 0, 0, TAU); p.moveTo(58, 50); p.quadraticCurveTo(76, 86, 108, 92); p.quadraticCurveTo(100, 62, 92, 30); });
-/** Dragen fortæller: dens ballon er gået i stykker. */
-function speech(g: G, t: number) { g.save(); g.translate(0, 6); fill(g, bubblePath(), 'rgba(46,31,71,.18)'); g.restore(); fill(g, bubblePath(), '#ffffff'); g.save(); g.rotate(Math.sin(t * 2) * 0.03); burst(g); g.restore(); }
-function burst(g: G) { clay(g, path((p) => { p.moveTo(-6, 26); p.bezierCurveTo(-34, 20, -48, 0, -40, -20); p.lineTo(-24, -6); p.lineTo(-18, -34); p.lineTo(-4, -12); p.lineTo(12, -38); p.lineTo(18, -10); p.lineTo(38, -22); p.bezierCurveTo(46, 2, 28, 22, 6, 26); p.closePath(); }), '#f2645c', -38, 26, 4); line(g, '#8a7aa0', 4, (q) => { q.moveTo(0, 26); q.quadraticCurveTo(14, 40, 0, 54); }); for (const [x, y] of [[-58, -28], [56, -32], [-2, -56]]) line(g, '#ffcb3a', 6, (q) => { q.moveTo(x, y); q.lineTo(x * 1.22, y * 1.22); }); }
+/** Dragen fortæller: hjulet er faldet af dens bil. */
+function speech(g: G, t: number) { g.save(); g.translate(0, 6); fill(g, bubblePath(), 'rgba(46,31,71,.18)'); g.restore(); fill(g, bubblePath(), '#ffffff'); g.save(); g.rotate(Math.sin(t * 2) * 0.03); brokenCar(g); g.restore(); }
+function brokenCar(g: G) {
+  const wheel = (x: number, y: number) => { clay(g, circle(x, y, 15), '#5a4a63', y - 15, y + 15, 2); fill(g, circle(x, y, 6.5), '#ffcb3a'); };
+  g.save(); g.rotate(0.14); clay(g, path((p) => { p.moveTo(-34, -6); p.quadraticCurveTo(-28, -38, -4, -38); p.lineTo(8, -38); p.quadraticCurveTo(28, -36, 36, -6); p.closePath(); }), '#8fd0ff', -38, -6, 3); clay(g, box(-58, -12, 116, 32, 13), '#f2504b', -12, 20, 5); fill(g, circle(50, 2, 5), '#ffe08a'); wheel(-32, 20); fill(g, circle(30, 20, 11), '#c93f3b'); g.restore();
+  wheel(64, 38); for (const [x, y] of [[44, 48], [80, 14]]) line(g, '#ffcb3a', 5, (q) => { q.moveTo(x, y); q.lineTo(x + (x > 60 ? 9 : -9), y + (x > 60 ? -7 : 4)); });
+}
 function shoutLines(g: G, t: number, k: number) { g.scale(k, k); for (let i = 0; i < 3; i++) { const a = -0.42 + i * 0.42, r = 46 + Math.sin(t * 22 + i) * 7; g.save(); g.rotate(a); line(g, '#ff5f55', 10, (q) => { q.moveTo(r, 0); q.lineTo(r + 22, -11); q.lineTo(r + 38, 9); q.lineTo(r + 64, -4); }); g.restore(); } }
 
 // ---- Billedkortene: små øjebliksbilleder af det, der vil ske ----
@@ -403,7 +410,7 @@ function cardArt(g: G, key: string) {
   if (b === 'kram') { if (a === 'taarn') { mini(g, 'kanin', -34, 68, 0.72, { happy: true }, null, 1, 0.08); mini(g, 'killing', 34, 68, 0.74, { happy: true }, null, -1, -0.08); armAcross(g, -16, 16, 46, 30, FUR.kanin!, FUR.kanin!, 14); love(g, 92, -40, 25); love(g, -92, -46, 16); } else hugCard(g, a === 'is' ? 'gris' : 'guli'); return; }
   switch (key) {
     case 'moerk.lanterne': { const gl = g.createRadialGradient(-52, 6, 6, -52, 6, 130); gl.addColorStop(0, 'rgba(255,226,130,.95)'); gl.addColorStop(1, 'rgba(255,214,120,0)'); g.fillStyle = gl; g.fillRect(-190, -130, 330, 270); g.save(); g.translate(-52, 26); g.scale(1.5, 1.5); lantern(g, 1, 1); g.restore(); mini(g, 'guli', 58, 68, 0.76, { happy: true }); break; }
-    case 'moerk.spand': mini(g, 'guli', 0, 70, 0.8, {}, 'bange'); g.save(); g.translate(0, -16); g.scale(0.8, 0.8); bucket(g); g.restore(); for (const [x, y] of [[-88, -40], [88, -40]]) { g.fillStyle = '#ffcb3a'; g.save(); g.translate(x, y); g.beginPath(); starPath(g, 14); g.fill(); g.restore(); } break;
+    case 'moerk.spand': mini(g, 'guli', 0, 70, 0.8, {}, 'bange'); g.save(); g.translate(0, -12); g.scale(0.72, 0.72); bucket(g); g.restore(); for (const [x, y] of [[-88, -40], [88, -40]]) { g.fillStyle = '#ffcb3a'; g.save(); g.translate(x, y); g.beginPath(); starPath(g, 14); g.fill(); g.restore(); } break;
     case 'taarn.byg': mini(g, 'kanin', -78, 68, 0.6, { happy: true }); mini(g, 'killing', 78, 68, 0.62, { happy: true }, null, -1); for (let i = 0; i < 4; i++) { g.save(); g.translate(0, 46 - i * 33); g.scale(0.53, 0.53); if (i === 3) { g.translate(0, -12); g.rotate(0.12); } block(g, [PAL.red, PAL.blue, PAL.yellow, PAL.green][i], i); g.restore(); } break;
     case 'taarn.gaa': mini(g, 'kanin', -92, 64, 0.66, { t: 0.45, walk: 1, look: { x: 0.9, y: 0 } }, null, -1, -0.14); zoom(g, -36, 48, 1); mini(g, 'killing', 78, 68, 0.64, { look: { x: 0, y: 0.9 } }, 'ked'); for (const [i, x] of [18, 42].entries()) { g.save(); g.translate(x, 60 - i * 3); g.rotate(i ? 0.5 : -0.2); g.scale(0.34, 0.34); block(g, PAL.blue, i + 1); g.restore(); } break;
     case 'gynge.tur': case 'gynge.sammen': {
@@ -415,13 +422,13 @@ function cardArt(g: G, key: string) {
     case 'alene.leg': me(g, 'cheer', -74, 76, 0.42); mini(g, 'pindsvin', 74, 68, 0.8, { happy: true }); g.save(); g.translate(8, 6); g.scale(0.66, 0.66); ball(g, 0.4); g.restore(); break;
     case 'alene.vink': me(g, 'wave', -42, 104, 0.64); for (const r of [20, 32]) line(g, '#ffcb3a', 6, (q) => q.arc(8, -22, r, -0.9, 0.5)); mini(g, 'pindsvin', 84, 68, 0.62, { happy: true }); break;
     case 'alene.loeb': me(g, 'loeb', -70, 70, 0.46, -1); zoom(g, -24, 50, 1); mini(g, 'pindsvin', 80, 68, 0.7, { look: { x: 0, y: 0.9 } }, 'ked'); break;
-    case 'is.del': me(g, 'idle', -86, 74, 0.44); mini(g, 'gris', 88, 68, 0.6, { happy: true }); for (const s of [-1, 1]) { g.save(); g.translate(s * 24, 4); g.rotate(s * 0.2); g.scale(1.05, 1.05); pops(g, 0, s < 0 ? 'v' : 'h'); g.restore(); } for (const x of [-10, 0, 10]) line(g, '#ffcb3a', 5, (q) => { q.moveTo(x, -50); q.lineTo(x * 1.9, -66); }); break;
+    case 'is.del': me(g, 'idle', -86, 74, 0.44); mini(g, 'gris', 88, 68, 0.6, { happy: true }); for (const s of [-1, 1]) { g.save(); g.translate(s * 24, 4); g.rotate(s * 0.2); g.scale(1.05, 1.05); pops(g, s < 0 ? 'v' : 'h'); g.restore(); } for (const x of [-10, 0, 10]) line(g, '#ffcb3a', 5, (q) => { q.moveTo(x, -50); q.lineTo(x * 1.9, -66); }); break;
     case 'is.grin': me(g, 'cheer', -62, 84, 0.5); for (const k of [0, 1, 2]) line(g, '#ffcb3a', 6, (q) => { const v = -0.8 + k * 0.5; q.moveTo(-8 + Math.cos(v) * 6, -30 + Math.sin(v) * 6); q.lineTo(-8 + Math.cos(v) * 24, -30 + Math.sin(v) * 24); }); mini(g, 'gris', 72, 70, 0.68, { look: { x: 0, y: 0.9 } }, 'ked'); break;
-    case 'fange.vent': me(g, 'wave', 58, 74, 0.5, -1); mini(g, 'hund', -58, 68, 0.72, { happy: true }); zoom(g, -104, 44, -1); break;
+    case 'fange.vent': me(g, 'wave', 76, 76, 0.52, -1); mini(g, 'hund', -72, 66, 0.52, { t: 0.45, walk: 1, open: 0.6 }); zoom(g, -108, 50, -1); for (let i = 0; i < 4; i++) fill(g, circle(-22 + i * 17, 56 - Math.sin((i + 0.5) * 0.8) * 5, 5), '#fffaf0'); break;
     case 'fange.haand': me(g, 'loeb', 44, 72, 0.48); mini(g, 'hund', -44, 68, 0.72, { happy: true }); line(g, FUR.hund!, 13, (q) => { q.moveTo(-26, 26); q.lineTo(6, 34); }); clay(g, circle(12, 34, 9), store.skin, 25, 43, 1); love(g, -4, -48, 20); break;
     case 'fange.loeb': me(g, 'loeb', 72, 70, 0.48); zoom(g, 26, 50, -1); mini(g, 'hund', -76, 70, 0.64, { sit: true, look: { x: 0, y: 0.9 } }, 'ked'); break;
     case 'drage.pust': for (const [r, o] of [[84, 0.35], [66, 0.5], [48, 0.7]]) fill(g, circle(-26, 2, r), `rgba(150,214,255,${o})`); mini(g, 'drage', -26, 68, 0.7, { t: 0.08, asleep: false }); for (const [y, l] of [[-22, 44], [0, 62], [22, 40]]) line(g, '#6bbcf5', 8, (q) => { q.moveTo(40, y); q.lineTo(40 + l - 14, y); q.arc(40 + l - 14, y - 9, 9, Math.PI / 2, -Math.PI * 0.7, true); }); break;
-    case 'drage.tal': mini(g, 'drage', 62, 70, 0.68, { open: 0.5 }); me(g, 'idle', -84, 76, 0.44); g.save(); g.translate(-14, -34); g.scale(0.5, 0.5); fill(g, bubblePath(), '#ffffff'); burst(g); g.restore(); break;
+    case 'drage.tal': mini(g, 'drage', 62, 70, 0.68, { open: 0.5 }); me(g, 'idle', -84, 76, 0.44); g.save(); g.translate(-14, -34); g.scale(0.5, 0.5); fill(g, bubblePath(), '#ffffff'); brokenCar(g); g.restore(); break;
     case 'drage.raab': me(g, 'aaben', -74, 82, 0.48); g.save(); g.translate(-48, -4); g.scale(0.72, 0.72); shoutLines(g, 0.3, 1); g.restore(); mini(g, 'drage', 70, 70, 0.68, {}, 'vred'); break;
   }
 }

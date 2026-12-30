@@ -50,7 +50,7 @@ export function micHead(g: G, s = 1) {
 /** Mikrofon på stativ. Origo ved foden, h høj. */
 export function micStand(g: G, h: number) { sprite(g, 'rap-stativ' + h, 160, h * 2 + 80, (q) => { shadow(q, 0, 0, 44, 0.35); clay(q, oval(0, -4, 36, 11), '#4a3d78', -15, 7, 4); clay(q, box(-5, -h + 40, 10, h - 44, 5), '#8d84b8', -h + 40, -4, 3); q.save(); q.translate(0, -h + 24); q.rotate(-0.3); micHead(q, 1.1); q.restore(); }); }
 /** Mikrofonen i Elins hånd (hendes "tænke"-stilling har hånden ved hagen). Tegnes oven på Elin, i hendes koordinater. */
-export function micInHand(g: G) { g.save(); g.translate(5, -186); g.rotate(-0.72); micHead(g, 0.86); g.restore(); clay(g, circle(22, -168, 12.5), store.skin, -181, -156, 3); for (const [x, y] of [[13, -173], [16, -164]]) line(g, dark(store.skin, 0.12), 2.2, (q) => { q.moveTo(x, y); q.lineTo(x + 9, y + 3); }); }
+export function micInHand(g: G) { g.save(); g.translate(9, -177); g.rotate(-0.62); micHead(g, 0.82); g.restore(); clay(g, circle(26, -155, 12.5), store.skin, -168, -143, 3); for (const y of [-161, -153]) line(g, dark(store.skin, 0.12), 2.2, (q) => { q.moveTo(17, y); q.lineTo(26, y + 3); }); }
 
 const HEAD = ['bjoern', 'kanin', 'kat', 'pony', 'krone', 'horn', 'hue', 'fe', 'mus'] as const;
 /** Publikum bagfra: runde hoveder med ører, kroner og horn. Hopper i takt og rækker hænderne op. */
