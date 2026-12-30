@@ -45,9 +45,9 @@ export abstract class Game extends Scene {
   treat: WordId | null = null;
   /** Det, barnet har lavet i løbet af spillet. Spillet sætter den, og bagefter flytter den ind i Legelandet. */
   making: Making | null = null;
-  private prompt: Line[] = [];
+  protected prompt: Line[] = [];
   /** Hjælpens trin: 1 = opgaven er gentaget, 2 og op = hånden har vist vej. */
-  private hints = 0; private asking = 0;
+  protected hints = 0; private asking = 0;
   private ghost = -1;
   /** Hvad den hjælpende hånd viser: træk fra → til, eller tryk på fra. */
   protected hint: (() => { from: Pt; to?: Pt } | null) | null = null;
@@ -109,8 +109,8 @@ export abstract class Game extends Scene {
     this.host.z = 1500; void this.tween(this.host, VAERT(this.w, this.h), 0.6, ease.back);
     this.dryp.react('cheer', 5); sfx.fanfare(); fx.confetti(this.w);
     const show: Show = { id: this.id, making: this.making, gifts: !this.making || n < 3 || n % 2 === 0, env: GIFT_ENV[this.id], again: this.remake, step: 0, talk: say(pick(['done1', 'done2', 'done3'] as const)) };
-    const c = { k: 0 }; this.add((g) => fortaeppe(g, this.w, this.h, c.k, this.t), { z: 1450 });
-    await this.wait(0.45); sfx.whoosh(); await this.tween(c, { k: 1 }, 0.75, ease.inOut); await this.wait(0.08);
+    const c = { k: -1 }; this.add((g) => fortaeppe(g, this.w, this.h, c.k, this.t, Math.max(0, c.k) * 0.55), { z: 1450 });
+    await this.tween(c, { k: 0 }, 0.45, ease.out); sfx.whoosh(); await this.tween(c, { k: 1 }, 0.75, ease.inOut); await this.wait(0.08);
     go(() => new Gave(size().w, size().h, show), 0, 0, '', 0);
   }
   remake!: () => Scene;

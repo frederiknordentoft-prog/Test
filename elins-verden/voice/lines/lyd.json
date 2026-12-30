@@ -1,6 +1,7 @@
 {
  "lyd.velkommen": "@drage Åh, jeg er så sulten! Jeg spiser kun ord.",
  "lyd.ligesom": "Hvad begynder ligesom",
+ "lyd.som": "Dragen vil have noget, der begynder ligesom",
  "lyd.med": "Dragen vil have noget, der begynder med",
  "lyd.mums": "@drage Mums! Det smagte godt.",
  "lyd.nej": "@drage Bvadr! Det begynder med en anden lyd.",
@@ -8,5 +9,6 @@
  "lyd.hvilket": "Hvilket bogstav begynder det med?",
  "lyd.begynder": "begynder med",
  "lyd.maet": "@drage Åh, nu er jeg mæt!",
- "lyd.to": "Dragen vil have to ting, der begynder med"
+ "lyd.to": "Dragen vil have to ting, der begynder ligesom",
+ "lyd.ens": "De begynder ens."
 }

@@ -6,6 +6,9 @@ import { TAU, alpha, clamp, dark, ease, lerp, light, pick, rand, seeded, shuffle
 import { PAL, box, circle, clay, fill, gloss, line, oval, path, shadow, sprite } from '../art/kit';
 import { PONIES, pony } from '../art/pony';
 import { cloud, flower } from '../art/things';
+import { store } from '../store';
+import { DrypTur } from './dryptur';
+import { quiet } from './tal';
 
 /** 0 op, 1 højre, 2 ned, 3 venstre. Retningerne er faste (ikke "drej"), så pilen altid betyder det samme. */
 type Dir = 0 | 1 | 2 | 3;
@@ -84,7 +87,7 @@ function makeBoard(lv: number): Board {
 
 /** Enhjørningens vej: læg pile i rækkefølge, se dem blive udført, og ret den brik, der var forkert. */
 export class Vej extends Game {
-  id = 'vej' as const;
+  id = 'vej' as const; canTurn = true;
   private b!: Board;
   private prog: (Tile | null)[] = [];
   private slots: Slot[] = [];
@@ -95,6 +98,8 @@ export class Vej extends Game {
   private busy = true; private stars: Node[] = []; private things = new Map<number, Node>();
   /** Efter en tur, der ikke lykkedes: brikken, der vipper, eller pladsen, der mangler en brik. */
   private fault = -1; private gap = -1; private ran = false;
+  /** Hjælpen efter gentagne fejl: vejen hjem fra den brik, der driller (at), vist et skridt eller helt frem. tip: pilen, der hopper i tavlen. */
+  private aid: { way: Cmd[]; at: number; all: boolean } | null = null; private tip = -1; private two = false; private tur: DrypTur | null = null;
   private marks: { x: number; y: number; a: number; r: number }[] = [];
   private bow: { k: number; a: number; p: [Pt, Pt, Pt] } | null = null;
   private onBow = -1; private said: Line = 'vej.laeg'; private told = false; private solved: (() => void) | null = null;
@@ -120,11 +125,12 @@ export class Vej extends Game {
       onAccept: (t) => { this.put((t as Slot).i, d, { x: n.x, y: n.y }); Object.assign(n, { ...at, rot: 0, scale: 0, enabled: !this.busy }); void this.tween(n, { scale: 1 }, 0.3, ease.back); },
     };
     // Mens Dryp fortæller om "gange to", hopper brikken, så barnet ved, hvilken han mener
-    if (d === 4) { n.enabled = false; n.scale = 0; n.update = () => { if (n.enabled && speaking && spoken[spoken.length - 1] === 'vej.gentag') n.squash = Math.sin(this.t * 9) * 0.09; }; }
+    if (d === 4) { n.enabled = false; n.scale = 0; }
+    n.update = () => { if (n.enabled && (this.tip === d || (d === 4 && speaking && spoken[spoken.length - 1] === 'vej.gentag'))) n.squash = Math.sin(this.t * 9) * 0.09; };
     this.palette.push(n);
   }
 
-  update() { if (this.busy) this.idle = 0; }
+  update() { if (this.busy && !this.tur) this.idle = 0; }
 
   // ---- Fingre: et tryk er nok, men man må også trække ----
   up(id: number, x: number, y: number, cancelled = false) {
@@ -146,7 +152,7 @@ export class Vej extends Game {
   }
   private put(i: number, d: number, from: Pt) {
     const old = this.prog[i]; this.changed();
-    if (d === 4) { if (old) { old.cmd = { ...old.cmd, n: 2 }; old.node.poke(9); sfx.snap(); bell(880, 0.25); bell(880, 0.25, 0.12); } return; }
+    if (d === 4) { if (old) { this.two = true; old.cmd = { ...old.cmd, n: 2 }; old.node.poke(9); sfx.snap(); bell(880, 0.25); bell(880, 0.25, 0.12); } return; }
     if (old) old.node.dead = true;
     const cmd: Cmd = { d: d as Dir, n: 1 }, s = this.slots[i], t: Tile = { cmd, lit: 0, node: null! };
     const n = t.node = this.add((g) => drawTile(g, t.cmd, t.lit), { x: from.x, y: from.y, z: 70, hitW: 106, hitH: 106 });
@@ -165,29 +171,51 @@ export class Vej extends Game {
     void this.tween(t.node, { scale: 0, y: t.node.y - 40 }, 0.18).then(() => { t.node.dead = true; });
   }
   /** Barnet har rettet noget: enhjørningen går hjem til start og er klar igen. */
-  private changed() { this.fault = this.gap = -1; this.ran = false; if (this.s.at !== this.b.start && !this.busy) void this.toStart(); }
+  private changed() { this.fault = this.gap = this.tip = -1; this.ran = false; if (this.s.at !== this.b.start && !this.busy) void this.toStart(); }
 
   // ---- Runden ----
   async round(i: number) {
-    const b = this.b = makeBoard(this.level); this.busy = true; this.told = false; this.fault = this.gap = -1; this.ran = false; this.marks = []; this.glad = false; this.onBow = -1; this.bow = null;
+    const b = this.b = makeBoard(this.level); this.busy = true; this.told = false; this.fault = this.gap = -1; this.ran = false; this.marks = []; this.glad = false; this.onBow = -1; this.bow = null; this.aid = null; this.tip = -1;
     this.treat = (['stjerne', 'hest', 'blomst', 'sol', 'bro'] as const)[i % 5];
-    const left = 172, right = this.pad.x - 169, top = 92, bottom = this.rowY - 82;
+    const left = 172, right = this.pad.x - (this.turn ? 213 : 169), top = 92, bottom = this.rowY - 82;
     this.cw = Math.min(150, (right - left - 82) / b.cols); this.ch = Math.min(this.cw, (bottom - top - 60) / b.rows);
     this.ox = (left + right) / 2 - (this.cw * b.cols) / 2; this.oy = (top + bottom) / 2 - (this.ch * b.rows) / 2 + 4;
     const cx = (208 + this.w - 146) / 2;
     this.slots = Array.from({ length: b.slots }, (_, k) => ({ i: k, x: cx + (k - (b.slots - 1) / 2) * this.gapX, y: this.rowY, r: 82 })); this.prog = this.slots.map(() => null);
     this.build();
     const x2 = this.palette[4]; for (const n of this.palette) n.enabled = n !== x2 || b.twice; if (b.twice) void this.tween(x2, { scale: 1 }, 0.4, ease.back, 0.4);
-    this.hint = () => { const m = this.next(true); return m && ('tap' in m ? { from: m.tap } : 'drag' in m ? { from: m.drag[0], to: m.drag[1] } : null); };
+    this.hint = () => { const m = this.tur ? this.tur.bot() : this.next(true); return m && ('tap' in m ? { from: m.tap } : 'drag' in m ? { from: m.drag[0], to: m.drag[1] } : null); };
     this.said = b.stars.length ? 'vej.stjerner' : b.twice ? 'vej.gentag' : 'vej.laeg';
-    void this.ask(...(i === 0 ? ['vej.velkommen', 'vej.laeg', ...(this.said === 'vej.laeg' ? [] : [this.said])] : [this.said === 'vej.laeg' ? 'vej.velkommen' : this.said]) as Line[]);
-    if (b.twice && i === 0) x2.poke(8);
-    await this.wait(0.35);
-    this.busy = false;
+    if (this.turn) { await this.drypLays(); }
+    else {
+      // Hele indledningen kun første gang. Det nye (stjerner, to-tallet) siges én gang til, og ellers vrinsker enhjørningen bare: den vil hjem.
+      const old = this.level > 3 && (store.plays.vej ?? 0) > 1, extra = this.said === 'vej.laeg' ? [] : [this.said];
+      if (i === 0) void this.ask('vej.velkommen', ...(old ? extra : ['vej.laeg' as const, ...extra])); else if (i === 1 && extra.length && !this.two) void this.ask(...extra); else void this.call();
+      if (b.twice && i === 0) x2.poke(8);
+      await this.wait(0.35); this.busy = false;
+    }
     await new Promise<void>((r) => (this.solved = r));
     await this.wait(0.1);
   }
-  repeat() { void say(this.fault >= 0 || this.gap >= 0 ? this.said : 'vej.laeg', ...(this.fault < 0 && this.gap < 0 && this.said !== 'vej.laeg' ? [this.said] : [])); }
+  /** Et lille vrinsk og et hop mod regnbuen. */
+  private async call() {
+    await this.wait(0.5); sfx.neigh();
+    for (let k = 0; k < 2; k++) { await this.tween(this.jump, { y: 34 }, 0.14, ease.out); await this.tween(this.jump, { y: 0 }, 0.14, ease.in); }
+  }
+  /** Dryps tur: han lægger pilene, tit med én forkert. Barnet følger vejen med øjnene og dømmer. */
+  private async drypLays() {
+    const b = this.b, plan = b.plan.map((c) => ({ ...c })), run = (p: Cmd[]) => { let s: State | null = { at: b.start, mask: 0 }; for (const c of p) s = s && (home(b, s) ? s : apply(b, s, c)); return !!s && home(b, s); };
+    if (Math.random() > 0.34) for (const k of shuffle(plan.map((_, j) => j))) { const d = shuffle(DIRS.filter((o) => o !== plan[k].d)).find((o) => !run(plan.map((c, j) => (j === k ? { ...c, d: o } : c)))); if (d !== undefined) { plan[k].d = d; break; } }
+    const ok = run(plan), shown = (v: boolean) => { for (const [d, n] of this.palette.entries()) { const on = v && (d < 4 || b.twice); n.enabled = on; void this.tween(n, { scale: on ? 1 : 0 }, 0.25, on ? ease.back : ease.in); } };
+    for (const n of this.palette) n.enabled = false;
+    void this.ask('tur.nu'); this.dryp.react('dance', 2); await this.wait(0.8); await quiet(this); this.dryp.react('point', 3);
+    for (const [k, c] of plan.entries()) { this.put(k, c.d, this.palette[c.d]); this.prog[k]!.node.enabled = false; await this.wait(0.5); if (c.n === 2) { this.put(k, 4, this.palette[4]); await this.wait(0.4); } }
+    shown(false); await this.wait(0.2);
+    this.tur = new DrypTur(this, ok); const seen = await this.tur.judge(this.w - 200, this.pad.y); this.tur = null;
+    shown(true); for (const t of this.prog) if (t) t.node.enabled = true;
+    this.busy = false; if (ok || !seen) void this.play(); // havde barnet ikke set fejlen, prøver enhjørningen vejen af
+  }
+  repeat() { if (this.tur) return super.repeat(); void say(this.fault >= 0 || this.gap >= 0 ? this.said : 'vej.laeg', ...(this.fault < 0 && this.gap < 0 && this.said !== 'vej.laeg' ? [this.said] : [])); }
   private pos(c: number): Pt { return { x: this.ox + ((c % this.b.cols) + 0.5) * this.cw, y: this.oy + (Math.floor(c / this.b.cols) + 0.5) * this.ch }; }
   private foot(c: number): Pt { const p = this.pos(c); return { x: p.x, y: p.y + this.ch * 0.32 }; }
 
@@ -237,10 +265,18 @@ export class Vej extends Game {
     }
     // Kom ikke frem: find den første brik, der gjorde vejen umulig, eller pladsen, hvor der mangler en.
     if (!why) { why = 'vej.langt'; bad = this.astray(); if (bad < 0) this.gap = this.prog.findIndex((p) => !p); }
-    this.fault = bad; this.said = why; this.wrong(why);
+    this.fault = bad; this.said = why;
+    // Hjælpen vokser: brikken vipper, så vises ét skridt af vejen, så hele vejen, og til sidst hopper den rigtige pil i tavlen
+    const m = this.mistakes; if (m) this.guide(m > 1); this.wrong(([why, 'try2', why, 'try3'] as const)[m] ?? (m % 2 ? 'try2' : 'try1'));
+    if (m > 2 && this.aid) { const c = this.aid.way[this.aid.at], t = this.prog[this.aid.at]; this.tip = t && t.cmd.d === c.d && c.n === 2 ? 4 : c.d; }
     for (const l of list) { l.t.lit = 0; l.t.node.enabled = true; }
     for (const [d, n] of this.palette.entries()) n.enabled = d < 4 || this.b.twice;
     this.busy = false;
+  }
+  private guide(all: boolean) {
+    const at = this.fault >= 0 ? this.fault : this.gap; if (at < 0) return; let s: State = { at: this.b.start, mask: 0 }; const way: Cmd[] = [];
+    for (const t of this.prog.slice(0, at)) { const q = t && apply(this.b, s, t.cmd); if (!q) continue; way.push(t.cmd); s = q; }
+    const rest = solve(this.b, s, this.slots.length - way.length); if (rest?.length) this.aid = { way: [...way, ...rest], at: way.length, all };
   }
   private async stepTo(c: number, second: boolean) {
     const p = this.foot(c), u = this.uni, a = { x: u.x, y: u.y }; this.walk = 1;
@@ -277,6 +313,7 @@ export class Vej extends Game {
   }
   private async hooray() {
     const u = this.uni, g = this.foot(this.b.goal), side = g.x < this.w * 0.56 ? 1 : -1, end = { x: clamp(g.x + side * this.w * 0.42, 150, this.w - 110), y: g.y < 280 ? 250 : 150 };
+    this.making = { k: 'glas', stars: (this.making?.k === 'glas' ? this.making.stars : 0) + 1 + this.b.stars.length };
     this.hint = null; this.glad = true; u.poke(8); this.right(g.x, g.y - 50); void this.after(say(pick(['vej.naaede', 'vej.naaede', 'yes3', 'yes5'] as const)));
     this.bow = { k: 0, a: 1, p: [{ x: g.x, y: g.y + 6 }, { x: g.x + side * this.w * 0.1, y: Math.max(210 - (g.y + end.y) / 2, g.y - 440) }, end] };
     const bow = this.bow; sfx.magic();
@@ -316,7 +353,7 @@ export class Vej extends Game {
     }
     return play;
   }
-  bot() { return this.next(false); }
+  bot() { return this.tur ? this.tur.bot() : this.next(false); }
 
   // ---- Tegning ----
   private drawUni(g: G) {
@@ -326,13 +363,17 @@ export class Vej extends Game {
     pony(g, { t: this.t * (this.walk > 1 ? 1.5 : 1), walk: run ? 1 : 0, happy: this.glad, open: this.glad ? 0.6 : 0, look: { x: 0.7, y: 0 } }, PONIES.enhjoerning);
   }
   private drawTrail(g: G) {
-    // Niveau 1: et svagt spor viser vejen
-    if (this.level === 1 && this.b.plan.length) {
-      let s: State = { at: this.b.start, mask: 0 };
-      g.save(); g.globalAlpha *= 0.55 + Math.sin(this.t * 2.5) * 0.08; g.fillStyle = '#fffaf0';
-      for (const c of this.b.plan) { const q = apply(this.b, s, c)!, a = this.foot(s.at), z = this.foot(q.at); for (const k of [0.36, 0.56, 0.76]) { g.beginPath(); g.ellipse(lerp(a.x, z.x, k), lerp(a.y, z.y, k) - 6, 9, 7.5, 0, 0, TAU); g.fill(); } s = q; }
-      g.restore();
+    // Niveau 1: et svagt spor viser vejen. Efter gentagne fejl kommer sporet også ellers, og skridtet, der drillede, er af guld.
+    const A = this.aid, way = A ? A.way.slice(0, A.all || this.level === 1 ? 99 : A.at + 1) : this.level === 1 ? this.b.plan : [];
+    let s: State = { at: this.b.start, mask: 0 };
+    g.save(); const al = g.globalAlpha;
+    for (const [i, c] of way.entries()) {
+      const q = apply(this.b, s, c), gold = A?.at === i; if (!q) break; const a = this.foot(s.at), z = this.foot(q.at), k0 = gold ? 1.5 + Math.sin(this.t * 6) * 0.2 : 1;
+      g.globalAlpha = al * (gold ? 1 : A ? 0.85 : 0.55 + Math.sin(this.t * 2.5) * 0.08); g.fillStyle = gold ? '#ffcb3a' : '#fffaf0';
+      for (const k of [0.36, 0.56, 0.76]) { g.beginPath(); g.ellipse(lerp(a.x, z.x, k), lerp(a.y, z.y, k) - 6, 9 * k0, 7.5 * k0, 0, 0, TAU); g.fill(); if (gold) line(g, '#fffaf0', 3, (o) => o.ellipse(lerp(a.x, z.x, k), lerp(a.y, z.y, k) - 6, 9 * k0, 7.5 * k0, 0, 0, TAU)); }
+      s = q;
     }
+    g.restore();
     for (const m of this.marks) { m.a = Math.min(1, m.a + 0.08); g.save(); g.globalAlpha *= m.a * 0.55; g.translate(m.x, m.y - 4); g.rotate(m.r + Math.PI / 2); hoof(g, 0.8, '#3f8a3c'); g.restore(); }
   }
   private drawPad(g: G) {

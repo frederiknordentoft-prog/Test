@@ -1,13 +1,14 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
 import { Node, type G, type Scene } from '../engine/scene';
 import { fx } from '../engine/particles';
-import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
+import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
 import { INK, PAL, box, circle, clay, fill, line, oval, path, shadow, sprite } from '../art/kit';
 import { Elin, drawElin } from '../art/elin';
 import { drawDryp } from '../art/dryp';
 import { TAU, alpha, clamp, dark, ease, lerp, light, mix, pick, rand, sample, shuffle } from '../engine/util';
 import { store } from '../store';
 import { num, type WordId } from '../words';
+import { DrypTur } from './dryptur';
 
 // ---- Fælles for talspillene (bruges også af killingerne) ----
 export const digits = (g: G, s: string | number, x: number, y: number, size: number, c = INK) => { g.fillStyle = c; g.font = `700 ${size}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(s), x, y + size * 0.04); };
@@ -25,6 +26,10 @@ export function plate(g: G, n: number, c: string, dots: boolean) {
     digits(q, n, 0, dots ? -18 : 0, dots ? 66 : 84); if (dots) fives(q, n, 0, 32, n > 5 ? 6 : 7.5, dark(c, 0.12));
   });
 }
+/** Vent, til der ikke tales, så spillet ikke klipper sig selv over. */
+export const quiet = async (s: Scene) => { while (speaking) await s.wait(0.05); };
+/** Sekunder pr. tal, når der tælles højt. Langsomt nok til, at barnet kan pege med. */
+export const BEAT = 0.78;
 /** En figur, der hopper i buer. Et nyt hop tager over midt i det gamle, så hurtige fingre ikke skal vente. */
 export class Hopper extends Node {
   lift = 0; private job = 0;
@@ -47,9 +52,9 @@ const at = (m: M, v: M): M => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v
 
 class Die {
   m: M = turn('x', 0); pitch = 0.62; yaw = -0.5; lift = 0; value = 1; used = 0; busy = false; held = false; ready = false; shown = false;
-  node: Node; homeX: number;
+  node: Node; homeX: number; private restX: number;
   constructor(private s: Tal, x: number, y: number, public r: number, private body: string, private ink: string, private low: boolean, tag: string) {
-    this.homeX = x;
+    this.homeX = this.restX = x;
     this.node = s.add((g) => this.draw(g), { x, y, z: 60, hitW: r * 2 + 56, hitH: r * 2 + 70, hitY: -r * 0.9, tag });
     this.node.update = () => {
       if (this.held) { this.lift = lerp(this.lift, 70, 0.25); this.yaw = -0.5 + Math.sin(s.t * 46) * 0.22; this.pitch = 0.62 + Math.cos(s.t * 39) * 0.2; if (Math.random() < 0.16) sfx.tick(); }
@@ -59,7 +64,9 @@ class Die {
   /** Level 1 har kun 1, 2 og 3 – hver to gange. */
   private eyes(v: number) { return this.low ? ((v - 1) % 3) + 1 : v; }
   private top(m: M) { let b = 0, k = 0; SIDES.forEach(([n], i) => { const y = at(m, n)[1]; if (y > b) { b = y; k = i; } }); return k; }
-  invite(on = true) { this.ready = on; if (on) { this.shown = false; this.used = 0; void this.s.tween(this as Die, { pitch: 0.62, yaw: -0.5 }, 0.3); void this.s.tween(this.node, { scale: 1 }, 0.3); } else this.lift = 0; }
+  invite(on = true) { this.ready = on; if (on) { this.shown = false; this.used = 0; void this.s.tween(this as Die, { pitch: 0.62, yaw: -0.5 }, 0.3); this.slide(); } else this.lift = 0; }
+  /** Skub terningen hen, hvor der er plads. Uden x: hjem. */
+  slide(x = this.homeX, scale = 1) { this.restX = x; void this.s.tween(this.node, { x, scale }, 0.35, ease.inOut); }
   /** Kastet: tre hop, og i hvert hop drejer terningen et helt antal kvarte omgange, så den altid lander på en flade. */
   async roll(want: number, dx = 0, quick = false) {
     this.busy = true; this.ready = this.held = this.shown = false; this.used = 0; this.value = want;
@@ -71,7 +78,7 @@ class Die {
       if (this.eyes(SIDES[this.top(plan.reduce((m, [a, v]) => mul(turn(a, v), m), this.m))][3]) === want) break;
     }
     this.yaw = -0.5; this.pitch = 0.62; hiss(500, { to: 1500, dur: 0.25, vol: 0.12 });
-    void s.tween(n, { x: this.homeX + clamp(dx * 0.4, -60, 60) + rand(12, -12) }, segs.reduce((a, b) => a + b[0], 0), ease.out);
+    void s.tween(n, { x: this.restX + clamp(dx * 0.4, -60, 60) + rand(12, -12) }, segs.reduce((a, b) => a + b[0], 0), ease.out);
     for (let i = 0; i < segs.length; i++) {
       const [dur, h] = segs[i], [a, v] = plan[i], m0 = this.m, l0 = this.lift, o = { p: 0 }, upd = n.update;
       n.update = () => { this.lift = l0 * (1 - o.p) + 4 * h * o.p * (1 - o.p); this.m = mul(turn(a, v * o.p), m0); };
@@ -111,7 +118,7 @@ class Die {
 }
 
 // ---- Brættet ----
-interface Field { n: number; x: number; y: number; node: Node; lit: number; gap: boolean; kind: '' | 'bue' | 'pyt' }
+interface Field { n: number; x: number; y: number; node: Node; lit: number; gap: boolean; kind: '' | 'bue' | 'pyt'; /** Nogen har peget her. */ mark?: string }
 interface Runner { who: 'elin' | 'dryp'; pos: number; n: Hopper; happy: number }
 const RULES = [{ N: 10, max: 3, dice: 1 }, { N: 10, max: 6, dice: 1 }, { N: 20, max: 6, dice: 1 }, { N: 20, max: 6, dice: 2 }, { N: 20, max: 6, dice: 2 }];
 /** Én tone pr. femmer, så strukturen 5-10-15-20 kan ses. */
@@ -130,16 +137,25 @@ export function drypLuck(me: number, her: number, N: number, lo: number, hi: num
   return [...ok].sort((a, b) => Math.abs(me + a - goal) - Math.abs(me + b - goal))[0];
 }
 
-/** Hoppestien: et lineært talbræt. Elin mod Dryp; barnet tæller selv videre felt for felt. */
+/** Hoppestien: et lineært talbræt. Niveau 1–2: barnet hopper selv felt for felt. Fra niveau 3 peger det først på feltet, det tror, brikken lander på. */
 export class Tal extends Game {
   id = 'tal' as const;
-  rounds = 3;
+  rounds = 3; canTurn = true;
   private lv = 1; private N = 10; private P = 100; private H = 90;
   private fields: Field[] = []; private props: Node[] = [];
   private run_: Runner[] = [];
   private mine: Die[] = []; private his: Die[] = [];
-  private phase: 'ro' | 'slå' | 'hop' | 'vælg' | 'dryp' = 'ro';
-  private left = 0; private miss = 0; private turns = 0; private lost = 0;
+  private phase: 'ro' | 'slå' | 'hop' | 'gæt' | 'vælg' | 'dryp' = 'ro';
+  private turns = 0; private lost = 0;
+  /** Brikken, der flyttes, feltet, den lander på, og feltet, barnet har peget på. */
+  private mover!: Runner; private target = 0; private guess = 0; private jump = false;
+  /** Skæve gæt i træk, og løbets regnskab: ture, ture med fejl og ture med hånden. */
+  private skew = 0; private score = { n: 0, bad: 0, help: 0 };
+  /** Næste felt blinker kun som hjælp. */
+  private nudge = false; private landed = 0; private counting = 0; private gaps = 0;
+  private want = 0; private chip: Node | null = null; private tur: DrypTur | null = null;
+  /** Siges sammen med barnets næste besked, så det ikke bliver klippet over. */
+  private tail: Line[] = []; private told: Partial<Record<Line, number>> = {};
   private now: Line[] = ['tal.velkommen'];
   private wake: (() => void) | null = null;
   private tokens: { n: Node; v: number }[] = [];
@@ -148,7 +164,8 @@ export class Tal extends Game {
   private skip: (() => void) | null = null;
 
   setup() {
-    this.rounds = [3, 4, 2, 3, 2][this.level - 1];
+    // Fra andet besøg er tredje runde Dryps tur (se drypRound)
+    this.rounds = this.level < 3 || (store.plays.tal ?? 0) > 1 ? 3 : 2;
     this.big = this.add((g) => this.elin.draw(g), { x: this.w - 92, y: this.h - 26, z: 50, scale: 0.68, hitW: 150, hitH: 310, hitY: -150, tag: 'elin' });
     this.big.onDown = () => { this.elin.react('wave', 1.2); sfx.giggle(); };
     this.run_ = (['dryp', 'elin'] as const).map((who, i) => {
@@ -163,8 +180,12 @@ export class Tal extends Game {
   }
   private get me() { return this.run_[1]; }
   private get foe() { return this.run_[0]; }
-  async intro() { void this.ask('tal.velkommen'); }
+  async intro() { this.tell(['tal.velkommen']); }
   repeat() { void say(...this.now); }
+  /** Siger l nu. Gentages opgaven, siges kun `again`. */
+  private tell(l: Line[], again = l) { this.now = again; if (l.length) void this.ask(...l); }
+  /** En replik, der kun skal høres de første gange. */
+  private few(l: Line, n = 2): Line[] { return (this.told[l] = (this.told[l] ?? 0) + 1) <= n ? [l] : []; }
 
   private build() {
     const lv = this.lv = this.level, R = RULES[lv - 1], two = R.N > 10, m = this;
@@ -175,7 +196,7 @@ export class Tal extends Game {
     // Regnbuer (to felter frem) og vandpytter (ét tilbage) fra niveau 2, aldrig så de fører til hinanden
     const kinds = new Map<number, 'bue' | 'pyt'>();
     if (lv > 1) for (const o of two ? [0, 10] : [0]) { const a = o + pick([2, 3, 4]); kinds.set(a, 'bue'); kinds.set(o + pick([6, 7, 8].filter((v) => o + v !== a + 2 && o + v !== a + 3)), 'pyt'); }
-    const gaps = lv > 4 ? sample([4, 5, 6, 7, 9, 11, 13, 14, 15, 16, 18].filter((v) => !kinds.has(v)), 5) : [];
+    const gaps = lv > 4 ? sample([4, 5, 6, 7, 9, 11, 13, 14, 15, 16, 18].filter((v) => !kinds.has(v)), 4) : [];
     this.props = [this.add((g) => sprite(g, `tal-sti${two}${this.w}`, this.w + 40, two ? 420 : 220, (q) => {
       for (const r of two ? [0, 1] : [0]) { q.save(); q.translate(0, two ? -106 + r * 212 : 0); const a = r ? x0 - this.w / 2 - 14 : 14 - this.w / 2, b = x0 + P * 10 - this.w / 2 + 12; fill(q, box(a + 6, 14, b - a - 12, m.H + 14, 50), 'rgba(46,31,71,.13)'); clay(q, box(a, -2, b - a, m.H + 18, [40, 40, 50, 50]), '#f3d6a0', -2, m.H + 16, 8); line(q, 'rgba(255,250,240,.5)', 4, (c) => { c.moveTo(a + 40, 5); c.lineTo(b - 40, 5); }); q.restore(); }
       if (two) { q.setLineDash([1, 19]); line(q, '#fffaf0', 9, (c) => { const a = x0 + P * 10 - this.w / 2 + 2, b = x0 - this.w / 2 - 6, y = -106 + m.H + 28; c.moveTo(a - P * 0.45, y); c.lineTo(b + P * 0.45, y); }); q.setLineDash([]); }
@@ -210,7 +231,8 @@ export class Tal extends Game {
       if (f.gap) { q.setLineDash([9, 9]); q.strokeStyle = alpha(INK, 0.32); q.lineWidth = 4; q.stroke(box(-W / 2 + 13, 25, W - 26, H - 36, 14)); q.setLineDash([]); }
       else digits(q, f.n, 0, (H + 18) / 2 + 1, H * (f.n > 9 ? 0.64 : 0.74));
     });
-    const next = this.phase === 'hop' && f.n === this.me.pos + 1 && this.me.pos < this.N;
+    if (f.mark) { g.strokeStyle = f.mark; g.lineWidth = 9; g.stroke(box(-W / 2 - 2, -28, W + 4, H + 30, 25)); }
+    const next = this.phase === 'hop' && f.n === this.mover.pos + 1 && (this.nudge || this.idle > 6);
     if (next) { const p = 0.5 + Math.sin(this.t * 5) * 0.5; g.strokeStyle = `rgba(255,255,255,${0.35 + p * 0.45})`; g.lineWidth = 7; g.stroke(box(-W / 2 - 3, -29, W + 6, H + 32, 26)); }
     g.translate(0, H / 2 - 6); make(c, 'a');
     if (f.lit > 0) { g.globalAlpha *= clamp(f.lit * 5); make('#ffc93c', 'b'); }
@@ -244,120 +266,218 @@ export class Tal extends Game {
     if (talk) void say(num(k));
     if (far) sfx.whoosh();
     await r.n.leap(this, p.x, p.y, far ? dur * 1.9 : dur, far ? 120 : this.N > 10 ? 46 : 64);
-    f.lit = 1; f.node.poke(5); bell(330 * 2 ** (([0, 2, 4, 5, 7, 9, 11, 12, 14, 16][(k - 1) % 10] + (k > 10 ? 5 : 0)) / 12), 0.22, 0, 0.5); tone(150, { to: 90, dur: 0.07, vol: 0.25 });
+    this.landed = this.t; f.lit = 1; f.node.poke(5); bell(330 * 2 ** (([0, 2, 4, 5, 7, 9, 11, 12, 14, 16][(k - 1) % 10] + (k > 10 ? 5 : 0)) / 12), 0.22, 0, 0.5); tone(150, { to: 90, dur: 0.07, vol: 0.25 });
   }
   /** Feltets særlige kraft gælder kun dér, hvor turen ender. */
   private async special(r: Runner) {
     const f = this.fields[r.pos - 1]; if (!f?.kind) return;
     const elin = r.who === 'elin'; await this.wait(0.12);
-    if (f.kind === 'bue') { sfx.grow(); if (elin || Math.random() < 0.5) void say('tal.stige'); r.happy = 1.2; fx.sparkle(f.x, f.y - 60, '#ff8fba', 12, 260); r.pos = f.n + 1; await this.hop(r, f.n + 2, 0.6, false); fx.sparkle(r.n.x, r.n.y - 50, '#ffd75e', 10, 220); if (elin) await this.wait(0.5); }
-    else { sfx.splash(); if (elin || Math.random() < 0.5) void say('tal.vandpyt'); for (let i = 0; i < 14; i++) fx.emit({ x: f.x + rand(24, -24), y: f.y - 8, vx: rand(170, -170), vy: rand(-160, -380), g: 900, life: 0.7, size: rand(20, 10), color: pick(['#5db8f2', '#a9dcfb']), kind: 'drop' }); r.n.poke(12); await this.wait(0.45); await this.hop(r, f.n - 1, 0.34, false); if (elin) await this.wait(0.3); }
+    if (f.kind === 'bue') { sfx.grow(); if (elin || Math.random() < 0.5) void say('tal.stige'); r.happy = 1.2; fx.sparkle(f.x, f.y - 60, '#ff8fba', 12, 260); r.pos = f.n + 1; await this.hop(r, f.n + 2, 0.6, false); fx.sparkle(r.n.x, r.n.y - 50, '#ffd75e', 10, 220); }
+    else { sfx.splash(); if (elin || Math.random() < 0.5) void say('tal.vandpyt'); for (let i = 0; i < 14; i++) fx.emit({ x: f.x + rand(24, -24), y: f.y - 8, vx: rand(170, -170), vy: rand(-160, -380), g: 900, life: 0.7, size: rand(20, 10), color: pick(['#5db8f2', '#a9dcfb']), kind: 'drop' }); r.n.poke(12); await this.wait(0.45); await this.hop(r, f.n - 1, 0.34, false); }
+    await quiet(this);
   }
   private split(v: number) { if (this.mine.length < 2) return [v]; const a = clamp(Math.round(v / 2 + rand(1.6, -1.6)), Math.max(1, v - 6), Math.min(6, v - 1)); return [a, v - a]; }
   private press() { return new Promise<void>((r) => { this.wake = () => { this.wake = null; r(); }; }); }
 
   private async elinTurn() {
-    const R = RULES[this.lv - 1], me = this.me; this.turns++;
+    const R = RULES[this.lv - 1], me = this.mover = this.me; this.turns++; this.mistakes = this.gaps = 0;
+    const talk: Line[] = [...this.tail, ...(this.turns > 1 && this.turns < 4 ? ['tal.dig' as const] : [])]; this.tail = [];
     this.phase = 'slå'; this.idle = 0; for (const d of this.mine) d.invite();
-    this.now = ['tal.dig']; if (this.turns > 1 && this.turns < 4) void say('tal.dig'); else if (this.turns > 1) bell(784, 0.2);
+    this.tell(talk, ['tal.dig']); if (!talk.length && this.turns > 1) bell(784, 0.2);
     await this.press();
     this.phase = 'ro'; this.elin.react('point', 0.9);
     const one = () => Math.ceil(rand(R.max)), behind = this.foe.pos - me.pos > R.max / 2;
     // Bagud? Så er det bedste af to slag, der tæller. Det holder løbet spændende.
-    const vs = this.mine.map(() => (behind ? Math.max(one(), one()) : one()));
+    const vs = this.mine.map(() => (behind ? Math.max(one(), one()) : one())), sum = vs.reduce((a, b) => a + b, 0);
     await Promise.all(this.mine.map((d, i) => this.wait(i * 0.09 + 0.001).then(() => d.roll(vs[i], this.dx))));
-    const sum = vs.reduce((a, b) => a + b, 0); this.left = Math.min(sum, this.N - me.pos);
-    this.now = ['tal.hop']; this.phase = 'hop'; this.idle = 0;
-    if (this.mine.length > 1) { if (this.turns < 3) { this.now = ['tal.to']; void say('tal.to'); } } else void say(num(sum), ...(this.turns === 1 && !this.done ? ['tal.hop' as const] : []));
-    while (this.left > 0) await this.press();
-    this.phase = 'ro';
-    await this.wait(0.3); fx.sparkle(me.n.x, me.n.y - 70, '#ffd75e', 7, 190); me.happy = 0.8;
+    this.target = Math.min(me.pos + sum, this.N); this.hints = 0;
+    let said: Line[] = [num(sum)];
+    if (vs.length > 1) { await this.addUp(vs[0], vs[1]); said = [num(vs[0]), 'tal.og', num(vs[1]), 'tal.er', num(sum)]; }
+    // To skæve gæt i træk? Så hopper barnet selv felt for felt i næste tur og får fornemmelsen igen.
+    if (this.lv < 3 || this.skew > 1) { this.tell([...said, ...(this.skew > 1 ? ['tal.hop' as const] : this.few('tal.hop', 1))], ['tal.hop']); this.skew = 0; await this.hopSelf(me); }
+    else this.skew = (await this.predict(me, [...said, ...this.few('tal.hvor')], ['tal.hvor'], PAL.pink)) ? 0 : this.skew + 1;
+    this.score.n++; if (this.mistakes) this.score.bad++; else if (this.hints > 1) this.score.help++;
+    await this.wait(0.15); fx.sparkle(me.n.x, me.n.y - 70, '#ffd75e', 7, 190); me.happy = 0.8;
     if (me.pos < this.N) await this.special(me);
-    for (const d of this.mine) void this.tween(d.node, { scale: 0.82 }, 0.3);
+    if (me.pos < this.N || !this.making) this.making = { k: 'sten', n: me.pos };
+    for (const d of this.mine) d.slide(d.homeX, 0.82);
     return me.pos >= this.N;
   }
+  /** Niveau 1–2: barnet hopper selv og bestemmer farten. Peger det direkte på landingsfeltet, tæller brikken derhen. */
+  private async hopSelf(r: Runner) {
+    this.phase = 'hop'; this.nudge = this.jump = false; this.idle = 0;
+    while (r.pos < this.target) { await this.press(); if (this.jump) { this.phase = 'ro'; this.jump = false; await this.countTo(r); } }
+    this.phase = 'ro'; await this.wait(0.3);
+  }
+  /** Fra niveau 3: barnet peger først. Så tælles der højt, og alle kan se, om det passede. */
+  private async predict(r: Runner, talk: Line[], again: Line[], c: string) {
+    this.guess = 0; this.phase = 'gæt'; this.idle = 0; this.tell(talk, again);
+    while (!this.guess) await this.press();
+    this.phase = 'ro'; const f = this.fields[this.guess - 1], ok = f.n === this.target, flag = this.plant(f, c); await this.wait(0.35);
+    await this.countTo(r);
+    if (ok) { this.right(f.x, f.y - 60); void this.tween(flag, { y: flag.y - 34 }, 0.2).then(() => this.tween(flag, { y: f.y + 2 }, 0.35, ease.bounce)); await this.wait(0.5); }
+    else { void this.tween(flag, { rot: 1 }, 0.4, ease.bounce); r.n.poke(9); this.wrong(...(r === this.me ? this.few('tal.her') : []), num(this.target)); await quiet(this); }
+    this.pull(f, flag); return ok;
+  }
+  /** Et lille flag på det felt, nogen har peget på. */
+  private plant(f: Field, c: string) {
+    f.mark = c; sfx.snap(); f.node.poke(8);
+    const n = this.add((g) => { const w = Math.sin(this.t * 6) * 4; clay(g, box(-3.5, -92, 7, 96, 3.5), '#fffaf0', -92, 4, 1.5); clay(g, path((p) => { p.moveTo(2, -92); p.quadraticCurveTo(26, -98 + w, 50, -74 + w); p.quadraticCurveTo(24, -62 + w, 2, -54); p.closePath(); }), c, -94, -54, 4); clay(g, circle(0, -94, 6.5), PAL.yellow, -100, -88, 1.5); }, { x: f.x - this.P * 0.38, y: f.y + 2, z: f.node.z + 1, scale: 0, tag: 'gæt' });
+    void this.tween(n, { scale: 1 }, 0.4, ease.back); return n;
+  }
+  private pull(f: Field, flag: Node) { f.mark = undefined; void this.tween(flag, { scale: 0 }, 0.25, ease.in).then(() => (flag.dead = true)); }
+  /** Brikken går til landingsfeltet og siger hvert felt højt, i et tempo, hvor barnet kan pege og tælle med. */
+  private async countTo(r: Runner) {
+    if (this.chip) { const c = this.chip; this.chip = null; void this.tween(c, { scale: 0 }, 0.2).then(() => (c.dead = true)); }
+    while (r.pos < this.target) {
+      const k = r.pos + 1, f = this.fields[k - 1];
+      // Kun ét forsvundet tal pr. tur. Resten kommer tilbage, når brikken tæller forbi.
+      if (f.gap && this.gaps++) { f.gap = false; f.node.poke(8); } else if (f.gap) await this.missing(f);
+      this.spend(); await Promise.all([this.hop(r, k, 0.32, false), this.after(say(num(k))), this.wait(BEAT)]);
+    }
+  }
+  /** Et øje på terningen er brugt. */
+  private spend() { const d = this.mine.find((o) => o.used < o.value); if (d) { d.used++; d.node.poke(3); } }
+  private step_() { this.spend(); void this.hop(this.mover, this.mover.pos + 1); this.wake?.(); }
   private tap(f: Field) {
-    const me = this.me, want = me.pos + 1;
+    const r = this.mover, next = r.pos + 1;
     if (this.phase === 'slå') { f.lit = 0.7; void say(num(f.n)); return; }
+    if (this.phase === 'gæt') {
+      if (f.n > r.pos) { this.guess = f.n; this.wake?.(); return; }
+      // Det går fremad: felterne foran brikken melder sig
+      sfx.tick(); r.n.poke(7); for (let i = 0; i < 4; i++) { const q = this.fields[r.pos + i]; if (q) void this.wait(0.1 + i * 0.09).then(() => q.node.poke(6)); } return;
+    }
     if (this.phase !== 'hop') return;
-    if (f.n === want) { if (f.gap) return void this.ask_(f); this.step_(); return; }
-    // For langt eller tilbage: det næste felt melder sig selv
-    const nx = this.fields[want - 1]; nx.node.poke(9); nx.lit = 0.55; sfx.tick();
-    if (f.n < want) return;
-    this.miss++; if (this.miss % 2 === 0 && me.pos) void say('tal.foer', num(me.pos)); if (this.miss % 4 === 0) this.mistakes++;
+    if (f.n === next) { if (f.gap) { this.phase = 'ro'; void this.missing(f).then(() => { this.phase = 'hop'; this.step_(); }); } else this.step_(); return; }
+    if (f.n === this.target) { this.jump = true; this.wake?.(); return; }
+    if (f.n === r.pos && this.t - this.landed < 0.8) return; // fingeren hoppede to gange
+    // Et andet felt: først blinker det næste, så spørges der til tallet
+    this.nudge = true; const nx = this.fields[next - 1]; nx.node.poke(9); nx.lit = 0.55;
+    if (!this.mistakes || this.mistakes > 3) { this.mistakes++; sfx.no(); this.idle = Math.max(this.idle, this.mistakes > 3 ? 6 : 0); } else this.wrong(...(this.mistakes === 1 && r.pos ? ['tal.foer' as const, num(r.pos)] : ['tal.hop' as const]));
   }
-  /** Barnet hopper ét felt, og et øje på terningen er brugt. */
-  private step_() {
-    let u = 0; for (const d of this.mine) if (d.used < d.value && !u) { d.used++; u = 1; d.node.poke(3); }
-    this.left--; void this.hop(this.me, this.me.pos + 1); this.wake?.();
-  }
-  /** Niveau 5: feltet har mistet sit tal. */
-  private async ask_(f: Field) {
-    this.phase = 'vælg'; this.idle = 0; this.now = ['tal.mangler']; void say('tal.mangler'); f.node.poke(6);
-    for (const d of this.mine) { d.node.enabled = false; void this.tween(d.node, { alpha: 0 }, 0.2); }
-    const near = [f.n - 1, f.n + 1, f.n + 2, f.n > 10 ? f.n - 10 : f.n + 10].filter((v) => v > 0 && v <= 20), vs = shuffle([f.n, ...sample(near, 2)]), cs = shuffle([PAL.pink, PAL.blue, PAL.green, PAL.orange]);
-    this.tokens = vs.map((v, i) => {
-      const n = this.add((g) => plate(g, v, cs[i], false), { x: this.w * 0.56 + (i - 1) * 156, y: this.h - 104, z: 70, scale: 0, hitW: 142, hitH: 156, tag: 'brik:' + v });
-      void this.tween(n, { scale: 1 }, 0.35, ease.back, i * 0.07);
-      n.onDown = () => {
-        if (this.phase !== 'vælg') return;
-        if (v !== f.n) { n.poke(-6); n.enabled = false; void this.tween(n, { alpha: 0.35, scale: 0.86 }, 0.3); this.wrong('tal.foer', num(f.n - 1)); for (const k of [f.n - 1, f.n + 1]) { const q = this.fields[k - 1]; if (q) { q.lit = 1; q.node.poke(6); } } return; }
-        this.phase = 'ro'; for (const t of this.tokens) if (t.n !== n) { t.n.enabled = false; void this.tween(t.n, { scale: 0 }, 0.25).then(() => (t.n.dead = true)); }
-        n.enabled = false; void this.tween(n, { x: f.x, y: f.y + this.H * 0.5, scale: 0.6 }, 0.3, ease.inOut).then(() => {
-          n.dead = true; this.tokens = []; f.gap = false; f.node.poke(9); this.right(f.x, f.y);
-          for (const d of this.mine) { d.node.enabled = true; void this.tween(d.node, { alpha: 1 }, 0.2); }
-          this.phase = 'hop'; this.now = ['tal.hop']; this.step_();
-        });
-      };
-      return { n, v };
+
+  // ---- Talbrikker: summen af to terninger og tal, der er blevet væk ----
+  /** Tre brikker. En forkert falder væk, og help giver ny hjælp for hver fejl. */
+  private pickNo(want: number, lures: number[], help: (nth: number) => void) {
+    this.want = want; this.phase = 'vælg'; this.idle = 0; let bad = 0; const cs = shuffle([PAL.pink, PAL.blue, PAL.green, PAL.orange]);
+    for (const d of this.his) void this.tween(d.node, { scale: 0 }, 0.2);
+    this.mine.forEach((d, i) => d.slide(this.w * 0.24 + i * 128));
+    return new Promise<Node>((res) => {
+      this.tokens = shuffle([want, ...lures.slice(0, 2)]).map((v, i) => {
+        const n = this.add((g) => plate(g, v, cs[i], false), { x: this.w - 252 - (2 - i) * 138, y: this.h - 104, z: 70, scale: 0, hitW: 134, hitH: 156, tag: 'brik:' + v });
+        void this.tween(n, { scale: 1 }, 0.35, ease.back, 0.1 + i * 0.07);
+        n.onDown = () => {
+          if (this.phase !== 'vælg') return;
+          if (v !== want) { n.poke(-6); n.enabled = false; void this.tween(n, { alpha: 0.3, scale: 0.8 }, 0.3); help(++bad); if (bad > 1) { const t = this.tokens.find((q) => q.v === want)!.n; t.update = () => { t.rot = Math.sin(this.t * 8) * 0.07; }; } return; }
+          this.phase = 'ro'; this.counting++; for (const t of this.tokens) { t.n.enabled = false; if (t.n !== n) void this.tween(t.n, { scale: 0 }, 0.25).then(() => (t.n.dead = true)); }
+          n.update = undefined; n.rot = 0; n.poke(9); this.tokens = []; this.right(n.x, n.y - 40); res(n);
+        };
+        return { n, v };
+      });
     });
   }
+  /** To terninger: først skal barnet vide, hvor mange det er til sammen. */
+  private async addUp(a: number, b: number) {
+    const k = a + b; this.tell(this.few('tal.to'), ['tal.to']);
+    this.chip = await this.pickNo(k, shuffle([k - 1, k + 1, k - 2, k + 2]).filter((v) => v > 1 && v < 13), (nth) => {
+      if (nth > 1) { this.counting++; for (const d of this.mine) d.used = 0; this.wrong(num(a), 'tal.og', num(b), 'tal.er'); return; }
+      this.wrong('killing.var'); void this.countPips(k);
+    });
+    for (const d of this.mine) d.used = 0; await this.wait(0.35);
+  }
+  /** Øjnene tælles ét for ét. Barnet må gerne svare imens. */
+  private async countPips(k: number) {
+    const me = ++this.counting; await quiet(this);
+    for (let i = 1; i <= k; i++) { if (me !== this.counting) return; this.spend(); bell(392 * 2 ** ((i % 8) / 12), 0.15); await Promise.all([this.after(say(num(i))), this.wait(BEAT)]); }
+    await this.wait(0.5); if (me === this.counting) for (const d of this.mine) d.used = 0;
+  }
+  /** Niveau 5: feltet har mistet sit tal. */
+  private async missing(f: Field) {
+    this.tell(['tal.mangler']); f.node.poke(6); f.lit = 0.6;
+    const n = await this.pickNo(f.n, shuffle([f.n - 1, f.n + 1, f.n + 2, f.n > 10 ? f.n - 10 : f.n + 10].filter((v) => v > 0 && v <= 20)), (nth) => {
+      // Først tallet lige før. Så tælles der op til det, og kun den rigtige brik er tilbage.
+      const from = nth > 1 ? Math.max(1, f.n - 3) : f.n - 1, l = Array.from({ length: f.n - from }, (_, i) => from + i); this.wrong(...(nth > 1 ? [] : ['tal.foer' as const]), ...l.map(num));
+      l.forEach((k, i) => void this.wait(nth > 1 ? i * 0.7 + 0.01 : 1.7).then(() => { const q = this.fields[k - 1]; q.lit = 1; q.node.poke(6); }));
+    });
+    await this.tween(n, { x: f.x, y: f.y + this.H * 0.5, scale: 0.6 }, 0.3, ease.inOut); n.dead = true; f.gap = false; f.node.poke(9); sfx.snap();
+  }
+
+  // ---- Dryp ----
   private async drypTurn(win: boolean) {
     const R = RULES[this.lv - 1], d = this.foe, two = this.his.length > 1; this.phase = 'dryp';
     for (const q of this.his) q.invite();
-    this.dryp.react('dance', 1.6); if (this.turns < 3 || Math.random() < 0.3) void say('tal.mig');
+    this.dryp.react('dance', 1.6); if (!speaking && (this.turns < 3 || Math.random() < 0.3)) void say('tal.mig');
     // Han slår selv om lidt – eller med det samme, hvis en anden trykker på terningen
     await Promise.race([this.wait(0.75), new Promise<void>((r) => { this.skip = r; })]); this.skip = null;
     const v = drypLuck(d.pos, this.me.pos, this.N, two ? 2 : 1, R.max * R.dice, win), vs = this.split(v);
     await Promise.all(this.his.map((q, i) => q.roll(vs[i], 0, true)));
-    for (let k = Math.min(v, this.N - d.pos); k > 0; k--) { const q = this.his.find((o) => o.used < o.value); if (q) q.used++; await this.hop(d, d.pos + 1, v > 6 ? 0.13 : 0.17, false); }
-    void say(num(d.pos)); if (d.pos < this.N) await this.special(d);
+    for (let k = Math.min(v, this.N - d.pos); k > 0; k--) { const q = this.his.find((o) => o.used < o.value); if (q) q.used++; await this.hop(d, d.pos + 1, v > 6 ? 0.16 : 0.2, false); }
+    await quiet(this); this.tail = [num(d.pos)];
+    if (d.pos < this.N && this.fields[d.pos - 1].kind) { await this.after(say(num(d.pos))); await this.special(d); this.tail = [num(d.pos)]; }
     for (const q of this.his) void this.tween(q.node, { scale: 0.86 }, 0.3);
     return d.pos >= this.N;
   }
+  /** Dryps tur: han slår og sætter sit flag, hvor han tror, han lander. Barnet dømmer og viser ham det rigtige. */
+  private async drypRound() {
+    const d = this.mover = this.foe, one = () => Math.ceil(rand(RULES[this.lv - 1].max)); let vs = this.mine.map(one); while (vs[0] < 2 && vs.length < 2) vs = [one()];
+    const v = vs.reduce((a, b) => a + b, 0), from = 1 + Math.floor(rand(Math.min(this.N - v - 1, this.N > 10 ? 9 : 4))), land = this.target = from + v; this.phase = 'dryp'; this.now = ['tur.nu'];
+    for (const f of this.fields) f.gap = false; for (const q of this.his) q.node.enabled = false;
+    void say('tur.nu'); this.dryp.react('dance', 2); await this.wait(0.7); d.pos = from; const p = this.pos(from, d); void d.n.leap(this, p.x, p.y, 0.6, 110);
+    for (const q of this.his) void this.tween(q.node, { scale: 0 }, 0.2); this.mine.forEach((q, i) => q.slide(this.w * 0.24 + (this.mine.length > 1 ? i * 128 : 70)));
+    await this.wait(0.7); await quiet(this);
+    await Promise.all(this.mine.map((q, i) => q.roll(vs[i])));
+    await this.after(say(...(vs.length > 1 ? [num(vs[0]), 'tal.og' as const, num(vs[1])] : [num(v)])));
+    // Han tæller sit eget felt med, tæller ét for langt – eller drømmer sig helt hen til flaget
+    const ok = Math.random() < 0.34, g = ok ? land : pick([land - 1, land - 1, ...(land < this.N ? [land + 1, this.N, this.N] : [])]), f = this.fields[g - 1], flag = this.plant(f, PAL.blue); this.dryp.react('point', 1.6);
+    await this.after(say(num(g))); await this.wait(0.3);
+    this.now = ['tur.rigtigt']; this.idle = 0; this.tur = new DrypTur(this, ok); await this.tur.judge(this.w - 390, this.h - 104); this.tur = null;
+    if (ok) { await this.countTo(d); this.right(f.x, f.y - 60); this.pull(f, flag); }
+    else { void this.tween(flag, { rot: 1 }, 0.4, ease.bounce).then(() => this.pull(f, flag)); await this.predict(d, [], ['tur.fejl'], PAL.pink); }
+    this.dryp.react('cheer', 2); d.happy = this.me.happy = 2; fx.hearts(d.n.x, d.n.y - 120, 5); for (let k = 0; k < 2; k++) await Promise.all(this.run_.map((r, j) => r.n.leap(this, r.n.x, r.n.y + r.n.lift, 0.3, 50 + j * 14)));
+  }
 
   async round(i: number) {
-    this.treat = treatOf(['krone', 'bro', 'sko', 'stjerne', 'tog', 'sol']); this.miss = 0; this.turns = i ? 3 : 0;
-    for (const r of this.run_) r.pos = 0;
+    this.treat = treatOf(['krone', 'bro', 'sko', 'stjerne', 'tog', 'sol']); this.turns = i ? 3 : 0; this.skew = 0; this.score = { n: 0, bad: 0, help: 0 };
+    for (const r of this.run_) r.pos = 0; this.mover = this.me;
     this.build();
     for (const r of this.run_) { const p = this.pos(0, r); r.n.z = 16 + (r.who === 'elin' ? 1 : 0); void this.tween(r.n, { scale: this.N > 10 ? 0.5 : 0.66 }, 0.4); void r.n.leap(this, p.x, p.y, 0.6, 90); }
     this.hint = () => { const m = this.next(); return m ? { from: m } : null; };
+    if (this.turn) return this.drypRound();
+    if (i) this.tail = ['tal.velkommen'];
     // Første løb vinder barnet helst, og aldrig to nederlag i træk med vilje
     const win = !this.lost && (i > 0 || (store.plays.tal ?? 1) > 1) ? Math.random() < 0.3 : true;
     let won = false;
     for (;;) { if (await this.elinTurn()) { won = true; break; } if (await this.drypTurn(win)) break; }
-    this.phase = 'ro'; this.lost = won ? 0 : 1; this.now = ['tal.hop'];
+    this.phase = 'ro'; this.lost = won ? 0 : 1; this.tail = [];
+    // Et løb er mange opgaver: en enkelt skæv tur ud af fem er i orden, men er over halvdelen skæve, er det for svært
+    const { n, bad, help } = this.score; this.mistakes = bad <= n * 0.2 ? 0 : bad > 1 && bad > n / 2 ? 3 : 1; this.hints = help > n / 3 ? 2 : 0;
     const a = won ? this.me : this.foe, b = won ? this.foe : this.me, close = this.N - b.pos <= 2;
     a.happy = b.happy = 5; let talk: Promise<void>;
     if (won) { this.right(a.n.x, a.n.y - 60); fx.confetti(this.w, 70); this.elin.react('cheer', 3); talk = this.after(say('tal.vandt', ...(close ? ['tal.uafgjort' as const] : []))); }
     else { this.dryp.react('dance', 3); this.elin.react('wave', 2); bell(523, 0.3); bell(659, 0.3, 0.12); bell(784, 0.3, 0.24); talk = this.after(say('tal.tabte')); }
     // Den anden kommer også i mål, og de fejrer det sammen
     const cheer = (async () => { while (b.pos < this.N) await this.hop(b, b.pos + 1, 0.11, false); fx.hearts(a.n.x - 20, a.n.y - 130, 7); for (let k = 0; k < 2; k++) await Promise.all(this.run_.map((r, j) => r.n.leap(this, r.n.x, r.n.y + r.n.lift, 0.3, 50 + j * 14))); })();
-    await cheer; if (i === this.rounds - 1) await talk; else await this.wait(0.5);
+    await cheer; await talk;
     for (const r of this.run_) r.happy = 0;
   }
 
   private next(): Pt | null {
     if (this.grip) return null;
+    const at = (k: number) => { const f = this.fields[k - 1]; return { x: f.x, y: f.y + 30 }; };
+    if (this.tur) { const m = this.tur.bot(); return m && 'tap' in m ? m.tap : null; }
     if (this.phase === 'slå') { const n = this.mine[0].node; return { x: n.x, y: n.y - this.mine[0].r }; }
-    if (this.phase === 'hop' && this.left > 0) { const f = this.fields[this.me.pos]; return { x: f.x, y: f.y + 30 }; }
-    if (this.phase === 'vælg') { const t = this.tokens.find((q) => q.v === this.me.pos + 1); return t && t.n.scale > 0.8 ? { x: t.n.x, y: t.n.y } : null; }
+    if (this.phase === 'hop' && this.mover.pos < this.target) return at(this.mover.pos + 1);
+    if (this.phase === 'gæt') return at(this.target);
+    if (this.phase === 'vælg') { const t = this.tokens.find((q) => q.v === this.want); return t && t.n.scale > 0.8 ? { x: t.n.x, y: t.n.y } : null; }
     return null;
   }
   bot(): BotMove | null {
+    if (this.tur) return this.tur.bot();
     const p = this.next(); if (!p) return null;
-    if (this.phase === 'hop') { const f = this.fields[this.me.pos + 1]; return { tap: p, wrong: f && { tap: { x: f.x, y: f.y + 30 } } }; }
-    if (this.phase === 'vælg') { const t = this.tokens.find((q) => q.n.enabled && q.v !== this.me.pos + 1); return { tap: p, wrong: t && { tap: { x: t.n.x, y: t.n.y } } }; }
+    const field = (k: number) => { const f = this.fields[k - 1]; return f && { tap: { x: f.x, y: f.y + 30 } }; };
+    if (this.phase === 'hop') { const k = [this.mover.pos + 2, this.mover.pos + 3].find((q) => q !== this.target); return { tap: p, wrong: field(k!) }; }
+    if (this.phase === 'gæt') return { tap: p, wrong: field(this.target - 1 > this.mover.pos ? this.target - 1 : this.target + 1) };
+    if (this.phase === 'vælg') { const t = this.tokens.find((q) => q.n.enabled && q.v !== this.want); return { tap: p, wrong: t && { tap: { x: t.n.x, y: t.n.y } } }; }
     return { tap: p };
   }
   update(dt: number) { this.elin.step(dt); for (const r of this.run_) r.happy = Math.max(0, r.happy - dt); const f = this.me?.n; if (f) this.elin.lookAt(f.x - this.big.x, f.y - this.big.y + 180); }
