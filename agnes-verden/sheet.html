@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#cfeadf"><canvas id=c width=1800 height=1500></canvas><script type=module>
+import {Agnes,drawWear,SLOT} from './src/art/agnes.ts';import * as C from './src/art/critters.ts';import * as T from './src/art/things.ts';
+const g=document.getElementById('c').getContext('2d');const at=(x,y,s,f)=>{g.save();g.translate(x,y);g.scale(s,s);f(g);g.restore()};
+let x=100;for(const [p,o,u] of [['idle',{}],['wave',{}],['cheer',{}],['sleep',{}],['idle',{},1],['idle',{torso:'regnjakke',feet:'gummistovler',head:'regnhat'},1],['idle',{torso:'vinterjakke',feet:'vinterstovler',head:'hue',neck:'halstorklaede'},1],['idle',{torso:'sommerkjole',feet:'sandaler',head:'solhat',eyes:'solbriller'},1]]){const a=new Agnes();a.pose=p;a.outfit=o;a.underwear=!!u;a.t=1;for(let i=0;i<40;i++)a.step(1/60);at(x,330,1,g=>a.draw(g));x+=215}
+x=90;for(const k of C.ANIMALS){at(x,560,1,g=>C.animal(g,k,{t:1,open:x%200<100?.7:0}));x+=170}
+x=1450;for(const [s,c] of [[1,'#a9714b'],[.6,'#c98a5a']]){at(x,590,s,g=>C.bear(g,{t:1},c));x+=160}
+x=110;for(const k of ['red','blue','yellow','green']){at(x,700,.9,g=>C.monster(g,k,{t:1}));at(x+800,700,.9,g=>C.monster(g,k,{t:1,open:1}));x+=200}
+x=70;for(const k of ['aeble','jordbaer','blaabaer','fisk','banan','citron','paere','agurk']){at(x,870,1,g=>T.food(g,k));x+=130}
+for(const k of T.SHAPES){at(x,870,1,g=>T.shapeBlock(g,k,48));x+=115}
+at(260,1240,.9,g=>T.cake(g));at(260,1010,1,g=>{T.candle(g,'#3f9cf0');g.translate(0,-56);T.flame(g,1)});
+at(660,1200,1,g=>T.loco(g,0));at(900,1200,1,g=>T.wagon(g,'stjerne','#4fbf63',0,false,true));at(1110,1200,1,g=>T.wagon(g,'hjerte','#ffcb3a',0,false,false));
+x=1250;for(const k of ['hat','skaal','ballon','bold']){at(x,1010,1,g=>T.bearThing(g,k,'#9b6bdf'));x+=120}
+at(1330,1190,1,g=>T.sun(g,1));at(1500,1190,1,T.moon);at(1620,1180,1,T.balloonRide);at(1720,1180,1,T.hand);
+x=70;for(const w of Object.keys(SLOT)){at(x,1370,1,g=>drawWear(g,w));x+=155}
+for(let i=0;i<4;i++)at(500+i*40,1010,1,g=>T.flower(g,i,'#ff8fba'));at(700,1000,1,g=>T.butterfly(g,1,'#9b6bdf'));at(850,980,.8,T.cloud);
+document.title='ok'</script>
