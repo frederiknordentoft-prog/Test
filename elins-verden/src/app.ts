@@ -109,14 +109,14 @@ function passage() {
     return;
   }
   // Tre lag udklippet papir med tunget kant
-  const k = ease.inOut(clamp(iris)), z = 1 + (1 - k) * 0.06, R = k * (far + 130) - 110; world(z, x, y);
+  const k = clamp(iris) ** 1.35, z = 1 + (1 - k) * 0.06, R = k * (far + 100) - 96; world(z, x, y);
   for (let i = 0; i < 3; i++) {
     const r = Math.max(0, R + i * 46), n = 16, a0 = iris * (i % 2 ? -0.7 : 0.7), b = r * Math.sin(Math.PI / n);
     g.fillStyle = v.tones[i]; g.beginPath(); g.rect(-10, -10, W + 20, H + 20);
     if (r > 2) { const q = r * Math.cos(Math.PI / n); g.moveTo(x + Math.cos(a0 - Math.PI / n) * r, y + Math.sin(a0 - Math.PI / n) * r); for (let j = 0; j < n; j++) { const a = a0 + (j / n) * TAU; g.arc(x + Math.cos(a) * q, y + Math.sin(a) * q, b, a - Math.PI / 2, a + Math.PI / 2); } g.closePath(); }
     g.fill('evenodd');
   }
-  g.fillStyle = v.tones[1]; for (let i = 0; i < 26; i++) { const sx = ((i * 0.618) % 1) * W, sy = ((i * 0.381 + 0.07) % 1) * H; if (Math.hypot(sx - x, sy - y) < R + 92 + 40) continue; g.save(); g.translate(sx, sy); g.rotate(i + iris); starPath(g, 12 + (i % 3) * 5, 0.5); g.fill(); g.restore(); }
+  g.fillStyle = v.tones[1]; for (let i = 0; i < 26; i++) { const sx = ((i * 0.7549) % 1) * W, sy = ((i * 0.5698 + 0.07) % 1) * H; if (Math.hypot(sx - x, sy - y) < R + 92 + 40) continue; g.save(); g.translate(sx, sy); g.rotate(i + iris); starPath(g, 12 + (i % 3) * 5, 0.5); g.fill(); g.restore(); }
 }
 export function start(m: Make) { layout(); swap(m); requestAnimationFrame(frame); }
 
