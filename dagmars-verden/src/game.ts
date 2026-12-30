@@ -334,7 +334,7 @@ export class Game {
   private update(alpha: number, dt: number) {
     const { f, stage, props } = this;
     f.dt = dt; f.time += dt;
-    if (this.portrait) return;
+    if (this.portrait) { this.scene.wait(dt); return; }
     if (this.mode === 'table') this.scene.update(dt);
     else if (this.mode === 'field') this.field.update(dt);
     else if (this.mode === 'turn') this.updateTurn(dt);

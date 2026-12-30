@@ -71,7 +71,7 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
         db.close();
       }, { book, drawings, place: { page, hero: hero ? 'd99' : null } });
       await g.load();
-      await g.run(1.5); await g.tap(590, 430);
+      await g.run(1.5); await g.tap(...await p.evaluate(() => [innerWidth / 2, innerHeight * 0.525]));
       for (let i = 0; i < 400 && !(await p.evaluate(() => !!window.__game.stage)); i++) await p.waitForTimeout(50);
       await g.until(() => window.__game.mode === 'page', 12); await g.run(0.8);
     },

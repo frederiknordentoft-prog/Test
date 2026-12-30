@@ -512,7 +512,8 @@ export class Stage {
       const r = this.sheetRect(this.f), css = sf.dpr, bleed = 100 * sf.dpr / this.f.dpr;
       this.hidden.set([r.x * css + bleed, r.y * css + bleed, 16 * r.ppt * css - 2 * bleed, 12 * r.ppt * css - 2 * bleed]);
     }
-    world.drawBack(sf, covered ? this.hidden : null);
+    // On a phone the sheet is so small that light reaches everywhere behind it.
+    world.drawBack(sf, covered && this.hidden[2]! > 0 && this.hidden[3]! > 0 ? this.hidden : null);
     for (const d of this.dwellers) if (d.gone < 1) d.who.view.draw(this.behind(sf, d.body), d.who.animator);
     if (wake && hero && !this.warmed) this.warm(hero);
     if (hero && run) { if (!wake) { if (this.away < 1) hero.view.draw(sf, hero.animator); } else if (wake.layer === 'world') wake.draw(sf); }

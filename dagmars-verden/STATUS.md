@@ -10,6 +10,7 @@ Kørsel A: kapitel 1, side 1–4. Kørsel B (side 5–12, finalen, Den frie side
 | Løsninger | Side 2–4 løses hver af mindst 3 kropstyper i almindeligt blæk; intet blæk lukker mere end 10 af 12 igennem. Se `tests/solutions-matrix.md` |
 | Spil igennem | Bygget udgave i Chromium: tom bog → navn → tegning → farve → genstart → feltbog → side 2. Ingen fejl |
 | Side 1–4 | Hver løst i det rigtige spil af en bot |
+| Kold start | `npm run test:launch`: telefon og tablet, stående og liggende, uden testkroge: bordet er oplyst, og stående beder spillet om at blive vendt |
 | Uden net | Ét besøg gemmer alle filer; derefter tegning, opvågning og gang uden net. Ny version først ved næste start |
 | WebKit | WebKitGTK: tegning, opvågning, gang, tabt grafikkontekst |
 | Gemte billeder | `tools/kept.mjs`: samme forløb tegnet tæt og sparsomt giver samme billede |
@@ -23,6 +24,7 @@ Kørsel A: kapitel 1, side 1–4. Kørsel B (side 5–12, finalen, Den frie side
 - Et barn har ikke spillet det.
 
 ## Kendte svagheder
+- Spillet er lavet til iPad. På en liggende telefon kan det spilles, men værktøjet fylder meget om arket. Stående kan det ikke spilles.
 - Side 3 kræver en lav krop: kun 5 af 47 første tegninger kommer igennem. Det er meningen, at man tegner om, men her er risikoen for at gå i stå størst.
 - Rigningen tager typisk ca. 60 ms, værst 110–180 ms på en langsom servercore. Planens måling med 4× bremse er ikke lavet.
 - Væsnet kan dække Viskeren ved målet på side 4.

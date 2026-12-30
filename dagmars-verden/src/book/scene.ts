@@ -151,8 +151,10 @@ export class BookScene {
 
   // ---- time ----
 
+  /** Held upright, nothing goes on; but the lamp comes up all the same, or there is only darkness. */
+  wait(dt: number) { this.lamp = Math.min(1, this.lamp + dt / 1.8); }
   update(dt: number) {
-    this.lamp = Math.min(1, this.lamp + dt / 1.8);
+    this.wait(dt);
     for (const s of this.slots) if (s.t < 1) this.glide(s, dt);
     this.updateNote(dt); this.updatePen(dt); this.updateHold(dt);
     if (this.mode === 'opening') { this.t = Math.min(1, this.t + dt / OPEN_S); if (this.t === 1) { this.mode = 'open'; this.onOpened(this.now!.book!); } }

@@ -25,7 +25,9 @@
     @keyframes glow{from{filter:brightness(.75)}to{filter:brightness(1.1)}}
     @media (prefers-reduced-motion:reduce){#lamp{animation:none}}
     #word{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#d6be9c;background:#0E0C0A;font:italic 24px Alegreya,Georgia,serif}
+    #turn{display:none;position:absolute;left:0;right:0;bottom:calc(9% + env(safe-area-inset-bottom));padding:0 24px;text-align:center;text-wrap:balance;color:#d6be9c;text-shadow:0 1px 6px #0E0C0A,0 0 18px #0E0C0A;font:italic 24px/1.35 Alegreya,Georgia,serif;pointer-events:none}
+    @media (orientation:portrait){#turn{display:block}}
   </style>
 </head>
-<body><canvas id="c"></canvas><div id="lamp"></div><script type="module" src="./src/main.ts"></script></body>
+<body><canvas id="c"></canvas><div id="lamp"></div><div id="turn">Vend skærmen på langs.<br>Virker det ikke, så slå rotationslåsen fra.</div><script type="module" src="./src/main.ts"></script></body>
 </html>
