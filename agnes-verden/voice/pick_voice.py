@@ -28,17 +28,18 @@ for key, text in lines.items():
         c = cache[f.name]
         ratio = c["dur"] / expected_duration(text)
         # Hallucineret hale eller afkortet tale straffes
-        pen = 0.5 if not 0.4 < ratio < 2.4 else 0
+        pen = 0.5 if not 0.4 < ratio < 2.4 else max(0, 0.8 - ratio) * 0.3  # helst rolig tale
         cands.append((c["cer"] + pen, abs(ratio - 1.1), f, c, ratio))
     if not cands: print("MANGLER", key); continue
     score, _, f, c, ratio = min(cands, key=lambda t: t[:2])
     report[key] = dict(text=text, asr=c["asr"], cer=c["cer"], dur=round(c["dur"], 2), ratio=round(ratio, 2), take=f.stem[-1], n=len(cands))
-    mp3 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-ac", "1", "-b:a", "64k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-"], capture_output=True, check=True).stdout
+    mp3 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-af", f"atempo={0.88 if ratio < 0.8 else 0.93},adelay=15", "-ac", "1", "-b:a", "64k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-"], capture_output=True, check=True).stdout
     index[key] = [len(blob), len(mp3)]; blob += mp3
 cache_f.write_text(json.dumps(cache, ensure_ascii=False))
 (root / "public/voice.bin").write_bytes(blob)
 (root / "src/voice-index.json").write_text(json.dumps(index))
 (root / "voice/report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
 bad = {k: v for k, v in report.items() if v["cer"] > 0.05 or not 0.4 < v["ratio"] < 2.4}
+print("Tempo sænkes 7-12 %: målgruppen er tre år.")
 print(len(index), "linjer,", len(blob) // 1024, "KB,", sum(v["dur"] for v in report.values()), "s; over tærskel:", len(bad))
 for k, v in sorted(bad.items(), key=lambda t: -t[1]["cer"]): print(f'{v["cer"]:.2f} x{v["ratio"]} {k}: "{v["text"]}" -> "{v["asr"]}"')

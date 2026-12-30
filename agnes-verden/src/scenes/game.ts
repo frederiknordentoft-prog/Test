@@ -17,6 +17,8 @@ export abstract class Game extends Scene {
   abstract id: GameId;
   maxLevel = 4;
   rounds = 4;
+  /** Fejlfri opgaver i træk før næste niveau. */
+  need = 2;
   agnes = new Agnes();
   agnesNode!: Node;
   mistakes = 0;
@@ -57,7 +59,7 @@ export abstract class Game extends Scene {
       this.mistakes = 0; this.hints = 0; this.idle = 0;
       await this.round(i);
       this.hint = null;
-      learn(this.id, this.mistakes, this.maxLevel);
+      learn(this.id, this.mistakes + (this.hints ? 1 : 0), this.maxLevel, this.need); // hjælp tæller som "ikke helt klar endnu"
       this.done = i + 1;
       sfx.count(Math.min(5, i + 1));
       await this.wait(0.5);

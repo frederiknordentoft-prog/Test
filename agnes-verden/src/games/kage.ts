@@ -10,6 +10,7 @@ const CC = [PAL.blue, PAL.yellow, PAL.green, PAL.purple, PAL.orange, PAL.red, PA
 /** Antal: sæt n lys på kagen. Ét lys, ét talord. Tal, prikker og lys vises sammen. */
 export class Kage extends Game {
   id = 'kage' as const;
+  need = 4; // man kan næsten ikke fejle på de lette niveauer, så her går det langsommere
   private want = 0; private count = 0;
   private lit = 0; // hvor mange er tændt
   private out: number[] = [];

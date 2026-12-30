@@ -24,12 +24,12 @@ export function save() { try { localStorage.setItem(KEY, JSON.stringify(store));
 export function resetProgress() { Object.assign(store, { flowers: 0, level: {}, streak: {}, plays: {} }); save(); }
 
 export const levelOf = (g: GameId) => store.level[g] ?? 1;
-/** To fejlfri opgaver i træk → sværere. Mange fejl → lettere. */
-export function learn(g: GameId, mistakes: number, max: number) {
+/** need fejlfri opgaver i træk → sværere. Mange fejl → lettere. */
+export function learn(g: GameId, mistakes: number, max: number, need = 2) {
   const s = mistakes === 0 ? (store.streak[g] ?? 0) + 1 : 0;
   let l = levelOf(g);
   store.streak[g] = s;
-  if (s >= 2 && l < max) { l++; store.streak[g] = 0; }
+  if (s >= need && l < max) { l++; store.streak[g] = 0; }
   if (mistakes >= 3 && l > 1) l--;
   store.level[g] = l;
   save();
