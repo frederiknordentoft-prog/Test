@@ -2,7 +2,7 @@ import type { G } from '../engine/scene';
 import { TAU, clamp, dark, light, seeded } from '../engine/util';
 import { heartPath, starPath } from '../engine/particles';
 import { ENVS, store, type Env, type PlaceId } from '../store';
-import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, shadow, sprite } from './kit';
+import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, quality, shadow, sprite } from './kit';
 import { dyr } from './dyr';
 import { folk } from './folk';
 import { PONIES, pony } from './pony';
@@ -29,10 +29,24 @@ const pennant = (g: G, x: number, y: number, h: number, t: number, c: string) =>
   fill(g, path((p) => { p.moveTo(x + 1, y - h); p.quadraticCurveTo(x + 16, y - h + a, x + 32, y - h + 9 + b); p.quadraticCurveTo(x + 16, y - h + 15 + a, x + 1, y - h + 19); p.closePath(); }), c); fill(g, circle(x, y - h, 4), GOLD);
 };
 const text = (g: G, s: string, x: number, y: number, px: number, c: string) => { g.font = `700 ${px}px Fredoka`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(s, x, y); };
+/**
+ * Beboerne er dyre at tegne (ca. 100 streger hver). I hubben har de derfor hver sit lille lærred, som fornyes ca. 10 gange i sekundet
+ * som i en modellervoksfilm, mens bevægelserne er glatte. `cast.left` er, hvor mange der må fornyes i dette billede; uden for hubben tegnes alt direkte.
+ */
+export const cast = { on: false, tick: 0, left: 0, who: new Map<string, { c: HTMLCanvasElement; at: number }>(), clear() { this.on = false; for (const e of this.who.values()) e.c.width = e.c.height = 0; this.who.clear(); } };
+let mark = '';
+function actor(g: G, key: string, x: number, y: number, s: number, f: F, rot = 0) {
+  if (!cast.on) return at(g, x, y, s, f, rot);
+  const k = mark + key, q = quality * s * 1.15, w = Math.ceil(330 * q), h = Math.ceil(350 * q); let e = cast.who.get(k);
+  if (!e) cast.who.set(k, (e = { c: document.createElement('canvas'), at: -99 }));
+  const ny = e.c.width !== w; if (ny) { e.c.width = w; e.c.height = h; }
+  if (ny || (cast.left > 0 && cast.tick - e.at >= 6)) { cast.left--; e.at = cast.tick; const m = e.c.getContext('2d')!; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, w, h); m.setTransform(q, 0, 0, q, w / 2, h * 0.8); m.save(); f(m); m.restore(); }
+  g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(s, s); g.drawImage(e.c, -165, -280, 330, 350); g.restore();
+}
 const jolt = (t: number, every: number, len = 0.8) => { const p = t % every; return p < len ? Math.sin((p / len) * Math.PI) : 0; };
 
 export function landmark(g: G, id: PlaceId | Env, t: number) {
-  shadow(g, 0, 0, 104, 0.22);
+  mark = id; shadow(g, 0, 0, 104, 0.22);
   const still = (k: string, f: F) => { g.save(); g.translate(0, -100); sprite(g, 'mk' + id + k, 270, 270, (q) => { q.translate(0, 100); f(q); }, 1.05); g.restore(); };
   if ((ENVS as readonly string[]).includes(id)) globe(g, id as Env, t, still);
   else MARKS[id as Exclude<PlaceId, 'leg'>]?.(g, t, still);
@@ -56,7 +70,7 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
       fill(q, path((p) => { p.moveTo(-104, 4); p.quadraticCurveTo(-92, -18, -66, -9); p.quadraticCurveTo(-46, -22, -30, -4); p.lineTo(30, -4); p.quadraticCurveTo(48, -20, 68, -9); p.quadraticCurveTo(94, -18, 104, 4); p.quadraticCurveTo(0, 20, -104, 4); }), '#ffffff');
       fill(q, oval(0, -136, 27, 6), 'rgba(255,255,255,.9)'); for (const s of [-1, 1]) fill(q, oval(s * 60, -93, 21, 5), 'rgba(255,255,255,.9)');
     });
-    at(g, -72, 6, 0.37, (q) => folk(q, 'rim', { t, seed: 1, happy: t % 7 < 1.6 })); at(g, 72, 6, 0.37, (q) => folk(q, 'sol', { t: t + 2, seed: 2, happy: (t + 3) % 7 < 1.6 }));
+    actor(g, 'b', -72, 6, 0.37, (q) => folk(q, 'rim', { t, seed: 1, happy: t % 7 < 1.6 })); actor(g, 'c', 72, 6, 0.37, (q) => folk(q, 'sol', { t: t + 2, seed: 2, happy: (t + 3) % 7 < 1.6 }));
     glint(g, -20, -166, 13, t); glint(g, 58, -112, 11, t + 1); glint(g, -62, -74, 10, t + 2.2); glint(g, 28, -36, 9, t + 0.6);
   },
   /** Drageborgen: dragen kigger op bag muren og snapper et bogstav. */
@@ -64,7 +78,7 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
     const p = (t % 4.2) / 4.2, near = p > 0.42 && p < 0.62;
     pennant(g, -68, -146, 24, t, PAL.green); pennant(g, 68, -146, 24, t + 1, PAL.green);
     still('', (q) => { for (const s of [-1, 1]) { wall(q, s * 68, 0, 46, 118, '#efcf9f'); crenels(q, s * 68, -116, 54, 3, '#efcf9f'); cone(q, s * 68, -116, 44, 34, '#e2604f'); win(q, s * 68, -74, 14, 22, '#6b4a3a'); for (const [x, y] of [[-12, -46], [8, -34], [-6, -98]]) fill(q, box(s * 68 + x, y, 13, 6, 3), 'rgba(150,95,50,.22)'); } });
-    at(g, 0, -34, 0.74, (q) => dyr(q, 'drage', { t, open: near ? 1 : 0.1, happy: p > 0.62 && p < 0.86, look: { x: 0.8, y: -0.4 } }));
+    actor(g, 'd', 0, -34, 0.74, (q) => dyr(q, 'drage', { t, open: near ? 1 : 0.1, happy: p > 0.62 && p < 0.86, look: { x: 0.8, y: -0.4 } }));
     still('d', (q) => {
       wall(q, 0, 0, 112, 60, '#f7dcae'); crenels(q, 0, -58, 112, 5, '#f7dcae');
       for (const [x, y] of [[-44, -44], [-30, -30], [32, -46], [40, -18], [-46, -14]]) fill(q, box(x - 6, y, 14, 6, 3), 'rgba(150,95,50,.2)');
@@ -89,7 +103,7 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
     g.save(); g.globalAlpha *= show; for (const [w2, c] of [[13, 'rgba(255,214,102,.4)'], [6, '#fff3b0']] as const) line(g, c, w2, (q) => { q.moveTo(...e(0)); for (let u = 0.04; u <= a; u += 0.04) q.lineTo(...e(u)); }); g.restore();
     const [tx, ty] = e(a), rest = clamp((k - 0.62) * 6);
     at(g, tx + rest * 5, ty + rest * 8, 1, (q) => { line(q, '#5e50c8', 9, (c) => { c.moveTo(4, 8); c.lineTo(22, 84); }); line(q, W, 9, (c) => { c.moveTo(20.5, 77); c.lineTo(22, 84); }); star(q, 0, 0, 19, GOLD, t * 0.6); star(q, 0, 0, 9, '#fff3b0', t * 0.6); }, 0.1);
-    at(g, -68, -48 + Math.sin(t * 2) * 6, 0.4, (q) => folk(q, 'blomsterfe', { t, air: true, happy: k > 0.62, look: { x: 0.8, y: -0.5 } }));
+    actor(g, 'e', -68, -48 + Math.sin(t * 2) * 6, 0.4, (q) => folk(q, 'blomsterfe', { t, air: true, happy: k > 0.62, look: { x: 0.8, y: -0.5 } }));
   },
   /** Hoppestien: talrækken vokser, og en kanin hopper fra 1 til 5. */
   tal(g, t, still) {
@@ -101,12 +115,12 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
     });
     const f = Math.sin(t * 3) * 4; g.save(); fill(g, path((p) => { p.moveTo(92, -166); p.quadraticCurveTo(74, -162 + f, 52, -160 - f); p.lineTo(52, -132 - f); p.quadraticCurveTo(74, -134 + f, 92, -138); p.closePath(); }), PAL.red); star(g, 72, -149 + f * 0.4, 9, W); g.restore();
     const s = (t * 1.15) % 7, i = Math.min(4, Math.floor(s)), u = s < 4 ? clamp((s - i) * 1.7 - 0.7) : 0, x = X(i) + 42 * u, y = -H(i) - 13 * u - Math.sin(u * Math.PI) * 32;
-    at(g, x, y + 2, 0.4, (q) => { q.globalAlpha *= s > 6.6 ? (7 - s) / 0.4 : clamp(s * 4); dyr(q, 'kanin', { t, happy: s > 4 && s < 6.6, air: u > 0 && u < 1, look: { x: 0.8, y: 0 } }); });
+    g.save(); g.globalAlpha *= s > 6.6 ? (7 - s) / 0.4 : clamp(s * 4); actor(g, 'a', x, y + 2, 0.4, (q) => dyr(q, 'kanin', { t, happy: s > 4 && s < 6.6, air: u > 0 && u < 1, look: { x: 0.8, y: 0 } })); g.restore();
   },
   /** Kattehuset: killingerne leger titte-bøh. */
   killing(g, t, still) {
     const a = jolt(t, 3.4, 1.9), b = jolt(t + 1.7, 3.4, 1.9);
-    at(g, -74, -34 - a * 40, 0.42, (q) => dyr(q, 'killing', { t, happy: a > 0.7 }), -0.12);
+    actor(g, 'f', -74, -34 - a * 40, 0.42, (q) => dyr(q, 'killing', { t, happy: a > 0.7 }), -0.12);
     still('', (q) => {
       const c = '#ffb36b';
       for (const s of [-1, 1]) { clay(q, path((p) => { p.moveTo(s * 18, -148); p.quadraticCurveTo(s * 48, -190, s * 66, -188); p.quadraticCurveTo(s * 82, -160, s * 74, -112); p.closePath(); }), c, -190, -112, 5); fill(q, path((p) => { p.moveTo(s * 38, -152); p.quadraticCurveTo(s * 54, -172, s * 62, -172); p.quadraticCurveTo(s * 70, -154, s * 66, -132); p.closePath(); }), '#ff9db0'); }
@@ -115,7 +129,7 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
       for (const s of [-1, 1]) { line(q, '#5a3d3a', 5.5, (o) => o.arc(s * 38, -104, 12, 0.15 * Math.PI, 0.85 * Math.PI)); line(q, 'rgba(90,61,58,.4)', 3, (o) => { o.moveTo(s * 56, -84); o.lineTo(s * 82, -88); o.moveTo(s * 56, -76); o.lineTo(s * 82, -72); }); }
       fill(q, path((p) => { p.moveTo(-9, -96); p.lineTo(9, -96); p.quadraticCurveTo(0, -84, -9, -96); }), '#ff7f8f'); fill(q, box(-41, -82, 82, 82, [41, 41, 0, 0]), '#fff1dc'); fill(q, box(-34, -75, 68, 75, [34, 34, 0, 0]), '#7a4a52');
     });
-    g.save(); g.beginPath(); g.roundRect(-34, -75, 68, 75, [34, 34, 0, 0]); g.clip(); at(g, 0, 8 + (1 - b) * 20, 0.42, (q) => dyr(q, 'killing', { t: t + 1, seed: 4, happy: b > 0.8 })); g.restore();
+    g.save(); g.beginPath(); g.roundRect(-34, -75, 68, 75, [34, 34, 0, 0]); g.clip(); actor(g, 'g', 0, 8 + (1 - b) * 20, 0.42, (q) => dyr(q, 'killing', { t: t + 1, seed: 4, happy: b > 0.8 })); g.restore();
     still('d', (q) => {
       clay(q, path((p) => { p.moveTo(-116, -38); p.quadraticCurveTo(-74, -28, -32, -38); p.quadraticCurveTo(-38, -4, -48, 4); p.quadraticCurveTo(-74, 10, -100, 4); p.quadraticCurveTo(-110, -4, -116, -38); }), '#d79a5c', -38, 8, 3);
       for (const y of [-24, -12]) line(q, 'rgba(110,60,20,.28)', 3, (o) => { o.moveTo(-112, y); o.quadraticCurveTo(-74, y + 9, -36, y); }); for (let x = -104; x < -40; x += 13) line(q, 'rgba(110,60,20,.2)', 3, (o) => { o.moveTo(x, -34); o.lineTo(x + (x + 74) * -0.14, 3); }); line(q, '#edb87a', 9, (o) => { o.moveTo(-114, -38); o.quadraticCurveTo(-74, -28, -34, -38); });
@@ -149,7 +163,7 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
       for (const [s, k] of [[-1, 1], [1, 0.95]]) for (const [x, y, r] of [[-72, -52, 21], [-94, -46, 15], [-52, -45, 15], [-74, -40, 18]]) fill(q, circle(x * s, y, r * k), W);
       for (const [x, y, r] of [[-70, -2, 0], [0, 4, 0], [70, -2, 0]]) { clay(q, box(x - 27, y - 13, 54, 17, 8), '#ffe3b0', y - 13, y + 4, 3); q.save(); q.translate(x, y - 6); q.rotate(r); q.scale(1, 0.55); fill(q, poly(-9, -4, 2, -4, 2, -10, 13, 0, 2, 10, 2, 4, -9, 4), PAL.pink); q.restore(); }
     });
-    at(g, 0, -4 - Math.abs(Math.sin(t * 2.2)) * 5, 0.66, (q) => pony(q, { t, happy: t % 6 < 2, look: { x: 0.4, y: 0 }, seed: 5 }, PONIES.enhjoerning));
+    actor(g, 'h', 0, -4 - Math.abs(Math.sin(t * 2.2)) * 5, 0.66, (q) => pony(q, { t, happy: t % 6 < 2, look: { x: 0.4, y: 0 }, seed: 5 }, PONIES.enhjoerning));
     glint(g, 54, -132, 13, t); glint(g, -34, -150, 10, t + 1.2); glint(g, -84, -92, 11, t + 2);
   },
   /** Superheltenes tårn med lyskegle og stjerne på himlen. */
@@ -166,21 +180,21 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
       const gl = q.createRadialGradient(0, 0, 0, 0, 0, 44); gl.addColorStop(0, 'rgba(255,214,102,.75)'); gl.addColorStop(1, 'rgba(255,214,102,0)'); q.save(); q.clip(box(-34, -50, 68, 52, [34, 34, 0, 0])); paint(q, circle(0, 0, 44), gl); q.restore();
       clay(q, circle(0, -66, 22), GOLD, -88, -44, 4); star(q, 0, -65, 15, PAL.red);
     });
-    at(g, 0, 2, 0.32, (q) => dyr(q, 'superkat', { t, seed: 3, happy: t % 5 > 3.6 }));
-    at(g, 70, -84 + Math.sin(t * 1.9) * 9, 0.4, (q) => folk(q, 'superpige', { t, air: true, happy: t % 6 < 2 }), 0.08); at(g, -66, -64 + Math.sin(t * 1.9 + 2) * 7, 0.36, (q) => folk(q, 'superdreng', { t: t + 1, air: true, seed: 2 }), -0.08);
+    actor(g, 'i', 0, 2, 0.32, (q) => dyr(q, 'superkat', { t, seed: 3, happy: t % 5 > 3.6 }));
+    actor(g, 'j', 70, -84 + Math.sin(t * 1.9) * 9, 0.4, (q) => folk(q, 'superpige', { t, air: true, happy: t % 6 < 2 }), 0.08); actor(g, 'k', -66, -64 + Math.sin(t * 1.9 + 2) * 7, 0.36, (q) => folk(q, 'superdreng', { t: t + 1, air: true, seed: 2 }), -0.08);
   },
   /** Venneskoven: vippen med Guli-bas og kaninen. */
   venner(g, t, still) {
     const a = Math.sin(t * 1.5) * 0.17;
     still('', (q) => {
-      tree(q, -78, -4, 1.35, '#5cb865'); tree(q, 80, -4, 1.45, '#6cc46f');
-      for (const [x, y, c] of [[-98, -92, PAL.red], [-62, -118, PAL.red], [-82, -76, PAL.red], [66, -104, PAL.orange], [100, -92, PAL.orange], [84, -136, PAL.orange]] as const) clay(q, circle(x, y, 6.5), c, y - 6, y + 6, 1);
+      tree(q, -70, -4, 1.22, '#5cb865'); tree(q, 70, -4, 1.28, '#6cc46f');
+      for (const [x, y, c] of [[-92, -84, PAL.red], [-52, -108, PAL.red], [-76, -68, PAL.red], [56, -92, PAL.orange], [94, -82, PAL.orange], [72, -122, PAL.orange]] as const) clay(q, circle(x, y, 6.5), c, y - 6, y + 6, 1);
       // Guirlande med hjerter mellem træerne
-      line(q, W, 3.5, (o) => { o.moveTo(-60, -138); o.quadraticCurveTo(0, -104, 60, -148); }); [[-34, -125, PAL.pink], [0, -119, PAL.yellow], [34, -128, PAL.pink]].forEach(([x, y, c]) => heart(q, x as number, (y as number) + 9, 12, c as string));
+      line(q, W, 3.5, (o) => { o.moveTo(-56, -132); o.quadraticCurveTo(0, -112, 56, -138); }); [[-32, -126, PAL.pink], [0, -123, PAL.yellow], [32, -128, PAL.pink]].forEach(([x, y, c]) => heart(q, x as number, (y as number) + 9, 12, c as string));
     });
     clay(g, poly(-20, 0, 20, 0, 0, -36), '#ff9a3d', -36, 0, 4);
     g.save(); g.translate(0, -36); g.rotate(a);
-    at(g, -66, -4, 0.42, (q) => dyr(q, 'guli', { t, happy: a > 0.08 })); at(g, 66, -4, 0.42, (q) => dyr(q, 'kanin', { t: t + 1, happy: a < -0.08, seed: 2 }));
+    actor(g, 'l', -66, -4, 0.42, (q) => dyr(q, 'guli', { t, happy: a > 0.08 })); actor(g, 'm', 66, -4, 0.42, (q) => dyr(q, 'kanin', { t: t + 1, happy: a < -0.08, seed: 2 }));
     clay(g, box(-94, -8, 188, 13, 6.5), PAL.blue, -8, 5, 3); for (const s of [-1, 1]) line(g, W, 5, (q) => { q.moveTo(s * 42, -8); q.lineTo(s * 42, -22); });
     g.restore(); fill(g, circle(0, -35, 6), W);
   },
@@ -216,7 +230,7 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
       line(q, W, 5, (o) => { o.moveTo(-34, -174); o.lineTo(-12, -150); o.moveTo(-34, -150); o.lineTo(-12, -174); }); for (const y of [-174, -150]) line(q, W, 4, (o) => o.arc(-36, y, 5, 0, TAU)); fill(q, box(4, -172, 34, 9, 3), W); for (let i = 0; i < 6; i++) fill(q, box(5 + i * 5.7, -166, 3.4, 15, 1.5), W);
     });
     const M: [string, string][] = [['#9b6bdf', '#ffcb3a'], ['#3f9cf0', '#8be0c8'], ['#ff6258', '#ff9a3d'], ['#4fbf63', '#ffcb3a']], i = Math.floor(t / 2.2) % 4, u = (t / 2.2) % 1;
-    at(g, 4, 2, 0.68, (q) => pony(q, { t, happy: u < 0.45, seed: 2 }, { ...PONIES.pony, mane: M[i][0], mane2: M[i][1], bow: i % 2 ? PAL.yellow : undefined, style: (['boelge', 'fletning', 'lang', 'kort'] as const)[i] }));
+    actor(g, 'n', 4, 2, 0.68, (q) => pony(q, { t, happy: u < 0.45, seed: 2 }, { ...PONIES.pony, mane: M[i][0], mane2: M[i][1], bow: i % 2 ? PAL.yellow : undefined, style: (['boelge', 'fletning', 'lang', 'kort'] as const)[i] }));
     if (u < 0.3) for (let j = 0; j < 6; j++) { const a2 = j * 1.05, r = 40 + u * 130; g.save(); g.globalAlpha *= 1 - u / 0.3; star(g, 30 + Math.cos(a2) * r, -84 + Math.sin(a2) * r * 0.8, 9, j % 2 ? GOLD : W, t); g.restore(); }
     for (let j = 0; j < 4; j++) { const p = (t * 0.28 + j / 4) % 1; g.save(); g.globalAlpha *= Math.sin(p * Math.PI) * 0.8; line(g, W, 2.5, (q) => q.arc(-62 + Math.sin(p * 7 + j) * 10, -96 - p * 100, 6 + j, 0, TAU)); g.restore(); }
   },
@@ -246,7 +260,7 @@ const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
       clay(q, path((p) => { p.moveTo(18, -128); p.lineTo(34, -133); p.lineTo(34, -92); p.lineTo(26, -101); p.lineTo(18, -90); p.closePath(); }), PAL.purple, -133, -90, 2);
     });
     // De to nyeste venner danser på bogryggen
-    const L = store.figs.slice(-2); L.forEach((f, i) => { const F2 = FIGS[f], s = 78 / F2.h; at(g, L.length > 1 ? (i ? 42 : -42) : 0, -128 - Math.abs(Math.sin(t * 2.6 + i * 1.3)) * 9, s, (q) => F2.draw(q, { t: t + i, happy: (t + i * 2) % 6 < 2, seed: i }), Math.sin(t * 2.6 + i) * 0.05); });
+    const L = store.figs.slice(-2); L.forEach((f, i) => { const F2 = FIGS[f], s = 78 / F2.h; actor(g, 'o' + i, L.length > 1 ? (i ? 42 : -42) : 0, -128 - Math.abs(Math.sin(t * 2.6 + i * 1.3)) * 9, s, (q) => F2.draw(q, { t: t + i, happy: (t + i * 2) % 6 < 2, seed: i }), Math.sin(t * 2.6 + i) * 0.05); });
     glint(g, -70, -150, 12, t); glint(g, 76, -146, 11, t + 1.4);
   },
 };
@@ -281,11 +295,11 @@ function globe(g: G, e: Env, t: number, still: (k: string, f: F) => void) {
     line(q, 'rgba(255,255,255,.85)', 4.5, (o) => o.arc(0, CY, R - 1, 0, TAU)); line(q, 'rgba(90,70,140,.22)', 3, (o) => o.arc(0, CY, R + 2, 0.15, 2.9));
     line(q, 'rgba(255,255,255,.8)', 9, (o) => o.arc(0, CY, R - 15, Math.PI * 1.1, Math.PI * 1.36)); line(q, 'rgba(255,255,255,.8)', 9, (o) => o.arc(0, CY, R - 15, Math.PI * 1.43, Math.PI * 1.46)); line(q, 'rgba(255,255,255,.4)', 6, (o) => o.arc(0, CY, R - 11, 0.2, 0.62));
   });
-  // En helt ny ven hopper oven på kuglen og vinker
-  if (nye) { const h = Math.abs(Math.sin(t * 4)) * 14; at(g, 0, CY - R + 4 - h, 76 / FIGS[nye].h, (q) => FIGS[nye].draw(q, { t, happy: true, open: 0.6 }), Math.sin(t * 4) * 0.1); star(g, -46, CY - R - 16, 9, GOLD, t); star(g, 48, CY - R - 24, 11, PAL.pink, -t); }
+  // En helt ny ven er hoppet ud foran kuglen og vinker
+  if (nye) { const h = Math.abs(Math.sin(t * 4)) * 14; shadow(g, -64, 12, 40 - h, 0.25); actor(g, 'ny' + nye, -64, 12 - h, 96 / FIGS[nye].h, (q) => FIGS[nye].draw(q, { t, happy: true, open: 0.6 }), Math.sin(t * 4) * 0.1); star(g, -112, -72 - h * 0.5, 10, GOLD, t); star(g, -24, -98 - h * 0.6, 12, PAL.pink, -t); star(g, -92, -112 - h * 0.4, 7, W, t); }
 }
 function resident(g: G, f: FigId, t: number, x: number, y: number, size: number) {
-  const F2 = FIGS[f], fly = F2.mode === 'flyv'; at(g, x, y - (fly ? 34 + Math.sin(t * 1.7) * 7 : Math.abs(Math.sin(t * 1.4)) * 3), size / F2.h, (q) => F2.draw(q, { t, happy: t % 7 < 1.5, air: fly }));
+  const F2 = FIGS[f], fly = F2.mode === 'flyv'; actor(g, f, x, y - (fly ? 34 + Math.sin(t * 1.7) * 7 : Math.abs(Math.sin(t * 1.4)) * 3), size / F2.h, (q) => F2.draw(q, { t, happy: t % 7 < 1.5, air: fly }));
 }
 /** Den stillestående miniature, origo midt i kuglen. */
 function inside(q: G, e: Env) {

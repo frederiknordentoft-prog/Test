@@ -3,7 +3,7 @@ import type { G, Node } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
 import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, line, mouth, oval, path, poly, shadow, sprite } from '../art/kit';
-import { TAU, clamp, dark, ease, light, pick, rand, sample, shuffle } from '../engine/util';
+import { clamp, dark, ease, light, pick, rand, sample, shuffle } from '../engine/util';
 import { num } from '../words';
 import { Hopper, digits, plate, treatOf } from './tal';
 
@@ -65,7 +65,7 @@ export function kitten(g: G, f: number, l: Look) {
 }
 const mjav = (p = 1, v = 0.2, at = 0) => { tone(560 * p, { to: 900 * p, type: 'triangle', dur: 0.13, vol: v, at }); tone(900 * p, { to: 480 * p, type: 'triangle', dur: 0.26, vol: v, at: at + 0.11 }); };
 
-class Kis extends Hopper { f = 0; seed = 0; no = 0; noT = 0; happy = 0; open = 0; asleep = false; seat: Pt = { x: 0, y: 0 }; inside = false }
+class Kis extends Hopper { f = 0; seed = 0; no = 0; noT = 0; happy = 0; open = 0; asleep = false; side = 0; seat: Pt = { x: 0, y: 0 }; inside = false }
 interface Peek { kind: 'hoved' | 'hale' | 'pote' | 'øjne'; f: number; t: number; x: number }
 type Task = 'taelt' | 'gemt' | 'kommer' | 'gaar' | 'lav';
 const BW = 316, BH = 188;
@@ -81,14 +81,7 @@ export class Killing extends Game {
   private counting = 0; private counted = 0; private wake: (() => void) | null = null;
   private goal = 0; private check: Node | null = null; private extras: Node[] = [];
 
-  setup() {
-    this.add((g) => sprite(g, 'kil-taeppe' + this.w, this.w, 380, (q) => {
-      const rx = this.w * 0.415, ry = 150; fill(q, oval(0, 8, rx + 6, ry + 4), 'rgba(46,31,71,.1)');
-      for (let i = 0; i < 64; i++) { const a = (i / 64) * TAU; line(q, '#fffaf0', 7, (c) => { c.moveTo(Math.cos(a) * rx * 0.97, Math.sin(a) * ry * 0.97); c.lineTo(Math.cos(a) * (rx + 13), Math.sin(a) * (ry + 11)); }); }
-      clay(q, oval(0, 0, rx, ry), '#f9b4cd', -ry, ry, 6); fill(q, oval(0, 0, rx * 0.88, ry * 0.85), '#ffe3ec'); fill(q, oval(0, 0, rx * 0.8, ry * 0.76), '#fbc6d9'); fill(q, oval(0, 0, rx * 0.55, ry * 0.5), '#ffd9e5');
-    }), { x: this.w * 0.565, y: this.h * 0.585, z: 2 });
-  }
-  async intro() { void say('killing.velkommen'); await this.wait(0.6); }
+  async intro() { void say('killing.velkommen'); await this.wait(0.25); }
 
   // ---- Killinger ----
   private cat(f: number, seat: Pt, s: number, from: Pt, delay = 0) {
@@ -118,20 +111,20 @@ export class Killing extends Game {
   }
   /** Pladser til n killinger: én række op til tre, ellers to rækker. */
   private seats(n: number, x0: number, x1: number, wavy = false): Pt[] {
-    const back = n <= 3 ? 0 : Math.floor(n / 2), front = n - back, cx = (x0 + x1) / 2, step = Math.min(wavy ? 170 : 112, (x1 - x0) / Math.max(front, 1)), yb = this.h * 0.515, yf = this.h * (n <= 3 ? 0.615 : 0.695);
-    if (wavy) return Array.from({ length: n }, (_, i) => ({ x: cx + (i - (n - 1) / 2) * step, y: this.h * (i % 2 ? 0.545 : 0.655) }));
+    const back = n <= 3 ? 0 : Math.floor(n / 2), front = n - back, cx = (x0 + x1) / 2, step = Math.min(wavy ? 170 : 112, (x1 - x0) / Math.max(front, 1)), yb = this.h * 0.79, yf = this.h * (n <= 3 ? 0.88 : 0.935);
+    if (wavy) return Array.from({ length: n }, (_, i) => ({ x: cx + (i - (n - 1) / 2) * step, y: this.h * (i % 2 ? 0.805 : 0.925) }));
     return [...Array.from({ length: back }, (_, i) => ({ x: cx + (i - (back - 1) / 2) * step + (back === front ? step * 0.24 : 0), y: yb })), ...Array.from({ length: front }, (_, i) => ({ x: cx + (i - (front - 1) / 2) * step - (back === front ? step * 0.24 : 0), y: yf }))];
   }
   private clear() {
     this.counting++; this.state = 'ro'; const old = this.cats; this.cats = [];
-    old.forEach((k, i) => { k.enabled = false; k.no = 0; k.tag = ''; k.inside = false; void this.travel(k, { x: this.w + 130 + i * 30, y: k.seat.y || this.h * 0.6 }, i * 0.03).then(() => (k.dead = true)); });
+    old.forEach((k, i) => { const y = k.inside ? this.h * 0.9 : k.seat.y; k.enabled = false; k.no = 0; k.tag = ''; k.inside = false; void this.travel(k, { x: this.w + 130 + i * 30, y }, i * 0.03).then(() => (k.dead = true)); });
     for (const n of [...this.boxNodes, ...this.extras]) void this.tween(n, { x: n.x + this.w * 0.6 }, 0.5, ease.in).then(() => (n.dead = true)); this.boxNodes = []; this.extras = []; this.boxAt = null; this.peek = null;
     if (this.check) { const c = this.check; this.check = null; c.enabled = false; void this.tween(c, { scale: 0 }, 0.2).then(() => (c.dead = true)); }
   }
 
   // ---- Kassen ----
   private makeBox(label: number) {
-    const B = (this.boxAt = { x: this.w * 0.8, y: this.h * 0.685, tip: 0, shake: 0, label });
+    const B = (this.boxAt = { x: this.w * 0.8, y: this.h * 0.925, tip: 0, shake: 0, label });
     const place = (g: G) => { g.translate(BW / 2, 0); g.rotate(B.tip * 1.5 + Math.sin(this.t * 38) * 0.035 * B.shake); g.translate(-BW / 2, 0); };
     const back = this.add((g) => {
       shadow(g, B.tip * 90, 2, 210, 0.3); place(g);
@@ -179,20 +172,20 @@ export class Killing extends Game {
   // ---- Svar ----
   /** Tæller en gruppe højt, én ad gangen. Stopper, hvis barnet svarer imens. */
   private async count(list: Kis[], from = 0) {
-    const me = ++this.counting, order = [...list].sort((a, b) => (Math.abs(a.seat.y - b.seat.y) > 40 ? a.seat.y - b.seat.y : a.seat.x - b.seat.x)), gap = list.length > 5 ? 0.36 : 0.46;
+    const me = ++this.counting, order = [...list].sort((a, b) => a.side - b.side || (Math.abs(a.seat.y - b.seat.y) > 40 ? a.seat.y - b.seat.y : a.seat.x - b.seat.x)), gap = list.length > 5 ? 0.36 : 0.46;
     for (const k of this.cats) k.no = 0;
     for (let i = 0; i < order.length; i++) { if (me !== this.counting) return; this.setNo(order[i], from + i + 1); void say(num(from + i + 1)); bell(392 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16][i] / 12), 0.2, 0, 0.4); await this.wait(gap); }
     await this.wait(0.2);
   }
   /** Talbrikker. reveal viser svaret, og det sker altid – også efter et forkert. */
-  private async answer(k: number, lures: number[], reveal: (wrong: boolean) => Promise<void>) {
+  private async answer(k: number, lures: number[], reveal: (wrong: boolean) => Promise<void>, sum?: () => Promise<void>) {
     const vals = [k]; for (const v of [...lures, ...shuffle([k + 1, k - 1, k + 2, k - 2, k + 3])]) if (vals.length < (this.lv < 3 ? 3 : 4) && v > 0 && v <= 10 && !vals.includes(v)) vals.push(v);
     const cs = shuffle([PAL.pink, PAL.blue, PAL.green, PAL.orange]), mixed = shuffle(vals); let shown: Promise<void> | null = null;
     this.right_ = k; this.state = 'svar'; this.idle = 0;
     await new Promise<void>((done) => {
       this.tokens = mixed.map((v, i) => {
-        const n = this.add((g) => plate(g, v, cs[i], this.lv < 4), { x: this.w * 0.56 + (i - (mixed.length - 1) / 2) * 162, y: this.h - 92, z: 60, scale: 0, hitW: 148, hitH: 160, tag: 'svar:' + v });
-        void this.tween(n, { scale: 1 }, 0.35, ease.back, i * 0.06);
+        const y = this.h * 0.395, n = this.add((g) => { line(g, '#c98a55', 4, (q) => { q.moveTo(-34, -66); q.lineTo(0, -106); q.lineTo(34, -66); }); fill(g, circle(0, -107, 6.5), '#ffcb3a'); g.translate(0, -106); g.rotate(Math.sin(this.t * 1.4 + i * 1.7) * 0.022); g.translate(0, 106); plate(g, v, cs[i], this.lv < 4); }, { x: this.w * 0.565 + (i - (mixed.length - 1) / 2) * 164, y: y - 460, z: 60, hitW: 150, hitH: 166, tag: 'svar:' + v });
+        void this.tween(n, { y }, 0.45, ease.back, i * 0.06);
         n.onDown = () => {
           if (this.state !== 'svar') return;
           if (v === k) { this.state = 'ro'; this.right(n.x, n.y - 20); n.poke(9); for (const t of this.tokens) { t.n.enabled = false; if (t.n !== n) void this.tween(t.n, { scale: 0 }, 0.25); } done(); return; }
@@ -202,11 +195,12 @@ export class Killing extends Game {
         return { n, v };
       });
     });
-    if (shown) { this.counting++; } else { await reveal(false); }
+    if (shown) { this.counting++; await shown; } else await reveal(false);
+    await sum?.();
     for (const c of this.cats) { c.happy = 1.5; } void this.cheer();
     this.cats.forEach((c, i) => void this.wait(i * 0.05 + 0.001).then(() => c.leap(this, c.x, c.y + c.lift, 0.34, 60)));
-    for (const { n } of this.tokens) void this.tween(n, { scale: 0 }, 0.25, ease.in, 0.7).then(() => (n.dead = true)); this.tokens = [];
-    await this.wait(1.1);
+    for (const { n } of this.tokens) void this.tween(n, { y: -140 }, 0.35, ease.in, 0.6).then(() => (n.dead = true)); this.tokens = [];
+    await this.wait(0.8);
   }
   /** Regnestykket: tallene popper op ét for ét. */
   private async sum(a: number, op: '+' | '−', b: number, c: number) {
@@ -216,7 +210,7 @@ export class Killing extends Game {
       parts.forEach((p, i) => { const e = ease.back(clamp((this.t - t0 - 0.15 - i * 0.24) / 0.25)); if (e <= 0) return; g.save(); g.translate((i - 2) * 82, -2); g.scale(e, e); digits(g, p, 0, 0, i % 2 ? 56 : 70, i % 2 ? 'rgba(59,47,74,.6)' : dark(cs[i], 0.12)); g.restore(); });
     }, { x: this.w * 0.56, y: 138, z: 70, scale: 0 });
     void this.tween(n, { scale: 1 }, 0.3, ease.back); this.extras.push(n); for (let i = 0; i < 5; i++) bell(523 * 2 ** ([0, 2, 4, 7, 12][i] / 12), 0.2, 0.15 + i * 0.24, 0.5);
-    await this.wait(1.45);
+    await this.wait(1.25);
   }
 
   // ---- Opgaverne ----
@@ -228,7 +222,7 @@ export class Killing extends Game {
   async round(i: number) {
     this.lv = this.level; this.treat = treatOf(i ? ['kat', 'mus', 'sok', 'fisk', 'spande', 'skaal', 'kugle'] : ['kat']); this.counted = 0; this.peek = null; this.repeatLines = null;
     this.hint = () => { const m = this.bot(); return m && 'tap' in m ? { from: m.tap } : null; };
-    const task = this.plan(i), furs = sample(FUR.map((_, k) => k), 12), out = (k: number): Pt => ({ x: k % 2 ? this.w + 90 : this.w + 40, y: this.h * (0.5 + (k % 3) * 0.08) });
+    const task = this.plan(i), furs = sample(FUR.map((_, k) => k), 12), out = (k: number): Pt => ({ x: k % 2 ? this.w + 90 : this.w + 40, y: this.h * (0.79 + (k % 3) * 0.06) });
     if (task === 'taelt') {
       const n = this.fresh(() => this.int(3, 5)), seats = this.seats(n, 236, this.w - 50, true);
       seats.forEach((s, k) => this.cat(furs[k], s, 0.98, out(k), k * 0.1));
@@ -237,28 +231,28 @@ export class Killing extends Game {
       await this.answer(n, [], async (wrong) => { if (wrong) await this.wait(1.3); await this.count(this.cats); });
     } else if (task === 'gemt') {
       const hard = this.lv > 3, [n, k] = this.fresh(() => { const n = hard ? this.int(6, 10) : this.int(3, 5); return [n, hard ? this.int(2, Math.min(5, n - 2)) : this.int(1, n - 1)]; });
-      this.makeBox(n); const S = hard ? 0.78 : 0.92, all = this.seats(n, 226, this.w * 0.62);
+      this.makeBox(n); const S = hard ? 0.78 : 0.92, all = this.seats(n, 246, this.w * 0.62);
       all.forEach((s, j) => this.cat(furs[j], s, S, { x: -90, y: s.y }, j * 0.06));
       this.repeatLines = [num(n), 'killing.gemt']; void say(num(n)); await this.wait(hard ? 1.7 : 1.5);
       const hide = shuffle(this.cats).slice(0, k), stay = this.cats.filter((c) => !hide.includes(c)); void this.ask('killing.gemt');
       if (hard) { // Alle vrimler på én gang, så man må regne den ud i stedet for at tælle hoppene
-        for (const c of this.cats) fx.puff(c.x, c.y - 30, '#fff6e6', 3); const seats = shuffle(this.seats(n - k, 226, this.w * 0.62)); stay.forEach((c, j) => { c.seat = seats[j]; void this.travel(c, seats[j], j * 0.02, 90); });
+        for (const c of this.cats) fx.puff(c.x, c.y - 30, '#fff6e6', 3); const seats = shuffle(this.seats(n - k, 246, this.w * 0.62)); stay.forEach((c, j) => { c.seat = seats[j]; void this.travel(c, seats[j], j * 0.02, 90); });
         await Promise.all(hide.map((c, j) => this.jumpIn(c, j * 0.05, true)));
       } else { for (const c of hide) { await this.jumpIn(c, 0.05); await this.wait(0.12); } }
       this.peekIn = 0.8;
-      await this.answer(k, [n - k, n], async (wrong) => { if (wrong) await this.wait(0.7); void (wrong || say('killing.ja')); await this.tipOut(); await this.count(this.cats.filter((c) => hide.includes(c))); if (hard) await this.sum(n - k, '+', k, n); });
+      await this.answer(k, [n - k, n], async (wrong) => { if (wrong) await this.wait(0.7); void (wrong || say('killing.ja')); await this.tipOut(); await this.count(this.cats.filter((c) => hide.includes(c))); }, hard ? () => this.sum(n - k, '+', k, n) : undefined);
     } else if (task === 'kommer' || task === 'gaar') {
       const plus = task === 'kommer', top = this.lv > 3 ? 10 : 8, [n, b] = this.fresh(() => { const n = this.int(this.lv > 3 ? 7 : 5, top); return [n, this.int(plus ? 1 : 2, Math.min(4, n - 2))]; }), a = n - b;
       if (plus) {
-        const s1 = this.seats(a, 226, this.w * 0.6), s2 = this.seats(b, this.w * 0.64, this.w - 34);
+        const s1 = this.seats(a, 246, this.w * 0.6), s2 = this.seats(b, this.w * 0.64, this.w - 34);
         s1.forEach((s, k) => this.cat(furs[k], s, 0.82, { x: -90, y: s.y }, k * 0.06)); await this.wait(1.2); void this.ask('killing.kommer', 'killing.ialt');
-        s2.forEach((s, k) => this.cat(furs[a + k], s, 0.82, out(k), 0.2 + k * 0.16)); await this.wait(0.9);
-        await this.answer(n, [a, n - 1, n + 1], async (wrong) => { if (wrong) await this.wait(1.3); await this.count(this.cats); await this.sum(a, '+', b, n); });
+        s2.forEach((s, k) => (this.cat(furs[a + k], s, 0.82, out(k), 0.2 + k * 0.16).side = 1)); await this.wait(0.9);
+        await this.answer(n, [a, n - 1, n + 1], async (wrong) => { if (wrong) await this.wait(1.3); await this.count(this.cats); }, () => this.sum(a, '+', b, n));
       } else {
         const s1 = this.seats(n, 250, this.w - 110); s1.forEach((s, k) => this.cat(furs[k], s, 0.86, { x: -90, y: s.y }, k * 0.05)); void say(num(n)); await this.wait(1.5);
         const go = shuffle(this.cats).slice(0, b); void this.ask('killing.gaar', 'killing.tilbage'); for (const k of go) k.asleep = true; mjav(0.7, 0.12); await this.wait(0.5);
         this.cats = this.cats.filter((k) => !go.includes(k)); go.forEach((k, j) => { k.enabled = false; k.tag = ''; k.asleep = false; void this.travel(k, { x: this.w + 120, y: k.y }, j * 0.16).then(() => (k.dead = true)); }); await this.wait(0.7);
-        await this.answer(a, [n, b, a + 1], async (wrong) => { if (wrong) await this.wait(1.3); await this.count(this.cats); await this.sum(n, '−', b, a); });
+        await this.answer(a, [n, b, a + 1], async (wrong) => { if (wrong) await this.wait(1.3); await this.count(this.cats); }, () => this.sum(n, '−', b, a));
       }
     } else await this.basket(furs);
     this.clear();
@@ -270,7 +264,7 @@ export class Killing extends Game {
   private slot(i: number): Pt { const B = this.goalAt; return { x: B.x + ((i % 5) - 2) * 63 + (i > 4 ? 16 : -15), y: B.y + (i > 4 ? -32 : 26) }; }
   private goalAt: Pt = { x: 0, y: 0 };
   private async basket(furs: number[]) {
-    const [T, a] = this.fresh(() => { const T = this.int(6, 10); return [T, this.int(Math.max(3, T - 4), T - 2)]; }), b = T - a, B = (this.goalAt = { x: this.w * 0.775, y: this.h * 0.665 }); this.goal = T;
+    const [T, a] = this.fresh(() => { const T = this.int(6, 10); return [T, this.int(Math.max(3, T - 4), T - 2)]; }), b = T - a, B = (this.goalAt = { x: this.w * 0.775, y: this.h * 0.845 }); this.goal = T;
     const back = this.add((g) => { shadow(g, 0, 6, 230, 0.3); sprite(g, 'kil-kurv-bag', 460, 240, (q) => { clay(q, oval(0, -34, 196, 62), '#b27a45', -96, 28, 5); fill(q, oval(0, -26, 176, 48), '#8a5a35'); }); }, { x: B.x + 600, y: B.y, z: 10 + (B.y - 100) / 50 });
     const front = this.add((g) => sprite(g, 'kil-kurv' + T, 480, 300, (q) => {
       const p = path((c) => { c.moveTo(-196, -34); c.bezierCurveTo(-150, 16, 150, 16, 196, -34); c.lineTo(168, 66); c.quadraticCurveTo(0, 106, -168, 66); c.closePath(); }); clay(q, p, '#d99e5f', -34, 90, 7);
@@ -280,17 +274,17 @@ export class Killing extends Game {
     }), { x: back.x, y: B.y, z: 10 + (B.y + 40) / 50 });
     this.extras.push(back, front); for (const n of [back, front]) void this.tween(n, { x: B.x }, 0.55, ease.back);
     // Nogle ligger allerede i kurven; resten leger på gulvet
-    const loose = this.seats(b + 2, 226, this.w * 0.53);
+    const loose = this.seats(b + 2, 246, this.w * 0.53);
     for (let k = 0; k < a; k++) { const c = this.cat(furs[k], this.slot(k), 0.6, { x: this.slot(k).x + 600, y: this.slot(k).y }); c.inside = true; c.enabled = false; c.z = this.zIn(c); }
     loose.forEach((s, k) => this.cat(furs[a + k], s, 0.84, { x: -90, y: s.y }, k * 0.08));
     void this.ask('killing.lav'); await this.wait(1.3);
     for (const k of this.cats) { k.enabled = true; if (k.inside) this.settle(k); else this.floor(k); }
     this.state = 'kurv'; this.idle = 0;
-    const c = (this.check = this.button('check', PAL.green, this.w * 0.56, this.h - 84, () => this.wake?.(), 1.25)); c.hitW = c.hitH = 124; c.scale = 0; void this.tween(c, { scale: 1.25 }, 0.35, ease.back);
+    const c = (this.check = this.button('check', PAL.green, this.w * 0.775, this.h * 0.46, () => this.wake?.(), 1.25)); c.hitW = c.hitH = 124; c.scale = 0; void this.tween(c, { scale: 1.25 }, 0.35, ease.back);
     for (;;) {
       await new Promise<void>((r) => (this.wake = r)); this.wake = null; if (this.state !== 'kurv') continue;
       this.state = 'ro'; const inn = this.inBasket, ok = inn.length === T; for (const k of this.cats) k.enabled = false;
-      if (ok) this.right(c.x, c.y); else { this.wrong('killing.var'); await this.wait(1.4); }
+      if (ok) { this.right(c.x, c.y); void this.tween(c, { scale: 0 }, 0.3, ease.in, 0.35); } else { this.wrong('killing.var'); await this.wait(1.4); }
       await this.count(inn); if (ok) break;
       for (const k of this.cats) { k.no = 0; k.enabled = true; } this.repeat(); this.state = 'kurv'; this.idle = 0;
     }
@@ -307,7 +301,7 @@ export class Killing extends Game {
     if (this.state !== 'kurv' || (inn && this.inBasket.length >= 10)) { mjav(0.8, 0.1); return; }
     k.enabled = false; void this.tween(k as Node, { x: k.x, y: k.y, rot: 0, scale: inn ? 0.6 : 0.84 }, 0.02);
     const used = this.inBasket.filter((q) => q !== k).map((q) => q.seat.x + q.seat.y * 2000), free = Array.from({ length: 10 }, (_, i) => this.slot(i)).find((s) => !used.includes(s.x + s.y * 2000))!;
-    if (inn) k.no = 0; const floor = this.seats(this.cats.length - this.inBasket.length + (k.inside ? 1 : 0), 226, this.w * 0.53), taken = this.cats.filter((q) => q !== k && !q.inside).map((q) => q.seat), spot = [...floor, ...this.seats(8, 226, this.w * 0.53)].find((s) => taken.every((q) => Math.hypot(q.x - s.x, q.y - s.y) > 70)) ?? floor[0];
+    if (inn) k.no = 0; const floor = this.seats(this.cats.length - this.inBasket.length + (k.inside ? 1 : 0), 246, this.w * 0.53), taken = this.cats.filter((q) => q !== k && !q.inside).map((q) => q.seat), spot = [...floor, ...this.seats(8, 246, this.w * 0.53)].find((s) => taken.every((q) => Math.hypot(q.x - s.x, q.y - s.y) > 70)) ?? floor[0];
     k.inside = inn; k.seat = inn ? free : spot; k.z = inn ? this.zIn(k) : 10 + spot.y / 50 + 20;
     sfx.boing(); void k.leap(this, k.seat.x, k.seat.y, 0.4, 190, inn).then(() => { sfx.snap(); k.enabled = true; k.scale = inn ? 0.6 : 0.84; if (inn) this.settle(k); else { k.z = 10 + spot.y / 50; this.floor(k); } });
   }
@@ -319,7 +313,7 @@ export class Killing extends Game {
 
   bot(): BotMove | null {
     if (this.state === 'tæl') { const k = this.cats.find((c) => !c.no && !c.lift && Math.abs(c.x - c.seat.x) < 4); return k ? { tap: { x: k.x, y: k.y - 80 } } : null; }
-    if (this.state === 'svar') { const p = (t?: { n: Node }) => t && { x: t.n.x, y: t.n.y }, a = p(this.tokens.find((t) => t.v === this.right_ && t.n.scale > 0.9)), b = p(this.tokens.find((t) => t.v !== this.right_ && t.n.enabled)); return a ? { tap: a, wrong: b && { tap: b } } : null; }
+    if (this.state === 'svar') { const p = (t?: { n: Node }) => t && { x: t.n.x, y: t.n.y }, a = p(this.tokens.find((t) => t.v === this.right_ && t.n.y > this.h * 0.38)), b = p(this.tokens.find((t) => t.v !== this.right_ && t.n.enabled)); return a ? { tap: a, wrong: b && { tap: b } } : null; }
     if (this.state === 'kurv' && this.check) {
       const inn = this.inBasket, c = { x: this.check.x, y: this.check.y }; if (this.cats.some((k) => k.lift) || this.check.scale < 1.2) return null;
       if (inn.length === this.goal) return { tap: c }; const k = inn.length < this.goal ? this.cats.find((q) => !q.inside) : inn[inn.length - 1]; if (!k) return null;

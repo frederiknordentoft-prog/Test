@@ -1,6 +1,6 @@
 import { Scene, type G } from '../engine/scene';
 import { fx } from '../engine/particles';
-import { PAL, clay, fill, line, path, sprite, type Color } from '../art/kit';
+import { PAL, circle, clay, fill, line, path, sprite, type Color } from '../art/kit';
 import { Elin } from '../art/elin';
 import { Dryp } from '../art/dryp';
 import { PONIES, pony, type PonyId } from '../art/pony';
@@ -28,14 +28,15 @@ export class Title extends Scene {
     const { w, h } = this;
     // Flokken galopperer forbi bag Elin, igen og igen
     (Object.keys(PONIES) as PonyId[]).forEach((id, i) => {
-      const s = 0.62 + (i % 3) * 0.05, st = new Stamp(290, 290, 40, s, 2, (g) => pony(g, { t: this.t * 1.25 + i * 1.7, seed: i, walk: 1, happy: i % 2 === 0 }, PONIES[id])); this.herd.push(st);
-      const n = this.add((g) => st.draw(g, this.tick), { z: 2 + (i % 3) * 0.1, scale: s }); let dust = 0;
-      n.update = (dt) => {
+      const s = 0.62 + (i % 3) * 0.05, st = new Stamp(290, 290, 40, s, () => 3, (g) => pony(g, { t: this.t * 1.25 + i * 1.7, seed: i, walk: 1, happy: i % 2 === 0 }, PONIES[id])); this.herd.push(st);
+      const n = this.add((g) => { for (let j = 0; j < 3; j++) { const p = (this.t * 1.9 + j / 3 + i * 0.2) % 1; g.save(); g.globalAlpha *= (1 - p) * 0.55; fill(g, circle(-62 - p * 70, -8 - p * 20, 8 + p * 15), '#fff6e0'); g.restore(); } st.draw(g, this.tick); }, { z: 2 + (i % 3) * 0.1, scale: s });
+      n.update = () => {
         const len = w + 1500, p = (this.t * 235 + 330 - i * 172 + len * 9) % len; n.x = p - 230;
         const g0 = h * (0.7 + (i % 3) * 0.016), hop = Math.abs(Math.sin(this.t * 7 + i * 1.1)); n.y = g0 - hop * 15; n.rot = Math.cos(this.t * 7 + i * 1.1) * 0.045;
-        if (n.x > -60 && n.x < w + 60 && (dust -= dt) < 0) { dust = 0.16; fx.emit({ x: n.x - 50, y: g0 - 6, vx: -60, vy: -22, life: 0.55, size: 15, color: '#fff6e0', kind: 'smoke', drag: 0.3 }); }
       };
     });
+    // Aften- og nattelys ligger over landskabet, men ikke over dem, der vinker
+    if (this.part !== 'dag') this.add((g) => { g.globalCompositeOperation = 'multiply'; g.fillStyle = this.part === 'nat' ? '#cbc5f4' : '#ffe6d6'; g.fillRect(0, 0, w, h); }, { z: 3 });
     this.add((g) => this.a.draw(g), { x: w / 2 - 20, y: h * 0.955, scale: 1.2, z: 6 });
     this.add((g) => this.d.draw(g), { x: w / 2 + 170, y: h * 0.945, scale: 0.98, z: 5 });
     this.a.react('wave', 3); this.d.react('wave', 3.4);
@@ -78,7 +79,6 @@ export class Title extends Scene {
     for (let i = 0; i < 3; i++) { g.save(); g.translate(w * (0.14 + i * 0.34) + Math.sin(t * 0.7 + i * 2) * 90, h * 0.6 + Math.sin(t * 1.3 + i) * 50); g.rotate(Math.sin(t + i) * 0.3); butterfly(g, t + i, PAL[COLORS[(i * 3 + 5) % 7]]); g.restore(); }
     const r = seeded(11);
     for (let i = 0; i < 26; i++) { const x = (i + r()) * (w / 26), y = h * (0.86 + r() * 0.13), s = 0.7 + r() * 0.35; if (x > w / 2 - 130 && x < w / 2 + 270 && y < h * 0.95) continue; g.save(); g.translate(x, y); g.rotate(Math.sin(t * 1.5 + i) * 0.06); g.scale(s, s); g.translate(0, -28); sprite(g, 'tfl' + (i % 21), 70, 80, (q) => { q.translate(0, 28); flower(q, i, PAL[COLORS[i % 7]]); }); g.restore(); }
-    if (this.part !== 'dag') { g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = this.part === 'nat' ? '#cbc5f4' : '#ffe6d6'; g.fillRect(0, h * 0.4, w, h * 0.6); g.restore(); }
     // Afspil-knap: det eneste, der pulserer
     const s = 1 + Math.sin(t * 3) * 0.05; g.save(); g.translate(w * 0.87, h * 0.79); g.scale(s * 1.35, s * 1.35);
     sprite(g, 'play', 150, 150, (q) => { const c = path((p) => p.arc(0, 0, 58, 0, 7)); q.shadowColor = 'rgba(46,31,71,.3)'; q.shadowBlur = 14; q.shadowOffsetY = 7; fill(q, c, '#4fbf63'); q.shadowColor = 'transparent'; clay(q, c, '#4fbf63', -58, 58, 9); q.lineJoin = 'round'; q.lineWidth = 14; q.strokeStyle = q.fillStyle = '#fffaf0'; const p2 = path((p) => { p.moveTo(-14, -24); p.lineTo(26, 0); p.lineTo(-14, 24); p.closePath(); }); q.fill(p2); q.stroke(p2); }, 1.35);

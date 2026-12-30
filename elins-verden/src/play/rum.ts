@@ -1,24 +1,21 @@
 import { Play } from '../scenes/play';
 import type { G, Node } from '../engine/scene';
 import { fx, heartPath, starPath } from '../engine/particles';
-import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, quality, shadow, sprite } from '../art/kit';
+import { PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, quality, shadow, sprite } from '../art/kit';
 import { flame, flower, hand } from '../art/things';
 import { icon } from '../art/icons';
-import { SADDLE, pony } from '../art/pony';
+import { SADDLE, pony, seat as saddle } from '../art/pony';
 import { button, landmark, sprite2 } from '../art/places';
-import * as envs from '../art/envs';
-import { ENV_GROUND, envBack, envLife, isWater } from '../art/envs';
+import { ENV_GROUND, envBack, envFront, envLedges, envLife, isWater, lump, type Ledge } from '../art/envs';
 import { FIGS, type Fig, type FigId } from '../art/figures';
 import type { Life } from '../art/critters';
-import { bell, hiss, say, sfx, speaking, tone } from '../engine/audio';
+import { bell, hiss, say, sfx, speaking, tone, unlock } from '../engine/audio';
 import { playSound, recorder } from '../engine/rec';
-import { TAU, clamp, dark, dist, ease, lerp, light, pick, rand, seeded } from '../engine/util';
+import { TAU, clamp, dark, dist, ease, lerp, light, mix, pick, rand, seeded } from '../engine/util';
 import { ENVS, drawings, films, save, store, type Drawing, type Env, type Film, type Placed, type PonySpec, type Room } from '../store';
 import { WORDS, word, type WordId } from '../words';
 import { go } from '../app';
 import { nav } from '../nav';
-
-const envFront = (envs as Record<string, unknown>).envFront as ((g: G, e: Env, w: number, h: number, t: number, time: Room['time']) => void) | undefined;
 
 // ---- Levende lærreder -------------------------------------------------------------------------
 /** Levende figurer er tunge at tegne. Hver har sit eget lærred, der fornyes på skift; flytning, hop og størrelse kører altid i fuld fart. */
@@ -69,7 +66,7 @@ export function dieCut(g: G, edge: number, f: (q: G) => void) {
   ring(0); g.drawImage(b, 0, 0); g.drawImage(a, 0, 0); g.restore();
   a.width = b.width = 0;
 }
-export const sticker = (g: G, w: WordId, zoom = 1) => sprite(g, `mk${w}${zoom}`, 152, 152, (q) => dieCut(q, 7, (r) => icon(r, w)), zoom);
+export const sticker = (g: G, w: WordId, zoom = 1) => sprite(g, `klm${w}${zoom}`, 152, 152, (q) => dieCut(q, 7, (r) => icon(r, w)), zoom);
 
 // ---- Pynt: ting, der altid er i skuffen --------------------------------------------------------
 interface Look { t: number; on: boolean; zoom: number; sne: number; nat: boolean; wob: number }
@@ -85,7 +82,7 @@ const wood = '#c98a55';
 const PYNT = {
   trae: { w: 220, h: 270, draw: (g, o) => { g.rotate(o.wob * 0.02); still(g, 'trae', 220, 270, o, (q) => {
     shadow(q, 0, 0, 90, 0.24); clay(q, path((p) => { p.moveTo(-34, 0); p.quadraticCurveTo(-16, -14, -17, -60); p.quadraticCurveTo(-18, -100, -46, -128); p.lineTo(-30, -140); p.quadraticCurveTo(-8, -122, -4, -112); p.quadraticCurveTo(6, -128, 30, -146); p.lineTo(44, -130); p.quadraticCurveTo(18, -100, 17, -60); p.quadraticCurveTo(17, -14, 34, 0); p.quadraticCurveTo(0, -8, -34, 0); }), '#a9714b', -146, 0, 5);
-    clay(q, blobs(-62, -134, 42, 62, -132, 42, 0, -122, 42), '#43a85a', -176, -84, 7); clay(q, blobs(-42, -184, 46, 44, -182, 45, 0, -160, 50), '#55bd66', -230, -110, 8); clay(q, blobs(2, -216, 46, -26, -196, 34), '#70cf78', -262, -162, 7);
+    lump(q, blobs(-62, -134, 42, 62, -132, 42, 0, -122, 42), '#43a85a', -176, -84, 7); lump(q, blobs(-42, -184, 46, 44, -182, 45, 0, -160, 50), '#55bd66', -230, -110, 8); lump(q, blobs(2, -216, 46, -26, -196, 34), '#70cf78', -262, -162, 7);
     for (const [x, y] of [[-66, -128], [-24, -166], [30, -128], [66, -158], [8, -214]]) { clay(q, circle(x, y, 11), PAL.red, y - 11, y + 11, 3); line(q, '#7a5236', 3, (c) => { c.moveTo(x, y - 10); c.lineTo(x + 3, y - 17); }); gloss(q, x - 4, y - 4, 3, 2.4); }
   }); } },
   gran: { w: 170, h: 250, draw: (g, o) => { g.rotate(o.wob * 0.02); still(g, 'gran', 170, 250, o, (q) => {
@@ -97,7 +94,7 @@ const PYNT = {
     // Rasler man i busken, kigger nogen ud
     if (Math.abs(o.wob) > 0.02 || o.on) { g.save(); g.translate(0, -92 - (o.on ? 14 : 6)); eyes(g, 0, 0, 30, 9, { blink: blinkAt(o.t, 2) }, true); g.restore(); }
     g.rotate(o.wob * 0.05); still(g, 'busk', 170, 100, o, (q) => {
-      shadow(q, 0, 0, 90, 0.22); clay(q, blobs(-52, -34, 34, 52, -34, 34, 0, -30, 34), '#3fa757', -70, 4, 6); clay(q, blobs(-24, -58, 36, 26, -56, 34, 0, -34, 34), '#57c069', -96, 0, 7);
+      shadow(q, 0, 0, 90, 0.22); lump(q, blobs(-52, -34, 34, 52, -34, 34, 0, -30, 34), '#3fa757', -70, 4, 6); lump(q, blobs(-24, -58, 36, 26, -56, 34, 0, -34, 34), '#57c069', -96, 0, 7);
       for (const [x, y] of [[-58, -36], [-30, -66], [-8, -30], [22, -62], [48, -32], [8, -82]]) { clay(q, circle(x, y, 7), PAL.pink, y - 7, y + 7, 2); }
     }); } },
   blomster: { w: 150, h: 80, draw: (g, o) => still(g, 'blomster', 150, 80, o, (q) => { shadow(q, 0, 0, 70, 0.16); [[-52, -4, 0, PAL.pink, 1], [-22, 2, 1, PAL.purple, 1.15], [8, -6, 2, PAL.yellow, 1.3], [34, 3, 0, PAL.orange, 1.05], [58, -3, 1, PAL.red, 0.95]].forEach(([x, y, k, c, s]) => { q.save(); q.translate(x as number, y as number); flower(q, k as number, c as string, s as number); q.restore(); }); }) },
@@ -131,10 +128,9 @@ const PYNT = {
     if (lit) { const r = 150 + Math.sin(o.t * 3) * 3, gl = g.createRadialGradient(0, -172, 6, 0, -172, r); gl.addColorStop(0, 'rgba(255,232,150,.75)'); gl.addColorStop(0.3, 'rgba(255,220,130,.28)'); gl.addColorStop(1, 'rgba(255,220,130,0)'); g.fillStyle = gl; g.beginPath(); g.arc(0, -172, r, 0, TAU); g.fill(); fill(g, oval(0, -4, 96, 24), 'rgba(255,226,140,.2)'); } } },
   flag: { w: 150, h: 250, draw: (g, o) => {
     still(g, 'flag', 60, 250, o, (q) => { shadow(q, 0, 0, 34, 0.2); clay(q, box(-6, -240, 12, 240, 6), '#fffaf0', -240, 0, 3); clay(q, circle(0, -242, 10), PAL.yellow, -252, -232, 3); });
-    const W = 116, H = 78, n = 12, wave = (u: number) => Math.sin(o.t * 4.2 - u * 4.4) * 9 * u;
-    for (let i = 0; i < n; i++) { const u = i / n, x = 7 + u * W, y = -226 + wave(u), w = W / n + 0.8, sh = Math.cos(o.t * 4.2 - u * 4.4) * u; g.fillStyle = '#e2384a'; g.fillRect(x, y, w, H); g.fillStyle = '#fffaf0'; if (u > 0.27 && u < 0.45) g.fillRect(x, y, w, H); else g.fillRect(x, y + 31, w, 16); g.fillStyle = sh > 0 ? `rgba(255,255,255,${sh * 0.2})` : `rgba(46,31,71,${-sh * 0.2})`; g.fillRect(x, y, w, H); }
-    if (o.nat) { g.fillStyle = 'rgba(38,34,108,.27)'; for (let i = 0; i < n; i++) g.fillRect(7 + (i / n) * W, -226 + wave(i / n), W / n + 0.8, H); } } },
-  sky: { w: 220, h: 120, sky: true, draw: (g, o) => { g.scale(1 + o.wob * 0.03, 1 - o.wob * 0.03); still(g, 'sky' + o.on, 220, 120, { ...o, sne: 0 }, (q) => { clay(q, blobs(-66, -38, 34, -26, -66, 44, 28, -60, 40, 70, -36, 32, 0, -34, 34, 34, -32, 32, -34, -32, 32), o.on ? '#c4d3ea' : '#ffffff', -112, 0, 8); cheeks(q, 0, -38, 62, 12); eyes(q, 0, -50, 38, 6.5, { blink: o.on ? 1 : 0 }); mouth(q, 0, -38, 16, 0); }); } },
+    const W = 116, H = 78, n = 24, wave = (u: number) => Math.sin(o.t * 4.2 - u * 4.4) * 9 * u;
+    for (let i = 0; i < n; i++) { const u = i / n, x = 7 + u * W, y = -226 + wave(u), w = W / n + 0.8, sh = Math.cos(o.t * 4.2 - u * 4.4) * u * 0.2, tone = (c: string) => { const v = sh > 0 ? mix(c, '#ffffff', sh) : mix(c, '#2e1f47', -sh); return o.nat ? mix(v, '#26226c', 0.27) : v; }; g.fillStyle = tone('#e2384a'); g.fillRect(x, y, w, H); g.fillStyle = tone('#fffaf0'); if (u > 0.27 && u < 0.45) g.fillRect(x, y, w, H); else g.fillRect(x, y + 31, w, 16); } } },
+  sky: { w: 220, h: 120, sky: true, draw: (g, o) => { g.scale(1 + o.wob * 0.03, 1 - o.wob * 0.03); still(g, 'sky' + o.on, 220, 120, { ...o, sne: 0 }, (q) => { lump(q, blobs(-66, -38, 34, -26, -66, 44, 28, -60, 40, 70, -36, 32, 0, -34, 34, 34, -32, 32, -34, -32, 32), o.on ? '#c4d3ea' : '#ffffff', -112, 0, 8); cheeks(q, 0, -38, 62, 12); eyes(q, 0, -50, 38, 6.5, { blink: o.on ? 1 : 0 }); mouth(q, 0, -38, 16, 0); }); } },
   lys: { w: 290, h: 90, sky: true, draw: (g, o) => {
     const yy = (x: number) => -84 + Math.cos((x / 140) * 1.4) * 46; line(g, '#5a4a7a', 3.5, (c) => { c.moveTo(-140, yy(-140)); for (let x = -140; x <= 140; x += 10) c.lineTo(x, yy(x)); });
     for (let i = 0; i < 8; i++) { const x = -126 + i * 36, y = yy(x) + 4, a = 0.35 + 0.65 * Math.abs(Math.sin(o.t * 1.6 + i * 1.9)), c = [PAL.yellow, PAL.pink, '#8fe0ff', PAL.green][i % 4]; g.save(); g.translate(x, y + 15); g.rotate(Math.sin(o.t * 1.3 + i) * 0.12); if (o.nat) { const gl = g.createRadialGradient(0, 0, 0, 0, 0, 40); gl.addColorStop(0, 'rgba(255,236,160,.8)'); gl.addColorStop(1, 'rgba(255,236,160,0)'); g.save(); g.globalAlpha *= a; g.fillStyle = gl; g.beginPath(); g.arc(0, 0, 40, 0, TAU); g.fill(); g.restore(); } g.beginPath(); starPath(g, 16); g.fillStyle = light(c, o.nat ? a * 0.6 : 0.1); g.fill(); g.restore(); } } },
@@ -189,6 +185,8 @@ export class Ting {
   open = 0; yum = 0; happy = 0; asleep = false; glow = 0;
   fall: '' | 'skaerm' | 'boble' | 'plop' = ''; vy = 0; to = 0;
   lit = false; wob = 0; wobV = 0; onT = 0;
+  /** Livet, som det sidst blev tegnet, så rytteren følger ponyens ryg. */
+  last: Life = { t: 0 };
   look = { x: 0, y: 0 }; mate: Ting | null = null; mateT = 0;
   // Mål under afspilning af en film
   tx = 0; ty = 0; ts = 1; tl = 0;
@@ -216,7 +214,7 @@ export class Ting {
   /** Pladser på tingen: rytter, hovedbeklædning, ballon og sæder. */
   get slots(): { k: 'ryg' | 'hoved' | 'snor' | 'sæde'; x: number; y: number }[] {
     if (this.alive) {
-      const hd = this.pony ? { x: 62, y: -this.h * 0.93 } : { x: 0, y: this.folk ? -this.h * 0.9 : this.kind === 'tegn' ? -this.h * 0.96 : -this.h * 0.9 };
+      const hd = { x: this.pony ? 48 : 0, y: headTop(this) + 6 };
       return [...(this.pony ? [{ k: 'ryg' as const, x: SADDLE[0], y: SADDLE[1] }] : []), { k: 'hoved', ...hd }, { k: 'snor', x: this.pony ? -10 : this.w * 0.42, y: -this.h * (this.pony ? 1.02 : 0.72) }];
     }
     return (this.P?.seats ?? []).map(([x, y]) => ({ k: 'sæde' as const, x, y }));
@@ -234,9 +232,23 @@ export class Ting {
   }
 }
 
+/** Hvor er toppen af hovedet? Måles én gang på figurens egen tegning, så hatte og kroner sidder rigtigt på alle. */
+const tops = new Map<string, number>();
+function headTop(a: Ting) {
+  const key = a.ref + (a.id === 'guli' ? store.guli : ''); let v = tops.get(key); if (v !== undefined) return v; v = -a.h * 0.92;
+  if (a.F || a.spec) {
+    const c = document.createElement('canvas'), k = 0.4, W = 150, H = 130; c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true })!; g.setTransform(k, 0, 0, k, W / 2, H - 14); a.body(g, { t: 0.6 }, { t: 0, on: false, zoom: 1, sne: 0, nat: false, wob: 0 });
+    const x = Math.round(W / 2 + (a.pony ? 48 : 0) * k), d = g.getImageData(x - 3, 0, 6, H).data; for (let y = 0; y < H; y++) { let n = 0; for (let i = 0; i < 6; i++) if (d[(y * 6 + i) * 4 + 3] > 120) n++; if (n > 3) { v = (y - (H - 14)) / k; break; } } c.width = 0;
+  }
+  tops.set(key, v); return v;
+}
+
+/** Den synlige højde, så små og store figurer kan stå pænt side om side i skuffen og bogen. */
+export const bodyHeight = (a: Ting) => (a.F || a.spec ? Math.max(120, 14 - headTop(a)) : a.h);
+
 /** Et stille billede af en ting til skuffe, plakater og miniaturer. Passer i en kasse på size × size med bunden i origo. */
 export function mini(g: G, ref: string, size: number, papers?: Map<string, Paper>) {
-  const a = new Ting(ref, papers), k = Math.min(size / (a.h + 8), size / Math.max(a.w, 90)), o: Look = { t: 0.6, on: false, zoom: 1, sne: 0, nat: false, wob: 0 };
+  const a = new Ting(ref, papers), k = a.F || a.spec ? Math.min(size / bodyHeight(a), size / (a.pony ? 185 : 140)) : Math.min(size / (a.h + 8), size / Math.max(a.w, 90)), o: Look = { t: 0.6, on: false, zoom: 1, sne: 0, nat: false, wob: 0 };
   if (a.kind === 'fig' || a.kind === 'pony') { g.save(); g.translate(0, -size * 0.55); sprite(g, `mini${ref}${size}`, size * 1.7, size * 1.45, (q) => { q.translate(0, size * 0.55); q.scale(k, k); a.body(q, { t: 0.6, seed: 1 }, o); }); g.restore(); }
   else { g.save(); g.scale(k, k); if (a.kind === 'tegn' && !a.paper) fill(g, box(-50, -120, 100, 120, 10), '#fffaf0'); a.body(g, { t: 0.6 }, o); g.restore(); }
 }
@@ -246,7 +258,7 @@ interface Grip { id: number; a: Ting; px: number; py: number; ox: number; oy: nu
 interface Pinch { a: Ting; d: number; ang: number; s: number }
 interface Scroll { id: number; sx: number; sy: number; x: number; i: number; from: number; mode: '' | 'rul'; lx: number; v: number }
 type Seat = { h: Ting; i: number; x: number; y: number };
-const DH = 172, TAB = 66, CELL = 148;
+const DH = 142, TAB = 60, CELL = 128;
 const TABS = [{ c: '#ff8fba', d: '#ffd6e6' }, { c: '#ffcb3a', d: '#fff0bf' }, { c: '#4fbf63', d: '#d2f2d4' }];
 const TINT: Record<Env, string> = { gaard: '#a9dfa0', slot: '#f3c1dc', is: '#bfe6fb', skov: '#7fcf95', by: '#b9a3f0' };
 
@@ -271,9 +283,14 @@ export class Rum extends Play {
   kino: Kino | null = null;
   private ui: Node[] = []; private recBtn!: Node; private filmBtn!: Node; private modal: Node[] = []; private count = 0; private clap = -1; private asked = false; private ghost = -1; private saveT = 0; private posters: { key: number; f: Film; c: HTMLCanvasElement | null }[] = [];
 
-  constructor(w: number, h: number, public env: Env, public ref?: string) { super(w, h); this.view = env; }
+  constructor(w: number, h: number, public env: Env, public ref?: string) { super(w, h); this.view = env; this.ledges = envLedges(env, w, h); }
   get gy() { return this.h * ENV_GROUND[this.view]; }
   private get live() { return !this.kino; }
+  private ledges: Ledge[] = [];
+  /** Tage, borde og balkoner i miljøet: en afsats lige her, eller den første nedenunder. */
+  private ledge(x: number, y: number, tol = 30) { return this.ledges.find((l) => x > l.x0 - 14 && x < l.x1 + 14 && Math.abs(l.y - y) < tol); }
+  private below(x: number, y: number) { let b: Ledge | undefined; for (const l of this.ledges) if (x > l.x0 && x < l.x1 && l.y > y - 20 && (!b || l.y < b.y)) b = l; return b; }
+  private aloft(x: number, y: number) { return y < this.gy - 4 && !this.ledge(x, y, 5); }
   /** Størrelse efter dybde: langt væk er lille. */
   depth(y: number) { return lerp(0.7, 1.06, clamp((y - this.gy) / (this.h - this.gy))); }
   private wet(x: number, y: number) { return y > this.gy - 30 && !(this.ice.r > 0.5) && isWater(this.view, x, y, this.w, this.h); }
@@ -302,7 +319,7 @@ export class Rum extends Play {
 
   /** Stil en ting i rummet uden videre (genåbning, film). */
   put(p: Placed): Ting {
-    const a = new Ting(p.ref, this.papers); a.x = a.hx = a.tx = clamp(p.x, 0, this.w); a.y = a.hy = a.ty = clamp(p.y, 20, this.h); a.s = a.ts = p.s; a.flip = p.flip; a.fly = a.alive && p.y < this.gy - 4;
+    const a = new Ting(p.ref, this.papers); a.x = a.hx = a.tx = clamp(p.x, 0, this.w); a.y = a.hy = a.ty = clamp(p.y, 20, this.h); a.s = a.ts = p.s; a.flip = p.flip; a.fly = a.alive && this.aloft(a.x, a.y);
     this.ting.push(a);
     a.node = this.add((g) => this.paint(g, a), { x: a.x, y: a.y, tag: a.ref });
     this.pose(a);
@@ -316,10 +333,11 @@ export class Rum extends Play {
   private lifted(a: Ting) { return a.load.some((r) => r?.id === 'ballon'); }
   private seat(h: Ting, i: number, still = false) {
     const s = h.slots[i], k = this.depth(h.y) * h.s, f = h.flip ? -1 : 1; let x = s.x * f, y = s.y, rot = 0;
+    if (i === 0 && h.pony && !still) { const p = saddle(h.last); x = p.x * f; y = p.y; rot = p.rot * f; }
     if (h.id === 'gynge' && !still) { const r = swing(this.t + h.seed, h.wob); x = -Math.sin(r) * 150; y = -210 + Math.cos(r) * 152; rot = r; }
     if (still) return { x: h.hx + x * k, y: h.hy + y * k, rot };
     const c = Math.cos(h.node.rot), n = Math.sin(h.node.rot);
-    return { x: h.node.x + (x * c - y * n) * k, y: h.node.y + (x * n + y * c) * k + (h.walk > 0.3 ? Math.abs(Math.sin(this.t * 9)) * -5 : 0), rot: rot + h.node.rot };
+    return { x: h.node.x + (x * c - y * n) * k, y: h.node.y + (x * n + y * c) * k, rot: rot + h.node.rot };
   }
   private mount(a: Ting, h: Ting, i: number) { if (a.on) this.unmount(a); a.on = h; a.slot = i; h.load[i] = a; a.fly = a.water = false; a.fall = ''; a.lift = 0; a.asleep = false; a.route = []; }
   private unmount(a: Ting) { if (a.on) a.on.load[a.slot] = null; a.on = null; }
@@ -330,7 +348,10 @@ export class Rum extends Play {
     if (!Ting.ok(ref) || (ref.startsWith('tegn:') && !this.papers.has(ref.slice(5)))) return;
     const old = this.has(ref); if (old) { void this.wait(0.7).then(() => { this.do(old, 'tap:hop'); fx.sparkle(old.x, old.y - 100); }); return; }
     const spot = this.free(ref), a = this.put({ ref, x: spot.x, y: -40, s: 1, flip: false });
-    this.enter_(a); a.fall = a.pony || a.folk ? 'skaerm' : 'boble'; a.to = a.hy = spot.y; a.hx = spot.x; a.vy = 190; a.happy = 6; this.open = this.ting.length < 2;
+    this.enter_(a); a.hy = spot.y; a.hx = spot.x; a.happy = 6;
+    // De, der kan flyve, kommer selv; resten daler ned
+    if (a.wings) { const l = spot.x > this.w / 2 ? -1 : 1; a.x = a.node.x = l < 0 ? this.w + 130 : -130; a.y = a.node.y = this.gy * 0.55; a.fly = a.tour = true; a.pace = 420; a.route = [{ x: this.w / 2 + l * 60, y: this.gy * 0.62 }, { x: spot.x - l * 60, y: this.gy * 0.8 }, spot]; }
+    else { a.fall = a.pony || a.folk ? 'skaerm' : 'boble'; a.to = spot.y; a.vy = 190; } this.open = this.ting.length < 2;
     void this.wait(0.3).then(() => { sfx.magic(); });
   }
   private enter_(a: Ting) { if (this.rec) { this.rec.list.push(a); this.log(this.rec.list.length - 1, { add: a.ref }); } }
@@ -343,7 +364,7 @@ export class Rum extends Play {
 
   // ---- Knapper ----
   private buttons() {
-    this.add((g) => { if (this.live) this.drawDrawer(g); }, { z: 500 }); this.add((g) => { if (this.live) this.drawBox(g); }, { z: 510 });
+    this.add((g) => { if (this.live) this.front(g); }, { z: 490 }); this.add((g) => { if (this.live) this.drawDrawer(g); }, { z: 500 }); this.add((g) => { if (this.live) this.drawBox(g); }, { z: 510 });
     const { w } = this, B = (...a: Parameters<Play['button']>) => { const n = this.button(...a); this.ui.push(n); return n; };
     this.ui.push(this.nodes.find((n) => n.tag === 'btn-home')!);
     B('new', PAL.pink, 196, 66, () => this.askNew(), 0.82).hitW = 130;
@@ -372,7 +393,7 @@ export class Rum extends Play {
     });
   }
   private reel(g: G) {
-    const n = this.posters.length; g.globalAlpha *= n ? 1 : 0.35;
+    const n = this.posters.length; if (!n) return;
     sprite(g, 'spole' + Math.min(1, n), 130, 130, (q) => { shadow(q, 0, 46, 48, 0.22); clay(q, box(-50, -36, 100, 76, 14), '#5a4a7a', -36, 40, 6); for (const y of [-29, 24]) for (let i = 0; i < 5; i++) fill(q, box(-42 + i * 18.5, y, 10, 9, 3), '#fffaf0'); fill(q, box(-42, -15, 84, 34, 6), '#bfe6fb'); fill(q, poly(-10, -9, 14, 2, -10, 13), '#fffaf0'); });
     for (let i = 0; i < Math.min(8, n); i++) { g.fillStyle = '#ffcb3a'; g.beginPath(); g.arc((i - (Math.min(8, n) - 1) / 2) * 13, 52, 4.6, 0, TAU); g.fill(); }
   }
@@ -425,7 +446,7 @@ export class Rum extends Play {
     else if (k === 'ryst') { a.wobV = 7; sfx.tap(); }
     else if (k === 'bump') { a.wobV = 5; sfx.boing(); }
   }
-  /** Lyden eller replikken. I en film med stemme tier figurerne, for deres replik er allerede på lydsporet. */
+  /** Lyden eller replikken. */
   private voice(a: Ting) {
     if (a.F) a.F.tap(); else if (a.kind === 'pony') sfx.neigh(); else if (a.kind === 'tegn') { bell(660 + (a.seed % 5) * 90, 0.3); sfx.giggle(); }
     else if (a.kind === 'ord') { HUM[a.id as WordId]?.(); void this.wait(HUM[a.id as WordId] ? 0.35 : 0).then(() => void say(word(a.id as WordId))); }
@@ -484,7 +505,7 @@ export class Rum extends Play {
   private loop(a: Ting) { const { hx: x, hy: y } = a, X = (v: number) => clamp(v, 110, this.w - 110), d = x > this.w / 2 ? -1 : 1; a.back = a.flip; a.tour = true; a.pace = 520; a.route = [{ x: X(x + d * 120), y: this.gy * 0.8 }, { x: X(x + d * 330), y: this.gy * 0.4 }, { x: X(x + d * 120), y: this.gy * 0.34 }, { x: X(x - d * 60), y: Math.min(y, this.gy * 0.9) }, { x, y }]; this.do(a, 'fart'); }
 
   // ---- Mad ----
-  private mouthAt(a: Ting) { const k = this.depth(a.y) * a.s; return { x: a.x + (a.pony ? 78 * (a.flip ? -1 : 1) * k : 0), y: a.node.y - a.h * k * (a.pony ? 0.66 : a.folk ? 0.66 : 0.52) }; }
+  private mouthAt(a: Ting) { const k = this.depth(a.y) * a.s; return { x: a.x + (a.pony ? 78 * (a.flip ? -1 : 1) * k : 0), y: a.node.y - a.h * k * 0.54 }; }
   private eat(a: Ting, food: string) {
     const m = this.mouthAt(a), cake = food === 'kage'; a.yum = 1.1; a.happy = 2.8; sfx.munch(); const w = food as WordId;
     const n = this.add((g) => { const b = clamp(n.alpha); void b; g.save(); g.beginPath(); g.rect(-80, -80, 160, 160); for (let i = 0; i < bites; i++) { g.moveTo(...bite[i]); g.arc(bite[i][0], bite[i][1], 34, 0, TAU, true); } g.clip('evenodd'); if (cake) { g.translate(0, 62); mini(g, 'pynt:kage', 120); } else sticker(g, w); g.restore(); }, { x: m.x, y: m.y + 8, z: 690, scale: 0.6 });
@@ -510,8 +531,10 @@ export class Rum extends Play {
   private greet(a: Ting, b: Ting) { a.mate = b; b.mate = a; a.mateT = b.mateT = 3; const love = Math.random() < 0.5; void this.wait(0.15).then(() => this.do(a, love ? 'hjerte' : 'vink')); void this.wait(0.5).then(() => { if (!b.held) this.do(b, love ? 'hop' : 'vink'); }); }
   private freeze(x: number, y: number) {
     const c = this.ice; c.on = true; c.x = x; c.y = y; sfx.ice(); sfx.magic(); if (c.m) return;
-    const m = (c.m = document.createElement('canvas')), k = 5; m.width = Math.ceil(this.w / k); m.height = Math.ceil(this.h / k); const g = m.getContext('2d')!; g.fillStyle = '#fff';
-    for (let j = 0; j < m.height; j++) for (let i = 0; i < m.width; i++) if (isWater(this.view, i * k, j * k, this.w, this.h)) g.fillRect(i, j, 1, 1);
+    const m = (c.m = document.createElement('canvas')), k = 2; m.width = Math.ceil(this.w / k); m.height = Math.ceil(this.h / k); const g = m.getContext('2d')!; g.fillStyle = '#eef8ff';
+    for (let j = Math.floor((this.gy - 30) / k); j < m.height; j++) for (let i = 0, on = -1; i <= m.width; i++) { const v = i < m.width && isWater(this.view, i * k, j * k, this.w, this.h); if (v && on < 0) on = i; else if (!v && on >= 0) { g.fillRect(on, j, i - on, 1); on = -1; } }
+    // Blanke striber og fine revner, så det ligner is
+    g.globalCompositeOperation = 'source-atop'; const r = seeded(6); for (let i = 0; i < 60; i++) { const px = r() * m.width, py = r() * m.height, l = 10 + r() * 26; line(g, i % 3 ? 'rgba(255,255,255,.95)' : 'rgba(140,190,235,.55)', i % 3 ? 2.5 : 1, (q) => { q.moveTo(px, py); q.lineTo(px + l, py - l * 0.35); }); }
   }
   /** Vedvarende samspil, der ses efter et par gange i sekundet. */
   private look_() {
@@ -606,8 +629,9 @@ export class Rum extends Play {
     a.hx = a.x; a.hy = a.y;
     if (a.y < this.gy - 4) {
       if (a.floats) { a.lift = 0; return this.meet(a); }
-      if (a.wings || this.lifted(a)) { a.fly = true; a.lift = 0; sfx.whoosh(); return this.meet(a); }
-      a.fly = false; const u = clamp(1 - a.y / this.gy); a.to = Math.min(this.gy + 34 + u * 70 + (a.seed % 5) * 9, this.h - DH - TAB); a.fall = a.alive ? (a.pony || a.folk ? 'skaerm' : 'boble') : 'plop'; a.vy = a.alive ? 60 : 0; a.lift = 0; a.hy = a.to;
+      const l = this.ledge(a.x, a.y); if (l) { a.y = a.hy = l.y; a.fly = a.water = false; a.lift = 0; this.do(a, 'land'); return this.meet(a); }
+      if (a.wings || this.lifted(a)) { a.y = a.hy = Math.max(a.y, 120 + a.h * this.depth(a.y) * a.s * 0.5); a.fly = true; a.lift = 0; sfx.whoosh(); return this.meet(a); }
+      a.fly = false; const u = clamp(1 - a.y / this.gy); a.to = this.below(a.x, a.y)?.y ?? Math.min(this.gy + 34 + u * 70 + (a.seed % 5) * 9, this.h - DH - TAB); a.fall = a.alive ? (a.pony || a.folk ? 'skaerm' : 'boble') : 'plop'; a.vy = a.alive ? 60 : 0; a.lift = 0; a.hy = a.to;
       if (a.alive) sfx.whoosh(); return;
     }
     a.fly = false; const v = a.alive && this.wet(a.x, a.y); a.water = v;
@@ -618,7 +642,7 @@ export class Rum extends Play {
     const k = h.slots[i].k; a.happy = 3;
     if (k === 'ryg') { sfx.snap(); void this.wait(0.35).then(() => { if (a.on === h && !h.route.length && !h.held) this.ride(h); }); }
     else if (k === 'hoved') { this.do(h, 'glimt'); h.happy = 3; void this.wait(0.2).then(() => this.do(h, 'snur')); }
-    else if (k === 'snor') { this.do(h, 'fart'); h.fly = true; h.water = false; const y = Math.max(230, this.gy * 0.72 - (h.seed % 4) * 14); if (h.y > this.gy - 20) { h.tour = false; h.pace = 150; h.route = [{ x: h.x, y }]; h.hy = y; } else h.hy = h.y; }
+    else if (k === 'snor') { this.do(h, 'fart'); h.fly = true; h.water = false; const y = this.gy * 0.92 - (h.seed % 4) * 14; if (h.y > this.gy - 20) { h.tour = false; h.pace = 150; h.route = [{ x: h.x, y }]; h.hy = y; } else h.hy = h.y; }
     else if (h.is('gynge')) { h.wobV = 7; sfx.giggle(); } else if (h.is('trampolin')) this.do(h, 'bump'); else this.do(a, 'hop');
   }
   private travel(a: Ting, n: Node) {
@@ -655,7 +679,7 @@ export class Rum extends Play {
       let tx = px + ox * k, ty = py + oy * k - 16 * (1 - soft);
       const t = !g.fresh || g.t > 0.12 ? this.target(a) : null; if (t) { want = t; if (!(t instanceof Ting)) { tx = lerp(tx, t.x, 0.45); ty = lerp(ty, t.y, 0.45); } }
       const e = 1 - Math.exp(-28 * dt), vx = (tx - a.x) * e; a.x += vx; const fy = a.y - a.lift + (ty - (a.y - a.lift)) * e; a.lift = fy + up > this.gy && !a.floats ? up : 0; a.y = fy + a.lift;
-      a.rot = lerp(a.rot, clamp(vx * 0.014, -0.35, 0.35), 1 - Math.exp(-10 * dt)); a.calm = 0; a.vl = 0; a.fly = a.y < this.gy; a.water = false;
+      a.rot = lerp(a.rot, clamp(vx * 0.014, -0.35, 0.35), 1 - Math.exp(-10 * dt)); a.calm = 0; a.vl = 0; a.fly = a.alive && a.y < this.gy; a.water = false;
       if (this.inBox(g)) box = true;
       if (a.is('blomsterfe', 'stjernefe', 'enhjoerning', 'stjerne') && Math.hypot(vx, g.vy * dt) > 3 && Math.random() < 0.5) fx.emit({ x: a.x + rand(30, -30), y: a.node.y - a.h * 0.4, vy: 40, g: 90, life: 0.8, kind: 'star', size: rand(16, 8), color: pick(['#ffe27a', '#ffb3d9', '#c9b8ff']) });
       if (a.is('rim', 'ispony') && Math.random() < 0.25) fx.emit({ x: a.x + rand(40, -40), y: a.node.y - rand(a.h * 0.7), vy: 50, life: 1, kind: 'snow', size: rand(10, 5), color: '#ffffff' });
@@ -701,20 +725,20 @@ export class Rum extends Play {
     g.save(); g.translate(0, top);
     TABS.forEach((t, i) => {
       const on = this.tab === i && this.dr > 0.3, up = this.bump[i] * 8 + (on ? 6 : 0); g.save(); g.translate(26 + i * 150 + 71, TAB - up);
-      sprite(g, `fane${i}${on}`, 170, 180, (q) => { shadow(q, 0, 0, 78, 0.16); clay(q, box(-71, -64, 142, 140, 26), on ? t.c : dark(t.c, 0.08), -64, 76, 6); q.save(); q.translate(0, -2); if (i === 0) { q.beginPath(); q.rect(-70, -62, 140, 68); q.clip(); q.translate(-22, 8); mini(q, 'fig:guli', 58); q.translate(44, 0); mini(q, 'fig:elin', 66); } else if (i === 1) { q.translate(-22, -28); q.rotate(-0.15); q.scale(0.46, 0.46); sticker(q, 'hjerte'); q.rotate(0.3); q.translate(100, 6); sticker(q, 'stjerne'); } else { q.translate(-20, 6); mini(q, 'pynt:trae', 62); q.translate(42, 0); mini(q, 'pynt:telt', 52); } q.restore(); });
+      sprite(g, `fane${i}${on}`, 170, 180, (q) => { shadow(q, 0, 0, 78, 0.16); clay(q, box(-71, -58, 142, 134, 26), on ? t.c : dark(t.c, 0.08), -58, 76, 6); q.save(); q.translate(0, -1); if (i === 0) { q.beginPath(); q.rect(-70, -62, 140, 68); q.clip(); q.translate(-22, 8); mini(q, 'fig:guli', 52); q.translate(44, 0); mini(q, 'fig:elin', 60); } else if (i === 1) { q.translate(-22, -28); q.rotate(-0.15); q.scale(0.46, 0.46); sticker(q, 'hjerte'); q.rotate(0.3); q.translate(100, 6); sticker(q, 'stjerne'); } else { q.translate(-20, 6); mini(q, 'pynt:trae', 56); q.translate(42, 0); mini(q, 'pynt:telt', 48); } q.restore(); });
       g.restore();
     });
-    g.save(); g.translate(w - 88, TAB); sprite(g, 'fold', 170, 180, (q) => { shadow(q, 0, 0, 78, 0.16); clay(q, box(-66, -60, 132, 140, 26), '#e2b483', -60, 80, 6); }); g.translate(0, -28); g.scale(1, this.open ? 1 : -1); line(g, '#fffaf0', 11, (q) => { q.moveTo(-20, -8); q.lineTo(0, 11); q.lineTo(20, -8); }); g.restore();
+    g.save(); g.translate(w - 88, TAB); sprite(g, 'fold', 170, 180, (q) => { shadow(q, 0, 0, 78, 0.16); clay(q, box(-66, -54, 132, 134, 26), '#e2b483', -54, 80, 6); }); g.translate(0, -28); g.scale(1, this.open ? 1 : -1); line(g, '#fffaf0', 11, (q) => { q.moveTo(-20, -8); q.lineTo(0, 11); q.lineTo(20, -8); }); g.restore();
     if (this.dr > 0.02) {
       g.translate(0, TAB); const t = TABS[this.tab];
       sprite2(g, 'skuffe' + this.tab, w, DH + 40, (q) => { clay(q, box(-20, 0, w + 40, DH + 80, 30), t.c, 0, DH + 60, 8); fill(q, box(12, 14, w - 24, DH + 60, 24), t.d); const s = q.createLinearGradient(0, 14, 0, 44); s.addColorStop(0, 'rgba(90,60,90,.16)'); s.addColorStop(1, 'rgba(90,60,90,0)'); q.fillStyle = s; q.fill(box(12, 14, w - 24, 60, 24)); });
       g.save(); g.beginPath(); g.rect(12, 6, w - 24, DH + 40); g.clip();
       const l = this.list(this.tab), r = this.roll[this.tab], i0 = Math.max(0, Math.floor((r - 20) / CELL)), i1 = Math.min(l.length, Math.ceil((r + w) / CELL));
       for (let i = i0; i < i1; i++) {
-        const ref = l[i], x = 20 + i * CELL + CELL / 2 - r, gone = this.taken(ref), press = this.sc && !this.sc.mode && this.sc.i === i ? 1.1 : 1; g.save(); g.translate(x, DH - 18); g.scale(press, press);
-        fill(g, oval(0, -2, 48, 9), 'rgba(90,60,90,.13)'); if (gone) g.globalAlpha = 0.22;
-        if (this.tab === 1) { g.translate(0, -66); g.rotate(((i * 37) % 7 - 3) * 0.03); sticker(g, l[i].slice(4) as WordId, 0.9); } else mini(g, ref, 124, this.papers);
-        if (!gone && this.tab === 0 && store.fresh.includes(ref.slice(4) as FigId)) { g.save(); g.translate(44, -112); const p = 1 + Math.sin(this.t * 5) * 0.12; g.scale(p, p); g.beginPath(); starPath(g, 19); g.fillStyle = '#ffcb3a'; g.fill(); line(g, '#fffaf0', 3.5, (q) => starPath(q, 19)); g.restore(); }
+        const ref = l[i], x = 20 + i * CELL + CELL / 2 - r, gone = this.taken(ref), press = this.sc && !this.sc.mode && this.sc.i === i ? 1.1 : 1; g.save(); g.translate(x, DH - 16); g.scale(press, press);
+        fill(g, oval(0, -2, 42, 8), 'rgba(90,60,90,.13)'); if (gone) g.globalAlpha = 0.22;
+        if (this.tab === 1) { g.translate(0, -54); g.rotate(((i * 37) % 7 - 3) * 0.03); g.scale(0.84, 0.84); sticker(g, l[i].slice(4) as WordId); } else mini(g, ref, 106, this.papers);
+        if (!gone && this.tab === 0 && store.fresh.includes(ref.slice(4) as FigId)) { g.save(); g.translate(40, -96); const p = 1 + Math.sin(this.t * 5) * 0.12; g.scale(p, p); g.beginPath(); starPath(g, 19); g.fillStyle = '#ffcb3a'; g.fill(); line(g, '#fffaf0', 3.5, (q) => starPath(q, 19)); g.restore(); }
         g.restore();
       }
       g.restore();
@@ -724,7 +748,7 @@ export class Rum extends Play {
   /** Kassen, der spiser det, man ikke vil have mere. Tingene kommer tilbage i skuffen. */
   private drawBox(g: G) {
     if (this.jawY < 0.02) return; const o = clamp(this.jaw), y = this.h - 8 + (1 - this.jawY) * 190; g.save(); g.translate(this.w - 104, y); g.scale(1 + o * 0.06, 1 + o * 0.06);
-    sprite(g, 'mund', 230, 260, (q) => { q.translate(0, 60); shadow(q, 0, 6, 104, 0.25); clay(q, box(-88, -86, 176, 100, 24), '#e2a15f', -86, 14, 8); });
+    sprite(g, 'mund', 230, 260, (q) => { shadow(q, 0, 6, 104, 0.25); clay(q, box(-88, -86, 176, 100, 24), '#e2a15f', -86, 14, 8); });
     const gap = 10 + o * 40; g.save(); fill(g, path((p) => { p.moveTo(-76, -78); p.quadraticCurveTo(0, -66 + o * 10, 76, -78); p.lineTo(76, -84 - gap); p.quadraticCurveTo(0, -84 - gap * 1.25, -76, -84 - gap); p.closePath(); }), '#7a3049'); g.restore();
     g.save(); g.beginPath(); g.rect(-76, -84 - gap, 152, gap + 16); g.clip(); fill(g, oval(0, -66, 40, 18), '#ff7f8f'); g.restore();
     g.save(); g.translate(0, -84 - gap); g.rotate(-o * 0.06); sprite(g, 'laag', 230, 130, (q) => { clay(q, path((p) => { p.moveTo(-90, 6); p.quadraticCurveTo(-90, -44, -58, -46); p.lineTo(58, -46); p.quadraticCurveTo(90, -44, 90, 6); p.quadraticCurveTo(0, 16, -90, 6); }), '#f0b877', -46, 12, 6); for (let i = -3; i <= 3; i++) fill(q, path((p) => { p.moveTo(i * 22 - 8, 7); p.lineTo(i * 22 + 8, 7); p.lineTo(i * 22, 19); p.closePath(); }), '#fffaf0'); });
@@ -777,7 +801,7 @@ export class Rum extends Play {
     // Fald
     if (a.fall) {
       const soft = a.fall !== 'plop'; a.vy = soft ? lerp(a.vy, a.fall === 'boble' ? 120 : 165, 1 - Math.exp(-3 * dt)) : a.vy + 1900 * dt; a.y += a.vy * dt; if (soft) { a.x = clamp(a.hx + Math.sin(this.t * 1.7 + a.seed) * 16, 20, this.w - 20); a.rot = Math.sin(this.t * 1.7 + a.seed) * 0.08; }
-      if (a.y >= a.to) { const hard = !soft && a.vy > 420; a.y = a.to; a.hx = a.x; a.hy = a.y; const f = a.fall; a.fall = ''; a.rot = 0; if (hard) a.vl = a.vy * 0.28; if (f === 'boble') this.do(a, 'pop'); this.land(a); this.keep(); }
+      if (a.y >= a.to) { const hard = !soft && a.vy > 420; a.y = a.to; a.hx = a.x; a.hy = a.y; const f = a.fall; a.fall = ''; a.rot = 0; if (hard) a.vl = a.vy * 0.28; if (f === 'boble' || (f === 'skaerm' && a.folk)) this.do(a, 'pop'); this.land(a); this.keep(); }
       return;
     }
     a.rot = lerp(a.rot, 0, 1 - Math.exp(-9 * dt));
@@ -791,9 +815,9 @@ export class Rum extends Play {
     // Rute: en tur, en flyvetur eller et par skridt
     const to = a.route[0];
     if (to) {
-      const d = dist(a.x, a.y, to.x, to.y), sp = Math.min(a.pace, 60 + d * 5) * (a.tour ? 1 : this.depth(a.y)), st = sp * dt; if (d <= st + 1.5) { a.x = to.x; a.y = to.y; a.route.shift(); if (!a.route.length) { a.flip = a.tour || a.pony ? a.back : a.flip; a.tour = false; a.hx = a.x; a.hy = a.y; if (a.y >= this.gy - 4 && a.fly) { a.fly = false; this.do(a, 'land'); } } }
+      const d = dist(a.x, a.y, to.x, to.y), sp = Math.min(a.pace, 60 + d * 5) * (a.tour ? 1 : this.depth(a.y)), st = sp * dt; if (d <= st + 1.5) { a.x = to.x; a.y = to.y; a.route.shift(); if (!a.route.length) { a.flip = a.tour || a.pony ? a.back : a.flip; a.tour = false; a.hx = a.x; a.hy = a.y; if (a.fly && !this.aloft(a.x, a.y)) { a.fly = false; this.do(a, 'land'); } } }
       else { const vx = ((to.x - a.x) / d) * st; a.x += vx; a.y += ((to.y - a.y) / d) * st; if ((a.pony || a.is('tog', 'bus')) && Math.abs(vx) > 0.2 * st) a.flip = vx < 0; if (a.tour && a.fly) a.rot = lerp(a.rot, clamp((vx / st) * 0.28, -0.4, 0.4), 1 - Math.exp(-5 * dt)); }
-      if (a.tour && a.alive) { a.fly = a.y < this.gy - 4; a.happy = 1; if (!a.fly && (a.rest -= dt) < 0) { a.rest = 0.62; this.do(a, 'trin'); } if (a.fly && Math.random() < 0.4) fx.emit({ x: a.x, y: a.node.y - 60, vx: rand(30, -30), vy: 30, g: 60, life: 0.8, kind: 'star', size: rand(15, 8), color: pick(['#ffe27a', '#ffb3d9', '#c9b8ff']) }); }
+      if (a.tour && a.alive) { a.fly = this.aloft(a.x, a.y); a.happy = 1; if (!a.fly && (a.rest -= dt) < 0) { a.rest = 0.62; this.do(a, 'trin'); } if (a.fly && Math.random() < 0.4) fx.emit({ x: a.x, y: a.node.y - 60, vx: rand(30, -30), vy: 30, g: 60, life: 0.8, kind: 'star', size: rand(15, 8), color: pick(['#ffe27a', '#ffb3d9', '#c9b8ff']) }); }
       if (a.is('tog') && Math.random() < 0.2) fx.puff(a.x, a.node.y - 100, '#ffffff', 1);
       a.walk = lerp(a.walk, a.alive && !a.fly ? 1 : 0, 1 - Math.exp(-12 * dt)); return;
     }
@@ -806,7 +830,7 @@ export class Rum extends Play {
     if ((a.wait -= dt) < 0) {
       a.wait = rand(15, 6); const b = this.near(a, 210, (o) => o.alive && !o.busy), r = Math.random();
       if (b && r < 0.4) this.greet(a, b);
-      else if (r < 0.75 && !a.water && !a.load.some(Boolean)) { a.back = a.flip; a.pace = a.fly ? 40 : 62; const d = rand(80, 40) * (Math.random() < 0.5 ? -1 : 1), x = clamp(a.hx + d, 70, this.w - 70), y = a.fly ? clamp(a.hy + rand(24, -24), 130, this.gy - 20) : clamp(a.hy + rand(14, -14), this.gy + 14, this.h - 16); if (!this.wet(x, y)) a.route = [{ x, y }, { x: x + rand(6, -6), y }, { x: a.hx, y: a.hy }]; }
+      else if (r < 0.75 && !a.water && !a.load.some(Boolean)) { a.back = a.flip; a.pace = a.fly ? 40 : 62; const d = rand(80, 40) * (Math.random() < 0.5 ? -1 : 1), l = a.y < this.gy - 4 ? this.ledge(a.x, a.y, 5) : undefined, x = l ? clamp(a.hx + d, l.x0 + 6, l.x1 - 6) : clamp(a.hx + d, 70, this.w - 70), y = l ? a.hy : a.fly ? clamp(a.hy + rand(24, -24), 130, this.gy - 20) : clamp(a.hy + rand(14, -14), this.gy + 14, this.h - 16); if (!this.wet(x, y)) a.route = [{ x, y }, { x: x + rand(6, -6), y }, { x: a.hx, y: a.hy }]; }
       else this.anim(a, r < 0.88 ? 'vink' : 'hop');
     }
   }
@@ -827,16 +851,16 @@ export class Rum extends Play {
     const n = a.node, k = n.scale, up = a.y - n.y, rides = !!a.on, sit = !!a.on && a.on.slots[a.slot]?.k !== 'hoved' && !a.on.is('trampolin', 'kasse');
     const air = a.fly || !!a.fall || up > 5 || a.held;
     if (!rides && !a.fly && !a.fall && up > 5 && a.y > this.gy - 4) { g.save(); g.rotate(-n.rot); g.translate(0, up / k); shadow(g, 0, 0, a.w * 0.5, 0.24 * clamp(1.15 - up / 260, 0.35, 1)); g.restore(); }
-    if (a.fall === 'skaerm') { g.save(); g.translate(0, -a.h * 0.86); g.scale(1.05, 1.05); parachute(g, this.t); g.restore(); }
+    if (a.fall === 'skaerm' && !a.folk) { g.save(); g.translate(0, -a.h * 0.86); g.scale(1.05, 1.05); parachute(g, this.t); g.restore(); }
     g.save(); let sx = a.flip ? -1 : 1; if (a.act === 'snur') sx *= Math.cos((a.at / a.ad) * TAU) || 0.01; if (a.act === 'smelt') { const m = Math.sin((a.at / a.ad) * Math.PI); g.scale(1 + m * 0.22, 1 - m * 0.26); } g.scale(sx, 1);
     const zoom = a.s > 1.25 ? 2 : 1, o: Look = { t: a.is('bold') ? a.spin : this.t + a.seed, on: a.lit, zoom, sne: a.P ? Math.round(this.sne * 3) / 3 : 0, nat: this.time === 'nat', wob: a.wob };
     if (a.live) {
       const q = quality * Math.max(0.75, Math.ceil(k * 1.6) / 2);
-      if (a.live.age > 900 || this.due.has(a)) a.live.paint(q, (m) => { const l = this.life(a, sit, air, rides); a.body(m, l, o); weathered(m, q, this.sne * (a.held ? 0 : clamp(a.calm / 4)), this.time === 'nat'); });
-      if (a.water) this.swim(g, a); else a.live.show(g);
+      if (a.live.age > 900 || this.due.has(a)) a.live.paint(q, (m) => { const l = this.life(a, sit, air, rides); if (l.sit && !sit && a.id !== 'dryp') m.translate(0, -41); a.body(m, l, o); weathered(m, q, this.sne * (a.held ? 0 : clamp(a.calm / 4)), this.time === 'nat'); });
+      if (a.water) this.swim(g, a); a.live.show(g); if (a.water) this.swim(g, a, true);
     } else {
-      const wet = a.kind === 'tegn' && a.water; if (wet) this.swim(g, a, o); else a.body(g, { t: this.t }, o);
-      if (a.lit && a.kind === 'ord' && a.is('baal', 'lanterne')) for (const [x, y, s] of a.is('baal') ? [[0, -70, 2.3], [-20, -58, 1.5], [22, -58, 1.6]] : [[0, -46, 1]]) { g.save(); g.translate(x, y + (a.is('baal') ? 62 : 0)); if (a.is('baal')) g.translate(0, -44); flame(g, this.t + x, s); g.restore(); }
+      if (a.kind === 'tegn' && a.water) { g.translate(0, a.h * 0.26 + Math.sin(this.t * 2 + a.seed) * 3); g.beginPath(); g.rect(-200, -400, 400, 400 - a.h * 0.26); g.clip(); } a.body(g, { t: this.t }, o);
+      if (a.lit && a.kind === 'ord' && a.is('baal', 'lanterne')) for (const [x, y, s] of a.is('baal') ? [[-19, 14, 1.35], [20, 14, 1.4], [0, 18, 2]] : [[0, 12, 0.9]]) { g.save(); g.translate(x, y); flame(g, this.t + x, s); g.restore(); }
     }
     g.restore();
     if (a.fall === 'boble') { g.save(); g.translate(0, -a.h * 0.5); bubble(g, a.h * 0.72, this.t); g.restore(); }
@@ -847,14 +871,15 @@ export class Rum extends Play {
     const f = this.finger, m = a.mateT > 0 ? a.mate : null, fresh = f && this.t - f.t < 2.6; let lx = Math.sin(this.t * 0.5 + a.seed) * 0.5, ly = 0.1; const ey = a.node.y - a.h * a.node.scale * 0.7;
     if (fresh) { lx = (f.x - a.node.x) / 170; ly = (f.y - ey) / 170; } else if (m) { lx = (m.node.x - a.node.x) / 80; ly = (m.node.y - m.h * m.node.scale * 0.7 - ey) / 120; }
     lx = clamp(lx * (a.flip ? -1 : 1), -1, 1); ly = clamp(ly, -1, 1); a.look.x = lerp(a.look.x, lx, 0.35); a.look.y = lerp(a.look.y, ly, 0.35);
-    return { t: this.t + a.seed * 0.73, seed: a.seed, look: a.look, happy: a.happy > 0, open: a.open, walk: a.walk > 0.05 ? a.walk : a.act === 'dans' ? 0.6 : 0, air: air && !rides, sit, water: a.water, asleep: a.asleep };
+    // Folk uden vinger får en ballon i hånden, når de er 'air'. Løftes de blot, dingler benene i stedet, som når de sidder.
+    const dangle = air && a.folk && !a.wings && !a.fall;
+    return (a.last = { t: this.t + a.seed * 0.73, seed: a.seed, look: a.look, happy: a.happy > 0, open: a.open, walk: a.walk > 0.05 ? a.walk : a.act === 'dans' ? 0.6 : 0, air: air && !rides && !dangle, sit: sit || dangle, water: a.water, asleep: a.asleep });
   }
-  /** I vandet: kroppen fra livet og ned er under overfladen, og de, der ikke selv kan svømme, har redningsring. */
-  private swim(g: G, a: Ting, o?: Look) {
-    const wl = -a.h * (a.swims ? 0.12 : 0.27), b = Math.sin(this.t * 2 + a.seed) * 4; g.translate(0, -wl + b); g.save(); g.beginPath(); g.rect(-260, -a.h - 200, 520, a.h + 200 + wl); g.clip(); if (o) a.body(g, { t: this.t }, o); else a.live!.show(g); g.restore();
-    const r = a.w * (a.swims ? 0.44 : 0.5); g.save(); g.translate(0, wl);
-    if (!a.swims) sprite(g, 'ring' + Math.round(r), r * 3, r * 1.6, (q) => { const p = path((c) => { c.ellipse(0, 0, r * 1.12, r * 0.42, 0, 0, Math.PI); c.ellipse(0, -r * 0.1, r * 0.72, r * 0.2, 0, Math.PI, 0, true); c.closePath(); }); clay(q, p, PAL.red, -r * 0.1, r * 0.42, 6); q.save(); q.clip(p); for (const x of [-0.78, 0, 0.78]) fill(q, box(x * r - r * 0.16, -r, r * 0.32, r * 2, 2), '#fffaf0'); q.restore(); });
-    line(g, 'rgba(255,255,255,.7)', 4, (q) => q.ellipse(0, r * 0.18, r * 1.3, r * 0.34, 0, 0.2, Math.PI - 0.2)); line(g, 'rgba(255,255,255,.35)', 3, (q) => { const e = (this.t * 0.6 + a.seed) % 1; q.ellipse(0, r * 0.16, r * (1.3 + e * 0.5), r * (0.34 + e * 0.16), 0, 0, Math.PI); }); g.restore();
+  /** I vandet. Figurerne tegner selv vandlinjen; dyr og ponyer, der ikke kan svømme, får en badering om maven. */
+  private swim(g: G, a: Ting, front = false) {
+    if (a.folk) return; if (!front) g.translate(0, 40 + Math.sin(this.t * 2 + a.seed) * 2.5); if (a.swims) return;
+    const r = a.pony ? 92 : 72, x = a.pony ? -8 : 0, c = [PAL.red, PAL.yellow, PAL.green, PAL.purple, PAL.orange][a.seed % 5], k = front ? 0 : Math.PI;
+    g.save(); g.translate(x, -46); sprite(g, `ring${r}${c}${front}`, r * 3, r * 1.6, (q) => { const e = (w: number, col: string, d = 0) => { q.strokeStyle = col; q.lineWidth = w; q.lineCap = 'butt'; q.beginPath(); q.ellipse(0, d, r, r * 0.24, 0, k, k + Math.PI); q.stroke(); }; e(30, dark(c, 0.16), 3); e(25, c); for (let i = 0; i < 3; i++) { const m = k + ((i + 0.5) / 3) * Math.PI; q.strokeStyle = '#fffaf0'; q.lineWidth = 25; q.beginPath(); q.ellipse(0, 0, r, r * 0.24, 0, m - 0.17, m + 0.17); q.stroke(); } q.lineCap = 'round'; q.strokeStyle = 'rgba(255,255,255,.4)'; q.lineWidth = 6; q.beginPath(); q.ellipse(-1, -7, r, r * 0.24, 0, k + 0.25, k + Math.PI - 0.25); q.stroke(); }); g.restore();
   }
   private due = new Set<Ting>();
   /** Højst fem figurer fornyes pr. billede: de aktive først, så de ældste. */
@@ -869,15 +894,22 @@ export class Rum extends Play {
     if (this.night < 1) sprite2(g, 'env' + view + 'dag', w, h, (q) => envBack(q, view, w, h, 'dag'));
     if (this.night > 0) { g.save(); g.globalAlpha *= this.night; sprite2(g, 'env' + view + 'nat', w, h, (q) => envBack(q, view, w, h, 'nat')); g.restore(); }
     if (this.bow > 0) { g.save(); g.globalAlpha *= 0.55 * this.bow; g.beginPath(); g.rect(0, 0, w, this.gy + 4); g.clip(); const e = Math.PI + Math.PI * ease.inOut(this.bow); ['#ff6258', '#ff9a3d', '#ffcb3a', '#4fbf63', '#3f9cf0', '#9b6bdf'].forEach((c, i) => line(g, c, 15, (q) => q.arc(w * 0.5, this.gy + 60, 400 - i * 14, Math.PI, e))); g.restore(); }
-    if (this.sne > 0) { g.save(); const gr = g.createLinearGradient(0, this.gy - 14, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.1, 'rgba(250,253,255,.72)'); gr.addColorStop(1, 'rgba(236,246,255,.6)'); g.globalAlpha *= this.sne; g.fillStyle = gr; g.fillRect(0, this.gy - 14, w, h - this.gy + 14); g.restore(); }
+    if (this.sne > 0 && view !== 'is') { g.save(); g.globalAlpha *= clamp(this.sne * 1.3); sprite2(g, 'sne' + view + (this.night > 0.5), w, h, (q) => this.snowfield(q)); g.restore(); }
     envLife(g, view, w, h, t, this.time);
     const c = this.ice; if (c.r > 0 && c.m) { g.save(); g.beginPath(); g.arc(c.x, c.y, ease.out(c.r) * w, 0, TAU); g.clip(); g.globalAlpha *= 0.86; g.imageSmoothingEnabled = true; g.drawImage(c.m, 0, 0, w, h); g.restore(); }
     for (const s of this.sprout) if (s.t > 0) { const k = ease.elastic(clamp(s.t / 0.8)) * clamp((26 - s.t) / 1.2) * s.s * this.depth(s.y); g.save(); g.translate(s.x, s.y); g.rotate(Math.sin(t * 1.6 + s.x) * 0.07); flower(g, s.k, s.c, k); g.restore(); }
   }
-  drawFront(g: G) { this.front(g); if (!this.kino) this.hud(g); }
+  /** Sne på jorden: et tyndt lag, bløde driver og en vold helt fremme. Aldrig på vandet. */
+  private snowfield(g: G) {
+    const { w, h, gy } = this, r = seeded(9), c = this.time === 'nat' ? '#b9bfe8' : '#ffffff', wash = g.createLinearGradient(0, gy, 0, h); wash.addColorStop(0, 'rgba(244,250,255,0)'); wash.addColorStop(0.12, 'rgba(244,250,255,.30)'); wash.addColorStop(1, 'rgba(244,250,255,.38)'); g.fillStyle = wash; g.globalAlpha = this.time === 'nat' ? 0.5 : 1; g.fillRect(0, gy, w, h - gy); g.globalAlpha = 1;
+    const spots = Array.from({ length: 54 }, () => ({ x: r() * w, y: gy + 16 + r() * (h - gy - 20), k: 0.7 + r() * 0.8, n: 2 + Math.floor(r() * 3), a: r() })).sort((a, b) => a.y - b.y);
+    for (const s of spots) { const k = s.k * this.depth(s.y); if ([[0, 0], [-90, 0], [90, 0], [0, 22], [0, -22]].some(([x, y]) => isWater(this.view, s.x + x * k, s.y + y * k, w, h))) continue; const p = path((q) => { for (let i = 0; i < s.n; i++) { const x = s.x + (i - (s.n - 1) / 2) * 40 * k, rx = (34 + ((i * 17 + s.a * 30) % 20)) * k, ry = rx * 0.3; q.moveTo(x + rx, s.y); q.ellipse(x, s.y - (i % 2) * 5 * k, rx, ry, 0, 0, TAU); } }); g.save(); g.translate(0, 5 * k); fill(g, p, 'rgba(90,110,180,.16)'); g.restore(); lump(g, p, c, s.y - 14 * k, s.y + 14 * k, 3); }
+    const v = path((q) => { q.moveTo(-20, h + 40); for (let x = -20; x <= w + 60; x += 60) q.quadraticCurveTo(x + 30, h - 30 - Math.sin(x * 0.013) * 14 - Math.sin(x * 0.031) * 8, x + 60, h - 12 - Math.sin((x + 60) * 0.013) * 14); q.lineTo(w + 120, h + 40); q.closePath(); }); lump(g, v, c, h - 50, h + 30, 6);
+  }
+  drawFront(g: G) { if (!this.kino) this.hud(g); }
   /** Det forreste af scenen: forgrund og sne. */
   front(g: G) {
-    const { w, h, t } = this; envFront?.(g, this.view, w, h, t, this.time);
+    const { w, h, t } = this; envFront(g, this.view, w, h, t, this.time);
     if (this.weather === 'sne' || this.sne > 0.05) { g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); const n = Math.round(80 * (this.weather === 'sne' ? clamp(this.sne * 3 + 0.3) : this.sne)); for (let i = 0; i < n; i++) { const f = this.flakes[i], y = ((f.y * h + t * 62 * f.v) % (h + 20)) - 10, x = (((f.x * w + Math.sin(t * 0.9 + f.p) * 30 + t * 9) % (w + 20)) + w + 20) % (w + 20) - 10; g.moveTo(x + f.r, y); g.arc(x, y, f.r, 0, TAU); } g.fill(); }
   }
   private hud(g: G) {
@@ -912,7 +944,7 @@ export class Rum extends Play {
   private askNew() {
     if (!this.ting.length) { void say('leg.tom'); return; }
     this.veil(() => this.closeModal()); void say('leg.ny'); const W = 370, H = 257, y = this.h * 0.48, now = this.snapshot(this.env, this.time, this.ting.map((a) => a.placed()), W, H), empty = this.snapshot(this.env, 'dag', [], W, H);
-    const mark = (k: 'check' | 'new', c: string) => (g: G) => { g.translate(0, H / 2 + 6); sprite(g, 'mk' + k, 140, 140, (q) => button(q, k, c), 1); };
+    const mark = (k: 'check' | 'new', c: string) => (g: G) => { g.translate(0, H / 2 + 6); sprite(g, 'mrk' + k, 140, 140, (q) => button(q, k, c), 1); };
     this.card(() => now, W, H, this.w / 2 - 215, y, 'behold', () => { sfx.yes(); this.closeModal(); }, mark('check', PAL.green));
     this.card(() => empty, W, H, this.w / 2 + 215, y, 'frisk', () => { this.closeModal(); this.clear(); }, mark('new', PAL.pink), 1);
   }
@@ -938,14 +970,16 @@ export class Rum extends Play {
   private mark(a: Ting) { return [Math.round(a.x), Math.round(a.y), a.s.toFixed(2), a.flip ? 1 : 0, a.bits, a.on ? this.ting.indexOf(a.on) : -1, a.slot, Math.round(a.lift / 3)].join(); }
   private log(i: number, m: Partial<Beat>) { const r = this.rec; if (!r || (i < 0 && !m.ev?.startsWith('himmel'))) return; const a = r.list[i]; r.film.moves.push({ t: +r.t.toFixed(2), i, x: Math.round(a?.x ?? 0), y: Math.round(a?.y ?? 0), s: +(a?.s ?? 1).toFixed(2), flip: !!a?.flip, ...m } as Beat); }
   private stepRec(dt: number) {
-    const r = this.rec; if (!r) return; r.t += dt; if (r.t >= 60) return this.stopFilm(); if (r.t < r.next) return; r.next = r.t + 0.05;
+    const r = this.rec; if (!r) return; r.t += dt; if (r.t >= 60) return this.stopFilm(true); if (r.t < r.next) return; r.next = r.t + 0.05;
     r.list.forEach((a, i) => { if (!this.ting.includes(a)) return; const k = this.mark(a); if (k === r.last[i]) return; r.last[i] = k; this.log(i, { p: a.bits, on: a.on ? r.list.indexOf(a.on) : -1, slot: a.slot, l: Math.round(a.lift) }); });
   }
-  private stopFilm() {
-    const r = this.rec!; this.rec = null; r.film.dur = r.t; const v = r.voice ? recorder.stop() : null; if (r.voice) recorder.close(); r.film.voice = v; this.persist(); sfx.strike();
+  private stopFilm(auto = false) {
+    const r = this.rec!; this.rec = null; r.film.dur = r.t; const v = r.voice ? recorder.stop() : null; r.film.voice = v; this.persist();
+    // Mikrofonen ændrer lydvejen på iPadOS. Lydmotoren bygges om med det samme, mens vi stadig er inde i trykket; ellers ville næste tryk klippe filmens lyd over.
+    if (r.voice) { recorder.close(); if (!auto) unlock(); } sfx.strike();
     if (r.t < 0.7) return;
     const p = { key: -1, f: r.film, c: null as HTMLCanvasElement | null }; this.posters = [p, ...this.posters].slice(0, 8); void films.add(r.film).then((k) => { if (k !== undefined) p.key = k; });
-    void say('leg.se'); this.show(r.film);
+    this.show(r.film, auto ? 'vent' : 'ny');
   }
   private drawCount(g: G) {
     const { w, h } = this, n = Math.floor(this.count); g.fillStyle = 'rgba(46,31,71,.42)'; g.fillRect(0, 0, w, h); if (n < 1) return; g.save(); g.translate(w / 2, h * 0.46);
@@ -955,15 +989,15 @@ export class Rum extends Play {
   }
   /** Miniaturer af de gemte film. */
   private showFilms() {
-    this.veil(() => this.closeModal()); const l = this.posters.slice(0, 8), cols = l.length > 4 ? 4 : l.length, W = 226, H = 157, rows = Math.ceil(l.length / 4); let busy = 0;
-    l.forEach((p, i) => { this.card(() => { if (!p.c && this.turn !== busy) { busy = this.turn; p.c = this.snapshot(p.f.env, p.f.time, p.f.start, W, H); } return p.c; }, W, H, this.w / 2 + ((i % 4) - (cols - 1) / 2) * 264, this.h * 0.46 + (Math.floor(i / 4) - (rows - 1) / 2) * 214, 'film' + i, () => { this.closeModal(); this.show(p.f); }, (g) => { g.translate(0, 8); sprite(g, 'kortplay', 110, 110, (q) => { q.globalAlpha = 0.92; q.scale(0.8, 0.8); button(q, 'play', PAL.green); }); }, i); });
+    this.veil(() => this.closeModal()); const l = this.posters.slice(0, 8), cols = l.length > 4 ? 4 : l.length, W = l.length < 3 ? 360 : l.length < 5 ? 244 : 226, H = Math.round(W * 0.695), rows = Math.ceil(l.length / 4); let busy = 0;
+    l.forEach((p, i) => { this.card(() => { if (!p.c && this.turn !== busy) { busy = this.turn; p.c = this.snapshot(p.f.env, p.f.time, p.f.start, W, H); } return p.c; }, W, H, this.w / 2 + ((i % 4) - (cols - 1) / 2) * (W + 34), this.h * 0.46 + (Math.floor(i / 4) - (rows - 1) / 2) * (H + 54), 'film' + i, () => { this.closeModal(); this.show(p.f); }, (g) => { g.translate(0, H / 2 + 2); sprite(g, 'kortplay', 110, 110, (q) => { q.globalAlpha = 0.92; q.scale(0.8, 0.8); button(q, 'play', PAL.green); }); }, i); });
     const n = this.button('home', PAL.purple, this.w - 72, 72, () => this.closeModal()); n.draw = (g) => sprite(g, 'lukfilm', 140, 140, (q) => button(q, 'check', PAL.green)); n.z = 1500; n.tag = 'btn-luk'; this.modal.push(n);
   }
-  show(f: Film) { const k = new Kino(this, f); this.kino = k; k.begin(); }
+  show(f: Film, how: 'ny' | 'vent' | '' = '') { const k = new Kino(this, f); this.kino = k; k.begin(how); }
   /** Filmen har sit eget rum imens; barnets rum står urørt bagved. */
   stage(env: Env, time: Room['time'], weather: Room['weather']) {
     const old = { ting: this.ting, view: this.view, time: this.time, weather: this.weather, ice: { ...this.ice }, sprout: this.sprout }; for (const a of old.ting) { this.nodes.splice(this.nodes.indexOf(a.node), 1); a.live?.free(); }
-    const set = (v: typeof old) => { this.ting = v.ting; this.view = v.view; this.time = v.time; this.weather = v.weather; this.ice = v.ice; this.sprout = v.sprout; this.night = v.time === 'nat' ? 1 : 0; this.sne = v.weather === 'sne' ? 1 : 0; this.bow = v.weather === 'regnbue' ? 1 : 0; };
+    const set = (v: typeof old) => { this.ting = v.ting; this.view = v.view; this.ledges = envLedges(v.view, this.w, this.h); this.time = v.time; this.weather = v.weather; this.ice = v.ice; this.sprout = v.sprout; this.night = v.time === 'nat' ? 1 : 0; this.sne = v.weather === 'sne' ? 1 : 0; this.bow = v.weather === 'regnbue' ? 1 : 0; };
     set({ ting: [], view: env, time, weather, ice: { r: 0, on: false, x: 0, y: 0, m: null }, sprout: [] });
     return () => { for (const a of this.ting) { a.node.dead = true; a.live?.free(); } set(old); this.nodes.push(...old.ting.map((a) => a.node)); };
   }
@@ -985,18 +1019,20 @@ export class Rum extends Play {
 }
 
 // ---- Biografen --------------------------------------------------------------------------------
-const VOICE = new Set(['tap']);
 export class Kino {
   t = 0; private k = 0; private list: Ting[] = []; private phase: 'ind' | 'film' | 'slut' = 'ind'; private open = 0; private off!: () => void; private sound: { stop(): void } | null = null; private bs: Node[] = [];
   constructor(private r: Rum, private f: Film) {}
-  begin() {
+  /** ny = lige optaget. vent = optagelsen løb ud af sig selv, og iPadOS giver først lyd efter et tryk: barnet trækker selv tæppet fra. */
+  begin(how: 'ny' | 'vent' | '') {
     const r = this.r; this.off = r.stage(this.f.env, this.f.time, this.f.weather); this.reset();
     const veil = r.add(() => {}, { x: 0, y: 0, z: 1399, hitW: 9999, hitH: 9999 }); veil.onDown = () => { if (this.phase === 'film') { sfx.tick(); } }; this.bs.push(veil);
     const done = r.button('check', PAL.green, r.w - 74, 72, () => this.finish(), 0.95); done.z = 1500; this.bs.push(done);
-    void r.wait(1.7).then(() => this.roll());
+    const intro = how ? r.after(say('leg.se')) : r.wait(0.6);
+    if (how === 'vent') { const go_ = r.button('play', PAL.green, r.w / 2, r.h * 0.46, () => { go_.dead = true; this.roll(); }, 1.9); go_.z = 1500; go_.update = () => { go_.scale = 1.9 + Math.sin(r.t * 4) * 0.08; }; this.bs.push(go_); }
+    else void Promise.all([r.wait(1), intro]).then(() => this.roll());
   }
   private reset() { const r = this.r; for (const a of [...this.list]) r.gone(a); r.ting = []; this.list = this.f.start.filter((p) => Ting.ok(p.ref)).length === this.f.start.length ? this.f.start.map((p) => r.put(p)) : this.f.start.map((p) => (Ting.ok(p.ref) ? r.put(p) : r.put({ ...p, ref: 'pynt:boble' }))); r.settle(); this.t = 0; this.k = 0; if (r.time !== this.f.time) r.skyTo(this.f.time); if (r.weather !== this.f.weather) r.skyTo(this.f.weather); }
-  private roll() { this.phase = 'film'; sfx.whoosh(); if (this.f.voice) this.sound = playSound(this.f.voice); }
+  private roll() { if (this.r.kino !== this) return; this.phase = 'film'; sfx.whoosh(); if (this.f.voice) this.sound = playSound(this.f.voice); }
   step(dt: number) {
     const r = this.r; this.open = clamp(this.open + (this.phase === 'film' ? 1.1 : -1.4) * dt);
     if (this.phase === 'film') {
@@ -1017,7 +1053,7 @@ export class Kino {
     if (m.add) { if (Ting.ok(m.add)) { const a = r.add_(m.add, m.x, m.y); this.list[m.i] = a; } return; }
     const a = this.list[m.i]; if (!a) return; if (m.gone) return r.gone(a);
     a.tx = m.x; a.ty = m.y; a.ts = m.s; a.flip = m.flip; if (m.p !== undefined) { a.bits = m.p; a.tl = m.l ?? 0; r.attach(a, m.on !== undefined && m.on >= 0 ? this.list[m.on] ?? null : null, m.slot ?? 0); }
-    if (m.ev) { const e = m.ev; if (this.f.voice && VOICE.has(e.split(':')[0])) r.do(a, e.split(':')[1] || 'hop'); else r.do(a, e); }
+    if (m.ev) r.do(a, m.ev);
   }
   private end() {
     this.phase = 'slut'; this.stopSound(); sfx.fanfare(); const r = this.r, y = r.h * 0.46;
@@ -1032,7 +1068,11 @@ export class Kino {
     sprite2(g, 'sal', w, h, (q) => { const b = q.createLinearGradient(0, 0, 0, h); b.addColorStop(0, '#2a1c42'); b.addColorStop(1, '#46264f'); q.fillStyle = b; q.fillRect(0, 0, w, h); const gl = q.createRadialGradient(w / 2, h * 0.45, 100, w / 2, h * 0.45, w * 0.62); gl.addColorStop(0, 'rgba(255,214,140,.30)'); gl.addColorStop(1, 'rgba(255,214,140,0)'); q.fillStyle = gl; q.fillRect(0, 0, w, h); clay(q, box(x - 22, y - 22, W + 44, H + 44, 26), '#ffcb3a', y - 22, y + H + 22, 8); });
     g.save(); g.beginPath(); g.roundRect(x, y, W, H, 12); g.clip(); g.translate(x, y); g.scale(k, k); scene(g); g.restore();
     // Tæppet går fra midten ud til siderne
-    const o = ease.inOut(this.open), cw = (W / 2 + 60) * (1 - o * 0.86); for (const s of [-1, 1]) { g.save(); g.translate(w / 2 + s * (W / 2 + 46), y - 30); g.scale(-s * (cw / 520), 1); sprite2(g, 'taeppe', 520, H + 74, (q) => { for (let i = 0; i < 8; i++) { const c = i % 2 ? '#d93f56' : '#e85068', gr = q.createLinearGradient(i * 65, 0, i * 65 + 66, 0); gr.addColorStop(0, dark(c, 0.22)); gr.addColorStop(0.45, light(c, 0.1)); gr.addColorStop(1, dark(c, 0.18)); q.fillStyle = gr; q.beginPath(); q.moveTo(i * 65, 0); q.lineTo(i * 65 + 66, 0); q.lineTo(i * 65 + 66, H + 44); q.quadraticCurveTo(i * 65 + 33, H + 72, i * 65, H + 44); q.fill(); } line(q, '#ffcb3a', 7, (c) => { for (let i = 0; i < 8; i++) { c.moveTo(i * 65, H + 38); c.quadraticCurveTo(i * 65 + 33, H + 66, i * 65 + 65, H + 38); } }); }); g.restore(); }
+    const o = ease.inOut(this.open), cw = (W / 2 + 60) * (1 - o * 0.8), yb = y + H + 14; for (const s of [-1, 1]) {
+      g.save(); g.translate(w / 2 + s * (W / 2 + 46), 0); g.scale(-s, 1); g.save(); g.translate(0, y - 30); g.scale(cw / 520, 1);
+      sprite2(g, 'taeppe', 520, H + 44, (q) => { for (let i = 0; i < 6; i++) { const c = i % 2 ? '#d93f56' : '#e85068', d = 520 / 6, gr = q.createLinearGradient(i * d, 0, i * d + d, 0); gr.addColorStop(0, dark(c, 0.24)); gr.addColorStop(0.42, light(c, 0.12)); gr.addColorStop(1, dark(c, 0.18)); q.fillStyle = gr; q.fillRect(i * d, 0, d + 1, H + 44); } }); g.restore();
+      const n = Math.max(2, Math.round(cw / 62)), d = cw / n, hem = path((p) => { p.moveTo(0, yb - 2); for (let i = 0; i < n; i++) p.quadraticCurveTo(i * d + d / 2, yb + 26, i * d + d, yb - 2); p.closePath(); }); fill(g, hem, '#d93f56'); line(g, '#ffcb3a', 7, (c) => { c.moveTo(0, yb - 2); for (let i = 0; i < n; i++) c.quadraticCurveTo(i * d + d / 2, yb + 26, i * d + d, yb - 2); });
+      if (o > 0.7) { g.globalAlpha *= (o - 0.7) / 0.3; const b = box(-4, y + H * 0.62, cw + 6, 20, 10); clay(g, b, '#ffcb3a', y + H * 0.62, y + H * 0.62 + 20, 3); } g.restore(); }
     sprite2(g, 'kappe', w, 110, (q) => { for (let i = 0; i < 9; i++) { const a = x - 50 + ((W + 100) / 9) * i, b = (W + 100) / 9; clay(q, path((p) => { p.moveTo(a, 0); p.lineTo(a + b, 0); p.lineTo(a + b, 40); p.quadraticCurveTo(a + b / 2, 92, a, 40); p.closePath(); }), i % 2 ? '#e85068' : '#d93f56', 0, 70, 6); } line(q, '#ffcb3a', 6, (c) => { for (let i = 0; i < 9; i++) { const a = x - 50 + ((W + 100) / 9) * i, b = (W + 100) / 9; c.moveTo(a, 40); c.quadraticCurveTo(a + b / 2, 92, a + b, 40); } }); });
     // Publikum
     const R = seeded(4), heads = 9; for (let i = 0; i < heads; i++) { const a = R(), px = w * (0.06 + (0.88 * i) / (heads - 1)), b = Math.sin(t * (1.6 + a) + i * 2) * 4 - (this.phase === 'slut' ? Math.abs(Math.sin(t * 7 + i)) * 22 : 0); g.save(); g.translate(px, h + 6 + b); crowd(g, i % 5); g.restore(); }
@@ -1048,4 +1088,3 @@ function crowd(g: G, k: number) {
     clay(q, circle(0, -38, 48), c, -86, 10, 5); clay(q, path((p) => { p.moveTo(-68, 70); p.quadraticCurveTo(-66, 0, 0, 0); p.quadraticCurveTo(66, 0, 68, 70); p.closePath(); }), dark(c, 0.12), 0, 70, 5);
   });
 }
-void INK;

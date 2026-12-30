@@ -1,7 +1,7 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node } from '../engine/scene';
 import { fx, heartPath, starPath } from '../engine/particles';
-import { PAL, box, circle, clay, fill, gloss, line, path, sprite } from '../art/kit';
+import { PAL, box, circle, clay, fill, gloss, line, oval, path, sprite } from '../art/kit';
 import { icon } from '../art/icons';
 import { FIGS } from '../art/figures';
 import { drawElin } from '../art/elin';
@@ -111,11 +111,13 @@ export class Skriv extends Game {
   private bubbles: { w: WordId | null; me: boolean; k: number }[] = [];
   private act: { w: WordId | null; me: boolean; kind: Act; t: number; x: number; y: number; k: number } | null = null;
   private falls: { x: number; y: number; vy: number; r: number; vr: number; s: number; f: (g: G) => void; n: number; wait: number }[] = [];
-  private get cx() { return this.box.x + this.box.w / 2; }
+  /** Skrivefladen: tavlen uden feens hjørne. */
+  private get ww() { return this.w - 218 - 190; }
+  private get cx() { return this.box.x + this.ww / 2; }
 
   setup() {
-    this.box = { x: 218, y: 82, w: this.w - 218 - 186, h: this.h - 82 - 26 };
-    this.fairy = this.add((g, n) => { const t = this.t; g.translate(0, Math.sin(t * 1.9) * 9); g.rotate(-this.fay.cast * 0.16); FIGS.blomsterfe.draw(g, { t, air: true, happy: this.fay.happy > 0 || this.fay.cast > 0.2, open: this.talk && speaking ? 0.35 + Math.abs(Math.sin(t * 13)) * 0.6 : 0, look: this.look(n) }); }, { x: this.w - 100, y: this.h * 0.47, z: 20, scale: 0.92, hitW: 170, hitH: 220, hitY: -110, tag: 'fe' });
+    this.box = { x: 218, y: 82, w: this.w - 218 - 46, h: this.h - 82 - 26 };
+    this.fairy = this.add((g, n) => { const t = this.t; g.translate(0, Math.sin(t * 1.9) * 9); g.rotate(-this.fay.cast * 0.16); FIGS.blomsterfe.draw(g, { t, air: true, happy: this.fay.happy > 0 || this.fay.cast > 0.2, open: this.talk && speaking ? 0.35 + Math.abs(Math.sin(t * 13)) * 0.6 : 0, look: this.look(n) }); }, { x: this.w - 122, y: this.h * 0.45, z: 20, scale: 0.92, hitW: 170, hitH: 220, hitY: -110, tag: 'fe' });
     this.fairy.onDown = () => { this.fay.happy = 1; void this.tell('skriv.pust'); fx.sparkle(this.fairy.x - 60, this.fairy.y - 120, '#ff8fc4', 10, 200); };
     this.rowIcon = this.add((g) => { if (this.job?.w) { g.globalAlpha *= 0.55; sprite(g, 'skico' + this.job.w, 130, 130, (q) => icon(q, this.job.w!)); } }, { x: 0, y: this.rowY, z: 5, scale: 0, hitW: 130, hitH: 130, tag: 'ord' });
     this.rowIcon.onDown = () => { if (this.job.w) void say(word(this.job.w)); };
@@ -135,7 +137,7 @@ export class Skriv extends Game {
 
   async round(i: number) {
     const lv = this.level, t = (this.job = this.choose(i)); this.used.push(t.text.join('')); this.treat = t.w; this.v.row = 0; this.v.clear = 0; this.act = null;
-    const sz = Math.min(0.74, (this.box.w - 230) / t.text.reduce((s, c) => s + GLYPHS[c].w + 22, 0)), W = t.text.reduce((s, c) => s + (GLYPHS[c].w + 22) * sz, 0);
+    const sz = Math.min(0.74, (this.ww - 230) / t.text.reduce((s, c) => s + GLYPHS[c].w + 22, 0)), W = t.text.reduce((s, c) => s + (GLYPHS[c].w + 22) * sz, 0);
     let x = this.cx - W / 2 + (t.w ? 62 : 0); this.rowS = sz;
     this.rowIcon.x = x - 74; this.rowIcon.scale = 0; if (t.w) void this.tween(this.rowIcon, { scale: 0.74 }, 0.45, ease.back);
     const cs = sample(INKS, INKS.length);
@@ -255,9 +257,9 @@ export class Skriv extends Game {
   // ---- Tegning ----
   drawBack(g: G) {
     super.drawBack(g); const b = this.box, t = this.t;
-    g.save(); g.translate(b.x + b.w / 2, b.y + b.h / 2); sprite(g, 'sktavle' + b.w + b.h, b.w + 90, b.h + 90, (q) => slate(q, b.w, b.h)); g.restore();
-    for (let i = 0; i < 9; i++) { const x = b.x + 40 + ((i * 0.618) % 1) * (b.w - 80), y = b.y + 130 + ((i * 0.37) % 1) * (b.h - 170), a = Math.max(0, Math.sin(t * 1.3 + i * 2.1)); if (a > 0.02) { g.save(); g.globalAlpha = a * 0.5; g.translate(x, y); starPath(g, 6, 0.3, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); } }
-    this.bubbles.forEach((q, i) => { g.save(); g.translate(this.w - 96, this.h - 78 - i * 122 + Math.sin(t * 1.7 + i) * 3); g.scale(q.k, q.k); bubble(g, () => { if (q.w) { g.scale(0.66, 0.66); sprite(g, 'skico' + q.w, 130, 130, (z) => icon(z, q.w!)); } else if (q.me) { g.translate(0, 38); g.scale(0.32, 0.32); drawElin(g, { t, happy: true }); } else { g.fillStyle = PAL.pink; g.beginPath(); heartPath(g, 26); g.fill(); } }); g.restore(); });
+    g.save(); g.translate(b.x + b.w / 2, b.y + b.h / 2); sprite(g, 'sktavle' + b.w + b.h, b.w + 110, b.h + 110, (q) => slate(q, b.w, b.h)); g.restore();
+    for (let i = 0; i < 9; i++) { const x = b.x + 40 + ((i * 0.618) % 1) * (b.w - 80), y = b.y + 60 + ((i * 0.37) % 1) * (b.h - 120), a = Math.max(0, Math.sin(t * 1.3 + i * 2.1)); if (a > 0.02) { g.save(); g.globalAlpha = a * 0.5; g.translate(x, y); starPath(g, 6, 0.3, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); } }
+    this.bubbles.forEach((q, i) => { g.save(); g.translate(this.w - 118, this.h - 92 - i * 114 + Math.sin(t * 1.7 + i) * 3); g.scale(q.k, q.k); bubble(g, () => { if (q.w) { g.scale(0.66, 0.66); sprite(g, 'skico' + q.w, 130, 130, (z) => icon(z, q.w!)); } else if (q.me) { g.translate(0, 38); g.scale(0.32, 0.32); drawElin(g, { t, happy: true }); } else { g.fillStyle = PAL.pink; g.beginPath(); heartPath(g, 26); g.fill(); } }); g.restore(); });
   }
   drawFront(g: G) {
     const c = this.cur, v = this.v, t = this.t;
@@ -298,7 +300,7 @@ export class Skriv extends Game {
   /** Ordet i toppen; til sidst samles det stort under billedet. */
   private row(g: G) {
     const v = this.v, S = this.rowS, mem = this.level >= 4 && !this.act, n = this.slots.length; if (!n || v.row > 1.98) return;
-    const tot = this.slots.reduce((s, q) => s + GLYPHS[q.ch].w + 24, 0), Z = Math.min(1.75, (this.box.w - 90) / tot), k = clamp(v.row); let bx = this.cx - (tot * Z) / 2;
+    const tot = this.slots.reduce((s, q) => s + GLYPHS[q.ch].w + 24, 0), Z = Math.min(1.75, (this.ww - 90) / tot), k = clamp(v.row); let bx = this.cx - (tot * Z) / 2;
     g.save(); if (v.row > 1) g.globalAlpha = 2 - v.row;
     this.slots.forEach((s, i) => {
       const gl = GLYPHS[s.ch], half = ((gl.w + 24) * Z) / 2, px = lerp(s.x, bx + half, k), py = lerp(this.rowY, this.box.y + this.box.h - 150, k) - Math.sin(clamp(this.hop[i] ?? 0) * Math.PI) * 46, sc = lerp(S, Z, k); bx += half * 2;
@@ -362,7 +364,9 @@ function slate(g: G, w: number, h: number) {
   g.strokeStyle = 'rgba(20,14,50,.35)'; g.lineWidth = 16; g.stroke(p);
   for (let i = 0; i < 90; i++) { g.globalAlpha = 0.2 + r() * 0.5; fill(g, circle(x + r() * w, y + r() * h, 0.8 + r() * 1.8), '#fff'); } g.globalAlpha = 1;
   for (const [cx, cy, R, c] of [[0.15, 0.95, 0.6, '#ff8fc4'], [0.95, 0.2, 0.5, '#6fe0f2'], [0.1, 0.1, 0.4, '#c9a4ff']] as const) { const q = g.createRadialGradient(x + w * cx, y + h * cy, 0, x + w * cx, y + h * cy, w * R); q.addColorStop(0, alpha(c, 0.24)); q.addColorStop(1, alpha(c, 0)); g.fillStyle = q; g.fillRect(x, y, w, h); }
-  fill(g, box(x + 60, y + 124, w - 120, 4, 2), 'rgba(255,250,240,.14)');
   g.restore();
+  // Slyngplanter om rammen
+  const vine = (px: number, py: number, dx: number, dy: number, n: number) => { for (let i = 0; i < n; i++) { const k = i / n, X = px + dx * k + (r() - 0.5) * 16, Y = py + dy * k + (r() - 0.5) * 16; clay(g, oval(X, Y, 17 - k * 7, 10 - k * 3, r() * 3), i % 2 ? '#5fb56a' : '#83cf7c', Y - 11, Y + 11, 2); if (i % 4 === 1) { const R = 13 - k * 4, c = ['#ff9fc0', '#fff0f3', '#c9a0ff', '#ffd86b'][(i >> 2) % 4]; for (let j = 0; j < 5; j++) fill(g, circle(X + Math.cos(j * 1.257) * R * 0.62, Y + Math.sin(j * 1.257) * R * 0.62, R * 0.55), c); fill(g, circle(X, Y, R * 0.36), '#ffcb3a'); } } };
+  vine(x + 26, y + 6, 250, -14, 17); vine(x + 12, y + 18, -18, 210, 14); vine(x + w - 26, y + 6, -200, -14, 14); vine(x + w - 12, y + 18, 18, 170, 12);
   for (const [cx, cy, s] of [[x + 6, y + h - 4, 1], [x + w - 6, y + h - 4, -1]] as const) { g.save(); g.translate(cx, cy + 22); g.scale(s, 1); flower(g, 0, '#ff8fba', 1.25); g.translate(44, 6); flower(g, 2, '#fff', 1); g.translate(36, 0); flower(g, 1, '#ffcb3a', 0.9); g.restore(); }
 }

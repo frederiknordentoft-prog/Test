@@ -116,6 +116,7 @@ export class Kit {
       e.gain.setValueAtTime(0, t + d); e.gain.linearRampToValueAtTime(0.13 * v, t + d + 0.015); e.gain.setValueAtTime(0.13 * v, t + d + l * 0.7); e.gain.linearRampToValueAtTime(0, t + d + l);
       for (const [m, c] of [[65, -8], [65, 9], [69, 4], [72, -5]]) { const o = this.osc('sawtooth', hz(m), t + d, l + 0.03, f, undefined, c); if (l > 0.3) o.frequency.exponentialRampToValueAtTime(hz(m) * 0.94, t + d + l); } }
   }
+  crash(t: number, v = 1) { this.hiss(t, 2, 'highpass', 4200, 0.5, this.env(t, 0.42 * v, 0.002, 1.5, this.pan(-0.3, this.drums), 0.3)); this.clap(t, 0.8 * v); }
   stick(t: number, v = 1) { this.osc('square', 1700, t, 0.05, this.env(t, 0.16 * v, 0.001, 0.03, this.drums, 0.3), [1300, 0.02]); this.hiss(t, 0.04, 'bandpass', 3200, 2, this.env(t, 0.3 * v, 0.001, 0.02, this.drums)); }
 }
 
@@ -199,7 +200,10 @@ export class Groove {
       const bar = Math.floor(this.n / 16), s = this.n % 16; this.n++;
       // Var iPad'en væk et øjeblik, springes de forpassede slag over i stedet for at komme på én gang
       if (t < now - 0.02) continue;
-      this.beat.step(this.kit, bar, s, t + (s % 2 ? this.beat.swing * s16 : 0), this.part(bar));
+      const p = this.part(bar);
+      // Sidste takt er ét fælles slag med bækken, og så er der ro til jubel
+      if (p === 'slut') { if (s === 0) { this.beat.step(this.kit, Math.floor(bar / 4) * 4 + 3, 0, t, 'hook'); this.kit.crash(t); } continue; }
+      this.beat.step(this.kit, bar, s, t + (s % 2 ? this.beat.swing * s16 : 0), p);
     }
   }
   /** Nærmeste 16.-del, der endnu kan nås. */
@@ -208,14 +212,19 @@ export class Groove {
   stop(fade = 0.12) { const g = this.bus.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + fade); const b = this.bus; setTimeout(() => b.disconnect(), fade * 1000 + 80); }
 }
 
+/** Lydstyrken i 10 ms-skridt. Bruges til mundbevægelser og til at finde rimordet. */
+export function envelope(x: Float32Array | Int16Array, rate: number) {
+  const F = Math.round(rate * 0.01), m = Math.floor(x.length / F), e = new Float32Array(m), k = x instanceof Int16Array ? 1 / 32768 : 1;
+  for (let j = 0; j < m; j++) { let s = 0; for (let i = j * F; i < (j + 1) * F; i++) s += (x[i] * k) ** 2; e[j] = Math.sqrt(s / F); }
+  return e;
+}
 export interface Fit { /** Slaget (0–8), hvor klippet begynder. */ from: number; rate: number; /** Sekunder ind i klippet, hvor rimordet slår an. */ hit: number; dur: number }
 /** Lægger et klip, så rimordet lander på slaget `on`, og begyndelsen på en ottendedel. Højst 8 % hurtigere eller langsommere. */
 export function fit(b: AudioBuffer | undefined, text: string, spb: number, on = 4): Fit {
   const words = text.trim().split(/\s+/), last = words[words.length - 1], vowels = (last.match(/[aeiouyæøå]+/gi) ?? ['']).length;
   let a = 0, z = 0.35 + text.length * 0.058, hit = z - (vowels > 1 ? 0.55 : 0.42);
   if (b) {
-    const x = b.getChannelData(0), F = Math.round(b.sampleRate * 0.01), m = Math.floor(x.length / F), e = new Float32Array(m);
-    for (let j = 0; j < m; j++) { let s = 0; for (let i = j * F; i < (j + 1) * F; i++) s += x[i] * x[i]; e[j] = Math.sqrt(s / F); }
+    const e = envelope(b.getChannelData(0), b.sampleRate), m = e.length;
     const top = Math.max(...e), first = e.findIndex((v) => v > top * 0.07); let end = m - 1; while (end > 0 && e[end] < top * 0.07) end--;
     const mean = (i: number, k: number) => { let s = 0; for (let j = i; j < i + k; j++) s += e[clamp(j, 0, m - 1)]; return s / k; };
     // Rimordets anslag er den største stigning i lydstyrke tæt på slutningen

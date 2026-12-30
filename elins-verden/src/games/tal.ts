@@ -156,7 +156,7 @@ export class Tal extends Game {
       r.n = new Hopper((g) => {
         const up = r.n.lift / r.n.scale; shadow(g, 0, up + 4, 62, 0.28); g.save(); g.translate(0, -6);
         sprite(g, 'tal-fod' + who, 120, 50, (q) => { clay(q, oval(0, 2, 50, 17), who === 'elin' ? PAL.pink : '#7fb8f5', -15, 19, 4); fill(q, oval(0, -4, 42, 11), 'rgba(255,255,255,.3)'); });
-        (who === 'elin' ? drawElin : drawDryp)(g, { t: this.t, seed: i * 2, happy: r.happy > 0, open: r.happy > 0 ? 0.7 : 0, look: { x: 0.8, y: 0.1 }, air: r.n.lift > 24 }); g.restore();
+        (who === 'elin' ? drawElin : drawDryp)(g, { t: this.t, seed: i * 2, happy: r.happy > 0, open: r.happy > 0 ? 0.7 : r.n.lift > 12 ? 0.5 : 0, look: { x: 0.8, y: 0.1 } }); g.restore();
       }, { x: -90, y: this.h * 0.5, z: 16 + i });
       this.nodes.push(r.n); return r;
     });
@@ -170,14 +170,14 @@ export class Tal extends Game {
     const lv = this.lv = this.level, R = RULES[lv - 1], two = R.N > 10, m = this;
     for (const f of this.fields) f.node.dead = true; for (const p of this.props) p.dead = true; for (const d of [...this.mine, ...this.his]) d.node.dead = true;
     this.N = R.N; this.H = two ? 78 : 96;
-    const start = 88, P = this.P = Math.min(116, (this.w - start - 26) / 10), x0 = (this.w - start - P * 10) / 2 + start, y0 = two ? this.h * 0.325 : this.h * 0.485, gap = two ? 212 : 0;
+    const start = 98, P = this.P = Math.min(116, (this.w - start - 26) / 10), x0 = (this.w - start - P * 10) / 2 + start, y0 = two ? this.h * 0.325 : this.h * 0.485, gap = two ? 212 : 0;
     this.host.scale = two ? 0.68 : 0.78;
     // Regnbuer (to felter frem) og vandpytter (ét tilbage) fra niveau 2, aldrig så de fører til hinanden
     const kinds = new Map<number, 'bue' | 'pyt'>();
     if (lv > 1) for (const o of two ? [0, 10] : [0]) { const a = o + pick([2, 3, 4]); kinds.set(a, 'bue'); kinds.set(o + pick([6, 7, 8].filter((v) => o + v !== a + 2 && o + v !== a + 3)), 'pyt'); }
     const gaps = lv > 4 ? sample([4, 5, 6, 7, 9, 11, 13, 14, 15, 16, 18].filter((v) => !kinds.has(v)), 5) : [];
     this.props = [this.add((g) => sprite(g, `tal-sti${two}${this.w}`, this.w + 40, two ? 420 : 220, (q) => {
-      for (const r of two ? [0, 1] : [0]) { q.save(); q.translate(0, two ? -106 + r * 212 : 0); const a = r ? x0 - this.w / 2 - 14 : 14 - this.w / 2, b = x0 + P * 10 - this.w / 2 + 12; fill(q, box(a + 6, -8, b - a - 12, m.H + 34, 46), 'rgba(46,31,71,.1)'); clay(q, box(a, -30, b - a, m.H + 44, 46), '#f5dfb0', -30, m.H + 14, 7); q.restore(); }
+      for (const r of two ? [0, 1] : [0]) { q.save(); q.translate(0, two ? -106 + r * 212 : 0); const a = r ? x0 - this.w / 2 - 14 : 14 - this.w / 2, b = x0 + P * 10 - this.w / 2 + 12; fill(q, box(a + 6, 14, b - a - 12, m.H + 14, 50), 'rgba(46,31,71,.13)'); clay(q, box(a, -2, b - a, m.H + 18, [40, 40, 50, 50]), '#f3d6a0', -2, m.H + 16, 8); line(q, 'rgba(255,250,240,.5)', 4, (c) => { c.moveTo(a + 40, 5); c.lineTo(b - 40, 5); }); q.restore(); }
       if (two) { q.setLineDash([1, 19]); line(q, '#fffaf0', 9, (c) => { const a = x0 + P * 10 - this.w / 2 + 2, b = x0 - this.w / 2 - 6, y = -106 + m.H + 28; c.moveTo(a - P * 0.45, y); c.lineTo(b + P * 0.45, y); }); q.setLineDash([]); }
     }), { x: this.w / 2, y: y0 + gap / 2, z: 4 })];
     this.fields = Array.from({ length: R.N }, (_, i) => {
@@ -192,9 +192,9 @@ export class Tal extends Game {
     this.props.push(this.add((g) => this.flag(g), { x: g0.x + P * 0.36, y: g0.y - 4, z: g0.node.z + 1 }));
     // Terninger: barnets store midt for, Dryps små ved siden af ham
     const y = this.h - (two ? 44 : 62), r = two ? 58 : 70, low = R.max === 3, cx = this.w * 0.56;
-    this.props.push(this.add((g) => { const on = this.phase === 'slå' || this.phase === 'hop', p = on ? 0.5 + Math.sin(this.t * 4) * 0.5 : 0; g.save(); g.scale(1, 0.24); fill(g, circle(0, 0, 215 + p * 8), alpha('#ff8fba', on ? 0.5 : 0.22)); fill(g, circle(0, 0, 180), 'rgba(255,250,240,.55)'); g.restore(); }, { x: cx, y, z: 5 }));
+    this.props.push(this.add((g) => { const on = this.phase === 'slå' || this.phase === 'hop', p = on ? 0.5 + Math.sin(this.t * 4) * 0.5 : 0; g.save(); g.scale(1, 0.24); fill(g, circle(6, 26, 216), 'rgba(46,31,71,.12)'); fill(g, circle(0, 0, 214 + p * 9), on ? mix('#ffc3d9', '#ff8fba', 0.4 + p * 0.6) : '#ffd5e4'); fill(g, circle(0, 0, 190), '#fff6ea'); fill(g, circle(0, 0, 168), '#ffe9f0'); g.restore(); }, { x: cx, y, z: 5 }));
     this.mine = (R.dice > 1 ? [-92, 92] : [0]).map((d) => new Die(this, cx + d, y, r, '#fff3e0', '#b04fa3', low, 'terning'));
-    this.his = (R.dice > 1 ? [246, 326] : [276]).map((x) => new Die(this, x, this.h - 34, R.dice > 1 ? 33 : 42, '#a9d4fb', '#2f5fa8', low, 'terning-dryp'));
+    this.his = (R.dice > 1 ? [242, 338] : [276]).map((x) => new Die(this, x, this.h - 34, R.dice > 1 ? 33 : 42, '#a9d4fb', '#2f5fa8', low, 'terning-dryp'));
     for (const d of this.mine) d.node.onDown = () => this.grab();
     for (const d of this.his) d.node.onDown = () => this.skip?.();
   }
@@ -212,7 +212,7 @@ export class Tal extends Game {
     const next = this.phase === 'hop' && f.n === this.me.pos + 1 && this.me.pos < this.N;
     if (next) { const p = 0.5 + Math.sin(this.t * 5) * 0.5; g.strokeStyle = `rgba(255,255,255,${0.35 + p * 0.45})`; g.lineWidth = 7; g.stroke(box(-W / 2 - 3, -29, W + 6, H + 32, 26)); }
     g.translate(0, H / 2 - 6); make(c, 'a');
-    if (f.lit > 0) { g.globalAlpha *= clamp(f.lit * 1.6); make('#ffc93c', 'b'); }
+    if (f.lit > 0) { g.globalAlpha *= clamp(f.lit * 5); make('#ffc93c', 'b'); }
   }
   /** Målflaget vajer over det sidste felt. */
   private flag(g: G) {

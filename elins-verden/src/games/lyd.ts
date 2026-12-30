@@ -1,6 +1,247 @@
-import { Game } from '../scenes/game';
+import { Game, type BotMove, type Pt } from '../scenes/game';
+import type { G, Node, Target } from '../engine/scene';
+import { fx } from '../engine/particles';
+import { PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, oval, path, poly, shadow, sprite } from '../art/kit';
+import { icon } from '../art/icons';
+import { sprite2 } from '../art/places';
+import { hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
+import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, shuffle } from '../engine/util';
+import { store } from '../store';
+import { WORDS, firstOf, letter, rhymeOf, spell, word, type WordId } from '../words';
+import { GLYPHS, glyph, upper, walk } from './skriv';
+import { cardRow, wordCard } from './rim';
+
+// ---- Forlyde ----
+/** H'et i hjerte er stumt, og en drage spiser ikke en drage. */
+const ALL = WORDS.filter((w) => w !== 'hjerte' && w !== 'drage');
+const VOWELS = ['a', 'e', 'i', 'o', 'u', 'y', 'ae', 'oe', 'aa'];
+/** Ord med én tydelig konsonant forrest (sol, ikke stol). */
+const CLEAR = ALL.filter((w) => !VOWELS.includes(firstOf(w)) && /^.[aeiouyæøå]/.test(spell(w)));
+/** Lyde, der er svære at høre forskel på. Aldrig sammen på niveau 1–2. */
+const ALIKE = ['bp', 'bd', 'dt', 'gk', 'mn', 'vf', 'sf', 'bv', 'pt', 'kt'];
+const alike = (a: string, b: string) => ALIKE.some((p) => p.includes(a) && p.includes(b));
+/** Vokaler, hvor navn og lyd løber sammen. */
+const BLUR = [['aa', 'o'], ['ae', 'e'], ['u', 'o'], ['oe', 'e'], ['i', 'e'], ['a', 'ae']];
+const blur = (a: string, b: string) => BLUR.some((p) => p.includes(a) && p.includes(b));
+const TILES = ['a', 'b', 'd', 'e', 'f', 'g', 'h', 'i', 'k', 'l', 'm', 'n', 'o', 'r', 's', 't', 'u', 'v', 'ae', 'oe', 'aa', 'p'];
+const TILE_C = [PAL.pink, PAL.blue, PAL.orange, PAL.purple, PAL.green, PAL.red];
+
+/** Ét kort: et ord eller (niveau 5) et bogstav. */
+type Bite = { w: WordId; l?: undefined } | { l: string; w?: undefined };
+interface Task { mode: 'ligesom' | 'med' | 'to' | 'hvilket'; l: string; model: WordId | null; good: Bite[]; cards: Bite[] }
+interface Card { b: Bite; n: Node; lit: { k: number } }
+const same = (a: Bite, b: Bite) => a.w === b.w && a.l === b.l;
+
+/** Bogstavdragen: sulten efter ord, der begynder med den rigtige lyd. */
 export class Lyd extends Game {
   id = 'lyd' as const;
-  async round() { await this.wait(1); this.right(this.w / 2, this.h / 2); }
-  bot() { return null; }
+  private task!: Task;
+  private cards: Card[] = [];
+  private mouth!: Target; private beast!: Node;
+  private used: string[] = [];
+  private busy = true; private fresh = false;
+  private solved: () => void = () => {};
+  private d = { open: 0, belly: 0, chew: 0, happy: 0, talk: false, yuck: 0, burp: 0 };
+  private b = { k: 0, lit: 0 };
+  private eaten: WordId[] = [];
+  private flames: { l: string; t: number; i: number }[] = [];
+  private get dx() { return this.w / 2 + 40; }
+  private get dy() { return this.h * 0.715; }
+  private get mx() { return { x: this.dx, y: this.dy - 236 }; }
+  private get bx() { return { x: Math.max(288, this.dx - 304), y: this.h * 0.36 }; }
+
+  setup() {
+    this.beast = this.add((g, n) => dragon(g, { t: this.t, ...this.d, look: this.eye(n) }), { x: this.dx, y: this.dy, z: 5, hitW: 300, hitH: 400, hitY: -200, tag: 'drage' });
+    this.beast.onDown = () => { if (this.busy) return; this.d.happy = 1; sfx.giggle(); this.repeat(); };
+    this.mouth = { ...this.mx, r: 175, node: this.beast };
+    this.add((g) => this.thought(g), { ...this.bx, z: 6, hitW: 230, hitH: 230, tag: 'tanke' }).onDown = () => { const t = this.task; if (t) void say(t.model ? word(t.model) : letter(t.l)); };
+  }
+  private eye(n: Node) { const f = this.finger, on = f && this.t - f.t < 2.5; return { x: clamp(((on ? f.x : n.x) - n.x) / 300, -1, 1), y: clamp(((on ? f.y : this.h * 0.8) - n.y + 330) / 330, -1, 1) }; }
+
+  // ---- Opgaverne ----
+  private make(i: number): Task {
+    const lv = this.level, free = (a: string[]) => { const f = a.filter((l) => !this.used.includes(l)); return f.length ? f : a; }, by = (p: WordId[], l: string) => p.filter((w) => firstOf(w) === l), firsts = (p: WordId[], n: number) => [...new Set(p.map(firstOf))].filter((l) => by(p, l).length >= n), bites = (w: WordId[]): Bite[] => w.map((x) => ({ w: x }));
+    /** n ord med hver sin forlyd, alle forskellige fra l. */
+    const others = (p: WordId[], l: string, n: number, ok: (w: WordId) => boolean) => { const r: WordId[] = []; for (const w of shuffle(p)) if (r.length < n && firstOf(w) !== l && !r.some((x) => firstOf(x) === firstOf(w)) && ok(w)) r.push(w); return r; };
+    if (lv <= 2) {
+      const l = pick(free(firsts(CLEAR, 2))), [model, good] = sample(by(CLEAR, l), 2), n = (lv === 1 ? 1 : 2) + (i > 1 ? 1 : 0); this.used.push(l);
+      return { mode: 'ligesom', l, model, good: [{ w: good }], cards: shuffle(bites([good, ...others(CLEAR, l, n, (w) => !alike(firstOf(w), l) && rhymeOf(w) !== rhymeOf(model))])) };
+    }
+    if (lv <= 4) {
+      const k = lv - 2, l = pick(free(firsts(ALL, k))), good = sample(by(ALL, l), k); this.used.push(l);
+      return { mode: k === 1 ? 'med' : 'to', l, model: null, good: bites(good), cards: shuffle(bites([...good, ...others(ALL, l, 4 - k, (w) => !blur(firstOf(w), l))])) };
+    }
+    const model = pick(ALL.filter((w) => !this.used.includes(firstOf(w)))) ?? pick(ALL), l = firstOf(model), n = i < 2 ? 2 : 3, ok = shuffle(TILES).filter((x) => x !== l && !blur(x, l)); this.used.push(l);
+    // Lokkebrikker: en lyd, der ligner, og et bogstav inde fra ordet
+    const lure = [ok.find((x) => alike(x, l)), ok.find((x) => spell(model).slice(1).toUpperCase().includes(upper(x)))].filter((x): x is string => !!x), bad = [...new Set([...lure, ...ok])].slice(0, n);
+    return { mode: 'hvilket', l, model, good: [{ l }], cards: shuffle<Bite>([{ l }, ...bad.map((x) => ({ l: x }))]) };
+  }
+  private fits(b: Bite) { return this.task.good.some((g) => same(g, b)); }
+
+  async round(i: number) {
+    const t = (this.task = this.make(i)), ws = [...t.good.map((b) => b.w), t.model].filter((w): w is WordId => !!w);
+    this.eaten = []; this.b.lit = 0; this.b.k = 0; void this.tween(this.b, { k: 1 }, 0.5, ease.back, this.fresh ? 0.7 : 0);
+    this.treat = ws.find((w) => !store.stickers.includes(w)) ?? ws[0]; this.fresh = !store.stickers.includes(this.treat);
+    this.deal(t); this.busy = false;
+    this.hint = () => { const m = this.next(); return m && { from: { x: m.x, y: m.y }, to: this.mouth }; };
+    void this.present(t, i);
+    await new Promise<void>((r) => (this.solved = r));
+    this.hint = null; await this.burp(i);
+  }
+  private deal(t: Task) {
+    const { s, y, x: at } = cardRow(this.w, this.h, this.dx, t.cards.length);
+    this.cards = t.cards.map((b, k) => {
+      const lit = { k: 0 }, x = at(k), c: Card = { b, lit, n: this.add((g) => { if (b.w) { wordCard(g, b.w, s, '#ffd08a'); if (lit.k > 0.01) { g.translate(-s * 0.36, -s * 0.36); g.scale(lit.k, lit.k); badge(g, firstOf(b.w), 38); } } else tile(g, b.l!, s, TILE_C[k % 6]); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + (b.w ?? b.l) }) };
+      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.mouth]), accepts: () => this.fits(b), onPick: () => { this.d.talk = false; void say(b.w ? word(b.w) : letter(b.l!)); }, onAccept: () => void this.eat(c), onReject: () => this.spit(c) };
+      void this.tween(c.n, { y }, 0.5, ease.back, 0.1 + k * 0.08).then(() => sfx.tick());
+      return c;
+    });
+  }
+  private async present(t: Task, i: number) {
+    const l: Line[] = t.mode === 'ligesom' ? ['lyd.ligesom', word(t.model!)] : t.mode === 'med' ? ['lyd.med', letter(t.l)] : t.mode === 'to' ? ['lyd.to', letter(t.l)] : [word(t.model!), 'lyd.hvilket'], told = this.ask(...l);
+    if (!i && (store.plays.lyd ?? 1) <= 2) { this.d.talk = true; await this.after(say('lyd.velkommen')); this.d.talk = false; if (speaking) return; await this.ask(...l); } else await told;
+    if (t.mode === 'hvilket') return;
+    for (const c of [...this.cards]) { if (speaking || this.busy || this.task !== t || c.n.dead) return; c.n.poke(5); if (!this.drags.size) void this.tween(c.n, { y: c.n.drag!.home.y - 26 }, 0.14).then(() => this.tween(c.n, { y: c.n.drag!.home.y }, 0.22, ease.bounce)); await this.after(say(word(c.b.w!))); }
+  }
+  private next() { return this.busy ? null : this.cards.find((c) => c.n.enabled && this.fits(c.b))?.n ?? null; }
+
+  private spit(c: Card) {
+    const { x, y } = this.mx, t = this.task; this.d.yuck = 0.9; this.d.chew = 0; c.n.rot = TAU * (c.n.drag!.home.x < x ? -1 : 1); fx.puff(x, y + 20, '#d8f5c0', 7); hiss(900, { to: 400, dur: 0.22, vol: 0.3 });
+    void this.tween(c.lit, { k: 1 }, 0.4, ease.back, 0.35); this.d.talk = true;
+    this.wrong('lyd.nej', ...(c.b.w ? [word(c.b.w), 'lyd.begynder', letter(firstOf(c.b.w))] as Line[] : [word(t.model!)])); void this.wait(1.6).then(() => (this.d.talk = false));
+  }
+  /** Bogstavet lyser op, og så er bidden væk. */
+  private async eat(c: Card) {
+    const t = this.task, { x, y } = this.mx, last = t.good.every((g) => same(g, c.b) || !this.cards.some((k) => same(k.b, g))), w = c.b.w ?? t.model!;
+    this.cards = this.cards.filter((k) => k !== c); c.n.z = 60; if (last) this.busy = true; this.right(x, y, '#ffb84d', last ? 0 : 5); this.idle = 0;
+    void this.tween(c.lit, { k: 1.5 }, 0.35, ease.back); void this.tween(this.b, { lit: 1 }, 0.4, ease.back); this.d.happy = 1; this.hold = 0.55;
+    void this.tween(c.n, { x, y: y + 6, scale: 0.86, rot: 0 }, 0.16);
+    const talk = this.after(say(word(w), 'lyd.begynder', ...(last ? [] : [letter(t.l)])));
+    await this.wait(0.55); void this.tween(c.n, { scale: 0.12, y: y + 34 }, 0.22, ease.in).then(() => { c.n.dead = true; }); await this.wait(0.16);
+    this.d.chew = 0.85; sfx.munch(); if (c.b.w) this.eaten.push(c.b.w); void this.wait(0.75).then(() => { sfx.gulp(); void this.tween(this.d, { belly: Math.min(1, this.d.belly + (last ? 0.2 : 0.06)) }, 0.5, ease.elastic); this.beast.poke(4); });
+    if (!last) return;
+    await Promise.all([talk, this.wait(0.95)]); this.solved();
+  }
+  private hold = 0;
+  private async burp(i: number) {
+    const { x, y } = this.mx, t = this.task; this.d.burp = 1; tone(105, { to: 58, type: 'sawtooth', dur: 0.42, vol: 0.16, attack: 0.03 }); sfx.blow(); this.flames.push({ l: t.l, t: 0, i }); this.beast.poke(-6);
+    for (let k = 0; k < 16; k++) fx.emit({ x, y: y + 10, vx: rand(620, 200), vy: rand(-40, -300), life: rand(0.7, 0.3), size: rand(24, 10), color: pick(['#ffb02e', '#ff7a2e', '#ffe38a']), kind: 'dot', drag: 0.05 });
+    for (const [k, c] of this.cards.entries()) { c.n.enabled = false; void this.tween(c.n, { y: this.h + 140, rot: rand(0.4, -0.4) }, 0.35, ease.in, k * 0.05).then(() => (c.n.dead = true)); }
+    await this.after(say(letter(t.l)));
+    if (i === this.rounds - 1) { this.d.happy = 4; this.d.talk = true; void this.tween(this.d, { belly: 1.15 }, 0.6, ease.elastic); await this.after(say('lyd.maet')); this.d.talk = false; }
+    else { await this.wait(0.35); if (i === 1) { this.d.talk = true; await this.after(say('lyd.mums')); this.d.talk = false; } }
+    void this.tween(this.b, { k: 0 }, 0.25, ease.in);
+  }
+
+  update(dt: number) {
+    const d = this.d; d.happy = Math.max(0, d.happy - dt); d.yuck = Math.max(0, d.yuck - dt); d.chew = Math.max(0, d.chew - dt); d.burp = Math.max(0, d.burp - dt * 1.4); this.hold = Math.max(0, this.hold - dt);
+    const want = this.hold > 0 || this.mouth.near ? 1 : d.burp > 0.2 ? 0.75 : d.chew > 0 ? 0.12 + Math.abs(Math.sin(this.t * 11)) * 0.22 : d.yuck > 0.55 ? 0.6 : d.talk && speaking ? 0.18 + Math.abs(Math.sin(this.t * 12)) * 0.34 : this.drags.size ? 0.45 : 0;
+    d.open += (want - d.open) * Math.min(1, dt * 14);
+    for (const f of this.flames) { f.t += dt; if (f.t < 1.6 && Math.random() < 0.5) { const p = this.flameAt(f); fx.emit({ x: p.x + rand(70, -70), y: p.y + rand(60, -80), vy: rand(-60, -160), vx: rand(30, -30), life: 0.7, size: rand(12, 5), color: pick(['#ffb02e', '#ffe38a']), kind: 'dot' }); } }
+  }
+  /** Ildskyen flyver ud af munden, bliver stor og ender som en lille lygte ude til højre. */
+  private flameAt(f: { t: number; i: number }) {
+    const a = ease.out(clamp(f.t / 0.55)), b = ease.inOut(clamp((f.t - 1.75) / 0.7)), m = this.mx, X = Math.min(this.w - 150, this.dx + 300), Y = this.h * 0.35;
+    return { x: lerp(lerp(m.x + 40, X, a), this.w - 58, b), y: lerp(lerp(m.y, Y, a), 128 + f.i * 88, b), s: lerp(lerp(0.2, 2.25, a), 0.52, b), b };
+  }
+
+  // ---- Tegning ----
+  drawBack(g: G) { super.drawBack(g); sprite2(g, 'lklippe', this.w, this.h, (q) => rock(q, this.dx, this.dy, this.h * 0.835)); }
+  private thought(g: G) {
+    const t = this.task, k = this.b.k, tt = this.t; if (!t || k < 0.01) return; g.scale(k, k);
+    for (const [x, y, r] of [[128, 62, 17], [160, 84, 10]]) { g.save(); g.translate(x, y + Math.sin(tt * 2 + x) * 3); sprite(g, 'lprik' + r, r * 2 + 8, r * 2 + 8, (q) => clay(q, circle(0, 0, r), '#fffdf8', -r, r, 3)); g.restore(); }
+    g.translate(0, Math.sin(tt * 1.6) * 4); sprite(g, 'ltanke', 290, 280, (q) => { const p = path((z) => { for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; z.moveTo(Math.cos(a) * 78 + 44, Math.sin(a) * 74); z.arc(Math.cos(a) * 78, Math.sin(a) * 74, 44, 0, TAU); } z.moveTo(90, 0); z.arc(0, 0, 90, 0, TAU); }); q.save(); q.globalAlpha = 0.13; q.translate(4, 12); fill(q, p, '#2e1f47'); q.restore(); fill(q, p, '#fffdf8'); q.save(); q.clip(p); q.globalAlpha = 0.5; fill(q, oval(0, 112, 130, 44), '#dcd3f3'); q.restore(); });
+    if (t.model) { g.save(); g.translate(0, -2); g.scale(1.36, 1.36); sprite(g, 'lord' + t.model, 134, 134, (z) => icon(z, t.model!), 1.4); g.restore(); const l = this.b.lit; if (l > 0.01) { g.translate(-76, -66); g.scale(l, l); badge(g, t.l, 40); } return; }
+    const two = t.mode === 'to'; g.save(); g.translate(0, two ? -26 : 0); const p = 1 + this.b.lit * 0.12 + Math.sin(tt * 3) * 0.02; g.scale(p, p); big(g, t.l, two ? 104 : 136, PAL.purple); g.restore();
+    if (two) for (const s of [0, 1]) { g.save(); g.translate(s ? 44 : -44, 66); fill(g, circle(0, 0, 33), 'rgba(155,107,223,.14)'); g.strokeStyle = 'rgba(155,107,223,.55)'; g.lineWidth = 4; g.lineCap = 'round'; g.setLineDash([8, 10]); g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.stroke(); g.setLineDash([]); const w = this.eaten[s]; if (w) { g.scale(0.5, 0.5); sprite(g, 'lord' + w, 134, 134, (z) => icon(z, w), 1.4); } g.restore(); }
+  }
+  drawFront(g: G) { for (const f of this.flames) { const p = this.flameAt(f); g.save(); g.translate(p.x, p.y); g.scale(p.s, p.s); fire(g, f.l, this.t + f.i, 1 - p.b * 0.35); g.restore(); } }
+
+  bot(): BotMove | null {
+    const n = this.next(); if (!n || this.finished || !this.cards.every((c) => c.n.y < this.h)) return null;
+    const p = (q: Node): Pt => ({ x: q.x, y: q.y }), to = { x: this.mouth.x, y: this.mouth.y }, bad = this.cards.find((c) => c.n.enabled && !this.fits(c.b));
+    return { drag: [p(n), to], ...(bad && { wrong: { drag: [p(bad.n), to] as [Pt, Pt] } }) };
+  }
+}
+
+// ---- Bogstaver ----
+/** Stort bogstav med samme streger som i Tryllestaven, så barnet møder den samme form. h = højde. */
+function big(g: G, l: string, h: number, c: string) {
+  const ch = upper(l), G0 = GLYPHS[ch], s = h / 100; sprite(g, `lstor${l}${h}${c}`, (G0.w + 50) * s, 150 * s, (q) => {
+    q.scale(s, s); q.translate(-G0.w / 2, -50); q.lineCap = q.lineJoin = 'round'; const p = glyph(ch);
+    q.save(); q.translate(1.5, 3.5); q.strokeStyle = 'rgba(46,31,71,.16)'; q.lineWidth = 19; q.stroke(p); q.restore();
+    q.strokeStyle = dark(c, 0.14); q.lineWidth = 19; q.stroke(p); q.translate(0, -1.6); q.strokeStyle = c; q.lineWidth = 16; q.stroke(p); q.translate(-2, -2.4); q.strokeStyle = light(c, 0.5); q.lineWidth = 4; q.stroke(p);
+  });
+}
+/** Forbogstavet, der lyser op på et kort. */
+function badge(g: G, l: string, r: number) {
+  sprite(g, `lmaerke${l}${r}`, r * 3.4, r * 3.4, (q) => { const gl = q.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.65); gl.addColorStop(0, 'rgba(255,226,110,.95)'); gl.addColorStop(1, 'rgba(255,226,110,0)'); q.fillStyle = gl; q.beginPath(); q.arc(0, 0, r * 1.65, 0, TAU); q.fill(); clay(q, circle(0, 0, r), '#ffcb3a', -r, r, 4); fill(q, circle(0, 0, r - 6), '#fffdf2'); big(q, l, r * 1.05, PAL.purple); });
+}
+function tile(g: G, l: string, s: number, c: string) {
+  sprite(g, `lbrik${l}${s}${c}`, s + 24, s + 30, (q) => { q.save(); q.globalAlpha = 0.16; fill(q, box(-s / 2 + 4, -s / 2 + 10, s - 8, s, s * 0.24), '#2e1f47'); q.restore(); clay(q, box(-s / 2, -s / 2, s, s, s * 0.25), c, -s / 2, s / 2, 9); clay(q, box(-s / 2 + 12, -s / 2 + 10, s - 24, s - 26, s * 0.18), '#fffdf8', -s / 2, s / 2, 2); q.translate(0, -3); big(q, l, s * 0.52, c); });
+}
+/** Bogstavet som ild: små flammetunger langs stregerne og en lys kerne, så det stadig kan læses. */
+const pts = new Map<string, Pt[]>();
+function fire(g: G, l: string, t: number, a = 1) {
+  const ch = upper(l), G0 = GLYPHS[ch]; let p = pts.get(ch); if (!p) pts.set(ch, (p = G0.s.flatMap((s) => walk(s, 7))));
+  g.save(); const gl = g.createRadialGradient(0, 0, 10, 0, 0, 96); gl.addColorStop(0, 'rgba(255,190,70,.5)'); gl.addColorStop(1, 'rgba(255,190,70,0)'); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, 96, 0, TAU); g.fill(); g.globalAlpha = a; g.translate(-G0.w / 2, -50);
+  for (const [r, len, c] of [[11, 31, '#f4552b'], [9, 23, '#ff8a2b'], [6.5, 15, '#ffc53d']] as const) fill(g, path((q) => p!.forEach((v, i) => { const h = len * (0.62 + 0.38 * Math.sin(t * 13 + i * 1.7) * Math.sin(t * 7.3 + i * 0.9)), sw = Math.sin(t * 9 + i) * 3; q.moveTo(v.x - r, v.y); q.quadraticCurveTo(v.x - r * 0.9, v.y - h * 0.5, v.x + sw, v.y - h); q.quadraticCurveTo(v.x + r * 0.9, v.y - h * 0.5, v.x + r, v.y); q.arc(v.x, v.y, r, 0, Math.PI); })), c);
+  g.lineCap = g.lineJoin = 'round'; g.globalAlpha = 1; g.strokeStyle = '#fff6cf'; g.lineWidth = 8; g.stroke(glyph(ch)); g.restore();
+}
+
+// ---- Dragen ----
+/** Klippen med guld, dragen sidder på. */
+function rock(g: G, x: number, y: number, end: number) {
+  fill(g, oval(x, end, 390, 26), 'rgba(90,40,50,.2)');
+  clay(g, path((p) => { p.moveTo(x - 356, end); p.bezierCurveTo(x - 372, y + 26, x - 330, y - 8, x - 262, y - 20); p.lineTo(x + 262, y - 20); p.bezierCurveTo(x + 330, y - 8, x + 372, y + 26, x + 356, end); p.closePath(); }), '#c48a7b', y - 20, end, 9);
+  clay(g, oval(x, y - 2, 300, 34), '#e3b39d', y - 36, y + 32, 5);
+  for (const [a, b, r] of [[-300, 62, 26], [-190, 74, 34], [150, 78, 30], [286, 58, 24]]) fill(g, oval(x + a, y + b, r, r * 0.42, 0.1), 'rgba(120,64,70,.16)');
+  const coin = (a: number, b: number, k: number) => clay(g, oval(x + a, y + b, 15, 9, Math.sin(k * 5) * 0.4), k % 3 ? '#ffcb3a' : '#ffdf73', y + b - 9, y + b + 9, 2.5);
+  for (const s of [-1, 1]) for (let i = 0; i < 19; i++) { const row = i < 8 ? 0 : i < 14 ? 1 : i < 17 ? 2 : 3, n = [8, 6, 3, 2][row], j = i - [0, 8, 14, 17][row]; coin(s * 236 + (j - (n - 1) / 2) * 21 + Math.sin(i * 3) * 4, 20 - row * 11, i); }
+}
+interface Beast { t: number; open: number; belly: number; chew: number; happy: number; yuck: number; burp: number; look: { x: number; y: number } }
+const GREEN = '#63c878', DEEP = '#48ad63', WING = '#ff9d4d', CREAM = '#fff0c9';
+/** Den store, sultne drage. Origo ved fødderne, ca. 430 høj. open 0–1 åbner gabet. */
+function dragon(g: G, d: Beast) {
+  const { t, open: o, belly: b } = d, br = Math.sin(t * 2.1) * 3, joy = d.happy > 0, bob = (joy ? -Math.abs(Math.sin(t * 9)) * 9 : 0) + Math.sin(d.chew > 0 ? t * 11 : t * 2.1) * (d.chew > 0 ? 5 : 2.5);
+  shadow(g, 0, 2, 215, 0.26);
+  // Hale
+  const w = Math.sin(t * (joy ? 7 : 2)) * 14; const tail = (q: G) => { q.moveTo(70, -52); q.bezierCurveTo(190, -8, 236, -40, 214 + w, -128); };
+  line(g, DEEP, 50, tail); line(g, GREEN, 38, tail); g.save(); g.globalAlpha *= 0.35; g.translate(-3, -7); line(g, '#eaffdf', 9, tail); g.restore();
+  g.save(); g.translate(214 + w, -134); g.rotate(w * 0.012 - 0.12); clay(g, path((p) => { p.moveTo(-34, 6); p.quadraticCurveTo(-20, -28, 0, -58); p.quadraticCurveTo(20, -28, 34, 6); p.quadraticCurveTo(0, -10, -34, 6); }), WING, -58, 6, 5); g.restore();
+  // Vinger
+  const fl = Math.sin(t * (joy ? 15 : 2.6)) * (joy ? 0.24 : 0.07);
+  for (const s of [-1, 1]) { g.save(); g.scale(s, 1); g.translate(92, -206); g.rotate(-0.1 + fl); sprite(g, 'ldvinge', 340, 340, (q) => { const p = path((z) => { z.moveTo(-10, 26); z.quadraticCurveTo(30, -96, 134, -112); z.quadraticCurveTo(120, -66, 146, -26); z.quadraticCurveTo(106, -30, 104, 10); z.quadraticCurveTo(66, -4, 56, 42); z.quadraticCurveTo(24, 26, -10, 26); }); clay(q, p, WING, -112, 42, 7); line(q, 'rgba(196,92,30,.45)', 5, (z) => { z.moveTo(4, 14); z.quadraticCurveTo(50, -70, 126, -102); z.moveTo(6, 16); z.quadraticCurveTo(60, -38, 134, -26); z.moveTo(8, 20); z.quadraticCurveTo(60, -10, 98, 6); }); }); g.restore(); }
+  // Krop og mave
+  const rx = 116 + b * 46, ry = 124 + b * 7 + br * 0.5, body = oval(0, -124, rx, ry); clay(g, body, GREEN, -248, 0, 10);
+  g.save(); g.clip(body); const m = oval(0, -106, 78 + b * 44, 104); clay(g, m, CREAM, -210, -2, 5); g.clip(m); for (let i = 0; i < 5; i++) line(g, 'rgba(222,176,96,.4)', 6, (q) => { const y = -172 + i * 38; q.moveTo(-140, y - 8); q.quadraticCurveTo(0, y + 18 + b * 8, 140, y - 8); }); g.restore();
+  if (b > 0.5) gloss(g, -38 - b * 20, -150, 13, 24, 0.5, 0.35);
+  for (const s of [-1, 1]) { clay(g, oval(s * (72 + b * 8), -14, 50, 27), DEEP, -41, 13, 6); for (const x of [-26, 0, 26]) clay(g, oval(s * (72 + b * 8) + x, 2, 9, 10), CREAM, -8, 12, 2); }
+  // Arme: klapper maven, når noget smager
+  for (const s of [-1, 1]) { g.save(); g.translate(s * (rx - 12), -178); g.rotate(s * (joy ? -2.1 + Math.sin(t * 13) * 0.25 : d.chew > 0 || b > 0.95 ? 0.72 + Math.sin(t * 8 + s) * 0.12 : 0.25 + Math.sin(t * 2) * 0.04)); clay(g, oval(0, 36, 24, 48), DEEP, -12, 84, 6); for (const x of [-11, 0, 11]) clay(g, oval(x, 80, 6, 8), CREAM, 72, 88, 1); g.restore(); }
+  // Hoved
+  g.save(); g.translate(Math.sin(t * 1.1) * 3, -268 + bob - o * 8 - b * 4); g.rotate(Math.sin(t * 1.3) * 0.02 + d.look.x * 0.03 + (d.yuck > 0 ? Math.sin(t * 30) * 0.05 : 0));
+  for (const s of [-1, 1]) {
+    g.save(); g.scale(s, 1); g.translate(118, -58); g.rotate(-0.15 + fl * 0.6); clay(g, path((p) => { p.moveTo(-14, 22); p.quadraticCurveTo(24, -44, 72, -40); p.quadraticCurveTo(56, -16, 64, 6); p.quadraticCurveTo(38, 2, 32, 26); p.quadraticCurveTo(8, 18, -14, 22); }), WING, -44, 26, 4); g.restore();
+    clay(g, path((p) => { p.moveTo(s * 40, -128); p.quadraticCurveTo(s * 52, -176, s * 92, -178); p.quadraticCurveTo(s * 88, -140, s * 82, -112); p.closePath(); }), CREAM, -178, -112, 5); line(g, 'rgba(222,176,96,.5)', 4, (q) => { q.moveTo(s * 58, -146); q.lineTo(s * 85, -138); });
+  }
+  for (const [x, h] of [[0, 38], [-26, 26], [26, 26]]) clay(g, poly(x - 15, -134, x, -138 - h, x + 15, -134), WING, -138 - h, -130, 3);
+  // Underkæbe og gab
+  const jaw = 22 + o * 74, ch = d.chew > 0 ? Math.sin(t * 11) * 7 : 0;
+  g.save(); g.translate(ch, 0); clay(g, path((p) => { p.moveTo(-104, -6); p.bezierCurveTo(-112, jaw + 40, -58, jaw + 58, 0, jaw + 58); p.bezierCurveTo(58, jaw + 58, 112, jaw + 40, 104, -6); p.closePath(); }), DEEP, 0, jaw + 58, 8); fill(g, oval(0, jaw + 38, 44, 13), 'rgba(255,240,201,.5)');
+  if (o > 0.03) {
+    const hole = path((p) => { p.moveTo(-90, 2); p.bezierCurveTo(-94, jaw + 24, -46, jaw + 36, 0, jaw + 36); p.bezierCurveTo(46, jaw + 36, 94, jaw + 24, 90, 2); p.closePath(); });
+    const gr = g.createLinearGradient(0, 0, 0, jaw + 36); gr.addColorStop(0, '#6e1f3a'); gr.addColorStop(1, '#a8324f'); g.fillStyle = gr; g.fill(hole); g.save(); g.clip(hole); clay(g, oval(0, jaw + 34, 56, 34), '#ff8a9a', jaw, jaw + 68, 4); line(g, 'rgba(190,60,90,.5)', 4, (q) => { q.moveTo(0, jaw + 8); q.lineTo(0, jaw + 40); }); if (d.burp > 0.2) { const f = g.createRadialGradient(0, jaw, 4, 0, jaw, 80); f.addColorStop(0, 'rgba(255,220,100,.95)'); f.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = f; g.fillRect(-100, 0, 200, 200); } g.restore();
+    for (const s of [-1, 1]) clay(g, path((p) => { p.moveTo(s * 40, jaw + 32); p.quadraticCurveTo(s * 50, jaw + 6, s * 62, jaw + 24); p.closePath(); }), '#ffffff', jaw + 6, jaw + 32, 2);
+  }
+  g.restore();
+  // Overhoved og snude
+  clay(g, path((p) => { p.moveTo(0, -146); p.bezierCurveTo(92, -146, 140, -96, 134, -40); p.bezierCurveTo(130, 14, 84, 34, 0, 34); p.bezierCurveTo(-84, 34, -130, 14, -134, -40); p.bezierCurveTo(-140, -96, -92, -146, 0, -146); }), GREEN, -146, 34, 10);
+  if (o > 0.1) for (const s of [-1, 1]) for (const x of [30, 62]) { const y = 34 - x * 0.09; clay(g, path((p) => { p.moveTo(s * (x - 13), y - 8); p.lineTo(s * x, y + 16 * clamp(o * 2)); p.lineTo(s * (x + 13), y - 9); p.closePath(); }), '#ffffff', y - 8, y + 16, 1); }
+  clay(g, oval(0, -6, 98, 42), light(GREEN, 0.2), -48, 36, 6); for (const s of [-1, 1]) { fill(g, oval(s * 27, -26, 8, 6, s * 0.3), '#2f8a4c'); for (const [x, y, r] of [[104, -92, 7], [90, -112, 5], [116, -72, 4]]) fill(g, circle(s * x, y, r), 'rgba(47,138,76,.28)'); }
+  if (o <= 0.1) line(g, '#2f7d48', 6, (q) => { if (d.yuck > 0) { q.moveTo(-40, 8); q.quadraticCurveTo(-20, -4, 0, 8); q.quadraticCurveTo(20, 20, 40, 8); } else { q.moveTo(-62, -2); q.quadraticCurveTo(ch, 32, 62, -2); } });
+  cheeks(g, 0, -34, 196, 30, '#ff8f7f', d.chew > 0 ? 0.75 : 0.5);
+  if (d.yuck > 0) for (const s of [-1, 1]) line(g, '#3b2f4a', 8, (q) => { q.moveTo(s * 72, -96); q.lineTo(s * 42, -84); q.lineTo(s * 72, -72); });
+  else { for (const s of [-1, 1]) clay(g, circle(s * 54, -96, 37), light(GREEN, 0.08), -133, -59, 4); eyes(g, 0, -92, 108, 19, { look: d.look, blink: blinkAt(t, 2), happy: joy || d.chew > 0 }, !(joy || d.chew > 0)); }
+  g.restore();
 }

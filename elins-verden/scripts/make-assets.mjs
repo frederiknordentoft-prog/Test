@@ -30,7 +30,7 @@ const shot = (kind, w, h) => p.evaluate(async ([kind, w, h]) => {
     const r = seeded(11), K = [PAL.pink, PAL.purple, PAL.yellow, '#fffaf0', PAL.red]; for (let i = 0; i < 26; i++) { const x = r() * vw, y = vh * (0.79 + r() * 0.2), q = 0.8 + r() * 0.5; if (Math.abs(x - m) > 320) at(x, y, q, () => flower(g, i, K[i % 5])); }
     at(m + 128, vh * 0.94, 1.5, () => pony(g, life, PONIES.pony), true); at(m - 192, vh * 0.945, 1.25, () => a.draw(g)); at(m + 330, vh * 0.55, 1.1, () => butterfly(g, 1, PAL.pink));
     for (const [x, y, q] of [[-430, 0.27, 20], [420, 0.24, 24], [-350, 0.56, 14]]) glimt(m + x, vh * y, q, '#fff6c9');
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (const [t, y, px] of [['Elins', 0.16, 140], ['Verden', 0.33, 122]]) { g.font = `700 ${px}px Fredoka`; g.save(); g.shadowColor = 'rgba(46,31,71,.28)'; g.shadowBlur = 14 * s; g.shadowOffsetY = 8 * s; g.strokeStyle = '#fffaf0'; for (const k of [0.24, 0.1]) { g.lineWidth = px * k; g.strokeText(t, m, vh * y); } g.restore(); g.fillStyle = PAL.purple; g.fillText(t, m, vh * y); }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; for (const [t, y, px] of [['Elins', 0.16, 140], ['Verden', 0.33, 122]]) { g.font = `700 ${px}px Fredoka`; g.save(); g.shadowColor = 'rgba(46,31,71,.28)'; g.shadowBlur = 14 * s; g.shadowOffsetY = 8 * s; g.strokeStyle = '#fffaf0'; for (const k of [0.24, 0.17, 0.1]) { g.lineWidth = px * k; g.strokeText(t, m, vh * y); g.shadowColor = 'transparent'; } g.restore(); g.fillStyle = PAL.purple; g.fillText(t, m, vh * y); }
   }
   return c.toDataURL(kind === 'icon' ? 'image/png' : 'image/jpeg', 0.82).split(',')[1];
 }, [kind, w, h]);

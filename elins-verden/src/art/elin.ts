@@ -3,7 +3,7 @@ import type { Life } from './critters';
 import { clamp, dark, lerp, light } from '../engine/util';
 import { store } from '../store';
 import { blinkAt, box, circle, clay, fill, gloss, line, oval, path, sprite } from './kit';
-import { ansigt, arm, badering, fodder, mine, naa, opstil, roer, stilling, vedHovedet, type Aerme, type Face, type Maal, type Rig } from './folk';
+import { ansigt, arm, badering, fodder, hovedsprite, mine, naa, opstil, roer, stilling, vedHovedet, type Aerme, type Face, type Maal, type Rig } from './folk';
 
 export type Pose = 'idle' | 'wave' | 'cheer' | 'point' | 'think' | 'sleep' | 'dance' | 'walk';
 
@@ -11,7 +11,7 @@ export type Pose = 'idle' | 'wave' | 'cheer' | 'point' | 'think' | 'sleep' | 'da
 export class Fjeder {
   v = 0;
   constructor(public x: number, private k = 130, private c = 15) {}
-  til(mål: number, dt: number) { const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((mål - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; }
+  til(maal: number, dt: number) { const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((maal - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; }
 }
 
 /** Storesøsters mål: længere ben og krop end lillesøsterens og et mindre hoved. */
@@ -49,9 +49,9 @@ export class Elin {
     }
     this.aL.til(L[0], dt); this.eL.til(L[1], dt); this.aR.til(R[0], dt); this.eR.til(R[1], dt);
     this.tilt.til(tilt, dt); this.lean.til(lean, dt); this.dx.til(dx, dt); this.open.til(open, dt); this.gang.til(gang, dt);
-    const før = this.up; this.up = this.pose === 'cheer' ? up : lerp(this.up, up, 1 - Math.exp(-16 * dt));
+    const foer = this.up; this.up = this.pose === 'cheer' ? up : lerp(this.up, up, 1 - Math.exp(-16 * dt));
     // Hestehalen er et pendul, der hænger efter hovedet
-    this.hale.til(-this.tilt.x * 1.6 - this.dx.v * 0.004 - this.lean.x + S(t * 1.6) * 0.03, dt); this.hale2.til(-clamp((this.up - før) / Math.max(dt, 0.004) / 700, -0.5, 0.5), dt);
+    this.hale.til(-this.tilt.x * 1.6 - this.dx.v * 0.004 - this.lean.x + S(t * 1.6) * 0.03, dt); this.hale2.til(-clamp((this.up - foer) / Math.max(dt, 0.004) / 700, -0.5, 0.5), dt);
     this.look.x = lerp(this.look.x, w.x, k); this.look.y = lerp(this.look.y, w.y, k);
   }
 
@@ -81,7 +81,7 @@ function figur(g: G, r: Rig, f: Face, hale: Hale, frem = false) {
   if (r.mode === 'vand') badering(g, r.t, 66, '#ff8fba', true);
   g.save(); opstil(g, M, r, 74);
   if (flyver) { g.translate(0, -140); g.rotate(1.02 + Math.sin(r.t * 1.8) * 0.05); g.translate(0, 140); r.tilt = -0.7; if (frem) f.look = { x: 0.5, y: -0.3 }; }
-  vedHovedet(g, M, r, () => { hestehale(g, hair, hale); clay(g, oval(0, -66, 70, 68), dark(hair, 0.1), -134, 2, 5); });
+  vedHovedet(g, M, r, () => { hestehale(g, hair, hale); hovedsprite(g, 'el-bag' + hair, [76, -138, 6], (q) => clay(q, oval(0, -66, 70, 68), dark(hair, 0.1), -134, 2, 5)); });
   if (r.mode !== 'vand') benene(g, r, skin, dress, flyver);
   g.save(); g.translate(r.dx * 0.5, 0); g.rotate(-r.dx * 0.002);
   kroppen(g, r, skin, dress, rok);
@@ -152,13 +152,15 @@ function ponyprint(g: G) {
 function hovedet(g: G, r: Rig, f: Face, skin: string, hair: string) {
   ansigt(g, f, { skin, brow: dark(hair, 0.18), turn: r.turn, freckles: true, gap: true });
   // Skilning i siden, pandehår i ét sving og en løs lok ved hvert øre
-  const p = path((q) => {
-    q.moveTo(-67, -30); q.bezierCurveTo(-88, -146, 88, -146, 67, -30); q.bezierCurveTo(63, -52, 60, -66, 50, -78);
-    q.bezierCurveTo(38, -82, 32, -88, 28, -98); q.bezierCurveTo(8, -78, -26, -74, -49, -82); q.bezierCurveTo(-59, -68, -62, -46, -67, -30);
+  hovedsprite(g, 'el-for' + hair, [84, -132, -24], (g) => {
+    const p = path((q) => {
+      q.moveTo(-67, -30); q.bezierCurveTo(-88, -146, 88, -146, 67, -30); q.bezierCurveTo(63, -52, 60, -66, 50, -78);
+      q.bezierCurveTo(38, -82, 32, -88, 28, -98); q.bezierCurveTo(8, -78, -26, -74, -49, -82); q.bezierCurveTo(-59, -68, -62, -46, -67, -30);
+    });
+    clay(g, p, hair, -128, -30, 5);
+    line(g, dark(hair, 0.18), 3.6, (q) => { q.moveTo(26, -100); q.quadraticCurveTo(20, -118, 14, -126); q.moveTo(8, -94); q.quadraticCurveTo(-22, -90, -44, -97); q.moveTo(44, -94); q.quadraticCurveTo(50, -92, 56, -82); });
+    gloss(g, -26, -110, 20, 6, -0.35, 0.32);
   });
-  clay(g, p, hair, -128, -30, 5);
-  line(g, dark(hair, 0.18), 3.6, (q) => { q.moveTo(26, -100); q.quadraticCurveTo(20, -118, 14, -126); q.moveTo(8, -94); q.quadraticCurveTo(-22, -90, -44, -97); q.moveTo(44, -94); q.quadraticCurveTo(50, -92, 56, -82); });
-  gloss(g, -26, -110, 20, 6, -0.35, 0.32);
   // Elastikken i regnbuefarver
   g.save(); g.translate(10, -133); g.rotate(0.16 + r.sway * 0.004);
   sprite(g, 'el-elastik', 80, 50, (q) => { const c = ['#ff6258', '#ff9a3d', '#ffcb3a', '#4fbf63', '#3f9cf0', '#9b6bdf']; c.forEach((k, i) => { const x = -25 + i * 10, h = 12 - Math.abs(i - 2.5) * 0.9; clay(q, box(x - 6.5, -h, 13, h * 2, 6.5), k, -h, h, 2.5); }); }, 1.4);

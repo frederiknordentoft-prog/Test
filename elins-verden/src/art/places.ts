@@ -162,17 +162,17 @@ export function sprite2(g: G, k: string, w: number, h: number, f: (q: G) => void
 /** Tegninger med mange streger har deres eget lærred, som fornyes på skift (ca. 20–30 gange i sekundet). */
 export class Stamp {
   private c: HTMLCanvasElement | null = null; private at = -99;
-  constructor(private w: number, private h: number, private foot: number, private zoom: number, private every: number, private f: (g: G) => void) {}
+  constructor(private w: number, private h: number, private foot: number, private zoom: number, private every: () => number, private f: (g: G) => void) {}
   draw(g: G, tick: number) {
     const q = quality * this.zoom, w = Math.ceil(this.w * q), h = Math.ceil(this.h * q); this.c ??= document.createElement('canvas');
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; this.at = -99; }
-    if (tick - this.at >= this.every) { this.at = this.at < 0 ? tick - Math.floor(Math.random() * this.every) : tick; const m = this.c.getContext('2d')!; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, w, h); m.setTransform(q, 0, 0, q, (this.w / 2) * q, (this.h - this.foot) * q); this.f(m); }
+    const n = this.every(); if (tick - this.at >= n) { this.at = this.at < 0 ? tick - Math.floor(Math.random() * n) : tick; const m = this.c.getContext('2d')!; m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, w, h); m.setTransform(q, 0, 0, q, (this.w / 2) * q, (this.h - this.foot) * q); m.save(); this.f(m); m.restore(); }
     g.drawImage(this.c, -this.w / 2, this.foot - this.h, this.w, this.h);
   }
   free() { if (this.c) this.c.width = this.c.height = 0; }
 }
 
-export { landmark } from './marks';
+export { cast, landmark } from './marks';
 
 // ---- Byggesten ----
 export const dots = (g: G, w: number, h: number, c: string, n = 60) => { const r = seeded(3); g.fillStyle = c; for (let i = 0; i < n; i++) { g.beginPath(); g.arc(r() * w, r() * h, 5 + r() * 12, 0, TAU); g.fill(); } };

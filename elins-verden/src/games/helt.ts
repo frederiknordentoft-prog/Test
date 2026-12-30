@@ -5,6 +5,7 @@ import { say, sfx, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
 import { blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, shadow, sprite } from '../art/kit';
 import { dyr, type DyrId } from '../art/dyr';
+import { animal } from '../art/critters';
 import { cloud, moon, sun } from '../art/things';
 import { sprite2 } from '../art/places';
 
@@ -112,7 +113,7 @@ export class Helt extends Game {
   }
   /** Lægger tingene på bordet. Lokkekort: samme ting i en anden farve og samme farve i en anden ting. */
   private lay() {
-    const lv = this.level, out: Gear[] = this.mode === 'ikke' ? sample(ALL, 5) : this.parts.map(({ k, c }) => ({ k, c })), size = this.mode === 'ikke' ? 5 : [0, 3 + (this.done > 1 ? 1 : 0), 5, 6, 7, 6][lv];
+    const lv = this.level, out: Gear[] = this.mode === 'ikke' ? sample(ALL, 5) : this.parts.map(({ k, c }) => ({ k, c })), size = this.mode === 'ikke' ? 5 : [0, 4, 5, 6, 7, 6][lv];
     const add = (g?: Gear) => { if (g && out.length < size && !out.some((o) => same(o, g))) out.push(g); }, rest = shuffle(ALL);
     if (lv > 2) for (const p of this.parts) { add(rest.find((g) => g.k === p.k && g.c !== p.c && !out.some((o) => same(o, g)))); add(rest.find((g) => g.c === p.c && g.k !== p.k && !out.some((o) => same(o, g)))); }
     for (const g of rest) add(g);
@@ -218,7 +219,7 @@ export class Helt extends Game {
     city(g, w, h, night, (1 - go) * 460);
     const beat = (n: number, f: () => void) => { if (this.seen < n) { this.seen = n; f(); } };
     // Hvor helten nr. i svæver, når de er fremme
-    const seat = (i: number, n: number): [number, number] => { const a = -2.7 + (i / Math.max(1, n - 1)) * (T.k === 'is' ? 1.2 : 2.3); return T.k === 'is' ? [cx - 390 + (i % 2) * 150, h * 0.3 + i * 104] : [cx + Math.cos(a) * 250, prize.y - 40 + Math.sin(a) * 130]; };
+    const seat = (i: number, n: number): [number, number] => { const a = -2.7 + (i / Math.max(1, n - 1)) * (T.k === 'is' ? 1.2 : 2.3); return T.k === 'is' ? [cx - 390 + (i % 2) * 150, h * 0.3 + i * 104] : [cx + Math.cos(a) * 250, Math.max(150, prize.y - 40 + Math.sin(a) * 130)]; };
     const prize = { x: cx, y: h * 0.5 };
     if (T.k === 'is') {
       g.save(); g.translate(w * 0.86, h * 0.17); sun(g, this.t, done > 0); g.restore();
@@ -227,14 +228,14 @@ export class Helt extends Game {
       if (act > 0 && act < 1) for (let i = 0; i < 2; i++) fx.emit({ x: cx - rand(300, 200), y: h * rand(0.68, 0.32), vx: rand(620, 420), vy: rand(30, -30), life: 0.6, size: rand(16, 8), color: pick(['#ffffff', '#cfeeff']), kind: 'snow' });
     } else if (T.k === 'trae') {
       prize.y = lerp(h * 0.36, ground - 10, ease.inOut(act)); prize.x = cx + Math.sin(act * Math.PI) * -120 - act * 150; bigTree(g, cx + 40, ground, this.t);
-      g.save(); g.translate(prize.x, prize.y + (act > 0 && act < 1 ? 0 : Math.abs(Math.sin(this.t * (done ? 9 : 22))) * (done ? -22 : -3))); g.scale(0.95, 0.95); dyr(g, FIG[T.away ?? 'kat'], { t: this.t, happy: act > 0, open: act > 0 ? 0.6 : 0.9, look: { x: -0.6, y: 0.8 } }); g.restore();
+      g.save(); g.translate(prize.x, prize.y + (act > 0 && act < 1 ? 0 : Math.abs(Math.sin(this.t * (done ? 9 : 22))) * (done ? -22 : -3))); g.scale(0.95, 0.95); const l = { t: this.t, happy: act > 0, open: act > 0 ? 0.6 : 0.9, look: { x: -0.6, y: 0.8 } }; if (T.away) dyr(g, FIG[T.away], l); else animal(g, 'kat', l); g.restore();
       if (t > 0.5) beat(1, () => sfx.meow()); if (t > 1.15) beat(2, () => sfx.whoosh());
     } else if (T.k === 'maane') {
       prize.y = lerp(ground - 96, h * 0.25, ease.inOut(act)); prize.x = lerp(cx - 40, cx + 60, act);
       if (act < 0.12) shadow(g, prize.x, ground, 190, 0.35);
       g.save(); g.translate(prize.x, prize.y); g.rotate((1 - act) * 0.5); g.scale(2.1, 2.1); moon(g); g.restore(); if (t > 1.15) beat(1, () => sfx.night());
     } else {
-      const sea = cx + 210; prize.y = act < 0.7 ? lerp(ground - 60, h * 0.42, ease.inOut(act / 0.7)) : lerp(h * 0.42, ground + 6, ease.in((act - 0.7) / 0.3)); prize.x = lerp(cx - 170, sea, ease.inOut(act));
+      const sea = cx + 140; prize.y = act < 0.7 ? lerp(ground - 60, h * 0.42, ease.inOut(act / 0.7)) : lerp(h * 0.42, ground + 6, ease.in((act - 0.7) / 0.3)); prize.x = lerp(cx - 200, sea, ease.inOut(act));
       if (act < 0.1) shadow(g, prize.x, ground + 2, 190, 0.3);
       if (act >= 1) beat(1, () => { sfx.splash(); for (let i = 0; i < 26; i++) fx.emit({ x: sea + rand(120, -120), y: ground, vx: rand(260, -260), vy: rand(-240, -640), g: 1000, life: 1, size: rand(28, 13), vr: 0, rot: 0, color: pick(['#8fd8f7', '#d4f2fd']), kind: 'drop' }); });
       g.save(); g.translate(prize.x, prize.y - (done ? Math.sin(this.t * 5) * 6 : 0)); whale(g, this.t, act > 0, done); g.restore(); sea_(g, sea, ground, w, h, this.t);

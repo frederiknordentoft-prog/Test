@@ -7,7 +7,7 @@ import { dyr } from '../art/dyr';
 import { PONIES, pony, type PonyId } from '../art/pony';
 import type { FigId } from '../art/figures';
 import { balloonRide, butterfly, cloud, flower, food, moon, sun } from '../art/things';
-import { BRIDGE, DEPTH, FALL, HOME, SPOTS, Stamp, TREES, bridgeY, button, dayPart, hubBack, hubSky, landmark, sprite2 } from '../art/places';
+import { BRIDGE, DEPTH, FALL, HOME, SPOTS, Stamp, TREES, bridgeY, cast, button, dayPart, hubBack, hubSky, landmark, sprite2 } from '../art/places';
 import { music, say, sfx, type Line } from '../engine/audio';
 import { TAU, clamp, dark, dist, ease, light, pick, rand, seeded, shuffle } from '../engine/util';
 import { ENVS, GAMES, PLAYS, save, store, type Env, type GameId, type PlaceId, type PonySpec } from '../store';
@@ -24,7 +24,7 @@ const COL: Color[] = ['pink', 'red', 'yellow', 'purple', 'orange', 'blue'];
 /** Farven på overgangen ind til hvert sted. */
 const TINT: Record<Place, string> = { rim: '#cfeaff', lyd: '#f7dcae', skriv: '#b79bf0', tal: '#a9dfa0', killing: '#ffc48a', perler: '#ffc3da', vej: '#bfe6fb', helt: '#8fb8f5', venner: '#a9dfa0', gaard: '#8fd6f5', slot: '#ffc3dd', is: '#cfe4ff', skov: '#a5dcae', by: '#b3a6ee', papir: '#fff6e6', pony: '#ffd3e3', rap: '#7a65c4', bog: '#ffd3e3' };
 /** Buske, der kan rystes, og som en pony kan gemme sig bag. side: hvor halen stikker ud. */
-const BUSHES: { x: number; y: number; side: -1 | 1 }[] = [{ x: 0.265, y: 0.53, side: 1 }, { x: 0.297, y: 0.775, side: -1 }, { x: 0.535, y: 0.825, side: 1 }, { x: 0.565, y: 0.56, side: 1 }, { x: 1.43, y: 0.535, side: 1 }, { x: 1.765, y: 0.56, side: -1 }, { x: 1.53, y: 0.8, side: 1 }, { x: 1.755, y: 0.815, side: 1 }];
+const BUSHES: { x: number; y: number; side: -1 | 1 }[] = [{ x: 0.265, y: 0.53, side: 1 }, { x: 0.3, y: 0.75, side: 1 }, { x: 0.545, y: 0.765, side: -1 }, { x: 0.565, y: 0.56, side: 1 }, { x: 1.43, y: 0.535, side: 1 }, { x: 1.765, y: 0.56, side: -1 }, { x: 1.525, y: 0.765, side: 1 }, { x: 1.765, y: 0.77, side: -1 }];
 const MEADOW = { x0: 0.775, x1: 1.225, y0: 0.8, y1: 0.965 };
 
 /** Hvad der allerede er sagt og vist, siden spillet blev åbnet. */
@@ -74,14 +74,15 @@ export class Hub extends Scene {
     if (sleepIfTired()) return;
     void this.greet();
   }
-  leave() { memory.camX = this.side * this.w; for (const s of this.stamps) s.free(); }
-  private stamp(w: number, h: number, foot: number, zoom: number, every: number, f: (g: G) => void) { const s = new Stamp(w, h, foot, zoom, every, f); this.stamps.push(s); return (g: G) => s.draw(g, this.tick); }
+  leave() { memory.camX = this.side * this.w; for (const s of this.stamps) s.free(); cast.clear(); }
+  private stamp(w: number, h: number, foot: number, zoom: number, every: () => number, f: (g: G) => void) { const s = new Stamp(w, h, foot, zoom, every, f); this.stamps.push(s); return (g: G) => s.draw(g, this.tick); }
+  private seen(x: number, pad = 150) { return x > this.camX - pad && x < this.camX + this.w + pad; }
 
   // ---- Steder ----
   private places() {
     const { w, h } = this, wish = store.wish ? gamesFor(store.wish) : [];
     ALL.forEach((id, i) => {
-      const [fx0, fy] = SPOTS[id], seed = i * 1.31, n = this.add(this.stamp(280, 320, 44, 1.02, 3, (g) => landmark(g, id, this.t + seed)), { x: fx0 * w, y: fy * h, z: fy * h, hitW: 196, hitH: 200, hitY: -84, scale: 0, tag: id });
+      const [fx0, fy] = SPOTS[id], seed = i * 1.31, img = this.stamp(280, 320, 44, 1.02, () => 3, (g) => landmark(g, id, this.t + seed)), n: Node = this.add((g) => { if (this.seen(n.x)) img(g); }, { x: fx0 * w, y: fy * h, z: fy * h, hitW: 196, hitH: 200, hitY: -84, scale: 0, tag: id });
       void this.tween(n, { scale: 1 }, 0.55, ease.back, 0.05 + (i % 9) * 0.04);
       n.onDown = () => sfx.tap(); n.onTap = () => this.visit(id, n);
       this.marks.set(id, n);
@@ -95,7 +96,7 @@ export class Hub extends Scene {
       sprite(g, 'hdream' + dx, 170, 190, (q) => { q.shadowColor = 'rgba(46,31,71,.22)'; q.shadowBlur = 10; q.shadowOffsetY = 5; const s = dx > 0 ? -1 : 1; fill(q, path((p) => { for (const [x, y, r] of [[0, -20, 48], [-34, -8, 30], [34, -10, 30], [0, 10, 34], [s * 28, 48, 10], [s * 40, 66, 6]]) { p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU); } }), '#ffffff'); });
       g.translate(0, -14); silhouette(g, f, 74, '#7a65b8');
       g.save(); g.translate(30, -30); g.rotate(Math.sin(this.t * 3) * 0.2); starPath(g, 13); g.fillStyle = PAL.yellow; g.fill(); g.restore();
-    }, { x: at.x + dx, y: at.y - 190, z: 640, scale: 0, tag: 'oenske:' + at.tag, hitW: 120, hitH: 120, hitY: -10 });
+    }, { x: at.x + dx, y: at.y - 190, z: 870, scale: 0, tag: 'oenske:' + at.tag, hitW: 120, hitH: 120, hitY: -10 });
     void this.tween(n, { scale: 1 }, 0.6, ease.back, 0.9 + i * 0.05);
     let hop = 1 + i * 0.6;
     n.update = (dt) => { n.y = Math.max(96, at.y - 190) + Math.sin(this.t * 2 + i) * 6; if ((hop -= dt) < 0) { hop = 3.4; at.poke(4.5); } };
@@ -108,7 +109,7 @@ export class Hub extends Scene {
     if (isEnv(id)) { if (!store.rooms[id]?.items.length) void say('leg.tom'); } else void say(`g.${id}` as Line);
     // Elin løber derhen og ind
     const e = this.elin.n; this.elin.route = []; this.a.react('walk', 2); this.d.react('cheer', 1.5);
-    this.face = n.x < e.x ? -1 : 1; e.z = 700;
+    this.face = n.x < e.x ? -1 : 1; e.z = 890;
     void this.tween(e, { x: n.x, y: n.y + 8 }, 0.42, ease.inOut).then(() => { sfx.pop(); void this.tween(e, { scale: 0.3, alpha: 0 }, 0.16, ease.in); });
     void this.wait(0.55).then(() => go(isGame(id) ? nav.game(id) : isEnv(id) ? nav.room(id) : nav.play(id), n.x - this.camX, n.y - 90, TINT[id]));
   }
@@ -118,10 +119,11 @@ export class Hub extends Scene {
   private spot(who: 'elin' | 'dryp', side: number): Pt { return who === 'elin' ? { x: HOME[side][0] * this.w, y: HOME[side][1] * this.h } : { x: this.w * (side ? 1.17 : 0.85), y: this.h * 0.765 }; }
   private people() {
     const last = memory.last as Place | null, from = last && SPOTS[last] && (SPOTS[last][0] > 1 ? 1 : 0) === this.side ? { x: SPOTS[last][0] * this.w, y: SPOTS[last][1] * this.h + 16 } : null, home = this.spot('elin', this.side), d = this.spot('dryp', this.side);
-    const e = this.add((g) => { g.scale(this.elin.busy && this.face < 0 ? -1 : 1, 1); this.a.draw(g); }, { ...(from ?? home), scale: 0.64, hitW: 150, hitH: 320, hitY: -150, tag: 'elin' });
+    const ei = this.stamp(330, 430, 40, 0.68, () => (this.elin.busy ? 2 : 3), (g) => this.a.draw(g)), di = this.stamp(400, 420, 40, 0.64, () => 3, (g) => this.d.draw(g));
+    const e = this.add((g) => { g.scale(this.elin.busy && this.face < 0 ? -1 : 1, 1); ei(g); }, { ...(from ?? home), scale: 0.64, hitW: 150, hitH: 320, hitY: -150, tag: 'elin' });
     this.elin = new Walker(e); if (from) this.elin.go([home], 0.9);
     e.onTap = () => { this.a.react(pick(['wave', 'cheer', 'dance'] as const), 1.8); sfx.giggle(); fx.hearts(e.x, e.y - 200, 4); };
-    const s = this.add((g) => this.d.draw(g), { ...d, scale: 0.6, hitW: 190, hitH: 300, hitY: -135, tag: 'dryp' });
+    const s: Node = this.add((g) => { if (this.seen(s.x)) di(g); }, { ...d, scale: 0.6, hitW: 190, hitH: 300, hitY: -135, tag: 'dryp' });
     this.dryp = new Walker(s); s.onTap = () => this.joke();
   }
   /** Dryps vittigheder i blandet rækkefølge, uden gentagelser. */
@@ -143,11 +145,12 @@ export class Hub extends Scene {
 
   // ---- Ponyflokken ----
   private flock() {
-    const specs: PonySpec[] = [...store.ponies.slice(-6), ...(Object.keys(PONIES) as PonyId[]).filter((p) => store.figs.includes(p)).map((p) => PONIES[p])].slice(0, 10), z = specs.length > 7 ? 0.42 : 0.47;
+    const specs: PonySpec[] = [...store.ponies.slice(-6), ...(Object.keys(PONIES) as PonyId[]).filter((p) => store.figs.includes(p)).map((p) => PONIES[p])].slice(0, 10), z = specs.length > 7 ? 0.4 : 0.47;
     specs.forEach((spec, i) => {
       const h: Horse = { spec, mood: 'staa', left: rand(2.5, 0.3), face: i % 2 ? 1 : -1, roll: 0, dip: 0, hop: 0 } as Horse;
-      const p = this.grass(i % 2 ? 1 : 0), img = this.stamp(290, 290, 40, z * 1.1, 2, (g) => pony(g, { t: this.t + i * 1.7, seed: i, walk: h.mood === 'gaa' ? 0.7 : h.mood === 'galop' ? 1 : 0, happy: h.mood === 'glad' || h.mood === 'rul' || h.mood === 'galop', open: h.mood === 'graes' ? 0.3 + Math.sin(this.t * 9) * 0.3 : h.mood === 'glad' ? 0.6 : 0 }, spec));
+      const p = this.grass(i % 2 ? 1 : 0), img = this.stamp(290, 290, 40, z * 1.1, () => (h.mood === 'staa' || h.mood === 'graes' ? 8 : 3), (g) => pony(g, { t: this.t + i * 1.7, seed: i, walk: h.mood === 'gaa' ? 0.7 : h.mood === 'galop' ? 1 : 0, happy: h.mood === 'glad' || h.mood === 'rul' || h.mood === 'galop', open: h.mood === 'graes' ? 0.3 + Math.sin(this.t * 9) * 0.3 : h.mood === 'glad' ? 0.6 : 0 }, spec));
       h.n = this.add((g) => {
+        if (!this.seen(h.n.x, 70)) return;
         if (h.hop > 0) shadow(g, 0, h.hop / z, 70, 0.16);
         g.scale(h.face, 1);
         // Trille: rundt om kroppens midte. Græsse: snuden ned.
@@ -162,15 +165,15 @@ export class Hub extends Scene {
       const B = { x: b.x * this.w, y: b.y * this.h }, from = { x: this.w * (b.x > 1 ? 1.2 : 0.8), y: this.h * 0.86 }, n = Math.round(dist(from.x, from.y, B.x, B.y) / 40), prints: Pt[] = [];
       for (let i = 1; i < n; i++) { const u = i / n, yy = from.y + (B.y + 14 - from.y) * u + Math.sin(u * Math.PI) * 26; prints.push({ x: from.x + (B.x + b.side * 60 - from.x) * u, y: yy + (i % 2 ? 7 : -7) }); }
       this.lost = { h, bush: L.bush, prints, t: 0 };
-      Object.assign(h.n, { x: B.x + b.side * 26, y: B.y - 7, z: B.y - 8, enabled: false }); h.face = -b.side; h.mood = 'staa'; h.left = 1e9;
-      const c = this.add(() => {}, { x: B.x + b.side * 34, y: B.y, z: 660, hitW: 172, hitH: 128, hitY: -46, tag: 'gemt' }); c.onDown = () => sfx.tap(); c.onTap = () => { c.dead = true; void this.found(h, B); };
+      Object.assign(h.n, { x: B.x + b.side * 32, y: B.y - 2, z: B.y - 8, enabled: false }); h.face = -b.side; h.mood = 'staa'; h.left = 1e9;
+      const c = this.add(() => {}, { x: B.x + b.side * 30, y: B.y, z: 880, hitW: 124, hitH: 106, hitY: -38, tag: 'gemt' }); c.onDown = () => sfx.tap(); c.onTap = () => { c.dead = true; void this.found(h, B); };
     }
   }
   private grass(side = Math.random() < 0.78 ? this.side : 1 - this.side): Pt { const a = side ? 1.03 : MEADOW.x0, b = side ? MEADOW.x1 : 0.97; const free = (p: Pt) => Math.min(...this.herd.map((h) => { const q = h.w.route.at(-1) ?? h.n; return dist(q.x, q.y * 2, p.x, p.y * 2); }), 999); return Array.from({ length: 6 }, () => ({ x: rand(b, a) * this.w, y: rand(MEADOW.y1, MEADOW.y0) * this.h })).sort((p, q) => free(q) - free(p))[0]; }
   private pet(h: Horse) { if (h.mood === 'galop') return; h.w.route = []; h.mood = 'glad'; h.left = 1.5; sfx.neigh(); fx.hearts(h.n.x, h.n.y - 90, 4); }
   private async found(h: Horse, b: Pt) {
     const n = h.n; this.lost = null; once.lost = null; store.hideAt = store.games; save();
-    fx.puff(b.x, b.y - 30, '#8fd08a', 9); sfx.pop(); n.z = 650; h.mood = 'galop'; h.left = 1e9;
+    fx.puff(b.x, b.y - 30, '#8fd08a', 9); sfx.pop(); n.z = 880; h.mood = 'galop'; h.left = 1e9;
     void this.tween(n, { x: n.x + h.face * -76, y: b.y + 34 }, 0.5, ease.out);
     void this.tween(h, { hop: 96 }, 0.26, ease.out).then(() => this.tween(h, { hop: 0 }, 0.28, ease.in));
     await this.wait(0.5); sfx.neigh(); fx.hearts(n.x, n.y - 100, 9); fx.sparkle(n.x, n.y - 60); this.d.react('cheer', 2); void say('fundet');
@@ -225,19 +228,19 @@ export class Hub extends Scene {
       this.beds.push({ x, y });
     }
     for (let i = 0; i < Math.min(6, Math.floor(store.games / 2)); i++) {
-      const c = PAL[COL[(i * 2 + 1) % 6]], b = this.add((g) => butterfly(g, this.t + i, c), { z: 630, scale: 0.85, hitW: 120, hitH: 120 });
+      const c = PAL[COL[(i * 2 + 1) % 6]], b = this.add((g) => butterfly(g, this.t + i, c), { z: 860, scale: 0.85, hitW: 120, hitH: 120 });
       b.update = () => { const t = this.t * 0.3 + i * 9; b.x = w * ((i % 2 ? 1.5 : 0.5) + 0.42 * Math.sin(t * 1.1 + i * 2)); b.y = h * (0.6 + 0.26 * Math.sin(t * 1.7 + i)); b.rot = Math.sin(t * 3) * 0.3; };
       b.onDown = () => { sfx.giggle(); fx.sparkle(b.x, b.y, c, 8, 200); };
     }
     // Træerne taber blade (eller slikdrys), når man rusker dem
     for (const [x, y, s, pine] of TREES) { const n = this.add(() => {}, { x: x * w, y: y * h, z: 2, hitW: 96 * s, hitH: 130 * s, hitY: -66 * s }), c = x > 1 ? ['#ff9cc0', '#7fd3cf', '#ffcb3a'] : pine ? ['#3f9e63', '#5cb865'] : ['#5cb865', '#8ed481', '#ff6258']; n.onDown = () => { sfx.blow(); for (let i = 0; i < 8; i++) fx.emit({ x: n.x + rand(34, -34) * s, y: n.y - rand(120, 70) * s, vx: rand(40, -40), vy: rand(40, -20), g: 130, life: rand(1.3, 0.8), size: rand(17, 10), color: pick(c), drag: 0.4 }); }; }
     BUSHES.forEach((b, i) => {
-      const x = b.x * w, y = b.y * h, right = b.x > 1; let peek = 0, who = 0;
+      const x = b.x * w, y = b.y * h, right = b.x > 1; let peek = 0, who = 0, big = this.lost?.bush === i ? 1.16 : 0.78;
       const n = this.add((g) => {
         if (peek > 0) { g.save(); g.beginPath(); g.rect(-90, -190, 180, 190 - 26); g.clip(); g.translate(0, 16 + (1 - Math.min(1, Math.sin(Math.min(peek, 1.5) / 1.5 * Math.PI) * 1.6)) * 90); g.scale(0.44, 0.44); dyr(g, (['kanin', 'egern', 'pindsvin'] as const)[who], { t: this.t, happy: true }); g.restore(); }
-        g.scale(0.78, 0.78); sprite(g, 'hbush' + right + this.part, 190, 130, (q) => bush(q, right ? (this.part === 'nat' ? '#7d6bb8' : '#b9a2f0') : this.part === 'nat' ? '#3a7a74' : '#54b266', right));
+        g.scale(big, big); sprite(g, 'hbush' + right + this.part, 190, 130, (q) => bush(q, right ? (this.part === 'nat' ? '#7d6bb8' : '#b9a2f0') : this.part === 'nat' ? '#3a7a74' : '#54b266', right));
       }, { x, y, z: y, hitW: 140, hitH: 104, hitY: -34, tag: 'busk:' + i });
-      n.update = (dt) => { peek -= dt; };
+      n.update = (dt) => { peek -= dt; big += ((this.lost?.bush === i ? 1.16 : 0.78) - big) * Math.min(1, dt * 5); };
       n.onDown = () => { sfx.blow(); fx.puff(x, y - 40, right ? '#d9c8fa' : '#8fd08a', 4); if (peek <= 0 && Math.random() < 0.6) { peek = 1.5; who = Math.floor(rand(3)); sfx.giggle(); } };
     });
   }
@@ -336,12 +339,12 @@ export class Hub extends Scene {
   }
 
   update(dt: number) {
-    this.tick++; this.a.step(dt); this.d.step(dt); this.sunHappy -= dt; const e = this.elin.n, s = this.dryp.n;
+    this.tick++; cast.on = true; cast.tick = this.tick; cast.left = 2; this.a.step(dt); this.d.step(dt); this.sunHappy -= dt; const e = this.elin.n, s = this.dryp.n;
     const walking = this.elin.busy; if (!this.leaving) { const px = e.x; this.elin.step(dt); if (Math.abs(e.x - px) > 0.1) this.face = e.x > px ? 1 : -1; if (walking && !this.elin.busy) this.a.react('idle', 0.1); }
-    if (this.dryp.busy) { this.dryp.step(dt); s.rot = Math.sin(this.t * 11) * 0.07; if (Math.random() < dt * 9) fx.emit({ x: s.x, y: s.y - 4, vx: rand(20, -20), vy: rand(-10, -30), life: 0.7, size: rand(12, 7), color: '#ffffff', kind: 'snow' }); } else { s.rot = 0; s.z = s.y; }
+    if (this.dryp.busy) { this.dryp.step(dt); s.rot = Math.sin(this.t * 11) * 0.07; if (Math.random() < dt * 5) fx.emit({ x: s.x, y: s.y, vx: rand(30, -30), vy: -14, life: 0.5, size: 8, color: '#ffffff', kind: 'smoke' }); } else { s.rot = 0; s.z = s.y; }
     const f = this.finger; if (f && this.t - f.t < 3) { this.a.lookAt(f.x - e.x, f.y - e.y + 150); this.d.lookAt(f.x - s.x, f.y - s.y + 130); } else { this.a.lookAt(Math.sin(this.t * 0.5) * 90, 10); this.d.lookAt(e.x - s.x, -10); }
     this.stepHerd(dt);
-    if (this.lost) { this.lost.t += dt; const L = this.lost, b = BUSHES[L.bush]; L.h.n.rot = Math.sin(this.t * 3) * 0.03; L.h.n.y = b.y * this.h - 7 - Math.max(0, Math.sin(this.t * 1.3)) ** 3 * 20; if (L.t > 14 && this.idle > 3) { L.t = 6; sfx.neigh(); this.nodes.find((n) => n.tag === 'busk:' + L.bush)?.poke(6); this.d.react('point', 1.6); } }
+    if (this.lost) { this.lost.t += dt; const L = this.lost, b = BUSHES[L.bush]; L.h.n.rot = Math.sin(this.t * 3) * 0.03; L.h.n.y = b.y * this.h - 2 - Math.max(0, Math.sin(this.t * 1.3)) ** 3 * 22; if (L.t > 14 && this.idle > 3) { L.t = 6; sfx.neigh(); this.nodes.find((n) => n.tag === 'busk:' + L.bush)?.poke(6); this.d.react('point', 1.6); } }
     // Indbydelse: et af de mindst besøgte steder på skærmen hopper lidt. Kun ét ad gangen
     if (this.idle > 6 && this.t - this.asked > 4.5 && !this.leaving) { this.asked = this.t; const L = this.side ? RIGHT : LEFT, key = (p: Place) => (isEnv(p) ? store.rooms[p]?.items.length ?? 0 : store.plays[p] ?? 0); this.marks.get(pick([...L].sort((x, y) => key(x) - key(y)).slice(0, 3)))!.poke(5); }
   }

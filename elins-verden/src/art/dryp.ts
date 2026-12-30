@@ -58,8 +58,8 @@ export class Dryp {
     this.aL.til(L[0], dt); this.eL.til(L[1], dt); this.aR.til(R[0], dt); this.eR.til(R[1], dt);
     if (this.pose === 'nose' && naesen(pt)) { this.aR.x = lerp(this.aR.x, R[0], 0.5); this.eR.x = lerp(this.eR.x, R[1], 0.5); } // hånden skal ramme næsen
     this.hx.til(hx, dt); this.hy.til(hy - (this.talk > 0.05 ? this.talk * 4 : 0), dt); this.hr.til(hr, dt); this.sq.til(sq, dt); this.lean.til(lean, dt); this.dx.til(dx, dt);
-    const før = this.up; this.up = this.pose === 'cheer' ? up : lerp(this.up, up, 1 - Math.exp(-14 * dt));
-    const fart = clamp((this.up - før) / Math.max(dt, 0.004) / 260, -1, 1);
+    const foer = this.up; this.up = this.pose === 'cheer' ? up : lerp(this.up, up, 1 - Math.exp(-14 * dt));
+    const fart = clamp((this.up - foer) / Math.max(dt, 0.004) / 260, -1, 1);
     this.tail.til(-this.lean.x * 2.4 - this.dx.v * 0.006 + S(t * 1.3) * 0.05 + Math.abs(fart) * 0.4, dt); this.kvast.til(-this.hr.x * 1.6 - this.hr.v * 0.05 + S(t * 1.7) * 0.05, dt);
     this.look.x = lerp(this.look.x, w.x, k); this.look.y = lerp(this.look.y, w.y, k);
     const talk = speaking && this.pose !== 'sleep' ? 0.22 + 0.6 * Math.abs(S(t * 13) * S(t * 7.3 + 1)) : 0;
@@ -119,7 +119,7 @@ function tegn(g: G, s: Stand) {
   if (mode === 'vand') { const p = new Path2D(); p.rect(-400, -600, 800, 602); g.clip(p); g.translate(0, 62 - Math.sin(t * 2.2) * 3); } else g.translate(s.dx, -s.up);
   if (s.lean) g.rotate(s.lean);
   if (mode === 'luft') vinger(g, t);
-  g.save(); g.scale(1 + s.sq * 0.8, 1 - s.sq); krop(g, t); g.restore();
+  g.save(); g.scale(1 + s.sq * 0.8, 1 - s.sq); krop(g); g.restore();
   const y = 1 - s.sq, frem = (a: number, e: number) => a > 1.35 || a + e < -0.6;
   g.save(); g.translate(0, (1 - y) * 60);
   if (!frem(s.aL, s.eL)) kvist(g, -1, s.aL, s.eL);
@@ -138,30 +138,28 @@ function tegn(g: G, s: Stand) {
   if (mode === 'vand') badering(g, t, 84, '#ffcb3a', false);
 }
 
-function krop(g: G, t: number) {
-  const p = path((q) => { q.moveTo(0, -134); q.bezierCurveTo(52, -134, 82, -104, 82, -62); q.bezierCurveTo(82, -22, 52, 1, 0, 1); q.bezierCurveTo(-52, 1, -82, -22, -82, -62); q.bezierCurveTo(-82, -104, -52, -134, 0, -134); });
-  clay(g, p, SNE, -134, 2, 9);
+const fast = (g: G, key: string, x: number, y: number, w: number, h: number, f: (g: G) => void) => { g.save(); g.translate(x, y); sprite(g, key, w, h, (q) => { q.translate(-x, -y); f(q); }, 1.25); g.restore(); };
+const krop = (g: G) => fast(g, 'dr-krop', 0, -66, 180, 150, (q) => {
+  const p = path((c) => { c.moveTo(0, -134); c.bezierCurveTo(52, -134, 82, -104, 82, -62); c.bezierCurveTo(82, -22, 52, 1, 0, 1); c.bezierCurveTo(-52, 1, -82, -22, -82, -62); c.bezierCurveTo(-82, -104, -52, -134, 0, -134); });
+  clay(q, p, SNE, -134, 2, 9);
   // Spor af hænder, der har klappet sneen sammen
-  line(g, 'rgba(150,185,228,.38)', 4, (q) => { for (const [x, y, r] of [[-54, -56, 8], [-44, -34, 7], [52, -74, 7], [56, -38, 8], [30, -16, 6], [-24, -14, 5]]) { q.moveTo(x - r, y); q.quadraticCurveTo(x, y + r * 0.75, x + r, y); } });
-  void t;
-  g.save(); g.translate(0, -62);
-  sprite(g, 'dr-knap', 60, 110, (q) => {
-    const huller = (x: number, y: number, n: number) => { for (let i = 0; i < n; i++) { const a = (i * TAU) / n + 0.78; fill(q, circle(x + Math.cos(a) * 3.4, y + Math.sin(a) * 3.4, 1.8), 'rgba(46,31,71,.55)'); } };
-    clay(q, circle(1, -32, 10.5), '#3f9cf0', -43, -21, 3); huller(1, -32, 4);
-    clay(q, box(-11, -9, 21, 20, 6), '#ff9a3d', -9, 11, 3); huller(-0.5, 1, 2);
-    clay(q, circle(2, 35, 12), '#4fbf63', 23, 47, 3); huller(2, 35, 4);
-  }, 1.4);
-  g.restore();
-}
-function kvist(g: G, s: number, a: number, e: number, stræk = true) {
-  const k = stræk ? 1 + 0.48 * clamp((a - 1.2) / 0.9) : 1, l1 = M.l1 * k, l2 = M.l2 * k, x0 = s * M.sx, y0 = M.sy, ex = x0 + s * Math.sin(a) * l1, ey = y0 + Math.cos(a) * l1, x = ex + s * Math.sin(a + e) * l2, y = ey + Math.cos(a + e) * l2, r = -s * (a + e);
+  line(q, 'rgba(150,185,228,.38)', 4, (c) => { for (const [x, y, r] of [[-54, -56, 8], [-44, -34, 7], [52, -74, 7], [56, -38, 8], [30, -16, 6], [-24, -14, 5]]) { c.moveTo(x - r, y); c.quadraticCurveTo(x, y + r * 0.75, x + r, y); } });
+  const huller = (x: number, y: number, n: number) => { for (let i = 0; i < n; i++) { const a = (i * TAU) / n + 0.78; fill(q, circle(x + Math.cos(a) * 3.4, y + Math.sin(a) * 3.4, 1.8), 'rgba(46,31,71,.55)'); } };
+  clay(q, circle(1, -94, 10.5), '#3f9cf0', -105, -83, 3); huller(1, -94, 4);
+  clay(q, box(-11, -71, 21, 20, 6), '#ff9a3d', -71, -51, 3); huller(-0.5, -61, 2);
+  clay(q, circle(2, -27, 12), '#4fbf63', -39, -15, 3); huller(2, -27, 4);
+});
+function kvist(g: G, s: number, a: number, e: number, straek = true) {
+  const k = straek ? 1 + 0.48 * clamp((a - 1.2) / 0.9) : 1, l1 = M.l1 * k, l2 = M.l2 * k, x0 = s * M.sx, y0 = M.sy, ex = x0 + s * Math.sin(a) * l1, ey = y0 + Math.cos(a) * l1, x = ex + s * Math.sin(a + e) * l2, y = ey + Math.cos(a + e) * l2, r = -s * (a + e);
   const cx = 2 * ex - (x0 + x) / 2, cy = 2 * ey - (y0 + y) / 2;
   roer(g, KVIST, 7, (q) => { q.moveTo(ex, ey); q.lineTo(ex + s * Math.sin(a + 0.95) * 17, ey + Math.cos(a + 0.95) * 17); });
   roer(g, KVIST, 10.5, (q) => { q.moveTo(x0 - s * 8, y0); q.quadraticCurveTo(cx, cy, x, y); });
   // Vanter i hver sin farve
   const c = VANTE[s < 0 ? 0 : 1]; g.save(); g.translate(x, y); g.rotate(r); if (s < 0) g.scale(-1, 1);
-  clay(g, path((p) => { p.moveTo(-11, 2); p.bezierCurveTo(-18, 16, -14, 36, 1, 36); p.bezierCurveTo(16, 36, 18, 16, 11, 2); p.closePath(); }), c, 2, 36, 4);
-  clay(g, oval(-14, 14, 7, 11, 0.6), c, 3, 25, 2); clay(g, box(-14, -7, 28, 13, 6), light(c, 0.62), -7, 6, 2);
+  fast(g, 'dr-vante' + c, 0, 14, 60, 56, (q) => {
+    clay(q, path((p) => { p.moveTo(-11, 2); p.bezierCurveTo(-18, 16, -14, 36, 1, 36); p.bezierCurveTo(16, 36, 18, 16, 11, 2); p.closePath(); }), c, 2, 36, 4);
+    clay(q, oval(-14, 14, 7, 11, 0.6), c, 3, 25, 2); clay(q, box(-14, -7, 28, 13, 6), light(c, 0.62), -7, 6, 2);
+  });
   g.restore();
 }
 /** Det alt for lange halstørklædes to ender. Vajer efter kroppen. */
@@ -192,9 +190,10 @@ function vinger(g: G, t: number) {
 }
 /** Hovedets origo er midt i snekuglen. */
 function hoved(g: G, s: Stand) {
-  const p = path((q) => { q.moveTo(0, -56); q.bezierCurveTo(42, -56, 66, -32, 66, 0); q.bezierCurveTo(66, 34, 40, 55, 0, 55); q.bezierCurveTo(-40, 55, -66, 34, -66, 0); q.bezierCurveTo(-66, -32, -42, -56, 0, -56); });
-  clay(g, p, SNE, -56, 55, 7);
-  cheeks(g, 0, 18, 90, 20, '#ff8fb0', 0.5);
+  fast(g, 'dr-hoved', 0, 0, 150, 130, (c) => {
+    clay(c, path((q) => { q.moveTo(0, -56); q.bezierCurveTo(42, -56, 66, -32, 66, 0); q.bezierCurveTo(66, 34, 40, 55, 0, 55); q.bezierCurveTo(-40, 55, -66, 34, -66, 0); q.bezierCurveTo(-66, -32, -42, -56, 0, -56); }), SNE, -56, 55, 7);
+    cheeks(c, 0, 18, 90, 20, '#ff8fb0', 0.5);
+  });
   const lx = s.look.x * 5, ly = s.look.y * 4;
   eyes(g, lx, -4 + ly, 48, 11.5, { look: s.look, blink: s.blink, happy: s.happy });
   if (!s.happy) for (const k of [-1, 1]) roer(g, KVIST, 6, (q) => { const y = -27 + ly - s.bryn * 7 - (k > 0 ? s.bryn * 3 : 0); q.moveTo(lx + k * 15, y - 1 + k * 1.5); q.lineTo(lx + k * 34, y + 1 + k * 1.5); });
@@ -207,12 +206,14 @@ function hoved(g: G, s: Stand) {
 }
 /** En meget lille gulerod, sat lidt skævt i. */
 function gulerod(g: G) {
+  fast(g, 'dr-naese', 8, 2, 50, 36, (g) => {
   clay(g, path((p) => { p.moveTo(-6, -8); p.bezierCurveTo(6, -10, 20, -1, 27, 9); p.bezierCurveTo(28, 12, 25, 13, 22, 12); p.bezierCurveTo(8, 12, -6, 10, -9, 3); p.bezierCurveTo(-10, -2, -9, -6, -6, -8); }), '#ff8a2b', -9, 13, 3);
   line(g, 'rgba(176,72,10,.45)', 2.2, (q) => { q.moveTo(3, -7); q.lineTo(2, -2); q.moveTo(12, 9); q.lineTo(12, 5); });
+  });
 }
 function hue(g: G, s: Stand) {
   g.save(); g.translate(3, -39); g.rotate(0.15);
-  g.save(); g.translate(8, -56); g.rotate(s.kvast); clay(g, path((p) => { buler(p, Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * TAU; return [Math.cos(a) * 17, -13 + Math.sin(a) * 17] as [number, number]; }), 7, true); p.closePath(); }), STRIBE, -36, 10, 4); g.restore();
+  g.save(); g.translate(8, -56); g.rotate(s.kvast); fast(g, 'dr-kvast', 0, -13, 60, 60, (q) => clay(q, path((p) => { buler(p, Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * TAU; return [Math.cos(a) * 17, -13 + Math.sin(a) * 17] as [number, number]; }), 7, true); p.closePath(); }), STRIBE, -36, 10, 4)); g.restore();
   sprite(g, 'dr-hue', 170, 130, (q) => {
     const p = path((c) => { c.moveTo(-60, 2); c.bezierCurveTo(-60, -44, -30, -60, 8, -60); c.bezierCurveTo(44, -58, 60, -34, 60, 2); c.quadraticCurveTo(0, -14, -60, 2); });
     clay(q, p, HUE, -60, 2, 6); q.save(); q.clip(p);

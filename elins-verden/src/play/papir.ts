@@ -3,7 +3,7 @@ import type { G, Node } from '../engine/scene';
 import { fx, heartPath, starPath } from '../engine/particles';
 import { INK, PAL, box, circle, clay, fill, gloss, line, oval, path, quality, shadow, sprite } from '../art/kit';
 import { bell, hiss, say, sfx } from '../engine/audio';
-import { TAU, clamp, dark, dist, ease, lerp, light, pick, rand } from '../engine/util';
+import { TAU, clamp, dark, dist, ease, lerp, light, mix, pick, rand } from '../engine/util';
 import { drawings } from '../store';
 import { envRow } from './vaelg';
 
@@ -86,15 +86,15 @@ export class Papir extends Play {
   setup() {
     this.pw = this.w - this.x0 - 244; this.ph = this.h - this.y0 - 150;
     const q = Math.min(2, quality), W = Math.round(this.pw * q), H = Math.round(this.ph * q);
-    if (!kept || kept.paper.width !== W || kept.paper.height !== H) {
+    if (!kept || Math.abs(kept.pw - this.pw) > 1 || Math.abs(kept.ph - this.ph) > 1) {
       const old = kept; kept = { paper: canvas(W, H), before: canvas(W, H), undo: [], glit: [], eyes: [], op: 1, pw: this.pw, ph: this.ph, q };
       if (old) { const k = Math.min(W / old.paper.width, H / old.paper.height); for (const c of [kept.paper, kept.before]) ctx2(c).drawImage(old.paper, 0, 0, old.paper.width * k, old.paper.height * k); }
     }
-    this.s = kept; this.s.q = W / this.pw; this.pg = ctx2(kept.paper);
+    this.s = kept; this.s.q = kept.paper.width / this.pw; this.pg = ctx2(kept.paper);
     this.button('undo', PAL.blue, 72, 204, () => this.undo());
     this.button('new', PAL.green, 72, 336, () => void this.fresh());
     this.wand = this.button('magic', PAL.purple, 76, 500, () => void this.magic(), 1.36);
-    this.wand.update = () => { const on = !this.empty() && !this.busy_ && !this.alive_; this.wand.rot = on ? Math.sin(this.t * 2.6) * 0.06 : 0; if (on && Math.random() < 0.035) fx.emit({ x: this.wand.x + rand(50, -50), y: this.wand.y + rand(50, -50), vy: -30, life: 0.8, size: 16, color: '#ffd75e', kind: 'star' }); };
+    this.wand.update = () => { const on = !this.empty() && !this.busy_ && !this.alive_; this.wand.alpha += ((this.alive_ ? 0.3 : 1) - this.wand.alpha) * 0.15; this.wand.rot = on ? Math.sin(this.t * 2.6) * 0.06 : 0; if (on && Math.random() < 0.035) fx.emit({ x: this.wand.x + rand(50, -50), y: this.wand.y + rand(50, -50), vy: -30, life: 0.8, size: 16, color: '#ffd75e', kind: 'star' }); };
     // Bakken forneden: fem ting at tegne med og tre tykkelser
     const step = (this.w - 244 - 18) / 8, y = this.h - 66;
     (['tusch', 'kridt', 'spand', 'viske', 'stempel'] as Tool[]).forEach((k, i) => this.tray((g, on) => this.toolArt(g, k, on), 18 + step * (i + 0.5), y, step, 126, 'tool:' + k, () => this.tool === k, () => { const again = this.tool === k; this.tool = k; if (k === 'stempel') { if (this.popup.length) this.close(); else this.open(); } else if (again) sfx.tap(); }, 26));
@@ -114,9 +114,9 @@ export class Papir extends Play {
   private pot(g: G, i: number, on: number) {
     if (on > 0.02) { g.save(); g.globalAlpha *= on; fill(g, circle(0, 0, 53), '#fffaf0'); g.restore(); }
     sprite(g, 'pap-pot' + i, 116, 116, (q) => {
-      if (i < 10) { clay(q, path((p) => { for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU, r = 40 + ((k * 7 + i * 3) % 5) * 1.2; p.lineTo(Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); }), COLORS[i], -42, 42, 1); clay(q, circle(0, 0, 41), COLORS[i], -41, 41, 7); gloss(q, -14, -21, 13, 6.5, -0.5, i === 9 ? 0.25 : 0.55); }
-      else if (i === 10) { clay(q, circle(0, 0, 41), RAINBOW[0], -41, 41, 0); RAINBOW.forEach((c, k) => fill(q, circle(0, 0, 41 - k * 5.9), c)); gloss(q, -15, -23, 12, 5, -0.5, 0.45); }
-      else { clay(q, circle(0, 0, 41), '#b89cf0', -41, 41, 7); q.save(); q.clip(circle(0, 0, 40)); for (let k = 0; k < 30; k++) { const a = k * 2.4, r = Math.sqrt(k / 30) * 38; q.save(); q.translate(Math.cos(a) * r, Math.sin(a) * r); q.rotate(k); q.fillStyle = GLIT[k % 5]; if (k % 3) { q.beginPath(); q.arc(0, 0, 2 + (k % 3), 0, TAU); } else starPath(q, 7.5); q.fill(); q.restore(); } q.restore(); gloss(q, -14, -21, 13, 6, -0.5, 0.5); }
+      if (i < 10) { fill(q, circle(0, 3, 45), 'rgba(110,64,28,.22)'); clay(q, circle(0, 0, 41), COLORS[i], -41, 41, 7); gloss(q, -14, -21, 13, 6.5, -0.5, i === 9 ? 0.25 : 0.55); }
+      else if (i === 10) { fill(q, circle(0, 3, 45), 'rgba(110,64,28,.22)'); clay(q, circle(0, 0, 41), RAINBOW[0], -41, 41, 0); RAINBOW.forEach((c, k) => fill(q, circle(0, 0, 41 - k * 5.9), c)); gloss(q, -15, -23, 12, 5, -0.5, 0.45); }
+      else { fill(q, circle(0, 3, 45), 'rgba(110,64,28,.22)'); clay(q, circle(0, 0, 41), '#b89cf0', -41, 41, 7); q.save(); q.clip(circle(0, 0, 40)); for (let k = 0; k < 30; k++) { const a = k * 2.4, r = Math.sqrt(k / 30) * 38; q.save(); q.translate(Math.cos(a) * r, Math.sin(a) * r); q.rotate(k); q.fillStyle = GLIT[k % 5]; if (k % 3) { q.beginPath(); q.arc(0, 0, 2 + (k % 3), 0, TAU); } else starPath(q, 7.5); q.fill(); q.restore(); } q.restore(); gloss(q, -14, -21, 13, 6, -0.5, 0.5); }
     }, 1.12);
     if (i === 11) for (let k = 0; k < 3; k++) { const a = Math.max(0, Math.sin(this.t * 3 + k * 2.1)); g.save(); g.translate([-18, 16, 4][k], [8, -14, 22][k]); g.scale(a, a); g.beginPath(); starPath(g, 11, 0.3, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); }
   }
@@ -125,6 +125,7 @@ export class Papir extends Play {
     const c = this.tint(), key = `pap-${k}${this.ink}${k === 'stempel' ? this.stamp : ''}`;
     if (on > 0.02) { g.save(); g.globalAlpha *= on * 0.9; fill(g, oval(0, 58, 42, 9), 'rgba(46,31,71,.16)'); g.restore(); }
     sprite(g, key, 130, 160, (q) => {
+      q.translate(0, -5); q.scale(0.9, 0.9);
       if (k === 'tusch') {
         q.rotate(0.12); clay(q, path((p) => { p.moveTo(-10, -50); p.quadraticCurveTo(0, -74, 10, -50); p.closePath(); }), c, -70, -48, 1); clay(q, box(-14, -54, 28, 18, 5), '#fffaf0', -54, -36, 2);
         clay(q, box(-21, -38, 42, 100, 13), '#fffaf0', -38, 62, 5); fill(q, box(-21, -8, 42, 44, 0), c); if (this.ink >= 10) RAINBOW.forEach((v, i) => fill(q, box(-21, -8 + i * 6.3, 42, 6.6, 0), this.ink === 10 ? v : GLIT[i % 5])); clay(q, box(-21, 44, 42, 18, [3, 3, 13, 13]), c, 44, 62, 3); gloss(q, -10, 10, 4, 34, 0, 0.35);
@@ -184,19 +185,21 @@ export class Papir extends Play {
   }
   /** Ét stykke af en streg: fra midtpunkt til midtpunkt med det gamle punkt som styrepunkt. Det giver runde sving uden hak. */
   private seg(s: Stroke, ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
-    const t = this.tool as keyof typeof WIDTH, w = WIDTH[t][this.size], c = this.ink === 10 ? hue(s.hue + s.len * 0.5) : this.tint();
-    this.touch(ax, ay, w); this.touch(bx, by, w); this.touch(cx, cy, w); this.drawn += t === 'viske' ? 0 : dist(ax, ay, bx, by) + 2;
+    const t = this.tool as keyof typeof WIDTH, w = WIDTH[t][this.size], len = dist(ax, ay, bx, by), at = (u: number, a: number, m: number, b: number) => (1 - u) ** 2 * a + 2 * u * (1 - u) * m + u * u * b;
+    // Regnbuen skifter farve undervejs, så lange stykker deles op
+    const cuts = this.ink === 10 && t !== 'viske' ? Math.max(1, Math.ceil(len / 7)) : 1;
+    this.touch(ax, ay, w); this.touch(bx, by, w); this.touch(cx, cy, w); this.drawn += t === 'viske' ? 0 : len + 2;
     this.on((g) => {
-      g.lineCap = g.lineJoin = 'round'; const go = (width: number, style: string | CanvasPattern) => { g.lineWidth = width; g.strokeStyle = style; g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(cx, cy, bx, by); g.stroke(); };
+      g.lineCap = g.lineJoin = 'round'; const go = (width: number, style: string | CanvasPattern, i = 0) => { g.lineWidth = width; g.strokeStyle = style; g.beginPath(); if (cuts > 1) { g.moveTo(at(i / cuts, ax, cx, bx), at(i / cuts, ay, cy, by)); g.lineTo(at((i + 1) / cuts, ax, cx, bx), at((i + 1) / cuts, ay, cy, by)); } else { g.moveTo(ax, ay); g.quadraticCurveTo(cx, cy, bx, by); } g.stroke(); };
       if (t === 'viske') { g.globalCompositeOperation = 'destination-out'; go(w, '#000'); return; }
-      if (t === 'kridt') { go(w, g.createPattern(grain(c, true), 'repeat')!); go(w * 0.72, g.createPattern(grain(c, false), 'repeat')!); } else go(w, c);
-      if (this.ink === 11) { const n = Math.min(5, 0.25 + dist(ax, ay, bx, by) * 0.055 * (0.6 + w / 40)); for (let i = 0; i < n; i++) if (i + 1 <= n || Math.random() < n - i) this.glitter(g, lerp(ax, bx, Math.random()) + rand(w * 0.42, -w * 0.42), lerp(ay, by, Math.random()) + rand(w * 0.42, -w * 0.42)); }
+      for (let i = 0; i < cuts; i++) { const c = this.ink === 10 ? hue(s.hue + (s.len + (len * i) / cuts) * 0.5) : this.tint(); if (t === 'kridt') { go(w, g.createPattern(grain(c, true), 'repeat')!, i); go(w * 0.72, g.createPattern(grain(c, false), 'repeat')!, i); } else go(w, c, i); }
+      if (this.ink === 11) { const n = 0.3 + len * 0.14 * (0.5 + w / 26), k = w * 0.5 - 4; for (let i = 0; i < Math.min(14, n); i++) if (i + 1 <= n || Math.random() < n - i) { const a = rand(TAU), r = Math.sqrt(Math.random()) * Math.max(1, k), u = Math.random(); this.glitter(g, at(u, ax, cx, bx) + Math.cos(a) * r, at(u, ay, cy, by) + Math.sin(a) * r); } }
     });
     if (t === 'viske') { const near = (p: { x: number; y: number }) => dist(p.x, p.y, bx, by) > w * 0.5; this.s.glit = this.s.glit.filter(near); this.s.eyes = this.s.eyes.filter(near); }
   }
   private glitter(g: G, x: number, y: number) {
-    const c = pick(GLIT), r = rand(5.5, 2); g.save(); g.translate(x, y); g.rotate(rand(TAU)); g.fillStyle = c; if (r > 4) { starPath(g, r * 1.3); } else { g.beginPath(); g.arc(0, 0, r * 0.7, 0, TAU); } g.fill(); g.restore();
-    if (Math.random() < 0.3) { this.s.glit.push({ x, y, r: r * 1.9, c, op: this.s.op }); if (this.s.glit.length > 260) this.s.glit.shift(); }
+    const c = pick(GLIT), r = Math.random() < 0.25 ? rand(5.2, 4) : rand(3.4, 1.4); g.save(); g.translate(x, y); g.rotate(rand(TAU)); g.fillStyle = c; if (r > 4) { starPath(g, r * 1.3); } else { g.beginPath(); g.arc(0, 0, r * 0.7, 0, TAU); } g.fill(); g.restore();
+    if (Math.random() < 0.16) { this.s.glit.push({ x, y, r: rand(11, 6), c, op: this.s.op }); if (this.s.glit.length > 260) this.s.glit.shift(); }
   }
   private press(x: number, y: number, s: Stroke) {
     s.drawn = true; const k = [0.62, 1, 1.75][this.size]; this.touch(x, y, 62 * k); this.drawn += 120;
@@ -240,7 +243,7 @@ export class Papir extends Play {
       const D = distances((i) => d[i * 4 + 3] > 110, w, h), r = Math.min(3, D[si] - 1); m = flood(w, h, (i) => (r > 0.5 ? D[i] > r : d[i * 4 + 3] <= 110), [si]); grow = Math.max(0, r) + 2;
     } else m = flood(w, h, (i) => { const j = i * 4; return d[j + 3] > 100 && Math.abs(d[j] - d[o]) + Math.abs(d[j + 1] - d[o + 1]) + Math.abs(d[j + 2] - d[o + 2]) < 80; }, [si]);
     const E = distances((i) => !!m[i], w, h), im = lg.createImageData(w, h); let x0 = w, y0 = h, x1 = 0, y1 = 0; const spots: number[] = [];
-    for (let i = 0; i < w * h; i++) { const a = clamp(grow - E[i] + 0.5); if (a > 0) { im.data[i * 4 + 3] = a * 255; const px = i % w, py = (i / w) | 0; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; if (m[i] && Math.random() < 0.004) spots.push(i); } }
+    for (let i = 0; i < w * h; i++) { const a = clamp(grow - E[i] + 0.5); if (a > 0) { im.data[i * 4 + 3] = a * 255; const px = i % w, py = (i / w) | 0; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; if (m[i] && Math.random() < 0.02) spots.push(i); } }
     lg.putImageData(im, 0, 0);
     const X = (v: number) => this.x0 + v / f, Y = (v: number) => this.y0 + v / f, big = canvas(this.s.paper.width, this.s.paper.height), bg = ctx2(big), q = this.s.q;
     bg.setTransform(q, 0, 0, q, -this.x0 * q, -this.y0 * q); bg.drawImage(lo, this.x0, this.y0, this.pw, this.ph); bg.globalCompositeOperation = 'source-in';
@@ -251,7 +254,7 @@ export class Papir extends Play {
     const brush = this.add(() => this.on((g) => { g.beginPath(); g.arc(x, y, o2.r, 0, TAU); g.clip(); if (empty) g.globalCompositeOperation = 'destination-over'; g.drawImage(big, this.x0, this.y0, this.pw, this.ph); }));
     void this.tween(o2, { r: end }, clamp(end / 1300, 0.18, 0.5), ease.inOut).then(() => this.wait(0.03)).then(() => {
       brush.dead = true; big.width = 0; lo.width = 0;
-      if (ink === 11) this.on((g) => { const keep = this.s.op; this.s.op = op; for (const i of spots.slice(0, 160)) this.glitter(g, X(i % w), Y(Math.floor(i / w))); this.s.op = keep; });
+      if (ink === 11) this.on((g) => { const keep = this.s.op; this.s.op = op; for (const i of spots.slice(0, 400)) this.glitter(g, X(i % w), Y(Math.floor(i / w))); this.s.op = keep; });
       this.filling--; this.commit(); bell(523 * 2 ** (pick([0, 4, 7, 9]) / 12), 0.3);
     });
   }
@@ -364,7 +367,7 @@ export class Papir extends Play {
     }); g.restore();
     if (this.hole) { const o = this.hole; g.drawImage(o.c, o.x, o.y, o.w, o.h); g.save(); g.globalAlpha = 0.35; g.drawImage(o.c, o.x + 3, o.y + 6, o.w, o.h); g.restore(); }
     g.drawImage(this.s.paper, x0, y0, pw, ph);
-    for (const [i, p] of this.s.glit.entries()) { const a = Math.sin(this.t * 2.6 + i * 2.17); if (a < 0.45) continue; const k = (a - 0.45) * 1.8; g.save(); g.translate(p.x, p.y); g.scale(k, k); g.fillStyle = p.c === '#ffffff' ? '#fff6c9' : p.c; g.beginPath(); starPath(g, p.r * 1.5, 0.28, 4); g.fill(); g.restore(); }
+    for (const [i, p] of this.s.glit.entries()) { const a = Math.sin(this.t * 2.6 + i * 2.17); if (a < 0.45) continue; const k = (a - 0.45) * 1.8; g.save(); g.translate(p.x, p.y); g.scale(k, k); g.fillStyle = p.c === '#ffffff' ? '#fff6c9' : p.c; g.beginPath(); starPath(g, p.r, 0.28, 4); g.fill(); g.restore(); }
     // Tape, der holder papiret
     for (const [x, y, r, c] of [[x0 + 6, y0 + 8, -0.75, 'rgba(255,203,58,.75)'], [x0 + pw - 6, y0 + 8, 0.75, 'rgba(255,143,186,.75)']] as const) { g.save(); g.translate(x, y); g.rotate(r); fill(g, box(-38, -14, 76, 28, 3), c); g.restore(); }
     g.restore();
@@ -386,12 +389,13 @@ export class Papir extends Play {
     g.restore(); g.restore();
   }
 }
-const hue = (h: number) => { h = ((h % 360) + 360) % 360; const f = (n: number) => { const k = (n + h / 30) % 12; return Math.round(255 * (0.63 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v / 6) * 6).map((v) => clamp(v, 0, 255).toString(16).padStart(2, '0')).join(''); };
+/** Regnbuens farver i blød overgang (h = 0–360, i 84 trin, så kridtets mønstre kan genbruges). */
+const hue = (h: number) => { const v = (((Math.round(h / 4.2857) % 84) + 84) % 84) / 12, i = Math.floor(v); return mix(RAINBOW[i], RAINBOW[(i + 1) % 7], v - i); };
 
 /** En tegning, der er blevet levende: den svajer blødt i strimler, og stempel-øjne blinker. Origo ved fødderne. */
 function living(g: G, l: Life, t: number, lean: number) {
   shadow(g, 0, 2, Math.max(50, l.w * 0.42), 0.3);
-  const n = 26, H = l.c.height / n, h = l.h / n, sway = (v: number) => (Math.sin(t * 5 + v * 1.8) * 0.045 + Math.sin(t * 10) * 0.012 + lean * 0.2) * (1 - v) * l.h, up = Math.abs(Math.sin(t * 5)) * 0.03;
+  const n = 64, H = l.c.height / n, h = l.h / n, sway = (v: number) => (Math.sin(t * 5 + v * 1.8) * 0.045 + Math.sin(t * 10) * 0.012 + lean * 0.2) * (1 - v) * l.h, up = Math.abs(Math.sin(t * 5)) * 0.03;
   g.save(); g.scale(1 - up * 0.5, 1 + up);
   for (let i = 0; i < n; i++) { const v = (i + 0.5) / n; g.drawImage(l.c, 0, i * H, l.c.width, Math.min(H + 1, l.c.height - i * H), -l.w / 2 + sway(v), -l.h + i * h, l.w, h + 0.7); }
   const p = (t % 3.1) / 0.2; if (p < 1) for (const e of l.eyes) { const y = l.h * e.y, s = e.s * l.h, q = Math.sin(p * Math.PI); g.save(); g.translate(l.w * e.x + sway(1 + e.y), y); g.scale(s, s); for (const k of [-1, 1]) { g.save(); g.clip(oval(k * 23, 0, 22.5, 26.5)); fill(g, box(k * 23 - 24, -28, 48, 56 * q, 0), e.c); g.restore(); if (q > 0.6) line(g, INK, 5, (c) => { c.moveTo(k * 23 - 15, 12); c.quadraticCurveTo(k * 23, 20, k * 23 + 15, 12); }); } g.restore(); }

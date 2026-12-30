@@ -4,6 +4,7 @@ import { fx, starPath } from '../engine/particles';
 import { box, circle, clay, fill, line, oval, path, poly, shadow, sprite } from '../art/kit';
 import { icon } from '../art/icons';
 import { FIGS } from '../art/figures';
+import { sprite2 } from '../art/places';
 import { sun } from '../art/things';
 import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
@@ -30,6 +31,12 @@ export function wordCard(g: G, w: WordId, s: number, c = '#a9dcf7') {
     clay(q, box(-s / 2, -s / 2, s, s, s * 0.25), c, -s / 2, s / 2, 7); clay(q, box(-s / 2 + 9, -s / 2 + 8, s - 18, s - 19, s * 0.19), '#fffdf8', -s / 2, s / 2, 2);
     q.translate(0, -1); const k = (s - 26) / 124; q.scale(k, k); icon(q, w);
   });
+}
+
+/** Kortrækken nederst: fri af Dryp til venstre, midt på cx når der er plads. */
+export function cardRow(w: number, h: number, cx: number, n: number) {
+  const x0 = 212, x1 = w - 22, pitch = Math.min(200, (x1 - x0) / n), s = Math.min(164, Math.floor(pitch - 9)), mid = clamp(cx, x0 + (pitch * n) / 2, x1 - (pitch * n) / 2);
+  return { s, y: h - s / 2 - 20, x: (k: number) => mid + (k - (n - 1) / 2) * pitch };
 }
 
 type Mode = 'en' | 'to' | 'ud' | 'par';
@@ -109,9 +116,9 @@ export class Rim extends Game {
     this.hint = null; await this.finale(i);
   }
   private deal(t: Task) {
-    const n = t.cards.length, x0 = 212, x1 = this.w - 22, pitch = Math.min(200, (x1 - x0) / n), s = Math.min(164, Math.floor(pitch - 9)), mid = clamp(this.cx, x0 + (pitch * n) / 2, x1 - (pitch * n) / 2), y = this.h - s / 2 - 20;
+    const { s, y, x: at } = cardRow(this.w, this.h, this.cx, t.cards.length);
     this.cards = t.cards.map((w, k) => {
-      const x = mid + (k - (n - 1) / 2) * pitch, c = { w, n: this.add((g) => { wordCard(g, w, s, t.mode === 'ud' ? '#8fd0f5' : '#a9dcf7'); if (t.mode === 'ud') frost(g, s); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + w }) };
+      const x = at(k), c = { w, n: this.add((g) => { wordCard(g, w, s, t.mode === 'ud' ? '#8fd0f5' : '#a9dcf7'); if (t.mode === 'ud') frost(g, s); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + w }) };
       c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.slot]), accepts: () => this.fits(w), onPick: () => { this.who = null; void say(word(w)); }, onAccept: () => this.take(c), onReject: () => this.nope(c) };
       void this.tween(c.n, { y }, 0.5, ease.back, 0.1 + k * 0.08).then(() => sfx.tick());
       return c;
@@ -122,8 +129,7 @@ export class Rim extends Game {
   private async present(t: Task, i: number) {
     const l: Line[] = t.mode === 'ud' ? ['rim.ud'] : t.mode === 'par' ? ['rim.par'] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)], told = this.ask(...l);
     if (!i && (store.plays.rim ?? 1) <= 2) {
-      this.who = 'rim'; this.joy.rim = 2; await this.after(say('rim.velkommen')); if (speaking) return;
-      this.who = 'sol'; this.joy.sol = 1.5; await this.after(say('rim.sol')); this.who = null; if (speaking) return;
+      for (const [w, k] of [['rim', 'rim.velkommen'], ['sol', 'rim.sol']] as const) { this.who = w; this.joy[w] = 1.8; await this.after(say(k)); this.who = null; if (speaking) return; }
       await this.ask(...l);
     } else await told;
     if (t.mode === 'par' || t.mode === 'to') return;
@@ -182,7 +188,7 @@ export class Rim extends Game {
   private freeze(words: WordId[], i: number) {
     const { cx, cy } = this, lx = cx - 290, rx = cx + 290, W = this.w;
     let t = this.towers[i];
-    if (!t) { const [x, top] = ([[lerp(rx, W - 10, 0.3), 0.5], [Math.max(212, lx - 62), 0.5], [cx + 196, 0.29], [cx - 196, 0.29], [lerp(rx, W - 10, 0.76), 0.38]] as const)[i % 5]; t = this.towers[i] = { x, top: this.h * top, k: 0, groups: [] }; void this.tween(t, { k: 1 }, 0.9, ease.back); }
+    if (!t) { const [x, top] = ([[lerp(rx, W - 10, 0.36), 0.5], [Math.max(212, lx - 62), 0.5], [cx + 196, 0.29], [cx - 196, 0.29], [lerp(rx, W - 10, 0.8), 0.37]] as const)[i % 5]; t = this.towers[i] = { x, top: this.h * top, k: 0, groups: [] }; void this.tween(t, { k: 1 }, 0.9, ease.back); }
     const s = { words, k: 0 }; t.groups.push(s); this.v.white = 1; void this.tween(this.v, { white: 0 }, 0.6); this.v.beam = 0.6;
     sfx.ice(); sfx.grow(); fx.sparkle(cx, cy, '#bfeaff', 24, 460); this.snow(cx, cy, 14); this.items.forEach((q) => (q.s = 0)); this.items = [];
     void this.tween(s, { k: 1 }, 0.85, ease.inOut).then(() => { bell(1568, 0.2); fx.sparkle(t.x, t.top - 60, '#ffffff', 10, 220); });
@@ -198,7 +204,7 @@ export class Rim extends Game {
 
   // ---- Tegning ----
   drawBack(g: G) {
-    super.drawBack(g); const gy = this.ground;
+    super.drawBack(g); const gy = this.ground; sprite2(g, 'rscene', this.w, this.h, (q) => stage(q, this.w, this.h, gy));
     this.towers.forEach((t, i) => {
       if (!t) return; const H = gy - 20 - t.top, off = (1 - t.k) * (H + 40);
       g.save(); g.beginPath(); g.rect(t.x - 90, 0, 180, gy - 12); g.clip(); g.translate(t.x, t.top + off); sprite(g, `rtaarn${i}${Math.round(H)}`, 150, H * 2 + 60, (q) => tower(q, H, i)); g.restore();
@@ -238,6 +244,17 @@ export class Rim extends Game {
 }
 
 // ---- Is ----
+/** En forhøjning af is og sne, som søstrene og tårnene står på. */
+function stage(g: G, w: number, h: number, gy: number) {
+  const x = 176, top = gy - 44, lip = gy + 30, end = h * 0.815;
+  fill(g, oval(w * 0.55, end + 6, w * 0.42, 22), 'rgba(60,90,160,.16)');
+  clay(g, box(x, top + 20, w, end - top - 20, [40, 0, 0, 34]), '#a3cff3', top, end, 8);
+  for (let i = 0; i < 12; i++) { const a = x + 40 + i * 92; fill(g, poly(a, lip, a + 44, lip, a + 26, end - 4, a - 10, end - 4), i % 2 ? 'rgba(255,255,255,.3)' : 'rgba(80,140,210,.1)'); }
+  clay(g, box(x - 10, top, w, lip - top, [44, 0, 0, 34]), '#e9f6ff', top, lip, 6); fill(g, oval(w * 0.56, gy - 6, w * 0.34, 24), 'rgba(255,255,255,.6)');
+  for (let i = 0; i < 40; i++) { const a = x + 24 + i * 29, l = 12 + ((i * 7) % 5) * 7; fill(g, poly(a - 10, lip - 4, a + 10, lip - 4, a + 1, lip + l), '#f6fcff'); }
+  for (const [px, py, pw, ph, r, c] of [[w - 22, h * 0.95, 70, 226, 0.05, '#9fdcf5'], [w - 74, h * 0.96, 50, 146, -0.12, '#bdb4f4'], [w - 112, h * 0.97, 36, 84, -0.24, '#f0b8e0']] as const) shard(g, px, py, pw, ph, r, c);
+  clay(g, oval(w - 30, h * 0.99, 130, 32), '#f6fcff', h * 0.95, h, 4);
+}
 const GEM = poly(0, -152, 80, -128, 126, -58, 126, 66, 86, 128, -86, 128, -126, 66, -126, -58, -80, -128);
 const INNER = [0, -112, 58, -94, 92, -42, 92, 50, 62, 96, -62, 96, -92, 50, -92, -42, -58, -94], OUTER = [0, -152, 80, -128, 126, -58, 126, 66, 86, 128, -86, 128, -126, 66, -126, -58, -80, -128];
 /** Spids istap. */
@@ -283,7 +300,7 @@ export function sculpture(g: G, words: WordId[]) {
   g.save(); g.translate(0, -90); sprite(g, 'rskulp' + words.join(), 230, 220, (q) => {
     const put: [number, number, number][] = words.length > 2 ? [[-40, 42, 0.66], [40, 42, 0.66], [0, -26, 0.66]] : [[0, 32, 0.92], [0, -46, 0.7]];
     const all = (dx = 0, dy = 0) => words.slice(0, 3).forEach((w, i) => { const [x, y, s] = put[i]; q.save(); q.translate(x + dx, y + dy); q.scale(s, s); icon(q, w); q.restore(); });
-    for (let i = 0; i < 10; i++) all(Math.cos((i / 10) * TAU) * 6, Math.sin((i / 10) * TAU) * 6);
+    for (let i = 0; i < 10; i++) all(Math.cos((i / 10) * TAU) * 4.5, Math.sin((i / 10) * TAU) * 4.5);
     q.globalCompositeOperation = 'source-in'; q.fillStyle = '#f2fbff'; q.fillRect(-140, -140, 280, 280); q.globalCompositeOperation = 'source-over'; all();
     // Farverne bliver til is: mørkt → dyb blå, lyst → hvidt
     const im = q.getImageData(0, 0, q.canvas.width, q.canvas.height), d = im.data;

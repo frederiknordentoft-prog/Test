@@ -77,10 +77,14 @@ export function fodder(m: Maal, r: Rig): { s: number; hx: number; hy: number; kx
 /** Ansigtet i familien: runde øjne, bløde kinder, lille næse. Hagen er i (0,5), bredden er 128. */
 export function ansigt(g: G, f: Face, o: { skin: string; brow: string; ears?: boolean; lash?: boolean; freckles?: boolean; gap?: boolean; mouth?: boolean; turn?: number; mask?: string }) {
   const { skin } = o, tn = (o.turn ?? 0) * 9, lx = f.look.x * 4 + tn, ly = f.look.y * 3, deep = lys(skin) < 0.5;
-  if (o.ears !== false) for (const s of [-1, 1]) clay(g, oval(s * 64 - tn * 0.4, -50, 12, 15), skin, -65, -35, 2);
-  clay(g, path((p) => { p.moveTo(-64, -62); p.bezierCurveTo(-66, -14, -34, 5, 0, 5); p.bezierCurveTo(34, 5, 66, -14, 64, -62); p.bezierCurveTo(60, -118, -60, -118, -64, -62); }), skin, -112, 6, 4);
+  g.save(); g.translate(0, -50);
+  sprite(g, `fo-an${skin}${o.ears}${o.freckles}`, 170, 136, (q) => {
+    q.translate(0, 50); if (o.ears !== false) for (const s of [-1, 1]) clay(q, oval(s * 64, -50, 12, 15), skin, -65, -35, 2);
+    clay(q, path((p) => { p.moveTo(-64, -62); p.bezierCurveTo(-66, -14, -34, 5, 0, 5); p.bezierCurveTo(34, 5, 66, -14, 64, -62); p.bezierCurveTo(60, -118, -60, -118, -64, -62); }), skin, -112, 6, 4);
+    if (o.freckles) for (const s of [-1, 1]) for (const [x, y] of [[-6, 0], [3, -5], [5, 4]]) fill(q, circle(s * 41 + x, -33 + y, 2), alpha(dark(skin, 0.35), 0.6));
+  }, HZ);
+  g.restore();
   cheeks(g, tn, -28, 84, 19, deep ? '#ff5d6c' : '#ff7f8f', deep ? 0.36 : 0.42);
-  if (o.freckles) for (const s of [-1, 1]) for (const [x, y] of [[-6, 0], [3, -5], [5, 4]]) fill(g, circle(tn + s * 40 + x, -33 + y, 2), alpha(dark(skin, 0.35), 0.6));
   if (o.mask) {
     clay(g, path((p) => { p.moveTo(-66, -72); p.quadraticCurveTo(-30, -84, 0, -66 + ly * 0.4); p.quadraticCurveTo(30, -84, 66, -72); p.bezierCurveTo(68, -34, 26, -16, 0 + tn, -40); p.bezierCurveTo(-26, -16, -68, -34, -66, -72); }), o.mask, -80, -26, 3);
     for (const s of [-1, 1]) fill(g, oval(lx * 0.5 + tn * 0.5 + s * 27, -49 + ly * 0.4, 17, 18.5), '#fffaf0');
@@ -156,14 +160,25 @@ export function opstil(g: G, m: Maal, r: Rig, bred: number) {
 /** Hovedets koordinater: hagen i 0, 128 bredt. */
 export function vedHovedet(g: G, m: Maal, r: Rig, f: () => void) { g.save(); g.translate(r.dx, m.neck - r.b); g.rotate(r.tilt); g.scale(m.hs, m.hs); f(); g.restore(); }
 
+/** Opløsning for sprites på hovedet: skarpe, også når barnet gør figuren stor. */
+const HZ = 1.2;
+/** Fast hår og hovedpynt i hovedets mål. Sparer ca. ti clay() pr. figur i hvert billede. */
+export function hovedsprite(g: G, key: string, [b, y0, y1]: Flade, f: (g: G) => void) { const y = (y0 + y1) / 2; g.save(); g.translate(0, y); sprite(g, key, b * 2, y1 - y0, (q) => { q.translate(0, -y); f(q); }, HZ); g.restore(); }
+/** Halv bredde, top og bund. Stramme mål sparer hukommelse på ældre iPads. */
+export type Flade = [number, number, number];
+
 // ---- De elleve ----
 const M: Maal = { hip: -48, neck: -114, sx: 25, sy: -101, l1: 21, l2: 21, hand: 9.5, lx: 13, lw: 16, hs: 0.8 };
 const GULD = '#ffc93c';
 interface Look {
   skin: string; brow: string; kraft?: Kraft; s?: number; bred?: number; arm: Omit<Aerme, 'skin'>; ring: string;
   face?: Partial<Parameters<typeof ansigt>[2]>;
-  /** Vinger og kappe (kroppens koordinater), baghår (hovedets), krop, forhår og pynt på hovedet, ting i hænderne. */
-  ryg?: (g: G, r: Rig) => void; bag?: (g: G, r: Rig) => void; krop: (g: G, r: Rig) => void; for: (g: G, r: Rig, f: Face) => void;
+  /** Vinger og kappe (kroppens koordinater), krop og ting i hænderne tegnes levende. */
+  ryg?: (g: G, r: Rig) => void; krop: (g: G, r: Rig) => void;
+  /** Baghår samt forhår med krone er faste tegninger i hovedets mål, der gemmes som sprites. svaj = [omdrejningspunkt, styrke] for baghåret. */
+  bag: (g: G) => void; for: (g: G) => void; svaj?: [number, number]; bagF: Flade; forF: Flade;
+  /** Det på hovedet, der bevæger sig selv. */
+  loest?: (g: G, r: Rig, f: Face) => void;
   haand?: (g: G, r: Rig, s: number, h: { x: number; y: number; r: number }) => void;
   ben: { c?: string; sko: string; boots?: boolean };
 }
@@ -193,13 +208,11 @@ const sprite2 = (g: G, k: string, x: number, y: number, w: number, h: number, s:
 /** Guldkrone i hovedets mål. w = halv bredde. */
 function krone(g: G, y: number, w: number, h: number, gem: string, foer?: string, rot = 0, x = 0) {
   g.save(); g.translate(x, y); g.rotate(rot);
-  sprite(g, `fo-kr${w}${h}${gem}${foer}`, w * 2 + 30, h * 2 + 50, (q) => {
-    if (foer) clay(q, path((p) => { p.moveTo(-w * 0.92, 0); p.bezierCurveTo(-w * 1.15, -h * 1.15, w * 1.15, -h * 1.15, w * 0.92, 0); p.closePath(); }), foer, -h, 0, 4);
-    const pts = [-1, -0.5, 0, 0.5, 1];
-    clay(q, path((p) => { p.moveTo(-w * 0.94, 8); p.lineTo(-w * 1.06, -h * 0.72); pts.slice(1).forEach((u, i) => { p.quadraticCurveTo(lerp(pts[i], u, 0.5) * w, -h * 0.1, u * w * 1.06, -h * (u === 0 ? 1 : Math.abs(u) === 1 ? 0.72 : 0.9)); }); p.lineTo(w * 0.94, 8); p.quadraticCurveTo(0, 20, -w * 0.94, 8); }), GULD, -h, 16, 4);
-    for (const u of pts) clay(q, circle(u * w * 1.06, -h * (u === 0 ? 1 : Math.abs(u) === 1 ? 0.72 : 0.9) - 2, 5.5), u ? '#fff1c9' : gem, -h - 8, -h * 0.6, 1);
-    clay(q, circle(0, 2, 7.5), gem, -6, 10, 2); for (const s of [-1, 1]) clay(q, circle(s * w * 0.52, 0, 5.5), light(gem, 0.35), -6, 6, 1);
-  }, 1.4);
+  if (foer) clay(g, path((p) => { p.moveTo(-w * 0.92, 0); p.bezierCurveTo(-w * 1.15, -h * 1.15, w * 1.15, -h * 1.15, w * 0.92, 0); p.closePath(); }), foer, -h, 0, 4);
+  const pts = [-1, -0.5, 0, 0.5, 1];
+  clay(g, path((p) => { p.moveTo(-w * 0.94, 8); p.lineTo(-w * 1.06, -h * 0.72); pts.slice(1).forEach((u, i) => { p.quadraticCurveTo(lerp(pts[i], u, 0.5) * w, -h * 0.1, u * w * 1.06, -h * (u === 0 ? 1 : Math.abs(u) === 1 ? 0.72 : 0.9)); }); p.lineTo(w * 0.94, 8); p.quadraticCurveTo(0, 20, -w * 0.94, 8); }), GULD, -h, 16, 4);
+  for (const u of pts) clay(g, circle(u * w * 1.06, -h * (u === 0 ? 1 : Math.abs(u) === 1 ? 0.72 : 0.9) - 2, 5.5), u ? '#fff1c9' : gem, -h - 8, -h * 0.6, 1);
+  clay(g, circle(0, 2, 7.5), gem, -6, 10, 2); for (const s of [-1, 1]) clay(g, circle(s * w * 0.52, 0, 5.5), light(gem, 0.35), -6, 6, 1);
   g.restore();
 }
 /** Hermelinskrave med pletter. */
@@ -219,10 +232,16 @@ function dragt(g: G, r: Rig, c: string, belt: string, maerke: (g: G) => void) {
   g.save(); g.translate(0, -84 - r.b * 0.6); maerke(g); g.restore();
 }
 /** To par vinger. Slår hurtigt i luften, folder sig roligt på jorden. */
-function vinger(g: G, r: Rig, f: (g: G, over: Path2D, under: Path2D) => void) {
+function vinger(g: G, r: Rig, id: string, f: (g: G, over: Path2D, under: Path2D) => void) {
   const luft = r.mode === 'luft', k = luft ? 0.94 + Math.sin(r.t * 17) * 0.2 : 0.82 + Math.sin(r.t * 2.4) * 0.1;
-  const o = path((p) => { p.moveTo(0, 0); p.bezierCurveTo(14, -62, 74, -112, 104, -82); p.bezierCurveTo(122, -54, 72, 4, 0, 6); p.closePath(); }), u = path((p) => { p.moveTo(0, 0); p.bezierCurveTo(48, -10, 96, 14, 86, 46); p.bezierCurveTo(74, 74, 22, 46, 0, 6); p.closePath(); });
-  for (const s of [-1, 1]) { g.save(); g.translate(s * 8, -88); g.scale(s * k, 1); g.rotate(luft ? Math.sin(r.t * 17) * 0.12 : 0); f(g, o, r.mode === 'vand' ? new Path2D() : u); g.restore(); }
+  for (const s of [-1, 1]) {
+    g.save(); g.translate(s * 8, -88); g.scale(s * k, 1); g.rotate(luft ? Math.sin(r.t * 17) * 0.12 : r.mode === 'vand' ? -0.28 : 0); g.translate(56, -18);
+    sprite(g, 'fo-vinge' + id, 130, 170, (q) => {
+      q.translate(-56, 18);
+      f(q, path((p) => { p.moveTo(0, 0); p.bezierCurveTo(14, -62, 74, -112, 104, -82); p.bezierCurveTo(122, -54, 72, 4, 0, 6); p.closePath(); }), path((p) => { p.moveTo(0, 0); p.bezierCurveTo(48, -10, 96, 14, 86, 46); p.bezierCurveTo(74, 74, 22, 46, 0, 6); p.closePath(); }));
+    }, HZ);
+    g.restore();
+  }
 }
 
 const kryds = (g: G, c: string, w: number, ...ls: number[][]) => line(g, c, w, (q) => { for (const [a, b, x, y, u, v] of ls) { q.moveTo(a, b); q.quadraticCurveTo(x, y, u, v); } });
@@ -230,6 +249,7 @@ const kryds = (g: G, c: string, w: number, ...ls: number[][]) => line(g, c, w, (
 const ALLE: Record<FolkId, Look> = {
   // Isprinsessen: kort midnatsblåt pagehår med rim i spidserne, krave og krone af istapper
   rim: {
+    bagF: [94, -138, 30], forF: [92, -186, 28], svaj: [-110, 0.005],
     skin: '#ffdcc4', brow: '#26366e', ring: '#7fb8f5', bred: 60, arm: { c: '#2f55b8', len: 0.86, cuff: '#eef8ff' }, face: { lash: true, ears: false }, ben: { c: '#dceeff', sko: '#8fc3f7' },
     bag: (g) => clay(g, path((p) => { p.moveTo(-80, -40); p.bezierCurveTo(-94, -156, 94, -156, 80, -40); p.bezierCurveTo(84, -10, 86, 24, 54, 22); p.lineTo(-54, 22); p.bezierCurveTo(-86, 24, -84, -10, -80, -40); }), '#22305f', -134, 20, 5),
     krop: (g, r) => {
@@ -243,20 +263,21 @@ const ALLE: Record<FolkId, Look> = {
       clay(g, path((p) => { const n = 9; for (let i = 0; i <= n; i++) { const a = Math.PI * (1.06 - (i / n) * 1.12), R = i % 2 ? 26 : 42; p.lineTo(Math.cos(a) * R, -109 - r.b + Math.sin(a) * R * 0.62); } p.closePath(); }), '#eef8ff', -114, -82, 3);
     },
     for: (g) => {
-      const p = path((q) => { q.moveTo(-60, 20); q.bezierCurveTo(-92, 4, -94, -138, 0, -138); q.bezierCurveTo(94, -138, 92, 4, 60, 20); q.bezierCurveTo(50, 10, 60, -40, 54, -76); q.bezierCurveTo(34, -66, 20, -76, 14, -88); q.bezierCurveTo(-4, -68, -34, -62, -54, -68); q.bezierCurveTo(-60, -40, -50, 10, -60, 20); });
+      const p = path((q) => { q.moveTo(-60, 20); q.bezierCurveTo(-92, 4, -94, -138, 0, -138); q.bezierCurveTo(94, -138, 92, 4, 60, 20); q.bezierCurveTo(50, 10, 60, -40, 54, -76); q.bezierCurveTo(34, -66, 20, -76, 14, -88); q.bezierCurveTo(-4, -76, -34, -74, -54, -82); q.bezierCurveTo(-60, -40, -50, 10, -60, 20); });
       clay(g, p, '#2a3b78', -134, 20, 5);
       inde(g, p, () => { const gr = g.createLinearGradient(0, -34, 0, 14); gr.addColorStop(0, 'rgba(205,234,255,0)'); gr.addColorStop(0.75, 'rgba(214,238,255,.95)'); g.fillStyle = gr; g.fillRect(-100, -34, 200, 60); });
       gloss(g, -30, -112, 20, 6, -0.35, 0.28);
-      g.save(); g.translate(0, -122); sprite(g, 'fo-iskr', 150, 130, (q) => {
+      g.save(); g.translate(0, -122); { const q = g;
         for (const [x, h, rot] of [[-46, 28, -0.46], [46, 28, 0.46], [-25, 42, -0.24], [25, 42, 0.24], [0, 58, 0]] as const) { q.save(); q.translate(x, x ? 6 : 2); q.rotate(rot); clay(q, path((p) => { p.moveTo(-10, 4); p.lineTo(-8, -h * 0.62); p.lineTo(0, -h); p.lineTo(8, -h * 0.62); p.lineTo(10, 4); p.closePath(); }), '#a9dcff', -h, 4, 3); fill(q, path((p) => { p.moveTo(-6, 0); p.lineTo(-5, -h * 0.6); p.lineTo(-1, -h * 0.85); p.lineTo(-1, 0); p.closePath(); }), 'rgba(255,255,255,.75)'); q.restore(); }
         clay(q, path((p) => { p.moveTo(-58, 0); p.quadraticCurveTo(0, -14, 58, 0); p.lineTo(57, 14); p.quadraticCurveTo(0, 1, -57, 14); p.closePath(); }), '#eef8ff', -8, 14, 3);
-      }, 1.4); g.restore();
+      } g.restore();
     },
   },
   // Storesøster Sol: kobberkrøller som en stor sky, solkrone og kjole med stråler
   sol: {
+    bagF: [116, -170, 52], forF: [92, -186, -24],
     skin: '#c68a5c', brow: '#8a3c1d', ring: '#3f9cf0', bred: 60, arm: { c: '#ff9a3d', len: 0.34, puff: true }, face: { freckles: true, ears: false }, ben: { sko: '#ff7a3d' },
-    bag: (g, r) => { const p = krus(r.sway * 0.8, -58, 88, 84, 13, 24, 0.2 + r.sway * 0.006); clay(g, p, '#c4552a', -164, 44, 7); inde(g, p, () => kryds(g, 'rgba(120,42,18,.28)', 4, [-92, -78, -104, -58, -88, -46], [92, -80, 104, -60, 88, -46], [-80, -22, -90, -4, -74, 2], [80, -22, 90, -4, 74, 2], [-62, -128, -76, -112, -62, -104], [62, -128, 76, -112, 62, -104])); },
+    bag: (g) => { const p = krus(0, -58, 88, 84, 13, 24, 0.2); clay(g, p, '#c4552a', -164, 44, 7); inde(g, p, () => kryds(g, 'rgba(120,42,18,.28)', 4, [-92, -78, -104, -58, -88, -46], [92, -80, 104, -60, 88, -46], [-80, -22, -90, -4, -74, 2], [80, -22, 90, -4, 74, 2], [-62, -128, -76, -112, -62, -104], [62, -128, 76, -112, 62, -104])); },
     krop: (g, r) => {
       const k = kjole(r, { hw: 58, hy: -14 }); clay(g, k.p, '#ffc93c', -115, -4, 6);
       inde(g, k.p, () => { g.fillStyle = '#ff9a3d'; for (let i = -3; i <= 3; i++) { const x = k.x + i * 20; g.beginPath(); g.moveTo(i * 5, -78); g.lineTo(x - 5.5, 6); g.lineTo(x + 5.5, 6); g.fill(); } });
@@ -267,14 +288,15 @@ const ALLE: Record<FolkId, Look> = {
       clay(g, path((p) => { p.moveTo(-68, -40); p.bezierCurveTo(-94, -140, 94, -140, 68, -40); buler(p, [[68, -40], [58, -70], [38, -86], [12, -90], [-14, -88], [-38, -82], [-58, -66], [-68, -40]], 13); p.closePath(); }), '#d2602f', -130, -40, 5);
       kryds(g, 'rgba(120,42,18,.3)', 4, [-44, -92, -30, -104, -22, -92], [2, -96, 16, -108, 26, -96], [42, -86, 54, -92, 58, -80]);
       gloss(g, -24, -112, 18, 6, -0.3, 0.3);
-      g.save(); g.translate(0, -126); sprite(g, 'fo-solkr', 180, 140, (q) => {
+      g.save(); g.translate(0, -126); { const q = g;
         clay(q, path((p) => { const n = 7; for (let i = 0; i <= n * 2; i++) { const a = Math.PI + (i / (n * 2)) * Math.PI, R = i % 2 ? 56 : 32; p.lineTo(Math.cos(a) * R, 8 + Math.sin(a) * R); } p.closePath(); }), '#ff9a3d', -46, 8, 3);
         clay(q, path((p) => { p.arc(0, 8, 31, Math.PI, 0); p.closePath(); }), '#ffd54d', -24, 8, 3); gloss(q, -11, -9, 8, 5, -0.6, 0.6);
         clay(q, path((p) => { p.moveTo(-60, 6); p.quadraticCurveTo(0, -8, 60, 6); p.lineTo(58, 19); p.quadraticCurveTo(0, 6, -58, 19); p.closePath(); }), GULD, -4, 19, 3);
-      }, 1.4); g.restore();
+      } g.restore();
     },
   },
   prinsesse: {
+    bagF: [76, -142, 10], forF: [82, -166, -32],
     skin: '#96613f', brow: '#2f2433', ring: '#9b6bdf', bred: 66, arm: { c: '#ffb3d1', len: 0.3, puff: true, hand: '#fff6e6' }, face: { lash: true }, ben: { sko: '#ff6b9e' },
     bag: (g) => clay(g, oval(0, -66, 72, 71), '#2b2130', -137, 5, 6),
     krop: (g, r) => {
@@ -283,22 +305,24 @@ const ALLE: Record<FolkId, Look> = {
       sloejfe(g, 0, -80, 17, '#ff5f95');
       line(g, '#fffaf0', 6, (q) => { q.moveTo(-19, -112 - r.b); q.quadraticCurveTo(0, -98 - r.b, 19, -112 - r.b); });
     },
-    for: (g, r) => {
+    loest: (g, r) => {
+      for (const s of [-1, 1]) { g.save(); g.translate(s * 66, -38); g.rotate(s * -0.06 + r.sway * 0.018); g.translate(0, 34); sprite(g, 'fo-flet', 60, 120, (q) => { q.translate(0, -34);
+        const fl = path((p) => { buler(p, [[13, -12], [16, 14], [14, 38], [9, 60]], -7, true); buler(p, [[-9, 60], [-14, 38], [-16, 14], [-13, -12]], -7); p.closePath(); }); clay(q, fl, '#33263a', -14, 62, 4);
+        inde(q, fl, () => { kryds(q, 'rgba(255,240,250,.16)', 4, [-15, 10, 0, 10, 8, 22], [-13, 34, 0, 34, 6, 46]); kryds(q, 'rgba(20,10,28,.4)', 3.4, [17, 12, 4, 16, -8, 26], [15, 36, 4, 40, -6, 49]); });
+        clay(q, path((p) => { p.moveTo(-6, 62); p.bezierCurveTo(-18, 84, 18, 84, 6, 62); p.closePath(); }), '#33263a', 60, 80, 2);
+      }, HZ); g.translate(0, -34); sloejfe(g, 0, 61, 17, '#ff6b9e'); g.restore(); }
+    },
+    for: (g) => {
       clay(g, path((p) => { p.moveTo(-70, -40); p.bezierCurveTo(-88, -148, 88, -148, 70, -40); p.bezierCurveTo(66, -78, 38, -92, 0, -104); p.bezierCurveTo(-38, -92, -66, -78, -70, -40); }), '#3a2c40', -132, -40, 5);
       gloss(g, -30, -111, 19, 6, -0.4, 0.25);
-      for (const s of [-1, 1]) {
-        g.save(); g.translate(s * 66, -38); g.rotate(s * -0.06 + r.sway * 0.018);
-        const fl = path((p) => { buler(p, [[13, -12], [16, 14], [14, 38], [9, 60]], -7, true); buler(p, [[-9, 60], [-14, 38], [-16, 14], [-13, -12]], -7); p.closePath(); }); clay(g, fl, '#33263a', -14, 62, 4);
-        inde(g, fl, () => { kryds(g, 'rgba(255,240,250,.16)', 4, [-15, 10, 0, 10, 8, 22], [-13, 34, 0, 34, 6, 46]); kryds(g, 'rgba(20,10,28,.4)', 3.4, [17, 12, 4, 16, -8, 26], [15, 36, 4, 40, -6, 49]); });
-        clay(g, path((p) => { p.moveTo(-6, 62); p.bezierCurveTo(-18, 84, 18, 84, 6, 62); p.closePath(); }), '#33263a', 60, 80, 2); sloejfe(g, 0, 61, 17, '#ff6b9e'); g.restore();
-      }
-      g.save(); g.translate(0, -116); sprite(g, 'fo-tiara', 130, 90, (q) => {
+      g.save(); g.translate(0, -116); { const q = g;
         clay(q, path((p) => { p.moveTo(-50, 14); p.bezierCurveTo(-34, -2, -30, -10, -26, -14); p.quadraticCurveTo(-18, -2, -12, -8); p.quadraticCurveTo(-4, -20, 0, -36); p.quadraticCurveTo(4, -20, 12, -8); p.quadraticCurveTo(18, -2, 26, -14); p.bezierCurveTo(30, -10, 34, -2, 50, 14); p.quadraticCurveTo(0, -2, -50, 14); }), GULD, -36, 12, 3);
         clay(q, hjerte(0, -7, 9), '#ff5f95', -16, 3, 2); for (const s of [-1, 1]) clay(q, circle(s * 26, -15, 4.5), '#fff1c9', -20, -10, 1); clay(q, circle(0, -36, 5), '#fff1c9', -41, -31, 1);
-      }, 1.4); g.restore();
+      } g.restore();
     },
   },
   prins: {
+    bagF: [86, -138, 0], forF: [86, -178, -38],
     skin: '#f0c196', brow: '#5b3621', ring: '#ff6258', bred: 52, arm: { c: '#3f6fd8', len: 0.88, cuff: GULD, hand: '#fffaf0' }, ben: { c: '#fff6e6', sko: '#6b4226', boots: true },
     bag: (g) => clay(g, path((p) => { p.moveTo(-68, -30); p.bezierCurveTo(-90, -148, 90, -148, 68, -30); p.bezierCurveTo(60, -6, -60, -6, -68, -30); }), '#5f3a22', -134, -6, 5),
     krop: (g, r) => {
@@ -316,6 +340,7 @@ const ALLE: Record<FolkId, Look> = {
     },
   },
   dronning: {
+    bagF: [84, -182, 8], forF: [84, -206, -16],
     skin: '#80503a', brow: '#cfc6dd', ring: '#ff8fba', bred: 66, arm: { c: '#7a3fb0', len: 0.86, cuff: '#fffaf0' }, face: { lash: true }, ben: { sko: GULD },
     bag: (g) => { clay(g, path((p) => { p.moveTo(-70, -40); p.bezierCurveTo(-88, -110, -74, -172, 0, -176); p.bezierCurveTo(74, -172, 88, -110, 70, -40); p.bezierCurveTo(62, 0, -62, 0, -70, -40); }), '#cfc6dd', -176, 0, 6); },
     krop: (g, r) => {
@@ -331,6 +356,7 @@ const ALLE: Record<FolkId, Look> = {
     },
   },
   konge: {
+    bagF: [94, -116, 4], forF: [84, -172, 58],
     skin: '#ffd0b0', brow: '#9a5227', ring: '#ffcb3a', bred: 72, arm: { c: '#d8434e', len: 0.88, cuff: '#fffaf0', sw: 20 }, face: { mouth: false }, ben: { c: '#fff6e6', sko: '#7a4a2c', boots: true },
     bag: (g) => clay(g, path((p) => { buler(p, [[-60, -100], [-76, -76], [-78, -46], [-66, -20], [66, -20], [78, -46], [76, -76], [60, -100]], -9, true); p.closePath(); }), '#a85a2b', -110, -10, 5),
     ryg: (g, r) => { const p = path((q) => { q.moveTo(-30, -112); q.bezierCurveTo(-62, -80, -66, -40, -64 + r.sway, r.mode === 'sid' ? -22 : -9); q.quadraticCurveTo(r.sway, r.mode === 'sid' ? -10 : 1, 64 + r.sway, r.mode === 'sid' ? -22 : -9); q.bezierCurveTo(66, -40, 62, -80, 30, -112); q.closePath(); }); clay(g, p, '#b8323f', -112, 0, 6); },
@@ -340,23 +366,26 @@ const ALLE: Record<FolkId, Look> = {
       for (const s of [-1, 1]) { clay(g, path((q) => { q.moveTo(s * 22, -112); q.bezierCurveTo(s * 58, -92, s * 62, -40, s * 58 + r.sway, r.mode === 'sid' ? -20 : -8); q.quadraticCurveTo(s * 46 + r.sway, r.mode === 'sid' ? -14 : -2, s * 36 + r.sway * 0.8, r.mode === 'sid' ? -18 : -5); q.bezierCurveTo(s * 44, -40, s * 42, -80, s * 16, -108); q.closePath(); }), '#d8434e', -112, 0, 5); roer(g, '#fffaf0', 9, (q) => { q.moveTo(s * 20, -104); q.bezierCurveTo(s * 42, -80, s * 44, -42, s * 37 + r.sway * 0.8, r.mode === 'sid' ? -22 : -9); }); }
       hermelin(g, 46, r.b, -108);
     },
-    for: (g, r, f) => {
-      // Skægget er figurens silhuet: stort, bølget og med mund i
-      g.save(); g.translate(0, -20); g.rotate(r.sway * 0.004);
+    loest: (g, r, f) => {
+      if (f.open >= 0.08) mund(g, 0, -12, 28, f.open); else line(g, '#7a3a1a', 4, (q) => { q.moveTo(-10, -11); q.quadraticCurveTo(0, -5, 10, -11); });
+      clay(g, oval(f.look.x * 5 + r.turn * 9, -36 + f.look.y * 3, 12, 9.5), '#ffb798', -46, -26, 2);
+    },
+    for: (g) => {
+      // Skægget er figurens silhuet: stort og bølget
+      g.save(); g.translate(0, -20);
       clay(g, path((p) => { p.moveTo(-66, -34); p.bezierCurveTo(-54, -14, -30, -12, 0, -12); p.bezierCurveTo(30, -12, 54, -14, 66, -34); buler(p, [[66, -34], [70, -4], [58, 26], [34, 50], [0, 62], [-34, 50], [-58, 26], [-70, -4], [-66, -34]], -9); p.closePath(); }), '#b8662f', -34, 66, 6);
       kryds(g, 'rgba(110,50,18,.28)', 4.5, [-40, 14, -36, 30, -22, 38], [40, 14, 36, 30, 22, 38], [0, 30, 6, 42, 0, 52], [-54, -8, -56, 2, -50, 12], [54, -8, 56, 2, 50, 12]);
-      if (f.open >= 0.08) mund(g, 0, 7, 28, f.open); else line(g, '#7a3a1a', 4, (q) => { q.moveTo(-10, 9); q.quadraticCurveTo(0, 15, 10, 9); });
       clay(g, path((p) => { p.moveTo(0, -10); p.bezierCurveTo(16, -20, 40, -14, 50, 4); p.bezierCurveTo(32, 12, 12, 10, 0, 0); p.bezierCurveTo(-12, 10, -32, 12, -50, 4); p.bezierCurveTo(-40, -14, -16, -20, 0, -10); }), '#cf7d42', -18, 10, 4); g.restore();
-      clay(g, oval(f.look.x * 5 + r.turn * 9, -36 + f.look.y * 3, 12, 9.5), '#ffb798', -46, -26, 2);
       clay(g, path((p) => { p.moveTo(-70, -62); p.bezierCurveTo(-76, -120, 76, -120, 70, -62); p.bezierCurveTo(58, -92, -58, -92, -70, -62); }), '#b8662f', -112, -62, 4);
       krone(g, -100, 60, 52, '#3f9cf0', '#d8434e');
     },
   },
   ridder: {
-    skin: '#e3ab7e', brow: '#6b4226', ring: '#ff6258', bred: 54, arm: { c: '#aeb9cf', len: 0.9, sw: 17, hand: '#8d9bb5' }, face: { ears: false }, ben: { c: '#aeb9cf', sko: '#8d9bb5', boots: true },
-    bag: (g, r) => {
-      // Fjerbusk: vajer efter bevægelsen
-      g.save(); g.translate(4, -138); g.rotate(r.sway * 0.03 - r.walk * 0.25);
+    bagF: [86, -204, -108], forF: [86, -150, 22],
+    skin: '#e3ab7e', brow: '#6b4226', ring: '#ffcb3a', bred: 54, arm: { c: '#aeb9cf', len: 0.9, sw: 17, hand: '#8d9bb5' }, face: { ears: false }, ben: { c: '#aeb9cf', sko: '#8d9bb5', boots: true },
+    svaj: [-134, -0.03],
+    bag: (g) => { // fjerbusk
+      g.save(); g.translate(4, -138);
       clay(g, path((p) => { p.moveTo(-10, 12); p.bezierCurveTo(-26, -22, -16, -46, 8, -50); buler(p, [[8, -50], [34, -48], [56, -30], [66, -4], [58, 22]], 9); p.bezierCurveTo(44, 2, 24, -8, 10, 12); p.closePath(); }), '#ff6258', -56, 20, 5); kryds(g, 'rgba(140,30,40,.25)', 4, [2, 2, 2, -28, 26, -32], [12, 0, 22, -18, 44, -10]); g.restore();
     },
     krop: (g, r) => {
@@ -381,9 +410,10 @@ const ALLE: Record<FolkId, Look> = {
     },
   },
   blomsterfe: {
+    bagF: [100, -118, 54], forF: [96, -154, -26],
     skin: '#ffd9bd', brow: '#b9662e', ring: '#ffcb3a', kraft: 'fe', s: 0.85, bred: 52, arm: { }, face: { freckles: true, lash: true }, ben: { sko: '#4fbf63' },
-    ryg: (g, r) => vinger(g, r, (q, o, u) => { clay(q, u, '#6fcf7c', -4, 60, 5); clay(q, o, '#8fdc84', -96, 6, 6); kryds(q, 'rgba(40,120,60,.35)', 3.4, [6, -4, 44, -34, 88, -74], [40, -32, 44, -52, 60, -70], [54, -42, 72, -36, 84, -38], [6, 6, 38, 14, 68, 42]); }),
-    bag: (g, r) => { const x = r.sway; clay(g, path((p) => { p.moveTo(-62, -100); buler(p, [[-62, -100], [-82, -66], [-84, -30], [-82 + x, 6], [-62 + x, 34], [-34 + x, 26]], -11); p.lineTo(34 + x, 26); buler(p, [[34 + x, 26], [62 + x, 34], [82 + x, 6], [84, -30], [82, -66], [62, -100]], -11); p.closePath(); }), '#f08a4b', -112, 44, 6); },
+    ryg: (g, r) => vinger(g, r, 'blad', (q, o, u) => { clay(q, u, '#6fcf7c', -4, 60, 5); clay(q, o, '#8fdc84', -96, 6, 6); kryds(q, 'rgba(40,120,60,.35)', 3.4, [6, -4, 44, -34, 88, -74], [40, -32, 44, -52, 60, -70], [54, -42, 72, -36, 84, -38], [6, 6, 38, 14, 68, 42]); }),
+    bag: (g) => { clay(g, path((p) => { p.moveTo(-62, -100); buler(p, [[-62, -100], [-82, -66], [-84, -30], [-82, 6], [-62, 34], [-34, 26]], -11); p.lineTo(34, 26); buler(p, [[34, 26], [62, 34], [82, 6], [84, -30], [82, -66], [62, -100]], -11); p.closePath(); }), '#f08a4b', -112, 44, 6); },
     krop: (g, r) => {
       const x = r.sway, hy = r.mode === 'sid' ? -26 : r.mode === 'luft' ? -30 : -22;
       const blad = (n: number, w: number, y: number, len: number, off: number) => path((p) => { p.moveTo(-18, y); for (let i = 0; i < n; i++) { const a = lerp(-w, w, i / n) + off, b = lerp(-w, w, (i + 1) / n) + off, m = (a + b) / 2; p.lineTo(a * 0.86 + x * 0.5, y + len * 0.42); p.bezierCurveTo(a - 5 + x, y + len * 0.85, m - 7 + x, y + len, m + x, y + len + 6); p.bezierCurveTo(m + 7 + x, y + len, b + 5 + x, y + len * 0.85, b * 0.86 + x * 0.5, y + len * 0.42); } p.lineTo(18, y); p.closePath(); });
@@ -395,17 +425,18 @@ const ALLE: Record<FolkId, Look> = {
     for: (g) => {
       clay(g, path((p) => { p.moveTo(-70, -36); p.bezierCurveTo(-90, -146, 90, -146, 70, -36); p.bezierCurveTo(66, -60, 60, -74, 44, -86); p.bezierCurveTo(28, -80, -10, -78, -28, -98); p.bezierCurveTo(-36, -80, -62, -66, -70, -36); }), '#ff9d5c', -132, -36, 5); gloss(g, 20, -114, 20, 6, 0.25, 0.3);
       kryds(g, '#4fbf63', 6, [-66, -84, 0, -134, 66, -84]);
-      g.save(); g.translate(0, -108); sprite(g, 'fo-krans', 180, 110, (q) => {
+      g.save(); g.translate(0, -108); { const q = g;
         const bl = (x: number, y: number, R: number, c: string, m: string) => { for (let i = 0; i < 5; i++) { const a = (i * TAU) / 5 - 1.57; clay(q, circle(x + Math.cos(a) * R * 0.62, y + Math.sin(a) * R * 0.62, R * 0.5), c, y - R, y + R, 2); } clay(q, circle(x, y, R * 0.38), m, y - R * 0.4, y + R * 0.4, 1); };
         for (const [x, y, rot] of [[-52, 8, -0.7], [-14, -12, -0.2], [22, -12, 0.4]] as const) clay(q, oval(x, y, 12, 6, rot), '#4fbf63', y - 8, y + 8, 2);
         bl(-34, -2, 17, '#fffaf0', '#ffcb3a'); bl(4, -13, 15, '#ffcb3a', '#ff9a3d'); bl(48, 4, 25, '#ff6b9e', '#ffcb3a');
-      }, 1.4); g.restore();
+      } g.restore();
     },
   },
   stjernefe: {
+    bagF: [94, -116, 76], forF: [88, -170, -26],
     skin: '#d6a074', brow: '#6a4fa8', ring: '#ff8fba', kraft: 'fe', s: 0.85, bred: 50, arm: { c: '#3a3f94', len: 0.42 }, face: { lash: true }, ben: { sko: GULD },
-    ryg: (g, r) => vinger(g, r, (q, o, u) => { for (const p of [u, o]) { const gr = q.createLinearGradient(0, 0, 100, -40); gr.addColorStop(0, 'rgba(226,214,255,.75)'); gr.addColorStop(1, 'rgba(170,226,255,.6)'); q.fillStyle = gr; q.fill(p); q.strokeStyle = 'rgba(255,255,255,.95)'; q.lineWidth = 4; q.lineJoin = 'round'; q.stroke(p); } kryds(q, 'rgba(255,255,255,.75)', 2.6, [8, -4, 44, -34, 84, -72], [44, -34, 68, -34, 88, -52], [8, 6, 38, 14, 66, 40]); stjerne(q, 80, -60, 6, '#fff1a8', r.t); stjerne(q, 62, 34, 5, '#fff1a8', -r.t); }),
-    bag: (g, r) => { const x = r.sway * 1.3; clay(g, path((p) => { p.moveTo(-60, -104); p.bezierCurveTo(-92, -80, -78, -40, -82, -14); p.bezierCurveTo(-86, 14, -72 + x, 26, -84 + x, 54); p.bezierCurveTo(-88 + x, 66, -74 + x, 68, -62 + x, 56); p.bezierCurveTo(-58 + x, 74, -36 + x, 70, -32 + x, 50); p.lineTo(32 + x, 50); p.bezierCurveTo(36 + x, 70, 58 + x, 74, 62 + x, 56); p.bezierCurveTo(74 + x, 68, 88 + x, 66, 84 + x, 54); p.bezierCurveTo(72 + x, 26, 86, 14, 82, -14); p.bezierCurveTo(78, -40, 92, -80, 60, -104); p.closePath(); }), '#8f73dc', -110, 66, 6); },
+    ryg: (g, r) => vinger(g, r, 'glas', (q, o, u) => { for (const p of [u, o]) { const gr = q.createLinearGradient(0, 0, 100, -40); gr.addColorStop(0, 'rgba(226,214,255,.75)'); gr.addColorStop(1, 'rgba(170,226,255,.6)'); q.fillStyle = gr; q.fill(p); q.strokeStyle = 'rgba(255,255,255,.95)'; q.lineWidth = 4; q.lineJoin = 'round'; q.stroke(p); } kryds(q, 'rgba(255,255,255,.75)', 2.6, [8, -4, 44, -34, 84, -72], [44, -34, 68, -34, 88, -52], [8, 6, 38, 14, 66, 40]); stjerne(q, 80, -60, 6, '#fff1a8'); stjerne(q, 62, 34, 5, '#fff1a8', 0.5); }),
+    bag: (g) => { clay(g, path((p) => { p.moveTo(-60, -104); p.bezierCurveTo(-92, -80, -78, -40, -82, -14); p.bezierCurveTo(-86, 14, -72, 26, -84, 54); p.bezierCurveTo(-88, 66, -74, 68, -62, 56); p.bezierCurveTo(-58, 74, -36, 70, -32, 50); p.lineTo(32, 50); p.bezierCurveTo(36, 70, 58, 74, 62, 56); p.bezierCurveTo(74, 68, 88, 66, 84, 54); p.bezierCurveTo(72, 26, 86, 14, 82, -14); p.bezierCurveTo(78, -40, 92, -80, 60, -104); p.closePath(); }), '#8f73dc', -110, 66, 6); },
     krop: (g, r) => {
       const k = kjole(r, { nw: 21, ww: 19, hw: 48, hy: -24, n: 5, bulge: 6 }); const p = k.p; clay(g, p, '#3a3f94', -115, -14, 5);
       inde(g, p, () => { const gr = g.createLinearGradient(0, -60, 0, -12); gr.addColorStop(0, 'rgba(124,92,214,0)'); gr.addColorStop(1, 'rgba(150,110,235,.85)'); g.fillStyle = gr; g.fillRect(-80, -60, 160, 60); for (const [x, y, s] of [[-24, -36, 6], [2, -28, 5], [26, -40, 6], [-8, -56, 4.5], [14, -58, 4], [-38, -24, 4], [40, -24, 4]]) stjerne(g, x + k.x * 0.8, y, s, '#ffe37a', x); });
@@ -413,7 +444,7 @@ const ALLE: Record<FolkId, Look> = {
     },
     for: (g) => {
       clay(g, path((p) => { p.moveTo(-70, -34); p.bezierCurveTo(-90, -144, 90, -144, 70, -34); p.bezierCurveTo(70, -58, 60, -74, 46, -84); p.quadraticCurveTo(22, -72, 0, -82); p.quadraticCurveTo(-22, -72, -46, -84); p.bezierCurveTo(-60, -74, -70, -58, -70, -34); }), '#a78bee', -132, -34, 5); gloss(g, -26, -112, 20, 6, -0.3, 0.32);
-      g.save(); g.translate(0, -128); sprite(g, 'fo-stjdiadem', 100, 90, (q) => { line(q, GULD, 5, (c) => { c.moveTo(-40, 16); c.quadraticCurveTo(0, 2, 40, 16); }); q.save(); q.beginPath(); starPath(q, 24); q.lineJoin = 'round'; q.strokeStyle = q.fillStyle = GULD; q.lineWidth = 6; q.stroke(); q.fill(); q.restore(); gloss(q, -5, -7, 6, 4, -0.6, 0.65); }, 1.4); g.restore();
+      g.save(); g.translate(0, -128); { const q = g; line(q, GULD, 5, (c) => { c.moveTo(-40, 16); c.quadraticCurveTo(0, 2, 40, 16); }); q.save(); q.beginPath(); starPath(q, 24); q.lineJoin = 'round'; q.strokeStyle = q.fillStyle = GULD; q.lineWidth = 6; q.stroke(); q.fill(); q.restore(); gloss(q, -5, -7, 6, 4, -0.6, 0.65); } g.restore();
     },
     haand: (g, r, s, h) => {
       if (s < 0) return;
@@ -425,9 +456,10 @@ const ALLE: Record<FolkId, Look> = {
     },
   },
   superpige: {
+    bagF: [118, -170, 10], forF: [82, -138, -40],
     skin: '#9a623f', brow: '#3a2a33', ring: '#ffcb3a', kraft: 'helt', bred: 56, arm: { c: '#7d4fd0', len: 0.82, hand: '#ff5f95' }, face: { mask: '#ff5f95' }, ben: { c: '#7d4fd0', sko: '#ff5f95', boots: true },
     ryg: (g, r) => kappe(g, r, '#ffcb3a', '#c77f12'),
-    bag: (g, r) => { for (const s of [-1, 1]) clay(g, krus(s * 66 + r.sway * 0.5, -118, 33, 32, 9, 11, s), '#3a2a33', -162, -76, 5); clay(g, oval(0, -68, 71, 69), '#33242d', -137, 1, 5); },
+    bag: (g) => { for (const s of [-1, 1]) clay(g, krus(s * 66, -118, 33, 32, 9, 11, s), '#3a2a33', -162, -76, 5); clay(g, oval(0, -68, 71, 69), '#33242d', -137, 1, 5); },
     krop: (g, r) => { dragt(g, r, '#7d4fd0', '#ffcb3a', (q) => { q.save(); q.beginPath(); starPath(q, 15); q.lineJoin = 'round'; q.strokeStyle = q.fillStyle = '#ffcb3a'; q.lineWidth = 5; q.stroke(); q.fill(); q.restore(); }); kappebaand(g, r, '#ffcb3a'); },
     for: (g) => {
       clay(g, path((p) => { p.moveTo(-69, -52); p.bezierCurveTo(-82, -142, 82, -142, 69, -52); p.bezierCurveTo(60, -84, 34, -98, 0, -100); p.bezierCurveTo(-34, -98, -60, -84, -69, -52); }), '#46323d', -130, -52, 5); line(g, 'rgba(20,10,22,.4)', 4, (q) => { q.moveTo(0, -102); q.lineTo(0, -122); }); gloss(g, -30, -112, 17, 5, -0.35, 0.22);
@@ -435,18 +467,18 @@ const ALLE: Record<FolkId, Look> = {
     },
   },
   superdreng: {
+    bagF: [78, -138, 6], forF: [88, -178, -36],
     skin: '#ffd9b5', brow: '#b9812a', ring: '#ff8a3d', kraft: 'helt', bred: 56, arm: { c: '#35b071', len: 0.82, hand: '#ff8a3d' }, face: { mask: '#33418f', freckles: true }, ben: { c: '#35b071', sko: '#ff8a3d', boots: true },
     ryg: (g, r) => kappe(g, r, '#ff8a3d', '#b34a12'),
     bag: (g) => clay(g, oval(0, -66, 70, 66), '#dd9f35', -132, 0, 5),
     krop: (g, r) => { dragt(g, r, '#35b071', '#33418f', (q) => { clay(q, circle(0, 0, 17), '#33418f', -17, 17, 2); fill(q, path((p) => { p.moveTo(4, -15); p.lineTo(-9, 3); p.lineTo(-1, 3); p.lineTo(-4, 15); p.lineTo(9, -3); p.lineTo(1, -3); p.closePath(); }), '#ffd54d'); }); kappebaand(g, r, '#ff8a3d'); },
-    for: (g, r) => {
-      const k = r.sway * 0.8;
+    for: (g) => {
       clay(g, path((p) => {
-        p.moveTo(-69, -44); p.bezierCurveTo(-84, -92, -78, -122, -50, -128); p.bezierCurveTo(-46 + k, -160, 6 + k, -172, 34 + k, -158); p.bezierCurveTo(44 + k, -168, 66 + k, -164, 70 + k, -150); p.bezierCurveTo(60 + k, -148, 58, -140, 60, -128);
+        p.moveTo(-69, -44); p.bezierCurveTo(-84, -92, -78, -122, -50, -128); p.bezierCurveTo(-46, -160, 6, -172, 34, -158); p.bezierCurveTo(44, -168, 66, -164, 70, -150); p.bezierCurveTo(60, -148, 58, -140, 60, -128);
         p.bezierCurveTo(82, -112, 80, -76, 69, -44); p.bezierCurveTo(66, -66, 60, -76, 50, -84); p.bezierCurveTo(40, -92, 28, -84, 14, -92); p.bezierCurveTo(-6, -80, -26, -82, -40, -92); p.bezierCurveTo(-54, -84, -64, -70, -69, -44);
       }), '#f5bd4f', -164, -44, 6);
-      kryds(g, 'rgba(170,100,20,.32)', 4.2, [-40, -112, -28, -142, 14 + k, -146], [-20, -104, -2, -130, 38 + k, -132], [8, -104, 24, -118, 50, -116]);
-      gloss(g, -22 + k, -136, 13, 6, -0.7, 0.4);
+      kryds(g, 'rgba(170,100,20,.32)', 4.2, [-40, -112, -28, -142, 14, -146], [-20, -104, -2, -130, 38, -132], [8, -104, 24, -118, 50, -116]);
+      gloss(g, -22, -136, 13, 6, -0.7, 0.4);
     },
   },
 };
@@ -459,6 +491,7 @@ const ALLE: Record<FolkId, Look> = {
 export function folk(g: G, id: FolkId, l: Life) {
   const k = ALLE[id], kraft = k.kraft ?? 'gaa', r = stilling(l, kraft), f = mine(l, r.turn), S = k.s ?? 1, a: Aerme = { ...k.arm, skin: k.skin };
   if (id === 'stjernefe' && !l.happy && !l.asleep && r.mode !== 'vand') { r.aR = 1.15 + Math.sin(r.t * 2.3) * 0.08; r.eR = 0.75; }
+  if (r.mode === 'vand' && !l.happy) { const v = Math.sin(r.t * 2.2) * 2; [r.aL, r.eL] = naa(M, -1, -47, -88 + v); [r.aR, r.eR] = naa(M, 1, 47, -88 - v); } // hænderne hviler på ringen
   const flyver = r.mode === 'luft' && kraft === 'helt';
   if (flyver) a.reach = 0.95;
   g.save(); g.scale(S, S);
@@ -466,12 +499,12 @@ export function folk(g: G, id: FolkId, l: Life) {
   g.save(); opstil(g, M, r, k.bred ?? 56);
   if (flyver) { g.translate(0, -100); g.rotate(1.05 + Math.sin(r.t * 1.8) * 0.05); g.translate(0, 100); r.tilt = -0.72; f.look = l.look ?? { x: 0.5, y: -0.3 }; }
   k.ryg?.(g, r);
-  if (k.bag) vedHovedet(g, M, r, () => k.bag!(g, r));
+  vedHovedet(g, M, r, () => { const [y0, kr] = k.svaj ?? [-110, 0.011]; g.transform(1, 0, r.sway * kr, 1, -r.sway * kr * y0, 0); hovedsprite(g, 'fo-bag' + id, k.bagF, k.bag); });
   if (r.mode !== 'vand') ben(g, r, k, flyver);
   k.krop(g, r);
   const oppe = (a: number) => a > 1.35, tegn = (s: number) => { const h = arm(g, M, s, s < 0 ? r.aL : r.aR, s < 0 ? r.eL : r.eR, a); k.haand?.(g, r, s, h); if (s > 0 && r.mode === 'luft' && kraft === 'gaa') ballon(g, r.t, h.x, h.y, k.ring); };
   if (!oppe(r.aL)) tegn(-1); if (!oppe(r.aR)) tegn(1);
-  vedHovedet(g, M, r, () => { ansigt(g, f, { skin: k.skin, brow: k.brow, turn: r.turn, ...k.face }); k.for(g, r, f); });
+  vedHovedet(g, M, r, () => { ansigt(g, f, { skin: k.skin, brow: k.brow, turn: r.turn, ...k.face }); hovedsprite(g, 'fo-for' + id, k.forF, k.for); k.loest?.(g, r, f); });
   if (oppe(r.aL)) tegn(-1); if (oppe(r.aR)) tegn(1);
   g.restore();
   if (r.mode === 'vand') badering(g, r.t, 56, k.ring, false);
