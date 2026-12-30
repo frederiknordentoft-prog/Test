@@ -53,6 +53,13 @@ try {
   check(await isNew(), 'the next start is the new version', await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return `waiting ${r.waiting?.state}, active ${r.active?.state}`; }));
   const names = await p.evaluate(() => caches.keys());
   check(names.length === 3 && names.includes('other-app-v1') && names.some((n) => n.includes('/else/')), 'old files are gone, other apps are left alone', names.join(' | '));
+  // The root of the live site has a worker that empties every cache on the origin.
+  await p.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); });
+  await p.reload(); await ready(p);
+  const back = await p.waitForFunction(async (want) => { const n = (await caches.keys()).find((k) => k.endsWith(location.pathname)); return !!n && (await (await caches.open(n)).keys()).length === want; }, all.want, { timeout: 20000, polling: 200 }).catch(() => null);
+  await s.stop(); await p.context().setOffline(true);
+  const alone = await p.reload().then(() => ready(p)).then(() => true, () => false);
+  check(!!back && alone, 'caches emptied by a neighbour: whole again after one start, and offline works');
   check(away.length === 0, 'nothing ever left the origin', away.join(' '));
   check(p.errors.length === 0, 'no errors on the page', p.errors[0]);
 } catch (e) { check(false, 'ran to the end', e.message); }

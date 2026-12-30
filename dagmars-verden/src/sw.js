@@ -16,5 +16,9 @@ self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
   const key = request.mode === 'navigate' ? './' : request;
-  e.respondWith(caches.open(MINE).then((c) => c.match(key, { ignoreSearch: true, ignoreVary: true })).then((r) => r || fetch(request)));
+  e.respondWith(caches.open(MINE).then((c) => c.match(key, { ignoreSearch: true, ignoreVary: true }).then((r) => {
+    // Another app on this origin may have emptied every cache. Then everything is fetched again, whole or not at all.
+    if (!r && key === './') e.waitUntil(c.addAll(FILES).catch(() => {}));
+    return r || fetch(request);
+  })));
 });
