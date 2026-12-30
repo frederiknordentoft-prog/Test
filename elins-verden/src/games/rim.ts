@@ -145,7 +145,7 @@ export class Rim extends Game {
   private async dryps(t: Task) {
     const a = t.target!, ok = Math.random() < 0.34, bad = this.cards.filter((k) => !this.fits(k.w)), c = ok ? this.cards.find((k) => this.fits(k.w))! : bad.find((k) => firstOf(k.w) === firstOf(a)) ?? pick(bad), rest = this.cards.filter((k) => k !== c);
     for (const k of this.cards) k.n.enabled = false; this.host.enabled = false; await this.wait(0.6);
-    await this.after(say('tur.nu')); await this.after(say('rim.hvad', word(a))); await brings(this, c.n, this.slot);
+    await this.after(say('tur.nu')); await Promise.all([this.after(say('rim.hvad', word(a))), this.wait(0.7).then(() => brings(this, c.n, this.slot))]);
     c.n.alpha = 0; this.items.push({ w: c.w, x: 0, y: 0, s: 0.9, hop: 0 }); sfx.ice(); this.snow(this.cx, this.cy, 10); this.gem.poke(5); this.host.enabled = true;
     for (const k of rest) void this.tween(k.n, { y: this.h + 140 }, 0.35, ease.in);
     const d = (this.tur = new DrypTur(this, ok)); this.hint = nod(d); const said = d.judge(this.cx, this.h * 0.85); void this.ask(word(a), word(c.w), 'rim.passer', 'tur.rigtigt');

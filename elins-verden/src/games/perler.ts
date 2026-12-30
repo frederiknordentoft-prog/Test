@@ -224,8 +224,7 @@ export class Perler extends Game {
   private async dryps(m: Job) {
     const ok = Math.random() < 0.34, i = m.gaps[0], b = this.row.b[i], q = ok ? this.tray.find((q) => q.k === b.want)! : pick(this.tray.filter((q) => q.k !== b.want)), n = q.n, { x, y } = n.drag!.home;
     this.busy = true; this.host.enabled = false; await this.wait(0.7); for (const t of this.tray) t.n.enabled = false;
-    await this.after(say('tur.nu')); await this.after(say(m.line)); await this.play(this.row, 0.17, i);
-    const p = this.at_(this.row, i); await brings(this, n, p); Object.assign(n, { x, y, scale: 0 }); void this.tween(n, { scale: n.drag!.home.scale ?? 1 }, 0.3, ease.back, 0.2);
+    await this.after(say('tur.nu')); const p = this.at_(this.row, i); await Promise.all([this.after(say(m.line)), this.play(this.row, 0.17, i).then(() => brings(this, n, p))]); Object.assign(n, { x, y, scale: 0 }); void this.tween(n, { scale: n.drag!.home.scale ?? 1 }, 0.3, ease.back, 0.2);
     b.k = q.k; this.his = b; this.row.pluck = 1; this.ding(b); fx.sparkle(p.x, p.y, BEADS[q.k].c, 8, 200); await this.wait(0.35); void this.play(this.row, 0.17); this.host.enabled = true;
     const d = (this.tur = new DrypTur(this, ok)); this.hint = nod(d); const dom = d.judge(this.w * 0.47, this.h * 0.455); void this.ask('perler.dryp', 'tur.rigtigt');
     const good = await dom; this.tur = this.hint = this.his = null; this.job++;

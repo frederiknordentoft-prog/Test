@@ -112,8 +112,7 @@ export class Lyd extends Game {
   private async dryps(t: Task) {
     const ok = Math.random() < 0.34, bad = this.cards.filter((k) => !this.fits(k.b)), rime = t.model && t.model !== 'elin' ? rhymeOf(t.model) : null, c = ok ? this.cards.find((k) => this.fits(k.b))! : bad.find((k) => rime && k.b.w && rhymeOf(k.b.w) === rime) ?? pick(bad), rest = this.cards.filter((k) => k !== c);
     for (const k of this.cards) k.n.enabled = false; this.host.enabled = false; await this.wait(0.6);
-    await this.after(say('tur.nu')); await this.after(say(...this.question(t)));
-    await brings(this, c.n, { x: this.dx, y: this.dy - 128 }); void this.tween(c.n, { scale: 0.92 }, 0.2); c.n.poke(6); sfx.snap(); this.host.enabled = true;
+    await this.after(say('tur.nu')); await Promise.all([this.after(say(...this.question(t))), this.wait(1).then(() => brings(this, c.n, { x: this.dx, y: this.dy - 128 }))]); void this.tween(c.n, { scale: 0.92 }, 0.2); c.n.poke(6); sfx.snap(); this.host.enabled = true;
     for (const k of rest) void this.tween(k.n, { y: this.h + 140 }, 0.35, ease.in);
     const d = (this.tur = new DrypTur(this, ok)); this.hint = nod(d); const dom = d.judge(this.dx, this.h * 0.86); void this.ask(...this.claim(t, c.b), 'tur.rigtigt');
     const good = await dom; this.tur = this.hint = null;
