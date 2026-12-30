@@ -121,7 +121,7 @@ let voiceSrc: AudioBufferSourceNode | null = null, voiceId = 0;
 export let speaking = false;
 /** Hvem der taler lige nu: '' = Agnes, ellers forstavelsen i replikken ("@monster Mums!" = 'monster'). */
 export let speaker = '';
-/** Samme indtaling, anden tonehøjde: figurerne kan kendes på stemmen. */
+/** Linjer med egen forstavelse er lagt i figurens tonehøjde på forhånd (pick_voice.py). Dette er kun til fælles linjer, som en figur låner (sigSom). */
 const STEMME: Record<string, number> = { monster: 0.82, trold: 0.78, drage: 0.88, robot: 0.94, pirat: 0.9, prinsesse: 1.1, enhjoerning: 1.17, mus: 1.3, nisse: 1.14 };
 export const spoken: string[] = [];
 export let timeScale = 1;
@@ -143,16 +143,16 @@ export async function sigSom(som: string, ...keys: Line[]): Promise<void> {
   spoken.push(...keys); if (spoken.length > 60) spoken.splice(0, 20);
   if (ctx && musicWanted) ramp(musicBus, MUSIC * 0.28, 0.2);
   for (const k of keys) {
-    const who = /^@(\w+) /.exec(lines[k])?.[1] ?? som;
+    const egen = /^@(\w+) /.exec(lines[k])?.[1], who = egen ?? som, fart = egen ? 1 : STEMME[som] ?? 1;
     speaker = who;
     let dur = 0.5 + (lines[k].length - who.length) * 0.062;
     try {
       const b = await Promise.race([clip(k), sleep(1.5).then(() => undefined)]);
       if (id !== voiceId) return;
       if (b && ctx && ctx.state === 'running' && store.voice) {
-        voiceSrc = ctx.createBufferSource(); voiceSrc.buffer = b; voiceSrc.playbackRate.value = timeScale * (STEMME[who] ?? 1);
+        voiceSrc = ctx.createBufferSource(); voiceSrc.buffer = b; voiceSrc.playbackRate.value = timeScale * fart;
         voiceSrc.connect(voiceBus); voiceSrc.start();
-        dur = b.duration / (STEMME[who] ?? 1) + 0.12;
+        dur = b.duration / fart + 0.12;
       }
     } catch { /* tale må aldrig stoppe spillet */ }
     await sleep(dur);
