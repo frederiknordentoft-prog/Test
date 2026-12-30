@@ -33,7 +33,7 @@ const SKUMRING_SNE = [SKUMRING[0], ['#ffeaf2', '#d3d0f6'], SKUMRING[2]];
 type Pt = { x: number; y: number };
 
 /** Her kan Agnes stå, uden at noget skjuler hende, når hun løber med verdenen. */
-const STAA: [number, number][] = [[0.515, 0.86], AGNES_SPOT, [1.64, 0.87], [1.985, 0.87], [2.335, 0.77], [2.92, 0.87]];
+const STAA: [number, number][] = [[0.515, 0.86], AGNES_SPOT, [1.665, 0.88], [1.985, 0.87], [2.335, 0.77], [2.92, 0.87]];
 /** Ting i klynge: her står hun ved siden af, så hun ikke dækker for de andre. */
 const UDSIGT: Record<string, [number, number]> = { froe: [1.7, 0.8], blomst: [1.19, 0.79], svamp: [0.13, 0.79], faar: [2.94, 0.6] };
 export class Hub extends Scene {
