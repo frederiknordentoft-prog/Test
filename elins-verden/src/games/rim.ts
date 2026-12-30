@@ -1,6 +1,294 @@
-import { Game } from '../scenes/game';
+import { Game, type BotMove, type Pt } from '../scenes/game';
+import type { G, Node, Target } from '../engine/scene';
+import { fx, starPath } from '../engine/particles';
+import { box, circle, clay, fill, line, oval, path, poly, shadow, sprite } from '../art/kit';
+import { icon } from '../art/icons';
+import { FIGS } from '../art/figures';
+import { sun } from '../art/things';
+import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
+import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
+import { store } from '../store';
+import { RHYMES, WORDS, firstOf, rhymeOf, word, type WordId } from '../words';
+
+// ---- Hvad der rimer ----
+/** Bus har kort u og rimer ikke rent på hus og mus. Den er derfor sin egen her. */
+const fam = (w: WordId): string => (w === 'bus' ? w : rhymeOf(w) ?? w);
+const FAMS = Object.fromEntries(Object.entries(RHYMES).map(([k, v]) => [k, (v as readonly WordId[]).filter((w) => fam(w) === k)])) as Record<string, WordId[]>;
+/** Familier og ord, der lyder næsten ens, når man siger dem højt på dansk. De må aldrig stå sammen, for så er "forkert" til diskussion. */
+const NEAR = [
+  ['og', 'o', 'ol', 'aal', 'sok'],                                             // tog/ko/sol/bål
+  ['at', 'and', 'ane', 'ande', 'ave', 'ampe', 'banan', 'drage', 'slange'],     // kat/vand, hane/pande, gave/drage (d'et i and er stumt)
+  ['ane', 'maane', 'krone'], ['ave', 'loeve'], ['is', 'in', 'fisk'], ['us', 'bus'],
+  ['erne', 'oern', 'oed', 'hjerte'], ['ugle', 'noegle', 'aeble', 'ukke'],
+];
+export const clash = (a: WordId, b: WordId) => { const x = fam(a), y = fam(b); return x === y || NEAR.some((n) => n.includes(x) && n.includes(y)); };
+
+/** Ordkort. s er sidelængden. */
+export function wordCard(g: G, w: WordId, s: number, c = '#a9dcf7') {
+  sprite(g, `ordkort${w}${s}${c}`, s + 24, s + 30, (q) => {
+    q.save(); q.globalAlpha = 0.16; fill(q, box(-s / 2 + 4, -s / 2 + 10, s - 8, s, s * 0.24), '#2e1f47'); q.restore();
+    clay(q, box(-s / 2, -s / 2, s, s, s * 0.25), c, -s / 2, s / 2, 7); clay(q, box(-s / 2 + 9, -s / 2 + 8, s - 18, s - 19, s * 0.19), '#fffdf8', -s / 2, s / 2, 2);
+    q.translate(0, -1); const k = (s - 26) / 124; q.scale(k, k); icon(q, w);
+  });
+}
+
+type Mode = 'en' | 'to' | 'ud' | 'par';
+interface Task { mode: Mode; target: WordId | null; good: WordId[]; cards: WordId[] }
+/** Et ord inde i krystallen. */
+interface Item { w: WordId; x: number; y: number; s: number; hop: number; wait?: number }
+interface Card { w: WordId; n: Node }
+interface Tower { x: number; top: number; k: number; groups: { words: WordId[]; k: number }[] }
+/** Pladser i krystallen: ét stort ord, et par eller tre. */
+const SPOTS: [number, number, number][][] = [[[0, 0, 1.34]], [[-57, 0, 0.9], [57, 0, 0.9]], [[0, -58, 0.76], [-54, 46, 0.76], [54, 46, 0.76]]];
+
+/** Prinsesse Rims isslot: alt, hun fryser, skal rime. */
 export class Rim extends Game {
   id = 'rim' as const;
-  async round() { await this.wait(1); this.right(this.w / 2, this.h / 2); }
-  bot() { return null; }
+  private task!: Task;
+  private items: Item[] = [];
+  private cards: Card[] = [];
+  private towers: Tower[] = [];
+  private used: string[] = [];
+  private solved: () => void = () => {};
+  private busy = true;
+  private v = { sun: 0, glow: 0, white: 0, beam: 0 };
+  private fresh = false;
+  private who: 'rim' | 'sol' | null = null;
+  private joy = { rim: 0, sol: 0 };
+  private slot!: Target; private gem!: Node;
+  private get cx() { return this.w / 2 + 24; }
+  private get cy() { return this.h * 0.455; }
+  private get ground() { return this.h * 0.695; }
+
+  setup() {
+    const { cx, cy, ground: gy } = this;
+    this.gem = this.add((g) => this.drawGem(g), { x: cx, y: cy, z: 5, hitW: 250, hitH: 310, tag: 'krystal' });
+    this.gem.onDown = () => { if (this.busy) return; const t = this.items[0]; if (t && this.v.sun < 0.5) { t.hop = 1; void say(word(t.w)); } else this.repeat(); };
+    this.slot = { x: cx, y: cy, r: 165, node: this.gem };
+    const lady = (id: 'rim' | 'sol', x: number) => {
+      const n = this.add((g, q) => FIGS[id].draw(g, { t: this.t, seed: id === 'rim' ? 1 : 4, happy: this.joy[id] > 0, open: this.who === id && speaking ? 0.3 + Math.abs(Math.sin(this.t * 12)) * 0.6 : 0, look: this.eye(q) }), { x, y: gy, z: 6, scale: 1.12, hitW: 130, hitH: 240, hitY: -120, tag: id });
+      n.onDown = () => { this.joy[id] = 1.2; FIGS[id].tap(); if (id === 'rim') { sfx.ice(); this.snow(x, gy - 200, 10); } else fx.sparkle(x, gy - 210, '#ffb84d', 10, 220); };
+    };
+    lady('rim', cx - 226); lady('sol', cx + 226);
+  }
+  private eye(n: Node) { const f = this.finger, on = f && this.t - f.t < 2.5; return { x: clamp(((on ? f.x : this.cx) - n.x) / 260, -1, 1), y: clamp(((on ? f.y : this.h * 0.6) - n.y + 190) / 300, -1, 1) }; }
+  private snow(x: number, y: number, n: number) { for (let i = 0; i < n; i++) fx.emit({ x: x + rand(50, -50), y: y + rand(30, -30), vx: rand(60, -60), vy: rand(20, -70), g: 80, life: rand(1.4, 0.7), size: rand(14, 6), kind: i % 3 ? 'snow' : 'star', color: '#ffffff', drag: 0.4 }); }
+
+  // ---- Opgaverne ----
+  private make(i: number): Task {
+    const lv = this.level, mode: Mode = lv < 4 ? 'en' : lv === 4 ? 'to' : i % 2 ? 'par' : 'ud';
+    if (mode === 'par') {
+      for (;;) { const f = sample(Object.keys(FAMS).filter((k) => FAMS[k].length > 1), 3), p = f.map((k) => sample(FAMS[k], 2)); if (p.every((a, x) => p.every((b, y) => x === y || !clash(a[0], b[0])))) return { mode, target: null, good: p.map((a) => a[0]), cards: shuffle(p.flat()) }; }
+    }
+    const min = mode === 'en' ? 2 : 3; let keys = Object.keys(FAMS).filter((k) => FAMS[k].length >= min && !this.used.includes(k)); if (!keys.length) keys = Object.keys(FAMS).filter((k) => FAMS[k].length >= min);
+    // Første niveau: korte, kendte ord
+    if (lv === 1) keys = keys.filter((k) => ['at', 'us', 'is', 'ol', 'est', 'and', 'o', 'og'].includes(k));
+    for (let tries = 0; ; tries++) {
+      const k = pick(keys), all = shuffle(FAMS[k]), t = all[0], good = all.slice(1, min), others = shuffle(WORDS.filter((w) => !clash(w, t))), bad: WordId[] = [];
+      const add = (f: (w: WordId) => boolean, n: number) => { for (const w of others) if (n > 0 && f(w) && !bad.some((b) => fam(b) === fam(w))) { bad.push(w); n--; } return n <= 0; };
+      if (mode === 'ud') { add(() => true, 1); this.used.push(k); return { mode, target: null, good: bad, cards: shuffle([...all.slice(0, 3), ...bad]) }; }
+      const same = (w: WordId) => firstOf(w) === firstOf(t);
+      // Fra niveau 3 begynder ét kort ligesom målet: øret skal høre enden af ordet, ikke begyndelsen
+      if (lv >= 3 && !add(same, 1) && tries < 40) continue;
+      add((w) => !same(w), lv === 1 ? 1 : 2); this.used.push(k);
+      return { mode, target: t, good, cards: shuffle([...good, ...bad]) };
+    }
+  }
+
+  async round(i: number) {
+    const t = (this.task = this.make(i)), mine = t.mode === 'ud' ? t.good : t.mode === 'par' ? t.cards : [t.target!, ...t.good];
+    this.treat = mine.find((w) => !store.stickers.includes(w)) ?? mine[0];
+    // Et nyt klistermærke popper op midt på skærmen: vent med billedet, til det er fløjet
+    this.items = t.target ? [{ w: t.target, x: 0, y: 0, s: 0.01, hop: 0, wait: this.fresh ? 0.75 : 0 }] : []; this.fresh = !store.stickers.includes(this.treat);
+    void this.tween(this.v, { sun: t.mode === 'ud' ? 1 : 0 }, 0.5, ease.inOut);
+    if (t.target) { sfx.ice(); this.snow(this.cx, this.cy, 8); }
+    this.deal(t); this.busy = false;
+    this.hint = () => { const m = this.next(); return m && { from: { x: m.x, y: m.y }, to: this.slot }; };
+    void this.present(t, i);
+    await new Promise<void>((r) => (this.solved = r));
+    this.hint = null; await this.finale(i);
+  }
+  private deal(t: Task) {
+    const n = t.cards.length, x0 = 212, x1 = this.w - 22, pitch = Math.min(200, (x1 - x0) / n), s = Math.min(164, Math.floor(pitch - 9)), mid = clamp(this.cx, x0 + (pitch * n) / 2, x1 - (pitch * n) / 2), y = this.h - s / 2 - 20;
+    this.cards = t.cards.map((w, k) => {
+      const x = mid + (k - (n - 1) / 2) * pitch, c = { w, n: this.add((g) => { wordCard(g, w, s, t.mode === 'ud' ? '#8fd0f5' : '#a9dcf7'); if (t.mode === 'ud') frost(g, s); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + w }) };
+      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.slot]), accepts: () => this.fits(w), onPick: () => { this.who = null; void say(word(w)); }, onAccept: () => this.take(c), onReject: () => this.nope(c) };
+      void this.tween(c.n, { y }, 0.5, ease.back, 0.1 + k * 0.08).then(() => sfx.tick());
+      return c;
+    });
+  }
+  private fits(w: WordId) { const t = this.task; return t.mode === 'ud' ? t.good.includes(w) : t.mode === 'par' ? !this.items.length || (fam(w) === fam(this.items[0].w)) : t.good.includes(w); }
+  /** Opgaven, og på de første niveauer hvert kort ét for ét, mens det hopper. Alt må afbrydes af barnet. */
+  private async present(t: Task, i: number) {
+    const l: Line[] = t.mode === 'ud' ? ['rim.ud'] : t.mode === 'par' ? ['rim.par'] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)], told = this.ask(...l);
+    if (!i && (store.plays.rim ?? 1) <= 2) {
+      this.who = 'rim'; this.joy.rim = 2; await this.after(say('rim.velkommen')); if (speaking) return;
+      this.who = 'sol'; this.joy.sol = 1.5; await this.after(say('rim.sol')); this.who = null; if (speaking) return;
+      await this.ask(...l);
+    } else await told;
+    if (t.mode === 'par' || t.mode === 'to') return;
+    for (const c of [...this.cards]) { if (speaking || this.busy || this.task !== t || c.n.dead) return; c.n.poke(5); if (!this.drags.size) void this.tween(c.n, { y: c.n.drag!.home.y - 26 }, 0.14).then(() => this.tween(c.n, { y: c.n.drag!.home.y }, 0.22, ease.bounce)); await this.after(say(word(c.w))); }
+  }
+  private next() { const t = this.task; if (this.busy) return null; const c = this.cards.filter((k) => k.n.enabled); return (t.mode === 'par' ? (this.items.length ? c.find((k) => this.fits(k.w)) : c[0]) : c.find((k) => t.good.includes(k.w)))?.n ?? null; }
+
+  private nope(c: Card) {
+    const t = this.task, a = this.items[0]; c.n.rot = 0.5;
+    if (t.mode === 'ud') { const mate = this.cards.find((k) => k !== c && fam(k.w) === fam(c.w))!; void this.wait(0.8).then(() => mate.n.poke(9)); this.wrong(word(c.w), word(mate.w), 'rim.passer', 'rim.ud'); return; }
+    a.hop = 1; void this.wait(0.8).then(() => c.n.poke(9)); this.wrong(word(a.w), word(c.w), 'rim.ikke');
+  }
+  /** Kortet lander i krystallen (eller i solen). */
+  private take(c: Card) {
+    const t = this.task, { cx, cy } = this; this.cards = this.cards.filter((k) => k !== c);
+    if (t.mode === 'ud') { this.busy = true; this.right(cx, cy, '#ffb84d'); this.melt(c); this.solved(); return; }
+    c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - cx, y: c.n.y - cy, s: 1, hop: 0 }); sfx.ice();
+    if (t.mode === 'par') {
+      if (this.items.length === 1) { sfx.snap(); this.snow(cx, cy, 8); void say('rim.hvad', word(c.w)); return; }
+      this.busy = true; this.right(cx, cy, '#bfeaff'); void this.pair(); return;
+    }
+    this.right(cx, cy, '#bfeaff', this.items.length > 2 ? 5 : 0);
+    const found = this.items.slice(1).map((q) => q.w); if (t.good.every((w) => found.includes(w))) { this.busy = true; this.solved(); return; }
+    this.items[0].hop = 1; void say(word(t.target!), word(c.w), 'rim.passer');
+  }
+  /** Solen tør kortet op: damp, dråber og et hop væk. */
+  private melt(c: Card) {
+    const { cx, cy } = this; sfx.splash(); hiss(5200, { to: 2400, dur: 0.7, vol: 0.12 }); this.joy.sol = 2;
+    for (let k = 0; k < 14; k++) { fx.emit({ x: cx + rand(70, -70), y: cy + rand(40, -40), vx: rand(110, -110), vy: rand(-40, -260), g: 620, life: 0.9, size: rand(26, 14), color: '#8fd9ff', kind: 'drop' }); if (k % 2) fx.puff(cx + rand(60, -60), cy - 40, '#ffffff', 1); }
+    void this.tween(c.n, { y: cy - 60, scale: 1.05, rot: 0.2 }, 0.3, ease.back).then(() => this.wait(0.7)).then(() => { sfx.pop(); return this.tween(c.n, { y: cy - 40, scale: 0 }, 0.35, ease.in); }).then(() => (c.n.dead = true));
+  }
+  /** Rap: ordene siges i takt, og hvert billede hopper på sit ord. */
+  private async rap(...w: WordId[]) {
+    for (const at of [0, 0.5, 1, 1.5]) { tone(125, { to: 46, dur: 0.14, vol: 0.42, at }); hiss(6500, { dur: 0.05, vol: 0.12, at: at + 0.25 }); }
+    for (const k of w) { const q = this.items.find((z) => z.w === k); if (q) q.hop = 1; await this.after(say(word(k))); }
+    this.joy.rim = 1.6; void say('rim.passer');
+  }
+  private async pair() {
+    const [a, b] = this.items.map((q) => q.w); await this.rap(a, b); this.freeze([a, b], this.done);
+    if (!this.cards.length) { this.items = []; this.solved(); return; }
+    await this.wait(0.35); this.items = []; this.busy = false; this.idle = 0;
+  }
+  private async finale(i: number) {
+    const t = this.task, left = this.cards;
+    if (t.mode === 'par') { await this.wait(1); return; }
+    if (t.mode !== 'ud') for (const [k, c] of left.entries()) { c.n.enabled = false; void this.tween(c.n, { y: this.h + 140, rot: rand(0.4, -0.4) }, 0.35, ease.in, k * 0.05).then(() => (c.n.dead = true)); }
+    else {
+      // De tre, der rimer, flyver op og fryser sammen
+      await this.after(say('rim.udja')); void this.tween(this.v, { sun: 0 }, 0.4, ease.inOut);
+      for (const c of left) { c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - this.cx, y: c.n.y - this.cy, s: 1, hop: 0 }); } sfx.whoosh(); await this.wait(0.3);
+    }
+    const ws = this.items.map((q) => q.w); await this.rap(...ws); this.freeze(ws, i); await this.wait(0.95); this.items = [];
+    if (i === this.rounds - 1) { this.who = 'rim'; this.joy.rim = 2; await this.after(say('rim.flot')); this.who = null; }
+  }
+  /** Isen gror til en skulptur, som flyver op på sit eget tårn. Slottet vokser. */
+  private freeze(words: WordId[], i: number) {
+    const { cx, cy } = this, lx = cx - 290, rx = cx + 290, W = this.w;
+    let t = this.towers[i];
+    if (!t) { const [x, top] = ([[lerp(rx, W - 10, 0.3), 0.5], [Math.max(212, lx - 62), 0.5], [cx + 196, 0.29], [cx - 196, 0.29], [lerp(rx, W - 10, 0.76), 0.38]] as const)[i % 5]; t = this.towers[i] = { x, top: this.h * top, k: 0, groups: [] }; void this.tween(t, { k: 1 }, 0.9, ease.back); }
+    const s = { words, k: 0 }; t.groups.push(s); this.v.white = 1; void this.tween(this.v, { white: 0 }, 0.6); this.v.beam = 0.6;
+    sfx.ice(); sfx.grow(); fx.sparkle(cx, cy, '#bfeaff', 24, 460); this.snow(cx, cy, 14); this.items.forEach((q) => (q.s = 0)); this.items = [];
+    void this.tween(s, { k: 1 }, 0.85, ease.inOut).then(() => { bell(1568, 0.2); fx.sparkle(t.x, t.top - 60, '#ffffff', 10, 220); });
+  }
+
+  update(dt: number) {
+    for (const k of ['rim', 'sol'] as const) this.joy[k] = Math.max(0, this.joy[k] - dt);
+    this.v.glow += ((this.slot.near ? 1 : 0) - this.v.glow) * Math.min(1, dt * 10);
+    const n = this.task?.mode === 'to' ? 3 : this.task?.mode === 'par' ? 2 : Math.max(1, this.items.length), sp = SPOTS[Math.min(3, n) - 1], k = 1 - Math.exp(-9 * dt);
+    this.items.forEach((q, i) => { if ((q.wait ?? 0) > 0) { q.wait! -= dt; return; } const [x, y, s] = sp[Math.min(i, sp.length - 1)]; q.x = lerp(q.x, x, k); q.y = lerp(q.y, y, k); q.s = lerp(q.s, s, k); q.hop = Math.max(0, q.hop - dt * 2.4); });
+    if (this.v.beam > 0) { this.v.beam -= dt; const x0 = this.cx - 170, y0 = this.ground - 190, u = Math.random(); fx.emit({ x: lerp(x0, this.cx - 60, u), y: lerp(y0, this.cy, u) + rand(20, -20), vx: 160, vy: -20, life: 0.5, size: rand(18, 8), color: '#ffffff', kind: Math.random() < 0.5 ? 'star' : 'snow' }); }
+  }
+
+  // ---- Tegning ----
+  drawBack(g: G) {
+    super.drawBack(g); const gy = this.ground;
+    this.towers.forEach((t, i) => {
+      if (!t) return; const H = gy - 20 - t.top, off = (1 - t.k) * (H + 40);
+      g.save(); g.beginPath(); g.rect(t.x - 90, 0, 180, gy - 12); g.clip(); g.translate(t.x, t.top + off); sprite(g, `rtaarn${i}${Math.round(H)}`, 150, H * 2 + 60, (q) => tower(q, H, i)); g.restore();
+      g.save(); g.translate(t.x, gy - 14); g.globalAlpha = clamp(t.k * 2); sprite(g, 'rsne', 170, 60, (q) => { for (const [x, r] of [[-44, 17], [-14, 24], [20, 22], [48, 15]]) clay(q, oval(x, 6, r * 1.3, r * 0.8), '#f4fbff', -14, 22, 3); }); g.restore();
+      t.groups.forEach((s, j) => {
+        const n = t.groups.length, k = s.k, tx = t.x + (n > 1 ? (j - (n - 1) / 2) * 46 : 0), ty = t.top + 4 + (n > 1 && j === 1 ? -6 : 0), S = lerp(1.5, n > 1 || this.task?.mode === 'par' ? 0.56 : 0.86, k);
+        g.save(); g.translate(lerp(this.cx, tx, k), lerp(this.cy + 110, ty, k) - Math.sin(k * Math.PI) * 90); g.scale(S, S); sculpture(g, s.words); g.restore();
+        const a = Math.sin(this.t * 1.8 + i * 2 + j); if (k === 1 && a > 0.6) { g.save(); g.globalAlpha = (a - 0.6) * 2.4; g.translate(tx + 24 * Math.sin(i * 7 + j), ty - 70); g.rotate(this.t); starPath(g, 13, 0.22, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); }
+      });
+    });
+  }
+  private drawGem(g: G) {
+    const v = this.v, t = this.t, ice = 1 - v.sun; shadow(g, 0, this.ground - this.cy - 4, 170, 0.24);
+    if (ice > 0.01) {
+      g.save(); g.globalAlpha *= clamp(ice * 1.6); g.scale(lerp(0.6, 1, ice), lerp(0.6, 1, ice));
+      if (v.glow > 0.02) { g.save(); g.globalAlpha *= v.glow * 0.8; const q = g.createRadialGradient(0, 0, 90, 0, 0, 220); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(1, 'rgba(190,235,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 220, 0, TAU); g.fill(); g.restore(); }
+      g.save(); g.translate(0, 14); sprite(g, 'rkrystal', 420, 420, crystal); g.restore();
+      const sp = this.task?.mode === 'to' ? 3 : this.task?.mode === 'par' ? 2 : 0;
+      for (let i = this.items.length; i < sp; i++) { const [x, y, s] = SPOTS[sp - 1][i]; g.save(); g.translate(x, y); g.scale(1 + Math.sin(t * 3 + i) * 0.03, 1 + Math.sin(t * 3 + i) * 0.03); fill(g, circle(0, 0, 58 * s), 'rgba(255,255,255,.4)'); g.strokeStyle = 'rgba(70,130,190,.55)'; g.lineWidth = 5; g.lineCap = 'round'; g.setLineDash([11, 13]); g.beginPath(); g.arc(0, 0, 58 * s, 0, TAU); g.stroke(); g.setLineDash([]); g.restore(); }
+      for (const q of this.items) { const h = Math.sin(clamp(q.hop) * Math.PI); g.save(); g.translate(q.x, q.y - h * 26); g.scale(q.s * (1 + h * 0.16), q.s * (1 + h * 0.16)); sprite(g, 'rord' + q.w, 134, 134, (z) => icon(z, q.w), 1.4); g.restore(); }
+      g.save(); g.translate(0, 14); sprite(g, 'rkrystal2', 420, 420, glare); g.restore();
+      for (let i = 0; i < 5; i++) { const a = Math.sin(t * 1.6 + i * 1.9); if (a < 0.4) continue; g.save(); g.globalAlpha *= (a - 0.4) * 1.6; g.translate([-96, 88, 104, -70, 30][i], [-70, -104, 60, 96, -132][i]); g.rotate(t * 0.6); starPath(g, 15, 0.2, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); }
+      if (v.white > 0) { g.globalAlpha *= v.white; g.translate(0, 14); fill(g, GEM, '#ffffff'); }
+      g.restore();
+    }
+    if (v.sun > 0.01) {
+      g.save(); g.translate(0, lerp(150, 0, v.sun)); g.scale(v.sun, v.sun); const p = 1 + v.glow * 0.1 + Math.sin(t * 3) * 0.015; g.save(); g.translate(0, -8 + Math.sin(t * 1.8) * 5); g.scale(1.5 * p, 1.5 * p); sun(g, t * 3, v.glow > 0.4 || this.busy); g.restore();
+      g.translate(0, 120); sprite(g, 'rskaal', 260, 150, bowl); g.restore();
+    }
+  }
+
+  bot(): BotMove | null {
+    const n = this.next(); if (!n || this.finished || !this.cards.every((c) => c.n.y < this.h)) return null;
+    const p = (q: Node): Pt => ({ x: q.x, y: q.y }), to = { x: this.slot.x, y: this.slot.y }, bad = this.task.mode === 'par' && !this.items.length ? undefined : this.cards.find((c) => c.n.enabled && !this.fits(c.w));
+    return { drag: [p(n), to], ...(bad && { wrong: { drag: [p(bad.n), to] as [Pt, Pt] } }) };
+  }
+}
+
+// ---- Is ----
+const GEM = poly(0, -152, 80, -128, 126, -58, 126, 66, 86, 128, -86, 128, -126, 66, -126, -58, -80, -128);
+const INNER = [0, -112, 58, -94, 92, -42, 92, 50, 62, 96, -62, 96, -92, 50, -92, -42, -58, -94], OUTER = [0, -152, 80, -128, 126, -58, 126, 66, 86, 128, -86, 128, -126, 66, -126, -58, -80, -128];
+/** Spids istap. */
+const shard = (g: G, x: number, y: number, w: number, h: number, r: number, c: string) => {
+  g.save(); g.translate(x, y); g.rotate(r); clay(g, poly(-w / 2, 0, -w / 2, -h * 0.72, 0, -h, w / 2, -h * 0.72, w / 2, 0), c, -h, 0, 3);
+  fill(g, poly(-w / 2, 0, -w / 2, -h * 0.72, 0, -h, -w * 0.12, -h * 0.66, -w * 0.12, 0), 'rgba(255,255,255,.5)'); g.restore();
+};
+function crystal(g: G) {
+  for (const [x, w, h, r] of [[-118, 44, 120, -0.42], [118, 46, 130, 0.42], [-86, 40, 96, -0.7], [92, 38, 90, 0.72]]) shard(g, x, 136, w, h, r, '#9fd6f7');
+  const gr = g.createLinearGradient(0, -152, 0, 128); gr.addColorStop(0, '#effaff'); gr.addColorStop(0.5, '#c3e8fb'); gr.addColorStop(1, '#8fcbf2'); g.fillStyle = gr; g.fill(GEM);
+  // Facetterne: hver side får sit eget lys
+  const tone = [0.5, 0.18, -0.06, -0.16, -0.2, -0.1, 0.12, 0.45, 0.65];
+  for (let i = 0; i < 9; i++) { const j = (i + 1) % 9, p = poly(OUTER[i * 2], OUTER[i * 2 + 1], OUTER[j * 2], OUTER[j * 2 + 1], INNER[j * 2], INNER[j * 2 + 1], INNER[i * 2], INNER[i * 2 + 1]), a = tone[i]; fill(g, p, a > 0 ? `rgba(255,255,255,${a})` : `rgba(52,120,190,${-a})`); }
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3; g.lineJoin = 'round'; const q = poly(...INNER); fill(g, q, 'rgba(244,252,255,.78)'); g.stroke(q); g.stroke(GEM);
+  for (const [x, w, h, r] of [[-104, 34, 78, -0.2], [104, 36, 84, 0.24], [-132, 30, 52, -0.5], [136, 28, 50, 0.5]]) shard(g, x, 140, w, h, r, '#bfe6fb');
+  for (const [x, rx] of [[-120, 40], [-70, 44], [-10, 56], [54, 48], [112, 44]]) clay(g, oval(x, 138, rx, 21), '#f6fcff', 117, 159, 4);
+}
+/** Lyset oven på billedet, så det sidder inde i isen. */
+function glare(g: G) {
+  g.save(); g.clip(poly(...INNER)); g.globalAlpha = 0.3; fill(g, poly(-92, 10, -30, -120, 8, -120, -78, 70), '#fff'); fill(g, poly(-56, 100, 40, -120, 54, -120, -40, 100), '#fff'); g.restore();
+  g.save(); g.globalAlpha = 0.85; for (const s of [-1, 1]) line(g, '#fff', 4, (q) => { q.moveTo(s * 119, 40); q.lineTo(s * 119, 58); }); line(g, '#fff', 7, (q) => { q.moveTo(-112, -52); q.lineTo(-74, -112); }); g.restore();
+}
+function bowl(g: G) {
+  clay(g, path((p) => { p.moveTo(-104, -34); p.quadraticCurveTo(-88, 34, -30, 36); p.lineTo(-40, 60); p.lineTo(40, 60); p.lineTo(30, 36); p.quadraticCurveTo(88, 34, 104, -34); p.quadraticCurveTo(0, 6, -104, -34); }), '#ffb84d', -34, 60, 7);
+  for (const x of [-52, 0, 52]) { g.save(); g.translate(x, 14 - Math.abs(x) * 0.12); starPath(g, 11); g.fillStyle = '#fff3c4'; g.fill(); g.restore(); }
+}
+const frost = (g: G, s: number) => sprite(g, 'rfrost' + s, s + 24, s + 24, (q) => {
+  const r = seeded(5); q.save(); q.clip(box(-s / 2, -s / 2, s, s, s * 0.25)); q.globalAlpha = 0.8;
+  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 6; i++) { const a = r() * 1.6, l = s * (0.1 + r() * 0.17); line(q, '#ffffff', 5 - i * 0.5, (z) => { z.moveTo((x * s) / 2, (y * s) / 2); z.lineTo((x * s) / 2 - x * Math.cos(a) * l * 1.6, (y * s) / 2 - y * Math.sin(a) * l * 1.6); }); }
+  q.restore();
+});
+/** Istårn: toppen i (0,0), H højt. */
+function tower(g: G, H: number, i: number) {
+  const c = ['#a8daf8', '#b9d2fb', '#a5e0f2', '#c3cffa', '#aad6fb'][i % 5], w = 74;
+  clay(g, path((p) => { p.moveTo(-w / 2, 20); p.lineTo(w / 2, 20); p.lineTo(w / 2 + 10, H + 40); p.lineTo(-w / 2 - 10, H + 40); p.closePath(); }), c, 0, H + 40, 6);
+  fill(g, poly(-w / 2 + 6, 20, -w / 2 + 22, 20, -w / 2 + 18, H + 40, -w / 2 - 4, H + 40), 'rgba(255,255,255,.4)');
+  for (let y = 78; y < H - 10; y += 76) { fill(g, path((p) => { p.moveTo(-11, y + 34); p.lineTo(-11, y + 8); p.quadraticCurveTo(0, y - 14, 11, y + 8); p.lineTo(11, y + 34); p.closePath(); }), dark(c, 0.26)); fill(g, path((p) => { p.moveTo(-7, y + 34); p.lineTo(-7, y + 10); p.quadraticCurveTo(0, y - 6, 7, y + 10); p.lineTo(7, y + 34); p.closePath(); }), '#ffeeb0'); }
+  for (const x of [-34, -17, 0, 17, 34]) { const l = 20 + Math.abs(Math.sin(x * 3 + i)) * 22; fill(g, poly(x - 8, 26, x + 8, 26, x, 26 + l), light(c, 0.6)); }
+  clay(g, box(-w / 2 - 12, 0, w + 24, 30, 13), light(c, 0.35), 0, 30, 5); clay(g, oval(0, 2, w / 2 + 8, 10), '#ffffff', -8, 12, 2);
+}
+/** Tingene, der rimede, som én isskulptur. Origo i bunden, ca. 150 høj. */
+export function sculpture(g: G, words: WordId[]) {
+  g.save(); g.translate(0, -90); sprite(g, 'rskulp' + words.join(), 230, 220, (q) => {
+    const put: [number, number, number][] = words.length > 2 ? [[-40, 42, 0.66], [40, 42, 0.66], [0, -26, 0.66]] : [[0, 32, 0.92], [0, -46, 0.7]];
+    const all = (dx = 0, dy = 0) => words.slice(0, 3).forEach((w, i) => { const [x, y, s] = put[i]; q.save(); q.translate(x + dx, y + dy); q.scale(s, s); icon(q, w); q.restore(); });
+    for (let i = 0; i < 10; i++) all(Math.cos((i / 10) * TAU) * 6, Math.sin((i / 10) * TAU) * 6);
+    q.globalCompositeOperation = 'source-in'; q.fillStyle = '#f2fbff'; q.fillRect(-140, -140, 280, 280); q.globalCompositeOperation = 'source-over'; all();
+    // Farverne bliver til is: mørkt → dyb blå, lyst → hvidt
+    const im = q.getImageData(0, 0, q.canvas.width, q.canvas.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const m = clamp((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255), e = m * m * (3 - 2 * m); d[i] = 58 + 190 * e; d[i + 1] = 136 + 117 * e; d[i + 2] = 205 + 50 * e; }
+    q.putImageData(im, 0, 0); q.globalCompositeOperation = 'source-atop';
+    q.globalAlpha = 0.4; fill(q, poly(-90, 60, -10, -110, 14, -110, -62, 90), '#fff'); fill(q, poly(-20, 100, 62, -70, 70, -70, -8, 100), '#fff'); q.globalAlpha = 1; q.globalCompositeOperation = 'source-over';
+  }, 1.4); g.restore();
 }

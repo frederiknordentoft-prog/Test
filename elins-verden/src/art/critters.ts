@@ -15,7 +15,7 @@ export interface Life {
 export function animal(g: G, k: Animal, l: Life) {
   const b = Math.sin(l.t * 2.2 + (l.seed ?? 0)) * 1.8, open = l.open ?? 0;
   const face = { look: l.look, blink: blinkAt(l.t, l.seed), happy: l.happy };
-  shadow(g, 0, 0, 72);
+  if (!l.air && !l.sit) shadow(g, 0, 0, 72);
   const wag = Math.sin(l.t * (l.happy ? 14 : 3)) * 0.18;
   if (k === 'ko') {
     for (const s of [-1, 1]) { clay(g, box(s * 32 - 15, -34, 30, 34, 9), '#fffaf0', -34, 0, 3); clay(g, box(s * 32 - 16, -12, 32, 13, 6), '#6b5566', -12, 1, 2); }
