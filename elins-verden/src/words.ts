@@ -9,7 +9,7 @@ export const RHYMES = {
   erne: ['stjerne', 'lanterne'], ugle: ['ugle', 'kugle'], oern: ['bjoern', 'oern'], in: ['kanin', 'delfin', 'rosin'], o: ['ko', 'sko', 'bro'],
   oed: ['broed', 'groed'], ave: ['gave', 'mave'], ampe: ['lampe', 'svampe'], ukke: ['dukke', 'krukke'], ande: ['pande', 'spande'],
 } as const;
-const EXTRA = ['bus', 'fisk', 'maane', 'noegle', 'aeble', 'banan', 'ballon', 'loeve', 'raev', 'slange', 'blomst', 'fe', 'robot', 'drage', 'krone', 'ring', 'hjerte', 'sok'] as const;
+const EXTRA = ['bus', 'fisk', 'maane', 'noegle', 'aeble', 'banan', 'ballon', 'loeve', 'raev', 'slange', 'blomst', 'fe', 'robot', 'drage', 'krone', 'ring', 'hjerte', 'sok', 'elefant', 'egern'] as const;
 export type Rhyme = keyof typeof RHYMES;
 export type WordId = (typeof RHYMES)[Rhyme][number] | (typeof EXTRA)[number];
 export const WORDS = [...Object.values(RHYMES).flat(), ...EXTRA] as WordId[];

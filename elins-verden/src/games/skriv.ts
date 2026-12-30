@@ -11,6 +11,8 @@ import { TAU, alpha, clamp, dist, ease, lerp, light, pick, rand, sample, seeded 
 import { store } from '../store';
 import { WORDS, letter, spell, word, type WordId } from '../words';
 import { lines } from '../lines';
+import { DrypTur } from './dryptur';
+import { nod, quiet } from './rim';
 
 // ---- Bogstavernes streger ----
 // Kasse: 100 høj, w bred. Rækkefølge og retning som i dansk skolestil: oppefra og ned, venstre mod højre, runde former mod uret.
@@ -79,7 +81,7 @@ function ink(g: G, p: Path2D, c: string, w: number) {
 }
 
 // ---- Ordene ----
-const POOL: WordId[][] = [[], ['is', 'ko', 'fe', 'sol', 'tog'], ['sol', 'mus', 'kat', 'hus', 'hat', 'tog', 'bus', 'sko'], ['mus', 'kat', 'hus', 'fisk', 'bog', 'gris', 'sok', 'bro', 'ring'], ['fisk', 'hest', 'hane', 'ugle', 'maane', 'loeve', 'raev', 'stol'], ['krone', 'drage', 'banan', 'robot', 'kanin', 'lampe', 'hjerte', 'kugle', 'ballon']];
+const POOL: WordId[][] = [[], ['is', 'ko', 'fe', 'sol', 'tog'], ['sol', 'mus', 'kat', 'hus', 'hat', 'tog', 'bus', 'sko'], ['mus', 'kat', 'hus', 'fisk', 'bog', 'gris', 'sok', 'bro', 'ring'], ['fisk', 'hest', 'bog', 'maane', 'loeve', 'raev', 'sok', 'hane'], ['ugle', 'gris', 'stol', 'ring', 'skaal', 'broed', 'gave', 'hest', 'fisk']];   // højst fire bogstaver, når de skrives efter hukommelsen
 interface Task { text: string[]; w: WordId | null; me: boolean }
 const task = (t: string): Task | null => { const text = [...t.toUpperCase()].filter((c) => GLYPHS[c]); return text.length ? { text, me: t.toUpperCase() === 'ELIN', w: WORDS.find((w) => spell(w).toUpperCase() === text.join('')) ?? null } : null; };
 /** Hvad ordet gør, når det bliver levende. */
@@ -87,9 +89,13 @@ type Act = 'hop' | 'lys' | 'fald' | 'loeb' | 'spring' | 'flyv' | 'voks';
 const ACT: Partial<Record<WordId, Act>> = { is: 'fald', hat: 'fald', sko: 'fald', sok: 'fald', banan: 'fald', kugle: 'fald', sol: 'lys', maane: 'lys', lampe: 'lys', krone: 'lys', ring: 'lys', hjerte: 'lys', mus: 'loeb', tog: 'loeb', bus: 'loeb', kanin: 'loeb', raev: 'loeb', fisk: 'spring', fe: 'flyv', ugle: 'flyv', drage: 'flyv', ballon: 'flyv', ko: 'hop', kat: 'hop', gris: 'hop', hest: 'hop', hane: 'hop', loeve: 'hop', robot: 'hop' };
 const VOICE: Partial<Record<WordId, () => void>> = { ko: sfx.moo, kat: sfx.meow, gris: sfx.oink, hest: () => { sfx.neigh(); sfx.clop(); }, hane: sfx.crow, tog: sfx.toot, bus: sfx.toot, fisk: sfx.splash, ugle: sfx.hoot, is: sfx.ice, sol: sfx.grow, maane: sfx.night, mus: () => { for (const at of [0, 0.14, 0.34]) tone(1900, { to: 2500, dur: 0.07, vol: 0.16, at }); }, drage: sfx.blow, fe: sfx.magic, kanin: sfx.boing, loeve: () => tone(130, { to: 85, type: 'sawtooth', dur: 0.8, vol: 0.14, attack: 0.08 }) };
 const INKS = ['#ffd24a', '#ff8fc4', '#6fe0f2', '#9be86b', '#c9a4ff', '#ffa65c'];
-const STEP = 6, TOL = 56, REACH = 20;   // punktafstand, hvor skævt fingeren må gå, og hvor mange punkter frem der ledes
+const STEP = 6, TOL = 56, NEAR = 14, REACH = 20;   // punktafstand, hvor skævt fingeren må gå, og hvor mange punkter frem der ledes, når fingeren sættes ned, og når den er i gang
+/** Bogstaver, der ser anderledes ud spejlvendt, og hvad Dryp kan finde på at skrive i stedet for andre. */
+const TURNS = 'BCDEFGJKLNPRSZ', MIXED: Record<string, string> = { A: 'V', B: 'R', C: 'G', D: 'O', E: 'F', F: 'E', G: 'C', H: 'N', I: 'T', J: 'U', K: 'H', L: 'I', M: 'N', N: 'M', O: 'D', P: 'R', R: 'P', S: 'C', T: 'I', U: 'V', V: 'U', W: 'M', X: 'K', Y: 'V', Z: 'N', Æ: 'E', Ø: 'O', Å: 'A' };
 
-interface Cur { ch: string; pts: Pt[][]; p: number[]; si: number; c: string; k: number; x: number; y: number; /** Er vejen vist færdig? */ shown: boolean; stars: Pt[]; done: () => void }
+interface Cur { ch: string; pts: Pt[][]; /** Stregens retning i hvert punkt. */ dir: Pt[][]; /** Er der allerede talt en fejl? */ miss?: boolean; p: number[]; si: number; c: string; k: number; x: number; y: number; /** Er vejen vist færdig? */ shown: boolean; stars: Pt[]; done: () => void }
+/** got = er i gang med at skrive, carry = har gjort en streg færdig uden at løfte, run/back = hvor langt den er gået den rigtige og den forkerte vej. */
+interface Pen { x: number; y: number; lost: number; run: number; back: number; got?: boolean; carry?: boolean; told?: boolean }
 interface Slot { ch: string; x: number; k: number; c: string }
 
 /** Tryllestaven: skriv store bogstaver ad en glitrende bane, og se ordet blive levende. */
@@ -101,9 +107,14 @@ export class Skriv extends Game {
   private slots: Slot[] = [];
   private job!: Task;
   /** lane: banens synlighed, dot: startprikken, demo: stjernen skriver selv (0–1), row: rækken → det store ord. */
-  private v = { lane: 1, dot: 1, demo: 0, row: 0 };
+  private v = { lane: 1, dot: 1, demo: 0, row: 0, wink: 0, rest: 0 };
   private fairy!: Node; private fay = { happy: 0, cast: 0 };
-  private pens = new Map<number, { x: number; y: number; lost: number }>();
+  private pens = new Map<number, Pen>();
+  /** Ordets niveau, om det skrives efter hukommelsen, og hvornår Dryp sidst sagde, hvor man begynder. */
+  private lv = 1; private mem = false; private toldAt = -9;
+  canTurn = true; private tur: DrypTur | null = null;
+  /** Dryps bogstav: k = hvor meget der er skrevet, flip = -1 er spejlvendt. */
+  private his: { ch: string; c: string; S: number; x: number; y: number; pts: Pt[]; ends: number[]; k: number; flip: number; a: number } | null = null;
   private wand = { x: 0, y: 0, on: 0 };
   private still = 0; private helped = false; private told = false; private said = false;
   private used: string[] = [];
@@ -116,6 +127,7 @@ export class Skriv extends Game {
   private get cx() { return this.box.x + this.ww / 2; }
 
   setup() {
+    if (this.level >= 4 && (store.plays.skriv ?? 1) < 2) this.rounds = 2; // to ord er nok efter hukommelsen; den tredje runde er ellers Dryps, og der skrives kun ét bogstav
     this.box = { x: 218, y: 82, w: this.w - 218 - 46, h: this.h - 82 - 26 };
     this.fairy = this.add((g, n) => { const t = this.t; g.translate(0, Math.sin(t * 1.9) * 9); g.rotate(-this.fay.cast * 0.16); FIGS.blomsterfe.draw(g, { t, air: true, happy: this.fay.happy > 0 || this.fay.cast > 0.2, open: this.talk && speaking ? 0.35 + Math.abs(Math.sin(t * 13)) * 0.6 : 0, look: this.look(n) }); }, { x: this.w - 122, y: this.h * 0.45, z: 20, scale: 0.92, hitW: 170, hitH: 220, hitY: -110, tag: 'fe' });
     this.fairy.onDown = () => { this.fay.happy = 1; void this.tell('skriv.pust'); fx.sparkle(this.fairy.x - 60, this.fairy.y - 120, '#ff8fc4', 10, 200); };
@@ -137,13 +149,14 @@ export class Skriv extends Game {
   }
 
   async round(i: number) {
-    const lv = this.level, t = (this.job = this.choose(i)); this.used.push(t.text.join('')); this.treat = t.w; this.v.row = 0; this.act = null;
+    const t = (this.job = this.choose(i)); this.mem = this.level >= 4 && t.text.length <= 4; const lv = (this.lv = this.mem ? this.level : Math.min(3, this.level)); this.used.push(t.text.join('')); this.treat = t.w; this.v.row = 0; this.act = null;
     const sz = Math.min(0.74, (this.ww - 230) / t.text.reduce((s, c) => s + GLYPHS[c].w + 22, 0)), W = t.text.reduce((s, c) => s + (GLYPHS[c].w + 22) * sz, 0);
     let x = this.cx - W / 2 + (t.w ? 62 : 0); this.rowS = sz;
-    this.rowIcon.x = x - 74; this.rowIcon.scale = 0; if (t.w) void this.tween(this.rowIcon, { scale: 0.74 }, 0.45, ease.back);
+    this.rowIcon.x = x - 74; this.rowIcon.scale = 0; this.rowIcon.enabled = !!t.w; if (t.w) void this.tween(this.rowIcon, { scale: 0.74 }, 0.45, ease.back);
     const cs = sample(INKS, INKS.length);
     this.slots = t.text.map((ch, k) => { const w = (GLYPHS[ch].w + 22) * sz, s = { ch, x: x + w / 2, k: 0, c: cs[k % cs.length] }; x += w; return s; });
     const what: Line[] = t.me ? ['skriv.dit'] : t.w ? ['skriv.ordet', word(t.w)] : [];
+    if (this.turn) { await this.dryps(t, lv); return this.magic(i); }
     for (let k = 0; k < t.text.length; k++) {
       const first = !k && !i, hello: Line[] = first && (store.plays.skriv ?? 1) <= 2 ? ['skriv.velkommen'] : [];
       if (!k) { const l: Line[] = [...what, ...(lv < 4 ? (i ? [] : ['skriv.foelg'] as Line[]) : [])]; void this.ask(...(l.length ? l : ['skriv.foelg'] as Line[])); if (hello.length) void this.tell('skriv.velkommen').then(() => { if (!speaking) this.repeat(); }); }
@@ -152,20 +165,37 @@ export class Skriv extends Game {
     await this.magic(i);
   }
   private rowS = 0.7;
+  /** Dryp skriver ét bogstav i ordet, tit spejlvendt eller et helt andet. Barnet dømmer og skriver det rigtige. */
+  private async dryps(t: Task, lv: number) {
+    const ok = Math.random() < 0.34, odd = t.text.flatMap((c, k) => (TURNS.includes(c) ? [k] : [])), mir = !ok && odd.length > 0 && Math.random() < 0.65, k = odd.length ? pick(odd) : Math.floor(Math.random() * t.text.length), me = this.slots[k], ch = ok || mir ? me.ch : MIXED[me.ch], nm = name(me.ch);
+    this.host.enabled = false; void this.after(say('tur.nu')); await this.wait(0.8);
+    for (const [j, s] of this.slots.entries()) if (j !== k) { s.k = 1; this.hop[j] = 1; bell(523 * 2 ** (j / 4), 0.2); await this.wait(0.3); }
+    await quiet(this, 5); await this.after(say(...(t.me ? ['skriv.dit'] : ['skriv.ordet', word(t.w!)]) as Line[]));
+    const gl = GLYPHS[ch], S = 2.75, x = this.cx - (gl.w * S) / 2, y = this.box.y + 146, ss = gl.s.map((s) => walk(s.map((p, j) => ({ x: x + p.x * S + Math.sin(j * 0.42 + 1) * 5, y: y + p.y * S })), STEP)), h = (this.his = { ch, c: me.c, S, x, y, pts: ss.flat(), ends: ss.map((_, j) => ss.slice(0, j + 1).reduce((n, q) => n + q.length, 0)), k: 0, flip: mir ? -1 : 1, a: 1 });
+    this.dryp.react('point', 3); if (nm) void say(nm); const notes = async () => { for (let j = 0; h.k < 1; j++) { tone(392 * 2 ** ([0, 2, 4, 7, 9, 12][j % 6] / 12), { dur: 0.2, vol: 0.12 }); await this.wait(0.13); } }; void notes();
+    await this.tween(h, { k: 1 }, 0.5 + gl.s.length * 0.5, ease.inOut); sfx.snap(); this.host.enabled = true;
+    const d = (this.tur = new DrypTur(this, ok)); this.hint = nod(d); const dom = d.judge(this.cx, this.box.y + this.box.h - 98); void this.ask(...(nm ? [nm] : []), 'tur.rigtigt');
+    const good = await dom; this.tur = this.hint = null;
+    if (ok) { this.his = null; this.from = { ch, k: S, x, y } as Cur; me.k = 0.001; await this.tween(me, { k: 1 }, 0.55, ease.inOut); return; }
+    // Vis forskellen: det spejlvendte vender sig om, og det forkerte bogstav falder af
+    sfx.whoosh(); if (mir) { await this.tween(h, { flip: 1 }, 0.7, ease.inOut); await this.wait(good ? 0.1 : 0.6); } void this.tween(h, { a: 0, y: h.y + (mir ? 0 : 200) }, 0.4, ease.in).then(() => (this.his = null)); await this.wait(0.3);
+    void this.ask(...(nm ? [nm] : []), ...(lv < 4 ? ['skriv.foelg'] as Line[] : [])); await this.write(k, lv);
+  }
 
   /** Ét bogstav. Er færdigt, når alle streger er skrevet. */
   private write(k: number, lv: number): Promise<void> {
     const ch = this.slots[k].ch, gl = GLYPHS[ch], top = this.box.y + 142, S = Math.min(4.25, (this.box.y + this.box.h - 48 - top) / 100), x = this.cx - (gl.w * S) / 2, y = top + ((this.box.y + this.box.h - 48 - top) - 100 * S) / 2;
-    this.helped = false; this.still = 0; const mem = lv >= 4;
+    this.helped = false; this.still = 0; const mem = this.mem;
     return new Promise((done) => {
-      const cur: Cur = { ch, pts: gl.s.map((s) => walk(s.map((p) => ({ x: x + p.x * S, y: y + p.y * S })), STEP)), p: gl.s.map(() => 0), si: 0, c: this.slots[k].c, k: S, x, y, shown: !mem, stars: mem ? gl.s.flatMap((s) => stars(s, lv === 4)).map((p) => ({ x: x + p.x * S, y: y + p.y * S })) : [], done };
+      const pts = gl.s.map((s) => walk(s.map((p) => ({ x: x + p.x * S, y: y + p.y * S })), STEP)), dir = pts.map((a) => a.map((_, i) => { const p = a[Math.max(0, i - 2)], q = a[Math.min(a.length - 1, i + 2)], d = dist(p.x, p.y, q.x, q.y); return d > 1 ? { x: (q.x - p.x) / d, y: (q.y - p.y) / d } : { x: 0, y: 0 }; }));
+      const cur: Cur = { ch, pts, dir, p: gl.s.map(() => 0), si: 0, c: this.slots[k].c, k: S, x, y, shown: !mem, stars: mem ? gl.s.flatMap((s) => stars(s, lv === 4)).map((p) => ({ x: x + p.x * S, y: y + p.y * S })) : [], done };
       this.cur = cur; Object.assign(this.v, { lane: 0, dot: 0, demo: 0 });
       const s0 = cur.pts[0][0]; if (!this.wand.on) Object.assign(this.wand, s0);
       void this.tween(this.v, { lane: 1 }, 0.25);
       if (!mem) void this.tween(this.v, { dot: 1 }, 0.3);
       else {
         // Vis vejen én gang, og lad den så forsvinde. Begynder barnet før tid, springes resten over.
-        void this.tween(this.v, { demo: 1 }, 0.5 + 0.32 * gl.s.length, ease.inOut, 0.15).then(() => { if (this.cur !== cur || cur.shown) return; cur.shown = true; void this.fade(lv); if (!this.told) { this.told = true; void this.ask('skriv.selv'); } });
+        void this.tween(this.v, { demo: 1 }, 0.5 + 0.32 * gl.s.length, ease.inOut, 0.15).then(() => { if (this.cur !== cur || cur.shown) return; cur.shown = true; void this.fade(lv); if (!this.told) { this.told = true; void quiet(this, 9).then(() => { if (this.cur === cur && !this.pens.size && !cur.p.some((p) => p > 3)) void this.ask('skriv.selv'); }); } });
       }
       this.hint = () => { const c = this.cur; if (!c || !c.shown) return null; const a = c.pts[c.si], p = c.p[c.si]; return { from: a[p], to: a[Math.min(a.length - 1, p + 45)] }; };
     });
@@ -175,25 +205,53 @@ export class Skriv extends Game {
   private help() { if (this.helped || !this.cur) return; this.helped = true; this.mistakes++; sfx.tick(); this.dryp.react('point', 1.4); void this.tween(this.v, { lane: 1, dot: 1 }, 0.5); }
 
   // ---- Fingeren ----
-  rawDown(id: number, x: number, y: number) { this.pens.set(id, { x, y, lost: 0 }); if (!this.wand.on) { this.wand.x = x; this.wand.y = y; } this.pen(id, x, y); return true; }
+  rawDown(id: number, x: number, y: number) { this.pens.set(id, { x, y, lost: 0, run: 0, back: 0 }); if (!this.wand.on) { this.wand.x = x; this.wand.y = y; } this.pen(id, x, y); return true; }
   rawMove(id: number, x: number, y: number) { if (this.pens.has(id)) this.pen(id, x, y); }
-  rawUp(id: number) { const p = this.pens.get(id); if (!p) return; this.pens.delete(id); if (p.lost > 170) { if (this.level >= 4) this.help(); else if (!this.said) { this.said = true; void say('skriv.roligt'); } } }
+  rawUp(id: number) {
+    const f = this.pens.get(id), c = this.cur; if (!f) return; this.pens.delete(id); if (!c) return;
+    if (f.got && c.pts[c.si].length - 1 - c.p[c.si] <= 9) { this.stroke(); return; } // næsten i mål er i mål
+    if (f.told || f.lost < (f.got ? 170 : 100)) return;
+    if (this.mem) this.help(); else if (!f.got) { if (!f.carry) this.show(c); } else if (!this.said && !speaking) { this.said = true; void say('skriv.roligt'); }
+  }
   private pen(id: number, x: number, y: number) {
-    const f = this.pens.get(id)!, c = this.cur, moved = dist(x, y, f.x, f.y); f.x = x; f.y = y; this.wand.x = x; this.wand.y = y; this.wand.on = 0.25;
+    const f = this.pens.get(id)!, c = this.cur, d = dist(x, y, f.x, f.y); this.wand.x = x; this.wand.y = y; this.wand.on = 0.25;
     if (!c) return;
-    if (!c.shown) { c.shown = true; void this.tween(this.v, { demo: 0 }, 0.01); void this.fade(this.level); }
-    const near = (k: number) => { const a = c.pts[k], p = c.p[k]; let b = p, bd = Infinity; for (let i = p; i < Math.min(a.length, p + REACH); i++) { const d = dist(x, y, a[i].x, a[i].y); if (d < bd) { bd = d; b = i; } } return { i: b, d: bd }; };
-    let n = near(c.si);
-    if (n.d > 42) { // Barnet må gerne tage en anden streg først, men en finger, der hviler, vælger ikke om
-      for (let k = 0; k < c.pts.length; k++) if (k !== c.si && c.p[k] < c.pts[k].length - 1) { const m = near(k); if (m.d < 30 && m.d < n.d && m.i - c.p[k] > 3) { c.si = k; n = m; } }
-    }
-    const a = c.pts[c.si], was = c.p[c.si];
-    if (n.d > TOL || n.i <= was) { f.lost += moved; if (moved > 3 && Math.random() < 0.4) this.glitter(x, y, '#fffaf0', 1); return; }
-    f.lost = 0; this.still = 0; c.p[c.si] = n.i;
-    // Melodien stiger med stregen, så det at skrive lyder af noget
-    for (let i = was + 1; i <= n.i; i++) if (i % 5 === 0) { const st = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; tone(392 * 2 ** (st[Math.floor((i / a.length) * 10.9)] / 12), { dur: 0.22, vol: 0.13 }); }
-    this.glitter(a[n.i].x, a[n.i].y, c.c, 2);
-    if (n.i >= a.length - 4) this.stroke();
+    if (!c.shown) { c.shown = true; void this.tween(this.v, { demo: 0 }, 0.01); void this.fade(this.lv); }
+    if (d < 7) return; // små rystelser har ingen retning
+    // Store spring deles op, så også en hurtig finger følger stregen rundt om hjørnerne
+    const n = Math.ceil(d / 14), x0 = f.x, y0 = f.y; f.x = x; f.y = y;
+    for (let i = 1; i <= n && this.cur === c; i++) this.feel(f, c, lerp(x0, x, i / n), lerp(y0, y, i / n), (x - x0) / d, (y - y0) / d, d / n);
+  }
+  /** Nærmeste punkt på streg k mellem a og b, hvor fingeren går samme vej som stregen (way = 1) eller imod den (-1). */
+  private seek(c: Cur, k: number, a: number, b: number, x: number, y: number, ux: number, uy: number, way: 1 | -1, min: number) {
+    let i = -1, d = Infinity, dot = 0; for (let j = Math.max(0, a); j <= Math.min(b, c.pts[k].length - 1); j++) { const v = c.dir[k][j], q = c.pts[k][j], z = (v.x * ux + v.y * uy) * way; if (z < min) continue; const e = dist(x, y, q.x, q.y); if (e < d) { d = e; i = j; dot = z; } }
+    return { i, d, dot };
+  }
+  /** Fingeren er rykket et lille stykke i retningen (ux, uy). Stregen fyldes kun, når den går samme vej. */
+  private feel(f: Pen, c: Cur, x: number, y: number, ux: number, uy: number, step: number) {
+    const far = f.got ? REACH : NEAR, todo = c.pts.map((_, k) => k).filter((k) => c.p[k] < c.pts[k].length - 1); let m = this.seek(c, c.si, c.p[c.si] + 1, c.p[c.si] + far, x, y, ux, uy, 1, 0.2);
+    // Barnet må gerne tage en anden streg først
+    for (const k of todo) if (k !== c.si) { const q = this.seek(c, k, c.p[k] + 1, c.p[k] + NEAR, x, y, ux, uy, 1, 0.5); if (q.d < 34 && q.d < m.d - 14 && q.dot > m.dot) { c.si = k; m = q; } }
+    if (m.d <= TOL) { f.run += step; if (!f.got && f.run < 20) return; f.lost = f.back = 0; f.got = true; this.still = 0; this.fillTo(c, m.i); if (m.i >= c.pts[c.si].length - 4) { this.stroke(); f.got = false; f.carry = true; } return; }
+    f.lost += step; f.run = Math.max(0, f.run - step * 2); if (Math.random() < 0.3) this.glitter(x, y, '#fffaf0', 1);
+    if (f.carry || f.told) return;
+    // Baglæns: fingeren følger en streg, der mangler, men den forkerte vej, og ikke bare hen over noget, der er skrevet
+    let bad = Infinity, at = c.si, near = Infinity;
+    for (const k of todo) { const q = this.seek(c, k, c.p[k], 999, x, y, ux, uy, -1, 0.5); if (q.d < bad) { bad = q.d; at = k; } near = Math.min(near, this.seek(c, k, c.p[k], 999, x, y, ux, uy, 1, 0.2).d); }
+    for (const [k, p] of c.p.entries()) if (p > 3) for (let j = 0; j <= p; j += 2) near = Math.min(near, dist(x, y, c.pts[k][j].x, c.pts[k][j].y));
+    f.back = bad < 48 && bad < near - 4 ? f.back + step : Math.max(0, f.back - step); if (f.back > 30) f.got = false;
+    if (f.back > Math.min(70, c.pts[at].length * STEP * 0.35)) { f.told = true; if (c.p[c.si] < 3) c.si = at; if (!c.miss) { c.miss = true; this.mistakes++; } this.show(c); }
+  }
+  /** Prikken vinker, og Dryp siger, hvor man begynder. */
+  private show(c: Cur) {
+    this.v.wink = 1; void this.tween(this.v, { wink: 0 }, 1.6, ease.lin); void this.tween(this.v, { dot: 1 }, 0.2); this.dryp.react('point', 1.4); this.still = 0; bell(784, 0.16); bell(988, 0.14, 0.12);
+    if (speaking || this.t - this.toldAt < 5) return; this.toldAt = this.t; void say(c.pts[c.si][c.p[c.si]].y < c.y + 30 * c.k ? 'skriv.oppe' : 'skriv.prik');
+  }
+  /** Fylder stregen til punkt n. Melodien stiger med, så det at skrive lyder af noget. */
+  private fillTo(c: Cur, n: number) {
+    const a = c.pts[c.si], was = c.p[c.si]; c.p[c.si] = n;
+    for (let i = was + 1; i <= n; i++) if (i % 5 === 0) { const st = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; tone(392 * 2 ** (st[Math.floor((i / a.length) * 10.9)] / 12), { dur: 0.22, vol: 0.13 }); }
+    this.glitter(a[n].x, a[n].y, c.c, 2);
   }
   private glitter(x: number, y: number, c: string, n: number) { for (let i = 0; i < n; i++) fx.emit({ x: x + rand(16, -16), y: y + rand(16, -16), vx: rand(60, -60), vy: rand(20, -70), g: 190, life: rand(0.9, 0.4), size: rand(18, 8), color: i % 2 ? '#fffaf0' : c, kind: i % 2 ? 'dot' : 'star', drag: 0.3 }); }
   private stroke() {
@@ -206,9 +264,9 @@ export class Skriv extends Game {
     bell(1047, 0.25, 0.08); bell(1319, 0.2, 0.16); this.dryp.react('cheer', 0.7); this.fay.happy = 0.9; this.from = c;
     void this.after(say(...(nm ? [nm] : []), ...(!this.next && !last ? (this.next = true, ['skriv.naeste'] as Line[]) : [])));
     s.k = 0.001; void this.tween(s, { k: 1 }, 0.55, ease.inOut).then(() => { bell(1568, 0.14); });
-    void this.wait(last ? 0.6 : 0.3).then(() => c.done());
+    void this.wait(last ? 0.6 : 0.3).then(() => (last ? quiet(this, 2) : undefined)).then(() => c.done());
   }
-  private next = false;
+  private next = false; private own = false;
   /** Hvor det færdige bogstav flyver fra. */
   private from: Cur | null = null;
 
@@ -220,6 +278,7 @@ export class Skriv extends Game {
     if (i !== 1) await this.tell('skriv.pust'); else await this.wait(0.55);
     for (let k = 0; k < 14; k++) fx.emit({ x: lerp(this.fairy.x - 60, x, k / 14), y: lerp(this.fairy.y - 110, y, k / 14) - Math.sin((k / 14) * 3) * 60, vy: -20, g: 90, life: 0.4 + k * 0.05, size: 18, color: pick(INKS), kind: 'star' });
     this.right(x, y); sfx.magic(); fx.sparkle(x, y, '#fff3b0', 26, 520);
+    if (!w || !this.own) this.making = { k: 'skilt', text: t.text.join('') }; this.own ||= !w; // Eget navn og familiens ord vinder
     this.act = { w, me: t.me, kind: w ? ACT[w] ?? 'voks' : 'lys', t: 0, x, y, k: 0 }; void this.tween(this.act, { k: 1 }, 0.7, ease.elastic); void this.tween(this.fay, { cast: 0 }, 0.6); this.fay.happy = 3;
     if (w) VOICE[w]?.();
     if (t.me) { sfx.neigh(); this.rain(); } else if (!w) { fx.hearts(x, y, 16); this.shower(22, (g) => { g.fillStyle = '#ff8fc4'; g.beginPath(); heartPath(g, 20); g.fill(); }, 1); }
@@ -244,9 +303,10 @@ export class Skriv extends Game {
   update(dt: number) {
     const v = this.wand, c = this.cur; v.on -= this.pens.size ? 0 : dt; this.fay.happy = Math.max(0, this.fay.happy - dt); if (this.act) this.act.t += dt;
     this.hop = this.hop.map((h) => Math.max(0, (h ?? 0) - dt * 2.2));
-    if (c && v.on <= 0) { v.on = 0; const a = c.pts[c.si][c.p[c.si]], k = 1 - Math.exp(-7 * dt); v.x = lerp(v.x, a.x + 30, k); v.y = lerp(v.y, a.y + 34, k); }
+    if (c && v.on <= 0) { v.on = 0; const a = c.pts[c.si][c.p[c.si]], k = 1 - Math.exp(-7 * dt); v.x = lerp(v.x, a.x + 54, k); v.y = lerp(v.y, a.y + 50, k); }
     if (this.fay.cast > 0.3 && !this.act) for (let i = 0; i < 2; i++) { const a = this.t * 7 + i * Math.PI, R = 150 * (0.4 + 0.6 * Math.abs(Math.sin(this.t * 2.2))); fx.emit({ x: this.cx + Math.cos(a) * R, y: this.box.y + this.box.h * 0.36 + Math.sin(a) * R * 0.8, vx: -Math.cos(a) * 90, vy: -Math.sin(a) * 90, life: 0.8, size: rand(20, 10), color: pick(INKS), kind: 'star' }); }
-    if (c?.stars.length && c.shown && !this.helped) { this.still += dt; if (this.still > (this.level === 4 ? 4.5 : 6)) this.help(); }
+    if (c?.stars.length && c.shown && !this.helped) { this.still += dt; if (this.still > (this.lv === 4 ? 4.5 : 6)) this.help(); }
+    const busy = [...this.pens.values()].some((p) => p.got && p.lost < 40); this.v.rest = clamp(this.v.rest + (busy ? -dt * 6 : dt * 2.5));
     for (const f of this.falls) {
       if ((f.wait -= dt) > 0) continue;
       f.vy += 900 * dt; f.y += f.vy * dt; f.r += f.vr * dt; const gr = this.h - 40;
@@ -266,13 +326,17 @@ export class Skriv extends Game {
     const c = this.cur, v = this.v, t = this.t;
     if (this.act?.kind === 'lys' || this.act?.me) this.rays(g);
     if (c) this.letter(g, c);
+    if (this.his) { // Dryps bogstav
+      const h = this.his, n = Math.floor(h.k * h.pts.length); g.save(); g.globalAlpha = h.a; g.translate(this.cx, h.y - this.box.y - 146); g.scale(h.flip, 1); g.translate(-this.cx, 0);
+      ink(g, path((q) => { let from = 0; for (const e of h.ends) { if (n > from) trace(q, h.pts.slice(from, Math.min(e, n))); from = e; } }), h.c, 12 * h.S); if (h.k < 1 && n) this.wandAt(g, h.pts[n - 1].x, h.pts[n - 1].y); g.restore();
+    }
     this.row(g);
     if (this.act) this.actor(g);
     for (const f of this.falls) if (f.wait <= 0) { g.save(); g.translate(f.x, f.y - 40 * f.s); g.rotate(f.r); g.scale(f.s, f.s); f.f(g); g.restore(); }
     if (c && v.demo <= 0) this.wandAt(g, this.wand.x, this.wand.y + (this.wand.on > 0 ? 0 : Math.sin(t * 3) * 3));
   }
   private letter(g: G, c: Cur) {
-    const v = this.v, t = this.t, W = 12 * c.k, lv = this.level, all = path((q) => { for (const s of c.pts) trace(q, s); }); g.lineCap = g.lineJoin = 'round';
+    const v = this.v, t = this.t, W = 12 * c.k, lv = this.lv, all = path((q) => { for (const s of c.pts) trace(q, s); }); g.lineCap = g.lineJoin = 'round';
     const lane = v.lane * (lv >= 3 && !this.helped && lv < 4 ? 0.42 : 1);
     if (lane > 0.01) {
       g.save(); g.globalAlpha = lane; g.strokeStyle = '#8d80d6'; g.lineWidth = W * 1.62; g.stroke(all); g.strokeStyle = '#5b4fa8'; g.lineWidth = W * 1.4; g.stroke(all);
@@ -293,13 +357,14 @@ export class Skriv extends Game {
       const go = this.pens.size > 0 && this.wand.on > 0, far = a.length - 1 - p, u = (t % 1.7) / 1.25, i = go ? Math.min(a.length - 1, p + 14 + Math.round(Math.sin(t * 7) * 2)) : p + Math.round(Math.min(far, 70) * ease.inOut(clamp(u)));
       for (let k = 5; k >= 0; k--) { const j = Math.max(p, i - k * 4), z = a[Math.min(j, a.length - 1)]; if (z) { g.save(); g.globalAlpha = (go ? 0.9 : clamp(Math.min(u * 6, (1.36 - u) * 6))) * (k ? 0.32 - k * 0.05 : 1); g.translate(z.x, z.y); g.rotate(t * 2); starPath(g, k ? 13 - k : 21); g.fillStyle = k ? '#fff3b0' : '#fffaf0'; g.fill(); g.restore(); } }
     }
-    if (v.dot > 0.01 && p < 3) { const s = a[0], r = 25 + Math.sin(t * 5) * 3; g.save(); g.globalAlpha = v.dot; g.translate(s.x, s.y); fill(g, circle(0, 0, r + 13 + Math.sin(t * 5) * 5), 'rgba(110,230,120,.3)'); clay(g, circle(0, 0, r), PAL.green, -r, r, 4); gloss(g, -8, -10, 7, 4); g.restore(); }
+    // Den grønne prik er der, hvor fingeren skal sættes: ved begyndelsen, og hvor man slap
+    const dot = v.dot * (p < 3 ? 1 : v.rest); if (dot > 0.01) { const s = a[p], w = v.wink * Math.abs(Math.sin(v.wink * 13)), r = (25 + Math.sin(t * 5) * 3) * (p < 3 ? 1 : 0.8) * (1 + w * 0.5); g.save(); g.globalAlpha = dot; g.translate(s.x, s.y - w * 14); fill(g, circle(0, 0, r + 13 + Math.sin(t * 5) * 5 + w * 16), 'rgba(110,230,120,.3)'); clay(g, circle(0, 0, r), PAL.green, -r, r, 4); gloss(g, -8, -10, 7, 4); g.restore(); }
   }
   /** Små blink i blækket. */
   private twinkle(g: G, p: Pt[], n: number, seed: number) { for (let i = 4; i < n; i += 9) { const a = Math.sin(this.t * 4 + i * 1.7 + seed * 3); if (a < 0.25) continue; g.save(); g.globalAlpha = a; g.translate(p[i].x + Math.sin(i * 5) * 12, p[i].y + Math.cos(i * 3) * 12); starPath(g, 9, 0.28, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); } }
   /** Ordet i toppen; til sidst samles det stort under billedet. */
   private row(g: G) {
-    const v = this.v, S = this.rowS, mem = this.level >= 4 && !this.act, n = this.slots.length; if (!n || v.row > 1.98) return;
+    const v = this.v, S = this.rowS, mem = this.mem && !this.act, n = this.slots.length; if (!n || v.row > 1.98) return;
     const tot = this.slots.reduce((s, q) => s + GLYPHS[q.ch].w + 24, 0), Z = Math.min(1.75, (this.ww - 90) / tot), k = clamp(v.row); let bx = this.cx - (tot * Z) / 2;
     g.save(); if (v.row > 1) g.globalAlpha = 2 - v.row;
     this.slots.forEach((s, i) => {
@@ -343,6 +408,7 @@ export class Skriv extends Game {
   }
 
   bot(): BotMove | null {
+    if (this.tur) return this.tur.bot();
     const c = this.cur; if (!c || this.finished || !c.shown) return null;
     const a = c.pts[c.si].slice(c.p[c.si]), r = a.filter((_, i) => i % 4 === 0); r.push(a[a.length - 1]); return { path: r };
   }

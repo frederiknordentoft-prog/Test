@@ -1,7 +1,7 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
-import type { G, Node, Target } from '../engine/scene';
+import type { G, Node, Scene, Target } from '../engine/scene';
 import { fx, starPath } from '../engine/particles';
-import { box, circle, clay, fill, line, oval, path, poly, shadow, sprite } from '../art/kit';
+import { box, circle, clay, fill, line, oval, path, poly, shadow, sprite, live } from '../art/kit';
 import { icon } from '../art/icons';
 import { FIGS } from '../art/figures';
 import { sun } from '../art/things';
@@ -9,6 +9,8 @@ import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
 import { store } from '../store';
 import { RHYMES, WORDS, firstOf, rhymeOf, word, type WordId } from '../words';
+import { DrypTur } from './dryptur';
+import { motif } from '../art/made';
 
 // ---- Hvad der rimer ----
 /** Bus har kort u og rimer ikke rent på hus og mus. Den er derfor sin egen her. */
@@ -17,9 +19,9 @@ const FAMS = Object.fromEntries(Object.entries(RHYMES).map(([k, v]) => [k, (v as
 /** Familier og ord, der lyder næsten ens, når man siger dem højt på dansk. De må aldrig stå sammen, for så er "forkert" til diskussion. */
 const NEAR = [
   ['og', 'o', 'ol', 'aal', 'sok'],                                             // tog/ko/sol/bål
-  ['at', 'and', 'ane', 'ande', 'ave', 'ampe', 'banan', 'drage', 'slange'],     // kat/vand, hane/pande, gave/drage (d'et i and er stumt)
+  ['at', 'and', 'ane', 'ande', 'ave', 'ampe', 'banan', 'drage', 'slange', 'elefant'], // kat/vand, hane/pande, gave/drage (d'et i and er stumt)
   ['ane', 'maane', 'krone'], ['ave', 'loeve'], ['is', 'in', 'fisk'], ['us', 'bus'],
-  ['erne', 'oern', 'oed', 'hjerte'], ['ugle', 'noegle', 'aeble', 'ukke'],
+  ['erne', 'oern', 'oed', 'hjerte', 'egern'], ['ugle', 'noegle', 'aeble', 'ukke'],
 ];
 const clash = (a: WordId, b: WordId) => { const x = fam(a), y = fam(b); return x === y || NEAR.some((n) => n.includes(x) && n.includes(y)); };
 
@@ -37,6 +39,26 @@ export function cardRow(w: number, h: number, cx: number, n: number) {
   const x0 = 212, x1 = w - 22, pitch = Math.min(200, (x1 - x0) / n), s = Math.min(164, Math.floor(pitch - 9)), mid = clamp(cx, x0 + (pitch * n) / 2, x1 - (pitch * n) / 2);
   return { s, y: h - s / 2 - 20, x: (k: number) => mid + (k - (n - 1) / 2) * pitch };
 }
+
+/** Venter, til den, der taler, er færdig, så ingen replik klipper den forrige. Barnet kan handle imens. */
+export async function quiet(s: Scene, max = 2.5) { for (const t0 = s.t; speaking && s.t - t0 < max;) await s.wait(0.04); }
+/** Et kort hopper, når det bliver nævnt. */
+export function hop(s: Scene, n: Node) { n.poke(5); if (!s.drags.size) void s.tween(n, { y: n.drag!.home.y - 26 }, 0.14).then(() => s.tween(n, { y: n.drag!.home.y }, 0.22, ease.bounce)); }
+/** Hjælpen skifter: ved 2. fejl falder det forkerte kort væk, ved 3. er der to kort tilbage. Returnerer dem, der skal væk; ingen = der er kun ét forkert, så vis svaret i stedet. */
+export function spare<C>(cards: C[], bad: C, fits: (c: C) => boolean, miss: number): C[] {
+  const wrong = cards.filter((c) => !fits(c)); if (miss < 2 || wrong.length < 2) return [];
+  return miss === 2 ? [bad] : wrong.filter((c) => c !== wrong.find((k) => k !== bad));
+}
+/** Dryps tur: han hopper hen til en ting, tager den på hovedet, kaster den hen til målet og hopper hjem igen. */
+export async function brings(s: Game, n: Node, to: Pt) {
+  const h = s.host, home = h.x, y = h.y, z = n.z;
+  const go = async (x: number) => { const a = h.x, k = Math.max(1, Math.round(Math.abs(x - a) / 190)); for (let i = 1; i <= k; i++) { void s.tween(h, { x: lerp(a, x, i / k) }, 0.25, ease.lin); sfx.tap(); await s.tween(h, { y: y - 52 }, 0.125, ease.out); await s.tween(h, { y }, 0.125, ease.in); h.poke(4); } };
+  await go(Math.max(home + 40, n.x - 150)); s.dryp.react('cheer', 1.1); n.z = 60; sfx.pick();
+  await s.tween(n, { x: h.x + 6, y: h.y - 296, rot: -0.12 }, 0.32, ease.back); await s.wait(0.3);
+  h.poke(9); sfx.whoosh(); void s.tween(n, { x: to.x, rot: 0 }, 0.5, ease.lin); await s.tween(n, { y: Math.min(n.y, to.y) - 70 }, 0.24, ease.out); await s.tween(n, { y: to.y }, 0.26, ease.in); n.z = z; void go(home);
+}
+/** Hjælpehånden, mens barnet dømmer. */
+export const nod = (d: DrypTur) => () => { const m = d.bot(); return m && 'tap' in m ? { from: m.tap } : null; };
 
 type Mode = 'en' | 'to' | 'ud' | 'par';
 interface Task { mode: Mode; target: WordId | null; good: WordId[]; cards: WordId[] }
@@ -63,6 +85,9 @@ export class Rim extends Game {
   private who: 'rim' | 'sol' | null = null;
   private joy = { rim: 0, sol: 0 };
   private slot!: Target; private gem!: Node;
+  canTurn = true; private tur: DrypTur | null = null;
+  /** Fejl i denne delopgave, kort, der er faldet væk, og hvem der har ordet (tæller op, hver gang nogen begynder). */
+  private miss = 0; private aside: Card[] = []; private chat = 0;
   private get cx() { return this.w / 2 + 24; }
   private get cy() { return this.h * 0.455; }
   private get ground() { return this.h * 0.695; }
@@ -73,7 +98,7 @@ export class Rim extends Game {
     this.gem.onDown = () => { if (this.busy) return; const t = this.items[0]; if (t && this.v.sun < 0.5) { t.hop = 1; void say(word(t.w)); } else this.repeat(); };
     this.slot = { x: cx, y: cy, r: 165, node: this.gem };
     const lady = (id: 'rim' | 'sol', x: number) => {
-      const n = this.add((g, q) => FIGS[id].draw(g, { t: this.t, seed: id === 'rim' ? 1 : 4, happy: this.joy[id] > 0, open: this.who === id && speaking ? 0.3 + Math.abs(Math.sin(this.t * 12)) * 0.6 : 0, look: this.eye(q) }), { x, y: gy, z: 6, scale: 1.12, hitW: 130, hitH: 240, hitY: -120, tag: id });
+      const n = this.add((g, q) => { g.translate(0, -150); live(g, 'rim-' + id, 320, 400, (k) => { k.translate(0, 150); FIGS[id].draw(k, { t: this.t, seed: id === 'rim' ? 1 : 4, happy: this.joy[id] > 0, open: this.who === id && speaking ? 0.3 + Math.abs(Math.sin(this.t * 12)) * 0.6 : 0, look: this.eye(q) }); }, 1.12); }, { x, y: gy, z: 6, scale: 1.12, hitW: 130, hitH: 240, hitY: -120, tag: id });
       n.onDown = () => { this.joy[id] = 1.2; FIGS[id].tap(); if (id === 'rim') { sfx.ice(); this.snow(x, gy - 200, 10); } else fx.sparkle(x, gy - 210, '#ffb84d', 10, 220); };
     };
     lady('rim', cx - 226); lady('sol', cx + 226);
@@ -83,7 +108,7 @@ export class Rim extends Game {
 
   // ---- Opgaverne ----
   private make(i: number): Task {
-    const lv = this.level, mode: Mode = lv < 4 ? 'en' : lv === 4 ? 'to' : i % 2 ? 'par' : 'ud';
+    const lv = this.turn ? Math.min(3, this.level) : this.level, mode: Mode = lv < 4 ? 'en' : lv === 4 ? 'to' : i % 2 ? 'par' : 'ud';
     if (mode === 'par') {
       for (;;) { const f = sample(Object.keys(FAMS).filter((k) => FAMS[k].length > 1), 3), p = f.map((k) => sample(FAMS[k], 2)); if (p.every((a, x) => p.every((b, y) => x === y || !clash(a[0], b[0])))) return { mode, target: null, good: p.map((a) => a[0]), cards: shuffle(p.flat()) }; }
     }
@@ -109,17 +134,31 @@ export class Rim extends Game {
     this.items = t.target ? [{ w: t.target, x: 0, y: 0, s: 0.01, hop: 0, wait: this.fresh ? 0.75 : 0 }] : []; this.fresh = !store.stickers.includes(this.treat);
     void this.tween(this.v, { sun: t.mode === 'ud' ? 1 : 0 }, 0.5, ease.inOut);
     if (t.target) { sfx.ice(); this.snow(this.cx, this.cy, 8); }
-    this.deal(t); this.busy = false;
-    this.hint = () => { const m = this.next(); return m && { from: { x: m.x, y: m.y }, to: this.slot }; };
-    void this.present(t, i);
-    await new Promise<void>((r) => (this.solved = r));
+    this.miss = 0; this.aside = []; this.deal(t); const done = new Promise<void>((r) => (this.solved = r));
+    if (this.turn) await this.dryps(t); else { this.open(); void this.present(t, i); }
+    await done;
     this.hint = null; await this.finale(i);
+  }
+  /** Nu er det barnets tur. */
+  private open() { this.busy = false; this.hint = () => { const m = this.next(); return m && { from: { x: m.x, y: m.y }, to: this.slot }; }; }
+  /** Dryp lægger selv et kort og påstår, at det rimer. Når han tager fejl, er det helst med et ord, der begynder ens. */
+  private async dryps(t: Task) {
+    const a = t.target!, ok = Math.random() < 0.34, bad = this.cards.filter((k) => !this.fits(k.w)), c = ok ? this.cards.find((k) => this.fits(k.w))! : bad.find((k) => firstOf(k.w) === firstOf(a)) ?? pick(bad), rest = this.cards.filter((k) => k !== c);
+    for (const k of this.cards) k.n.enabled = false; this.host.enabled = false; await this.wait(0.6);
+    await this.after(say('tur.nu')); await this.after(say('rim.hvad', word(a))); await brings(this, c.n, this.slot);
+    c.n.alpha = 0; this.items.push({ w: c.w, x: 0, y: 0, s: 0.9, hop: 0 }); sfx.ice(); this.snow(this.cx, this.cy, 10); this.gem.poke(5); this.host.enabled = true;
+    for (const k of rest) void this.tween(k.n, { y: this.h + 140 }, 0.35, ease.in);
+    const d = (this.tur = new DrypTur(this, ok)); this.hint = nod(d); const said = d.judge(this.cx, this.h * 0.85); void this.ask(word(a), word(c.w), 'rim.passer', 'tur.rigtigt');
+    const good = await said; this.tur = this.hint = null;
+    if (ok) { c.n.dead = true; this.cards = rest; this.solved(); return; }
+    if (!good) { this.items.forEach((q) => (q.hop = 1)); await this.after(say(word(a), word(c.w), 'rim.ikke')); }
+    this.items.pop(); c.n.alpha = 1; for (const k of this.cards) { k.n.enabled = true; void this.sendHome(k.n, 0.5); } sfx.whoosh(); this.open(); void this.ask('rim.hvad', word(a));
   }
   private deal(t: Task) {
     const { s, y, x: at } = cardRow(this.w, this.h, this.cx, t.cards.length);
     this.cards = t.cards.map((w, k) => {
       const x = at(k), c = { w, n: this.add((g) => { wordCard(g, w, s, t.mode === 'ud' ? '#8fd0f5' : '#a9dcf7'); if (t.mode === 'ud') frost(g, s); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + w }) };
-      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.slot]), accepts: () => this.fits(w), onPick: () => { this.who = null; void say(word(w)); }, onAccept: () => this.take(c), onReject: () => this.nope(c) };
+      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.slot]), accepts: () => this.fits(w), onPick: () => { this.chat++; this.who = null; void say(word(w)); }, onAccept: () => this.take(c), onReject: () => this.nope(c) };
       void this.tween(c.n, { y }, 0.5, ease.back, 0.1 + k * 0.08).then(() => sfx.tick());
       return c;
     });
@@ -127,33 +166,50 @@ export class Rim extends Game {
   private fits(w: WordId) { const t = this.task; return t.mode === 'ud' ? t.good.includes(w) : t.mode === 'par' ? !this.items.length || (fam(w) === fam(this.items[0].w)) : t.good.includes(w); }
   /** Opgaven, og på de første niveauer hvert kort ét for ét, mens det hopper. Alt må afbrydes af barnet. */
   private async present(t: Task, i: number) {
-    const l: Line[] = t.mode === 'ud' ? ['rim.ud'] : t.mode === 'par' ? ['rim.par'] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)], told = this.ask(...l);
+    const l: Line[] = t.mode === 'ud' ? ['rim.ud'] : t.mode === 'par' ? ['rim.par'] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)], told = this.ask(...l), me = ++this.chat;
     if (!i && (store.plays.rim ?? 1) <= 2) {
       for (const [w, k] of [['rim', 'rim.velkommen'], ['sol', 'rim.sol']] as const) { this.who = w; this.joy[w] = 1.8; await this.after(say(k)); this.who = null; if (speaking) return; }
       await this.ask(...l);
     } else await told;
     if (t.mode === 'par' || t.mode === 'to') return;
-    for (const c of [...this.cards]) { if (speaking || this.busy || this.task !== t || c.n.dead) return; c.n.poke(5); if (!this.drags.size) void this.tween(c.n, { y: c.n.drag!.home.y - 26 }, 0.14).then(() => this.tween(c.n, { y: c.n.drag!.home.y }, 0.22, ease.bounce)); await this.after(say(word(c.w))); }
+    await this.read(me);
   }
+  /** Siger kortene ét for ét, mens de hopper. Barnet må altid afbryde. */
+  private async read(me: number) { for (const c of [...this.cards]) { if (speaking || me !== this.chat || this.busy || !c.n.enabled) return; hop(this, c.n); await this.after(say(word(c.w))); } }
   private next() { const t = this.task; if (this.busy) return null; const c = this.cards.filter((k) => k.n.enabled); return (t.mode === 'par' ? (this.items.length ? c.find((k) => this.fits(k.w)) : c[0]) : c.find((k) => t.good.includes(k.w)))?.n ?? null; }
 
-  private nope(c: Card) {
-    const t = this.task, a = this.items[0]; c.n.rot = 0.5;
-    if (t.mode === 'ud') { const mate = this.cards.find((k) => k !== c && fam(k.w) === fam(c.w))!; void this.wait(0.8).then(() => mate.n.poke(9)); this.wrong(word(c.w), word(mate.w), 'rim.passer', 'rim.ud'); return; }
-    a.hop = 1; void this.wait(0.8).then(() => c.n.poke(9)); this.wrong(word(a.w), word(c.w), 'rim.ikke');
+  /** Forklaringen skifter for hver fejl: først de to ord, så færre kort og kortene læst op, til sidst svaret sagt højt. */
+  private async nope(c: Card) {
+    const t = this.task, ud = t.mode === 'ud', a = this.items[0], ok = (k: Card) => this.fits(k.w), me = ++this.chat, out = spare(this.cards, c, ok, ++this.miss); c.n.rot = 0.5;
+    if (this.miss < 2 || !out.length) {
+      const help = this.miss > 1, good = this.cards.find(ok)!, mate = ud ? this.aside[0] ?? this.cards.find((k) => k !== c && !ok(k))! : c;
+      void this.wait(0.8).then(() => (help ? hop(this, good.n) : mate.n.poke(9)));
+      if (a) a.hop = 1; await this.no(me, ...(ud ? [word(c.w), word(mate.w), 'rim.sammen', 'rim.ud'] : [word(a.w), word(help ? good.w : c.w), help ? 'rim.passer' : 'rim.ikke']) as Line[]); return;
+    }
+    this.cards = this.cards.filter((k) => !out.includes(k)); for (const k of out) void this.drop(k);
+    if (a) a.hop = 1; await this.no(me, ...(ud ? ['rim.ud'] : ['rim.hvad', word(a.w)]) as Line[]); await quiet(this, 6); void this.read(me);
+  }
+  /** Taler, når kortets eget navn er sagt færdig, medmindre barnet er kommet videre imens. */
+  private async tell(me: number, ...l: Line[]) { await quiet(this, 0.7); if (me === this.chat) void say(...l); }
+  private async no(me: number, ...l: Line[]) { await quiet(this, 0.7); if (me === this.chat) this.wrong(...l); else this.mistakes++; }
+  /** Et kort falder væk. De, der hører sammen, stiller Rim op ved siden af solen, så de kan ses. */
+  private async drop(c: Card) {
+    const j = this.aside.push(c) - 1; c.n.enabled = false; await this.wait(0.6);
+    if (this.task.mode === 'ud') { c.n.z = 8 + j; this.joy.rim = 1; sfx.ice(); void this.tween(c.n, { x: this.cx - 142, y: this.ground + 4 - j * 84, scale: 0.52, rot: j ? 0.07 : -0.05 }, 0.45, ease.inOut); }
+    else { sfx.whoosh(); void this.tween(c.n, { y: this.h + 150, rot: 0.5 }, 0.4, ease.in); }
   }
   /** Kortet lander i krystallen (eller i solen). */
   private take(c: Card) {
-    const t = this.task, { cx, cy } = this; this.cards = this.cards.filter((k) => k !== c);
+    const t = this.task, { cx, cy } = this; this.chat++; this.cards = this.cards.filter((k) => k !== c);
     if (t.mode === 'ud') { this.busy = true; this.right(cx, cy, '#ffb84d'); this.melt(c); this.solved(); return; }
     c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - cx, y: c.n.y - cy, s: 1, hop: 0 }); sfx.ice();
     if (t.mode === 'par') {
-      if (this.items.length === 1) { sfx.snap(); this.snow(cx, cy, 8); void say('rim.hvad', word(c.w)); return; }
+      if (this.items.length === 1) { sfx.snap(); this.snow(cx, cy, 8); void this.tell(this.chat, 'rim.hvad', word(c.w)); return; }
       this.busy = true; this.right(cx, cy, '#bfeaff'); void this.pair(); return;
     }
     this.right(cx, cy, '#bfeaff', this.items.length > 2 ? 5 : 0);
     const found = this.items.slice(1).map((q) => q.w); if (t.good.every((w) => found.includes(w))) { this.busy = true; this.solved(); return; }
-    this.items[0].hop = 1; void say(word(t.target!), word(c.w), 'rim.passer');
+    this.items[0].hop = 1; void this.tell(this.chat, word(t.target!), word(c.w), 'rim.passer');
   }
   /** Solen tør kortet op: damp, dråber og et hop væk. */
   private melt(c: Card) {
@@ -163,25 +219,27 @@ export class Rim extends Game {
   }
   /** Rap: ordene siges i takt, og hvert billede hopper på sit ord. */
   private async rap(...w: WordId[]) {
+    await quiet(this, 0.7);
     for (const at of [0, 0.5, 1, 1.5]) { tone(125, { to: 46, dur: 0.14, vol: 0.42, at }); hiss(6500, { dur: 0.05, vol: 0.12, at: at + 0.25 }); }
     for (const k of w) { const q = this.items.find((z) => z.w === k); if (q) q.hop = 1; await this.after(say(word(k))); }
     this.joy.rim = 1.6; void say('rim.passer');
   }
   private async pair() {
     const [a, b] = this.items.map((q) => q.w); await this.rap(a, b); this.freeze([a, b], this.done);
-    if (!this.cards.length) { this.items = []; this.solved(); return; }
-    await this.wait(0.35); this.items = []; this.busy = false; this.idle = 0;
+    if (!this.cards.length && !this.aside.length) { this.items = []; this.solved(); return; }
+    await this.wait(0.35); this.items = []; this.busy = false; this.idle = 0; this.miss = 0;
+    for (const c of this.aside) { this.cards.push(c); c.n.enabled = true; void this.sendHome(c.n, 0.5); } this.aside = [];
   }
   private async finale(i: number) {
-    const t = this.task, left = this.cards;
+    const t = this.task, left = t.mode === 'ud' ? [...this.aside, ...this.cards] : this.cards;
     if (t.mode === 'par') { await this.wait(1); return; }
     if (t.mode !== 'ud') for (const [k, c] of left.entries()) { c.n.enabled = false; void this.tween(c.n, { y: this.h + 140, rot: rand(0.4, -0.4) }, 0.35, ease.in, k * 0.05).then(() => (c.n.dead = true)); }
     else {
       // De tre, der rimer, flyver op og fryser sammen
-      await this.after(say('rim.udja')); void this.tween(this.v, { sun: 0 }, 0.4, ease.inOut);
-      for (const c of left) { c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - this.cx, y: c.n.y - this.cy, s: 1, hop: 0 }); } sfx.whoosh(); await this.wait(0.3);
+      await quiet(this, 0.9); await this.after(say('rim.udja')); void this.tween(this.v, { sun: 0 }, 0.4, ease.inOut);
+      for (const c of left) { c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - this.cx, y: c.n.y - this.cy, s: c.n.scale, hop: 0 }); } sfx.whoosh(); await this.wait(0.3);
     }
-    const ws = this.items.map((q) => q.w); await this.rap(...ws); this.freeze(ws, i); await this.wait(0.95); this.items = [];
+    const ws = this.items.map((q) => q.w); await this.rap(...ws); this.freeze(ws, i); await this.wait(0.95); await quiet(this, 1.5); this.items = []; for (const c of this.aside) c.n.dead = true;
     if (i === this.rounds - 1) { this.who = 'rim'; this.joy.rim = 2; await this.after(say('rim.flot')); this.who = null; }
   }
   /** Isen gror til en skulptur, som flyver op på sit eget tårn. Slottet vokser. */
@@ -189,6 +247,7 @@ export class Rim extends Game {
     const { cx, cy } = this, lx = cx - 290, rx = cx + 290, W = this.w;
     let t = this.towers[i];
     if (!t) { const [x, top] = ([[lerp(rx, W - 10, 0.36), 0.5], [Math.max(212, lx - 62), 0.5], [cx + 196, 0.29], [cx - 196, 0.29], [lerp(rx, W - 10, 0.8), 0.37]] as const)[i % 5]; t = this.towers[i] = { x, top: this.h * top, k: 0, groups: [] }; void this.tween(t, { k: 1 }, 0.9, ease.back); }
+    if (this.making?.k !== 'is' || words.length >= this.making.words.length) this.making = { k: 'is', words };
     const s = { words, k: 0 }; t.groups.push(s); this.v.white = 1; void this.tween(this.v, { white: 0 }, 0.6); this.v.beam = 0.6;
     sfx.ice(); sfx.grow(); fx.sparkle(cx, cy, '#bfeaff', 24, 460); this.snow(cx, cy, 14); this.items.forEach((q) => (q.s = 0)); this.items = [];
     void this.tween(s, { k: 1 }, 0.85, ease.inOut).then(() => { bell(1568, 0.2); fx.sparkle(t.x, t.top - 60, '#ffffff', 10, 220); });
@@ -237,6 +296,7 @@ export class Rim extends Game {
   }
 
   bot(): BotMove | null {
+    if (this.tur) return this.tur.bot();
     const n = this.next(); if (!n || this.finished || !this.cards.every((c) => c.n.y < this.h)) return null;
     const p = (q: Node): Pt => ({ x: q.x, y: q.y }), to = { x: this.slot.x, y: this.slot.y }, bad = this.task.mode === 'par' && !this.items.length ? undefined : this.cards.find((c) => c.n.enabled && !this.fits(c.w));
     return { drag: [p(n), to], ...(bad && { wrong: { drag: [p(bad.n), to] as [Pt, Pt] } }) };
@@ -309,3 +369,4 @@ function sculpture(g: G, words: WordId[]) {
     q.globalAlpha = 0.4; fill(q, poly(-90, 60, -10, -110, 14, -110, -62, 90), '#fff'); fill(q, poly(-20, 100, 62, -70, 70, -70, -8, 100), '#fff'); q.globalAlpha = 1; q.globalCompositeOperation = 'source-over';
   }, 1.4); g.restore();
 }
+motif.sculpture = sculpture;

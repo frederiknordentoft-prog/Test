@@ -463,6 +463,28 @@ const I: Record<WordId, [number, number, number, (g: G) => void]> = {
     inde(g, p, () => { for (const y of [-26, -10, 6]) line(g, y === -10 ? '#fffaf0' : '#ffd23f', 7.5, (q) => { q.moveTo(-30, y); q.lineTo(34, y); }); clay(g, circle(26, 26, 17), '#ff7a5e', 9, 43, 2); clay(g, circle(-46, 42, 21), '#ff7a5e', 20, 62, 2); line(g, '#fffaf0', 6, (q) => { q.moveTo(-20, 14); q.lineTo(-4, 50); }); });
     clay(g, box(-22, -54, 48, 19, 6), '#ff7a5e', -54, -35, 3); line(g, 'rgba(120,40,30,.22)', 2.4, (q) => { for (let x = -13; x < 24; x += 8) { q.moveTo(x, -50); q.lineTo(x, -39); } });
   }],
+  // Elins bogstav
+  elefant: [0.1, 0.4, 0.97, (g) => {
+    const c = '#8eaede', d = '#7596cc';
+    two((s) => { const o = path((p) => { p.moveTo(s * 18, -34); p.bezierCurveTo(s * 34, -56, s * 57, -44, s * 56, -14); p.bezierCurveTo(s * 55, 12, s * 40, 30, s * 26, 16); p.quadraticCurveTo(s * 18, 6, s * 18, -34); }); clay(g, o, d, -50, 24, 4); fill(g, path((p) => { p.moveTo(s * 25, -30); p.bezierCurveTo(s * 36, -44, s * 49, -34, s * 48, -13); p.bezierCurveTo(s * 47, 6, s * 38, 18, s * 30, 9); p.quadraticCurveTo(s * 24, 0, s * 25, -30); }), '#ffb7c6'); });
+    two((s) => { const o = path((p) => { p.moveTo(s * 12, 14); p.quadraticCurveTo(s * 22, 24, s * 27, 38); p.quadraticCurveTo(s * 11, 38, s * 4, 22); }); kant(g, o, '#d9c9a4', 3); fill(g, o, '#fff6dd'); });
+    clay(g, path((p) => { p.moveTo(0, -46); p.bezierCurveTo(27, -46, 36, -24, 34, -4); p.bezierCurveTo(32, 18, 17, 25, 0, 25); p.bezierCurveTo(-17, 25, -32, 18, -34, -4); p.bezierCurveTo(-36, -24, -27, -46, 0, -46); }), c, -46, 25, 6);
+    const f = kurve(0, 0, -2, 42, 10, 62, 27, 40), r = tube(f, (t) => 13.5 * Math.sqrt(Math.min(1, t * 9)) - t * 6); clay(g, r, light(c, 0.07), 0, 54, 3); inde(g, r, () => { for (const t of [0.24, 0.4, 0.56, 0.72]) { const [x, y] = f(t), k = (t - 0.2) * 1.5; line(g, 'rgba(58,84,140,.34)', 2.6, (q) => { q.moveTo(x - 15 * Math.cos(k), y + 13 * Math.sin(k)); q.quadraticCurveTo(x + 2, y + 4, x + 15 * Math.cos(k), y - 13 * Math.sin(k)); }); } });
+    clay(g, oval(28.5, 38, 9, 6, 0.55), light(c, 0.22), 32, 44, 1.5); fill(g, oval(29, 37, 4.6, 2.4, 0.55), '#4b659c');
+    line(g, d, 4.5, (q) => { q.moveTo(-3, -45); q.quadraticCurveTo(-6, -53, -11, -54); q.moveTo(2, -45); q.quadraticCurveTo(3, -54, 9, -56); });
+    eyes(g, 0, -13, 38, 7.4); cheeks(g, 0, 4, 48, 10);
+  }],
+  egern: [0.4, 0.2, 0.98, (g) => {
+    const c = '#d2683a', b = '#fff0d8', h = '#8a4a2c', t = path((p) => { p.moveTo(6, 52); p.bezierCurveTo(44, 58, 60, 30, 48, 4); p.bezierCurveTo(42, -10, 46, -18, 52, -24); p.bezierCurveTo(60, -40, 42, -58, 24, -52); p.bezierCurveTo(8, -46, 6, -26, 14, -8); p.bezierCurveTo(22, 14, 18, 26, 6, 32); });
+    clay(g, t, '#e07f46', -54, 54, 6); inde(g, t, () => { line(g, '#f6b07c', 9, (q) => { q.moveTo(20, 50); q.bezierCurveTo(46, 40, 36, 10, 30, -6); q.bezierCurveTo(24, -26, 26, -36, 38, -38); }); for (const [x, y, k] of [[45, 28, 0.5], [47, -34, -0.4], [15, -36, 0.8]]) at(g, x, y, k, 1, () => line(g, 'rgba(138,62,30,.3)', 2.6, (q) => { q.moveTo(-6, -4); q.quadraticCurveTo(0, 0, -4, 8); })); });
+    clay(g, path((p) => { p.moveTo(-34, 4); p.bezierCurveTo(-46, 38, -40, 54, -13, 54); p.bezierCurveTo(16, 54, 24, 38, 10, 4); }), c, 0, 54, 5); fill(g, oval(-13, 33, 15, 18), b); for (const x of [-26, 1]) clay(g, oval(x, 51, 12, 5.5), h, 45, 57, 1.5);
+    two((s) => { const x = -13; fill(g, path((p) => { p.moveTo(x + s * 13, -40); p.quadraticCurveTo(x + s * 20, -50, x + s * 32, -57); p.quadraticCurveTo(x + s * 33, -46, x + s * 29, -34); }), h); clay(g, path((p) => { p.moveTo(x + s * 6, -30); p.quadraticCurveTo(x + s * 18, -54, x + s * 28, -44); p.quadraticCurveTo(x + s * 33, -34, x + s * 27, -16); }), c, -50, -16, 3); fill(g, path((p) => { p.moveTo(x + s * 15, -31); p.quadraticCurveTo(x + s * 21, -44, x + s * 25, -38); p.quadraticCurveTo(x + s * 27, -32, x + s * 24, -23); }), '#ffb79a'); });
+    const k = oval(-13, -9, 34, 27); clay(g, k, c, -36, 18, 5); inde(g, k, () => { two((s) => fill(g, oval(-13 + s * 11, 9, 16, 14), b)); }); eyes(g, -13, -11, 36, 7.2); cheeks(g, -13, 5, 48, 9);
+    fill(g, box(-17, 9, 8, 8, 2), '#ffffff'); line(g, 'rgba(59,47,74,.35)', 1.4, (q) => { q.moveTo(-13, 10); q.lineTo(-13, 16); }); clay(g, oval(-13, 0, 5.5, 4.4), '#5a2f34', -5, 5, 1); snude(g, -13, 7, 8);
+    // Agernet i poterne
+    clay(g, path((p) => { p.moveTo(-24, 30); p.quadraticCurveTo(-24, 46, -13, 50); p.quadraticCurveTo(-2, 46, -2, 30); }), '#d9a04c', 28, 50, 3); clay(g, path((p) => { p.moveTo(-28, 31); p.quadraticCurveTo(-26, 20, -13, 20); p.quadraticCurveTo(0, 20, 2, 31); p.quadraticCurveTo(-13, 36, -28, 31); }), h, 20, 34, 2.5); line(g, h, 4, (q) => { q.moveTo(-13, 21); q.lineTo(-11, 15); });
+    two((s) => clay(g, oval(-13 + s * 14, 36, 8, 6, s * 0.5), c, 30, 42, 2));
+  }],
 };
 /** Billedet af et ord. Origo i midten, holder sig inden for 120 × 120. */
 export function icon(g: G, w: WordId) { const [x, y, s, f] = I[w]; g.save(); g.translate(x, y); g.scale(s, s); f(g); g.restore(); }

@@ -1,14 +1,17 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node, Target } from '../engine/scene';
 import { fx } from '../engine/particles';
-import { PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, oval, path, poly, shadow, sprite } from '../art/kit';
+import { PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, oval, path, poly, shadow, sprite, live } from '../art/kit';
 import { icon } from '../art/icons';
+import { drawElin } from '../art/elin';
 import { hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, shuffle } from '../engine/util';
 import { store } from '../store';
 import { WORDS, firstOf, letter, rhymeOf, spell, word, type WordId } from '../words';
 import { GLYPHS, glyph, upper, walk } from './skriv';
-import { cardRow, wordCard } from './rim';
+import { brings, cardRow, hop, nod, quiet, spare, wordCard } from './rim';
+import { DrypTur } from './dryptur';
+import { motif } from '../art/made';
 
 // ---- Forlyde ----
 /** H'et i hjerte er stumt, og en drage spiser ikke en drage. */
@@ -27,7 +30,13 @@ const TILE_C = [PAL.pink, PAL.blue, PAL.orange, PAL.purple, PAL.green, PAL.red];
 
 /** Ét kort: et ord eller (niveau 5) et bogstav. */
 type Bite = { w: WordId; l?: undefined } | { l: string; w?: undefined };
-interface Task { mode: 'ligesom' | 'med' | 'to' | 'hvilket'; l: string; model: WordId | null; good: Bite[]; cards: Bite[] }
+/** Forbilledet er et ord eller barnets eget navn. */
+type Model = WordId | 'elin';
+/** ligesom/som/to = lyden høres i et ord (som og to viser også bogstavet), hvilket/med = bogstavets navn, først på niveau 5. */
+interface Task { mode: 'ligesom' | 'som' | 'to' | 'hvilket' | 'med'; l: string; model: Model | null; good: Bite[]; cards: Bite[] }
+const said = (m: Model) => word(m as WordId), nameOf = (b: Bite) => (b.w ? word(b.w) : letter(b.l!));
+/** Bogstaver, hvis navn begynder med lyden æ. */
+const AE = 'flmnrs';
 interface Card { b: Bite; n: Node; lit: { k: number } }
 const same = (a: Bite, b: Bite) => a.w === b.w && a.l === b.l;
 
@@ -41,6 +50,8 @@ export class Lyd extends Game {
   private used: string[] = [];
   private busy = true; private fresh = false;
   private solved: () => void = () => {};
+  canTurn = true; private tur: DrypTur | null = null;
+  private miss = 0; private chat = 0;
   private d = { open: 0, belly: 0, chew: 0, happy: 0, talk: false, yuck: 0, burp: 0 };
   private b = { k: 0, lit: 0 };
   private eaten: WordId[] = [];
@@ -51,73 +62,108 @@ export class Lyd extends Game {
   private get bx() { return { x: Math.max(288, this.dx - 304), y: this.h * 0.36 }; }
 
   setup() {
-    this.beast = this.add((g, n) => { const q = n.squash; g.scale((1 + q * 0.5) / (1 + q), (1 - q * 0.5) / (1 - q)); dragon(g, { t: this.t, ...this.d, look: this.eye(n) }); }, { x: this.dx, y: this.dy, z: 5, hitW: 300, hitH: 400, hitY: -200, tag: 'drage' });
+    this.beast = this.add((g, n) => { const q = n.squash; g.scale((1 + q * 0.5) / (1 + q), (1 - q * 0.5) / (1 - q)); g.translate(0, -230); live(g, 'lyd-drage', 700, 600, (q2) => { q2.translate(0, 230); dragon(q2, { t: this.t, ...this.d, look: this.eye(n) }); }); }, { x: this.dx, y: this.dy, z: 5, hitW: 300, hitH: 400, hitY: -200, tag: 'drage' });
     this.beast.onDown = () => { if (this.busy) return; this.d.happy = 1; sfx.giggle(); this.repeat(); };
     this.add((g) => this.fires(g), { z: 100 });
     this.mouth = { ...this.mx, r: 175, node: this.beast };
-    this.add((g) => this.thought(g), { ...this.bx, z: 6, hitW: 230, hitH: 230, tag: 'tanke' }).onDown = () => { const t = this.task; if (t) void say(t.model ? word(t.model) : letter(t.l)); };
+    this.add((g) => this.thought(g), { ...this.bx, z: 6, hitW: 230, hitH: 230, tag: 'tanke' }).onDown = () => { const t = this.task; if (t) void say(t.model ? said(t.model) : letter(t.l)); };
   }
   private eye(n: Node) { const f = this.finger, on = f && this.t - f.t < 2.5; return { x: clamp(((on ? f.x : n.x) - n.x) / 300, -1, 1), y: clamp(((on ? f.y : this.h * 0.8) - n.y + 330) / 330, -1, 1) }; }
 
   // ---- Opgaverne ----
   private make(i: number): Task {
-    const lv = this.level, free = (a: string[]) => { const f = a.filter((l) => !this.used.includes(l)); return f.length ? f : a; }, by = (p: WordId[], l: string) => p.filter((w) => firstOf(w) === l), firsts = (p: WordId[], n: number) => [...new Set(p.map(firstOf))].filter((l) => by(p, l).length >= n), bites = (w: WordId[]): Bite[] => w.map((x) => ({ w: x }));
+    const lv = this.turn && this.level === 4 ? 3 : this.level, free = (a: string[]) => { const f = a.filter((l) => !this.used.includes(l)); return f.length ? f : a; }, by = (p: WordId[], l: string) => p.filter((w) => firstOf(w) === l), firsts = (p: WordId[], n: number) => [...new Set(p.map(firstOf))].filter((l) => by(p, l).length >= n), bites = (w: WordId[]): Bite[] => w.map((x) => ({ w: x }));
     /** n ord med hver sin forlyd, alle forskellige fra l. */
     const others = (p: WordId[], l: string, n: number, ok: (w: WordId) => boolean) => { const r: WordId[] = []; for (const w of shuffle(p)) if (r.length < n && firstOf(w) !== l && !r.some((x) => firstOf(x) === firstOf(w)) && ok(w)) r.push(w); return r; };
-    if (lv <= 2) {
-      const l = pick(free(firsts(CLEAR, 2))), [model, good] = sample(by(CLEAR, l), 2), n = (lv === 1 ? 1 : 2) + (i > 1 ? 1 : 0); this.used.push(l);
-      return { mode: 'ligesom', l, model, good: [{ w: good }], cards: shuffle(bites([good, ...others(CLEAR, l, n, (w) => !alike(firstOf(w), l) && rhymeOf(w) !== rhymeOf(model))])) };
-    }
+    // Hver anden gang handler én opgave om Elins eget bogstav
+    const elin = i === (lv < 5 ? 1 : 4) && (store.plays.lyd ?? 1) % 2 === 1;
     if (lv <= 4) {
-      const k = lv - 2, l = pick(free(firsts(ALL, k))), good = sample(by(ALL, l), k); this.used.push(l);
-      return { mode: k === 1 ? 'med' : 'to', l, model: null, good: bites(good), cards: shuffle(bites([...good, ...others(ALL, l, 4 - k, (w) => !blur(firstOf(w), l))])) };
+      const pool = lv < 3 ? CLEAR : ALL, k = lv === 4 ? 2 : 1, n = lv > 2 ? 4 - k : lv + (i > 1 ? 1 : 0), l = elin ? 'e' : pick(free(firsts(pool, k + 1))), all = by(ALL, l); this.used.push(l);
+      // Forbilledet har helst en ren forlyd (sol, ikke stol), så den er let at høre
+      const model: Model = elin ? 'elin' : pick(by(CLEAR, l).length ? by(CLEAR, l) : all), good = sample((lv < 3 && !elin ? by(CLEAR, l) : all).filter((w) => w !== model), k);
+      return { mode: lv < 3 ? 'ligesom' : k > 1 ? 'to' : 'som', l, model, good: bites(good), cards: shuffle(bites([...good, ...others(pool, l, n, (w) => (lv < 3 ? !alike(firstOf(w), l) && (elin || rhymeOf(w) !== rhymeOf(model as WordId)) : !blur(firstOf(w), l)))])) };
     }
-    const model = pick(ALL.filter((w) => !this.used.includes(firstOf(w)))) ?? pick(ALL), l = firstOf(model), n = i < 2 ? 2 : 3, ok = shuffle(TILES).filter((x) => x !== l && !blur(x, l)); this.used.push(l);
+    if (i % 2) {
+      const l = pick(free(firsts(ALL, 1))), good = sample(by(ALL, l), 1); this.used.push(l);
+      return { mode: 'med', l, model: null, good: bites(good), cards: shuffle(bites([...good, ...others(ALL, l, 3, (w) => !blur(firstOf(w), l) && !(AE.includes(l) && firstOf(w) === 'ae'))])) };
+    }
+    const model: Model = elin ? 'elin' : pick(ALL.filter((w) => !this.used.includes(firstOf(w)))) ?? pick(ALL), l = elin ? 'e' : firstOf(model as WordId), n = i < 2 ? 2 : 3, ok = shuffle(TILES).filter((x) => x !== l && !blur(x, l) && !(x === 'ae' && AE.includes(l))); this.used.push(l);
     // Lokkebrikker: en lyd, der ligner, og et bogstav inde fra ordet
-    const lure = [ok.find((x) => alike(x, l)), ok.find((x) => spell(model).slice(1).toUpperCase().includes(upper(x)))].filter((x): x is string => !!x), bad = [...new Set([...lure, ...ok])].slice(0, n);
+    const lure = [ok.find((x) => alike(x, l)), ok.find((x) => spell(model as WordId).slice(1).toUpperCase().includes(upper(x)))].filter((x): x is string => !!x), bad = [...new Set([...lure, ...ok])].slice(0, n);
     return { mode: 'hvilket', l, model, good: [{ l }], cards: shuffle<Bite>([{ l }, ...bad.map((x) => ({ l: x }))]) };
   }
   private fits(b: Bite) { return this.task.good.some((g) => same(g, b)); }
 
   async round(i: number) {
-    const t = (this.task = this.make(i)), ws = [...t.good.map((b) => b.w), t.model].filter((w): w is WordId => !!w);
+    const t = (this.task = this.make(i)), ws = [...t.good.map((b) => b.w), t.model].filter((w): w is WordId => !!w && w !== 'elin');
     this.eaten = []; this.b.lit = 0; this.b.k = 0; void this.tween(this.b, { k: 1 }, 0.5, ease.back, this.fresh ? 0.7 : 0);
     this.treat = ws.find((w) => !store.stickers.includes(w)) ?? ws[0]; this.fresh = !store.stickers.includes(this.treat);
-    this.deal(t); this.busy = false;
-    this.hint = () => { const m = this.next(); return m && { from: { x: m.x, y: m.y }, to: this.mouth }; };
-    void this.present(t, i);
-    await new Promise<void>((r) => (this.solved = r));
+    this.miss = 0; this.deal(t); const done = new Promise<void>((r) => (this.solved = r));
+    if (this.turn) await this.dryps(t); else { this.open(); void this.present(t, i); }
+    await done;
     this.hint = null; await this.burp(i);
+  }
+  /** Nu er det barnets tur. */
+  private open() { this.busy = false; this.hint = () => { const m = this.next(); return m && { from: { x: m.x, y: m.y }, to: this.mouth }; }; }
+  private question(t: Task): Line[] { return t.mode === 'ligesom' ? ['lyd.ligesom', said(t.model!)] : t.mode === 'som' ? ['lyd.som', said(t.model!)] : t.mode === 'to' ? ['lyd.to', said(t.model!)] : t.mode === 'med' ? ['lyd.med', letter(t.l)] : [said(t.model!), 'lyd.hvilket']; }
+  /** Svaret sagt højt: "Sol. Sok. De begynder ens." */
+  private claim(t: Task, b: Bite): Line[] { return t.mode === 'hvilket' ? [said(t.model!), 'lyd.begynder', letter(b.l!)] : t.mode === 'med' ? [word(b.w!), 'lyd.begynder', letter(t.l)] : [said(t.model!), word(b.w!), 'lyd.ens']; }
+  /** Dryp fodrer dragen. Når han tager fejl, er det helst med et ord, der rimer på det rigtige. */
+  private async dryps(t: Task) {
+    const ok = Math.random() < 0.34, bad = this.cards.filter((k) => !this.fits(k.b)), rime = t.model && t.model !== 'elin' ? rhymeOf(t.model) : null, c = ok ? this.cards.find((k) => this.fits(k.b))! : bad.find((k) => rime && k.b.w && rhymeOf(k.b.w) === rime) ?? pick(bad), rest = this.cards.filter((k) => k !== c);
+    for (const k of this.cards) k.n.enabled = false; this.host.enabled = false; await this.wait(0.6);
+    await this.after(say('tur.nu')); await this.after(say(...this.question(t)));
+    await brings(this, c.n, { x: this.dx, y: this.dy - 128 }); void this.tween(c.n, { scale: 0.92 }, 0.2); c.n.poke(6); sfx.snap(); this.host.enabled = true;
+    for (const k of rest) void this.tween(k.n, { y: this.h + 140 }, 0.35, ease.in);
+    const d = (this.tur = new DrypTur(this, ok)); this.hint = nod(d); const dom = d.judge(this.dx, this.h * 0.86); void this.ask(...this.claim(t, c.b), 'tur.rigtigt');
+    const good = await dom; this.tur = this.hint = null;
+    if (ok) { void this.eat(c); return; }
+    this.ugh(c); void this.sendHome(c.n, 0.55); if (!good) await this.after(say('lyd.nej', ...(t.model ? [said(t.model)] : []), nameOf(c.b)));
+    for (const k of this.cards) { k.n.enabled = true; if (k !== c) void this.sendHome(k.n, 0.5); } this.open(); void this.ask(...this.question(t));
   }
   private deal(t: Task) {
     const { s, y, x: at } = cardRow(this.w, this.h, this.dx, t.cards.length);
     this.cards = t.cards.map((b, k) => {
       const lit = { k: 0 }, x = at(k), c: Card = { b, lit, n: this.add((g) => { if (b.w) { wordCard(g, b.w, s, '#ffd08a'); if (lit.k > 0.01) { g.translate(-s * 0.36, -s * 0.36); g.scale(lit.k, lit.k); badge(g, firstOf(b.w), 38); } } else tile(g, b.l!, s, TILE_C[k % 6]); }, { x, y: this.h + 130, z: 30 + k, hitW: Math.max(110, s), hitH: s + 14, tag: 'kort:' + (b.w ?? b.l) }) };
-      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.mouth]), accepts: () => this.fits(b), onPick: () => { this.d.talk = false; void say(b.w ? word(b.w) : letter(b.l!)); }, onAccept: () => void this.eat(c), onReject: () => this.spit(c) };
+      c.n.drag = { home: { x, y }, targets: () => (this.busy ? [] : [this.mouth]), accepts: () => this.fits(b), onPick: () => { this.chat++; this.d.talk = false; void say(nameOf(b)); }, onAccept: () => void this.eat(c), onReject: () => this.spit(c) };
       void this.tween(c.n, { y }, 0.5, ease.back, 0.1 + k * 0.08).then(() => sfx.tick());
       return c;
     });
   }
   private async present(t: Task, i: number) {
-    const l: Line[] = t.mode === 'ligesom' ? ['lyd.ligesom', word(t.model!)] : t.mode === 'med' ? ['lyd.med', letter(t.l)] : t.mode === 'to' ? ['lyd.to', letter(t.l)] : [word(t.model!), 'lyd.hvilket'], told = this.ask(...l);
+    const l = this.question(t), told = this.ask(...l), me = ++this.chat;
     if (!i && (store.plays.lyd ?? 1) <= 2) { this.d.talk = true; await this.after(say('lyd.velkommen')); this.d.talk = false; if (speaking) return; await this.ask(...l); } else await told;
-    if (t.mode === 'hvilket') return;
-    for (const c of [...this.cards]) { if (speaking || this.busy || this.task !== t || c.n.dead) return; c.n.poke(5); if (!this.drags.size) void this.tween(c.n, { y: c.n.drag!.home.y - 26 }, 0.14).then(() => this.tween(c.n, { y: c.n.drag!.home.y }, 0.22, ease.bounce)); await this.after(say(word(c.b.w!))); }
+    if (t.mode !== 'hvilket') await this.read(me);
   }
+  /** Siger kortene ét for ét, mens de hopper. Barnet må altid afbryde. */
+  private async read(me: number) { for (const c of [...this.cards]) { if (speaking || me !== this.chat || this.busy || !c.n.enabled) return; hop(this, c.n); await this.after(say(nameOf(c.b))); } }
   private next() { return this.busy ? null : this.cards.find((c) => c.n.enabled && this.fits(c.b))?.n ?? null; }
 
-  private spit(c: Card) {
-    const { x, y } = this.mx, t = this.task; this.d.yuck = 0.9; this.d.chew = 0; c.n.rot = TAU * (c.n.drag!.home.x < x ? -1 : 1); fx.puff(x, y + 20, '#d8f5c0', 7); hiss(900, { to: 400, dur: 0.22, vol: 0.3 });
-    void this.tween(c.lit, { k: 1 }, 0.4, ease.back, 0.35); this.d.talk = true;
-    this.wrong('lyd.nej', ...(c.b.w ? [word(c.b.w), 'lyd.begynder', letter(firstOf(c.b.w))] as Line[] : [word(t.model!)])); void this.wait(1.6).then(() => (this.d.talk = false));
+  /** Dragen spytter noget ud. */
+  private ugh(c: Card) {
+    const { x, y } = this.mx; this.d.yuck = 0.9; this.d.chew = 0; c.n.rot = TAU * (c.n.drag!.home.x < x ? -1 : 1); fx.puff(x, y + 20, '#d8f5c0', 7); hiss(900, { to: 400, dur: 0.22, vol: 0.3 });
+    if (c.b.w) void this.tween(c.lit, { k: 1 }, 0.4, ease.back, 0.35); if (this.task.model) void this.tween(this.b, { lit: 1 }, 0.4, ease.back, 0.35);
   }
+  /** Forklaringen skifter for hver fejl: først de to lyde, så færre kort og kortene læst op, til sidst svaret sagt højt. */
+  private async spit(c: Card) {
+    const t = this.task, ok = (k: Card) => this.fits(k.b), me = ++this.chat, out = spare(this.cards, c, ok, ++this.miss); this.ugh(c);
+    if (this.miss < 2) {
+      this.d.talk = true; void this.wait(1.6).then(() => (this.d.talk = false));
+      await this.no(me, 'lyd.nej', ...(t.mode === 'med' ? [word(c.b.w!), 'lyd.begynder', letter(firstOf(c.b.w!))] as Line[] : [said(t.model!), ...(c.b.w ? [word(c.b.w)] : [])])); return;
+    }
+    if (!out.length) { const g = this.cards.find(ok)!; void this.wait(0.8).then(() => hop(this, g.n)); await this.no(me, ...this.claim(t, g.b)); return; }
+    this.cards = this.cards.filter((k) => !out.includes(k));
+    for (const k of out) { k.n.enabled = false; void this.wait(0.6).then(() => { sfx.whoosh(); return this.tween(k.n, { y: this.h + 150, rot: 0.5 }, 0.4, ease.in); }).then(() => (k.n.dead = true)); }
+    await this.no(me, ...this.question(t)); await quiet(this, 7); void this.read(me);
+  }
+  private async no(me: number, ...l: Line[]) { await quiet(this, 0.7); if (me === this.chat) this.wrong(...l); else this.mistakes++; }
   /** Bogstavet lyser op, og så er bidden væk. */
   private async eat(c: Card) {
     const t = this.task, { x, y } = this.mx, last = t.good.every((g) => same(g, c.b) || !this.cards.some((k) => same(k.b, g))), w = c.b.w ?? t.model!;
-    this.cards = this.cards.filter((k) => k !== c); c.n.z = 60; if (last) this.busy = true; this.right(x, y, '#ffb84d', last ? 0 : 5); this.idle = 0;
+    this.chat++; this.cards = this.cards.filter((k) => k !== c); c.n.z = 60; if (last) this.busy = true; this.right(x, y, '#ffb84d', last ? 0 : 5); this.idle = 0;
     void this.tween(c.lit, { k: 1.5 }, 0.35, ease.back); void this.tween(this.b, { lit: 1 }, 0.4, ease.back); this.d.happy = 1; this.hold = 0.55;
     void this.tween(c.n, { x, y: y + 6, scale: 0.86, rot: 0 }, 0.16);
-    const talk = this.after(say(word(w), 'lyd.begynder', ...(last ? [] : [letter(t.l)])));
+    const me = this.chat, talk = quiet(this, 0.7).then(() => (me === this.chat ? this.after(say(said(w), 'lyd.begynder', ...(last ? [] : [letter(t.l)]))) : undefined));
     await this.wait(0.55); void this.tween(c.n, { scale: 0.12, y: y + 34 }, 0.22, ease.in).then(() => { c.n.dead = true; }); await this.wait(0.16);
     this.d.chew = 0.85; sfx.munch(); if (c.b.w) this.eaten.push(c.b.w); void this.wait(0.75).then(() => { sfx.gulp(); void this.tween(this.d, { belly: Math.min(1, this.d.belly + (last ? 0.2 : 0.06)) }, 0.5, ease.elastic); this.beast.poke(4); });
     if (!last) return;
@@ -125,7 +171,7 @@ export class Lyd extends Game {
   }
   private hold = 0;
   private async burp(i: number) {
-    const { x, y } = this.mx, t = this.task; this.d.burp = 1; tone(105, { to: 58, type: 'sawtooth', dur: 0.42, vol: 0.16, attack: 0.03 }); sfx.blow(); this.flames.push({ l: t.l, t: 0, i }); this.beast.poke(-6);
+    await quiet(this, 1.2); const { x, y } = this.mx, t = this.task; this.d.burp = 1; this.making = { k: 'ballon', letter: t.l }; tone(105, { to: 58, type: 'sawtooth', dur: 0.42, vol: 0.16, attack: 0.03 }); sfx.blow(); this.flames.push({ l: t.l, t: 0, i }); this.beast.poke(-6);
     for (let k = 0; k < 16; k++) fx.emit({ x, y: y + 10, vx: rand(620, 200), vy: rand(-40, -300), life: rand(0.7, 0.3), size: rand(24, 10), color: pick(['#ffb02e', '#ff7a2e', '#ffe38a']), kind: 'dot', drag: 0.05 });
     for (const [k, c] of this.cards.entries()) { c.n.enabled = false; void this.tween(c.n, { y: this.h + 140, rot: rand(0.4, -0.4) }, 0.35, ease.in, k * 0.05).then(() => (c.n.dead = true)); }
     await this.after(say(letter(t.l)));
@@ -152,13 +198,17 @@ export class Lyd extends Game {
     const t = this.task, k = this.b.k, tt = this.t; if (!t || k < 0.01) return; g.scale(k, k);
     for (const [x, y, r] of [[128, 62, 17], [160, 84, 10]]) { g.save(); g.translate(x, y + Math.sin(tt * 2 + x) * 3); sprite(g, 'lprik' + r, r * 2 + 8, r * 2 + 8, (q) => clay(q, circle(0, 0, r), '#fffdf8', -r, r, 3)); g.restore(); }
     g.translate(0, Math.sin(tt * 1.6) * 4); sprite(g, 'ltanke', 290, 280, (q) => { const p = path((z) => { for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; z.moveTo(Math.cos(a) * 78 + 44, Math.sin(a) * 74); z.arc(Math.cos(a) * 78, Math.sin(a) * 74, 44, 0, TAU); } z.moveTo(90, 0); z.arc(0, 0, 90, 0, TAU); }); q.save(); q.globalAlpha = 0.13; q.translate(4, 12); fill(q, p, '#2e1f47'); q.restore(); fill(q, p, '#fffdf8'); q.save(); q.clip(p); q.globalAlpha = 0.5; fill(q, oval(0, 112, 130, 44), '#dcd3f3'); q.restore(); });
-    if (t.model) { g.save(); g.translate(0, -2); g.scale(1.36, 1.36); sprite(g, 'lord' + t.model, 134, 134, (z) => icon(z, t.model!), 1.4); g.restore(); const l = this.b.lit; if (l > 0.01) { g.translate(-76, -66); g.scale(l, l); badge(g, t.l, 40); } return; }
-    const two = t.mode === 'to'; g.save(); g.translate(0, two ? -26 : 0); const p = 1 + this.b.lit * 0.12 + Math.sin(tt * 3) * 0.02; g.scale(p, p); big(g, t.l, two ? 104 : 136, PAL.purple); g.restore();
+    const two = t.mode === 'to', both = two || t.mode === 'som', who = (s: number) => { if (t.model === 'elin') { g.translate(0, 82 * s); g.scale(0.72 * s, 0.72 * s); drawElin(g, { t: tt, happy: true }); } else { g.scale(1.36 * s, 1.36 * s); sprite(g, 'lord' + t.model, 134, 134, (z) => icon(z, t.model as WordId), 1.4); } };
+    if (t.model && !both) { g.save(); g.translate(0, -2); who(1); g.restore(); const l = this.b.lit; if (l > 0.01) { g.translate(-76, -66); g.scale(l, l); badge(g, t.l, 40); } return; }
+    // Bogstavet står ved siden af et ord, der begynder med det
+    const p = 1 + this.b.lit * 0.12 + Math.sin(tt * 3) * 0.02; g.save(); g.translate(both ? -44 : 0, two ? -32 : 0); g.scale(p, p); big(g, t.l, two ? 78 : both ? 88 : 136, PAL.purple); g.restore();
+    if (both) { g.save(); g.translate(46, two ? -32 : 0); who(0.57); g.restore(); }
     if (two) for (const s of [0, 1]) { g.save(); g.translate(s ? 44 : -44, 66); fill(g, circle(0, 0, 33), 'rgba(155,107,223,.14)'); g.strokeStyle = 'rgba(155,107,223,.55)'; g.lineWidth = 4; g.lineCap = 'round'; g.setLineDash([8, 10]); g.beginPath(); g.arc(0, 0, 33, 0, TAU); g.stroke(); g.setLineDash([]); const w = this.eaten[s]; if (w) { g.scale(0.5, 0.5); sprite(g, 'lord' + w, 134, 134, (z) => icon(z, w), 1.4); } g.restore(); }
   }
   private fires(g: G) { for (const f of this.flames) { const p = this.flameAt(f); g.save(); g.translate(p.x, p.y); if (p.b > 0.5) { g.save(); g.globalAlpha = p.b * 2 - 1; sprite(g, 'llygte', 90, 90, (q) => { clay(q, circle(0, 0, 36), '#ffc25a', -36, 36, 4); fill(q, circle(0, 0, 30), '#6b3550'); }); g.restore(); } g.scale(p.s, p.s); if (p.b < 1) fire(g, f.l, this.t); else { const k = 1 + Math.sin(this.t * 6 + f.i * 2) * 0.03; g.scale(k, k); sprite(g, 'lild' + f.l, 200, 230, (q) => fire(q, f.l, f.i), 0.6); } g.restore(); } }
 
   bot(): BotMove | null {
+    if (this.tur) return this.tur.bot();
     const n = this.next(); if (!n || this.finished || !this.cards.every((c) => c.n.y < this.h)) return null;
     const p = (q: Node): Pt => ({ x: q.x, y: q.y }), to = { x: this.mouth.x, y: this.mouth.y }, bad = this.cards.find((c) => c.n.enabled && !this.fits(c.b));
     return { drag: [p(n), to], ...(bad && { wrong: { drag: [p(bad.n), to] as [Pt, Pt] } }) };
@@ -174,6 +224,7 @@ function big(g: G, l: string, h: number, c: string) {
     q.strokeStyle = dark(c, 0.14); q.lineWidth = 19; q.stroke(p); q.translate(0, -1.6); q.strokeStyle = c; q.lineWidth = 16; q.stroke(p); q.translate(-2, -2.4); q.strokeStyle = light(c, 0.5); q.lineWidth = 4; q.stroke(p);
   });
 }
+motif.letter = (g, l, h, c) => big(g, l, h, c); motif.wide = (l) => GLYPHS[upper(l)].w;
 /** Forbogstavet, der lyser op på et kort. */
 function badge(g: G, l: string, r: number) {
   sprite(g, `lmaerke${l}${r}`, r * 3.4, r * 3.4, (q) => { const gl = q.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.65); gl.addColorStop(0, 'rgba(255,226,110,.95)'); gl.addColorStop(1, 'rgba(255,226,110,0)'); q.fillStyle = gl; q.beginPath(); q.arc(0, 0, r * 1.65, 0, TAU); q.fill(); clay(q, circle(0, 0, r), '#ffcb3a', -r, r, 4); fill(q, circle(0, 0, r - 6), '#fffdf2'); big(q, l, r * 1.05, PAL.purple); });

@@ -31,7 +31,13 @@ export type Making =
 export type Made = Making & { id: number };
 /** En ting i et miljø. ref: 'lavet:<id>', 'fig:<FigId>', 'ord:<WordId>', 'pony:<nr>' eller 'tegn:<nøgle>'. */
 export interface Placed { ref: string; x: number; y: number; s: number; flip: boolean }
-export interface Room { items: Placed[]; time: 'dag' | 'nat'; weather: 'sol' | 'sne' | 'regnbue' }
+export interface Room {
+  items: Placed[]; time: 'dag' | 'nat'; weather: 'sol' | 'sne' | 'regnbue';
+  /** Kulissens steder, som de blev efterladt: bit 0 er åben/tændt, resten er stedets eget tal. Mangler det, er rummet fra før stederne. */
+  steder?: Record<string, number>;
+  /** Dagen, hvor barnet sidst var her, og den lille nyhed, der ligger og venter fra den dag. */
+  dag?: string; nyt?: string;
+}
 
 const KEY = 'elins-verden-v1';
 const defaults = {
