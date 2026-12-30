@@ -8,7 +8,7 @@ import { Band, Ur, type Lag } from '../musik/lyd';
 import { levende, type Figur, type Udklip } from './figur';
 
 type Tilstand = 'ud' | 'dans' | 'holdt' | 'luft' | 'skaerm' | 'hjem';
-interface Danser { f: Figur; k: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; bund: number; til: number; hvad: Tilstand; seed: number; nr: number; aabn: number; vend: number; stor: number; klem: number; snur: number; spor: { x: number; y: number; t: number }[]; ox: number; oy: number; t0: number; tryk: number; ny: boolean }
+interface Danser { f: Figur; k: number; x: number; y: number; vx: number; vy: number; rot: number; vr: number; bund: number; til: number; hvad: Tilstand; seed: number; nr: number; aabn: number; vend: number; stor: number; klem: number; snur: number; spor: { x: number; y: number; t: number }[]; ox: number; oy: number; t0: number; tryk: number; ny: boolean; /** Dens egen plads på gulvet, så ingen gemmer sig bag en anden. */ plads: number }
 const HOLD: Lag[] = ['trommer', 'bas', 'rasler', 'harmonika'];
 
 /** Dansegulvet: det, hun har tegnet, hopper ned fra papiret og danser. Alle kan trykkes på, gribes og kastes. */
@@ -16,9 +16,9 @@ export class Dans {
   folk: Danser[] = []; slør = 0; slut_ = false; private fingre = new Map<number, Danser>(); private t = 0; private ur = new Ur(); private band = new Band(this.ur); private smaa: { d: Danser; x: number; y: number; vx: number; vy: number; t: number }[] = [];
   constructor(private s: Scene, public ud: Udklip, private px: number, private py: number, gamle: Promise<Figur[]>) {
     const hoej = clamp(s.h * 0.4, 260, 340), k = Math.min(hoej / ud.h, (s.w * 0.36) / ud.w), d = this.ny(ud, k, true); d.x = px + ud.x + ud.w / 2; d.y = py + ud.y + ud.h; d.hvad = 'ud'; d.bund = s.h * 0.86; d.aabn = 0; void this.spring(d);
-    void gamle.then((l) => { if (this.slut_) { for (const f of l) f.c.width = 0; return; } l.slice(0, 5).forEach((f, i) => { const q = this.ny(f, Math.min(168 / f.h, 190 / f.w), false); q.x = i % 2 ? s.w + 160 : -160; q.bund = q.y = s.h * (0.7 + (i % 3) * 0.045); q.til = s.w * [0.24, 0.78, 0.38, 0.64, 0.5][i]; q.t0 = 1.6 + i * 0.45; }); });
+    void gamle.then((l) => { if (this.slut_) { for (const f of l) f.c.width = 0; return; } l.slice(0, 5).forEach((f, i) => { const q = this.ny(f, Math.min(168 / f.h, 190 / f.w), false); q.x = i % 2 ? s.w + 160 : -160; q.bund = q.y = s.h * [0.84, 0.84, 0.75, 0.75, 0.7][i]; q.plads = q.til = s.w * [0.12, 0.88, 0.27, 0.73, 0.2][i]; q.t0 = 1.6 + i * 0.45; }); });
   }
-  private ny(f: Figur, k: number, ny: boolean): Danser { const d: Danser = { f, k, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, bund: this.s.h * 0.84, til: this.s.w / 2, hvad: 'dans', seed: rand(9), nr: this.folk.length, aabn: 1, vend: 1, stor: 1, klem: 0, snur: 0, spor: [], ox: 0, oy: 0, t0: 0, tryk: 0, ny }; this.folk.push(d); return d; }
+  private ny(f: Figur, k: number, ny: boolean): Danser { const d: Danser = { f, k, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, bund: this.s.h * 0.84, til: this.s.w / 2, hvad: 'dans', seed: rand(9), nr: this.folk.length, aabn: 1, vend: 1, stor: 1, klem: 0, snur: 0, spor: [], ox: 0, oy: 0, t0: 0, tryk: 0, ny, plads: this.s.w / 2 }; this.folk.push(d); return d; }
   /** Ned fra papiret i en stor bue. Først når den lander, slår den øjnene op. */
   private async spring(d: Danser) {
     const { s } = this, x0 = d.x, y0 = d.y, k = d.k, o = { p: 0 }; d.k = 1; void s.tween(this as Dans, { slør: 1 }, 0.5); sfx.pop(); sfx.boing(); fx.sparkle(d.x, d.y - d.f.h / 2, '#ffd75e', 30, 480);
@@ -36,15 +36,17 @@ export class Dans {
   // ---- Fingre ----
   private naer(x: number, y: number) { let b: Danser | null = null, bd = 1e9; for (const d of this.folk) { if (d.hvad === 'ud' || d.hvad === 'hjem' || d.hvad === 'holdt') continue; const w = d.f.w * d.k * d.stor, h = d.f.h * d.k * d.stor, ax = Math.max(0, Math.abs(x - d.x) - w / 2), ay = Math.max(0, d.y - h - y, y - d.y), q = Math.hypot(ax, ay) + dist(x, y, d.x, d.y - h / 2) * 0.05; if (Math.hypot(ax, ay) < 36 && q < bd) { bd = q; b = d; } } return b; }
   ned(id: number, x: number, y: number) {
-    const d = this.naer(x, y); if (!d) { if (y > this.s.h * 0.55) { fx.sparkle(x, y, pick([PAL.pink, PAL.yellow, PAL.blue]), 7, 170); sfx.tick(); for (const q of this.folk) if (q.hvad === 'dans') q.til = clamp(x + (q.nr - this.folk.length / 2) * 60, 90, this.s.w - 90); } return; }
+    const d = this.naer(x, y); if (!d) { if (y > this.s.h * 0.55) { fx.sparkle(x, y, pick([PAL.pink, PAL.yellow, PAL.blue]), 7, 170); sfx.tick(); for (const q of this.folk) if (q.hvad === 'dans') this.gaa(q, x + (q.nr - this.folk.length / 2) * 120); } return; }
     this.fingre.set(id, d); d.hvad = 'holdt'; d.ox = d.x - x; d.oy = d.y - y; d.spor = [{ x, y, t: this.t }]; d.t0 = this.t; d.klem = -5; sfx.pick();
   }
   flyt(id: number, x: number, y: number) { const d = this.fingre.get(id); if (!d) return; d.spor.push({ x, y, t: this.t }); if (d.spor.length > 14) d.spor.shift(); }
   op(id: number) {
     const d = this.fingre.get(id); if (!d) return; this.fingre.delete(id); if (d.hvad !== 'holdt') return; const a = d.spor[0], z = d.spor.at(-1)!;
     if (this.t - d.t0 < 0.35 && dist(a.x, a.y, z.x, z.y) < 16) { d.hvad = 'luft'; d.vx = d.vy = d.vr = 0; this.trick(d); return; }
-    const sidste = d.spor.filter((q) => this.t - q.t < 0.1), f = sidste[0] ?? z, dt = Math.max(0.03, this.t - f.t); d.vx = clamp((z.x - f.x) / dt, -1700, 1700); d.vy = clamp((z.y - f.y) / dt, -2100, 1200); d.vr = d.vx * 0.0045; d.hvad = 'luft'; if (Math.hypot(d.vx, d.vy) > 420) { hiss(500, { to: 2600, dur: 0.4, vol: 0.2 }); tone(500, { to: 1100, dur: 0.35, vol: 0.12 }); }
+    const f = this.t - z.t < 0.16 ? d.spor.find((q) => z.t - q.t < 0.1)! : z, dt = Math.max(0.03, z.t - f.t); // farten regnes fra fingerens sidste bevægelse, ikke fra slippet
+    d.vx = clamp((z.x - f.x) / dt, -1700, 1700); d.vy = clamp((z.y - f.y) / dt, -2100, 1200); d.vr = d.vx * 0.0045; d.hvad = 'luft'; if (Math.hypot(d.vx, d.vy) > 420) { hiss(500, { to: 2600, dur: 0.4, vol: 0.2 }); tone(500, { to: 1100, dur: 0.35, vol: 0.12 }); }
   }
+  private gaa(d: Danser, x: number) { const m = (d.f.w * d.k) / 2 + 12; d.til = clamp(x, m, this.s.w - m); }
   /** Hver gang noget nyt: snurre, hoppe højt, blive til mange, blive stor eller synge. */
   private trick(d: Danser) {
     const h = d.f.h * d.k, k = (d.tryk++ + d.nr) % 5, p = 1.4 - Math.min(0.8, h / 420); fx.hearts(d.x, d.y - h, 3);
@@ -56,7 +58,7 @@ export class Dans {
 
   // ---- Tid ----
   step(dt: number) {
-    this.t += dt; this.ur.step(dt); this.band.dæmp(speaking ? 0.35 : 0.8); this.band.step(); 
+    this.t += dt; this.ur.step(dt); this.band.dæmp(speaking ? 0.35 : 0.8); this.band.step();
     for (let rest = dt; rest > 0; rest -= 1 / 60) for (const d of this.folk) this.et(d, Math.min(rest, 1 / 60));
     for (const m of this.smaa) { m.t += dt; m.vy += 1500 * dt; m.x += m.vx * dt; m.y += m.vy * dt; if (m.y > m.d.bund) { m.y = m.d.bund; m.vy *= -0.6; } } this.smaa = this.smaa.filter((m) => m.t < 1.8);
     this.folk.sort((a, b) => (a.hvad === 'holdt' ? 1e4 : a.bund) - (b.hvad === 'holdt' ? 1e4 : b.bund));
@@ -65,13 +67,13 @@ export class Dans {
     const { s } = this, h = d.f.h * d.k * d.stor; d.klem -= d.klem * Math.min(1, dt * 7); if (d.snur > 0) d.snur = Math.max(0, d.snur - dt * 1.5); if (d.hvad === 'ud' || d.hvad === 'hjem') return;
     if (d.hvad === 'dans') {
       if (d.t0 > 0 && !d.ny) { d.t0 -= dt; return; } const slag = this.slag(d), foer = Math.floor((slag - dt * 2) / 8), nu = Math.floor(slag / 8); d.y += (d.bund - d.y) * Math.min(1, dt * 10); d.rot += (0 - d.rot) * Math.min(1, dt * 9);
-      const dx = d.til - d.x; if (Math.abs(dx) > 6) d.x += clamp(dx, -1, 1) * 150 * dt; if (nu !== foer && Math.random() < 0.6) { if (Math.random() < 0.4) d.snur = 1; else d.til = clamp(s.w * (0.18 + Math.random() * 0.64), 110, s.w - 110); } return;
+      const dx = d.til - d.x; if (Math.abs(dx) > 6) d.x += clamp(dx, -1, 1) * 150 * dt; if (nu !== foer && Math.random() < 0.6) { if (Math.random() < 0.4) d.snur = 1; else if (d.ny || Math.random() < 0.6) this.gaa(d, d.plads + rand(50, -50)); else { const o = pick(this.folk.filter((q) => !q.ny && q.hvad === 'dans')); [d.plads, o.plads] = [o.plads, d.plads]; [d.bund, o.bund] = [o.bund, d.bund]; this.gaa(d, d.plads); this.gaa(o, o.plads); } } return;
     }
     if (d.hvad === 'holdt') { const f = d.spor.at(-1)!, X = f.x + d.ox, Y = f.y + d.oy, k = Math.min(1, dt * 22), vx = (X - d.x) * k; d.x += vx; d.y += (Y - d.y) * k; d.rot += (clamp(vx * 0.03, -0.5, 0.5) - d.rot) * Math.min(1, dt * 9); return; }
     if (d.hvad === 'skaerm') { d.vy = 150; d.x += Math.sin(this.t * 1.7) * 50 * dt; d.rot = Math.sin(this.t * 1.7) * 0.16; d.y += d.vy * dt; if (d.y >= d.bund) { d.y = d.bund; d.hvad = 'dans'; d.til = d.x; d.klem = 8; sfx.snap(); fx.puff(d.x, d.y, '#fffaf0', 7); } return; }
     // I luften: tyngde, vægge og hop
     d.vy += 2300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; const m = 60; if (d.x < m || d.x > s.w - m) { d.x = clamp(d.x, m, s.w - m); d.vx *= -0.7; d.vr *= -0.8; sfx.plop(); d.klem = 6; }
-    if (d.vy > 0 && d.y - h < -h - 90) { d.hvad = 'skaerm'; d.vr = 0; d.rot = 0; d.y = -20; d.x = clamp(d.x, 140, s.w - 140); hiss(700, { to: 1500, dur: 0.5, vol: 0.25 }); sfx.magic(); fund(s, 'mal.skaerm', d.x, 60); return; }
+    if (d.vy > 0 && d.y - h * 0.5 < -10) { d.hvad = 'skaerm'; d.vr = 0; d.rot = 0; d.y = -20; d.x = clamp(d.x, 140, s.w - 140); hiss(700, { to: 1500, dur: 0.5, vol: 0.25 }); sfx.magic(); fund(s, 'mal.skaerm', d.x, 60); return; }
     if (d.y >= d.bund && d.vy > 0) { d.y = d.bund; const v = d.vy; d.klem = Math.min(14, v * 0.011); fx.puff(d.x, d.y, '#fffaf0', 4); if (v > 330) { d.vy = -v * 0.5; d.vx *= 0.72; d.vr *= 0.6; sfx.boing(); } else { d.vy = d.vx = d.vr = 0; d.hvad = 'dans'; d.til = d.x; d.rot = ((((d.rot + Math.PI) % TAU) + TAU) % TAU) - Math.PI; sfx.snap(); } }
   }
   private slag(d: Danser) { return (this.band.spiller ? this.band.slag : this.t * 2) + d.nr; }

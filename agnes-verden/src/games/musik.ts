@@ -170,7 +170,7 @@ export class Musik extends Game {
     this.lytter?.(i); if (!this.fri) return;
     this.spor.push(i); if (this.spor.length > 14) this.spor.shift(); const s = this.spor.slice(-8);
     if (s.length === 8 && s.every((v, k) => v === k)) { this.regnbue = 5; sfx.grow(); fund(this, 'musik.trappe', this.w / 2, this.gulv - 60); }
-    const S = SANGE.find((q) => { const m = q.m.flat().map(([n]) => n - (q.lav ?? 0)); return this.spor.length >= 9 && this.spor.slice(-9).every((v, k) => v === m[k]); }); if (S) this.nattergal(S.navn);
+    const S = SANGE.find((q) => { const m = q.m.flat().map(([n]) => n - (q.lav ?? 0)); return this.spor.length >= 7 && this.spor.slice(-7).every((v, k) => v === m[k]); }); if (S) this.nattergal(S.navn);
   }
   /** Spiller hun en rigtig sang helt uden hjælp, kommer nattergalen og synger med. */
   private nattergal(navn: Line) { this.spor = []; const n = this.add((g) => { g.scale(1.5, 1.5); fugl(g, this.t, '#c98a55', n.x > this.w * 0.52); if (n.x <= this.w * 0.52) { starPath(g, 8); g.fillStyle = '#ffd75e'; g.fill(); } }, { x: this.w + 60, y: 120, z: 41 }); void this.tween(n, { x: this.w * 0.5, y: this.gulv - 90 }, 1.3, ease.out).then(() => { this.jubel = 3; lyd()?.bifald(); [4, 7, 9, 7, 11, 9, 7].forEach((k, i) => { lyd()?.spil('glas', k, 0, (lyd()?.nu ?? 0) + i * 0.13, 0.5); }); fund(this, 'musik.nattergal', n.x, n.y); return this.wait(2.4); }).then(() => { snak(navn); return this.tween(n, { x: -80, y: 60 }, 1.4, ease.in); }).then(() => { n.dead = true; }); }
