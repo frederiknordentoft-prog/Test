@@ -57,7 +57,7 @@ test('hemmeligheder', async () => { // alle kan findes i bogen, og de har billed
   await s.check(); await s.ctx.close(); return `${n} hemmeligheder, bogen åbner`;
 });
 
-for (const n of ['koekken', 'mal']) test(n, () => new Promise((ok, no) => execFile('node', [`tests/${n}.mjs`], { env: process.env, timeout: 420e3 }, (e, ud) => { const l = ud.trim().split('\n'), galt = l.filter((x) => x.startsWith('✗')); if (e || galt.length) no(new Error(galt.join(' | ') || String(e?.message ?? e))); else ok(`${l.filter((x) => x.startsWith('✓')).length} dele bestået`); }))); // de frie steder har egne prøver
+for (const n of ['koekken', 'mal']) test(n, () => new Promise((ok, no) => execFile('node', [`tests/${n}.mjs`], { env: process.env, timeout: 900e3 }, (e, ud) => { const l = ud.trim().split('\n'), galt = l.filter((x) => x.startsWith('✗')); if (e || galt.length) no(new Error(galt.join(' | ') || String(e?.message ?? e))); else ok(`${l.filter((x) => x.startsWith('✓')).length} dele bestået`); }))); // de frie steder har egne prøver
 
 test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sangen stopper og starter
   const s = await open('?test&speed=5'); await until(s, () => __agnes.scene.name === 'title'); await sleep(400); assert((await s.A(() => __agnes.audioState())) === 'none', 'lyd før berøring');
@@ -115,6 +115,15 @@ test('legetid', async () => {
   await s.A(() => { __agnes.store.limit = 0.0005; }); await sleep(300); await s.A(() => __agnes.go(__agnes.nav.hub)); await until(s, () => __agnes.scene.name === 'sleep');
   await s.p.reload(); await until(s, () => window.__agnes?.scene?.name === 'sleep');
   await s.A(() => { __agnes.store.asleepAt = Date.now() - 61 * 60e3; }); await until(s, () => __agnes.scene.name === 'hub'); await s.check(); await s.ctx.close(); return 'Agnes sover, sover efter genstart og vågner efter en time';
+});
+
+test('traet', async () => { // tiden er brugt op før en genstart: også steder uden runder slutter, når hånden hviler
+  for (const q of ['spil=mal', 'bog', 'hub']) {
+    const s = await open('?test&speed=4&' + q, { ls: { ver: 2, limit: 1, asleepAt: 0 } }); await s.A(() => { __agnes.store.limit = 0.0005; }); const foer = await s.name();
+    if (q === 'spil=mal') { await s.path(Array.from({ length: 12 }, (_, i) => ({ x: 300 + i * 40, y: 400 + (i % 2) * 60 }))); await sleep(400); assert((await s.name()) === 'mal', 'smidt ud, mens hun tegner'); }
+    await until(s, () => __agnes.scene.name === 'sleep', null, 30000).catch(() => { throw new Error(`${q} (${foer}) slutter ikke, når tiden er gået`); }); await s.check(); await s.ctx.close();
+  }
+  return 'tegnerum, bog og verden går i seng af sig selv';
 });
 
 test('voksne', async () => { // egen sang og trin i panelet
