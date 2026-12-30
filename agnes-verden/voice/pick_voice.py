@@ -55,7 +55,7 @@ for key, text in lines.items():
     if not cands: print("MANGLER", key); continue
     score, _, f, c, ratio = min(cands, key=lambda t: t[:2])
     report[key] = dict(text=text, asr=c["asr"], cer=c["cer"], dur=round(c["dur"], 2), ratio=round(ratio, 2), take=f.stem[-1], n=len(cands))
-    mp3 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-af", ",".join(filter(None, [f"atempo={0.78 if c['dur'] < 0.35 and '__c' in f.name else 0.9 if ratio < 0.8 else 0.97}", VOICE.get(LINES[key][0]) or 'rubberband=pitch=1.15:formant=shifted' * bool(LINES[key][0]), "adelay=15"])), "-ac", "1", "-b:a", "64k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-"], capture_output=True, check=True).stdout
+    mp3 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-af", ",".join(filter(None, [f"atempo={0.78 if c['dur'] < 0.35 and '__c' in f.name else 0.9 if ratio < 0.8 else 0.97}", VOICE.get(LINES[key][0]) or 'rubberband=pitch=1.15:formant=shifted' * bool(LINES[key][0]), "adelay=15"])), "-ac", "1", "-b:a", "48k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-"], capture_output=True, check=True).stdout
     index[key] = [len(blob), len(mp3)]; blob += mp3
 cache_f.write_text(json.dumps(cache, ensure_ascii=False))
 (root / "public/voice.bin").write_bytes(blob)
