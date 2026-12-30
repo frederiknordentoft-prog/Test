@@ -91,17 +91,19 @@ export function addMade(m: Making): Made {
 
 // ---- IndexedDB ----
 type Shelf = 'kv' | 'tegn' | 'rap' | 'film';
-let dbp: Promise<IDBDatabase> | null = null;
+let dbp: Promise<IDBDatabase> | null = null, lagerOk = true;
 const db = () => (dbp ??= new Promise((res, rej) => {
   const r = indexedDB.open('elins-verden', 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('kv'); for (const s of ['tegn', 'rap', 'film']) r.result.createObjectStore(s, { autoIncrement: true }); };
-  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; res(r.result); }; r.onerror = () => rej(r.error);
 }));
 async function op<T>(name: Shelf, mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
-  try {
-    const s = (await db()).transaction(name, mode).objectStore(name);
-    return await new Promise((res, rej) => { const r = f(s); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  } catch { return undefined; }
+  // Safari kan miste forbindelsen til lageret. Så åbnes en ny, og der prøves én gang til
+  for (let i = 0; i < 2; i++) try {
+    const s = (await db()).transaction(name, mode).objectStore(name), v = await new Promise<T>((res, rej) => { const r = f(s); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    lagerOk = true; return v;
+  } catch { dbp = null; }
+  lagerOk = false; return undefined;
 }
 // ArrayBuffer i stedet for Blob: Safari har haft fejl med Blobs i IndexedDB.
 export const getSong = () => op<ArrayBuffer>('kv', 'readonly', (s) => s.get('song'));
@@ -124,9 +126,12 @@ export function shelf<T extends { fav?: boolean }>(name: 'tegn' | 'rap' | 'film'
       return key;
     },
     get: (k: number) => op<T>(name, 'readonly', (s) => s.get(k)),
+    /** Svarede lageret sidst? Er den falsk, betyder en tom liste ikke, at hylden er tom. */
+    ok: true,
     /** Nyeste først. */
     async all(): Promise<{ key: number; v: T }[]> {
-      const [k, v] = await Promise.all([op(name, 'readonly', (s) => s.getAllKeys()), op<T[]>(name, 'readonly', (s) => s.getAll())]);
+      const [k, v] = await Promise.all([op(name, 'readonly', (s) => s.getAllKeys()), op<T[]>(name, 'readonly', (s) => s.getAll())]); this.ok = !!k && !!v && lagerOk;
+      if (!k || !v) return [];
       return (k ?? []).map((key, i) => ({ key: key as number, v: v![i] })).reverse();
     },
     remove: (k: number) => op(name, 'readwrite', (s) => s.delete(k) as IDBRequest),

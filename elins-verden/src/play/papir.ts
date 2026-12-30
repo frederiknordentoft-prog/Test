@@ -13,7 +13,7 @@ type Tool = 'tusch' | 'kridt' | 'spand' | 'viske' | 'stempel';
 const STAMPS = ['oejne', 'mund', 'hjerte', 'stjerne'] as const;
 type Stamp = (typeof STAMPS)[number];
 const WIDTH: Record<'tusch' | 'kridt' | 'viske', number[]> = { tusch: [10, 24, 48], kridt: [16, 32, 58], viske: [34, 62, 104] };
-interface Stroke { x: number; y: number; mx: number; my: number; len: number; hue: number; drawn: boolean; t: number; sx: number; sy: number }
+interface Stroke { x: number; y: number; mx: number; my: number; len: number; hue: number; drawn: boolean; t: number; sx: number; sy: number; /** Redskabet, da stregen begyndte: en anden finger kan skifte imens. */ tool: Tool }
 interface Twinkle { x: number; y: number; r: number; c: string; op: number }
 interface Eyes { x: number; y: number; s: number; op: number }
 interface Patch { c: HTMLCanvasElement; x: number; y: number; op: number; gone?: { glit: Twinkle[]; eyes: Eyes[] } }
@@ -177,7 +177,7 @@ export class Papir extends Play {
     if (this.popup.length) { this.close(); return true; }
     if (this.busy_ || this.alive_ || !this.inside(x, y, 16)) return false;
     if (this.tool === 'spand') { this.pour(x, y); return true; }
-    const s: Stroke = { x, y, mx: x, my: y, sx: x, sy: y, len: 0, hue: rand(360), drawn: false, t: this.t };
+    const s: Stroke = { x, y, mx: x, my: y, sx: x, sy: y, len: 0, hue: rand(360), drawn: false, t: this.t, tool: this.tool };
     // Hviler håndfladen på arket, mens en anden finger tegner, må den ikke lave klatter
     const alone = !this.strokes.size; this.strokes.set(id, s);
     if (this.tool === 'stempel') this.press(x, y, s); else if (alone) this.dab(s);
@@ -187,21 +187,21 @@ export class Papir extends Play {
   rawMove(id: number, x: number, y: number) {
     const s = this.strokes.get(id); if (!s) return;
     const d = dist(x, y, s.x, s.y); if (d < 1.2) return;
-    if (this.tool === 'stempel') { s.len += d; s.x = x; s.y = y; if (s.len > [70, 100, 150][this.size]) { s.len = 0; this.press(x, y, s); } return; }
+    if (s.tool === 'stempel') { s.len += d; s.x = x; s.y = y; if (s.len > [70, 100, 150][this.size]) { s.len = 0; this.press(x, y, s); } return; }
     if (!s.drawn) { if (dist(x, y, s.sx, s.sy) < 9) return; s.drawn = true; }
     const mx = (s.x + x) / 2, my = (s.y + y) / 2, before = s.len; s.len += d;
     this.seg(s, s.mx, s.my, mx, my, s.x, s.y);
-    if (Math.floor(s.len / 120) !== Math.floor(before / 120)) { if (this.tool === 'tusch') bell(523 * 2 ** ([0, 2, 4, 7, 9, 12][Math.floor(clamp(1 - (y - this.y0) / this.ph) * 5.99)] / 12), 0.09, 0, 0.35); else hiss(this.tool === 'kridt' ? 2600 : 1200, { dur: 0.12, vol: 0.07, q: 0.6 }); }
+    if (Math.floor(s.len / 120) !== Math.floor(before / 120)) { if (s.tool === 'tusch') bell(523 * 2 ** ([0, 2, 4, 7, 9, 12][Math.floor(clamp(1 - (y - this.y0) / this.ph) * 5.99)] / 12), 0.09, 0, 0.35); else hiss(s.tool === 'kridt' ? 2600 : 1200, { dur: 0.12, vol: 0.07, q: 0.6 }); }
     s.x = x; s.y = y; s.mx = mx; s.my = my;
   }
   rawUp(id: number) {
     const s = this.strokes.get(id); if (!s) return; this.strokes.delete(id);
-    if (this.tool !== 'stempel') { if (s.drawn) this.seg(s, s.mx, s.my, s.x, s.y, (s.mx + s.x) / 2, (s.my + s.y) / 2); else if (this.t - s.t < 0.35) this.dab(s); }
+    if (s.tool !== 'stempel') { if (s.drawn) this.seg(s, s.mx, s.my, s.x, s.y, (s.mx + s.x) / 2, (s.my + s.y) / 2); else if (this.t - s.t < 0.35) this.dab(s); }
     this.commit();
   }
   /** Ét stykke af en streg: fra midtpunkt til midtpunkt med det gamle punkt som styrepunkt. Det giver runde sving uden hak. */
   private seg(s: Stroke, ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
-    const t = this.tool as keyof typeof WIDTH, w = WIDTH[t][this.size], len = dist(ax, ay, bx, by), at = (u: number, a: number, m: number, b: number) => (1 - u) ** 2 * a + 2 * u * (1 - u) * m + u * u * b;
+    const t = s.tool as keyof typeof WIDTH, w = WIDTH[t][this.size], len = dist(ax, ay, bx, by), at = (u: number, a: number, m: number, b: number) => (1 - u) ** 2 * a + 2 * u * (1 - u) * m + u * u * b;
     // Regnbuen skifter farve undervejs, så lange stykker deles op
     const cuts = this.ink === 10 && t !== 'viske' ? Math.max(1, Math.ceil(len / 7)) : 1;
     this.touch(ax, ay, w); this.touch(bx, by, w); this.touch(cx, cy, w); this.drawn += t === 'viske' ? 0 : len + 2;
@@ -235,8 +235,8 @@ export class Papir extends Play {
   private remember(x: number, y: number, w: number, h: number, gone?: Patch['gone']) {
     const c = canvas(w, h); ctx2(c).drawImage(this.s.before, x, y, w, h, 0, 0, w, h);
     this.s.undo.push({ c, x, y, op: this.s.op++, gone });
-    // Højst ca. 60 MB fortrydelse, så en ældre iPad ikke løber tør
-    let sum = 0; for (let i = this.s.undo.length - 1; i >= 0; i--) { const p = this.s.undo[i]; sum += p.c.width * p.c.height; if ((sum > 15e6 && i < this.s.undo.length - 1) || this.s.undo.length - i > 30) { for (const d of this.s.undo.splice(0, i + 1)) d.c.width = 0; break; } }
+    // Højst ca. 36 MB fortrydelse, så en ældre iPad ikke løber tør
+    let sum = 0; for (let i = this.s.undo.length - 1; i >= 0; i--) { const p = this.s.undo[i]; sum += p.c.width * p.c.height; if ((sum > 9e6 && i < this.s.undo.length - 1) || this.s.undo.length - i > 30) { for (const d of this.s.undo.splice(0, i + 1)) d.c.width = 0; break; } }
   }
   private undo() {
     if (this.busy_) return;
@@ -354,7 +354,7 @@ export class Papir extends Play {
     const key = await this.after(png);
     if (this.alive_?.n !== n) return;
     if (key !== undefined) { this.alive_.life.key = key; this.alive_.row = envRow(this, 'tegn:' + key, this.h - 14, 150, this.w - 20); }
-    await this.wait(1.2); if (this.alive_?.n === n) void say('papir.bor', 'papir.hvor');
+    await this.wait(1.2); if (this.alive_?.n === n) void (key === undefined ? say('papir.bor') : say('papir.bor', 'papir.hvor'));
   }
   private leap(n: Node, x: number, y: number, up: number, dur: number) { const o = { p: 0 }, x0 = n.x, y0 = n.y, s0 = n.scale; n.update = () => { const p = o.p; n.x = lerp(x0, x, p); n.y = lerp(y0, y, p) - Math.sin(p * Math.PI) * up; n.scale = lerp(s0, 1, p); }; return this.tween(o, { p: 1 }, dur, ease.lin).then(() => { n.update = undefined; n.x = x; n.y = y; }); }
   private hop(n: Node, x: number, y: number) { n.poke(-6); void this.leap(n, x, y, 90, 0.4).then(() => { n.poke(8); sfx.tick(); }); }
@@ -370,7 +370,10 @@ export class Papir extends Play {
     this.quiet = this.strokes.size ? 0 : this.quiet + dt;
     if (!this.told && this.drawn > 900 && this.quiet > 3.5 && !this.busy_) { this.told = true; this.wand.poke(10); void say('papir.levende'); }
   }
-  leave() { document.removeEventListener('visibilitychange', this.hide); this.strokes.clear(); this.commit(); this.sketch(); }
+  leave() { document.removeEventListener('visibilitychange', this.hide); this.strokes.clear(); this.commit(); this.sketch();
+    // Fortrydelserne fylder meget og slippes; selve arket bliver liggende
+    const s = this.s; s.full = !this.blank(); for (const u of s.undo) u.c.width = 0; s.undo = []; for (const c of grains.values()) c.width = 0; grains.clear();
+  }
 
   drawBack(g: G) {
     super.drawBack(g);

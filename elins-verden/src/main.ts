@@ -1,5 +1,5 @@
 import './style.css';
-import { go, resetTime, scene, setSleep, setSpeed, size, speed, start, stats, toScreen } from './app';
+import { go, resetTime, scene, setSleep, setSpeed, size, speed, start, stats, toScreen, setHome } from './app';
 import { audioState, loadMusic, loadVoice, music, spoken } from './engine/audio';
 import type { Scene } from './engine/scene';
 import { Title } from './scenes/title';
@@ -7,6 +7,8 @@ import { Hub } from './scenes/hub';
 import { Sleep } from './scenes/sleep';
 import type { Game } from './scenes/game';
 import { ENVS, getSong, store, type Env, type GameId, type PlayId, shelf } from './store';
+import { FIGS } from './art/figures';
+import { WORDS } from './words';
 import { setDefaultSong, setOnClose } from './parent';
 import { memory, nav } from './nav';
 import { Rim } from './games/rim';
@@ -43,11 +45,13 @@ async function boot() {
   void (async () => { const own = await getSong(); if (!own || !(await loadMusic(own.slice(0)))) await song(); })().catch(() => {});
   // Skrifttypen skal være klar, før bogstaverne tegnes på lærredet
   await Promise.race([Promise.all([document.fonts.load('700 40px Fredoka', 'Elin 123æøåÆØÅ'), document.fonts.load('500 40px Fredoka')]), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+  // Gemte data kan være fra en anden udgave: ukendte figurer og ord ryddes væk
+  store.figs = store.figs.filter((f) => FIGS[f]); store.fresh = store.fresh.filter((f) => FIGS[f]); store.stickers = store.stickers.filter((w) => WORDS.includes(w)); if (store.wish && !FIGS[store.wish]) store.wish = null;
   if (store.asleepAt && Date.now() - store.asleepAt > 60 * 60e3) resetTime();
   /** ?spil=rim, ?rum=gaard, ?sted=rap */
   const place = () => { const s = q.get('spil') as GameId, r = q.get('rum') as Env, p = q.get('sted') as 'rap'; return GAME[s] ? nav.game(s) : ENVS.includes(r) ? nav.room(r, q.get('ref') ?? undefined) : PLAY[p] ? nav.play(p) : null; };
   start(store.asleepAt ? sleep : place() ?? (q.has('hub') ? nav.hub : () => new Title(size().w, size().h, nav.hub)));
-  document.getElementById('boot')?.remove();
+  setHome(nav.hub); document.getElementById('boot')?.remove();
   if (q.has('test')) {
     setSpeed(+(q.get('speed') ?? 1));
     (window as any).__elin = {

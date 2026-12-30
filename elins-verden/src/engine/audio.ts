@@ -13,6 +13,7 @@ let stale = false;
 let voiceBytes: ArrayBuffer | null = null;
 let musicBuf: AudioBuffer | null = null;
 let musicSrc: AudioBufferSourceNode | null = null;
+let musicBytes: ArrayBuffer | null = null, letGo = 0;
 let musicWanted = false, musicAt = 0, musicStart = 0;
 const decoded = new Map<string, AudioBuffer>();
 
@@ -56,12 +57,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- Musik: kun når der ikke spilles ----
-export async function loadMusic(bytes: ArrayBuffer): Promise<boolean> {
+export async function loadMusic(bytes: ArrayBuffer, again = false): Promise<boolean> {
   try {
-    const off = new OfflineAudioContext(2, 1, 44100);
-    musicBuf = await off.decodeAudioData(bytes);
+    // 32 kHz er rigeligt til en iPads højttaler og sparer en fjerdedel af hukommelsen
+    const off = new OfflineAudioContext(2, 1, 32000);
+    musicBuf = await off.decodeAudioData(bytes.slice(0)); musicBytes = bytes;
   } catch { return false; }
-  stopSource(); musicAt = 0;
+  stopSource(); if (!again) musicAt = 0;
   if (musicWanted) startMusic();
   return true;
 }
@@ -71,7 +73,10 @@ function stopSource() {
   try { musicSrc.stop(); } catch { /* allerede stoppet */ }
   musicSrc = null;
 }
+/** Udpakket fylder sangen ca. 50 MB. Den slippes, når barnet er i gang et andet sted, og pakkes ud igen på vej hjem. */
+function release() { letGo = window.setTimeout(() => { if (!musicWanted && !musicSrc && musicBytes) musicBuf = null; }, 12e3); }
 function startMusic() {
+  if (!musicBuf && musicBytes) { const b = musicBytes; musicBytes = null; void loadMusic(b, true).then((ok) => { if (!ok) musicBytes = b; }); return; }
   if (!ctx || !musicBuf || ctx.state === 'closed' || !store.music) return;
   musicSrc = ctx.createBufferSource();
   musicSrc.buffer = musicBuf; musicSrc.loop = true;
@@ -86,10 +91,10 @@ function ramp(n: GainNode, v: number, s: number) {
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + s);
 }
 export const music = {
-  play() { musicWanted = true; if (ctx && !musicSrc) startMusic(); },
+  play() { musicWanted = true; clearTimeout(letGo); if (ctx && !musicSrc) startMusic(); },
   /** Toner ud og husker, hvor i sangen vi var. */
   pause() {
-    musicWanted = false;
+    musicWanted = false; clearTimeout(letGo); release();
     if (!ctx || !musicSrc) return;
     ramp(musicBus, 0, 0.7);
     const s = musicSrc;

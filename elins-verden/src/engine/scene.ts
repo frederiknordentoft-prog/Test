@@ -175,13 +175,14 @@ export class Scene {
     this.idle = 0;
     this.rawUp(id);
     const p = this.presses.get(id);
-    if (p) { this.presses.delete(id); if (!cancelled && p.enabled && p.hits(x, y, 60)) p.onTap?.(); }
+    if (p) { this.presses.delete(id); if (!cancelled && p.enabled && !p.dead && p.hits(x, y, 60)) p.onTap?.(); }
     const d = this.drags.get(id);
     if (!d) return;
     this.drags.delete(id);
     const n = d.node;
     n.z -= 1000;
     if (d.near) d.near.near = false;
+    if (n.dead) return; // opgaven blev løst af en anden finger imens
     const tg = d.far ? this.closest(n, x, y) ?? this.closest(n, n.x, n.y) : undefined;
     if (tg) this.resolve(n, tg);
     else if (!d.far) { // et tryk = valgt; et tryk mere på det samme = "den der!", og den flyver selv derhen
@@ -207,7 +208,8 @@ export class Scene {
     const s = n.drag!;
     if (!s.accepts(t)) { s.onReject?.(t); this.sendHome(n, 0.55); return; }
     n.enabled = false;
-    if (fly) this.tween(n, { x: t.x, y: t.y }, fly, ease.inOut).then(() => s.onAccept(t));
+    // En anden finger kan nå at svare, mens tingen flyver: passer den ikke længere, vender den om
+    if (fly) this.tween(n, { x: t.x, y: t.y }, fly, ease.inOut).then(() => { if (n.dead) return; if ((t.open && !t.open()) || !s.targets().some((o) => o.x === t.x && o.y === t.y) || !s.accepts(t)) { n.enabled = true; this.sendHome(n); } else s.onAccept(t); });
     else s.onAccept(t);
   }
   sendHome(n: Node, dur = 0.45) {

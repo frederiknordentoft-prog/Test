@@ -48,7 +48,7 @@ export class Bog extends Play {
       if (!this.alive || !this.tegn.length) return; const n = this.pages.length; this.layout(); if (this.pages[this.cur]?.k === 'egne') this.show(); if (this.pages.length !== n) this.tabs();
     });
   }
-  leave() { opened = this.cur; this.free(); this.stopTurn(); }
+  leave() { opened = this.cur; this.free(); this.stopTurn(); for (const p of this.papers.values()) p.c.width = p.c.height = 0; this.papers.clear(); }
   private free() { for (const s of this.slots) s.live?.free(); for (const n of this.marks) n.dead = true; this.marks = []; }
   private layout() {
     const m = Math.max(1, Math.ceil(store.stickers.length / STARS)), e = Math.max(1, Math.ceil((store.ponies.length + 1) / 6), Math.ceil((this.tegn.length + 1) / 6));
