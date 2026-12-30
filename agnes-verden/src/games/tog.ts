@@ -1,66 +1,102 @@
-import { Game } from '../scenes/game';
-import type { Node, Target } from '../engine/scene';
+import { Game, type BotMove, type Pt } from '../scenes/game';
+import type { G, Node } from '../engine/scene';
+import { dark, ease, light, sample } from '../engine/util';
 import { fx } from '../engine/particles';
-import { PAL, sprite } from '../art/kit';
-import { SHAPES, SHAPE_COLOR, cloud, loco, shapeBlock, wagon, type ShapeKey } from '../art/things';
-import { say, sfx, type Line } from '../engine/audio';
-import { ease, rand, sample, shuffle } from '../engine/util';
+import { sfx, type Line } from '../engine/audio';
+import { nyt } from '../store';
+import { har } from '../gaver';
+import { sky } from '../liv';
+import { LAND, tegnLand, type LandId } from '../tog/land';
+import { BEBOERE, PLADS, fugle, himmellys, kuffert, signal, stationsur } from '../tog/ting';
+import { aabning, bjerg, perron, skinner } from '../tog/tegn';
+import { OPGAVER, type Opgave } from '../tog/opgaver';
+import { Tur } from '../tog/tur';
+import type { Stamme } from '../tog/stamme';
 
-/** Former: hver vogn har et hul. Toget kører først, når alle er med. */
+/** En vogn, hun har fyldt: den kommer med på køreturen til sidst. */
+export interface Last { b: number; tegn: (g: G, a: number, t: number, glad: boolean) => void }
+
+/**
+ * Toget. Fem opgaver på fem stationer i hver sit landskab, og til sidst en køretur, hun selv styrer, med alt det, hun har læsset.
+ * Skinnerne ligger i højden T. Over dem er landskabet, under dem perronen, hvor klodserne ligger.
+ */
 export class Tog extends Game {
   id = 'tog' as const;
-  setup() { this.agnesNode.y = this.h * 0.67; this.agnesNode.scale = 0.66; this.agnesNode.x = 96; this.agnesNode.z = 2; }
-  async intro() { void this.ask('tog.intro'); }
+  hint: (() => { from: Pt; to?: Pt } | null) | null = null;
+  T = 0; land!: LandId; last: Last[] = []; tur: Tur | null = null;
+  /** Opgavens egen robot og de ting, der drejer, når man trykker på dem. */
+  robot: () => BotMove | null = () => null; drejer = new Map<Node, () => void>();
+  /** Toget på stationen lige nu. */ tog: Stamme | null = null;
+  private boere: { n: Node; fast: boolean }[] = []; private skift: { til: LandId; k: number; for: number } | null = null; private rul = 0;
+  private lande: LandId[] = [];
+
+  kulisse() {
+    this.T = Math.round(this.h * 0.64); this.jord = this.T + 40;
+    const valg = (Object.keys(LAND) as LandId[]).filter((k) => k !== 'rum' && (k !== 'vand' || har('tog.vand')));
+    this.lande = Array.from({ length: this.rounds }, () => nyt('tog.land', valg, valg.length - 1)); this.land = this.lande[0]; this.boere = this.flyt_ind(this.land, 0);
+  }
+  /** Stiller landets beboere op. dx: så langt til højre for skærmen de begynder. */
+  private flyt_ind(id: LandId, dx: number) {
+    const foer = new Set(this.nodes), { w, T } = this, nat = !!LAND[id].moerk, faste = new Set<Node>(), plads = PLADS[id];
+    BEBOERE[id].slice(0, plads.length).forEach((f, i) => f(this, w * plads[i], T));
+    signal(this, w * (id === 'strand' ? 0.93 : 0.735), T); kuffert(this, w - 66, T + 104);
+    if (id === 'mark' || id === 'by' || id === 'strand' || id === 'skov') fugle(this, w * 0.24, w * 0.7, Math.max(150, T - 372), T); else if (id !== 'vand' && id !== 'rum') stationsur(this, w * (id === 'nat' ? 0.27 : 0.6), T);
+    if (id !== 'rum' && id !== 'vand') { faste.add(himmellys(this, w * 0.9, 104, nat)); if (!nat) faste.add(sky(this, w * 0.27, 104, 0.6)); }
+    return this.nodes.filter((n) => !foer.has(n)).map((n) => { const fast = faste.has(n); if (fast && dx) { n.alpha = 0; void this.tween(n, { alpha: 1 }, 0.6, ease.lin, 1); } else n.x += dx; return { n, fast }; });
+  }
+  /** Verden ruller til den næste station, og et bjerg glider forbi og skjuler skiftet. */
+  async videre(til: LandId, sek = 2.4) {
+    const W = this.w + 720, gamle = this.boere; if (til === this.land) return;
+    const nye = this.flyt_ind(til, W); this.boere = [...gamle, ...nye]; for (const b of gamle) if (b.fast) void this.tween(b.n, { alpha: 0 }, 0.6, ease.lin, 0.6);
+    this.skift = { til, k: 0, for: 0 }; await this.tween(this.skift, { k: 1 }, sek, ease.inOut);
+    this.skub(); this.skift = null; this.land = til; for (const b of gamle) b.n.dead = true; this.boere = nye;
+  }
+  private skub() { const s = this.skift; if (!s) return 0; const d = (s.k - s.for) * (this.w + 720); s.for = s.k; this.rul += d; for (const b of this.boere) if (!b.fast) b.n.x -= d; return d; }
+  /** Næste land i denne omgang. */
+  naesteLand() { return this.lande[(this.lande.indexOf(this.land) + 1) % this.lande.length]; }
+  /** Til køreturen: alle beboere pakker sammen. */
+  ryd() { for (const b of this.boere) b.n.dead = true; this.boere = []; }
+
+  update(dt: number) { const d = this.skub(); if (this.tog) this.tog.rul = d / Math.max(dt, 0.001); this.tur?.step(dt); }
+
   async round(i: number) {
-    const n = [2, 3, 3, 4][this.level - 1], keys = i === 0 && this.level === 1 ? (['cirkel', 'firkant'] as ShapeKey[]) : sample(SHAPES, n);
-    const s = Math.min(1, (this.w - 60) / (262 + n * 216)), y = this.h - 60;
-    // Hele toget flytter sig med én værdi, så vogne, former og røg følges ad
-    const train = { x: -this.w * 1.15 }, total = 262 + n * 216, left0 = (this.w - total * s) / 2 + 14;
-    let speed = 0, prev = train.x, puff = 0, happy = false, a = 0;
-    const px = (k: number) => left0 + (k * 216 + 104) * s;
-    const lx = left0 + (n * 216 + 134) * s;
-    const L = this.add((g) => loco(g, a, happy), { y, z: 10, scale: s, hitW: 262, hitH: 230, hitY: -115 });
-    L.onDown = () => sfx.toot();
-    L.update = (dt) => {
-      speed = (train.x - prev) / Math.max(dt, 0.001); prev = train.x; a += (speed * dt) / (28 * s); L.x = lx + train.x;
-      if (Math.abs(speed) > 30 && (puff -= dt) < 0) { puff = 0.17; sfx.chug(); fx.emit({ x: L.x + 78 * s, y: y - 225 * s, vx: -speed * 0.25 + rand(20, -20), vy: -90, life: 1.2, size: 30, color: '#ffffff', kind: 'smoke', drag: 0.4 }); }
-    };
-    const cars = keys.map((k, j) => {
-      const t: Target = { x: px(j), y: y - 122 * s, r: 118 }, c = [PAL.green, PAL.yellow, PAL.purple, PAL.pink][(j + i) % 4]; let full = false;
-      const node = this.add((g) => { wagon(g, k, c, a, !!t.near, this.level <= 2); if (full) { g.save(); g.translate(0, -122); sprite(g, 'sb' + k, 150, 150, (q) => shapeBlock(q, k, 56)); g.restore(); } }, { y, z: 9 - j, scale: s });
-      node.update = () => { node.x = px(j) + train.x; }; t.node = node; t.open = () => !full;
-      return { k, t, node, fill: () => { full = true; } };
-    });
-    await this.tween(train, { x: 0 }, 1.7, ease.out); sfx.toot();
-    if (i > 0) void this.ask('tog.intro');
-    const left = new Map<Node, ShapeKey>(), clouds: Node[] = [];
-    let mixed = shuffle(keys); if (mixed.every((k, j) => k === keys[j])) mixed = mixed.reverse();
-    await new Promise<void>((done) => {
-      mixed.forEach((k, j) => {
-        const x = this.w * 0.56 + (j - (n - 1) / 2) * Math.min(200, (this.w * 0.76) / n), yy = 250;
-        const it = this.add((g) => sprite(g, 'sb' + k, 150, 150, (q) => shapeBlock(q, k, 56), 1.2), { x, y: -90, z: 30 + j, hitW: 150, hitH: 150, tag: 'shape:' + k });
-        left.set(it, k);
-        const c0 = this.add((g) => cloud(g, 0.95), { x, y: -30, z: 4, alpha: 0.95 }); clouds.push(c0); void this.tween(c0, { y: yy + 62 }, 0.6, ease.bounce, j * 0.1);
-        it.drag = {
-          home: { x, y: yy }, targets: () => cars.map((c) => c.t), accepts: (t) => cars.find((c) => c.t === t)!.k === k,
-          onPick: () => void say(`shape.${k}` as Line),
-          onAccept: async (t) => {
-            const c = cars.find((q) => q.t === t)!; left.delete(it);
-            await this.tween(it, { x: t.x, y: t.y, scale: s, rot: 0 }, 0.14);
-            it.dead = true; c.fill(); c.node.poke(5); this.right(t.x, t.y, SHAPE_COLOR[k]);
-            if (!left.size) { await this.wait(0.8); done(); }
-          },
-          onReject: (t) => { t.node?.poke(-4); this.wrong('shape.no'); },
-        };
-        void this.tween(it, { y: yy }, 0.6, ease.bounce, j * 0.1);
-      });
-      this.hint = () => { const e = [...left][0]; if (!e) return null; return { from: e[0], to: cars.find((c) => c.k === e[1])!.t }; };
-    });
-    this.hint = null; happy = true; for (const c of clouds) void this.tween(c, { y: -120 }, 0.7, ease.in).then(() => (c.dead = true)); sfx.toot(); this.agnes.react('wave', 2.4);
-    const said = this.after(say('tog.go'));
-    await this.wait(0.5);
-    await this.tween(train, { x: this.w * 1.2 }, 2.3, ease.in);
-    await said;
-    L.dead = true; for (const c of cars) c.node.dead = true;
+    const lv = this.level, ok = (Object.keys(OPGAVER) as Opgave[]).filter((k) => lv >= OPGAVER[k].fra), type = nyt('tog.type', ok, Math.min(5, ok.length - 1));
+    this.drejer.clear(); this.robot = () => null;
+    if (i === 0) void this.wait(0.2); await OPGAVER[type].f(this); this.robot = () => null; this.drejer.clear();
+  }
+  /** Toget kører ud, og er der flere opgaver, ruller verden videre imens. */
+  async afgang(t: Stamme, ...sig: Line[]) {
+    this.hint = null; this.robot = () => null; this.agnes.react('wave', 2.4); if (sig.length) void this.ask(...sig);
+    const flere = this.done + 1 < this.rounds; await Promise.all([t.ud(), flere ? this.wait(0.7).then(() => this.videre(this.naesteLand())) : null]); if (this.tog === t) this.tog = null;
+  }
+  /** Siger noget kort. Har hun ikke hørt opgaven til ende, siges den igen bagefter. */
+  sig(...l: Line[]) { this.card(l[0]); }
+  bot() { return this.tur ? this.tur.bot() : this.robot(); }
+
+  /** Først køreturen, så festen. */
+  async party() { this.prompt = []; this.tur = new Tur(this, sample([...new Set(this.lande)], 2)); await this.tur.koer(); await super.party(); }
+
+  /** Et tryk på en klods, der kan drejes, drejer den. Den er stadig valgt, så næste tryk på en vogn lægger den på plads. */
+  up(id: number, x: number, y: number, cancelled = false) {
+    const d = this.drags.get(id), f = d && !d.far && !cancelled ? this.drejer.get(d.node) : undefined; if (f) { f(); d!.again = false; }
+    super.up(id, x, y, cancelled);
+  }
+
+  drawBack(g: G) {
+    if (this.tur) return this.tur.bag(g);
+    const { w, h, T } = this, s = this.skift, grense = s ? w + 360 - s.k * (w + 720) : w + 9999;
+    const del = (id: LandId, a: number, b: number) => { if (b <= a) return; const L = LAND[id]; tegnLand(g, id, w, T, this.rul, a, b); g.save(); g.beginPath(); g.rect(a, 0, b - a, h); g.clip(); skinner(g, w, T, this.rul, { bund: L.bund, svelle: L.svelle }); perron(g, w, T + 34, h, this.rul, L.perron, L.kant); g.restore(); };
+    del(this.land, 0, Math.min(w, grense)); if (s) { del(s.til, Math.max(0, grense), w); if (grense > -10 && grense < w + 10) { g.fillStyle = dark(LAND[s.til].perron, 0.2); g.fillRect(grense - 5, T + 50, 10, h); } }
+  }
+  /** Bjerget ligger foran toget, så det kører igennem. */
+  drawFront(g: G) {
+    const s = this.skift; if (!s || this.tur) return; const x = this.w + 360 - s.k * (this.w + 720), c = LAND[s.til].bjerg;
+    g.save(); g.translate(x, this.T + 14); bjerg(g, 640, this.T - 70, c, c); for (const d of [-1, 1]) { g.save(); g.translate(d * 226, 14); g.scale(0.9, 1); aabning(g, 270, d); g.restore(); } g.restore();
+  }
+  /** En lille lyd og et kast med klodsen, når den lander. */
+  land_paa(p: Pt) { sfx.tick(); fx.puff(p.x, p.y + 40, light(LAND[this.land].perron, 0.4), 3); }
+  pladser(n: number, y0 = this.T + 60): Pt[] {
+    const a = 232, b = this.w - 140, to = n > Math.floor((b - a) / 118) + 1, r1 = to ? Math.ceil(n / 2) : n, mid = (y0 + this.h - 8) / 2;
+    return Array.from({ length: n }, (_, i) => { const r = i < r1 ? 0 : 1, m = r ? n - r1 : r1, j = r ? i - r1 : i, trin = Math.min(150, (b - a) / Math.max(1, m - 1)); return { x: (a + b) / 2 + (j - (m - 1) / 2) * trin + (to && r ? 20 : 0), y: to ? mid + (r ? 56 : -56) : mid + (j % 2 ? 14 : -10) }; });
   }
 }
