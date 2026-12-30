@@ -188,8 +188,9 @@ export function tegnGaest(g: G, id: GaestId, s: Stand) {
   g.save(); g.beginPath(); g.rect(-240, -460, 480, 460); g.clip(); krop();
   if (s.regnbue > 0.02) { g.save(); g.globalAlpha *= clamp(s.regnbue) * 0.95; REGN.forEach((c, i) => line(g, c, 11, (q) => q.arc(0, -120, 176 - i * 10, Math.PI, Math.PI * (1 + clamp(s.regnbue * 1.6))))); g.restore(); }
   hoved(() => l.bag?.(g, s)); arme(g, l, s, false);
-  for (let y = 96; y > 0; y -= 48) if (Math.abs(s.rot) * 90 - s.dy > y - 48) { g.save(); g.translate(0, y); l.krop(g, s); g.restore(); } // hopper den, er der mere krop nede bag disken
-  l.krop(g, s); hoved(() => l.hoved(g, s));
+  l.krop(g, s);
+  if (s.dy < -1 || Math.abs(s.rot) > 0.02) { g.save(); g.beginPath(); g.rect(-220, -2, 440, 110); g.clip(); g.translate(0, 70); g.scale(1, 12); l.krop(g, s); g.restore(); } // hopper den, trækkes kroppens nederste kant ned bag disken
+  hoved(() => l.hoved(g, s));
   // Kulør i ansigtet: grøn af væmmelse, rød af chili, blå af is
   for (const [v, c] of [[s.m.groen * 1.25, '#8be01f'], [s.m.hot, '#ff3f2e'], [s.m.kold, '#5fb4ff']] as const) if (v > 0.02) { const x = l.tint.x + s.hx, y = l.tint.y + s.hy, gr = g.createRadialGradient(x, y - 10, 0, x, y - 10, l.tint.r); gr.addColorStop(0, alpha(c, Math.min(0.85, 0.62 * v))); gr.addColorStop(0.7, alpha(c, 0.45 * v)); gr.addColorStop(1, alpha(c, 0)); g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(-240, -460, 480, 460); g.restore(); }
   hoved(() => {

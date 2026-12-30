@@ -152,7 +152,8 @@ export class Koekken extends Game {
   }
   /** Løst på bordet. Slippes noget i luften, falder det ned og hopper. */
   private tilBord(n: Mad, x: number, y: number) {
-    const { w, cy, by } = this.plan; x = clamp(x, 54, w - 54); const Y = clamp(y, cy + 52, by - 52); n.sted = 'bord'; n.enabled = true; n.z = 30 + Y * 0.004; n.drag!.home = { x, y: Y, scale: 0.92 }; const hoejt = Y - y > 40;
+    const { w, cy, by } = this.plan, kf = this.p.pande.x - 126; if (y > cy + 100 && x > kf && x < this.p.gryde.x + 120) x = x < this.p.gryde.x ? kf : this.p.gryde.x + 124; // ikke stå og svæve over komfuret
+    x = clamp(x, 54, w - 54); const Y = clamp(y, cy + 52, by - 52); n.sted = 'bord'; n.enabled = true; n.z = 30 + Y * 0.004; n.drag!.home = { x, y: Y, scale: 0.92 }; const hoejt = Y - y > 40;
     void this.tween(n, { x, rot: 0, scale: 0.92 }, 0.25); void this.tween(n, { y: Y }, hoejt ? 0.5 : 0.18, hoejt ? ease.bounce : ease.out).then(() => { if (n.sted === 'bord') n.poke(5); }); void this.wait(hoejt ? 0.17 : 0.1).then(() => tone(170, { to: 95, dur: 0.1, vol: 0.32 }));
     const l = this.paa('bord'); if (l.length > 9) { const g = l[0]; g.sted = 'luft'; g.enabled = false; void this.bue(g, this.maal.kat.x, this.maal.kat.y, 0.7, 180).then(() => { g.dead = true; this.katSpiser(g.ret); }); }
   }
@@ -350,7 +351,8 @@ export class Koekken extends Game {
   }
   /** Fem tryk på køleskabet: pingvinen kommer ud og går en tur på båndet. */
   private pingvin() {
-    const { by, bx0, bx1 } = this.plan, n = this.add((g) => { g.scale(-1, 1); g.rotate(Math.sin(this.t * 9) * 0.09); L.dyret(g, 'koekpingvin', 'pingvin', { t: this.t, happy: true, walk: 1, open: 0.3 }, 0.6); }, { x: bx1 + 10, y: by + 86, z: 26, scale: 0.62, hitW: 170, hitH: 220, hitY: -110, bag: true, tag: 'titut' }); n.onDown = () => { sfx.quack(); fx.hearts(n.x, n.y - 100, 4); n.poke(12); };
+    if (this.nodes.some((n) => n.tag === 'titut:pingvin' && !n.dead)) return;
+    const { by, bx0, bx1 } = this.plan, n = this.add((g) => { g.scale(-1, 1); g.rotate(Math.sin(this.t * 9) * 0.09); L.dyret(g, 'koekpingvin', 'pingvin', { t: this.t, happy: true, walk: 1, open: 0.3 }, 0.6); }, { x: bx1 + 10, y: by + 86, z: 26, scale: 0.62, hitW: 170, hitH: 220, hitY: -110, bag: true, tag: 'titut:pingvin' }); n.onDown = () => { sfx.quack(); fx.hearts(n.x, n.y - 100, 4); n.poke(12); };
     fund(this, 'koekken.pingvin', n.x - 60, n.y - 90); for (let i = 0; i < 12; i++) void this.wait(i * 0.45).then(() => sfx.tick()); void this.tween(n, { x: bx0 + 30 }, 5.4, ease.lin).then(() => { sfx.plop(); return this.tween(n, { scale: 0 }, 0.3); }).then(() => { n.dead = true; });
   }
 

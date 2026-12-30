@@ -98,7 +98,7 @@ export class Gaest {
   private skift<T>(navn: string, l: readonly T[]): T { const n = this.brugt[navn] ?? 0; this.brugt[navn] = n + 1; return l[n % l.length]; }
 
   private tegn(g: G) {
-    g.save(); g.translate(0, -190); live(g, 'koekgaest' + this.plads, 400, 480, (q) => { q.translate(0, 190); tegnGaest(q, this.id, this.s); if (this.haand) this.iMunden(q); }, 1); g.restore();
+    g.save(); g.translate(0, -190); live(g, 'koekgaest' + this.plads, 480, 480, (q) => { q.translate(0, 190); tegnGaest(q, this.id, this.s); if (this.haand) this.iMunden(q); }, 1); g.restore();
     if (this.id === 'monster' && !this.vaek) { const t = this.s.t, x = Math.sin(t * 1.9) * 74 + Math.sin(t * 5.3) * 14, y = -318 + Math.sin(t * 3.1) * 26 + this.s.dy; if (this.flue <= 0 && y < -200) { g.save(); g.translate(x + 30, y); g.globalAlpha *= 0.65; for (const d of [-1, 1]) fill(g, oval(d * 5, -6, 6, 3.4, d * (0.5 + Math.sin(t * 60) * 0.5)), '#e8f4ff'); g.globalAlpha /= 0.65; fill(g, oval(0, 0, 7, 5.5), '#4a4258'); g.restore(); } }
   }
   /** Orm, slim og tyggegummi hænger ud af munden, mens der spises. */
