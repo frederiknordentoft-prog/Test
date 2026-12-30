@@ -9,7 +9,7 @@ const GAESTER = ['monster', 'prinsesse', 'enhjoerning', 'trold', 'mus', 'snemand
 /** Åbner køkkenet med alt pakket ud og hjælpere, der peger i skærmkoordinater. */
 const koekken = async ({ speed = 1, alt = true, inde = GAESTER.slice(0, 3), hem = HEM, ...o } = {}) => {
   const s = await open(`?test&speed=${speed}&spil=koekken`, { ls: { ver: 2, ting: alt ? GAVER : [], hem, eget: alt ? { koekken: { inde, ring: 3, ialt: 30 } } : {} }, ...o }); await sleep(700);
-  await s.A(() => { const K = __agnes.scene, f = K.serveret.bind(K); window.domme = []; K.serveret = (g, r, grad, oe) => { window.domme.push({ hvem: g.id, hvad: r.dele.map((d) => d.id), grad, steg: r.dele[0]?.steg, snit: r.dele[0]?.snit, i: r.i, oe }); f(g, r, grad, oe); }; });
+  await s.A(() => { const K = __agnes.scene, f = K.serveret.bind(K); P = K.gaester[0].constructor.prototype, sp = P.spis; window.domme = []; P.spis = function (r, oe) { this.spiser = r; return sp.call(this, r, oe); }; K.serveret = (g, grad) => { const r = g.spiser; window.domme.push({ hvem: g.id, hvad: r.dele.map((d) => d.id), grad, steg: r.dele[0]?.steg, snit: r.dele[0]?.snit, i: r.i }); f(g, grad); }; });
   const pt = (f, a) => s.A(`(() => { const K = __agnes.scene, q = (${f})(K, ${JSON.stringify(a ?? null)}); return q ? __agnes.toScreen(q.x, q.y) : null; })()`);
   s.frem = async (id) => { const f = (K, id) => { const i = K.rk.indexOf(id); K.rul = K.fart = 0; K.off = i * 106 - 260; return { x: K.baandX(i), y: K.plan.by + 50 }; }; await pt(f, id); await sleep(90); return pt(f, id); };
   s.sted = (n) => pt((K, n) => K.maal[n], n); s.mund = (i) => pt((K, i) => K.gaester[i].mund, i); s.paa = (st, i = 0) => pt((K, [st, i]) => K.paa(st)[i], [st, i]); s.pt = pt;
@@ -75,6 +75,19 @@ await test('fest', async () => { // efter otte retter: blomst og gave, og legen 
   await s.vent(() => __agnes.nodes().some((n) => n.tag === 'gave' && n.y > 200), null, 25000).catch(() => { throw new Error('ingen gave'); }); await s.shot('koekken-gave'); await s.tap(await s.pt((K) => K.nodes.find((n) => n.tag === 'gave'))); await s.vent(() => __agnes.store.ting.length === 1 && !__agnes.scene.fester, null, 25000);
   assert(await s.A(() => __agnes.store.flowers === 1), 'ingen blomst'); assert(await s.A(() => __agnes.scene.eget.ring >= 1), 'trolden ringede ikke på'); await s.tap(await s.pt((K) => K.rammer.get('trold'))); await s.vent(() => __agnes.scene.gaester.some((g) => g.id === 'trold')); await sleep(400); await s.til('agurk', 0); await sleep(300); await s.shot('koekken-efter-gave'); await s.check();
   await s.tap(await s.pt((K) => K.nodes.find((n) => n.tag === 'btn-home'))); await s.vent(() => __agnes.scene.name === 'hub'); await s.ctx.close(); return 'blomst, gave, trold, og hjem igen';
+});
+
+await test('fingre', async () => { // tryk-tryk, to ting på én gang, saven, båndet der rulles, og ting der bliver tabt
+  const s = await koekken(), n = (st) => s.antal(st); await s.A(() => { __agnes.scene.graense = 1e9; });
+  await s.tap(await s.frem('aeble')); await sleep(250); await s.tap(await s.mund(2)); await s.vent(() => domme.some((d) => d.hvem === 'enhjoerning' && d.hvad[0] === 'aeble'));
+  await s.tap(await s.frem('boef')); await sleep(250); await s.tap(await s.sted('pande')); await sleep(800); await s.tap(await s.frem('fisk')); await sleep(250); await s.tap(await s.paa('pande')); await sleep(900); assert(await n('pande') === 2, 'tryk-tryk lagde ikke fisken til bøffen: ' + await n('pande'));
+  const a = await s.frem('aeg'), b = await s.pt((K) => K.maden.find((n) => n.tag === 'baand:banan')), A = await s.mund(0), B = await s.mund(1); await s.down(1, a); await s.down(2, b); for (let i = 1; i <= 10; i++) { await s.move(1, { x: a.x + ((A.x - a.x) * i) / 10, y: a.y + ((A.y - a.y) * i) / 10 }); await s.move(2, { x: b.x + ((B.x - b.x) * i) / 10, y: b.y + ((B.y - b.y) * i) / 10 }); await sleep(16); } await s.shot('koekken-to-fingre'); await s.up(1); await s.up(2);
+  await s.vent(() => domme.some((d) => d.hvem === 'monster' && d.hvad[0] === 'aeg') && domme.some((d) => d.hvem === 'prinsesse' && d.hvad[0] === 'banan'));
+  await s.til('gulerod', 'braet'); await sleep(500); const g = await s.paa('braet'); await s.down(1, g); for (let i = 0; i < 40; i++) { await s.move(1, { x: g.x, y: g.y + Math.sin(i * 0.7) * 38 }); await sleep(16); } await s.up(1); await sleep(200); assert(await s.A(() => __agnes.scene.paa('braet')[0]?.ret.dele[0].snit) >= 3, 'saven skar ikke');
+  const o = await s.A(() => __agnes.scene.off), q = await s.pt((K) => ({ x: K.w * 0.7, y: K.plan.by + 50 })); await s.path(Array.from({ length: 14 }, (_, i) => ({ x: q.x - i * 24, y: q.y + (i % 2) * 3 }))); await sleep(300); assert(await s.A((o) => __agnes.scene.off - o, o) > 150, 'båndet rullede ikke'); assert(await s.A(() => __agnes.scene.drags.size) === 0, 'båndet slap ikke maden');
+  await s.drag(await s.frem('tomat'), await s.pt((K) => ({ x: K.gaester[0].node.x + 190, y: 130 }))); await sleep(900); assert(await s.A(() => __agnes.scene.paa('bord').some((n) => n.ret.dele[0].id === 'tomat' && n.y > __agnes.scene.plan.cy)) || await s.A(() => domme.some((d) => d.hvad[0] === 'tomat')) || await s.A(() => __agnes.scene.gaester.some((g) => g.optaget)), 'tomaten faldt ikke ned på bordet');
+  for (let i = 0; i < 14; i++) { await s.drag(await s.frem(['aeble', 'loeg', 'citron'][i % 3]), await s.pt((K, i) => ({ x: K.w * 0.49 + (i % 4) * 8, y: K.plan.cy + 90 + (i % 5) * 20 }), i)); await sleep(120); } await sleep(1500); assert(await n('bord') <= 10, 'bordet blev ikke ryddet: ' + await n('bord')); await s.shot('koekken-rod');
+  await s.check(); await s.ctx.close(); return 'tryk-tryk, to fingre, sav, bånd, tabt mad og et ryddet bord';
 });
 
 await test('kulisser', async () => { // alt svarer på hvert tryk

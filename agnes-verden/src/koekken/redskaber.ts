@@ -105,4 +105,3 @@ export function kat(g: G, k: Kat) {
 }
 /** Agnes' kokkehue. (0, 0) er midt på hovedet, som i Agnes.head(). */
 export const kokkehue = (g: G) => sprite(g, 'koekhue', 190, 130, (q) => { q.translate(0, 34); clay(q, krus(0, -34, 60, 26, 8, 17, 0.2), '#ffffff', -78, 4, 6); clay(q, path((p) => { p.moveTo(-58, -26); p.lineTo(-54, 14); p.quadraticCurveTo(0, 28, 54, 14); p.lineTo(58, -26); p.closePath(); }), '#ffffff', -26, 20, 4); for (const x of [-32, -11, 11, 32]) line(q, 'rgba(120,130,170,.2)', 3, (p) => { p.moveTo(x, -16); p.lineTo(x * 0.96, 12); }); });
-void gloss;

@@ -1,7 +1,7 @@
 import type { G } from '../engine/scene';
 import { TAU, alpha, clamp, dark, lerp, light, mix } from '../engine/util';
 import { heartPath, starPath } from '../engine/particles';
-import { INK, box, circle, clay, fill, gloss, line, oval, path, poly, sprite } from '../art/kit';
+import { box, circle, clay, fill, gloss, line, oval, path, sprite } from '../art/kit';
 import { krus, roer } from '../art/folk';
 import { RO, ansigt, type Blik, type Fjaes, type Mimik, type Oeje } from './ansigt';
 
@@ -209,4 +209,3 @@ const KIND: Record<GaestId, string> = { monster: '#a27bdc', prinsesse: '#a56e4b'
 export const stjerne = (g: G, x: number, y: number, r: number, c = '#ffc531') => { g.save(); g.translate(x, y); g.beginPath(); starPath(g, r); g.fillStyle = c; g.fill(); g.restore(); };
 /** Portræt til rammerne på væggen og til gaverne. Kan ligge i et sprite. */
 export function portraet(g: G, id: GaestId, s: Partial<Stand> = {}) { tegnGaest(g, id, { ...stand(1), ...s }); }
-void poly; void INK;

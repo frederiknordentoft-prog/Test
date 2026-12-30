@@ -185,16 +185,3 @@ const bundStegt = (q: G, r: Ret) => { const b = stegBolle(r); sprite(q, 'koekbun
 const tegnTop = (q: G, r: Ret) => { const b = stegBolle(r); sprite(q, 'koektop' + noegle(b), 140, 110, (p) => { top(p, 10); skorpe(p, q4(b.steg), q4(b.kog)); }); };
 /** Farven på krummer og stænk. */
 export const krumme = (d: Del) => (d.steg > 2.5 ? '#4a3a3a' : TING[d.id].koed);
-
-/** Tegneark til udvikling. */
-export function ark(g: G, slags: string) {
-  const vis = (i: number, n: number, f: () => void) => { g.save(); g.translate(70 + (i % n) * (1600 / n), 75 + Math.floor(i / n) * 138); f(); g.restore(); };
-  if (slags === 'alle') MADIDER.forEach((id, i) => { vis(i, 11, () => tegnDel(g, del(id))); });
-  else if (slags === 'snit') MADIDER.slice(0, 32).forEach((id, i) => { for (let k = 0; k < 4; k++) { g.save(); g.translate(50 + (i % 4) * 400 + k * 96, 70 + Math.floor(i / 4) * 136); g.scale(0.78, 0.78); tegnDel(g, del(id, { snit: k + 1 })); g.restore(); } });
-  else if (slags === 'steg') ['poelse', 'boef', 'fisk', 'gulerod', 'aeg', 'majs', 'ost', 'is'].forEach((id, i) => [0, 0.5, 1, 1.5, 2, 2.5, 3].forEach((s, k) => vis(i * 11 + k, 11, () => tegnDel(g, del(id as MadId, { steg: s })))));
-  else { const R: Ret[] = [
-    { dele: [del('bolle', { snit: 1 }), del('boef', { steg: 1.6 }), del('ost', { steg: 1 }), del('tomat', { snit: 2 }), del('jordbaer', { snit: 2 })], sovs: { slim: 1 }, i: '' },
-    { dele: [del('poelse', { steg: 1.5 })], sovs: { ketchup: 1 }, i: '' }, { dele: [del('jordbaer'), del('poelse')], sovs: { chokolade: 0.7 }, i: '' }, { dele: [del('kage')], sovs: { krymmel: 1 }, i: '' }, { dele: [del('sok', { steg: 1 }), del('orm'), del('ostetaa')], sovs: { honning: 1, chili: 0.8 }, i: '' },
-    { dele: [del('gulerod', { kog: 1 })], sovs: {}, i: 'skaal' }, { dele: [del('tomat'), del('gulerod'), del('agurk'), del('fisk')], sovs: {}, i: 'skaal' }, { dele: [del('jordbaer'), del('banan')], sovs: {}, i: 'glas' }, { dele: [del('slimklat'), del('orm')], sovs: { chokolade: 1 }, i: 'glas' }, { dele: [del('fisk')], sovs: { stjernedrys: 1 }, i: '' },
-  ]; R.forEach((r, i) => { g.save(); g.translate(120 + (i % 5) * 300, 260 + Math.floor(i / 5) * 420); g.scale(1.6, 1.6); fill(g, oval(0, 46, 90, 22), '#fff'); tegnRet(g, r, 1); g.restore(); }); }
-}

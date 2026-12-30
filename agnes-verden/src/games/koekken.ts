@@ -62,7 +62,7 @@ export class Koekken extends Game {
 
   // ---- Opstilling ----
   setup() {
-    const { w, h, cy, by, bx0, bx1 } = this.plan, fy = by - 88, k = Math.min(1, w / 1150);
+    const { w, h, cy, by } = this.plan, fy = by - 88, k = Math.min(1, w / 1150);
     this.p = { braet: { x: w * 0.128, y: fy + 6 }, tallerken: { x: w * 0.362, y: fy + 24 }, pande: { x: w * 0.601, y: fy + 6 }, gryde: { x: w * 0.79, y: fy - 14 }, blender: { x: 178 + ((w - 182) * 2) / 3, y: cy + 92 }, vask: { x: w * 0.85, y: cy + 42 }, kat: { x: 72, y: h - 58 } };
     const p = this.p, M = (navn: Maal['navn'], q: Pt, r: number, open?: () => boolean): Maal => ({ navn, x: q.x, y: q.y, r, open });
     this.maal = { kat: M('kat', { x: p.kat.x, y: p.kat.y - 6 }, 78, () => !this.kat.tyg), braet: M('braet', { x: p.braet.x - 10, y: p.braet.y - 14 }, 108), pande: M('pande', { x: p.pande.x, y: p.pande.y - 18 }, 92, () => this.paa('pande').length < 3), gryde: M('gryde', { x: p.gryde.x, y: p.gryde.y - 34 }, 88, () => this.suppe.ret.dele.length < 4), blender: M('blender', { x: p.blender.x, y: p.blender.y - 80 }, 66, () => this.smoothie.ret.dele.length < 4 && !this.blend), tallerken: M('tallerken', { x: p.tallerken.x, y: p.tallerken.y - 14 }, 112), vask: M('vask', { x: p.vask.x, y: p.vask.y + 18 }, 58) };
@@ -85,7 +85,7 @@ export class Koekken extends Game {
     const gk = Math.min(1.02, (w / 1150) * 0.96), x0 = 178, sp = (w - x0 - 4) / 3; this.eget.inde = [...new Set([...this.eget.inde.filter((g) => this.kender(g)), 'monster', 'prinsesse', 'enhjoerning'] as GaestId[])].slice(0, 3);
     this.eget.inde.forEach((id, i) => { const g = new Gaest(this, id, i, x0 + sp * (i + 0.5), cy, gk); this.gaester[i] = g; });
     GAESTER.forEach((id, i) => this.ramme(id, 160 + ((w - 232) / GAESTER.length) * (i + 0.5), 50, Math.min(1, (w - 232) / GAESTER.length / 98)));
-    this.hint = () => this.vejviser(); this.hints = 1; void bx0; void bx1; void h;
+    this.hint = () => this.vejviser(); this.hints = this.eget.ialt > 25 ? 4 : 1; // en øvet kok skal ikke have hjælp
   }
   private kender(g: GaestId) { const r = RINGER.findIndex(([q]) => q === g); return r >= 0 ? r < this.eget.ring : GAVEGAEST.includes(g) ? store.ting.includes('koekken.' + g) : true; }
   private paa(s: Sted) { return this.nodes.filter((n): n is Mad => n instanceof Mad && n.sted === s && !n.dead); }
@@ -152,8 +152,10 @@ export class Koekken extends Game {
   }
   /** Løst på bordet. Slippes noget i luften, falder det ned og hopper. */
   private tilBord(n: Mad, x: number, y: number) {
-    const { w, cy, by } = this.plan, kf = this.p.pande.x - 126; if (y > cy + 100 && x > kf && x < this.p.gryde.x + 120) x = x < this.p.gryde.x ? kf : this.p.gryde.x + 124; // ikke stå og svæve over komfuret
-    x = clamp(x, 54, w - 54); const Y = clamp(y, cy + 52, by - 52); n.sted = 'bord'; n.enabled = true; n.z = 30 + Y * 0.004; n.drag!.home = { x, y: Y, scale: 0.92 }; const hoejt = Y - y > 40;
+    // Ikke stå og svæve over komfuret, ikke foran køleskabet, og helst ikke oven i noget andet
+    const { w, h, cy, by } = this.plan, v = this.p.pande.x - 126, hs = this.p.gryde.x + 124, komfur = (q: number) => y > cy + 100 && q > v && q < hs; if (komfur(x)) x = x < this.p.gryde.x ? v : hs;
+    const Y = clamp(y, cy + 52, x > hs - 20 ? h - 246 : by - 52), fuldt = (q: number) => q < 54 || q > w - 54 || komfur(q) || this.paa('bord').some((o) => o !== n && Math.abs(o.drag!.home.x - q) < 54 && Math.abs(o.drag!.home.y - Y) < 40);
+    x = clamp(x, 54, w - 54); x += [0, -60, 60, -120, 120, -180].find((d) => !fuldt(x + d)) ?? 0; n.sted = 'bord'; n.enabled = true; n.z = 30 + Y * 0.004; n.drag!.home = { x, y: Y, scale: 0.92 }; const hoejt = Y - y > 40;
     void this.tween(n, { x, rot: 0, scale: 0.92 }, 0.25); void this.tween(n, { y: Y }, hoejt ? 0.5 : 0.18, hoejt ? ease.bounce : ease.out).then(() => { if (n.sted === 'bord') n.poke(5); }); void this.wait(hoejt ? 0.17 : 0.1).then(() => tone(170, { to: 95, dur: 0.1, vol: 0.32 }));
     const l = this.paa('bord'); if (l.length > 9) { const g = l[0]; g.sted = 'luft'; g.enabled = false; void this.bue(g, this.maal.kat.x, this.maal.kat.y, 0.7, 180).then(() => { g.dead = true; this.katSpiser(g.ret); }); }
   }
@@ -247,8 +249,8 @@ export class Koekken extends Game {
     void this.tween(n, { x: q.x, y: q.y + 8, scale: 0.46 * g.k, rot: 0 }, 0.17, ease.in).then(() => { n.dead = true; if (oe) this.sletOenske(); void g.spis(n.ret, oe); });
   }
   /** Kaldes af gæsten, når dommen falder. */
-  serveret(g: Gaest, r: Ret, grad: Grad, oensket: boolean) {
-    this.antal++; this.eget.ialt++; void r; void oensket; if (grad === 'elsker' || grad === 'god') this.agnes.react('cheer', 1.5);
+  serveret(g: Gaest, grad: Grad) {
+    this.antal++; this.eget.ialt++; if (grad === 'elsker' || grad === 'god') this.agnes.react('cheer', 1.5);
     for (const q of this.gaester) if (q !== g && !q.optaget && !q.vaek) { if (grad === 'braek') q.vis('griner', 1.3); else if (grad === 'elsker' && Math.random() < 0.5) q.vis('vil', 0.9, 'nik'); }
     const nr = this.eget.ring, R0 = RINGER[nr]; if (R0 && this.eget.ialt >= R0[1] && !this.ringer) { this.eget.ring++; this.ringer = R0[0]; void this.wait(3.4).then(() => this.ring(R0[0])); } save();
     if (this.antal >= this.graense && !this.fester) { this.fester = true; void this.wait(3.6).then(() => this.fest()); }
@@ -284,14 +286,14 @@ export class Koekken extends Game {
 
   // ---- Gæster ind og ud ----
   private ramme(id: GaestId, x: number, y: number, k: number) {
-    const st = { v: 0 }; const n = this.add((g) => {
+    const n = this.add((g) => {
       const kendt = this.kender(id), inde = this.gaester.some((q) => q.id === id && !q.vaek), l = this.lys.get(id) ?? 0; g.rotate(Math.sin(this.t * 1.1 + x) * 0.012 + Math.sin(this.t * 13) * 0.12 * l); if (l > 0.05) { g.save(); g.globalAlpha *= l * 0.8; fill(g, circle(0, 0, 58 + Math.sin(this.t * 8) * 4), '#fff3b0'); g.restore(); }
       sprite(g, `koekramme${id}${kendt ? 1 : 0}${inde ? 1 : 0}`, 100, 100, (q) => {
         clay(q, box(-44, -43, 88, 86, 13), inde ? '#c79a6a' : '#ffc25a', -43, 43, 5); const b = box(-35, -34, 70, 68, 8); fill(q, b, kendt ? (inde ? '#7fb7b1' : { monster: '#d9f2a8', prinsesse: '#ffd9e8', enhjoerning: '#cfe6ff', trold: '#e8dcb8', snemand: '#bfe3fb', mus: '#ffe7b0', drage: '#ffd2b8', robot: '#e3d6ff', pirat: '#bfeadf' }[id]) : '#a5a1d3'); q.save(); q.clip(b);
         if (!inde) { q.translate(0, 38); q.scale(kendt ? 0.27 : 0.225, kendt ? 0.27 : 0.225); if (!kendt) { const c = document.createElement('canvas'); c.width = 400; c.height = 460; const p = c.getContext('2d')!; p.translate(200, 400); portraet(p, id); p.globalCompositeOperation = 'source-in'; p.fillStyle = '#4b4778'; p.fillRect(-200, -400, 400, 460); q.drawImage(c, -200, -400); c.width = c.height = 0; } else portraet(q, id, { m: mimik('glad') }); } else { fill(q, oval(0, 36, 30, 10), 'rgba(40,80,90,.25)'); } q.restore();
         if (!kendt && GAVEGAEST.includes(id)) { q.save(); q.translate(30, -30); for (const s of [-1, 1]) { q.save(); q.rotate(s * 0.7); clay(q, oval(0, -11, 7, 11), PAL.pink, -22, 0, 2); q.restore(); } clay(q, circle(0, 0, 6), PAL.yellow, -6, 6, 1); q.restore(); }
       });
-      if (!kendt && (this.t + x) % 5 < 4.8) { for (const s of [-1, 1]) { fill(g, circle(s * 7.5, -5, 4.6), '#fffaf0'); fill(g, circle(s * 7.5 + Math.sin(this.t * 0.9 + x) * 1.8, -4, 2.4), '#2b2038'); } } void st;
+      if (!kendt && (this.t + x) % 5 < 4.8) { for (const s of [-1, 1]) { fill(g, circle(s * 7.5, -5, 4.6), '#fffaf0'); fill(g, circle(s * 7.5 + Math.sin(this.t * 0.9 + x) * 1.8, -4, 2.4), '#2b2038'); } }
     }, { x, y, z: 2, scale: k, hitW: 92, hitH: 90, tag: 'ramme:' + id });
     n.onDown = () => this.kald(id); this.rammer.set(id, n);
   }
@@ -324,7 +326,7 @@ export class Koekken extends Game {
 
   // ---- Levende kulisser ----
   kulisse() {
-    const { w, h, cy, by } = this.plan, p = this.p, S = this.gaester.map((g) => g.node.x), hul = [(S[0] + S[1]) / 2, (S[1] + S[2]) / 2];
+    const { w, h, cy } = this.plan, p = this.p, S = this.gaester.map((g) => g.node.x), hul = [(S[0] + S[1]) / 2, (S[1] + S[2]) / 2];
     L.vindue(this, 96, 176, 0.56); L.ur(this, w - 36, 62, 0.42);
     // Køkkengrej på krog: hver sin tone
     const grej = L.liv(this, 'grej', (g, l) => { line(g, '#c98a55', 9, (q) => { q.moveTo(-46, 0); q.lineTo(46, 0); }); [-30, 2, 33].forEach((x, i) => { g.save(); g.translate(x, 3); g.rotate(Math.sin(l.t * 1.3 + i) * 0.03 + Math.sin(l.t * 15 + i) * 0.22 * l.glad); if (i === 0) { clay(g, box(-3.5, 0, 7, 62, 3), '#b9c6da', 0, 62, 1); clay(g, path((q) => { q.arc(0, 62, 15, 0, Math.PI); q.closePath(); }), '#dfe7f2', 62, 78, 2); } else if (i === 1) { clay(g, box(-4, 0, 8, 40, 3), '#ff7a4d', 0, 40, 1); g.strokeStyle = '#b9c6da'; g.lineWidth = 2.6; for (const r of [4, 9, 14]) { g.beginPath(); g.ellipse(0, 64, r, 26, 0, 0, TAU); g.stroke(); } } else { clay(g, box(-3.5, 0, 7, 56, 3), '#c98a55', 0, 56, 1); clay(g, oval(0, 68, 12, 17), '#d99a62', 51, 85, 2); } g.restore(); }); }, { x: hul[0], y: 124, z: 4, w: 110, h: 100, hy: 40 }, [(_, q) => { [1, 3, 5].forEach((v, i) => void q.wait(i * 0.13).then(() => sfx.count(v))); L.flok(q, grej.x, 200, 'node', 2, 20); }, () => { [5, 4, 3, 2, 1].forEach((v, i) => bell(523 * 2 ** (v / 6), 0.2, i * 0.09)); }, (_, q) => { L.fald(q, grej.x, 200, cy + 60, (g) => { clay(g, box(-5, -30, 10, 44, 4), '#c98a55', -30, 14, 2); clay(g, oval(0, 24, 14, 18), '#d99a62', 6, 42, 3); }, sfx.boing); sfx.slide(false); }], () => this.radio());
@@ -341,13 +343,13 @@ export class Koekken extends Game {
     [p.pande.x, p.gryde.x].forEach((x, i) => { const a = { v: -0.8 }; L.liv(this, 'knap', (g) => R.knap(g, a.v, this.varme[i] > 0.2), { x: x + (i ? 88 : -84), y: p.pande.y + 62, z: 23.5, w: 60, h: 48 }, [0, 1, 2].map((): L.Svar => (_, q) => { this.skrue[i] = this.skrue[i] === 1 ? 2 : 1; this.varme[i] = 1; sfx.tap(); hiss(300, { to: 900, dur: 0.35, vol: 0.25 }); void q.tween(a, { v: this.skrue[i] === 2 ? 0.8 : -0.8 }, 0.25, ease.back); for (let j = 0; j < 7; j++) fx.emit({ x: x + rand(60, -60), y: p.pande.y + 16, vy: rand(-50, -130), life: 0.45, size: rand(24, 12), kind: 'smoke', color: pick(['#6cc4ff', '#ffb02e', '#ff7a2e']) }); if (i && this.skrue[1] === 2 && !this.suppe.ret.dele.length) this.roer(); })); });
     // Køleskabet leverer mere mad til båndet
     const kx = w - 60, ky = h - 104, koel = (hvem = '', sek = 1.7) => { this.koel.hvem = hvem; this.rul = 5.4 * this.sp; sfx.creak(); sfx.chug(); void this.tween(this.koel, { v: 1 }, 0.25, ease.back).then(() => this.wait(sek)).then(() => this.tween(this.koel, { v: 0 }, 0.2)).then(() => tone(110, { to: 60, dur: 0.12, vol: 0.4 })); };
-    L.liv(this, 'koeleskab', (g) => R.koeleskab(g, this.koel.v, this.t, (q) => { if (this.koel.hvem) { q.save(); q.translate(0, 100 + (1 - this.koel.v) * 90); q.scale(0.74, 0.74); L.dyret(q, 'koekk' + this.koel.hvem, this.koel.hvem as 'pingvin', { t: this.t, happy: true, open: 0.5 }, 0.6); q.restore(); } }), { x: kx, y: ky, z: 28, s: 0.92, w: 136, h: 216 }, [() => koel(), () => koel('pingvin'), () => { koel(); for (let i = 0; i < 14; i++) fx.emit({ x: kx + rand(40, -40), y: ky + rand(60, -80), vx: rand(-20, -120), vy: rand(20, -60), life: 1.3, size: 13, kind: 'snow', color: '#ffffff', drag: 0.6 }); sfx.ice(); }, () => koel('isbjoern')], (_, q) => { koel('', 3); this.pingvin(); void q; });
+    L.liv(this, 'koeleskab', (g) => R.koeleskab(g, this.koel.v, this.t, (q) => { if (this.koel.hvem) { q.save(); q.translate(0, 100 + (1 - this.koel.v) * 90); q.scale(0.74, 0.74); L.dyret(q, 'koekk' + this.koel.hvem, this.koel.hvem as 'pingvin', { t: this.t, happy: true, open: 0.5 }, 0.6); q.restore(); } }), { x: kx, y: ky, z: 28, s: 0.92, w: 136, h: 216 }, [() => koel(), () => koel('pingvin'), () => { koel(); for (let i = 0; i < 14; i++) fx.emit({ x: kx + rand(40, -40), y: ky + rand(60, -80), vx: rand(-20, -120), vy: rand(20, -60), life: 1.3, size: 13, kind: 'snow', color: '#ffffff', drag: 0.6 }); sfx.ice(); }, () => koel('isbjoern')], () => { koel('', 3); this.pingvin(); });
     // Katten i hulen under bordet
-    const k = this.kat, kat = L.liv(this, 'kat', (g) => { g.save(); g.beginPath(); g.rect(-90, -140, 180, 196); g.clip(); k.blink = 0; R.kat(g, k); g.restore(); }, { x: p.kat.x, y: p.kat.y + 2, z: 28, w: 132, h: 118 }, [
+    const k = this.kat; L.liv(this, 'kat', (g) => { g.save(); g.beginPath(); g.rect(-90, -140, 180, 196); g.clip(); k.blink = 0; R.kat(g, k); g.restore(); }, { x: p.kat.x, y: p.kat.y + 2, z: 28, w: 132, h: 118 }, [
       () => { sfx.meow(); k.vil = 1; k.u = 'glad'; k.til = this.t + 1.6; void this.wait(1.8).then(() => { k.vil = 0.62; }); }, () => { sfx.purr(); k.vil = 0.8; k.u = 'nyder'; k.til = this.t + 2; fx.hearts(p.kat.x, p.kat.y - 40, 4); void this.wait(2).then(() => { k.vil = 0.62; }); },
       () => { const n = this.paa('baand').filter((q) => q.enabled && !q.fri).sort((a, b) => a.x - b.x)[0]; k.vil = 1; k.pote = 1; sfx.squeak(); void this.wait(0.35).then(() => { k.pote = 0; if (!n || n.fri || this.holdt(n)) return; const i = n.nr; n.nr = -1; n.fri = true; n.enabled = false; n.sted = 'luft'; n.z = 29; void this.bue(n, p.kat.x, p.kat.y, 0.35, 50, -3).then(() => { n.dead = true; this.katSpiser(n.ret); this.paaBaand(i, true); }); }); },
       () => { k.vil = 1; k.u = 'drille'; k.til = this.t + 1.4; k.pote = 1; sfx.meow(); void this.wait(1.4).then(() => { k.pote = 0; k.vil = 0.62; }); },
-    ]); void kat; void by;
+    ]);
   }
   /** Fem tryk på køleskabet: pingvinen kommer ud og går en tur på båndet. */
   private pingvin() {
@@ -419,10 +421,11 @@ export class Koekken extends Game {
 
   // ---- Hjælp og robot ----
   private synlig() { return this.paa('baand').filter((n) => n.enabled && !n.fri && Math.abs(n.x - this.w * 0.5) < this.w * 0.32); }
-  /** De første gange, hun tøver, viser hånden, hvad man kan: giv mad, skær, ae. */
+  /** De første gange, hun tøver, viser hånden, hvad man kan: først give mad, så skære, så ae. */
   private vejviser(): { from: Pt; to?: Pt } | null {
-    const g = this.gaester.find((q) => !q.optaget && !q.vaek); if (!g) return null; const b = this.paa('braet')[0]; if (b && b.ret.dele[0]?.snit === 0) return { from: b }; if (this.eget.ialt > 0 && !b) { const n = this.synlig()[0]; if (n) return { from: n, to: this.maal.braet }; }
-    const n = this.synlig()[1]; return n ? { from: n, to: g.mund } : null;
+    const g = this.gaester.find((q) => !q.optaget && !q.vaek), b = this.paa('braet')[0], n = this.synlig()[0]; if (!g) return null; if (b?.ret.dele[0]?.snit === 0) return { from: b };
+    if (this.hints >= 4) { const h = g.hovede; return { from: { x: h.x - 76, y: h.y }, to: { x: h.x + 76, y: h.y } }; }
+    return n ? { from: n, to: this.hints === 3 && !b ? this.maal.braet : g.mund } : null;
   }
   private botN = 0;
   bot(): BotMove | null { const n = this.synlig()[this.botN % 3], g = this.gaester[this.botN % 3]; if (!n || g.optaget || g.vaek) { this.botN++; return null; } this.botN++; return { drag: [{ x: n.x, y: n.y }, { x: g.mund.x, y: g.mund.y + 20 }] }; }

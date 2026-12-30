@@ -107,7 +107,7 @@ export class Gaest {
     const f = LOOK[this.id].fjaes.mund, x = f.x + this.s.dx + this.s.hx, y = f.y + this.s.dy + this.s.hy, t = this.s.t, l = this.hale; if (l <= 0.01) return;
     if (this.haleS === 'boble') { const r = l * 74; g.save(); g.translate(x, y + r * 0.35); g.globalAlpha *= 0.9; clay(g, circle(0, 0, r), '#ff8fc4', -r, r, 5); g.globalAlpha = 1; gloss(g, -r * 0.4, -r * 0.45, r * 0.2, r * 0.12, -0.6, 0.85); g.restore(); return; }
     if (this.haleS === 'orm') { const L = l * 110; line(g, '#c7656f', 21, (q) => { q.moveTo(x, y); for (let i = 1; i <= 8; i++) q.lineTo(x + Math.sin(t * 13 + i * 0.9) * i * 2.6, y + (L * i) / 8); }); line(g, '#ee8f96', 17, (q) => { q.moveTo(x, y); for (let i = 1; i <= 8; i++) q.lineTo(x + Math.sin(t * 13 + i * 0.9) * i * 2.6, y + (L * i) / 8); }); return; }
-    const d = l * 120; for (const s of [-1, 1]) fill(g, path((p) => { p.moveTo(x + s * 14, y - 7); p.quadraticCurveTo(x + s * (16 + d * 0.2), y + d * 0.16 + 4, x + s * (22 + d * 0.44), y + d * 0.7); p.lineTo(x + s * (36 + d * 0.44), y + d * 0.74); p.quadraticCurveTo(x + s * (34 + d * 0.2), y + d * 0.1, x + s * 26, y - 7); p.closePath(); }), this.haleC); void t;
+    const d = l * 120; for (const s of [-1, 1]) fill(g, path((p) => { p.moveTo(x + s * 14, y - 7); p.quadraticCurveTo(x + s * (16 + d * 0.2), y + d * 0.16 + 4, x + s * (22 + d * 0.44), y + d * 0.7); p.lineTo(x + s * (36 + d * 0.44), y + d * 0.74); p.quadraticCurveTo(x + s * (34 + d * 0.2), y + d * 0.1, x + s * 26, y - 7); p.closePath(); }), this.haleC);
   }
 
   // ---- Hvert øjeblik ----
@@ -193,7 +193,7 @@ export class Gaest {
     await K.wait(1.15); if (!her()) return; this.kinder = 0; this.s.tyg = 0; sfx.gulp(); this.vis('hm', 0.5, null); await K.wait(0.42); if (!her()) return;
     let sagt = false; for (const q of D.saer) { const l = SAERLINE[q]; if (l && !sagt && (this.brugt['s' + q] ?? 0) % 2 === 0 && !(D.grad === 'elsker' && oensket)) { sagt = true; void K.wait(q === 'boevs' || q === 'prut' ? 1.1 : 0.35).then(() => { if (her()) void this.siger(l); }); } this.brugt['s' + q] = (this.brugt['s' + q] ?? 0) + 1; await this.saerlig(q, r, D.grad); if (!her()) return; }
     if (sagt) for (let i = 0; i < 14 && speaking && speaker === STEMME[this.id]; i++) await K.wait(0.1); if (!her()) return;
-    this.haand = null; const grad: Grad = oensket ? 'elsker' : D.grad; K.serveret(this, r, grad, oensket);
+    this.haand = null; const grad: Grad = oensket ? 'elsker' : D.grad; K.serveret(this, grad);
     await this.dommen(grad, r, oensket); if (!her()) return; this.optaget = false; this.slip();
   }
   private async dommen(grad: Grad, r: Ret, oensket: boolean) {
