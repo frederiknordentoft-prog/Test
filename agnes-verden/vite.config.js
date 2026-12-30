@@ -8,6 +8,7 @@ const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return
 
 export default defineConfig({
   base: './',
+  server: { hmr: false }, // en udviklingsside genindlæses kun, når man selv gør det
   define: { __VERSION__: JSON.stringify(version) },
   build: { target: 'safari16.4', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
   plugins: [{
