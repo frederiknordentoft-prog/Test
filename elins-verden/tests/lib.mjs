@@ -19,7 +19,7 @@ export async function open(query, { w = 1180, h = 820, sw = false, ls, dpr = 1, 
   const drag = async (a, b, { id = 1, steps = 8, hold = 40 } = {}) => { await down(id, a); for (let i = 1; i <= steps; i++) { await move(id, { x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps }); await sleep(12); } await sleep(hold); await up(id); };
   const path = async (q, id = 1) => { await down(id, q[0]); for (const r of q.slice(1)) { await move(id, r); await sleep(8); } await sleep(30); await up(id); };
   const tap = async (q, id = 1) => { await down(id, q); await sleep(25); await up(id); };
-  await p.waitForFunction(() => window.__elin?.scene, null, { timeout: 15000 });
+  await p.waitForFunction(() => !!window.__elin?.scene, null, { timeout: 15000 });
   const A = (f, a) => p.evaluate(f, a), nodes = () => A(() => __elin.nodes()), name = () => A(() => __elin.scene.name);
   const s = { ctx, p, A, nodes, name, down, move, up, drag, tap, path, errs, shot: (f) => p.screenshot({ path: `${OUT}/${f}.png` }), check: async () => { const e = [...errs, ...(await A(() => __elin.stats.errors))]; assert(!e.length, 'Fejl i konsollen: ' + e[0]); } };
   s.do = (m) => (m.tap ? tap(m.tap) : m.drag ? drag(...m.drag) : path(m.path));

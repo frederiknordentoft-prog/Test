@@ -14,17 +14,17 @@ const until = (s, f, a, ms = 15000) => s.p.waitForFunction(f, a, { timeout: ms }
 const find = async (s, tag) => { const n = (await s.nodes()).find((x) => x.tag === tag); assert(n, `mangler ${tag} i ${await s.name()}`); return n; };
 
 for (const g of GAMES) for (const [suffix, lv, w, h] of [['', 1, 1180, 820], ['-mellem', 3, 1366, 1024], ['-svaer', 5, 1024, 768]]) test(g + suffix, async () => {
-  const s = await open(`?test&speed=4&spil=${g}`, { ls: { level: { [g]: lv } }, w, h });
+  const s = await open(`?test&speed=4&spil=${g}`, { ls: { level: { [g]: lv }, games: lv === 5 ? 2 : 0 }, w, h });
   const r = await playthrough(s, { max: 100, name: `${g}-${lv}`, shots: 1 });
-  // Vælg en gave, og gå ind i Legelandet med figuren
-  await until(s, () => __elin.nodes().some((n) => n.tag.startsWith('gift:')));
-  await sleep(300); const gift = (await s.nodes()).find((n) => n.tag.startsWith('gift:')), id = gift.tag.slice(5); await s.tap(gift);
-  await until(s, () => __elin.nodes().some((n) => n.tag === 'btn-play')); assert(await s.A((f) => __elin.store.figs.includes(f), id), 'figuren kom ikke i bogen');
-  await sleep(200); await s.tap(await find(s, 'btn-play')); await until(s, () => __elin.scene.name === 'leg'); await sleep(700);
-  assert(await s.A((f) => Object.values(__elin.store.rooms).some((r) => r.items.some((i) => i.ref === 'fig:' + f)), id), 'figuren kom ikke med ind i rummet');
+  // Gavesalen: det, hun lavede, og (de to første gange og så hver anden) en gave. Gå med ind i Legelandet, og hjem igen
+  await until(s, () => __elin.scene.name === 'gave'); const has = (t) => s.A((t) => __elin.nodes().some((n) => n.tag.startsWith(t)), t); let got = '';
+  for (let i = 0; i < 160 && !(await has('btn-play')); i++) { const gift = (await s.nodes()).find((n) => n.tag.startsWith('gift:')); if (gift && !got) { await sleep(250); await s.tap(gift); if (!(await has('gift:'))) got = gift.tag.slice(5); } await sleep(120); }
+  assert(await has('btn-play'), 'gavesalen gik i stå'); assert(lv === 5 || got, 'ingen gave'); assert(await s.A(() => __elin.store.made.length === 1), 'tingen blev ikke gemt'); if (got) assert(await s.A((f) => __elin.store.figs.includes(f), got), 'figuren kom ikke i bogen');
+  await sleep(300); await s.tap(await find(s, 'btn-play')); await until(s, () => __elin.scene.name === 'leg'); await sleep(1500); await s.shot(`${g}-${lv}-rum`);
   await s.tap(await find(s, 'btn-home')); await until(s, () => __elin.scene.name === 'hub'); await sleep(500);
+  assert(await s.A((r) => Object.values(__elin.store.rooms).some((q) => q.items.some((i) => i.ref.startsWith(r))), got ? 'fig:' + got : 'lavet:'), 'den kom ikke med ind i rummet');
   const l = await s.A((g) => __elin.store.level[g], g); await s.check(); await s.ctx.close();
-  return `${r.moves} handlinger, ${r.wrongs} forkerte, niveau ${lv}→${l}, ${(r.ms / 1000).toFixed(0)} s, fik ${id}`;
+  return `${r.moves} handlinger, ${r.wrongs} forkerte, niveau ${lv}→${l}, ${(r.ms / 1000).toFixed(0)} s, fik ${got || 'kun sin egen ting'}`;
 });
 
 test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sangen stopper og starter
@@ -32,7 +32,7 @@ test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sange
   await s.tap({ x: 590, y: 560 }); await until(s, () => __elin.scene.name === 'hub'); await sleep(900);
   assert(await s.A(() => __elin.music.playing), 'sangen spiller ikke i hubben');
   for (const id of [...GAMES, ...ENVS, ...PLAYS]) {
-    await s.A((id) => { const n = __elin.scene.nodes.find((n) => n.tag === id); if (!n) throw new Error('intet vartegn for ' + id); __elin.scene.camX = Math.max(0, Math.min(n.x - __elin.scene.w / 2, (__elin.scene.worldW ?? __elin.scene.w * 2) - __elin.scene.w)); }, id);
+    await s.A((id) => { const n = __elin.scene.nodes.find((n) => n.tag === id); if (!n) throw new Error('intet vartegn for ' + id); __elin.scene.cam = __elin.scene.goal = Math.max(0, Math.min(n.x - __elin.scene.w / 2, (__elin.scene.worldW ?? __elin.scene.w * 2) - __elin.scene.w)); }, id);
     await sleep(350); const n = await find(s, id); await s.tap(n); const want = ENVS.includes(id) ? 'leg' : id;
     await until(s, (n) => __elin.scene.name === n, want).catch(() => { throw new Error(`${id} åbnede ikke`); }); await sleep(900);
     assert(!(await s.A(() => __elin.music.playing)), `sangen spiller i ${id}`);
