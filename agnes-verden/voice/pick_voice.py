@@ -4,7 +4,7 @@
   TTS_SRC=<mappen> /opt/tv2-asr/bin/python voice/pick_voice.py <takes-mappe>
 Skriver src/voice-index.json, public/voice.bin og voice/report.json.
 """
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 from pathlib import Path
 sys.path[:0] = [os.environ["TTS_SRC"], str(Path(__file__).parent)]
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -25,20 +25,24 @@ cache_f = takes / "asr.json"
 cache = json.loads(cache_f.read_text()) if cache_f.exists() else {}
 report, index, blob = {}, {}, b""
 
+TAL = "nul et to tre fire fem seks syv otte ni ti".split()
+def hoer(x):
+    """Genkendelsen skriver tal med cifre. Teksterne har dem med bogstaver."""
+    return re.sub(r"\b(10|\d)\b", lambda m: TAL[int(m[1])], asr_check.transcribe(x))
 def cut(f, key, text):
     """Klipper det sidste ord ud af bæresætningen. Returnerer (fil, hvad ASR hørte af ordet, fejl 0-1)."""
     out = takes / "cut" / f.name; out.parent.mkdir(exist_ok=True)
     x, sr = sf.read(f, dtype="float32"); x16 = asr_check.read_16k(str(f))
-    full = f"{L.CARRIER[key[:2]]} {text}"; words = align.align_words(x16, full)
+    full = f"{L.baerer(key)} {text}"; words = align.align_words(x16, full)
     (_, _, _), (a, b, _) = align.segment(x, sr, words, [len(words) - 1, 1])
     y, st = post.process(x[a:b], sr); sf.write(out, y, post.SR)
-    heard = asr_check.transcribe(x16); r = asr_check.check(text, heard.split()[-1] if heard else "")
+    heard = hoer(x16); r = asr_check.check(text, heard.split()[-1] if heard else "")
     return out, r["asr"], r["cer"] * 0.6 + (1 - words[-1][3]) * 0.6, len(y) / post.SR
 for key, text in lines.items():
     cands = []
     for f in sorted(takes.glob(f"{key}__[0-9]*.wav")):
         if f.name not in cache or cache[f.name]["text"] != text:
-            r = asr_check.check(text, asr_check.transcribe(asr_check.read_16k(str(f))))
+            r = asr_check.check(text, hoer(asr_check.read_16k(str(f))))
             info = sf.info(str(f))
             cache[f.name] = dict(text=text, asr=r["asr"], cer=r["cer"], dur=info.frames / info.samplerate)
         c = cache[f.name]

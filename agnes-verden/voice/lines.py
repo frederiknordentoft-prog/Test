@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 ORDER = ["kerne"]
-CARRIER = {"n.": "Tallet er"}
+# Enkeltord indtales i en hel sætning, så de bliver tydelige; pick_voice.py klipper ordet ud
+CARRIER = {"n.": "Tallet er", "kage.p.": "Det er"}
+def baerer(key): return next((c for p, c in CARRIER.items() if key.startswith(p)), None)
 
 def load():
     d, out = Path(__file__).parent / "lines", {}

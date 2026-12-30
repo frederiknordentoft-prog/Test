@@ -46,14 +46,9 @@
  "n.8": "Otte.",
  "n.9": "Ni.",
  "n.10": "Ti.",
- "farve.red": "Rød.",
- "farve.orange": "Orange.",
- "farve.yellow": "Gul.",
- "farve.green": "Grøn.",
- "farve.blue": "Blå.",
- "farve.purple": "Lilla.",
- "farve.pink": "Lyserød.",
- "farve.brown": "Brun.",
- "farve.white": "Hvid.",
- "farve.black": "Sort."
+ "farve.orange": "Det er orange.",
+ "farve.green": "Det er grøn.",
+ "farve.purple": "Det er lilla.",
+ "farve.pink": "Det er lyserød.",
+ "farve.brown": "Det er brun."
 }
