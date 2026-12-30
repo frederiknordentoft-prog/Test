@@ -171,14 +171,14 @@ export function tegnRet(g: G, r: Ret, t = 0) {
     q.save(); q.translate(0, -54); SOVSE.forEach((s, i) => sovs(q, s, r.sovs[s] ?? 0, 26, i)); q.restore();
   }); return; }
   const n = r.dele.length, H = hoejde(r); if (!n) return;
-  sprite(g, 'koekret' + retnoegle(r), 170, 150 + H, (q) => {
+  g.save(); g.translate(0, -H / 2); sprite(g, 'koekret' + retnoegle(r), 170, 150 + H, (q) => {
     q.translate(0, H / 2); const burger = n > 1 && r.dele.some((d) => d.id === 'bolle' && d.snit === 1); let y = 0; if (burger) { at(q, 0, 26, 0, 1, () => bundStegt(q, r)); y = 13; }
     const lag = burger ? r.dele.filter((d) => !(d.id === 'bolle' && d.snit === 1)) : r.dele;
     lag.forEach((d, i) => { g.save(); const fl = d.snit > 0 && n > 1; at(q, n > 1 ? ((i * 7) % 5) - 2 : 0, -y + (fl ? 14 : 0), n > 1 ? (((i * 13) % 7) - 3) * 0.012 : 0, 1, () => { if (fl) q.scale(1.02, 0.74); tegnDel(q, d); }); g.restore(); y += tyk(d); });
     const sidst = lag[lag.length - 1], ty = -y + (sidst ? tyk(sidst) : 0) - (sidst && sidst.snit === 0 ? TING[sidst.id].snit * 0.55 : 4);
     if (burger) at(q, 0, -y + 14, 0, 1, () => { tegnTop(q, r); });
     q.save(); q.translate(0, burger ? -y - 12 : ty); SOVSE.forEach((k, i) => sovs(q, k, r.sovs[k] ?? 0, burger ? 46 : 38, i)); q.restore();
-  });
+  }); g.restore();
 }
 const stegBolle = (r: Ret) => r.dele.find((d) => d.id === 'bolle' && d.snit === 1)!;
 const bundStegt = (q: G, r: Ret) => { const b = stegBolle(r); sprite(q, 'koekbund' + noegle(b), 140, 80, (p) => { bund(p); skorpe(p, q4(b.steg), q4(b.kog)); }); };

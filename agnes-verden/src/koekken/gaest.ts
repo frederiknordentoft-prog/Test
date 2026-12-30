@@ -152,8 +152,8 @@ export class Gaest {
     if (this.vaek) return false; this.aeT = this.koek.t; if (this.optaget) return false; const foer = this.velv; this.velv = Math.min(1.2, this.velv + l / 1500); if (this.s.klat.length && Math.random() < l / 260) { const q = this.s.klat.pop()!; fx.puff(this.node.x + q.x * this.k, this.node.y + q.y * this.k, q.c, 4); sfx.plop(); }
     const n = this.velv >= 1 ? 3 : this.velv >= 0.65 ? 2 : this.velv >= 0.3 ? 1 : this.velv >= 0.08 ? 0 : -1;
     if (n >= 0 && (this.koek.t - this.sagt > 1.15 || (n > this.trin && foer < 1))) { this.sagt = this.koek.t; KAEL[this.id](Math.min(2, n)); if (n > 0) fx.hearts(this.node.x + rand(60, -60), this.node.y - 240 * this.k, n + 1); if (n === 2 && this.trin < 2 && !speaking) void say(`koekken.${this.id}.ae` as Line); }
-    this.trin = Math.max(-1, n); if (this.velv < 1 || foer >= 1) { if (this.velv >= 1) this.salig = 4; return false; }
-    this.salig = 6; fx.hearts(this.node.x, this.node.y - 250 * this.k, 12); [0, 4, 7, 12].forEach((q, i) => bell(440 * 2 ** (q / 12), 0.12, i * 0.12, 1.4)); return true;
+    this.trin = Math.max(-1, n); if (this.velv < 1 || foer >= 1) { if (this.velv >= 1) this.salig = 7; return false; }
+    this.salig = 9; fx.hearts(this.node.x, this.node.y - 250 * this.k, 12); [0, 4, 7, 12].forEach((q, i) => bell(440 * 2 ** (q / 12), 0.12, i * 0.12, 1.4)); return true;
   }
   /** Et prik: næsen, maven, hornet, kronen … hver ting har sit svar. */
   prik(x: number, y: number) {
