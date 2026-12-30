@@ -148,7 +148,7 @@ export class Tal extends Game {
   private skip: (() => void) | null = null;
 
   setup() {
-    this.rounds = [3, 4, 2, 3, 3][this.level - 1];
+    this.rounds = [3, 4, 2, 3, 2][this.level - 1];
     this.big = this.add((g) => this.elin.draw(g), { x: this.w - 92, y: this.h - 26, z: 50, scale: 0.68, hitW: 150, hitH: 310, hitY: -150, tag: 'elin' });
     this.big.onDown = () => { this.elin.react('wave', 1.2); sfx.giggle(); };
     this.run_ = (['dryp', 'elin'] as const).map((who, i) => {
@@ -282,7 +282,8 @@ export class Tal extends Game {
     if (f.n === want) { if (f.gap) return void this.ask_(f); this.step_(); return; }
     // For langt eller tilbage: det næste felt melder sig selv
     const nx = this.fields[want - 1]; nx.node.poke(9); nx.lit = 0.55; sfx.tick();
-    if (f.n > want && ++this.miss % 3 === 0) { this.mistakes++; if (me.pos) void say('tal.foer', num(me.pos)); }
+    if (f.n < want) return;
+    this.miss++; if (this.miss % 2 === 0 && me.pos) void say('tal.foer', num(me.pos)); if (this.miss % 4 === 0) this.mistakes++;
   }
   /** Barnet hopper ét felt, og et øje på terningen er brugt. */
   private step_() {

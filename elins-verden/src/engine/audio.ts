@@ -114,6 +114,8 @@ export async function clip(k: Line) {
 }
 let voiceSrc: AudioBufferSourceNode | null = null, voiceId = 0;
 export let speaking = false;
+/** Hvem der taler lige nu: '' = Dryp, ellers 'rim', 'sol', 'drage', 'fe', 'robot' eller 'guli'. */
+export let speaker = '';
 export const spoken: string[] = [];
 export let timeScale = 1;
 export const setTimeScale = (v: number) => (timeScale = v);
@@ -132,7 +134,9 @@ export async function say(...keys: Line[]): Promise<void> {
   spoken.push(...keys); if (spoken.length > 60) spoken.splice(0, 20);
   if (ctx && musicWanted) ramp(musicBus, MUSIC * 0.28, 0.2);
   for (const k of keys) {
-    let dur = 0.5 + lines[k].length * 0.062;
+    const who = /^@(\w+) /.exec(lines[k])?.[1] ?? '';
+    speaker = who;
+    let dur = 0.5 + (lines[k].length - who.length) * 0.062;
     try {
       const b = await Promise.race([clip(k), sleep(1.5).then(() => undefined)]);
       if (id !== voiceId) return;
@@ -145,7 +149,7 @@ export async function say(...keys: Line[]): Promise<void> {
     await sleep(dur);
     if (id !== voiceId) return;
   }
-  speaking = false;
+  speaking = false; speaker = '';
   if (ctx && musicSrc && musicWanted) ramp(musicBus, MUSIC, 0.6);
 }
 export const hush = stopVoice;

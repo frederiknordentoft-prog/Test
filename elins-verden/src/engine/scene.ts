@@ -23,8 +23,12 @@ export class Node {
   }
   poke(v = 7) { this.squashV += v; }
   step(dt: number) {
-    this.squashV += (-this.squash * 320 - this.squashV * 14) * dt;
-    this.squash = clamp(this.squash + this.squashV * dt, -0.45, 0.45);
+    // Små skridt, ellers bliver fjederen ustabil ved lav billedhastighed og i hurtige tests
+    for (let left = dt; left > 0; left -= 1 / 60) {
+      const d = Math.min(left, 1 / 60);
+      this.squashV += (-this.squash * 320 - this.squashV * 14) * d;
+      this.squash = clamp(this.squash + this.squashV * d, -0.45, 0.45);
+    }
     this.update?.(dt);
   }
 }

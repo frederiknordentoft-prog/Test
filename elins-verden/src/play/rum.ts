@@ -629,11 +629,16 @@ export class Rum extends Play {
     if (a.alive) for (const n of this.nodes) if ((n.tag === 'btn-left' || n.tag === 'btn-right') && n.alpha > 0.5 && !this.rec && dist(g.px, g.py, n.x, n.y) < 78) return this.travel(a, n);
     if (snap instanceof Ting) { this.do(snap, 'spis:' + a.id); this.drop(a); return; }
     if (snap) { this.mount(a, snap.h, snap.i); this.pose(a); this.seated(a, snap.h, snap.i); this.keep(); return; }
-    a.hx = a.x = clamp(a.x, 24, this.w - 24); a.y = Math.min(a.y, this.h - 8);
+    a.x = clamp(a.x, 24, this.w - 24); a.y = Math.min(a.y, this.h - 8); this.uncover(a); a.hx = a.x;
     if (a.is('bold')) { a.vx = clamp(g.vx, -900, 900); a.vl = clamp(-g.vy, -200, 700); }
     this.land(a); this.keep();
     // Dækkede skuffen for tingen, bliver den nede, så barnet kan se, hvor den står
     if (this.open && a.y > this.h - DH - TAB + 40) this.open = false;
+  }
+  /** Intet må ende gemt bag skiltene eller knapperne foroven, for så kan det ikke gribes igen. */
+  private uncover(a: Ting) {
+    const half = a.h * this.depth(a.y) * a.s * 0.5; if (a.floats) a.y = Math.max(a.y, 124 + half);
+    for (const n of this.nodes) if ((n.tag === 'btn-left' || n.tag === 'btn-right') && Math.abs(a.x - n.x) < 78 && Math.abs(a.y - half - n.y) < 74) a.x = n.x + (n.tag === 'btn-left' ? 108 : -108);
   }
   private inBox(g: Grip) { return this.duck > 0.4 && dist(g.px, g.py, this.w - 104, this.h - 64) < 112; }
   /** Find et sted at lande ud fra, hvor den er. */

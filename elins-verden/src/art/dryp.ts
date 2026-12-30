@@ -1,6 +1,6 @@
 import type { G } from '../engine/scene';
 import type { Life } from './critters';
-import { speaking } from '../engine/audio';
+import { speaker, speaking } from '../engine/audio';
 import { TAU, clamp, ease, lerp, light } from '../engine/util';
 import { INK, blinkAt, box, cheeks, circle, clay, eyes, fill, line, oval, path, shadow, sprite } from './kit';
 import { badering, buler, mund, naa, roer, type Maal } from './folk';
@@ -62,7 +62,7 @@ export class Dryp {
     const fart = clamp((this.up - foer) / Math.max(dt, 0.004) / 260, -1, 1);
     this.tail.til(-this.lean.x * 2.4 - this.dx.v * 0.006 + S(t * 1.3) * 0.05 + Math.abs(fart) * 0.4, dt); this.kvast.til(-this.hr.x * 1.6 - this.hr.v * 0.05 + S(t * 1.7) * 0.05, dt);
     this.look.x = lerp(this.look.x, w.x, k); this.look.y = lerp(this.look.y, w.y, k);
-    const talk = speaking && this.pose !== 'sleep' ? 0.22 + 0.6 * Math.abs(S(t * 13) * S(t * 7.3 + 1)) : 0;
+    const talk = speaking && !speaker && this.pose !== 'sleep' ? 0.22 + 0.6 * Math.abs(S(t * 13) * S(t * 7.3 + 1)) : 0;
     this.talk = lerp(this.talk, talk, 1 - Math.exp(-22 * dt));
   }
 

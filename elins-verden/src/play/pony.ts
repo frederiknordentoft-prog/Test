@@ -205,7 +205,7 @@ export class Salon extends Play {
     this.look.x += (lx - this.look.x) * (1 - Math.exp(-8 * dt)); this.look.y += (ly - this.look.y) * (1 - Math.exp(-8 * dt));
     const v = this.finale; if (v) { v.t += dt; if (v.t > v.next && (!v.row || Math.random() < 0.3)) { v.next = v.t + rand(0.32, 0.1) * (v.row ? 4 : 1); this.flash(); } }
     for (const q of this.flashes) q.t += dt; this.flashes = this.flashes.filter((q) => q.t < 0.45);
-    for (const t of this.thumbs) { const s = t.s(), key = JSON.stringify(s); if (key === t.key || this.wipe) continue; t.key = key; const g = t.c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, t.c.width, t.c.height); g.translate(t.c.width / 2 + 8 * t.k, t.c.height / 2 + t.mid * t.k); g.scale(t.k, t.k); pony(g, { t: 1 }, s); break; }
+    for (const t of this.thumbs) { const s = t.s(), key = JSON.stringify(s); if (key === t.key || this.wipe) continue; t.key = key; const g = t.c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, t.c.width, t.c.height); g.translate(t.c.width / 2 + (t.mid < 120 ? -18 : 8) * t.k, t.c.height / 2 + t.mid * t.k); g.scale(t.k, t.k); pony(g, { t: 1 }, s); break; }
   }
 
   // ---- Tegning ----

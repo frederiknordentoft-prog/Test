@@ -83,11 +83,11 @@ export abstract class Game extends Scene {
     }
     await this.party();
   }
-  /** Et nyt klistermærke: popper op og flyver mod bogen (øverst til højre). Aldrig lovet på forhånd. */
+  /** Et nyt klistermærke popper op i hjørnet og smutter i bogen. Aldrig lovet på forhånd, og aldrig oven i næste opgave. */
   private showSticker(w: WordId) {
-    const n = this.add((g) => sprite(g, 'st' + w, 150, 150, (q) => { q.fillStyle = '#fffaf0'; q.beginPath(); q.roundRect(-66, -66, 132, 132, 34); q.fill(); icon(q, w); }), { x: this.w / 2, y: this.h * 0.4, z: 1700, scale: 0, rot: -0.12 });
-    sfx.pop();
-    void this.tween(n, { scale: 1.15 }, 0.4, ease.back).then(() => this.wait(0.55)).then(() => this.tween(n, { x: this.w - 50, y: 50, scale: 0.2 }, 0.5, ease.in)).then(() => { n.dead = true; sfx.tick(); });
+    const n = this.add((g) => sprite(g, 'st' + w, 150, 150, (q) => { q.fillStyle = '#fffaf0'; q.beginPath(); q.roundRect(-66, -66, 132, 132, 34); q.fill(); icon(q, w); }), { x: this.w - 88, y: 92, z: 1700, scale: 0, rot: -0.12 });
+    sfx.pop(); fx.sparkle(n.x, n.y, '#ffd75e', 8, 180);
+    void this.tween(n, { scale: 0.9 }, 0.35, ease.back).then(() => this.wait(0.8)).then(() => this.tween(n, { x: this.w + 60, y: -40, scale: 0.4 }, 0.4, ease.in)).then(() => { n.dead = true; });
   }
 
   async party() {
