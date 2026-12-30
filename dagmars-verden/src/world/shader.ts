@@ -275,15 +275,6 @@ void main(){ vec2 q=vec2(vL.x+vL.y*.5,vL.y-vL.x*.10); vec4 w=texture(uWash,vL*ve
   float lead=smoothstep(.02,.5,rub)*(1.-smoothstep(.5,.95,rub))*(.4+.6*s.b)*.34;
   float a=rub*(.86+.14*s.b); vec3 c=mix(vec3(.985,.975,.945)*(1.+(g.r-.5)*.14),vec3(.50,.50,.55),lead); o=vec4(c*a,a); }`;
 
-/** The long shadow an animal throws: its box, laid down along the ground. uGround: height and strength for each column. */
-export const LONG_VS = FRAME_GLSL + `uniform vec4 uBox; uniform vec4 uCast; uniform float uZ; uniform vec2 uSpan; uniform vec2 uGround[17]; out vec2 vL; out float vK;
-void main(){ int i=gl_VertexID>>1; vec2 g=uGround[i]; vL=vec2(uSpan.x+uSpan.y*float(i),mix(-.1,uBox.w*uCast.y*1.15+.12,float(gl_VertexID&1))); vK=g.y;
-  gl_Position=project(vec2(uBox.x+vL.x,g.x+uBox.y+vL.y),1.); gl_Position.z=uZ; }`;
-export const LONG_FS = FRAME_GLSL + FRONT_GLSL + `in vec2 vL; in float vK; uniform vec4 uBox; uniform vec4 uCast; uniform vec3 uShade; uniform float uFeet; out vec4 o;
-void main(){ float h=max(vL.y,0.)/uCast.y, x=vL.x-h*uCast.x, H=uBox.w, W=uBox.z*.5;
-  vec2 b=vec2(x/(W*.92),(h-H*.62)/(H*.44)); float body=1.-smoothstep(.45,1.15,length(b));
-  float legs=(1.-smoothstep(W*.45,W*.95,abs(x)))*(1.-smoothstep(H*.35,H*.62,h))*.75;
-  float a=max(body,legs)*uCast.w*exp(-h*.10)*smoothstep(-.1,.05,vL.y)*vK; o=vec4(mix(vec3(.24,.25,.29),uShade,colour(vec2(uBox.x,uFeet),1.))*a,a); }`;
 
 export const BIRD_VS = FRAME_GLSL + `in vec3 aB; in float aTone; uniform vec4 uBird; uniform float uLift; uniform vec2 uShift; uniform float uPar; uniform float uZ; uniform vec2 uAnchor; out float vTone;
 // uBird: x, y, size, facing. aB.z: how far out on a wing, negative on the far one.

@@ -20,7 +20,6 @@ function makeKit(gl: GL) {
     wispBody: new Program(gl, S.WISP_BODY_VS, S.WISP_BODY_FS),
     wispLine: new Program(gl, S.WISP_LINE_VS, S.WISP_LINE_FS, ['aAt', 'aRun', 'aPress']),
     trail: new Program(gl, S.TRAIL_VS, S.TRAIL_FS),
-    long: new Program(gl, S.LONG_VS, S.LONG_FS),
     bird: new Program(gl, S.BIRD_VS, S.BIRD_FS, ['aB', 'aTone']),
     dust: new Program(gl, S.DUST_VS, S.DUST_FS, ['aMote']),
     puff: new Program(gl, S.PUFF_VS, S.PUFF_FS, ['aPuff']),

@@ -12,3 +12,9 @@
 | Gamle væsner bor på siden | Bygger op til finalen og belønner at tegne flere |
 | Blyant i hjørnet åbner arket | "Hold på væsnet i 0,5 sek." findes ingen af sig selv |
 | Rigtige tegninger og testnoter er i `.gitignore` | Repoet er offentligt |
+| Side 4 har en lodret væg på 4,5 tern | Ellers løste én lav slange side 2, 3 og 4 i første forsøg |
+| Væsnet opløses til blæk og løber op på arket, når det skal tegnes om | Ellers står det og kigger frem bag papiret |
+| Viskeren holder mindst 3 tern afstand til væsnet | To lyse papirfigurer oven i hinanden kan ikke læses |
+| Fingerstregen er tyndere end pennen ved fuldt tryk | Knurhår og ører flød sammen |
+| Rig-testens grænse er planens 150/250 ms, ikke vores egne 60 ms | 60 lå midt i målestøjen på en delt maskine |
+| Manifestet har intet `id` | Det blev opløst til domænets rod, som deles med andre apps |

@@ -52,7 +52,7 @@ export class World {
   private actorCount = 0;
   private steps = new Float32Array(ACTORS);
   private measure: { key: Measure; mesh: Mesh } | null = null;
-  private box = new Float32Array(4); private span = new Float32Array(2); private floor = new Float32Array(34); private spot = new Float32Array(4);
+  private spot = new Float32Array(4);
   private castOn = new Float32Array(4); private castOff = new Float32Array(4); private light: Float32Array; private lightColor: Float32Array;
   private slots = { wisp: 0, birds: 0, cast: 0 };
   private anchor: Float32Array; private skyAt: Float32Array; private skyHalf = Float32Array.of(21, 15.75); private castPile = new Float32Array(2); private topPile = new Float32Array(2);
@@ -197,29 +197,9 @@ export class World {
   private solid(p: Program, f: Frame, l: Layer) { if (l.solid.length) { this.setLayer(p, l); this.ranges(f, l, l.solid); } }
 
   private drawCast(f: Frame, blend: Program) {
-    const { gl, kit, scene: s } = this;
-    this.castOn[2] = 0;
     blend.set('uCast', this.castOn);
     for (const l of this.near) if (l.cast.length) { this.setLayer(blend, l); blend.set('uPile', this.castPile); this.ranges(f, l, l.cast); }
     blend.set('uCast', this.castOff);
-    if (this.actorCount === 0) return;
-    setFrame(kit.long.use(), f).set('uShade', s.shade).set('uZ', this.z(this.slots.cast));
-    const { box, span, floor } = this, n = floor.length / 2;
-    for (let i = 0; i < this.actorCount; i++) {
-      const a = this.actors[i]!, lift = Math.max(0, a.ground - a.y);
-      if (a.ground >= VOID || lift > 9) continue;
-      box[0] = a.x + lift * s.cast[0]; box[1] = lift * s.cast[1]; box[2] = a.w; box[3] = a.h;
-      span[0] = -a.w * 0.8; span[1] = (a.w * 1.6 + a.h * s.cast[0] * 1.1) / (n - 1);
-      // It follows the ground, and is lost where the ground is steep, far above or below the feet, or gone.
-      for (let k = 0; k < n; k++) {
-        const x = box[0] + span[0] + k * span[1], y = profileAt(this.page.ground, x), steep = Math.abs(profileAt(this.page.ground, x + 0.4) - profileAt(this.page.ground, x - 0.4)) / 0.8;
-        floor[k * 2] = y < VOID ? y : a.ground; floor[k * 2 + 1] = y < VOID ? (1 - smooth(0.45, 0.9, steep)) * (1 - smooth(1.2, 2.6, Math.abs(y - a.ground))) : 0;
-      }
-      this.castOn[3] = s.cast[2] * 1.15 * (1 - lift / 9);
-      kit.long.set('uBox', box).set('uCast', this.castOn).set('uSpan', span).set('uGround', floor).set('uFeet', a.ground);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, n * 2);
-    }
-    this.castOn[3] = s.cast[2];
   }
 
   private drawBirds(f: Frame, far: boolean) {

@@ -91,11 +91,12 @@ describe('golden drawings', () => {
   });
 
   it('is fast', () => {
-    // Best of three: other work on the machine should not decide this.
+    // The plan's own limits: 150 ms as a rule, 250 ms for 95 in 100. Best of three: other work on the machine should not decide this.
     const once = (d: Drawing) => { const t = performance.now(); buildRig(d); return performance.now() - t; };
     const ms = golden.map(({ d }) => Math.min(once(d), once(d), once(d))).sort((a, b) => a - b);
     console.log(`buildRig median ${ms[ms.length >> 1]!.toFixed(1)} ms, worst ${ms[ms.length - 1]!.toFixed(1)} ms`);
-    expect(ms[ms.length >> 1]).toBeLessThan(60);
+    expect(ms[ms.length >> 1]).toBeLessThan(150);
+    expect(ms[Math.floor(ms.length * 0.95)]).toBeLessThan(250);
   });
 });
 
