@@ -120,7 +120,7 @@ export let speaking = false;
 /** Hvem der taler lige nu: '' = Agnes, ellers forstavelsen i replikken ("@monster Mums!" = 'monster'). */
 export let speaker = '';
 /** Linjer med egen forstavelse er lagt i figurens tonehøjde på forhånd (pick_voice.py). Dette er kun til fælles linjer, som en figur låner (sigSom). */
-const STEMME: Record<string, number> = { monster: 0.82, trold: 0.78, drage: 0.88, robot: 0.94, pirat: 0.9, prinsesse: 1.1, enhjoerning: 1.17, mus: 1.3, nisse: 1.14 };
+const STEMME: Record<string, number> = { monster: 0.82, trold: 0.78, drage: 0.88, robot: 0.94, pirat: 0.9, prinsesse: 1.08, enhjoerning: 1.12, mus: 1.18, nisse: 1.1 };
 export const spoken: string[] = [];
 export let timeScale = 1;
 export const setTimeScale = (v: number) => (timeScale = v);

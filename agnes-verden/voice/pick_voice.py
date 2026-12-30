@@ -17,10 +17,11 @@ root = Path(__file__).resolve().parents[1]
 takes = Path(sys.argv[1])
 import lines as L
 LINES = L.load(); lines = {k: t for k, (_, t) in LINES.items()}
-# Figurernes stemmer: samme indtaling med anden tonehøjde og klang (rubberband flytter også formanterne)
-VOICE = {"": ""} | {k: f"rubberband=pitch={p}:formant=shifted{x}" for k, (p, x) in dict(
-    monster=(0.74, ",aecho=0.8:0.4:22:0.12"), trold=(0.7, ""), drage=(0.8, ""), pirat=(0.86, ""), bjoern=(0.76, ""), prinsesse=(1.3, ""), enhjoerning=(1.48, ",aecho=0.8:0.5:42|66:0.14|0.09"),
-    mus=(1.7, ",volume=0.85"), nisse=(1.42, ""), robot=(0.95, ",tremolo=f=42:d=0.55,aecho=0.8:0.6:14:0.4")).items()}
+# Figurernes stemmer: samme indtaling med anden tonehøjde. De dybe flytter også klangen. De lyse beholder den og taler
+# lidt langsommere: ellers forsvinder ordene (målt med talegenkendelsen).
+VOICE = {k: (f"rubberband=pitch={p}:formant={f}{x}", t) for k, (p, f, t, x) in dict(
+    monster=(0.74, "shifted", 1, ",aecho=0.8:0.4:22:0.12"), trold=(0.77, "shifted", 1, ""), drage=(0.8, "shifted", 1, ""), pirat=(0.86, "shifted", 1, ""), bjoern=(0.76, "shifted", 1, ""), prinsesse=(1.3, "shifted", 0.96, ""),
+    enhjoerning=(1.28, "preserved", 0.94, ",aecho=0.8:0.4:60:0.08"), mus=(1.42, "preserved", 0.91, ",volume=0.9"), nisse=(1.3, "preserved", 0.93, ""), robot=(0.95, "shifted", 1, ",tremolo=f=42:d=0.55,aecho=0.8:0.6:14:0.4")).items()}
 cache_f = takes / "asr.json"
 cache = json.loads(cache_f.read_text()) if cache_f.exists() else {}
 report, index, blob = {}, {}, b""
@@ -59,7 +60,8 @@ for key, text in lines.items():
     if not cands: print("MANGLER", key); continue
     score, _, f, c, ratio = min(cands, key=lambda t: t[:2])
     report[key] = dict(text=text, asr=c["asr"], cer=c["cer"], dur=round(c["dur"], 2), ratio=round(ratio, 2), take=f.stem[-1], n=len(cands))
-    mp3 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-af", ",".join(filter(None, [f"atempo={0.78 if c['dur'] < 0.35 and '__c' in f.name else 0.9 if ratio < 0.8 else 0.97}", VOICE.get(LINES[key][0]) or 'rubberband=pitch=1.15:formant=shifted' * bool(LINES[key][0]), "adelay=15"])), "-ac", "1", "-b:a", "48k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-"], capture_output=True, check=True).stdout
+    klang, tempo = VOICE.get(LINES[key][0]) or ("rubberband=pitch=1.15:formant=shifted" * bool(LINES[key][0]), 1)
+    mp3 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-af", ",".join(filter(None, [f"atempo={(0.78 if c['dur'] < 0.35 and '__c' in f.name else 0.9 if ratio < 0.8 else 0.97) * tempo:.3f}", klang, "adelay=15"])), "-ac", "1", "-b:a", "48k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-"], capture_output=True, check=True).stdout
     index[key] = [len(blob), len(mp3)]; blob += mp3
 cache_f.write_text(json.dumps(cache, ensure_ascii=False))
 (root / "public/voice.bin").write_bytes(blob)
