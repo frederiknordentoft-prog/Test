@@ -18,9 +18,9 @@ export class Agnes {
   pose: Pose = 'idle';
   t = Math.random() * 9;
   look = { x: 0, y: 0 };
-  private want = { x: 0, y: 0 };
-  private aL = 0.25; private aR = 0.25; private hop = 0; private open = 0; private tilt = 0;
-  private until = 0;
+  protected want = { x: 0, y: 0 };
+  protected aL = 0.25; protected aR = 0.25; protected hop = 0; protected open = 0; protected tilt = 0;
+  protected until = 0;
   outfit: Outfit = {};
   underwear = false;
 
@@ -81,7 +81,7 @@ export class Agnes {
     g.restore();
   }
 
-  private foot(g: G, x: number, s: number, w?: Wear, empty = false) {
+  protected foot(g: G, x: number, s: number, w?: Wear, empty = false) {
     if (w === 'gummistovler' || w === 'vinterstovler') {
       const c = w === 'gummistovler' ? '#ffcb3a' : '#b0744c';
       const q = s; // én sammenhængende kontur: skaft + snude
@@ -96,7 +96,7 @@ export class Agnes {
     else { clay(g, oval(x + s * 6, -8, 23, 13), '#e2504e', -21, 5, 3); fill(g, box(x - 12, -26, 24, 10, 4), '#fffaf0'); }
   }
 
-  private torso(g: G, b: number, dress: string, o: Outfit) {
+  protected torso(g: G, b: number, dress: string, o: Outfit) {
     const w = o.torso;
     if (!w) {
       if (this.underwear) {
@@ -128,7 +128,7 @@ export class Agnes {
     clay(g, box(-32, -152 - b, 64, 18, 9), puffy ? '#fff6e6' : '#f2b41f', -152, -134, 2);
   }
 
-  private arm(g: G, s: number, a: number, skin: string | null, o: Outfit) {
+  protected arm(g: G, s: number, a: number, skin: string | null, o: Outfit) {
     const w = o.torso, jacket = w === 'regnjakke' || w === 'vinterjakke';
     const sleeve = jacket ? (w === 'regnjakke' ? '#ffcb3a' : '#5b86e0') : w === 'sommerkjole' || (this.underwear && !w) ? skin! : store.dress;
     const up = Math.min(1, Math.max(0, a - 1) / 0.6);
@@ -139,14 +139,14 @@ export class Agnes {
     g.restore();
   }
 
-  private scarf(g: G) {
+  protected scarf(g: G) {
     clay(g, box(14, -146, 23, 62, 9), '#e2504e', -146, -84, 3);
     for (const y of [-116, -98]) fill(g, box(14, y, 23, 7, 2), '#fff6e6');
     clay(g, box(-42, -160, 84, 28, 14), '#e2504e', -160, -132, 4);
     for (const x of [-26, -4, 18]) fill(g, box(x, -159, 8, 26, 3), 'rgba(255,246,230,.9)');
   }
 
-  private head(g: G, skin: string, hair: string, o: Outfit) {
+  protected head(g: G, skin: string, hair: string, o: Outfit) {
     const f = this.pose === 'sleep' ? { blink: 1 } : { look: this.look, blink: blinkAt(this.t), happy: this.pose === 'cheer' };
     // Baghår, ører, ansigt
     clay(g, oval(0, -66, 73, 72), hair, -138, 6, 6);
@@ -170,7 +170,7 @@ export class Agnes {
     if (o.eyes) glasses(g, lx, -46 + ly, 27);
     if (o.head) hat(g, o.head);
   }
-  private bow(g: G, x: number, y: number, s: number) {
+  protected bow(g: G, x: number, y: number, s: number) {
     g.save(); g.translate(x, y); g.rotate(s * 0.35);
     for (const q of [-1, 1]) clay(g, path((p) => { p.moveTo(0, 0); p.bezierCurveTo(q * 10, -20, q * 28, -18, q * 25, 0); p.bezierCurveTo(q * 28, 18, q * 10, 20, 0, 0); }), store.dress, -16, 16, 3);
     clay(g, circle(0, 0, 7), light(store.dress, 0.25), -7, 7, 1);
