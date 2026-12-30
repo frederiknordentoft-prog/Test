@@ -1,0 +1,17 @@
+{
+  "name": "elins-verden",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4327",
+    "assets": "node scripts/make-assets.mjs",
+    "test": "node tests/play.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
