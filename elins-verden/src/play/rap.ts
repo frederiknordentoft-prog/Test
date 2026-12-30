@@ -8,7 +8,7 @@ import { FIGS, type FigId } from '../art/figures';
 import { icon } from '../art/icons';
 import { audioCtx, buses, clip, hush, music, say, sfx, type Line } from '../engine/audio';
 import { FX, echo, playSound, recorder, warm, type FxId } from '../engine/rec';
-import { clamp, ease, lerp, light, pick, rand, sample, shuffle } from '../engine/util';
+import { clamp, ease, lerp, light, pick, rand, sample, shuffle, mix } from '../engine/util';
 import { lines } from '../lines';
 import { raps, store, type Rap, type Sound } from '../store';
 import { rhymeOf, spell, word, type WordId } from '../words';
@@ -45,6 +45,7 @@ export class RapScene extends Play {
 
   setup() {
     music.pause(); const { w, h } = this, cx = w / 2;
+    this.add((g) => this.riser(g), { z: 1 });
     this.dN = this.add((g) => { g.save(); g.translate(0, this.phase === 'optag' || this.phase === 'afspil' ? 0 : -this.hop(6)); this.dryp.draw(g); g.restore(); if (this.phase === 'hoer') { g.save(); g.translate(2, 6); micStand(g, 152); g.restore(); } }, { x: cx - 330, y: h * 0.66, scale: 0.8, z: 5, hitW: 170, hitH: 270, hitY: -135, tag: 'dryp' });
     this.dN.onDown = () => { if (!this.show) { this.dryp.react('wave', 1.2); void say(this.prompt()); } else { this.dryp.react('cheer', 1); this.beatless(this.dryp); } };
     this.eN = this.add((g) => { const mic = this.holds(), hop = this.hop(mic ? 13 : 7); g.save(); g.translate(0, -hop); g.rotate(Math.sin(this.b * Math.PI) * (mic ? 0.05 : 0.02)); g.scale(1 + (mic ? 0.02 : 0) * (1 - hop / 13), 1); this.elin.draw(g); if (mic && this.elin.pose === 'think') micInHand(g); g.restore(); }, { x: cx + 330, y: h * 0.66, scale: 0.8, z: 6, hitW: 150, hitH: 290, hitY: -145, tag: 'elin' });
@@ -102,10 +103,20 @@ export class RapScene extends Play {
   private place(n: Node, x: number, y: number, s: number, z: number) { n.z = z; void this.tween(n, { x, y, scale: s }, 0.6, ease.inOut); }
   private stage(kind: 'beat' | 'rim' | 'dryp' | 'elin') {
     const { w, h } = this, cx = w / 2, F = (i: number, x: number, y: number, tall: number, z = 3) => { const f = this.figs[i]; if (f) this.place(f.n, x, y, tall / FIGS[f.id].h, z); };
+    void this.tween(this.lift, { y: kind === 'beat' ? 0.585 : kind === 'rim' ? 0.69 : 0.8 }, 0.6, ease.inOut);
     if (kind === 'beat') { this.place(this.dN, cx - 116, h * 0.6, 0.72, 4); this.place(this.eN, cx + 116, h * 0.6, 0.72, 5); F(0, cx - 330, h * 0.575, 160); F(1, cx + 330, h * 0.575, 160); F(2, cx, h * 0.55, 150, 2); }
     else if (kind === 'rim') { this.place(this.dN, cx - 105, h * 0.7, 0.86, 5); this.place(this.eN, cx + 105, h * 0.7, 0.86, 6); F(0, cx - 290, h * 0.7, 170); F(1, cx + 290, h * 0.7, 170); F(2, cx, h * 0.66, 150, 2); }
     else if (kind === 'dryp') { this.place(this.dN, cx, h * 0.835, 1, 8); this.place(this.eN, cx - 215, h * 0.785, 0.82, 6); F(0, cx + 200, h * 0.785, 190); F(1, cx - 350, h * 0.765, 175); F(2, cx + 345, h * 0.765, 175); }
     else { this.place(this.eN, cx, h * 0.845, 1.06, 9); this.place(this.dN, cx - 228, h * 0.785, 0.82, 6); F(0, cx + 215, h * 0.785, 190); F(1, cx - 365, h * 0.765, 170); F(2, cx + 355, h * 0.765, 170); }
+  }
+  /** Hæve-scenen: et rundt podie, som bandet står på, når gulvet foran er optaget af bokse og ord. Overfladen er i top (andel af højden). */
+  private lift = { y: 1 };
+  private riser(g: G) {
+    const { w, h } = this, y = this.lift.y * h, fl = h * 0.752; if (y > fl - 4) return; const r = Math.min(430, w * 0.375), ry = 34, x = w / 2;
+    const side = path((p) => { p.moveTo(x - r, y); p.lineTo(x - r, fl); p.ellipse(x, fl, r, ry * 0.7, 0, Math.PI, 0, true); p.lineTo(x + r, y); p.closePath(); });
+    const c = g.createLinearGradient(x - r, 0, x + r, 0); c.addColorStop(0, '#5b3a9e'); c.addColorStop(0.5, '#8d5fd3'); c.addColorStop(1, '#4b2f8a'); g.fillStyle = c; g.fill(side);
+    const k = this.pulse()[0]; for (let i = 0; i < 13; i++) { const a = Math.PI * (0.06 + (i / 12) * 0.88), px = x - Math.cos(a) * r * 0.97, py = y + Math.sin(a) * ry + 24; fill(g, circle(px, py, 8), (i + Math.floor(this.b)) % 2 ? '#ffe08a' : mix('#a06be0', '#ffe08a', k * 0.5)); }
+    fill(g, oval(x, y + 6, r, ry), '#4b2f8a'); fill(g, oval(x, y, r, ry), '#c79bf2'); fill(g, oval(x, y - 1, r * 0.9, ry * 0.82), '#b586ea');
   }
   private pop(n: Node, i = 0) { const s = n.scale || 1; n.scale = 0; void this.tween(n, { scale: s }, 0.4, ease.back, i * 0.06); this.ui.push(n); return n; }
 
@@ -307,13 +318,13 @@ export class RapScene extends Play {
     const s = this.show; let p = 0;
     if (s && c) {
       const t = c.currentTime - this.lat, v = s.talk.find((q) => t >= q.from && t < q.to); if (v) p = (v.env[Math.floor((t - v.from) * v.rate * 100)] ?? 0) * 5; const mouth = clamp(p);
-      this.dryp['talk'] = v ? mouth : 0;
+      this.dryp.mund = v ? mouth : 0;
       if (s.kind === 'optag') p = s.mic ? recorder.level() : this.pulse()[0] * 0.5; else if (s.kind === 'afspil' && this.voiceEnv) p = Math.max(p * 0.5, (this.voiceEnv[Math.floor((t - this.voiceAt) * 100)] ?? 0) * 4.5);
-      if (this.holds()) this.elin['open'].x = clamp(p) * 0.9;
+      this.elin.mund = this.holds() ? clamp(p) : null;
       const i = s.cues.reduce((a, q, j) => (this.b >= q.at - 1.2 ? j : a), 0); this.cueX += (i - this.cueX) * (1 - Math.exp(-9 * dt));
       for (const q of s.cues) { const hit = q.at + 4; if (this.b >= hit && this.b - db < hit) { this.joy = Math.max(this.joy, 0.7); fx.sparkle(this.w / 2 + 88, 176, '#ffd75e', 16, 380); pick(this.figs)?.n && (pick(this.figs).joy = 0.6); } }
       if (this.b >= s.end - 0.6 && !s.done) this.ended(s);
-    } else if (this.groove) p = this.pulse()[0] * 0.6;
+    } else { this.dryp.mund = this.elin.mund = null; if (this.groove) p = this.pulse()[0] * 0.6; }
     if (this.holds()) { this.elin['look'].x = lerp(this.elin['look'].x, Math.sin(this.b * 0.8) * 0.4, 0.2); this.elin['look'].y = -0.12; }
     this.power = lerp(this.power, clamp(p), 1 - Math.exp(-22 * dt)); this.joy = Math.max(0, this.joy - dt * 0.7);
     if ((this.histT += dt) > 0.045) { this.histT = 0; this.hist.copyWithin(1, 0); this.hist[0] = clamp(p) * (0.8 + Math.random() * 0.2); }
@@ -374,7 +385,7 @@ function cut(s: Sound, from: number): Sound | null { const x = new Int16Array(s.
 const FXC: Record<FxId, string> = { ren: '#ff8fba', mus: '#b9a7d9', kaempe: '#5fb56a', robot: '#7fb8e8', ekko: '#ffb347', kor: '#ff7f6e' };
 /** Seks ansigter: én Elin, en mus, en kæmpe, en robot, et ekko og et helt kor. */
 function fxFace(q: G, f: FxId) {
-  const elin = (x: number, y: number, s: number, a = 1) => { q.save(); q.globalAlpha *= a; q.translate(x, y); q.scale(s, s); const e = new Elin(); e.t = 1; e.react('cheer', 9); e['open'].x = 0.8; e.draw(q); q.restore(); };
+  const elin = (x: number, y: number, s: number, a = 1) => { q.save(); q.globalAlpha *= a; q.translate(x, y); q.scale(s, s); const e = new Elin(); e.t = 1; e.react('cheer', 9); e.mund = 0.9; e.step(0); e.draw(q); q.restore(); };
   q.save(); q.beginPath(); q.arc(0, 0, 50, 0, 7); q.clip();
   if (f === 'ren') elin(2, 108, 0.52);
   else if (f === 'mus') { q.scale(0.78, 0.78); icon(q, 'mus'); }

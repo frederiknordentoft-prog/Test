@@ -22,13 +22,14 @@ const canvas = (w: number, h: number) => { const c = document.createElement('can
 
 const blank = (): PonySpec => ({ body: '#fff4e6', mane: '#e9dfd6', mane2: '#d9cbd8', style: 'boelge', pattern: 'ingen' });
 /** Ponyen på drejeskiven står der stadig, hvis barnet går en tur. */
-let work: PonySpec = blank();
+let work: PonySpec = store.draft ?? blank();
 
-/** Gemmer ponyen. Er stalden fuld (12), flytter den ældste ud, og numrene i Legelandets rum flytter med. */
+/** Gemmer ponyen. Er stalden fuld, flytter den ældste ud, der ikke står i et rum, og numrene i rummene flytter med. */
 export function keepPony(s: PonySpec) {
-  if (store.ponies.length >= 12) {
-    store.ponies.shift();
-    for (const r of Object.values(store.rooms)) if (r) r.items = r.items.filter((i) => i.ref !== 'pony:0').map((i) => { const m = /^pony:(\d+)$/.exec(i.ref); return m ? { ...i, ref: `pony:${+m[1] - 1}` } : i; });
+  const rooms = Object.values(store.rooms), out = store.ponies.length < 40 ? -1 : store.ponies.findIndex((_, i) => !rooms.some((r) => r!.items.some((p) => p.ref === 'pony:' + i)));
+  if (out >= 0) {
+    store.ponies.splice(out, 1);
+    for (const r of rooms) r!.items = r!.items.map((i) => { const m = /^pony:(\d+)$/.exec(i.ref); return m && +m[1] > out ? { ...i, ref: `pony:${+m[1] - 1}` } : i; });
   }
   store.ponies.push({ ...s }); save(); return store.ponies.length - 1;
 }
@@ -63,6 +64,7 @@ export class Salon extends Play {
     const disk = this.add(() => {}, { x: this.px, y: h * 0.9, z: 1, hitW: w * 0.44, hitH: h * 0.1, tag: 'skive' }); disk.onDown = () => this.spin();
     this.pn = this.add((g) => this.drawPony(g), { x: this.px, y: this.py, z: 10, hitW: 180 * this.S, hitH: 200 * this.S, hitY: -100 * this.S, tag: 'pony' });
     this.pn.onDown = () => { if (this.finale?.row) { this.glad = 1.2; sfx.neigh(); return; } this.hop = 1; this.pn.poke(3); if (Math.random() < 0.45) { sfx.neigh(); this.glad = 0.9; } else sfx.giggle(); fx.hearts(this.finger!.x, this.finger!.y - 20, 3); };
+    const back = this.button('undo', PAL.blue, 205, 72, () => this.undo()); back.enabled = false; back.alpha = 0; back.update = () => { const on = this.past.length > 0 && !this.finale; back.enabled = on; back.alpha = lerp(back.alpha, on ? 1 : 0, 0.2); };
     this.show('krop', true); void say('pony.start');
   }
   private once(k: Line) { if (this.told.has(k)) return; this.told.add(k); void say(k); }
@@ -147,6 +149,7 @@ export class Salon extends Play {
   /** haeld: løber ned fra oven. ring: breder sig fra et punkt. straks: skiftes med det samme. */
   private change(s: PonySpec, how: 'haeld' | 'ring' | 'straks' | 'pensel', x = this.pn.x, y = this.pn.y - 100 * this.S) {
     if (JSON.stringify(s) === JSON.stringify(this.spec)) { this.wipe = null; return; }
+    this.past.push({ ...this.spec }); if (this.past.length > 20) this.past.shift();
     if (how === 'straks') { this.wipe = null; this.set(s); return; }
     const from = { ...this.spec }; this.set(s); const mask = canvas(BW, BH), g = this.layer.getContext('2d')!;
     // Hvilke felter dækker ponyen? Så ved vi, hvornår den er malet færdig
@@ -155,7 +158,10 @@ export class Salon extends Play {
     if (how === 'haeld') { const o = { p: 0 }, m = mask.getContext('2d')!; m.fillStyle = '#fff'; const n = this.add(() => { const y1 = o.p * (BH + 60); m.beginPath(); m.moveTo(0, 0); for (let i = 0; i <= 14; i++) m.lineTo((i / 14) * BW, y1 - 30 + Math.sin(i * 1.9) * 13 + Math.sin(i * 0.8 + 1) * 16); m.lineTo(BW, 0); m.fill(); }); void this.tween(o, { p: 1 }, 0.6, ease.inOut).then(() => { n.dead = true; this.settle(w); }); }
     else if (how === 'ring') this.fillUp(x, y);
   }
-  private set(s: PonySpec) { this.spec = work = s; }
+  private set(s: PonySpec) { this.spec = work = store.draft = s; save(); }
+  /** Alt kan fortrydes, også terningen. */
+  private past: PonySpec[] = [];
+  private undo() { const s = this.past.pop(); if (!s || this.finale) return; if (this.carry) this.drop(this.carry); this.wipe = null; sfx.whoosh(); this.hop = 1; this.set(s); }
   private fillUp(x: number, y: number) {
     const w = this.wipe; if (!w) return; w.auto = true; const p = this.local(x, y), o = { r: 10 }, m = w.mask.getContext('2d')!; m.fillStyle = '#fff'; const cx = clamp(p.x - BX, 20, BW - 20), cy = clamp(p.y - BY, 20, BH - 20);
     const n = this.add(() => { m.beginPath(); for (let i = 0; i <= 24; i++) { const a = (i / 24) * TAU, r = o.r * (1 + Math.sin(i * 2.3) * 0.05); m.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } m.fill(); }); hiss(900, { to: 2400, dur: 0.3, vol: 0.12 }); void this.tween(o, { r: 330 }, 0.45, ease.in).then(() => { n.dead = true; this.settle(w); });
@@ -186,8 +192,9 @@ export class Salon extends Play {
     const i = keepPony(this.spec); await this.after(say('pony.faerdig'));
     this.finale.row = true; n.enabled = true; void this.tween(n, { y: this.h * 0.77, scale: 0.88 }, 0.5, ease.inOut);
     envRow(this, 'pony:' + i, this.h - 12, 16, w - 16, 1200); void say('papir.hvor');
-    const again = this.button('again', PAL.yellow, 72, 214, () => { this.spec = work = blank(); void this.restart(); }, 1.1); again.scale = 0; void this.tween(again, { scale: 1.1 }, 0.4, ease.back); work = blank();
+    const again = this.button('again', PAL.yellow, 72, 214, () => { this.fresh(); void this.restart(); }, 1.1); again.scale = 0; void this.tween(again, { scale: 1.1 }, 0.4, ease.back); this.fresh();
   }
+  private fresh() { this.past = []; work = blank(); store.draft = null; save(); }
   private async trot(s: number) { for (let t = 0; t < s; t += 0.6) { sfx.clop(); await this.wait(0.6); } }
   private restart() { for (const n of this.nodes) if (n.tag !== 'btn-home') n.dead = true; this.nodes = this.nodes.filter((n) => !n.dead); this.finale = null; this.flashes = []; this.told.clear(); this.lok = 0; this.tab = 'krop'; this.setup(); this.pn.x = -300; this.walk = 1; sfx.clop(); return this.tween(this.pn, { x: this.px }, 1, ease.out).then(() => { this.walk = 0; }); }
   private flash() { this.flashes.push({ x: rand(this.w * 0.97, this.w * 0.03), y: this.h * rand(0.74, 0.5), t: 0, s: rand(1.3, 0.7) }); if (Math.random() < 0.6) hiss(5200, { to: 2600, dur: 0.07, vol: 0.12 }); }

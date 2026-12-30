@@ -4,7 +4,7 @@ import { fx, heartPath, starPath } from '../engine/particles';
 import { INK, PAL, box, circle, clay, fill, gloss, line, oval, path, quality, shadow, sprite } from '../art/kit';
 import { bell, hiss, say, sfx } from '../engine/audio';
 import { TAU, clamp, dark, dist, ease, lerp, light, mix, pick, rand } from '../engine/util';
-import { drawings } from '../store';
+import { drawings, getSketch, setSketch } from '../store';
 import { envRow } from './vaelg';
 
 const COLORS = ['#ff5b50', '#ff9636', '#ffcb2e', '#46bb5c', '#35a0f2', '#8f5fdb', '#ff86b6', '#a5683f', '#ffcda6', '#3b2f4a'];
@@ -18,8 +18,8 @@ interface Twinkle { x: number; y: number; r: number; c: string; op: number }
 interface Eyes { x: number; y: number; s: number; op: number }
 interface Patch { c: HTMLCanvasElement; x: number; y: number; op: number; gone?: { glit: Twinkle[]; eyes: Eyes[] } }
 /** Arket ligger der stadig, når barnet kommer tilbage. */
-interface Sheet { paper: HTMLCanvasElement; before: HTMLCanvasElement; undo: Patch[]; glit: Twinkle[]; eyes: Eyes[]; op: number; pw: number; ph: number; q: number }
-let kept: Sheet | null = null;
+interface Sheet { paper: HTMLCanvasElement; before: HTMLCanvasElement; undo: Patch[]; glit: Twinkle[]; eyes: Eyes[]; op: number; pw: number; ph: number; q: number; /** Hentet frem fra sidst. */ full?: boolean }
+let kept: Sheet | null = null, restored = false;
 interface Life { c: HTMLCanvasElement; w: number; h: number; eyes: (Eyes & { c: string })[]; key?: number }
 
 const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -102,7 +102,23 @@ export class Papir extends Play {
     // Farverne til højre
     const cy = (this.h - 40) / 6;
     for (let i = 0; i < 12; i++) this.tray((g, on) => this.pot(g, i, on), this.w - 117 + (i % 2 ? 54 : -54), 20 + cy * (Math.floor(i / 2) + 0.5), 108, cy, 'color:' + (['roed', 'orange', 'gul', 'groen', 'blaa', 'lilla', 'pink', 'brun', 'hud', 'sort', 'regnbue', 'glimmer'][i]), () => this.ink === i && this.tool !== 'viske', () => { this.ink = i; if (this.tool === 'viske') this.tool = 'tusch'; });
+    document.addEventListener('visibilitychange', this.hide);
+    if (!restored) { restored = true; if (this.empty()) void this.restore(); }
     void say('papir.start');
+  }
+  /** iPad'en kan lukke en app i baggrunden. Tegningen gemmes derfor, hver gang appen lægges væk, og når barnet går. */
+  private hide = () => { if (document.hidden) { this.commit(); this.sketch(); } };
+  private sketch() {
+    const { paper, glit, eyes, pw, ph } = this.s, v = { glit: structuredClone(glit), eyes: structuredClone(eyes), pw, ph };
+    if (this.blank()) return void setSketch({ png: null, ...v });
+    paper.toBlob((b) => { if (b) void b.arrayBuffer().then((png) => setSketch({ png, ...v })); }, 'image/png');
+  }
+  private async restore() {
+    const v = await getSketch(); if (!v?.png || !this.alive || !this.empty()) return;
+    const url = URL.createObjectURL(new Blob([v.png], { type: 'image/png' })), im = new Image(); im.src = url; try { await im.decode(); } catch { return; } finally { URL.revokeObjectURL(url); }
+    if (!this.alive || !this.empty()) return; const { paper, before } = this.s, k = Math.min(this.pw / v.pw, this.ph / v.ph), q = this.s.q * k;
+    for (const c of [paper, before]) ctx2(c).drawImage(im, 0, 0, v.pw * q, v.ph * q);
+    this.s.glit = (v.glit as Twinkle[]).map((o) => ({ ...o, x: o.x * k, y: o.y * k, op: 0 })); this.s.eyes = (v.eyes as Eyes[]).map((o) => ({ ...o, x: o.x * k, y: o.y * k, op: 0 })); this.s.op = 1; this.s.full = true;
   }
   private tray(draw: (g: G, on: number) => void, x: number, y: number, w: number, h: number, tag: string, active: () => boolean, f: () => void, lift = 0) {
     let on = active() ? 1 : 0;
@@ -260,7 +276,7 @@ export class Papir extends Play {
   }
 
   // ---- Nyt ark ----
-  private empty() { return this.drawn < 12 && !this.s.undo.length; }
+  private empty() { return this.drawn < 12 && !this.s.undo.length && !this.s.full; }
   private async fresh() {
     if (this.busy_) return; if (this.alive_) this.dismiss(); this.close();
     this.strokes.clear(); this.commit(); this.hole = null;
@@ -272,7 +288,7 @@ export class Papir extends Play {
       for (const k of [paper, before]) ctx2(k).clearRect(0, 0, k.width, k.height);
       this.ball = { c, t: 0 };
     }
-    this.drawn = 0; this.slide = 1; void this.tween(this as Papir, { slide: 0 }, 0.5, ease.out, blank ? 0 : 0.3);
+    this.drawn = 0; this.s.full = false; this.slide = 1; void this.tween(this as Papir, { slide: 0 }, 0.5, ease.out, blank ? 0 : 0.3);
     void say('papir.nyt');
   }
   private blank() { const c = canvas(60, 50), g = ctx2(c); g.drawImage(this.s.paper, 0, 0, 60, 50); const d = g.getImageData(0, 0, 60, 50).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 6) return false; return true; }
@@ -321,7 +337,7 @@ export class Papir extends Play {
     stick.update = undefined; void this.tween(stick, { y: stick.y - 200, alpha: 0, scale: 0.4 }, 0.4, ease.in).then(() => (stick.dead = true));
     // Papiret får et hul, og figuren springer ud. Et fortryd lægger tegningen tilbage
     const { paper, before } = this.s; this.remember(0, 0, paper.width, paper.height, { glit: this.s.glit, eyes: this.s.eyes }); this.s.glit = []; this.s.eyes = [];
-    for (const k of [paper, before]) ctx2(k).clearRect(0, 0, k.width, k.height); this.drawn = 0;
+    for (const k of [paper, before]) ctx2(k).clearRect(0, 0, k.width, k.height); this.drawn = 0; this.s.full = false;
     this.hole = { c: cut.hole, x: cut.x, y: cut.y, w: cut.w, h: cut.h }; shine.dead = true; halo.width = 0;
     const g2 = ctx2(cut.hole); g2.globalCompositeOperation = 'source-in'; g2.fillStyle = '#b98556'; g2.fillRect(0, 0, cut.hole.width, cut.hole.height);
     sfx.pop(); sfx.boing(); fx.sparkle(cx, cy, '#ffd75e', 34, 520);
@@ -354,7 +370,7 @@ export class Papir extends Play {
     this.quiet = this.strokes.size ? 0 : this.quiet + dt;
     if (!this.told && this.drawn > 900 && this.quiet > 3.5 && !this.busy_) { this.told = true; this.wand.poke(10); void say('papir.levende'); }
   }
-  leave() { this.strokes.clear(); this.commit(); }
+  leave() { document.removeEventListener('visibilitychange', this.hide); this.strokes.clear(); this.commit(); this.sketch(); }
 
   drawBack(g: G) {
     super.drawBack(g);

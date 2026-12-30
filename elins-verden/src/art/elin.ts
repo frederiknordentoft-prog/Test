@@ -27,6 +27,8 @@ export class Elin {
   private tilt = new Fjeder(0, 90, 11); private lean = new Fjeder(0, 90, 11); private dx = new Fjeder(0, 90, 13); private open = new Fjeder(0, 300, 30); private gang = new Fjeder(0, 80, 16);
   private hale = new Fjeder(0, 60, 5); private hale2 = new Fjeder(0, 38, 4);
 
+  /** Munden styret udefra (0–1), når hun rapper. */
+  mund: number | null = null;
   /** Kort reaktion, derefter tilbage til idle. */
   react(p: Pose, s = 1.4) { this.pose = this.last = p; this.pt = 0; this.until = this.t + s; }
   lookAt(dx: number, dy: number) { const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160); this.want = { x: (dx / d) * k, y: (dy / d) * k }; }
@@ -48,7 +50,7 @@ export class Elin {
       case 'walk': { const s = S(pt * 8.5); gang = 1; L = [0.4 - s * 0.45, -0.4]; R = [0.4 + s * 0.45, -0.4]; up = Math.abs(s) * 6; lean = s * 0.03; tilt = s * 0.03; break; }
     }
     this.aL.til(L[0], dt); this.eL.til(L[1], dt); this.aR.til(R[0], dt); this.eR.til(R[1], dt);
-    this.tilt.til(tilt, dt); this.lean.til(lean, dt); this.dx.til(dx, dt); this.open.til(open, dt); this.gang.til(gang, dt);
+    this.tilt.til(tilt, dt); this.lean.til(lean, dt); this.dx.til(dx, dt); if (this.mund !== null) { this.open.x = this.mund * 0.9; this.open.v = 0; } else this.open.til(open, dt); this.gang.til(gang, dt);
     const foer = this.up; this.up = this.pose === 'cheer' ? up : lerp(this.up, up, 1 - Math.exp(-16 * dt));
     // Hestehalen er et pendul, der hænger efter hovedet
     this.hale.til(-this.tilt.x * 1.6 - this.dx.v * 0.004 - this.lean.x + S(t * 1.6) * 0.03, dt); this.hale2.til(-clamp((this.up - foer) / Math.max(dt, 0.004) / 700, -0.5, 0.5), dt);

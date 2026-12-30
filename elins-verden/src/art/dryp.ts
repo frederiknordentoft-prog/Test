@@ -32,6 +32,8 @@ export class Dryp {
   private sq = new Fjeder(0, 260, 13); private lean = new Fjeder(0, 80, 9); private dx = new Fjeder(0, 90, 12);
   private tail = new Fjeder(0, 60, 5); private kvast = new Fjeder(0, 120, 6);
 
+  /** Munden styret udefra (0–1), når lyden ikke kommer fra say(). */
+  mund: number | null = null;
   /** Kort reaktion, derefter tilbage til idle. Hoved- og næsenummeret spiller altid færdigt. */
   react(p: DrypPose, s = 1.4) { this.pose = this.last = p; this.pt = 0; this.landed = false; this.until = this.t + Math.max(s, NUMMER[p] ?? 0); }
   lookAt(dx: number, dy: number) { const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160); this.want = { x: (dx / d) * k, y: (dy / d) * k }; }
@@ -62,7 +64,7 @@ export class Dryp {
     const fart = clamp((this.up - foer) / Math.max(dt, 0.004) / 260, -1, 1);
     this.tail.til(-this.lean.x * 2.4 - this.dx.v * 0.006 + S(t * 1.3) * 0.05 + Math.abs(fart) * 0.4, dt); this.kvast.til(-this.hr.x * 1.6 - this.hr.v * 0.05 + S(t * 1.7) * 0.05, dt);
     this.look.x = lerp(this.look.x, w.x, k); this.look.y = lerp(this.look.y, w.y, k);
-    const talk = speaking && !speaker && this.pose !== 'sleep' ? 0.22 + 0.6 * Math.abs(S(t * 13) * S(t * 7.3 + 1)) : 0;
+    const talk = this.mund !== null ? this.mund : speaking && !speaker && this.pose !== 'sleep' ? 0.22 + 0.6 * Math.abs(S(t * 13) * S(t * 7.3 + 1)) : 0;
     this.talk = lerp(this.talk, talk, 1 - Math.exp(-22 * dt));
   }
 

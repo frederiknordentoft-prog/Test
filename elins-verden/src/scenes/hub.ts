@@ -332,8 +332,8 @@ export class Hub extends Scene {
     if (first) { once.hello = true; this.a.react('wave', 2.4); this.d.react('wave', 3.4); await this.after(say('hello2')); if (!this.leaving) void say('hvor'); return; }
     once.hello = true;
     if (g === 1 && !once.bro && !this.side && !PLAYS.some((p) => store.plays[p])) return this.peek();
-    if (L && !L.told) { L.told = true; this.d.react('think', 3); void say('gemt'); return; }
     if (wish) { once.wish = store.wish; if (!this.side) { this.d.react('point', 2.5); void say('oensker'); return; } }
+    if (L && !L.told) { L.told = true; this.d.react('think', 3); void say('gemt'); return; }
     this.d.react('wave', 1.6); void say('hvor');
   }
   /** Efter det første spil: kig kort over broen til Legelandet. Barnets finger afbryder altid. */

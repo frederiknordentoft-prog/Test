@@ -17,7 +17,19 @@ export interface PonySpec {
   pattern?: 'ingen' | 'pletter' | 'stjerner' | 'hjerter' | 'striber';
   horn?: boolean; wings?: boolean; cape?: string; crown?: boolean; bow?: string; sparkle?: boolean;
 }
-/** En ting i et miljø. ref: 'fig:<FigId>', 'ord:<WordId>', 'pony:<nr>' eller 'tegn:<nøgle>'. */
+/** Noget, Elin selv har lavet i et opgavespil. Det flytter ind i Legelandet. Tegnes og måles i art/made.ts. */
+export type Making =
+  | { k: 'kaede'; beads: number[] }          // Smykkeskrinet: kæden, som hun lagde den
+  | { k: 'skilt'; text: string }             // Tryllestaven: ordet på et træskilt
+  | { k: 'is'; words: WordId[] }             // Rimslottet: isskulpturen
+  | { k: 'ballon'; letter: string }          // Dragens lyde: en ballon med bogstavet
+  | { k: 'sten'; n: number }                 // Kapløbet: en regnbuesten med tallet, man kan hoppe på
+  | { k: 'kurv'; furs: number[] }            // Killingerne: kurven med dem, hun talte
+  | { k: 'glas'; stars: number }             // Enhjørningens vej: stjerneglasset, der lyser om natten
+  | { k: 'signal'; who: string; thing: string; c: string } // Heltene: lyskasteren, der tegner heltens tegn på himlen
+  | { k: 'foto'; who: string };              // Vennerne: et billede af krammet
+export type Made = Making & { id: number };
+/** En ting i et miljø. ref: 'lavet:<id>', 'fig:<FigId>', 'ord:<WordId>', 'pony:<nr>' eller 'tegn:<nøgle>'. */
 export interface Placed { ref: string; x: number; y: number; s: number; flip: boolean }
 export interface Room { items: Placed[]; time: 'dag' | 'nat'; weather: 'sol' | 'sne' | 'regnbue' }
 
@@ -43,6 +55,10 @@ const defaults = {
   ponies: [] as PonySpec[],
   rooms: {} as Partial<Record<Env, Room>>,
   games: 0, hideAt: 0,
+  /** Ponyen på drejeskiven i salonen, som den så ud sidst. */
+  draft: null as PonySpec | null,
+  /** Det, hun har lavet i opgaverne (ældste først), og næste nummer. */
+  made: [] as Made[], madeNo: 1,
 };
 export type Store = typeof defaults;
 function load(): Store {
@@ -50,7 +66,7 @@ function load(): Store {
 }
 export const store: Store = load();
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* fuldt lager: spillet kører videre */ } }
-export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt'] as const) (store as any)[k] = d[k]; save(); }
+export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt', 'made', 'draft'] as const) (store as any)[k] = d[k]; save(); }
 
 export const levelOf = (g: GameId) => store.level[g] ?? 1;
 /** need fejlfri opgaver i træk → sværere. Mange fejl → lettere. */
@@ -65,6 +81,13 @@ export function learn(g: GameId, mistakes: number, max: number, need = 2) {
 }
 export function addSticker(w: WordId) { if (store.stickers.includes(w)) return false; store.stickers.push(w); save(); return true; }
 export function addFig(f: FigId) { if (store.figs.includes(f)) return false; store.figs.push(f); store.fresh.push(f); if (store.wish === f) store.wish = null; save(); return true; }
+
+/** Gemmer det, hun har lavet. Kun ting, der ikke står fremme i et rum, må forsvinde, og først når der er mange. */
+export function addMade(m: Making): Made {
+  const v = { ...m, id: store.madeNo++ } as Made; store.made.push(v);
+  if (store.made.length > 60) { const used = new Set(Object.values(store.rooms).flatMap((r) => r!.items.map((p) => p.ref))), i = store.made.findIndex((o) => !used.has('lavet:' + o.id)); if (i >= 0 && i < store.made.length - 1) store.made.splice(i, 1); }
+  save(); return v;
+}
 
 // ---- IndexedDB ----
 type Shelf = 'kv' | 'tegn' | 'rap' | 'film';
@@ -82,15 +105,22 @@ async function op<T>(name: Shelf, mode: IDBTransactionMode, f: (s: IDBObjectStor
 }
 // ArrayBuffer i stedet for Blob: Safari har haft fejl med Blobs i IndexedDB.
 export const getSong = () => op<ArrayBuffer>('kv', 'readonly', (s) => s.get('song'));
+/** Tegningen, der ikke er færdig endnu, så den overlever, at iPad'en lukker appen. */
+export interface Sketch { png: ArrayBuffer | null; glit: unknown[]; eyes: unknown[]; pw: number; ph: number }
+export const getSketch = () => op<Sketch>('kv', 'readonly', (s) => s.get('ark'));
+export const setSketch = (v: Sketch) => op('kv', 'readwrite', (s) => s.put(v, 'ark') as IDBRequest);
 export const setSong = (b: ArrayBuffer | null) => op('kv', 'readwrite', (s) => (b ? s.put(b, 'song') : s.delete('song')) as IDBRequest);
 
-/** En hylde: gemmer højst `max` ting og smider den ældste ud. T skal kunne klones (ArrayBuffer, tal, tekst). */
-export function shelf<T>(name: 'tegn' | 'rap' | 'film', max: number) {
+/** En hylde: gemmer højst `max` ting og rydder den ældste ud, men aldrig noget med hjerte på eller noget, der er i brug. T skal kunne klones (ArrayBuffer, tal, tekst). */
+export function shelf<T extends { fav?: boolean }>(name: 'tegn' | 'rap' | 'film', max: number, used: (key: number) => boolean = () => false) {
   return {
     async add(v: T): Promise<number | undefined> {
       const key = await op('' + name as Shelf, 'readwrite', (s) => s.add(v)) as number | undefined;
       const keys = (await op(name, 'readonly', (s) => s.getAllKeys())) ?? [];
-      if (keys.length > max) await op(name, 'readwrite', (s) => s.delete(keys[0]) as IDBRequest);
+      for (let i = 0, n = keys.length; i < keys.length - 1 && n > max; i++) {
+        const k = keys[i] as number; if (used(k) || (await op<T>(name, 'readonly', (s) => s.get(k)))?.fav) continue;
+        await op(name, 'readwrite', (s) => s.delete(k) as IDBRequest); n--;
+      }
       return key;
     },
     get: (k: number) => op<T>(name, 'readonly', (s) => s.get(k)),
@@ -100,15 +130,17 @@ export function shelf<T>(name: 'tegn' | 'rap' | 'film', max: number) {
       return (k ?? []).map((key, i) => ({ key: key as number, v: v![i] })).reverse();
     },
     remove: (k: number) => op(name, 'readwrite', (s) => s.delete(k) as IDBRequest),
+    /** Retter en ting på hylden, fx hjertet, uden at den skifter plads. */
+    put: (k: number, v: T) => op(name, 'readwrite', (s) => s.put(v, k) as IDBRequest),
   };
 }
 /** En tegning: PNG med gennemsigtig baggrund, beskåret, og størrelsen i billedpunkter. */
-export interface Drawing { png: ArrayBuffer; w: number; h: number }
+export interface Drawing { png: ArrayBuffer; w: number; h: number; fav?: boolean }
 /** Lyd som 16-bit mono PCM. */
 export interface Sound { pcm: ArrayBuffer; rate: number }
-export interface Rap { beat: number; lines: string[]; voice: Sound | null; fx: string }
+export interface Rap { beat: number; lines: string[]; voice: Sound | null; fx: string; fav?: boolean }
 /** En film: replik-lyd og bevægelserne (tid i sekunder). */
-export interface Film { env: Env; time: Room['time']; weather: Room['weather']; start: Placed[]; moves: { t: number; i: number; x: number; y: number; s: number; flip: boolean; tap?: boolean; add?: string; gone?: boolean }[]; dur: number; voice: Sound | null }
-export const drawings = shelf<Drawing>('tegn', 30);
-export const raps = shelf<Rap>('rap', 12);
-export const films = shelf<Film>('film', 8);
+export interface Film { env: Env; time: Room['time']; weather: Room['weather']; start: Placed[]; moves: { t: number; i: number; x: number; y: number; s: number; flip: boolean; tap?: boolean; add?: string; gone?: boolean }[]; dur: number; voice: Sound | null; fav?: boolean }
+export const drawings = shelf<Drawing>('tegn', 60, (k) => Object.values(store.rooms).some((r) => r!.items.some((i) => i.ref === 'tegn:' + k)));
+export const raps = shelf<Rap>('rap', 16);
+export const films = shelf<Film>('film', 10);
