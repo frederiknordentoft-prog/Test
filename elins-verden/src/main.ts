@@ -6,7 +6,7 @@ import { Title } from './scenes/title';
 import { Hub } from './scenes/hub';
 import { Sleep } from './scenes/sleep';
 import type { Game } from './scenes/game';
-import { ENVS, getSong, store, type Env, type GameId, type PlayId } from './store';
+import { ENVS, getSong, store, type Env, type GameId, type PlayId, shelf } from './store';
 import { setDefaultSong, setOnClose } from './parent';
 import { memory, nav } from './nav';
 import { Rim } from './games/rim';
@@ -51,7 +51,7 @@ async function boot() {
   if (q.has('test')) {
     setSpeed(+(q.get('speed') ?? 1));
     (window as any).__elin = {
-      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, go, toScreen, music, audioState,
+      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, go, toScreen, music, audioState, shelf,
       /** Næste rigtige handling i skærmkoordinater */
       bot: () => { const m = (scene as Game).bot?.(), S = (p: { x: number; y: number }) => toScreen(p.x, p.y); if (!m) return null; const f = (o: any): any => ({ ...(o.tap && { tap: S(o.tap) }), ...(o.drag && { drag: o.drag.map(S) }), ...(o.path && { path: o.path.map(S) }), ...(o.wrong && { wrong: f(o.wrong) }) }); return f(m); },
       /** Til de automatiske tests: ting og mål i skærmkoordinater */

@@ -1,10 +1,19 @@
 import type { G } from '../engine/scene';
 import type { Env, Room } from '../store';
 import { TAU, alpha, clamp, dark, light, mix, seeded } from '../engine/util';
-import { INK, box, circle, clay, fill, gloss, line, oval, path, poly, shadow, sprite } from './kit';
+import { INK, box, circle, clay, eyes, fill, gloss, line, oval, path, poly, shadow, sprite } from './kit';
 import { balloonRide, butterfly } from './things';
 
 type Time = Room['time'];
+/** Et rum er to skærme bredt. Den første halvdel er vartegnet, den anden er nyt land. w er altid skærmens bredde. */
+export const WIDE = 2;
+/** Hvad der skal med: vejret, om legetøjet i kulissen tegnes for sig (bart), og hvilket udsnit af verdenen, der er brug for. */
+export interface EnvOpt { weather?: Room['weather']; bare?: boolean; x0?: number; x1?: number }
+let night = false, lamps: [DOMMatrix, () => void][] = [];
+let snow = false, bow = false, bare = false, cx0 = -1e9, cx1 = 1e9, off = [0, 0];
+const seen = (x0: number, x1: number) => x1 > cx0 - 30 && x0 < cx1 + 30;
+/** Farver under sne. */
+const cold = (c: string, k = 0.88, to = '#edf4fe') => (snow ? mix(c, to, k) : c);
 /** Et miljø i Legelandet. Statisk del. Jorden begynder ved ENV_GROUND × h; legebakken dækker de nederste 150, så vandet ligger over den. */
 export const ENV_GROUND: Record<Env, number> = { gaard: 0.52, slot: 0.55, is: 0.52, skov: 0.5, by: 0.52 };
 
@@ -40,12 +49,13 @@ export function lump(g: G, p: Path2D, c: string, y0: number, y1: number, d = 5) 
 /** Trækrone af flere lag: mørk bagest nederst, lys forrest øverst til venstre. */
 export function crown(g: G, x: number, y: number, rx: number, ry: number, c: string, seed = 1, d = 5) {
   const r = seeded(seed);
-  for (const [ox, oy, s, col] of [[0.08, 0.2, 1, dark(c, 0.18)], [0.02, 0, 0.86, c], [-0.14, -0.26, 0.6, light(c, 0.16)]] as const) {
+  if (!seen(x - rx * 1.3, x + rx * 1.3)) return;
+  for (const [ox, oy, s, col] of [[0.08, 0.2, 1, dark(c, 0.18)], [0.02, 0, 0.86, cold(c, 0.16)], [-0.14, -0.26, 0.6, cold(light(c, 0.16), 0.93, '#f6faff')]] as const) {
     const n = Math.round(6 + s * 5), k = Math.min(rx, ry) * 0.44 * s, q: number[] = [];
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU + r() * 0.3; q.push(x + ox * rx + Math.cos(a) * (rx * s - k), y + oy * ry + Math.sin(a) * (ry * s - k), k * (0.86 + r() * 0.3)); }
     const p = blobs(...q); p.addPath(oval(x + ox * rx, y + oy * ry, rx * s - k * 0.8, ry * s - k * 0.8)); lump(g, p, col, y + oy * ry - ry * s, y + oy * ry + ry * s, d);
   }
-  const m = Math.min(rx, ry); if (m < 40) return;
+  const m = Math.min(rx, ry); if (m < 40 || snow) return;
   g.save(); g.globalAlpha *= 0.38; for (let i = 0; i < 14; i++) { const a = r() * TAU, b = 0.25 + r() * 0.5, px = x + Math.cos(a) * rx * b, py = y - ry * 0.1 + Math.sin(a) * ry * b, k = m * 0.08 + r() * 5; line(g, i % 3 ? light(c, 0.5) : dark(c, 0.3), 3, (q) => q.arc(px, py, k, Math.PI * 1.1, Math.PI * 1.75)); } g.restore();
 }
 export function puff(g: G, x: number, y: number, s: number, c = '#ffffff', under = '#cfdcf2') {
@@ -54,29 +64,45 @@ export function puff(g: G, x: number, y: number, s: number, c = '#ffffff', under
 }
 /** Jord med bølget kant, lys top og et blødt skyggefald ned mod betragteren. */
 export function land(g: G, w: number, h: number, y: number, amp: number, n: number, ph: number, c: string, c2 = dark(c, 0.08)) {
+  if (snow) { c = cold(c, 0.9); c2 = cold(c2, 0.86, '#d5e2f6'); }
   const f = (x: number) => y + Math.sin((x / w) * Math.PI * n + ph) * amp, p = path((q) => { q.moveTo(-4, h + 4); for (let x = -4; x <= w + 24; x += 14) q.lineTo(x, f(x)); q.lineTo(w + 24, h + 4); q.closePath(); });
   g.fillStyle = lin(g, y - amp, h, light(c, 0.2), c, c2); g.fill(p); line(g, alpha(light(c, 0.55), 0.6), 3, (q) => { for (let x = -4; x <= w + 24; x += 14) q.lineTo(x, f(x) + 1.5); });
   return p;
 }
 /** Græstotter, der bliver større tættere på. */
 export function tufts(g: G, w: number, y0: number, y1: number, c: string, n: number, seed: number, no?: (x: number, y: number) => boolean) {
-  const r = seeded(seed); g.save(); for (let i = 0; i < n; i++) { const x = r() * w, y = y0 + (y1 - y0) * r(), s = 0.55 + ((y - y0) / (y1 - y0)) * 0.7, a = 0.3 + r() * 0.35; if (no?.(x, y)) continue; g.globalAlpha = a; line(g, i % 4 ? dark(c, 0.2) : light(c, 0.5), 3.2 * s, (q) => { q.moveTo(x - 7 * s, y - 9 * s); q.quadraticCurveTo(x - 3 * s, y - 3 * s, x, y); q.quadraticCurveTo(x + s, y - 7 * s, x + 1 * s, y - 13 * s); q.moveTo(x, y); q.quadraticCurveTo(x + 3 * s, y - 5 * s, x + 8 * s, y - 9 * s); }); } g.restore();
+  if (snow) { n *= 0.3; c = '#a9b48f'; } const r = seeded(seed); g.save(); for (let i = 0; i < n; i++) { const x = r() * w, y = y0 + (y1 - y0) * r(), s = 0.55 + ((y - y0) / (y1 - y0)) * 0.7, a = 0.3 + r() * 0.35; if (no?.(x, y)) continue; g.globalAlpha = a; line(g, i % 4 ? dark(c, 0.2) : light(c, 0.5), 3.2 * s, (q) => { q.moveTo(x - 7 * s, y - 9 * s); q.quadraticCurveTo(x - 3 * s, y - 3 * s, x, y); q.quadraticCurveTo(x + s, y - 7 * s, x + 1 * s, y - 13 * s); q.moveTo(x, y); q.quadraticCurveTo(x + 3 * s, y - 5 * s, x + 8 * s, y - 9 * s); }); } g.restore();
 }
 export function bloom(g: G, x: number, y: number, r: number, c: string, mid = '#fff0a8') { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - 0.3; fill(g, circle(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.5, r * 0.46), i % 2 ? c : light(c, 0.2)); } fill(g, circle(x, y, r * 0.36), mid); }
 export function sprinkle(g: G, w: number, y0: number, y1: number, cs: string[], n: number, seed: number, no?: (x: number, y: number) => boolean) {
-  const r = seeded(seed); for (let i = 0; i < n; i++) { const x = r() * w, y = y0 + (y1 - y0) * r(), s = 5 + ((y - y0) / (y1 - y0)) * 5 + r() * 2, c = cs[i % cs.length]; if (!no?.(x, y)) bloom(g, x, y, s, c); }
+  if (snow) return; const r = seeded(seed); for (let i = 0; i < n; i++) { const x = r() * w, y = y0 + (y1 - y0) * r(), s = 5 + ((y - y0) / (y1 - y0)) * 5 + r() * 2, c = cs[i % cs.length]; if (!no?.(x, y)) bloom(g, x, y, s, c); }
 }
 export function rock(g: G, x: number, y: number, s: number, c = '#b9b4c9') { at(g, x, y, s, () => { shadow(g, 4, 0, 40, 0.18); lump(g, path((p) => { p.moveTo(-32, 0); p.bezierCurveTo(-40, -26, -14, -36, 4, -32); p.bezierCurveTo(28, -34, 40, -12, 32, 0); p.quadraticCurveTo(0, 8, -32, 0); }), c, -34, 4, 4); }); }
 export function trunk(g: G, x: number, y: number, tw: number, th: number, c = '#a9714b') {
   clay(g, path((p) => { p.moveTo(x - tw * 0.95, y + 3); p.bezierCurveTo(x - tw * 0.45, y - 6, x - tw * 0.5, y - th * 0.4, x - tw * 0.42, y - th); p.lineTo(x + tw * 0.42, y - th); p.bezierCurveTo(x + tw * 0.5, y - th * 0.4, x + tw * 0.45, y - 6, x + tw * 0.95, y + 3); p.quadraticCurveTo(x, y + tw * 0.28, x - tw * 0.95, y + 3); }), c, y - th, y + 6, Math.min(6, tw * 0.14));
 }
-export const softTree = (g: G, x: number, y: number, s: number, c: string, seed = 1) => at(g, x, y, s, () => { shadow(g, 6, 0, 70, 0.2); trunk(g, 0, 0, 24, 70); crown(g, 0, -108, 66, 62, c, seed, 4); });
+export const softTree = (g: G, x: number, y: number, s: number, c: string, seed = 1) => seen(x - 90 * s, x + 90 * s) && at(g, x, y, s, () => { shadow(g, 6, 0, 70, 0.2); trunk(g, 0, 0, 24, 70); crown(g, 0, -108, 66, 62, c, seed, 4); });
 export function star(g: G, x: number, y: number, r: number, c: string, rot = 0) { fill(g, path((p) => { for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2 + rot, q = i % 2 ? r * 0.5 : r; p.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } p.closePath(); }), c); }
 
 // ---- Dag og nat ----
 /** Om natten lægges et blåt slør over scenen; lamper og ruder tegnes bagefter, så de lyser op. */
-let night = false, lamps: [DOMMatrix, () => void][] = [];
-const lit = (g: G, f: () => void) => { if (night) lamps.push([g.getTransform(), f]); };
+const lit = (g: G, f: () => void) => { if (night) { const m = g.getTransform(); m.e += off[0]; m.f += off[1]; lamps.push([m, f]); } };
+/** En ting i kulissen: springes over, når den er uden for udsnittet, og får et rigtigt snelag på alt, der vender opad. b = venstre, top, højre, bund ud fra foden. */
+function ob(g: G, x: number, y: number, s: number, b: [number, number, number, number], f: (q: G) => void, d = 13, flip = false) {
+  if (!seen(x + b[0] * s, x + b[2] * s)) return; if (!snow) return at(g, x, y, s, () => f(g), flip);
+  const m = g.getTransform(), k = m.a * s, ox = Math.round(m.a * (x + b[0] * s) + m.e), oy = Math.round(m.d * (y + b[1] * s) + m.f), c = document.createElement('canvas'), t = document.createElement('canvas'); c.width = t.width = Math.ceil((b[2] - b[0]) * k); c.height = t.height = Math.ceil((b[3] - b[1]) * k);
+  const q = c.getContext('2d')!, r = t.getContext('2d')!; q.setTransform(flip ? -k : k, 0, 0, k, (flip ? b[2] : -b[0]) * k, -b[1] * k); off = [ox, oy]; f(q); off = [0, 0]; q.setTransform(1, 0, 0, 1, 0, 0); q.globalAlpha = 1;
+  for (const [n, col] of [[1.4, '#bccdea'], [1, '#f9fcff']] as const) { r.globalCompositeOperation = 'copy'; r.drawImage(c, 0, 0); r.globalCompositeOperation = 'source-in'; r.fillStyle = col; r.fillRect(0, 0, t.width, t.height); r.globalCompositeOperation = 'destination-out'; for (const e of [0, 0.5, -0.5]) r.drawImage(c, e * d * m.a, d * n * m.a); q.globalCompositeOperation = 'source-atop'; q.drawImage(t, 0, 0); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, ox, oy); g.restore(); c.width = t.width = 0;
+}
+/** Sne langs en kant midt i en ting: vindueskarme, gelændere og trapper. */
+const drys = (g: G, w: number, f: (q: G) => void) => { if (!snow) return; g.save(); g.translate(0, w * 0.2); line(g, '#bccdea', w, f); g.translate(0, -w * 0.4); line(g, '#f9fcff', w, f); g.restore(); };
+/** Regnbuen bag de nære ting. Den går over hele verdenen, og enderne forsvinder i disen. */
+function rainbow(g: G, w: number, h: number, y: number) {
+  if (!bow) return; const x = w * WIDE * 0.5, rx = w * 0.7, ry = y - h * 0.1; g.save(); g.beginPath(); g.rect(-9, 0, w * WIDE + 18, y + 2); g.clip();
+  ['#ff6258', '#ff9a3d', '#ffcb3a', '#4fbf63', '#3f9cf0', '#9b6bdf'].forEach((c, i) => { const gr = g.createLinearGradient(0, y - ry, 0, y), a = night ? 0.4 : 0.62; gr.addColorStop(0, alpha(c, a)); gr.addColorStop(0.45, alpha(c, a * 0.9)); gr.addColorStop(0.8, alpha(c, a * 0.35)); gr.addColorStop(0.97, alpha(c, 0)); g.strokeStyle = gr; g.lineWidth = 16; g.beginPath(); g.ellipse(x, y, rx - i * 15, ry - i * 15, 0, Math.PI, TAU); g.stroke(); });
+  g.restore();
+}
 function veil(g: G, w: number, h: number, top = '#8b95ea', bottom = '#a3a8f2') {
   g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = lin(g, 0, h, top, bottom); g.fillRect(-2, -2, w + 4, h + 4); g.restore();
   for (const [m, f] of lamps) { g.save(); g.setTransform(m); f(); g.restore(); } lamps = [];
@@ -96,6 +122,7 @@ export function lantern(g: G, x: number, y: number, s = 1) {
 }
 /** Vand med bred, sandet eller stenet kant. */
 function pond(g: G, W: Pool, bank: string, top: string, low: string, edge = 14) {
+  bank = cold(bank);
   const P = (k: number, dy = 0) => path((p) => { for (const [x, y, rx, ry] of W) { p.moveTo(x + rx + k, y + dy); p.ellipse(x, y + dy, rx + k, ry + k * 0.62, 0, 0, TAU); } });
   const y0 = Math.min(...W.map(([, y, , r]) => y - r)), y1 = Math.max(...W.map(([, y, , r]) => y + r));
   fill(g, P(edge + 5, 5), alpha(dark(bank, 0.5), 0.35)); g.fillStyle = lin(g, y0 - 10, y1 + 10, dark(bank, 0.06), light(bank, 0.25)); g.fill(P(edge)); const p = P(0); fill(g, p, dark(low, 0.3));
@@ -113,7 +140,7 @@ function barn(g: G) {
   lump(g, blobs(26, -44, 24, 52, -40, 26, 38, -62, 20, 68, -30, 20), '#f3c552', -80, -10, 4); for (let i = 0; i < 9; i++) line(g, 'rgba(255,240,180,.8)', 2.5, (q) => { q.moveTo(18 + i * 7, -58 + (i % 3) * 14); q.lineTo(26 + i * 7, -66 + (i % 4) * 14); });
   line(g, '#4a3040', 3, (q) => { q.moveTo(-26, -170); q.lineTo(-26, -130); }); lantern(g, -26, -128, 0.9); lit(g, () => { g.save(); g.clip(gate); glow(g, -20, -100, 150, '#ffb54d', 0.75); g.restore(); glow(g, 0, 10, 160, '#ffc861', 0.35, 0.3); }); g.restore();
   line(g, '#fff6e6', 9, (q) => { q.moveTo(-88, 0); q.lineTo(-88, -146); q.quadraticCurveTo(-88, -172, -60, -172); q.lineTo(60, -172); q.quadraticCurveTo(88, -172, 88, -146); q.lineTo(88, 0); });
-  for (const d of [-1, 1]) { const x = d * 126; clay(g, box(x - 32, -162, 64, 162, 5), '#fff6e6', -162, 0, 3); fill(g, box(x - 24, -153, 48, 144, 3), '#d9443f'); line(g, '#fff6e6', 8, (q) => { q.moveTo(x - 22, -151); q.lineTo(x + 22, -11); q.moveTo(x + 22, -151); q.lineTo(x - 22, -11); q.moveTo(x - 24, -82); q.lineTo(x + 24, -82); }); }
+  if (!bare) for (const d of [-1, 1]) { const x = d * 126; clay(g, box(x - 32, -162, 64, 162, 5), '#fff6e6', -162, 0, 3); fill(g, box(x - 24, -153, 48, 144, 3), '#d9443f'); line(g, '#fff6e6', 8, (q) => { q.moveTo(x - 22, -151); q.lineTo(x + 22, -11); q.moveTo(x + 22, -151); q.lineTo(x - 22, -11); q.moveTo(x - 24, -82); q.lineTo(x + 24, -82); }); }
   // Høloftet
   clay(g, circle(0, -238, 34), '#fff6e6', -272, -204, 4); fill(g, circle(0, -238, 26), '#5a3b46'); g.save(); g.clip(circle(0, -238, 26)); lump(g, blobs(-14, -216, 16, 8, -222, 18, 24, -214, 14), '#f3c552', -240, -200, 3); g.restore(); lit(g, () => { g.save(); g.clip(circle(0, -238, 26)); glow(g, 0, -236, 50, '#ffb54d', 0.7); g.restore(); });
   // Tag
@@ -135,7 +162,7 @@ function stable(g: G) {
   // Hestesko
   line(g, '#8d8798', 6, (q) => q.arc(0, -84, 9, Math.PI * 0.85, Math.PI * 2.15)); lantern(g, 0, -66, 0.75);
 }
-function tractor(g: G) {
+export function tractor(g: G) {
   shadow(g, 6, 4, 130, 0.28);
   clay(g, box(-30, -86, 112, 56, [14, 26, 12, 10]), '#4a9fe8', -86, -30, 5); clay(g, box(70, -76, 16, 38, 6), '#fff6e6', -76, -38, 2); for (const y of [-70, -60, -50]) line(g, 'rgba(59,47,74,.25)', 3, (q) => { q.moveTo(74, y); q.lineTo(82, y); });
   clay(g, box(38, -132, 11, 50, 5), '#6b5566', -132, -82, 2); clay(g, box(33, -138, 21, 11, 5), '#6b5566', -138, -127, 2);
@@ -148,43 +175,67 @@ function bales(g: G) {
   shadow(g, 4, 4, 86, 0.24); const c = '#f3c552';
   for (const [x, y] of [[-34, -29], [34, -29], [0, -80]]) { clay(g, circle(x, y, 31), c, y - 31, y + 31, 4); for (const r of [22, 14, 6]) line(g, 'rgba(160,105,30,.35)', 3, (q) => q.arc(x, y, r, 0.5, 5.6)); }
 }
-function fence(g: G, x0: number, x1: number, y: number, s = 1) { for (let x = x0; x <= x1; x += 58 * s) clay(g, box(x, y - 62 * s, 15 * s, 66 * s, [7 * s, 7 * s, 2, 2]), '#fff6e6', y - 62 * s, y + 4 * s, 2 * s); for (const d of [-48, -24]) clay(g, box(x0 - 14 * s, y + d * s, x1 - x0 + 34 * s, 11 * s, 5 * s), '#fff6e6', y + d * s, y + (d + 11) * s, 2 * s); }
-function appleTree(g: G) {
+function fence(g: G, x0: number, x1: number, y: number, s = 1) { for (let x = x0; x <= x1; x += 58 * s) clay(g, box(x, y - 62 * s, 15 * s, 66 * s, [7 * s, 7 * s, 2, 2]), '#fff6e6', y - 62 * s, y + 4 * s, 2 * s); for (const d of [-48, -24]) clay(g, box(x0 - 14 * s, y + d * s, x1 - x0 + 34 * s, 11 * s, 5 * s), '#fff6e6', y + d * s, y + (d + 11) * s, 2 * s); drys(g, 8 * s, (q) => { for (const d of [-49, -25]) { q.moveTo(x0 - 8 * s, y + d * s); q.lineTo(x1 + 14 * s, y + d * s); } for (let x = x0; x <= x1; x += 58 * s) { q.moveTo(x + 4 * s, y - 62 * s); q.lineTo(x + 11 * s, y - 62 * s); } }); }
+export const APPLES: [number, number][] = [[-74, -192], [-32, -240], [22, -196], [70, -226], [84, -166], [-20, -148], [-92, -146], [34, -262], [44, -132]];
+export function appleTree(g: G, fruit = true) {
   shadow(g, 16, 2, 130, 0.26); trunk(g, 0, 0, 44, 130); line(g, '#a9714b', 20, (q) => { q.moveTo(8, -84); q.quadraticCurveTo(38, -108, 52, -140); });
-  crown(g, 0, -196, 128, 102, '#62bd62', 3, 6); const A = [[-74, -192], [-32, -240], [22, -196], [70, -226], [84, -166], [-20, -148], [-92, -146], [34, -262], [44, -132]];
-  for (const [x, y] of A) { line(g, '#7a5138', 3, (q) => { q.moveTo(x, y - 9); q.lineTo(x + 3, y - 17); }); clay(g, circle(x, y, 12), '#f04a45', y - 12, y + 12, 3); gloss(g, x - 4, y - 5, 3, 4, 0.4, 0.7); } for (const [x, y] of [[-66, 6], [58, 12], [86, -2]]) { shadow(g, x, y + 8, 15); clay(g, circle(x, y, 11), '#f04a45', y - 11, y + 11, 3); }
+  crown(g, 0, -196, 128, 102, '#62bd62', 3, 6); if (!fruit) return;
+  for (const [x, y] of APPLES) { line(g, '#7a5138', 3, (q) => { q.moveTo(x, y - 9); q.lineTo(x + 3, y - 17); }); clay(g, circle(x, y, 12), '#f04a45', y - 12, y + 12, 3); gloss(g, x - 4, y - 5, 3, 4, 0.4, 0.7); } for (const [x, y] of [[-66, 6], [58, 12], [86, -2]]) { shadow(g, x, y + 8, 15); clay(g, circle(x, y, 11), '#f04a45', y - 11, y + 11, 3); }
 }
 function garden(g: G) {
   for (let r = 0; r < 3; r++) { const y = r * 40, k = 112 + r * 12; clay(g, box(-k, y - 14, k * 2, 30, 15), '#a87452', y - 14, y + 16, 4); g.globalAlpha = 0.25; for (let x = -k + 22; x < k - 10; x += 26) fill(g, oval(x + (r % 2) * 9, y + 3, 5, 3), '#6b4432'); g.globalAlpha = 1; }
-  for (let i = 0; i < 6; i++) { const x = -90 + i * 36; clay(g, path((p) => { p.moveTo(x - 9, -8); p.quadraticCurveTo(x, -16, x + 9, -8); p.lineTo(x + 6, 4); p.lineTo(x - 6, 4); p.closePath(); }), '#ff8f3d', -14, 4, 2); for (const a of [-0.7, -0.2, 0.3, 0.75]) line(g, a > 0 ? '#4fae5c' : '#6cc96a', 4.5, (q) => { q.moveTo(x, -9); q.quadraticCurveTo(x + a * 8, -24, x + a * 18, -34 + Math.abs(a) * 8); }); }
+  if (!bare) for (let i = 0; i < 6; i++) { const x = -90 + i * 36; clay(g, path((p) => { p.moveTo(x - 9, -8); p.quadraticCurveTo(x, -16, x + 9, -8); p.lineTo(x + 6, 4); p.lineTo(x - 6, 4); p.closePath(); }), '#ff8f3d', -14, 4, 2); for (const a of [-0.7, -0.2, 0.3, 0.75]) line(g, a > 0 ? '#4fae5c' : '#6cc96a', 4.5, (q) => { q.moveTo(x, -9); q.quadraticCurveTo(x + a * 8, -24, x + a * 18, -34 + Math.abs(a) * 8); }); }
   for (let i = 0; i < 5; i++) { const x = -92 + i * 46, y = 30; lump(g, blobs(x - 13, y + 1, 12, x + 13, y + 1, 12, x - 7, y - 9, 12, x + 8, y - 9, 12), '#7ecb74', y - 22, y + 12, 3); clay(g, circle(x, y - 3, 11), '#b6e39a', y - 14, y + 8, 3); }
   for (let i = 0; i < 4; i++) { const x = -96 + i * 62, y = 72; for (const d of [-13, 13, 0]) clay(g, oval(x + d, y, d ? 13 : 14, 17), '#ff9a3d', y - 17, y + 17, 3); line(g, '#4f9a52', 5, (q) => { q.moveTo(x, y - 15); q.quadraticCurveTo(x + 2, y - 26, x + 10, y - 27); }); }
 }
 function reeds(g: G, x: number, y: number, s: number) { at(g, x, y, s, () => { for (const [a, b, k] of [[-18, -0.16, 74], [-4, 0.03, 96], [12, 0.18, 70]]) { line(g, '#5fae5c', 5, (q) => { q.moveTo(a, 0); q.quadraticCurveTo(a, -k * 0.5, a + b * k, -k); }); clay(g, box(a + b * k - 6, -k - 18, 12, 32, 6), '#a9714b', -k - 18, -k + 14, 2); } for (const d of [-1, 1]) line(g, '#79c46b', 6, (q) => { q.moveTo(d * 5, 0); q.quadraticCurveTo(d * 14, -32, d * 34, -44); }); }); }
 export function lily(g: G, x: number, y: number, s: number, c?: string) { at(g, x, y, s, () => { fill(g, oval(3, 4, 27, 11), 'rgba(30,60,110,.18)'); clay(g, path((p) => { p.moveTo(0, 0); p.ellipse(0, 0, 27, 11, 0, 0.35, TAU - 0.15); p.closePath(); }), '#6cc96a', -11, 11, 2); if (c) { for (const a of [-1, -0.5, 0, 0.5, 1]) { g.save(); g.translate(-4, -2); g.rotate(a * 0.9); clay(g, oval(0, -11, 6, 13), c, -24, 2, 2); g.restore(); } } }); }
 const mill = (w: number, h: number) => [w * 0.85, h * 0.28] as const;
+/** Lille hus med tegltag, dør og to vinduer. Origo ved foden. */
+export function cottage(g: G, wall = '#fff3dc', roof = '#e0705a', door = '#4fa887') {
+  shadow(g, 10, 4, 132, 0.24); clay(g, box(-92, -112, 184, 114, 7), wall, -112, 2, 5); clay(g, box(44, -204, 24, 60, 4), '#c98a70', -204, -144, 3); clay(g, box(39, -210, 34, 12, 4), '#e0a58a', -210, -198, 2);
+  const rf = path((p) => { p.moveTo(-116, -100); p.quadraticCurveTo(-96, -128, -72, -178); p.quadraticCurveTo(0, -190, 72, -178); p.quadraticCurveTo(96, -128, 116, -100); p.quadraticCurveTo(0, -88, -116, -100); }); clay(g, rf, roof, -186, -92, 6); g.save(); g.clip(rf); g.globalAlpha = 0.3; for (let y = 0; y < 4; y++) for (let i = -6; i < 7; i++) line(g, dark(roof, 0.35), 3, (q) => q.arc(i * 20 + (y % 2) * 10, -168 + y * 20, 10, 0.2, Math.PI - 0.2)); g.restore();
+  clay(g, arch(-6, 2, 52, 84), '#fff6e6', -82, 2, 2); clay(g, arch(-6, 2, 40, 76), door, -74, 2, 3); fill(g, circle(8, -32, 3.5), '#ffcb3a'); for (const x of [-60, 52]) { clay(g, box(x - 20, -80, 40, 42, 6), '#fff6e6', -80, -38, 2); pane(g, box(x - 14, -74, 28, 30, 4), x, -59, 18, () => line(g, '#fff6e6', 3, (q) => { q.moveTo(x, -74); q.lineTo(x, -44); q.moveTo(x - 14, -59); q.lineTo(x + 14, -59); })); clay(g, box(x - 22, -38, 44, 9, 4), '#a9714b', -38, -29, 2); if (!snow) for (const d of [-12, 0, 12]) bloom(g, x + d, -40, 6, d ? '#ff8fba' : '#ffcb3a'); }
+}
+export function sunflower(g: G, x: number, y: number, s: number, lean = 0) { ob(g, x, y, s, [-40, -140, 40, 10], (q) => { q.rotate(lean); line(q, '#5a9f55', 7, (c) => { c.moveTo(0, 0); c.quadraticCurveTo(-6, -50, 0, -96); }); for (const d of [-1, 1]) clay(q, path((p) => { p.moveTo(0, -40 + d * 8); p.quadraticCurveTo(d * 20, -64, d * 34, -52 + d * 4); p.quadraticCurveTo(d * 20, -34, 0, -40 + d * 8); }), '#6cc96a', -64, -34, 2); for (let i = 0; i < 12; i++) { q.save(); q.translate(0, -104); q.rotate((i / 12) * TAU); fill(q, oval(0, -22, 7, 13), i % 2 ? '#ffcb3a' : '#ffb52e'); q.restore(); } clay(q, circle(0, -104, 15), '#8a5a3b', -119, -89, 3); }, 7); }
+/** Fugleskræmsel med stråhat. */
+function scarecrow(g: G) {
+  shadow(g, 0, 2, 40, 0.2); line(g, '#a9714b', 9, (q) => { q.moveTo(0, 0); q.lineTo(0, -96); q.moveTo(-62, -112); q.lineTo(62, -112); }); for (const d of [-1, 1]) for (let i = 0; i < 4; i++) line(g, '#f3c552', 4, (q) => { q.moveTo(d * 56, -112); q.lineTo(d * (74 + (i % 2) * 6), -124 + i * 8); });
+  clay(g, path((p) => { p.moveTo(-58, -124); p.lineTo(58, -124); p.lineTo(56, -98); p.lineTo(28, -100); p.lineTo(32, -44); p.lineTo(-32, -44); p.lineTo(-28, -100); p.lineTo(-56, -98); p.closePath(); }), '#5b8df0', -124, -44, 4); clay(g, box(-20, -82, 18, 18, 3), '#ffcb3a', -82, -64, 2); clay(g, circle(0, -152, 28), '#f7dcae', -180, -124, 4); eyes(g, 0, -154, 22, 4.5); line(g, INK, 3, (q) => { q.moveTo(-10, -140); q.quadraticCurveTo(0, -132, 10, -140); }); clay(g, oval(0, -172, 46, 10), '#e0a94a', -182, -162, 3); clay(g, path((p) => { p.moveTo(-26, -172); p.quadraticCurveTo(-20, -208, 0, -206); p.quadraticCurveTo(20, -208, 26, -172); p.closePath(); }), '#f0bd5c', -208, -172, 3); line(g, '#e2504e', 6, (q) => { q.moveTo(-25, -177); q.quadraticCurveTo(0, -170, 25, -177); });
+}
 function gaard(g: G, w: number, h: number) {
-  const G0 = h * ENV_GROUND.gaard, W = WATER.gaard(w, h), wet = (x: number, y: number) => W.some(([a, b, rx, ry]) => ((x - a) / (rx + 26)) ** 2 + ((y - b) / (ry + 20)) ** 2 < 1) || (x < w * 0.27 && y > h * 0.63 && y < h * 0.83);
-  sky(g, w, h * 0.5, ['#76c8f2', '#bfe9f8', '#fff3d6']); if (!night) glow(g, w * 0.55, h * 0.1, 420, '#fffdf0', 0.8); moonAt(g, w * 0.625, h * 0.14);
-  for (const [x, y, s] of [[0.33, 0.07, 0.62], [0.81, 0.19, 0.75], [0.96, 0.09, 0.7], [0.5, 0.25, 0.45]]) puff(g, x * w, y * h, s);
-  land(g, w, h, h * 0.355, 20, 2.3, 0.7, '#bfe0cf');
-  const L2 = land(g, w, h, h * 0.4, 20, 2.1, 2.3, '#a5dba0');
+  const G0 = h * ENV_GROUND.gaard, B = w * WIDE, W = WATER.gaard(w, h), wet = (x: number, y: number) => W.some(([a, b, rx, ry]) => ((x - a) / (rx + 26)) ** 2 + ((y - b) / (ry + 20)) ** 2 < 1) || (x < w * 0.27 && y > h * 0.63 && y < h * 0.83);
+  sky(g, B, h * 0.5, ['#76c8f2', '#bfe9f8', '#fff3d6']); if (!night) glow(g, w * 0.55, h * 0.1, 420, '#fffdf0', 0.8);
+  for (const [x, y, s] of [[0.33, 0.07, 0.62], [0.81, 0.19, 0.75], [0.96, 0.09, 0.7], [0.5, 0.25, 0.45], [1.2, 0.2, 0.6], [1.55, 0.12, 0.7], [1.9, 0.22, 0.55]]) puff(g, x * w, y * h, s);
+  land(g, B, h, h * 0.355, 20, 4.6, 0.7, '#bfe0cf'); rainbow(g, w, h, h * 0.42);
+  const L2 = land(g, B, h, h * 0.4, 20, 4.2, 2.3, '#a5dba0');
   // Marker i striber: raps og korn
-  g.save(); g.clip(L2); for (const [x, c, d] of [[0.72, '#ffe066', 1], [0.96, '#f2d08a', -1], [0.44, '#8fd08a', 1]] as const) { const f = poly(x * w - 130, h * 0.53, x * w - 60 + d * 30, h * 0.36, x * w + 70 + d * 30, h * 0.36, x * w + 120, h * 0.53); fill(g, f, c); g.save(); g.clip(f); for (let i = -8; i < 9; i++) line(g, alpha(dark(c, 0.3), 0.22), 3, (q) => { q.moveTo(x * w + d * 30 + i * 9, h * 0.36); q.lineTo(x * w + i * 24, h * 0.54); }); g.restore(); } g.restore();
-  for (let i = 0; i < 9; i++) crown(g, w * (0.5 + i * 0.062), h * 0.425 - (i % 3) * 3, 22, 17, mix('#6fbf7a', '#a5dba0', 0.35), i, 2);
-  // Møllen, vingerne tegnes levende
-  const [mx, my] = mill(w, h); at(g, mx, my, 1, () => { clay(g, poly(-17, 6, 17, 6, 27, 92, -27, 92), '#fff6e6', 6, 92, 4); clay(g, path((p) => { p.moveTo(-22, 8); p.quadraticCurveTo(-18, -22, 0, -24); p.quadraticCurveTo(18, -22, 22, 8); p.closePath(); }), '#c96a5a', -24, 8, 3); fill(g, box(-7, 66, 14, 26, [7, 7, 0, 0]), '#7a5148'); pane(g, box(-6, 34, 12, 14, 4), 0, 41, 8); });
-  const L3 = land(g, w, h, G0 - 8, 6, 2, 0.4, '#8fd67d', '#74bf68');
-  fence(g, w * 0.6, w + 20, G0 + 8); at(g, w * 0.7, G0 + 22, 1, () => appleTree(g));
-  // Sti fra porten
-  g.save(); g.clip(L3); const px = w * 0.25; for (const [k, c] of [[8, '#d9b981'], [0, '#f3ddab']] as const) fill(g, path((p) => { p.moveTo(px - 74 - k, G0 + 14); p.bezierCurveTo(px - 60 - k, G0 + 100, px + 60 - k, h * 0.7, px + 20 - k * 2, h + 10); p.lineTo(px + 260 + k * 2, h + 10); p.bezierCurveTo(px + 220 + k, h * 0.72, px + 80 + k, G0 + 90, px + 78 + k, G0 + 14); p.closePath(); }), c); g.restore();
-  g.globalAlpha = 0.5; const r = seeded(6); for (let i = 0; i < 26; i++) { const y = G0 + 40 + r() * (h - G0 - 50), x = px + 10 + ((y - G0) / (h - G0)) * 120 + (r() - 0.5) * 120; fill(g, oval(x, y, 4 + r() * 5, 2.5 + r() * 2), i % 2 ? '#d9b981' : '#fff3d0'); } g.globalAlpha = 1;
-  tufts(g, w, G0 + 26, h - 10, '#7cc86d', 110, 5, (x, y) => wet(x, y) || (x > px - 60 && x < px + 230)); sprinkle(g, w, G0 + 40, h - 16, ['#ffffff', '#ffe066', '#ff9fc0'], 34, 8, (x, y) => wet(x, y) || (x > px - 70 && x < px + 250));
-  at(g, px + 255, G0 + 16, 1, () => stable(g)); at(g, px, G0 + 24, 1, () => barn(g));
-  at(g, px + 172, G0 + 46, 0.8, () => bales(g)); at(g, w * 0.91, G0 + 62, 1, () => tractor(g));
-  at(g, w * 0.125, h * 0.685, 1, () => { fence(g, -118, 100, -20, 0.62); garden(g); });
-  pond(g, W, '#ecd6a0', '#7fd3f0', '#4fb2e4'); for (const [x, y, s] of [[0.555, 0.732, 0.8], [0.915, 0.722, 0.9], [0.9, 0.746, 0.7]]) reeds(g, x * w, y * h, s);
-  lily(g, w * 0.63, h * 0.77, 1, '#ffb3cc'); lily(g, w * 0.855, h * 0.702, 0.85); lily(g, w * 0.83, h * 0.745, 1, '#fff6e6'); rock(g, w * 0.575, h * 0.804, 0.6); rock(g, w * 0.86, h * 0.795, 0.75);
+  g.save(); g.clip(L2); for (const [x, c0, d] of [[0.72, '#ffe066', 1], [0.96, '#f2d08a', -1], [0.44, '#8fd08a', 1], [1.3, '#ffe066', -1], [1.56, '#8fd08a', 1], [1.82, '#f2d08a', 1]] as const) { if (!seen(x * w - 200, x * w + 200)) continue; const c = cold(c0, 0.75), f = poly(x * w - 130, h * 0.53, x * w - 60 + d * 30, h * 0.36, x * w + 70 + d * 30, h * 0.36, x * w + 120, h * 0.53); fill(g, f, c); g.save(); g.clip(f); for (let i = -8; i < 9; i++) line(g, alpha(dark(c, 0.3), 0.22), 3, (q) => { q.moveTo(x * w + d * 30 + i * 9, h * 0.36); q.lineTo(x * w + i * 24, h * 0.54); }); g.restore(); } g.restore();
+  for (let i = 0; i < 25; i++) crown(g, w * (0.5 + i * 0.062), h * 0.425 - (i % 3) * 3, 22, 17, mix('#6fbf7a', '#a5dba0', 0.35), i, 2);
+  if (!bare) { const [mx, my] = mill(w, h); at(g, mx, my, 1, () => { clay(g, poly(-17, 6, 17, 6, 27, 92, -27, 92), '#fff6e6', 6, 92, 4); clay(g, path((p) => { p.moveTo(-22, 8); p.quadraticCurveTo(-18, -22, 0, -24); p.quadraticCurveTo(18, -22, 22, 8); p.closePath(); }), '#c96a5a', -24, 8, 3); fill(g, box(-7, 66, 14, 26, [7, 7, 0, 0]), '#7a5148'); pane(g, box(-6, 34, 12, 14, 4), 0, 41, 8); }); }
+  const L3 = land(g, B, h, G0 - 8, 6, 4, 0.4, '#8fd67d', '#74bf68');
+  fence(g, w * 0.6, B + 20, G0 + 8); if (!bare) at(g, w * 0.7, G0 + 22, 1, () => appleTree(g));
+  // Sti fra porten, og en til hønsene
+  const px = w * 0.25, P1 = cold('#d9b981', 0.7), P2 = cold('#f3ddab', 0.82); g.save(); g.clip(L3); for (const [k, c] of [[8, P1], [0, P2]] as const) { fill(g, path((p) => { p.moveTo(px - 74 - k, G0 + 14); p.bezierCurveTo(px - 60 - k, G0 + 100, px + 60 - k, h * 0.7, px + 20 - k * 2, h + 10); p.lineTo(px + 260 + k * 2, h + 10); p.bezierCurveTo(px + 220 + k, h * 0.72, px + 80 + k, G0 + 90, px + 78 + k, G0 + 14); p.closePath(); }), c); line(g, c, 62 + k * 2, (q) => { q.moveTo(px + 190, h * 0.93); q.bezierCurveTo(w * 0.8, h * 0.93, w * 1.12, h * 0.79, w * 1.42, h * 0.82); q.bezierCurveTo(w * 1.62, h * 0.84, w * 1.8, h * 0.76, B + 40, h * 0.8); }); } g.restore();
+  g.globalAlpha = 0.5; const r = seeded(6); for (let i = 0; i < 26; i++) { const y = G0 + 40 + r() * (h - G0 - 50), x = px + 10 + ((y - G0) / (h - G0)) * 120 + (r() - 0.5) * 120; fill(g, oval(x, y, 4 + r() * 5, 2.5 + r() * 2), i % 2 ? P1 : light(P2, 0.4)); } g.globalAlpha = 1;
+  const vej = (x: number, y: number) => x > px && Math.abs(y - h * (x < w ? 0.925 - ((x / w) - 0.4) * 0.12 : 0.81)) < 48;
+  tufts(g, B, G0 + 26, h - 10, '#7cc86d', 220, 5, (x, y) => wet(x, y) || vej(x, y) || (x > px - 60 && x < px + 230)); sprinkle(g, B, G0 + 40, h - 16, ['#ffffff', '#ffe066', '#ff9fc0'], 68, 8, (x, y) => wet(x, y) || vej(x, y) || (x > px - 70 && x < px + 250));
+  ob(g, px + 255, G0 + 16, 1, [-160, -250, 170, 30], (q) => stable(q)); ob(g, px, G0 + 24, 1, [-215, -372, 240, 40], (q) => barn(q), 15);
+  ob(g, px + 172, G0 + 46, 0.8, [-95, -118, 95, 30], (q) => bales(q)); if (!bare) at(g, w * 0.91, G0 + 62, 1, () => tractor(g));
+  if (seen(0, w * 0.26)) at(g, w * 0.125, h * 0.685, 1, () => { fence(g, -118, 100, -20, 0.62); garden(g); });
+  // Den anden skærm: et lille hus, solsikker og et fugleskræmsel i kornet
+  ob(g, w * 1.19, G0 + 14, 0.94, [-130, -214, 150, 24], (q) => cottage(q)); crown(g, w * 1.07, G0 + 4, 40, 34, '#5fb56a', 12, 4); crown(g, w * 1.3, G0 + 8, 34, 28, '#6fc06f', 16, 4);
+  for (const [i, x] of [1.55, 1.585, 1.625].entries()) sunflower(g, w * x, G0 + 22 + (i % 2) * 8, 0.86 + (i % 2) * 0.12, (i - 1) * 0.06); ob(g, w * 1.9, G0 + 26, 0.92, [-90, -212, 90, 14], (q) => scarecrow(q)); for (const x of [1.84, 1.965]) sunflower(g, w * x, G0 + 18, 0.74, x < 1.9 ? -0.08 : 0.08);
+  if (seen(w * 1.64, w * 1.84)) ob(g, w * 1.735, G0 + 26, 0.8, [-140, -260, 140, 16], (q) => henhouse(q));
+  if (seen(w * 0.5, w)) { pond(g, W, '#ecd6a0', '#7fd3f0', '#4fb2e4'); for (const [x, y, s] of [[0.555, 0.732, 0.8], [0.915, 0.722, 0.9], [0.9, 0.746, 0.7]]) reeds(g, x * w, y * h, s);
+    if (!snow) { lily(g, w * 0.63, h * 0.77, 1, '#ffb3cc'); lily(g, w * 0.855, h * 0.702, 0.85); lily(g, w * 0.83, h * 0.745, 1, '#fff6e6'); } rock(g, w * 0.575, h * 0.804, 0.6); rock(g, w * 0.86, h * 0.795, 0.75); }
+}
+/** Hønsehuset på stolper med lem og stige. */
+function henhouse(g: G) {
+  shadow(g, 6, 4, 130, 0.24); for (const x of [-86, 78]) clay(g, box(x, -56, 14, 60, 4), '#a9714b', -56, 4, 2); clay(g, box(-104, -164, 208, 114, 7), '#ffd98a', -164, -50, 5); for (let y = -146; y < -56; y += 18) line(g, 'rgba(160,105,30,.25)', 3, (q) => { q.moveTo(-100, y); q.lineTo(100, y); });
+  fill(g, arch(-34, -52, 56, 74), '#5a3b46'); line(g, '#fff6e6', 7, (q) => { q.moveTo(-64, -52); q.lineTo(-64, -98); q.arc(-34, -98, 30, Math.PI, 0); q.lineTo(-4, -52); }); pane(g, circle(56, -108, 20), 56, -108, 20, () => line(g, '#fff6e6', 6, (q) => { q.arc(56, -108, 21, 0, TAU); q.moveTo(36, -108); q.lineTo(76, -108); q.moveTo(56, -128); q.lineTo(56, -88); }));
+  clay(g, path((p) => { p.moveTo(-128, -150); p.lineTo(-10, -244); p.quadraticCurveTo(0, -252, 10, -244); p.lineTo(128, -150); p.lineTo(114, -140); p.lineTo(0, -226); p.lineTo(-114, -140); p.closePath(); }), '#e2504e', -248, -140, 5); clay(g, poly(-92, -160, 0, -230, 92, -160), '#ffe3a6', -230, -160, 2); fill(g, path((p) => { p.moveTo(0, -172); p.bezierCurveTo(-22, -188, -10, -204, 0, -192); p.bezierCurveTo(10, -204, 22, -188, 0, -172); }), '#ff8fba');
+  clay(g, poly(-58, -54, -12, -54, -34, 6, -84, 6), '#d9a066', -54, 6, 3); for (let i = 1; i < 5; i++) line(g, '#a9714b', 4, (q) => { q.moveTo(-60 - i * 5, -54 + i * 12); q.lineTo(-14 - i * 4.4, -54 + i * 12); });
 }
 
 // ---- Prinsesseslottet, åbnet som et dukkehus ----

@@ -2,6 +2,7 @@
 import bogstaver from '../voice/lines/bogstaver.json';
 import dryp from '../voice/lines/dryp.json';
 import figurer from '../voice/lines/figurer.json';
+import gave from '../voice/lines/gave.json';
 import helt from '../voice/lines/helt.json';
 import kerne from '../voice/lines/kerne.json';
 import killing from '../voice/lines/killing.json';
@@ -17,7 +18,8 @@ import skriv from '../voice/lines/skriv.json';
 import steder from '../voice/lines/steder.json';
 import tal from '../voice/lines/tal.json';
 import tal20 from '../voice/lines/tal20.json';
+import tur from '../voice/lines/tur.json';
 import vej from '../voice/lines/vej.json';
 import venner from '../voice/lines/venner.json';
-export const lines = { ...bogstaver, ...dryp, ...figurer, ...helt, ...kerne, ...killing, ...leg, ...lyd, ...ord, ...papir, ...perler, ...pony, ...rap, ...rim, ...skriv, ...steder, ...tal, ...tal20, ...vej, ...venner };
+export const lines = { ...bogstaver, ...dryp, ...figurer, ...gave, ...helt, ...kerne, ...killing, ...leg, ...lyd, ...ord, ...papir, ...perler, ...pony, ...rap, ...rim, ...skriv, ...steder, ...tal, ...tal20, ...tur, ...vej, ...venner };
 export type Line = keyof typeof lines;

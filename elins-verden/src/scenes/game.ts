@@ -7,7 +7,7 @@ import { icon } from '../art/icons';
 import { button, sprite2, type Icon } from '../art/places';
 import { gameBack } from '../art/backs';
 import { FIGS, FINDS, figName, type FigId } from '../art/figures';
-import { say, sfx, type Line } from '../engine/audio';
+import { say, sfx, speaking, type Line } from '../engine/audio';
 import { TAU, clamp, ease, lerp, pick, shuffle } from '../engine/util';
 import { addFig, addSticker, learn, levelOf, save, store, type Env, type GameId } from '../store';
 import type { WordId } from '../words';
@@ -35,17 +35,20 @@ export abstract class Game extends Scene {
   mistakes = 0;
   done = 0;
   finished = false;
+  /** Dryps tur (games/dryptur.ts): spillet sætter canTurn, og i tredje runde fra andet besøg er turn sand. Så svarer Dryp, og barnet dømmer. */
+  canTurn = false; turn = false;
   /** Ordet, der bliver til et klistermærke, når runden er løst. Sættes i round(). */
   treat: WordId | null = null;
   private prompt: Line[] = [];
-  private hints = 0;
+  /** Hjælpens trin: 1 = opgaven er gentaget, 2 og op = hånden har vist vej. */
+  private hints = 0; private asking = 0;
   private ghost = -1;
   /** Hvad den hjælpende hånd viser: træk fra → til, eller tryk på fra. */
   protected hint: (() => { from: Pt; to?: Pt } | null) | null = null;
   get level() { return clamp(levelOf(this.id), 1, this.maxLevel); }
 
   enter() {
-    this.name = this.id;
+    this.name = this.id; this.tapTwice = true;
     this.host = this.add((g) => this.dryp.draw(g), { x: 104, y: this.h - 26, z: 50, scale: 0.78, hitW: 180, hitH: 300, hitY: -140, tag: 'host' });
     this.host.onDown = () => { this.dryp.react('wave', 1.2); this.repeat(); };
     this.button('home', PAL.purple, 72, 72, () => this.exit());
@@ -72,10 +75,10 @@ export abstract class Game extends Scene {
     await this.wait(0.5);
     await this.intro();
     for (let i = 0; i < this.rounds; i++) {
-      this.mistakes = 0; this.hints = 0; this.idle = 0; this.treat = null;
+      this.mistakes = 0; this.hints = 0; this.idle = 0; this.treat = null; this.turn = this.canTurn && i === 2 && (store.plays[this.id] ?? 0) > 1;
       await this.round(i);
       this.hint = null;
-      learn(this.id, this.mistakes + (this.hints ? 1 : 0), this.maxLevel, this.need);
+      if (!this.turn) learn(this.id, this.mistakes, this.maxLevel, this.need, this.hints > 1);
       this.done = i + 1;
       sfx.count(Math.min(5, i + 1));
       if (this.treat && addSticker(this.treat)) this.showSticker(this.treat);
@@ -151,12 +154,12 @@ export abstract class Game extends Scene {
 
   // ---- Tale og feedback ----
   /** Siger opgaven og husker den, så den kan gentages. Lange opgaver må gerne afventes: await this.ask(...). */
-  ask(...l: Line[]) { this.prompt = l; return this.after(say(...l)); }
+  ask(...l: Line[]) { this.prompt = l; const n = ++this.asking; return this.after(say(...l)).then(() => { if (n === this.asking) this.asking = 0; }); }
   repeat() { if (this.prompt.length) void say(...this.prompt); }
   /** Rigtigt: lyd + drys + Dryp hepper. Altid ens, så signalet kan læres. */
   right(x: number, y: number, color = '#ffd75e', step = 0) { sfx.snap(); sfx.yes(step); fx.sparkle(x, y, color); this.dryp.react('cheer', 0.9); }
   /** Ikke rigtigt: rolig lyd og en forklaring. Ingen rød, ingen kryds. Uden linjer siges en venlig "prøv igen". */
-  wrong(...l: Line[]) { this.mistakes++; sfx.no(); this.dryp.react('think', 1.6); void say(...(l.length ? l : [pick(['try1', 'try2', 'try3'] as const)])); this.idle = Math.max(this.idle, this.mistakes >= 2 ? 4 : 0); }
+  wrong(...l: Line[]) { this.mistakes++; sfx.no(); this.dryp.react('think', 1.6); void say(...(l.length ? l : [pick(['try1', 'try2', 'try3'] as const)])); if (this.mistakes >= 2) { this.hints = Math.max(this.hints, 1); this.idle = Math.max(this.idle, 4); } }
   cheer() { return this.after(say(this.mistakes ? pick(['yes5', 'yes6'] as const) : pick(['yes1', 'yes2', 'yes3', 'yes4', 'yes5'] as const))); }
 
   step(dt: number) {
@@ -164,9 +167,11 @@ export abstract class Game extends Scene {
     this.dryp.step(dt);
     const f = this.finger;
     if (f && this.t - f.t < 2.5) this.dryp.lookAt(f.x - this.host.x, f.y - this.host.y + 170); else this.dryp.lookAt(150, -20);
-    // Hjælp trappes op: først hånden, så opgaven igen. Højst tre gange, så det ikke bliver mas.
-    if (this.hint && !this.finished && this.ghost < 0 && this.idle > (this.hints ? 11 : 8) && this.hints < 3 && this.drags.size === 0) {
-      this.ghost = 0; this.hints++; this.idle = 0; this.repeat();
+    // Betænkningstid begynder først, når opgaven er stillet færdig. Anden tale sætter uret i stå.
+    if (this.asking && speaking) this.idle = 0; else if (speaking) this.idle = Math.max(0, this.idle - dt);
+    // Hjælp trappes op: først opgaven igen, derefter hånden. Hånden kommer højst tre gange, så det ikke bliver mas.
+    if (this.hint && !this.finished && this.ghost < 0 && this.idle > 10 && this.hints < 4 && this.drags.size === 0) {
+      if (this.hints++) this.ghost = 0; this.idle = 0; if (this.hints !== 2) this.repeat();
     }
     if (this.ghost >= 0) { this.ghost += dt / 2.1; if (this.ghost > 1 || this.drags.size) this.ghost = -1; }
   }

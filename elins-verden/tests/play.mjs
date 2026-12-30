@@ -67,6 +67,18 @@ for (const [w, h, mini] of [[1024, 768, 0], [1133, 744, 1], [1366, 1024, 0]]) te
 
 test('staaende', async () => { const s = await open('?test&speed=3&spil=rim', { w: 820, h: 1180 }); const r = await playthrough(s, { max: 80, name: 'staaende', shots: 1 }); await s.check(); await s.ctx.close(); return `spillet igennem drejet, ${r.moves} handlinger`; });
 
+test('gemt', async () => { // en ufærdig tegning og pony overlever, at iPad'en lukker appen; terningen kan fortrydes; hjerter beskytter
+  let s = await open('?test&sted=papir'); await sleep(1000);
+  await s.path(Array.from({ length: 36 }, (_, i) => ({ x: 500 + Math.cos(i / 5) * 120, y: 350 + Math.sin(i / 5) * 120 }))); await sleep(250);
+  await s.A(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(900);
+  await s.p.reload(); await until(s, () => window.__elin?.scene?.name === 'papir'); await until(s, () => !__elin.scene.blank()); await s.check(); await s.ctx.close();
+  s = await open('?test&sted=pony'); await sleep(1100); const spec = () => s.A(() => JSON.stringify(__elin.scene.spec));
+  await s.tap(await find(s, 'terning')); await sleep(1100); const a = await spec(); await s.tap(await find(s, 'terning')); await sleep(1100); const b = await spec(); assert(a !== b, 'terningen gjorde intet'); await s.tap(await find(s, 'btn-undo')); await sleep(300); assert(a === await spec(), 'fortryd virker ikke');
+  await s.p.reload(); await until(s, () => window.__elin?.scene?.name === 'pony'); assert(a === await spec(), 'ponyen blev glemt'); await s.check();
+  const keys = await s.A(async () => { const h = __elin.shelf('film', 3); await h.add({ fav: true, n: 0 }); for (let i = 1; i < 7; i++) await h.add({ n: i }); return (await h.all()).map((x) => x.v.n); });
+  assert(keys.join() === '6,5,0', 'hylden ryddede forkert: ' + keys); await s.ctx.close(); return 'tegning, pony, fortryd og hjerter';
+});
+
 test('legetid', async () => {
   const s = await open('?test&speed=2&hub', { ls: { limit: 10, asleepAt: 0 } }); await sleep(400);
   await s.A(() => { __elin.store.limit = 0.0005; }); await sleep(300); await s.A(() => __elin.go(__elin.nav.hub)); await until(s, () => __elin.scene.name === 'sleep');

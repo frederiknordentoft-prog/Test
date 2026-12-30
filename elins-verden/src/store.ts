@@ -69,11 +69,11 @@ export function save() { try { localStorage.setItem(KEY, JSON.stringify(store));
 export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt', 'made', 'draft'] as const) (store as any)[k] = d[k]; save(); }
 
 export const levelOf = (g: GameId) => store.level[g] ?? 1;
-/** need fejlfri opgaver i træk → sværere. Mange fejl → lettere. */
-export function learn(g: GameId, mistakes: number, max: number, need = 2) {
-  const s = mistakes === 0 ? (store.streak[g] ?? 0) + 1 : 0;
+/** need fejlfri opgaver i træk → sværere. Mange fejl → lettere. Fik barnet hjælp af hånden, tæller opgaven hverken for eller imod: at tænke sig om er ikke en fejl. */
+export function learn(g: GameId, mistakes: number, max: number, need = 2, helped = false) {
+  const s = mistakes ? 0 : (store.streak[g] ?? 0) + (helped ? 0 : 1);
   let l = levelOf(g);
-  store.streak[g] = s; store.tries[g] = (store.tries[g] ?? 0) + 1; if (!mistakes) store.clean[g] = (store.clean[g] ?? 0) + 1;
+  store.streak[g] = s; store.tries[g] = (store.tries[g] ?? 0) + 1; if (!mistakes && !helped) store.clean[g] = (store.clean[g] ?? 0) + 1;
   if (s >= need && l < max) { l++; store.streak[g] = 0; }
   if (mistakes >= 3 && l > 1) l--;
   store.level[g] = l;

@@ -37,7 +37,7 @@ export class Venner extends Game {
   rounds = 3;
   private bag: SitId[] = []; private sit: SitId = 'moerk';
   private acts: Act[] = []; private props: Node[] = []; private cards: { key: string; node: Node; seen: boolean }[] = []; private faces: { m: Mood; node: Node }[] = [];
-  private busy = true; private turn = 0; private fresh = true; private solved = false; private more!: Node; private onward: (() => void) | null = null; private felt: (() => void) | null = null;
+  private busy = true; private nr = 0; private fresh = true; private solved = false; private more!: Node; private onward: (() => void) | null = null; private felt: (() => void) | null = null;
   /** Lys og stemning på scenen. */
   private air = still();
   private blocks: Block[] = []; private hug: [Act, Act] | null = null; private smoke = 0; private ball: { x: number; y: number } | null = null;
@@ -68,7 +68,7 @@ export class Venner extends Game {
     });
     await this.wait(0.3); this.busy = false;
     await new Promise<void>((r) => (this.onward = r));
-    this.turn++; this.onward = null; this.hint = null; this.busy = true; void this.tween(this.more, { alpha: 0 }, 0.2);
+    this.nr++; this.onward = null; this.hint = null; this.busy = true; void this.tween(this.more, { alpha: 0 }, 0.2);
     for (const c of this.cards) { c.node.enabled = false; void this.tween(c.node, { y: this.h + 150 }, 0.3, ease.in).then(() => { c.node.dead = true; }); }
     this.cards = []; this.lightUp(0.3, 0); await this.wait(0.3); this.clear();
   }
@@ -100,14 +100,14 @@ export class Venner extends Game {
     const said = this.after(say(on)); this.dryp.react(good ? 'point' : 'think', 1.6);
     if (!good && !this.solved) this.mistakes++;
     await this.act(`${id}.${c.key}`);
-    if (run !== this.turn) return;
+    if (run !== this.nr) return;
     c.seen = true;
     if (good) {
       const n = this.acts.find((a) => a.who === S.who)!.node; const top = n.y - n.scale * (S.who === 'pindsvin' ? 130 : 178); this.right(n.x, top, '#ff8fba'); fx.hearts(n.x, top - 20, 7); this.solved = true;
     }
     this.busy = false; if (this.solved) { this.more.enabled = true; void this.tween(this.more, { alpha: 1 }, 0.3); }
     // Efter et mindre godt valg går scenen tilbage, når linjen er sagt. Vælger barnet før, sker det med det samme.
-    if (!good) { await said; await this.wait(0.35); if (run !== this.turn || this.busy) return; this.clear(); this.build(id); this.lightUp(0.3); this.fresh = true; }
+    if (!good) { await said; await this.wait(0.35); if (run !== this.nr || this.busy) return; this.clear(); this.build(id); this.lightUp(0.3); this.fresh = true; }
   }
   bot(strict = false): BotMove | null {
     if (this.busy || this.finished) return null; const at = (n: Node) => ({ x: n.x, y: n.y }), S = SITS[this.sit];
