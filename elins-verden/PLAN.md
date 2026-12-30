@@ -35,8 +35,12 @@ Eventyrlandet (9 spil) ──► vælg 1 af 3 gaver ──► ny figur + klister
 | Superheltene `helt` | Superholdet | Arbejdshukommelse, vente | 1 → 3 led, "alle undtagen", rækkefølge |
 | Venneskoven `venner` | Guli-bas og de andre | Følelser og venskab | se følelsen → vælg hjælp; flere svar er gode |
 
+**Dryps tur:** i de fleste spil svarer Dryp selv en gang imellem, og ofte forkert. Så er det Elin, der dømmer og retter ham. Den runde tæller aldrig som en fejl.
+
+**Det, hun laver, er belønningen:** rimene bliver til isskulpturer, ordet til et skilt, perlerne til en kæde. Tingen flyver ind i Legelandet efter spillet. De to første gange og derefter hver anden er der også en ny ven i en gave med en skygge på mærket.
+
 ## Legelandet
-- **Fem miljøer:** bondegård, prinsesseslot, island, feskov, superhelteby. Træk figurer og klistermærker ind, gør dem store, små, vendte. De lever: går, flyver i luften, svømmer i vand, hilser på hinanden, og en prinsesse kan ride på en pony. Dag, nat, sne, regnbue.
+- **Fem brede miljøer:** bondegård, prinsesseslot, island, feskov, superhelteby. Skub til siden for at se resten. Kulisserne er legetøj: ladeport, traktortur, vindebro, rutsjebane, svampetrommer, brandbil, telefonboks. Træk figurer og klistermærker ind, gør dem store, små, vendte. De lever: går, flyver i luften, svømmer i vand, hilser på hinanden, og en prinsesse kan ride på en pony. Dag, nat, sne, regnbue. En ven kan ønske sig noget i en tankeboble, og hver ny dag er der sket noget: et brev, en sovende gæst, en gave.
 - **Lav en film:** optag stemme og bevægelser, og se det igen. Det træner fortælling.
 - **Et nyt stykke papir:** Elins egen tegning klippes ud og bliver en levende figur.
 - **Ponysalonen:** farver, manke, mønster, horn, vinger, pynt. Ponyen kommer med i flokken.
@@ -45,6 +49,7 @@ Eventyrlandet (9 spil) ──► vælg 1 af 3 gaver ──► ny figur + klister
 - **Ponyflokken:** ponyerne går på engen. Én gemmer sig, og Elin leder.
 
 ## Regler
+0. Intet, Elin har lavet, forsvinder af sig selv: ufærdige tegninger og ponyer huskes, hjertemærkede ting slettes aldrig, og alt i salonen kan fortrydes.
 1. Alt kan forstås uden at læse. Alt kan høres igen (tryk på Dryp).
 2. Forkert giver en forklaring og et nyt forsøg, aldrig en fejllyd. Ros går på indsatsen.
 3. Sværhedsgraden følger barnet; tre fejl gør det lettere igen.
