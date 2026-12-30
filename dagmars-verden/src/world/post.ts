@@ -35,8 +35,8 @@ export class Post {
     }
     return this.soft;
   }
-  /** dim 0..1: the world steps back while the sheet is open. Draws to the framebuffer that is bound to the screen. */
-  draw(scene: Target, f: Frame, o: { dim: number }) {
+  /** dim 0..1: the world steps back while the sheet is open. Draws to the screen, or to `into`. */
+  draw(scene: Target, f: Frame, o: { dim: number }, into: Target | null = null) {
     const { gl } = this, soft = f.quality === 2 || o.dim > 0;
     gl.disable(gl.BLEND);
     if (soft) {
@@ -49,7 +49,7 @@ export class Post {
         a.bind(); this.blur.set('uT', b.tex).set('uPx', [0, k / a.h]); drawFull(gl);
       }
     }
-    bindScreen(gl);
+    if (into) into.bind(); else bindScreen(gl);
     this.final.use().set('uT', scene.tex).set('uDim', o.dim).set('uBloom', soft ? 0.55 : 0).set('uLife', f.revealR < 0 ? 0 : Math.min(1, f.revealR / 40)).set('uWarm', this.grade.warm).set('uCool', this.grade.cool).set('uSunAt', this.grade.sun);
     if (this.soft) this.final.set('uSoft', this.soft.a.tex);
     drawFull(gl);

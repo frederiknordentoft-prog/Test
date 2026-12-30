@@ -29,6 +29,7 @@ export class PageRun {
   private reached = 0;
   private lastBump = -SAME_BUMP;
   private trying = false;
+  private crossing = false;
   private maxHeightOver: Tern = 0;
   private usedWings = false;
   private bridged = false;
@@ -40,9 +41,15 @@ export class PageRun {
     this.body = this.place(rig, a, 0);
   }
 
+  /** Where the next creature arrives: the last safe place reached, but never further back than the one before the obstacle. */
+  get landing(): number {
+    const { checkpoints, obstacle } = this.page;
+    return this.restored ? this.checkpoint() : Math.max(this.checkpoint(), landingBefore(checkpoints, obstacle.rect.x0));
+  }
+
   replace(rig: Rig, a: Abilities): void {
     const clock = this.body.clock;
-    this.body = this.place(rig, a, this.checkpoint());
+    this.body = this.place(rig, a, this.landing);
     this.body.clock = clock;
     this.trying = false;
     this.clearTrace();
@@ -57,7 +64,7 @@ export class PageRun {
       this.countProgress();
       this.countAttempts();
       if (this.touchesGoal()) this.restore();
-    }
+    } else this.playAgain();
     this.exited = this.restored && b.x >= this.page.exitX;
   }
 
@@ -69,11 +76,23 @@ export class PageRun {
 
   private restore(): void {
     this.restored = true;
-    this.solution = this.page.tag({
+    this.solution = this.solved();
+    emit(this.body, 'wellTouched');
+  }
+
+  /** The page has its colour, but a new way past the obstacle still counts. */
+  private playAgain(): void {
+    if (this.body.x < this.page.obstacle.rect.x0 && !this.crossing) { this.crossing = true; this.clearTrace(); }
+    if (!this.crossing || !this.touchesGoal()) return;
+    this.crossing = false;
+    this.solution = this.solved();
+  }
+
+  private solved(): SolutionTag {
+    return this.page.tag({
       maxHeightOver: this.maxHeightOver, usedWings: this.usedWings, bridged: this.bridged, jumped: this.jumped,
       mass: this.body.a.mass, height: this.body.shape.height,
     });
-    emit(this.body, 'wellTouched');
   }
 
   private touchesGoal(): boolean {
@@ -151,6 +170,8 @@ export class PageRun {
     return createBody(rig, a, c.x, c.y);
   }
 }
+
+export const landingBefore = (cs: PageDef['checkpoints'], x: Tern) => Math.max(0, cs.findLastIndex((c) => c.x < x));
 
 function hasRoom(b: Body, page: PageDef, x: Tern): boolean {
   const s = b.shape, y = profileAt(page.ground, x), wide = Math.max(s.noseX, s.tailX);
