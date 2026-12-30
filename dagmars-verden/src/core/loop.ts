@@ -4,7 +4,7 @@ export function startLoop(step: () => void, render: (alpha: number, dt: number) 
   let last = performance.now(), acc = 0, raf = 0, running = true;
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // The first frame can be stamped before the loop began.
     last = now;
     acc += dt;
     let n = 0;

@@ -111,7 +111,7 @@ float shade(vec2 off,float blur,float lift){ float d=body(local(vP-off,lift)); f
 vec4 tap(vec2 q,float i){ vec2 t=vec2(q.x/${PENCIL_BOX[0]}.0+0.5,clamp(q.y/${PENCIL_BOX[1]}.0+0.5,0.02,0.98)); if(abs(t.x-0.5)>0.5) return vec4(0); return textureGrad(uT,vec2(t.x,1.0-(t.y+i)/${ROLLS}.0),dFdx(q)*vec2(1.0/${PENCIL_BOX[0]}.0,-1.0/${PENCIL_BOX[1] * ROLLS}.0)*0.75,dFdy(q)*vec2(1.0/${PENCIL_BOX[0]}.0,-1.0/${PENCIL_BOX[1] * ROLLS}.0)*0.75); }
 void main(){ float lift=uPose.w; vec2 q=local(vP,lift); float f=uPose.z*${ROLLS - 1}.0, i=min(floor(f),${ROLLS - 2}.0);
   vec4 c=mix(tap(q,i),tap(q,i+1.0),f-i);
-  float l=dot(c.rgb,vec3(0.3,0.59,0.11)); float sweep=exp(-pow((q.x-uShine.x)/11.0,2.0))*uShine.y*smoothstep(3.0,-5.0,q.y); c.rgb+=c.a*vec3(1.0,0.97,0.90)*sweep*(0.05+0.45*l);
+  float l=dot(c.rgb,vec3(0.3,0.59,0.11)); float sweep=exp(-pow((q.x-uShine.x)/11.0,2.0))*uShine.y*smoothstep(3.0,-5.0,q.y); c.rgb+=c.a*vec3(1.0,0.97,0.90)*sweep*(0.05+0.45*l)*smoothstep(-0.02,0.10,c.b-c.r);
   vec2 g=(q-vec2(X1-5.5,-0.9))*vec2(0.30,1.15); c.rgb+=c.a*vec3(1.0,0.98,0.94)*uShine.z*exp(-dot(g,g))*0.85;
   c.rgb=min(c.rgb*uTint,c.a);
   float s1=shade(vec2(0.9,1.9)+lift*vec2(7.0,14.0),2.6+7.0*lift,lift)*0.50*(1.0-0.55*lift), s2=shade(vec2(3.4,6.6)+lift*vec2(9.0,18.0),8.0+9.0*lift,lift)*0.34;
@@ -122,7 +122,7 @@ const RIBBON_FS = `uniform sampler2D uT; uniform vec4 uWave; uniform float uLen;
 const float HW=${(RIBBON_W / 2).toFixed(1)}, FORK=11.0, END=${(RIBBON_BOX[1] - 5).toFixed(1)};
 // y down the ribbon -> height above the page, its slope, sideways drift, twist
 vec4 hang(float y){ float t=clamp(y/uLen,0.0,1.3), a=t*5.6-uWave.x, b=t*3.1-uWave.x*0.63+1.0; float g=uWave.y*(0.35+0.65*t);
-  float z=1.6+g*(1.0+sin(a))*1.7+1.2*t*t*t, dz=g*cos(a)*1.7*5.6/uLen+3.6*t*t/uLen; float x=g*1.9*t*sin(b)+uWave.z*t*t+1.8*sin(t*3.4+0.3); return vec4(z,dz,x,g*0.20*sin(b*1.4+0.8)*t+0.10*t); }
+  float z=1.6+g*(1.0+sin(a))*1.7+1.2*t*t*t, dz=g*cos(a)*1.7*5.6/max(uLen,50.0)+3.6*t*t/max(uLen,50.0); float x=g*1.9*t*sin(b)+uWave.z*t*t+1.8*sin(t*3.4+0.3); return vec4(z,dz,x,g*0.20*sin(b*1.4+0.8)*t+0.10*t); }
 float mask(vec2 p,float blur){ vec4 h=hang(p.y); float u=(p.x-h.z)/cos(h.w); float d=max(abs(u)-HW,(p.y-uLen+FORK*(1.0-min(abs(u)/HW,1.0)))*0.78); float s=clamp(0.5-0.5*d/blur,0.0,1.0); return s*s*(3.0-2.0*s); }
 void main(){ vec4 h=hang(vP.y); float u=(vP.x-h.z)/cos(h.w);
   vec2 t=vec2(u/${RIBBON_BOX[0]}.0+0.5,(vP.y-uLen+END)/${RIBBON_BOX[1]}.0); vec4 c=abs(t.x-0.5)<0.5?texture(uT,vec2(t.x,1.0-clamp(t.y,0.004,0.999)),-0.5):vec4(0);
@@ -131,7 +131,7 @@ void main(){ vec4 h=hang(vP.y); float u=(vP.x-h.z)/cos(h.w);
   vec3 a=c.rgb*(0.50+0.58*dif); a+=c.rgb*silk*0.30+c.a*vec3(0.85,0.88,0.84)*silk*0.045;
   c.rgb=min(a*uTint,c.a);
   float s1=mask(vP-h.x*vec2(0.22,0.42),1.6+0.35*h.x)*0.44, s2=mask(vP-h.x*vec2(0.55,1.0)-vec2(0.8,1.6),4.0+0.8*h.x)*0.30;
-  o=over(c,1.0-(1.0-s1)*(1.0-s2)); }`;
+  o=over(c,(1.0-(1.0-s1)*(1.0-s2))*smoothstep(1.0,18.0,uLen)); }`;
 
 type Spring = { x: number; v: number };
 /** Seconds from one invitation to the next, and how long one takes. */
@@ -173,8 +173,8 @@ export class Props {
     if (on !== this.was) { this.was = on; this.wait = 0; this.call = 0; }
     this.wait += dt;
     // The ribbon follows a moment after the pencil.
-    spring(this.inP, on, on ? 1.35 : 1.7, still ? 1 : 0.74, dt);
-    if (this.wait > 0.13) spring(this.inR, on, on ? 1.5 : 1.8, still ? 1 : 0.66, dt);
+    spring(this.inP, on, on ? 1.0 : 1.45, still ? 1 : 0.72, dt);
+    if (this.wait > 0.13) spring(this.inR, on, on ? 1.15 : 1.5, still ? 1 : 0.64, dt);
 
     this.held = Math.max(0, this.held - dt); this.pull = Math.max(0, this.pull - dt);
     spring(this.lift, this.held > 0 ? 1 : 0, this.held > 0 ? 3 : 2.2, still ? 1 : 0.62, dt);
@@ -219,7 +219,7 @@ export class Props {
     const { k, at, box, tint } = this, w = f.resX / f.dpr, h = f.resY / f.dpr;
     blendPremultiplied(gl);
     gl.bindVertexArray(this.vao);
-    for (let i = 0; i < 3; i++) tint[i] = 1 + (Math.min(1, f.lightColor[i]!) - 1) * 0.45;
+    for (let i = 0; i < 3; i++) tint[i] = 1 + (Math.min(1, f.lightColor[i]!) - 1) * 0.25;
     at[2] = k / w; at[3] = k / h;
 
     if (this.inP.x > 0.002) {

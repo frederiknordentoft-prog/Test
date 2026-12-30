@@ -66,6 +66,8 @@ export class Stage {
   private draftKept: Stroke[] | null; private rigging: { strokes: Stroke[]; id: string; rig: Promise<Rig> } | null = null; private rigTimer = 0;
   private attempts: number; private leftOnce = false; private pulse = 0;
   rigMs = 0;
+  /** Somebody else steers: the automated play-through. */
+  pilot: ((run: PageRun) => SimInput) | null = null;
 
   constructor(private k: Kit, private post: Post, private sheet: Sheet, id: PageId, private host: StageHost, private o: StageOptions) {
     this.page = PAGES[id];
@@ -207,7 +209,7 @@ export class Stage {
     const { run, hero } = this;
     if (!run || !hero || (this.waking && !this.wake)) return;
     const b = run.body, free = !this.sheet.isOpen && !this.wake && !this.leftOnce;
-    run.step(this.wake ? this.wake.input : free ? this.input(performance.now()) : STILL);
+    run.step(this.wake ? this.wake.input : free ? this.pilot?.(run) ?? this.input(performance.now()) : STILL);
     hero.animator.tick();
     this.listen(b, hero);
     if (run.attempts !== this.attempts) { this.attempts = run.attempts; this.host.attempts(this.page.id, this.attempts); }
