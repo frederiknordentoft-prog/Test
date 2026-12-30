@@ -5,7 +5,7 @@ import { bell, hiss, sfx, tone } from '../engine/audio';
 import { TAU, clamp, dist, light, pick, rand } from '../engine/util';
 import type { Page } from '../art/pages';
 import { Ark, afstande, flyt, kasser, klip, laerred, oversvoem, pen, spejlinger, type Matrix, type Op } from './ark';
-import { BREDDE, FARVER, REGNBUE, SPOR, STOEV, fodspor, glimmer, groed, neonskaer, regnbue, type Vaerktoej } from './pensler';
+import { BREDDE, REGNBUE, SPOR, STOEV, fodspor, glimmer, groed, neonskaer, regnbue, type Vaerktoej } from './pensler';
 import { STEMPLER, KLISTRE, type Billede } from './stempler';
 
 /** Det, hun har valgt lige nu. farve '' er regnbuen. */
@@ -200,4 +200,3 @@ export class Tegner {
     for (let i = 0; i < this.spejl; i++) { g.save(); g.rotate((i / this.spejl) * Math.PI); g.beginPath(); g.moveTo(0, -R / 2); g.lineTo(0, R / 2); g.stroke(); g.restore(); } g.restore();
   }
 }
-export const farvekode = (k: string) => FARVER.find(([n]) => n === k)?.[1] ?? '';

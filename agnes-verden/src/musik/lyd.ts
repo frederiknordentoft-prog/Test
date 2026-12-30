@@ -57,16 +57,16 @@ export class Lyd {
   spil(k: Klang, trin: number, i: number, t = this.nu, v = 1, len = 0.5, to: AudioNode = this.ud) {
     t = Math.max(t, this.nu);
     if (k === 'xylofon') { const f = hz(trin); this.osc('sine', f, t, 1.3, this.env(t, 0.5 * v, 0.002, 1, to, 0.3)); this.osc('sine', f * 3.94, t, 0.3, this.env(t, 0.13 * v, 0.001, 0.2, to, 0.2)); this.osc('sine', f * 9.3, t, 0.1, this.env(t, 0.04 * v, 0.001, 0.05, to)); this.sus(t, 0.05, 'bandpass', 2300, 1.4, this.env(t, 0.22 * v, 0.001, 0.025, to)); }
-    else if (k === 'klaver') { const f = hz(trin, -1), e = this.env(t, 0.42 * v, 0.003, 2, to, 0.25), lp = this.lav(t, 5200, 900, 0.35, e); for (const c of [-3, 3]) this.osc(this.hammer, f, t, 2.4, lp, undefined, c); this.sus(t, 0.05, 'lowpass', 1100, 0.6, this.env(t, 0.2 * v, 0.001, 0.03, to)); }
+    else if (k === 'klaver') { const f = hz(trin, -1), e = this.env(t, 0.34 * v, 0.003, 2, to, 0.25), lp = this.lav(t, 5200, 900, 0.35, e); for (const c of [-3, 3]) this.osc(this.hammer, f, t, 2.4, lp, undefined, c); this.sus(t, 0.05, 'lowpass', 1100, 0.6, this.env(t, 0.2 * v, 0.001, 0.03, to)); }
     else if (k === 'kor') {
-      const f = hz(trin, -1), [a, b] = KOR[i] ?? KOR[0], l = Math.max(0.42, len), e = this.hold(t, 0.55 * v, 0.045, l, to, 0.35), src = this.c.createGain(); src.gain.value = 0.5;
+      const f = hz(trin, -1), [a, b] = KOR[i] ?? KOR[0], l = Math.max(0.42, len), e = this.hold(t, 0.85 * v, 0.045, l, to, 0.3), src = this.c.createGain(); src.gain.value = 0.5;
       VOKAL[a].forEach((q, n) => { const p = this.c.createBiquadFilter(), g = this.c.createGain(); p.type = 'bandpass'; p.Q.value = [5, 8, 10][n]; g.gain.value = [2.1, 1.1, 0.5][n]; p.frequency.setValueAtTime(q, t); p.frequency.linearRampToValueAtTime(VOKAL[b][n], t + Math.min(0.24, l * 0.6)); src.connect(p).connect(g).connect(e); });
       const o = this.osc('sawtooth', f * 0.94, t, l + 0.1, src, [f, 0.06]); this.vibrato(o, t, l + 0.1, i === 3 ? 45 : 16, i === 3 ? 7 : 5.3); this.osc('triangle', f, t, l + 0.1, this.hold(t, 0.16 * v, 0.05, l, to));
     }
     else if (k === 'glas') { const f = hz(trin, 0), e = this.env(t, 0.42 * v, 0.006, 2.2, to, 0.7); this.osc('sine', f, t, 2.6, e); this.osc('sine', f, t, 2.6, this.env(t, 0.1 * v, 0.03, 2, to, 0.4), undefined, 7); this.osc('sine', f * 2.71, t, 0.9, this.env(t, 0.1 * v, 0.001, 0.5, to, 0.5)); this.osc('sine', f * 5.18, t, 0.3, this.env(t, 0.05 * v, 0.001, 0.14, to, 0.4)); }
     else if (k === 'trut') { const f = hz(trin, -1), l = Math.max(0.24, Math.min(len, 0.7)), e = this.hold(t, 0.4 * v, 0.02, l, to, 0.25), lp = this.lav(t, 700, 2900, 0.03, e, 2.2); lp.frequency.setTargetAtTime(1300, t + 0.09, 0.08); this.osc(this.blaes, f * 0.9, t, l + 0.1, lp, [f, 0.045]); this.osc('square', f * 0.9, t, l + 0.1, this.lav(t, 1500, 1500, 1, this.hold(t, 0.07 * v, 0.02, l, to)), [f, 0.045], 6); this.sus(t, 0.07, 'bandpass', 900, 1, this.env(t, 0.2 * v, 0.004, 0.05, to)); }
     else if (k === 'harpe') { const f = hz(trin, 0), e = this.env(t, 0.55 * v, 0.002, 1.7, to, 0.6), lp = this.lav(t, 5200, 900, 0.12, e); this.osc('triangle', f, t, 2.1, lp); this.osc('sawtooth', f, t, 2.1, this.lav(t, 3600, 500, 0.06, this.env(t, 0.2 * v, 0.002, 0.6, to)), undefined, 5); }
-    else if (k === 'robot') { const f = hz(trin, 0), e = this.env(t, 0.17 * v, 0.004, 0.6, to, 0.25), lp = this.lav(t, 4200, 1500, 0.1, e); const o = this.osc('square', f, t, 0.7, lp); o.frequency.setValueAtTime(f * 2, t + 0.045); o.frequency.setValueAtTime(f, t + 0.09); this.osc('triangle', f / 2, t, 0.7, this.env(t, 0.24 * v, 0.004, 0.5, to)); }
+    else if (k === 'robot') { const f = hz(trin, 0), e = this.env(t, 0.27 * v, 0.004, 0.6, to, 0.25), lp = this.lav(t, 4200, 1500, 0.1, e); const o = this.osc('square', f, t, 0.7, lp); o.frequency.setValueAtTime(f * 2, t + 0.045); o.frequency.setValueAtTime(f, t + 0.09); this.osc('triangle', f / 2, t, 0.7, this.env(t, 0.36 * v, 0.004, 0.5, to)); }
     else this.slag(i, t, v, to);
   }
   /** De otte trommer: stortromme, gulvtam, tam, lilletromme, hihat, koklokke, tamburin, bækken. */
@@ -82,15 +82,15 @@ export class Lyd {
   klap(t = this.nu, v = 1, to: AudioNode = this.ud) { for (const [d, a, l] of [[0, 0.55, 0.012], [0.011, 0.6, 0.012], [0.023, 0.75, 0.14]]) this.sus(t + d, l + 0.08, 'bandpass', 1350, 0.9, this.env(t + d, 1.4 * a * v, 0.001, l, to, 0.3)); }
 
   // ---- Bandets lag ----
-  bas(t: number, trin: number, len: number, v: number, to: AudioNode) { const f = hz(trin, -3), e = this.hold(t, 0.42 * v, 0.008, len, to), lp = this.lav(t, 900, 330, 0.08, e, 2.5); this.osc('sawtooth', f, t, len + 0.1, lp); this.osc('sine', f, t, len + 0.1, e); this.osc('triangle', f * 2, t, 0.1, this.env(t, 0.16 * v, 0.001, 0.07, to)); }
-  harmonika(t: number, trin: number[], len: number, v: number, to: AudioNode) { const e = this.hold(t, 0.075 * v, 0.03, len, to, 0.3), lp = this.lav(t, 2300, 2300, 1, e); for (const n of trin) for (const c of [-9, 9]) this.osc(this.blaes, hz(n, -1), t, len + 0.1, lp, undefined, c); }
-  trompet(t: number, trin: number, len: number, v: number, to: AudioNode) { const f = hz(trin, 0), e = this.hold(t, 0.13 * v, 0.025, len, to, 0.35), lp = this.lav(t, 900, 3200, 0.04, e, 1.2), o = this.osc(this.blaes, f * 0.97, t, len + 0.1, lp, [f, 0.03]); this.vibrato(o, t, len + 0.1, 10); }
+  bas(t: number, trin: number, len: number, v: number, to: AudioNode) { const f = hz(trin, -3), e = this.hold(t, 0.2 * v, 0.008, len, to), lp = this.lav(t, 1500, 520, 0.09, e, 2); this.osc('sawtooth', f, t, len + 0.1, lp); this.osc('sine', f, t, len + 0.1, e); this.osc('triangle', f * 2, t, 0.1, this.env(t, 0.2 * v, 0.001, 0.09, to)); }
+  harmonika(t: number, trin: number[], len: number, v: number, to: AudioNode) { const e = this.hold(t, 0.12 * v, 0.03, len, to, 0.3), lp = this.lav(t, 2300, 2300, 1, e); for (const n of trin) for (const c of [-9, 9]) this.osc(this.blaes, hz(n, -1), t, len + 0.1, lp, undefined, c); }
+  trompet(t: number, trin: number, len: number, v: number, to: AudioNode) { const f = hz(trin, 0), e = this.hold(t, 0.23 * v, 0.025, len, to, 0.35), lp = this.lav(t, 900, 3200, 0.04, e, 1.2), o = this.osc(this.blaes, f * 0.97, t, len + 0.1, lp, [f, 0.03]); this.vibrato(o, t, len + 0.1, 10); }
   rasle(t: number, v: number, to: AudioNode) { this.sus(t, 0.12, 'bandpass', 5600, 1.3, this.env(t, 0.5 * v, 0.012, 0.05, to)); }
   svaev(t: number, trin: number, fra: number, len: number, v: number, to: AudioNode) { const o = this.osc('sine', hz(fra, 0), t, len + 0.15, this.hold(t, 0.15 * v, 0.06, len, to, 0.7), [hz(trin, 0), Math.min(0.16, len * 0.5)]); this.vibrato(o, t, len + 0.15, 26, 6); }
   /** Bifald fra salen: mange små klap og et sus af glade stemmer. */
   bifald(len = 2.4, v = 1) {
-    const t = this.nu; for (let i = 0; i < 46 * Math.min(1.4, len / 2.4); i++) { const q = t + Math.random() * len * 0.85; this.sus(q, 0.06, 'bandpass', 1000 + Math.random() * 1100, 1.1, this.env(q, 0.34 * v * (1 - (q - t) / len / 1.3), 0.001, 0.035, this.ud, 0.2)); }
-    const g = this.hold(t, 0.1 * v, 0.3, len, this.ud, 0.3); this.sus(t, len + 0.2, 'bandpass', 1150, 0.7, g);
+    const t = this.nu; for (let i = 0; i < 46 * Math.min(1.4, len / 2.4); i++) { const q = t + Math.random() * len * 0.85; this.sus(q, 0.06, 'bandpass', 1000 + Math.random() * 1100, 1.1, this.env(q, 0.6 * v * (1 - (q - t) / len / 1.3), 0.001, 0.035, this.ud, 0.2)); }
+    const g = this.hold(t, 0.17 * v, 0.3, len, this.ud, 0.3); this.sus(t, len + 0.2, 'bandpass', 1150, 0.7, g);
   }
 }
 let nu: Lyd | null = null;

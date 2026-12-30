@@ -46,7 +46,7 @@ export class Mal extends Game {
     this.knapper = [this.button('pages', PAL.blue, 72, 184, () => (this.menu.length ? this.luk() : this.aabn(this.fane))), this.knap('fortryd', PAL.orange, 72, 294, () => this.fortryd()), this.button('new', PAL.green, 72, 404, () => this.frisk(null, 0, null))];
     this.bakker();
   }
-  kulisse() { this.pw = this.w - this.x0 - 240; hylde(this, this.x0 + 6, HYLDE, this.pw - 12, () => {}); }
+  kulisse() { this.pw = this.w - this.x0 - 240; hylde(this, this.x0 + 6, HYLDE, this.pw - 12); }
   private knap(id: string, farve: string, x: number, y: number, f: () => void) {
     const n = this.add((g) => sprite(g, 'mal-knap-' + id, 140, 140, (q) => { q.save(); q.globalAlpha = 0.22; fill(q, path((p) => p.ellipse(0, 50, 50, 13, 0, 0, TAU)), '#2e1f47'); q.restore(); clay(q, circle(0, 0, 48), farve, -48, 48, 7); const W = '#fffaf0'; if (id === 'fortryd') { line(q, W, 10, (p) => p.arc(1, 5, 21, Math.PI * 1.02, Math.PI * 2.62)); fill(q, poly(-36, 6, -8, 9, -21, -17), W); } else { q.save(); q.rotate(-0.08); fill(q, box(-22, -26, 44, 52, 5), W); q.restore(); line(q, farve, 8, (p) => { p.moveTo(12, 0); p.lineTo(-10, 0); }); fill(q, poly(-16, 0, -3, -11, -3, 11), farve); } gloss(q, -18, -31, 13, 5, -0.4, 0.35); }), { x, y, z: 900, hitW: 116, hitH: 116, tag: 'btn-' + id });
     n.onDown = () => sfx.tap(); n.onTap = f; return n;

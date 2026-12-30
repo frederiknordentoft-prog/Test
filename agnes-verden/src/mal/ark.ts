@@ -1,5 +1,5 @@
 import type { G } from '../engine/scene';
-import { TAU, clamp } from '../engine/util';
+import { TAU } from '../engine/util';
 import type { Page } from '../art/pages';
 
 export const laerred = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -92,4 +92,3 @@ export function spejlinger(n: number): Matrix[] {
   return l;
 }
 export const flyt = ([a, b, c, d]: Matrix, x: number, y: number) => [a * x + c * y, b * x + d * y] as const;
-export const indenfor = (v: number, m: number) => clamp(v, -m, m);

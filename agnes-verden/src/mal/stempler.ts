@@ -53,4 +53,3 @@ export const KLISTRE: Billede[] = [
   M('jordbaer', (g) => { const p = path((q) => { q.moveTo(0, 48); q.bezierCurveTo(-44, 20, -46, -28, -16, -28); q.quadraticCurveTo(0, -24, 16, -28); q.bezierCurveTo(46, -28, 44, 20, 0, 48); }); clay(g, p, '#ff5a5f', -28, 48, 6); for (const [x, y] of [[-20, -8], [0, -12], [20, -8], [-12, 8], [11, 8], [0, 26]]) fill(g, oval(x, y, 2.8, 4.4), '#ffe08a'); for (let i = 0; i < 5; i++) { g.save(); g.translate(0, -28); g.rotate((i - 2) * 0.62); clay(g, oval(0, -9, 6, 14), PAL.green, -23, 5, 2); g.restore(); } }),
   M('lyn', (g) => { const p = poly(10, -56, -30, 8, -4, 8, -14, 56, 32, -14, 4, -14, 22, -56); kant(g, p, 11); clay(g, p, PAL.yellow, -56, 56, 6); }),
 ];
-export const antal = 12;
