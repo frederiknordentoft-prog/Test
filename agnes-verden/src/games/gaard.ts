@@ -56,7 +56,7 @@ export class Gaard extends Game {
   }
   iDammen(x: number, y: number) { const D = this.S.dam; return Math.abs(x - D.x) < this.w * 0.115 && Math.abs(y - D.y) < this.h * 0.04; }
   /** Dammens nederste kant ved x, så landdyrene går udenom. */
-  bred(x: number, y: number) { const D = this.S.dam, u = (x - D.x) / (this.w * 0.128), r = this.h * 0.07; return Math.abs(u) < 1 && y > D.y - r ? Math.max(y, D.y + r * Math.sqrt(1 - u * u)) : y; }
+  bred(x: number, y: number) { const D = this.S.dam, u = (x - D.x) / (this.w * 0.128), r = this.h * 0.07; if (Math.abs(u) >= 1) return y; const k = r * Math.sqrt(1 - u * u); return y > D.y ? Math.max(y, D.y + k) : Math.min(y, D.y - k); }
   saet(k: GK, ved?: Pt) { const g = this.flok.get(k); if (g) return g; const p = ved ?? this.frit(k), b = new Beboer(this, k, p.x, p.y); this.flok.set(k, b); return b; }
   /** Sørger for, at dyret går rundt på gården, så hun kan finde det. */
   hav(k: GK) { if (this.flok.has(k)) return this.flok.get(k)!; if (this.flok.size > 7) { const v = [...this.flok.keys()].find((q) => !['ugle', 'hane', 'and', 'gaas'].includes(q)); if (v) { this.flok.get(v)!.n.dead = true; this.flok.delete(v); } } const b = this.saet(k, { x: this.w + 60, y: this.h * 0.7 }); b.gaaTil(rand(this.w * 0.66, this.w * 0.4), this.h * 0.66, () => {}); return b; }

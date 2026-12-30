@@ -14,7 +14,7 @@ const hat = (g: G, k: GK) => { g.translate(0, -(TOP[k] ?? 164)); g.rotate(0.12);
 
 /** Et dyr, der går frit rundt på gården, når det ikke har noget med opgaven at gøre. */
 export class Beboer {
-  n: Liv; private maal: { x: number; y: number; saa?: () => void } | null = null; private hvile = rand(3); private gaa = 0; private tal = 0; private hop = { v: 0, r: 0 }; private hatT = 0; sover = false;
+  n: Liv; private maal: { x: number; y: number; saa?: () => void; t?: number } | null = null; private hvile = rand(3); private gaa = 0; private tal = 0; private hop = { v: 0, r: 0 }; private hatT = 0; sover = false;
   constructor(private s: Gaard, public k: GK, x: number, y: number, private pind = false) {
     const S = 0.56 * STR[k];
     this.n = liv(s, 'dyr-' + k, (g, n) => { g.translate(0, -this.hop.v * 90); g.rotate(this.hop.r); const vand = this.vand; if (vand) { g.save(); const p = new Path2D(); p.rect(-200, -400, 400, 382); g.clip(p); g.translate(0, 22 + Math.sin(s.t * 2.4) * 2); } levdyr(g, 'ga.' + k, k, { t: s.t, seed: k.length, happy: n.glad > 0 && this.tal <= 0, open: this.tal > 0 ? 0.35 + Math.abs(Math.sin(s.t * 13)) * 0.6 : 0, walk: this.gaa, asleep: this.sover, sit: vand }, 0.6); if (vand) { g.restore(); for (const i of [0, 1]) { g.strokeStyle = `rgba(255,255,255,${0.65 - i * 0.3})`; g.lineWidth = 5; g.beginPath(); g.ellipse(0, -18, 62 + i * 20, 11 + i * 5, 0, 0.1, Math.PI - 0.1); g.stroke(); } } if (this.hatT > 0) hat(g, k); }, { x, y, s: S, z: Z(y), w: 150, h: 170, hy: -78 }, [
@@ -39,10 +39,10 @@ export class Beboer {
     else if (k === 'ugle') sfx.night(); else if (k === 'faar') { for (let i = 0; i < 5; i++) fx.puff(n.x + rand(40, -40), n.y - 50, '#fffdf8', 3); } else flok(s, n.x, n.y - 80, k === 'mus' || k === 'kat' ? 'node' : 'blad', 3, 30);
   }
   /** Løber hen til et sted (fx efter et æble) og gør så noget. */
-  gaaTil(x: number, y: number, saa?: () => void) { if (this.pind) return saa?.(); this.maal = { x, y, saa }; }
+  gaaTil(x: number, y: number, saa?: () => void) { if (this.pind) return saa?.(); this.maal = { x, y: this.k === 'and' || this.k === 'gaas' ? y : this.s.bred(x, y), saa }; }
   private step(dt: number) {
     const { n, s } = this; this.tal -= dt; this.hatT -= dt; n.z = Z(this.pind ? 520 : n.y); if (this.sover || this.pind) { this.gaa = 0; return; }
-    if (this.maal) { const dx = this.maal.x - n.x, dy = this.maal.y - n.y, d = Math.hypot(dx, dy), v = this.maal.saa ? 210 : 62; this.gaa = this.vand ? 0 : 1; if (d < 6) { const f = this.maal.saa; this.maal = null; this.hvile = rand(6, 1.5); this.gaa = 0; f?.(); } else { n.x += (dx / d) * Math.min(d, v * dt); n.y += (dy / d) * Math.min(d, v * dt); if (this.k !== 'and' && this.k !== 'gaas') n.y = s.bred(n.x, n.y); } return; }
+    if (this.maal) { if ((this.maal.t = (this.maal.t ?? 0) + dt) > 9) { const m = this.maal; this.maal = null; if (Math.hypot(m.x - n.x, m.y - n.y) < 150) m.saa?.(); return; } const dx = this.maal.x - n.x, dy = this.maal.y - n.y, d = Math.hypot(dx, dy), v = this.maal.saa ? 210 : 62; this.gaa = this.vand ? 0 : 1; if (d < 6) { const f = this.maal.saa; this.maal = null; this.hvile = rand(6, 1.5); this.gaa = 0; f?.(); } else { n.x += (dx / d) * Math.min(d, v * dt); n.y += (dy / d) * Math.min(d, v * dt); if (this.k !== 'and' && this.k !== 'gaas') n.y = s.bred(n.x, n.y); } return; }
     this.gaa = 0; if ((this.hvile -= dt) < 0) { const p = s.frit(this.k); this.maal = p; }
   }
 }
