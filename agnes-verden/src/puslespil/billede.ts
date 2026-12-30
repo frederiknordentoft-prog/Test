@@ -77,10 +77,10 @@ export class Levende implements Leg {
   /** Tegner omkring (0, 0) i brættets mål. dyb = tingene på eget lærred (hurtigst); ellers direkte (til levende brikker). */
   tegn(g: G, dyb = true) {
     const { m, K } = this; g.save(); g.scale(K, K); g.beginPath(); g.rect(-MW / 2, -MH / 2, MW, MH); g.clip();
-    sprite(g, 'pzb' + m.id, MW, MH, (q) => { q.translate(-MW / 2, -MH / 2); q.beginPath(); q.rect(0, 0, MW, MH); q.clip(); m.bag(q); }, K); g.translate(-MW / 2, -MH / 2);
+    sprite(g, 'puslespil-bag-' + m.id, MW, MH, (q) => { q.translate(-MW / 2, -MH / 2); q.beginPath(); q.rect(0, 0, MW, MH); q.clip(); m.bag(q); }, K); g.translate(-MW / 2, -MH / 2);
     for (const q of m.ting) {
       const f = this.figs.get(q.id)!; if (f.a <= 0.01) continue; const s = (q.s ?? 1) * f.k; g.save(); g.globalAlpha *= f.a; g.translate(q.x + f.dx, q.y + f.dy); if (f.rot) { const m = (q.hy ?? 0) * s; g.translate(0, m); g.rotate(f.rot); g.translate(0, -m); } g.scale(s, s);
-      if (q.flade && dyb) { const [w, h, y] = q.flade; g.translate(0, y); live(g, `pz${m.id}${q.id}`, w, h, (p) => { p.translate(0, -y); q.tegn(p, f); }, Math.min(1.1, (q.s ?? 1) * K)); } else q.tegn(g, f);
+      if (q.flade && dyb) { const [w, h, y] = q.flade; g.translate(0, y); live(g, `puslespil-ting-${m.id}${q.id}`, w, h, (p) => { p.translate(0, -y); q.tegn(p, f); }, Math.min(1.1, (q.s ?? 1) * K)); } else q.tegn(g, f);
       g.restore();
     }
     for (const k of this.kastet) { g.save(); g.globalAlpha *= Math.min(1, k.liv * 3); g.translate(k.x, k.y); g.rotate(k.rot); k.tegn(g); g.restore(); } g.restore();
@@ -102,5 +102,5 @@ export class Levende implements Leg {
     else if (w === 'flyv') { sfx.whoosh(); const d = q.x + f.dx < MW / 2 ? 1 : -1; void this.glid(f, { dx: d * (MW / 2 + 260), dy: -60 }, 0.9, ease.in).then(() => { f.dx = -d * (q.x + 200); if (d < 0) f.dx = MW - q.x + 200; return this.glid(f, { dx: 0, dy: 0 }, 1.1); }); }
     else if (w === 'on') { f.on = f.on ? 0 : 1; }
   }
-  slip() { dropSprites('pzb' + this.m.id); dropSprites('pz' + this.m.id); }
+  slip() { dropSprites('puslespil-bag-' + this.m.id); dropSprites('puslespil-ting-' + this.m.id); }
 }

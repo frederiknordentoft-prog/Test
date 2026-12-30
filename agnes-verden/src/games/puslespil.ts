@@ -84,7 +84,7 @@ export class Puslespil extends Game {
     n.onDown = () => { n.squash = 0; const f = this.finger; if (f) l.ryk(f.x, f.y); }; n.poke = () => {}; if (fra) fra.dead = true; this.lev = { l, n }; l.x = cx; l.y = cy; this.agnesNode.z = 750;
     for (const [i, q] of m.ting.entries()) { const f = l.f(q.id); if (q.w) { f.dy = 0; void this.wait(0.35 + i * 0.09).then(() => this.tween(f, { dy: -26 }, 0.16)).then(() => this.tween(f, { dy: 0 }, 0.4, ease.bounce)); } }
     sfx.magic(); fx.sparkle(cx, cy, '#ffd75e', 26, 620); void this.tween(n, { x: cx, y: cy, scale: 1 }, 0.55, ease.back); this.agnes.react('cheer', 2);
-    await this.wait(0.5); void this.ask(`pic.${m.id}` as Line); this.prompt = ['puslespil.lever'];
+    await this.wait(0.5); void this.ask(`puslespil.pic.${m.id}` as Line); this.prompt = ['puslespil.lever'];
     const t0 = this.t, frem = { ja: false }; let ok: Node | null = null; this.idle = 0; this.robot = () => (ok ? { tap: { x: ok.x, y: ok.y } } : null);
     await this.wait(1.6); ok = this.button('check', PAL.green, w - 66, h - 62, () => { frem.ja = true; }, 1); ok.scale = 0; void this.tween(ok, { scale: 1.05 }, 0.4, ease.back);
     while (!frem.ja) { await this.wait(0.2); const t = this.t - t0; if (l.tryk ? this.idle > 7 && t > sek : t > sek + 5) break; if (t > 90) break; }
@@ -108,10 +108,10 @@ export class Puslespil extends Game {
     const form = (cx: number, cy: number) => jig(pw, ph, cy ? -Z[cy - 1][cx] : 0, cx < nx - 1 ? V[cy][cx] : 0, cy < ny - 1 ? Z[cy][cx] : 0, cx ? -V[cy][cx - 1] : 0, k);
     const bund = await this.ramme((g) => {
       mal(); const a = Math.max(SPOR[l - 1] * spor.v, spor.hold); if (a > 0.01) { g.save(); g.globalAlpha *= a; hele.tegn(g); g.restore(); }
-      if (l <= 4) sprite(g, `pzkant${nx}${ny}${W | 0}`, W + 8, H + 8, (q) => { q.strokeStyle = 'rgba(59,47,74,.13)'; q.lineWidth = 2; q.setLineDash([7, 7]); for (let x = 1; x < nx; x++) { q.beginPath(); q.moveTo(-W / 2 + x * pw, -H / 2); q.lineTo(-W / 2 + x * pw, H / 2); q.stroke(); } for (let y = 1; y < ny; y++) { q.beginPath(); q.moveTo(-W / 2, -H / 2 + y * ph); q.lineTo(W / 2, -H / 2 + y * ph); q.stroke(); } });
+      if (l <= 4) sprite(g, `puslespil-kant${nx}${ny}${W | 0}`, W + 8, H + 8, (q) => { q.strokeStyle = 'rgba(59,47,74,.13)'; q.lineWidth = 2; q.setLineDash([7, 7]); for (let x = 1; x < nx; x++) { q.beginPath(); q.moveTo(-W / 2 + x * pw, -H / 2); q.lineTo(-W / 2 + x * pw, H / 2); q.stroke(); } for (let y = 1; y < ny; y++) { q.beginPath(); q.moveTo(-W / 2, -H / 2 + y * ph); q.lineTo(W / 2, -H / 2 + y * ph); q.stroke(); } });
     });
     // Låget med billedet på: hold på det, og kig
-    const laag = this.add((g) => { g.rotate(-0.05); shadow(g, 0, 56, 66, 0.2); sprite(g, 'pzlaag' + m.id, 136, 120, (q) => { clay(q, box(-62, -53, 124, 106, 12), '#ffcb3a', -53, 53, 5); q.save(); q.clip(box(-54, -45, 108, 90, 6)); hele.tegn(q, 108, 90); q.restore(); }); if (l >= 5 && spor.hold < 0.1) { const p = (Math.sin(this.t * 3) + 1) / 2; line(g, `rgba(255,255,255,${0.25 + p * 0.5})`, 4, (q) => q.roundRect(-58, -49, 116, 98, 9)); } }, { x: -90, y: 206, z: 30, hitW: 128, hitH: 118, tag: 'laag' });
+    const laag = this.add((g) => { g.rotate(-0.05); shadow(g, 0, 56, 66, 0.2); sprite(g, 'puslespil-laag' + m.id, 136, 120, (q) => { clay(q, box(-62, -53, 124, 106, 12), '#ffcb3a', -53, 53, 5); q.save(); q.clip(box(-54, -45, 108, 90, 6)); hele.tegn(q, 108, 90); q.restore(); }); if (l >= 5 && spor.hold < 0.1) { const p = (Math.sin(this.t * 3) + 1) / 2; line(g, `rgba(255,255,255,${0.25 + p * 0.5})`, 4, (q) => q.roundRect(-58, -49, 116, 98, 9)); } }, { x: -90, y: 206, z: 30, hitW: 128, hitH: 118, tag: 'laag' });
     laag.onDown = () => { sfx.tap(); this.hold = laag; }; void this.tween(laag, { x: 68 }, 0.4, ease.back); laag.update = (dt) => { const p = this.hold === laag ? 0.75 : 0; spor.hold += (p - spor.hold) * (1 - Math.exp(-9 * dt)); };
     const brugt = new Set<Target>(), alle: Brik[] = [], skarp = pw + k * 3.6, hoej = ph + k * 3.6;
     // Hjørner og kanter først, som man gør med store puslespil
@@ -129,7 +129,7 @@ export class Puslespil extends Game {
       const n = this.add((g) => {
         if (!b.lagt) { g.save(); g.translate(3, 6); fill(g, f, 'rgba(46,31,71,.2)'); g.restore(); }
         if (fl) { if (!fl.width) return; g.save(); g.save(); g.clip(f); g.drawImage(fl, ox - W / 2, oy - H / 2, W, H); g.restore(); kant(g); g.restore(); }
-        else sprite(g, `pzs${m.id}${nx}${ny}_${q}`, skarp, hoej, (c) => { c.save(); c.clip(f); c.translate(ox, oy); hele.tegn(c); c.restore(); kant(c); });
+        else sprite(g, `puslespil-s${m.id}${nx}${ny}_${q}`, skarp, hoej, (c) => { c.save(); c.clip(f); c.translate(ox, oy); hele.tegn(c); c.restore(); kant(c); });
       }, { x: this.w + 160, y: plads[p].y, z: 20, scale: ps, hitW: Math.max(pw, 92 / ps), hitH: Math.max(ph, 92 / ps), tag: 'brik' });
       const b: Brik = { n, cx, cy, t, lagt: false, plads: p, hold: [], forkert: 0, fri: false, s: ps }; b.hold = [b]; optaget[p] = b; alle.push(b);
       n.drag = { home: paaPlads(b), targets: () => [t], accepts: () => true, onPick: () => { for (const o of b.hold) if (o !== b) o.n.z = 900; }, onAccept: () => void laeg(b) };
@@ -169,10 +169,10 @@ export class Puslespil extends Game {
   /** Skuffen: bundt af brikker, der er tilbage, vises i håndtaget. */
   tegnSkuffe(rest: () => number, byt?: () => void) {
     const { x, y, w, h } = this.sk, cy = this.h - 50, n = this.add((g) => {
-      g.save(); g.translate(0, y + h / 2 - cy); sprite(g, `pzskuffe${w | 0}`, w + 30, h + 40, (q) => { clay(q, box(-w / 2, -h / 2, w, h + 6, 24), '#e0a56e', -h / 2, h / 2 + 6, 7); fill(q, box(-w / 2 + 11, -h / 2 + 11, w - 22, h - 16, 16), '#b97a48'); q.save(); q.globalAlpha = 0.16; for (let i = 1; i < 5; i++) line(q, '#5a3b2a', 3, (p) => { p.moveTo(-w / 2 + 16, -h / 2 + (i * h) / 5); p.lineTo(w / 2 - 16, -h / 2 + (i * h) / 5); }); q.restore(); fill(q, box(-w / 2 + 11, -h / 2 + 11, w - 22, 16, 10), 'rgba(60,30,30,.22)'); }); g.restore();
-      const r = rest(); sprite(g, `pzgreb${w | 0}`, w + 20, 100, (q) => { clay(q, box(-w / 2 - 2, -38, w + 4, 78, 18), '#c98a55', -38, 40, 6); }); if (!byt || r <= 0) { clay(g, box(-34, -8, 68, 17, 8), '#ffcb3a', -8, 9, 3); return; }
+      g.save(); g.translate(0, y + h / 2 - cy); sprite(g, `puslespil-skuffe${w | 0}`, w + 30, h + 40, (q) => { clay(q, box(-w / 2, -h / 2, w, h + 6, 24), '#e0a56e', -h / 2, h / 2 + 6, 7); fill(q, box(-w / 2 + 11, -h / 2 + 11, w - 22, h - 16, 16), '#b97a48'); q.save(); q.globalAlpha = 0.16; for (let i = 1; i < 5; i++) line(q, '#5a3b2a', 3, (p) => { p.moveTo(-w / 2 + 16, -h / 2 + (i * h) / 5); p.lineTo(w / 2 - 16, -h / 2 + (i * h) / 5); }); q.restore(); fill(q, box(-w / 2 + 11, -h / 2 + 11, w - 22, 16, 10), 'rgba(60,30,30,.22)'); }); g.restore();
+      const r = rest(); sprite(g, `puslespil-greb${w | 0}`, w + 20, 100, (q) => { clay(q, box(-w / 2 - 2, -38, w + 4, 78, 18), '#c98a55', -38, 40, 6); }); if (!byt || r <= 0) { clay(g, box(-34, -8, 68, 17, 8), '#ffcb3a', -8, 9, 3); return; }
       // Så mange brikker er der endnu i skuffen: en stak
-      for (let i = 0; i < Math.min(5, Math.ceil(r / 4)); i++) { g.save(); g.translate(-46 + i * 23, 2 + (i % 2) * 5); g.rotate(i * 0.5 - 0.6 + Math.sin(this.t * 2 + i) * 0.04); sprite(g, 'pzmini' + (i % 5), 60, 60, (q) => clay(q, jig(26, 26, 1, -1, i % 2 ? 1 : -1, 1, 5), [PAL.red, PAL.yellow, PAL.blue, PAL.green, PAL.pink][i % 5], -14, 14, 3)); g.restore(); }
+      for (let i = 0; i < Math.min(5, Math.ceil(r / 4)); i++) { g.save(); g.translate(-46 + i * 23, 2 + (i % 2) * 5); g.rotate(i * 0.5 - 0.6 + Math.sin(this.t * 2 + i) * 0.04); sprite(g, 'puslespil-mini' + (i % 5), 60, 60, (q) => clay(q, jig(26, 26, 1, -1, i % 2 ? 1 : -1, 1, 5), [PAL.red, PAL.yellow, PAL.blue, PAL.green, PAL.pink][i % 5], -14, 14, 3)); g.restore(); }
       line(g, '#fff6e6', 6, (q) => { q.arc(w / 2 - 34, 1, 13, -0.5, 4.2); }); fill(g, path((p) => { p.moveTo(w / 2 - 34, -20); p.lineTo(w / 2 - 20, -10); p.lineTo(w / 2 - 34, -2); p.closePath(); }), '#fff6e6');
     }, { x: this.w + 300, y: cy, z: 4, hitW: w, hitH: 88, tag: 'skuffe' });
     n.onDown = () => { if (byt) byt(); else sfx.creak(); }; void this.tween(n, { x: x + w / 2 }, 0.45, ease.back); return n;

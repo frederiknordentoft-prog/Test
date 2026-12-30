@@ -102,12 +102,26 @@ function loes(g: G, x: Toej, t: number) {
   if (x.hold) { g.save(); g.translate(75, -92); x.hold(g, t); g.restore(); }
 }
 export interface Maal { x: number; y: number; w: number; h: number }
-const maalt = new Map<string, Maal>();
+const maalt = new Map<string, Maal>(), maske = new Map<string, Uint8Array>(), CK = 0.25, CW = 110, CY = 95;
 /** Hvor på kroppen sidder tøjet, og hvor stort er det? Måles én gang på et lille lærred, så alt tøj passer på hylden. */
 export function maal(id: string): Maal {
-  let m = maalt.get(id); if (m) return m; const k = 0.25, W = 110, H = 110, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true })!; g.setTransform(k, 0, 0, k, W / 2, 95); loes(g, toej(id), 1);
-  const d = g.getImageData(0, 0, W, H).data; let a = W, b = 0, e = H, f = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 40) { a = Math.min(a, x); b = Math.max(b, x); e = Math.min(e, y); f = Math.max(f, y); }
-  c.width = c.height = 0; m = { x: ((a + b + 1) / 2 - W / 2) / k, y: ((e + f + 1) / 2 - 95) / k, w: (b - a + 1) / k, h: (f - e + 1) / k }; maalt.set(id, m); return m;
+  let m = maalt.get(id); if (m) return m; const c = document.createElement('canvas'); c.width = c.height = CW; const g = c.getContext('2d', { willReadFrequently: true })!; g.setTransform(CK, 0, 0, CK, CW / 2, CY); loes(g, toej(id), 1);
+  const d = g.getImageData(0, 0, CW, CW).data, u = new Uint8Array(CW * CW); let a = CW, b = 0, e = CW, f = 0; for (let y = 0; y < CW; y++) for (let x = 0; x < CW; x++) if (d[(y * CW + x) * 4 + 3] > 40) { u[y * CW + x] = 1; a = Math.min(a, x); b = Math.max(b, x); e = Math.min(e, y); f = Math.max(f, y); }
+  c.width = c.height = 0; maske.set(id, u); m = { x: ((a + b + 1) / 2 - CW / 2) / CK, y: ((e + f + 1) / 2 - CY) / CK, w: (b - a + 1) / CK, h: (f - e + 1) / CK }; maalt.set(id, m); return m;
+}
+/** Det øverste lag først. */
+const LAG: Plads[] = ['hold', 'hoved', 'oejne', 'hals', 'haand', 'liv', 'over', 'krop', 'fod', 'ben', 'sok', 'ryg'];
+function roerer(d: Dukke, p: Plads, x: number, y: number, r: number) {
+  const id = d.paa[p]; if (!id) return false; if (p === 'haand') return Math.min(Math.hypot(x + 46, y + 74), d.paa.hold ? 999 : Math.hypot(x - 46, y + 74)) < 19 + r; maal(id); const u = maske.get(id)!;
+  for (let i = r ? 0 : 8; i < 9; i++) { const X = Math.floor((x + (i < 8 ? Math.cos((i * TAU) / 8) * r : 0)) * CK + CW / 2), Y = Math.floor((y + (i < 8 ? Math.sin((i * TAU) / 8) * r : 0)) * CK + CY); if (X >= 0 && Y >= 0 && X < CW && Y < CW && u[Y * CW + X]) return true; } return false;
+}
+/** Hvilket stykke tøj ses under fingeren? (x, y) er i kroppens mål. Rammer hun ved siden af, gælder det nærmeste. */
+export function ramt(d: Dukke, x: number, y: number, sloer = true): Plads | null { for (const r of sloer ? [0, 8, 18, 32] : [0]) for (const p of LAG) if (roerer(d, p, x, y, r)) return p; return null; }
+/** Et sted, hvor tøjet kan ses, og hvor meget af det der er synligt (i felter på 4 × 4). */
+export function synligt(d: Dukke, p: Plads): { x: number; y: number; n: number } {
+  if (p === 'haand') return { x: -46, y: -74, n: 40 }; const id = d.paa[p]; if (!id) return { x: 0, y: 0, n: 0 }; maal(id); const u = maske.get(id)!, l: [number, number][] = []; let sx = 0, sy = 0;
+  for (let i = 0; i < u.length; i++) if (u[i]) { const x = ((i % CW) + 0.5 - CW / 2) / CK, y = (Math.floor(i / CW) + 0.5 - CY) / CK; if (ramt(d, x, y, false) === p) { l.push([x, y]); sx += x; sy += y; } }
+  if (!l.length) return { x: 0, y: 0, n: 0 }; sx /= l.length; sy /= l.length; const [x, y] = l.reduce((a, b) => (Math.hypot(b[0] - sx, b[1] - sy) < Math.hypot(a[0] - sx, a[1] - sy) ? b : a)); return { x, y, n: l.length };
 }
 /** Så meget forstørres tøjet på hylden for at fylde ca. 140 × 140. */
 export const forstoer = (id: string) => { const m = maal(id); return Math.min(1.75, 140 / m.w, 140 / m.h); };

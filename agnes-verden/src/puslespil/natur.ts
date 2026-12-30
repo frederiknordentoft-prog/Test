@@ -6,7 +6,6 @@ import { box, circle, clay, fill, gloss, line, oval, path, poly, shadow } from '
  * Byggeklodser til de store billeder: træer, huse, bjerge, vand. Alt er stillestående og tegnes én gang.
  * Inde i nat(…) lyser lamper og ruder.
  */
-type Pool = [number, number, number, number][];
 let moerkt = false;
 export const nat = (f: () => void) => { moerkt = true; try { f(); } finally { moerkt = false; } };
 const lit = (_g: G, f: () => void) => { if (moerkt) f(); };
@@ -70,14 +69,6 @@ export function pane(g: G, p: Path2D, x: number, y: number, r: number, bars?: ()
 export function lantern(g: G, x: number, y: number, s = 1) {
   at(g, x, y, s, () => { line(g, '#6b5566', 4, (q) => q.arc(0, -2, 9, Math.PI, 0)); clay(g, box(-13, 2, 26, 8, 4), '#6b5566', 2, 10, 1); fill(g, box(-10, 9, 20, 24, 5), '#ffe7a0'); clay(g, box(-13, 31, 26, 7, 3), '#6b5566', 31, 38, 1); lit(g, () => { glow(g, 0, 20, 95, '#ffc861', 0.65); fill(g, box(-10, 9, 20, 24, 5), '#fff6c8'); }); });
 }
-/** Vand med bred, sandet eller stenet kant. */
-export function pond(g: G, W: Pool, bank: string, top: string, low: string, edge = 14) {
-  bank = bank;
-  const P = (k: number, dy = 0) => path((p) => { for (const [x, y, rx, ry] of W) { p.moveTo(x + rx + k, y + dy); p.ellipse(x, y + dy, rx + k, ry + k * 0.62, 0, 0, TAU); } });
-  const y0 = Math.min(...W.map(([, y, , r]) => y - r)), y1 = Math.max(...W.map(([, y, , r]) => y + r));
-  fill(g, P(edge + 5, 5), alpha(dark(bank, 0.5), 0.35)); g.fillStyle = lin(g, y0 - 10, y1 + 10, dark(bank, 0.06), light(bank, 0.25)); g.fill(P(edge)); const p = P(0); fill(g, p, dark(low, 0.3));
-  g.save(); g.clip(p); g.fillStyle = lin(g, y0, y1, top, low); g.fill(P(0, 8)); g.globalAlpha = 0.35; for (const [x, y, rx, ry] of W) fill(g, oval(x - rx * 0.1, y + ry * 0.35, rx * 0.66, ry * 0.3), light(top, 0.5)); g.restore();
-}
 export function barn(g: G) {
   shadow(g, 14, 4, 215, 0.28);
   const wall = path((p) => { p.moveTo(-160, 0); p.lineTo(-160, -176); p.lineTo(-118, -266); p.lineTo(0, -330); p.lineTo(118, -266); p.lineTo(160, -176); p.lineTo(160, 0); p.closePath(); });
@@ -94,21 +85,6 @@ export function barn(g: G) {
   // Tag
   for (const d of [-1, 1]) { const rf = poly(0, -352, d * 134, -280, d * 184, -170, d * 166, -160, d * 120, -262, 0, -326); clay(g, rf, '#7d5f78', -352, -160, 5); for (const [a, b, c, e] of [[36, -333, 32, -310], [80, -309, 74, -287], [148, -249, 131, -238], [165, -212, 149, -200]]) line(g, 'rgba(50,30,60,.22)', 3, (q) => { q.moveTo(d * a, b); q.lineTo(d * c, e); }); }
   clay(g, box(-13, -366, 26, 22, 8), '#ffcb3a', -366, -344, 3);
-}
-export function stable(g: G) {
-  shadow(g, 10, 4, 150, 0.25);
-  clay(g, box(-112, -132, 224, 132, 6), '#fff3dc', -132, 0, 4); const beam = (q: Path2D, y0: number, y1: number) => clay(g, q, '#a65a48', y0, y1, 2);
-  beam(box(-114, -12, 228, 14, 4), -12, 2); for (const x of [-112, -8, 98]) beam(box(x, -130, 15, 130, 3), -130, 0);
-  for (const x of [-96, 8]) {
-    fill(g, box(x, -112, 90, 112, [12, 12, 0, 0]), '#5a3b46'); g.save(); g.clip(box(x, -112, 90, 112, [12, 12, 0, 0])); fill(g, box(x, -40, 90, 40, 0), '#7a5148'); lump(g, blobs(x + 22, -62, 14, x + 45, -66, 17, x + 68, -62, 14), '#f3c552', -82, -46, 3); lit(g, () => { g.save(); g.clip(box(x, -112, 90, 112, [12, 12, 0, 0])); glow(g, x + 45, -84, 78, '#ffb54d', 0.75); g.restore(); }); g.restore();
-    clay(g, box(x - 3, -56, 96, 56, 5), '#4fa887', -56, 0, 3); line(g, '#fff6e6', 6, (q) => { q.moveTo(x + 6, -48); q.lineTo(x + 84, -8); q.moveTo(x + 84, -48); q.lineTo(x + 6, -8); }); clay(g, box(x - 6, -62, 102, 11, 5), '#fff6e6', -62, -51, 2);
-  }
-  // Stråtag med kragetræer
-  const roof = path((p) => { p.moveTo(-142, -118); p.quadraticCurveTo(-126, -170, -98, -222); p.quadraticCurveTo(0, -234, 98, -222); p.quadraticCurveTo(126, -170, 142, -118); p.quadraticCurveTo(110, -106, 72, -114); p.quadraticCurveTo(0, -104, -72, -114); p.quadraticCurveTo(-110, -106, -142, -118); });
-  clay(g, roof, '#dfb45e', -232, -104, 7); g.save(); g.clip(roof); const r = seeded(4); for (let i = 0; i < 74; i++) { const x = -138 + r() * 276, y = -214 + r() * 100, k = x * 0.16; line(g, i % 3 ? 'rgba(140,90,40,.24)' : 'rgba(255,240,190,.5)', 2.6, (q) => { q.moveTo(x, y); q.lineTo(x + k * 0.5, y + 20); }); } g.restore();
-  clay(g, box(-108, -234, 216, 22, 11), '#c4934a', -234, -212, 3); for (let x = -92; x <= 92; x += 30.6) for (const d of [-1, 1]) line(g, '#8f6238', 5, (q) => { q.moveTo(x - d * 9, -214); q.lineTo(x + d * 7, -240); });
-  // Hestesko
-  line(g, '#8d8798', 6, (q) => q.arc(0, -84, 9, Math.PI * 0.85, Math.PI * 2.15)); lantern(g, 0, -66, 0.75);
 }
 export function tractor(g: G) {
   shadow(g, 6, 4, 130, 0.28);
@@ -130,13 +106,6 @@ export function appleTree(g: G, fruit = true) {
   crown(g, 0, -196, 128, 102, '#62bd62', 3, 6); if (!fruit) return;
   for (const [x, y] of APPLES) { line(g, '#7a5138', 3, (q) => { q.moveTo(x, y - 9); q.lineTo(x + 3, y - 17); }); clay(g, circle(x, y, 12), '#f04a45', y - 12, y + 12, 3); gloss(g, x - 4, y - 5, 3, 4, 0.4, 0.7); } for (const [x, y] of [[-66, 6], [58, 12], [86, -2]]) { shadow(g, x, y + 8, 15); clay(g, circle(x, y, 11), '#f04a45', y - 11, y + 11, 3); }
 }
-export function garden(g: G) {
-  for (let r = 0; r < 3; r++) { const y = r * 40, k = 112 + r * 12; clay(g, box(-k, y - 14, k * 2, 30, 15), '#a87452', y - 14, y + 16, 4); g.globalAlpha = 0.25; for (let x = -k + 22; x < k - 10; x += 26) fill(g, oval(x + (r % 2) * 9, y + 3, 5, 3), '#6b4432'); g.globalAlpha = 1; }
-  for (let i = 0; i < 6; i++) { const x = -90 + i * 36; clay(g, path((p) => { p.moveTo(x - 9, -8); p.quadraticCurveTo(x, -16, x + 9, -8); p.lineTo(x + 6, 4); p.lineTo(x - 6, 4); p.closePath(); }), '#ff8f3d', -14, 4, 2); for (const a of [-0.7, -0.2, 0.3, 0.75]) line(g, a > 0 ? '#4fae5c' : '#6cc96a', 4.5, (q) => { q.moveTo(x, -9); q.quadraticCurveTo(x + a * 8, -24, x + a * 18, -34 + Math.abs(a) * 8); }); }
-  for (let i = 0; i < 5; i++) { const x = -92 + i * 46, y = 30; lump(g, blobs(x - 13, y + 1, 12, x + 13, y + 1, 12, x - 7, y - 9, 12, x + 8, y - 9, 12), '#7ecb74', y - 22, y + 12, 3); clay(g, circle(x, y - 3, 11), '#b6e39a', y - 14, y + 8, 3); }
-  for (let i = 0; i < 4; i++) { const x = -96 + i * 62, y = 72; for (const d of [-13, 13, 0]) clay(g, oval(x + d, y, d ? 13 : 14, 17), '#ff9a3d', y - 17, y + 17, 3); line(g, '#4f9a52', 5, (q) => { q.moveTo(x, y - 15); q.quadraticCurveTo(x + 2, y - 26, x + 10, y - 27); }); }
-}
-export function reeds(g: G, x: number, y: number, s: number) { at(g, x, y, s, () => { for (const [a, b, k] of [[-18, -0.16, 74], [-4, 0.03, 96], [12, 0.18, 70]]) { line(g, '#5fae5c', 5, (q) => { q.moveTo(a, 0); q.quadraticCurveTo(a, -k * 0.5, a + b * k, -k); }); clay(g, box(a + b * k - 6, -k - 18, 12, 32, 6), '#a9714b', -k - 18, -k + 14, 2); } for (const d of [-1, 1]) line(g, '#79c46b', 6, (q) => { q.moveTo(d * 5, 0); q.quadraticCurveTo(d * 14, -32, d * 34, -44); }); }); }
 export function lily(g: G, x: number, y: number, s: number, c?: string) { at(g, x, y, s, () => { fill(g, oval(3, 4, 27, 11), 'rgba(30,60,110,.18)'); clay(g, path((p) => { p.moveTo(0, 0); p.ellipse(0, 0, 27, 11, 0, 0.35, TAU - 0.15); p.closePath(); }), '#6cc96a', -11, 11, 2); if (c) { for (const a of [-1, -0.5, 0, 0.5, 1]) { g.save(); g.translate(-4, -2); g.rotate(a * 0.9); clay(g, oval(0, -11, 6, 13), c, -24, 2, 2); g.restore(); } } }); }
 /** Lille hus med tegltag, dør og to vinduer. Origo ved foden. */
 export function cottage(g: G, wall = '#fff3dc', roof = '#e0705a', door = '#4fa887') {
@@ -145,13 +114,6 @@ export function cottage(g: G, wall = '#fff3dc', roof = '#e0705a', door = '#4fa88
   clay(g, arch(-6, 2, 52, 84), '#fff6e6', -82, 2, 2); clay(g, arch(-6, 2, 40, 76), door, -74, 2, 3); fill(g, circle(8, -32, 3.5), '#ffcb3a'); for (const x of [-60, 52]) { clay(g, box(x - 20, -80, 40, 42, 6), '#fff6e6', -80, -38, 2); pane(g, box(x - 14, -74, 28, 30, 4), x, -59, 18, () => line(g, '#fff6e6', 3, (q) => { q.moveTo(x, -74); q.lineTo(x, -44); q.moveTo(x - 14, -59); q.lineTo(x + 14, -59); })); clay(g, box(x - 22, -38, 44, 9, 4), '#a9714b', -38, -29, 2); for (const d of [-12, 0, 12]) bloom(g, x + d, -40, 6, d ? '#ff8fba' : '#ffcb3a'); }
 }
 export function sunflower(g: G, x: number, y: number, s: number, lean = 0) { at(g, x, y, s, () => { const q = g; q.rotate(lean); line(q, '#5a9f55', 7, (c) => { c.moveTo(0, 0); c.quadraticCurveTo(-6, -50, 0, -96); }); for (const d of [-1, 1]) clay(q, path((p) => { p.moveTo(0, -40 + d * 8); p.quadraticCurveTo(d * 20, -64, d * 34, -52 + d * 4); p.quadraticCurveTo(d * 20, -34, 0, -40 + d * 8); }), '#6cc96a', -64, -34, 2); for (let i = 0; i < 12; i++) { q.save(); q.translate(0, -104); q.rotate((i / 12) * TAU); fill(q, oval(0, -22, 7, 13), i % 2 ? '#ffcb3a' : '#ffb52e'); q.restore(); } clay(q, circle(0, -104, 15), '#8a5a3b', -119, -89, 3); }); }
-/** Hønsehuset på stolper med lem og stige. */
-export function henhouse(g: G) {
-  shadow(g, 6, 4, 130, 0.24); for (const x of [-86, 78]) clay(g, box(x, -56, 14, 60, 4), '#a9714b', -56, 4, 2); clay(g, box(-104, -164, 208, 114, 7), '#ffd98a', -164, -50, 5); for (let y = -146; y < -56; y += 18) line(g, 'rgba(160,105,30,.25)', 3, (q) => { q.moveTo(-100, y); q.lineTo(100, y); });
-  fill(g, arch(-34, -52, 56, 74), '#5a3b46'); line(g, '#fff6e6', 7, (q) => { q.moveTo(-64, -52); q.lineTo(-64, -98); q.arc(-34, -98, 30, Math.PI, 0); q.lineTo(-4, -52); }); pane(g, circle(56, -108, 20), 56, -108, 20, () => line(g, '#fff6e6', 6, (q) => { q.arc(56, -108, 21, 0, TAU); q.moveTo(36, -108); q.lineTo(76, -108); q.moveTo(56, -128); q.lineTo(56, -88); }));
-  clay(g, path((p) => { p.moveTo(-128, -150); p.lineTo(-10, -244); p.quadraticCurveTo(0, -252, 10, -244); p.lineTo(128, -150); p.lineTo(114, -140); p.lineTo(0, -226); p.lineTo(-114, -140); p.closePath(); }), '#e2504e', -248, -140, 5); clay(g, poly(-92, -160, 0, -230, 92, -160), '#ffe3a6', -230, -160, 2); fill(g, path((p) => { p.moveTo(0, -172); p.bezierCurveTo(-22, -188, -10, -204, 0, -192); p.bezierCurveTo(10, -204, 22, -188, 0, -172); }), '#ff8fba');
-  clay(g, poly(-58, -54, -12, -54, -34, 6, -84, 6), '#d9a066', -54, 6, 3); for (let i = 1; i < 5; i++) line(g, '#a9714b', 4, (q) => { q.moveTo(-60 - i * 5, -54 + i * 12); q.lineTo(-14 - i * 4.4, -54 + i * 12); });
-}
 export function spire(g: G, x: number, y: number, r: number, hh: number, c: string) {
   clay(g, path((p) => { p.moveTo(x - r, y); p.quadraticCurveTo(x - r * 0.38, y - hh * 0.4, x, y - hh); p.quadraticCurveTo(x + r * 0.38, y - hh * 0.4, x + r, y); p.quadraticCurveTo(x, y + r * 0.28, x - r, y); }), c, y - hh, y + r * 0.15, 5);
   g.save(); g.globalAlpha = 0.22; for (const k of [0.3, 0.52, 0.74]) { const yy = y - hh * (1 - k), ww = r * k * 0.86; line(g, dark(c, 0.5), 3, (q) => { q.moveTo(x - ww, yy); q.quadraticCurveTo(x, yy + ww * 0.3, x + ww, yy); }); } g.restore(); clay(g, circle(x, y - hh, 7), '#ffcb3a', y - hh - 7, y - hh + 7, 2);
@@ -164,26 +126,6 @@ export function archWin(g: G, x: number, y: number, w: number, h: number, frame 
 export function rose(g: G, x: number, y: number, r: number, c: string) { clay(g, circle(x, y, r), c, y - r, y + r, r * 0.22); line(g, dark(c, 0.25), Math.max(1.6, r * 0.16), (q) => { q.arc(x, y, r * 0.55, 0.4, 3.6); q.moveTo(x + r * 0.2, y); q.arc(x, y, r * 0.24, 0, 4); }); }
 /** Rosenbusk; roserne ligger som perler i løvet. */
 export function roseBush(g: G, x: number, y: number, rx: number, ry: number, cs: string[], seed: number, n = 9) { shadow(g, x + 6, y + ry * 0.9, rx * 1.1, 0.2); crown(g, x, y, rx, ry, '#5fb56a', seed, 4); const r = seeded(seed + 40); for (let i = 0; i < n; i++) { const a = (i / n) * TAU + r(), k = 0.35 + r() * 0.42; rose(g, x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k, 7.5 + r() * 3, cs[i % cs.length]); } }
-export function throne(g: G) {
-  // Himmel over tronen
-  clay(g, path((p) => { p.moveTo(-88, -214); p.quadraticCurveTo(-70, -120, -96, -8); p.lineTo(-56, -8); p.quadraticCurveTo(-46, -130, -40, -214); p.closePath(); }), '#9b6bdf', -214, -8, 5); at(g, 0, 0, 1, () => clay(g, path((p) => { p.moveTo(-88, -214); p.quadraticCurveTo(-70, -120, -96, -8); p.lineTo(-56, -8); p.quadraticCurveTo(-46, -130, -40, -214); p.closePath(); }), '#9b6bdf', -214, -8, 5), true);
-  fill(g, box(-52, -214, 104, 206, 0), 'rgba(110,70,170,.22)'); for (let i = 0; i < 6; i++) clay(g, path((p) => { const x = -96 + i * 32; p.moveTo(x, -226); p.lineTo(x + 32, -226); p.lineTo(x + 32, -196); p.quadraticCurveTo(x + 16, -174, x, -196); p.closePath(); }), i % 2 ? '#b48aec' : '#9b6bdf', -226, -182, 3); clay(g, box(-102, -238, 204, 17, 8), '#ffcb3a', -238, -221, 3); clay(g, circle(0, -240, 13), '#ff8fba', -253, -227, 3);
-  for (const [k, y] of [[98, 0], [76, -15]]) clay(g, box(-k, y - 1, k * 2, 18, 7), '#fff6e6', y - 1, y + 17, 3);
-  clay(g, path((p) => { p.moveTo(-44, -16); p.lineTo(-46, -124); p.bezierCurveTo(-44, -160, -18, -150, 0, -176); p.bezierCurveTo(18, -150, 44, -160, 46, -124); p.lineTo(44, -16); p.closePath(); }), '#ffcb3a', -176, -16, 5); clay(g, path((p) => { p.moveTo(-31, -60); p.lineTo(-32, -118); p.quadraticCurveTo(0, -156, 32, -118); p.lineTo(31, -60); p.closePath(); }), '#ff7fae', -146, -60, 4); for (const [x, y] of [[-14, -112], [14, -112], [0, -90]]) fill(g, circle(x, y, 3.5), '#ffd2e2');
-  clay(g, box(-40, -66, 80, 26, 11), '#ff7fae', -66, -40, 4); for (const d of [-1, 1]) { clay(g, box(d * 46 - 9, -84, 18, 70, 8), '#f2b52c', -84, -14, 3); clay(g, circle(d * 46, -86, 12), '#ffcb3a', -98, -74, 3); } clay(g, box(-40, -42, 80, 27, 5), '#f2b52c', -42, -15, 3); clay(g, circle(0, -178, 10), '#ff6258', -188, -168, 3);
-}
-export function banquet(g: G) {
-  shadow(g, 0, 4, 128, 0.24); for (const x of [-92, 92]) clay(g, box(x - 7, -40, 14, 42, 5), '#a9714b', -40, 2, 2);
-  clay(g, path((p) => { p.moveTo(-110, -70); p.lineTo(110, -70); p.lineTo(114, -30); for (let i = 0; i < 6; i++) p.quadraticCurveTo(114 - i * 38 - 19, -8, 114 - (i + 1) * 38, -30); p.closePath(); }), '#ffffff', -70, -14, 3); for (let i = 0; i < 6; i++) fill(g, circle(-95 + i * 38, -34, 4.5), '#ff9fc0'); clay(g, box(-118, -80, 236, 17, 8), '#fff6e6', -80, -63, 3);
-  // Lagkage
-  clay(g, oval(0, -82, 52, 8), '#cfe6f7', -90, -74, 2); for (const [y, k, c, d] of [[-120, 41, '#ffd0df', '#ff8fba'], [-152, 29, '#fff6e6', '#ffb3cc'], [-178, 18, '#ffd0df', '#ff8fba']] as const) { clay(g, box(-k, y, k * 2, 36, 7), c, y, y + 36, 3); clay(g, path((p) => { p.moveTo(-k - 2, y + 2); p.lineTo(k + 2, y + 2); const n = Math.round(k / 7); let x = k + 2; const s = (2 * k + 4) / n; p.lineTo(x, y + 10); for (let i = 0; i < n; i++) { p.quadraticCurveTo(x - s / 2, y + (i % 2 ? 26 : 19), x - s, y + 10); x -= s; } p.closePath(); }), d, y, y + 22, 2); } clay(g, circle(0, -184, 9), '#f04a45', -193, -175, 2);
-  for (const [x, c] of [[-84, '#7fd3f0'], [76, '#b48aec']] as const) { clay(g, path((p) => { p.moveTo(x - 13, -108); p.lineTo(x + 13, -108); p.quadraticCurveTo(x + 11, -90, x, -90); p.quadraticCurveTo(x - 11, -90, x - 13, -108); }), c, -108, -90, 2); line(g, c, 4, (q) => { q.moveTo(x, -92); q.lineTo(x, -82); q.moveTo(x - 8, -81); q.lineTo(x + 8, -81); }); } for (const [x, c] of [[-60, '#ffcb3a'], [54, '#7ecb74'], [98, '#ff9a3d']] as const) { clay(g, circle(x, -88, 9), c, -97, -79, 2); }
-}
-export function fountain(g: G, [x, y, rx, ry]: [number, number, number, number], stone: string, top: string, low: string) {
-  shadow(g, x + 10, y + 30, rx * 1.2, 0.26); clay(g, path((p) => { p.moveTo(x - rx - 18, y); p.lineTo(x - rx - 12, y + 24); p.bezierCurveTo(x - rx * 0.7, y + ry + 46, x + rx * 0.7, y + ry + 46, x + rx + 12, y + 24); p.lineTo(x + rx + 18, y); p.closePath(); }), dark(stone, 0.08), y, y + ry + 34, 5);
-  clay(g, oval(x, y, rx + 20, ry + 14), stone, y - ry - 14, y + ry + 14, 5); fill(g, oval(x, y, rx, ry), dark(low, 0.3)); g.save(); g.clip(oval(x, y, rx, ry)); g.fillStyle = lin(g, y - ry, y + ry, top, low); g.fill(oval(x, y + 8, rx, ry)); g.globalAlpha = 0.4; fill(g, oval(x - rx * 0.1, y + ry * 0.4, rx * 0.6, ry * 0.28), light(top, 0.6)); g.restore();
-  const b = y - ry * 0.35; fill(g, oval(x, b + 4, 44, 11), 'rgba(255,255,255,.5)'); clay(g, path((p) => { p.moveTo(x - 24, b + 4); p.quadraticCurveTo(x - 8, b - 16, x - 10, b - 52); p.lineTo(x + 10, b - 52); p.quadraticCurveTo(x + 8, b - 16, x + 24, b + 4); p.quadraticCurveTo(x, b + 12, x - 24, b + 4); }), stone, b - 52, b + 8, 3); clay(g, path((p) => { p.moveTo(x - 56, b - 66); p.bezierCurveTo(x - 46, b - 38, x + 46, b - 38, x + 56, b - 66); p.closePath(); }), stone, b - 66, b - 44, 3); clay(g, oval(x, b - 66, 56, 11), light(top, 0.2), b - 77, b - 55, 2); clay(g, box(x - 7, b - 108, 14, 42, 6), stone, b - 108, b - 66, 2); clay(g, circle(x, b - 112, 13), '#ffcb3a', b - 125, b - 99, 3);
-}
 /** Bjergtinde med lys side, skyggeside og sne på toppen. */
 export function peak(g: G, x: number, y: number, w: number, h: number, c: string) {
   const L = poly(x - w * 0.5, y, x - w * 0.3, y - h * 0.42, x - w * 0.2, y - h * 0.5, x, y - h, x + w * 0.16, y - h * 0.62, x + w * 0.27, y - h * 0.52, x + w * 0.5, y); g.fillStyle = lin(g, y - h, y, light(c, 0.35), c); g.fill(L);
@@ -232,24 +174,6 @@ export function shroom(g: G, c: string, door: string) {
   clay(g, path((p) => { p.moveTo(-74, 2); p.bezierCurveTo(-52, -40, -62, -80, -54, -118); p.lineTo(54, -118); p.bezierCurveTo(62, -80, 52, -40, 74, 2); p.quadraticCurveTo(0, 20, -74, 2); }), '#fff0da', -118, 10, 6); g.save(); g.globalAlpha = 0.5; for (const x of [-42, 44]) line(g, '#e8c9a0', 3, (q) => { q.moveTo(x, -8); q.quadraticCurveTo(x * 0.9, -30, x * 0.95, -50); }); g.restore();
   clay(g, arch(-14, 9, 60, 88), '#e0a566', -79, 9, 3); clay(g, arch(-14, 9, 46, 80), door, -71, 9, 3); fill(g, circle(0, -26, 4), '#ffcb3a'); g.save(); g.translate(-14, -48); g.beginPath(); g.moveTo(0, 9); g.bezierCurveTo(-18, -5, -7, -15, 0, -5); g.bezierCurveTo(7, -15, 18, -5, 0, 9); g.fillStyle = '#ffe7a0'; g.fill(); lit(g, () => { glow(g, 0, 0, 46, '#ffc861', 0.6); g.beginPath(); g.moveTo(0, 9); g.bezierCurveTo(-18, -5, -7, -15, 0, -5); g.bezierCurveTo(7, -15, 18, -5, 0, 9); g.fillStyle = '#fff4b8'; g.fill(); }); g.restore(); round(g, 38, -56, 13);
   const cap = path((p) => { p.moveTo(-122, -104); p.bezierCurveTo(-118, -218, 118, -218, 122, -104); p.quadraticCurveTo(0, -72, -122, -104); }); fill(g, path((p) => { p.moveTo(-116, -104); p.quadraticCurveTo(0, -56, 116, -104); p.quadraticCurveTo(0, -120, -116, -104); }), '#f3d6b4'); clay(g, cap, c, -196, -86, 8); g.save(); g.clip(cap); for (const [x, y, r] of [[-72, -126, 16], [-28, -164, 19], [30, -134, 15], [72, -158, 13], [98, -116, 11], [-104, -106, 9], [4, -104, 9]]) { fill(g, oval(x, y + 2, r, r * 0.86), dark(c, 0.12)); fill(g, oval(x, y, r, r * 0.86), '#fff6e6'); } g.restore(); gloss(g, -60, -162, 26, 8, -0.7, 0.4);
-}
-export function bigTree(g: G, bal: number) {
-  shadow(g, 20, 6, 250, 0.3); const c = '#a87652';
-  const T = path((p) => { p.moveTo(-214, 14); p.bezierCurveTo(-140, 4, -112, -34, -104, -120); p.bezierCurveTo(-98, -210, -120, -270, -196, -330); p.lineTo(-120, -350); p.bezierCurveTo(-70, -310, -40, -300, 0, -300); p.bezierCurveTo(50, -300, 80, -320, 130, -356); p.lineTo(204, -330); p.bezierCurveTo(130, -270, 98, -210, 104, -120); p.bezierCurveTo(110, -40, 146, 2, 224, 16); p.quadraticCurveTo(160, 30, 104, 16); p.quadraticCurveTo(60, 36, 20, 18); p.quadraticCurveTo(-60, 34, -112, 14); p.quadraticCurveTo(-160, 30, -214, 14); });
-  clay(g, T, c, -340, 24, 9); g.save(); g.clip(T); const r = seeded(8); for (let i = 0; i < 30; i++) { const x = -110 + r() * 220, y = -300 + r() * 260, k = 22 + r() * 34; line(g, i % 3 ? 'rgba(90,50,40,.2)' : 'rgba(255,230,190,.28)', 4, (q) => { q.moveTo(x, y); q.bezierCurveTo(x + 8, y + k * 0.3, x - 8, y + k * 0.7, x + 3, y + k); }); } g.fillStyle = lin(g, -310, -170, 'rgba(60,40,70,.4)', 'rgba(60,40,70,0)'); g.fillRect(-230, -350, 460, 180); g.restore();
-  // Dør med trin, lygter og runde vinduer
-  clay(g, arch(-6, 14, 108, 158), '#e0a566', -144, 14, 5); clay(g, arch(-6, 14, 86, 144), '#ef7b6b', -130, 14, 4); g.save(); g.clip(arch(-6, 14, 86, 144)); for (const x of [-28, -6, 16]) line(g, 'rgba(120,30,40,.2)', 3, (q) => { q.moveTo(x, -140); q.lineTo(x, 14); }); g.restore(); fill(g, circle(24, -54, 6), '#ffcb3a'); round(g, -6, -88, 17); clay(g, oval(-6, 20, 74, 13), '#cfc6d8', 7, 33, 4); lantern(g, 66, -124, 0.9); lantern(g, -78, -124, 0.9);
-  round(g, -54, -204, 21); round(g, 22, -232, 18); clay(g, box(-84, -176, 60, 14, 6), '#c98a55', -176, -162, 3); for (const [x, col] of [[-74, '#ff8fba'], [-58, '#ffcb3a'], [-42, '#ff8fba'], [-32, '#b48aec']] as const) bloom(g, x, -180, 9, col);
-  // Balkon med rebstige
-  const y = bal; clay(g, arch(100, y, 48, 76), '#e0a566', y - 76, y, 3); fill(g, arch(100, y, 36, 68), '#6b4a4a'); lit(g, () => { fill(g, arch(100, y, 36, 68), '#ffcf7a'); glow(g, 100, y - 34, 90, '#ffc861', 0.55); }); clay(g, path((p) => { p.moveTo(84, y + 14); p.lineTo(150, y + 14); p.lineTo(98, y + 58); p.closePath(); }), dark(c, 0.1), y + 14, y + 58, 3); clay(g, box(62, y, 148, 17, 7), '#d9a066', y, y + 17, 4); 
-  for (const x of [158, 190]) line(g, '#f0d9ae', 5, (q) => { q.moveTo(x, y + 14); q.quadraticCurveTo(x - 4, y + 80, x + 2, 4); }); for (let i = 0; i < 6; i++) line(g, '#c98a55', 8, (q) => { q.moveTo(155, y + 34 + i * 19); q.lineTo(192, y + 34 + i * 19); });
-}
-const ropeY = (k: number, y0: number, y1: number, sag: number) => y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * sag;
-export function ropeBridge(g: G, x0: number, y0: number, x1: number, y1: number, sag: number) {
-  const n = Math.round((x1 - x0) / 21), Y = (k: number, d = 0) => ropeY(k, y0, y1, sag) + d; line(g, '#d9b98a', 4, (q) => { for (let i = 0; i <= n; i++) q.lineTo(x0 + ((x1 - x0) * i) / n, Y(i / n, -44)); });
-  for (let i = 0; i <= n; i++) { const k = i / n, x = x0 + (x1 - x0) * k; if (i % 2 === 0) line(g, '#d9b98a', 3, (q) => { q.moveTo(x, Y(k, -44)); q.lineTo(x, Y(k)); }); }
-  for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; at(g, x0 + (x1 - x0) * k, Y(k), 1, () => { g.rotate(Math.atan2(Y((i + 1) / n) - Y(i / n), (x1 - x0) / n)); clay(g, box(-9.5, -2, 19, 13, 4), i % 3 ? '#d09a62' : '#c08850', -2, 11, 2); }); }
-  for (const [x, y] of [[x0, y0], [x1, y1]]) { clay(g, box(x - 6, y - 56, 12, 62, 5), '#a9714b', y - 56, y + 6, 2); clay(g, circle(x, y - 60, 8), '#ffcb3a', y - 68, y - 52, 2); }
 }
 /** Klokkeblomst, der lyser om natten. */
 export function bell(g: G, x: number, y: number, s: number, c: string, flip = false) { at(g, x, y, s, () => { line(g, '#4f9f68', 5, (q) => { q.moveTo(0, 0); q.bezierCurveTo(-4, -34, 0, -64, 24, -66); }); clay(g, path((p) => { p.moveTo(0, 0); p.quadraticCurveTo(-22, -10, -28, -32); p.quadraticCurveTo(-6, -24, 0, 0); }), '#5fb87a', -32, 0, 2); const b = path((p) => { p.moveTo(24, -70); p.bezierCurveTo(46, -66, 40, -46, 50, -34); p.lineTo(39, -37); p.lineTo(31, -29); p.lineTo(21, -36); p.lineTo(9, -31); p.bezierCurveTo(14, -48, 6, -64, 24, -70); }); clay(g, b, c, -70, -30, 3); lit(g, () => { glow(g, 28, -44, 74, c, 0.75); g.globalAlpha = 0.85; clay(g, b, light(c, 0.35), -70, -30, 2); g.globalAlpha = 1; }); }, flip); }
