@@ -109,7 +109,7 @@ export class Kage extends Game {
   /** Tingen lander på kagen. flyt: den kan tages af igen. */
   private saet(n: Node, k: K.PyntId, flyt: boolean, fart = 0.18) {
     const fri = this.fri(), i = k === 'lys' ? fri[0] : fri.reduce((a, b) => (dist(n.x, n.y, this.plads(b).x, this.plads(b).y) < dist(n.x, n.y, this.plads(a).x, this.plads(a).y) ? b : a)), p = this.plads(i), y = p.y, o: Paa = { n, k, plads: i, talt: 0 };
-    this.paa.push(o); n.z = 6 + i * 0.1; n.enabled = false; n.tag = 'paa:' + k; n.hitW = 66; n.hitH = k === 'lys' ? 126 : 76; n.hitY = k === 'lys' ? -52 : -28;
+    this.paa.push(o); n.z = 6 + i * 0.1; n.enabled = false; n.tag = 'paa:' + k; n.hitW = 88; n.hitH = k === 'lys' ? 126 : 88; n.hitY = k === 'lys' ? -52 : -28;
     void this.tween(n, { x: p.x, y, rot: 0, scale: k === 'lys' ? 1 : 0.98 }, fart, ease.out).then(() => { sfx.snap(); this.kn.poke(2.5); fx.sparkle(p.x, y, '#ffd75e', 6, 160); n.enabled = flyt; });
     if (flyt) n.drag = { home: { x: p.x, y, scale: k === 'lys' ? 1 : 0.98 }, targets: () => [0.2, 0.5, 0.8].map((u) => ({ x: 212 + this.bw * u, y: this.h - 84, r: 190 })), accepts: () => true, onAccept: () => { this.paa.splice(this.paa.indexOf(o), 1); sfx.pop(); void this.tween(n, { y: n.y + 90, scale: 0 }, 0.25, ease.in).then(() => { n.dead = true; }); } };
     else n.drag = undefined;

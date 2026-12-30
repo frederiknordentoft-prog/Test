@@ -22,11 +22,11 @@ export function stue(s: Scene, bord: number, dans: (sek: number) => void): Stue 
   L.vindue(s, w * 0.283, 214, 0.8);
   // ---- Vimpler: hver har sin tone. Regnbuens rækkefølge er en hemmelighed.
   let naeste = 0; const nf = Math.round((w - 260) / 92);
-  s.add((g) => { line(g, '#fffaf0', 5, (q) => { for (let x = -10; x <= w + 10; x += 14) q.lineTo(x, vy(x)); }); }, { z: 0.35 });
+  s.add((g) => { line(g, '#fffaf0', 5, (q) => { for (let x = -10; x <= w + 10; x += 14) q.lineTo(x, vy(x)); }); }, { z: 2.5 });
   const vy = (x: number) => 74 + Math.sin(((x - 130) / (w - 130)) * Math.PI * 3) ** 2 * 18;
   for (let i = 0; i < nf; i++) {
     const x = 176 + (i + 0.5) * ((w - 190) / nf), k = FLAG[i % 6]; let sv = 0;
-    const n = L.liv(s, 'flag', (g, l) => { g.rotate(Math.sin(l.t * 1.7 + x) * 0.05 + Math.sin(l.t * 16) * 0.3 * sv); sprite(g, 'kage-flag' + k, 90, 120, (q) => { q.translate(0, -44); clay(q, path((p) => { p.moveTo(-31, 0); p.lineTo(31, 0); p.lineTo(4, 66); p.quadraticCurveTo(0, 72, -4, 66); p.closePath(); }), REGN[k], 0, 70, 5); fill(q, circle(0, 21, 8), 'rgba(255,250,240,.65)'); }); }, { x, y: vy(x) + 44, s: 0.86, z: 0.4, w: 84, h: 92 }, [0, 1, 2].map((v): L.Svar => (_, q) => {
+    const n = L.liv(s, 'flag', (g, l) => { g.rotate(Math.sin(l.t * 1.7 + x) * 0.05 + Math.sin(l.t * 16) * 0.3 * sv); sprite(g, 'kage-flag' + k, 90, 120, (q) => { q.translate(0, -44); clay(q, path((p) => { p.moveTo(-31, 0); p.lineTo(31, 0); p.lineTo(4, 66); p.quadraticCurveTo(0, 72, -4, 66); p.closePath(); }), REGN[k], 0, 70, 5); fill(q, circle(0, 21, 8), 'rgba(255,250,240,.65)'); }); }, { x, y: vy(x) + 44, s: 0.86, z: 2.6, w: 84, h: 92 }, [0, 1, 2].map((v): L.Svar => (_, q) => {
       sv = 1; bell(st([0, 2, 4, 5, 7, 9][k]), 0.42); if (v === 1) L.flok(q, n.x, n.y + 30, 'node', 1, 6); else if (v === 2) fx.sparkle(n.x, n.y + 24, REGN[k], 8, 200); else for (let j = 0; j < 7; j++) fx.emit({ x: n.x, y: n.y + 20, vx: rand(80, -80), vy: rand(60, -60), g: 160, life: 1.3, size: 12, kind: 'confetti', color: REGN[k] });
       naeste = k === naeste ? naeste + 1 : k === 0 ? 1 : 0;
       if (naeste === 6) { naeste = 0; regnbue(q); fund(q, 'kage.regnbue', n.x, n.y); }
