@@ -30,7 +30,8 @@ export function laeg(s: Tog, brikker: Brik[], pladser: Plads[], o: { trin?: numb
       if (o.trin) s.drejer.set(n, () => { b.drej += o.trin!; sfx.tap(); s.hint && (s.idle = 0); void s.tween(b, { v: b.drej }, 0.22, ease.back); });
       n.drag = {
         home: { ...P[i], scale: hs }, accepts: (q) => (q as unknown as Plads).ok(b) === true,
-        targets: () => aabne().map((p) => { if (p.snaever) p.r = p.ok(b) === true ? 92 : 40; return t(p); }),
+        // Ligger to pladser oven i hinanden (sneglens hus), vinder den, der passer
+        targets: () => aabne().sort((p, q) => +(q.ok(b) === true) - +(p.ok(b) === true)).map((p) => { if (p.snaever) p.r = p.ok(b) === true ? 92 : 40; return t(p); }),
         onPick: () => { if (o.navne) void s.sig(navn(b.form)); },
         onAccept: async (q) => {
           const p = q as unknown as Plads; if (p.fuld) { n.enabled = true; void s.sendHome(n); return; } p.fuld = true; fri.delete(b); s.drejer.delete(n);
