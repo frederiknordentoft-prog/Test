@@ -31,7 +31,7 @@ function solen(h: Hub) {
   const n: Liv = liv(h, 'sol', (g, l) => {
     g.rotate(st.r); if (maane) { moon(g); if (l.glad > 0) { eyes(g, 0, -2, 36, 8, {}); mouth(g, 0, 12, 18, 0.5); } line(g, '#8f7fe0', 15, (q) => q.arc(0, 6, 54, Math.PI * 1.12, Math.PI * 1.75)); clay(g, path((p) => { p.moveTo(-52, -22); p.quadraticCurveTo(-20, -86, 40, -66); p.quadraticCurveTo(80, -58, 74, -18); p.quadraticCurveTo(52, -44, 44, -20); p.quadraticCurveTo(0, -46, -52, -22); }), '#8f7fe0', -80, -20, 4); clay(g, circle(74, -14, 10), '#fffaf0', -24, -4, 2); }
     else { sun(g, T, l.glad > 0); if (brille > 0) { for (const d of [-1, 1]) clay(g, box(d * 20 - 18, -20, 36, 26, 10), '#4a3a5f', -20, 6, 3); line(g, '#4a3a5f', 5, (q) => { q.moveTo(-6, -11); q.lineTo(6, -11); }); for (const d of [-1, 1]) gloss(g, d * 20 - 7, -13, 6, 3); } }
-  }, { x: h.w * 0.7, y: y0, s: 0.84, z: 0.3, w: 160, h: 160 }, [
+  }, { x: h.w * 0.7, y: y0, s: 0.84, z: 0.46, w: 160, h: 160 }, [
     () => { fart = 12; sfx.giggle(); void h.wait(1.6).then(() => { fart = 1; }); }, () => void skift(),
     () => { if (maane) { sfx.night(); fx.sparkle(n.x, n.y, '#fff3c4', 18, 380); } else { brille = 1; sfx.boing(); void h.wait(4).then(() => { brille = 0; }); } },
     () => { sfx.magic(); fx.sparkle(n.x, n.y, '#ffd75e', 22, 460); void h.tween(st, { r: TAU }, 0.9, ease.inOut).then(() => { st.r = 0; }); if (husk.sne && !maane) smelt(h); }, () => void skift(),
