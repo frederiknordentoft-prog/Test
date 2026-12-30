@@ -105,7 +105,7 @@ function smelt(h: Hub) { const n = h.nodes.find((q) => q.tag === 'liv:snemand');
 // ---- Den store regnbue over søen, og skatten for enden af den ----
 function regnbuen(h: Hub) {
   const fast = store.flowers >= 5, X = 2.0 * h.w, R = h.w * 0.3, st = { v: fast ? 1 : 0, laag: 0 };
-  const n = h.add((g) => { if (st.v < 0.01 || h.moerkt > 0.6) return; g.globalAlpha = 0.62 * (1 - h.moerkt * 1.6) * Math.min(1, st.v * 2); g.lineCap = 'butt'; REGNBUE.forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 14.5; g.beginPath(); g.ellipse(0, 0, R - i * 14, R * 0.88 - i * 14, 0, Math.PI, Math.PI * (1 + st.v)); g.stroke(); }); }, { x: X, y: h.h * 0.42, z: 0.6 });
+  const n = h.add((g) => { if (st.v < 0.01 || h.moerkt > 0.6) return; g.globalAlpha = 0.62 * (1 - h.moerkt * 1.6) * Math.min(1, st.v * 2); g.lineCap = 'butt'; REGNBUE.forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 14.5; g.beginPath(); g.ellipse(0, 0, R - i * 14, R * 0.88 - i * 14, 0, Math.PI, Math.PI * (1 + st.v)); g.stroke(); }); }, { x: X, y: h.h * 0.42, z: 0.36 });
   n.update = (dt) => { if (bue > 0) bue -= dt; st.v += clamp((fast || bue > 0 ? 1 : 0) - st.v, -dt, dt * 0.7); }; const base = n.draw; n.draw = (g, q) => { if (h.seen(X, R + 40)) base(g, q); };
   // Krukken står, hvor regnbuen rører jorden
   const k: Liv = ting(h, 'skat', { u: 2.31, v: 0.435, k: 0.72, w: 120, h: 110, hy: -40 }, (g, l) => {

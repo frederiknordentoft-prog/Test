@@ -3,6 +3,7 @@ import type { G, Node } from '../engine/scene';
 import { fx, starPath } from '../engine/particles';
 import { bell, hiss, say, sfx, sigSom, speaking, type Line } from '../engine/audio';
 import { PAL, box, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite, type Color } from '../art/kit';
+import { Agnes } from '../art/agnes';
 import type { DyrId } from '../art/dyr';
 import { folk, type FolkId } from '../art/folk';
 import { butterfly } from '../art/things';
@@ -10,15 +11,22 @@ import { TAU, clamp, dark, ease, light, pick, rand } from '../engine/util';
 import { save, store } from '../store';
 import { dyret, fald, flok, liv, snak, titut, type Liv } from '../liv';
 import { fund } from '../hemmeligheder';
-import type { WordId } from '../words';
-import { hue, iSoe } from './land';
+import { hue } from './land';
 import { Z, gem, gemt, husk, ikon, mere, still, ting } from './faelles';
 import { brag, raket, snemandNode } from './himmel';
 
 /** Alt det, der er nyt i dag: vejret, gæsten, tingen, der er blevet væk, højtiden på festpladsen og hendes egne tegninger. */
 export function dage(h: Hub) {
-  vejret(h); festpladsen(h); sommerfuglene(h); tegningerne(h); if (husk.sne) snemandNode(h); const g = gaesten(h);
+  vejret(h); festpladsen(h); sommerfuglene(h); tegningerne(h); if (husk.sne) snemandNode(h); if (gemt<Record<string, boolean>>('paa', {}).guld) guldagnes(h); const g = gaesten(h);
   h.hilsen = () => { const f = h.dag.fest; return f ? (`hub.f.${f}` as Line) : h.dag.sne === 1 && !gemt('saasne', false) ? (gem('saasne', true), 'hub.f.sne') : g ? 'hub.besoeg' : null; };
+}
+/** Belønningen for alle hemmeligheder: Agnes i guld øverst på bakken. */
+function guldagnes(h: Hub) {
+  const st = { r: 0 }, n: Liv = ting(h, 'guld', { u: 2.765, v: 0.47, k: 0.8, w: 120, h: 210, hy: -90 }, (g, l) => {
+    still(g, 'guldsokkel', 130, 40, 14, (q) => { shadow(q, 0, 4, 58, 0.24); clay(q, box(-44, -30, 88, 34, 7), '#cfc8e0', -30, 4, 4); clay(q, box(-34, -40, 68, 16, 5), '#e2dcf0', -40, -24, 3); });
+    g.translate(0, -38); g.scale(Math.cos(st.r), 1); still(g, 'guld', 190, 190, 10, (q) => { const a = new Agnes(); a.t = 1; a.pose = 'cheer'; for (let i = 0; i < 40; i++) a.step(0.02); a['hop'] = 0; q.save(); q.scale(0.5, 0.5); a.draw(q); q.restore(); q.globalCompositeOperation = 'color'; q.fillStyle = '#ffb81f'; q.fillRect(-95, -190, 190, 200); q.globalCompositeOperation = 'destination-in'; q.save(); q.scale(0.5, 0.5); a.draw(q); q.restore(); });
+    const p = (l.t * 0.5) % 1; if (p < 0.35) { g.translate(-22, -120 + p * 160); g.rotate(l.t); starPath(g, 16 * Math.sin((p / 0.35) * Math.PI), 0.32, 4); g.fillStyle = '#ffffff'; g.fill(); }
+  }, [() => { for (let i = 0; i < 3; i++) void h.wait(i * 0.3).then(() => raket(h, n.x + rand(170, -170), rand(h.h * 0.25, h.h * 0.08), n.y - 60)); }, () => { sfx.whoosh(); void h.tween(st, { r: TAU }, 1, ease.inOut).then(() => { st.r = 0; }); }, () => { sfx.magic(); fx.sparkle(n.x, n.y - 100, '#ffd75e', 24, 420); fx.hearts(n.x, n.y - 100, 6); }]); h.optaget.push([2.765, 0.47]);
 }
 const FEST = { u: 0.805, v: 0.895 };
 
@@ -45,10 +53,10 @@ type Gaest = { d?: DyrId; f?: FolkId; som: string };
 const GAESTER: Gaest[] = [{ f: 'konge', som: 'trold' }, { d: 'robot', som: 'robot' }, { f: 'dronning', som: 'prinsesse' }, { d: 'pingvin', som: 'mus' }, { f: 'ridder', som: 'pirat' }, { d: 'superkat', som: 'enhjoerning' }, { f: 'superpige', som: 'prinsesse' }, { d: 'rumvaesen', som: 'robot' }, { d: 'guli', som: 'monster' }, { f: 'sol', som: 'enhjoerning' }, { d: 'spoegelse', som: 'mus' }, { f: 'prins', som: 'nisse' }, { d: 'isbjoern', som: 'monster' }, { d: 'superkanin', som: 'mus' }, { f: 'rim', som: 'prinsesse' }, { d: 'rensdyr', som: 'trold' }];
 const VAEK = ['sok', 'noegle', 'krone', 'dukke', 'hat', 'ring'] as const;
 /** Bag buske, høstak og sten. Forskydningen får tingen til at titte frem. */
-const GEMT: [number, number, number, number][] = [[0.495, 0.965, 40, -56], [1.545, 0.965, -44, -54], [2.64, 0.965, 42, -56], [2.365, 0.625, -58, -44], [2.93, 0.965, -40, -52], [0.795, 0.7, 34, -34], [0.6, 0.462, -30, -26]];
+const GEMT: [number, number, number, number][] = [[0.495, 0.965, 40, -56], [1.66, 0.97, -44, -54], [2.64, 0.965, 42, -56], [2.365, 0.625, -58, -44], [2.93, 0.965, -40, -52], [0.795, 0.7, 34, -34], [0.6, 0.462, -30, -26]];
 function gaesten(h: Hub) {
-  const nr = h.dag.nr, G_ = GAESTER[nr % GAESTER.length], hvad = VAEK[(nr * 5 + 2) % VAEK.length], [gu, gv, dx, dy] = GEMT[(nr * 3 + 1) % GEMT.length]; let fundet = gemt('fundet', 0) === nr, glad = 0, spurgt = false; const st = { h: 0 }; h.optaget.push([1.285, 0.88]);
-  const n: Liv = ting(h, 'gaest', { u: 1.285, v: 0.882, k: 0.62, w: 170, h: 260, hy: -120 }, h.stempel(() => n, 260, 330, 40, (g) => { g.translate(0, -st.h); const l = { t: h.t, happy: glad > 0, open: glad > 0 ? 0.6 : speaking && spurgt ? Math.abs(Math.sin(h.t * 12)) * 0.6 : 0 }; if (G_.d) dyr_(g, G_.d, l); else folk(g, G_.f!, l); if (fundet) { g.translate(62, -70); g.rotate(0.2); g.scale(0.5, 0.5); ikon(g, hvad, 0.7); } }, () => (glad > 0 ? 2 : 3), 0.66), [() => tal(0), () => tal(1), () => tal(2)]);
+  const nr = h.dag.nr, G_ = GAESTER[nr % GAESTER.length], hvad = VAEK[(nr * 5 + 2) % VAEK.length], [gu, gv, dx, dy] = GEMT[(nr * 3 + 1) % GEMT.length]; let fundet = gemt('fundet', 0) === nr, glad = 0, spurgt = false; const st = { h: 0 }; h.optaget.push([1.55, 0.88], [1.55, 0.94]);
+  const n: Liv = ting(h, 'gaest', { u: 1.55, v: 0.875, k: 0.62, w: 170, h: 260, hy: -120 }, h.stempel(() => n, 260, 330, 40, (g) => { g.translate(0, -st.h); const l = { t: h.t, happy: glad > 0, open: glad > 0 ? 0.6 : speaking && spurgt ? Math.abs(Math.sin(h.t * 12)) * 0.6 : 0 }; if (G_.d) dyr_(g, G_.d, l); else folk(g, G_.f!, l); if (fundet) { g.translate(62, -70); g.rotate(0.2); g.scale(0.5, 0.5); ikon(g, hvad, 0.7); } }, () => (glad > 0 ? 2 : 3), 0.66), [() => tal(0), () => tal(1), () => tal(2)]);
   const tal = (k: number) => {
     glad = 1.6; void h.tween(st, { h: 46 }, 0.22, ease.out).then(() => h.tween(st, { h: 0 }, 0.24, ease.in)); sfx.giggle(); fx.hearts(n.x, n.y - 170, 3);
     if (!fundet && (n.tryk % 2 === 1)) { spurgt = true; if (!speaking) void sigSom(G_.som, `hub.v.${hvad}` as Line); } else if (!speaking) { spurgt = true; void sigSom(G_.som, (['hub.gaest.1', 'hub.gaest.2', 'hub.gaest.3'] as const)[k]); } if (k === 2) flok(h, n.x, n.y - 120, pick(['sommerfugl', 'boble', 'node'] as const), 4, 40);
@@ -123,7 +131,7 @@ function toenden(h: Hub) {
   const bank = () => { if (aaben) return; slag++; sfx.snap(); sfx.chop(); void h.tween(st, { r: 0.3 }, 0.12).then(() => h.tween(st, { r: 0 }, 1, ease.elastic)); fx.puff(n.x, n.y - 110, '#ffe3b0', 5); if (slag >= 6) { aaben = true; sfx.fanfare(); konfetti(h); titut(h, n.x, n.y - 40, 'killing', { s: 0.6, z: 1.98, op: 120, sek: 3 }); for (let i = 0; i < 7; i++) fald(h, n.x + rand(50, -50), n.y - 100, n.y + rand(14, -6), (g) => { const c = pick([PAL.red, PAL.pink, PAL.blue, PAL.green]); clay(g, poly(-26, -10, -10, 0, -26, 10), light(c, 0.3), -10, 10, 1); clay(g, poly(26, -10, 10, 0, 26, 10), light(c, 0.3), -10, 10, 1); clay(g, circle(0, 0, 14), c, -14, 14, 2.5); }); snak('hub.toende'); void h.wait(9).then(() => { aaben = false; slag = 0; }); } };
 }
 function paaskeaeg(h: Hub) {
-  const S: [number, number, number, number][] = [[0.6, 0.462, 36, 8], [1.305, 0.665, 34, 10], [1.675, 0.465, -34, 10], [2.365, 0.625, 74, 8], [0.49, 0.965, -86, 4], [2.05, 0.79, 50, 6]], F = [PAL.red, PAL.yellow, PAL.blue, PAL.pink, PAL.green, PAL.purple], aeg = (g: G, i: number) => { const p = path((q) => { q.moveTo(0, -34); q.bezierCurveTo(20, -34, 26, -6, 22, 6); q.bezierCurveTo(16, 24, -16, 24, -22, 6); q.bezierCurveTo(-26, -6, -20, -34, 0, -34); }); clay(g, p, F[i], -34, 20, 5); g.save(); g.clip(p); if (i % 2) line(g, '#fffaf0', 6, (q) => { q.moveTo(-28, -8); for (let k = 0; k < 7; k++) q.lineTo(-28 + k * 9, k % 2 ? -14 : -2); }); else for (const [x, y] of [[-10, -14], [8, -20], [4, 2], [-12, 6], [16, -4]]) fill(g, circle(x, y, 4), '#fffaf0'); g.restore(); gloss(g, -9, -20, 5, 7, 0.4, 0.5); };
+  const S: [number, number, number, number][] = [[0.6, 0.462, 36, 8], [1.305, 0.665, 34, 10], [1.675, 0.465, -34, 10], [2.365, 0.625, 74, 8], [0.49, 0.965, -86, 4], [2.0, 0.79, 50, 6]], F = [PAL.red, PAL.yellow, PAL.blue, PAL.pink, PAL.green, PAL.purple], aeg = (g: G, i: number) => { const p = path((q) => { q.moveTo(0, -34); q.bezierCurveTo(20, -34, 26, -6, 22, 6); q.bezierCurveTo(16, 24, -16, 24, -22, 6); q.bezierCurveTo(-26, -6, -20, -34, 0, -34); }); clay(g, p, F[i], -34, 20, 5); g.save(); g.clip(p); if (i % 2) line(g, '#fffaf0', 6, (q) => { q.moveTo(-28, -8); for (let k = 0; k < 7; k++) q.lineTo(-28 + k * 9, k % 2 ? -14 : -2); }); else for (const [x, y] of [[-10, -14], [8, -20], [4, 2], [-12, 6], [16, -4]]) fill(g, circle(x, y, 4), '#fffaf0'); g.restore(); gloss(g, -9, -20, 5, 7, 0.4, 0.5); };
   const n: Liv = ting(h, 'kurv', { ...FEST, k: 1.1, w: 170, h: 140, hy: -48 }, (g, l) => { shadow(g, 0, 4, 80, 0.22); line(g, '#c98a55', 10, (q) => q.ellipse(0, -44, 60, 78, 0, Math.PI, 0)); husk.aeg.forEach((k, j) => { g.save(); g.translate(-46 + j * 18.4, -44 - (j % 2) * 9); g.rotate((j - 2.5) * 0.12 + Math.sin(l.t * 14 + j) * 0.12 * l.glad); aeg(g, k); g.restore(); }); still(g, 'kurv', 190, 70, 14, (q) => { clay(q, path((p) => { p.moveTo(-74, -50); p.lineTo(74, -50); p.lineTo(58, 2); p.quadraticCurveTo(0, 10, -58, 2); p.closePath(); }), '#e0a56e', -50, 6, 5); for (let j = 0; j < 3; j++) for (let i = -5; i < 6; i++) line(q, 'rgba(150,90,50,.35)', 4, (p) => p.arc(i * 14 + (j % 2) * 7, -42 + j * 15, 6, Math.PI, 0)); }); }, [() => { sfx.giggle(); snak('hub.f.paaske'); }, () => { titut(h, n.x, n.y - 40, 'hane', { s: 0.44, z: n.z - 0.01, op: 96 }); }, () => { sfx.tweet(); flok(h, n.x, n.y - 70, 'sommerfugl', 4, 40); }]);
   S.forEach(([u, v, dx, dy], i) => { if (husk.aeg.includes(i)) return; const e: Liv = liv(h, 'aeg', (g) => { shadow(g, 0, 18, 24, 0.2); g.rotate(Math.sin(h.t * 3 + i) * 0.08 * (Math.sin(h.t * 0.7 + i) > 0.5 ? 2 : 0.3)); aeg(g, i); }, { x: u * h.w + dx, y: v * h.h + dy - 14, z: Z(v * h.h + dy, h.h) + 0.005, w: 70, h: 76, hy: -6 }, [() => tag(), () => tag(), () => tag()]); const tag = () => { if (!e.enabled) return; e.enabled = false; e.z = 2.6; sfx.yes(); fx.sparkle(e.x, e.y, F[i], 14, 280); void h.tween(e, { y: e.y - 90, scale: 1.3 }, 0.35, ease.back).then(() => h.tween(e, { y: -80 }, 0.5, ease.in)).then(() => { e.dead = true; husk.aeg.push(i); n.poke(8); if (husk.aeg.length === 6) { sfx.fanfare(); konfetti(h); void say('hub.aeg'); } }); }; });
 }
@@ -144,4 +152,3 @@ function bladbunken(h: Hub) {
   const C = ['#e79a45', '#dd6f4a', '#e9bd4e', '#c98a3f'], n: Liv = ting(h, 'blade', { ...FEST, k: 1.1, w: 190, h: 110, hy: -40 }, (g, l) => { g.rotate(Math.sin(l.t * 26) * 0.02 * l.glad); still(g, 'blade', 230, 100, 20, (q) => { shadow(q, 0, 4, 100, 0.22); for (let i = 0; i < 74; i++) { const t = i / 74, x = ((i * 61) % 180) - 90, y = -((i * 37) % 80) * (1 - (x / 96) ** 2) * (0.35 + t * 0.65); q.save(); q.translate(x, y); q.rotate(i); clay(q, path((p) => { p.moveTo(-17, 0); p.quadraticCurveTo(0, -17, 17, 0); p.quadraticCurveTo(0, 17, -17, 0); }), C[i % 4], -12, 12, 2); q.restore(); } }); }, [() => hop(), () => { titut(h, n.x, n.y - 40, pick(['pindsvin', 'raev', 'hund'] as const), { s: 0.44, z: n.z - 0.01, op: 96 }); stoev(); }, () => hop()]);
   const stoev = () => { sfx.whoosh(); for (let i = 0; i < 22; i++) fx.emit({ x: n.x + rand(70, -70), y: n.y - 40, vx: rand(260, -260), vy: rand(-120, -420), g: 420, life: 1.6, size: 20, color: pick(C), kind: 'confetti', drag: 0.4 }); }, hop = () => void h.wait(0.02).then(() => h.gaa(n.x - 130, n.y + 6, () => { const a = h.an, x0 = a.x, y0 = a.y, s = { p: 0 }; sfx.boing(); h.a.react('cheer', 1.6); void h.tween(s, { p: 1 }, 1.1, ease.lin); let bum = false; h.med(() => { a.x = x0 + 250 * s.p; a.y = y0 - Math.abs(Math.sin(s.p * TAU)) * 110; a.rot = s.p * TAU; if (s.p > 0.45 && !bum) { bum = true; stoev(); } return s.p >= 1; }, () => { a.y = y0; }); }));
 }
-export { type WordId, iSoe };

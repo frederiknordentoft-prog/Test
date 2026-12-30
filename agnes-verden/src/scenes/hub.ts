@@ -1,20 +1,20 @@
 import { Scene, type G, type Node } from '../engine/scene';
 import { fx, starPath } from '../engine/particles';
-import { PAL, box, circle, clay, fill, line, path, quality, shadow, sprite, type Color } from '../art/kit';
+import { PAL, clay, line, path, quality, shadow, sprite, type Color } from '../art/kit';
 import { Agnes } from '../art/agnes';
 import { flower } from '../art/things';
 import { AGNES_SPOT, SPOTS, dayPart, grad, landmark } from '../art/places';
 import { music, say, sfx, speaking, type Line } from '../engine/audio';
-import { clamp, dist, ease, lerp, light, mix, pick, rand } from '../engine/util';
+import { clamp, dist, ease, lerp, mix, pick, rand } from '../engine/util';
 import { GAMES, drawings, save, store, type GameId } from '../store';
 import { go, sleepIfTired } from '../app';
 import { gear } from '../parent';
 import { memory, nav } from '../nav';
-import { flok, liv, Liv, tomt } from '../liv';
+import { flok, Liv, tomt } from '../liv';
 import { fund, HEM } from '../hemmeligheder';
 import { BRED, FJERN, TOP, bede, dyb, fjernt, iSoe, kant, land } from '../hub/land';
 import { idag } from '../hub/tid';
-import { Stempel, Z, gem, gemt, gloed, husk, mere, ting } from '../hub/faelles';
+import { Stempel, Z, gem, gemt, gloed, husk, mere } from '../hub/faelles';
 import { himmel } from '../hub/himmel';
 import { skov } from '../hub/skov';
 import { eng } from '../hub/eng';
@@ -30,6 +30,8 @@ const HIMMEL = [['#7fd0f4', '#c4ebf8', '#fdf3dc'], ['#7f7fd6', '#ffad96', '#ffe0
 const SKUMRING = [['#ffffff', '#ffffff'], ['#fff0ea', '#ffd9c0'], ['#dcd8ff', '#8f8ede']];
 type Pt = { x: number; y: number };
 
+/** Her kan Agnes stå, uden at noget skjuler hende, når hun løber med verdenen. */
+const STAA: [number, number][] = [[0.425, 0.7], [0.575, 0.86], [0.935, 0.81], AGNES_SPOT, [1.69, 0.82], [1.985, 0.87], [2.3, 0.85], [2.555, 0.85], [2.92, 0.87]];
 export class Hub extends Scene {
   name = 'hub';
   worldW: number; dag = idag();
@@ -147,7 +149,7 @@ export class Hub extends Scene {
     while (left > 0 && this.rute.length) { const p = this.rute[0], d = dist(n.x, n.y, p.x, p.y); if (Math.abs(p.x - n.x) > 2) this.side = p.x < n.x ? -1 : 1; if (d <= left) { n.x = p.x; n.y = p.y; left -= d; this.rute.shift(); } else { n.x += ((p.x - n.x) / d) * left; n.y += ((p.y - n.y) / d) * left; left = 0; } }
     if (gik) { n.rot = Math.sin(this.t * 15) * 0.07; n.z = Z(n.y, h); n.scale = lerp(n.scale, 0.66 * dyb(n.y / h), Math.min(1, dt * 9)); if (!this.rute.length) { n.rot = 0; const f = this.efter; this.efter = null; f?.(); } }
     // Ruller hun verdenen, løber Agnes med
-    else if (!this.pan && Math.abs(this.vel) < 90 && !this.seen(n.x, -70)) this.gaa(this.camX + (n.x < this.camX + this.w / 2 ? 170 : this.w - 170), clamp(n.y, h * 0.6, h * 0.86), () => this.a.react('wave', 1));
+    else if (!this.pan && Math.abs(this.vel) < 90 && !this.seen(n.x, -70)) { const l = STAA.filter(([u]) => this.seen(u * this.w, -120)).sort((a, b) => Math.abs(a[0] * this.w - n.x) - Math.abs(b[0] * this.w - n.x)), [u, v] = l[0] ?? [(this.camX + this.w / 2) / this.w, 0.8]; this.gaa(u * this.w, v * h, () => this.a.react('wave', 1)); }
   }
 
   // ---- Blomster: én for hvert spil. De gror der, hvor hun er, og bliver stående ----
@@ -253,4 +255,3 @@ export class Hub extends Scene {
     const i = Math.min(1, Math.floor(this.lys)), f = this.lys - i; g.save(); g.translate(this.camX, 0); grad(g, this.w, this.h * 0.44, ...HIMMEL[i].map((c, j) => mix(c, HIMMEL[i + 1][j], f))); g.restore();
   }
 }
-export { liv, ting, box, circle, light, fill };

@@ -1,7 +1,6 @@
 import type { G } from '../engine/scene';
 import { heartPath, starPath } from '../engine/particles';
-import { TAU, dark, light } from '../engine/util';
-import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, shadow } from '../art/kit';
+import { PAL, box, circle, clay, fill, gloss, line, oval, path, shadow } from '../art/kit';
 
 /** Bogen med hemmeligheder som knap. */
 export function bogknap(g: G) {
@@ -21,4 +20,3 @@ export function krone(g: G, k = 1) {
 export function vinger(g: G, t: number) {
   for (const s of [-1, 1]) { g.save(); g.translate(s * 16, -104); g.scale(s * (0.86 + Math.sin(t * 7) * 0.14), 1); g.globalAlpha *= 0.92; clay(g, path((p) => { p.moveTo(0, 0); p.bezierCurveTo(24, -86, 128, -92, 112, -22); p.bezierCurveTo(104, 14, 40, 18, 0, 0); }), '#bfeaff', -80, 14, 3); clay(g, path((p) => { p.moveTo(0, 4); p.bezierCurveTo(50, 10, 98, 28, 78, 62); p.bezierCurveTo(56, 88, 12, 48, 0, 4); }), '#ffc9e4', 4, 74, 3); for (const [x, y, r] of [[74, -46, 9], [48, -22, 6], [54, 42, 7]]) fill(g, circle(x, y, r), 'rgba(255,255,255,.75)'); g.restore(); }
 }
-export { TAU, dark, light, poly };

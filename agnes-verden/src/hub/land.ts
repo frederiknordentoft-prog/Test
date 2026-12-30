@@ -1,5 +1,5 @@
 import type { G } from '../engine/scene';
-import { TAU, alpha, clamp, dark, light, mix, seeded } from '../engine/util';
+import { alpha, clamp, dark, light, mix, seeded } from '../engine/util';
 import { box, circle, clay, fill, line, oval, path, poly, shadow } from '../art/kit';
 import { SPOTS, tree } from '../art/places';
 import type { Aarstid } from './tid';
@@ -120,4 +120,3 @@ export function bede(w: number, h: number, optaget: [number, number][]) {
   }
   return out;
 }
-export { TAU };

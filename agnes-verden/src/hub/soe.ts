@@ -19,7 +19,7 @@ const plask = (h: Hub, x: number, y: number, n = 8) => { sfx.splash(); ringe(h, 
 /** Søen: øen, båden, anden, frøkoret, fiskestangen og flaskeposten. */
 export function soe(h: Hub) {
   vandet(h); oeen(h); baaden(h); anden(h); froekor(h); flaskepost(h); fiskebroen(h); if (store.flowers >= 12) svanen(h); if (har('hub.ubaad')) ubaaden(h);
-  const s = sten(h, 2.05 * h.w, 0.79 * h.h, 0.9, { under: 'sael' }); s.z = Z(s.y, h.h); h.optaget.push([2.05, 0.79], [1.71, 0.7], [1.99, 0.9]); siv(h, 2.275, 0.655); siv(h, 1.765, 0.468); siv(h, 1.985, 0.735);
+  const s = sten(h, 2.0 * h.w, 0.79 * h.h, 0.9, { under: 'sael' }); s.z = Z(s.y, h.h); h.optaget.push([2.0, 0.79], [1.71, 0.7], [1.99, 0.9]); siv(h, 2.275, 0.655); siv(h, 1.765, 0.468); siv(h, 2.09, 0.755);
 }
 function vandet(h: Hub) {
   const { w, h: H } = h, p = soepath(w, H, 0.985), n: Liv = liv(h, 'soe', (g) => {

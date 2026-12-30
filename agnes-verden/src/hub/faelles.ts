@@ -4,7 +4,7 @@ import { quality, sprite } from '../art/kit';
 import { icon } from '../art/icons';
 import type { WordId } from '../words';
 import { liv, type Liv, type Svar } from '../liv';
-import { say, sfx, speaking, type Line } from '../engine/audio';
+import { say, speaking, type Line } from '../engine/audio';
 import { store } from '../store';
 import { dyb } from './land';
 
@@ -33,8 +33,6 @@ export function gloed(g: G, x: number, y: number, r: number, a: number) {
 }
 /** Siger noget én gang, siden spillet blev åbnet. */
 export const engang = (l: Line) => { if (speaking || husk.sagt.has(l)) return; husk.sagt.add(l); void say(l); };
-/** Et dyr siger noget, uden at overdøve andre. */
-export const lyd = { bums() { sfx.snap(); sfx.tick(); }, trin() { sfx.tick(); } };
 
 /** Tegninger med mange streger har deres eget lærred, som fornyes på skift, og kun når de kan ses. */
 export class Stempel {

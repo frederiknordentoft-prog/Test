@@ -2,11 +2,11 @@ import type { Hub } from '../scenes/hub';
 import type { Node } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { bell, sfx, tone } from '../engine/audio';
-import { PAL, box, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow } from '../art/kit';
+import { PAL, box, circle, clay, eyes, fill, gloss, line, mouth, oval, path, shadow } from '../art/kit';
 import { leaf } from '../art/things';
 import { pony, PONIES } from '../art/pony';
-import { TAU, clamp, dark, ease, light, pick, rand } from '../engine/util';
-import { save, store } from '../store';
+import { TAU, clamp, ease, pick, rand } from '../engine/util';
+import { store } from '../store';
 import { busk, dyret, flok, liv, sangblomst, skud, snak, titut, trae, voks, type Liv } from '../liv';
 import { fund } from '../hemmeligheder';
 import { har } from '../gaver';
@@ -19,7 +19,7 @@ export function eng(h: Hub) {
   const L = (i: number) => loev({ aar: h.dag.aarstid, sne: h.dag.sne }, i);
   for (const [u, v, k, i] of [[0.865, 0.455, 0.78, 0], [1.325, 0.45, 0.72, 1], [1.675, 0.465, 0.8, 2]] as const) { const n = trae(h, u * h.w, v * h.h, k, { c: L(i), z: Z(v * h.h, h.h) }); snehat(h, n, RUND); h.optaget.push([u, v]); }
   gyngen(h); rutsjen(h); broenden(h); boennestagen(h); blomsterne(h); posten(h);
-  const s = skud(h, 0.9 * h.w, 0.95 * h.h, 1, 'kanin'); s.z = Z(s.y, h.h); const b = busk(h, 1.545 * h.w, 0.965 * h.h, 1, { c: L(1), z: Z(0.965 * h.h, h.h), baer: '#ff8fba' }); snehat(h, b, [[-48, -30, 26], [0, -48, 34], [48, -30, 26]]); h.optaget.push([0.9, 0.95], [1.545, 0.965]);
+  const s = skud(h, 0.9 * h.w, 0.95 * h.h, 1, 'kanin'); s.z = Z(s.y, h.h); const b = busk(h, 1.665 * h.w, 0.97 * h.h, 1, { c: L(1), z: Z(0.97 * h.h, h.h), baer: '#ff8fba' }); snehat(h, b, [[-48, -30, 26], [0, -48, 34], [48, -30, 26]]); h.optaget.push([0.9, 0.95], [1.665, 0.97]);
   if (store.flowers >= 16) karrusellen(h); if (har('hub.trampolin')) trampolinen(h); if (har('hub.bobler')) boblemaskinen(h); if (har('hub.hund')) hunden(h);
 }
 
@@ -125,13 +125,13 @@ function karrusellen(h: Hub) {
 
 // ---- Gaver ----
 function trampolinen(h: Hub) {
-  h.optaget.push([1.42, 0.945]); let hop = 0; const st = { d: 0 }, n: Liv = ting(h, 'trampolin', { u: 1.41, v: 0.955, k: 0.92, w: 190, h: 90, hy: -30 }, (g) => { still(g, 'tramp', 230, 60, 24, (q) => { shadow(q, 0, 6, 108, 0.24); for (const x of [-78, -30, 30, 78]) clay(q, box(x - 5, -30, 10, 36 - Math.abs(x) * 0.12, 4), '#8d86a8', -30, 6, 2); clay(q, oval(0, -32, 100, 27), '#3f9cf0', -59, -5, 5); }); fill(g, oval(0, -32 + st.d * 7, 80, 19 + st.d * 6), '#4a3f73'); g.save(); g.globalAlpha *= 0.35; line(g, '#fff', 3, (q) => q.ellipse(0, -32 + st.d * 7, 56, 12 + st.d * 4, 0, 0, TAU)); g.restore(); }, [() => op()]);
+  h.optaget.push([1.42, 0.945], [1.35, 0.97], [1.47, 0.97]); let hop = 0; const st = { d: 0 }, n: Liv = ting(h, 'trampolin', { u: 1.41, v: 0.955, k: 0.92, w: 190, h: 90, hy: -30 }, (g) => { still(g, 'tramp', 230, 60, 24, (q) => { shadow(q, 0, 6, 108, 0.24); for (const x of [-78, -30, 30, 78]) clay(q, box(x - 5, -30, 10, 36 - Math.abs(x) * 0.12, 4), '#8d86a8', -30, 6, 2); clay(q, oval(0, -32, 100, 27), '#3f9cf0', -59, -5, 5); }); fill(g, oval(0, -32 + st.d * 7, 80, 19 + st.d * 6), '#4a3f73'); g.save(); g.globalAlpha *= 0.35; line(g, '#fff', 3, (q) => q.ellipse(0, -32 + st.d * 7, 56, 12 + st.d * 4, 0, 0, TAU)); g.restore(); }, [() => op()]);
   const op = () => { if (hop > 0) { hop = Math.min(hop + 1, 7); sfx.boing(); return; } void h.wait(0.02).then(() => h.gaa(n.x, n.y + 6, () => {
     const a = h.an, y0 = n.y - 28 * n.scale; let y = 0, v = -460, n1 = 0; hop = 1; a.z = n.z + 0.01; sfx.boing(); h.med((dt) => { v += 1250 * dt; y += v * dt; if (y > 0) { y = 0; n1++; st.d = 1; void h.tween(st, { d: 0 }, 0.35, ease.elastic); sfx.boing(); fx.puff(a.x, y0, '#fffaf0', 4); if (n1 > hop + 2) return true; v = -(430 + Math.min(hop, 7) * 95); h.a.react('cheer', 0.9); if (hop > 3) { void h.tween(a, { rot: a.rot + TAU }, 0.8, ease.inOut).then(() => { a.rot = 0; }); fx.sparkle(a.x, y0 - 160, '#ffd75e', 8, 220); } } a.x = n.x; a.y = y0 + y; return false; }, () => { hop = 0; a.x = n.x + 110; a.y = n.y + 8; h.a.react('cheer', 1); });
   })); };
 }
 function boblemaskinen(h: Hub) {
-  h.optaget.push([0.79, 0.575]); let t = 0, stor = 0; const n: Liv = ting(h, 'boblemaskine', { u: 0.785, v: 0.585, k: 0.92, w: 120, h: 120, hy: -50 }, (g, l) => { const b = t > 0 ? Math.sin(l.t * 40) * 1.5 : 0; g.translate(b, 0); still(g, 'boble', 150, 120, 14, (q) => { shadow(q, 0, 2, 58, 0.22); clay(q, box(-50, -66, 100, 68, 16), '#ff8fba', -66, 2, 6); clay(q, box(-20, -92, 40, 32, 8), '#ffcb3a', -92, -60, 3); clay(q, path((p) => { p.moveTo(-12, -90); p.lineTo(12, -90); p.lineTo(30, -114); p.lineTo(-30, -114); p.closePath(); }), '#3f9cf0', -114, -90, 3); clay(q, circle(28, -20, 11), '#4fbf63', -31, -9, 2); }); eyes(g, -8, -38, 26, 6, { happy: t > 0 }); mouth(g, -8, -24, 14, t > 0 ? 0.6 : 0); }, [() => { t = 3; }, () => { stor = 1; t = 0.2; sfx.blow(); }, () => { t = 1; const p = pick(['gris', 'killing', 'kanin'] as const); iBoble(p); }]);
+  h.optaget.push([1.675, 0.7]); let t = 0, stor = 0; const n: Liv = ting(h, 'boblemaskine', { u: 1.685, v: 0.7, k: 0.85, w: 120, h: 120, hy: -50 }, (g, l) => { const b = t > 0 ? Math.sin(l.t * 40) * 1.5 : 0; g.translate(b, 0); still(g, 'boble', 150, 120, 14, (q) => { shadow(q, 0, 2, 58, 0.22); clay(q, box(-50, -66, 100, 68, 16), '#ff8fba', -66, 2, 6); clay(q, box(-20, -92, 40, 32, 8), '#ffcb3a', -92, -60, 3); clay(q, path((p) => { p.moveTo(-12, -90); p.lineTo(12, -90); p.lineTo(30, -114); p.lineTo(-30, -114); p.closePath(); }), '#3f9cf0', -114, -90, 3); clay(q, circle(28, -20, 11), '#4fbf63', -31, -9, 2); }); eyes(g, -8, -38, 26, 6, { happy: t > 0 }); mouth(g, -8, -24, 14, t > 0 ? 0.6 : 0); }, [() => { t = 3; }, () => { stor = 1; t = 0.2; sfx.blow(); }, () => { t = 1; const p = pick(['gris', 'killing', 'kanin'] as const); iBoble(p); }]);
   mere(n, (dt) => { t -= dt; if (t > 0 && Math.random() < dt * 9) { flok(h, n.x, n.y - 118 * n.scale, 'boble', 1, 10); } if (stor) { stor = 0; iBoble(null); } });
   const iBoble = (id: 'gris' | 'killing' | 'kanin' | null) => { const b = h.add((g) => { if (id) { g.save(); g.translate(0, 34); g.scale(0.4, 0.4); dyret(g, 'hub.bob' + id, id, { t: h.t, happy: true, air: true }, 0.45); g.restore(); } const k = 1 + Math.sin(h.t * 3) * 0.04; g.scale(k, 2 - k); fill(g, circle(0, 0, 56), 'rgba(200,238,255,.35)'); line(g, 'rgba(255,255,255,.9)', 4, (q) => q.arc(0, 0, 56, 0, TAU)); gloss(g, -22, -26, 14, 8, -0.7, 0.8); }, { x: n.x, y: n.y - 118, z: 2.4, scale: 0.1, hitW: 130, hitH: 130, bag: true }); sfx.blow(); void h.tween(b, { scale: 1.1 }, 0.9, ease.back); let l = 0; b.update = (dt) => { l += dt; b.y -= 48 * dt; b.x += Math.sin(l * 1.4) * 40 * dt; if (b.y < -90) b.dead = true; }; b.onDown = () => { sfx.pop(); fx.puff(b.x, b.y, '#d9f2ff', 14); b.dead = true; if (id) { sfx.giggle(); const x = b.x, y = b.y, d = h.add((g) => { g.scale(0.4, 0.4); dyret(g, 'hub.bob' + id, id, { t: h.t, happy: true, air: true }, 0.45); }, { x, y: y + 34, z: 2.4 }); void h.tween(d, { y: Math.max(y + 60, h.h * 0.7) }, 0.6, ease.in).then(() => { sfx.boing(); fx.hearts(d.x, d.y - 60, 4); return h.tween(d, { alpha: 0 }, 0.6, ease.lin, 1); }).then(() => { d.dead = true; }); } }; };
 }
@@ -142,4 +142,3 @@ function hunden(h: Hub) {
   ]);
   mere(n, (dt) => { glad -= dt; grav -= dt; if (grav > 0 && Math.random() < 0.5) fx.emit({ x: n.x, y: n.y - 6, vx: rand(160, -160), vy: rand(-120, -280), g: 900, size: 11, color: '#a8744e', life: 0.6 }); const a = h.an, tx = a.x + (n.x < a.x ? -92 : 92), ty = Math.max(a.y + 16, h.h * 0.47), l = Math.hypot(tx - n.x, ty - n.y); if (Math.abs(a.x - n.x) > h.w * 1.1) { n.x = a.x < n.x ? h.camX + h.w + 60 : h.camX - 60; } gaar = grav <= 0 && l > (gaar ? 8 : 70); if (gaar && !h.optagetAf) { const s = Math.min(l, clamp(l * 2.2, 160, 760) * dt); d = tx > n.x ? 1 : -1; n.x += ((tx - n.x) / l) * s; n.y += ((ty - n.y) / l) * s; } n.y = Math.min(n.y, h.h * 0.99); n.z = Z(n.y, h.h); n.scale = 0.48 * dyb(n.y / h.h); });
 }
-export { dark, light, poly, save };
