@@ -30,6 +30,14 @@ const r = await s.A(async (only) => {
     if (o.k === 'styr') return o.maal !== nu && o.maal > 0 && o.maal <= 10 ? '' : 'intet at gøre'; if (o.k === 'fyld' && lv < 3) return o.start < o.maal ? '' : 'fuld';
     const ret = o.k === 'skjult' ? Math.abs(o.slut - o.start) : o.k === 'foer' ? o.start : o.k === 'fyld' ? 10 - o.start : nu; return ret === o.ret && ret > 0 && new Set(o.valg).size === o.valg.length && o.valg.filter((v) => v === ret).length === 1 && o.valg.length > 2 && o.valg.every((v) => v > 0 && v <= 10) ? '' : 'svar';
   });
+  await koer('del', '/src/games/killing-del.ts', (o, lv) => {
+    // Rå prøve: er der netop ét antal, som går op?
+    const l = o.start, svar = o.k === 'gaet' ? [...Array(30).keys()].filter((v) => v * o.n === o.fad) : o.k === 'rest' ? [o.fad % o.n] : o.k === 'ialt' ? [sum(l)] : o.k === 'sokker' ? [(4 * o.n - sum(l)) / (o.form === 'par' ? 2 : 1)] : o.k === 'dobbelt' ? [o.form === 'halv' ? o.fad / 2 : 2 * l[0]] : null;
+    if (svar) return svar.length === 1 && svar[0] === o.ret && Number.isInteger(o.ret) && o.ret > 0 && o.ret <= 20 && new Set(o.valg).size === o.valg.length && o.valg.length > 2 && o.valg.every((v) => v > 0 && v <= 20) && o.valg.includes(o.ret) && !l.some((v) => v > 10) && o.fad <= 20 ? '' : 'svar';
+    if (o.k === 'en') return o.fad === o.n * o.q && o.q > 0 && o.fad <= 16 ? '' : 'går ikke op'; if (sum(l) !== o.n * o.q || l.some((v) => v < 0 || v > 5)) return 'går ikke op'; if (o.k === 'fair') return o.ret === +l.every((v) => v === l[0]) ? '' : 'retfærdigt?';
+    // flyt: bredde først, færrest flytninger
+    let lag = [l], set = new Set([l.join()]), d = 0; while (!lag.some((q) => q.every((v) => v === o.q))) { d++; const ny = []; for (const q of lag) for (let a = 0; a < o.n; a++) for (let b = 0; b < o.n; b++) if (a !== b && q[a]) { const r = [...q]; r[a]--; r[b]++; if (!set.has(r.join())) { set.add(r.join()); ny.push(r); } } lag = ny; } return d === o.maks ? '' : 'flytninger ' + d;
+  }, 500);
   Storage.prototype.setItem = S; return ud;
 }, only);
 let galt = 0; for (const [n, o] of Object.entries(r)) { galt += o.fejl.length; console.log(o.fejl.length ? '✗' : '✓', n, JSON.stringify(o.typer), '\n  forskellige opgaver:', JSON.stringify(o.forskellige)); for (const f of o.fejl) console.log('   ', f); }

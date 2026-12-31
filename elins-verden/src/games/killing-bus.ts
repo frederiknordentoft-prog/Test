@@ -6,6 +6,7 @@ import { PAL, blinkAt, box, circle, clay, eyes, fill, line, shadow, sprite } fro
 import { FIGS } from '../art/figures';
 import { BUS, BUSFARVER, LANGS, busDoer, busHimmel, busHjul, busInde, busKrop, busTag, busVej, gardin, klokke, langs, lastbil, rude, stopskilt } from '../art/killing';
 import { clamp, ease, pick, rand, sample, shuffle } from '../engine/util';
+import { lin } from '../art/envs';
 import { icon } from '../art/icons';
 import { nyt, opgave, type Typer } from '../store';
 import { num, type WordId } from '../words';
@@ -65,7 +66,7 @@ export class Bus extends Game {
     const D = 300, k = 0.72; for (let j = Math.floor((sx * k) / D) - 1; j * D - sx * k < w + 200; j++) { g.save(); g.translate(j * D - sx * k + 60, y - 88 - (((j * 7) % 3) + 3) % 3 * 6 - 0); g.translate(0, -20); g.scale(0.92, 0.92); langs(g, ((j * 5) % LANGS + LANGS) % LANGS); g.restore(); }
     for (let x = -(sx % 150); x < w; x += 150) { fill(g, box(x, y - 2, 74, 8, 4), 'rgba(255,250,240,.75)'); line(g, 'rgba(120,100,130,.22)', 3, (q) => { q.moveTo(x + 40, y + 48); q.lineTo(x + 20, h); }); }
     const s0 = Math.round(sx / 1300); for (const s of [s0 - 1, s0, s0 + 1]) { const x = this.b(BUS.w / 2 + 4, 0).x + s * 1300 - sx; if (x < -100 || x > w + 100) continue; const m = this.maal[((s % this.maal.length) + this.maal.length) % this.maal.length]; g.save(); g.translate(x, y - 38); stopskilt(g, (q) => icon(q, m), m); g.restore(); }
-    if (this.himmel > 3) { g.save(); g.globalAlpha *= (this.himmel - 3) * 0.34; fill(g, box(0, h * 0.4, w, h, 0), '#2b2560'); g.restore(); }
+    if (this.himmel > 3) { g.save(); g.globalAlpha *= (this.himmel - 3) * 0.34; g.fillStyle = lin(g, h * 0.36, h, 'rgba(43,37,96,0)', '#2b2560', '#2b2560', '#2b2560', '#2b2560'); g.fillRect(0, h * 0.36, w, h); g.restore(); }
   }
   private tegnBus(g: G) {
     const S = this.S, sv = this.svup > this.t ? Math.sin((this.svup - this.t) * 26) * 6 * (this.svup - this.t) * 2.5 : 0, bob = Math.abs(this.fart) > 40 ? Math.sin(this.t * 21) * 2.2 : Math.sin(this.t * 3) * 0.7; g.scale(S, S); shadow(g, 0, 0, 400, 0.3); g.save(); g.translate(0, bob + sv); g.save(); g.translate(0, -194); busInde(g); g.restore();
