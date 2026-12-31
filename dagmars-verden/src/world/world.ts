@@ -146,6 +146,7 @@ export class World {
     this.puffs.update(f.dt); this.lake?.update(f.dt); this.flow?.update(f.dt);
     for (const m of this.movers) m.how.update(f.dt, f.time);
     this.fadeWisp(f, actors);
+    this.asks = damp(this.asks, f.revealR < 0 && actors[0] && actors[0].x > this.page.goal.x + 3 ? 1 : 0, 1.6, f.dt);
     this.flock.update(f, actors);
   }
 
@@ -158,7 +159,7 @@ export class World {
       this.loose += Math.abs(t.tilt - this.tilt) * 60; this.tilt = t.tilt;
       for (; this.loose > 1; this.loose--) puffs.kick(far - 1.6 + 2.6 * ((this.loose * 7.3) % 1), profileAt(this.page.ground, far) + 4.2, 3, 0.3, 0, 12);
     }
-    if (sleeper && t.awake >= SNORT && this.awake < SNORT) for (const d of [0.6, 1.8, 3.2]) puffs.kick(sleeper.nose.x - d, profileAt(this.page.ground, sleeper.nose.x - d), 9, 1.5, 26);
+    if (sleeper && t.awake >= SNORT && this.awake < SNORT) { puffs.kick(sleeper.nose.x - 0.4, sleeper.nose.y + 0.9, 14, 1.9, 44); for (const d of [0.9, 2.2, 3.6]) puffs.kick(sleeper.nose.x - d, profileAt(this.page.ground, sleeper.nose.x - d), 11, 1.7, 28); }
     this.awake = t.awake;
   }
   private tilt = 0; private loose = 0; private awake = -1;
@@ -172,6 +173,8 @@ export class World {
     this.wisp.notice(f, a ? a.x - x : 0);
   }
   private veil = 0;
+  /** How loudly the well asks for whoever walked past it, 0..1. */
+  private asks = 0;
 
   private setSheets(p: Program, f: Frame): Program {
     const { scene: s, wind: z, stream, page } = this;
@@ -179,7 +182,7 @@ export class World {
     if (page.sleeper) { this.draw[0] = page.sleeper.nose.x; this.draw[1] = draught(page.things); }
     return setFrame(p.use(), f).set('uPaper', this.kit.paper).set('uWash', this.kit.wash).set('uSway', f.reducedMotion ? 0.25 : 1).set('uAlpha', 1)
       .set('uActors', this.actorData).set('uCast', this.castOff).set('uShade', s.shade).set('uSun', s.sun).set('uLight', this.light).set('uLightColor', this.lightColor).set('uWind', f.windX * (s.wind ?? 1))
-      .set('uDraw', this.draw);
+      .set('uDraw', this.draw).set('uCall', this.asks);
   }
   private setLayer(p: Program, l: Layer) {
     const d = l.def;
@@ -235,13 +238,15 @@ export class World {
     });
     this.setLayer(blend.use(), this.ground); this.ranges(f, this.ground, this.ground.blend);
     if (f.quality > 0) this.drawCast(f, blend);
-    for (const { layer, front } of this.movers) if (!front) { this.setLayer(blend, layer); this.ranges(f, layer, layer.blend); }
+    for (const { layer, front } of this.movers) if (!front && !this.still(layer)) { this.setLayer(blend, layer); this.ranges(f, layer, layer.blend); }
     this.lake?.drawFarRings(f, this.z(this.slots.flow)); this.flow?.draw(f, this.z(this.slots.flow));
     for (const l of this.near) { this.setLayer(blend.use(), l); this.ranges(f, l, l.blend); }
     gl.disable(gl.DEPTH_TEST);
     this.drawBirds(f, false);
     gl.depthMask(true);
   }
+  /** Air that stands still is not there. */
+  private still = (l: Layer) => l.moved.air !== undefined && l.moved.air[1]! < 0.004;
   private solid(p: Program, f: Frame, l: Layer) { if (l.solid.length) { this.setLayer(p, l); this.ranges(f, l, l.solid); } }
 
   private drawCast(f: Frame, blend: Program) {
@@ -260,7 +265,7 @@ export class World {
   drawFront(f: Frame) {
     const { gl, kit, scene: s } = this;
     blendPremultiplied(gl);
-    if (this.movers.some((m) => m.front)) this.drawFrontMovers(f);
+    if (this.movers.some((m) => m.front && !this.still(m.layer))) this.drawFrontMovers(f);
     const over = this.setSheets(kit.blend, f);
     this.setLayer(over, this.over); this.ranges(f, this.over, this.over.blend);
     if (this.puffs.active) { setFrame(kit.puff.use(), f).set('uSand', s.sand).set('uFalls', SOIL); this.puffs.mesh.draw(gl.POINTS); }
@@ -281,7 +286,7 @@ export class World {
     for (let i = this.movers.length - 1; i >= 0; i--) if (this.movers[i]!.front) this.solid(solid, f, this.movers[i]!.layer);
     gl.enable(gl.BLEND); gl.depthMask(false);
     const blend = this.setSheets(kit.blend, f);
-    for (const { layer, front } of this.movers) if (front) { this.setLayer(blend, layer); this.ranges(f, layer, layer.blend); }
+    for (const { layer, front } of this.movers) if (front && !this.still(layer)) { this.setLayer(blend, layer); this.ranges(f, layer, layer.blend); }
     gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
   }
 

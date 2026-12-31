@@ -59,7 +59,7 @@ class StandIn {
   constructor(private gl: GL) { const b = drawAnimal().bake(); this.mesh = new Mesh(gl, LAYOUT, b.verts, b.idx); }
   draw(f: Frame, a: Actor) {
     const k = getKit(this.gl), p = setFrame(k.blend.use(), f);
-    p.set('uPaper', k.paper).set('uWash', k.wash).set('uSway', 0).set('uAlpha', 1).set('uCast', [0, 0, 0, 0]).set('uShade', [0.1, 0.2, 0.3]).set('uSun', [0, 0, 0]).set('uGust', 1)
+    p.set('uPaper', k.paper).set('uWash', k.wash).set('uSway', 0).set('uAlpha', 1).set('uCast', [0, 0, 0, 0]).set('uShade', [0.1, 0.2, 0.3]).set('uSun', [0, 0, 0])
       .set('uLayer', [1, -a.x, -a.y]).set('uSoft', 1).set('uThick', 0.1).set('uAir', [1, 1, 1, 0]).set('uPile', [0, 0.0001]).set('uPush', 0).set('uDuck', 0);
     this.mesh.draw();
   }

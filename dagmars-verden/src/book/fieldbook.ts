@@ -185,11 +185,12 @@ export class FieldBook {
     this.base = new Target(gl, f.resX, f.resY);
     this.base.bind();
     this.bg.use().set('uGrain', this.ink.grain).set('uRes', [f.resX, f.resY]).set('uPpt', f.resX / 32).set('uAt', PAGE_ORDER.indexOf(page.page) / (PAGE_ORDER.length - 1)); drawFull(gl);
-    this.marks = marks(page.found, H);
+    const room = places(page.page, page.found);
+    this.marks = marks(page.found, room, H);
     this.ink.draw(this.marks, { ox: 0, oy: 0, ppt: u * FINE, w: f.resX, h: f.resY });
     page.found.forEach((tag, i) => {
       const l = this.type.set(TAG_WORD[tag], 'note', Math.round(21 * u));
-      this.type.draw(l, markX(i, page.found) * u - (l.w / 2 - l.pad), (H - 42) * u, LEAD, at, { turn: -0.02 });
+      this.type.draw(l, markX(i, room) * u - (l.w / 2 - l.pad), (H - 42) * u, LEAD, at, { turn: -0.02 });
     });
     if (!this.drawn) return;
     this.plate = new Plate(gl, this.ink, 0, w, f.resY);
@@ -214,12 +215,12 @@ export class FieldBook {
 }
 
 const MARK_STEP = 104;
-/** Room for three; a page that knows a fourth way makes room for it. */
-const places = (found: readonly SolutionTag[]) => Math.max(3, found.length), markX = (i: number, found: readonly SolutionTag[]) => LEFT_MIDDLE + (i - (places(found) - 1) / 2) * MARK_STEP;
+/** Room for three; a page that knows a fourth way makes room for it, and the first page only knows one. */
+const places = (page: PageId, found: readonly SolutionTag[]) => Math.max(page === 'shore' ? 1 : 3, found.length), markX = (i: number, room: number) => LEFT_MIDDLE + (i - (room - 1) / 2) * MARK_STEP;
 /** Three short pencil lines at the foot of the page. A kind of solution that has been found stands on its line as a small sketch; the others are just lines. */
-function marks(found: readonly SolutionTag[], H: number): Stroke[] {
-  return Array.from({ length: places(found) }, (_, i) => i).flatMap((i) => {
-    const tag = found[i], x = markX(i, found), y = H - 66, at = (pts: readonly XY[], p: number | number[], s: number) => fine(pts.map(([a, b]) => [x + a, y + b] as const), p, s + i * 40);
+function marks(found: readonly SolutionTag[], room: number, H: number): Stroke[] {
+  return Array.from({ length: room }, (_, i) => i).flatMap((i) => {
+    const tag = found[i], x = markX(i, room), y = H - 66, at = (pts: readonly XY[], p: number | number[], s: number) => fine(pts.map(([a, b]) => [x + a, y + b] as const), p, s + i * 40);
     return [at([[-27, 0.6], [0, -0.4], [27, 0.4]], [0, 0.04, 0], 11), ...(tag ? PICTURE[tag].map((l, k) => at(l.map(([a, b]): XY => [a * 0.95, b * 0.95 - 17]), [0.12, 0.20, 0.06], 20 + k)) : [])];
   });
 }

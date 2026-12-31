@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { InkId, SimInput } from '../src/core/types';
 import { deriveAbilities } from '../src/creature/abilities';
 import { Animator } from '../src/creature/animator';
+import { FLOOR, Footing } from '../src/creature/footing';
 import { derivePersonality } from '../src/creature/personality';
 import { STRIDE } from '../src/creature/skeleton';
 import { PAGES } from '../src/pages';
@@ -28,6 +29,23 @@ function check(a: Animator, b: Body, who: string): void {
 /** How far a point is inside the wood of the trunk, square to its face. */
 const FACE = PAGES.trunk.ground.findIndex((v, i, g) => i > 0 && g[i - 1]![1] - v[1] > 10), [LO, HI] = [PAGES.trunk.ground[FACE - 1]!, PAGES.trunk.ground[FACE]!];
 const depth = (x: number, y: number): number => { const dx = HI[0] - LO[0], dy = HI[1] - LO[1]; return ((x - LO[0]) * -dy + (y - LO[1]) * dx) / Math.hypot(dx, dy); };
+
+/** Vertices along the middle of a long body, from end to end. */
+function middle(a: Animator): number[] {
+  const { min, bounds, mesh: { pos } } = a.rig, out: number[] = [], n = pos.length / 2;
+  for (let i = 0; i <= 24; i++) {
+    const x = min.x + (bounds.w * i) / 24, ys = Array.from({ length: n }, (_, v) => v).filter((v) => Math.abs(pos[2 * v]! - x) < 0.25).map((v) => pos[2 * v + 1]!), y = (Math.min(...ys) + Math.max(...ys)) / 2;
+    let best = 0;
+    for (let v = 1; v < n; v++) if (Math.hypot(pos[2 * v]! - x, pos[2 * v + 1]! - y) < Math.hypot(pos[2 * best]! - x, pos[2 * best + 1]! - y)) best = v;
+    if (ys.length && !out.includes(best)) out.push(best);
+  }
+  return out;
+}
+/** Which way round triangle t is, in the world (at 0) or on the sheet (at 2). */
+const cross = (v: Float32Array, idx: ArrayLike<number>, t: number, at: number): number => {
+  const [a, b, c] = [idx[t]! * STRIDE + at, idx[t + 1]! * STRIDE + at, idx[t + 2]! * STRIDE + at] as const;
+  return (v[b]! - v[a]!) * (v[c + 1]! - v[a + 1]!) - (v[c]! - v[a]!) * (v[b + 1]! - v[a + 1]!);
+};
 
 describe('on the trunk', () => {
   test.each(['cat', 'stickman', 'spider', 'horse', 'snake-outline'])('%s holds on with its feet and stays out of the wood', (name) => {
@@ -66,11 +84,72 @@ describe('on the trunk', () => {
     expect(deep, `deepest point, at ${where}`).toBeLessThan(0.45);
     expect(leapt, 'furthest any part of it moves in one picture').toBeLessThan(1);
   });
+  test.each(['snake', 'snake-outline', 'caterpillar'])('%s stays in one piece at the foot: idle, hopping, jumping, catching and walking away', (name) => {
+    const bad: string[] = [];
+    for (const x0 of [29.5, 29.7, 29.85, 29.98]) for (const flick of [0, 1, 4, 12, 25]) {
+      const { body, anim, run } = actor(name, 'amber', 'trunk', x0), { idx } = anim.rig.mesh, line = middle(anim), V = anim.verts, before = (run(0), V.slice()), { mind } = anim, thinks = mind.step.bind(mind);
+      let what = '', wantsToHop = false;
+      mind.step = (...a) => { thinks(...a); if (wantsToHop) { mind.leap = true; wantsToHop = false; } };
+      const go = (label: string, move: number, ticks: number, jump = false) => {
+        what = label;
+        for (let i = 0; i < ticks; i++) {
+          run(move, 1, jump && i === 0);
+          let deep = 0, moved = 0;
+          for (let v = 0; v < V.length; v += STRIDE) { if (V[v + 1]! < LO[1]) deep = Math.max(deep, depth(V[v]!, V[v + 1]!)); moved = Math.max(moved, Math.hypot(V[v]! - before[v]!, V[v + 1]! - before[v + 1]!)); }
+          before.set(V);
+          // While the sheet is turned over it is seen from its edge.
+          if (anim.edge > 0) continue;
+          let long = 0, turned = 0;
+          for (let k = 1; k < line.length; k++) { const a = line[k - 1]! * STRIDE, b = line[k]! * STRIDE; long = Math.max(long, Math.hypot(V[a]! - V[b]!, V[a + 1]! - V[b + 1]!) / Math.hypot(V[a + 2]! - V[b + 2]!, V[a + 3]! - V[b + 3]!)); }
+          for (let t = 0; t < idx.length; t += 3) if (cross(V, idx, t, 0) * cross(V, idx, t, 2) * anim.hand < 0) turned++;
+          if (long > 1.6 || turned > 0.025 * (idx.length / 3) || deep > 0.6 || moved > 1) bad.push(`${x0} ${flick} ${what} ${i}: stretched ${long.toFixed(2)}, folded ${turned}, ${deep.toFixed(2)} in the wood, moved ${moved.toFixed(2)}`);
+        }
+      };
+      go('idle', 0, 180); wantsToHop = true; go('hop', 0, 60);
+      go('jump', 0, 70, true);
+      if (flick) go('leap', 0, flick, true);
+      go('catch', 1, 45, !flick); go('sink', 0, 20); go('kick', 0, 100, true); go('away', -1, 200);
+      expect(body.x).toBeLessThan(22);
+      expect(anim.face.on).toBe(false);
+    }
+    expect(bad.slice(0, 5), `${bad.length} bad pictures`).toEqual([]);
+  });
+  test.each(['snake', 'snake-outline', 'caterpillar', 'cat'])('%s that jumps on its way up lands on the wall again, and is seen where it is', (name) => {
+    for (const from of [4, 8, 12]) for (const held of [0, 1]) for (const slides of [false, true]) {
+      const { body, anim, run } = actor(name, 'amber', 'trunk', 25), at = `from ${from}, held ${held}, slides ${slides}`;
+      for (let i = 0; i < 1500 && body.up < from; i++) run(1);
+      expect(body.climbing, at).toBe(true);
+      run(held, 1, true);
+      expect(body.climbing, at).toBe(false);
+      // Even if it found no hold, the picture has to stay with it.
+      if (slides) Object.assign(body, { a: { ...body.a, climbs: false } });
+      let far = 0, low = -99, back = false;
+      for (let i = 0; i < 240; i++) {
+        run(held);
+        let y = 0; for (let v = 0; v < anim.count; v++) y += anim.verts[v * STRIDE + 1]! / anim.count;
+        far = Math.max(far, Math.abs(y + 0.5 * body.shape.height - body.y)); low = Math.max(low, body.y); back ||= body.climbing;
+      }
+      expect(far, at).toBeLessThan(0.5 * body.rig.bounds.w + 1);
+      if (!slides && held) { expect(back, at).toBe(true); expect(low, at).toBeLessThan(-from + 2); }
+    }
+  });
   test('it straightens up again on top', () => {
     const { body, anim, run } = actor('cat', 'amber', 'trunk', 25);
     for (let i = 0; i < 1500 && body.x < HI[0] + 5; i++) run(1);
     expect(body.x).toBeGreaterThan(HI[0] + 4.9);
     expect(anim.face.on).toBe(false);
+  });
+  test.each(['cat', 'horse', 'dragon'])('%s sits on the ground on its way up, not in it', (name) => {
+    const { body, anim, run } = actor(name, 'amber', 'trunk', 25);
+    let deep = 0, climbed = 0;
+    for (let i = 0; i < 500; i++) {
+      run(1);
+      if (!body.climbing || anim.face.k < 0.98) continue;
+      climbed++;
+      for (let v = 0; v < anim.count; v++) if (anim.verts[v * STRIDE]! < LO[0]) deep = Math.max(deep, anim.verts[v * STRIDE + 1]! - LO[1]);
+    }
+    expect(climbed).toBeGreaterThan(200);
+    expect(deep).toBeLessThan(0.4);
   });
   test('resin draws threads after a foot that lets go', () => {
     const { body, anim, run } = actor('cat', 'amber', 'trunk', 25);
@@ -80,6 +159,14 @@ describe('on the trunk', () => {
   });
 });
 
+test('what is beside the foot of a wall is no floor to shade or hide a body with', () => {
+  const f = new Footing(), { ground } = PAGES.trunk;
+  f.read((x) => profileAt(ground, x), 20, 34); f.weigh(true, 1);
+  const open = (x: number) => f.floor[2 * Math.round((x - f.span[0]) / f.span[1]) + 1]!;
+  expect(open(24)).toBe(1); expect(open(LO[0])).toBe(0); expect(open(HI[0])).toBe(0);
+  for (let i = 1; i < FLOOR; i++) expect(Math.abs(f.floor[2 * i + 1]! - f.floor[2 * i - 1]!)).toBeLessThan(0.3);
+  expect(f.touch).toBeCloseTo(1); f.weigh(false, 1); expect(f.touch).toBeLessThan(0.01);
+});
 test('a branch carries the feet, not the ground far below it', () => {
   const l = PAGES.trunk.ledges[0]!, { body, anim, run } = actor('bird', 'ink', 'trunk', (l.x0 + l.x1) / 2, -l.y + 1);
   run(0, 90);

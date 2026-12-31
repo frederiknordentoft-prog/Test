@@ -76,9 +76,10 @@ const KNOTS: readonly Knot[] = [{ x: 34.6, y: -5.4, s: 0.95 }, { x: 39.6, y: -10
 /** One tree. The wall one climbs, the bough one walks on, and the stem that goes on up out of the picture. */
 function giant(g: Giant, page: PageDef): LayerBuilder {
   const l = new LayerBuilder(1), r = rng(5), { foot, crown: high, x1, left, top, walk } = g, tl = on(left.pts), far = top.x1;
-  // Its stem goes on behind the path, forks, and takes the light.
-  limb(l, r, { pts: [[x1 + 9.4, high + 1.5], [x1 + 10.8, high - 5], [x1 + 13.6, high - 11], [x1 + 18.6, high - 17], [x1 + 22, high - 24]], w: [1.7, 0.6], tones: BOUGH, sun: SUN, rings: 7, line: 0.7 });
-  stem(l, r, { left: (y) => x1 + 0.5 + 0.12 * (high - y) + 0.35 * Math.sin((y - high) * 0.3), right: (y) => x1 + 11.4 - 0.13 * (high - y) + 1.6 * Math.exp((y - high) / 2.4) + 0.3 * Math.sin(y * 0.26 + 1), top: high - 24, foot: high + 1.4, tones: GIANT, sun: -0.6, flutes: 7, knots: [{ x: x1 + 4.4, y: high - 8.4, s: 0.6 }, { x: x1 + 7.4, y: high - 13.6, s: 0.5 }], line: 0.8, show: [high - 18, high + 1], sink: { from: high - 3.4, to: high + 0.6, into: GIANT.shade, most: 0.55 } });
+  // Its stem goes on behind the path, forks, and takes the light. It is never seen to end: from where the leaves begin it tapers hardly at all.
+  const up = (y: number) => { const h = high - y; return h < 18 ? h : 18 + 8 * (1 - Math.exp((18 - h) / 8)); };
+  limb(l, r, { pts: [[x1 + 9.4, high + 1.5], [x1 + 10.8, high - 5], [x1 + 13.6, high - 11], [x1 + 18.6, high - 17], [x1 + 22, high - 24], [x1 + 24, high - 34], [x1 + 25, high - 46]], w: [1.7, 0.4], tones: BOUGH, sun: SUN, rings: 7, line: 0.7 });
+  stem(l, r, { left: (y) => x1 + 0.5 + 0.12 * up(y) + 0.35 * Math.sin((y - high) * 0.3), right: (y) => x1 + 11.4 - 0.13 * up(y) + 1.6 * Math.exp((y - high) / 2.4) + 0.3 * Math.sin(y * 0.26 + 1), top: high - 46, foot: high + 1.4, tones: GIANT, sun: -0.6, flutes: 7, knots: [{ x: x1 + 4.4, y: high - 8.4, s: 0.6 }, { x: x1 + 7.4, y: high - 13.6, s: 0.5 }], line: 0.8, show: [high - 18, high + 1], sink: { from: high - 3.4, to: high + 0.6, into: GIANT.shade, most: 0.55 } });
   // The ground, and the wall that stands in it.
   l.sheet([[left.x0, 15, 1], ...left.pts, [g.x0 + 30, foot + 0.3, 1], [g.x0 + 30, 15, 1]], { paint: wash('#C3B47C', '#7D7350', -0.5, 1.9), shade: { dx: 0.1, dy: -0.06, soft: 0.7, alpha: 0.32 }, step: 0.25, line: INK, hatch: Hatch.slope, follow: tl });
   slopeStrokes(l, r, (x) => tl(x) + 0.35, left.x0, g.x0 - 1, 34, 0.5, ['#DCCB8E', '#9A9358', '#B7A76C']);

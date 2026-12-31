@@ -3,7 +3,7 @@ import { clamp, lerp, smooth } from '../core/math';
 import { hex, type RGB } from '../core/palette';
 import { rng, type Rng } from '../core/rng';
 import { profileAt, type PageDef } from '../sim/page';
-import { Hatch, INK, LayerBuilder, Mat, mix3, type Paint, type Shade, type Skin } from './builder';
+import { Air, Hatch, INK, LayerBuilder, Mat, mix3, type Paint, type Shade, type Skin } from './builder';
 import { caps, crozier, fern, moss, twig } from './forest';
 import type { Pt } from './geom';
 import type { Mover } from './scene';
@@ -163,24 +163,35 @@ export function beast(page: PageDef): Mover[] {
 
   /** Its breath: air and leaves drawn down the slope into the nose and pushed out again, as far as it can be felt. Then the snort, all at once. */
   function breath(): Mover[] {
-    const sniff = new LayerBuilder(), snort = new LayerBuilder(), leaves = new LayerBuilder(0.5), q = rng(31), nx = X(0.1), ny = Y(0.2, 0.42), air = ['#FFFDF0', '#A9B5AC', '#87968F'], dry = ['#C79A54', '#A9B064', '#8E6F56', '#DCC58A'];
-    for (let i = 0; i < 24; i++) {
-      const leaf = i % 12 > 4, high = 0.3 + 5 * ((i * 0.618) % 1), far = s.reach + 1 + q();
+    const [inn, out, snort, before] = [0, 1, 2, 3].map(() => new LayerBuilder()) as [LayerBuilder, LayerBuilder, LayerBuilder, LayerBuilder], leaves = new LayerBuilder(0.5), q = rng(31), nx = X(0.1), ny = Y(0.2, 0.42), CHALK = '#FFFDF4', dry = ['#C79A54', '#A9B064', '#8E6F56', '#DCC58A'];
+    const over = (x: number, y: number, off = 0.4): Pt => [x, Math.min(y, top(x) - off)];
+    // In: from far up the slope, straight and narrower all the way.
+    for (let i = 0; i < 21; i++) {
+      const leaf = i > 11, high = 0.4 + 4.6 * ((i * 0.618) % 1), far = s.reach + 1 + q();
       const way = Array.from({ length: 9 }, (_, k): Pt => { const t = k / 8, d = far * (1 - t) ** 1.25, x = nx - d; return [x, lerp(ny, Math.min(top(x), 0.2) - high * (0.5 + 0.5 * smooth(0, s.reach * 0.7, d)), smooth(0, 3.4, d))]; });
-      sniff.stream(way, leaf ? 0.12 + 0.05 * q() : 0.09 + 0.08 * q(), 4.4, ((i * 0.382) % 1), (leaf ? dry : air)[i % (leaf ? 4 : 3)]!, leaf);
+      if (leaf) (i % 4 ? inn : before).stream(way, 0.15 + 0.06 * q(), 4.4, (i * 0.382) % 1, dry[i % 4]!, Air.leaf); else inn.stream(way, (t) => 0.7 - 0.58 * t ** 1.5, 4.4, (i * 0.382) % 1, CHALK, Air.in);
     }
-    for (let i = 0; i < 30; i++) {
-      // Most of it out along the ground and up; some of it back over its own forehead.
-      const leaf = i % 3 === 1, u = ((i * 0.618) % 1), back = i % 5 === 4, a = back ? 1.75 + 0.5 * u : 0.1 + 1.15 * u, len = (back ? 7 : 8) + 4 * q(), dx = -Math.cos(a), dy = -Math.sin(a);
+    // Out: wider all the way, and at the end it curls up and is gone.
+    for (let i = 0; i < 18; i++) {
+      const leaf = i > 11, u = (i * 0.618 + 0.2) % 1, a = 0.30 + 0.95 * u, len = 7.6 - 2.6 * u + q(), end: Pt = over(nx - Math.cos(a) * len, ny - Math.sin(a) * len), way: Pt[] = [[nx, ny], ...[0.22, 0.4, 0.58, 0.8].map((t) => over(nx - Math.cos(a) * len * t, ny - Math.sin(a) * len * t ** 1.4))], m = way[1]!;
+      way.splice(1, 0, [lerp(nx, m[0], 0.42), lerp(ny, m[1], 0.6)]);
+      if (leaf) { out.stream([...way, end], 0.15 + 0.06 * q(), 4.4, (i * 0.382) % 1, dry[i % 4]!, Air.leaf); continue; }
+      const R = 0.75 + 0.5 * q(), b = a + 0.25, c: Pt = [end[0] + Math.sin(b) * R, end[1] - Math.cos(b) * R];
+      for (let k = 0; k <= 6; k++) { const g = Math.PI / 2 + b + k * 0.72, e = R * (1 - 0.09 * k); way.push([c[0] + Math.cos(g) * e, c[1] + Math.sin(g) * e]); }
+      out.stream(way, (t) => 0.12 + 0.6 * smooth(0, 0.6, t), 6.5, (i * 0.382) % 1, CHALK, Air.out);
+    }
+    // The snort: all of it at once along the ground and up, a little back over its own forehead.
+    for (let i = 0; i < 24; i++) {
+      const leaf = i % 3 === 1, u = ((i * 0.618) % 1), back = i % 6 === 5, a = back ? 1.75 + 0.5 * u : 0.1 + 1.15 * u, len = (back ? 6 : 8) + 4 * q(), dx = -Math.cos(a), dy = -Math.sin(a), k0 = 0.8 + 0.6 * q();
       const way = Array.from({ length: 7 }, (_, k): Pt => { const t = k / 6, x = nx - 0.2 + dx * len * t + (back ? 3.4 * t * t : 0); return [x, Math.min(ny + dy * len * t - 0.5 * Math.sin(Math.PI * t) + 1.4 * t * t * (back ? 0 : 1), top(x) - 0.3)]; });
-      snort.stream(way, leaf ? 0.13 + 0.06 * q() : 0.1 + 0.14 * q(), len * 1.25, leaf ? -0.2 * q() : -0.12 * q(), (leaf ? dry : air)[i % (leaf ? 4 : 3)]!, leaf);
+      if (leaf) snort.stream(way, 0.13 + 0.06 * q(), len * 1.25, -0.2 * q(), dry[i % 4]!, Air.leaf); else snort.stream(way, (t) => 0.14 + k0 * t ** 0.8, len * 1.4, 0.26 + 0.2 * q(), CHALK, Air.snort);
     }
     for (let i = 0; i < 22; i++) {
       const d = 0.5 + q() * 4.6, x = nx - d, y = top(x) - 0.04 - (i % 3 ? 0.1 : 0.5 * d) * q(), a = q() * 6, z = 0.3 + 0.26 * q();
       leaves.strip([[x, y], [x + Math.cos(a) * z * 0.5, y + Math.sin(a) * z * 0.3 - 0.06], [x + Math.cos(a) * z, y + Math.sin(a) * z * 0.5]], (t) => 0.095 * Math.sin(Math.PI * clamp(0.05 + 0.93 * t, 0, 1)) ** 0.8 + 0.004, { paint: dry[i % 4]!, shade: HAIR, step: 0.06 });
     }
     const pivot = { x: nx, y: top(x0 - 2) }, tone: [number, number] = [0.3, 1];
-    return [{ paper: leaves, how: 'nose', pivot, amount: -0.26, par: 1, thick: 0.05 }, { paper: sniff, how: 'sniff', pivot, par: 1, thick: 0.05, tone, front: true }, { paper: snort, how: 'snort', pivot, par: 1, thick: 0.05, tone, front: true }];
+    return [{ paper: leaves, how: 'nose', pivot, amount: -0.26, par: 1, thick: 0.05 }, ...([[inn, 1], [out, -1]] as const).map(([paper, amount]): Mover => ({ paper, how: 'sniff', pivot, amount, par: 1, thick: 0.05, tone })), { paper: snort, how: 'snort', pivot, par: 1, thick: 0.05, tone }, { paper: before, how: 'sniff', pivot, par: 1, thick: 0.05, tone, front: true }];
   }
 
   /** The eye, the lid that lies over it, and the brow over both. */

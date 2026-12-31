@@ -214,11 +214,12 @@ export class CreatureView {
     const b = a.follows, { footing, rig: { bounds } } = this;
     if (!b) return;
     const reach = 0.6 * bounds.w + 1, far = 1.1 * bounds.h * Math.min(2, Math.abs(f.lightX / f.lightY)), ink = b.mode === 'ink', x0 = ink ? Math.min(b.inkFrom.x, b.inkTo.x) : b.x, x1 = ink ? Math.max(b.inkFrom.x, b.inkTo.x) : b.x;
-    footing.read(a.groundAt, x0 - reach - (f.lightX > 0 ? far : 0), x1 + reach + (f.lightX < 0 ? far : 0));
-    const g = a.groundAt(b.x), hole = isVoid(g), flying = b.mode === 'air' || b.mode === 'swim' || ink;
+    footing.read(a.floorAt, x0 - reach - (f.lightX > 0 ? far : 0), x1 + reach + (f.lightX < 0 ? far : 0));
+    const g = a.floorAt(b.x), hole = isVoid(g), flying = b.mode === 'air' || b.mode === 'swim' || ink;
     if (!flying) footing.stand(b.x, b.y - b.settle, b.mode === 'topple' ? 0 : b.slope);
     else if (hole) footing.stand(b.x, Math.min(footing.heights[0]!, footing.heights[FLOOR - 1]!), 0);
-    else footing.stand(b.x, g, (a.groundAt(b.x + 0.4) - a.groundAt(b.x - 0.4)) / 0.8);
+    else footing.stand(b.x, g, (a.floorAt(b.x + 0.4) - a.floorAt(b.x - 0.4)) / 0.8);
+    footing.weigh(!flying, this.passed);
     this.loose = a.stage.on || b.grab || b.blown || a.face.k > 0.4 ? 1 : flying && (hole || ink && !a.home) || b.wet > 0 ? -1 : 0;
     const [sx, sy] = footing.base, q = f.revealR < 0 || a.stage.on ? 0 : f.revealR >= 1e5 ? 1 : f.revealR > Math.hypot(sx - f.revealX, sy - f.revealY) + 0.4 ? 1 : 0;
     // Whoever is already here when the page opens in colour has had it all along.
@@ -240,7 +241,7 @@ export class CreatureView {
     const { footing: g } = this;
     return setFrame(p.use(), f).set('uForm', this.form).set('uInk', this.baked.color.tex).set('uGrain', this.ink.grain).set('uRect', this.rect)
       .set('uFill', this.fill).set('uLine', this.line).set('uHand', this.hand).set('uSeed', this.seed).set('uPx', px).set('uWash', Math.max(0, this.wash)).set('uCold', this.cold)
-      .set('uSpan', g.span).set('uFloor', g.heights).set('uGap', g.gap).set('uBase', g.base).set('uLoose', this.loose);
+      .set('uSpan', g.span).set('uFloor', g.floor).set('uTouch', g.touch).set('uGap', g.gap).set('uBase', g.base).set('uLoose', this.loose);
   }
   private surface(p: Program, f: Frame, a: Animator, px: number): Program {
     const { torso: t, bounds: { w, h } } = this.rig, e = a.verts, m = this.middle * STRIDE;

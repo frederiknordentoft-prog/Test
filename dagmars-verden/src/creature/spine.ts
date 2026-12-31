@@ -71,11 +71,13 @@ export class Spine {
 
   /** The heights it is counted in have moved: it now lies along a face, or no longer. */
   shift(by: Tern): void { for (let i = 0; i < N; i++) this.y[i]! += by; this.lastY += by; }
+  /** Back from a bent frame to the heights of the world, y being that of the body. */
+  leave(face: Face, dir: number, y: Tern): void { for (let i = 0; i < N; i++) this.y[i]! += y + face.drop(dir * this.x[i]!); this.lastY += y; }
 
   step(dt: number, st: Stance, time: number, mind: Mind, curious: number, face: Face | null): void {
     const { rest, half, ripple, floor, y, dx } = this, pace = Math.abs(st.speed), breath = 0.09 * Math.min(1, this.span / 6);
     this.go = damp(this.go, st.grounded ? smooth(0.1, 1.6, pace) : 0, 7, dt);
-    this.grip = damp(this.grip, st.grounded ? 1 : 0, st.grounded ? 26 : 10, dt);
+    this.grip = damp(this.grip, st.grounded ? 1 : face ? 0.6 : 0, st.grounded ? 26 : 10, dt);
     this.nod = damp(this.nod, mind.head, 8, dt);
     // The end that goes first is a head, eyes or not: it is carried, it sways and sniffs, bows over an edge and rises to look at you.
     const nose = st.x + st.dir * (this.x0 + this.span), edge = isVoid(st.ground(nose + 0.9 * st.dir)) && !isVoid(st.ground(nose - 0.4 * st.dir)), size = clamp(0.115 * this.span, 0.25, 1.15);
@@ -96,7 +98,8 @@ export class Spine {
       const swim = (1 - grip) * (air + deep * (1.15 - 0.95 * u) * Math.sin(0.8 * this.wave * x + this.swum) - st.swim * (1 - st.sink) * 1.1 * size * front) - st.sink * 0.16 * this.span * (2 * u - 1) ** 2;
       const to = lerp(st.y + rest[i]! - droop + swim, floor[i]! - half[i]! - over, grip), was = y[i]!;
       y[i] = Number.isNaN(was) ? to : damp(was + fall * (1 - grip), to, 26, dt);
-      if (grip > 0.9 || st.swim > 0.5) y[i] = Math.min(y[i]!, floor[i]! - half[i]!);
+      if (face) y[i] = Math.max(y[i]!, floor[i]! - Math.max(half[i]!, face.room(st.dir * this.x[i]!) - half[i]!));
+      if (face || grip > 0.9 || st.swim > 0.5) y[i] = Math.min(y[i]!, floor[i]! - half[i]!);
     }
     if (this.tall) { for (let i = 0; i < N; i++) this.calm[i] = y[i]! - rest[i]!; for (let k = 0; k < 6; k++) soften(this.calm, 2); return; }
     for (let i = 0; i < N; i++) this.s[i] = Math.atan(clamp((y[Math.min(N - 1, i + 1)]! - y[Math.max(0, i - 1)]!) / (this.x[Math.min(N - 1, i + 1)]! - this.x[Math.max(0, i - 1)]!), -3, 3)) - this.restTurn[i]!;
@@ -133,8 +136,9 @@ export class Spine {
     const u = clamp((rx - this.x0) / this.dx, 0, N - 1.001), i = Math.floor(u), f = u - i, r = lerp(this.rest[i]!, this.rest[i + 1]!, f), d = ry - r, y = lerp(this.y[i]!, this.y[i + 1]!, f) - base, x = lerp(rx, lerp(this.x[i]!, this.x[i + 1]!, f) + rx - this.x0 - u * this.dx, k);
     if (this.tall) { out[0] = x; out[1] = ry + k * lerp(y - r, lerp(this.calm[i]!, this.calm[i + 1]!, f) - base, smooth(-0.5, -1.7, d)); out[2] = 1; out[3] = 0; return; }
     const c = lerp(1, lerp(this.c[i]!, this.c[i + 1]!, f), k), s = k * lerp(this.s[i]!, this.s[i + 1]!, f);
-    // The rim of the paper at a steep end is pressed flat instead of going into the ground.
-    out[0] = x - d * s; out[1] = Math.min(lerp(r, y, k) + d * c, lerp(this.floor[i]!, this.floor[i + 1]!, f) - base + RIM + 6 * (1 - k * this.grip)); out[2] = c; out[3] = s;
+    // The rim of the paper at a steep end is pressed flat instead of going into the ground. In the air there is no ground.
+    const lies = k * this.grip;
+    out[0] = x - d * s; out[1] = Math.min(lerp(r, y, k) + d * c, lerp(this.floor[i]!, this.floor[i + 1]!, f) - base + RIM + (6 * (1 - lies)) / Math.max(0.01, lies)); out[2] = c; out[3] = s;
   }
 
   /** Height of the underside at sample i, world. */

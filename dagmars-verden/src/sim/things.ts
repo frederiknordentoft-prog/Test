@@ -26,7 +26,7 @@ export function stepThings(page: PageDef, bodies: readonly Body[], dt: number): 
 // ---------------------------------------------------------------- the trunk on the stone
 
 /** Stiffness of the swing and what brakes it; how far a load that is too small dips it; what a landing adds. */
-const SWING = 26, BRAKE = 7, DIP = 0.24, STAMP = 0.1;
+const SWING = 26, BRAKE = 7, DIP = 0.28, STAMP = 0.1;
 
 /** Height of the trunk at its two ends when tilted by k. */
 export function leverEnds(l: Lever, k: number): { near: Tern; far: Tern } {
@@ -54,7 +54,7 @@ function rock(page: PageDef, l: Lever, t: Things, bodies: readonly Body[], dt: n
     for (let i = 0; i < b.eventCount; i++) { const e = b.events[i]!; if (e.kind === 'land' || e.kind === 'hop') t.turning += STAMP * Math.min(1, s) * e.value; }
   }
   t.pressed = clamp(sum, 0, 1);
-  const to = sum >= 1 ? 1 : DIP * t.pressed ** 1.5;
+  const to = sum >= 1 ? 1 : DIP * t.pressed;
   t.turning += (SWING * Math.min(1.5, Math.max(1, sum)) * (to - t.tilt) - BRAKE * t.turning) * dt;
   let tilt = t.tilt + t.turning * dt;
   // It knocks against the ground at either end.

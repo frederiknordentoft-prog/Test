@@ -2,7 +2,7 @@ import type { Abilities, Rig, SimInput, Tern } from '../core/types';
 import { clamp, damp, easeInOut, lerp } from '../core/math';
 import { profileAt, type PageDef } from './page';
 import { shapeOf, type Shape } from './shape';
-import { breathAt, ceilingOver, climbTop, faceAt, gapAt, isVoid, onLooseTrunk, onToppleGround, resinAt, SHEER, slopeAt, wallBetween, waterAt, windAt, type Gap, type Wind } from './terrain';
+import { breathAt, ceilingOver, climbTop, faceAt, gapAt, isVoid, onLooseTrunk, onToppleGround, resinAt, SHEER, slopeAt, wallBetween, wallUnder, waterAt, windAt, type Gap, type Wind } from './terrain';
 
 export const GRAVITY = 30;
 export const COYOTE = 0.1;
@@ -372,8 +372,7 @@ function startClimb(b: Body, move: number, page: PageDef): boolean {
   if (move < -0.05) for (let i = 1; i < g.length; i++) { const x = g[i]![0]; if (b.x >= x && b.x < x + 0.3 && faceAt(g, g[i - 1]![0], g[i - 1]![0], 1.5) === i - 1) return cling(b, i - 1, g[i - 1]![1] - g[i]![1] - 0.05); }
   return false;
 }
-function catchFace(b: Body, page: PageDef): boolean {
-  const f = faceAt(page.ground, b.x - 0.2, b.x + b.shape.frontX + 0.2, 0);
+function catchFace(b: Body, page: PageDef, f = faceAt(page.ground, b.x - 0.2, b.x + b.shape.frontX + 0.2, 0)): boolean {
   if (f < 0) return false;
   const lo = page.ground[f]!, up = lo[1] - b.y;
   if (up < 0.1 || up > lo[1] - page.ground[f + 1]![1] - 0.2) return false;
@@ -648,6 +647,8 @@ function land(b: Body, page: PageDef, y0: Tern): void {
   // Only a scramble over an edge starts below the surface; an ordinary landing stops dead on it.
   b.settle = clamp(Math.min(b.y, y0) - b.ground, 0, 3);
   b.bridging = support.bridge; b.gliding = false; b.groundTime = 0; b.blown = false; b.grab = 0;
+  // What sticks does not slide off a wall it lands on.
+  if (b.a.climbs && b.ledge < 0 && catchFace(b, page, wallUnder(page.ground, b.x))) return;
   if (slips(b, page)) { b.mode = 'slide'; b.y = b.ground; b.settle = 0; if (Math.abs(b.slope) > SHEER) b.vx = 0; emit(b, 'slip'); return; }
   b.airTime = 0; b.flapsLeft = b.a.flaps;
   emit(b, b.hopping ? 'hop' : 'land', speed);

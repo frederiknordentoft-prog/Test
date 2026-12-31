@@ -28,7 +28,10 @@ export function fern(l: LayerBuilder, r: Rng, x: number, y: number, s: number, p
     for (let i = 1; i <= m; i++) for (const side of [-1, 1]) {
       const t = 0.12 + (0.86 * i) / m, p = at(t), q = at(t + 0.04), dx = q[0] - p[0], dy = q[1] - p[1], g = Math.hypot(dx, dy) || 1, w = len * 0.27 * Math.sin(Math.PI * (0.2 + (t - 0.12) * 0.9)) * (0.85 + 0.3 * r());
       const e: [number, number] = [p[0] + ((-dy * side + dx * 0.55) / g) * w, p[1] + ((dx * side + dy * 0.55) / g) * w + 0.12 * w];
-      l.strip([p, [(p[0] + e[0]) / 2 + (dx / g) * w * 0.12, (p[1] + e[1]) / 2 + (dy / g) * w * 0.12], e], (u) => 0.042 * s * Math.sin(Math.PI * (0.18 + 0.8 * u)) + 0.003, { paint, bend, shade: f === n - 1 && o.shade !== null && i % 3 === 0 ? o.shade ?? THIN : null, step: s > 1.1 ? w / 2 : w, cast });
+      const cover = f === n - 1 && o.shade !== null && i % 3 === 0 ? o.shade ?? THIN : null;
+      // One that is only a few pixels long needs no bend and no belly.
+      if (w < 0.32) { l.strip([p, e], (u) => 0.041 * s * (1 - 0.85 * u) + 0.003, { paint, bend, shade: cover, raw: true, cast }); continue; }
+      l.strip([p, [(p[0] + e[0]) / 2 + (dx / g) * w * 0.12, (p[1] + e[1]) / 2 + (dy / g) * w * 0.12], e], (u) => 0.042 * s * Math.sin(Math.PI * (0.18 + 0.8 * u)) + 0.003, { paint, bend, shade: cover, step: s > 1.1 ? w / 2 : w, cast });
     }
   }
 }
@@ -40,13 +43,13 @@ export function crozier(l: LayerBuilder, x: number, y: number, h: number, dir: 1
 }
 
 /** Leaves by the thousand, cut out in one go: a cloud whose whole rim is leaf tips, heavier below. tip: length of one leaf. */
-export function foliage(l: LayerBuilder, r: Rng, x: number, y: number, w: number, h: number, tip: number, paint: Paint, o: { shade?: Shade | null; line?: number; drift?: number; fill?: number } = {}) {
+export function foliage(l: LayerBuilder, r: Rng, x: number, y: number, w: number, h: number, tip: number, paint: Paint, o: { shade?: Shade | null; line?: number; drift?: number; fill?: number; /** Far off a leaf is only its tip. */ crude?: boolean } = {}) {
   const p: Pt[] = [], a0 = r() * 6, a1 = r() * 6, round_ = Math.PI * (w + h), n = Math.max(9, Math.round(round_ / (tip * 1.15)));
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.2832, k = 1 + 0.16 * Math.sin(a * 3 + a0) + 0.10 * Math.sin(a * 5 + a1) + 0.05 * Math.sin(a * 9 + a0), low = Math.sin(a) > 0 ? 0.72 : 1;
     const bx = x + Math.cos(a) * w * k, by = y + Math.sin(a) * h * k * low, out = tip * (0.45 + 0.9 * r()), da = a + (r() - 0.5) * 1.1;
     const c = Math.cos(da), s = Math.sin(da), leaf = (u: number, v: number, e?: 1): Pt => [bx + (c * u - s * v) * out, by + (s * u * 0.8 + c * v) * out + 0.22 * out * u * u, e];
-    p.push([bx - 0.12 * tip * s, by, 1], leaf(0.45, -0.26), leaf(1, 0, 1), leaf(0.5, 0.3));
+    if (o.crude) p.push([bx - 0.2 * tip * s, by, 1], leaf(0.95, 0, 1)); else p.push([bx - 0.12 * tip * s, by, 1], leaf(0.45, -0.26), leaf(1, 0, 1), leaf(0.5, 0.3));
   }
   l.sheet(p, { paint, shade: o.shade === undefined ? { dx: 0.1, dy: 0.22, soft: 0.4, alpha: 0.28 } : o.shade, step: Math.max(0.12, tip * 0.8), depth: 0.24, fill: o.fill ?? Math.max(0.6, w / 2.5), line: o.line, drift: o.drift, hatch: Hatch.cross });
 }
@@ -57,7 +60,7 @@ export function crown(l: LayerBuilder, r: Rng, x: number, y: number, w: number, 
     // From below and behind to the top; each tier shorter than the one under it.
     const k = i / (n - 1), tier = Math.floor(k * (tiers - 0.01)), up = tier / (tiers - 1), wide = Math.sqrt(1 - 0.72 * up * up), side = ((i * 0.618 + tier * 0.37) % 1) * 2 - 1, s = (0.34 + 0.2 * r()) * wide;
     const px = x + side * w * (wide - s * 0.7) + sun.x * w * 0.12 * k, py = y + h * (0.62 - 1.35 * up + 0.22 * (r() - 0.5) + 0.25 * side * side), lit = clamp(k * 0.8 + 0.25 * side * Math.sign(sun.x) + 0.15 * (r() - 0.5), 0, 1), c = mix(paints[1], paints[0], smooth(0.3, 0.95, lit)), d = mix(paints[2], paints[1], smooth(0.2, 1, lit));
-    foliage(l, r, px, py, w * s, h * (0.17 + 0.08 * r()), tip, wash(c, d, py - h * 0.2, py + h * 0.2), o);
+    foliage(l, r, px, py, w * s, h * (0.17 + 0.08 * r()), tip, wash(c, d, py - h * 0.2, py + h * 0.2), { ...o, crude: n < 5 });
   }
 }
 const mix = (a: string, b: string, t: number) => { const c = mix3(hex(a), hex(b), t); return '#' + c.map((v) => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join(''); };

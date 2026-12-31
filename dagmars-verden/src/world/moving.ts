@@ -13,7 +13,7 @@ export const STILL: Moved = { at: new Float32Array(3), by: Float32Array.of(1, 1,
 /** Seconds are 1 / this: how quickly an eye opens, and how slowly it falls shut. */
 const OPENS = 14, SHUTS = 2.2;
 /** Seconds after the eye opened: it draws its breath, and the snort leaves the nose, a moment before whoever stands there is thrown. */
-const GASP = 0.12, SPENT = 0.62;
+const GASP = 0.12, SPENT = 0.85;
 export const SNORT = 0.46;
 
 /** What goes in (+) and out (-) through the nose of the sleeper, in parts of a quiet breath. */
@@ -43,7 +43,7 @@ export class Moving {
     } else if (d.how === 'breath') by[0] = by[1] = 1 + (d.amount ?? 0.02) * (t?.breath ?? 0);
     else if (d.how === 'nose') by[0] = by[1] = damp(by[0]!, 1 + (d.amount ?? 0) * clamp(draught(t), -1.5, 2.4), 18, dt);
     else if (d.how === 'afloat') by[2]! -= by[3]! * dt;
-    else if (d.how === 'sniff') { const k = draught(t); air![0]! += Math.max(k, -1.2) * dt; air![1] = damp(air![1]!, smooth(0.1, 0.7, Math.abs(k)), 7, dt); }
+    else if (d.how === 'sniff') { const k = draught(t) * (d.amount ?? 1); air![0] = k > 0 || air![1]! > 0.01 ? air![0]! + clamp(k, 0, 1.8) * dt : 0; air![1] = damp(air![1]!, smooth(0.08, 0.5, k), 7, dt); }
     else if (d.how === 'snort') { const s = (t?.awake ?? -1) - SNORT; air![0] = s; air![1] = smooth(0, 0.05, s) * (1 - smooth(SPENT * 0.6, SPENT, s)); }
     else {
       const wide = t && t.awake >= 0 ? 1 : 0, stir = clamp(t?.stir ?? 0, 0, 1);

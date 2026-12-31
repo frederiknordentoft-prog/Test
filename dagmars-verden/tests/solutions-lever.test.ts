@@ -28,8 +28,8 @@ describe('the trunk on the stone', () => {
     expect(play('lever', 'giant').tag).toBe('heavy');
     expect(play('lever', 'cat').solved).toBe(false);
     expect(play('lever', 'cat', 'graphite').tag).toBe('heavy');
-    // What waded through the pond is not always enough here.
-    for (const n of ['spider', 'giraffe']) { expect(play('pond', n, 'graphite').solved, n).toBe(true); expect(play('lever', n, 'graphite').solved, n).toBe(false); }
+    // The heaviest ink is not enough for a slight one.
+    for (const n of ['ball', 'stickman']) expect(play('lever', n, 'graphite').solved, n).toBe(false);
     expect(play('lever', 'giant', 'feather').solved).toBe(false);
     expect(play('lever', 'bird').tag).toBe('light');
   });
@@ -57,7 +57,7 @@ describe('the trunk on the stone', () => {
   });
 
   test('two who are too light alone are heavy enough together', () => {
-    const PAIRS: [string, InkUse, string, InkUse][] = [['horse', 'ink', 'blob', 'ink'], ['giraffe', 'graphite', 'cat', 'ink'], ['stickman', 'graphite', 'horse', 'ink'], ['giant', 'feather', 'text', 'graphite'], ['spider', 'graphite', 'snake', 'ink']];
+    const PAIRS: [string, InkUse, string, InkUse][] = [['horse', 'ink', 'blob', 'ink'], ['cat', 'ink', 'cat', 'ink'], ['stickman', 'graphite', 'horse', 'ink'], ['giant', 'feather', 'text', 'graphite'], ['spider', 'ink', 'horse', 'ink']];
     for (const [n1, i1, n2, i2] of PAIRS) {
       const one = body(n1, i1), two = body(n2, i2), at = `${n1} in ${i1} and ${n2} in ${i2}`;
       expect(one.a.mass, at).toBeLessThan(l.load);
@@ -88,7 +88,7 @@ describe('the trunk on the stone', () => {
   });
 
   test('three small ones will do as well', () => {
-    const c = body('cat'), r = start(c), friends = [23, 25].map((x) => createBody(c.rig, c.a, x, 0));
+    const c = body('spider'), r = start(c), friends = [23, 25].map((x) => createBody(c.rig, c.a, x, 0));
     r.others = friends.slice(0, 1); lead(r, l.near + 0.7);
     for (let i = 0; i < 150; i++) step(r, STILL);
     expect(r.page.things!.hooked).toBe(false);

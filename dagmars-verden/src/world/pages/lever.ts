@@ -9,7 +9,7 @@ import { beard, boulder, caps, column, crozier, deep, fern, foliage, limb, litte
 import { bank } from '../foreground';
 import type { Pt } from '../geom';
 import { shaft } from '../heaven';
-import { on, pocket, roots, slab, slopeStrokes, strata, type Block } from '../land';
+import { bed, FLOOR, on, pocket, roots, slab, slopeStrokes, strata, type Block } from '../land';
 import type { Greys } from '../rock';
 import type { LayerDef, Mover, Scene } from '../scene';
 import { well } from '../well';
@@ -121,7 +121,11 @@ function ground(g: Rest): LayerBuilder {
 function banks(l: LayerBuilder, g: Rest) {
   const r = rng(12), { l: L, left, right, ledge } = g, tl = on(left.pts), tr = on(right.pts), x0 = L.near, x1 = L.far;
   slopeStrokes(l, r, (x) => tl(x) + 0.35, left.x0, x0 - 0.6, 30, 0.5, ['#C2C488', '#7F8A55', '#8E9A60']);
-  strata(l, { ...left, x1: x0 - 1.05 }, tl, [{ k: 1.7, amp: 0.34, f: 0.22, paint: wash('#7A5A41', '#5A4335', 1.2, 3.2) }, { k: 3.9, amp: 0.5, f: 0.17, paint: wash('#4A3B33', '#2F2E2C', 3.4, 6) }]);
+  // Where the earth broke off its beds broke with it, each a little differently.
+  for (const [k, amp, f, paint, out] of [[1.7, 0.34, 0.22, wash('#7A5A41', '#5A4335', 1.2, 3.2), [1.08, 1.3, 1.02, 1.24, 1.12]], [3.9, 0.5, 0.17, wash('#4A3B33', '#2F2E2C', 3.4, 6), [1.2, 1.04, 1.26, 1.1, 1.2]]] as const) {
+    const top = bed({ ...left, x1: x0 - out[0] }, tl, k, amp, f), [ex, ey] = top.at(-1)!;
+    l.sheet([[left.x0, FLOOR, 1], ...top.slice(0, -1), [ex - 0.35, ey - 0.02], [ex, ey + 0.22, 1], ...out.slice(1).map((d, i): Pt => [x0 - d, ey + 0.7 + i * 0.85, i % 2 ? undefined : 1]), [x0 - 1.15, FLOOR, 1]], { paint, shade: { dx: 0.04, dy: -0.14, soft: 0.45, alpha: 0.3 }, step: 0.35, line: 0.4, depth: 1.1 });
+  }
   for (const [x, d, w] of [[1.5, 2.6, 1.1], [7.4, 2.4, 0.8], [13.6, 2.7, 1.3], [18.6, 2.5, 0.9]] as const) pocket(l, r, x, tl(x) + d, w, ['#B9BBA2', '#7D8B7E', '#A08A6C']);
   for (const [x, h] of [[-3, 1.6], [2.4, 1.3], [6.6, 1.7], [11.6, 1.8], [13, 1.4], [17, 1.5], [20.4, 1.7]] as const) roots(l, r, x, tl(x) + 0.35, h, '#A97F55');
   // The bank on the right is held up by stones that lie on each other, and by roots over them.
@@ -147,12 +151,14 @@ function banks(l: LayerBuilder, g: Rest) {
   moss(l, r, x1 + 0.01, right.x1, tr, 0.55, MOSS, { line: INK, puff: 0 });
 }
 
+/** Half the width of the end of the trunk as one sees it: the near end begins that much further in. */
+const END = 0.46;
 const NEAT: Shade = { dx: 0.05, dy: 0.2, soft: 0.45, alpha: 0.42 };
 /** The one that fell. Its crown is long gone; the root still holds the earth it stood in. Painted as it lies at rest. */
 function fallen(g: Rest): LayerBuilder {
   const l = new LayerBuilder(1), r = rng(44), { l: L, far, line } = g, x0 = L.near, x1 = L.far, W: [number, number] = [0.74, 1.35], cx = x1 - 1.3, cy = far + 2.3;
   // The trunk.
-  const top: Pt[] = []; for (let x = x0 + 0.12; x < x1 - 1; x += 1.35) top.push([x, line(x)]);
+  const top: Pt[] = []; for (let x = x0 + END; x < x1 - 1; x += 1.35) top.push([x, line(x)]);
   limb(l, r, { pts: [...top, [x1 - 0.35, line(x1 - 0.35)]], w: W, tones: LOG, sun: SUN, flat: true, line: INK, rings: 26, shade: NEAT });
   const thick = (x: number) => 2 * (W[0] + (W[1] - W[0]) * clamp((x - x0) / (x1 - x0), 0, 1) ** 0.8);
   // Plates of bark still on it, long ones, and the bare wood between.
@@ -162,10 +168,12 @@ function fallen(g: Rest): LayerBuilder {
   }
   // Stumps of branches, the pale break towards us.
   for (const [x, v, s, d] of [[25.4, 0.62, 0.24, -1], [32.2, 0.4, 0.3, 1], [34.9, 0.66, 0.2, -1]] as const) { const y = line(x) + thick(x) * v; limb(l, r, { pts: [[x, y], [x + d * s * 1.4, y + s * 0.7], [x + d * s * 2.6, y + s * 1.7]], w: [s, s * 0.62], tones: LOG, sun: SUN, line: 0.6 }); const e = [x + d * s * 2.6, y + s * 1.7] as const; l.sheet(Array.from({ length: 8 }, (_, i): Pt => { const a = i * 0.785, q = s * 0.6 * (i % 2 ? 1.05 : 0.86); return [e[0] + Math.cos(a) * q * 0.8, e[1] + Math.sin(a) * q]; }), { paint: '#E8C894', shade: null, step: 0.05, depth: 0.1, line: 0.5 }); }
-  // Where it broke: fresh wood, long splinters. The only pale thing down here.
-  const break_: Pt[] = [[x0 + 1.5, line(x0) + 0.16, 1], [x0 + 0.02, line(x0) + 0.03, 1], [x0 + 0.42, 0.24, 1], [x0 + 0.08, 0.38, 1], [x0 + 0.62, 0.55, 1], [x0 + 0.2, 0.74, 1], [x0 + 0.85, 0.86, 1], [x0 + 0.38, 1.1, 1], [x0 + 0.95, 1.2, 1], [x0 + 0.7, 1.45, 1], [x0 + 2.2, 1.36, 1], [x0 + 1.5, 1.0, 1], [x0 + 2.5, 0.8, 1], [x0 + 1.7, 0.5, 1]];
-  l.sheet(break_.map(([x, y]): Pt => [x, y + L.y, 1]), { paint: (x, y) => mix3(hex('#F2D6A0'), hex('#B4683A'), clamp((x - x0) / 2.2 + (y - L.y) * 0.18, 0, 1)), shade: { dx: 0.05, dy: 0.08, soft: 0.16, alpha: 0.4 }, step: 0.1, depth: 0.24, fill: 0.3, line: 0.8 });
-  for (const v of [0.3, 0.62, 0.95, 1.22]) seam(l, [[x0 + 0.5, L.y + v], [x0 + 1.1, L.y + v + 0.03], [x0 + 1.9, L.y + v - 0.02]], 0.022, '#8E4B36');
+  // The end towards the path, turned a little to us: bark around it, and every year it lived. In grey, too, one must see that this is a trunk.
+  const ex = x0 + END, ey = L.y + 0.75, oval = (k: number, n = 22, dx = 0, dy = 0): Pt[] => Array.from({ length: n }, (_, i): Pt => { const a = (i / n) * 6.2832, q = k * (1 + 0.025 * Math.sin(a * 3 + 1) + 0.015 * Math.sin(a * 5)); return [ex + dx + Math.cos(a) * END * q, ey + dy + Math.sin(a) * 0.76 * q]; });
+  l.sheet(oval(1), { paint: wash('#8F7C62', '#4A3E34', L.y, L.y + 1.5), shade: { dx: -0.05, dy: 0.1, soft: 0.3, alpha: 0.5 }, step: 0.08, depth: 0.1, line: 0.9 });
+  l.sheet(oval(0.86), { paint: (x, y) => mix3(hex('#FBE6BC'), hex('#D09A62'), clamp(Math.hypot((x - ex) / END, (y - ey) / 0.76) * 0.7 + (y - ey) * 0.3, 0, 1)), shade: null, step: 0.07, depth: 0.1, fill: 0.2, line: 0.5 });
+  for (const [k, w] of [[0.72, 0.022], [0.57, 0.016], [0.45, 0.024], [0.31, 0.016], [0.17, 0.022]] as const) { const o = oval(k, 16, 0.05 * (0.86 - k), 0.09 * (0.86 - k)); seam(l, [...o, o[0]!], w, '#8E5B38'); }
+  for (const a of [-1.9, 0.5, 2.6]) seam(l, [[ex + 0.05, ey + 0.08], [ex + 0.2 * Math.cos(a), ey + 0.36 * Math.sin(a)], [ex + END * 0.84 * Math.cos(a + 0.1), ey + 0.64 * Math.sin(a + 0.1)]], 0.022, '#6E3E2C');
   // The root plate: earth, stones and roots, torn out of the ground in one piece.
   const soil = (k: number, dx: number, dy: number, hi: string, lo: string, weight: number) => { const p: Pt[] = []; for (let i = 0; i < 30; i++) { const a = (i / 30) * 6.2832, q = 1 + 0.07 * Math.sin(a * 3 + k * 5) + (r() - 0.5) * 0.13, x = cx + dx + Math.cos(a) * 2.35 * k * q, y = cy + dy + Math.sin(a) * 2.6 * k * q; p.push([x, Math.max(y, line(Math.min(x, x1)) + 0.1), i % 3 === 1 ? 1 : undefined]); } l.sheet(p, { paint: wash(hi, lo, cy + dy - 2.2 * k, cy + dy + 2.3 * k), shade: { dx: -0.06, dy: 0.14, soft: 0.5, alpha: 0.44 }, step: 0.14, fill: 0.7, depth: 1.1, line: weight, hatch: Hatch.cross }); };
   const root = (w: number, ...p: [number, number][]) => limb(l, r, { pts: p.map(([x, y]): Pt => [x1 + x, far + y]), w: [w, 0.035], tones: ROOT, sun: SUN, rings: 3, line: 0.7, grown: 0.22 });
@@ -184,8 +192,9 @@ function fallen(g: Rest): LayerBuilder {
   moss(l, r, x0 + 1.7, x1 - 0.1, line, 0.5, MOSS, { line: INK, puff: 0 });
   for (const [x, s] of [[30.2, 0.55], [34.4, 0.7], [37.4, 0.6]] as const) fern(l, r, x, line(x) + 0.5, s, FERN, { hang: true, fronds: 5 });
   beard(l, r, 29, line(29) + thick(29) * 0.93, 0.8, 0.9, ['#8EA45A', '#6B8A50']); beard(l, r, 33.2, line(33.2) + thick(33.2) * 0.95, 1.0, 1.2, ['#8EA45A', '#6B8A50']);
-  ember(l, x0 + 1.05, L.y + 1.02, 0.3); ember(l, x0 + 1.5, L.y + 0.86, 0.2);
-  l.glow(x0 + 1, L.y + 0.7, 2.6, 1.7, '#A06A18', Mat.pulse); l.glow(x0 + 1, L.y + 0.7, 2.2, 1.5, '#C88A2C');
+  ember(l, x0 + 1.02, L.y + 1.14, 0.3); ember(l, x0 + 1.46, L.y + 0.92, 0.2);
+  // Weak and wide, so that it dies away in the dark around it.
+  l.glow(x0 + 1.1, L.y + 1.05, 2.4, 2.0, '#875814', Mat.pulse); l.glow(x0 + 1.1, L.y + 1.05, 1.2, 1.0, '#6E4810', Mat.pulse); l.glow(x0 + 1.1, L.y + 1.0, 2.2, 1.7, '#B07A26');
   return l;
 }
 /** Yellow brain fungus on the broken end. It has kept its colour when nothing else has. */
@@ -228,7 +237,7 @@ const SILL = -7.2;
 function build(page: PageDef): Scene {
   const g = atRest(page), land = ground(g), [things, rim] = props(page, g), f = rng(87), far = (par: number, haze: number, soft: number): LayerDef => ({ paper: depths(par), par, thick: 0.04, haze, soft });
   banks(land, g);
-  const trunk: Mover = { paper: fallen(g), how: 'lever', pivot: { x: g.l.pivot, y: g.l.y }, par: 1, thick: 0.09, push: true };
+  const trunk: Mover = { paper: fallen(g), how: 'lever', pivot: { x: g.l.pivot, y: g.l.y }, par: 1, thick: 0.09, push: true, tone: [0.2, 0.86] };
   return {
     anchor: ANCHOR,
     sky: { top: hex('#4F7A5C'), mid: hex('#9FBA85'), low: hex('#DBE4B6'), band: hex('#EDF2D0'), sun: hex('#F0F0C6'), horizon: 0.55, sunAt: [0.08, -0.12, 0.34, 0.30], cloud: [0.5, 0.8, 0.3, 0.25] },
@@ -236,7 +245,7 @@ function build(page: PageDef): Scene {
       { paper: new LayerBuilder(), par: 0.04, thick: 0.03 }, far(0.11, 0.34, 2), far(0.24, 0.16, 1.4), { paper: roof(0.3), par: 0.3, thick: 0.04, haze: 0.14, soft: 1.4 }, far(0.46, 0.06, 1.1), { paper: roof(0.5), par: 0.5, thick: 0.05, soft: 1.4 },
       { paper: shoulder(), par: 0.74, thick: 0.07 },
     ],
-    ground: { paper: land, par: 1, thick: 0.09, push: true }, movers: [trunk],
+    ground: { paper: land, par: 1, thick: 0.09, push: true, tone: [0.165, 0.71] }, movers: [trunk],
     near: [{ paper: things, par: 1, thick: 0.07, push: true }, { paper: light(g), par: 0.95, thick: 0.05 }],
     over: rim,
     front: [{ paper: eaves(), par: 1.25, thick: 0.08, soft: 4, sill: 1, tone: [0.2, 0.42] }, { paper: frame(), par: 1.3, thick: 0.08, soft: 3.5, duck: true, sill: SILL, tone: [0.22, 0.5] }, bank({

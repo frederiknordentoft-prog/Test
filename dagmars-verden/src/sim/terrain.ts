@@ -96,6 +96,11 @@ export function faceAt(p: Profile, x0: Tern, x1: Tern, higher: Tern): number {
   }
   return -1;
 }
+/** The face that x itself is on, or -1. */
+export function wallUnder(p: Profile, x: Tern): number {
+  for (let i = 1; i < p.length; i++) { const a = p[i - 1]!, b = p[i]!; if (x >= a[0] && x <= b[0] && a[1] - b[1] > SHEER * (b[0] - a[0]) && !isVoid(a[1])) return i - 1; }
+  return -1;
+}
 /** The trunk on the stone rocks until its roots have caught. */
 export const onLooseTrunk = (page: PageDef, x: Tern) => page.lever !== undefined && !page.things?.hooked && x > page.lever.near && x < page.lever.far;
 

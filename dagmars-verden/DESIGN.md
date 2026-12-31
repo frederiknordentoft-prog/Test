@@ -25,6 +25,9 @@ Falmet verden = gråt papir med blyantsstreg. Restaureret = akvarel i fuld farve
 - **Indbyggere:** gamle væsner bliver boende på siden, hvor de blev tegnet.
 - **Blyanten:** en blyant ligger i sidens nederste venstre hjørne og åbner arket (ud over at holde på væsnet).
 
+- **Skoven (side 5–8):** her tæller det, man er lavet af. Søen, stammen på stenen, harpiksen og den sovende bor i `sim/things.ts`; `livePage` giver hver side sin egen bevægelige grund.
+- **Flokken:** fra side 6 skifter man væsen ved at trykke på det.
+
 ## Koordinater
 1 enhed = 1 tern. **y peger nedad overalt** (ark, verden, rig, skærm). Arket er 16 × 12 med (0,0) øverst til venstre. Et væsens verdensposition er `rig.origin`: jordpunktet under tyngdepunktet. Rig-data er altid i ark-koordinater og i den retning, det blev tegnet; spejling sker ved visning.
 

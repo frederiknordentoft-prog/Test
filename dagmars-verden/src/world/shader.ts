@@ -97,6 +97,7 @@ uniform float uAlpha;
 uniform vec4 uAir;     // aerial haze: colour and amount; also quiets the pencil
 uniform vec3 uShade;   // colour of shadows once the page is restored
 uniform vec3 uSun;     // where the sun stands on screen (offset from the camera), and how far its warmth reaches
+uniform float uCall;   // 1: somebody has gone past the well without touching it
 uniform vec2 uStream;  // the clock that strips of air run by, and how clear they are
 uniform vec2 uTone;    // how dark the darkest and the lightest paint of this layer is while the page is faded
 uniform vec4 uActors[4];
@@ -110,7 +111,16 @@ ${RUN_GLSL}void main(){
   if(mat==2){ float t=vD*.5+.5, a=t*t*(3.-2.*t)*vCol.b*uAlpha*vK, m=colour(vP,uLayer.x); a*=mix(uLayer.x>.99?1.5:1.,1.,m); o=vec4(mix(vec3(.20,.21,.26),uShade,m)*a,a); return; }
   if(mat==8||mat==9){ float t=clamp(vD*.5+.5,0.,1.), m=colour(vP,uLayer.x); t=t*t*(3.-2.*t)*(weight>.5?level():1.);
     if(runs()) m+=2.2*exp(-pow((uReveal.z-travel(vP,uLayer.x)-2.5)/2.2,2.)); // flares as the colour reaches it
-    o=vec4(vCol*t*(mat==8?.30*m:(.10+.34*pow(.5+.5*sin(uTime*1.7),2.))*max(1.-m,0.)),0.); return; }
+    o=vec4(vCol*t*(mat==8?.30*m:(.10+.34*pow(.5+.5*sin(uTime*1.7),2.)+(weight>.5?uCall*(.35+.25*sin(uTime*1.7)):0.))*max(1.-m,0.)),0.); return; }
+  if(mat==10&&weight<.9){ // air: a few feathered lines of chalk and lead in a faint haze, never as much as half there
+    float x=vR.x, u=fract(x-uStream.x*vR.z+vR.y), m=colour(vP,1.), big=step(.65,weight), pale=0., dark=0., all=0.; vec4 g=texture(uPaper,vP*.23+vR.y);
+    for(int i=0;i<5;i++){ float k=float(i), h=fract(vR.y*7.3+k*.618), q=u-.10*h, body=smoothstep(0.,.20,q)*(1.-smoothstep(.34,.46,q));
+      float c=(k-2.)*.34+.13*sin(x*8.+k*2.3+vR.y*40.-uTime*.5), d=(vD-c)*vR.w/max(.026+.030*h,1./uPpt), l=exp(-d*d)*body*(.75+.25*h); all+=body*.2;
+      if(i==1||i==3) dark=max(dark,l); else pale=max(pale,l); }
+    float haze=all*exp(-vD*vD*3.5)*(1.-vD*vD)*mix(.42,.80,big), ends=smoothstep(0.,.05,x)*(1.-smoothstep(.90,1.,x));
+    if(weight>.55) ends*=1.-smoothstep(0.,.16,x-uStream.x*vR.z-.05); // what is breathed out has not been there before
+    pale=max(pale,haze)*(.85+.4*g.g); dark*=.75+.5*g.g; float a=min(max(pale,dark),1.)*ends*uStream.y*mix(.42,.46,m);
+    o=vec4(mix(mix(vec3(dot(vCol,vec3(.33))),vCol,m),mix(vec3(.27,.28,.33),uShade,m),dark/(pale+dark+1e-4))*a,a); return; }
   if(mat==10){ // a strip of paper turning over in the wind
     float u=fract(vR.x-uStream.x*vR.z+vR.y), turn=cos(u*17.+vR.y*50.+uTime*.8), body=smoothstep(0.,.14,u)*(1.-smoothstep(.22,.40,u)), wide=.36+.64*abs(turn), show=uStream.y*mix(1.,.45,colour(vP,1.)); // on the painted page the wind is only just seen
     if(weight>1.){ float q=(u-.016)/.016; body=max(1.-q*q,0.); turn=cos(uTime*4.6+vR.y*90.); wide=.25+.75*abs(turn); show=min(.4+.6*uStream.y,uStream.y*4.); } // a leaf, tumbling

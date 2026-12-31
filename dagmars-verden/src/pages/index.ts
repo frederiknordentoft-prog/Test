@@ -66,8 +66,8 @@ const pond: PageDef = {
   tag: (t) => (!t.swam ? 'light' : t.waded ? (t.mass > 50 ? 'heavy' : 'under') : 'over'),
 };
 
-/** A fallen trunk on a stone, its root end full of earth. Fifty on the near end lifts it to the ledge. */
-const LEVER = { near: 22, pivot: 27, far: 41, y: 0, drop: 2.2, load: 50, hold: 1.2 };
+/** A fallen trunk on a stone, its root end full of earth. Forty-two on the near end, two ordinary creatures, lifts it to the ledge. */
+const LEVER = { near: 22, pivot: 27, far: 41, y: 0, drop: 2.2, load: 42, hold: 1.2 };
 const leverGround: Profile = [[-20, -0.6], [0, -0.2], [14, 0], [22, 0], [22, 0], [27, 0], [41, 0.4], [41, -6], [52, -6.3], [66, -6.8], [86, -7.4]];
 const lever: PageDef = {
   id: 'lever', width: 66,

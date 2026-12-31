@@ -1,5 +1,5 @@
 // What the shaders know about the ground a creature stands on: a line of heights, the hole in it if there is one, and how it stands.
-import { clamp } from '../core/math';
+import { damp, smooth } from '../core/math';
 import type { Tern } from '../core/types';
 import { isVoid } from '../sim/terrain';
 import type { Ground } from './legs';
@@ -7,8 +7,17 @@ import type { Ground } from './legs';
 /** Samples of the ground handed to the shaders. */
 export const FLOOR = 32;
 
+/** Steeper than this it is a wall, dy/dx. */
+const STEEP = 1.6;
+/** So far from a wall the ground is a floor again, tern. */
+const FADE = 1.8;
+
 export class Footing {
   readonly heights = new Float32Array(FLOOR);
+  /** The same for the shaders, in pairs with how far from any wall each spot is, 0..1. */
+  readonly floor = new Float32Array(2 * FLOOR);
+  /** 1 on its feet, 0 in the air. */
+  touch = 1;
   /** x of the first sample, and the step. */
   readonly span: [number, number] = [0, 1];
   /** The hole in the ground, from x to x. */
@@ -34,7 +43,14 @@ export class Footing {
     for (let i = first; i <= last; i++) heights[i] = Number.isNaN(r) || (!Number.isNaN(l) && x0 + i * dx < (gap[0] + gap[1]) / 2) ? l : r;
     for (let i = 0; i < FLOOR; i++) if (isVoid(heights[i]!)) heights[i] = Number.isNaN(l) ? Number.isNaN(r) ? 1e3 : r : l;
   }
-  stand(x: Tern, y: Tern, slope: number): void { this.base[0] = x; this.base[1] = y; this.base[2] = clamp(slope, -1.5, 1.5); }
+  stand(x: Tern, y: Tern, slope: number): void { this.base[0] = x; this.base[1] = y; this.base[2] = Math.abs(slope) > STEEP ? 0 : slope; }
+  /** After read. Everything the ground does to the body fades out towards a wall, and in the air: neither is a floor. */
+  weigh(grounded: boolean, dt: number): void {
+    const { heights: h, floor, span: [, dx] } = this, last = FLOOR - 1;
+    this.touch = damp(this.touch, grounded ? 1 : 0, 12, dt);
+    for (let i = 0; i < FLOOR; i++) { floor[2 * i] = h[i]!; floor[2 * i + 1] = 1 - smooth(0.9, STEEP, Math.max(Math.abs(h[i]! - h[Math.max(0, i - 1)]!), Math.abs(h[Math.min(last, i + 1)]! - h[i]!)) / dx); }
+    for (let i = 1; i <= last; i++) { const o = 2 * i + 1, p = 2 * (last - i) + 1; floor[o] = Math.min(floor[o]!, floor[o - 2]! + dx / FADE); floor[p] = Math.min(floor[p]!, floor[p + 2]! + dx / FADE); }
+  }
 }
 
 /** The last bit of ground between solid x and empty x. */

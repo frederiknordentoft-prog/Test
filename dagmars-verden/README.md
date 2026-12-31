@@ -1,6 +1,6 @@
 # Dagmars verden
 
-Et spil til iPad: du tegner et væsen på ternet papir, det vågner og går ud i en verden uden farve. Kapitel 1, side 1–4.
+Et spil til iPad: du tegner et væsen på ternet papir, det vågner og går ud i en verden uden farve. Otte sider: Kysten til Blæsten (1–4) og Den dybe skov (5–8).
 Dansk, uden net, uden konto, uden indsamling af data. Alt gemmes kun på enheden.
 
 ## Læg den på iPad'en

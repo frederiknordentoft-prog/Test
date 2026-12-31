@@ -651,8 +651,8 @@ export class Stage {
     const ahead = shot.ahead * (this.colour >= 0 && this.colour < VISTA.back ? 1 : b && !this.past(b) ? b.facing : b ? -1 : 1);
     if (cam.cut) { cam.lead = ahead; cam.view = view; cam.foot = foot; }
     else if (speed > 0.6 || this.colour >= 0) cam.lead = damp(cam.lead, ahead, 1.3, dt);
-    // Whoever has just woken something looks it in the eye.
-    const { sleeper, things } = this.page, eye = sleeper && things!.awake >= 0 && things!.awake < 1.1 ? sleeper.nose.x + 8 : lerp(x + cam.lead, whole?.x ?? x + cam.lead, vista);
+    // Whoever has just woken something looks it in the eye. In the wide picture whoever did it is always whole.
+    const { sleeper, things } = this.page, eye = sleeper && things!.awake >= 0 && things!.awake < 1.1 ? sleeper.nose.x + 8 : lerp(x + cam.lead, whole ? Math.max(whole.x, x + long / 2 + 2 - half) : x + cam.lead, vista);
     const tx = clamp(eye, half - 6, this.page.width + 5 - half);
     const ground = this.floor(x), lift = (0.5 - cam.foot) * cam.view * tallness;
     // Over a hole or in the air it keeps the last ground in view instead of diving after the feet.

@@ -2,7 +2,7 @@ import { clamp, smooth } from '../../core/math';
 import { hex } from '../../core/palette';
 import { rng } from '../../core/rng';
 import { profileAt, type PageDef } from '../../sim/page';
-import { Hatch, INK, LayerBuilder, mix3, wash, type Shade } from '../builder';
+import { Air, Hatch, INK, LayerBuilder, mix3, wash, type Shade } from '../builder';
 import { reed, seedheads, sward, tuft } from '../flora';
 import { bank } from '../foreground';
 import type { Pt } from '../geom';
@@ -99,11 +99,11 @@ function wind(page: PageDef): LayerBuilder {
         for (let y = base - 2.4; y > q.y0 + 1; y -= 2.4) { const slope = c.x0 + ((c.x1 - c.x0) * clamp(-y / Math.max(1, -g(c.x1)), 0, 1)); p.push([Math.min(x + Math.sin(y * 0.3 + i * 0.4) * 0.5, slope - off * 0.6), y]); }
         const [ex, ey] = p[p.length - 1]!;
         const back = r(); p.push([ex + 0.3, ey - 1.6], [ex - 1.2 - back, ey - 3.2 - back], [ex - 5, ey - 4.4 - back * 1.5], [ex - 11, ey - 4.8 - back * 2]);
-        l.stream(p, w, speed, r(), paint, leaf);
+        l.stream(p, w, speed, r(), paint, leaf ? Air.leaf : Air.strip);
       } else {
         const y = q.y1 - 0.4 - u * Math.min(11, q.y1 - q.y0 - 1), dir = Math.sign(z.fx), a = dir > 0 ? q.x0 - 2 : q.x1 + 2, p: Pt[] = [];
         for (let k = 0; k <= 8; k++) p.push([a + (dir * (q.x1 - q.x0 + 4) * k) / 8, y + 0.4 * Math.sin(k * 0.9 + y * 0.35)]);
-        l.stream(p, w, speed * 1.3, r(), paint, leaf);
+        l.stream(p, w, speed * 1.3, r(), paint, leaf ? Air.leaf : Air.strip);
       }
     }
   }

@@ -119,8 +119,11 @@ export function land(l: LayerBuilder, r: Rng, o: Ravine, d: Land): Laid {
   if (d.side < 0) pts.push(...lip(-1, from, to).slice(1), ...tuck(-1), [d.x0, under, 1]);
   else if (d.side > 0) pts.push([d.x1, under, 1], ...tuck(1).reverse(), ...lip(1, to, from).slice(0, -1));
   else { const end = 1 / (1 + END); pts.push([d.x1, front, 1], ...lip(1, to, end), ...lip(-1, end, to).slice(1), [d.x0, front, 1]); }
+  // Its shadow falls on the land behind, as far off as the crest and fading towards the lip. One right around the sheet would lie at many depths, and fold into a hard end as soon as the camera walks on.
+  l.par = from;
+  l.beam([[a, crest(a)], ...ridge, [b, crest(b)]], () => 1.3 * from + 0.1, (x) => [0, 0, 0.23 * (reach ? smooth(0, 5 * from, d.side > 0 ? x - a : b - x) : 1)], Mat.shadow);
   l.par = par;
-  l.sheet(pts, { paint, shade: { dx: 0.1 * from, dy: -0.22 * from, soft: 1.1 * from + 0.1, alpha: 0.34 }, step: 0.32, fill: 0.9, depth: 1.6, hatch: Hatch.slope, follow: crest });
+  l.sheet(pts, { paint, shade: null, step: 0.32, fill: 0.9, depth: 1.6, hatch: Hatch.slope, follow: crest });
   const strokes = (x0: number, x1: number) => { for (const [u, n] of [[0.12, 7], [0.42, 6], [0.72, 4]] as const) slopeStrokes(l, r, (x) => on(x, u).y, x0, x1, n, 0.25, [mixHex(top, rim, 0.5), mixHex(low, shade, 0.25), mixHex(top, low, 0.6)], 0.9); };
   if (d.side <= 0) strokes(d.x0 + 1, (reach ? reach[0] : edge(-1, to)) - 0.8);
   if (d.side >= 0) strokes((reach ? reach[1] : edge(1, to)) + 0.8, d.x1 - 1);

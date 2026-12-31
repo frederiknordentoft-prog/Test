@@ -54,7 +54,7 @@ export function stem(l: LayerBuilder, r: Rng, o: Stem): (t: number, y: number) =
   const f = o.flutes ?? 0, fold = (i: number, y: number) => clamp((i + (i % f ? 0.3 * Math.sin(i * 4.1) + 0.26 * Math.sin(y * 0.19 + i * 1.7) + 0.09 * Math.sin(y * 0.5 + i) : 0)) / Math.max(1, f), 0, 1);
   const a: Pt[] = [], b: Pt[] = [];
   for (let y = foot; y > top; y -= step) { a.push([left(y), y]); b.unshift([right(y), y]); }
-  l.sheet([[left(foot), foot, 1], ...a.slice(1), [left(top), top, 1], [right(top), top, 1], ...b.slice(0, -1), [right(foot), foot, 1]], { paint: (x, y) => settle(col(lit(across(x, y))), y), shade: o.shade === undefined ? EDGE : o.shade, step: clamp(wide * 0.2, 0.2, 0.45), depth: Math.min(1.1, Math.max(0.24, wide * 0.4)), fill: wide < 0.9 ? 0 : Math.max(0.5, wide / 5), line: o.line, hatch: Hatch.fall });
+  l.sheet([[left(foot), foot, 1], ...a.slice(1), [left(top), top, 1], [right(top), top, 1], ...b.slice(0, -1), [right(foot), foot, 1]], { paint: (x, y) => settle(col(lit(across(x, y))), y), shade: o.shade === undefined ? EDGE : o.shade, step: clamp(wide * 0.3, 0.2, 0.7), depth: Math.min(1.1, Math.max(0.24, wide * 0.4)), fill: wide < 0.9 ? 0 : Math.max(0.5, wide / 5), line: o.line, hatch: Hatch.fall });
   const run = (t: number, y0: number, y1: number, bow: number, f: (k: number, y: number) => number): Pt[] => { const p: Pt[] = [], n = Math.max(3, Math.round((y1 - y0) / Math.max(step, 0.9))); for (let i = 0; i <= n; i++) { const k = i / n, y = y0 + (y1 - y0) * k; p.push([at(clamp(t + bow * Math.sin(k * 5 + t * 20) + f(k, y), 0.02, 0.98), y), y]); } return p; };
   const n = o.ridges ?? 0;
   for (let i = 0; i < n; i++) {
@@ -70,7 +70,7 @@ export function stem(l: LayerBuilder, r: Rng, o: Stem): (t: number, y: number) =
     p[0]![2] = q[q.length - 1]![2] = 1;
     l.sheet([...p, [at(fold(i, y0), y0), y0, 1], [at(fold(i + 1, y0) + over, y0), y0, 1], ...q], {
       paint: (x, y) => { const t = across(x, y), t0 = across(at(fold(i, y), y), y), t1 = across(at(fold(i + 1, y), y), y), u = clamp((t - t0) / Math.max(0.01, t1 - t0), 0, 1), k = sun < 0 ? u : 1 - u; return settle(col(lit(t) + 0.10 - 0.34 * smooth(0.45, 1, k) - 0.2 * smooth(0.16, 0, k)), y); },
-      shade: { dx: -0.05 * Math.sign(sun), dy: 0, soft: 0.3, alpha: 0.2 }, step: 0.4, depth: 0.55, fill: wide / f / 4, line: 0.15, hatch: Hatch.fall });
+      shade: { dx: -0.05 * Math.sign(sun), dy: 0, soft: 0.3, alpha: 0.2 }, step: 0.7, depth: 0.55, fill: wide / f / 4, line: 0.15, hatch: Hatch.fall });
   }
   // Where two folds meet there is a seam; it opens and closes again.
   for (let i = 0; i < f * 2; i++) {

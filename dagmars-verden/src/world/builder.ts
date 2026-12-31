@@ -9,6 +9,8 @@ export const Mat = {
 } as const;
 /** Which way the pencil went. level: water. slope: along the line in `follow`. fall: down a face. cross: slanted, for foliage. */
 export const Hatch = { none: 0, level: 1, slope: 2, fall: 3, cross: 4 } as const;
+/** What a stream is: air drawn in, breathed out or snorted, a strip of paper, a leaf. The numbers are its line weight, read by the shader. */
+export const Air = { in: 0.5, out: 0.6, snort: 0.7, strip: 1, leaf: 1.5 } as const;
 type HatchId = (typeof Hatch)[keyof typeof Hatch];
 type MatId = (typeof Mat)[keyof typeof Mat];
 export type Paint = string | ((x: number, y: number) => RGB);
@@ -123,8 +125,9 @@ export class LayerBuilder {
     const sh = s.shade === undefined ? NEAR : s.shade;
     if (sh) {
       const off = Math.hypot(sh.dx, sh.dy);
-      // What is blurred this much needs only every second point of the outline.
-      const t = tessellate(sh.soft < 0.2 || c.length < 24 ? c : c.filter((_, i) => i % 2 === 0), [-sh.soft, 0, sh.soft, sh.soft + off], true), base = this.size / STRIDE;
+      // What is blurred needs only every second point of the outline, or fewer still where they lie closer than the blur is wide.
+      const n = c.length, every = sh.soft < 0.2 || n < 24 ? 1 : clamp(Math.round((0.8 * sh.soft * n) / c.reduce((a, p, i) => { const q = c[(i + 1) % n]!; return a + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0)), 2, Math.min(5, Math.floor(n / 8)));
+      const t = tessellate(every === 1 ? c : c.filter((_, i) => i % every === 0), [-sh.soft, 0, sh.soft, sh.soft + off], true), base = this.size / STRIDE;
       t.x.forEach((x, i) => this.vert(x + sh.dx, t.y[i]! + sh.dy, 0, 0, clamp(t.d[i]! / sh.soft, -1, 1), Math.round(sh.alpha * 255), Mat.shadow, seed, s, this.order - 0.5));
       this.part(t.tri, base);
     }
@@ -176,13 +179,14 @@ export class LayerBuilder {
     const s: Skin = { paint, line: 0 };
     this.ribbon(curve(pts, 0.8), (w) => [-w, -w * 0.5, 0, w * 0.5, w], (w, o) => 1 - 2 * Math.abs(o / w), width, 0, 0, painter(paint), mat, this.seed(s), s, this.order);
   }
-  /** Carried by the air along a path: a long paper streamer, or a single leaf. */
-  stream(pts: readonly Pt[], w: number, speed: number, phase: number, paint: Paint, leaf = false) {
-    const p = curve(pts, 0.35), len = p.length * 0.35, from = this.size / STRIDE, s: Skin = { paint, line: leaf ? 1.5 : 1 };
-    this.ribbon(p, () => [-w - 0.05, 0, w + 0.05], (_w, o) => w - Math.abs(o), () => w, 0, 0, painter(paint), Mat.stream, this.seed(s), s, this.order);
+  /** Carried by the air along a path: a long paper streamer, a single leaf, or nothing but the air itself. w: half the width; that of air may change on the way. */
+  stream(pts: readonly Pt[], w: number | ((t: number) => number), speed: number, phase: number, paint: Paint, kind: (typeof Air)[keyof typeof Air] = Air.strip) {
+    const p = curve(pts, 0.35), len = p.length * 0.35, from = this.size / STRIDE, s: Skin = { paint, line: kind }, wide = typeof w === 'number' ? () => w : w, bare = kind < Air.strip;
+    // Of paper one must know how far the edge is, of air how far across one is.
+    this.ribbon(p, bare ? (q) => [-q, 0, q] : (q) => [-q - 0.05, 0, q + 0.05], bare ? (q, o) => o / q : (q, o) => q - Math.abs(o), wide, 0, 0, painter(paint), Mat.stream, this.seed(s), s, this.order);
     for (let i = from, k = 0; i < this.size / STRIDE; i++, k++) {
-      const v = i * STRIDE + 4;
-      this.verts[v] = Math.floor(k / 3) / (p.length - 1); this.verts[v + 1] = phase; this.verts[v + 2] = speed / len; this.verts[v + 3] = w;
+      const v = i * STRIDE + 4, t = Math.floor(k / 3) / (p.length - 1);
+      this.verts[v] = t; this.verts[v + 1] = phase; this.verts[v + 2] = speed / len; this.verts[v + 3] = wide(t);
     }
   }
 

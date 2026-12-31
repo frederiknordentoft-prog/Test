@@ -3,7 +3,7 @@ import { hex, type RGB } from '../../core/palette';
 import { rng, type Rng } from '../../core/rng';
 import type { PageDef } from '../../sim/page';
 import { beast } from '../beast';
-import { Hatch, INK, LayerBuilder, Mat, mix3, wash, type Paint, type Shade } from '../builder';
+import { Air, Hatch, INK, LayerBuilder, Mat, mix3, wash, type Paint, type Shade } from '../builder';
 import { tuft } from '../flora';
 import { bank } from '../foreground';
 import { caps, column, crozier, deep, fern, foliage, limb, litter, moss, type Wood } from '../forest';
@@ -89,7 +89,7 @@ function far(): LayerDef[] {
 /** The path up to the nose, the path behind the tail, and between them the hollow it has pressed into the ground. */
 function ground(page: PageDef, top: (x: number) => number, x0: number, x1: number, bed: number): LayerBuilder {
   const l = new LayerBuilder(1), r = rng(5), all = blocks(page.ground)[0]!.pts;
-  const left: Pt[] = [...all.filter((p) => p[0] < x0), [x0, top(x0), 1]], right: Pt[] = [[x1, top(x1), 1], ...all.filter((p) => p[0] > x1)];
+  const left: Pt[] = [...all.filter((p) => p[0] < x0), [x0, top(x0), 1]], right: Pt[] = [[x1 - 3, top(x1) + 1.6, 1], [x1, top(x1), 1], ...all.filter((p) => p[0] > x1)];
   const S: Shade = { dx: 0.1, dy: -0.06, soft: 0.7, alpha: 0.34 };
   l.sheet([[x0 - 1, FLOOR, 1], [x0 - 1, bed - 1.6, 1], [x0 + 6, bed - 0.7], [(x0 + x1) / 2, bed - 0.5], [x1 - 5, bed - 0.9], [x1 + 1, bed - 1.8, 1], [x1 + 1, FLOOR, 1]], { paint: wash('#3A4858', '#4A4A4C', bed - 1, bed + 3), shade: null, step: 0.4, line: 0.3 });
   const earth = (cool: number): Paint => (x, y) => mix3(mix3(hex('#C2B27C'), hex('#6F6C58'), clamp((y - top(x)) / 3.2, 0, 1)), hex('#454C68'), cool);
@@ -135,8 +135,8 @@ const profileTop = (g: PageDef['ground']) => Math.min(...g.map((p) => p[1]));
 function things(page: PageDef, top: (x: number) => number, x0: number, x1: number, bed: number): [LayerBuilder, LayerDef] {
   const l = new LayerBuilder(0.9), r = rng(9), gx = page.goal.x, [bx, by] = brink(page), OAK: Wood = { light: '#CFC088', mid: '#7F7A5C', shade: '#434C54', deep: '#1E2836' };
   // Loose earth and leaves have drifted up against it: here it goes into the ground.
-  const drift = (x: number) => bed + 0.05 + 0.25 * smooth(x0 + 9, x0 + 4, x) + 0.2 * Math.sin(x * 0.8) + 0.12 * Math.sin(x * 2.1 + 1) + 5 * smooth(x0 - 0.6, x0 - 4, x) + 0.5 * smooth(x1 - 1, x1 + 2, x), p: Pt[] = [];
-  for (let x = x0 - 4; x <= x1 + 2.6; x += 0.9) p.push([x, drift(x)]);
+  const drift = (x: number) => bed + 0.05 + 0.25 * smooth(x0 + 9, x0 + 4, x) + 0.2 * Math.sin(x * 0.8) + 0.12 * Math.sin(x * 2.1 + 1) + 5 * smooth(x0 - 0.6, x0 - 4, x) + 0.5 * smooth(x1 - 1, x1 + 2, x) + 6 * smooth(x1 + 0.4, x1 + 5, x), p: Pt[] = [];
+  for (let x = x0 - 4; x <= x1 + 5; x += 0.9) p.push([x, drift(x)]);
   l.sheet(slab(p), { paint: (x, y) => mix3(mix3(hex('#75725A'), hex('#3C4152'), clamp((y - bed) / 2.2, 0, 1)), hex('#333B58'), 0.5 * smooth(x0, x1, x)), shade: { dx: 0.02, dy: -0.16, soft: 0.5, alpha: 0.5 }, step: 0.25, fill: 0.9, line: 0.5, hatch: Hatch.slope, follow: drift });
   litter(l, r, x0 - 2, x1 + 1, drift, 90, 0.4, LEAVES, 0.8);
   for (let x = x0 + 5.4; x < x1; x += 2.6 + 3.4 * r()) bracken(l, r, x, drift(x) + 0.15, 0.8 + 0.7 * r(), x < 34 ? FERN : DUSKFERN, 6, 33);
@@ -157,7 +157,7 @@ function air(page: PageDef, x0: number, x1: number): LayerBuilder {
   // Each rides one stretch of the way; the next one takes over from it.
   for (let i = 0; i < 14; i++) {
     const a = r(), h = by - 1.2 - 2.6 * a, way: Pt[] = [[bx - 6, by - 0.6 - a], [bx, h + 0.3], [lerp(bx, x0, 0.8), h - 0.6 - a], [lerp(x0, x1, 0.35), h - 1.4], [lerp(x0, x1, 0.75), h - 0.2 + a], [x1 + 4, by + 3 + 2 * a]], from = (i % 4) * 0.21;
-    l.stream(Array.from({ length: 7 }, (_, j): Pt => { const q = (from + 0.37 * (j / 6)) * 5, k = Math.min(4, Math.floor(q)), f = q - k, A = way[k]!, B = way[k + 1]!; return [lerp(A[0], B[0], f), lerp(A[1], B[1], f * f * (3 - 2 * f))]; }), 0.07 + 0.05 * r(), 1.5 + 0.9 * r(), i / 14 + 0.06 * r(), ['#FFFBE6', '#DCC58A', '#FFFBE6'][i % 3]!, true);
+    l.stream(Array.from({ length: 7 }, (_, j): Pt => { const q = (from + 0.37 * (j / 6)) * 5, k = Math.min(4, Math.floor(q)), f = q - k, A = way[k]!, B = way[k + 1]!; return [lerp(A[0], B[0], f), lerp(A[1], B[1], f * f * (3 - 2 * f))]; }), 0.07 + 0.05 * r(), 1.5 + 0.9 * r(), i / 14 + 0.06 * r(), ['#FFFBE6', '#DCC58A', '#FFFBE6'][i % 3]!, Air.leaf);
   }
   return l;
 }

@@ -19,7 +19,8 @@ uniform float uLine; // 1: it is all line and no body: the ink and a wider edge 
 uniform float uCold; // 0..1: it stands out in the grey world and takes its light
 const vec3 PAPER=${v3(PAPER)};
 const float EDGE=0.115; const int FLOOR=${FLOOR};
-uniform vec2 uSpan; uniform float uFloor[FLOOR]; uniform vec2 uGap; // the ground under it: first x and step, heights, and the hole in it from x to x
+uniform vec2 uSpan; uniform vec2 uFloor[FLOOR]; uniform vec2 uGap; // the ground under it: first x and step, heights and how far from a wall they are, 0..1, and the hole in it from x to x
+uniform float uTouch; // 1: on its feet, 0: in the air
 vec4 form(vec2 s){ return texture(uForm,s/vec2(16.,12.)); }
 float dist(vec4 f){ return f.r*${FORM_SPAN.toFixed(3)}-${FORM_LOW.toFixed(3)}; }
 vec2 inkUv(vec2 s){ return vec2((s.x-uRect.x)*uRect.z,1.-(s.y-uRect.y)*uRect.w); }
@@ -27,12 +28,14 @@ vec4 grain(vec2 p){ return texture(uGrain,p/${GRAIN_TILE.toFixed(1)}); }
 // The hand that cut it was good, not perfect.
 // Out in the world, less of the bare paper is left around it than on the sheet.
 float cutAt(vec2 s,float sd){ return sd+EDGE-(.05-.05*uLine)*uWash-.04*uCold+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
-/** Height of the ground at x, and in y how steep it is there. Over the hole it is very far down. */
-vec2 floorAt(float x){ if(x>uGap.x&&x<uGap.y) return vec2(1e3,0.); float u=clamp((x-uSpan.x)/uSpan.y,0.,float(FLOOR)-1.001); int i=int(u); float a=uFloor[i], b=uFloor[i+1]; return vec2(mix(a,b,u-float(i)),abs(b-a)/uSpan.y); }
+/** Height of the ground at x, and in y how far it is from a wall, 0..1. Over the hole it is very far down. */
+vec2 floorAt(float x){ if(x>uGap.x&&x<uGap.y) return vec2(1e3,1.); float u=clamp((x-uSpan.x)/uSpan.y,0.,float(FLOOR)-1.001); int i=int(u); return mix(uFloor[i],uFloor[i+1],u-float(i)); }
 /** Height of the ground line it stands on, carried on past its feet. */
 float base(float x){ return uBase.y+(x-uBase.x)*uBase.z; }
+/** How much of its own floor the ground at x is, 0..1. A ledge beside it, or a wall, neither hides nor darkens it. */
+float own(vec2 g,float x){ return uTouch*smoothstep(0.,.4,g.y)*(1.-smoothstep(.2,.7,abs(g.x-base(x)))); }
 /** What stands on the ground is pressed a little into it, and what falls into a hole falls behind its edge. */
-float sunk(vec2 w){ if(uLoose>.5) return 1.; vec2 g=floorAt(w.x); float a=1.-smoothstep(.055,.055+1.3/uPx,w.y-g.x-.05*(texture(uGrain,vec2(w.x*.06,.37)).b-.5)); return uLoose<-.5?a:mix(a,1.,max(smoothstep(.5,1.,g.y),smoothstep(.2,.4,abs(g.x-base(w.x))))); }
+float sunk(vec2 w){ if(uLoose>.5) return 1.; vec2 g=floorAt(w.x); float a=1.-smoothstep(.055,.055+1.3/uPx,w.y-g.x-.05*(texture(uGrain,vec2(w.x*.06,.37)).b-.5)); return uLoose<-.5?a:mix(1.,a,own(g,w.x)); }
 `;
 
 export const SKIN_VS = FRAME_GLSL + `
@@ -54,7 +57,7 @@ out vec2 vS; out vec2 vW; out float vH;
 void main(){ vS=aSheet; vH=max(base(aPos.x)-aPos.y,0.); float x=aPos.x+vH*uThrow.x; vec2 g=floorAt(x);
   vW=vec2(x,(abs(g.x-base(x))<1.5?g.x:base(x))+.05+vH*uThrow.y); gl_Position=project(vW,1.); gl_Position.z=-.999; }`;
 export const CAST_FS = FRAME_GLSL + COMMON + `in vec2 vS; in vec2 vW; in float vH; out vec4 o; uniform vec4 uShade; uniform float uPaper;
-void main(){ vec2 g=floorAt(vW.x); float sd=dist(form(vS)), a=smoothstep(-.13,-.07+.035*vH,sd)*exp(-vH*.17)*(1.-smoothstep(.8,1.6,abs(g.x-base(vW.x))))*(1.-smoothstep(.6,1.2,g.y));
+void main(){ vec2 g=floorAt(vW.x); float sd=dist(form(vS)), a=smoothstep(-.13,-.07+.035*vH,sd)*exp(-vH*.17)*(1.-smoothstep(.8,1.6,abs(g.x-base(vW.x))))*smoothstep(0.,1.,g.y);
   if(a<.03) discard; a*=uShade.a*uPaper*(1.+.35*(grain(vW*vec2(.7,1.6)).b-.5)); o=vec4(uShade.rgb*a,a); }`;
 
 /** The thickness of the paper, seen where it turns away from the light. */
@@ -184,7 +187,7 @@ ${eye ? `
   // Out in the grey it takes the dusk near the ground, and its seam is no whiter than the rest.
   c*=1.-uCold*uFlat*(.17*smoothstep(.75,.0,tall)+.08*smoothstep(.13,.02,edge)*(1.-ink.a));
   // Where it touches the ground, no light gets in between.
-  if(uLoose<.5){ float gap=floorAt(vW.x).x-vW.y; c*=1.-(.42+.16*uCold)*uFlat*exp(-max(gap+.04,0.)*(11.-3.*uCold))*smoothstep(-.7,-.2,gap); }
+  if(uLoose<.5){ vec2 g=floorAt(vW.x); float gap=g.x-vW.y; c*=1.-(.42+.16*uCold)*uFlat*own(g,vW.x)*exp(-max(gap+.04,0.)*(11.-3.*uCold))*smoothstep(-.7,-.2,gap); }
   c*=1.-.20*uTurn;
   c+=vec3(.36,.88,.75)*mt.w*(.18+.08*sin(uTime*2.3+vS.x*2.)); // glow gives light instead of taking it
   // Before the cut the sheet is still its paper: the body only shows as a tint inside its own lines.

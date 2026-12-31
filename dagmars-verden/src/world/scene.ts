@@ -44,7 +44,7 @@ export type Bird = { x: number; y: number; size: number; /** Flying path radius,
  * A piece of paper in the plane of play that moves by itself; it is painted as it lies at rest.
  * 'lever': turns around pivot with things.tilt. 'breath': swells around pivot by `amount` (parts of its size) as things.breath goes from -1 to 1.
  * 'nose': the same, but with what goes through the nose of the sleeper, the snort included.
- * 'sniff', 'snort': a layer of `stream`s that run by the breath, or once, when it has been woken.
+ * 'sniff', 'snort': a layer of `stream`s that run by the breath, in (amount 1) or out (-1), or once, when it has been woken.
  * 'afloat': carried by the current from one bank to the other. Every piece says with `follow` where its middle is.
  * 'lid': an eyelid, shut at rest, drawn back towards pivot when things.awake >= 0, and trembling a little with things.stir.
  */
