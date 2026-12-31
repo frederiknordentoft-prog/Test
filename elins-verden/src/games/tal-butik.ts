@@ -5,7 +5,7 @@ import { bell, hiss, say, sfx, speaker, speaking, type Line } from '../engine/au
 import { PAL, circle, fill, live, shadow } from '../art/kit';
 import { FIGS, type FigId } from '../art/figures';
 import { sprite2 } from '../art/places';
-import { BUTIK, MOENT, VARER, VINDUE, bakke, boble, butikBag, disk, kasse, moent, pose, pris, vare, vareKasse, type Vare } from '../art/tal';
+import { BUTIK, VARER, VINDUE, bakke, boble, butikBag, disk, kasse, moent, pose, pris, vare, vareKasse, type Vare } from '../art/tal';
 import { clamp, ease, pick, rand, sample, shuffle } from '../engine/util';
 import { nyt, opgave, type Typer } from '../store';
 import { num, type WordId } from '../words';
@@ -141,7 +141,7 @@ export class Butik extends Game {
   // ---- Ting, der kan flyttes ----
   private paaBakken() { return this.ting.filter((t) => t.inde && !t.dead); }
   private lavTing(slags: string, v: number, p: Pt, hs: number, delay = 0) {
-    const t: Ting = new Ting((g) => { if (v) moent(g, v); else { if (t.lift > 4) shadow(g, 0, 50 + t.lift, 40, 0.2); vare(g, slags as Vare, 0.85); } }, { x: p.x, y: p.y, z: 40, scale: 0, hitW: v ? Math.max(88, MOENT[v].r * 2 + 8) : 118, hitH: v ? 88 : 112, tag: v ? 'moent:' + v : 'vare:' + slags });
+    const t: Ting = new Ting((g) => { if (v) moent(g, v); else { if (t.lift > 4) shadow(g, 0, 50 + t.lift, 40, 0.2); vare(g, slags as Vare, 0.85); } }, { x: p.x, y: p.y, z: 40, scale: 0, hitW: v ? 106 : 140, hitH: v ? 106 : 140, tag: v ? 'moent:' + v : 'vare:' + slags });
     t.v = v; t.slags = slags; t.hjem = p; t.hs = hs; this.nodes.push(t); this.ting.push(t); void this.tween(t as Node, { scale: hs }, 0.3, ease.back, delay); this.fri(t); return t;
   }
   /** Ligger hjemme: kan trækkes på bakken, eller trykkes derhen. */

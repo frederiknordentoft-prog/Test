@@ -334,7 +334,7 @@ export class Killing extends Game {
     }, { x: x0 + i * dx + this.w * 0.5, y, z: 10 + y / 50, hitW: 200, hitH: 150, hitY: -60, tag: 'kurv' }); q.onDown = () => { q.poke(6); mjav(0.7, 0.1); fx.emit({ x: q.x, y: q.y - 130, vx: 20, vy: -60, g: 0, life: 1.1, size: 13, color: '#c9bfe0', kind: 'note' }); }; this.extras.push(q); void this.tween(q, { x: x0 + i * dx }, 0.55, ease.back, i * 0.1); return q; });
     this.task(num(n), 'killing.alle'); await this.wait(1.3); await quiet(this); this.task(ens ? 'killing.ens' : 'killing.kurve'); this.repeatLines = [num(n), 'killing.alle', ens ? 'killing.ens' : 'killing.kurve']; await this.wait(0.5);
     await this.answer(ret, [n - a, b, ret + 1, ret - 1], async (wrong) => {
-      for (const [i, antal] of [b, ret].entries()) { void this.tween(laag[i], { k: 1 }, 0.4, ease.out); sfx.pop(); const s = this.seats(antal, kv[i].x - 100, kv[i].x + 100).map((p) => ({ x: kv[i].x + (p.x - kv[i].x), y: p.y + (antal > 3 ? 0 : 20) })); for (let j = 0; j < antal; j++) { const c = this.cat(furs[(a + (i ? b : 0) + j) % 12], s[j], 0.6, { x: kv[i].x, y: y - 50 }, 0.05 + j * 0.07); c.side = i + 1; } }
+      for (const [i, antal] of [b, ret].entries()) { void this.tween(laag[i], { k: 1 }, 0.4, ease.out); sfx.pop(); const s = this.seats(antal, kv[i].x - 100, kv[i].x + 100).map((p) => ({ x: kv[i].x + (p.x - kv[i].x), y: p.y + (antal > 3 ? 0 : 20) })); for (let j = 0; j < antal; j++) { const c = this.cat(furs[(a + (i ? b : 0) + j) % 12], s[j], 0.6, { x: kv[i].x, y: y - 50 }, 0.05 + j * 0.07); c.hitW = 140; c.side = i + 1; } }
       for (const q of kv) void this.tween(q, { alpha: 0 }, 0.4, ease.in, 0.3); await this.wait(0.95); await quiet(this); this.spread = false; await this.count(this.cats.filter((c) => c.side === 2), !wrong && ret > 3);
     }, async () => { const n2 = this.add((g) => { fill(g, box(-292, -44, 584, 100, 40), 'rgba(46,31,71,.12)'); clay(g, box(-292, -52, 584, 100, 40), '#fffaf0', -52, 48, 6); [a, '+', b, '+', ret, '=', n].forEach((p, i) => digits(g, p, (i - 3) * 78, -2, i % 2 ? 50 : 62, i % 2 ? 'rgba(59,47,74,.6)' : dark([PAL.blue, PAL.pink, PAL.purple, PAL.green][i / 2], 0.12))); }, { x: this.w * 0.56, y: 138, z: 70, scale: 0 }); this.unhang(); this.extras.push(n2); void this.tween(n2, { scale: 1 }, 0.3, ease.back); await this.after(say(num(a), 'tal.og', num(b), 'tal.og', num(ret), 'tal.er', num(n))); });
   }
@@ -402,7 +402,7 @@ export class Killing extends Game {
   }
   private zIn(k: Kis) { return 10 + (this.goalAt.y + (k.seat.y > this.goalAt.y ? 20 : -20)) / 50; }
   /** I kurven: kun hovedet stikker op, og et tryk får den ud igen. */
-  private settle(k: Kis) { k.drag = undefined; k.hitW = 100; k.hitH = 110; k.hitY = -110; }
+  private settle(k: Kis) { k.drag = undefined; k.hitW = 136; k.hitH = 136; k.hitY = -100; }
   private floor(k: Kis) {
     k.hitW = 118; k.hitH = 170; k.hitY = -82; const B = this.goalAt;
     k.drag = { home: { ...k.seat, scale: 0.84 }, targets: () => [{ x: B.x, y: B.y - 40, r: 210 }], accepts: () => this.state === 'kurv' && this.inBasket.length < 10, onPick: () => { k.open = 0.8; mjav(1.1, 0.14); }, onAccept: () => this.moveCat(k, true) };
