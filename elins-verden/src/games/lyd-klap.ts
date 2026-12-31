@@ -56,7 +56,7 @@ export class LydKlap extends Game {
   setup() {
     this.drage = this.add((g) => { g.translate(0, -230 * 0.72); live(g, 'klap-drage', 520, 440, (q) => { q.scale(0.72, 0.72); q.translate(0, 230); dragon(q, { t: this.t, ...this.d, look: { x: clamp(((this.finger?.x ?? this.w / 2) - this.dx) / 400, -1, 1), y: 0.5 } }); }); }, { x: this.dx, y: this.dy, z: 4, hitW: 210, hitH: 270, hitY: -150, tag: 'drage' });
     this.drage.onDown = () => { this.d.happy = 1; sfx.giggle(); if (!this.busy) this.repeat(); };
-    this.tavle = this.add((g) => this.tegnTavle(g), { x: this.w * 0.315, y: this.h * 0.36, z: 5, hitW: 220, hitH: 230, tag: 'ord' });
+    this.tavle = this.add((g) => this.tegnTavle(g), { x: Math.min(this.w * 0.315, this.w / 2 - 225), y: this.h * 0.36, z: 5, hitW: 220, hitH: 230, tag: 'ord' });
     this.tavle.onDown = () => { if (this.o?.ord && this.stort) void say(word(this.o.ord)); };
     this.add((g) => this.ild.forEach((f, i) => { const k = ease.out(clamp(f.t / 0.45)), b = Math.sin(this.t * 4 + i) * 4; g.save(); g.translate(lerp(this.mund.x, f.hjem.x, k), lerp(this.mund.y, f.hjem.y, k) - Math.sin(k * Math.PI) * 40 + b); const s = lerp(0.3, 1, ease.back(k)); g.scale(s, s); ildkugle(g, this.t + i); g.restore(); }), { z: 40 });
   }

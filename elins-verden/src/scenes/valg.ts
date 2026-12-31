@@ -22,7 +22,7 @@ export class Valg extends Scene {
     const s = Math.min(1.06, (w - 90) / (n * (KORT + 44))), dx = (KORT + 44) * s;
     const home = this.add((g) => sprite(g, 'btnhome' + PAL.purple, 140, 140, (q) => button(q, 'home', PAL.purple)), { x: 72, y: 72, z: 900, hitW: 116, hitH: 116, tag: 'btn-home' });
     home.onDown = () => sfx.tap(); home.onTap = () => go(nav.hub, 72, 72);
-    const host = this.add((g) => live(g, 'vaert', 360, 400, (q) => { q.translate(0, 150); this.dryp.draw(q); }), { x: 118, y: h - 180, z: 50, scale: 0.86, hitW: 180, hitH: 300, tag: 'host' });
+    const host = this.add((g) => live(g, 'vaert', 470, 400, (q) => { q.translate(0, 150); this.dryp.draw(q); }), { x: 118, y: h - 180, z: 50, scale: 0.86, hitW: 180, hitH: 300, tag: 'host' });
     host.onDown = () => { this.dryp.react('wave', 1.2); void this.navne(); };
     L.forEach((l, i) => {
       const k = this.add((g) => this.tegn(g, l, i), { x: w / 2 + (i - (n - 1) / 2) * dx, y: cy, z: 10 + i, scale: 0, hitW: KORT, hitH: KORT + 30, tag: 'kort:' + l.id });
