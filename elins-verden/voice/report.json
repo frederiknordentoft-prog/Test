@@ -399,7 +399,7 @@
   "text": "Kat.",
   "asr": "kat",
   "cer": 0.0,
-  "forlyd": 0.969,
+  "forlyd": 0.951,
   "dur": 0.39,
   "ratio": 1,
   "take": "c0"
@@ -408,7 +408,7 @@
   "text": "Hat.",
   "asr": "hat",
   "cer": 0.0,
-  "forlyd": 0.992,
+  "forlyd": 0.994,
   "dur": 0.45,
   "ratio": 1,
   "take": "0"
@@ -417,7 +417,7 @@
   "text": "Skat.",
   "asr": "skat",
   "cer": 0.0,
-  "forlyd": 0.997,
+  "forlyd": 0.993,
   "dur": 0.31,
   "ratio": 1,
   "take": "0"
@@ -435,7 +435,7 @@
   "text": "Hus.",
   "asr": "hus",
   "cer": 0.0,
-  "forlyd": 0.994,
+  "forlyd": 0.993,
   "dur": 0.56,
   "ratio": 1,
   "take": "0"
@@ -444,7 +444,7 @@
   "text": "Mus.",
   "asr": "mus",
   "cer": 0.0,
-  "forlyd": 0.978,
+  "forlyd": 0.987,
   "dur": 0.43,
   "ratio": 1,
   "take": "c0"
@@ -453,16 +453,16 @@
   "text": "Bus.",
   "asr": "bus",
   "cer": 0.0,
-  "forlyd": 0.991,
+  "forlyd": 0.987,
   "dur": 0.42,
   "ratio": 1,
   "take": "c0"
  },
  "w.is": {
   "text": "Is.",
-  "asr": "is",
-  "cer": 0.0,
-  "forlyd": 0.66,
+  "asr": "i s",
+  "cer": 0.013,
+  "forlyd": 0.746,
   "dur": 0.16,
   "ratio": 1,
   "take": "c5"
@@ -479,17 +479,17 @@
  "w.and": {
   "text": "And.",
   "asr": "an",
-  "cer": 0.598,
-  "forlyd": 0.697,
-  "dur": 0.49,
+  "cer": 0.6,
+  "forlyd": 0.713,
+  "dur": 0.48,
   "ratio": 1,
-  "take": "h2"
+  "take": "h12"
  },
  "w.mand": {
   "text": "Mand.",
   "asr": "mand",
   "cer": 0.0,
-  "forlyd": 0.997,
+  "forlyd": 0.991,
   "dur": 0.72,
   "ratio": 1,
   "take": "0"
@@ -525,7 +525,7 @@
   "text": "Stol.",
   "asr": "stol",
   "cer": 0.0,
-  "forlyd": 0.771,
+  "forlyd": 0.99,
   "dur": 0.55,
   "ratio": 1,
   "take": "0"
@@ -534,7 +534,7 @@
   "text": "Tog.",
   "asr": "tog",
   "cer": 0.0,
-  "forlyd": 0.932,
+  "forlyd": 0.976,
   "dur": 0.48,
   "ratio": 1,
   "take": "0"
@@ -543,7 +543,7 @@
   "text": "Bog.",
   "asr": "bog",
   "cer": 0.0,
-  "forlyd": 0.983,
+  "forlyd": 0.981,
   "dur": 0.32,
   "ratio": 1,
   "take": "c0"
@@ -552,7 +552,7 @@
   "text": "Hane.",
   "asr": "hane",
   "cer": 0.0,
-  "forlyd": 0.944,
+  "forlyd": 0.931,
   "dur": 0.48,
   "ratio": 1,
   "take": "0"
@@ -561,7 +561,7 @@
   "text": "Svane.",
   "asr": "svane",
   "cer": 0.0,
-  "forlyd": 0.995,
+  "forlyd": 0.993,
   "dur": 0.56,
   "ratio": 1,
   "take": "0"
@@ -570,7 +570,7 @@
   "text": "Hest.",
   "asr": "hest",
   "cer": 0.0,
-  "forlyd": 0.975,
+  "forlyd": 0.982,
   "dur": 0.5,
   "ratio": 1,
   "take": "0"
@@ -579,7 +579,7 @@
   "text": "Fest.",
   "asr": "fest",
   "cer": 0.0,
-  "forlyd": 0.84,
+  "forlyd": 0.877,
   "dur": 0.45,
   "ratio": 1,
   "take": "c0"
@@ -588,7 +588,7 @@
   "text": "Vest.",
   "asr": "vest",
   "cer": 0.0,
-  "forlyd": 0.91,
+  "forlyd": 0.932,
   "dur": 0.45,
   "ratio": 1,
   "take": "0"
@@ -597,7 +597,7 @@
   "text": "Bål.",
   "asr": "bål",
   "cer": 0.0,
-  "forlyd": 0.988,
+  "forlyd": 0.989,
   "dur": 0.37,
   "ratio": 1,
   "take": "h0"
@@ -605,17 +605,17 @@
  "w.skaal": {
   "text": "Skål.",
   "asr": "skå",
-  "cer": 0.044,
-  "forlyd": 0.958,
+  "cer": 0.118,
+  "forlyd": 0.949,
   "dur": 0.45,
   "ratio": 1,
   "take": "c0"
  },
  "w.aal": {
   "text": "Ål.",
-  "asr": "ål",
-  "cer": 0.0,
-  "forlyd": 0.902,
+  "asr": "åel",
+  "cer": 0.014,
+  "forlyd": 0.947,
   "dur": 0.36,
   "ratio": 1,
   "take": "0"
@@ -633,7 +633,7 @@
   "text": "Lanterne.",
   "asr": "lanterne",
   "cer": 0.0,
-  "forlyd": 0.999,
+  "forlyd": 0.998,
   "dur": 0.58,
   "ratio": 1,
   "take": "0"
@@ -641,8 +641,8 @@
  "w.ugle": {
   "text": "Ugle.",
   "asr": "ule",
-  "cer": 0.726,
-  "forlyd": 0.555,
+  "cer": 0.698,
+  "forlyd": 0.597,
   "dur": 0.31,
   "ratio": 1,
   "take": "h7"
@@ -650,7 +650,7 @@
  "w.kugle": {
   "text": "Kugle.",
   "asr": "kole",
-  "cer": 0.311,
+  "cer": 0.398,
   "forlyd": 0.993,
   "dur": 0.45,
   "ratio": 1,
@@ -660,7 +660,7 @@
   "text": "Bjørn.",
   "asr": "bjørn",
   "cer": 0.0,
-  "forlyd": 0.995,
+  "forlyd": 0.996,
   "dur": 0.44,
   "ratio": 1,
   "take": "c0"
@@ -668,8 +668,8 @@
  "w.oern": {
   "text": "Ørn.",
   "asr": "øren",
-  "cer": 0.447,
-  "forlyd": 0.99,
+  "cer": 0.58,
+  "forlyd": 0.992,
   "dur": 0.42,
   "ratio": 1,
   "take": "h2"
@@ -678,17 +678,17 @@
   "text": "Kanin.",
   "asr": "kanin",
   "cer": 0.0,
-  "forlyd": 0.96,
-  "dur": 0.87,
+  "forlyd": 0.963,
+  "dur": 0.94,
   "ratio": 1,
   "take": "h2"
  },
  "w.delfin": {
   "text": "Delfin.",
-  "asr": "det e fin",
-  "cer": 0.874,
-  "forlyd": 0.93,
-  "dur": 0.57,
+  "asr": "delle fin",
+  "cer": 0.494,
+  "forlyd": 0.844,
+  "dur": 0.64,
   "ratio": 1,
   "take": "h1"
  },
@@ -696,16 +696,16 @@
   "text": "Rosin.",
   "asr": "rosin",
   "cer": 0.0,
-  "forlyd": 0.772,
-  "dur": 0.59,
+  "forlyd": 0.942,
+  "dur": 0.58,
   "ratio": 1,
-  "take": "c2"
+  "take": "h10"
  },
  "w.ko": {
   "text": "Ko.",
   "asr": "ko",
   "cer": 0.0,
-  "forlyd": 0.97,
+  "forlyd": 0.969,
   "dur": 0.44,
   "ratio": 1,
   "take": "0"
@@ -714,25 +714,25 @@
   "text": "Sko.",
   "asr": "sko",
   "cer": 0.0,
-  "forlyd": 0.844,
-  "dur": 0.4,
+  "forlyd": 0.993,
+  "dur": 0.47,
   "ratio": 1,
   "take": "c0"
  },
  "w.bro": {
   "text": "Bro.",
-  "asr": "bro",
-  "cer": 0.0,
-  "forlyd": 0.912,
-  "dur": 0.28,
+  "asr": "bo",
+  "cer": 0.415,
+  "forlyd": 0.732,
+  "dur": 0.32,
   "ratio": 1,
-  "take": "c5"
+  "take": "h1"
  },
  "w.broed": {
   "text": "Brød.",
-  "asr": "brød",
-  "cer": 0.0,
-  "forlyd": 0.916,
+  "asr": "bred",
+  "cer": 0.105,
+  "forlyd": 0.984,
   "dur": 0.26,
   "ratio": 1,
   "take": "c0"
@@ -741,7 +741,7 @@
   "text": "Grød.",
   "asr": "grød",
   "cer": 0.0,
-  "forlyd": 0.708,
+  "forlyd": 0.74,
   "dur": 0.36,
   "ratio": 1,
   "take": "c0"
@@ -759,7 +759,7 @@
   "text": "Mave.",
   "asr": "mave",
   "cer": 0.0,
-  "forlyd": 0.995,
+  "forlyd": 0.975,
   "dur": 0.6,
   "ratio": 1,
   "take": "0"
@@ -777,7 +777,7 @@
   "text": "Svampe.",
   "asr": "svampe",
   "cer": 0.0,
-  "forlyd": 0.996,
+  "forlyd": 0.985,
   "dur": 0.57,
   "ratio": 1,
   "take": "0"
@@ -786,17 +786,17 @@
   "text": "Dukke.",
   "asr": "dukke",
   "cer": 0.0,
-  "forlyd": 0.995,
+  "forlyd": 0.994,
   "dur": 0.56,
   "ratio": 1,
   "take": "0"
  },
  "w.krukke": {
   "text": "Krukke.",
-  "asr": "okrukke",
-  "cer": 0.0,
-  "forlyd": 0.935,
-  "dur": 0.48,
+  "asr": "krokke",
+  "cer": 0.08,
+  "forlyd": 0.92,
+  "dur": 0.45,
   "ratio": 1,
   "take": "c0"
  },
@@ -804,7 +804,7 @@
   "text": "Pande.",
   "asr": "pande",
   "cer": 0.0,
-  "forlyd": 0.953,
+  "forlyd": 0.764,
   "dur": 0.45,
   "ratio": 1,
   "take": "c0"
@@ -813,10 +813,10 @@
   "text": "Spande.",
   "asr": "spande",
   "cer": 0.0,
-  "forlyd": 0.993,
-  "dur": 0.48,
+  "forlyd": 0.999,
+  "dur": 0.61,
   "ratio": 1,
-  "take": "c0"
+  "take": "0"
  },
  "w.fisk": {
   "text": "Fisk.",
@@ -831,7 +831,7 @@
   "text": "Måne.",
   "asr": "måne",
   "cer": 0.0,
-  "forlyd": 0.995,
+  "forlyd": 0.986,
   "dur": 0.47,
   "ratio": 1,
   "take": "0"
@@ -849,25 +849,25 @@
   "text": "Æble.",
   "asr": "æble",
   "cer": 0.0,
-  "forlyd": 0.997,
-  "dur": 0.47,
+  "forlyd": 0.99,
+  "dur": 0.55,
   "ratio": 1,
-  "take": "c0"
+  "take": "0"
  },
  "w.banan": {
   "text": "Banan.",
   "asr": "banan",
   "cer": 0.0,
-  "forlyd": 0.991,
-  "dur": 0.45,
+  "forlyd": 0.983,
+  "dur": 0.55,
   "ratio": 1,
-  "take": "c0"
+  "take": "0"
  },
  "w.ballon": {
   "text": "Ballon.",
   "asr": "ballon",
   "cer": 0.0,
-  "forlyd": 0.995,
+  "forlyd": 0.991,
   "dur": 0.34,
   "ratio": 1,
   "take": "0"
@@ -877,18 +877,18 @@
   "asr": "løve",
   "cer": 0.0,
   "forlyd": 0.999,
-  "dur": 0.6,
+  "dur": 0.57,
   "ratio": 1,
   "take": "h1"
  },
  "w.raev": {
   "text": "Ræv.",
   "asr": "rev",
-  "cer": 0.524,
-  "forlyd": 0.978,
-  "dur": 0.47,
+  "cer": 0.271,
+  "forlyd": 0.866,
+  "dur": 0.45,
   "ratio": 1,
-  "take": "h9"
+  "take": "c12"
  },
  "w.slange": {
   "text": "Slange.",
@@ -903,7 +903,7 @@
   "text": "Blomst.",
   "asr": "blomst",
   "cer": 0.0,
-  "forlyd": 0.998,
+  "forlyd": 0.999,
   "dur": 0.57,
   "ratio": 1,
   "take": "0"
@@ -921,34 +921,34 @@
   "text": "Robot.",
   "asr": "robot",
   "cer": 0.0,
-  "forlyd": 0.965,
+  "forlyd": 0.957,
   "dur": 0.61,
   "ratio": 1,
   "take": "c0"
  },
  "w.drage": {
   "text": "Drage.",
-  "asr": "trage",
-  "cer": 0.089,
-  "forlyd": 0.346,
-  "dur": 0.64,
+  "asr": "drage",
+  "cer": 0.0,
+  "forlyd": 0.978,
+  "dur": 0.61,
   "ratio": 1,
-  "take": "h5"
+  "take": "h11"
  },
  "w.krone": {
   "text": "Krone.",
   "asr": "krone",
   "cer": 0.0,
-  "forlyd": 0.99,
-  "dur": 0.49,
+  "forlyd": 0.985,
+  "dur": 0.56,
   "ratio": 1,
-  "take": "c0"
+  "take": "0"
  },
  "w.ring": {
   "text": "Ring.",
   "asr": "ring",
   "cer": 0.0,
-  "forlyd": 0.876,
+  "forlyd": 0.929,
   "dur": 0.56,
   "ratio": 1,
   "take": "0"
@@ -957,7 +957,7 @@
   "text": "Hjerte.",
   "asr": "hjerte",
   "cer": 0.0,
-  "forlyd": 0.971,
+  "forlyd": 0.954,
   "dur": 0.49,
   "ratio": 1,
   "take": "h1"
@@ -966,7 +966,7 @@
   "text": "Sok.",
   "asr": "sok",
   "cer": 0.0,
-  "forlyd": 0.98,
+  "forlyd": 0.981,
   "dur": 0.51,
   "ratio": 1,
   "take": "0"
@@ -983,8 +983,8 @@
  "w.egern": {
   "text": "Egern.",
   "asr": "egen",
-  "cer": 0.057,
-  "forlyd": 0.951,
+  "cer": 0.008,
+  "forlyd": 0.943,
   "dur": 0.5,
   "ratio": 1,
   "take": "c0"
@@ -993,7 +993,7 @@
   "text": "Bil.",
   "asr": "bil",
   "cer": 0.0,
-  "forlyd": 0.987,
+  "forlyd": 0.982,
   "dur": 0.35,
   "ratio": 1,
   "take": "h2"
@@ -1002,7 +1002,7 @@
   "text": "Pil.",
   "asr": "pil",
   "cer": 0.0,
-  "forlyd": 0.989,
+  "forlyd": 0.986,
   "dur": 0.45,
   "ratio": 1,
   "take": "h0"
@@ -1011,61 +1011,61 @@
   "text": "Ost.",
   "asr": "ost",
   "cer": 0.0,
-  "forlyd": 0.974,
-  "dur": 0.4,
+  "forlyd": 0.98,
+  "dur": 0.39,
   "ratio": 1,
-  "take": "c1"
+  "take": "c2"
  },
  "w.kost": {
   "text": "Kost.",
   "asr": "kost",
   "cer": 0.0,
-  "forlyd": 0.804,
+  "forlyd": 0.802,
   "dur": 0.48,
   "ratio": 1,
-  "take": "h2"
+  "take": "h0"
  },
  "w.ske": {
   "text": "Ske.",
   "asr": "ske",
   "cer": 0.0,
-  "forlyd": 0.999,
-  "dur": 0.44,
+  "forlyd": 0.998,
+  "dur": 0.46,
   "ratio": 1,
-  "take": "h0"
+  "take": "1"
  },
  "w.te": {
   "text": "Te.",
   "asr": "te",
   "cer": 0.0,
   "forlyd": 0.997,
-  "dur": 0.35,
+  "dur": 0.36,
   "ratio": 1,
-  "take": "0"
+  "take": "c2"
  },
  "w.rose": {
   "text": "Rose.",
   "asr": "rose",
   "cer": 0.0,
-  "forlyd": 0.961,
-  "dur": 0.47,
+  "forlyd": 0.926,
+  "dur": 0.6,
   "ratio": 1,
-  "take": "h1"
+  "take": "0"
  },
  "w.pose": {
   "text": "Pose.",
   "asr": "pose",
   "cer": 0.0,
   "forlyd": 0.997,
-  "dur": 0.51,
+  "dur": 0.46,
   "ratio": 1,
-  "take": "h1"
+  "take": "h2"
  },
  "w.kok": {
   "text": "Kok.",
   "asr": "kock",
-  "cer": 0.116,
-  "forlyd": 0.85,
+  "cer": 0.119,
+  "forlyd": 0.825,
   "dur": 0.37,
   "ratio": 1,
   "take": "h0"
@@ -1090,9 +1090,9 @@
  },
  "w.fugl": {
   "text": "Fugl.",
-  "asr": "foel",
-  "cer": 1.034,
-  "forlyd": 0.95,
+  "asr": "fobel",
+  "cer": 1.344,
+  "forlyd": 0.975,
   "dur": 0.48,
   "ratio": 1,
   "take": "c2"
@@ -1100,8 +1100,8 @@
  "w.hjul": {
   "text": "Hjul.",
   "asr": "jul",
-  "cer": 0.637,
-  "forlyd": 0.072,
+  "cer": 0.575,
+  "forlyd": 0.091,
   "dur": 0.43,
   "ratio": 1,
   "take": "1"
@@ -1110,7 +1110,7 @@
   "text": "Snegl.",
   "asr": "snegl",
   "cer": 0.0,
-  "forlyd": 0.999,
+  "forlyd": 0.993,
   "dur": 0.6,
   "ratio": 1,
   "take": "h0"
@@ -1127,8 +1127,8 @@
  "w.appelsin": {
   "text": "Appelsin.",
   "asr": "abelsin",
-  "cer": 0.251,
-  "forlyd": 0.966,
+  "cer": 0.123,
+  "forlyd": 0.968,
   "dur": 0.68,
   "ratio": 1,
   "take": "h0"
@@ -1144,9 +1144,9 @@
  },
  "w.krokodille": {
   "text": "Krokodille.",
-  "asr": "kroco dille",
-  "cer": 0.028,
-  "forlyd": 0.806,
+  "asr": "kroko dille",
+  "cer": 0.065,
+  "forlyd": 0.712,
   "dur": 0.92,
   "ratio": 1,
   "take": "1"
@@ -1165,7 +1165,7 @@
   "asr": "helikopter",
   "cer": 0.0,
   "forlyd": 1.0,
-  "dur": 0.99,
+  "dur": 0.81,
   "ratio": 1,
   "take": "h2"
  },
@@ -1173,7 +1173,7 @@
   "text": "Æg.",
   "asr": "æg",
   "cer": 0.0,
-  "forlyd": 0.977,
+  "forlyd": 0.975,
   "dur": 0.48,
   "ratio": 1,
   "take": "h2"
@@ -1182,7 +1182,7 @@
   "text": "Elin.",
   "asr": "elin",
   "cer": 0.0,
-  "forlyd": 0.611,
+  "forlyd": 0.667,
   "dur": 0.66,
   "ratio": 1,
   "take": "0"
@@ -1191,7 +1191,7 @@
   "text": "En.",
   "asr": "en",
   "cer": 0.0,
-  "forlyd": 0.442,
+  "forlyd": 0.546,
   "dur": 0.4,
   "ratio": 1,
   "take": "h1"
@@ -1200,7 +1200,7 @@
   "text": "To.",
   "asr": "to",
   "cer": 0.0,
-  "forlyd": 0.933,
+  "forlyd": 0.944,
   "dur": 0.48,
   "ratio": 1,
   "take": "c0"
@@ -1209,7 +1209,7 @@
   "text": "Tre.",
   "asr": "tre",
   "cer": 0.0,
-  "forlyd": 0.909,
+  "forlyd": 0.938,
   "dur": 0.31,
   "ratio": 1,
   "take": "c0"
@@ -1218,7 +1218,7 @@
   "text": "Fire.",
   "asr": "fire",
   "cer": 0.0,
-  "forlyd": 0.953,
+  "forlyd": 0.963,
   "dur": 0.4,
   "ratio": 1,
   "take": "c0"
@@ -1227,7 +1227,7 @@
   "text": "Fem.",
   "asr": "fem",
   "cer": 0.0,
-  "forlyd": 0.978,
+  "forlyd": 0.985,
   "dur": 0.29,
   "ratio": 1,
   "take": "c0"
@@ -1236,7 +1236,7 @@
   "text": "Seks.",
   "asr": "seks",
   "cer": 0.0,
-  "forlyd": 0.994,
+  "forlyd": 0.995,
   "dur": 0.59,
   "ratio": 1,
   "take": "0"
@@ -1245,7 +1245,7 @@
   "text": "Syv.",
   "asr": "syv",
   "cer": 0.0,
-  "forlyd": 0.977,
+  "forlyd": 0.985,
   "dur": 0.41,
   "ratio": 1,
   "take": "c0"
@@ -1254,7 +1254,7 @@
   "text": "Otte.",
   "asr": "otte",
   "cer": 0.0,
-  "forlyd": 0.807,
+  "forlyd": 0.806,
   "dur": 0.35,
   "ratio": 1,
   "take": "c0"
@@ -1262,17 +1262,17 @@
  "n.9": {
   "text": "Ni.",
   "asr": "nni",
-  "cer": 0.426,
-  "forlyd": 0.65,
-  "dur": 0.37,
+  "cer": 0.322,
+  "forlyd": 0.688,
+  "dur": 0.32,
   "ratio": 1,
-  "take": "h2"
+  "take": "h0"
  },
  "n.10": {
   "text": "Ti.",
   "asr": "ti",
   "cer": 0.0,
-  "forlyd": 0.946,
+  "forlyd": 0.948,
   "dur": 0.24,
   "ratio": 1,
   "take": "h1"
@@ -1281,8 +1281,8 @@
   "text": "Elleve.",
   "asr": "elleve",
   "cer": 0.0,
-  "forlyd": 0.811,
-  "dur": 0.39,
+  "forlyd": 0.769,
+  "dur": 0.42,
   "ratio": 1,
   "take": "c0"
  },
@@ -1290,7 +1290,7 @@
   "text": "Tolv.",
   "asr": "tolv",
   "cer": 0.0,
-  "forlyd": 0.501,
+  "forlyd": 0.556,
   "dur": 0.4,
   "ratio": 1,
   "take": "0"
@@ -1299,7 +1299,7 @@
   "text": "Tretten.",
   "asr": "tretten",
   "cer": 0.0,
-  "forlyd": 0.885,
+  "forlyd": 0.881,
   "dur": 0.4,
   "ratio": 1,
   "take": "c0"
@@ -1308,8 +1308,8 @@
   "text": "Fjorten.",
   "asr": "fjorten",
   "cer": 0.0,
-  "forlyd": 0.797,
-  "dur": 0.61,
+  "forlyd": 0.837,
+  "dur": 0.51,
   "ratio": 1,
   "take": "c0"
  },
@@ -1317,7 +1317,7 @@
   "text": "Femten.",
   "asr": "femten",
   "cer": 0.0,
-  "forlyd": 0.96,
+  "forlyd": 0.942,
   "dur": 0.49,
   "ratio": 1,
   "take": "c2"
@@ -1326,7 +1326,7 @@
   "text": "Seksten.",
   "asr": "seksten",
   "cer": 0.0,
-  "forlyd": 0.917,
+  "forlyd": 0.902,
   "dur": 0.63,
   "ratio": 1,
   "take": "c0"
@@ -1334,9 +1334,9 @@
  "n.17": {
   "text": "Sytten.",
   "asr": "sytten",
-  "cer": 0.0,
-  "forlyd": 0.86,
-  "dur": 0.42,
+  "cer": 0.108,
+  "forlyd": 0.901,
+  "dur": 0.47,
   "ratio": 1,
   "take": "c0"
  },
@@ -1344,16 +1344,16 @@
   "text": "Atten.",
   "asr": "atten",
   "cer": 0.0,
-  "forlyd": 0.989,
-  "dur": 0.59,
+  "forlyd": 0.94,
+  "dur": 0.49,
   "ratio": 1,
-  "take": "0"
+  "take": "c0"
  },
  "n.19": {
   "text": "Nitten.",
   "asr": "nitten",
   "cer": 0.0,
-  "forlyd": 0.882,
+  "forlyd": 0.89,
   "dur": 0.43,
   "ratio": 1,
   "take": "c0"
@@ -1362,7 +1362,7 @@
   "text": "Tyve.",
   "asr": "tyve",
   "cer": 0.0,
-  "forlyd": 0.963,
+  "forlyd": 0.976,
   "dur": 0.49,
   "ratio": 1,
   "take": "c0"
@@ -1599,7 +1599,7 @@
   "dur": 1.02,
   "ratio": 1.09,
   "take": "8",
-  "n": 8
+  "n": 11
  },
  "f.enhjoerning": {
   "text": "En enhjørning!",
@@ -1641,10 +1641,10 @@
   "text": "En ræv!",
   "asr": "en rev",
   "cer": 0.2,
-  "dur": 0.62,
-  "ratio": 1.0,
-  "take": "8",
-  "n": 4
+  "dur": 0.63,
+  "ratio": 1.01,
+  "take": "2",
+  "n": 7
  },
  "f.pindsvin": {
   "text": "Et pindsvin!",
@@ -3394,12 +3394,12 @@
  },
  "helt.giv.kat": {
   "text": "Giv katten",
-  "asr": "g katten",
-  "cer": 0.2222,
-  "dur": 0.95,
-  "ratio": 1.01,
-  "take": "8",
-  "n": 6
+  "asr": "give katten",
+  "cer": 0.1111,
+  "dur": 1.01,
+  "ratio": 1.08,
+  "take": "1",
+  "n": 9
  },
  "helt.giv.kanin": {
   "text": "Giv kaninen",
@@ -4866,7 +4866,7 @@
   "dur": 0.87,
   "ratio": 0.7,
   "take": "2",
-  "n": 6
+  "n": 9
  },
  "venner.v.vent": {
   "text": "Vente på den?",
@@ -4902,7 +4902,7 @@
   "dur": 0.82,
   "ratio": 0.66,
   "take": "0",
-  "n": 6
+  "n": 9
  },
  "valg.venner.historie": {
   "text": "Lav en billedhistorie!",
@@ -6831,12 +6831,12 @@
   "n": 1
  },
  "valg.tal.vaegt": {
-  "text": "Vippen!",
-  "asr": "liben",
-  "cer": 0.5,
-  "dur": 0.7,
-  "ratio": 1.11,
-  "take": "7",
+  "text": "Leg med vippen!",
+  "asr": "leg med vippen",
+  "cer": 0.0,
+  "dur": 1.06,
+  "ratio": 0.85,
+  "take": "0",
   "n": 4
  },
  "vaegt.velkommen": {
@@ -8967,7 +8967,7 @@
   "text": "Se.",
   "asr": "c",
   "cer": 0.0,
-  "forlyd": 0.881,
+  "forlyd": 0.861,
   "dur": 0.41,
   "ratio": 1,
   "take": "0"
@@ -8975,8 +8975,8 @@
  "b.q": {
   "text": "Ku.",
   "asr": "ko",
-  "cer": 0.245,
-  "forlyd": 0.811,
+  "cer": 0.068,
+  "forlyd": 0.82,
   "dur": 0.33,
   "ratio": 1,
   "take": "h2"
@@ -8984,8 +8984,8 @@
  "b.w": {
   "text": "Dobbelt ve.",
   "asr": "dobbelt v",
-  "cer": 0.561,
-  "forlyd": 0.808,
+  "cer": 0.537,
+  "forlyd": 0.866,
   "dur": 0.7,
   "ratio": 1,
   "take": "c1"
@@ -8994,7 +8994,7 @@
   "text": "Æks.",
   "asr": "x",
   "cer": 0.0,
-  "forlyd": 0.959,
+  "forlyd": 0.948,
   "dur": 0.45,
   "ratio": 1,
   "take": "h0"
@@ -9003,7 +9003,7 @@
   "text": "Sæt.",
   "asr": "sæt",
   "cer": 0.0,
-  "forlyd": 0.635,
+  "forlyd": 0.709,
   "dur": 0.48,
   "ratio": 1,
   "take": "h1"
@@ -9264,7 +9264,7 @@
   "text": "A.",
   "asr": "a",
   "cer": 0.0,
-  "forlyd": 0.956,
+  "forlyd": 0.948,
   "dur": 0.34,
   "ratio": 1,
   "take": "h1"
@@ -9273,16 +9273,16 @@
   "text": "Be.",
   "asr": "b",
   "cer": 0.0,
-  "forlyd": 0.946,
-  "dur": 0.51,
+  "forlyd": 0.981,
+  "dur": 0.37,
   "ratio": 1,
-  "take": "0"
+  "take": "h12"
  },
  "b.d": {
   "text": "De.",
-  "asr": "det",
-  "cer": 0.218,
-  "forlyd": 0.914,
+  "asr": "de",
+  "cer": 0.0,
+  "forlyd": 0.5,
   "dur": 0.34,
   "ratio": 1,
   "take": "h2"
@@ -9291,7 +9291,7 @@
   "text": "E.",
   "asr": "e",
   "cer": 0.0,
-  "forlyd": 0.848,
+  "forlyd": 0.855,
   "dur": 0.59,
   "ratio": 1,
   "take": "h2"
@@ -9300,16 +9300,16 @@
   "text": "Æf.",
   "asr": "f",
   "cer": 0.0,
-  "forlyd": 0.991,
+  "forlyd": 0.966,
   "dur": 0.31,
   "ratio": 1,
   "take": "h0"
  },
  "b.g": {
   "text": "Ge.",
-  "asr": "ge",
+  "asr": "g",
   "cer": 0.0,
-  "forlyd": 0.806,
+  "forlyd": 0.794,
   "dur": 0.18,
   "ratio": 1,
   "take": "c2"
@@ -9318,8 +9318,8 @@
   "text": "Hå.",
   "asr": "h",
   "cer": 0.0,
-  "forlyd": 0.98,
-  "dur": 0.58,
+  "forlyd": 0.798,
+  "dur": 0.33,
   "ratio": 1,
   "take": "h0"
  },
@@ -9327,7 +9327,7 @@
   "text": "I.",
   "asr": "i",
   "cer": 0.0,
-  "forlyd": 0.323,
+  "forlyd": 0.346,
   "dur": 0.46,
   "ratio": 1,
   "take": "h1"
@@ -9343,9 +9343,9 @@
  },
  "b.l": {
   "text": "Æl.",
-  "asr": "el",
-  "cer": 0.031,
-  "forlyd": 0.476,
+  "asr": "æl",
+  "cer": 0.0,
+  "forlyd": 0.56,
   "dur": 0.37,
   "ratio": 1,
   "take": "c0"
@@ -9353,9 +9353,9 @@
  "b.m": {
   "text": "Æm.",
   "asr": "em",
-  "cer": 1.024,
-  "forlyd": 0.081,
-  "dur": 0.54,
+  "cer": 0.223,
+  "forlyd": 0.279,
+  "dur": 0.33,
   "ratio": 1,
   "take": "h9"
  },
@@ -9363,7 +9363,7 @@
   "text": "Æn.",
   "asr": "n",
   "cer": 0.0,
-  "forlyd": 0.977,
+  "forlyd": 0.974,
   "dur": 0.36,
   "ratio": 1,
   "take": "h9"
@@ -9372,7 +9372,7 @@
   "text": "O.",
   "asr": "o",
   "cer": 0.0,
-  "forlyd": 0.357,
+  "forlyd": 0.345,
   "dur": 0.28,
   "ratio": 1,
   "take": "h2"
@@ -9380,17 +9380,17 @@
  "b.r": {
   "text": "Ær.",
   "asr": "er",
-  "cer": 0.777,
-  "forlyd": 0.136,
-  "dur": 0.36,
+  "cer": 0.626,
+  "forlyd": 0.995,
+  "dur": 0.44,
   "ratio": 1,
-  "take": "0"
+  "take": "h10"
  },
  "b.s": {
   "text": "Æs.",
   "asr": "s",
   "cer": 0.0,
-  "forlyd": 0.939,
+  "forlyd": 0.93,
   "dur": 0.29,
   "ratio": 1,
   "take": "h1"
@@ -9399,7 +9399,7 @@
   "text": "Te.",
   "asr": "te",
   "cer": 0.0,
-  "forlyd": 0.998,
+  "forlyd": 0.997,
   "dur": 0.39,
   "ratio": 1,
   "take": "0"
@@ -9408,16 +9408,16 @@
   "text": "U.",
   "asr": "u",
   "cer": 0.0,
-  "forlyd": 0.353,
-  "dur": 0.28,
+  "forlyd": 0.211,
+  "dur": 0.23,
   "ratio": 1,
-  "take": "h8"
+  "take": "h12"
  },
  "b.v": {
   "text": "Ve.",
   "asr": "v",
   "cer": 0.0,
-  "forlyd": 0.982,
+  "forlyd": 0.977,
   "dur": 0.36,
   "ratio": 1,
   "take": "h0"
@@ -9426,7 +9426,7 @@
   "text": "Æ.",
   "asr": "æ",
   "cer": 0.0,
-  "forlyd": 0.647,
+  "forlyd": 0.481,
   "dur": 0.4,
   "ratio": 1,
   "take": "0"
@@ -9435,7 +9435,7 @@
   "text": "Ø.",
   "asr": "ø",
   "cer": 0.0,
-  "forlyd": 0.893,
+  "forlyd": 0.932,
   "dur": 0.36,
   "ratio": 1,
   "take": "h9"
@@ -9444,7 +9444,7 @@
   "text": "Å.",
   "asr": "å",
   "cer": 0.0,
-  "forlyd": 0.902,
+  "forlyd": 0.877,
   "dur": 0.35,
   "ratio": 1,
   "take": "c0"
@@ -9454,24 +9454,24 @@
   "asr": "p",
   "cer": 0.0,
   "forlyd": 0.987,
-  "dur": 0.33,
+  "dur": 0.55,
   "ratio": 1,
-  "take": "h2"
+  "take": "h0"
  },
  "b.j": {
   "text": "Jåd.",
   "asr": "jod",
-  "cer": 0.511,
-  "forlyd": 0.979,
+  "cer": 0.098,
+  "forlyd": 0.972,
   "dur": 0.37,
   "ratio": 1,
   "take": "h2"
  },
  "b.y": {
   "text": "Y.",
-  "asr": "ø",
-  "cer": 0.002,
-  "forlyd": 0.311,
+  "asr": "y",
+  "cer": 0.0,
+  "forlyd": 0.439,
   "dur": 0.28,
   "ratio": 1,
   "take": "c0"
