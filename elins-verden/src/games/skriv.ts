@@ -7,8 +7,8 @@ import { FIGS } from '../art/figures';
 import { drawElin } from '../art/elin';
 import { flower } from '../art/things';
 import { bell, say, sfx, speaking, tone, type Line } from '../engine/audio';
-import { TAU, alpha, clamp, dist, ease, lerp, light, pick, rand, sample, seeded } from '../engine/util';
-import { store } from '../store';
+import { TAU, alpha, clamp, dist, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
+import { nyt, opgave, store, type Typer } from '../store';
 import { WORDS, letter, spell, word, type WordId } from '../words';
 import { lines } from '../lines';
 import { DrypTur } from './dryptur';
@@ -81,7 +81,25 @@ function ink(g: G, p: Path2D, c: string, w: number) {
 }
 
 // ---- Ordene ----
-const POOL: WordId[][] = [[], ['is', 'ko', 'fe', 'sol', 'tog'], ['sol', 'mus', 'kat', 'hus', 'hat', 'tog', 'bus', 'sko'], ['mus', 'kat', 'hus', 'fisk', 'bog', 'gris', 'sok', 'bro', 'ring'], ['fisk', 'hest', 'bog', 'maane', 'loeve', 'raev', 'sok', 'hane'], ['ugle', 'gris', 'stol', 'ring', 'skaal', 'broed', 'gave', 'hest', 'fisk']];   // højst fire bogstaver, når de skrives efter hukommelsen
+export type Slags = 'ord' | 'foerste' | 'mangler' | 'byg' | 'laes';
+/** ord: skriv det hele. foerste: skriv kun forbogstavet. mangler: find bogstavet, der er væk, og skriv det. byg: tag bogstaverne i rækkefølge. laes: skriv, og læs så selv, hvad der står. */
+export const TYPER: Typer<Slags> = { ord: [1, 8], foerste: [1, 4], mangler: [2, 8], byg: [3, 8], laes: [4, 8] };
+const TRE: WordId[] = ['sol', 'mus', 'kat', 'hus', 'hat', 'tog', 'bus', 'sko', 'bog', 'sok', 'bro'], FIRE: WordId[] = ['fisk', 'hest', 'loeve', 'hane', 'ugle', 'gris', 'stol', 'ring', 'gave', 'skaal'].filter((w) => spell(w as WordId).length === 4) as WordId[], FEM: WordId[] = ['krone', 'kugle', 'lampe', 'drage', 'robot', 'banan', 'svane', 'svampe', 'slange', 'aeble', 'dukke', 'blomst', 'ballon', 'hjerte'];
+/** Ordene til hver slags. Hele ord på højst fire bogstaver (fem fra syvende niveau) skrives efter hukommelsen. */
+export const ORD: Record<Slags, (lv: number) => WordId[]> = {
+  ord: (lv) => ([[], ['is', 'ko', 'fe', 'sol', 'tog', 'bus', 'mus'], ['sol', 'mus', 'kat', 'hus', 'hat', 'tog', 'bus', 'sko'], ['mus', 'kat', 'hus', 'fisk', 'bog', 'gris', 'sok', 'bro', 'ring'], ['fisk', 'hest', 'bog', 'maane', 'loeve', 'raev', 'sok', 'hane'], ['ugle', 'gris', 'stol', 'ring', 'skaal', 'broed', 'gave', 'hest', 'fisk'], ['ugle', 'stol', 'gave', 'hane', 'loeve', 'hest', 'gris', 'broed'], ['krone', 'kugle', 'lampe', 'drage', 'robot', 'banan', 'ugle', 'stol'], ['krone', 'kugle', 'lampe', 'drage', 'robot', 'svane', 'aeble', 'dukke']] as WordId[][])[lv],
+  foerste: (lv) => (lv < 3 ? [...TRE, 'fisk', 'ko', 'is', 'gave', 'ring', 'robot', 'lampe', 'banan'] : [...FIRE, ...FEM]),
+  mangler: (lv) => (lv < 4 ? TRE : lv < 6 ? [...TRE.slice(4), ...FIRE] : [...FIRE, ...FEM]), byg: (lv) => (lv < 5 ? TRE : lv < 7 ? FIRE : [...FIRE, ...FEM.filter((w) => spell(w).length === 5)]), laes: (lv) => (lv < 5 ? TRE : lv < 7 ? [...TRE, ...FIRE] : [...FIRE, ...FEM]),
+};
+const VOKAL = 'AEIOUYÆØÅ', LIGNER: Record<string, string> = { A: 'EO', B: 'DR', D: 'BO', E: 'IO', F: 'ET', G: 'CO', H: 'NK', I: 'AO', J: 'IL', K: 'HN', L: 'IT', M: 'NW', N: 'MH', O: 'IE', P: 'RF', R: 'LP', S: 'MF', T: 'FL', U: 'AE', V: 'AN', Y: 'AI', Æ: 'OU', Ø: 'AI', Å: 'EI' };
+/* De to andre ligner på papiret, men aldrig i lyden: ellers er K og G i sok eller P og B i lampe et gæt. */
+/** Bogstavet, der mangler, og de to andre at vælge imellem. Kun ét af de tre giver et ord, vi kender på billedet. */
+export function hul(ord: string, lv: number): { i: number; valg: string[] } { const v = [...ord].map((c, i) => [c, i] as const), i = lv < 4 ? 0 : lv < 6 ? pick(v.filter(([c]) => VOKAL.includes(c)))[1] : pick(v)[1], ch = ord[i]; const ny = (c: string) => c !== ch && !WORDS.some((w) => spell(w).toUpperCase() === ord.slice(0, i) + c + ord.slice(i + 1)), lette = [...'BDFGHKLMNRSTV'].filter((c) => ny(c) && !LIGNER[ch]?.includes(c)), svaer = [...LIGNER[ch] ?? ''].filter(ny); return { i, valg: shuffle([ch, ...(lv < 4 ? sample(lette, 2) : [...svaer, ...sample(lette, 2)].slice(0, 2))]) }; }
+/** Bogstaverne at bygge af: ordets egne og fra sjette niveau en eller to for mange. */
+export function bunke(ord: string, lv: number): string[] { const eks = lv < 6 ? 0 : lv < 8 ? 1 : 2, l = shuffle([...ord, ...sample([...'ABDEFGHKLMNORSTUV'].filter((c) => !ord.includes(c)), eks)]); return l.slice(0, ord.length).join('') === ord ? l.reverse() : l; }
+/** To andre billeder, der ligner i skrift: samme begyndelse, samme længde eller fælles bogstaver. */
+export function andre(w: WordId): WordId[] { const a = spell(w), P = (b: string) => (a[0] === b[0] ? 3 : 0) + (a.length === b.length ? 1 : 0) + (a.at(-1) === b.at(-1) ? 1 : 0) + [...a].filter((c) => b.includes(c)).length * 0.4 + Math.random() * 1.4; return WORDS.filter((o) => o !== w && !spell(o).startsWith(a) && !a.startsWith(spell(o))).map((o) => [P(spell(o)), o] as const).sort((x, y) => y[0] - x[0]).slice(0, 2).map((q) => q[1]); }
+interface Klods { id: string; node: Node }
 interface Task { text: string[]; w: WordId | null; me: boolean }
 const task = (t: string): Task | null => { const text = [...t.toUpperCase()].filter((c) => GLYPHS[c]); return text.length ? { text, me: t.toUpperCase() === 'ELIN', w: WORDS.find((w) => spell(w).toUpperCase() === text.join('')) ?? null } : null; };
 /** Hvad ordet gør, når det bliver levende. */
@@ -101,7 +119,7 @@ interface Slot { ch: string; x: number; k: number; c: string }
 /** Tryllestaven: skriv store bogstaver ad en glitrende bane, og se ordet blive levende. */
 export class Skriv extends Game {
   id = 'skriv' as const;
-  rounds = 3; need = 3;
+  rounds = 4; need = 3; maxLevel = 8;
   private box = { x: 0, y: 0, w: 0, h: 0 };
   private cur: Cur | null = null;
   private slots: Slot[] = [];
@@ -140,23 +158,27 @@ export class Skriv extends Game {
   private async tell(...l: Line[]) { this.talk = true; await this.after(say(...l)); this.talk = false; }
   private get rowY() { return this.box.y + 66; }
 
+  private slags: Slags = 'ord'; private klodser: Klods[] = []; private valgt: ((k: Klods) => void) | null = null; private rigtig: (id: string) => boolean = () => false; private fejl: () => Line[] = () => [];
   private choose(i: number): Task {
+    this.slags = 'ord';
     const n = store.plays.skriv ?? 1, lv = this.level, fresh = (t: Task | null): t is Task => !!t && !this.used.includes(t.text.join(''));
     if (i === 0 && (n === 1 || n % 4 === 0)) return task('ELIN')!;
     // Hvert spil har plads til ét af familiens egne ord
     if (i === 1) { const own = store.ownWords.map(task).filter(fresh).filter((t) => t.text.length <= 8); if (own.length) return pick(own); }
-    return pick(POOL[lv].map((w) => task(spell(w))).filter(fresh));
+    if (!this.turn) this.slags = opgave('skriv', TYPER, lv);
+    const f = ORD[this.slags](lv).filter((w) => fresh(task(spell(w)))); return task(spell(nyt('skriv.ord', f)))!;
   }
 
   async round(i: number) {
-    const t = (this.job = this.choose(i)); this.mem = this.level >= 4 && t.text.length <= 4; const lv = (this.lv = this.mem ? this.level : Math.min(3, this.level)); this.used.push(t.text.join('')); this.treat = t.w; this.v.row = 0; this.act = null;
+    const t = (this.job = this.choose(i)); const sl = this.slags; this.mem = this.level >= 4 && (sl === 'ord' ? t.text.length <= (this.level > 6 ? 5 : 4) : sl !== 'laes'); const lv = (this.lv = this.mem ? this.level : Math.min(3, this.level)); this.used.push(t.text.join('')); this.treat = t.w; this.v.row = 0; this.act = null;
     const sz = Math.min(0.74, (this.ww - 230) / t.text.reduce((s, c) => s + GLYPHS[c].w + 22, 0)), W = t.text.reduce((s, c) => s + (GLYPHS[c].w + 22) * sz, 0);
     let x = this.cx - W / 2 + (t.w ? 62 : 0); this.rowS = sz;
-    this.rowIcon.x = x - 74; this.rowIcon.scale = 0; this.rowIcon.enabled = !!t.w; if (t.w) void this.tween(this.rowIcon, { scale: 0.74 }, 0.45, ease.back);
+    this.rowIcon.x = x - 74; this.rowIcon.scale = 0; this.rowIcon.enabled = !!t.w && sl !== 'laes'; if (this.rowIcon.enabled) void this.tween(this.rowIcon, { scale: 0.74 }, 0.45, ease.back);
     const cs = sample(INKS, INKS.length);
     this.slots = t.text.map((ch, k) => { const w = (GLYPHS[ch].w + 22) * sz, s = { ch, x: x + w / 2, k: 0, c: cs[k % cs.length] }; x += w; return s; });
     const what: Line[] = t.me ? ['skriv.dit'] : t.w ? ['skriv.ordet', word(t.w)] : [];
     if (this.turn) { await this.dryps(t, lv); return this.magic(i); }
+    if (sl !== 'ord' && t.w) { await this.proeve(sl, t.w, lv, i); return this.magic(i); }
     for (let k = 0; k < t.text.length; k++) {
       const first = !k && !i, hello: Line[] = first && (store.plays.skriv ?? 1) <= 2 ? ['skriv.velkommen'] : [];
       if (!k) { const l: Line[] = [...what, ...(lv < 4 ? (i ? [] : ['skriv.foelg'] as Line[]) : [])]; const o: Line[] = l.length ? l : ['skriv.foelg']; void this.ask(...hello, ...o); this.prompt = o; }
@@ -165,6 +187,40 @@ export class Skriv extends Game {
     await this.magic(i);
   }
   private rowS = 0.7;
+  // ---- Find, byg og læs ----
+  private async proeve(sl: Slags, w: WordId, lv: number, i: number) {
+    const S = this.slots, ord = S.map((s) => s.ch).join(''), giv = async (f: (k: number) => boolean) => { await this.wait(0.35); for (const [k, s] of S.entries()) if (f(k)) { s.k = 1; this.hop[k] = 1; bell(523 * 2 ** (k / 5), 0.18); await this.wait(0.13); } };
+    if (!i && (store.plays.skriv ?? 1) <= 2) await this.tell('skriv.velkommen');
+    if (sl === 'foerste') { await giv((k) => k > 0); this.prompt = ['skriv.foerste', word(w)]; void this.ask(...this.prompt); await this.write(0, lv); }
+    else if (sl === 'mangler') {
+      const h = hul(ord, this.level); await giv((k) => k !== h.i); this.laeg(h.valg); void this.ask(word(w), 'skriv.mangler'); this.prompt = [word(w), 'skriv.mangler'];
+      const k = await this.tag((id) => id === ord[h.i], () => ['skriv.lyt', word(w)]); await this.flyv(k, h.i); S[h.i].k = 0; this.ryd(); void this.ask('skriv.skrivdet'); await this.write(h.i, lv);
+    } else if (sl === 'byg') {
+      this.laeg(bunke(ord, this.level)); void this.ask('skriv.byg', word(w)); this.prompt = ['skriv.byg', word(w)];
+      for (const [k, s] of S.entries()) { const q = await this.tag((id) => id === s.ch, () => ['skriv.lyt', ...(this.mistakes > 1 && name(s.ch) ? [name(s.ch)!] : [word(w)])]); sfx.yes(k * 2); const nm = name(s.ch); if (nm) void say(nm); await this.flyv(q, k); }
+      this.ryd(); await this.after(say(word(w))); await this.wait(0.3);
+      // Et bogstav flyver væk igen og skal skrives efter hukommelsen
+      const vk = sample(S.map((_, k) => k), this.level > 6 ? 2 : 1).sort((a, b) => a - b); for (const k of vk) { S[k].k = 0; fx.sparkle(S[k].x, this.rowY, S[k].c, 14, 260); } sfx.whoosh(); void this.ask('skriv.vaek'); for (const k of vk) await this.write(k, lv);
+    } else {
+      const n = Math.min(this.level < 5 ? 1 : 2, S.length - 1), vk = sample(S.map((_, k) => k), n).sort((a, b) => a - b); await giv((k) => !vk.includes(k)); void this.ask('skriv.laes'); for (const k of vk) await this.write(k, lv);
+      this.laeg(shuffle([w, ...andre(w)]), true); void this.ask('skriv.hvad'); this.prompt = ['skriv.hvad']; const k = await this.tag((id) => id === w, () => ['skriv.nej']); fx.sparkle(k.node.x, k.node.y, '#fff3b0', 16, 300); await this.tween(k.node, { scale: 1.25 }, 0.25, ease.back); this.ryd();
+    }
+  }
+  /** Lægger klodser på tavlen: bogstaver eller billeder. */
+  private laeg(ids: string[], billeder = false) {
+    this.ryd(); const to = ids.length > 5, A = to ? Math.ceil(ids.length / 2) : ids.length, dx = billeder ? Math.min(206, this.ww / 3) : Math.min(152, this.ww / A), y = this.box.y + this.box.h * (to ? 0.45 : 0.56);
+    this.klodser = ids.map((id, i) => { const r = to && i >= A ? 1 : 0, c = r ? ids.length - A : A, j = r ? i - A : i, q: Klods = { id, node: null! }, x = this.cx + (j - (c - 1) / 2) * dx, y0 = y + r * 156;
+      q.node = this.add((g) => klods(g, id, billeder), { x, y: y0, z: 110, scale: 0, hitW: billeder ? 170 : 132, hitH: billeder ? 170 : 132, tag: 'klods:' + id + i }); q.node.update = () => { if (!q.node.enabled) return; q.node.y = y0 + Math.sin(this.t * 1.8 + i * 1.3) * 5; q.node.rot = Math.sin(this.t * 1.4 + i * 2) * 0.03; }; q.node.onDown = () => this.trykKlods(q); void this.tween(q.node, { scale: 1 }, 0.4, ease.back, i * 0.07); return q; });
+  }
+  private tag(ok: (id: string) => boolean, fejl: () => Line[]) { this.rigtig = ok; this.fejl = fejl; this.hint = () => { const k = this.klodser.find((q) => q.node.enabled && ok(q.id)); return k ? { from: k.node } : null; }; return new Promise<Klods>((f) => (this.valgt = f)); }
+  private trykKlods(k: Klods) {
+    if (!this.valgt) return; const nm = k.id.length === 1 ? name(k.id) : null;
+    if (this.rigtig(k.id)) { const f = this.valgt; this.valgt = this.hint = null; k.node.enabled = false; f(k); return; }
+    void (async () => { for (const r of [0.14, -0.12, 0.07, 0]) await this.tween(k.node, { rot: r }, 0.08); })(); this.wrong(...(nm && this.mistakes < 2 ? [nm] : []), ...this.fejl());
+    if (this.slags !== 'byg') { k.node.enabled = false; void this.tween(k.node, { alpha: 0.3 }, 0.3); } if (this.mistakes > 1) this.klodser.find((q) => q.node.enabled && this.rigtig(q.id))?.node.poke(9); if (this.mistakes > 2) this.idle = 9;
+  }
+  private async flyv(k: Klods, i: number) { const s = this.slots[i]; k.node.z = 130; await this.tween(k.node, { x: s.x, y: this.rowY, scale: this.rowS * 0.8, rot: 0 }, 0.36, ease.inOut); k.node.dead = true; this.klodser = this.klodser.filter((q) => q !== k); s.k = 1; this.hop[i] = 0.7; fx.sparkle(s.x, this.rowY, s.c, 8, 160); }
+  private ryd() { for (const k of this.klodser) { k.node.enabled = false; void this.tween(k.node, { scale: 0 }, 0.2, ease.in).then(() => { k.node.dead = true; }); } this.klodser = []; }
   /** Dryp skriver ét bogstav i ordet, tit spejlvendt eller et helt andet. Barnet dømmer og skriver det rigtige. */
   private async dryps(t: Task, lv: number) {
     const ok = Math.random() < 0.34, odd = t.text.flatMap((c, k) => (TURNS.includes(c) ? [k] : [])), mir = !ok && odd.length > 0 && Math.random() < 0.65, k = odd.length ? pick(odd) : Math.floor(Math.random() * t.text.length), me = this.slots[k], ch = ok || mir ? me.ch : MIXED[me.ch], nm = name(me.ch);
@@ -364,14 +420,14 @@ export class Skriv extends Game {
   private twinkle(g: G, p: Pt[], n: number, seed: number) { for (let i = 4; i < n; i += 9) { const a = Math.sin(this.t * 4 + i * 1.7 + seed * 3); if (a < 0.25) continue; g.save(); g.globalAlpha = a; g.translate(p[i].x + Math.sin(i * 5) * 12, p[i].y + Math.cos(i * 3) * 12); starPath(g, 9, 0.28, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); } }
   /** Ordet i toppen; til sidst samles det stort under billedet. */
   private row(g: G) {
-    const v = this.v, S = this.rowS, mem = this.mem && !this.act, n = this.slots.length; if (!n || v.row > 1.98) return;
+    const v = this.v, S = this.rowS, mem = (this.mem || this.slags === 'mangler' || this.slags === 'byg') && !this.act, n = this.slots.length; if (!n || v.row > 1.98) return;
     const tot = this.slots.reduce((s, q) => s + GLYPHS[q.ch].w + 24, 0), Z = Math.min(1.75, (this.ww - 90) / tot), k = clamp(v.row); let bx = this.cx - (tot * Z) / 2;
     g.save(); if (v.row > 1) g.globalAlpha = 2 - v.row;
     this.slots.forEach((s, i) => {
       const gl = GLYPHS[s.ch], half = ((gl.w + 24) * Z) / 2, px = lerp(s.x, bx + half, k), py = lerp(this.rowY, this.box.y + this.box.h - 150, k) - Math.sin(clamp(this.hop[i] ?? 0) * Math.PI) * 46, sc = lerp(S, Z, k); bx += half * 2;
       g.save(); g.translate(px, py); g.scale(sc, sc); g.translate(-gl.w / 2, -50);
       if (s.k < 1) {
-        const now = this.cur && this.slots.find((q) => !q.k) === s; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = now ? 'rgba(255,250,240,.6)' : 'rgba(255,250,240,.24)'; g.lineWidth = 11;
+        const now = (this.cur || this.klodser.length) && this.slots.find((q) => !q.k) === s; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = now ? 'rgba(255,250,240,.6)' : 'rgba(255,250,240,.24)'; g.lineWidth = 11;
         if (mem) line(g, now ? 'rgba(255,250,240,.75)' : 'rgba(255,250,240,.3)', 8, (q) => { q.moveTo(2, 108); q.lineTo(gl.w - 2, 108); }); else g.stroke(glyph(s.ch));
       }
       if (s.k >= 1) ink(g, glyph(s.ch), s.c, 13);
@@ -409,11 +465,16 @@ export class Skriv extends Game {
 
   bot(): BotMove | null {
     if (this.tur) return this.tur.bot();
+    if (this.valgt) { const a = this.klodser.find((k) => k.node.enabled && this.rigtig(k.id))?.node, b = this.klodser.find((k) => k.node.enabled && !this.rigtig(k.id))?.node, at = (n: Node) => ({ x: n.x, y: n.y }); return a && a.scale > 0.9 ? { tap: at(a), ...(b && { wrong: { tap: at(b) } }) } : null; }
     const c = this.cur; if (!c || this.finished || !c.shown) return null;
     const a = c.pts[c.si].slice(c.p[c.si]), r = a.filter((_, i) => i % 4 === 0); r.push(a[a.length - 1]); return { path: r };
   }
 }
 
+/** En klods med et bogstav eller et billede på. */
+function klods(g: G, id: string, billede: boolean) {
+  const R = billede ? 80 : 62; sprite(g, 'skklods' + id, R * 2 + 40, R * 2 + 44, (q) => { q.save(); q.globalAlpha = 0.35; fill(q, box(-R + 4, -R + 14, R * 2 - 8, R * 2, 34), '#140e32'); q.restore(); clay(q, box(-R, -R, R * 2, R * 2, 34), billede ? '#ffcb3a' : '#ff9fc4', -R, R, 7); fill(q, box(-R + 10, -R + 10, R * 2 - 20, R * 2 - 20, 26), '#fffaf0'); if (billede) { q.scale(1.08, 1.08); icon(q, id as WordId); return; } const gl = GLYPHS[id]; q.scale(0.66, 0.66); q.translate(-gl.w / 2, -50); q.lineCap = q.lineJoin = 'round'; q.strokeStyle = '#5b3fa8'; q.lineWidth = 17; q.stroke(glyph(id)); });
+}
 function bubble(g: G, f: () => void) {
   sprite(g, 'skboble', 130, 130, (q) => { const gr = q.createRadialGradient(-14, -18, 6, 0, 0, 54); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.75, 'rgba(255,240,250,.85)'); gr.addColorStop(1, 'rgba(214,190,255,.9)'); q.fillStyle = gr; q.beginPath(); q.arc(0, 0, 53, 0, TAU); q.fill(); });
   g.save(); f(); g.restore(); gloss(g, -24, -32, 13, 7, -0.6, 0.8);

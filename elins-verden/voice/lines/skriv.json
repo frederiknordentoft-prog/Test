@@ -62,9 +62,18 @@
  "skriv.l.slip": "Ildfluen venter på dig. Tag fat i den igen.",
  "skriv.l.blind": "Her er lukket. Vi vender om og prøver en anden vej.",
  "skriv.l.laast": "Lågen er låst. Kan du se nøglen i samme farve?",
- "skriv.l.aaben": "Klik! Nu er lågen åben.",
+ "skriv.l.aaben": "Nu er lågen åben.",
  "skriv.l.mere": "Der mangler stadig en blomst. Kan du se den?",
  "skriv.l.forkert": "Hov, den sti gik et helt andet sted hen!",
  "skriv.l.anden": "Den sti kommer fra en anden. Prøv at følge ildfluens sti.",
- "skriv.l.fandt": "Se, hvad der lå for enden af stien!"
+ "skriv.l.fandt": "Se, hvad der lå for enden af stien!",
+ "skriv.foerste": "Det første bogstav mangler. Skriv det, så der står",
+ "skriv.mangler": "Et bogstav er fløjet væk. Hvilket mangler?",
+ "skriv.skrivdet": "Ja, det er det! Skriv det med tryllestaven.",
+ "skriv.byg": "Byg ordet. Tag bogstaverne i den rigtige rækkefølge. Vi bygger",
+ "skriv.lyt": "Sig ordet langsomt, og lyt efter.",
+ "skriv.vaek": "Hov, noget fløj væk igen! Kan du huske det og skrive det?",
+ "skriv.laes": "Skriv ordet færdigt. Bagefter skal du læse det helt selv.",
+ "skriv.hvad": "Hvad står der? Find billedet, der passer.",
+ "skriv.nej": "Læs bogstaverne en gang til, ét ad gangen."
 }

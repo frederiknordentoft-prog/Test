@@ -102,5 +102,21 @@
  "helt.r.bobler": "Åh, sæbebobler! Prik dem alle sammen.",
  "helt.r.hvad": "Hvad var det nu, vi skulle huske? Begynd med det første.",
  "helt.r.foer": "Den er med, men der er en anden, der kommer før.",
- "helt.r.ikkemed": "Den var ikke med i beskeden."
+ "helt.r.ikkemed": "Den var ikke med i beskeden.",
+ "helt.noget.roed": "noget, der er rødt.",
+ "helt.ej.roed": "noget, der ikke er rødt.",
+ "helt.noget.blaa": "noget, der er blåt.",
+ "helt.ej.blaa": "noget, der ikke er blåt.",
+ "helt.noget.gul": "noget, der er gult.",
+ "helt.ej.gul": "noget, der ikke er gult.",
+ "helt.noget.groen": "noget, der er grønt.",
+ "helt.ej.groen": "noget, der ikke er grønt.",
+ "helt.ogsaa.kat": "og katten.",
+ "helt.foerst.kat": "men allerførst skal du give katten",
+ "helt.ogsaa.kanin": "og kaninen.",
+ "helt.foerst.kanin": "men allerførst skal du give kaninen",
+ "helt.ogsaa.hund": "og hunden.",
+ "helt.foerst.hund": "men allerførst skal du give hunden",
+ "helt.ogsaa.robot": "og robotten.",
+ "helt.foerst.robot": "men allerførst skal du give robotten"
 }
