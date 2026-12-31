@@ -42,6 +42,8 @@ export type PlaceScore = {
 };
 
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11], DORIAN = [0, 2, 3, 5, 7, 9, 10], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10], MIXOLYDIAN = [0, 2, 4, 5, 7, 9, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11];
+// The forest: natural minor, the raised-fourth minor of Nordic fiddles, the overtone scale, and a major with a minor sixth.
+const AEOLIAN = [0, 2, 3, 5, 7, 8, 10], FIDDLE = [0, 2, 3, 6, 7, 9, 10], OVERTONE = [0, 2, 4, 6, 7, 9, 10], TENDER = [0, 2, 4, 5, 7, 8, 11];
 export const MOTIF = [-3, 0, 1, 3, 2] as const;
 
 export const SCORES: Record<Place, PlaceScore> = {
@@ -120,8 +122,70 @@ export const SCORES: Record<Place, PlaceScore> = {
     ],
     pulse: [[0, 0, 0.58, 0], [1, 1, 0.32, 0.2], [2, 2, 0.38, 0], [3, 3, 0.48, 0], [4, 1, 0.3, 0.45], [5, 2, 0.34, 0.3]],
   },
-  // PLACEHOLDER until the forest has its own music.
-  get pond() { return this.shore; }, get lever() { return this.chasm; }, get trunk() { return this.gale; }, get sleeper() { return this.crevice; },
+  // ---- The deep forest. A hollow log instead of the sea's thumb piano, which is only heard once the colour is back. ----
+  // C aeolian in a long five. The motif upside down (C G F D E flat), and under it, later and lower, the motif itself:
+  // two pictures of one tune that meet on the same note at the water line. With colour, an F major after A flat: light falling in.
+  pond: {
+    bpm: 58, beats: 5, barsPerChord: 2, root: 60, scale: AEOLIAN, hush: 0.3, pulseInst: 'log',
+    chords: [
+      { hollow: [48, 55, 65], bass: 36, inner: [51, 58, 60], top: 67 }, { hollow: [51, 58, 65], bass: 39, inner: [55, 58, 60], top: 70 },
+      { hollow: [56, 63, 70], bass: 44, inner: [60, 63, 67], top: 72 }, { hollow: [53, 60, 67], bass: 41, inner: [57, 60, 69], top: 74 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[7, 0, 1.5], [4, 1.5, 1], [3, 2.5, 2.5], [1, 5, 1.5], [2, 6.5, 4]], hollowEnd: 1, oct: 0, inst: 'felt', vel: 0.72, chance: 1 },
+      { bar: 2, notes: [[-3, 0.5, 1.5], [0, 2, 1], [1, 3, 2.5], [3, 5.5, 1.5], [2, 7, 4]], hollowEnd: -1, oct: 0, inst: 'log', vel: 0.44, chance: 0.75 },
+      { bar: 4, notes: [[7, 1, 1.5], [6, 2.5, 1], [3, 3.5, 4]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.44, chance: 0.5 },
+      { bar: 6, notes: [[4, 0, 1.5], [3, 1.5, 1], [0, 2.5, 2.5], [1, 5, 4]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.52, chance: 0.6 },
+    ],
+    // A drop, and its rings going out.
+    pulse: [[0, 0, 0.55, 0], [2, 4, 0.42, 0], [2.75, 4, 0.27, 0], [3.5, 4, 0.17, 0], [4, 1, 0.34, 0.5]],
+  },
+  // G minor with the fiddlers' raised fourth, a slow heavy six. A seesaw: the motif far down, the answer from the other end, and back.
+  lever: {
+    bpm: 100, beats: 6, barsPerChord: 2, root: 55, scale: FIDDLE, hush: 0.2, pulseInst: 'log',
+    chords: [
+      { hollow: [43, 50, 55], bass: 43, inner: [50, 55, 58], top: 67 }, { hollow: [45, 52, 64], bass: 45, inner: [49, 57, 61], top: 69 },
+      { hollow: [46, 53, 65], bass: 46, inner: [50, 62, 65], top: 70 }, { hollow: [50, 57, 64], bass: 38, inner: [54, 57, 62], top: 74 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0, 3], [0, 3, 2], [1, 5, 1], [3, 6, 3], [2, 9, 6]], hollowEnd: 1, oct: 0, inst: 'felt', vel: 0.82, chance: 1 },
+      { bar: 2, notes: [[5, 0, 3], [4, 3, 2], [3, 5, 1], [1, 6, 5]], hollowEnd: null, oct: 1, inst: 'log', vel: 0.44, chance: 0.75 },
+      { bar: 4, notes: [[-3, 0, 3], [0, 3, 2], [2, 5, 1], [6, 6, 3], [4, 9, 5]], hollowEnd: 6, oct: 0, inst: 'felt', vel: 0.7, chance: 0.8 },
+      { bar: 6, notes: [[5, 0, 3], [4, 3, 2], [1, 5, 7]], hollowEnd: null, oct: 1, inst: 'log', vel: 0.38, chance: 0.6 },
+    ],
+    // Down, up. Down, up.
+    pulse: [[0, 0, 0.72, 0], [3, 3, 0.5, 0], [2, 1, 0.34, 0.25], [5, 4, 0.32, 0.4], [4, 2, 0.24, 0.75]],
+  },
+  // The overtone scale on F, in seven: two, two, and a three that hangs on. Every phrase starts a step higher, no foot lands on the beat,
+  // and at the top the flat seventh gives way to an open C.
+  trunk: {
+    bpm: 150, beats: 7, barsPerChord: 2, root: 65, scale: OVERTONE, hush: 0.15, pulseInst: 'log',
+    chords: [
+      { hollow: [53, 60, 67], bass: 41, inner: [57, 60, 63], top: 67 }, { hollow: [55, 62, 69], bass: 43, inner: [59, 62, 65], top: 69 },
+      { hollow: [57, 62, 67], bass: 45, inner: [60, 65, 69], top: 71 }, { hollow: [48, 55, 62], bass: 48, inner: [52, 64, 67], top: 74 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0.5, 1.5], [0, 2.5, 1.5], [1, 4.5, 2.5], [3, 7.5, 2], [2, 9.5, 4.5]], hollowEnd: 1, oct: 0, inst: 'felt', vel: 0.76, chance: 1 },
+      { bar: 2, notes: [[-2, 0.5, 1.5], [1, 2.5, 1.5], [2, 4.5, 2.5], [4, 7.5, 2], [3, 9.5, 4.5]], hollowEnd: 2, oct: 0, inst: 'felt', vel: 0.7, chance: 0.75 },
+      { bar: 4, notes: [[0, 0.5, 1.5], [2, 2.5, 1.5], [5, 4.5, 6]], hollowEnd: null, oct: 0, inst: 'log', vel: 0.46, chance: 0.6 },
+      { bar: 6, notes: [[4, 0.5, 1.5], [5, 2.5, 1.5], [8, 4.5, 8]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.6, chance: 0.75 },
+    ],
+    pulse: [[0, 0, 0.56, 0], [1.5, 1, 0.42, 0], [3.5, 2, 0.44, 0], [5.5, 3, 0.36, 0.25], [4.5, 1, 0.26, 0.55], [6.5, 4, 0.26, 0.45]],
+  },
+  // One bar is one breath of the sleeper: 6.4 seconds, three in, three out. A major cradle with a minor sixth in it. Hardly there.
+  sleeper: {
+    bpm: 56.25, beats: 6, barsPerChord: 2, root: 56, scale: TENDER, hush: 0.4, pulseInst: 'log',
+    chords: [
+      { hollow: [44, 51, 58], bass: 44, inner: [48, 58, 63], top: 63 }, { hollow: [49, 56, 61], bass: 37, inner: [52, 56, 61], top: 64 },
+      { hollow: [48, 55, 60], bass: 48, inner: [51, 58, 63], top: 67 }, { hollow: [51, 58, 65], bass: 39, inner: [55, 61, 65], top: 70 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0, 2], [0, 2, 1], [1, 3, 3], [3, 6, 2], [2, 8, 4]], hollowEnd: 1, oct: 0, inst: 'felt', vel: 0.6, chance: 1 },
+      { bar: 4, notes: [[4, 0, 2], [2, 2, 1], [1, 3, 4]], hollowEnd: null, oct: 0, inst: 'log', vel: 0.38, chance: 0.5 },
+      { bar: 6, notes: [[1, 0, 2], [0, 2, 1], [-3, 3, 5]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.44, chance: 0.55 },
+    ],
+    pulse: [[0, 0, 0.44, 0], [3, 1, 0.3, 0]],
+  },
 };
 
 export const beatSeconds = (p: Place) => 60 / SCORES[p].bpm;
@@ -165,7 +229,7 @@ function pulse(out: Note[], s: PlaceScore, c: Chord, bar: number, r: Rng) {
 
 function phrase(out: Note[], s: PlaceScore, p: Phrase, cycle: number, r: Rng) {
   // Every other time round, the answer may come from another place in the room.
-  const inst = cycle % 2 && r() < 0.5 ? (p.inst === 'felt' ? 'kalimba' : 'felt') : p.inst, lift = cycle > 0 && p.bar > 0 && r() < 0.2 ? 1 : 0;
+  const inst = cycle % 2 && r() < 0.5 ? (p.inst !== 'felt' ? 'felt' : s.pulseInst === 'log' ? 'log' : 'kalimba') : p.inst, lift = cycle > 0 && p.bar > 0 && r() < 0.2 ? 1 : 0;
   p.notes.forEach(([deg, beat, dur], i) => {
     const last = i === p.notes.length - 1, vel = p.vel * (last ? 0.86 : 0.88 + 0.14 * r()), at = beat + (i ? r() * 0.05 : 0), base = { beat: at, dur, vel, inst, layer: 'melody' as const, pan: 0.08 };
     const midi = degree(s, deg) + 12 * (p.oct + lift);

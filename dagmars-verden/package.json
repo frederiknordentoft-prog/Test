@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:rig": "vitest run tests/rig",
     "test:solutions": "vitest run tests/solutions",
-    "test:e2e": "npm run build && node tools/e2e.mjs",
+    "test:e2e": "npm run build && node tools/e2e.mjs && node tools/e2e-forest.mjs",
     "test:launch": "node tools/launch.mjs",
     "test:offline": "node tools/offline.mjs",
     "shots": "node tools/shots.mjs",

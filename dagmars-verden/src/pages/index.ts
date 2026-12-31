@@ -75,7 +75,7 @@ const lever: PageDef = {
   spawn: on(leverGround, 6)[0]!, goal: on(leverGround, 51)[0]!, exitX: 63,
   obstacle: { rect: { x0: 21, y0: -7, x1: 42, y1: 2.5 }, measure: null },
   checkpoints: on(leverGround, 6, 17),
-  tag: (t) => (t.usedWings ? 'light' : t.helped ? 'together' : 'heavy'),
+  tag: (t) => (t.usedWings ? 'light' : t.helped ? 'together' : t.climbed ? 'over' : 'heavy'),
 };
 
 /** Eighteen squares of smooth wood. Resin runs down it; three branches are the only rest. */

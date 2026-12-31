@@ -3,6 +3,7 @@
 import { clamp, damp, lerp, smooth } from '../core/math';
 import type { Limb, Rig, Tern } from '../core/types';
 import { isVoid } from '../sim/terrain';
+import type { Face } from './face';
 import type { Stance } from './legs';
 import type { Mind } from './mind';
 import type { Pose } from './skeleton';
@@ -31,7 +32,7 @@ export class Spine {
   private ripple = new Float32Array(N);
   private floor = new Float32Array(N); /** 1 on ground, less over a hole: there it holds itself straight. */ private firm = new Float32Array(N); private raw = new Float32Array(N); private c = new Float32Array(N).fill(1); private s = new Float32Array(N);
   private wave: number; private size: Tern; private thick: boolean; /** Too thick to bend sharply without creasing. */ private soft: boolean;
-  private go = 0; private grip = 1; private travelled = 0; private lastY = 0; private nod = 0; /** How high it carries its front end, tern. */ private head = 0;
+  private go = 0; private grip = 1; private travelled = 0; private lastY = 0; private nod = 0; private swum = 0; /** How high it carries its front end, tern. */ private head = 0;
 
   constructor(private pose: Pose, limbs: readonly Limb[]) {
     const { rig, joints } = pose, own = limbs.filter((l) => (l.kind === 'tail' || l.kind === 'head') && joints[l.bones[0]!]!.parent === 0);
@@ -68,6 +69,9 @@ export class Spine {
   /** Forget where it lay: it has been turned over or moved. */
   lift(): void { this.y.fill(NaN); }
 
+  /** The frame it is counted in has turned. */
+  turn({ dc, ds, x0, y0 }: Face, st: Stance): void { for (let i = 0; i < N; i++) this.y[i] = y0 + (this.y[i]! - y0) * dc - (st.x + st.dir * this.x[i]! - x0) * ds; }
+
   step(dt: number, st: Stance, time: number, mind: Mind, curious: number): void {
     const { rest, half, ripple, floor, y, dx } = this, pace = Math.abs(st.speed), breath = 0.09 * Math.min(1, this.span / 6);
     this.go = damp(this.go, st.grounded ? smooth(0.1, 1.6, pace) : 0, 7, dt);
@@ -75,22 +79,24 @@ export class Spine {
     this.nod = damp(this.nod, mind.head, 8, dt);
     // The end that goes first is a head, eyes or not: it is carried, it sways and sniffs, bows over an edge and rises to look at you.
     const nose = st.x + st.dir * (this.x0 + this.span), edge = isVoid(st.ground(nose + 0.9 * st.dir)) && !isVoid(st.ground(nose - 0.4 * st.dir)), size = clamp(0.115 * this.span, 0.25, 1.15);
-    const lift = edge ? 0.1 : (0.8 + 0.25 * curious) * (1 - 0.3 * this.go) + 0.35 * mind.you - 1.3 * this.nod + 0.09 * Math.sin(time * 1.3) - (mind.habit === 'sit' ? 0.6 * mind.amount : 0) + (mind.habit === 'stretch' ? 0.4 * mind.amount : 0);
+    const lift = edge ? 0.1 : (0.8 + 0.25 * curious) * (1 - 0.3 * this.go) + 0.35 * mind.you - 1.3 * this.nod + 0.09 * Math.sin(time * 1.3) - 0.75 * st.soft - (mind.habit === 'sit' ? 0.6 * mind.amount : 0) + (mind.habit === 'stretch' ? 0.4 * mind.amount : 0);
     this.head = damp(this.head, size * clamp(lift, 0.05, 1.3), 6, dt);
     // Thin bodies push themselves off the ground and slip a little; fat ones send a hump forward from the tail.
     this.travelled += st.speed * dt * (this.thick ? -0.55 : 1.22);
-    const { go, grip } = this, fall = st.y - this.lastY;
-    this.lastY = st.y;
+    const { go, grip } = this, fall = st.y - this.lastY, reach = 1 + 0.5 * (st.sticky ? go : 0), deep = st.swim * (this.thick ? 0.05 : 0.085) * this.span * (0.45 + 0.55 * st.stroke) * (1 - 0.6 * st.sink);
+    this.lastY = st.y; this.swum += dt * (3.5 + 5 * st.stroke) * (1 - 0.7 * st.sink);
     for (let i = 0; i < N; i++) this.x[i] = lerp(this.x0 + i * dx, this.flat[i]!, grip);
     this.lie(st);
     for (let i = 0; i < N; i++) {
       const x = this.x0 + i * dx, u = i / (N - 1), front = smooth(0.70, 0.95, u), hump = Math.max(0, Math.cos(this.wave * (x + this.travelled))) ** 2;
       const rear = this.tall ? 0 : front * this.head;
-      const over = lerp(ripple[i]!, (this.tall ? 1 : 0.25) * ripple[i]! + this.firm[i]! * this.size * hump * (1 - 0.7 * front) * (0.35 + 0.65 * smooth(0, 0.12, u)), go) + rear + breath * Math.sin(time * 1.7 - u * 5) ** 2 * (1 - go);
-      const droop = 0.2 * this.span * (u - 0.5) ** 2 * 4 * clamp(st.vy * 0.12, -1, 1), swim = (this.thick ? 0.03 : 0.06) * this.span * Math.sin(this.wave * x - time * 9) * (1 - grip);
+      const over = lerp(ripple[i]!, (this.tall ? 1 : 0.25) * ripple[i]! + this.firm[i]! * this.size * reach * hump * (1 - 0.7 * front) * (0.35 + 0.65 * smooth(0, 0.12, u)), go) + rear + breath * Math.sin(time * 1.7 - u * 5) ** 2 * (1 - go);
+      const droop = 0.2 * this.span * (u - 0.5) ** 2 * 4 * clamp(st.vy * 0.12, -1, 1) * (1 - st.swim), air = (this.thick ? 0.03 : 0.06) * this.span * Math.sin(this.wave * x - time * 9) * (1 - st.swim);
+      // In water the wave runs from the head to the tail and grows on the way; the head is carried over it. Whoever sinks hangs like a rope from its middle.
+      const swim = (1 - grip) * (air + deep * (1.15 - 0.95 * u) * Math.sin(0.8 * this.wave * x + this.swum) - st.swim * (1 - st.sink) * 1.1 * size * front) - st.sink * 0.16 * this.span * (2 * u - 1) ** 2;
       const to = lerp(st.y + rest[i]! - droop + swim, floor[i]! - half[i]! - over, grip), was = y[i]!;
       y[i] = Number.isNaN(was) ? to : damp(was + fall * (1 - grip), to, 26, dt);
-      if (grip > 0.9) y[i] = Math.min(y[i]!, floor[i]! - half[i]!);
+      if (grip > 0.9 || st.swim > 0.5) y[i] = Math.min(y[i]!, floor[i]! - half[i]!);
     }
     if (this.tall) { for (let i = 0; i < N; i++) this.calm[i] = y[i]! - rest[i]!; for (let k = 0; k < 6; k++) soften(this.calm, 2); return; }
     for (let i = 0; i < N; i++) this.s[i] = Math.atan(clamp((y[Math.min(N - 1, i + 1)]! - y[Math.max(0, i - 1)]!) / (this.x[Math.min(N - 1, i + 1)]! - this.x[Math.max(0, i - 1)]!), -3, 3)) - this.restTurn[i]!;

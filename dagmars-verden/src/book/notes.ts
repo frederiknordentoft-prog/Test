@@ -29,7 +29,7 @@ type Facts = {
   /** Centre of mass outside the middle of the feet, in parts of the height. - is left. */
   lean: number; legLen: number; stance: number;
 };
-type Kind = 'size' | 'weight' | 'stance' | 'legs' | 'eyes' | 'wings' | 'tail' | 'way' | 'speed' | 'step' | 'leap' | 'wind' | 'head' | 'ink';
+type Kind = 'size' | 'weight' | 'stance' | 'legs' | 'eyes' | 'wings' | 'tail' | 'way' | 'speed' | 'step' | 'leap' | 'wind' | 'head' | 'ink' | 'depth';
 type Template = { kind: Kind; when: (f: Facts) => boolean; say: (f: Facts) => string; /** Default 1. Rare traits are worth more. */ weight?: number };
 
 const gait = (f: Facts, w: Rig['locomotion']) => f.e.rig.locomotion === w;
@@ -42,7 +42,7 @@ export const TEMPLATES: Template[] = [
   { kind: 'size', when: (f) => f.h >= f.w, say: (f) => `Højde ${terns(f.h)}.` },
   { kind: 'size', when: (f) => f.w > f.h, say: (f) => `${terns(f.w)} fra ende til anden.` },
   { kind: 'size', when: (f) => f.h <= 2.6, say: () => 'Lav nok til små huller.', weight: 2 },
-  { kind: 'size', when: (f) => f.h >= 8, say: () => 'Ser over de fleste klitter.', weight: 2 },
+  { kind: 'size', when: (f) => f.h >= 8, say: () => 'Ser over det meste.', weight: 2 },
   { kind: 'weight', when: () => true, say: (f) => `Vejer som ${likeness(f.e.abilities.mass)}.`, weight: 2 },
   { kind: 'stance', when: (f) => f.lean < -0.07, say: () => 'Hælder til venstre.', weight: 3 },
   { kind: 'stance', when: (f) => f.lean > 0.07, say: () => 'Hælder til højre.', weight: 3 },
@@ -72,6 +72,13 @@ export const TEMPLATES: Template[] = [
   { kind: 'leap', when: (f) => f.e.abilities.jumpHeight < 1.2, say: () => 'Springer nødigt.', weight: 2 },
   { kind: 'wind', when: (f) => f.e.abilities.windFactor > 1.2, say: () => 'Holdes inde i blæsevejr.', weight: 2 },
   { kind: 'ink', when: (f) => share(f, 'feather') > 0.5, say: () => 'Mest kridt. Støver lidt.', weight: 3 },
+  { kind: 'ink', when: (f) => share(f, 'graphite') > 0.5, say: () => 'Mest grafit. Smitter af.', weight: 3 },
+  { kind: 'ink', when: (f) => share(f, 'graphite') > 0.1 && share(f, 'graphite') <= 0.5, say: () => 'Lidt grafit i kroppen. Det kan mærkes.', weight: 3 },
+  { kind: 'ink', when: (f) => share(f, 'amber') > 0.5, say: () => 'Mest rav. Klistrer en smule.', weight: 3 },
+  { kind: 'step', when: (f) => f.e.abilities.climbs, say: () => 'Hænger ved.', weight: 3 },
+  { kind: 'depth', when: (f) => f.e.abilities.density > 1.6, say: () => 'Synker som en sten.', weight: 3 },
+  { kind: 'depth', when: (f) => f.e.abilities.density < 0.6, say: () => 'Ligger højt i vandet.', weight: 2 },
+  { kind: 'depth', when: (f) => f.e.abilities.density >= 0.6 && f.e.abilities.density < 0.95, say: () => 'Flyder, men kun lige.', weight: 2 },
 ];
 
 const spread = (l: Limb[]) => { const v = l.map((q) => q.length), hi = Math.max(...v); return hi > 0 ? (hi - Math.min(...v)) / hi : 0; };

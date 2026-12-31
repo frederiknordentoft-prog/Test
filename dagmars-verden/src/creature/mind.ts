@@ -41,6 +41,8 @@ export class Mind {
   lookAt(dx: Tern, dy: Tern): void { this.aim.x = dx; this.aim.y = dy; this.aim.on = true; }
   lookAway(): void { this.aim.on = false; }
   lookAtYou(seconds: number): void { this.youFor = Math.max(this.youFor, seconds); }
+  /** Wide awake, and not a muscle moves. */
+  startle(): void { this.blinkT = 1; this.blinkIn = 1.4; this.wide = 1; this.lid = 0; this.habit = 'none'; this.wait = 1.6; }
   blink(times = 1): void { this.blinkT = 0; this.blinks = times; this.blinkIn = Math.max(this.blinkIn, 1.6); }
 
   /** Whatever is on it has to go. */

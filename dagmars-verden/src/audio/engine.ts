@@ -1,8 +1,9 @@
 import { clamp, lerp } from '../core/math';
 import { rng } from '../core/rng';
-import type { AudioApi, OneShot } from './api';
+import type { Ambience, AudioApi, OneShot } from './api';
 import { Bank, voiceKey } from './bank';
 import type { Texture } from './catalog';
+import { between } from './dsp';
 import { SHOTS, STEP_TAKES } from './foley';
 import { Fader, Mixer } from './mixer';
 import { Music, type MusicState } from './music';
@@ -28,37 +29,45 @@ class Weather {
     this.tone.connect(g).connect(to);
     this.gain = new Fader(g.gain, 0); this.hz = new Fader(this.tone.frequency, dark);
   }
-  tick(level: number, now: number) {
+  tick(level: number, now: number, tau = 0.6) {
     const b = this.bank.get(`tex/${this.tex}`);
     if (level > 0.003) {
       this.quietSince = now;
       if (!this.src && b) { this.src = this.ctx.createBufferSource(); this.src.buffer = b; this.src.loop = true; this.src.connect(this.tone); this.src.start(now); }
     } else if (this.src && now - this.quietSince > 6) { this.src.stop(); this.src.disconnect(); this.src = null; }
-    this.gain.to(level ** 1.3, now, 0.6);
-    this.hz.to(this.dark + (this.bright - this.dark) * level ** 1.2, now, 0.6);
+    this.gain.to(level ** 1.3, now, tau);
+    this.hz.to(this.dark + (this.bright - this.dark) * level ** 1.2, now, tau);
   }
 }
+
+/** What is heard now and then between the trunks. The pigeon comes back with the colour. */
+const FAR = ['twig', 'cone', 'knock', 'pigeon'] as const;
 
 /** Everything that makes sound, on any context: live, or offline in the lab. The owner calls tick() about ten times a second. */
 export class Engine {
   readonly mixer: Mixer;
-  private pen: PenSound; private score: Music; private wind: Weather; private sea: Weather;
+  private pen: PenSound; private score: Music; private weather: Record<'wind' | 'sea' | 'leaves' | 'water' | 'breathIn' | 'breathOut', Weather>;
   private lastTake = new Map<string, number>(); private lastAt = new Map<string, number>();
-  private r = rng(0x5eed); private air = { wind: 0, sea: 0 }; private ducked = 0; private musicVolume = 1;
+  private r = rng(0x5eed); private air: Required<Ambience> = { wind: 0, sea: 0, leaves: 0, water: 0, breath: 0 }; private ducked = 0; private musicVolume = 1; private warm = 0;
+  /** The wood: where it was, and how far it has moved since it last ticked and groaned. */
+  private bent = { at: -9, tick: 0, groan: 0 }; private farAt = -1; private farLast = -1;
 
   constructor(readonly ctx: BaseAudioContext, readonly bank: Bank, seed = 1) {
     this.mixer = new Mixer(ctx);
     this.pen = new PenSound(ctx, bank, this.mixer.near);
     this.score = new Music(ctx, bank, this.mixer.music, seed);
-    this.wind = new Weather(ctx, bank, 'wind', 260, 7000, this.mixer.weather);
-    this.sea = new Weather(ctx, bank, 'sea', 420, 7500, this.mixer.weather);
+    const weather = (tex: Texture, dark: number, bright: number) => new Weather(ctx, bank, tex, dark, bright, this.mixer.weather);
+    this.weather = { wind: weather('wind', 260, 7000), sea: weather('sea', 420, 7500), leaves: weather('leaves', 700, 6000), water: weather('water', 900, 5000), breathIn: weather('breathIn', 240, 3400), breathOut: weather('breathOut', 160, 2300) };
   }
   tick() {
     const now = this.ctx.currentTime;
     if (!this.mixer.roomReady) { const hall = this.bank.get('tex/hall'); if (hall) this.mixer.setRoom(hall); }
     this.pen.tick(now);
     const open = 1 - 0.7 * this.ducked;
-    this.wind.tick(this.air.wind * open, now); this.sea.tick(this.air.sea * open, now);
+    const { air, weather: w } = this;
+    for (const k of ['wind', 'sea', 'leaves', 'water'] as const) w[k].tick(air[k] * open, now);
+    w.breathIn.tick(Math.max(0, air.breath) * open, now, 0.12); w.breathOut.tick(Math.max(0, -air.breath) * open, now, 0.12);
+    this.forest(now);
     if (this.musicVolume > 0) this.score.tick(now);
   }
   setVolume(master: number, music: number) { this.musicVolume = music; this.mixer.setMaster(taper(master), 0.05); this.mixer.setMusic(taper(music), 0.15); }
@@ -78,26 +87,51 @@ export class Engine {
     // 0 for a feather of a creature, 1 for something that makes the ground answer.
     const w = clamp(Math.log2(Math.max(0.5, mass) / 1.5) / 5, 0, 1), soft = lerp(0.8, 1.05, this.r());
     this.shoot(`step/${surface}`, STEP_TAKES, 'near', lerp(0.7, 1.1, w) * soft, pan, lerp(1.32, 0.82, w) * lerp(0.96, 1.04, this.r()), 0);
-    if (w > 0.12) this.shoot('thump', STEP_TAKES, 'near', w ** 1.4 * soft, pan, lerp(1.45, 0.78, w), 0);
+    // Resin takes the weight on slowly, water half of it.
+    if (w > 0.12 && surface !== 'resin') this.shoot('thump', STEP_TAKES, 'near', w ** 1.4 * soft * (surface === 'mud' ? 0.5 : 1), pan, lerp(1.45, 0.78, w), 0);
   }
   speak(v: Parameters<AudioApi['speak']>[0], mood: Parameters<AudioApi['speak']>[1], pan = 0) {
     this.bank.addVoice(v);
     const take = this.take(voiceKey(v), VOICE_TAKES);
     this.mixer.shot(this.bank.voiceTake(v, mood, take), 'near', { gain: 1, pan, rate: 1, when: this.ctx.currentTime }, 2);
   }
-  ambience(a: { wind: number; sea: number }) { this.air.wind = clamp(a.wind, 0, 1); this.air.sea = clamp(a.sea, 0, 1); }
-  music(m: MusicState) { this.score.set(m); }
+  ambience(a: Ambience) {
+    const { air } = this, breath = clamp(a.breath ?? 0, -1, 1);
+    if (air.breath <= 0 && breath > 0) this.score.lean(this.ctx.currentTime);
+    air.wind = clamp(a.wind, 0, 1); air.sea = clamp(a.sea, 0, 1); air.leaves = clamp(a.leaves ?? 0, 0, 1); air.water = clamp(a.water ?? 0, 0, 1); air.breath = breath;
+  }
+  groan(at: number, pan = 0) {
+    const { bent } = this, moved = Math.abs(at - bent.at);
+    bent.at = at;
+    if (moved > 0.2 || !moved) return;
+    bent.tick += moved; bent.groan += moved;
+    // The tighter it is bent, the higher it speaks.
+    const rate = lerp(0.82, 1.22, clamp(at, 0, 1));
+    if (bent.groan > 0.24) { bent.groan = bent.tick = 0; this.play('groan', { pan, rate, gain: lerp(0.7, 1, at) }); }
+    else if (bent.tick > 0.05) { bent.tick = 0; this.play('tick', { pan, rate, gain: lerp(0.5, 1, this.r()) }); }
+  }
+  music(m: MusicState) { this.warm = m.warmth; this.score.set(m); }
   duck(v: number) { this.ducked = clamp(v, 0, 1); this.score.duck(this.ducked); }
 
+  /** Something far off, once or twice a minute, never the same twice running and never on the beat. */
+  private forest(now: number) {
+    if (this.air.leaves < 0.05) { this.farAt = -1; return; }
+    if (this.farAt < 0) this.farAt = now + between(this.r, 6, 16);
+    if (now < this.farAt) return;
+    this.farAt = now + between(this.r, 17, 46);
+    const k = nextTake(this.r, FAR.length - (this.warm > 0.5 ? 0 : 1), this.farLast), beat = this.score.beat(now), aim = (this.r() < 0.5 ? 0.25 : 0.75) + between(this.r, -0.07, 0.07);
+    this.farLast = k;
+    this.shoot(`shot/${FAR[k]!}`, SHOTS[FAR[k]!].takes, 'far', (1 - 0.6 * this.ducked) * between(this.r, 0.6, 1), between(this.r, -0.9, 0.9), between(this.r, 0.94, 1.05), 0, now + ((aim - beat.at + 1) % 1) * beat.len);
+  }
   /** Nib, hair or rubber meeting the sheet. */
   private tap(tool: Tool) {
     if (tool === 'wash' || tool === 'eraser' || tool === 'feather') this.shoot('shot/touch', SHOTS.touch.takes, 'near', 0.45, 0, 1.15, 1);
     else this.shoot('shot/paperTap', SHOTS.paperTap.takes, 'near', 0.3, 0, 1.55, 1);
   }
   private take(key: string, n: number): number { const k = nextTake(this.r, n, this.lastTake.get(key) ?? -1); this.lastTake.set(key, k); return k; }
-  private shoot(key: string, takes: number, bus: 'near' | 'far', gain: number, pan: number, rate: number, priority: 0 | 1 | 2) {
+  private shoot(key: string, takes: number, bus: 'near' | 'far', gain: number, pan: number, rate: number, priority: 0 | 1 | 2, when = this.ctx.currentTime) {
     const b = this.bank.get(`${key}/${this.take(key, takes)}`);
-    if (b) this.mixer.shot(b, bus, { gain, pan: clamp(pan, -1, 1), rate, when: this.ctx.currentTime }, priority);
+    if (b) this.mixer.shot(b, bus, { gain, pan: clamp(pan, -1, 1), rate, when }, priority);
   }
 }
 
@@ -109,8 +143,8 @@ export function createAudio(seed = 1): AudioApi {
   const bank = Bank.background();
   let ctx: AudioContext | null = null, engine: Engine | null = null, asleep = false, askedAt = -1e9, seenTime = -1, seenAt = 0;
   // Kept, so that what was asked for before the first gesture is in place when the sound opens.
-  const volume = { master: 1, music: 1 }, air = { wind: 0, sea: 0 }, score: MusicState = { place: null, pulse: 0, melody: 0, warmth: 0 };
-  let ducked = 0;
+  const volume = { master: 1, music: 1 }, score: MusicState = { place: null, pulse: 0, melody: 0, warmth: 0 };
+  let ducked = 0, air: Ambience = { wind: 0, sea: 0 };
 
   const wake = () => {
     if (!ctx || asleep) return;
@@ -170,7 +204,8 @@ export function createAudio(seed = 1): AudioApi {
     footstep(surface, mass, pan) { live()?.footstep(surface, mass, pan); },
     makeVoice(rig, a, p) { const v = voiceOf(rig, a, p); bank.addVoice(v); return v; },
     speak(v, mood, pan) { live()?.speak(v, mood, pan); },
-    ambience(a) { air.wind = a.wind; air.sea = a.sea; engine?.ambience(a); },
+    groan(at, pan) { live()?.groan(at, pan); },
+    ambience(a) { air = a; engine?.ambience(a); },
     music(m) { score.place = m.place; score.pulse = m.pulse; score.melody = m.melody; score.warmth = m.warmth; engine?.music(m); },
     duck(v) { ducked = v; engine?.duck(v); },
     suspend() {

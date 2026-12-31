@@ -22,7 +22,16 @@ export type Shape = {
   radius: Tern;
   /** Height relative to stance. Above 1 it wobbles on narrow ground. */
   tall: number;
+  /** Speed it can paddle at when it floats, tern/s. Nothing to paddle with: 0. */
+  paddle: number;
 };
+
+const limbs = (rig: Rig, kind: string) => rig.limbs.reduce((s, l) => s + (l.kind === kind ? l.length : 0), 0);
+function paddling(rig: Rig, a: Abilities): number {
+  if (rig.locomotion === 'slither') return 4.2;
+  const oars = limbs(rig, 'leg') + 0.6 * limbs(rig, 'arm') + 0.2 * limbs(rig, 'wing');
+  return oars ? Math.min(5, 0.5 + 1.05 * Math.sqrt(oars) * clamp((20 / a.mass) ** 0.25, 0.6, 1.3)) : 0;
+}
 
 const MAX_SLOPE = { legs: 0.9, hop: 1, roll: 1, slither: 2.1 } as const;
 
@@ -44,9 +53,10 @@ export function shapeOf(rig: Rig, a: Abilities): Shape {
     span: how === 'roll' ? 0.9 * w : stance + 0.3,
     step, catchUp: 0.5 + 0.5 * step,
     grip: clamp(f > 0 ? hi : -lo, 0.4, how === 'legs' ? 2.5 : 1),
-    maxSlope: a.climbs ? 50 : MAX_SLOPE[how],
+    maxSlope: a.climbs ? 2.1 : MAX_SLOPE[how],
     belly: how === 'legs' ? clamp(a.stepHeight, 0, 2) : 0.15,
     radius,
     tall: how === 'roll' || how === 'slither' ? 0 : rig.bounds.h / (Math.max(stance, round ? 0.7 * w : 0) + 1.2) / 1.6,
+    paddle: paddling(rig, a),
   };
 }

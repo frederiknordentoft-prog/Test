@@ -28,7 +28,7 @@ test('drawings of every shape survive a minute of nonsense: never inside the gro
   for (const name of GOLDEN) {
     const c = living(name);
     PAGE_ORDER.forEach((id, k) => {
-      const page = PAGES[id], run = new PageRun(page, c.rig, c.a), r = rng(name.length * 97 + k), i: SimInput = { move: 1, jump: false, hold: false };
+      const run = new PageRun(PAGES[id], c.rig, c.a), { page } = run, r = rng(name.length * 97 + k), i: SimInput = { move: 1, jump: false, hold: false };
       for (let n = 0; n < 60 * 60; n++) {
         if (n % 24 === 0) { i.move = r() < 0.7 ? 1 : r() * 2 - 1; i.hold = r() < 0.6; }
         i.jump = r() < 0.04;

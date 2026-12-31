@@ -39,6 +39,26 @@ function drops(out: Float32Array, r: Rng, t: number, dur: number, n: number, dir
   }
 }
 
+/** Real water falling back: no two drops alike, most of them hardly there, fewer and fewer. */
+function spill(out: Float32Array, r: Rng, t: number, dur: number, n: number, gain: number) {
+  for (let i = 0; i < n; i++) {
+    const f = 420 * 6 ** r();
+    bubble(out, { t: t + dur * r() ** 1.7, f, rise: between(r, 1.05, 1.35), t60: between(r, 9, 26) / f + 0.006, gain: gain * Math.min(1, 0.12 / (r() + 0.06)) });
+  }
+}
+/** The fallen trunk: long, hollow, full of earth at one end. */
+const TRUNK = [[118, 9, 1], [241, 11, 0.8], [427, 13, 0.5], [905, 11, 0.2]] as const;
+/** Blown over the edge of an opening, almost a voice: a bird a long way off. from/to in Hz. */
+function coo(out: Float32Array, r: Rng, t: number, dur: number, from: number, to: number, gain: number) {
+  const n0 = Math.round(t * SR), n = Math.round(dur * SR), throat = new Svf(SR, from, 9), shy = wander(r, 6);
+  for (let i = 0, ph = 0; i < n && n0 + i < out.length; i++) {
+    const u = i / n, hz = lerp(from, to, smooth(0.1, 0.9, u)) * (1 + 0.006 * shy()) * (1 - 0.05 * Math.exp(-u * 14));
+    ph += (6.2831853 * hz) / SR;
+    if ((i & 31) === 0) throat.tune(hz, 9);
+    out[n0 + i]! += (Math.sin(ph) + 0.12 * Math.sin(2 * ph + 0.5) + throat.run(white(r)).bp * 0.5) * bell(0.3, 0.8)(u) * gain;
+  }
+}
+
 const shot = (dur: number, fn: (out: Float32Array, r: Rng) => void, fadeOut = 0.04) => (r: Rng): Clip => {
   const out = seconds(dur); fn(out, r); return mono(clean(out, SR, 45, 0.001, fadeOut));
 };
@@ -207,6 +227,97 @@ export const SHOTS: Record<OneShot, Recipe> = {
       o[i] = f1.run(x).bp * 1.6 + f2.run(x).bp * 0.25 + x * 0.004;
     }
   }, 0.5) },
+
+  // Black water: a slap, the hole it leaves closing with a gulp, and what flew up coming down again.
+  splash: { takes: 4, db: -26, make: shot(1.5, (o, r) => {
+    friction(o, r, { dur: 0.16, env: bell(0.08, 2), f: (u) => lerp(1500, 420, u ** 0.5), q: 0.5, grit: 0.4, gritHz: 60, gain: 0.8 });
+    friction(o, r, { t: 0.02, dur: 0.7, env: bell(0.12, 1.8), f: (u) => lerp(2600, 900, u), q: 0.6, grit: 0.85, gritHz: 45, gain: 0.22 });
+    const t = between(r, 0.075, 0.12);
+    bubble(o, { t, f: between(r, 165, 215), rise: 2.1, t60: 0.2, gain: 0.75 });
+    bubble(o, { t: t + between(r, 0.05, 0.09), f: between(r, 290, 380), rise: 1.8, t60: 0.13, gain: 0.35 });
+    spill(o, r, 0.12, 1.2, 70, 0.3);
+  }, 0.3) },
+  // Out again: water lets go of paper and runs off it.
+  surface: { takes: 3, db: -29, make: shot(1.4, (o, r) => {
+    friction(o, r, { dur: 0.5, env: bell(0.35, 1.2), f: (u) => lerp(380, 1500, u), q: 0.7, grit: 0.7, gritHz: 30, gain: 0.5 });
+    bubble(o, { t: 0.05, f: between(r, 240, 300), rise: 1.7, t60: 0.14, gain: 0.35 });
+    friction(o, r, { t: 0.2, dur: 0.8, env: bell(0.15, 1.6), f: (u) => lerp(2100, 1200, u), q: 0.8, grit: 0.95, gritHz: 38, gain: 0.2 });
+    spill(o, r, 0.1, 1.2, 90, 0.36);
+  }, 0.3) },
+  stroke: { takes: 6, db: -33, make: shot(0.7, (o, r) => {
+    const k = between(r, 0.85, 1.2);
+    friction(o, r, { dur: 0.55, env: bell(0.4, 1.3), f: (u) => k * (300 + 560 * bell(0.45)(u)), q: 0.8, grit: 0.55, gritHz: 20, gain: 0.6 });
+    for (let i = 0, t = 0.14; i < 3; i++, t += between(r, 0.05, 0.13)) bubble(o, { t, f: between(r, 260, 620), rise: between(r, 1.3, 1.8), t60: between(r, 0.04, 0.09), gain: between(r, 0.08, 0.26) });
+  }, 0.15) },
+  // Fibres sliding on fibres deep inside a trunk. The engine plays it higher the further it is bent.
+  groan: { takes: 5, db: -29, make: shot(1.35, (o, r) => {
+    const slow = between(r, 15, 21), lift = between(r, 1.3, 1.9), peak = between(r, 0.3, 0.65);
+    creak(o, r, { dur: 1.2, env: bell(peak, 1.2), rate: (u) => slow * (1 + lift * bell(peak)(u)), body: TRUNK, gain: 1.3 });
+    creak(o, r, { t: between(r, 0.1, 0.35), dur: 0.6, env: bell(0.4), rate: (u) => slow * lerp(3, 4.4, u), body: [[330, 12, 0.6], [690, 14, 0.5]], gain: 0.5 });
+    crackle(o, r, { t: 0.1, dur: 0.9, rate: (u) => 26 * bell(peak)(u), lo: 500, hi: 2200, ring: 0.01, gain: 0.35 });
+  }, 0.2) },
+  tick: { takes: 7, db: -35, make: shot(0.3, (o, r) => {
+    creak(o, r, { dur: between(r, 0.07, 0.16), env: bell(0.3, 1.5), rate: () => between(r, 38, 70), body: TRUNK, gain: 1 });
+    strike(o, r, [[388, 0.06, 0.7], [760, 0.04, 0.5], [1490, 0.02, 0.25]], { t: 0.003, gain: 0.16, loose: 0.12 });
+  }) },
+  // A root goes in under the edge: one dry crack, the weight settles, earth runs down.
+  hook: { takes: 1, db: -23, make: shot(2.1, (o, r) => {
+    strike(o, r, [[176, 0.2, 1], [312, 0.15, 0.8], [545, 0.09, 0.6], [1130, 0.045, 0.45], [2240, 0.02, 0.25]], { t: 0.004, gain: 0.75, hit: 0.0008 });
+    friction(o, r, { t: 0.002, dur: 0.05, env: bell(0.08, 2.4), f: () => 2100, q: 0.6, grit: 0.2, gain: 0.7 });
+    crackle(o, r, { dur: 0.22, rate: (u) => 420 * (1 - u) ** 2, lo: 600, hi: 3200, ring: 0.012, gain: 0.9 });
+    thud(o, r, 0.13, 84, 0.8); strike(o, r, WOOD, { t: 0.13, gain: 0.25, hit: 0.0016 });
+    creak(o, r, { t: 0.2, dur: 0.75, env: bell(0.15, 1.6), rate: (u) => lerp(34, 11, u), body: TRUNK, gain: 0.9 });
+    crackle(o, r, { t: 0.22, dur: 1.5, rate: (u) => 130 * bell(0.15, 1.6)(u), lo: 420, hi: 2600, ring: 0.004, gain: 0.5, pow: 1.7 });
+    friction(o, r, { t: 0.2, dur: 1.4, env: bell(0.18, 1.8), f: () => 900, q: 0.5, grit: 0.95, gritHz: 90, gain: 0.16 });
+  }, 0.4) },
+  // Too thick to splash: it arrives, and lets itself down.
+  resinDrop: { takes: 4, db: -36, make: shot(0.34, (o, r) => {
+    bubble(o, { t: 0.004, f: between(r, 330, 450), rise: 1.2, t60: 0.055, gain: 0.5 });
+    ring(o, { t: 0.004, f: between(r, 150, 185), t60: 0.06, hit: 0.004, gain: 0.35 });
+    friction(o, r, { t: 0.006, dur: 0.2, env: bell(0.12, 2), f: (u) => lerp(1300, 520, u), q: 1, grit: 0.6, gritHz: 90, gain: 0.18 });
+    bubble(o, { t: between(r, 0.09, 0.15), f: between(r, 620, 860), rise: 1.35, t60: 0.03, gain: 0.12 });
+  }, 0.1) },
+  // A nose the size of a door: a hitch, then everything at once, and the lips after it.
+  snort: { takes: 2, db: -22, make: shot(2.4, (o, r) => {
+    friction(o, r, { dur: 0.3, env: bell(0.8), f: (u) => lerp(380, 760, u), q: 1.3, grit: 0.4, gritHz: 24, gain: 0.35 });
+    friction(o, r, { t: 0.31, dur: 1.5, env: bell(0.05, 1.9), f: (u) => lerp(950, 230, u ** 0.5), q: 0.55, grit: 0.5, gritHz: 30, gain: 1 });
+    friction(o, r, { t: 0.31, dur: 0.9, env: bell(0.06, 2), f: () => 2700, q: 0.6, grit: 0.7, gritHz: 34, gain: 0.16 });
+    creak(o, r, { t: 0.33, dur: 1.15, env: bell(0.1, 1.5), rate: (u) => lerp(31, 13, u), body: [[132, 3, 1], [286, 4, 0.7], [610, 4, 0.3]], gain: 1.5 });
+    ring(o, { t: 0.31, f: 74, t60: 0.5, bend: 1.5, bendT: 0.05, hit: 0.012, gain: 0.5 });
+    spill(o, r, 0.36, 0.9, 30, 0.08);
+  }, 0.5) },
+  eyelid: { takes: 3, db: -37, make: shot(0.42, (o, r) => {
+    crackle(o, r, { dur: 0.16, rate: (u) => 150 * bell(0.5)(u), lo: 900, hi: 2600, ring: 0.004, gain: 0.35, pow: 2 });
+    friction(o, r, { dur: 0.3, env: bell(0.35, 1.4), f: (u) => lerp(520, 980, u), q: 1.4, grit: 0.7, gritHz: 45, gain: 0.35 });
+    for (const t of [0.05, between(r, 0.1, 0.15), between(r, 0.18, 0.24)]) bubble(o, { t, f: between(r, 700, 1150), rise: 1.6, t60: 0.028, gain: between(r, 0.12, 0.3) });
+  }, 0.1) },
+
+  // Far off between the trunks. Low and round, five soft notes that lean on the second, two or three times over.
+  pigeon: { takes: 3, db: -39, far: true, make: shot(8.2, (o, r) => {
+    const f = between(r, 372, 418), times = r() < 0.5 ? 2 : 3;
+    for (let k = 0, t = 0.05; k < times; k++) {
+      for (const [d, a, b, g, gap] of [[0.2, 0.95, 1, 0.5, 0.07], [0.56, 1.07, 1, 1, 0.12], [0.46, 1, 0.95, 0.8, 0.2], [0.24, 0.97, 0.99, 0.6, 0.06], [0.32, 1, 0.93, 0.62, 0.42]] as const) {
+        coo(o, r, t, d * between(r, 0.92, 1.08), f * a, f * b, g * (1 - 0.12 * k)); t += d + gap * between(r, 0.85, 1.25);
+      }
+    }
+  }, 0.4) },
+  twig: { takes: 4, db: -40, far: true, make: shot(0.9, (o, r) => {
+    const k = between(r, 0.8, 1.25);
+    strike(o, r, [[640 * k, 0.05, 0.7], [1380 * k, 0.03, 1], [2650 * k, 0.014, 0.5]], { t: 0.004, gain: 0.6, hit: 0.0004, loose: 0.1 });
+    crackle(o, r, { dur: 0.09, rate: () => 240, lo: 900, hi: 3600, ring: 0.008, gain: 0.7 });
+    friction(o, r, { t: between(r, 0.12, 0.3), dur: 0.4, env: bell(0.3, 1.5), f: () => 1500, q: 0.7, grit: 0.9, gritHz: 50, gain: 0.12 });
+  }, 0.1) },
+  // A cone on its way down from branch to branch.
+  cone: { takes: 3, db: -40, far: true, make: shot(1.9, (o, r) => {
+    let t = 0.01;
+    for (let i = 0, n = 3 + Math.floor(r() * 3); i < n; i++) { strike(o, r, [[470, 0.05, 1], [930, 0.035, 0.7], [1840, 0.016, 0.3]], { t, gain: between(r, 0.2, 0.55), loose: 0.2 }); crackle(o, r, { t, dur: 0.08, rate: () => 90, lo: 1200, hi: 3800, gain: 0.3 }); t += between(r, 0.16, 0.38) * (1 - 0.09 * i); }
+    thud(o, r, t, 128, 0.4);
+  }, 0.1) },
+  // A beak on a dead tree, far away.
+  knock: { takes: 3, db: -42, far: true, make: shot(1.2, (o, r) => {
+    const f = between(r, 0.85, 1.2), n = 9 + Math.floor(r() * 6);
+    for (let i = 0, t = 0.005; i < n; i++, t += lerp(0.062, 0.045, i / n)) strike(o, r, [[520 * f, 0.05, 1], [1090 * f, 0.03, 0.7], [2100 * f, 0.012, 0.25]], { t, gain: 0.5 * Math.sin((Math.PI * (i + 1.2)) / (n + 1.4)), loose: 0.02 });
+  }, 0.1) },
 };
 
 /** Footsteps: the ground answers (one clip), and the weight answers (thump, mixed in by mass). */
@@ -237,10 +348,40 @@ export const STEPS: Record<Surface, Recipe> = {
     friction(o, r, { dur: 0.11, env: bell(0.15, 1.8), f: (u) => lerp(2400, 1500, u), grit: 0.7, gritHz: 100, gain: 0.45 });
     crackle(o, r, { dur: 0.16, rate: (u) => 220 * (1 - u), lo: 1300, hi: 6000, gain: 0.55 });
   }) },
-  wood: { takes: STEP_TAKES, db: -31, make: step(0.24, (o, r) => {
-    strike(o, r, WOOD, { t: 0.002, gain: 0.55, hit: 0.001, loose: 0.07 });
-    friction(o, r, { dur: 0.05, env: bell(0.15, 2), f: () => 1600, grit: 0.4, gain: 0.25 });
+  // Hollow: the trunk answers from inside, a moment after the foot.
+  wood: { takes: STEP_TAKES, db: -31, make: step(0.36, (o, r) => {
+    strike(o, r, WOOD, { t: 0.002, gain: 0.42, hit: 0.0014, loose: 0.07 });
+    strike(o, r, [[134, 0.19, 1], [219, 0.14, 0.6]], { t: 0.007, gain: 0.42, hit: 0.004, loose: 0.05 });
+    friction(o, r, { dur: 0.07, env: bell(0.15, 2), f: () => 1250, grit: 0.6, gritHz: 90, gain: 0.25 });
+    if (r() < 0.3) crackle(o, r, { t: 0.05, dur: 0.12, rate: () => 60, lo: 800, hi: 2600, gain: 0.4 });
   }) },
+  moss: { takes: STEP_TAKES, db: -34, make: step(0.34, (o, r) => {
+    friction(o, r, { dur: between(r, 0.16, 0.22), env: bell(0.25, 1.6), f: (u) => lerp(520, 270, u), q: 0.5, grit: 0.35, gritHz: 40, gain: 0.8 });
+    friction(o, r, { t: 0.02, dur: 0.2, env: bell(0.3, 1.5), f: () => 1700, q: 0.6, grit: 0.9, gritHz: 60, gain: 0.16 });
+    crackle(o, r, { t: 0.02, dur: 0.2, rate: () => 45, lo: 700, hi: 2800, ring: 0.007, gain: 0.35 });
+    // Now and then there is something under the moss.
+    if (r() < 0.3) strike(o, r, STICK, { t: between(r, 0.03, 0.09), gain: 0.07, loose: 0.2 });
+  }) },
+  // Thick skin over something that is breathing: a slack drum with fur on it.
+  hide: { takes: STEP_TAKES, db: -34, make: step(0.4, (o, r) => {
+    for (const [f, t60, g] of [[104, 0.17, 0.7], [167, 0.12, 0.5], [262, 0.07, 0.25]] as const) ring(o, { t: 0.003, f: f * between(r, 0.94, 1.07), t60, bend: 1.12, bendT: 0.03, hit: 0.006, gain: g });
+    friction(o, r, { dur: 0.24, env: bell(0.25, 1.5), f: (u) => lerp(1100, 700, u), q: 0.6, grit: 0.7, gritHz: 80, gain: 0.32 });
+  }) },
+  // The bottom of the lake, heard through the water.
+  mud: { takes: STEP_TAKES, db: -36, make: shot(0.5, (o, r) => {
+    thud(o, r, 0.004, between(r, 92, 110), 0.4);
+    friction(o, r, { dur: 0.32, env: bell(0.2, 1.7), f: (u) => lerp(420, 210, u), q: 0.8, grit: 0.4, gritHz: 24, gain: 0.7 });
+    for (let i = 0, t = between(r, 0.08, 0.16); i < 2; i++, t += between(r, 0.05, 0.12)) bubble(o, { t, f: between(r, 300, 560), rise: 1.4, t60: 0.06, gain: between(r, 0.06, 0.2) });
+  }, 0.12) },
+  // Lets go reluctantly, thread by thread, and is pressed on again.
+  resin: { takes: STEP_TAKES, db: -34, make: shot(0.42, (o, r) => {
+    const t = between(r, 0.13, 0.19);
+    creak(o, r, { dur: t, env: bell(0.7), rate: (u) => lerp(60, 190, u * u), body: [[380, 4, 0.8], [860, 5, 0.5], [1700, 5, 0.2]], gain: 0.8 });
+    crackle(o, r, { dur: t, rate: (u) => 50 + 260 * u * u, lo: 700, hi: 2900, ring: 0.005, gain: 0.45, pow: 1.7 });
+    bubble(o, { t, f: between(r, 420, 560), rise: 1.5, t60: 0.04, gain: 0.3 });
+    ring(o, { t: t + 0.05, f: between(r, 140, 170), t60: 0.08, hit: 0.004, gain: 0.35 });
+    friction(o, r, { t: t + 0.045, dur: 0.14, env: bell(0.15, 2), f: () => 620, q: 0.7, grit: 0.4, gain: 0.35 });
+  }, 0.08) },
 };
 export const THUMP: Recipe = { takes: STEP_TAKES, db: -27, make: shot(0.3, (o, r) => {
   thud(o, r, 0.002, between(r, 86, 104), 0.8);

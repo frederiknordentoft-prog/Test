@@ -47,7 +47,7 @@ export type Bird = { x: number; y: number; size: number; /** Flying path radius,
  */
 export type Mover = LayerDef & { how: 'lever' | 'breath' | 'lid'; pivot: { x: number; y: number }; amount?: number; /** Drawn over whoever walks there. */ front?: boolean };
 /** How the water of a 'water' zone looks. The world draws it: a back sheet behind whoever is in it, a thin veil and the bright surface line in front. */
-export type Water = { surface: RGB; deep: RGB; glint: RGB; /** How much the veil hides at the bottom, 0..1. */ veil: number };
+export type Water = { surface: RGB; deep: RGB; glint: RGB; /** How much the veil hides at the bottom, 0..1. */ veil: number; /** So many of the last far layers stand in the water, in front of its back sheet. */ inside?: number };
 /** Resin running down a 'resin' zone, and the drops that let go. */
 export type Resin = { color: RGB; light: RGB };
 export type Scene = {

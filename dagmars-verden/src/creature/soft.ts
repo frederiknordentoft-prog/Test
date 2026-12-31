@@ -1,7 +1,7 @@
 // Everything that hangs on the body and follows a moment later: tail, ears, hair, arms, neck, wings, loose parts.
 import { clamp, damp, lerp, smooth } from '../core/math';
 import type { Abilities, Limb, LimbKind, Personality, Tern } from '../core/types';
-import type { Pose } from './skeleton';
+import { wrap, type Pose } from './skeleton';
 
 /** freq in Hz, damping ratio, largest turn per joint, answer to acceleration, answer to air. */
 type Feel = { freq: number; damping: number; limit: number; gain: number; drag: number };
@@ -85,6 +85,18 @@ export class Soft {
     }
   }
 
+  /** Water or breath draws everything loose towards this direction (body space), by k. Call after the aims are set. */
+  stream(angle: number, k: number, time: number): void {
+    if (k < 0.01) return;
+    for (const p of this.parts) {
+      if (p.feel === FEEL.wing) continue;
+      const a = this.pose.joints[p.bone]!.angle + this.pose.turn[0]!;
+      p.aim = lerp(p.aim, clamp(wrap(angle - a), -1, 1) * p.feel.limit + 0.13 * Math.sin(2.3 * time + 1.7 * p.bone), k * (this.faces.has(p) ? 0.25 : 1));
+    }
+  }
+  /** Arms that climb reach further than arms that swing. */
+  free = 1;
+
   step(dt: number, m: Motion, gust: number, time: number): void {
     for (const p of this.parts) {
       const j = this.pose.joints[p.bone]!, f = p.feel, w = 6.2831853 * f.freq, x = m.x + this.pose.x[p.bone]!, y = m.y + this.pose.y[p.bone]!;
@@ -96,7 +108,7 @@ export class Soft {
       const pull = clamp((-(dx * p.ay - dy * p.ax) * f.gain) / len, -40, 40), wind = (dx * (0.4 * Math.sin(time * 2.1 + x) * gust - m.vy) - dy * (gust - m.vx)) * f.drag * 1.6;
       const n = dt > 0.009 ? 2 : 1, h = dt / n;
       for (let k = 0; k < n; k++) { p.v += (w * w * (p.aim - p.q) - 2 * f.damping * w * p.v + pull + wind) * h; p.q += p.v * h; }
-      const lim = f.limit;
+      const lim = f.limit * this.free;
       if (p.q > lim) { p.q = lim; p.v *= -0.2; } else if (p.q < -lim) { p.q = -lim; p.v *= -0.2; }
       p.along = damp(p.along, p.want, 24, dt);
     }

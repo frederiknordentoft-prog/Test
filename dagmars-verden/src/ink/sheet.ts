@@ -10,7 +10,7 @@ import type { Bounds } from './ribbon';
 import { eraseAt, penStyle, StrokeBuilder, washStyle } from './strokes';
 import { ToolSprites, type ToolId } from './tools';
 
-/** Where the sheet lies: top-left and size of one tern, css px. Leave about 60 px free on every side for the tools. */
+/** Where the sheet lies: top-left and size of one tern, css px. Leave about 60 px free on every side for the tools, and below a small sheet 90 px on the left. */
 export type SheetRect = { x: number; y: number; ppt: number };
 export type SheetOpen = { strokes: readonly Stroke[]; inks: readonly InkId[]; pigments: readonly PigmentId[]; rect: SheetRect;
   /** Unlocked since the sheet was last opened: these come in late, by themselves, with a sound and a glint. */
@@ -21,8 +21,10 @@ export type Tool = { kind: 'pen'; ink: InkId } | { kind: 'wash'; pigment: Pigmen
 const OPEN_S = 0.46, CLOSE_S = 0.36, FLIP_S = 0.5;
 const REST_S = 1.2, CURL = 2.55, ROLL = 2.75;
 const ERASER_R = 0.42, PALM_MS = 10_000, TOUCH = 40;
-/** How far a tool slides, css px. The pans stand in a tin below the sheet. News waits this long, and glints this often. */
-const TRAVEL = 78, PAN_STEP = 84, TRAY_H = 60, NEWS_S = 0.7, GLINT_S = 2.6;
+/** Beside a sheet lower than this, css px, the tools are smaller and lie in two rows. */
+const FULL_H = 420, LEAST = 0.62;
+/** How far a tool slides, css px. The pans stand in a tin below the sheet, as close as eight of them need. News waits this long, and glints this often. */
+const TRAVEL = 78, PAN_STEP = 84, PAN_LEAST = 48, TRAY_H = 60, NEWS_S = 0.7, GLINT_S = 2.6;
 const PAPER_CLIP: Bounds = { x0: 0, y0: 0, x1: SHEET_W, y1: SHEET_H };
 
 /** One thing beside the sheet. x, y: css px from the sheet's top-left. nx, ny: which way is out from under the paper. */
@@ -90,6 +92,8 @@ export class Sheet {
     this.audio.play('sheetOpen');
   }
 
+  /** Size of the tools, and the distance from pan to pan, css px. */
+  private size = 1; private panStep = PAN_STEP;
   /** New position or size, also while open (rotation, split view). */
   place(rect: SheetRect) {
     this.rect = rect; this.stillGood = false;
@@ -100,13 +104,15 @@ export class Sheet {
       const was = old.find((i) => i.id === id), fresh = was ? was.fresh : this.fresh.includes(id);
       this.items.push({ id, x, y, nx, ny, angle, fresh, landed: was?.landed ?? !fresh, delay: fresh ? NEWS_S + 0.45 * news++ : this.items.length * 0.03, lift: was?.lift ?? { x: 0, v: 0 }, out: was?.out ?? { x: 0, v: 0 }, nudge: 0 });
     };
-    const step = Math.min(108, (h - 60) / this.inks.length);
-    this.inks.forEach((id, i) => add(id, -20, 64 + step * i, -1, 0, [-0.05, 0.08, -0.04, 0.1, 0.03][i % 5]!));
-    this.pigments.forEach((id, i) => add(id, w * 0.08 + 42 + PAN_STEP * i, h + 46, 0, 1, [0.03, -0.04, 0.05, -0.02][i % 4]!));
-    add('eraser', w + 27, h * 0.24, 1, 0, 0.5);
-    const down = Math.min(103, h * 0.36);
-    add('undo', w + 37, h * 0.24 + down, 1, 0, 0.05);
-    add('blank', w + 39, h * 0.24 + 2 * down, 1, 0, -0.1);
+    const k = this.size = clamp(h / FULL_H, LEAST, 1), step = Math.min(108, (h - 60) / this.inks.length), pans = this.pigments.length;
+    this.inks.forEach((id, i) => add(id, k < 1 && i % 2 ? -62 : -20, 64 * k + step * i, -1, 0, [-0.05, 0.08, -0.04, 0.1, 0.03][i % 5]!));
+    this.panStep = clamp((w - 34) / pans, PAN_LEAST, PAN_STEP * k);
+    const tin = this.panStep * (pans - 1), x0 = Math.max(k < 1 ? -14 : 34, Math.min(w * 0.08 + 42 * k, (w - tin) / 2));
+    this.pigments.forEach((id, i) => add(id, x0 + this.panStep * i, h + 46 * k, 0, 1, [0.03, -0.04, 0.05, -0.02][i % 4]!));
+    const down = Math.min(103, h * 0.3), high = h * (k < 1 ? 0.15 : 0.24);
+    add('eraser', w + 27, high, 1, 0, 0.5);
+    add('undo', w + 37, high + down, 1, 0, 0.05);
+    add('blank', w + 39, high + 2 * down, 1, 0, -0.1);
     this.ids = this.items.map((i) => i.id);
   }
 
@@ -509,12 +515,12 @@ export class Sheet {
 
   /** The pans stand in a tin that slides out with the first of them. */
   private drawTray(f: Frame) {
-    const n = this.pigments.length;
+    const n = this.pigments.length, k = this.size;
     if (!n) return;
     let out = 0, x = 0, y = 0;
     for (const i of this.items) if (i.ny > 0) { out = Math.max(out, i.out.x); x += i.x / n; y = i.y; }
-    const top = this.rect.y + y - 26 + 118 * (out - 1) + this.dropped * 26 * this.rect.ppt;
-    if (out > 0.02) this.sprites.tray(n, PAN_STEP, this.rect.x + x - this.dropped * 5 * this.rect.ppt, top, TRAY_H + 12, 26, f.dpr, f.resX, f.resY);
+    const top = this.rect.y + y - 26 * k + 118 * (out - 1) + this.dropped * 26 * this.rect.ppt;
+    if (out > 0.02) this.sprites.tray(n, this.panStep / k, (this.rect.x + x - this.dropped * 5 * this.rect.ppt) / k, top / k, TRAY_H + 12, 26, f.dpr * k, f.resX, f.resY);
   }
 
   private drawItem(i: Item, f: Frame) {
@@ -528,11 +534,11 @@ export class Sheet {
       angle = 3.0 + 0.10 * Math.sin((inPlay.x + inPlay.y) * 6); up = 0.35;
     }
     const o = this.itemLook, since = i.fresh ? (this.t - i.delay) % GLINT_S : 0;
-    o.alpha = clamp(out * 4, 0, 1); o.glint = i.fresh && this.t - i.delay < 5 * GLINT_S ? clamp((since - 0.5) / 0.7, 0, 1) : 0; o.warm = i.fresh ? 0.55 * smooth(0.5, 1, out) * (0.75 + 0.25 * Math.sin(this.time * 2.1)) : 0; o.dim = lerp(0.84, 1, clamp(lift * 1.5, 0, 1));
+    o.size = this.size; o.alpha = clamp(out * 4, 0, 1); o.glint = i.fresh && this.t - i.delay < 5 * GLINT_S ? clamp((since - 0.5) / 0.7, 0, 1) : 0; o.warm = i.fresh ? 0.55 * smooth(0.5, 1, out) * (0.75 + 0.25 * Math.sin(this.time * 2.1)) : 0; o.dim = lerp(0.84, 1, clamp(lift * 1.5, 0, 1));
     if (i.id === 'undo' || i.id === 'blank') o.dim = 1;
     this.sprites.draw(i.id, x * d, y * d, angle, up, f.resX, f.resY, o);
   }
-  private readonly itemLook = { alpha: 1, glint: 0, warm: 0, dim: 1 };
+  private readonly itemLook = { size: 1, alpha: 1, glint: 0, warm: 0, dim: 1 };
 
   dispose() { this.still?.dispose(); this.paper.dispose(); this.sprites.dispose(); this.layer?.dispose(); this.spare?.dispose(); }
 }

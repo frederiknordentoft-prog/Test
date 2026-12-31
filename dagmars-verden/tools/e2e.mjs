@@ -1,9 +1,9 @@
 // Plays the production build with real touches: from an empty shelf to page 2, with the power cut on the way.
-// npm run test:e2e. Ends with PASS or FAIL.
+// npm run test:e2e. Ends with PASS or FAIL. node tools/e2e.mjs dev: the same against the sources, without a build. The second chapter: e2e-forest.mjs.
 import { tmpdir } from 'node:os';
 import { start } from './player.mjs';
 
-const t0 = Date.now(), g = await start({ mode: 'dist' }), { page } = g;
+const t0 = Date.now(), g = await start({ mode: process.argv[2] ?? 'dist' }), { page } = g;
 const picture = `${tmpdir()}/dagmar-e2e.png`;
 let failed = 0;
 const say = (mark, what) => console.log(`${mark}  ${((Date.now() - t0) / 1000).toFixed(0).padStart(3)} s  ${what}`);

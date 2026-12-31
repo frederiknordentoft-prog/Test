@@ -153,7 +153,7 @@ function build(page: PageDef): Scene {
       x0: -22, x1: 70, seed: rng(88), sill: SILL, earth: ['#83706C', '#4F475C'], stone: ['#A5959A', '#5E566C'], wood: ['#B09C90', '#6A5C68'],
       plant: (l, x, y, s) => tuft(l, g, x, y, { n: 10, h: 1.4 * s, w: 0.08, lean: 0.7, dir: -1, paints: ['#6C6A62', '#8E8468', '#57566A'], shade: null }),
     })],
-    wisp: { x: 31.6, y: -4.8, size: 1.16, par: 0.06, after: 0, paper: hex('#FFF9EC'), graphite: hex('#6E6473'), lead: 1, fade: [-3.4, -0.4], pose: { yaw: 68, hip: [0, 4.6], spine: [14, 50, 104], right: [14, 24], left: [10, 16], legRight: [4, -4], legLeft: [-6, -10] }, leave: { to: 9, y0: -8.6, y1: -5.6 } },
+    wisp: { x: 31.6, y: -4.8, size: 1.16, par: 0.06, after: 0, paper: hex('#FFF9EC'), graphite: hex('#6E6473'), lead: 1, fade: [-3.4, -0.4], pose: { yaw: 68, hip: [0, 4.6], spine: [14, 50, 104], right: [14, 24], left: [10, 16], legRight: [4, -4], legLeft: [-6, -10] }, leave: { to: 47, y0: -8.6, y1: -5.6 } },
     birds: [{ x: 24, y: -17, size: 0.42, fly: 6, par: 0.12 }, { x: 26, y: -18.4, size: 0.34, fly: 6.6, par: 0.12 }, { x: 31, y: -21, size: 0.55, fly: 5, par: 0.85 }, { x: 33.4, y: -23, size: 0.5, fly: 4.4, par: 0.85 }, { x: 14, y: top(14) - 0.28, size: 0.6, fly: 0, par: 1 }],
     air: hex('#F6E3C8'), shade: hex('#4A4766'), sun: [-11.4, -1.2, 0.8], cast: [1.7, 0.26, 0.42], wind: -1, sand: hex('#FBE9C4'), dust: [1.8, -0.4],
   };

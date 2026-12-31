@@ -3,29 +3,14 @@ import { describe, expect, test } from 'vitest';
 import { PAGE_ORDER } from '../src/core/palette';
 import type { PageId } from '../src/core/types';
 import { PAGES } from '../src/pages';
-import { canGlide } from '../src/sim/body';
 import { playPage } from '../src/sim/bot';
 import { PageRun } from '../src/sim/run';
+import { CAST, kindOf, type Kind } from './cast';
 import { GOLDEN, living, type InkUse, type Living, type Redraw } from './golden';
 
 const INKS: InkUse[] = ['ink', 'feather', 'feather wings'];
-/** Twelve drawings as unlike each other as possible. The limits hold for them and for all goldens. */
-const CAST = ['stickman', 'stick-dog', 'cat', 'giraffe', 'spider', 'bird', 'dragon', 'snake', 'ball', 'blob', 'giant', 'tiny-bug'];
-const HARD: PageId[] = ['chasm', 'crevice', 'gale'];
-
-type Kind = 'wings' | 'snake' | 'ball' | 'blob' | 'small' | 'giant' | 'many legs' | 'long legs' | 'short legs';
-/** What a player would call this body, from the rig alone. */
-function kindOf({ rig, a }: Living): Kind {
-  const legs = rig.limbs.filter((l) => l.kind === 'leg'), size = Math.max(rig.bounds.w, rig.bounds.h);
-  if (canGlide(a)) return 'wings';
-  if (rig.locomotion === 'slither') return 'snake';
-  if (rig.locomotion === 'roll') return 'ball';
-  if (rig.locomotion === 'hop') return 'blob';
-  if (size < 3.5) return 'small';
-  if (a.mass > 45) return 'giant';
-  if (legs.length >= 6) return 'many legs';
-  return legs.reduce((s, l) => s + l.length, 0) / legs.length > 3.2 ? 'long legs' : 'short legs';
-}
+/** The four pages by the sea. The forest has a file for each page. */
+const SEA = PAGE_ORDER.slice(0, 4), HARD: PageId[] = ['chasm', 'crevice', 'gale'];
 
 type Cell = { solved: boolean; exited: boolean; seconds: number; attempts: number; tag: string; x: number; kind: Kind };
 const cache = new Map<string, Cell>(), creatures = new Map<string, Living>();
@@ -94,7 +79,7 @@ describe.each(HARD)('%s', (page) => {
 });
 
 test('whoever restores a page can also leave it', () => {
-  for (const p of PAGE_ORDER) for (const ink of INKS) for (const n of GOLDEN) { const r = play(n, p, ink); if (r.solved) expect(r.exited, `${n} on ${p} in ${ink}`).toBe(true); }
+  for (const p of SEA) for (const ink of INKS) for (const n of GOLDEN) { const r = play(n, p, ink); if (r.solved) expect(r.exited, `${n} on ${p} in ${ink}`).toBe(true); }
 });
 
 test('the counter-demands bite', () => {

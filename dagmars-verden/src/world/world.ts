@@ -5,8 +5,11 @@ import { clamp, damp, lerp, smooth } from '../core/math';
 import { gustAt, profileAt, VOID, type PageDef, type Zone } from '../sim/page';
 import { LAYOUT, type Range } from './builder';
 import { Flock } from './flock';
+import { PAGES } from '../pages/index';
+import { Flow, Lake } from './lake';
 import { measureSheet, type Measure } from './measure';
 import type { Grade } from './post';
+import { Moving, STILL, type Moved } from './moving';
 import { Puffs } from './puffs';
 import { bakeSky, getKit, type Kit } from './resources';
 import { compose, PLACES, type Composed, type Sheets } from './places';
@@ -29,7 +32,7 @@ export function pageLight(page: PageDef, x = page.spawn.x): Light {
 const ACTORS = 4, FLAT = Float32Array.of(1, 0, 0), NOAIR = new Float32Array(4), FLAT_TONE = Float32Array.of(0, 1);
 type Layer = {
   mesh: Mesh; solid: Range[]; cast: Range[]; blend: Range[]; def: Sheets;
-  offset: [number, number, number]; air: [number, number, number, number]; pile: [number, number]; tone: readonly [number, number]; bytes: number;
+  offset: [number, number, number]; air: [number, number, number, number]; pile: [number, number]; tone: readonly [number, number]; bytes: number; moved: Moved;
 };
 /** The value plan of a faded page: pale far away, a clear step darker where one walks. */
 const tones = (par: number): [number, number] => [par > 0.99 ? 0.24 : lerp(0.80, 0.46, smooth(0.1, 0.95, par)), par > 0.99 ? 0.71 : lerp(0.93, 0.80, smooth(0.05, 0.8, par))];
@@ -46,6 +49,11 @@ export class World {
   private scene: Composed;
   private far: Layer[]; private ground: Layer; private near: Layer[]; private over: Layer; private front: Layer[];
   private sky: Target;
+  private movers: { layer: Layer; how: Moving; front: boolean }[] = []; private lake: Lake | null = null; private flow: Flow | null = null;
+  /** The last far layer that lies behind the back sheet of the water. */
+  private sheet: number;
+  /** Everything cut from paper. */
+  private readonly all: Layer[]; private readonly casting: Layer[];
   private puffs: Puffs; private flock: Flock; private wisp: Wisp;
   private actorData = new Float32Array(ACTORS * 4);
   private actors: { x: number; y: number; w: number; h: number; ground: number; airborne: boolean }[] = [];
@@ -54,7 +62,7 @@ export class World {
   private measure: { key: Measure; mesh: Mesh } | null = null;
   private spot = new Float32Array(4);
   private castOn = new Float32Array(4); private castOff = new Float32Array(4); private light: Float32Array; private lightColor: Float32Array;
-  private slots = { wisp: 0, birds: 0, cast: 0 };
+  private slots = { wisp: 0, birds: 0, cast: 0, water: 0, flow: 0 };
   private anchor: Float32Array; private skyAt: Float32Array; private skyHalf = Float32Array.of(21, 15.75); private castPile = new Float32Array(2); private topPile = new Float32Array(2);
   private wind: Zone | undefined;
   private inv = 1;
@@ -62,13 +70,14 @@ export class World {
   constructor(readonly gl: GL, readonly page: PageDef) {
     const place = PLACES[page.id];
     this.kit = getKit(gl);
-    this.scene = takeWorld(page.id) ?? compose(page);
+    this.scene = takeWorld(page.id) ?? compose(PAGES[page.id]);
     this.grade = place.grade;
     this.light = Float32Array.of(place.light.x, place.light.y); this.lightColor = Float32Array.from(place.light.color);
     const { anchor } = this.scene;
     this.anchor = Float32Array.of(anchor.x, anchor.y); this.skyAt = Float32Array.of(anchor.x, anchor.y, 0.02);
     this.sky = bakeSky(gl, this.kit, this.scene.sky);
     this.wind = page.zones.find((z) => z.kind === 'wind');
+    this.sheet = this.scene.far.length - (this.scene.water?.inside ?? 0) - 1;
     let pile = 2;
     const lay = (d: Sheets): Layer => {
       const l = this.upload(d);
@@ -76,13 +85,22 @@ export class World {
       return l;
     };
     const { scene: s } = this;
-    this.far = s.far.map((d, i) => { const l = lay(d); if (i === s.wisp.after) this.slots.wisp = pile - 2; if (i === 1) this.slots.birds = pile - 2; return l; });
+    const moving = (front: boolean) => { for (const m of s.movers) if (!!m.front === front) { const how = new Moving(m, page), layer = lay(m); layer.moved = how.moved; this.movers.push({ layer, how, front }); } };
+    this.far = s.far.map((d, i) => { const l = lay(d); if (i === this.sheet) this.slots.water = pile - 2; if (i === s.wisp.after) this.slots.wisp = pile - 2; if (i === 1) this.slots.birds = pile - 2; return l; });
     this.ground = lay(s.ground); this.slots.cast = pile - 2;
-    this.near = s.near.map(lay); this.over = lay(s.over); this.front = s.front.map(lay);
+    moving(false); this.slots.flow = pile - 2; pile++;
+    this.near = s.near.map(lay); moving(true); this.over = lay(s.over); this.front = s.front.map(lay);
+    this.all = [...this.far, this.ground, ...this.movers.map((m) => m.layer), ...this.near, this.over, ...this.front];
     this.inv = 1 / (pile + 2);
-    for (const l of [...this.far, this.ground, ...this.near, this.over, ...this.front]) l.pile[1] = this.inv;
+    this.casting = [...this.movers.filter((m) => !m.front).map((m) => m.layer), ...this.near];
+    for (const l of this.all) l.pile[1] = this.inv;
     this.castPile.set([this.slots.cast, this.inv]); this.topPile.set([1, this.inv]);
     this.castOn.set([s.cast[0], s.cast[1], 0, s.cast[2]]); this.castOff.set([0, 0, 0, 0]);
+    for (const z of page.zones) {
+      if (z.kind === 'water' && s.water) this.lake = new Lake(gl, this.kit, page, z, s.water);
+      if (z.kind === 'resin' && s.resin) this.flow = new Flow(gl, this.kit, page, z, s.resin);
+    }
+    for (const m of this.movers) m.how.update(0, 0);
     this.puffs = new Puffs(gl); this.flock = new Flock(s.birds); this.wisp = new Wisp(gl, s.wisp);
     for (let i = 0; i < ACTORS; i++) this.actors.push({ x: 0, y: 0, w: 1, h: 1, ground: 0, airborne: false });
     const o = page.obstacle.rect;
@@ -95,13 +113,13 @@ export class World {
     const { anchor, air } = this.scene, b = def.baked;
     return {
       mesh: new Mesh(this.gl, LAYOUT, b.verts, b.idx), solid: b.solid, cast: b.cast, blend: b.blend, def,
-      offset: [def.par, anchor.x * (1 - def.par), anchor.y * (1 - def.par)], air: [...air, def.haze ?? 0], pile: [0, 1], tone: def.tone ?? tones(def.par), bytes: b.verts.byteLength + b.idx.byteLength,
+      offset: [def.par, anchor.x * (1 - def.par), anchor.y * (1 - def.par)], air: [...air, def.haze ?? 0], pile: [0, 1], tone: def.tone ?? tones(def.par), bytes: b.verts.byteLength + b.idx.byteLength, moved: STILL,
     };
   }
 
   get stats() {
-    const all = [...this.far, this.ground, ...this.near, this.over, ...this.front];
-    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
+    const { all } = this;
+    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0) + (this.lake?.tris ?? 0) + (this.flow?.tris ?? 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
   }
   private draws = 0; private drawnTris = 0;
 
@@ -118,10 +136,12 @@ export class World {
           if (this.steps[i]! > 1.1 + a.w * 0.12) { this.steps[i] = 0; this.puffs.kick(a.x - Math.sign(a.vx) * a.w * 0.25, g, 2, 0.45, a.vx); }
         }
       }
+      this.lake?.meet(i, a.x, a.y, a.h, a.w, a.vx, f.dt);
       s.x = a.x; s.y = a.y; s.w = a.w; s.h = a.h; s.airborne = air; s.ground = g;
       this.actorData[k] = a.x; this.actorData[k + 1] = a.y; this.actorData[k + 2] = a.vx; this.actorData[k + 3] = Math.max(0.2, a.w * 0.42);
     }
-    this.puffs.update(f.dt);
+    this.puffs.update(f.dt); this.lake?.update(f.dt); this.flow?.update(f.dt);
+    for (const m of this.movers) m.how.update(f.dt, f.time);
     this.fadeWisp(f, actors);
     this.flock.update(f, actors);
   }
@@ -144,7 +164,7 @@ export class World {
   }
   private setLayer(p: Program, l: Layer) {
     const d = l.def;
-    p.set('uLayer', l.offset).set('uSoft', d.soft ?? 1).set('uThick', d.thick).set('uAir', l.air).set('uPile', l.pile).set('uPush', d.push ? 1 : 0).set('uDuck', d.duck ? 1 : 0).set('uSill', d.sill ?? 0).set('uTone', l.tone);
+    p.set('uLayer', l.offset).set('uSoft', d.soft ?? 1).set('uThick', d.thick).set('uAir', l.air).set('uPile', l.pile).set('uPush', d.push ? 1 : 0).set('uDuck', d.duck ? 1 : 0).set('uSill', d.sill ?? 0).set('uTone', l.tone).set('uMove', l.moved.at).set('uMoved', l.moved.by);
   }
   /** Draw the stretches that are on screen. Those with little between them share a call: a few unseen triangles cost less. */
   private ranges(f: Frame, l: Layer, rs: readonly Range[]) {
@@ -175,8 +195,12 @@ export class World {
     gl.disable(gl.BLEND);
     const solid = this.setSheets(kit.solid, f);
     for (let i = this.near.length - 1; i >= 0; i--) this.solid(solid, f, this.near[i]!);
+    for (let i = this.movers.length - 1; i >= 0; i--) if (!this.movers[i]!.front) this.solid(solid, f, this.movers[i]!.layer);
     this.solid(solid, f, this.ground);
-    for (let i = this.far.length - 1; i >= 0; i--) this.solid(solid, f, this.far[i]!);
+    for (let i = this.far.length - 1; i >= 0; i--) {
+      if (this.lake && i === this.sheet) { this.lake.drawBack(f, this.z(this.slots.water)); solid.use(); }
+      this.solid(solid, f, this.far[i]!);
+    }
     setFrame(kit.sky.use(), f).set('uSky', this.sky.tex).set('uPaper', kit.paper).set('uWash', kit.wash).set('uAt', this.skyAt).set('uHalf', this.skyHalf);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // Edges and shadows, from the back.
@@ -189,6 +213,8 @@ export class World {
     });
     this.setLayer(blend.use(), this.ground); this.ranges(f, this.ground, this.ground.blend);
     if (f.quality > 0) this.drawCast(f, blend);
+    for (const { layer, front } of this.movers) if (!front) { this.setLayer(blend, layer); this.ranges(f, layer, layer.blend); }
+    this.lake?.drawFarRings(f, this.z(this.slots.flow)); this.flow?.draw(f, this.z(this.slots.flow));
     for (const l of this.near) { this.setLayer(blend.use(), l); this.ranges(f, l, l.blend); }
     gl.disable(gl.DEPTH_TEST);
     this.drawBirds(f, false);
@@ -198,7 +224,7 @@ export class World {
 
   private drawCast(f: Frame, blend: Program) {
     blend.set('uCast', this.castOn);
-    for (const l of this.near) if (l.cast.length) { this.setLayer(blend, l); blend.set('uPile', this.castPile); this.ranges(f, l, l.cast); }
+    for (const l of this.casting) if (l.cast.length) { this.setLayer(blend, l); blend.set('uPile', this.castPile); this.ranges(f, l, l.cast); }
     blend.set('uCast', this.castOff);
   }
 
@@ -212,15 +238,29 @@ export class World {
   drawFront(f: Frame) {
     const { gl, kit, scene: s } = this;
     blendPremultiplied(gl);
+    if (this.movers.some((m) => m.front)) this.drawFrontMovers(f);
     const over = this.setSheets(kit.blend, f);
     this.setLayer(over, this.over); this.ranges(f, this.over, this.over.blend);
     if (this.puffs.active) { setFrame(kit.puff.use(), f).set('uSand', s.sand); this.puffs.mesh.draw(gl.POINTS); }
+    this.lake?.drawFront(f); this.flow?.drawFront(f);
     if (f.quality > 0) {
       const blend = this.setSheets(kit.blend, f);
       for (const l of this.front) { this.setLayer(blend, l); this.ranges(f, l, l.blend); }
     }
     if (f.quality === 2) { setFrame(kit.dust.use(), f).set('uDrift', s.dust).set('uWind', f.windX * (s.wind ?? 1)).set('uLightColor', this.lightColor); kit.motes.draw(gl.POINTS); }
     if (f.grid > 0.001) { setFrame(kit.grid.use(), f).set('uSpot', this.spot).set('uPaper', kit.paper); drawFull(gl); }
+  }
+
+  /** They have an inside too, so they need their own pile; nothing behind counts any more. */
+  private drawFrontMovers(f: Frame) {
+    const { gl, kit } = this;
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND);
+    const solid = this.setSheets(kit.solid, f);
+    for (let i = this.movers.length - 1; i >= 0; i--) if (this.movers[i]!.front) this.solid(solid, f, this.movers[i]!.layer);
+    gl.enable(gl.BLEND); gl.depthMask(false);
+    const blend = this.setSheets(kit.blend, f);
+    for (const { layer, front } of this.movers) if (front) { this.setLayer(blend, layer); this.ranges(f, layer, layer.blend); }
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
   }
 
   /** The pencil line that measures the obstacle. */
@@ -232,13 +272,14 @@ export class World {
       this.measure = { key: measure, mesh: new Mesh(this.gl, LAYOUT, b.verts, b.idx) };
     }
     const p = this.setSheets(this.kit.blend, f);
-    p.set('uLayer', FLAT).set('uSoft', 1.4).set('uThick', 0.05).set('uAir', NOAIR).set('uPile', this.topPile).set('uPush', 0).set('uDuck', 0).set('uSill', 0).set('uTone', FLAT_TONE).set('uAlpha', alpha);
+    p.set('uLayer', FLAT).set('uSoft', 1.4).set('uThick', 0.05).set('uAir', NOAIR).set('uPile', this.topPile).set('uPush', 0).set('uDuck', 0).set('uSill', 0).set('uTone', FLAT_TONE).set('uAlpha', alpha).set('uMove', STILL.at);
     this.measure.mesh.draw();
   }
 
   /** Textures and programs are shared between pages and stay. */
   dispose() {
-    for (const l of [...this.far, this.ground, ...this.near, this.over, ...this.front]) l.mesh.dispose();
+    for (const l of this.all) l.mesh.dispose();
+    this.lake?.dispose(); this.flow?.dispose();
     this.measure?.mesh.dispose(); this.puffs.dispose(); this.wisp.dispose(); this.sky.dispose();
   }
 }

@@ -16,7 +16,7 @@ vec3 dye(vec3 c,float k){ return -log(max(c,.02))*.42+mix(vec3(.60,.33,.13),vec3
 `;
 
 /** The colour front. One field for every sheet, so that the wash climbs from one to the next without a tear. k: size of its lobes, 1 on land. */
-const RUN_GLSL = `
+export const RUN_GLSL = `
 float front(vec2 p,float par,float k){ vec4 q=texture(uWash,p*.045*k+.17); return uReveal.z-travel(p,par)+(textureLod(uWash,p*.024,2.5).g-.5)*5.+(q.g-.5)*5.2+(q.a-.5)*1.1/k; }
 vec3 soak(vec3 grey,vec3 col,float f,float m,vec4 w,vec4 g){
   float x=max(f,0.), rim=exp(-x*5.)*m, tide=exp(-abs(f-1.25-(w.r-.5)*1.5)*7.)*.55*m, fresh=exp(-x*.38)*m;
@@ -39,6 +39,12 @@ in vec4 aPos; in vec4 aRoot; in vec4 aSkin;
 uniform vec3 uLayer; uniform vec2 uPile; uniform float uSway; uniform float uPush; uniform float uDuck; uniform float uSill;
 uniform vec4 uActors[4]; // x, y, vx, half width
 uniform vec4 uCast;      // skew, flattening, place in the pile, darkness (0 = not a shadow pass)
+uniform vec3 uMove; uniform vec4 uMoved; // see moving.ts
+/** What lies on the trunk stays on it: along with the slope of its arm, square to it. */
+vec2 moved(vec2 p,out float turn){ turn=0.; if(uMove.z<.5) return p;
+  vec2 r=p-uMove.xy; if(uMove.z>1.5) return uMove.xy+r*uMoved.xy+uMoved.zw;
+  float arm=smoothstep(-.6,.6,r.x), rest=r.x*(r.x<0.?uMoved.x:uMoved.y); turn=mix(atan(uMoved.z)-atan(uMoved.x),atan(uMoved.w)-atan(uMoved.y),arm);
+  float off=r.y-rest; return uMove.xy+vec2(r.x-off*sin(turn),r.x*(r.x<0.?uMoved.z:uMoved.w)+off*cos(turn)); }
 out vec2 vW; out vec2 vP; out vec2 vN; out vec3 vCol; out float vD; out vec4 vR; out float vK; flat out vec4 vMat;
 void main(){
   vec2 w=aPos.xy, root=aRoot.xy; vW=w; vN=aPos.zw; vR=aRoot; vK=1.;
@@ -68,6 +74,7 @@ void main(){
       for(int i=0;i<4;i++){ vec4 A=uActors[i]; if(A.w>0.) vK=min(vK,mix(.25,1.,smoothstep(1.,3.2,abs(c.x-A.x)-A.w))); }
     }
   }
+  float turn; w=moved(w,turn); if(turn!=0.) vN=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*vN;
   if(uCast.w>0.){ float h=max(aRoot.y-w.y,0.); vK=h; w=vec2(w.x+h*uCast.x,aRoot.y+h*uCast.y); order=uCast.z; }
   vec2 l=w-L.yz; vP=uCam+(l-uCam*L.x);
   gl_Position=project(l,L.x); gl_Position.z=1.-2.*(uPile.x+order)*uPile.y;

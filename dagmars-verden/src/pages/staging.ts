@@ -39,11 +39,11 @@ export const STAGING: Record<PageId, Staging> = {
     skies: [{ x0: 34, x1: 99, clear: 0.7, hidden: 9 }],
   },
   // Low over the water, so that one sees how far it is and what stands on the bottom.
-  pond: { shots: shots([6, 32, 0.15], [18, 36, 0.26], [32, 38, 0.36], [46, 34, 0.2]), haunts: haunts([13.5, 26, 1], [57, 66, -5], [9, 20, -8]) },
-  lever: { shots: shots([6, 32, 0.15], [16, 38, 0.2], [30, 38, 0.24], [46, 34, 0.15]), haunts: haunts([12.5, 27, -1], [58, 66, -10], [8, 30, -7]) },
+  pond: { shots: shots([6, 32, 0.15], [18, 36, 0.26], [32, 38, 0.34], [46, 34, 0.2]), haunts: haunts([13.5, 26, 1], [59, 66, -5]) },
+  lever: { shots: shots([6, 32, 0.15], [16, 38, 0.2], [30, 38, 0.24], [46, 34, 0.15]), haunts: haunts([12.5, 27, -1], [59, 66, -10], [18, 27, -1], [45.5, 40, -9]), skies: [{ x0: -9, x1: 14, clear: 6, hidden: -1.5 }, { x0: 42, x1: 99, clear: 7, hidden: -5 }] },
   // Back and up: the first branch, then the next.
-  trunk: { shots: shots([6, 34, 0.12], [18, 36, 0.13], [30, 36, 0.24], [42, 36, 0.16]), haunts: haunts([14, 28, -9], [53, 60, -26], [9.5, 25, -5]) },
-  sleeper: { shots: shots([4, 38, 0.3], [16, 36, 0.2], [34, 38, 0.18], [56, 34, 0.15]), haunts: haunts([5.5, 24, -2], [65, 72, -8]) },
+  trunk: { shots: shots([6, 34, 0.12], [18, 36, 0.13], [30, 36, 0.24], [42, 36, 0.16]), haunts: haunts([12, 28, -9], [53, 60, -26], [18.5, 28, -14]), skies: [{ x0: 32, x1: 99, clear: 8, hidden: -11 }] },
+  sleeper: { shots: shots([4, 38, 0.33], [10, 38, 0.32], [17, 36, 0.2], [34, 38, 0.18], [56, 34, 0.15]), haunts: haunts([7.4, 24, -2], [66, 72, -8]) },
 };
 
 /** The picture from x, written into `out`. */

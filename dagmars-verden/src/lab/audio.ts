@@ -1,7 +1,7 @@
 // Listening room. Open it on the device: every sound, the pen, the voices, and the music with its layers.
 // The tools render the same engine offline: window.audioLab.scene(name) gives samples back.
 import type { InkId } from '../core/types';
-import type { AudioApi, OneShot, Surface } from '../audio/api';
+import type { Ambience, AudioApi, OneShot, Surface } from '../audio/api';
 import { Bank } from '../audio/bank';
 import { createAudio, Engine } from '../audio/engine';
 import { SHOTS, STEPS } from '../audio/foley';
@@ -13,9 +13,9 @@ type Cue = readonly [at: number, run: (e: Engine) => void];
 export type Scene = { dur: number; every?: (e: Engine, t: number) => void; cues: readonly Cue[] };
 const ramp = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 /** A place on its own: faded, then the colour comes back at `turn`, as in the game. */
-const visit = (place: Place, turn: number, dur: number, wind: number, sea: number): Scene => ({
+const visit = (place: Place, turn: number, dur: number, wind: number, sea: number, more?: (t: number) => Partial<Ambience>): Scene => ({
   dur, cues: turn < dur ? [[turn - 0.5, (e) => e.play('wellTouch')], [turn, (e) => e.play('reveal')]] : [],
-  every: (e, t) => { e.ambience({ wind, sea }); e.music({ place, pulse: 0.5 + 0.4 * Math.sin(t * 0.4), melody: 1, warmth: ramp(t, turn, turn + 4) }); },
+  every: (e, t) => { e.ambience({ wind, sea, ...more?.(t) }); e.music({ place, pulse: 0.5 + 0.4 * Math.sin(t * 0.4), melody: 1, warmth: ramp(t, turn, turn + 4) }); },
 });
 const only = (place: Place, m: { pulse: number; melody: number; warmth: number }): Scene => ({ dur: 34, cues: [], every: (e) => e.music({ place, ...m }) });
 /** Handwriting: strokes of varying speed with a lift between them. */
@@ -31,19 +31,31 @@ const draw = (tool: InkId | 'wash' | 'eraser'): Scene => {
 };
 const walk = (surface: Surface, mass: number, gap: number): Scene => ({ dur: 6, cues: Array.from({ length: Math.floor(5.4 / gap) }, (_, i): Cue => [0.2 + i * gap, (e) => e.footstep(surface, mass, i % 2 ? 0.05 : -0.05)]) });
 
+/** The sleeper's breath, as sim/things.ts has it: in while it is above zero. */
+const breath = (t: number) => Math.sin((t * 6.2831853) / 6.4);
 const V = SAMPLE_VOICES;
 export const SCENES: Record<string, Scene> = {
   shore: visit('shore', 34, 80, 0.25, 0.6), chasm: visit('chasm', 31, 66, 0.5, 0.15), crevice: visit('crevice', 37, 78, 0.12, 0.05), gale: visit('gale', 24, 60, 0.85, 0.1), table: visit('table', 1e3, 42, 0, 0),
+  pond: visit('pond', 42, 92, 0.06, 0, () => ({ leaves: 0.3, water: 0.6 })), lever: visit('lever', 30, 72, 0.12, 0, () => ({ leaves: 0.45 })), trunk: visit('trunk', 28, 62, 0.25, 0, () => ({ leaves: 0.6 })),
+  sleeper: visit('sleeper', 40, 100, 0.04, 0, (t) => ({ leaves: 0.22, breath: 0.8 * breath(t) })),
   room: only('shore', { pulse: 0, melody: 0, warmth: 0 }), melody: only('shore', { pulse: 0, melody: 1, warmth: 0 }), pulse: only('shore', { pulse: 0.9, melody: 0, warmth: 0 }), warm: only('shore', { pulse: 0, melody: 0, warmth: 1 }),
   wind: { dur: 20, cues: [], every: (e) => e.ambience({ wind: 0.8, sea: 0 }) }, sea: { dur: 28, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0.8 }) },
+  leaves: { dur: 18, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, leaves: 0.8 }) }, water: { dur: 24, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, water: 0.8 }) },
+  breath: { dur: 20, cues: [], every: (e, t) => e.ambience({ wind: 0, sea: 0, breath: breath(t) }) },
+  // Pressed down, let up again, pressed down for good, and the roots catch.
+  groan: { dur: 9, cues: [[7.2, (e) => e.play('hook')]], every: (e, t) => e.groan(ramp(t, 0.5, 2.5) - ramp(t, 3, 4) + ramp(t, 4.5, 6)) },
+  // In, across, out; then one that walks on the bottom.
+  swim: { dur: 12, cues: [[0.3, (e) => e.play('splash', { rate: 1.1, gain: 0.7 })], ...[1.2, 1.8, 2.4, 3, 3.6].map((t): Cue => [t, (e) => e.play('stroke')]), [4.4, (e) => e.play('surface')], [6, (e) => e.play('splash', { rate: 0.8 })], ...[7, 7.7, 8.4, 9.1].map((t): Cue => [t, (e) => e.footstep('mud', 45)]), [10, (e) => e.play('surface', { rate: 0.85 })]], every: (e) => e.ambience({ wind: 0, sea: 0, water: 0.5 }) },
+  wake: { dur: 8, cues: [[4, (e) => e.play('eyelid')], [4.4, (e) => e.play('snort')], [7, (e) => e.play('eyelid')]], every: (e, t) => e.ambience({ wind: 0, sea: 0, breath: t < 4 ? breath(t) : 0 }) },
   ink: draw('ink'), feather: draw('feather'), wash: draw('wash'), eraser: draw('eraser'), graphite: draw('graphite'),
   walkSmall: walk('sand', 2, 0.21), walkBig: walk('rock', 45, 0.62), walkGrass: walk('grass', 12, 0.4), walkWood: walk('wood', 12, 0.4),
+  walkMoss: walk('moss', 12, 0.4), walkHide: walk('hide', 6, 0.3), walkMud: walk('mud', 45, 0.6), climb: walk('resin', 8, 0.5),
   // Plan 3A: the pen stops, a breath, two blinks, the edge lifts, one bump per leg, its own call, and the music answers.
   awaken: { dur: 16, every: (e, t) => { e.ambience({ wind: 0.25, sea: 0.5 }); e.duck(t < 4 ? 1 : 1 - ramp(t, 4, 4.8)); e.music({ place: 'shore', pulse: 0.4, melody: 1, warmth: 0 }); if (t > 0.4 && t < 1.8) e.penMove(16 + 8 * Math.sin(t * 9), 0.6); },
     cues: [[0.4, (e) => e.penStart('ink')], [1.8, (e) => e.penStop()], [2.15, (e) => e.play('breath')], [2.6, (e) => e.play('blink')], [2.9, (e) => e.play('peel')], [3.3, (e) => e.play('shake')],
       ...[3.32, 3.42, 3.53, 3.62].map((t): Cue => [t, (e) => e.footstep('paper', 9)]), [3.8, (e) => e.speak(V.giraffe, 'wake')], ...[5.6, 6, 6.4, 6.8].map((t): Cue => [t, (e) => e.footstep('sand', 9)]), [8, (e) => e.speak(V.giraffe, 'curious')]] },
   // Everything at once, louder than the game should ever be: the ceiling must hold.
-  crowd: { dur: 8, every: (e, t) => { e.ambience({ wind: 1, sea: 1 }); e.music({ place: 'gale', pulse: 1, melody: 1, warmth: 1 }); e.footstep('rock', 60); e.penMove(30, 1); if (t > 3) (Object.keys(SHOTS) as OneShot[]).forEach((s) => e.play(s, { gain: 2 })); }, cues: [[0.1, (e) => e.penStart('graphite')]] },
+  crowd: { dur: 8, every: (e, t) => { e.ambience({ wind: 1, sea: 1, leaves: 1, water: 1, breath: 1 }); e.music({ place: 'gale', pulse: 1, melody: 1, warmth: 1 }); e.footstep('rock', 60); e.penMove(30, 1); if (t > 3) (Object.keys(SHOTS) as OneShot[]).forEach((s) => e.play(s, { gain: 2 })); }, cues: [[0.1, (e) => e.penStart('graphite')]] },
 };
 
 const RATE = 48000;
@@ -97,9 +109,9 @@ export default (canvas: HTMLCanvasElement) => {
   document.body.append(root);
   addEventListener('pointerdown', () => a.unlock(), true);
 
-  const m = { place: null as Place | null, pulse: 0.6, melody: 1, warmth: 0 }, w = { wind: 0, sea: 0 };
+  const m = { place: null as Place | null, pulse: 0.6, melody: 1, warmth: 0 }, w: Ambience = { wind: 0, sea: 0 };
   const places = group(root, 'Musik');
-  for (const p of ['table', 'shore', 'chasm', 'crevice', 'gale', null] as const) button(places, p ?? 'stille', () => { m.place = p; a.music(m); });
+  for (const p of ['table', 'shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', null] as const) button(places, p ?? 'stille', () => { m.place = p; a.music(m); });
   const slide = (label: string, v: number, set: (v: number) => void) => {
     const l = document.createElement('label'), i = document.createElement('input');
     i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.01'; i.value = String(v); i.oninput = () => set(Number(i.value));
@@ -107,6 +119,10 @@ export default (canvas: HTMLCanvasElement) => {
   };
   slide('puls', m.pulse, (v) => { m.pulse = v; a.music(m); }); slide('melodi', m.melody, (v) => { m.melody = v; a.music(m); }); slide('varme', 0, (v) => { m.warmth = v; a.music(m); });
   slide('dæmp', 0, (v) => a.duck(v)); slide('vind', 0, (v) => { w.wind = v; a.ambience(w); }); slide('hav', 0, (v) => { w.sea = v; a.ambience(w); });
+  slide('løv', 0, (v) => { w.leaves = v; a.ambience(w); }); slide('vand', 0, (v) => { w.water = v; a.ambience(w); }); slide('stamme', 0, (v) => a.groan(v));
+  let near = 0; const t0 = performance.now();
+  slide('åndedræt', 0, (v) => { near = v; });
+  setInterval(() => { if (near || w.breath) { w.breath = near * breath((performance.now() - t0) / 1000); a.ambience(w); } }, 50);
 
   const paper = group(root, 'Tegn her'), pad = document.createElement('div');
   let tool: InkId | 'wash' | 'eraser' = 'ink', last: { x: number; y: number; t: number } | null = null, speed = 0;

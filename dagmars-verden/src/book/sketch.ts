@@ -127,6 +127,30 @@ export class Sketch {
     return this;
   }
 
+  /** Hair, down, wrinkles: short marks all over a shape, each lying the way the coat runs there. tone 0..1: how many are drawn. */
+  pelt(shape: readonly XY[], o: { gap: number; len: number; flow: (x: number, y: number) => number; tone?: (x: number, y: number) => number; p?: number; bend?: number; layer?: Layer }): this {
+    const r = this.r, { gap, len, bend = 0.25, p = 0.05 } = o;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [x, y] of shape) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let y = y0; y < y1; y += gap) for (let x = x0; x < x1; x += gap) {
+      const px = x + r() * gap, py = y + r() * gap, few = r(), l = len * (0.6 + 0.8 * r()), a = o.flow(px, py) + (r() - 0.5) * 0.5, b = a + (r() - 0.5) * 2 * bend;
+      if (!inside(shape, px, py) || (o.tone?.(px, py) ?? 1) < 0.05 + few * 0.95) continue;
+      this.line([[px, py], [px + Math.cos(a) * l * 0.5, py + Math.sin(a) * l * 0.5], [px + (Math.cos(a) + Math.cos(b)) * l * 0.5, py + (Math.sin(a) + Math.sin(b)) * l * 0.5]], [p, p * 0.8, 0], { layer: o.layer ?? 'tone' });
+    }
+    return this;
+  }
+  /** The outline of something soft: not one line but many short ones, each leaving the form a little before the next begins. */
+  tufts(path: readonly XY[], out: 1 | -1, o: { len?: number; lift?: number; p?: number } = {}): this {
+    const { len = 1.1, lift = 0.28, p = 0.1 } = o, pts = curve(path, false, 0.1), n = pts.length, r = this.r;
+    for (let i = 0; i < n - 4;) {
+      const k = Math.min(n - 1, i + Math.round(len * (0.6 + 0.8 * r()) * 10)), m = (i + k) >> 1, a = pts[i]!, b = pts[m]!, c = pts[k]!, dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1, h = lift * (0.4 + r()) * out;
+      const shade = Math.max(0, (dy * SUN[0] - dx * SUN[1]) / l * out);
+      this.line([a, [b[0] - dy / l * h * 0.25, b[1] + dx / l * h * 0.25], [c[0] - dy / l * h, c[1] + dx / l * h]], [p * 0.4, p + 0.22 * shade, 0.01], { layer: 'contour' });
+      i += Math.max(2, Math.round((k - i) * (0.72 + 0.2 * r())));
+    }
+    return this;
+  }
+
   limb(joints: readonly Joint[], o: { weight?: number; base?: number; hide?: boolean; cap?: boolean; /** Where each edge begins, 0..1: the start melts into the body. */ from?: readonly [number, number] } = {}): Limb {
     const mid = curve(joints.map(([x, y]) => [x, y] as const), false, 0.3), wid = curve(joints.map((j, i) => [i, j[2]] as const), false, 0.02), n = mid.length;
     // Width runs with the joints, not with the length, so a knee stays at the knee.
@@ -149,6 +173,12 @@ export class Sketch {
     return { lines: this.kept.slice().sort((a, b) => ORDER.indexOf(a.layer) - ORDER.indexOf(b.layer) || a.id - b.id).map(({ s }) => ({ ...s, pts: s.pts.map((p) => ({ ...p, x: p.x * LINE_K, y: p.y * LINE_K })) })), washes: this.washes };
   }
 }
+
+/** From a form's own axes to the page: turned, scaled, moved; kx < 0 mirrors it and keeps it clockwise. */
+export const placer = (x: number, y: number, turn: number, k = 1, kx = 1) => {
+  const c = Math.cos(turn) * k, s = Math.sin(turn) * k, at = ([u, v]: XY): XY => [x + u * kx * c - v * s, y + u * kx * s + v * c];
+  return (p: readonly XY[]): XY[] => (kx < 0 ? p.map(at).reverse() : p.map(at));
+};
 
 /** Cells around seeds, each cut free of its neighbours by a gap and kept inside a shape: the coat of a giraffe. */
 export function cells(seeds: readonly XY[], gap: number, reach: number, keep: (x: number, y: number) => boolean): XY[][] {

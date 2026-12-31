@@ -3,6 +3,7 @@ import { smooth } from '../core/math';
 import { rng } from '../core/rng';
 import { ATTRIBS } from './builder';
 import { outline, type Pt } from './geom';
+import { RESIN_FS, RESIN_VS, WATER_FS, WATER_VS } from './lake';
 import type { Sky } from './scene';
 import * as S from './shader';
 import { bakeTextures } from './textures';
@@ -24,6 +25,8 @@ function makeKit(gl: GL) {
     dust: new Program(gl, S.DUST_VS, S.DUST_FS, ['aMote']),
     puff: new Program(gl, S.PUFF_VS, S.PUFF_FS, ['aPuff']),
     grid: new Program(gl, FULL_VS, S.GRID_FS),
+    water: new Program(gl, WATER_VS, WATER_FS, ['aAt']),
+    resin: new Program(gl, RESIN_VS, RESIN_FS, ['aAt']),
     birdMesh: birdMesh(gl), motes: motes(gl),
   };
 }

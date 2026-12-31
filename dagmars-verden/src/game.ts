@@ -16,7 +16,7 @@ import { viewSize } from './core/screen';
 import type { Book, Drawing, InkId, PageId, PigmentId, Settings, Stroke } from './core/types';
 import { warmCreatures } from './creature';
 import { deriveAbilities } from './creature/abilities';
-import { adopt, beside, lines, mend, newBook, solve, usable, type Draft, type Place, type Read } from './flow';
+import { adopt, beside, company, doorstep, hasGrown, lines, mend, newBook, solve, usable, type Draft, type Place, type Read } from './flow';
 import { InkRenderer } from './ink/renderer';
 import { Sheet } from './ink/sheet';
 import { rigAsync } from './rig/client';
@@ -41,6 +41,8 @@ export class Game {
   /** The page being built. Whoever holds an old ticket when it is finished throws its work away. */
   private preparing: Promise<void> | null = null; private ticket = 0; private loading = false;
   private look = 0; private drawnOn = new Set<PageId>(); private read: Read = {}; private shown: (InkId | PigmentId)[] = []; private shot: Target | null = null;
+  /** Books that ended where there is now more to see. */
+  private grown = new Set<string>();
   /** Every finger on the glass belongs to whoever it came down on, until it is lifted. */
   private fingers = new Map<number, { hand: Hand; at: Ptr }>();
   readonly governor = new Governor(() => { this.f.quality = this.governor.quality; });
@@ -65,7 +67,7 @@ export class Game {
     const [, books, settings, last, woken] = await Promise.all([
       this.scene.ready(), save.books(), save.settings(), save.get<string>('last'), save.get<boolean>('woken'),
     ]);
-    this.books = books.map(mend); this.wokenBefore = woken ?? false;
+    this.shelve(books); this.wokenBefore = woken ?? false;
     this.apply(settings);
     const { scene } = this;
     scene.onNamed = (name, strokes) => this.addBook(name, strokes);
@@ -146,11 +148,12 @@ export class Game {
   }
   private async addImported(b: Book) {
     this.drop(); this.book = null;
-    this.books = (await save.books()).map(mend);
+    this.shelve(await save.books());
     this.scene.show(this.books, this.settings, b.id);
     const mine = this.books.find((o) => o.id === b.id);
     if (mine) this.expect(mine);
   }
+  private shelve(all: Book[]) { for (const b of all) if (hasGrown(b)) this.grown.add(b.id); this.books = all.map(mend); }
   private keep() { if (this.book) void save.putBook(this.book); }
   private state(id: PageId) { return this.book!.pages.find((p) => p.pageId === id)!; }
 
@@ -165,10 +168,14 @@ export class Game {
     const [drawings, place, read, shown] = await Promise.all([save.drawings(b.id), save.get<Place>(`place:${b.id}`), save.get<Read>(`read:${b.id}`), save.get<(InkId | PigmentId)[]>(`shown:${b.id}`)]);
     if (mine !== this.ticket) return;
     this.drawings = usable(drawings); this.read = read ?? {}; this.shown = shown ?? []; this.drawnOn.clear();
-    const page = b.pages.find((p) => p.pageId === place?.page) ?? b.pages.find((p) => !p.restored) ?? b.pages[0]!;
+    this.place = place ?? { page: 'shore', hero: null };
+    const more = this.grown.has(b.id), page = more ? doorstep(b) : (b.pages.find((p) => p.pageId === place?.page) ?? b.pages.find((p) => !p.restored) ?? b.pages[0]!).pageId;
     const hero = this.drawings.find((d) => d.id === place?.hero) ?? this.drawings.at(-1), who = hero ? await raise(this.kit, hero, LIVING_PPT) : null;
     if (mine !== this.ticket) { who?.dispose(); return; }
-    await this.buildStage(page.pageId, who, -1, mine);
+    await this.buildStage(page, who, more ? 1 : -1, mine);
+    // It stands at the edge where the new pages begin, and turns towards them.
+    const there = (this.stage as Stage | null)?.run;
+    if (more && there) there.body.facing = 1;
   }
   private async enter(b: Book) {
     this.scene.image = null;
@@ -204,7 +211,7 @@ export class Game {
     this.loading = true;
     const [draft, others] = await Promise.all([
       save.get<Draft>(`draft:${b.id}`),
-      Promise.all(this.drawings.filter((d) => d.pageId === id && d.id !== hero?.drawing.id).slice(-3).map((d) => raise(this.kit, d, LIVING_PPT))),
+      Promise.all(company(this.drawings, id, hero?.drawing.id, this.place).map((d) => raise(this.kit, d, LIVING_PPT))),
       prepareWorld(id),
     ]);
     // The leaf after this one is cut while this one is played.
@@ -216,6 +223,7 @@ export class Game {
       drawn: (d) => this.drawn(d),
       draft: (strokes) => { void save.set(`draft:${b.id}`, strokes ? ({ page: id, strokes } satisfies Draft) : undefined); },
       solved: (p, tag) => { solve(b, p, tag); this.keep(); },
+      here: (hero, others) => { this.place = { page: id, hero, others }; void save.set(`place:${b.id}`, { ...this.place }); },
       attempts: (p, n) => { this.state(p).attempts = n; this.keep(); },
       left: (side) => this.leave(side),
       unlocked: () => this.unlocked(b),
@@ -223,7 +231,7 @@ export class Game {
       restored: st.restored, attempts: st.attempts, hero, from, dwellers: others, bookId: b.id, reducedMotion: this.f.reducedMotion, firstWake: !this.wokenBefore,
       draft: draft?.page === id ? adopt(lines(draft.strokes), hero?.drawing.strokes ?? []) : null,
     });
-    this.place = { page: id, hero: hero?.drawing.id ?? null };
+    this.place = { page: id, hero: hero?.drawing.id ?? null, others: this.place.page === id ? this.place.others ?? [] : [] };
     void save.set(`place:${b.id}`, { ...this.place });
     this.sheet.warm(b.inks, b.pigments, this.f.dpr);
     // One tick and one update, so that everybody stands where they should in the first picture.
@@ -250,6 +258,7 @@ export class Game {
     if (this.mode !== 'page') return false;
     const id = this.stage!.page.id, next = beside(id, side);
     if (!next && side < 0) return false;
+    if (side > 0 && this.grown.delete(this.book!.id)) this.keep();
     this.letGo();
     const from = this.photograph(true), found = this.state(id).found.length;
     this.mode = 'turn'; this.turn.from = from; this.turn.to = null;
@@ -260,7 +269,7 @@ export class Game {
   }
   private async toField(id: PageId, next: PageId | null, from: Target) {
     const creatures = await Promise.all(this.drawings.slice(-12).map(async (d) => { const { rig } = await rigAsync(d); return { drawing: d, rig, abilities: deriveAbilities(rig, d) }; }));
-    this.field.open({ page: id, found: this.state(id).found, creatures, restored: true, fresh: !this.read[id] });
+    this.field.open({ page: id, found: this.state(id).found, creatures, restored: true, fresh: !this.read[id], before: Math.max(0, this.drawings.length - 12) });
     const to = new Target(this.gl, this.f.resX, this.f.resY);
     this.field.draw(this.f, to);
     this.field.onClose = () => { this.fromField(id, next); };

@@ -167,10 +167,10 @@ export class LayerBuilder {
     }
     this.ribbon(p, (w) => [-w - 0.03, 0, w + 0.03], (w, o) => w - Math.abs(o), width, 0, 0, painter(s.paint), s.mat ?? Mat.blade, seed, s, this.order);
   }
-  /** A beam of light: soft across, fading by its paint. */
-  beam(pts: readonly Pt[], width: (t: number) => number, paint: Paint) {
+  /** A beam of light: soft across, fading by its paint. As a shadow the paint's blue says how dark. */
+  beam(pts: readonly Pt[], width: (t: number) => number, paint: Paint, mat: MatId = Mat.glow) {
     const s: Skin = { paint, line: 0 };
-    this.ribbon(curve(pts, 0.8), (w) => [-w, -w * 0.5, 0, w * 0.5, w], (w, o) => 1 - 2 * Math.abs(o / w), width, 0, 0, painter(paint), Mat.glow, this.seed(s), s, this.order);
+    this.ribbon(curve(pts, 0.8), (w) => [-w, -w * 0.5, 0, w * 0.5, w], (w, o) => 1 - 2 * Math.abs(o / w), width, 0, 0, painter(paint), mat, this.seed(s), s, this.order);
   }
   /** Carried by the air along a path: a long paper streamer, or a single leaf. */
   stream(pts: readonly Pt[], w: number, speed: number, phase: number, paint: Paint, leaf = false) {

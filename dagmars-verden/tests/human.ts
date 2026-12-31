@@ -10,12 +10,15 @@ import { climbTop, isVoid } from '../src/sim/terrain';
 const REACTION = 0.2, JITTER = 0.055;
 const SCREEN_W = 1180, FLOOR_Y = 600, K = SCREEN_W / 32;
 const TICK = 1 / 60;
-type Seen = { x: Tern; y: Tern; vx: number; vy: number; air: boolean; blocked: number };
+type Seen = { x: Tern; y: Tern; vx: number; vy: number; air: boolean; blocked: number; /** The trunk goes down under it; the big eye trembles. */ sinks: boolean; stir: number };
+/** So near the creature the finger only makes it tiptoe, squares. */
+const NEAR = 2.1;
 export type HumanResult = { solved: boolean; seconds: number; attempts: number; run: PageRun };
 
 /**
  * A child's finger on the glass: sees everything 200 ms late, points roughly, flicks unevenly, and goes through the real
- * gesture code. Knows only what is on screen: where the ground ends, that wings are for flapping, and that the red thing matters.
+ * gesture code. Knows only what is on screen: where the ground ends, that wings are for flapping, that the red thing matters,
+ * that a trunk going down is worth waiting on, that a branch is a place to rest, and that an eye that stirs wants quiet.
  */
 class Human {
   private readonly r: Rng;
@@ -32,6 +35,7 @@ class Human {
   private rest = 0.6;
   private stuck = 0;
   private care: Tern;
+  private quiet = false;
   private time = 0;
 
   constructor(readonly run: PageRun, seed: number) {
@@ -41,11 +45,11 @@ class Human {
   }
 
   step(): void {
-    const b = this.run.body, now = this.time * 1000;
-    this.memory.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, air: b.mode === 'air', blocked: b.blocked });
+    const b = this.run.body, now = this.time * 1000, things = this.run.page.things!;
+    this.memory.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, air: b.mode === 'air', blocked: b.blocked, sinks: things.tilt > 0.28 && !things.hooked && b.x < this.run.page.lever!.pivot, stir: things.stir });
     const seen = this.memory[Math.max(0, this.memory.length - 1 - Math.round(REACTION / TICK))]!;
     this.at.x = SCREEN_W * 0.38; this.at.y = FLOOR_Y; this.at.airborne = b.mode === 'air';
-    if (b.mode === 'ink' || b.mode === 'topple') this.startOver(now); else this.think(seen, now);
+    if (b.mode === 'ink' || b.mode === 'topple' || b.hurled >= 0) this.startOver(now); else this.think(seen, now);
     this.run.step(this.hands.read(now, this.at));
     this.time += TICK;
   }
@@ -54,7 +58,7 @@ class Human {
 
   private startOver(now: number): void {
     if (this.down) { this.hands.up(1, now); this.down = false; }
-    this.planned = -1; this.flick = -1; this.memory.length = 0; this.stuck = 0;
+    this.planned = -1; this.flick = -1; this.memory.length = 0; this.stuck = 0; if (this.run.page.sleeper) this.quiet = true;
     this.rest = 0.35 + 0.4 * this.r();
     // Next time a little earlier or later than last time.
     this.care = 0.15 + 0.9 * this.r();
@@ -63,13 +67,15 @@ class Human {
   private think(seen: Seen, now: number): void {
     if (this.rest > 0) { this.rest -= TICK; return; }
     this.wobbleX += (this.gauss() * 30 - this.wobbleX) * 0.05; this.wobbleY += (this.gauss() * 16 - this.wobbleY) * 0.05;
+    if (seen.sinks) { if (this.down) { this.hands.up(1, now); this.down = false; } return; }
+    this.quiet ||= seen.stir > 0.4;
     this.point(seen, now);
     if (this.flick < 0) this.decide(seen);
   }
 
   /** Points about eight squares ahead, or at the well once it is near. */
   private point(seen: Seen, now: number): void {
-    const goal = this.run.page.goal.x - seen.x, ahead = !this.run.restored && Math.abs(goal) < 8 ? goal : 8;
+    const goal = this.run.page.goal.x - seen.x, branch = this.branch(), ahead = !this.run.restored && Math.abs(goal) < 8 ? goal : branch !== undefined ? branch * 3 : (this.tiptoes(seen) ? NEAR : 8);
     this.fx = SCREEN_W * 0.38 + ahead * K * 0.95 + this.wobbleX;
     this.fy = FLOOR_Y - 60 + this.wobbleY;
     if (this.flick >= 0) {
@@ -86,16 +92,35 @@ class Human {
 
   private startFlick(): void { this.flick = 0; this.flickRise = 55 + 50 * this.r(); this.flickTime = 0.07 + 0.05 * this.r(); this.planned = -1; }
 
+  private tiptoes(seen: Seen): boolean { const s = this.run.page.sleeper; return this.quiet && s !== undefined && !seen.air && seen.x > s.body.x0 - 3 && seen.x < s.body.x1; }
+
+  private upwards(): boolean { const { body: b, page } = this.run; return (page.ledges.length > 0 && b.x > 18 || page.lever !== undefined && b.x > page.lever.pivot) && b.x < page.obstacle.rect.x1 && b.y > page.obstacle.rect.y0; }
+
+  /** Wings on the way up a trunk: how far it is to the lowest branch that is still over it. */
+  private branch(): Tern | undefined {
+    const { body: b, page } = this.run, on = page.ledges[b.ledge], next = canGlide(b.a) && !b.a.climbs && b.x < page.obstacle.rect.x1 ? page.ledges.filter((l) => l.y < b.ground - 0.5).sort((p, q) => q.y - p.y)[0] : undefined;
+    if (!next || b.x < 18) return undefined;
+    const x = Math.max(next.x0 + 1, Math.min(next.x1 - 1, b.x));
+    // Not over the end of the one it rests on.
+    return (on && b.mode === 'ground' ? Math.max(on.x0 + 1, Math.min(on.x1 - 1, x)) : x) - b.x;
+  }
+
   private decide(seen: Seen): void {
-    const b = this.run.body;
+    const b = this.run.body, branch = this.branch();
+    if (b.climbing) return;
+    const back = this.run.page.sleeper?.body;
     if (this.planned >= 0) { this.planned -= TICK; if (this.planned < 0) this.startFlick(); return; }
+    if (back && canGlide(b.a) && !seen.air && seen.x > 8.4 && seen.x < back.x1) { this.plan(0); return; }
     if (seen.air) {
-      if (b.a.flaps && seen.vy > 0.5 && b.flapsLeft > 0 && !this.landingSoon(seen)) this.plan(0.02);
+      // Up to a branch it beats its wings one stroke after the other.
+      if (b.a.flaps && seen.vy > (this.upwards() ? -4 : 0.5) && b.flapsLeft > 0 && !this.landingSoon(seen)) this.plan(0.02);
       return;
     }
+    if (branch !== undefined && (Math.abs(branch) < 0.4 || Math.abs(seen.vx) < 0.2)) { this.plan(0.15); return; }
     this.stuck = Math.abs(seen.vx) < 0.4 && b.mode === 'ground' ? this.stuck + TICK : 0;
     const lift = canGlide(b.a) && b.wind.fy !== 0 && sinkSpeed(b.a) + (b.wind.fy / 7) * b.a.windFactor < 0;
     if (lift) { this.plan(0.1); return; }
+    if (b.wet > 0.2) { if (this.stuck > 0.7) { this.stuck = 0; this.plan(0.1); } return; }
     const d = this.nextObstacle(seen);
     // Sees it 200 ms late and moves the finger for about 50 ms: judges the speed and leads by that much, roughly.
     const lead = (d - this.care) / Math.max(0.5, seen.vx) - REACTION - 0.05;

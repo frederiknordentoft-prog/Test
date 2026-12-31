@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PageId } from '../src/core/types';
+import { flocks } from '../src/flow';
 import { PAGES } from '../src/pages';
 import { shotAt, STAGING } from '../src/pages/staging';
 import { profileAt, VOID } from '../src/sim/page';
@@ -12,11 +13,12 @@ test('whoever lives on a page has room, even ground, and stands clear of the doo
     expect(xs.some((x) => x < obstacle.rect.x0), `${id}: somewhere to live before the obstacle`).toBe(true);
     for (const x of xs) {
       // Before the obstacle there is often no more room than this.
-      expect(Math.abs(x - spawn.x), `${id} ${x}`).toBeGreaterThanOrEqual(x < obstacle.rect.x0 ? 5.5 : 8);
+      expect(Math.abs(x - spawn.x), `${id} ${x}`).toBeGreaterThanOrEqual(x >= obstacle.rect.x0 ? 8 : flocks(id) ? 3.4 : 5.5);
       expect(Math.abs(x - goal.x), `${id} ${x}`).toBeGreaterThanOrEqual(4);
       expect(x).toBeLessThan(exitX);
       for (let q = x - 1.6; q <= x + 1.6; q += 0.4) { expect(profileAt(ground, q)).toBeLessThan(VOID); expect(Math.abs(profileAt(ground, q) - profileAt(ground, q + 0.4))).toBeLessThan(0.3); }
-      for (const y of xs) if (y !== x) expect(Math.abs(x - y), `${id} ${x} ${y}`).toBeGreaterThanOrEqual(13);
+      // Where several work together two of them must have room in front of it.
+      for (const y of xs) if (y !== x) expect(Math.abs(x - y), `${id} ${x} ${y}`).toBeGreaterThanOrEqual(flocks(id) ? 5 : 13);
     }
   }
 });

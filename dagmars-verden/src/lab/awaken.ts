@@ -44,7 +44,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   };
   const picture = (s: Show) => {
     scene.bind([0, 0, 0, 1]);
-    setFrame(back.use(), s.f).set('uNight', dark ? 1 : 0).set('uGround', groundOf(s.f, () => 0)); drawFull(gl);
+    setFrame(back.use(), s.f).set('uNight', dark ? 1 : 0).set('uWater', 1e3).set('uGround', groundOf(s.f, () => 0)); drawFull(gl);
     if (s.w.layer === 'world') s.w.draw(s.f);
     s.sheet.draw(s.f);
     if (s.w.layer === 'sheet') s.w.draw(s.f);

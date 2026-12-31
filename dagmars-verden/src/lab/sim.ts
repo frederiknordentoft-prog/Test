@@ -34,11 +34,12 @@ function drawPage(g: CanvasRenderingContext2D, page: PageDef, v: View): void {
     g.lineTo(X(p.at(-1)![0]), Y(base)); g.fill();
   };
   for (const z of page.zones) {
-    g.fillStyle = z.kind === 'wind' ? '#d3e2ea' : '#ecdcc4';
+    g.fillStyle = { wind: '#d3e2ea', topple: '#ecdcc4', water: '#9fc3c4', resin: '#e9b765' }[z.kind];
     g.fillRect(X(z.rect.x0), Y(z.rect.y0), (z.rect.x1 - z.rect.x0) * v.k, (z.rect.y1 - z.rect.y0) * v.k);
   }
   g.fillStyle = '#b9bbbf';
   poly(page.ground, 60);
+  for (const l of page.ledges) g.fillRect(X(l.x0), Y(l.y), (l.x1 - l.x0) * v.k, 0.3 * v.k);
   for (const c of page.ceilings) poly(c, -60);
   g.strokeStyle = '#0001'; g.lineWidth = 1;
   g.beginPath();
@@ -71,7 +72,7 @@ function traces(g: CanvasRenderingContext2D, q: URLSearchParams): void {
   g.fillStyle = '#f4eedf'; g.fillRect(0, 0, innerWidth, innerHeight);
   const rowH = innerHeight / pages.length;
   pages.forEach((id, row) => {
-    const page = PAGES[id], tall = id === 'gale' ? 26 : 19, k = Math.min(innerWidth / page.width, rowH / tall), v = { x: 0, y: id === 'gale' ? -23 : -14, k };
+    const page = PAGES[id], top = Math.min(-14, page.obstacle.rect.y0 - 7), tall = 7 - top, k = Math.min(innerWidth / page.width, rowH / tall), v = { x: 0, y: top, k };
     g.save(); g.translate(0, row * rowH); g.beginPath(); g.rect(0, 0, innerWidth, rowH - 3); g.clip();
     drawPage(g, page, v);
     names.forEach((n, i) => {
@@ -95,9 +96,9 @@ function traces(g: CanvasRenderingContext2D, q: URLSearchParams): void {
 }
 
 function play(g: CanvasRenderingContext2D, canvas: HTMLCanvasElement, q: URLSearchParams): void {
-  const page = PAGES[(q.get('page') ?? 'shore') as PageId];
+  const start = PAGES[(q.get('page') ?? 'shore') as PageId];
   let n = Math.max(0, GOLDEN.indexOf(q.get('body') ?? 'cat')), c = creature(GOLDEN[n]!, q);
-  const run = new PageRun(page, c.rig, c.a), gestures = new Gestures(), keys = new Set<string>();
+  const run = new PageRun(start, c.rig, c.a), gestures = new Gestures(), keys = new Set<string>();
   const log: string[] = [], v: View = { x: 0, y: -14, k: innerWidth / 32 };
   let jump = false;
   window.addEventListener('keydown', (e) => {
@@ -131,7 +132,7 @@ function play(g: CanvasRenderingContext2D, canvas: HTMLCanvasElement, q: URLSear
     const b = run.body;
     v.x += (b.x - innerWidth / v.k / 2.6 - v.x) * 0.08; v.y += (Math.min(b.y, 0) - 14 - v.y) * 0.08;
     g.fillStyle = '#f4eedf'; g.fillRect(0, 0, innerWidth, innerHeight);
-    drawPage(g, page, v); drawBody(g, c, run, v, b.mode === 'ink' ? '#1b233366' : '#1b2333');
+    drawPage(g, run.page, v); drawBody(g, c, run, v, b.mode === 'ink' ? '#1b233366' : '#1b2333');
     b.contactX.forEach((x, i) => { g.fillStyle = b.contactOn[i] ? '#0a0' : '#a00'; g.fillRect((x - v.x) * v.k - 2, (b.contactY[i]! - v.y) * v.k - 2, 4, 4); });
     g.fillStyle = '#222'; g.font = '13px monospace';
     g.fillText(`${c.name} (e: next)  ${b.mode}  v ${b.vx.toFixed(1)},${b.vy.toFixed(1)}  wobble ${b.wobble.toFixed(2)}  attempts ${run.attempts}  hint ${run.hint}  ${run.solution ?? ''}`, 12, 20);

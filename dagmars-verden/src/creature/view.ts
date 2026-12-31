@@ -7,7 +7,7 @@ import { hash, rng } from '../core/rng';
 import type { Drawing, InkId, PageId, Rig, Tern } from '../core/types';
 import type { Baked, InkRenderer } from '../ink/renderer';
 import { isVoid } from '../sim/terrain';
-import type { Animator } from './animator';
+import { THREADS, type Animator } from './animator';
 import { FLOOR, Footing } from './footing';
 import { around, fillColor, formTexels, inkShare, mixColor, paintOrder, readEyes, type Eye } from './form';
 import { CAST_FS, CAST_VS, DROP_FS, DROP_VS, HOLE_FS, LIQUID_FS, LIQUID_TILES, LIQUID_VS, PATCH_FS, PATCH_VS, SHADOW_FS, SIDE_FS, SKIN_VS, skinFs } from './glsl';
@@ -21,20 +21,22 @@ const MARGIN = 0.35, MAX_TEXTURE = 1536;
 const WASH_S = 1.3;
 /** The pigments of each page in pairs that stay clear when they run into each other. What white paper looks like through them; the first comes from the feet. */
 const TEAL: RGB = [0.40, 0.69, 0.73], OCHRE: RGB = [0.94, 0.75, 0.44], ROSE: RGB = [0.88, 0.60, 0.73], MARRAM: RGB = [0.62, 0.75, 0.46], BLUE: RGB = [0.42, 0.63, 0.82], HEATHER: RGB = [0.71, 0.56, 0.78],
-  FERN: RGB = [0.42, 0.69, 0.55], SLATE: RGB = [0.42, 0.59, 0.71], LICHEN: RGB = [0.87, 0.78, 0.49], DUSK: RGB = [0.63, 0.51, 0.74], APRICOT: RGB = [0.95, 0.74, 0.60];
+  FERN: RGB = [0.42, 0.69, 0.55], SLATE: RGB = [0.42, 0.59, 0.71], LICHEN: RGB = [0.87, 0.78, 0.49], DUSK: RGB = [0.63, 0.51, 0.74], APRICOT: RGB = [0.95, 0.74, 0.60], CORAL: RGB = [0.96, 0.61, 0.49], HONEY: RGB = [0.99, 0.77, 0.50], PLUM: RGB = [0.76, 0.52, 0.66];
 const PIGMENTS: Record<PageId, readonly (readonly [RGB, RGB])[]> = {
   shore: [[TEAL, OCHRE], [OCHRE, MARRAM], [ROSE, TEAL], [ROSE, OCHRE], [TEAL, ROSE], [MARRAM, TEAL]],
   chasm: [[BLUE, MARRAM], [MARRAM, OCHRE], [HEATHER, BLUE], [BLUE, HEATHER], [OCHRE, BLUE], [MARRAM, BLUE]],
   crevice: [[FERN, LICHEN], [SLATE, FERN], [LICHEN, FERN], [FERN, SLATE], [SLATE, LICHEN], [FERN, BLUE]],
   gale: [[DUSK, MARRAM], [APRICOT, SLATE], [SLATE, APRICOT], [DUSK, SLATE], [MARRAM, DUSK], [SLATE, DUSK]],
-  // PLACEHOLDER: to be tuned to the forest's light.
-  pond: [[TEAL, LICHEN], [LICHEN, TEAL], [ROSE, TEAL], [APRICOT, BLUE]], lever: [[APRICOT, HEATHER], [LICHEN, SLATE], [ROSE, LICHEN], [OCHRE, BLUE]],
-  trunk: [[OCHRE, ROSE], [APRICOT, HEATHER], [LICHEN, BLUE], [ROSE, OCHRE]], sleeper: [[BLUE, APRICOT], [HEATHER, LICHEN], [APRICOT, DUSK], [LICHEN, BLUE]],
+  // In the forest the light itself is green and yellow: reds and blues stay themselves in it, yellows and greens would drown.
+  pond: [[APRICOT, ROSE], [CORAL, HONEY], [ROSE, HONEY], [CORAL, BLUE], [HONEY, ROSE], [PLUM, APRICOT]],
+  lever: [[HONEY, PLUM], [CORAL, APRICOT], [ROSE, HONEY], [APRICOT, DUSK], [CORAL, SLATE], [ROSE, CORAL]],
+  trunk: [[ROSE, BLUE], [CORAL, HEATHER], [BLUE, APRICOT], [HEATHER, ROSE], [APRICOT, BLUE], [HONEY, DUSK]],
+  sleeper: [[APRICOT, HEATHER], [CORAL, BLUE], [ROSE, APRICOT], [PLUM, HONEY], [CORAL, ROSE], [HONEY, DUSK]],
 };
 /** Flying bits: x, y, speed, size, life, kind. */
-const MOTES = 56, MOTE = 7, CHALK = 0, DUST = 1, DROP = 2;
+const MOTES = 56, MOTE = 7, CHALK = 0, DUST = 1, DROP = 2, WATER = 3;
 const STRAIGHT = new Float32Array(2 * DROPS);
-const WHITE: RGB = [0.985, 0.975, 0.94], SAND: RGB = [0.93, 0.90, 0.83];
+const WHITE: RGB = [0.985, 0.975, 0.94], SAND: RGB = [0.93, 0.90, 0.83], POOL: RGB = [0.50, 0.66, 0.66];
 /** Running ink where it is deep, and where light gets through. */
 const LIQUID: Record<InkId, readonly [RGB, RGB]> = {
   ink: [[0.045, 0.062, 0.115], [0.235, 0.315, 0.475]], feather: [[0.87, 0.88, 0.87], [0.60, 0.69, 0.80]], graphite: [[0.20, 0.215, 0.255], [0.42, 0.45, 0.51]], amber: [[0.56, 0.28, 0.06], [0.90, 0.59, 0.20]], glow: [[0.15, 0.56, 0.49], [0.50, 0.95, 0.83]],
@@ -99,6 +101,7 @@ export class CreatureView {
   private own: Baked | null = null; private bleed: [number, number, number, number]; private foot: [number, number, number, number]; private face: [number, number, number] = [0, 0, 0]; private pair: number; private line: number; /** How far it has come out into the grey world. */ private cold = 0;
   private footing = new Footing(); /** See uLoose in glsl.ts. */ private loose = 0; private flowing = 1; /** 0..1, the page's colour in its paper; -1 before the first picture. */ private wash = -1;
   /** Seconds since its last picture, and when that was. */ private passed = 0; private seen = 0;
+  private strands = new Float32Array(4 * DROPS); private strandBox = new Float32Array(4);
   private liquid: Liquid; private tint: readonly [RGB, RGB]; private blank: WebGLVertexArrayObject; private hand = 1; /** The vertex nearest the middle of the body. */ private middle = 0;
 
   constructor(private gl: GL, private ink: InkRenderer, drawing: Drawing, private rig: Rig, o: { /** Texture pixels per tern; give it the sheet's own for an invisible handover. */ ppt?: number } = {}) {
@@ -111,11 +114,14 @@ export class CreatureView {
     this.fill = fillColor(drawing); this.seed = (drawing.strokes.length * 1.37 + rig.area) % 8; this.page = drawing.pageId;
     // Every drawing takes the colour in its own way, and always the same way.
     const p0 = drawing.strokes[0]?.pts[0], chance = rng(hash(`${drawing.strokes.length} ${rig.area.toFixed(2)} ${p0?.x.toFixed(2)} ${p0?.y.toFixed(2)}`)), turn = -Math.PI / 2 + (chance() - 0.5) * 2.4;
-    this.pair = Math.floor(chance() * 6);
+    this.pair = chance();
     const tall = Math.max(0.6, rig.bounds.h), belly = rig.origin.y - rig.torso.y;
     this.bleed = [(belly + lerp(-0.15, 0.6, chance()) * Math.min(rig.torso.r, 0.5 * tall)) / tall, Math.cos(turn), Math.sin(turn), lerp(-0.05, 0.40, chance())];
     this.foot = [rig.min.x + rig.bounds.w / 2, rig.origin.y, Math.max(0.5, rig.bounds.w / 2), tall];
-    this.line = clamp((0.75 - rig.torso.r) / 0.35, 0, 1);
+    // Mean depth inside the silhouette: 0.15 for a stick figure, 0.7 for a ball.
+    let deep = 0, inside = 0;
+    for (const v of rig.sdf.data) if (v > 0) { deep += v; inside++; }
+    this.line = clamp((0.38 - deep / Math.max(1, inside)) / 0.2, 0, 1);
     if (rig.eyes.length) {
       const n = rig.eyes.length, x = rig.eyes.reduce((s, e) => s + e.x, 0) / n, y = rig.eyes.reduce((s, e) => s + e.y, 0) / n;
       this.face = [x, y, Math.max(...rig.eyes.map((e) => Math.hypot(e.x - x, e.y - y) + 2.4 * e.r), 0.55)];
@@ -165,7 +171,7 @@ export class CreatureView {
     const px = f.ppt * size, solid = this.paper * this.sweep * Math.max(0, 1 - 2.5 * a.bare), { shade } = this;
     if (solid > 0.01) {
       this.cast(f, a, k.cast, px, solid);
-      if (a.patchCount) { setFrame(k.patch.use(), f).set('uShade', v4(shade[0] * 0.6, shade[1] * 0.6, shade[2] * 0.6, 0.86 * solid)); this.sprites.draw(a.patchCount, a.patches); }
+      if (a.patchCount) { setFrame(k.patch.use(), f).set('uAlong', v2(a.face.c, a.face.s)).set('uShade', v4(shade[0] * 0.6, shade[1] * 0.6, shade[2] * 0.6, 0.86 * solid)); this.sprites.draw(a.patchCount, a.patches); }
       const cast = 0.10 + 0.05 * Math.min(2, this.rig.torso.r);
       if (this.shadow > 0.01) {
         this.common(k.shadow, f, px).set('uCast', v4(-f.lightX * cast, -f.lightY * cast * 0.8, -f.lightX * 0.8, -f.lightY * 0.6 + 0.55)).set('uShade', shade).set('uPaper', this.shadow * solid);
@@ -176,6 +182,7 @@ export class CreatureView {
       if (this.sweep >= 1) this.body.draw();
     }
     this.stains(f, a, k.liquid);
+    if (a.threadCount) this.resin(f, a, k.liquid);
     if (a.ink > 0) {
       this.surface(k.skin, f, a, px); this.body.draw();
       if (this.eyes.length && this.awake) {
@@ -208,11 +215,11 @@ export class CreatureView {
     if (!b) return;
     const reach = 0.6 * bounds.w + 1, far = 1.1 * bounds.h * Math.min(2, Math.abs(f.lightX / f.lightY)), ink = b.mode === 'ink', x0 = ink ? Math.min(b.inkFrom.x, b.inkTo.x) : b.x, x1 = ink ? Math.max(b.inkFrom.x, b.inkTo.x) : b.x;
     footing.read(a.groundAt, x0 - reach - (f.lightX > 0 ? far : 0), x1 + reach + (f.lightX < 0 ? far : 0));
-    const g = a.groundAt(b.x), hole = isVoid(g), flying = b.mode === 'air' || ink;
+    const g = a.groundAt(b.x), hole = isVoid(g), flying = b.mode === 'air' || b.mode === 'swim' || ink;
     if (!flying) footing.stand(b.x, b.y - b.settle, b.mode === 'topple' ? 0 : b.slope);
     else if (hole) footing.stand(b.x, Math.min(footing.heights[0]!, footing.heights[FLOOR - 1]!), 0);
     else footing.stand(b.x, g, (a.groundAt(b.x + 0.4) - a.groundAt(b.x - 0.4)) / 0.8);
-    this.loose = a.stage.on || b.grab || b.blown ? 1 : flying && (hole || ink && !a.home) ? -1 : 0;
+    this.loose = a.stage.on || b.grab || b.blown || a.face.k > 0.4 ? 1 : flying && (hole || ink && !a.home) ? -1 : 0;
     const [sx, sy] = footing.base, q = f.revealR < 0 || a.stage.on ? 0 : f.revealR >= 1e5 ? 1 : f.revealR > Math.hypot(sx - f.revealX, sy - f.revealY) + 0.4 ? 1 : 0;
     // Whoever is already here when the page opens in colour has had it all along.
     this.wash = this.wash < 0 ? q : q ? Math.min(1, this.wash + this.passed / WASH_S) : f.revealR < 0 ? 0 : this.wash;
@@ -222,7 +229,7 @@ export class CreatureView {
   /** Its shape on the ground, away from the sun. The depth buffer keeps two legs from darkening the same spot twice. */
   private cast(f: Frame, a: Animator, p: Program, px: number, solid: number): void {
     const b = a.follows, { gl, footing } = this, lift = b ? footing.base[1] - (a.stage.on ? a.stage.y : b.y) : 9;
-    if (!b || this.shadow * solid < 0.1 || lift > 7 || f.quality === 0 || a.running || a.stage.on && a.stage.feet === 0 || b.mode === 'air' && this.loose < 0) return;
+    if (!b || this.shadow * solid < 0.1 || lift > 7 || f.quality === 0 || a.running || a.stage.on && a.stage.feet === 0 || b.mode === 'air' && this.loose < 0 || b.wet > 0.2 || a.face.k > 0.3) return;
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
     this.common(p, f, px).set('uThrow', v2(clamp(f.lightX / Math.min(-0.3, f.lightY), -1.9, 1.9), 0.27)).set('uShade', v4(this.shade[0], this.shade[1], this.shade[2], lerp(0.24, 0.36, Math.max(0, this.wash)) * this.shadow * (1 - Math.max(0, lift) / 7))).set('uPaper', solid);
     this.body.draw();
@@ -232,13 +239,13 @@ export class CreatureView {
   private common(p: Program, f: Frame, px: number): Program {
     const { footing: g } = this;
     return setFrame(p.use(), f).set('uForm', this.form).set('uInk', this.baked.color.tex).set('uGrain', this.ink.grain).set('uRect', this.rect)
-      .set('uFill', this.fill).set('uHand', this.hand).set('uSeed', this.seed).set('uPx', px).set('uWash', Math.max(0, this.wash)).set('uCold', this.cold)
+      .set('uFill', this.fill).set('uLine', this.line).set('uHand', this.hand).set('uSeed', this.seed).set('uPx', px).set('uWash', Math.max(0, this.wash)).set('uCold', this.cold)
       .set('uSpan', g.span).set('uFloor', g.heights).set('uGap', g.gap).set('uBase', g.base).set('uLoose', this.loose);
   }
   private surface(p: Program, f: Frame, a: Animator, px: number): Program {
     const { torso: t, bounds: { w, h } } = this.rig, e = a.verts, m = this.middle * STRIDE;
-    const [pa, pb] = PIGMENTS[this.page][this.pair]!;
-    return this.common(p, f, px).set('uPigA', pa).set('uPigB', pb).set('uBleed', this.bleed).set('uFoot', this.foot).set('uFace', this.face).set('uLine', this.line).set('uOwn', this.own?.color.tex ?? warmCreatures(this.gl).none).set('uOwned', this.own ? 1 : 0).set('uMat', this.baked.material.tex).set('uHas', this.has).set('uCast', v4(0, 0, 0, 0)).set('uPaper', this.paper).set('uSweep', v3(this.sweep * 1.12, t.x, t.y))
+    const [pa, pb] = PIGMENTS[this.page][Math.floor(this.pair * PIGMENTS[this.page].length)]!;
+    return this.common(p, f, px).set('uPigA', pa).set('uPigB', pb).set('uBleed', this.bleed).set('uFoot', this.foot).set('uFace', this.face).set('uOwn', this.own?.color.tex ?? warmCreatures(this.gl).none).set('uOwned', this.own ? 1 : 0).set('uMat', this.baked.material.tex).set('uHas', this.has).set('uCast', v4(0, 0, 0, 0)).set('uPaper', this.paper).set('uSweep', v3(this.sweep * 1.12, t.x, t.y))
       .set('uGleam', v2(this.gleam, 0.55 * Math.max(w, h))).set('uFlat', this.volume).set('uTurn', a.edge).set('uBody', v3(e[m]!, e[m + 1]!, 0.5 * Math.hypot(w, h))).set('uWet', v3(a.bare, a.bare, a.ink));
   }
 
@@ -253,9 +260,22 @@ export class CreatureView {
     if (!a.running) this.liquid.rest(this.passed);
     if (this.liquid.wet > 0) this.pour(f, p, this.liquid.stain, this.liquid.stainBox, this.liquid.wet);
   }
+  /** Threads between the trunk and the feet that have let go of it. */
+  private resin(f: Frame, a: Animator, p: Program): void {
+    const { strands, strandBox: box } = this, { threads } = a;
+    strands.fill(0); box[0] = box[1] = 1e9; box[2] = box[3] = -1e9;
+    for (let i = 0; i < Math.min(THREADS, a.threadCount); i++) for (let e = 0; e < 2; e++) {
+      const o = 4 * (2 * i + e), x = threads[5 * i + 2 * e]!, y = threads[5 * i + 2 * e + 1]!, w = threads[5 * i + 4]!;
+      strands[o] = x; strands[o + 1] = y; strands[o + 2] = 1.5 * w; strands[o + 3] = e ? 0 : w;
+      box[0] = Math.min(box[0]!, x - 0.3); box[1] = Math.min(box[1]!, y - 0.3); box[2] = Math.max(box[2]!, x + 0.3); box[3] = Math.max(box[3]!, y + 0.3);
+    }
+    const mine = this.tint; this.tint = LIQUID.amber; this.flowing = 1;
+    this.pour(f, p, strands, box, 0);
+    this.tint = mine;
+  }
   private pour(f: Frame, p: Program, drops: Float32Array, box: Float32Array, dry: number): void {
     if (box[2]! < box[0]!) return;
-    this.common(p, f, f.ppt).set('uBox', box).set('uDrop', drops).set('uBow', dry > 0 ? STRAIGHT : this.liquid.bows).set('uDeep', this.tint[0]).set('uThin', this.tint[1]).set('uDry', dry).set('uLoose', this.flowing);
+    this.common(p, f, f.ppt).set('uBox', box).set('uDrop', drops).set('uBow', dry > 0 || drops === this.strands ? STRAIGHT : this.liquid.bows).set('uDeep', this.tint[0]).set('uThin', this.tint[1]).set('uDry', dry).set('uLoose', this.flowing);
     this.gl.bindVertexArray(this.blank); this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, LIQUID_TILES * LIQUID_TILES); this.gl.bindVertexArray(null);
   }
 
@@ -263,34 +283,35 @@ export class CreatureView {
   private fling(a: Animator): void {
     for (let i = 0; i < a.stepCount; i++) { const s = a.steps[i]!; this.puff(s.x, s.y, 3, 0.5 + s.strength); }
     if (a.thud > 0) { for (let i = 0; i < a.patchCount; i++) this.add(a.patches[4 * i]!, a.patches[4 * i + 1]!, Math.round((2 + 5 * a.thud) * Math.min(1, 4 / a.patchCount)), 0.9 + 1.5 * a.thud, DUST); a.thud = 0; }
-    if (a.spray > 0) { const n = a.bare > 0.2 ? 12 : 7, { rig: { mesh } } = this; for (let i = 0; i < n; i++) { const v = Math.floor(this.r() * (mesh.pos.length / 2)) * STRIDE; this.add(a.verts[v]!, a.verts[v + 1]!, 1, a.bare > 0.2 ? 3.4 : 2, a.bare > 0.2 ? DROP : DUST); } a.spray = 0; }
+    if (a.spray > 0) { const n = a.bare > 0.2 || a.spray > 1 ? 12 : 7, { rig: { mesh } } = this; for (let i = 0; i < n; i++) { const v = Math.floor(this.r() * (mesh.pos.length / 2)) * STRIDE; this.add(a.verts[v]!, a.verts[v + 1]!, 1, a.bare > 0.2 || a.spray > 1 ? 3.4 : 2, a.bare > 0.2 ? DROP : a.spray > 1 ? WATER : DUST); } a.spray = 0; }
   }
   private add(x: Tern, y: Tern, n: number, power: number, kind: number): void {
-    const { r, dust } = this;
+    const { r, dust } = this, drop = kind >= DROP;
     for (let i = 0; i < n; i++) {
-      const o = MOTE * this.next, a = kind === DROP ? 3.1416 * (1 + r()) : r() * 6.2832, v = kind === DROP ? 0.5 + 0.5 * r() : r();
+      const o = MOTE * this.next, a = drop ? 3.1416 * (1 + r()) : r() * 6.2832, v = drop ? 0.5 + 0.5 * r() : r();
       this.next = (this.next + 1) % MOTES; this.alive = 1.5;
-      dust[o] = x + (kind === DROP ? 0 : (r() - 0.5) * 0.5); dust[o + 1] = y - 0.1 * r(); dust[o + 2] = Math.cos(a) * power * v; dust[o + 3] = kind === DROP ? Math.sin(a) * power * v - 1 : -0.4 - power * 0.6 * r();
-      dust[o + 4] = kind === DROP ? 0.03 + 0.06 * r() * r() : 0.07 + 0.2 * r() * r(); dust[o + 5] = 1; dust[o + 6] = kind;
+      dust[o] = x + (drop ? 0 : (r() - 0.5) * 0.5); dust[o + 1] = y - 0.1 * r(); dust[o + 2] = Math.cos(a) * power * v; dust[o + 3] = drop ? Math.sin(a) * power * v - 1 : -0.4 - power * 0.6 * r();
+      dust[o + 4] = drop ? 0.03 + 0.06 * r() * r() : 0.07 + 0.2 * r() * r(); dust[o + 5] = 1; dust[o + 6] = kind;
     }
   }
   private motes(f: Frame, p: Program): void {
     const { dust, sprites } = this, { data } = sprites, dt = Math.min(f.dt, 0.05);
     this.alive -= dt;
     setFrame(p.use(), f);
-    for (let kind = CHALK; kind <= DROP; kind++) {
+    for (let kind = CHALK; kind <= WATER; kind++) {
+      const drop = kind >= DROP;
       let n = 0;
       for (let i = 0; i < MOTES; i++) {
         const o = MOTE * i;
         if (dust[o + 6] !== kind || dust[o + 5]! <= 0) continue;
-        dust[o]! += (dust[o + 2]! + (kind === DROP ? 0 : 0.25 * f.windX)) * dt; dust[o + 1]! += dust[o + 3]! * dt;
-        if (kind === DROP) { dust[o + 3]! += 22 * dt; dust[o + 5]! -= 2 * dt; if (dust[o + 1]! > this.footing.base[1] + 0.1) dust[o + 5] = 0; }
+        dust[o]! += (dust[o + 2]! + (drop ? 0 : 0.25 * f.windX)) * dt; dust[o + 1]! += dust[o + 3]! * dt;
+        if (drop) { dust[o + 3]! += 22 * dt; dust[o + 5]! -= 2 * dt; if (dust[o + 1]! > this.footing.base[1] + 0.1) dust[o + 5] = 0; }
         else { dust[o + 2]! *= 1 - 2.5 * dt; dust[o + 3]! += (0.12 - dust[o + 3]! * 2.5) * dt; dust[o + 4]! += 0.1 * dt; dust[o + 5]! = Math.max(0, dust[o + 5]! - 0.8 * dt); }
         data[4 * n] = dust[o]!; data[4 * n + 1] = dust[o + 1]!; data[4 * n + 2] = dust[o + 4]!; data[4 * n + 3] = dust[o + 5]!; n++;
       }
       if (!n) continue;
-      const [cr, cg, cb] = kind === DROP ? this.tint[0] : kind === CHALK ? WHITE : SAND;
-      p.set('uTint', v4(cr, cg, cb, kind === DROP ? 0 : 1)); sprites.draw(n);
+      const [cr, cg, cb] = kind === WATER ? POOL : kind === DROP ? this.tint[0] : kind === CHALK ? WHITE : SAND;
+      p.set('uTint', v4(cr, cg, cb, drop ? 0 : 1)); sprites.draw(n);
     }
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Book, Drawing, Stroke } from '../src/core/types';
-import { adopt, beside, isStill, lines, mend, newBook, solve, usable } from '../src/flow';
+import { adopt, beside, company, doorstep, flocks, hasGrown, isStill, lines, mend, newBook, solve, usable } from '../src/flow';
 
 const line = (x: number, n = 4): Stroke => ({ tool: 'pen', ink: 'ink', pigment: null, pts: Array.from({ length: n }, (_, i) => ({ x: x + i, y: 5, p: 0.5, t: i * 8 })) });
 const cat = (strokes: Stroke[]): Drawing => ({ id: 'cat', bookId: 'b', createdAt: '2026-01-01', pageId: 'shore', strokes, version: 1 });
@@ -12,21 +12,19 @@ describe('the pages of a book', () => {
     expect(beside('shore', -1)).toBeNull();
     expect(beside('shore', 1)).toBe('chasm');
     expect(beside('gale', -1)).toBe('crevice');
-    expect(beside('gale', 1)).toBeNull();
+    expect(beside('gale', 1)).toBe('pond');
+    expect(beside('sleeper', 1)).toBeNull();
   });
 
-  test('every page gives its colour, the third gives feather chalk, the last ends the book', () => {
-    const b = book();
-    solve(b, 'shore', 'over');
-    expect(b.pigments).toEqual(['coral']);
-    solve(b, 'chasm', 'light');
-    expect(b.inks).toEqual(['ink']);
-    solve(b, 'crevice', 'through');
-    expect(b.inks).toEqual(['ink', 'feather']);
-    expect(b.finished).toBe(false);
-    solve(b, 'gale', 'under');
+  test('every page gives its colour, some give an ink for the next, the last ends the book', () => {
+    const b = book(), inks: string[][] = [];
+    for (const p of b.pages) { expect(b.finished).toBe(false); solve(b, p.pageId, 'over'); inks.push([...b.inks]); }
+    expect(b.pigments).toEqual(['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night']);
+    expect(inks[1]).toEqual(['ink']);
+    expect(inks[2]).toEqual(['ink', 'feather']);
+    expect(inks[3]).toEqual(['ink', 'feather', 'graphite']);
+    expect(inks[5]).toEqual(['ink', 'feather', 'graphite', 'amber']);
     expect(b.finished).toBe(true);
-    expect(b.pigments).toHaveLength(4);
   });
 
   test('a second kind of solution is written down, the same one is not', () => {
@@ -44,9 +42,23 @@ describe('a book from outside', () => {
     expect(mend(stored(b))).toEqual(b);
   });
 
+  test('one that ended after four pages goes on where the new ones begin, with what they ask for', () => {
+    const b = book();
+    for (const id of ['shore', 'chasm', 'crevice', 'gale'] as const) solve(b, id, 'over');
+    const old = { ...stored(b), pages: stored(b.pages.slice(0, 4)), inks: ['ink', 'feather'], finished: true } as Book;
+    expect(hasGrown(old)).toBe(true);
+    mend(old);
+    expect(old.finished).toBe(false);
+    expect(old.inks).toEqual(['ink', 'feather', 'graphite']);
+    expect(old.pages).toHaveLength(8);
+    expect(old.pages[3]).toEqual(b.pages[3]);
+    expect(doorstep(old)).toBe('gale');
+    expect(hasGrown(old)).toBe(false);
+  });
+
   test('a torn one can still be played', () => {
     const b = mend({ id: 'x', pages: [{ pageId: 'crevice', restored: true }, { pageId: 'nowhere', restored: true }, null] } as unknown as Book);
-    expect(b.pages.map((p) => p.pageId)).toEqual(['shore', 'chasm', 'crevice', 'gale']);
+    expect(b.pages.map((p) => p.pageId)).toEqual(['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper']);
     expect(b.inks).toEqual(['ink', 'feather']);
     expect(b.pigments).toEqual(['ochre']);
     expect(b.pages[0]).toEqual({ pageId: 'shore', restored: false, found: [], attempts: 0 });
@@ -58,6 +70,17 @@ describe('a book from outside', () => {
     expect(usable(torn).map((d) => [d.id, d.strokes.length])).toEqual([['cat', 1]]);
     expect(lines('nonsense')).toEqual([]);
   });
+});
+
+describe('who is where', () => {
+  const at = (id: string, pageId: Drawing['pageId']): Drawing => ({ ...cat([line(1)]), id, pageId });
+  const all = [at('a', 'pond'), at('b', 'lever'), at('c', 'lever'), at('d', 'shore')], ids = (d: Drawing[]) => d.map((q) => q.id);
+  test('on a page live those who were drawn there, and those who were left standing', () => {
+    expect(ids(company(all, 'lever', 'c', { page: 'lever', hero: 'c' }))).toEqual(['b']);
+    expect(ids(company(all, 'lever', 'c', { page: 'lever', hero: 'c', others: ['a', 'b'] }))).toEqual(['a', 'b']);
+    expect(ids(company(all, 'lever', 'd', { page: 'pond', hero: 'd', others: ['a'] }))).toEqual(['b', 'c']);
+  });
+  test('they work together from the sixth page on', () => { expect((['gale', 'pond', 'lever', 'sleeper'] as const).map(flocks)).toEqual([false, false, true, true]); });
 });
 
 describe('who is who', () => {

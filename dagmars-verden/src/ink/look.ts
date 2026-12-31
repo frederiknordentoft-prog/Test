@@ -74,20 +74,23 @@ const PEN = {
   float relief=clamp((grain(p-uLight*-0.022).r-g.r)*3.2,-1.0,1.0);
   c=mix(vec3(0.985,0.970,0.935),vec3(0.44,0.53,0.66),clamp(0.72*max(lee,0.0)+0.42*max(relief,0.0)+0.34*(1.0-body)+0.10*(g.b-0.4),0.0,0.85));
   c+=0.03*max(-relief,0.0); a=max(a,dust);`,
+  // Worn into the tooth like chalk, but it lies in scales that shine as the light catches them: lighter than ink, and never flat.
   graphite: `
   float tooth=0.65*g.r+0.35*g2.r, body=smoothstep(-0.035,0.05,f.r+(g.a-0.5)*0.045);
   float press=mix(0.40,0.86,body)*mix(0.75,1.0,f.g)+0.15*f.b;
-  a=smoothstep(-0.14,0.13,press-tooth)*smoothstep(0.0,0.4,body)*0.95;
-  float sheen=pow(0.5+0.5*sin(p.x*2.1+p.y*3.3+g.b*5.0),6.0)*smoothstep(0.02,0.12,f.r);
-  c=mix(vec3(0.30,0.32,0.37),vec3(0.17,0.185,0.225),clamp(body*0.6+f.b*0.5+0.4*(0.5-g.r),0.0,1.0));
-  c+=vec3(0.36,0.38,0.43)*sheen*(0.45+0.8*(g.r-0.3))+0.10*(g2.r-0.5);`,
+  a=smoothstep(-0.14,0.13,press-tooth)*smoothstep(0.0,0.4,body)*0.96;
+  vec4 g3=grain(p*3.7+4.1); float across=0.5+0.5*sin(p.x*2.1+p.y*3.3+g.b*5.0), sheen=across*across*across*smoothstep(-0.01,0.10,f.r);
+  c=mix(vec3(0.43,0.45,0.50),vec3(0.215,0.230,0.275),clamp(body*0.62+f.b*0.5+0.5*(0.5-g.r),0.0,1.0));
+  c+=vec3(0.24,0.26,0.30)*sheen*(0.55+0.9*(g.r-0.3));
+  float scale=smoothstep(0.60,0.74,g3.r)*smoothstep(0.35,0.6,g2.b); c+=vec3(0.42,0.45,0.50)*scale*(0.25+0.75*across)*body; c-=0.09*smoothstep(0.52,0.34,g3.r)*body;`,
+  // A thick bead of clear resin: the paper shows through it, and the light that enters above gathers on the far side.
   amber: `
-  float sd=f.r+(g.a-0.5)*0.022; a=smoothstep(-aa,aa,sd)*0.95;
-  vec2 n=slope(1.5); float rim=exp(-max(sd,0.0)*22.0), up=dot(n,-uLight), core=smoothstep(0.0,0.17,sd);
-  c=mix(vec3(0.50,0.235,0.05),vec3(0.90,0.56,0.16),core*0.75+0.25*g.b);
-  c+=vec3(0.50,0.33,0.10)*max(-up,0.0)*smoothstep(0.12,0.03,sd)*(1.0-rim*0.5);
-  c-=0.10*rim; c=mix(c,c*vec3(0.72,0.55,0.42),smoothstep(0.62,0.80,g.b)*0.5);
-  c+=vec3(1.0,0.95,0.80)*pow(max(up,0.0),7.0)*smoothstep(0.015,0.04,sd)*smoothstep(0.10,0.05,sd)*(0.65+0.35*f.a);`,
+  float sd=f.r+(g.a-0.5)*0.016, cover=smoothstep(-aa,aa,sd); vec2 n=0.5*(slope(1.5)+slope(4.0));
+  float rim=exp(-max(sd,0.0)*24.0), up=dot(n,-uLight), core=smoothstep(0.0,0.16,sd), pour=grain(p*0.8+3.0).b;
+  c=mix(vec3(0.46,0.19,0.03),vec3(0.80,0.43,0.08),core*0.8+0.3*(pour-0.4)); a=cover*(0.93-0.24*core+0.05*pour);
+  float lee=smoothstep(0.05,0.85,-up)*smoothstep(0.0,0.035,sd)*smoothstep(0.17,0.05,sd); c=mix(c,vec3(1.0,0.72,0.24),0.85*lee); a=max(a,cover*0.92*lee);
+  float gl=smoothstep(0.55,0.95,up)*smoothstep(0.012,0.032,sd)*smoothstep(0.085,0.045,sd)*smoothstep(0.30,0.55,grain(p*0.9+1.0).b); c=mix(c,vec3(1.0,0.965,0.86),0.9*gl); a=max(a,cover*gl);
+  float bubble=smoothstep(0.74,0.80,g2.b)*core; c=mix(c,vec3(1.0,0.80,0.42),0.45*bubble);`,
   glow: `
   float sd=f.r+(g.a-0.5)*0.03, cover=smoothstep(-aa,aa,sd), core=smoothstep(0.0,0.10,sd);
   float halo=exp(-max(-f.r,0.0)*13.0)*0.55*smoothstep(-0.29,-0.12,f.r);

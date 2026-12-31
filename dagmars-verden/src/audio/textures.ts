@@ -2,7 +2,7 @@
 // All loops are seamless because every filter runs through the loop twice and every modulation is periodic in it.
 import { clamp, lerp } from '../core/math';
 import type { Rng } from '../core/rng';
-import { between, crackle, Svf, SR, SR_LOW, white, type Clip } from './dsp';
+import { between, crackle, ring, Svf, SR, SR_LOW, white, type Clip } from './dsp';
 
 type Buf = Float32Array<ArrayBuffer>;
 /** Periodic wander in 0..1 over the loop: `cycles` is how fast. */
@@ -113,6 +113,62 @@ export function sea(r: Rng): Clip {
   }
   return loop(ch, SR_LOW, 0.1);
 }
+/** A canopy: every leaf for itself, and now and then all of them. Darker than the wind over the dunes. */
+export function leaves(r: Rng): Clip {
+  const s = 17, n = s * SR_LOW, gust = tide(r, 4), ch: Buf[] = [];
+  for (let c = 0; c < 2; c++) {
+    const own = tide(r, 7), shiver = tide(r, 110), low = new Svf(SR_LOW), leaf = new Svf(SR_LOW), edge = new Svf(SR_LOW, 3300, 0.6), tear = new Svf(SR_LOW, 38, 0.7), b = noise(r, s, SR_LOW), dry = b.slice();
+    ch.push(wrap(b, (x, i) => {
+      const u = i / n, g = gust(u) * 0.6 + own(u) * 0.4;
+      if ((i & 31) === 0) { low.tune(lerp(180, 380, g), 0.6); leaf.tune(lerp(800, 1700, g), 0.6); }
+      const torn = 0.5 + 6 * Math.abs(tear.run(dry[(i + 777) % n]!).lp);
+      return low.run(x).lp * 0.45 * (0.4 + g) + leaf.run(dry[(i + 4001) % n]!).bp * 0.6 * (0.15 + g ** 1.3) * torn * (0.5 + shiver(u)) + edge.run(dry[(i + 9001) % n]!).bp * 0.22 * g ** 2 * torn;
+    }));
+  }
+  return loop(ch, SR_LOW, 0.1);
+}
+/** A lake with almost nothing to say: water folding in under a bank, and small hollows closing. */
+export function water(r: Rng): Clip {
+  const s = 23, n = s * SR_LOW, ch: Buf[] = [];
+  const laps = Array.from({ length: 11 }, (_, i) => ({ at: (i + between(r, -0.35, 0.35)) / 11, size: between(r, 0.4, 0.8), len: between(r, 0.035, 0.07), side: between(r, 0.15, 0.85) }));
+  for (let c = 0; c < 2; c++) {
+    const long = new Float32Array(n + SR_LOW), bed = new Svf(SR_LOW, 240, 0.6), fold1 = new Svf(SR_LOW), ripple = tide(r, 60), calm = tide(r, 6), b = noise(r, s, SR_LOW), dry = b.slice();
+    wrap(b, (x, i) => {
+      const u = i / n;
+      let lap = 0;
+      for (const l of laps) { const p = ((u - l.at + 1) % 1) / l.len; if (p < 1) lap += l.size * Math.sin(Math.PI * p ** 0.6) ** 2 * (c ? l.side : 1 - l.side); }
+      if ((i & 31) === 0) fold1.tune(340 + 520 * lap + 160 * ripple(u), 1.1);
+      return bed.run(x).lp * 0.42 * (0.5 + 0.5 * calm(u)) + fold1.run(dry[(i + 9001) % n]!).bp * (0.05 + lap) * (0.35 + 0.65 * ripple(u));
+    });
+    rms([b], 0.1);
+    for (const l of laps) for (let k = 0, m = 2 + Math.floor(r() * 5); k < m; k++)
+      bubble24(long, (l.at + 1 + l.len * between(r, 0.2, 0.9)) % 1 * s, between(r, 260, 780), 0.2 * l.size * r() * (c ? l.side : 1 - l.side), between(r, 0.04, 0.12));
+    const d = fold(long, n);
+    for (let i = 0; i < n; i++) b[i]! += d[i]!;
+    ch.push(b);
+  }
+  return loop(ch, SR_LOW, 0.1);
+}
+const bubble24 = (out: Buf, t: number, f: number, gain: number, t60: number) => ring(out, { t, f: f * 1.5, t60, gain, hit: 0.003, bend: 1 / 1.5, bendT: 0.035, sr: SR_LOW });
+/** Air through a nose as wide as a cave. The engine opens and closes it. in: hollow, narrowing. out: low, with loose skin in it. */
+const nose = (r: Rng, out: boolean): Clip => {
+  const s = 7, n = s * SR_LOW, ch: Buf[] = [], pace = tide(r, 5);
+  // Whole flutters in the loop, their speed wandering but closing.
+  const flap = new Float32Array(n);
+  for (let i = 0, ph = 0; i < n; i++) { ph += (19 * s) / n; flap[i] = Math.max(0, Math.sin(6.2831853 * (ph + 0.9 * pace(i / n)))) ** 3; }
+  for (let c = 0; c < 2; c++) {
+    const a = new Svf(SR_LOW), h = new Svf(SR_LOW), chest = new Svf(SR_LOW, 115, 1.2), tone = tide(r, 4), rough = tide(r, 30), b = noise(r, s, SR_LOW), dry = b.slice();
+    ch.push(wrap(b, (x, i) => {
+      const u = i / n;
+      if ((i & 31) === 0) { a.tune(out ? lerp(260, 380, tone(u)) : lerp(520, 700, tone(u)), out ? 0.7 : 1.5); h.tune(out ? 900 : lerp(1250, 1500, tone(u)), out ? 0.6 : 3); }
+      const y = a.run(x).bp + h.run(dry[(i + 9001) % n]!).bp * (out ? 0.3 : 0.35);
+      return out ? y * (0.6 + 0.3 * rough(u) + 0.7 * flap[i]!) + chest.run(dry[(i + 777) % n]!).bp * (0.7 + 1.1 * flap[i]!) : y * (0.75 + 0.35 * rough(u));
+    }));
+  }
+  return loop(ch, SR_LOW, 0.1);
+};
+export const breathIn = (r: Rng) => nose(r, false);
+export const breathOut = (r: Rng) => nose(r, true);
 // Layers built from the same noise would cancel where they meet, hence the shifted copies above.
 /** The room: a small wooden hall with paper on every wall. Bright echoes die first. */
 export function hall(r: Rng): Clip {

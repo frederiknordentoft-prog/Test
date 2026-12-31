@@ -7,3 +7,4 @@ BUILD_PLAN.md
 assets-in
 *.dagmar.json
 /tmp-shots
+__pycache__

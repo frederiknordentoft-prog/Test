@@ -83,6 +83,7 @@ export function deriveAbilities(rig: Rig, drawing: Drawing): Abilities {
     footPressure: mass / Math.max(1, rig.contacts.length),
     windFactor: (rig.area / mass) * (how === 'slither' ? 0.35 : 1),
     lightRadius: 2 + 1.5 * Math.sqrt((share.glow ?? 0) * rig.area),
-    noise: clamp((0.12 + 0.014 * mass + 0.03 * legs.length) * (how === 'slither' ? 0.5 : 1), 0, 1),
+    // What is heard is the weight on each foot: many light legs tread softly.
+    noise: clamp((0.1 + 0.006 * mass + (0.035 * mass) / Math.max(1, rig.contacts.length)) * (how === 'slither' ? 0.5 : how === 'roll' ? 0.6 : 1), 0, 1),
   };
 }

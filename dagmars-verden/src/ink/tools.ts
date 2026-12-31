@@ -52,12 +52,17 @@ const KIND: Record<string, string> = {
   vec2 map(vec3 p){ vec3 q=Q(p); float an=0.5236, th=atan(q.z,q.y), k=mod(th+an,2.0*an)-an; float hex=length(q.yz)*cos(k)-0.19; float d=max(hex,abs(q.x)-0.86);
     float cone=length(q.yz)*0.92-(0.88-q.x)*0.42; float wood=max(d,cone); return vec2(wood,1); }
   void surf(float m,vec3 p,vec3 n,inout vec3 c,inout float gloss,inout float a){ vec3 q=Q(p); float cone=(0.88-q.x)*0.457; float r=length(q.yz);
-    c=mix(vec3(0.27,0.29,0.34),vec3(0.36,0.38,0.44),nf(vec2(q.x*0.4,atan(q.y,q.z)*2.0))); gloss=0.55;
+    c=mix(vec3(0.27,0.29,0.34),vec3(0.44,0.46,0.52),nf(vec2(q.x*0.25,atan(q.y,q.z)*3.0))); c+=vec3(0.30,0.32,0.36)*smoothstep(0.60,0.78,n2(vec2(q.x*2.0,atan(q.y,q.z)*7.0))); c+=vec3(0.26,0.28,0.32)*exp(-pow((q.x+0.10)*2.6,2.0)); c*=vec3(0.97,0.93,0.87); gloss=0.75;
     if(q.x<-0.66) { c=vec3(0.62,0.57,0.46); gloss=0.5; } }`,
   amber: `
-  vec2 map(vec3 p){ p.xy=rot(-0.4)*p.xy; float d=length(p*vec3(0.82,1.12,1.25))-0.56; d+=0.07*sin(p.x*4.2+1.0)*sin(p.y*3.7)+0.05*sin(p.y*6.0+p.z*5.0); return vec2(d*0.72,1); }
-  void surf(float m,vec3 p,vec3 n,inout vec3 c,inout float gloss,inout float a){ float th=n.z, lee=clamp(dot(n.xy,vec2(0.45,0.89)),0.0,1.0);
-    c=mix(vec3(0.62,0.28,0.05),vec3(0.86,0.47,0.10),th); c+=vec3(0.45,0.30,0.06)*lee*0.95; c*=0.86+0.28*n2(p.xy*4.0); c=mix(c,vec3(0.35,0.15,0.04),smoothstep(0.68,0.80,nf(p.xy*0.8+0.3))*0.6); gloss=1.0; a=0.97; }`,
+  vec3 Q(vec3 p){ p.xy=rot(-0.4)*p.xy; return p; }
+  vec2 map(vec3 p){ vec3 q=Q(p); float d=length(q*vec3(0.80,1.10,1.25))-0.58; d+=0.06*sin(q.x*4.2+1.0)*sin(q.y*3.7)+0.045*sin(q.y*6.0+q.z*5.0); d=-smin(-d,-(dot(q,normalize(vec3(0.62,0.50,0.60)))-0.43-0.006*sin(length(q.xy-vec2(0.7,0.1))*24.0)),0.05); return vec2(d*0.72,1); }
+  void surf(float m,vec3 p,vec3 n,inout vec3 c,inout float gloss,inout float a){ vec3 q=Q(p); float th=clamp(n.z,0.0,1.0), lee=clamp(dot(n.xy,vec2(0.45,0.89))*0.9+0.25,0.0,1.0), cut=smoothstep(0.90,0.97,dot(n,normalize(vec3(0.62*0.921-0.50*0.389,0.50*0.921+0.62*0.389,0.60))));
+    c=mix(vec3(0.42,0.13,0.01),vec3(0.80,0.36,0.04),th); c+=vec3(0.62,0.44,0.10)*lee*lee*1.15; c+=vec3(0.30,0.21,0.05)*cut; c*=0.90+0.20*nf(q.xy*1.1);
+    // A gnat that did not get away, and the air it breathed.
+    vec2 e=q.xy-vec2(-0.20,0.02); float bug=length(e*vec2(1.0,2.1))-0.085; bug=min(bug,length(e-vec2(0.095,0.0))-0.035); bug=min(bug,max(abs(e.y+0.9*abs(e.x-0.02))-0.010,abs(e.x-0.02)-0.13)); c=mix(c,vec3(0.13,0.045,0.02),0.85*smoothstep(0.018,-0.012,bug));
+    float air=length(q.xy-vec2(-0.42,-0.16))-0.034; air=min(air,length(q.xy-vec2(-0.02,-0.27))-0.022); air=min(air,length(q.xy-vec2(0.12,0.10))-0.018); c=mix(c,vec3(1.0,0.76,0.36),0.8*smoothstep(0.012,0.0,abs(air)));
+    gloss=1.0; a=0.97; }`,
   glow: `
   float body(vec3 p){ return smin(length(p-vec3(0,0.22,0))-0.50,cylY(p-vec3(0,-0.36,0),0.17,0.18,0.03),0.14); }
   vec2 map(vec3 p){ vec2 r=vec2(body(p),1); float cork=cylY(p-vec3(0,-0.62,0),0.18+0.02*p.y,0.12,0.03); if(cork<r.x) r=vec2(cork,2); return r; }
@@ -180,10 +185,10 @@ export class ToolSprites {
    * x, y: centre in device px. lift 0..1 raises the thing off the ground: larger, and its shadow slides away and softens.
    * glint: a light that runs over it, 0..1. warm: how strongly it glows in the accent colour. dim: 1 fully lit.
    */
-  draw(id: ToolId, x: number, y: number, angle: number, lift: number, resX: number, resY: number, o: { alpha?: number; glint?: number; warm?: number; dim?: number } = PLAIN) {
+  draw(id: ToolId, x: number, y: number, angle: number, lift: number, resX: number, resY: number, o: { size?: number; alpha?: number; glint?: number; warm?: number; dim?: number } = PLAIN) {
     const s = this.sprites.get(id), { gl } = this;
     if (!s || o.alpha === 0) return;
-    const half = this.px / 2 * (1 + 0.22 * lift), u = this.px / TOOL_PX;
+    const size = o.size ?? 1, half = this.px / 2 * size * (1 + 0.22 * lift), u = this.px / TOOL_PX * size;
     const p = this.prog.use().set('uT', s.tex).set('uRes', [resX, resY]).set('uRot', [Math.cos(angle), Math.sin(angle)]).set('uGlint', [(o.glint ?? 0) * 2.2 - 0.4, o.dim ?? 1]).set('uTone', SHADE);
     gl.bindVertexArray(this.vao);
     const pass = (dx: number, dy: number, k: number, shade: readonly number[]) => {

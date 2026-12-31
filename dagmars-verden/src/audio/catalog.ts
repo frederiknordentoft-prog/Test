@@ -4,9 +4,9 @@ import type { OneShot, Surface } from './api';
 import { level, type Clip } from './dsp';
 import { SHOTS, STEP_TAKES, STEPS, THUMP } from './foley';
 import { nearestSample, playInstrument, RANGE, type Instrument } from './instruments';
-import { brushWet, hall, penHush, penTooth, rubber, sea, wind } from './textures';
+import { breathIn, breathOut, brushWet, hall, leaves, penHush, penTooth, rubber, sea, water, wind } from './textures';
 
-export const TEXTURES = { hall, penTooth, penHush, brushWet, rubber, wind, sea } as const;
+export const TEXTURES = { hall, penTooth, penHush, brushWet, rubber, wind, sea, leaves, water, breathIn, breathOut } as const;
 export type Texture = keyof typeof TEXTURES;
 export type SoundId = `shot/${OneShot}/${number}` | `step/${Surface}/${number}` | `thump/${number}` | `tex/${Texture}` | `note/${Instrument}/${number}`;
 
@@ -23,6 +23,7 @@ export function catalog(): SoundId[] {
     ...pitches('felt').map((m): SoundId => `note/felt/${m}`), 'tex/sea', 'tex/wind',
     ...pitches('kalimba').map((m): SoundId => `note/kalimba/${m}`), ...pitches('air').map((m): SoundId => `note/air/${m}`),
     'tex/brushWet', 'tex/rubber', ...shots((Object.keys(SHOTS) as OneShot[]).filter((s) => !first.includes(s))), ...pitches('bow').map((m): SoundId => `note/bow/${m}`),
+    ...pitches('log').map((m): SoundId => `note/log/${m}`), 'tex/leaves', 'tex/water', 'tex/breathIn', 'tex/breathOut',
   ];
 }
 

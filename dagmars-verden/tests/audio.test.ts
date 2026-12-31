@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Rig } from '../src/core/types';
 import { catalog, noteId, renderSound } from '../src/audio/catalog';
 import type { Clip } from '../src/audio/dsp';
-import { nextTake } from '../src/audio/engine';
+import type { Bank } from '../src/audio/bank';
+import { Engine, nextTake } from '../src/audio/engine';
 import { nearestSample, RANGE, type Instrument } from '../src/audio/instruments';
 import { barSeconds, composeBar, cycleBars, degree, flourish, HOME, MOTIF, SCORES, type Note, type Place } from '../src/audio/score';
 import { MOODS, renderVoice, voiceOf } from '../src/audio/voice';
 import { rng } from '../src/core/rng';
+import { PAGES } from '../src/pages';
 import { SAMPLE_VOICES } from '../src/lab/audio-samples';
 
 const PLACES = Object.keys(SCORES) as Place[];
@@ -55,6 +57,29 @@ describe('score', () => {
     expect(tune(1)).toEqual(home);
     expect(tune(0)).toEqual([57, 62, 64, 68, 64]);
   });
+  it('mirrors the motif in the pond, and both pictures meet at the water line', () => {
+    const s = SCORES.pond, tune = (bar: number) => s.phrases.find((p) => p.bar === bar)!.notes.map((n) => degree(s, n[0]));
+    expect(tune(2)).toEqual(MOTIF.map((d) => degree(s, d)));
+    expect(tune(0)).toEqual(MOTIF.map((d) => degree(s, 4 - d)));
+    expect(tune(0).at(-1)).toBe(tune(2).at(-1));
+  });
+  it('gives each place a mode, a tempo and chords of its own', () => {
+    const said = PLACES.map((p) => { const { scale, bpm, beats, chords } = SCORES[p]; return JSON.stringify([scale, bpm, beats, chords]); });
+    expect(new Set(said).size).toBe(PLACES.length);
+    expect(barSeconds('sleeper')).toBeCloseTo(PAGES.sleeper.sleeper!.breath, 6);
+  });
+  it('holds nothing in the forest that rubs by a semitone: not a chord in itself, not the end of a phrase against it', () => {
+    for (const p of ['pond', 'lever', 'trunk', 'sleeper'] as const) for (const c of SCORES[p].chords) {
+      const held = [...c.hollow.map((m) => m + (m < 54 ? 12 : 0)), c.bass, ...c.inner, c.top].sort((a, b) => a - b);
+      expect(held.some((m, i) => m - held[i - 1]! === 1), `${p} ${held.join(' ')}`).toBe(false);
+    }
+    for (const p of ['pond', 'lever', 'trunk', 'sleeper'] as const) for (const ph of SCORES[p].phrases) {
+      const s = SCORES[p], [deg, beat] = ph.notes.at(-1)!, chord = s.chords[Math.floor((ph.bar + Math.floor(beat / s.beats)) / s.barsPerChord) % s.chords.length]!;
+      const rub = (m: number, over: readonly number[]) => over.some((c) => (m - c + 120) % 12 === 1);
+      expect(rub(degree(s, deg), [...chord.hollow, chord.bass, ...chord.inner]), `${p} ${ph.bar} warm`).toBe(false);
+      expect(rub(degree(s, ph.hollowEnd ?? deg), chord.hollow), `${p} ${ph.bar} faded`).toBe(false);
+    }
+  });
   it('has no strings, no bass and no thirds before the colour is back', () => {
     for (const p of PLACES) for (const n of cycle(p, 0).filter((x) => x.from === 0)) {
       expect(n.layer).not.toBe('warmth');
@@ -85,6 +110,44 @@ describe('score', () => {
   it('only asks for notes that exist', () => {
     const have = new Set<string>(catalog());
     for (const i of Object.keys(RANGE) as Instrument[]) for (let m = 30; m < 100; m++) expect(have.has(noteId(i, m))).toBe(true);
+  });
+});
+
+describe('the forest', () => {
+  /** An engine on a clock of our own, that writes down what it plays instead of playing it. */
+  function deaf(run: (e: Engine, t: number) => void, seconds: number) {
+    const param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
+    const node = () => { const n = { gain: param(), pan: param(), frequency: param(), Q: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), buffer: null, connect: (to: unknown) => to, disconnect() {}, start() {}, stop() {} }; return n; };
+    const ctx = { currentTime: 0, sampleRate: 48000, destination: {}, createGain: node, createBiquadFilter: node, createWaveShaper: node, createDynamicsCompressor: node, createConvolver: node, createStereoPanner: node, createBufferSource: node };
+    const bank = { get: (id: string) => ({ id, sampleRate: 48000, duration: 4, length: 1 }) } as unknown as Bank, e = new Engine(ctx as unknown as BaseAudioContext, bank);
+    const heard: { id: string; at: number; beat: number }[] = [], music = (e as unknown as { score: { beat(t: number): { at: number } } }).score;
+    e.mixer.shot = (b, _bus, o) => { heard.push({ id: (b as unknown as { id: string }).id, at: o.when, beat: music.beat(o.when).at }); };
+    for (let i = 0; i < seconds * 60; i++) { ctx.currentTime = i / 60; run(e, i / 60); if (i % 6 === 0) e.tick(); }
+    return { heard, music };
+  }
+  const listen = (warmth: number) => deaf((e) => { e.ambience({ wind: 0, sea: 0, leaves: 0.4 }); e.music({ place: 'lever', pulse: 0.5, melody: 1, warmth }); }, 1800).heard;
+  it('is rarely heard, never twice the same running, and never on the beat', () => {
+    const all = listen(1), kinds = all.map((h) => h.id.split('/')[1]);
+    expect(all.length).toBeGreaterThan(40); expect(all.length).toBeLessThan(80);
+    expect(new Set(kinds).size).toBe(4);
+    for (let i = 1; i < all.length; i++) { expect(kinds[i]).not.toBe(kinds[i - 1]); expect(all[i]!.at - all[i - 1]!.at).toBeGreaterThan(15); }
+    for (const h of all) expect(Math.min(h.beat, 1 - h.beat)).toBeGreaterThan(0.15);
+  });
+  it('has no pigeon before the colour is back, and nothing at all where there are no trees', () => {
+    expect(listen(0).some((h) => h.id.includes('pigeon'))).toBe(false);
+    expect(deaf((e) => e.ambience({ wind: 0.5, sea: 0.5 }), 300).heard).toEqual([]);
+  });
+  it('lets wood speak only while it moves, and higher the further it is bent', () => {
+    const { heard } = deaf((e, t) => e.groan(t < 1 ? 0 : t < 3 ? (t - 1) / 2 : 1), 8);
+    expect(heard.length).toBeGreaterThan(8);
+    expect(heard.some((h) => h.id.includes('groan'))).toBe(true); expect(heard.some((h) => h.id.includes('tick'))).toBe(true);
+    for (const h of heard) { expect(h.at).toBeGreaterThan(1); expect(h.at).toBeLessThanOrEqual(3.1); }
+    expect(deaf((e) => e.groan(1), 3).heard).toEqual([]);
+  });
+  it('rocks the lullaby in time with the breath, whatever they started at', () => {
+    const { music } = deaf((e, t) => { e.ambience({ wind: 0, sea: 0, breath: Math.sin(((t + 2.3) * 2 * Math.PI) / 6.4) }); e.music({ place: 'sleeper', pulse: 1, melody: 1, warmth: 0 }); }, 90);
+    const off = (((music as unknown as { stage: { barAt: number } }).stage.barAt + 2.3) / 6.4) % 1;
+    expect(Math.min(off, 1 - off) * 6.4).toBeLessThan(0.15);
   });
 });
 

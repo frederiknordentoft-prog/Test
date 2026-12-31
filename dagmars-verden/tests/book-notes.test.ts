@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FACTS, likeness, observe, TEMPLATES, terns, words, type Entry } from '../src/book/notes';
-import type { Drawing } from '../src/core/types';
+import type { Drawing, InkId } from '../src/core/types';
 import { deriveAbilities } from '../src/creature/abilities';
 import { buildRig } from '../src/rig/build';
 
@@ -21,6 +21,15 @@ describe('observations', () => {
       expect(s).not.toMatch(/[!?%]|NaN|undefined|\b(flot|godt|dygtig|sej|super|fin|smuk)t?\b/i);
     }
   });
+  it('has something to say about every ink, still in twelve words', () => {
+    const say = (ink: InkId) => entries.map(({ drawing: d, rig: r }) => { const drawing = { ...d, strokes: d.strokes.map((s) => ({ ...s, ink })) }, rig = { ...r, limbs: r.limbs.map((l) => ({ ...l, tipInk: ink })) }; return observe({ drawing, rig, abilities: deriveAbilities(rig, drawing) }); });
+    for (const [ink, own] of [['graphite', /grafit|sten/], ['amber', /rav\.|Hænger ved/], ['feather', /kridt|højt i vandet/]] as const) {
+      const all = say(ink);
+      for (const s of all) { expect(words(s), s).toBeLessThanOrEqual(12); expect(s).not.toMatch(/[!?%]|NaN|undefined/); }
+      expect(all.filter((s) => own.test(s)).length, ink).toBeGreaterThan(all.length * 0.4);
+    }
+    for (const s of say('ink')) expect(s).not.toMatch(/grafit|rav\.|kridt|som en sten|vandet|Hænger/);
+  });
   it('is not the same note over and over', () => expect(new Set(entries.map(observe)).size).toBeGreaterThan(entries.length * 0.6));
   it('writes numbers the Danish way', () => { expect(terns(2.4)).toBe('2,5 tern'); expect(terns(5.1)).toBe('5 tern'); expect(terns(0)).toBe('0,5 tern'); });
   it('weighs', () => { expect(likeness(0.1)).toBe('et frø'); expect(likeness(1e6)).toBe('et klaver'); });
@@ -32,5 +41,9 @@ describe('facts', () => {
     chasm: 'Kænguru: senerne i benene virker som fjedre.',
     crevice: 'Blæksprutte: kan klemme sig gennem snævre huller, for den har ingen knogler.',
     gale: 'Albatros: vingefang på op til omkring 3,5 meter.',
+    pond: 'Havodder: har dyrerigets tætteste pels, som holder på luft.',
+    lever: 'Elefant: voksne elefanter kan ikke hoppe.',
+    trunk: 'Gekko: millioner af bittesmå hår under tæerne.',
+    sleeper: 'Ugle: fjerene gør flugten næsten lydløs.',
   }));
 });

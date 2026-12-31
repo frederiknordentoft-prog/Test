@@ -187,7 +187,7 @@ describe('the ground', () => {
 
   test('random play: never inside the ground, never through anything, never stuck', () => {
     for (const id of PAGE_ORDER) for (const n of ARCHETYPES) {
-      const c = archetype(n, 'ink'), r = rng(n.length * 31 + id.length), game = new PageRun(PAGES[id], c.rig, c.a), g = PAGES[id].ground;
+      const c = archetype(n, 'ink'), r = rng(n.length * 31 + id.length), game = new PageRun(PAGES[id], c.rig, c.a), g = game.page.ground;
       const input = go();
       for (let i = 0; i < 60 * 60; i++) {
         if (i % 20 === 0) { input.move = r() < 0.7 ? 1 : r() * 2 - 1; input.hold = r() < 0.5; }
@@ -248,6 +248,39 @@ describe('a page', () => {
     const wheel = make({ how: 'legs', w: 15, h: 12, body: 60, leg: 3, contacts: [-6, 6] });
     r.replace(wheel.rig, wheel.a);
     expect(r.body.x).toBeLessThan(20);
+  });
+});
+
+describe('company', () => {
+  test('two on the rocking trunk ride it, whoever is led, and neither is ever inside it', () => {
+    for (const [n1, n2] of [['giant', 'small'], ['big wheel', 'long legs'], ['blob', 'giant'], ['long snake', 'many legs']] as const) {
+      const c = archetype(n1), d = archetype(n2), r = rng(n1.length), game = new PageRun(PAGES.lever, c.rig, c.a), other = createBody(d.rig, d.a, 24, 0), mine = go(), its = go(), g = game.page.ground;
+      for (let i = 0; i < 60 * 60; i++) {
+        if (i % 25 === 0) { mine.move = r() * 2 - 1; its.move = r() * 2 - 1; mine.hold = its.hold = r() < 0.5; }
+        mine.jump = r() < 0.02; its.jump = r() < 0.02;
+        const led = game.body, left = led === other ? game.others[0]! : other;
+        if (i === 0) game.others = [other]; else if (i % 700 === 0) { game.others = [led]; game.take(left); continue; }
+        for (const o of game.others) stepBody(o, its, game.page);
+        game.step(mine);
+        for (const b of [game.body, ...game.others]) {
+          const deep = (b.mode === 'air' ? b.y : b.ground) - profileAt(g, b.x), at = `${n1} and ${n2}, tick ${i}, x ${b.x.toFixed(2)}, ${b.mode}`;
+          expect(deep, at).toBeLessThan(b.mode === 'air' ? b.shape.catchUp + 0.5 : 0.02);
+          expect(Math.abs(b.y - b.py), at).toBeLessThan(0.6);
+        }
+      }
+    }
+  });
+  test('each game has its own things, and the pages themselves never move', () => {
+    const c = archetype('giant'), was = JSON.stringify(PAGES.lever), a = new PageRun(PAGES.lever, c.rig, c.a), b = new PageRun(PAGES.lever, c.rig, c.a);
+    for (let i = 0; i < 60 * 30 && a.page.things!.tilt < 0.9; i++) a.step(go(a.body.x < 22.6 ? 1 : 0));
+    expect(a.page.things!.tilt).toBeGreaterThan(0.9);
+    expect(b.page.things!.tilt).toBe(0);
+    expect(JSON.stringify(PAGES.lever)).toBe(was);
+  });
+  test('a restored trunk is a ramp from the start', () => {
+    const c = archetype('small'), r = new PageRun(PAGES.lever, c.rig, c.a, { restored: true });
+    for (let i = 0; i < 60 * 60 && !r.exited; i++) { r.step(go()); expect(r.solution).toBeNull(); }
+    expect(r.exited).toBe(true);
   });
 });
 

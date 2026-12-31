@@ -85,9 +85,9 @@ export class Wisp {
   }
   /** t: seconds, turn: 0 at rest, 1 on its way. gone: how far it has walked, in its own measure. */
   private move(t: number, turn: number, gone: number) {
-    const { pose: p, rest } = this;
+    const { pose: p, rest, def } = this, right = def.leave !== undefined && def.leave.to > def.x;
     this.time = t;
-    for (let i = 0; i < p.length; i++) p[i] = lerp(rest[i]!, GOING[i]!, turn);
+    for (let i = 0; i < p.length; i++) p[i] = lerp(rest[i]!, i || !right ? GOING[i]! : 180 - GOING[0]!, turn);
     const breath = Math.sin(t * 0.7), shift = Math.sin(t * 0.23) * (1 - turn), step = gone * 1.15, gait = smooth(0, 1.4, gone);
     this.cos = Math.cos(p[0]! * RAD); this.sin = Math.sin(p[0]! * RAD);
     const sway = 0.16 * shift + 0.22 * gait * Math.sin(step), dip = 0.16 * gait * Math.abs(Math.cos(step));

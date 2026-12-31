@@ -2,7 +2,8 @@ import type { Abilities, Rig, SimInput, SolutionTag, Tern } from '../core/types'
 import { clamp } from '../core/math';
 import { createBody, emit, stepBody, type Body } from './body';
 import { profileAt, type PageDef } from './page';
-import { ceilingOver, climbTop } from './terrain';
+import { ceilingOver, climbTop, waterAt } from './terrain';
+import { leverShare, livePage, stepThings } from './things';
 
 /** 'look': the creature looks at what matters. 'measure': a pencil line shows the measure too. */
 export type Hint = 'none' | 'look' | 'measure';
@@ -33,11 +34,16 @@ export class PageRun {
   private maxHeightOver: Tern = 0;
   private usedWings = false;
   private bridged = false;
-  private jumped = false;
+  private jumped = false; private swam = false; private waded = false; private climbed = false;
+  /** Pressed the trunk down without help. */
+  private strong: Body | null = null;
+  readonly page: PageDef; /** Grey when the player came. */ private readonly fresh: boolean;
+  private readonly all: Body[] = [];
 
-  constructor(readonly page: PageDef, rig: Rig, a: Abilities, o: RunOptions = {}) {
+  constructor(page: PageDef, rig: Rig, a: Abilities, o: RunOptions = {}) {
     this.restored = o.restored ?? false;
-    this.attempts = o.attempts ?? 0;
+    this.page = page.things ? page : livePage(page, this.restored);
+    this.attempts = o.attempts ?? 0; this.fresh = !this.restored;
     this.body = this.place(rig, a, 0);
   }
 
@@ -63,6 +69,7 @@ export class PageRun {
   step(input: SimInput, dt = 1 / 60): void {
     const b = this.body;
     stepBody(b, input, this.page, dt);
+    this.moveThings(b, dt);
     this.trace();
     if (!this.restored) {
       this.stuckFor += dt;
@@ -73,6 +80,14 @@ export class PageRun {
     this.exited = this.restored && b.x >= this.page.exitX;
   }
 
+  private moveThings(b: Body, dt: number): void {
+    const { page, all, others } = this, t = page.things!, was = t.hooked;
+    all.length = 0; all.push(b);
+    for (const o of others) if (o !== b) all.push(o);
+    stepThings(page, all, dt);
+    if (t.hooked && !was) this.strong = leverShare(page.lever!, b) >= 1 ? b : null;
+  }
+
   get hint(): Hint {
     if (this.restored) return 'none';
     if (this.attempts >= MEASURE_ATTEMPTS) return 'measure';
@@ -80,7 +95,7 @@ export class PageRun {
   }
 
   private restore(): void {
-    this.restored = true;
+    this.restored = this.page.things!.calm = true;
     this.solution = this.solved();
     emit(this.body, 'wellTouched');
   }
@@ -90,13 +105,15 @@ export class PageRun {
     if (this.body.x < this.page.obstacle.rect.x0 && !this.crossing) { this.crossing = true; this.clearTrace(); }
     if (!this.crossing || !this.touchesGoal()) return;
     this.crossing = false;
+    // Up a ramp that was there already is nothing new.
+    if (!this.fresh && this.page.lever && !this.usedWings && !this.climbed) return;
     this.solution = this.solved();
   }
 
   private solved(): SolutionTag {
     return this.page.tag({
       maxHeightOver: this.maxHeightOver, usedWings: this.usedWings, bridged: this.bridged, jumped: this.jumped,
-      mass: this.body.a.mass, height: this.body.shape.height, swam: false, waded: false, helped: false,
+      mass: this.body.a.mass, height: this.body.shape.height, swam: this.swam, waded: this.waded, helped: this.page.things!.hooked && this.strong !== this.body, climbed: this.climbed || this.page.lever !== undefined && !this.page.things!.hooked,
     });
   }
 
@@ -115,6 +132,10 @@ export class PageRun {
     this.maxHeightOver = Math.max(this.maxHeightOver, this.page.obstacle.rect.y1 - b.y);
     this.bridged ||= b.bridging;
     this.jumped ||= b.airTime > 0.15;
+    this.climbed ||= b.climbing && b.up > 1;
+    const w = b.wet > 0 ? waterAt(this.page, b.x) : null;
+    // What counts is how it got through the middle, not wet feet by the bank.
+    if (w && b.x > w.rect.x0 + 8 && b.x < w.rect.x1 - 8) { this.swam = true; this.waded ||= b.mode === 'ground'; }
     for (let i = 0; i < b.eventCount; i++) {
       const k = b.events[i]!.kind;
       if (k === 'flap' || k === 'glide') this.usedWings = true;
@@ -129,16 +150,22 @@ export class PageRun {
   private countAttempts(): void {
     const b = this.body;
     if (b.mode === 'ink') { if (b.t === 0) this.fail(); return; }
-    if (this.between()) this.trying = true;
-    else if (this.trying && b.x < this.page.obstacle.rect.x0 - 1) this.fail();
+    if (b.hurled >= 0) this.trying = false;
+    else if (this.between()) this.trying = true;
+    else if (this.trying && b.x < this.page.obstacle.rect.x0 - 1 && !this.onBranches(b)) this.fail();
     for (let i = 0; i < b.eventCount; i++) {
       const k = b.events[i]!.kind;
-      if (k !== 'wall' && k !== 'ceiling' && k !== 'slip' && k !== 'blown' && !(k === 'land' && b.blocked)) continue;
+      if (k !== 'wall' && k !== 'ceiling' && k !== 'slip' && k !== 'blown' && k !== 'woke' && !(k === 'land' && (b.blocked || this.missed(b)))) continue;
       if (b.clock - this.lastBump < SAME_BUMP) continue;
       this.lastBump = b.clock;
       this.attempts++;
     }
   }
+
+  /** The way up leads back over the path. */
+  private onBranches(b: Body): boolean { return this.page.ledges.length > 0 && (b.mode !== 'ground' || b.ledge >= 0); }
+  /** Jumped for a branch and came down on the ground again. */
+  private missed(b: Body): boolean { return this.page.ledges.length > 0 && b.ledge < 0 && this.trying && b.y > this.page.obstacle.rect.y1 - 0.5; }
 
   private countProgress(): void {
     const c = this.checkpoint();
@@ -151,7 +178,7 @@ export class PageRun {
     this.clearTrace();
   }
 
-  private clearTrace(): void { this.maxHeightOver = 0; this.usedWings = false; this.bridged = false; this.jumped = false; }
+  private clearTrace(): void { this.maxHeightOver = 0; this.usedWings = false; this.bridged = false; this.jumped = false; this.swam = this.waded = this.climbed = false; }
 
   private checkpoint(): number {
     const all = this.page.checkpoints;

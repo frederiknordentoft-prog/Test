@@ -9,7 +9,7 @@ import { Fader } from './mixer';
 export type MusicState = { place: Place | null; pulse: number; melody: number; warmth: number };
 const AHEAD = 0.28;
 const LAYERS: readonly Layer[] = ['room', 'pulse', 'melody', 'warmth'];
-const LEVEL = { kalimba: 0.62, felt: 0.72, bow: 0.5, air: 0.36 } as const;
+const LEVEL = { kalimba: 0.62, felt: 0.72, bow: 0.5, air: 0.36, log: 0.62 } as const;
 const MAX_VOICES = 44;
 /** Seconds from the start of the reveal to its downbeat. */
 const LANDING = 2.75;
@@ -31,6 +31,19 @@ export class Music {
 
   set(m: MusicState) { this.want.place = m.place; this.want.pulse = m.pulse; this.want.melody = m.melody; this.want.warmth = m.warmth; }
   duck(v: number) { this.ducked = clamp(v, 0, 1); }
+
+  /** Where in the beat t falls, 0..1, and how long a beat is. */
+  beat(t: number): { at: number; len: number } {
+    const s = this.stage, len = s ? beatSeconds(s.place) : 0.5, k = s ? (t - s.barAt) / len : 0;
+    return { at: k - Math.floor(k), len };
+  }
+  /** The sleeper starts to breathe in: the lullaby leans a little towards it, one bar at a time. */
+  lean(now: number) {
+    const s = this.stage;
+    if (s?.place !== 'sleeper') return;
+    const bar = barSeconds('sleeper'), off = (now - s.barAt) / bar;
+    s.barAt += clamp((off - Math.round(off)) * bar, -0.4, 0.4);
+  }
 
   tick(now: number) {
     this.leaving = this.leaving.filter((l) => { if (now < l.goneAt) return true; l.stage.out.disconnect(); return false; });

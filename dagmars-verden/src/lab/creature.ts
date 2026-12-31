@@ -2,6 +2,8 @@
 // &bg=pale|dark   &slope=0.4   &cols=6   &zoom=1   &look=you   &speed=1   &play=1   &ppt=37 (the scale of the game) &face=1 (keeps the eyes in the middle)
 // &page=chasm&x=21&act=leap   on the profile of a real page: runs from x and jumps at &jump=25.4. &from=grab|jump|land|slip: times count from that event.
 // act=dissolve: runs back to a sheet up on the left and is whole again after 0.6 s. act=touch: a finger touches it at t = 1.
+// act=swim|drift|wade|climb|slip (lets go after 3 s)|tiptoe|wake|breath|press: the new places of the forest, each on its own page.
+// &bg=wood|mist: the forest with and without its colour, in the light of the page.
 // A name may carry another ink: cat:feather   &restored=chasm: the colour of that page is back
 import type { AudioApi } from '../audio/api';
 import { makeFrame, setFrame, FRAME_GLSL, type Frame } from '../core/frame';
@@ -15,6 +17,8 @@ import { buildRig } from '../rig/build';
 import { createBody, stepBody, type Body } from '../sim/body';
 import { PAGES } from '../pages/index';
 import { profileAt, VOID, type PageDef } from '../sim/page';
+import { livePage, stepThings } from '../sim/things';
+import { pageLight } from '../world';
 
 const files = import.meta.glob<{ default: Drawing }>('../../fixtures/golden/*.json', { eager: true });
 export const golden = (name: string): Drawing => files[`../../fixtures/golden/${name}.json`]!.default;
@@ -27,19 +31,26 @@ export function flatPage(slope = 0, hole = false): PageDef {
     obstacle: { rect: { x0: 0, y0: 0, x1: 1, y1: 1 }, measure: null }, checkpoints: [{ x: 96, y: 0 }], tag: () => 'over',
   };
 }
+/** The new places of the forest: which page, where it starts, how high over the ground, and what the finger does. */
+const ACTS: Record<string, { page: PageDef['id']; x: number; up?: number; move: number }> = {
+  swim: { page: 'pond', x: 31, up: 6, move: 1 }, drift: { page: 'pond', x: 34, up: 7, move: 0 }, wade: { page: 'pond', x: 28, move: 1 }, climb: { page: 'trunk', x: 25, move: 1 }, slip: { page: 'trunk', x: 25, move: 1 },
+  tiptoe: { page: 'sleeper', x: 18, move: 0.4 }, wake: { page: 'sleeper', x: 24, move: 1 }, breath: { page: 'sleeper', x: 17, move: 0 }, press: { page: 'lever', x: 18, move: 1 },
+};
 const input: SimInput = { move: 0, jump: false, hold: false };
 /** What the finger does at time t. */
 function script(act: string, t: number, pace: number, a: Pick<Actor, 'b' | 'jumped'>, jump: number): SimInput {
   if (act === 'leap') { input.jump = !a.jumped && a.b.x >= jump; a.jumped ||= input.jump; input.hold = a.jumped; input.move = pace; return input; }
-  input.move = act === 'walk' || act === 'ink' ? pace : act === 'turn' ? (t < 1 ? pace : -pace) : (act === 'jump' || act === 'glide') && t < 1.6 ? 0.7 : 0;
+  const there = ACTS[act];
+  input.move = there ? (act === 'slip' && t > 3 || act === 'press' && a.b.x > 23 ? 0 : there.move * pace) : act === 'walk' || act === 'ink' ? pace : act === 'turn' ? (t < 1 ? pace : -pace) : (act === 'jump' || act === 'glide') && t < 1.6 ? 0.7 : 0;
   input.jump = act === 'jump' && Math.abs(t - 1) < 0.005; input.hold = act === 'glide';
   return input;
 }
 
-export const BACK = `${FRAME_GLSL} in vec2 vUv; out vec4 o; uniform float uNight; uniform float uGround[65];
+export const BACK = `${FRAME_GLSL} in vec2 vUv; out vec4 o; uniform float uNight; uniform float uGround[65]; uniform float uWater;
 void main(){ vec2 w=uCam+(vUv-.5)*vec2(1.,1.)*uRes/uPpt; float at=vUv.x*64.; int gi=int(min(at,63.)); float ga=uGround[gi], gb=uGround[gi+1], g=abs(ga-gb)>2.?(fract(at)<.5?ga:gb):mix(ga,gb,at-float(gi)); float n=fbm(w*1.3)-.5, fine=vnoise(w*22.)-.5;
   vec3 sky=mix(mix(vec3(.86,.87,.85),vec3(.76,.79,.80),vUv.y),mix(vec3(.10,.17,.27),vec3(.17,.27,.38),vUv.y),uNight), soil=mix(vec3(.80,.755,.655),vec3(.07,.12,.19),uNight);
-  vec3 c=sky*(1.+.10*n); float d=(w.y-g-.02*n)*uPpt; c*=1.-.16*exp(-max(-(w.y-g),0.)*3.); c=mix(c,soil*(1.+.14*n)*(1.-.1*clamp(w.y-g,0.,2.)),clamp(d,0.,1.)); c=mix(c,c*1.18,exp(-abs(d-1.5)*.5)*step(0.,d)); o=vec4(c*(1.+.05*fine),1.); }`;
+  if(uNight>1.5){ float m=uNight>2.5?1.:0.; sky=mix(mix(vec3(.60,.72,.52),vec3(.17,.33,.25),smoothstep(.0,.9,vUv.y)),mix(vec3(.80),vec3(.52,.54,.56),vUv.y),m); soil=mix(vec3(.065,.15,.12),vec3(.36,.375,.40),m); if(w.y>uWater&&w.y<g) sky=mix(vec3(.10,.24,.21),vec3(.43,.45,.48),m); }
+  vec3 c=sky*(1.+.10*n); if(abs(w.y-uWater)*uPpt<1.2&&w.y<g) c+=.3; float d=(w.y-g-.02*n)*uPpt; c*=1.-.16*exp(-max(-(w.y-g),0.)*3.); c=mix(c,soil*(1.+.14*n)*(1.-.1*clamp(w.y-g,0.,2.)),clamp(d,0.,1.)); c=mix(c,c*1.18,exp(-abs(d-1.5)*.5)*step(0.,d)); o=vec4(c*(1.+.05*fine),1.); }`;
 
 const heights = new Float32Array(65);
 /** The ground under one picture, for BACK. */
@@ -48,26 +59,27 @@ export function groundOf(f: Frame, ground: (x: number) => number): Float32Array 
   return heights;
 }
 
-type Actor = { name: string; c: Creature; b: Body; t: number; /** When the clock of the pictures starts. */ zero: number; jumped: boolean };
+type Actor = { name: string; c: Creature; b: Body; /** One of its own: what it does there moves the ground. */ page: PageDef; t: number; /** When the clock of the pictures starts. */ zero: number; jumped: boolean };
 
 export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const num = (k: string, d: number) => Number(q.get(k) ?? d), f = makeFrame(), act = q.get('act') ?? 'stand', dark = q.get('bg') === 'dark';
   f.dpr = devicePixelRatio; canvas.width = innerWidth * f.dpr; canvas.height = innerHeight * f.dpr;
-  const gl = createGL(canvas), ink = new InkRenderer(gl), colours = q.get('restored') as PageDef['id'] | null, place = q.get('page') as PageDef['id'] | null, page = place ? PAGES[place] : flatPage(num('slope', 0), act === 'ink'), start = num('x', act === 'ink' ? 97 : 90), ground = (x: number) => profileAt(page.ground, x);
+  const gl = createGL(canvas), ink = new InkRenderer(gl), colours = q.get('restored') as PageDef['id'] | null, place = q.get('page') as PageDef['id'] | null, special = ACTS[act], page = special ? PAGES[special.page] : place ? PAGES[place] : flatPage(num('slope', 0), act === 'ink'), start = num('x', special ? special.x : act === 'ink' ? 97 : 90), ground = (x: number) => profileAt(page.ground, x);
   const names = q.get('only')?.split(',') ?? NAMES, times = q.get('at')?.split(',').map(Number) ?? null;
   const actors: Actor[] = names.map((name) => {
     const [base, tint] = name.split(':') as [string, InkId?], d = tint ? { ...golden(base), strokes: golden(base).strokes.map((s) => ({ ...s, ink: tint })) } : golden(base);
     const rig = buildRig(d), a = deriveAbilities(rig, d), c = createCreature(gl, ink, silent, d, rig, a, derivePersonality(rig, a, d));
-    const b = createBody(rig, a, start, ground(start) - (act === 'fall' || act === 'glide' ? 14 : 0));
-    if (act === 'fall' || act === 'glide') b.mode = 'air';
-    c.animator.bind(b, ground);
+    const own = special ? livePage(page) : page, up = act === 'fall' || act === 'glide' ? 14 : special?.up ?? 0, b = createBody(rig, a, start, ground(start) - up);
+    if (up) b.mode = 'air';
+    c.animator.bind(b, (x) => profileAt(own.ground, x), own);
     if (colours) c.view.page = colours;
     if (q.get('look') === 'you') c.animator.mind.lookAtYou(99);
-    return { name, c, b, t: 0, zero: 0, jumped: false };
+    return { name, c, b, page: own, t: 0, zero: 0, jumped: false };
   });
   const tick = (a: Actor) => {
     const { animator } = a.c;
-    stepBody(a.b, script(act, a.t, num('speed', 1), a, num('jump', 1e9)), page); animator.tick(); a.t += 1 / 60;
+    stepThings(a.page, [a.b], 1 / 60); stepBody(a.b, script(act, a.t, num('speed', 1), a, num('jump', 1e9)), a.page);
+    animator.tick(); a.t += 1 / 60;
     if (act === 'dissolve') { animator.sheet.x = start - 9; animator.sheet.y = -7; animator.dissolve = Math.max(0, Math.min(1, a.t < 1.6 ? (a.t - 1) / 0.35 : 1 - (a.t - 1.6) / 0.35)); }
     if (act === 'touch' && Math.abs(a.t - 1) < 0.005) animator.touched();
     animator.update(1 / 60, 1);
@@ -80,6 +92,8 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const back = new Program(gl, FULL_VS, BACK), copy = new Program(gl, FULL_VS, 'in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o=texture(uT,vec2(vUv.x,1.-vUv.y)); }');
   if (colours) f.revealR = 1e6;
   if (dark) { f.lightColor = [0.80, 0.90, 1.05]; f.lightX = 0.6; f.lightY = -0.8; }
+  const wood = q.get('bg') === 'wood' ? 2 : q.get('bg') === 'mist' ? 3 : 0, water = page.zones.find((z) => z.kind === 'water')?.rect.y0 ?? 1e3;
+  if (wood) { const l = pageLight(special ? page : PAGES[place ?? colours ?? 'pond'], start); f.lightX = l.x; f.lightY = l.y; f.lightColor = l.color; }
   f.resX = w; f.resY = h;
   const cell = (a: Actor, col: number, row: number) => {
     const { bounds } = a.c.animator.rig, show = Math.max(bounds.w * 1.35, (bounds.h * 1.45 * w) / h, 3.4) / num('zoom', 1);
@@ -88,7 +102,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     if (act === 'ink') { f.ppt = w / 17; f.camX = 98; f.camY = 0; }
     if (act === 'dissolve') { f.ppt = w / 20; f.camX = start - 5; f.camY = -5; }
     gl.viewport(col * w, canvas.height - (row + 1) * h, w, h);
-    setFrame(back.use(), f).set('uNight', dark ? 1 : 0).set('uGround', groundOf(f, ground)); drawFull(gl);
+    setFrame(back.use(), f).set('uNight', wood || (dark ? 1 : 0)).set('uWater', water).set('uGround', groundOf(f, (x) => profileAt(a.page.ground, x))); drawFull(gl);
     gl.enable(gl.SCISSOR_TEST); gl.scissor(col * w, canvas.height - (row + 1) * h, w, h);
     a.c.view.draw(f, a.c.animator);
     gl.disable(gl.SCISSOR_TEST);

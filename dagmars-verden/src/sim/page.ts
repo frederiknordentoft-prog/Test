@@ -25,9 +25,11 @@ export type Sleeper = { body: Rect; nose: { x: Tern; y: Tern }; reach: Tern; /**
 export type Things = {
   clock: number;
   /** Lever: 0 at rest, 1 pressed all the way; the load on the near end in parts of what is needed; seconds held down; hooked for good. */
-  tilt: number; pressed: number; held: number; hooked: boolean;
+  tilt: number; /** Tilt per second. */ turning: number; pressed: number; held: number; hooked: boolean;
   /** Sleeper: -1 breathing out .. 1 breathing in; how close it is to waking, 0..1; seconds since it opened its eye, or -1. */
   breath: number; stir: number; awake: number;
+  /** The page has its colour back: noise no longer matters, and the breath is mild. */
+  calm: boolean;
 };
 
 /** How the obstacle was passed, from entering it to the goal. */
@@ -38,6 +40,8 @@ export type Passage = {
   mass: number; height: Tern;
   /** Was in water; went along the bottom of it; somebody else helped to press the lever. */
   swam: boolean; waded: boolean; helped: boolean;
+  /** Up a wall by its amber, or past a trunk that never moved, on legs alone. */
+  climbed: boolean;
 };
 
 export type PageDef = {
