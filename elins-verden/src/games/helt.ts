@@ -8,15 +8,20 @@ import { dyr, type DyrId } from '../art/dyr';
 import { animal } from '../art/critters';
 import { cloud, moon, sun } from '../art/things';
 import { motif } from '../art/made';
+import { opgave, type Typer } from '../store';
 import { DrypTur } from './dryptur';
 import { quiet } from './tal';
 
 const WHO = ['kat', 'kanin', 'hund', 'robot'] as const, THINGS = ['kappe', 'maske', 'krone'] as const, COLS = ['roed', 'blaa', 'gul', 'groen'] as const;
 type Who = (typeof WHO)[number]; type Thing = (typeof THINGS)[number]; type Col = (typeof COLS)[number];
-interface Gear { k: Thing; c: Col }
-interface Part extends Gear { who: Who; ok: boolean }
+export interface Gear { k: Thing; c: Col }
+/** som: hvad beskeden kræver af tingen. Uden som skal det være netop den. */
+export interface Part extends Gear { who: Who; ok: boolean; som?: 'noget' | 'ej' }
 interface Friend { who: Who; gear: { it: Gear; on: number }[]; node: Node; happy: number; lit: number }
-type Mode = 'giv' | 'raekke' | 'ikke';
+type Mode = 'giv' | 'raekke' | 'ikke' | 'foerst';
+export type Slags = 'en' | 'noget' | 'to' | 'ikke' | 'tre' | 'ej' | 'raekke' | 'foerst' | 'fire';
+/** noget: noget rødt. ej: noget, der ikke er rødt. foerst: den, der nævnes sidst, skal have først. */
+export const TYPER: Typer<Slags> = { en: [1, 2], noget: [1, 4], to: [2, 4], ikke: [3, 7], tre: [4, 6], ej: [5, 8], raekke: [5, 8], foerst: [6, 8], fire: [7, 8] };
 type Trip = 'is' | 'trae' | 'maane' | 'hval';
 type Spot = Target & { f: Friend };
 
@@ -28,17 +33,41 @@ const FIT: Record<Who, { eye: [number, number, number]; top: [number, number]; n
   hund: { eye: [-108, 58, 11.5], top: [-152, 54], neck: [-65, 32] }, robot: { eye: [-121, 46, 11.5], top: [-156, 62], neck: [-74, 40] },
 };
 const same = (a: Gear, b: Gear) => a.k === b.k && a.c === b.c;
+/** Passer tingen til det, beskeden siger? */
+export const passer = (p: Part, it: Gear) => (p.som === 'noget' ? it.c === p.c : p.som === 'ej' ? it.c !== p.c : same(p, it));
 const ALL: Gear[] = THINGS.flatMap((k) => COLS.map((c) => ({ k, c })));
+
+export interface Opg { mode: Mode; plain: boolean; parts: Part[]; uden: Who[]; bord: Gear[] }
+/** En besked og det, der ligger på bordet. parts står i den rækkefølge, de skal gøres i. */
+export function lavOpg(sl: Slags, lv: number): Opg {
+  const mode: Mode = sl === 'ikke' || sl === 'raekke' || sl === 'foerst' ? sl : 'giv', n = { en: 1, noget: lv < 3 ? 1 : 2, to: 2, ikke: lv < 6 ? 3 : 2, tre: 3, ej: lv < 6 ? 1 : lv < 8 ? 2 : 3, raekke: lv < 7 ? 2 : 3, foerst: lv < 8 ? 2 : 3, fire: 4 }[sl], plain = (sl === 'en' && lv < 2) || (sl === 'to' && lv < 3) || (sl === 'tre' && lv < 5);
+  const cs = shuffle(COLS), who = sample(WHO, n), g: Gear[] = plain ? sample(THINGS, n).map((k, i) => ({ k, c: cs[i] })) : sl === 'noget' || sl === 'ej' ? Array.from({ length: n }, (_, i) => ({ k: pick(THINGS), c: cs[i] })) : sample(ALL, n), uden = mode === 'ikke' ? sample(WHO, 4 - n) : [];
+  // I "ej" er der også en, der skal have noget i en farve. Så skal hun gemme den farve til ham.
+  const parts: Part[] = who.map((w, i) => ({ who: w, ...g[i], ok: false, ...(sl === 'noget' && { som: 'noget' as const }), ...(sl === 'ej' && { som: i || n === 1 ? ('ej' as const) : ('noget' as const) }) })); if (sl === 'ej' && n > 1) { if (Math.random() < 0.5) parts[1].c = parts[0].c; if (Math.random() < 0.5) parts.reverse(); }
+  return { mode, plain, parts, uden, bord: bordet(mode, plain, parts, uden) };
+}
+/** Tingene på bordet med lokkekort: samme ting i en anden farve og samme farve i en anden ting. */
+function bordet(mode: Mode, plain: boolean, parts: Part[], uden: Who[]): Gear[] {
+  const n = parts.length, rest = shuffle(ALL), som = parts.some((p) => p.som);
+  if (som) { // nok af hver farve til, at intet rigtigt valg kan spærre for det næste
+    const out: Gear[] = [], hold = (f: (g: Gear) => boolean, m: number) => { for (const g of rest) if (out.filter(f).length < m && f(g) && !out.some((o) => same(o, g))) out.push(g); }; for (const p of [...parts].sort((x) => (x.som === 'noget' ? -1 : 1))) hold((g) => (p.som === 'ej' ? g.c !== p.c : g.c === p.c), n); for (const p of parts) if (p.som === 'ej') hold((g) => g.c === p.c, 2); hold(() => true, n < 2 ? 5 : 6); return shuffle(out);
+  }
+  const out: Gear[] = mode === 'ikke' ? sample(ALL, uden.length > 1 ? 4 : 5) : parts.map(({ k, c }) => ({ k, c })), size = mode === 'ikke' ? out.length : plain ? 3 : n > 2 ? 7 : 6, add = (g?: Gear) => { if (g && out.length < size && !out.some((o) => same(o, g))) out.push(g); };
+  // Uden farve i beskeden ligger der præcis én af hver, så der ikke er tvivl
+  if (plain) for (const k of THINGS) if (!out.some((o) => o.k === k)) add(rest.find((g) => g.k === k && !out.some((o) => o.c === g.c)));
+  if (!plain && mode !== 'ikke') for (const p of parts) { add(rest.find((g) => g.k === p.k && g.c !== p.c && !out.some((o) => same(o, g)))); add(rest.find((g) => g.c === p.c && g.k !== p.k && !out.some((o) => same(o, g)))); }
+  for (const g of rest) add(g); return shuffle(out);
+}
 
 /** Superheltenes hule: lyt til hele beskeden, husk den, og gør holdet klar. */
 export class Helt extends Game {
   id = 'helt' as const;
-  rounds = 4; canTurn = true;
+  rounds = 4; canTurn = true; maxLevel = 8;
   private friends: Friend[] = []; private spots: Spot[] = []; private items: { it: Gear; node: Node }[] = [];
-  private parts: Part[] = []; private mode: Mode = 'giv'; private except: Who | null = null;
+  private parts: Part[] = []; private mode: Mode = 'giv'; private uden: Who[] = []; private bord: Gear[] = [];
   private dome!: Node; private shut = false; private warned = false; private telling = 0; private listening = false; private busy = true;
   /** plain: tingene nævnes uden farve. one: efter anden fejl siges der kun én del ad gangen. */
-  private plain = false; private one = false; private flip = Math.random() < 0.5 ? 0 : 1; private tur: DrypTur | null = null;
+  private plain = false; private one = false; private tur: DrypTur | null = null;
   private solved: (() => void) | null = null; private trips = shuffle<Trip>(['is', 'trae', 'maane', 'hval']); private last = '';
   private trip: { k: Trip; t: number; open: number; team: Friend[]; away: Who | null } | null = null; private seen = -1;
   private get left() { return 214; }
@@ -66,12 +95,13 @@ export class Helt extends Game {
   // ---- Beskeden ----
   private message(): Line[] {
     const o = this.one && this.nextPair(); if (o) return [`helt.giv.${o[1].f.who}`, this.named(o[0].it)] as Line[];
-    if (this.mode === 'ikke') return ['helt.ikke', `helt.${this.except}` as Line];
+    if (this.mode === 'ikke') return ['helt.ikke', ...this.uden.map((w, i) => `helt.${i ? 'ogsaa.' : ''}${w}` as Line)];
+    if (this.mode === 'foerst') { const [f, ...r] = this.parts; return [...r.flatMap((q, i) => [`helt.${i ? 'og' : 'giv'}.${q.who}` as Line, this.named(q)]), `helt.foerst.${f.who}` as Line, this.named(f)]; }
     const p = this.parts.flatMap((q, i) => [`helt.${i ? 'og' : 'giv'}.${q.who}` as Line, this.named(q)]);
     return this.mode === 'raekke' ? ['helt.raekke', ...p] : p;
   }
   /** "kappen" eller "den røde kappe". */
-  private named(g: Gear) { return (this.plain ? `helt.${g.k}` : `helt.${g.c}.${g.k}`) as Line; }
+  private named(g: Gear & { som?: Part['som'] }) { return (g.som ? `helt.${g.som}.${g.c}` : this.plain ? `helt.${g.k}` : `helt.${g.c}.${g.k}`) as Line; }
   /** Siger beskeden led for led. False, hvis noget andet afbrød den. */
   private async tell(...first: Line[]) {
     const id = ++this.telling; this.listening = true;
@@ -112,34 +142,21 @@ export class Helt extends Game {
     await done; await this.fly();
   }
   private plan(lv: number) {
-    let sig = '';
-    for (let k = 0; k < 20 && (!sig || sig === this.last); k++) {
-      // 1: én ting. 2: to ting uden farve. 3: to med farve. 4: tre uden farve eller "alle undtagen". 5: to i rækkefølge eller tre med farve.
-      const odd = (this.done + (k > 9 ? 1 : 0)) % 2 === this.flip; this.mode = this.turn || lv < 4 || (lv === 4 && odd) || (lv === 5 && !odd) ? 'giv' : lv === 4 ? 'ikke' : 'raekke';
-      const n = lv === 1 || (this.turn && lv < 4) ? 1 : lv < 4 || this.turn || this.mode === 'raekke' ? 2 : 3; this.plain = lv < 3 || (lv === 4 && this.mode === 'giv');
-      const cs = shuffle(COLS), who = sample(WHO, n), g: Gear[] = this.plain ? sample(THINGS, n).map((t, i) => ({ k: t, c: cs[i] })) : sample(ALL, n); this.except = this.mode === 'ikke' ? pick(WHO) : null;
-      this.parts = who.map((w, i) => ({ who: w, ...g[i], ok: false })); sig = this.message().join();
-    }
+    const sl: Slags = this.turn ? (lv < 4 ? 'en' : lv < 7 ? 'to' : 'tre') : opgave('helt', TYPER, lv); let sig = '';
+    for (let k = 0; k < 20 && (!sig || sig === this.last); k++) { const o = lavOpg(sl, this.turn ? Math.max(5, lv) : lv); this.mode = o.mode; this.plain = o.plain; this.parts = o.parts; this.uden = o.uden; this.bord = o.bord; sig = this.message().join(); }
     this.last = sig;
   }
-  /** Lægger tingene på bordet. Lokkekort: samme ting i en anden farve og samme farve i en anden ting. */
   private lay() {
-    const n = this.parts.length, out: Gear[] = this.mode === 'ikke' ? sample(ALL, 5) : this.parts.map(({ k, c }) => ({ k, c })), size = this.mode === 'ikke' ? 5 : this.plain ? 3 : n > 2 ? 7 : 6;
-    const add = (g?: Gear) => { if (g && out.length < size && !out.some((o) => same(o, g))) out.push(g); }, rest = shuffle(ALL);
-    // Uden farve i beskeden ligger der præcis én af hver, så der ikke er tvivl
-    if (this.plain) for (const k of THINGS) if (!out.some((o) => o.k === k)) add(rest.find((g) => g.k === k && !out.some((o) => o.c === g.c)));
-    if (!this.plain && this.mode !== 'ikke') for (const p of this.parts) { add(rest.find((g) => g.k === p.k && g.c !== p.c && !out.some((o) => same(o, g)))); add(rest.find((g) => g.c === p.c && g.k !== p.k && !out.some((o) => same(o, g)))); }
-    for (const g of rest) add(g);
-    const a = this.left + 74, z = this.w - 96, gap = Math.min(out.length < 4 ? 210 : 150, (z - a) / (out.length - 1)), x0 = (a + z) / 2 - (gap * (out.length - 1)) / 2;
-    this.items = shuffle(out).map((it, i) => this.place(it, { x: x0 + i * gap, y: this.tableY }, i, Math.min(gap - 4, 132)));
+    const out = this.bord, a = this.left + 74, z = this.w - 96, gap = Math.min(out.length < 4 ? 210 : 150, (z - a) / (out.length - 1)), x0 = (a + z) / 2 - (gap * (out.length - 1)) / 2;
+    this.items = out.map((it, i) => this.place(it, { x: x0 + i * gap, y: this.tableY }, i, Math.min(gap - 4, 132)));
   }
   private place(it: Gear, at: Pt, i: number, w: number) {
     const n = this.add((g) => drawGear(g, it), { ...at, z: 100 + i, scale: 0, hitW: w, hitH: 128, tag: `ting:${it.c}.${it.k}` }), q = { it, node: n };
     n.drag = { home: at, targets: () => (this.shut || this.busy ? [] : this.spots), accepts: (t) => this.fits(it, (t as Spot).f), onAccept: (t) => void this.dress(q, (t as Spot).f), onReject: (t) => this.nope(it, (t as Spot).f) };
     void this.tween(n, { scale: 1 }, 0.4, ease.back, 0.05 * i); return q;
   }
-  private get next() { return this.mode === 'raekke' ? this.parts.filter((p) => !p.ok).slice(0, 1) : this.parts.filter((p) => !p.ok); }
-  private fits(it: Gear, f: Friend) { return !f.gear.length && (this.mode === 'ikke' ? f.who !== this.except : this.next.some((p) => p.who === f.who && same(p, it))); }
+  private get next() { return this.mode === 'raekke' || this.mode === 'foerst' ? this.parts.filter((p) => !p.ok).slice(0, 1) : this.parts.filter((p) => !p.ok); }
+  private fits(it: Gear, f: Friend) { return !f.gear.length && (this.mode === 'ikke' ? !this.uden.includes(f.who) : this.next.some((p) => p.who === f.who && passer(p, it))); }
 
   // ---- Give udstyr på ----
   private async dress(q: { it: Gear; node: Node }, f: Friend) {
@@ -154,7 +171,7 @@ export class Helt extends Game {
     this.busy = true; this.hint = null; this.clearUp();
     await this.wait(0.45);
     // Resten af holdet hopper selv i det, der er tilbage
-    void say('helt.klar'); const bare = this.friends.filter((o) => !o.gear.length && o.who !== this.except);
+    void say('helt.klar'); const bare = this.friends.filter((o) => !o.gear.length && !this.uden.includes(o.who));
     for (const [i, o] of this.items.entries()) {
       o.node.enabled = false; const v = bare[i];
       if (v) void this.tween(o.node, { x: v.node.x, y: v.node.y - 110, rot: TAU }, 0.38, ease.inOut, i * 0.12).then(() => { o.node.dead = true; this.putOn(v, o.it); sfx.pop(); });
@@ -171,11 +188,11 @@ export class Helt extends Game {
     this.telling++; this.listening = false;
     const n = f.node; void (async () => { for (const r of [0.09, -0.08, 0.05, 0]) await this.tween(n, { rot: r }, 0.09, ease.inOut); })();
     // Hjælpen bliver stærkere: hele beskeden (eller et skub), så én del ad gangen, så kun de vigtige ord og færre ting på bordet, så hånden
-    const m = this.mistakes + (this.parts.length === 1 && this.mode === 'giv' ? 1 : 0), early = this.mode === 'raekke' && this.parts.some((p) => !p.ok && p.who === f.who && same(p, it));
+    const m = this.mistakes + (this.parts.length === 1 && this.mode === 'giv' ? 1 : 0), early = (this.mode === 'raekke' || this.mode === 'foerst') && this.parts.some((p) => !p.ok && p.who === f.who && passer(p, it));
     if (!m) return this.wrong(...(this.mode === 'ikke' ? this.message() : [early ? 'helt.raekke' as const : 'helt.huske' as const]));
     this.one = true; const [q, s] = this.nextPair()!; s.f.lit = this.t + (m > 1 ? 99 : 2.5); s.node!.poke(5); void this.wait(1).then(() => { if (!q.node.dead) q.node.poke(9); });
     this.wrong(...(m > 2 ? [] : m > 1 ? [`helt.${s.f.who}` as Line, this.named(q.it)] : this.message())); if (m > 2) this.idle = 8; if (m < 2) return;
-    if (this.mode === 'ikke') { const x = this.friends.find((o) => o.who === this.except)!.node; void this.tween(x, { alpha: 0.35 }, 0.3); return; }
+    if (this.mode === 'ikke') { for (const x of this.friends) if (this.uden.includes(x.who)) void this.tween(x.node, { alpha: 0.35 }, 0.3); return; }
     const keep = this.items.find((o) => o !== q); for (const o of this.items) if (o !== q && o !== keep) { o.node.enabled = false; void this.tween(o.node, { alpha: 0.25 }, 0.3); }
   }
   /** Tager hjælpen væk igen, når delen er på plads. */
@@ -210,11 +227,11 @@ export class Helt extends Game {
   }
 
   // ---- Missionen ----
-  private nextTrip(i: number): Trip { if (this.except) { const k = this.trips.indexOf('trae'); if (k > i) [this.trips[i], this.trips[k]] = [this.trips[k], this.trips[i]]; } return this.trips[i % 4]; }
+  private nextTrip(i: number): Trip { if (this.uden.length) { const k = this.trips.indexOf('trae'); if (k > i) [this.trips[i], this.trips[k]] = [this.trips[k], this.trips[i]]; } return this.trips[i % 4]; }
   private hurtig = false;
   down(id: number, x: number, y: number) { if (this.trip && this.trip.t > 0.5) this.hurtig = true; super.down(id, x, y); }
   private async fly() {
-    const tr = this.trip = { k: this.nextTrip(this.done), t: 0, open: 0, team: this.friends.filter((f) => f.who !== this.except), away: this.except }; this.seen = -1;
+    const tr = this.trip = { k: this.nextTrip(this.done), t: 0, open: 0, team: this.friends.filter((f) => !this.uden.includes(f.who)), away: this.uden[0] ?? null }; this.seen = -1;
     sfx.whoosh(); sfx.boing();
     await this.tween(tr, { open: 1 }, 0.42, ease.in);
     // Første tur ses i ro, de næste er korte, og et tryk skynder på
@@ -225,13 +242,13 @@ export class Helt extends Game {
 
   // ---- Hjælp og robot ----
   private nextPair(): [{ it: Gear; node: Node }, Spot, Part?] | null {
-    if (this.mode === 'ikke') { const s = this.spots.find((o) => !o.f.gear.length && o.f.who !== this.except), q = this.items[0]; return s && q ? [q, s] : null; }
-    const p = this.next[0], q = p && this.items.find((o) => same(o.it, p)), s = p && this.spots.find((o) => o.f.who === p.who); return q && s ? [q, s] : null;
+    if (this.mode === 'ikke') { const s = this.spots.find((o) => !o.f.gear.length && !this.uden.includes(o.f.who)), q = this.items[0]; return s && q ? [q, s] : null; }
+    const p = this.next[0], q = p && this.items.find((o) => passer(p, o.it)), s = p && this.spots.find((o) => o.f.who === p.who); return q && s ? [q, s] : null;
   }
   bot(): BotMove | null {
     if (this.tur) return this.tur.bot();
     if (this.shut || this.busy || this.trip) return null; const p = this.nextPair(); if (!p || p[0].node.scale < 0.95) return null;
-    const at = (n: Pt) => ({ x: n.x, y: n.y }), off = this.mode === 'ikke' ? this.spots.find((s) => s.f.who === this.except) : this.spots.find((s) => s !== p[1] && !s.f.gear.length), other = this.items.find((o) => o !== p[0]);
+    const at = (n: Pt) => ({ x: n.x, y: n.y }), off = this.mode === 'ikke' ? this.spots.find((s) => this.uden.includes(s.f.who)) : this.spots.find((s) => s !== p[1] && !s.f.gear.length), nu = this.next[0], other = this.items.find((o) => o !== p[0] && !(nu && passer(nu, o.it)));
     return { drag: [at(p[0].node), at(p[1])], wrong: this.done % 2 && other && this.mode !== 'ikke' ? { drag: [at(other.node), at(p[1])] } : off && { drag: [at(p[0].node), at(off)] } };
   }
 
