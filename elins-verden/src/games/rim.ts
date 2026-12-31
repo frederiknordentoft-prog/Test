@@ -410,4 +410,9 @@ function sculpture(g: G, words: WordId[]) {
   }, 1.4); g.restore();
 }
 motif.sculpture = sculpture;
-export { sculpture, stage, crystal as krystal, GEM };
+/** Kortet i vælgeren: et ord flyver ind til det, der rimer, og fryser fast. */
+export function kortRim(g: G, t: number) {
+  const u = t % 5, k = ease.inOut(clamp((u - 0.9) / 0.7)), ind = k >= 1, h = ind ? Math.abs(Math.sin(t * 5)) * 8 : 0, hv = 1 - clamp((u - 1.6) / 0.5); sprite(g, 'rk-bag', 280, 280, (q) => { const gr = q.createLinearGradient(0, -140, 0, 140); gr.addColorStop(0, '#b9d8fb'); gr.addColorStop(1, '#f1e9ff'); q.fillStyle = gr; q.fillRect(-140, -140, 280, 280); clay(q, oval(0, 132, 170, 46), '#f4faff', 86, 170, 4); });
+  g.save(); g.translate(0, -6); g.scale(0.78, 0.78); sprite(g, 'rkrystal', 420, 420, (q) => { q.translate(0, 0); crystal(q); }); for (const [w, x, y] of [['kat', -46, -h], ['hat', lerp(-10, 46, k), lerp(190, -h, k)]] as [WordId, number, number][]) { if (w === 'hat' && u < 0.3) continue; g.save(); g.translate(x, y - 14); const s = w === 'hat' ? lerp(1.25, 0.74, k) : 0.74; g.scale(s, s); if (w === 'hat' && !ind) wordCard(g, w, 128); else sprite(g, 'rord' + w, 134, 134, (z) => icon(z, w), 1.4); g.restore(); }
+  if (ind && hv > 0) { g.globalAlpha = hv; fill(g, GEM, '#ffffff'); g.globalAlpha = 1; } g.restore();
+}

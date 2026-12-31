@@ -336,3 +336,10 @@ export function dragon(g: G, d: Beast) {
   else { for (const s of [-1, 1]) clay(g, circle(s * 54, -96, 37), light(GREEN, 0.08), -133, -59, 4); eyes(g, 0, -92, 108, 19, { look: d.look, blink: blinkAt(t, 2), happy: joy || d.chew > 0 }, !(joy || d.chew > 0)); }
   g.restore();
 }
+
+/** Kortet i vælgeren: dragen får et ord i gabet og smasker. */
+export function kortLyd(g: G, t: number) {
+  const u = t % 4.4, k = ease.inOut(clamp((u - 0.7) / 0.6)), spist = u > 1.35, o = u < 1.4 ? clamp((u - 0.3) * 4) : 0; sprite(g, 'lk-bag', 280, 280, (q) => { const gr = q.createRadialGradient(0, -20, 20, 0, 0, 190); gr.addColorStop(0, '#fff0d2'); gr.addColorStop(1, '#ffbf8a'); q.fillStyle = gr; q.fillRect(-140, -140, 280, 280); });
+  g.save(); g.translate(8, 212); g.scale(0.74, 0.74); dragon(g, { t, open: o, belly: 0.2, chew: spist && u < 2.9 ? 0.5 : 0, happy: u > 2.9 ? 1 : 0, yuck: 0, burp: 0, look: { x: -0.4, y: 0.7 } }); g.restore();
+  if (!spist) { g.save(); g.translate(lerp(-78, 8, k), lerp(86, 38, k)); const s = lerp(0.62, 0.36, k); g.scale(s, s); wordCard(g, 'sol', 150, '#ffd08a'); g.translate(-54, -54); badge(g, 's', 38); g.restore(); }
+}
