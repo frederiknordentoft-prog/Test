@@ -18,6 +18,21 @@ const PROEVER = {
     }
     return ud;
   },
+  vand: async (N) => {
+    const m = await import('/src/games/vej-vand.ts'), ud = [];
+    for (let lv = 1; lv <= 8; lv++) for (const [t, [a, z]] of Object.entries(m.TYPER)) if (lv >= a && lv <= z) {
+      let fejl = 0, top = 0, l = 0, broer = 0; const t0 = performance.now();
+      for (let i = 0; i < N; i++) {
+        const t1 = performance.now(), b = m.lavBane(t, lv); top = Math.max(top, performance.now() - t1); l += b.loes.length; if (b.roer.some((r) => r?.form === 'X')) broer++;
+        if (t === 'gaet') { const n = m.loeb(b, [b.kilder[b.svar]]).naaet; if (n.size !== 1 || !n.has(b.svar) || b.maal.length < 2) fejl++; for (const k of b.kilder) if (m.loeb(b, [k]).naaet.size !== 1) fejl++; continue; }
+        if (m.loest(b)) fejl++; // må ikke være løst fra start
+        const u = { ...b, roer: [...b.roer] }; for (const [c, r] of b.loes) { const q = b.roer[c]; if (q ? q.form !== r.form : !b.huller.includes(c)) fejl++; if (q?.fast && JSON.stringify(m.grupper(q)) !== JSON.stringify(m.grupper(r))) fejl++; u.roer[c] = r; } if (!m.loest(u)) fejl++;
+        if (t === 'laeg') { const g = (r) => r.form + m.grupper(r).join(), har = b.bakke.map(g); for (const [c, r] of b.loes) if (!b.roer[c]) { const j = har.indexOf(g(r)); if (j < 0) fejl++; else har.splice(j, 1); } }
+      }
+      ud.push([`${lv} ${t}`, `længde ${(l / N).toFixed(1)}, broer ${broer}, ${((performance.now() - t0) / N).toFixed(1)} ms (værst ${top.toFixed(0)})`, fejl]);
+    }
+    return ud;
+  },
 };
 for (const [k, f] of Object.entries(PROEVER)) if (hvad === 'alle' || hvad === k) for (const [navn, tekst, fejl] of await s.A(f, +n)) { galt += fejl; console.log(fejl ? '✗' : '✓', k, navn, '–', tekst, fejl ? `${fejl} FEJL` : ''); }
 await browser.close(); process.exit(galt ? 1 : 0);

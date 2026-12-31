@@ -1,7 +1,8 @@
 /** Tegninger til Enhjørningens skov: tingene i stalden og vandrenderne ved bækken. */
 import type { G } from '../engine/scene';
 import { TAU, dark, seeded } from '../engine/util';
-import { box, circle, clay, eyes, fill, gloss, line, oval, path } from './kit';
+import { box, circle, clay, eyes, fill, gloss, line, oval, path, shadow, sprite } from './kit';
+import { animal } from './critters';
 
 // ---- Stalden ----
 export type Slags = 'halm' | 'aebler' | 'toender' | 'roer' | 'vogn' | 'trug';
@@ -37,3 +38,36 @@ export function gulerod(g: G) {
   for (const a of [-0.5, 0, 0.5]) { g.save(); g.translate(0, -34); g.rotate(a); clay(g, oval(0, -16, 8, 20), '#5fbf55', -36, 4, 2); g.restore(); }
   clay(g, path((p) => { p.moveTo(-19, -34); p.quadraticCurveTo(0, -46, 19, -34); p.bezierCurveTo(22, -4, 10, 34, 0, 50); p.bezierCurveTo(-10, 34, -22, -4, -19, -34); }), '#ff8a2e', -42, 50, 5); for (const [y, s] of [[-18, 1], [0, -1], [16, 1]]) line(g, 'rgba(160,70,10,.4)', 3.5, (q) => { q.moveTo(s * 13 * (1 - (y + 18) / 80), y); q.lineTo(s * 2, y + 2); }); gloss(g, -8, -26, 4, 9, 0.2, 0.5);
 }
+
+// ---- Bækken ----
+/** Kant, vand og glimt for blåt og rødt vand. */
+export const VAND = [['#2f8fd6', '#5cc3f7', '#dff5ff'], ['#c9304f', '#fb6078', '#ffdfe4']] as const;
+/** Trærenden på en k × k plade, åben mod kanterne: I = op og ned, L = op og højre, T = op, højre og ned, X = lodret under en bro. */
+export function rende(g: G, f: 'I' | 'L' | 'T' | 'X', k: number) {
+  const R = k / 2 + 1, vej = (q: G) => { if (f === 'L') { q.moveTo(0, -R); q.quadraticCurveTo(0, 0, R, 0); } else { q.moveTo(0, -R); q.lineTo(0, R); if (f === 'T' || f === 'X') { q.moveTo(f === 'X' ? -R : 0, 0); q.lineTo(R, 0); } } };
+  g.lineCap = 'butt'; g.lineJoin = 'round'; for (const [c, w] of [['#8a5a3b', 0.44], ['#c98d55', 0.4], ['#e2ab72', 0.34], ['#6d452b', 0.25]] as const) { g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); vej(g); g.stroke(); }
+}
+export type Maalslags = 'moelle' | 'blomster' | 'dam' | 'gris';
+/** Den, der venter på vandet: ca. 180 × 180, origo i midten. k = hvor meget vand der er kommet, sur = ryster på hovedet ad den forkerte farve. */
+export function maalet(g: G, s: Maalslags, k: number, t: number, farve: 0 | 1, sur = 0) {
+  g.rotate(Math.sin(t * 20) * 0.05 * sur); const [mork, c, lys] = VAND[farve];
+  if (s === 'moelle') {
+    sprite(g, 'maal-moelle', 210, 220, (q) => { shadow(q, 10, 74, 84, 0.3); clay(q, path((p) => { p.moveTo(-18, 72); p.lineTo(-10, -30); p.lineTo(72, -30); p.lineTo(80, 72); p.quadraticCurveTo(30, 82, -18, 72); }), '#fff0d6', -30, 78, 6); clay(q, path((p) => { p.moveTo(-28, -24); p.quadraticCurveTo(-24, -34, 30, -84); p.quadraticCurveTo(84, -34, 90, -24); p.quadraticCurveTo(30, -12, -28, -24); }), '#e2574c', -84, -16, 6); clay(q, box(36, 26, 28, 46, [14, 14, 3, 3]), '#4fa887', 26, 72, 3); clay(q, circle(32, -6, 13), '#8a5a3b', -19, 7, 2); fill(q, circle(32, -6, 9), '#bfe8fb'); });
+    g.save(); g.translate(-30, 26); g.rotate(-t * 2.6 * k); sprite(g, 'maal-hjul', 130, 130, (q) => { for (let i = 0; i < 8; i++) { q.save(); q.rotate((i * TAU) / 8); clay(q, box(-4, -52, 8, 52, 2), '#a9714b', -52, 0, 1); clay(q, box(-15, -58, 30, 13, 4), '#d99a5c', -58, -45, 2); q.restore(); } line(q, '#8a5a3b', 8, (o) => o.arc(0, 0, 38, 0, TAU)); line(q, '#c98d55', 4, (o) => o.arc(0, 0, 38, 0, TAU)); clay(q, circle(0, 0, 11), '#ffcb3a', -11, 11, 2); }); g.restore();
+    if (k > 0.05) { g.save(); g.globalAlpha *= k; line(g, c, 12, (q) => { q.moveTo(-84, -20); q.quadraticCurveTo(-74, 20, -72, 66); }); line(g, lys, 3.5, (q) => { q.moveTo(-85, -16); q.quadraticCurveTo(-76, 20, -74, 60); }); fill(g, oval(-56, 76, 40, 10), c); g.restore(); }
+  } else if (s === 'blomster') {
+    const f = farve ? ['#f5455c', '#ff8492', '#d92f49'] : ['#4f9df2', '#7cc0fb', '#3f7fe0']; sprite(g, 'maal-bed', 200, 110, (q) => { shadow(q, 0, 30, 88, 0.3); clay(q, box(-84, -14, 168, 50, 18), '#c98a52', -14, 36, 6); clay(q, oval(0, -12, 78, 17), '#7b4a2c', -29, 5, 3); }); void mork;
+    [-48, 0, 48].forEach((x, i) => { const u = Math.min(1, Math.max(0, k * 1.5 - i * 0.22)), h = 34 + u * 48 + (i === 1 ? 14 : 0), sv = Math.sin(t * 1.8 + i) * 4 * (0.4 + u), haeng = (1 - u) * 17; g.save(); g.translate(x, 34 - 42); line(g, '#3f9e52', 7, (q) => { q.moveTo(0, 0); q.quadraticCurveTo(-6, -h * 0.6, sv + haeng, -h + haeng); }); for (const e of [-1, 1]) { g.save(); g.translate(-2, -10); g.rotate(e * (0.9 - u * 0.25)); clay(g, oval(0, -14, 7, 16), '#57b862', -30, 2, 2); g.restore(); }
+      g.translate(sv + haeng, -h + haeng); g.rotate((1 - u) * 1.1); const R = 11 + u * 14; if (u < 0.25) { clay(g, oval(0, -7, 12, 16), f[0], -23, 9, 3); clay(g, path((p) => { p.moveTo(-12, -4); p.quadraticCurveTo(0, 16, 12, -4); p.quadraticCurveTo(0, 6, -12, -4); }), '#57b862', -4, 10, 1); } else { for (let j = 0; j < 7; j++) { const a = (j / 7) * TAU + t * 0.1; clay(g, circle(Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95, R * 0.56), f[j % 2], Math.sin(a) * R - R * 0.5, Math.sin(a) * R + R * 0.5, 2); } clay(g, circle(0, 0, R * 0.62), '#ffd45e', -R * 0.6, R * 0.6, 2); eyes(g, 0, -1, R * 0.52, R * 0.12, { happy: u > 0.95 }); } g.restore(); });
+  } else if (s === 'dam') {
+    sprite(g, 'maal-dam', 220, 150, (q) => { q.translate(0, -24); shadow(q, 0, 36, 96, 0.22); clay(q, oval(0, 30, 92, 40), '#a98a5c', -10, 70, 5); clay(q, oval(0, 30, 80, 32), '#cbb07c', -2, 62, 4); for (const [x, y] of [[-24, 26], [12, 40], [34, 24]]) line(q, 'rgba(120,90,50,.4)', 3, (o) => { o.moveTo(x - 9, y); o.lineTo(x, y + 4); o.lineTo(x + 8, y - 1); }); });
+    if (k > 0) { g.save(); g.translate(0, 6); const u = Math.sqrt(k); clay(g, oval(0, 0, 78 * u, 30 * u), c, -30 * u, 30 * u, 4); g.globalAlpha *= 0.7; for (const [x, y] of [[-30, 10], [28, 14], [38, -8]]) line(g, lys, 3.5, (q) => { q.moveTo((x - 9) * u, y * u); q.quadraticCurveTo(x * u, (y - 6) * u, (x + 9) * u, y * u); }); g.restore(); }
+    g.save(); g.translate(Math.sin(t * 1.1) * 12 * k, 22 - k * 2); g.scale(0.62, 0.62); animal(g, 'and', { t, happy: k > 0.95, open: k > 0.95 ? 0.6 : 0, look: { x: -0.6, y: 0.2 } }); g.restore(); if (k > 0.3) { g.save(); g.globalAlpha *= k; g.translate(Math.sin(t * 1.1) * 12 * k, 0); clay(g, path((p) => { p.moveTo(-50, 12); p.quadraticCurveTo(0, 24, 50, 12); p.quadraticCurveTo(44, 34, 0, 36); p.quadraticCurveTo(-44, 34, -50, 12); }), c, 12, 36, 1); line(g, lys, 3.5, (q) => { q.moveTo(-44, 15); q.quadraticCurveTo(0, 27, 44, 15); }); g.restore(); }
+  } else {
+    g.save(); g.translate(0, 42 + Math.sin(t * 2) * 2 * k); g.scale(0.74, 0.74); animal(g, 'gris', { t, happy: k > 0.95, open: k > 0.95 ? 0.7 : 0, look: { x: -0.6, y: 0.3 } }); g.restore();
+    sprite(g, 'maal-kar', 220, 140, (q) => { shadow(q, 0, 62, 88, 0.3); for (const x of [-56, 56]) clay(q, circle(x, 58, 10), '#ffcb3a', 48, 68, 3); clay(q, path((p) => { p.moveTo(-88, 2); p.bezierCurveTo(-84, 60, -56, 62, 0, 62); p.bezierCurveTo(56, 62, 84, 60, 88, 2); p.closePath(); }), '#fffaf4', 2, 62, 7); clay(q, box(-94, -8, 188, 17, 8), '#ffe3ec', -8, 9, 3); });
+    // Skum og bobler
+    const n = 9; for (let i = 0; i < n; i++) { const u = clamp01(k * 1.6 - i * 0.07), x = (i - (n - 1) / 2) * 19, r = (13 + (i % 3) * 4) * u; if (r > 1) { clay(g, circle(x, -6 - (i % 2) * 6, r), '#ffffff', -6 - r, r, 3); } } if (k > 0.4) for (let i = 0; i < 4; i++) { const u = (t * 0.35 + i * 0.25) % 1; g.save(); g.globalAlpha *= Math.sin(u * Math.PI) * 0.9; g.translate([-62, 50, -20, 74][i] + Math.sin(t * 2 + i) * 6, -20 - u * 78); line(g, '#9fdcff', 3, (q) => q.arc(0, 0, 9 + i * 2, 0, TAU)); fill(g, circle(-3, -4, 3), '#ffffff'); g.restore(); }
+  }
+}
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
