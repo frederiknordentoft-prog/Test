@@ -32,7 +32,7 @@ window.__play = async (g, lv, seed, { kaos = 0.5, max = 900, runder = 99, typer 
   // Ivrig: prøver ting mod mål i ét væk, også mens opgaven bliver sagt
   const ivrig = async () => { const l = drags().filter((n) => !n.tag.startsWith('liv')); if (l.length && R() < 0.85) { const n = P(l), t = P(n.drag.targets().filter((q) => !q.open || q.open())); if (t) { L('ivrig ' + n.tag); await drag(f(n), t, 1, 1); return; } } const n = P(taps().filter((q) => !q.bag && !/host|figur/.test(q.tag))); if (n) { L('ivrigtap ' + n.tag); await doMove({ tap: f(n) }); } };
   while (S.t - t0 < max) {
-    if (__elin.scene !== S) return { slut: 'andet', scene: __elin.scene.name, log, err: __cerr.slice(0, 2).concat(__elin.stats.errors.slice(0, 2)) };
+    if (__elin.scene !== S) return { slut: S.finished ? 'ok' : 'andet', scene: __elin.scene.name, log, err: __cerr.slice(0, 2).concat(__elin.stats.errors.slice(0, 2)) };
     maxN = Math.max(maxN, S.nodes.length);
     if (S.finished) return { slut: 'ok', t: Math.round(S.t - t0), moves, maxN, err: __cerr.slice(0, 2).concat(__elin.stats.errors.slice(0, 2)) };
     if (S.done !== lastDone) { lastDone = S.done; prog = S.t; kun = false; if (S.done >= runder) return { slut: 'ok', t: Math.round(S.t - t0), moves, maxN, err: __cerr.slice(0, 2) }; }
