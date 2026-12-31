@@ -13,7 +13,7 @@ const tal = (g: G, s: string | number, x: number, y: number, z: number, c = INK)
 
 /** Elin hopper fra felt til felt, og terningen viser tre. */
 export function kortLoeb(g: G, t: number) {
-  bund(g, 'loeb', ['#8fd8f7', '#e2f5f2'], -4, ["#a4de87', '#6fbf63'], (q) => { softTree(q, -104, 14, 0.62, '#62bd6c', 3); softTree(q, 108, 14, 0.5, '#7ecb74', 5); });
+  bund(g, 'loeb', ['#8fd8f7', '#e2f5f2'], -4, ['#a4de87', '#6fbf63'], (q) => { softTree(q, -104, 14, 0.62, '#62bd6c', 3); softTree(q, 108, 14, 0.5, '#7ecb74', 5); });
   const p = (t * 0.55) % 4, k = Math.min(2, Math.floor(p)), u = p < 3 ? clamp((p - k) * 1.7) : 1, X = (i: number) => -92 + i * 62, x = X(k + u);
   for (let i = 0; i < 4; i++) { const on = (u >= 1 ? k + 1 : k) === i, c = on ? '#ffc93c' : ['#ffd6a3', '#b9e6bb', '#b7dbff', '#e2ccfa'][i]; g.save(); g.translate(X(i), 14 + (on ? 3 : 0)); clay(g, box(-28, -6, 56, 56, [12, 12, 18, 18]), c, -6, 50, 5); clay(g, box(-28, -18, 56, 28, 14), light(c, 0.4), -18, 10, 2); tal(g, i + 1, 0, 30, 34); g.restore(); }
   g.save(); g.translate(x, 12 - Math.sin(u * Math.PI) * 42); g.scale(0.44, 0.44); shadow(g, 0, Math.sin(u * Math.PI) * 90, 60, 0.2); drawElin(g, { t, seed: 2, open: 0.4, happy: u < 1, look: { x: 0.8, y: 0.1 } }); g.restore();
