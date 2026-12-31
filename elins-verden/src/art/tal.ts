@@ -2,7 +2,7 @@
 import type { G } from '../engine/scene';
 import { TAU, dark, light, seeded } from '../engine/util';
 import { INK, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite } from './kit';
-import { at, blobs, crown, glow, land, lump, pennant, puff, softTree, sprinkle, star, tufts, wash } from './envs';
+import { at, blobs, crown, glow, land, lump, puff, softTree, sprinkle, tufts, wash } from './envs';
 import { icon } from './icons';
 import type { WordId } from '../words';
 
@@ -129,7 +129,6 @@ export function legeplads(g: G, w: number, h: number) {
   shadow(g, x0, j + 18, 470, 0.14); clay(g, oval(x0, j + 10, 446, 62), '#d8a869', j - 52, j + 72, 7); clay(g, oval(x0, j + 6, 426, 52), '#fbe3b0', j - 46, j + 58, 4); const r = seeded(21); g.save(); g.clip(oval(x0, j + 6, 420, 48)); for (let i = 0; i < 90; i++) { const a = r() * TAU, k = Math.sqrt(r()); fill(g, oval(x0 + Math.cos(a) * k * 420, j + 6 + Math.sin(a) * k * 48, 3 + r() * 3, 2), i % 2 ? 'rgba(200,150,80,.35)' : 'rgba(255,255,255,.55)'); } g.restore();
   at(g, x0 + 372, j + 34, 0.8, () => { clay(g, path((p) => { p.moveTo(-26, -44); p.lineTo(26, -44); p.lineTo(20, 4); p.lineTo(-20, 4); p.closePath(); }), '#ff8fba', -44, 4, 4); line(g, '#ffd166', 4, (q) => q.arc(0, -44, 24, Math.PI, 0)); clay(g, oval(0, -44, 26, 6), '#fbe3b0', -50, -38, 1); });
   land(g, w, h, h * 0.845, 6, 1.4, 2.4, '#8fd676', '#62b45c'); tufts(g, w, h * 0.87, h - 6, '#72c064', 44, 6, (x) => x < 200); sprinkle(g, w, h * 0.87, h - 10, ['#ffffff', '#ffe066', '#ff9fc0', '#c9a0ff'], 20, 17, (x) => x < 200); sprinkle(g, w, h * 0.52, h * 0.6, ['#ffffff', '#ffe066'], 18, 4);
-  void pennant; void star;
 }
 /** Skildpadden, vippen ligger på. a = hældningen: øjnene følger den tunge side. Origo på jorden. */
 export function skildpadde(g: G, t: number, a: number, glad: boolean) {

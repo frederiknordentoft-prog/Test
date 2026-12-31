@@ -10,5 +10,21 @@
  "killing.lav": "Læg lige så mange killinger i kurven, som tallet siger.",
  "killing.ja": "Der var de!",
  "killing.var": "Vi tæller efter sammen.",
- "killing.alle": "killinger i alt."
+ "killing.alle": "killinger i alt.",
+ "valg.killing.bus": "Killingebussen!",
+ "bus.velkommen": "Hop på! Nu kører killingebussen.",
+ "bus.paa": "Her stiger nogle killinger på.",
+ "bus.af": "Her stiger nogle killinger af.",
+ "bus.flere": "Og her stiger der flere på.",
+ "bus.nogleaf": "Og her stiger nogle af.",
+ "bus.nu": "Hvor mange er der i bussen nu?",
+ "bus.fyld": "Fyld alle de tomme pladser i bussen.",
+ "bus.mangler": "Hvor mange mangler der, før bussen er fuld?",
+ "bus.stegpaa": "Hvor mange steg på bag lastbilen?",
+ "bus.stegaf": "Hvor mange steg af bag lastbilen?",
+ "bus.foer": "Hvor mange var der i bussen til at begynde med?",
+ "bus.styr": "Sørg for, at der er lige så mange i bussen, som skiltet viser.",
+ "bus.klokke": "Ring med klokken, når én skal af.",
+ "bus.formange": "Der er for mange i bussen. Nogle skal af igen.",
+ "bus.forfaa": "Der er for få i bussen. Der skal flere med."
 }

@@ -25,6 +25,11 @@ const r = await s.A(async (only) => {
     if (o.k === 'dyr') return o.antal * o.ret + sum(o.med) + (o.kendt?.v ?? 0) === sum(o.mod) && o.mod.every((v) => v > 0 && v <= 10) && o.valg.filter((v) => v * o.antal + sum(o.med) + (o.kendt?.v ?? 0) === sum(o.mod)).length === 1 && o.valg.length > 2 && o.kendt?.dyr !== o.dyr ? '' : 'ligning';
     return new Set(o.vaegt).size === o.vaegt.length ? '' : 'ens gaver';
   });
+  await koer('bus', '/src/games/killing-bus.ts', (o, lv) => {
+    let nu = o.start; for (const d of o.trin.flat()) { nu += d; if (!d || nu < 0 || nu > 10) return 'uden for bussen'; } if (nu !== o.slut && o.k !== 'styr') return 'slut';
+    if (o.k === 'styr') return o.maal !== nu && o.maal > 0 && o.maal <= 10 ? '' : 'intet at gøre'; if (o.k === 'fyld' && lv < 3) return o.start < o.maal ? '' : 'fuld';
+    const ret = o.k === 'skjult' ? Math.abs(o.slut - o.start) : o.k === 'foer' ? o.start : o.k === 'fyld' ? 10 - o.start : nu; return ret === o.ret && ret > 0 && new Set(o.valg).size === o.valg.length && o.valg.filter((v) => v === ret).length === 1 && o.valg.length > 2 && o.valg.every((v) => v > 0 && v <= 10) ? '' : 'svar';
+  });
   Storage.prototype.setItem = S; return ud;
 }, only);
 let galt = 0; for (const [n, o] of Object.entries(r)) { galt += o.fejl.length; console.log(o.fejl.length ? '✗' : '✓', n, JSON.stringify(o.typer), '\n  forskellige opgaver:', JSON.stringify(o.forskellige)); for (const f of o.fejl) console.log('   ', f); }
