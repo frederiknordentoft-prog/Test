@@ -1,12 +1,14 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
 import { Node, type G, type Scene } from '../engine/scene';
-import { fx } from '../engine/particles';
+import { fx, starPath } from '../engine/particles';
 import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
-import { INK, PAL, box, circle, clay, fill, line, oval, path, shadow, sprite, live } from '../art/kit';
+import { INK, PAL, box, circle, clay, fill, line, oval, path, poly, shadow, sprite, live } from '../art/kit';
 import { Elin, drawElin } from '../art/elin';
 import { drawDryp } from '../art/dryp';
 import { TAU, alpha, clamp, dark, ease, lerp, light, mix, pick, rand, sample, shuffle } from '../engine/util';
-import { store } from '../store';
+import { nyt, store } from '../store';
+import { sprite2 } from '../art/places';
+import { stiBack } from '../art/tal';
 import { num, type WordId } from '../words';
 import { DrypTur } from './dryptur';
 
@@ -23,9 +25,11 @@ export function fives(g: G, n: number, x: number, y: number, r: number, c: strin
 export function plate(g: G, n: number, c: string, dots: boolean) {
   sprite(g, `tal-brik${n}${c}${dots}`, 160, 180, (q) => {
     shadow(q, 0, 72, 70, 0.22); clay(q, box(-64, -70, 128, 140, 32), c, -70, 70, 8); fill(q, box(-51, -58, 102, 114, 24), 'rgba(255,250,240,.93)');
-    digits(q, n, 0, dots ? -18 : 0, dots ? 66 : 84); if (dots) fives(q, n, 0, 32, n > 5 ? 6 : 7.5, dark(c, 0.12));
+    digits(q, n, 0, dots ? -18 : 0, dots ? 66 : 84); if (dots) fives(q, n, 0, 32, n > 10 ? 4.3 : n > 5 ? 6 : 7.5, dark(c, 0.12));
   });
 }
+/** Tallet over det, der bliver talt. */
+export const badge = (g: G, n: number) => sprite(g, 'kil-no' + n, 90, 100, (c) => { fill(c, poly(-10, 22, 10, 22, 0, 42), '#ffcb3a'); clay(c, circle(0, 0, 30), '#ffcb3a', -30, 30, 4); fill(c, circle(0, 0, 23), '#fffaf0'); digits(c, n, 0, 1, n > 9 ? 29 : 35); });
 /** Vent, til der ikke tales, så spillet ikke klipper sig selv over. */
 export const quiet = async (s: Scene) => { while (speaking) await s.wait(0.05); };
 /** Sekunder pr. tal, når der tælles højt. Langsomt nok til, at barnet kan pege med. */
@@ -51,9 +55,9 @@ const PIP: Record<number, [number, number][]> = { 1: [[0, 0]], 2: [[-1, -1], [1,
 const at = (m: M, v: M): M => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
 
 class Die {
-  m: M = turn('x', 0); pitch = 0.62; yaw = -0.5; lift = 0; value = 1; used = 0; busy = false; held = false; ready = false; shown = false;
+  m: M = turn('x', 0); pitch = 0.62; yaw = -0.5; lift = 0; value = 1; used = 0; busy = false; held = false; ready = false; shown = false; /** Pil over terningen: 1 = frem, −1 = tilbage. */ pil = 0;
   node: Node; homeX: number; private restX: number;
-  constructor(private s: Tal, x: number, y: number, public r: number, private body: string, private ink: string, private low: boolean, tag: string) {
+  constructor(private s: Tal, x: number, y: number, public r: number, public body: string, public ink: string, private low: boolean, tag: string) {
     this.homeX = this.restX = x;
     this.node = s.add((g) => this.draw(g), { x, y, z: 60, hitW: r * 2 + 56, hitH: r * 2 + 70, hitY: -r * 0.9, tag });
     this.node.update = () => {
@@ -114,13 +118,28 @@ class Die {
       g.restore();
     }
     g.restore();
+    if (this.pil) { g.save(); g.translate(0, -r * 2.75 + Math.sin(this.s.t * 4) * 3); g.scale(this.pil, 1); clay(g, poly(-30, -11, 2, -11, 2, -27, 36, 0, 2, 27, 2, 11, -30, 11), this.pil > 0 ? PAL.pink : PAL.blue, -27, 27, 5); g.restore(); }
   }
 }
 
 // ---- Brættet ----
-interface Field { n: number; x: number; y: number; node: Node; lit: number; gap: boolean; kind: '' | 'bue' | 'pyt'; /** Nogen har peget her. */ mark?: string }
+type Kraft = 'bue' | 'pyt' | 'stjerne';
+interface Field { n: number; x: number; y: number; node: Node; lit: number; gap: boolean; kind: '' | Kraft; /** Nogen har peget her. */ mark?: string }
 interface Runner { who: 'elin' | 'dryp'; pos: number; n: Hopper; happy: number }
-const RULES = [{ N: 10, max: 3, dice: 1 }, { N: 10, max: 6, dice: 1 }, { N: 20, max: 6, dice: 1 }, { N: 20, max: 6, dice: 2 }, { N: 20, max: 6, dice: 2 }];
+/** Hvad terningerne betyder: én; to lagt sammen; vælg én af to; dobbelt op; én frem og én tilbage. */
+export type Slag = 'en' | 'to' | 'vaelg' | 'dobbelt' | 'minus';
+/** Løbets form skifter fra løb til løb. hop = barnet hopper selv, ellers peger det først. huller: 1 = fire tal er væk, 2 = næsten alle. */
+interface Form { hop?: boolean; slag: Slag[]; huller?: number }
+const RULES: { N: number; max: number; former: Form[] }[] = [
+  { N: 10, max: 3, former: [{ hop: true, slag: ['en'] }, { slag: ['en'] }] },
+  { N: 10, max: 6, former: [{ hop: true, slag: ['en'] }, { slag: ['en'] }] },
+  { N: 20, max: 6, former: [{ slag: ['en'] }, { slag: ['vaelg'] }] },
+  { N: 20, max: 6, former: [{ slag: ['to'] }, { slag: ['vaelg'] }] },
+  { N: 20, max: 6, former: [{ slag: ['to'], huller: 1 }, { slag: ['dobbelt'], huller: 1 }] },
+  { N: 20, max: 6, former: [{ slag: ['dobbelt', 'vaelg'] }, { slag: ['vaelg', 'to'], huller: 1 }] },
+  { N: 20, max: 6, former: [{ slag: ['minus', 'dobbelt'] }, { slag: ['vaelg', 'minus'] }] },
+  { N: 20, max: 6, former: [{ slag: ['to', 'minus'], huller: 2 }, { slag: ['vaelg', 'dobbelt'], huller: 2 }] },
+];
 /** Én tone pr. femmer, så strukturen 5-10-15-20 kan ses. */
 const TONES = ['#ffd6a3', '#b9e6bb', '#b7dbff', '#e2ccfa'];
 const RAIN = [PAL.red, PAL.orange, PAL.yellow, PAL.green, PAL.blue];
@@ -137,16 +156,16 @@ export function drypLuck(me: number, her: number, N: number, lo: number, hi: num
   return [...ok].sort((a, b) => Math.abs(me + a - goal) - Math.abs(me + b - goal))[0];
 }
 
-/** Hoppestien: et lineært talbræt. Niveau 1–2: barnet hopper selv felt for felt. Fra niveau 3 peger det først på feltet, det tror, brikken lander på. */
+/** Hoppestien: et lineært talbræt. Barnet hopper selv felt for felt, eller peger først på det felt, det tror, brikken lander på. */
 export class Tal extends Game {
   id = 'tal' as const;
-  rounds = 3; canTurn = true;
-  private lv = 1; private N = 10; private P = 100; private H = 90;
+  rounds = 3; maxLevel = 8; canTurn = true;
+  private lv = 1; private form: Form = RULES[0].former[0]; private slag: Slag = 'en'; private tilbage = 0; private igen = false; private tema = 'eng'; private N = 10; private P = 100; private H = 90;
   private fields: Field[] = []; private props: Node[] = [];
   private run_: Runner[] = [];
   private mine: Die[] = []; private his: Die[] = [];
-  private phase: 'ro' | 'slå' | 'hop' | 'gæt' | 'vælg' | 'dryp' = 'ro';
-  private turns = 0; private lost = 0;
+  private phase: 'ro' | 'slå' | 'hop' | 'gæt' | 'vælg' | 'terning' | 'dryp' = 'ro';
+  private valgt: Die | null = null; private turns = 0; private lost = 0;
   /** Brikken, der flyttes, feltet, den lander på, og feltet, barnet har peget på. */
   private mover!: Runner; private target = 0; private guess = 0; private jump = false;
   /** Skæve gæt i træk, og løbets regnskab: ture, ture med fejl og ture med hånden. */
@@ -165,6 +184,7 @@ export class Tal extends Game {
 
   setup() {
     // Fra andet besøg er tredje runde Dryps tur (se drypRound)
+    this.tema = nyt('tal.tema', ['eng', 'strand', 'sne', 'aften']);
     this.rounds = this.level < 3 || (store.plays.tal ?? 0) > 1 ? 3 : 2;
     this.big = this.add((g) => { g.translate(0, -165); live(g, 'tal-elin', 380, 440, (q) => { q.translate(0, 165); this.elin.draw(q); }, 0.75); }, { x: this.w - 92, y: this.h - 26, z: 50, scale: 0.68, hitW: 150, hitH: 310, hitY: -150, tag: 'elin' });
     this.big.onDown = () => { this.elin.react('wave', 1.2); sfx.giggle(); };
@@ -178,6 +198,7 @@ export class Tal extends Game {
       this.nodes.push(r.n); return r;
     });
   }
+  drawBack(g: G) { if (this.tema === 'eng') super.drawBack(g); else sprite2(g, 'bg-sti-' + this.tema, this.w, this.h, (q) => stiBack(q, this.w, this.h, this.tema)); }
   private get me() { return this.run_[1]; }
   private get foe() { return this.run_[0]; }
   async intro() { this.tell(['tal.velkommen']); }
@@ -187,16 +208,20 @@ export class Tal extends Game {
   /** En replik, der kun skal høres de første gange. */
   private few(l: Line, n = 2): Line[] { return (this.told[l] = (this.told[l] ?? 0) + 1) <= n ? [l] : []; }
 
+  private tal20 = Array.from({ length: 19 }, (_, i) => i + 1);
   private build() {
-    const lv = this.lv = this.level, R = RULES[lv - 1], two = R.N > 10, m = this;
+    const lv = this.lv = this.level, R = RULES[lv - 1], F = (this.form = R.former[+nyt('tal.form' + lv, ['0', '1'])]), to = F.slag.some((k) => k !== 'en'), two = R.N > 10, m = this;
     for (const f of this.fields) f.node.dead = true; for (const p of this.props) p.dead = true; for (const d of [...this.mine, ...this.his]) d.node.dead = true;
     this.N = R.N; this.H = two ? 78 : 96;
     const start = 98, P = this.P = Math.min(116, (this.w - start - 26) / 10), x0 = (this.w - start - P * 10) / 2 + start, y0 = two ? this.h * 0.325 : this.h * 0.485, gap = two ? 212 : 0;
     this.host.scale = two ? 0.68 : 0.78;
-    // Regnbuer (to felter frem) og vandpytter (ét tilbage) fra niveau 2, aldrig så de fører til hinanden
-    const kinds = new Map<number, 'bue' | 'pyt'>();
-    if (lv > 1) for (const o of two ? [0, 10] : [0]) { const a = o + pick([2, 3, 4]); kinds.set(a, 'bue'); kinds.set(o + pick([6, 7, 8].filter((v) => o + v !== a + 2 && o + v !== a + 3)), 'pyt'); }
-    const gaps = lv > 4 ? sample([4, 5, 6, 7, 9, 11, 13, 14, 15, 16, 18].filter((v) => !kinds.has(v)), 4) : [];
+    // Regnbuer (to felter frem), vandpytter (ét tilbage) og stjerner (en tur til), aldrig så de fører til hinanden
+    const kinds = new Map<number, Kraft>();
+    for (const o of two ? [0, 10] : [0]) {
+      const l = lv < 2 ? (Math.random() < 0.6 ? ['stjerne'] : []) : sample(['bue', 'pyt', 'stjerne'], 2), a = o + pick([2, 3, 4]); if (l.includes('bue')) kinds.set(a, 'bue');
+      const fri = [6, 7, 8].map((v) => o + v).filter((v) => !kinds.has(a) || (v !== a + 2 && v !== a + 3)); if (l.includes('pyt')) kinds.set(pick(fri), 'pyt'); if (l.includes('stjerne')) kinds.set(pick(l.includes('pyt') ? [2, 3, 4].map((v) => o + v) : fri), 'stjerne');
+    }
+    const gaps = !F.huller ? [] : F.huller > 1 ? this.tal20.filter((v) => v % 5 && !kinds.has(v)) : sample([4, 5, 6, 7, 9, 11, 13, 14, 15, 16, 18].filter((v) => !kinds.has(v)), 4);
     this.props = [this.add((g) => sprite(g, `tal-sti${two}${this.w}`, this.w + 40, two ? 420 : 220, (q) => {
       for (const r of two ? [0, 1] : [0]) { q.save(); q.translate(0, two ? -106 + r * 212 : 0); const a = r ? x0 - this.w / 2 - 14 : 14 - this.w / 2, b = x0 + P * 10 - this.w / 2 + 12; fill(q, box(a + 6, 14, b - a - 12, m.H + 14, 50), 'rgba(46,31,71,.13)'); clay(q, box(a, -2, b - a, m.H + 18, [40, 40, 50, 50]), '#f3d6a0', -2, m.H + 16, 8); line(q, 'rgba(255,250,240,.5)', 4, (c) => { c.moveTo(a + 40, 5); c.lineTo(b - 40, 5); }); q.restore(); }
       if (two) { q.setLineDash([1, 19]); line(q, '#fffaf0', 9, (c) => { const a = x0 + P * 10 - this.w / 2 + 2, b = x0 - this.w / 2 - 6, y = -106 + m.H + 28; c.moveTo(a - P * 0.45, y); c.lineTo(b + P * 0.45, y); }); q.setLineDash([]); }
@@ -215,9 +240,9 @@ export class Tal extends Game {
     // Terninger: barnets store midt for, Dryps små ved siden af ham
     const y = this.h - (two ? 44 : 62), r = two ? 58 : 70, low = R.max === 3, cx = this.w * 0.56;
     this.props.push(this.add((g) => { const on = this.phase === 'slå' || this.phase === 'hop', p = on ? 0.5 + Math.sin(this.t * 4) * 0.5 : 0; g.save(); g.scale(1, 0.24); fill(g, circle(6, 26, 216), 'rgba(46,31,71,.12)'); fill(g, circle(0, 0, 214 + p * 9), on ? mix('#ffc3d9', '#ff8fba', 0.4 + p * 0.6) : '#ffd5e4'); fill(g, circle(0, 0, 190), '#fff6ea'); fill(g, circle(0, 0, 168), '#ffe9f0'); g.restore(); }, { x: cx, y, z: 5 }));
-    this.mine = (R.dice > 1 ? [-92, 92] : [0]).map((d) => new Die(this, cx + d, y, r, '#fff3e0', '#b04fa3', low, 'terning'));
-    this.his = (R.dice > 1 ? [242, 338] : [276]).map((x) => new Die(this, x, this.h - 34, R.dice > 1 ? 33 : 42, '#a9d4fb', '#2f5fa8', low, 'terning-dryp'));
-    for (const d of this.mine) d.node.onDown = () => this.grab();
+    this.mine = (to ? [-92, 92] : [0]).map((d) => new Die(this, cx + d, y, r, '#fff3e0', '#b04fa3', low, 'terning'));
+    const hans = F.slag.includes('to'); this.his = (hans ? [242, 338] : [276]).map((x) => new Die(this, x, this.h - 34, hans ? 33 : 42, '#a9d4fb', '#2f5fa8', low, 'terning-dryp'));
+    for (const d of this.mine) d.node.onDown = () => { if (this.phase === 'terning') { this.valgt = d; this.wake?.(); } else this.grab(); };
     for (const d of this.his) d.node.onDown = () => this.skip?.();
   }
   private tile(g: G, f: Field, c: string) {
@@ -228,6 +253,7 @@ export class Tal extends Game {
       clay(q, box(-W / 2, -26, W, 42, 21), light(col, 0.4), -26, 16, 3);
       if (f.kind === 'bue') { q.save(); q.clip(box(-W / 2 + 5, -22, W - 10, 33, 16)); RAIN.forEach((k, i) => fill(q, box(-W / 2, -22 + i * 6.8, W, 7.5, 0), k)); q.restore(); }
       if (f.kind === 'pyt') { fill(q, path((p) => { p.ellipse(0, -5, W * 0.42, 13, 0, 0, TAU); p.roundRect(-W * 0.3, -4, 15, 28, 8); p.roundRect(W * 0.16, -4, 12, 20, 6); }), '#5db8f2'); fill(q, oval(-8, -8, W * 0.24, 5), 'rgba(255,255,255,.55)'); }
+      if (f.kind === 'stjerne') { fill(q, box(-W / 2 + 5, -22, W - 10, 33, 16), '#fff3b0'); for (const [x, z] of [[-W * 0.3, 0.7], [0, 1], [W * 0.3, 0.7]]) { q.save(); q.translate(x, -6); q.scale(z, z); q.beginPath(); starPath(q, 15); q.fillStyle = '#f5a623'; q.fill(); q.restore(); } }
       if (f.gap) { q.setLineDash([9, 9]); q.strokeStyle = alpha(INK, 0.32); q.lineWidth = 4; q.stroke(box(-W / 2 + 13, 25, W - 26, H - 36, 14)); q.setLineDash([]); }
       else digits(q, f.n, 0, (H + 18) / 2 + 1, H * (f.n > 9 ? 0.64 : 0.74));
     });
@@ -272,30 +298,38 @@ export class Tal extends Game {
   private async special(r: Runner) {
     const f = this.fields[r.pos - 1]; if (!f?.kind) return;
     const elin = r.who === 'elin'; await this.wait(0.12);
-    if (f.kind === 'bue') { sfx.grow(); if (elin || Math.random() < 0.5) void say('tal.stige'); r.happy = 1.2; fx.sparkle(f.x, f.y - 60, '#ff8fba', 12, 260); r.pos = f.n + 1; await this.hop(r, f.n + 2, 0.6, false); fx.sparkle(r.n.x, r.n.y - 50, '#ffd75e', 10, 220); }
+    if (f.kind === 'stjerne') { sfx.magic(); void say('tal.stjerne'); r.happy = 1.4; fx.sparkle(f.x, f.y - 60, '#ffcb3a', 16, 280); this.igen = true; void r.n.leap(this, r.n.x, r.n.y + r.n.lift, 0.4, 90); await this.wait(0.45); f.kind = ''; f.node.poke(8); }
+    else if (f.kind === 'bue') { sfx.grow(); if (elin || Math.random() < 0.5) void say('tal.stige'); r.happy = 1.2; fx.sparkle(f.x, f.y - 60, '#ff8fba', 12, 260); r.pos = f.n + 1; await this.hop(r, f.n + 2, 0.6, false); fx.sparkle(r.n.x, r.n.y - 50, '#ffd75e', 10, 220); }
     else { sfx.splash(); if (elin || Math.random() < 0.5) void say('tal.vandpyt'); for (let i = 0; i < 14; i++) fx.emit({ x: f.x + rand(24, -24), y: f.y - 8, vx: rand(170, -170), vy: rand(-160, -380), g: 900, life: 0.7, size: rand(20, 10), color: pick(['#5db8f2', '#a9dcfb']), kind: 'drop' }); r.n.poke(12); await this.wait(0.45); await this.hop(r, f.n - 1, 0.34, false); }
     await quiet(this);
   }
-  private split(v: number) { if (this.mine.length < 2) return [v]; const a = clamp(Math.round(v / 2 + rand(1.6, -1.6)), Math.max(1, v - 6), Math.min(6, v - 1)); return [a, v - a]; }
+  private split(v: number) { if (this.his.length < 2) return [v]; const a = clamp(Math.round(v / 2 + rand(1.6, -1.6)), Math.max(1, v - 6), Math.min(6, v - 1)); return [a, v - a]; }
   private press() { return new Promise<void>((r) => { this.wake = () => { this.wake = null; r(); }; }); }
 
   private async elinTurn() {
     const R = RULES[this.lv - 1], me = this.mover = this.me; this.turns++; this.mistakes = this.gaps = 0;
     const talk: Line[] = [...this.tail, ...(this.turns > 1 && this.turns < 4 ? ['tal.dig' as const] : [])]; this.tail = [];
+    // Frem og tilbage kræver plads til flaget
+    const l = this.form.slag; this.slag = l[(this.turns + this.skift) % l.length]; if (this.slag === 'minus' && me.pos > this.N - 7) this.slag = l.find((k) => k !== 'minus') ?? 'vaelg'; this.igen = false;
+    this.mine.forEach((d, i) => { d.pil = this.slag === 'minus' ? (i ? -1 : 1) : 0; d.body = this.slag === 'minus' && i ? '#d5e8ff' : '#fff3e0'; d.ink = this.slag === 'minus' && i ? '#2f5fa8' : '#b04fa3'; d.node.alpha = 1; });
     this.phase = 'slå'; this.idle = 0; for (const d of this.mine) d.invite();
     this.tell(talk, ['tal.dig']); if (!talk.length && this.turns > 1) bell(784, 0.2);
     await this.press();
     this.phase = 'ro'; this.elin.react('point', 0.9);
     const one = () => Math.ceil(rand(R.max)), behind = this.foe.pos - me.pos > R.max / 2;
     // Bagud? Så er det bedste af to slag, der tæller. Det holder løbet spændende.
-    const vs = this.mine.map(() => (behind ? Math.max(one(), one()) : one())), sum = vs.reduce((a, b) => a + b, 0);
+    const slag = this.slag, god = () => (behind ? Math.max(one(), one()) : one()); let vs = this.mine.map(god);
+    if (slag === 'dobbelt') vs = [vs[0], vs[0]]; else if (slag === 'vaelg') { while (vs[0] === vs[1]) vs[1] = one(); } else if (slag === 'minus') { vs[0] = 3 + Math.ceil(rand(3)); vs[1] = Math.ceil(rand(Math.min(3, vs[0] - 1))); }
     await Promise.all(this.mine.map((d, i) => this.wait(i * 0.09 + 0.001).then(() => d.roll(vs[i], this.dx))));
-    this.target = Math.min(me.pos + sum, this.N); this.hints = 0;
-    let said: Line[] = [num(sum)];
-    if (vs.length > 1) { await this.addUp(vs[0], vs[1]); said = [num(vs[0]), 'tal.og', num(vs[1]), 'tal.er', num(sum)]; }
+    this.hints = 0; this.tilbage = 0; let sum = vs.reduce((a, b) => a + b, 0), said: Line[] = [num(sum)], sp: Line = 'tal.hvor';
+    if (slag === 'to') { await this.addUp(vs[0], vs[1]); said = [num(vs[0]), 'tal.og', num(vs[1]), 'tal.er', num(sum)]; }
+    else if (slag === 'dobbelt') { said = [num(vs[0]), 'tal.og', num(vs[1])]; sp = 'tal.dobbelt'; }
+    else if (slag === 'minus') { sum = vs[0]; this.tilbage = vs[1]; said = []; sp = 'tal.minus'; }
+    else if (slag === 'vaelg') { sum = await this.vaelgTerning(); said = [num(sum)]; }
+    this.target = Math.min(me.pos + sum, this.N) - this.tilbage;
     // To skæve gæt i træk? Så hopper barnet selv felt for felt i næste tur og får fornemmelsen igen.
-    if (this.lv < 3 || this.skew > 1) { this.tell([...said, ...(this.skew > 1 ? ['tal.hop' as const] : this.few('tal.hop', 1))], ['tal.hop']); this.skew = 0; await this.hopSelf(me); }
-    else this.skew = (await this.predict(me, [...said, ...this.few('tal.hvor')], ['tal.hvor'], PAL.pink)) ? 0 : this.skew + 1;
+    if (!this.tilbage && (this.form.hop || this.skew > 1)) { this.tell([...said, ...(this.skew > 1 ? ['tal.hop' as const] : this.few('tal.hop', 1))], ['tal.hop']); this.skew = 0; await this.hopSelf(me); }
+    else this.skew = (await this.predict(me, [...said, ...this.few(sp, sp === 'tal.hvor' ? 2 : 3)], [sp], PAL.pink)) ? 0 : this.skew + 1;
     this.score.n++; if (this.mistakes) this.score.bad++; else if (this.hints > 1) this.score.help++;
     await this.wait(0.15); fx.sparkle(me.n.x, me.n.y - 70, '#ffd75e', 7, 190); me.happy = 0.8;
     if (me.pos < this.N) await this.special(me);
@@ -303,20 +337,28 @@ export class Tal extends Game {
     for (const d of this.mine) d.slide(d.homeX, 0.82);
     return me.pos >= this.N;
   }
-  /** Niveau 1–2: barnet hopper selv og bestemmer farten. Peger det direkte på landingsfeltet, tæller brikken derhen. */
+  private skift = 0;
+  /** Hvor ender turen, når feltets kraft er regnet med? Stjernen er en hel tur værd. */
+  private vaerd(k: number) { const t = Math.min(this.me.pos + k, this.N), f = this.fields[t - 1].kind; return t + (f === 'bue' ? 2 : f === 'pyt' ? -1 : f === 'stjerne' ? 3.5 : 0); }
+  /** To terninger, og barnet bestemmer selv, hvilken der gælder. Begge er tilladt, men den ene kan være klogere. */
+  private async vaelgTerning() {
+    this.phase = 'terning'; this.idle = 0; this.valgt = null; this.tell(this.few('tal.vaelg', 3), ['tal.vaelg']); while (!this.valgt) await this.press(); this.phase = 'ro'; const d = this.valgt as Die, andre = this.mine.filter((q) => q !== d);
+    sfx.pick(); d.node.poke(9); if (andre.every((q) => this.vaerd(d.value) >= this.vaerd(q.value))) { fx.sparkle(d.node.x, d.node.y - 60, '#ffd75e', 9, 200); bell(1046, 0.22); } for (const q of andre) { q.used = q.value; void this.tween(q.node, { alpha: 0.35, scale: 0.7 }, 0.3); } return d.value;
+  }
+  /** Barnet hopper selv og bestemmer farten. Peger det direkte på landingsfeltet, tæller brikken derhen. */
   private async hopSelf(r: Runner) {
     this.phase = 'hop'; this.nudge = this.jump = false; this.idle = 0;
     while (r.pos < this.target) { await this.press(); if (this.jump) { this.phase = 'ro'; this.jump = false; await this.countTo(r); } }
     this.phase = 'ro'; await this.wait(0.3);
   }
-  /** Fra niveau 3: barnet peger først. Så tælles der højt, og alle kan se, om det passede. */
+  /** Barnet peger først. Så tælles der højt, og alle kan se, om det passede. */
   private async predict(r: Runner, talk: Line[], again: Line[], c: string) {
     this.guess = 0; this.phase = 'gæt'; this.idle = 0; this.tell(talk, again);
     while (!this.guess) await this.press();
     this.phase = 'ro'; const f = this.fields[this.guess - 1], ok = f.n === this.target, flag = this.plant(f, c); await this.wait(0.35);
     await this.countTo(r);
     if (ok) { this.right(f.x, f.y - 60); void this.tween(flag, { y: flag.y - 34 }, 0.2).then(() => this.tween(flag, { y: f.y + 2 }, 0.35, ease.bounce)); await this.wait(0.5); }
-    else { void this.tween(flag, { rot: 1 }, 0.4, ease.bounce); r.n.poke(9); this.wrong(...(r === this.me ? this.few('tal.her') : []), num(this.target)); await quiet(this); }
+    else { void this.tween(flag, { rot: 1 }, 0.4, ease.bounce); r.n.poke(9); this.wrong(...(r === this.me && this.slag !== 'minus' ? this.few('tal.her') : []), num(this.target)); await quiet(this); }
     this.pull(f, flag); return ok;
   }
   /** Et lille flag på det felt, nogen har peget på. */
@@ -329,12 +371,14 @@ export class Tal extends Game {
   /** Brikken går til landingsfeltet og siger hvert felt højt, i et tempo, hvor barnet kan pege og tælle med. */
   private async countTo(r: Runner) {
     if (this.chip) { const c = this.chip; this.chip = null; void this.tween(c, { scale: 0 }, 0.2).then(() => (c.dead = true)); }
-    while (r.pos < this.target) {
+    const top = this.target + this.tilbage, blind = this.form.huller === 2;
+    while (r.pos < top) {
       const k = r.pos + 1, f = this.fields[k - 1];
-      // Kun ét forsvundet tal pr. tur. Resten kommer tilbage, når brikken tæller forbi.
-      if (f.gap && this.gaps++) { f.gap = false; f.node.poke(8); } else if (f.gap) await this.missing(f);
+      // Kun ét forsvundet tal pr. tur. Resten kommer tilbage, når brikken tæller forbi. Er næsten alle væk, spørges der til landingsfeltet
+      if (f.gap && (blind ? k !== this.target || this.tilbage : this.gaps++)) { f.gap = false; f.node.poke(8); } else if (f.gap) await this.missing(f);
       this.spend(); await Promise.all([this.hop(r, k, 0.32, false), this.after(say(num(k))), this.wait(BEAT)]);
     }
+    if (this.tilbage) { await this.wait(0.25); sfx.slide(false); r.n.poke(9); while (r.pos > this.target) { this.spend(); await Promise.all([this.hop(r, r.pos - 1, 0.36, false), this.after(say(num(r.pos - 1))), this.wait(BEAT)]); } this.tilbage = 0; }
   }
   /** Et øje på terningen er brugt. */
   private spend() { const d = this.mine.find((o) => o.used < o.value); if (d) { d.used++; d.node.poke(3); } }
@@ -391,7 +435,7 @@ export class Tal extends Game {
     for (let i = 1; i <= k; i++) { if (me !== this.counting) return; this.spend(); bell(392 * 2 ** ((i % 8) / 12), 0.15); await Promise.all([this.after(say(num(i))), this.wait(BEAT)]); }
     await this.wait(0.5); if (me === this.counting) for (const d of this.mine) d.used = 0;
   }
-  /** Niveau 5: feltet har mistet sit tal. */
+  /** Feltet har mistet sit tal. */
   private async missing(f: Field) {
     this.tell(['tal.mangler']); f.node.poke(6); f.lit = 0.6;
     const n = await this.pickNo(f.n, shuffle([f.n - 1, f.n + 1, f.n + 2, f.n > 10 ? f.n - 10 : f.n + 10].filter((v) => v > 0 && v <= 20)), (nth) => {
@@ -409,7 +453,7 @@ export class Tal extends Game {
     this.dryp.react('dance', 1.6); if (!speaking && (this.turns < 3 || Math.random() < 0.3)) void say('tal.mig');
     // Han slår selv om lidt – eller med det samme, hvis en anden trykker på terningen
     await Promise.race([this.wait(0.75), new Promise<void>((r) => { this.skip = r; })]); this.skip = null;
-    const v = drypLuck(d.pos, this.me.pos, this.N, two ? 2 : 1, R.max * R.dice, win), vs = this.split(v);
+    const v = drypLuck(d.pos, this.me.pos, this.N, two ? 2 : 1, R.max * this.his.length, win), vs = this.split(v);
     await Promise.all(this.his.map((q, i) => q.roll(vs[i], 0, true)));
     for (let k = Math.min(v, this.N - d.pos); k > 0; k--) { const q = this.his.find((o) => o.used < o.value); if (q) q.used++; await this.hop(d, d.pos + 1, v > 6 ? 0.16 : 0.2, false); }
     await quiet(this); this.tail = [num(d.pos)];
@@ -419,7 +463,7 @@ export class Tal extends Game {
   }
   /** Dryps tur: han slår og sætter sit flag, hvor han tror, han lander. Barnet dømmer og viser ham det rigtige. */
   private async drypRound() {
-    const d = this.mover = this.foe, one = () => Math.ceil(rand(RULES[this.lv - 1].max)); let vs = this.mine.map(one); while (vs[0] < 2 && vs.length < 2) vs = [one()];
+    const d = this.mover = this.foe, one = () => Math.ceil(rand(RULES[this.lv - 1].max)); let vs = this.mine.map(one); for (const q of this.mine) { q.pil = 0; q.node.alpha = 1; } this.slag = 'en'; this.tilbage = 0; while (vs[0] < 2 && vs.length < 2) vs = [one()];
     const v = vs.reduce((a, b) => a + b, 0), from = 1 + Math.floor(rand(Math.min(this.N - v - 1, this.N > 10 ? 9 : 4))), land = this.target = from + v; this.phase = 'dryp'; this.now = ['tur.nu'];
     for (const f of this.fields) f.gap = false; for (const q of this.his) q.node.enabled = false;
     void say('tur.nu'); this.dryp.react('dance', 2); await this.wait(0.7); d.pos = from; const p = this.pos(from, d); void d.n.leap(this, p.x, p.y, 0.6, 110);
@@ -446,8 +490,8 @@ export class Tal extends Game {
     if (i) this.tail = ['tal.velkommen'];
     // Første løb vinder barnet helst, og aldrig to nederlag i træk med vilje
     const win = !this.lost && (i > 0 || (store.plays.tal ?? 1) > 1) ? Math.random() < 0.3 : true;
-    let won = false;
-    for (;;) { if (await this.elinTurn()) { won = true; break; } if (await this.drypTurn(win)) break; }
+    let won = false; this.skift = Math.floor(rand(2));
+    ude: for (;;) { if (await this.elinTurn()) { won = true; break; } if (this.igen) continue; do { this.igen = false; if (await this.drypTurn(win)) { won = false; break ude; } } while (this.igen); }
     this.phase = 'ro'; this.lost = won ? 0 : 1; this.tail = [];
     // Et løb er mange opgaver: en enkelt skæv tur ud af fem er i orden, men er over halvdelen skæve, er det for svært
     const { n, bad, help } = this.score; this.mistakes = bad <= n * 0.2 ? 0 : bad > 1 && bad > n / 2 ? 3 : 1; this.hints = help > n / 3 ? 2 : 0;
@@ -466,6 +510,7 @@ export class Tal extends Game {
     const at = (k: number) => { const f = this.fields[k - 1]; return { x: f.x, y: f.y + 30 }; };
     if (this.tur) { const m = this.tur.bot(); return m && 'tap' in m ? m.tap : null; }
     if (this.phase === 'slå') { const n = this.mine[0].node; return { x: n.x, y: n.y - this.mine[0].r }; }
+    if (this.phase === 'terning') { const d = [...this.mine].sort((a, b) => this.vaerd(b.value) - this.vaerd(a.value))[0]; return { x: d.node.x, y: d.node.y - d.r }; }
     if (this.phase === 'hop' && this.mover.pos < this.target) return at(this.mover.pos + 1);
     if (this.phase === 'gæt') return at(this.target);
     if (this.phase === 'vælg') { const t = this.tokens.find((q) => q.v === this.want); return t && t.n.scale > 0.8 ? { x: t.n.x, y: t.n.y } : null; }
@@ -476,7 +521,7 @@ export class Tal extends Game {
     const p = this.next(); if (!p) return null;
     const field = (k: number) => { const f = this.fields[k - 1]; return f && { tap: { x: f.x, y: f.y + 30 } }; };
     if (this.phase === 'hop') { const k = [this.mover.pos + 2, this.mover.pos + 3].find((q) => q !== this.target); return { tap: p, wrong: field(k!) }; }
-    if (this.phase === 'gæt') return { tap: p, wrong: field(this.target - 1 > this.mover.pos ? this.target - 1 : this.target + 1) };
+    if (this.phase === 'gæt') return { tap: p, wrong: field(this.target - 1 > this.mover.pos ? this.target - 1 : this.target < this.N ? this.target + 1 : this.target - 1) };
     if (this.phase === 'vælg') { const t = this.tokens.find((q) => q.n.enabled && q.v !== this.want); return { tap: p, wrong: t && { tap: { x: t.n.x, y: t.n.y } } }; }
     return { tap: p };
   }

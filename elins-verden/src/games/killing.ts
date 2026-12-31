@@ -2,24 +2,27 @@ import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
-import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, line, mouth, oval, path, poly, shadow, sprite } from '../art/kit';
-import { clamp, dark, ease, light, pick, rand, sample, shuffle } from '../engine/util';
+import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, line, mouth, oval, path, shadow, sprite } from '../art/kit';
+import { alpha, clamp, dark, ease, light, pick, rand, sample, shuffle } from '../engine/util';
 import { num } from '../words';
-import { BEAT, Hopper, digits, fives, plate, quiet, treatOf } from './tal';
+import { nyt, opgave, type Typer } from '../store';
+import { BEAT, Hopper, badge, digits, fives, plate, quiet, treatOf } from './tal';
 import { DrypTur } from './dryptur';
 import { motif } from '../art/made';
+import { godt } from '../art/killing';
+import { Taeller } from './tal-ting';
 
 // ---- Killingen ----
 /** c = pels, s = striber, p = pletter, m = maske og ører, h = halsbånd */
-interface Fur { c: string; s?: string; p?: [string, string]; m?: string; w?: boolean; h: string }
-const FUR: Fur[] = [
+export interface Fur { c: string; s?: string; p?: [string, string]; m?: string; w?: boolean; h: string }
+export const FUR: Fur[] = [
   { c: '#ffab5c', s: '#e8813a', w: true, h: PAL.blue }, { c: '#aab6d0', s: '#7f8db0', w: true, h: PAL.red }, { c: '#fff4e6', p: ['#f7a35c', '#7a6a86'], h: PAL.green }, { c: '#6f6088', w: true, h: PAL.yellow },
   { c: '#f6e0c4', m: '#a57f6d', h: PAL.purple }, { c: '#b98058', s: '#935d3a', h: PAL.pink }, { c: '#fffaf3', h: PAL.red }, { c: '#ffd27a', s: '#eda93f', w: true, h: PAL.purple },
   { c: '#cdbcf0', w: true, h: PAL.orange }, { c: '#8d99b5', m: '#5f6a88', h: PAL.yellow }, { c: '#ffc3a0', w: true, s: '#f0966c', h: PAL.green }, { c: '#e9e4f2', p: ['#a99cc4', '#a99cc4'], h: PAL.blue },
 ];
-interface Look { t: number; seed?: number; look?: Pt; open?: number; happy?: boolean; air?: boolean; asleep?: boolean }
+export interface Look { t: number; seed?: number; look?: Pt; open?: number; happy?: boolean; air?: boolean; asleep?: boolean }
 /** Hovedet, origo midt i ansigtet. */
-function head(g: G, f: number, l: Look) {
+export function head(g: G, f: number, l: Look) {
   const F = FUR[f];
   sprite(g, 'kil-hoved' + f, 170, 150, (q) => {
     for (const s of [-1, 1]) {
@@ -44,7 +47,7 @@ function head(g: G, f: number, l: Look) {
   eyes(g, 0, -3, 54, 12.5, { look: l.look, blink, happy: l.happy && !l.asleep });
   if ((l.open ?? 0) > 0.08) mouth(g, 0, 18, 19, l.open!); else line(g, F.m ? '#4b3a4a' : INK, 2.8, (c) => { c.moveTo(-10, 18); c.quadraticCurveTo(-5, 24, 0, 17); c.quadraticCurveTo(5, 24, 10, 18); });
 }
-const paw = (g: G, f: number, x: number, y: number, r: number, rot = 0) => { const F = FUR[f]; g.save(); g.translate(x, y); g.rotate(rot); clay(g, oval(0, 0, r, r * 1.3), F.w ? '#fffaf0' : F.m ?? light(F.c, 0.3), -r * 1.3, r * 1.3, 2); g.restore(); };
+export const paw = (g: G, f: number, x: number, y: number, r: number, rot = 0) => { const F = FUR[f]; g.save(); g.translate(x, y); g.rotate(rot); clay(g, oval(0, 0, r, r * 1.3), F.w ? '#fffaf0' : F.m ?? light(F.c, 0.3), -r * 1.3, r * 1.3, 2); g.restore(); };
 /** Halen, fra (0,0) og op. */
 function tail(g: G, f: number, sway: number, len = 1) {
   const F = FUR[f], d = (c: G) => { c.moveTo(0, 0); c.bezierCurveTo(30 * len, 2, 34 * len + sway * 16, -44 * len, 12 * len + sway * 30, -72 * len); };
@@ -66,20 +69,40 @@ export function kitten(g: G, f: number, l: Look) {
   g.save(); g.translate(0, -106 + b); g.rotate(Math.sin(l.t * 1.3 + s * 5) * 0.05); head(g, f, l); g.restore();
 }
 motif.kitten = kitten;
-const mjav = (p = 1, v = 0.2, at = 0) => { tone(560 * p, { to: 900 * p, type: 'triangle', dur: 0.13, vol: v, at }); tone(900 * p, { to: 480 * p, type: 'triangle', dur: 0.26, vol: v, at: at + 0.11 }); };
+export const mjav = (p = 1, v = 0.2, at = 0) => { tone(560 * p, { to: 900 * p, type: 'triangle', dur: 0.13, vol: v, at }); tone(900 * p, { to: 480 * p, type: 'triangle', dur: 0.26, vol: v, at: at + 0.11 }); };
 
-/** Tallet over hovedet på den, der bliver talt. */
-const badge = (g: G, n: number) => sprite(g, 'kil-no' + n, 90, 100, (c) => { fill(c, poly(-10, 22, 10, 22, 0, 42), '#ffcb3a'); clay(c, circle(0, 0, 30), '#ffcb3a', -30, 30, 4); fill(c, circle(0, 0, 23), '#fffaf0'); digits(c, n, 0, 1, n > 9 ? 29 : 35); });
 class Kis extends Hopper { f = 0; seed = 0; no = 0; noT = 0; happy = 0; open = 0; asleep = false; side = 0; seat: Pt = { x: 0, y: 0 }; inside = false }
 interface Peek { kind: 'hoved' | 'hale' | 'pote' | 'øjne'; f: number; t: number; x: number }
-type Task = 'taelt' | 'gemt' | 'kommer' | 'gaar' | 'lav';
+
+// ---- Opgaverne ----
+export type Task = 'taelt' | 'gemt' | 'kommer' | 'gaar' | 'lav' | 'mangler' | 'kurve';
+export const TYPER: Typer<Task> = { taelt: [1, 2], kommer: [1, 5], lav: [1, 8], gemt: [2, 8], gaar: [2, 6], mangler: [3, 8], kurve: [6, 8] };
+/** n = i alt (eller målet), a = dem, man kan se, b = dem, der kommer, går eller gemmer sig. */
+export interface Opg { k: Task; n: number; a: number; b: number; ret: number; /** Målet som et regnestykke: 4 + 3. */ led: number[]; /** Fisk til hver. */ hver: number; /** Tallene på kurvene; 0 = spørgsmålstegn. */ kurve: number[] }
+const heltal = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
+function ny(k: Task, lv: number): Opg {
+  const o = { k, n: 0, a: 0, b: 0, ret: 0, led: [], hver: 1, kurve: [] } as Opg;
+  if (k === 'taelt') o.n = o.ret = lv < 2 ? heltal(3, 5) : heltal(5, 8);
+  else if (k === 'gemt') { const svaer = lv > 3; o.n = svaer ? heltal(lv > 6 ? 8 : 6, 10) : heltal(3, lv < 3 ? 5 : 6); o.ret = o.b = svaer ? heltal(lv > 6 ? 3 : 2, Math.min(lv > 6 ? 7 : 5, o.n - 2)) : heltal(1, o.n - 1); o.a = o.n - o.b; }
+  else if (k === 'kommer') { o.n = o.ret = lv < 2 ? heltal(3, 5) : lv < 4 ? heltal(5, 8) : heltal(7, 10); o.b = heltal(1, Math.min(lv < 2 ? 2 : 4, o.n - 2)); o.a = o.n - o.b; }
+  else if (k === 'gaar') { o.n = lv < 3 ? heltal(3, 5) : lv < 4 ? heltal(5, 8) : heltal(7, 10); o.b = heltal(lv < 3 ? 1 : 2, Math.min(lv < 3 ? 2 : lv < 5 ? 4 : 6, o.n - 1)); o.a = o.ret = o.n - o.b; }
+  else if (k === 'lav') { // a ligger i kurven fra begyndelsen. Fra niveau 6 kan der også være for mange
+    o.n = o.ret = lv < 2 ? heltal(2, 5) : lv < 3 ? heltal(4, 7) : lv < 6 ? heltal(6, 10) : heltal(4, 10); const d = lv < 2 ? heltal(1, 3) : heltal(2, lv < 3 ? 3 : 4); o.a = lv > 5 && Math.random() < 0.5 && o.n + d <= 10 ? o.n + d : Math.max(0, o.n - d); o.b = o.n - o.a; if (lv > 6) { const p = heltal(1, o.n - 1); o.led = [p, o.n - p]; }
+  } else if (k === 'mangler') { if (lv > 6) { o.hver = 2; o.n = heltal(3, 5); o.a = heltal(2, 2 * o.n - 2); } else { o.n = lv < 5 ? heltal(4, 7) : heltal(6, 9); o.a = o.n - (lv < 5 ? heltal(1, 3) : heltal(2, 5)); } o.ret = o.n * o.hver - o.a; }
+  else { const ens = lv > 6 && Math.random() < 0.5; o.a = heltal(2, 5); o.ret = heltal(lv < 7 ? 1 : 2, 4); o.b = ens ? o.ret : heltal(2, lv < 7 ? 3 : 5); o.kurve = ens ? [0, 0] : [o.b, 0]; o.n = o.a + o.b + o.ret; }
+  return o;
+}
+/** En opgave, der ikke lige har været der. */
+export function lav(k: Task, lv: number): Opg { for (;;) { const o = ny(k, lv), id = [o.n, o.a, o.b, o.led.join('')].join(); if (nyt('killing.' + k, [id, 'x1', 'x2']) === id || Math.random() < 0.2) return o; } }
 const BW = 316, BH = 188;
+/** Papkassen, legetøjskisten og gavekassen: forside, klap, inderside og bånd. */
+const KASSER = [['#e3b57f', '#cf9c66', '#9c6b42', 'rgba(255,250,240,.28)'], ['#7fb3ea', '#5f97d6', '#41659b', '#ffd166'], ['#ff9fc0', '#f07fa6', '#a84f78', '#fffaf0']];
 
 /** Killingerne gemmer sig: tallenes dele, plus og minus med noget, der kan ses. Efter hvert svar tælles der efter. */
 export class Killing extends Game {
   id = 'killing' as const;
-  rounds = 6; canTurn = true;
-  private lv = 1; private cats: Kis[] = []; private last = '';
+  rounds = 6; maxLevel = 8; canTurn = true;
+  private lv = 1; private cats: Kis[] = []; private taeller = new Taeller(this); private skin = 0;
   private boxAt: Pt & { tip: number; shake: number } | null = null; private boxNodes: Node[] = [];
   private peek: Peek | null = null; private peekIn = 1.5;
   private tokens: { n: Node; v: number }[] = []; private right_ = 0;
@@ -90,7 +113,7 @@ export class Killing extends Game {
   /** Skiltet over tæppet, pladserne, der mangler i kurven, velkomsten (siges sammen med første opgave) og Dryps tur. */
   private spread = false; private sign: Node | null = null; private ghosts = false; private hello: Line[] = []; private tur: DrypTur | null = null;
 
-  async intro() { this.hello = ['killing.velkommen']; }
+  async intro() { this.hello = ['killing.velkommen']; if (this.level > 5) this.rounds = 5; }
   /** Stiller opgaven. Kun selve opgaven gentages, ikke velkomsten. */
   private task(...l: Line[]) { this.repeatLines = l; void this.ask(...this.hello, ...l); this.hello = []; }
 
@@ -127,7 +150,7 @@ export class Killing extends Game {
     return [...Array.from({ length: back }, (_, i) => ({ x: cx + (i - (back - 1) / 2) * step + (back === front ? step * 0.24 : 0), y: yb })), ...Array.from({ length: front }, (_, i) => ({ x: cx + (i - (front - 1) / 2) * step - (back === front ? step * 0.24 : 0), y: yf }))];
   }
   private clear() {
-    this.counting++; this.state = 'ro'; const old = this.cats, inn = this.inBasket; this.cats = [];
+    this.taeller.ryd(); this.counting++; this.state = 'ro'; const old = this.cats, inn = this.inBasket; this.cats = [];
     if (old.length) this.making = { k: 'kurv', furs: (inn.length ? inn : old).map((k) => k.f) };
     old.forEach((k, i) => { const y = k.inside ? this.h * 0.9 : k.seat.y; k.enabled = false; k.no = 0; k.tag = ''; k.inside = false; void this.travel(k, { x: this.w + 130 + i * 30, y }, i * 0.03).then(() => (k.dead = true)); });
     for (const n of [...this.boxNodes, ...this.extras]) void this.tween(n, { x: n.x + this.w * 0.6 }, 0.5, ease.in).then(() => (n.dead = true)); this.boxNodes = []; this.extras = []; this.boxAt = null; this.peek = null; this.ghosts = false; this.unhang();
@@ -152,23 +175,24 @@ export class Killing extends Game {
 
   // ---- Kassen ----
   private makeBox() {
+    this.skin = +nyt('killing.kasse', ['0', '1', '2']); const K = KASSER[this.skin], sk = this.skin;
     const B = (this.boxAt = { x: this.w * 0.8, y: this.h * 0.925, tip: 0, shake: 0 });
     const place = (g: G) => { g.translate(BW / 2, 0); g.rotate(B.tip * 1.5 + Math.sin(this.t * 38) * 0.035 * B.shake); g.translate(-BW / 2, 0); };
     const back = this.add((g) => {
       shadow(g, B.tip * 90, 2, 210, 0.3); place(g);
-      g.save(); g.translate(0, -BH / 2 - 10); sprite(g, 'kil-kasse-bag', BW + 140, BH + 200, (q) => { q.translate(0, BH / 2 + 10); clay(q, path((p) => { p.moveTo(-BW / 2 + 8, -BH + 4); p.lineTo(BW / 2 - 8, -BH + 4); p.lineTo(BW / 2 + 16, -BH - 62); p.quadraticCurveTo(0, -BH - 76, -BW / 2 - 16, -BH - 62); p.closePath(); }), '#cf9c66', -BH - 74, -BH, 4); fill(q, box(-BW / 2 + 6, -BH - 4, BW - 12, BH, 8), '#9c6b42'); }); g.restore();
+      g.save(); g.translate(0, -BH / 2 - 10); sprite(g, 'kil-kasse-bag' + sk, BW + 140, BH + 200, (q) => { q.translate(0, BH / 2 + 10); clay(q, path((p) => { p.moveTo(-BW / 2 + 8, -BH + 4); p.lineTo(BW / 2 - 8, -BH + 4); p.lineTo(BW / 2 + 16, -BH - 62); p.quadraticCurveTo(0, -BH - 76, -BW / 2 - 16, -BH - 62); p.closePath(); }), K[1], -BH - 74, -BH, 4); fill(q, box(-BW / 2 + 6, -BH - 4, BW - 12, BH, 8), K[2]); }); g.restore();
       const p = this.peek; if (!p) return; const e = Math.min(1, Math.sin(clamp(p.t / 1.7) * Math.PI) * 1.7);
       if (p.kind === 'hale') { g.save(); g.translate(p.x, -BH + 60 - e * 78); tail(g, p.f, Math.sin(this.t * 7), 1.25); g.restore(); }
       if (p.kind === 'hoved') { g.save(); g.translate(p.x, -BH + 52 - e * 70); g.scale(0.95, 0.95); head(g, p.f, { t: this.t, look: { x: Math.sin(this.t * 3), y: 0.3 } }); g.restore(); }
     }, { x: B.x + this.w * 0.5, y: B.y, z: 10 + (B.y - 30) / 50 });
     const front = this.add((g) => {
       place(g);
-      g.save(); g.translate(0, -BH / 2); sprite(g, 'kil-kasse', BW + 160, BH + 120, (q) => {
+      g.save(); g.translate(0, -BH / 2); sprite(g, 'kil-kasse' + sk, BW + 160, BH + 120, (q) => {
         q.translate(0, BH / 2);
-        for (const s of [-1, 1]) clay(q, path((p) => { p.moveTo(s * (BW / 2 - 4), -BH + 3); p.lineTo(s * (BW / 2 + 60), -BH + 42); p.quadraticCurveTo(s * (BW / 2 + 64), -BH + 62, s * (BW / 2 + 48), -BH + 62); p.lineTo(s * (BW / 2 - 4), -BH + 26); p.closePath(); }), '#cf9c66', -BH, -BH + 64, 3);
-        clay(q, box(-BW / 2, -BH, BW, BH, [6, 6, 16, 16]), '#e3b57f', -BH, 0, 7);
-        fill(q, box(-20, -BH, 40, BH, 0), 'rgba(255,250,240,.28)'); fill(q, oval(0, -BH + 42, 44, 20), '#7a5232'); line(q, 'rgba(255,255,255,.35)', 4, (c) => c.ellipse(0, -BH + 44, 45, 20, 0, 0.3, 2.8));
-        for (const [x, y, r] of [[-108, -48, -0.3], [112, -120, 0.35], [104, -36, 0.1]]) { q.save(); q.translate(x, y); q.rotate(r); q.globalAlpha = 0.34; fill(q, oval(0, 5, 12, 10), '#a9714b'); for (const [a, b] of [[-13, -6], [-5, -14], [5, -14], [13, -6]]) fill(q, circle(a, b, 4.6), '#a9714b'); q.restore(); }
+        for (const s of [-1, 1]) clay(q, path((p) => { p.moveTo(s * (BW / 2 - 4), -BH + 3); p.lineTo(s * (BW / 2 + 60), -BH + 42); p.quadraticCurveTo(s * (BW / 2 + 64), -BH + 62, s * (BW / 2 + 48), -BH + 62); p.lineTo(s * (BW / 2 - 4), -BH + 26); p.closePath(); }), K[1], -BH, -BH + 64, 3);
+        clay(q, box(-BW / 2, -BH, BW, BH, [6, 6, 16, 16]), K[0], -BH, 0, 7);
+        fill(q, box(-20, -BH, 40, BH, 0), K[3]); if (sk) for (const x of [-120, -66, 66, 120]) fill(q, circle(x, -64 - (Math.abs(x) > 100 ? 46 : 0), 13), alpha(K[3], 0.75)); fill(q, oval(0, -BH + 42, 44, 20), dark(K[2], 0.25)); line(q, 'rgba(255,255,255,.35)', 4, (c) => c.ellipse(0, -BH + 44, 45, 20, 0, 0.3, 2.8));
+        for (const [x, y, r] of sk ? [] : [[-108, -48, -0.3], [112, -120, 0.35], [104, -36, 0.1]]) { q.save(); q.translate(x, y); q.rotate(r); q.globalAlpha = 0.34; fill(q, oval(0, 5, 12, 10), '#a9714b'); for (const [a, b] of [[-13, -6], [-5, -14], [5, -14], [13, -6]]) fill(q, circle(a, b, 4.6), '#a9714b'); q.restore(); }
       }); g.restore();
       const p = this.peek; if (!p) return; const e = Math.min(1, Math.sin(clamp(p.t / 1.7) * Math.PI) * 1.7);
       if (p.kind === 'pote') { const w = Math.sin(this.t * 9) * 0.22 * e; g.save(); g.beginPath(); g.rect(-BW, -BH - 200, BW * 2, 200 + 4); g.clip(); g.translate(p.x, -BH + 40); g.rotate(w); line(g, FUR[p.f].c, 24, (c) => { c.moveTo(0, 20); c.lineTo(0, -22 - e * 40); }); paw(g, p.f, 0, -26 - e * 42, 15); g.restore(); }
@@ -247,25 +271,21 @@ export class Killing extends Game {
     await this.wait(1.25); await quiet(this);
   }
 
-  // ---- Opgaverne ----
-  private plan(i: number): Task { return (['taelt', 'gemt', i % 2 ? 'gaar' : 'kommer', 'gemt', (['lav', 'gemt', 'lav', 'gaar', 'lav'] as const)[i % 5]] as const)[this.lv - 1]; }
-  /** Nye tal, aldrig de samme to gange i træk. */
-  private fresh<T>(make: () => T): T { for (let i = 0; i < 40; i++) { const v = make(), k = JSON.stringify(v); if (k !== this.last) { this.last = k; return v; } } return make(); }
-  private int(a: number, b: number) { return a + Math.floor(Math.random() * (b - a + 1)); }
-
+  // ---- Runderne ----
   async round(i: number) {
     this.lv = this.level; this.treat = treatOf(i ? ['kat', 'mus', 'sok', 'fisk', 'spande', 'skaal', 'kugle'] : ['kat']); this.counted = 0; this.peek = null; this.repeatLines = null;
     this.hint = () => { const m = this.bot(); return !m ? null : 'tap' in m ? { from: m.tap } : 'drag' in m ? { from: m.drag[0], to: m.drag[1] } : null; };
-    const task = this.plan(i), furs = sample(FUR.map((_, k) => k), 12), out = (k: number): Pt => ({ x: k % 2 ? this.w + 90 : this.w + 40, y: this.h * (0.79 + (k % 3) * 0.06) });
-    if (this.turn) await this.drypCounts(furs, out);
-    else if (task === 'taelt') {
-      const n = this.fresh(() => this.int(3, 5)), seats = this.seats(n, 236, this.w - 50, true);
-      seats.forEach((s, k) => this.cat(furs[k], s, 0.98, out(k), k * 0.1));
+    const furs = sample(FUR.map((_, k) => k), 12), out = (k: number): Pt => ({ x: k % 2 ? this.w + 90 : this.w + 40, y: this.h * (0.79 + (k % 3) * 0.06) });
+    if (this.turn) { await this.drypCounts(furs, out); this.clear(); await quiet(this); return; }
+    const o = lav(opgave('killing', TYPER, this.lv), this.lv), { n, a, b } = o, { k: task } = o;
+    if (task === 'taelt') {
+      const seats = this.seats(n, 236, this.w - 50, n < 6);
+      seats.forEach((s, k) => this.cat(furs[k], s, n < 6 ? 0.98 : 0.86, out(k), k * 0.1));
       this.state = 'tæl'; this.task('killing.taelt'); await new Promise<void>((r) => (this.wake = r)); this.wake = null; this.state = 'ro';
       await this.wait(0.7); await quiet(this); for (const k of this.cats) k.no = 0; this.task('killing.ialt');
       await this.answer(n, [], (wrong) => this.count(this.cats, !wrong));
     } else if (task === 'gemt') {
-      const hard = this.lv > 3, [n, k] = this.fresh(() => { const n = hard ? this.int(6, 10) : this.int(3, 5); return [n, hard ? this.int(2, Math.min(5, n - 2)) : this.int(1, n - 1)]; });
+      const hard = this.lv > 3, k = b;
       this.makeBox(); const S = hard ? 0.78 : 0.92, all = this.seats(n, 246, this.w * 0.62);
       all.forEach((s, j) => this.cat(furs[j], s, S, { x: -90, y: s.y }, j * 0.06));
       // Alle er fremme, når skiltet kommer. Først når barnet har hørt, hvor mange de er, gemmer nogle sig.
@@ -277,29 +297,54 @@ export class Killing extends Game {
       } else { for (const c of hide) { await this.jumpIn(c, 0.05); await this.wait(0.12); } }
       this.peekIn = 0.8;
       await this.answer(k, [n - k, n], async (wrong) => { if (!wrong && !hard) void say('killing.ja'); await this.tipOut(); if (!hard) await quiet(this); const l = this.cats.filter((c) => hide.includes(c)); if (hard && !wrong) void this.count(l, true); else await this.count(l); }, hard ? () => this.sum(n - k, '+', k, n) : undefined);
-    } else if (task === 'kommer' || task === 'gaar') {
-      const plus = task === 'kommer', top = this.lv > 3 ? 10 : 8, [n, b] = this.fresh(() => { const n = this.int(this.lv > 3 ? 7 : 5, top); return [n, this.int(plus ? 1 : 2, Math.min(4, n - 2))]; }), a = n - b;
-      if (plus) {
-        const s1 = this.seats(a, 246, this.w * 0.6), s2 = this.seats(b, this.w * 0.64, this.w - 34);
-        s1.forEach((s, k) => this.cat(furs[k], s, 0.82, { x: -90, y: s.y }, k * 0.06)); await this.wait(1.2); this.task('killing.kommer', 'killing.ialt');
-        s2.forEach((s, k) => (this.cat(furs[a + k], s, 0.82, out(k), 0.2 + k * 0.16).side = 1)); await this.wait(0.9);
-        await this.answer(n, [a, n - 1, n + 1], async (wrong) => { if (wrong) await this.count(this.cats); else void this.count(this.cats, true); }, () => this.sum(a, '+', b, n));
-      } else {
-        const s1 = this.seats(n, 250, this.w - 110); s1.forEach((s, k) => this.cat(furs[k], s, 0.86, { x: -90, y: s.y }, k * 0.05)); this.hang(n, null); this.task(num(n), 'killing.alle'); await this.wait(1.5); await quiet(this);
-        const go = shuffle(this.cats).slice(0, b); this.task('killing.gaar', 'killing.tilbage'); for (const k of go) k.asleep = true; mjav(0.7, 0.12); await this.wait(0.5);
-        this.cats = this.cats.filter((k) => !go.includes(k)); go.forEach((k, j) => { k.enabled = false; k.tag = ''; k.asleep = false; void this.travel(k, { x: this.w + 120, y: k.y }, j * 0.16).then(() => (k.dead = true)); }); await this.wait(0.7);
-        await this.answer(a, [n, b, a + 1], async (wrong) => { if (wrong) await this.count(this.cats); else void this.count(this.cats, true); }, () => this.sum(n, '−', b, a));
-      }
-    } else await this.basket(furs);
+    } else if (task === 'kommer') {
+      const s1 = this.seats(a, 246, this.w * 0.6), s2 = this.seats(b, this.w * 0.64, this.w - 34);
+      s1.forEach((s, k) => this.cat(furs[k], s, 0.82, { x: -90, y: s.y }, k * 0.06)); await this.wait(1.2); this.task('killing.kommer', 'killing.ialt');
+      s2.forEach((s, k) => (this.cat(furs[a + k], s, 0.82, out(k), 0.2 + k * 0.16).side = 1)); await this.wait(0.9);
+      await this.answer(n, [a, n - 1, n + 1], async (wrong) => { if (wrong) await this.count(this.cats); else void this.count(this.cats, true); }, () => this.sum(a, '+', b, n));
+    } else if (task === 'gaar') {
+      const s1 = this.seats(n, 250, this.w - 110); s1.forEach((s, k) => this.cat(furs[k], s, 0.86, { x: -90, y: s.y }, k * 0.05)); this.hang(n, null); this.task(num(n), 'killing.alle'); await this.wait(1.5); await quiet(this);
+      const go = shuffle(this.cats).slice(0, b); this.task('killing.gaar', 'killing.tilbage'); for (const k of go) k.asleep = true; mjav(0.7, 0.12); await this.wait(0.5);
+      this.cats = this.cats.filter((k) => !go.includes(k)); go.forEach((k, j) => { k.enabled = false; k.tag = ''; k.asleep = false; void this.travel(k, { x: this.w + 120, y: k.y }, j * 0.16).then(() => (k.dead = true)); }); await this.wait(0.7);
+      await this.answer(a, [n, b, a + 1], async (wrong) => { if (wrong) await this.count(this.cats); else void this.count(this.cats, true); }, () => this.sum(n, '−', b, a));
+    } else if (task === 'mangler') await this.fisk(o, furs); else if (task === 'kurve') await this.sover(o, furs); else await this.basket(o, furs);
     this.clear(); await quiet(this);
+  }
+
+  /** Fisk til alle: hvor mange mangler der? De svømmer hen til killingerne, og dem uden kan tælles. */
+  private async fisk(o: Opg, furs: number[]) {
+    const { n, a, hver } = o, d = (this.w - 290) / n, S = Math.min(0.92, d / 112), y = this.h * 0.8, xs = Array.from({ length: n }, (_, i) => 250 + d * (i + 0.5)), r = 0.52, plads = (i: number): Pt => { const k = Math.floor(i / hver); return { x: xs[k] + (hver > 1 ? (i % 2 ? 24 : -24) : 0), y: this.h * 0.855 }; };
+    this.spread = true; xs.forEach((x, i) => this.cat(furs[i], { x, y }, S, { x: -90, y }, i * 0.05));
+    const fisk = (i: number, p: Pt) => { const q = this.add((g) => { shadow(g, 0, 40, 40, 0.22); g.rotate(Math.sin(this.t * 3 + i * 2) * 0.09); godt(g, 'fisk', i); }, { x: this.w + 60 + i * 40, y: p.y, z: 40, scale: r, hitW: 170, hitH: 170, tag: 'fisk' }); q.onDown = () => { q.poke(12); sfx.splash(); }; this.extras.push(q); return q; };
+    // Fiskene ligger tæt i en række for sig, så man må tælle eller parre dem i hovedet
+    const bw = 68, fiskene = Array.from({ length: a }, (_, i) => { const p = { x: this.w * 0.58 + (i - (a - 1) / 2) * bw + (a > 5 ? (i < 5 ? -8 : 8) : 0), y: this.h * 0.945 }, q = fisk(i, p); void this.tween(q, { x: p.x }, 0.7, ease.out, 0.4 + i * 0.05); return q; });
+    this.task(hver > 1 ? 'killing.fiskto' : 'killing.fisk'); await this.wait(1.2);
+    const vis = async (wrong: boolean) => { sfx.whoosh(); fiskene.forEach((q, i) => { const p = plads(i); void this.tween(q, { x: p.x, y: p.y }, 0.5, ease.inOut, i * 0.04); }); await this.wait(0.65 + a * 0.04); const tom = Array.from({ length: o.ret }, (_, i) => plads(a + i)); for (const p of tom) { const c = this.cats[Math.floor((p.x - 250) / d)]; if (c) c.open = 1; } mjav(1.3, 0.14); await this.taeller.op(tom.map((p) => ({ p: () => p })), { s: 0.8, hurtig: !wrong && o.ret > 3 }); };
+    await this.answer(o.ret, [a, n, o.ret + 1], vis, async () => { this.taeller.ryd(); await Promise.all(Array.from({ length: o.ret }, (_, i) => { const p = plads(a + i), q = fisk(a + i, p); return this.tween(q, { x: p.x }, 0.5, ease.out, i * 0.09).then(() => { sfx.snap(); fx.sparkle(p.x, p.y, '#ffcb3a', 5, 140); }); })); await this.sum(a, '+', o.ret, n * hver); });
+  }
+
+  /** Nogle er fremme, og resten sover i kurve med låg. Tre dele giver tilsammen tallet på skiltet. */
+  private async sover(o: Opg, furs: number[]) {
+    const { n, a, b, ret, kurve } = o, ens = !kurve[0], x0 = this.w * 0.665, dx = 214, y = this.h * 0.9, laag = [{ k: 0 }, { k: 0 }]; this.hang(n, null);
+    this.seats(a, 246, this.w * 0.5).forEach((s, i) => this.cat(furs[i], s, 0.84, { x: -90, y: s.y }, i * 0.07));
+    const kv = kurve.map((v, i) => { const q = this.add((g) => {
+      const l = laag[i].k, z = Math.sin(this.t * 2 + i) * 2; shadow(g, 0, 4, 110, 0.28); g.save(); g.translate(0, -58); sprite(g, 'kil-sovekurv', 250, 170, (c) => { const p = path((e) => { e.moveTo(-96, -26); e.lineTo(96, -26); e.quadraticCurveTo(92, 58, 66, 58); e.lineTo(-66, 58); e.quadraticCurveTo(-92, 58, -96, -26); }); clay(c, p, '#d99e5f', -26, 58, 7); c.save(); c.clip(p); for (let r = 0; r < 4; r++) for (let j = -5; j < 6; j++) line(c, (j + r) % 2 ? 'rgba(122,82,50,.28)' : 'rgba(255,240,214,.4)', 7, (e) => { const x = j * 24 + (r % 2) * 12, v = -10 + r * 20; e.moveTo(x - 8, v); e.quadraticCurveTo(x, v + 5, x + 8, v); }); c.restore(); }); g.restore();
+      if (l < 0.99) { g.save(); g.translate(l * 60, -96 + z * 0.4 - l * 150); g.rotate(l * 0.7); g.globalAlpha *= 1 - l; sprite(g, 'kil-sovelaag' + i, 240, 110, (c) => { clay(c, path((e) => { e.moveTo(-106, 22); e.bezierCurveTo(-96, -48, 96, -48, 106, 22); e.quadraticCurveTo(0, 40, -106, 22); }), i ? '#ff9fc0' : '#7fc3f7', -36, 32, 7); for (const [x, v] of [[-60, 4], [-22, -14], [24, -12], [62, 6]]) fill(c, circle(x, v, 7), 'rgba(255,250,240,.75)'); }); g.restore(); }
+      clay(g, circle(0, -46, 38), PAL.purple, -84, -8, 4); fill(g, circle(0, -46, 30), '#fffaf0'); if (v) { digits(g, v, 0, -51, 38); fives(g, v, 0, -28, 3.4, PAL.purple); } else digits(g, '?', 0, -46, 46 + Math.sin(this.t * 4) * 2, PAL.orange);
+    }, { x: x0 + i * dx + this.w * 0.5, y, z: 10 + y / 50, hitW: 200, hitH: 150, hitY: -60, tag: 'kurv' }); q.onDown = () => { q.poke(6); mjav(0.7, 0.1); fx.emit({ x: q.x, y: q.y - 130, vx: 20, vy: -60, g: 0, life: 1.1, size: 13, color: '#c9bfe0', kind: 'note' }); }; this.extras.push(q); void this.tween(q, { x: x0 + i * dx }, 0.55, ease.back, i * 0.1); return q; });
+    this.task(num(n), 'killing.alle'); await this.wait(1.3); await quiet(this); this.task(ens ? 'killing.ens' : 'killing.kurve'); this.repeatLines = [num(n), 'killing.alle', ens ? 'killing.ens' : 'killing.kurve']; await this.wait(0.5);
+    await this.answer(ret, [n - a, b, ret + 1, ret - 1], async (wrong) => {
+      for (const [i, antal] of [b, ret].entries()) { void this.tween(laag[i], { k: 1 }, 0.4, ease.out); sfx.pop(); const s = this.seats(antal, kv[i].x - 100, kv[i].x + 100).map((p) => ({ x: kv[i].x + (p.x - kv[i].x), y: p.y + (antal > 3 ? 0 : 20) })); for (let j = 0; j < antal; j++) { const c = this.cat(furs[(a + (i ? b : 0) + j) % 12], s[j], 0.6, { x: kv[i].x, y: y - 50 }, 0.05 + j * 0.07); c.hitW = 140; c.side = i + 1; } }
+      for (const q of kv) void this.tween(q, { alpha: 0 }, 0.4, ease.in, 0.3); await this.wait(0.95); await quiet(this); this.spread = false; await this.count(this.cats.filter((c) => c.side === 2), !wrong && ret > 3);
+    }, async () => { const n2 = this.add((g) => { fill(g, box(-292, -44, 584, 100, 40), 'rgba(46,31,71,.12)'); clay(g, box(-292, -52, 584, 100, 40), '#fffaf0', -52, 48, 6); [a, '+', b, '+', ret, '=', n].forEach((p, i) => digits(g, p, (i - 3) * 78, -2, i % 2 ? 50 : 62, i % 2 ? 'rgba(59,47,74,.6)' : dark([PAL.blue, PAL.pink, PAL.purple, PAL.green][i / 2], 0.12))); }, { x: this.w * 0.56, y: 138, z: 70, scale: 0 }); this.unhang(); this.extras.push(n2); void this.tween(n2, { scale: 1 }, 0.3, ease.back); await this.after(say(num(a), 'tal.og', num(b), 'tal.og', num(ret), 'tal.er', num(n))); });
   }
 
   /** Dryps tur: han tæller killingerne og springer én over, tæller én to gange eller tæller sig selv med. Barnet dømmer og tæller så selv. */
   private async drypCounts(furs: number[], out: (k: number) => Pt) {
-    const n = this.lv < 3 ? this.int(3, 5) : this.int(6, 8), S = n > 5 ? 0.86 : 0.98, host = this.host;
+    const n = this.lv < 3 ? heltal(3, 5) : heltal(6, 8), S = n > 5 ? 0.86 : 0.98, host = this.host;
     this.seats(n, 236, this.w - 50, n < 6).forEach((s, k) => this.cat(furs[k], s, S, out(k), k * 0.1));
     this.repeatLines = ['tur.nu']; void this.ask(...this.hello, 'tur.nu'); this.hello = []; this.dryp.react('dance', 2); await this.wait(0.9 + n * 0.1); await quiet(this);
-    const ok = Math.random() < 0.34, how = ok ? '' : pick(['over', 'dobbelt', 'selv'] as const), row: (Kis | null)[] = this.order(this.cats), j = 1 + this.int(0, n - 3);
+    const ok = Math.random() < 0.34, how = ok ? '' : pick(['over', 'dobbelt', 'selv'] as const), row: (Kis | null)[] = this.order(this.cats), j = 1 + heltal(0, n - 3);
     const missed = how === 'over' ? row.splice(j, 1)[0] : null; if (how === 'dobbelt') row.splice(j, 0, row[j]); if (how === 'selv') row.push(null);
     this.dryp.react('point', row.length * BEAT); let mine: Node | null = null, no = 0;
     for (const [i, k] of row.entries()) {
@@ -319,25 +364,25 @@ export class Killing extends Game {
     await this.wait(0.8); await quiet(this);
   }
 
-  // ---- Niveau 5: læg lige så mange, som tallet siger ----
+  // ---- Læg lige så mange, som tallet siger ----
   private repeatLines: Line[] | null = null;
   private get inBasket() { return this.cats.filter((k) => k.inside); }
   private slot(i: number): Pt { const B = this.goalAt; return { x: B.x + ((i % 5) - 2) * 63 + (i > 4 ? 16 : -15), y: B.y + (i > 4 ? -32 : 26) }; }
   private goalAt: Pt = { x: 0, y: 0 };
-  private async basket(furs: number[]) {
-    const [T, a] = this.fresh(() => { const T = this.int(6, 10); return [T, this.int(Math.max(3, T - 4), T - 2)]; }), b = T - a, B = (this.goalAt = { x: this.w * 0.775, y: this.h * 0.845 }); this.goal = T;
+  private async basket(o: Opg, furs: number[]) {
+    const { n: T, a, b, led } = o, B = (this.goalAt = { x: this.w * 0.775, y: this.h * 0.845 }); this.goal = T;
     const back = this.add((g) => { shadow(g, 0, 6, 230, 0.3); sprite(g, 'kil-kurv-bag', 460, 240, (q) => { clay(q, oval(0, -34, 196, 62), '#b27a45', -96, 28, 5); fill(q, oval(0, -26, 176, 48), '#8a5a35'); }); }, { x: B.x + 600, y: B.y, z: 10 + (B.y - 100) / 50 });
-    const front = this.add((g) => sprite(g, 'kil-kurv' + T, 480, 300, (q) => {
+    const front = this.add((g) => sprite(g, 'kil-kurv' + (led.join('+') || T), 480, 300, (q) => {
       const p = path((c) => { c.moveTo(-196, -34); c.bezierCurveTo(-150, 16, 150, 16, 196, -34); c.lineTo(168, 66); c.quadraticCurveTo(0, 106, -168, 66); c.closePath(); }); clay(q, p, '#d99e5f', -34, 90, 7);
       q.save(); q.clip(p); for (let r = 0; r < 5; r++) for (let i = -8; i < 9; i++) line(q, (i + r) % 2 ? 'rgba(122,82,50,.28)' : 'rgba(255,240,214,.4)', 7, (c) => { const x = i * 26 + (r % 2) * 13, y = -8 + r * 22 + 30 * (1 - (x / 200) ** 2); c.moveTo(x - 9, y); c.quadraticCurveTo(x, y + 5, x + 9, y); }); q.restore();
       line(q, dark('#d99e5f', 0.16), 19, (c) => { c.moveTo(-192, -36); c.bezierCurveTo(-150, 18, 150, 18, 192, -36); }); line(q, '#eebb80', 12, (c) => { c.moveTo(-192, -38); c.bezierCurveTo(-150, 14, 150, 14, 192, -38); });
-      clay(q, circle(0, 50, 50), PAL.purple, 0, 100, 5); fill(q, circle(0, 50, 40), '#fffaf0'); digits(q, T, 0, 51, T > 9 ? 50 : 60);
+      if (led.length) { clay(q, box(-92, 4, 184, 92, 40), PAL.purple, 4, 96, 5); fill(q, box(-82, 13, 164, 73, 32), '#fffaf0'); digits(q, `${led[0]} + ${led[1]}`, 0, 51, 54); } else { clay(q, circle(0, 50, 50), PAL.purple, 0, 100, 5); fill(q, circle(0, 50, 40), '#fffaf0'); digits(q, T, 0, 51, T > 9 ? 50 : 60); }
     }), { x: back.x, y: B.y, z: 10 + (B.y + 40) / 50 });
     // Efter anden fejl kan man se de pladser, der mangler en killing
     const holes = this.add((g) => { if (!this.ghosts) return; const used = this.inBasket.map((k) => k.seat.x + k.seat.y * 2000), free = Array.from({ length: 10 }, (_, i) => this.slot(i)).filter((q) => !used.includes(q.x + q.y * 2000)); for (const q of free.slice(0, Math.max(0, T - used.length))) { g.save(); g.translate(q.x - B.x, q.y - B.y - 64 + Math.sin(this.t * 4 + q.x) * 3); g.scale(0.52, 0.52); fill(g, path((p) => { p.ellipse(0, 0, 56, 45, 0, 0, Math.PI * 2); for (const o of [-1, 1]) { p.moveTo(o * 10, -34); p.lineTo(o * 46, -66); p.lineTo(o * 52, -6); p.closePath(); } }), 'rgba(155,107,223,.34)'); g.setLineDash([12, 10]); line(g, '#fffaf0', 7, (c) => c.ellipse(0, 0, 56, 45, 0, 0, Math.PI * 2)); g.restore(); } }, { x: B.x, y: B.y, z: 10 + (B.y - 60) / 50 });
     this.extras.push(back, front, holes); for (const n of [back, front]) void this.tween(n, { x: B.x }, 0.55, ease.back);
     // Nogle ligger allerede i kurven; resten leger på gulvet
-    const loose = this.seats(b + 2, 246, this.w * 0.53);
+    const loose = this.seats(clamp(b + 2, 1, 12 - a), 246, this.w * 0.53);
     for (let k = 0; k < a; k++) { const c = this.cat(furs[k], this.slot(k), 0.6, { x: this.slot(k).x + 600, y: this.slot(k).y }); c.inside = true; c.enabled = false; c.z = this.zIn(c); }
     loose.forEach((s, k) => this.cat(furs[a + k], s, 0.84, { x: -90, y: s.y }, k * 0.08));
     this.task('killing.lav'); await this.wait(1.3);
@@ -353,11 +398,11 @@ export class Killing extends Game {
       this.ghosts = this.mistakes > 1; if (this.ghosts) { void say(num(T)); for (const k of inn.slice(T)) { mjav(1.2, 0.16); k.open = 1; k.poke(10); } } else this.repeat();
       for (const k of this.cats) { k.no = 0; k.enabled = true; } this.state = 'kurv'; this.idle = 0;
     }
-    await this.sum(a, '+', b, T); for (const k of this.cats) k.happy = 1.4; void this.cheer(); await this.wait(0.9);
+    if (led.length) await this.sum(led[0], '+', led[1], T); else if (a && b) await this.sum(a, b > 0 ? '+' : '−', Math.abs(b), T); for (const k of this.cats) k.happy = 1.4; void this.cheer(); await this.wait(0.9);
   }
   private zIn(k: Kis) { return 10 + (this.goalAt.y + (k.seat.y > this.goalAt.y ? 20 : -20)) / 50; }
   /** I kurven: kun hovedet stikker op, og et tryk får den ud igen. */
-  private settle(k: Kis) { k.drag = undefined; k.hitW = 100; k.hitH = 110; k.hitY = -110; }
+  private settle(k: Kis) { k.drag = undefined; k.hitW = 136; k.hitH = 136; k.hitY = -100; }
   private floor(k: Kis) {
     k.hitW = 118; k.hitH = 170; k.hitY = -82; const B = this.goalAt;
     k.drag = { home: { ...k.seat, scale: 0.84 }, targets: () => [{ x: B.x, y: B.y - 40, r: 210 }], accepts: () => this.state === 'kurv' && this.inBasket.length < 10, onPick: () => { k.open = 0.8; mjav(1.1, 0.14); }, onAccept: () => this.moveCat(k, true) };
