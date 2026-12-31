@@ -158,7 +158,7 @@ export class Ansigter extends Game {
   private async aendret(p: Find) {
     const { person, a } = p.hvem[0], m = this.m = new Mimik(a); this.person = person; this.o.stor = 1; this.o.lys = 0.4; this.spejl.alpha = 0; void this.tween(this.spejl, { alpha: 1 }, 0.35);
     await this.ask('ansigt.aendret.a'); await this.wait(1.6); await this.dug(() => this.vend(m, p.efter!)); const sp: Line[] = p.dele.length > 1 ? ['ansigt.aendret.b', 'ansigt.aendret.to'] : ['ansigt.aendret.b']; void this.ask(...sp); this.prompt = sp;
-    for (const [d, y, h] of [['b', -48, 62], ['e', 14, 70], ['m', 100, 84]] as const) {
+    for (const [d, y, h] of [['b', -59, 78], ['e', 19, 78], ['m', 100, 84]] as const) {
       const f = { d, fundet: false, n: null! as Node }; f.n = this.add((g) => { const on = f.fundet, k = this.sp.s, puls = 0.35 + Math.sin(this.t * 3 + y) * 0.15; g.save(); g.setLineDash(on ? [] : [12, 12]); line(g, on ? '#ffcb3a' : `rgba(255,250,240,${puls + 0.35})`, on ? 8 : 5, (q) => q.roundRect(-128 * k, (-h / 2) * k, 256 * k, h * k, 30)); g.restore(); }, { x: this.sp.x, y: this.sp.y + y * this.sp.s, z: 30, hitW: 264 * this.sp.s, hitH: h * this.sp.s, alpha: 0, tag: 'del:' + d });
       void this.tween(f.n, { alpha: 1 }, 0.4); f.n.onDown = () => void this.fandt(f, p); this.felter.push(f);
     }
