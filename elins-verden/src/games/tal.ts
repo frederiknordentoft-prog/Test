@@ -2,7 +2,7 @@ import { Game, type BotMove, type Pt } from '../scenes/game';
 import { Node, type G, type Scene } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
-import { INK, PAL, box, circle, clay, fill, line, oval, path, shadow, sprite, live } from '../art/kit';
+import { INK, PAL, box, circle, clay, fill, line, oval, path, poly, shadow, sprite, live } from '../art/kit';
 import { Elin, drawElin } from '../art/elin';
 import { drawDryp } from '../art/dryp';
 import { TAU, alpha, clamp, dark, ease, lerp, light, mix, pick, rand, sample, shuffle } from '../engine/util';
@@ -23,9 +23,11 @@ export function fives(g: G, n: number, x: number, y: number, r: number, c: strin
 export function plate(g: G, n: number, c: string, dots: boolean) {
   sprite(g, `tal-brik${n}${c}${dots}`, 160, 180, (q) => {
     shadow(q, 0, 72, 70, 0.22); clay(q, box(-64, -70, 128, 140, 32), c, -70, 70, 8); fill(q, box(-51, -58, 102, 114, 24), 'rgba(255,250,240,.93)');
-    digits(q, n, 0, dots ? -18 : 0, dots ? 66 : 84); if (dots) fives(q, n, 0, 32, n > 5 ? 6 : 7.5, dark(c, 0.12));
+    digits(q, n, 0, dots ? -18 : 0, dots ? 66 : 84); if (dots) fives(q, n, 0, 32, n > 10 ? 4.3 : n > 5 ? 6 : 7.5, dark(c, 0.12));
   });
 }
+/** Tallet over det, der bliver talt. */
+export const badge = (g: G, n: number) => sprite(g, 'kil-no' + n, 90, 100, (c) => { fill(c, poly(-10, 22, 10, 22, 0, 42), '#ffcb3a'); clay(c, circle(0, 0, 30), '#ffcb3a', -30, 30, 4); fill(c, circle(0, 0, 23), '#fffaf0'); digits(c, n, 0, 1, n > 9 ? 29 : 35); });
 /** Vent, til der ikke tales, så spillet ikke klipper sig selv over. */
 export const quiet = async (s: Scene) => { while (speaking) await s.wait(0.05); };
 /** Sekunder pr. tal, når der tælles højt. Langsomt nok til, at barnet kan pege med. */

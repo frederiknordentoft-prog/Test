@@ -2,24 +2,24 @@ import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
-import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, line, mouth, oval, path, poly, shadow, sprite } from '../art/kit';
+import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, line, mouth, oval, path, shadow, sprite } from '../art/kit';
 import { clamp, dark, ease, light, pick, rand, sample, shuffle } from '../engine/util';
 import { num } from '../words';
-import { BEAT, Hopper, digits, fives, plate, quiet, treatOf } from './tal';
+import { BEAT, Hopper, badge, digits, fives, plate, quiet, treatOf } from './tal';
 import { DrypTur } from './dryptur';
 import { motif } from '../art/made';
 
 // ---- Killingen ----
 /** c = pels, s = striber, p = pletter, m = maske og ører, h = halsbånd */
-interface Fur { c: string; s?: string; p?: [string, string]; m?: string; w?: boolean; h: string }
-const FUR: Fur[] = [
+export interface Fur { c: string; s?: string; p?: [string, string]; m?: string; w?: boolean; h: string }
+export const FUR: Fur[] = [
   { c: '#ffab5c', s: '#e8813a', w: true, h: PAL.blue }, { c: '#aab6d0', s: '#7f8db0', w: true, h: PAL.red }, { c: '#fff4e6', p: ['#f7a35c', '#7a6a86'], h: PAL.green }, { c: '#6f6088', w: true, h: PAL.yellow },
   { c: '#f6e0c4', m: '#a57f6d', h: PAL.purple }, { c: '#b98058', s: '#935d3a', h: PAL.pink }, { c: '#fffaf3', h: PAL.red }, { c: '#ffd27a', s: '#eda93f', w: true, h: PAL.purple },
   { c: '#cdbcf0', w: true, h: PAL.orange }, { c: '#8d99b5', m: '#5f6a88', h: PAL.yellow }, { c: '#ffc3a0', w: true, s: '#f0966c', h: PAL.green }, { c: '#e9e4f2', p: ['#a99cc4', '#a99cc4'], h: PAL.blue },
 ];
-interface Look { t: number; seed?: number; look?: Pt; open?: number; happy?: boolean; air?: boolean; asleep?: boolean }
+export interface Look { t: number; seed?: number; look?: Pt; open?: number; happy?: boolean; air?: boolean; asleep?: boolean }
 /** Hovedet, origo midt i ansigtet. */
-function head(g: G, f: number, l: Look) {
+export function head(g: G, f: number, l: Look) {
   const F = FUR[f];
   sprite(g, 'kil-hoved' + f, 170, 150, (q) => {
     for (const s of [-1, 1]) {
@@ -44,7 +44,7 @@ function head(g: G, f: number, l: Look) {
   eyes(g, 0, -3, 54, 12.5, { look: l.look, blink, happy: l.happy && !l.asleep });
   if ((l.open ?? 0) > 0.08) mouth(g, 0, 18, 19, l.open!); else line(g, F.m ? '#4b3a4a' : INK, 2.8, (c) => { c.moveTo(-10, 18); c.quadraticCurveTo(-5, 24, 0, 17); c.quadraticCurveTo(5, 24, 10, 18); });
 }
-const paw = (g: G, f: number, x: number, y: number, r: number, rot = 0) => { const F = FUR[f]; g.save(); g.translate(x, y); g.rotate(rot); clay(g, oval(0, 0, r, r * 1.3), F.w ? '#fffaf0' : F.m ?? light(F.c, 0.3), -r * 1.3, r * 1.3, 2); g.restore(); };
+export const paw = (g: G, f: number, x: number, y: number, r: number, rot = 0) => { const F = FUR[f]; g.save(); g.translate(x, y); g.rotate(rot); clay(g, oval(0, 0, r, r * 1.3), F.w ? '#fffaf0' : F.m ?? light(F.c, 0.3), -r * 1.3, r * 1.3, 2); g.restore(); };
 /** Halen, fra (0,0) og op. */
 function tail(g: G, f: number, sway: number, len = 1) {
   const F = FUR[f], d = (c: G) => { c.moveTo(0, 0); c.bezierCurveTo(30 * len, 2, 34 * len + sway * 16, -44 * len, 12 * len + sway * 30, -72 * len); };
@@ -66,10 +66,8 @@ export function kitten(g: G, f: number, l: Look) {
   g.save(); g.translate(0, -106 + b); g.rotate(Math.sin(l.t * 1.3 + s * 5) * 0.05); head(g, f, l); g.restore();
 }
 motif.kitten = kitten;
-const mjav = (p = 1, v = 0.2, at = 0) => { tone(560 * p, { to: 900 * p, type: 'triangle', dur: 0.13, vol: v, at }); tone(900 * p, { to: 480 * p, type: 'triangle', dur: 0.26, vol: v, at: at + 0.11 }); };
+export const mjav = (p = 1, v = 0.2, at = 0) => { tone(560 * p, { to: 900 * p, type: 'triangle', dur: 0.13, vol: v, at }); tone(900 * p, { to: 480 * p, type: 'triangle', dur: 0.26, vol: v, at: at + 0.11 }); };
 
-/** Tallet over hovedet på den, der bliver talt. */
-const badge = (g: G, n: number) => sprite(g, 'kil-no' + n, 90, 100, (c) => { fill(c, poly(-10, 22, 10, 22, 0, 42), '#ffcb3a'); clay(c, circle(0, 0, 30), '#ffcb3a', -30, 30, 4); fill(c, circle(0, 0, 23), '#fffaf0'); digits(c, n, 0, 1, n > 9 ? 29 : 35); });
 class Kis extends Hopper { f = 0; seed = 0; no = 0; noT = 0; happy = 0; open = 0; asleep = false; side = 0; seat: Pt = { x: 0, y: 0 }; inside = false }
 interface Peek { kind: 'hoved' | 'hale' | 'pote' | 'øjne'; f: number; t: number; x: number }
 type Task = 'taelt' | 'gemt' | 'kommer' | 'gaar' | 'lav';
