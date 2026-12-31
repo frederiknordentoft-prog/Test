@@ -42,4 +42,21 @@ const a = await s.A(async () => {
   }
   return { n: fejl.length, fejl: fejl.slice(0, 6), rigtige: Object.entries(tael).map(([k, v]) => k + ':' + v.toFixed(2)).join(' ') };
 });
-console.log(a); await browser.close(); assert(!r.n && !a.n, 'fejl i opgaverne');
+console.log(a);
+// Venneskovens blik-opgaver: løses her på en anden måde end i spillet, og svaret skal være det samme
+const b = await s.A(async () => {
+  const { lavBlik, BLIK } = await import('/src/games/venner-blik.ts'), fejl = [], tael = {};
+  for (const type of Object.keys(BLIK)) for (let lv = BLIK[type][0]; lv <= BLIK[type][1]; lv++) for (let n = 0; n < 1500; n++) {
+    const p = lavBlik(type, lv), bad = (m) => fejl.push(`${type} ${lv} ${m} ${JSON.stringify(p)}`);
+    if (type === 'hvem') { const ens = p.flok.filter((f) => f.mood === p.foel); if (ens.length !== 1 || p.flok[p.svar] !== ens[0] || new Set(p.flok.map((f) => f.who)).size !== p.flok.length) bad('ikke én'); }
+    if (type === 'ser') {
+      if (p.rum.length !== p.kol * 2 || new Set(p.rum.map((r) => r.ting + (r.ting === 'bold' ? r.str : ''))).size !== p.rum.length) bad('to ens ting'); const synlig = p.rum.map((r, i) => [r, i]).filter(([r]) => !r.skjult);
+      if (p.spg === 'ikke') { const v = new Set(synlig.map(([, i]) => i)); if (p.rum.some((_, i) => v.has(i) === p.svar.includes(i)) || !p.svar.length) bad('skjulte'); }
+      else { const B = synlig.filter(([r]) => r.ting === 'bold').sort((x, y) => (p.spg === 'stor' ? y[0].str - x[0].str : x[0].str - y[0].str)); if (B.length < 2 || p.svar.length !== 1 || p.svar[0] !== B[0][1]) bad('bold'); const alle = p.rum.filter((r) => r.ting === 'bold').map((r) => r.str), yderst = p.spg === 'stor' ? Math.max(...alle) : Math.min(...alle); if (p.rum[p.svar[0]].str === yderst) bad('kan løses uden rævens blik'); }
+    }
+    if (type === 'tror') { const spor = [p.start, ...p.flyt.map((f) => f.til)], sidst = p.flyt.map((f) => f.set).lastIndexOf(true) + 1; if (spor.some((x, i) => x < 0 || x >= p.n || (i && x === spor[i - 1]))) bad('flyttes ikke'); if (spor[sidst] !== p.svar) bad('tro'); const k = lv + (p.svar === spor.at(-1) ? ' ved det' : ' tager fejl'); tael[k] = (tael[k] ?? 0) + 1; }
+    if (type === 'gemt') { if (new Set(p.valg).size !== 3 || p.valg[p.svar] !== p.billede || !p.valg.includes(p.indhold) || p.billede === p.indhold) bad('kassen'); }
+  }
+  return { n: fejl.length, fejl: fejl.slice(0, 5), tror: tael };
+});
+console.log(b); await browser.close(); assert(!r.n && !a.n && !b.n, 'fejl i opgaverne');

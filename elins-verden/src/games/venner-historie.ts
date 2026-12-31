@@ -262,8 +262,8 @@ function bio(g: G, w: number, h: number) {
 
 /** Kortet i vælgeren: to billeder hænger på snoren, og det tredje er på vej op. */
 export function kortHistorie(g: G, t: number) {
-  sprite(g, 'vkhist', 280, 280, (q) => { q.save(); q.scale(0.34, 0.34); q.translate(-590, -300); bio(q, 1180, 820); q.restore(); fill(q, box(-140, 60, 280, 90, 0), 'rgba(255,230,189,.0)'); });
-  line(g, '#e8d3a6', 5, (q) => { q.moveTo(-140, -92); q.quadraticCurveTo(0, -70, 140, -92); });
+  sprite(g, 'vkhist', 280, 280, (q) => { q.save(); q.scale(0.37, 0.37); q.translate(-590, -385); bio(q, 1180, 820); q.restore(); fill(q, box(-140, 60, 280, 90, 0), 'rgba(255,230,189,.0)'); });
+  line(g, '#e8d3a6', 5, (q) => { q.moveTo(-140, -104); q.quadraticCurveTo(0, -82, 140, -104); });
   const u = (t * 0.28) % 1, op = ease.inOut(clamp(u / 0.35)) * (1 - ease.inOut(clamp((u - 0.86) / 0.14)));
   const K = (i: number, x: number, y: number, r: number, s: number, paa: boolean) => { g.save(); g.translate(x, y); g.rotate(r + Math.sin(t * 1.6 + i) * 0.03); g.scale(s, s); clay(g, box(-BW / 2 - 14, -BH / 2 - 14, BW + 28, BH + 28, 30), '#fffaf0', -134, 134, 6); g.save(); g.beginPath(); g.roundRect(-BW / 2, -BH / 2, BW, BH, 20); g.clip(); billede(g, 'snemand', i, u > 0.4 ? clamp((u - 0.4) * 2.4) : 0.5, t, 0.4); g.restore(); if (paa) { g.translate(0, -BH / 2 - 14); g.scale(2.2, 2.2); klemme(g, PAL.pink); } g.restore(); };
   K(0, -82, -38, 0, 0.23, true); K(2, 0, -30, 0, 0.23, true);
