@@ -93,7 +93,7 @@ export class Signal extends Game {
     this.T = P.map((p, i) => this.saet(ws[i], p.x, p.y, n > 5 ? 0.92 : 1.02, i, 'ting', (q) => this.trykTing(q))); await this.wait(0.3); void say('helt.r.kig'); for (const q of this.T) { q.hop = 1; await this.wait(0.24); } await quiet(this, 4); await this.wait(0.9 + n * 0.3);
     sfx.night(); await this.tween(this, { moerkt: 1 } as Partial<Record<keyof this, number>>, 0.5); await this.wait(0.35);
     if (s === 'mangler') {
-      const v = this.T.splice(Math.floor(Math.random() * n), 1)[0]; v.node.enabled = false; v.node.dead = true; if (lv > 3) { const ny = shuffle(this.pladser(n - 1)); this.T.forEach((q, i) => Object.assign(q.node, ny[i])); } this.vaekW = v.w; sfx.whoosh();
+      const v = this.T.splice(Math.floor(Math.random() * n), 1)[0]; v.node.enabled = false; v.node.dead = true; if (lv > 3) { const ny = shuffle(P); this.T.forEach((q, i) => Object.assign(q.node, ny[i])); } this.vaekW = v.w; sfx.whoosh();
       const c = shuffle([v.w, ...ws.slice(n, n + (lv > 2 ? 2 : 1)), ...sample(this.T.map((q) => q.w), 1)]); await this.tween(this, { moerkt: 0 } as Partial<Record<keyof this, number>>, 0.5); this.valg = c.map((w, i) => this.saet(w, this.mx + (i - (c.length - 1) / 2) * 158, this.h - 92, 0.96, i, 'svar', (q) => void this.svar(q, v.w, P, gang))); await this.wait(0.35); this.klar = true; void this.ask('helt.r.mangler');
     } else {
       const [a, b] = sample(this.T.map((_, i) => i), 2), A = this.T[a].node, B = this.T[b].node, p = { x: A.x, y: A.y }; A.x = B.x; A.y = B.y; B.x = p.x; B.y = p.y; this.facit = [a, b]; sfx.whoosh(); await this.wait(0.3); await this.tween(this, { moerkt: 0 } as Partial<Record<keyof this, number>>, 0.5); this.klar = true; void this.ask('helt.r.byt');
