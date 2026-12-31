@@ -77,7 +77,7 @@ interface Traad { p: Pt[]; dyr: string; ende: WordId; godt: boolean; k: number; 
 
 /** Ildfluens vej: følg stien med fingeren. Slipper hun, venter ildfluen bare dér. */
 export class Labyrint extends Game {
-  id = 'skriv' as const; rounds = 4; maxLevel = 8; need = 2;
+  id = 'skriv' as const; rounds = 4; maxLevel = 8; need = 3;
   private slags: Slags = 'spor'; private P: Pt[] = []; private nabo: number[][] = []; private nu = 0; private maal = 0; private bred = 90; private nr = 0;
   private ting: Ting[] = []; private laase: Laas[] = []; private skat: WordId = 'skat'; private skatK = 0; private skatOp = 0;
   private flue = { x: 0, y: 0, k: 0, glad: 0, trist: 0 }; private hold: number | null = null; private finger2: Pt = { x: 0, y: 0 }; private klar = false; private slut: (() => void) | null = null;
