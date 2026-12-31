@@ -49,7 +49,7 @@ const KEY = 'elins-verden-v1';
 const defaults = {
   music: true, voice: true, mic: true,
   /** Minutter pr. gang; 0 = ingen grænse. */
-  limit: 0, asleepAt: 0,
+  limit: 0, asleepAt: 0, spillet: { sek: 0, at: 0 },
   hair: '#d9a35c', skin: '#ffd9bd', dress: '#9b6bdf',
   /** Hvilket dyr Guli-bas er. Vælges af de voksne. */
   guli: 'bamse' as 'bamse' | 'kanin' | 'kat' | 'and',
