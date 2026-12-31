@@ -27,6 +27,9 @@ const PIGMENTS: Record<PageId, readonly (readonly [RGB, RGB])[]> = {
   chasm: [[BLUE, MARRAM], [MARRAM, OCHRE], [HEATHER, BLUE], [BLUE, HEATHER], [OCHRE, BLUE], [MARRAM, BLUE]],
   crevice: [[FERN, LICHEN], [SLATE, FERN], [LICHEN, FERN], [FERN, SLATE], [SLATE, LICHEN], [FERN, BLUE]],
   gale: [[DUSK, MARRAM], [APRICOT, SLATE], [SLATE, APRICOT], [DUSK, SLATE], [MARRAM, DUSK], [SLATE, DUSK]],
+  // PLACEHOLDER: to be tuned to the forest's light.
+  pond: [[TEAL, LICHEN], [LICHEN, TEAL], [ROSE, TEAL], [APRICOT, BLUE]], lever: [[APRICOT, HEATHER], [LICHEN, SLATE], [ROSE, LICHEN], [OCHRE, BLUE]],
+  trunk: [[OCHRE, ROSE], [APRICOT, HEATHER], [LICHEN, BLUE], [ROSE, OCHRE]], sleeper: [[BLUE, APRICOT], [HEATHER, LICHEN], [APRICOT, DUSK], [LICHEN, BLUE]],
 };
 /** Flying bits: x, y, speed, size, life, kind. */
 const MOTES = 56, MOTE = 7, CHALK = 0, DUST = 1, DROP = 2;

@@ -31,8 +31,9 @@ const CLEAR = 3, WISP_R = 2.3;
 const BEHIND = { size: 0.88 } as const;
 /** World and sheet always share one scale, so a square is a square. Room for the tools: css px. */
 const SIDE = 72, FOOT = 104, TOP = 52;
-const SURFACE: Record<PageId, Surface> = { shore: 'sand', chasm: 'sand', crevice: 'rock', gale: 'grass' };
-const AIR: Record<PageId, { wind: number; sea: number }> = { shore: { wind: 0.25, sea: 0.6 }, chasm: { wind: 0.5, sea: 0.15 }, crevice: { wind: 0.12, sea: 0.05 }, gale: { wind: 0.85, sea: 0.1 } };
+const SURFACE: Record<PageId, Surface> = { shore: 'sand', chasm: 'sand', crevice: 'rock', gale: 'grass', pond: 'grass', lever: 'grass', trunk: 'grass', sleeper: 'grass' };
+const AIR: Record<PageId, { wind: number; sea: number }> = { shore: { wind: 0.25, sea: 0.6 }, chasm: { wind: 0.5, sea: 0.15 }, crevice: { wind: 0.12, sea: 0.05 }, gale: { wind: 0.85, sea: 0.1 },
+  pond: { wind: 0.12, sea: 0.2 }, lever: { wind: 0.2, sea: 0 }, trunk: { wind: 0.35, sea: 0 }, sleeper: { wind: 0.08, sea: 0 } };
 /** Seconds from full colour until the wisp turns away, and how long its walk takes. */
 const WISP_WAIT = 5, WISP_WALK = 17;
 

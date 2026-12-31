@@ -55,6 +55,11 @@ export class PageRun {
     this.clearTrace();
   }
 
+  /** The others who are here, wherever they stand: they press the trunk and breathe the same air. Set by the stage. */
+  others: readonly Body[] = [];
+  /** Lead somebody else, from where they stand. */
+  take(b: Body): void { this.body = b; this.trying = false; this.crossing = false; this.clearTrace(); }
+
   step(input: SimInput, dt = 1 / 60): void {
     const b = this.body;
     stepBody(b, input, this.page, dt);
@@ -91,7 +96,7 @@ export class PageRun {
   private solved(): SolutionTag {
     return this.page.tag({
       maxHeightOver: this.maxHeightOver, usedWings: this.usedWings, bridged: this.bridged, jumped: this.jumped,
-      mass: this.body.a.mass, height: this.body.shape.height,
+      mass: this.body.a.mass, height: this.body.shape.height, swam: false, waded: false, helped: false,
     });
   }
 

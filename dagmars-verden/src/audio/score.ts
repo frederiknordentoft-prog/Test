@@ -120,6 +120,8 @@ export const SCORES: Record<Place, PlaceScore> = {
     ],
     pulse: [[0, 0, 0.58, 0], [1, 1, 0.32, 0.2], [2, 2, 0.38, 0], [3, 3, 0.48, 0], [4, 1, 0.3, 0.45], [5, 2, 0.34, 0.3]],
   },
+  // PLACEHOLDER until the forest has its own music.
+  get pond() { return this.shore; }, get lever() { return this.chasm; }, get trunk() { return this.gale; }, get sleeper() { return this.crevice; },
 };
 
 export const beatSeconds = (p: Place) => 60 / SCORES[p].bpm;

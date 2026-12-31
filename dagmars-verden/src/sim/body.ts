@@ -29,11 +29,15 @@ export type BodyMode =
   | 'slide'
   /** Tipping over on narrow ground. `t` runs 0..1, then ink. */
   | 'topple'
+  /** In water without ground under it: floating, paddling or sinking. Whoever walks on the bottom is in 'ground' with wet > 0. */
+  | 'swim'
   /** Running back to the last safe place as ink. `t` runs 0..1. */
   | 'ink';
 
 export type BodyEventKind =
-  | 'jump' | 'hop' | 'flap' | 'glide' | 'land' | 'grab' | 'slip' | 'bonk' | 'wall' | 'ceiling' | 'wobble' | 'topple' | 'blown' | 'fall' | 'return' | 'bridge' | 'wellTouched';
+  | 'jump' | 'hop' | 'flap' | 'glide' | 'land' | 'grab' | 'slip' | 'bonk' | 'wall' | 'ceiling' | 'wobble' | 'topple' | 'blown' | 'fall' | 'return' | 'bridge' | 'wellTouched'
+  /** Into the water and out of it; one paddling stroke; the sleeper opens its eye because of this one. */
+  | 'splash' | 'surface' | 'stroke' | 'woke';
 /** value: impact speed for 'land'/'wall'/'bonk', flaps left for 'flap', side (-1/1) for 'blown', otherwise 0. */
 export type BodyEvent = { kind: BodyEventKind; value: number };
 
@@ -53,6 +57,10 @@ export type Body = {
   blown: boolean;
   /** Front feet caught an edge: pulls itself up towards this side, 0 when not. Still 'air'. */
   grab: -1 | 0 | 1;
+  /** Share of the body under water, 0..1. */
+  wet: number;
+  /** On a face so steep that only amber holds: the body lies along it. */
+  climbing: boolean;
   /** 0..1, topples at 1. */
   wobble: number;
   /** Accumulated rolling angle, radians. */
@@ -88,7 +96,7 @@ export function createBody(rig: Rig, a: Abilities, x: Tern, y: Tern): Body {
     flapsLeft: a.flaps, blocked: 0, clock: 0, wind: { fx: 0, fy: 0 },
     contactX: Float32Array.from(rig.contacts, (c) => x + c * rig.facing), contactY: new Float32Array(n).fill(y), contactOn: new Uint8Array(n).fill(1), safe: { x, y },
     events: Array.from({ length: MAX_EVENTS }, () => ({ kind: 'land', value: 0 }) as BodyEvent), eventCount: 0,
-    ground: y, settle: 0, slope: 0, ledge: -1, grabX: 0, grabY: 0, coyote: 0, buffer: 0, hopping: false, hopWait: 0, blown: false, grab: 0,
+    ground: y, settle: 0, slope: 0, ledge: -1, grabX: 0, grabY: 0, coyote: 0, buffer: 0, hopping: false, hopWait: 0, blown: false, grab: 0, wet: 0, climbing: false,
   };
 }
 

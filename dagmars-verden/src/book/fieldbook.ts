@@ -34,6 +34,9 @@ export type FieldPage = {
 const ANIMAL: Record<PageId, { draw: () => Drawn; x: number; w: number; h: number; ground: number; tint: RGB }> = {
   shore: { draw: giraffe, x: 4, w: 35, h: 44, ground: 43.4, tint: TINT.coral }, chasm: { draw: kangaroo, x: -3.5, w: 48, h: 42, ground: 41.2, tint: TINT.sea },
   crevice: { draw: octopus, x: 2, w: 43, h: 42, ground: 39.6, tint: TINT.sand }, gale: { draw: albatross, x: -1, w: 54, h: 42, ground: 40.6, tint: TINT.dusk },
+  // PLACEHOLDER: otter, elephant, gecko, owl.
+  pond: { draw: octopus, x: 2, w: 43, h: 42, ground: 39.6, tint: TINT.sea }, lever: { draw: giraffe, x: 4, w: 35, h: 44, ground: 43.4, tint: TINT.coral },
+  trunk: { draw: kangaroo, x: -3.5, w: 48, h: 42, ground: 41.2, tint: TINT.sand }, sleeper: { draw: albatross, x: -1, w: 54, h: 42, ground: 40.6, tint: TINT.dusk },
 };
 /** Of the room it could have had. It is not what the page is about. */
 const MODEST = 0.74, LEFT_MIDDLE = 300;

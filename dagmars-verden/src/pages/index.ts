@@ -52,4 +52,53 @@ const gale: PageDef = {
   checkpoints: on(galeGround, 6, 18),
   tag: (t) => (t.usedWings ? 'over' : t.jumped ? 'light' : 'under'),
 };
-export const PAGES: Record<PageId, PageDef> = { shore, chasm, crevice, gale };
+
+// ---- The deep forest: here it is what you are made of that counts. ----
+
+/** Twenty squares of black water. What floats must paddle against the current, what sinks must weigh enough to stand in it. */
+const pondGround: Profile = [[-20, -0.8], [0, -0.3], [12, 0.1], [22, 0.2], [30, 5.4], [35, 5.6], [43, 0.2], [52, -0.3], [66, -0.8], [86, -1.6]];
+const pond: PageDef = {
+  id: 'pond', width: 66,
+  ground: pondGround, ceilings: [], ledges: [], zones: [{ kind: 'water', rect: { x0: 22.6, y0: 0.6, x1: 42.6, y1: 6 }, current: -2.2 }],
+  spawn: on(pondGround, 6)[0]!, goal: on(pondGround, 51)[0]!, exitX: 63,
+  obstacle: { rect: { x0: 22, y0: -2, x1: 43, y1: 6 }, measure: { x0: 22.6, y0: 0.6, x1: 42.6, y1: 0.6, terns: 20 } },
+  checkpoints: on(pondGround, 6, 18),
+  tag: (t) => (!t.swam ? 'light' : t.waded ? (t.mass > 30 ? 'heavy' : 'under') : 'over'),
+};
+
+/** A fallen trunk on a stone, its root end full of earth. Forty on the near end lifts it to the ledge. */
+const LEVER = { near: 22, pivot: 27, far: 41, y: 0, drop: 2.2, load: 40, hold: 1.2 };
+const leverGround: Profile = [[-20, -0.6], [0, -0.2], [14, 0], [22, 0], [22, 0], [27, 0], [41, 0.4], [41, -6], [52, -6.3], [66, -6.8], [86, -7.4]];
+const lever: PageDef = {
+  id: 'lever', width: 66,
+  ground: leverGround, ceilings: [], ledges: [], zones: [], lever: LEVER,
+  spawn: on(leverGround, 6)[0]!, goal: on(leverGround, 51)[0]!, exitX: 63,
+  obstacle: { rect: { x0: 21, y0: -7, x1: 42, y1: 2.5 }, measure: null },
+  checkpoints: on(leverGround, 6, 17),
+  tag: (t) => (t.usedWings ? 'light' : t.helped ? 'together' : 'heavy'),
+};
+
+/** Eighteen squares of smooth wood. Resin runs down it; three branches are the only rest. */
+const trunkGround: Profile = [[-20, 0.4], [0, 0.1], [14, 0], [30, 0], [30.9, -18], [38, -18.2], [50, -18.6], [64, -19], [84, -19.6]];
+const trunk: PageDef = {
+  id: 'trunk', width: 64,
+  ground: trunkGround, ceilings: [], ledges: [{ x0: 25.4, x1: 30, y: -4.6 }, { x0: 19.6, x1: 24.2, y: -9 }, { x0: 25.4, x1: 30.3, y: -13.4 }],
+  zones: [{ kind: 'resin', rect: { x0: 29.9, y0: -18, x1: 31, y1: 0 }, slide: 1.6 }],
+  spawn: on(trunkGround, 6)[0]!, goal: on(trunkGround, 44)[0]!, exitX: 61,
+  obstacle: { rect: { x0: 24, y0: -18.5, x1: 32, y1: 0 }, measure: { x0: 29.2, y0: 0, x1: 29.2, y1: -18, terns: 18 } },
+  checkpoints: on(trunkGround, 6, 20),
+  tag: (t) => (t.usedWings ? 'light' : 'over'),
+};
+
+/** Something enormous sleeps across the path, its head towards you. From the bluff one can sail over it; else on soft feet, and not too light for its breath. */
+const sleeperGround: Profile = [[-20, -7], [0, -6.2], [9, -5.6], [16.5, 0], [20, 0.1], [23, -1.4], [28, -4], [35, -5.4], [42, -4.8], [48, -2.4], [51.5, 0], [60, -0.2], [74, -0.8], [94, -1.4]];
+const sleeper: PageDef = {
+  id: 'sleeper', width: 74,
+  ground: sleeperGround, ceilings: [], ledges: [], zones: [],
+  sleeper: { body: { x0: 20, y0: -5.6, x1: 51.5, y1: 0.4 }, nose: { x: 20.6, y: -0.7 }, reach: 9, breath: 6.4 },
+  spawn: on(sleeperGround, 4)[0]!, goal: on(sleeperGround, 58)[0]!, exitX: 71,
+  obstacle: { rect: { x0: 19, y0: -8, x1: 52, y1: 0.5 }, measure: null },
+  checkpoints: on(sleeperGround, 4, 9),
+  tag: (t) => (t.usedWings ? 'over' : t.mass < 8 ? 'light' : 'under'),
+};
+export const PAGES: Record<PageId, PageDef> = { shore, chasm, crevice, gale, pond, lever, trunk, sleeper };

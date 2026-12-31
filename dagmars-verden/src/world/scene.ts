@@ -40,12 +40,23 @@ export type Wisp = {
   leave?: { to: number; y0: number; y1: number };
 };
 export type Bird = { x: number; y: number; size: number; /** Flying path radius, or 0 for one that sits on the ground until someone comes. */ fly: number; par: number };
+/**
+ * A piece of paper in the plane of play that moves by itself; it is painted as it lies at rest.
+ * 'lever': turns around pivot with things.tilt. 'breath': swells around pivot by `amount` (parts of its size) as things.breath goes from -1 to 1.
+ * 'lid': an eyelid, shut at rest, drawn back towards pivot when things.awake >= 0, and trembling a little with things.stir.
+ */
+export type Mover = LayerDef & { how: 'lever' | 'breath' | 'lid'; pivot: { x: number; y: number }; amount?: number; /** Drawn over whoever walks there. */ front?: boolean };
+/** How the water of a 'water' zone looks. The world draws it: a back sheet behind whoever is in it, a thin veil and the bright surface line in front. */
+export type Water = { surface: RGB; deep: RGB; glint: RGB; /** How much the veil hides at the bottom, 0..1. */ veil: number };
+/** Resin running down a 'resin' zone, and the drops that let go. */
+export type Resin = { color: RGB; light: RGB };
 export type Scene = {
   /** The camera for which far layers were composed. */
   anchor: { x: number; y: number };
   sky: Sky;
   /** From far to near. Layers before `ground` stand behind the path; the shadows on the sand are drawn right after it. */
   far: LayerDef[]; ground: LayerDef; near: LayerDef[]; front: LayerDef[];
+  movers?: Mover[]; water?: Water; resin?: Resin;
   /** Same plane, but drawn over whoever walks there: the near edge of the well. */
   over: LayerDef;
   wisp: Wisp; birds: Bird[];

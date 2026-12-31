@@ -1,6 +1,9 @@
 // The rules of the book that need neither a picture nor a clock: what a page gives, who is who, and what a saved book must contain.
 import { PAGE_ORDER, PAGE_PIGMENT } from './core/palette';
-import type { Book, Drawing, PageId, SolutionTag, Stroke } from './core/types';
+import type { Book, Drawing, InkId, PageId, SolutionTag, Stroke } from './core/types';
+
+/** Each new ink is there when the page that asks for it is opened. */
+const PAGE_INK: Partial<Record<PageId, InkId>> = { crevice: 'feather', gale: 'graphite', lever: 'amber' };
 
 /** Where the player was. */
 export type Place = { page: PageId; hero: string | null };
@@ -29,7 +32,8 @@ function reward(b: Book): void {
   for (const p of b.pages) {
     if (!p.restored) continue;
     if (!b.pigments.includes(PAGE_PIGMENT[p.pageId])) b.pigments.push(PAGE_PIGMENT[p.pageId]);
-    if (p.pageId === 'crevice' && !b.inks.includes('feather')) b.inks.push('feather');
+    const ink = PAGE_INK[p.pageId];
+    if (ink && !b.inks.includes(ink)) b.inks.push(ink);
   }
   b.finished = b.pages.every((p) => p.restored);
 }

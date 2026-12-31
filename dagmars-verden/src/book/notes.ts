@@ -10,6 +10,10 @@ export const FACTS: Record<PageId, string> = {
   chasm: 'Kænguru: senerne i benene virker som fjedre.',
   crevice: 'Blæksprutte: kan klemme sig gennem snævre huller, for den har ingen knogler.',
   gale: 'Albatros: vingefang på op til omkring 3,5 meter.',
+  pond: 'Havodder: har dyrerigets tætteste pels, som holder på luft.',
+  lever: 'Elefant: voksne elefanter kan ikke hoppe.',
+  trunk: 'Gekko: millioner af bittesmå hår under tæerne.',
+  sleeper: 'Ugle: fjerene gør flugten næsten lydløs.',
 };
 export const TAG_WORD: Record<SolutionTag, string> = { over: 'over', under: 'under', through: 'igennem', heavy: 'tungt', light: 'let', together: 'sammen' };
 

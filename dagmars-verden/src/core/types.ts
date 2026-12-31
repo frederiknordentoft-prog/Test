@@ -4,8 +4,8 @@
 
 export type Tern = number;
 export type InkId = 'ink' | 'feather' | 'graphite' | 'amber' | 'glow';
-export type PigmentId = 'coral' | 'sea' | 'ochre' | 'dusk';
-export type PageId = 'shore' | 'chasm' | 'crevice' | 'gale';
+export type PigmentId = 'coral' | 'sea' | 'ochre' | 'dusk' | 'fir' | 'russet' | 'leaf' | 'night';
+export type PageId = 'shore' | 'chasm' | 'crevice' | 'gale' | 'pond' | 'lever' | 'trunk' | 'sleeper';
 
 /** p: pressure 0..1 (already derived from speed for fingers). t: ms since stroke start. */
 export type Point = { x: Tern; y: Tern; p: number; t: number };
