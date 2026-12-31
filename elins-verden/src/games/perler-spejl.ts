@@ -93,7 +93,7 @@ export class Spejl extends Game {
   private own(n: Node, s = n.scale, d = 0) { this.mine.push(n); n.scale = 0; void this.tween(n, { scale: s }, 0.45, ease.back, d); return n; }
 
   // ---- Lærrederne ----
-  private plads(i: number, x: number, y: number, r: number, tvil: Pt) { const n = this.add(() => {}, { x, y, z: 25, hitW: r * 2, hitH: r * 2, tag: 'plads:' + i }); this.mine.push(n); const p: Plads = { i, x, y, r, tvil, n }; n.onDown = () => this.trykPaa(p); this.pladser.push(p); }
+  private plads(i: number, x: number, y: number, r: number, tvil: Pt) { const n = this.add(() => {}, { x, y, z: 25, hitW: Math.max(90, r * 2), hitH: Math.max(90, r * 2), tag: 'plads:' + i }); this.mine.push(n); const p: Plads = { i, x, y, r, tvil, n }; n.onDown = () => this.trykPaa(p); this.pladser.push(p); }
   /** En tom plads: hvid klat med stiplet kant. */
   private ring(g: G, i: number, r: number, form?: () => Path2D) {
     if (this.faerdig) return;

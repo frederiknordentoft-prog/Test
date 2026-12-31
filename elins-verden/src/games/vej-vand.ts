@@ -3,13 +3,13 @@ import type { G, Node, Target } from '../engine/scene';
 import { fx } from '../engine/particles';
 import { hiss, say, sfx, tone, type Line } from '../engine/audio';
 import { TAU, clamp, ease, lerp, pick, rand, sample, seeded, shuffle } from '../engine/util';
-import { PAL, box, circle, clay, fill, line, oval, path, shadow, sprite } from '../art/kit';
+import { box, circle, clay, fill, line, oval, path, shadow, sprite } from '../art/kit';
 import { blobs, bloom, glow, lin, lump, rock, sprinkle, toadstool, tufts, wash } from '../art/envs';
 import { sprite2 } from '../art/places';
 import { VAND, maalet, rende, type Maalslags } from '../art/vej';
 import { DrypTur } from './dryptur';
 import { nod } from './rim';
-import { nyt, opgave, store } from '../store';
+import { nyt, opgave } from '../store';
 
 // ---- Rørene ----
 /** 0 op, 1 højre, 2 ned, 3 venstre. En maske har en bit pr. side, der er åben. */
@@ -104,8 +104,8 @@ export function lavBane(type: Type, lv: number): Bane {
       if (!frit && lv > 2) { const x = shuffle((['I', 'L'] as Form[]).flatMap((form) => [0, 1, 2, 3].map((drej): Roer => ({ form, drej, fast: false })))).find((r) => !ud.bakke.some((q) => ens(q, r))); if (x) ud.bakke.push(x); }
       ud.bakke = shuffle(ud.bakke); const mange = lv > 5 ? 0.4 : 0.55; for (const c of frie) if (!frit || Math.random() < mange) sten.add(c); ud.huller = frit ? roer.flatMap((r, c) => (r || sten.has(c) ? [] : [c])) : tages; if (!loest({ ...ud, roer })) return ud; continue;
     }
-    // Drej: nogle ligger forkert; på de første to trin er resten slået fast
-    const kan = shuffle(loes.map(([c]) => c).filter((c) => roer[c]!.form !== 'X')), fejl = new Set(kan.slice(0, Math.min(t[4], Math.ceil(kan.length * 0.9)))); if (fejl.size < 2) continue;
+    // Drej: højst ti ligger forkert, for det er tanken og ikke antallet af tryk, der skal være svær; på de første to trin er resten slået fast
+    const kan = shuffle(loes.map(([c]) => c).filter((c) => roer[c]!.form !== 'X')), fejl = new Set(kan.slice(0, Math.min(t[4], 10, Math.ceil(kan.length * 0.9)))); if (fejl.size < 2) continue;
     for (const [c, r] of loes) if (fejl.has(c)) do roer[c]!.drej = Math.floor(Math.random() * 4); while (ens(roer[c]!, r)); else if (lv < 3) roer[c]!.fast = true;
     frie.forEach((c, i) => { if (i < t[5]) roer[c] = { form: pick(['I', 'L', 'L', lv > 5 ? 'T' : 'I'] as Form[]), drej: Math.floor(Math.random() * 4), fast: false }; else if (Math.random() < 0.6) sten.add(c); });
     if (!loest(ud)) return ud;
@@ -307,5 +307,5 @@ function skoven(g: G, w: number, h: number) {
   fill(g, aa(13), '#8c7a55'); fill(g, aa(8), '#cdb98a'); g.save(); g.clip(aa(0)); g.fillStyle = lin(g, 0, h, '#57bdf2', '#3f9fe0'); g.fillRect(150, 0, 160, h); for (let i = 0; i < 26; i++) { const y = r() * h, x = kyst(y) - 30 + r() * 52; line(g, 'rgba(255,255,255,.5)', 4, (q) => { q.moveTo(x, y); q.quadraticCurveTo(x + 5, y + 14, x, y + 28); }); } g.restore();
   for (const [y, s, c] of [[120, 0.5, '#b9b4c9'], [h * 0.36, 0.6, '#a9b5c6'], [h * 0.62, 0.45, '#c2b6cf'], [h - 40, 0.55, '#b9b4c9']] as const) rock(g, kyst(y) - 50, y, s, c);
   const top = (x: number, y: number, s: number, c: string) => { fill(g, circle(x + 9 * s, y + 13 * s, 52 * s), 'rgba(30,70,60,.22)'); const q: number[] = []; for (let i = 0; i < 9; i++) q.push(x + Math.cos((i / 9) * TAU) * 34 * s, y + Math.sin((i / 9) * TAU) * 34 * s, 21 * s); q.push(x, y, 38 * s); lump(g, blobs(...q), c, y - 55 * s, y + 55 * s, 5 * s); lump(g, blobs(x - 9 * s, y - 9 * s, 17 * s, x + 11 * s, y - 13 * s, 15 * s, x - s, y + 6 * s, 17 * s), '#7fcf96', y - 30 * s, y + 24 * s, 4 * s); };
-  for (const [x, y, s, c] of [[w * 0.27, -22, 0.95, '#3f9c78'], [w * 0.7, -30, 1, '#4aa980'], [w * 0.86, -16, 1.1, '#3f9c78'], [w + 6, h * 0.98, 1.2, '#3f9c78'], [w * 0.62, h + 34, 1, '#4aa980'], [-10, h * 0.34, 1, '#3f9c78'], [20, h * 0.52, 0.7, '#57b58c']] as const) top(x, y, s, c); void PAL; void store;
+  for (const [x, y, s, c] of [[w * 0.27, -22, 0.95, '#3f9c78'], [w * 0.7, -30, 1, '#4aa980'], [w * 0.86, -16, 1.1, '#3f9c78'], [w + 6, h * 0.98, 1.2, '#3f9c78'], [w * 0.62, h + 34, 1, '#4aa980'], [-10, h * 0.34, 1, '#3f9c78'], [20, h * 0.52, 0.7, '#57b58c']] as const) top(x, y, s, c);
 }
