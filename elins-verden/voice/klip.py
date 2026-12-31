@@ -49,10 +49,12 @@ def klip(x, sr, x16, full):
 def trim_ende(y, sr=post.SR, db=-50):
     e = align._rms_db(y, sr, 10.0); i = np.nonzero(e > db)[0]; return y if not len(i) else y[max(0, i[0] - int(sr * 0.012)):min(len(y), i[-1] + int(sr * 0.05))]
 
-def bedste(takes, key, text, saetning):
-    """Det klip af alle optagelser, der høres bedst alene. Returnerer (point, signal, det hørte, afstand, forlyd, optagelse)."""
+def bogstav(key): return {"ae": "æ", "oe": "ø", "aa": "å"}.get(key[2:], key[2:]) if key[:2] == "b." else ""
+
+def bedste(takes, key, text, saetning, n=8):
+    """De n klip af alle optagelser, der høres bedst alene. Hvert: (point, signal, det hørte, afstand, forlyd, optagelse)."""
     import soundfile as sf
-    b = {"ae": "æ", "oe": "ø", "aa": "å"}.get(key[2:], key[2:]) if key[:2] == "b." else ""; ud = []
+    b = bogstav(key); ud = []
     for f in sorted(takes.glob(f"{key}__*.wav")):
         g = f.stem.split("__")[1]; x, sr = sf.read(f, dtype="float32")
         try: kand = klip(x, sr, asr_check.read_16k(str(f)), saetning(key, text, g[0])) if g[0] in "ch" else [(0, x)]
@@ -61,4 +63,4 @@ def bedste(takes, key, text, saetning):
             y = trim_ende(y); d = len(y) / post.SR
             if not 0.14 < d < 1.4: continue
             h, a, p = lyt(align.to16k(y), text, b); ud.append((a + 0.6 * (1 - p) + max(0, 0.32 - d) * 1.5, y, h, a, p, g))
-    return min(ud, key=lambda t: t[0]) if ud else None
+    return sorted(ud, key=lambda t: t[0])[:n]

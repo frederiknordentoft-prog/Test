@@ -28,21 +28,28 @@ cache = json.loads(cache_f.read_text()) if cache_f.exists() else {}
 report, index, blob = {}, {}, b""
 
 ord_f = takes / "ord.json"; ordc = json.loads(ord_f.read_text()) if ord_f.exists() else {}
-def enkeltord(key, text):
-    """Enkeltord, tal og bogstaver: klip.py finder det klip, der høres bedst alene. Regnes kun om, når der er nye optagelser."""
-    fil = takes / "cut" / f"{key}.wav"; fil.parent.mkdir(exist_ok=True); spor = text + "|" + ",".join(f.stem for f in sorted(takes.glob(f"{key}__*.wav")))
-    if ordc.get(key, {}).get("spor") != spor or not fil.exists():
-        r = klip.bedste(takes, key, text, L.saetning)
-        if not r: return None
-        sf.write(fil, post.process(r[1], post.SR, trim_silence=False)[0], post.SR); ordc[key] = dict(spor=spor, asr=r[2], cer=r[3], forlyd=r[4], take=r[5], dur=round(len(r[1]) / post.SR, 2))
-    return fil, ordc[key]
 def kod(fil, af): return subprocess.run(["ffmpeg", "-v", "error", "-i", str(fil), "-af", af, "-ac", "1", "-b:a", "64k", "-f", "mp3", "-write_xing", "0", "-id3v2_version", "0", "-"], capture_output=True, check=True).stdout
+def pcm(mp3): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"], input=mp3, capture_output=True, check=True).stdout, np.float32)
+def enkeltord(key, text):
+    """Enkeltord, tal og bogstaver: klip.py finder de klip, der høres bedst alene. De bedste kodes færdig i to tempi og bedømmes igen,
+    som barnet hører dem (et rent "be" kunne blive til "de" i sidste led). Regnes kun om, når der er nye optagelser."""
+    fil = takes / "cut" / f"{key}.mp3"; fil.parent.mkdir(exist_ok=True); spor = "2|" + text + "|" + ",".join(f.stem for f in sorted(takes.glob(f"{key}__*.wav")))
+    if ordc.get(key, {}).get("spor") != spor or not fil.exists():
+        ud = []; tmp = takes / "cut" / "_.wav"
+        for p0, y, _, _, _, g in klip.bedste(takes, key, text, L.saetning):
+            d = len(y) / post.SR; sf.write(tmp, post.process(y, post.SR, trim_silence=False)[0], post.SR)
+            for tempo in (0.86 if d < 0.35 else 0.93, 1):
+                mp3 = kod(tmp, f"atempo={tempo},adelay=20"); h, a, p = klip.lyt(pcm(mp3), text, klip.bogstav(key))
+                ud.append((a + 0.6 * (1 - p) + 0.3 * p0 + (0.1 if tempo == 1 else 0), mp3, dict(spor=spor, asr=h, cer=a, forlyd=p, take=g, tempo=tempo, dur=round(d, 2))))
+        if not ud: return None
+        r = min(ud, key=lambda t: t[0]); fil.write_bytes(r[1]); ordc[key] = r[2]
+    return fil.read_bytes(), ordc[key]
 for key, text in lines.items():
     if key[:2] in L.CARRIER:
         r = enkeltord(key, text)
         if not r: print("MANGLER", key); continue
         report[key] = dict(text=text, asr=r[1]["asr"], cer=r[1]["cer"], forlyd=r[1]["forlyd"], dur=r[1]["dur"], ratio=1, take=r[1]["take"])
-        mp3 = kod(r[0], f"atempo={0.86 if r[1]['dur'] < 0.35 else 0.93},adelay=20"); index[key] = [len(blob), len(mp3)]; blob += mp3; continue
+        mp3 = r[0]; index[key] = [len(blob), len(mp3)]; blob += mp3; continue
     cands = []
     for f in sorted(takes.glob(f"{key}__[0-9]*.wav")):
         if f.name not in cache or cache[f.name]["text"] != text:
