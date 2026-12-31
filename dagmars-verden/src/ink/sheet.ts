@@ -73,7 +73,7 @@ export class Sheet {
   get drawing(): readonly Stroke[] { return this.strokes; }
 
   /** Bake the tools ahead of time (behind a page turn, say), so the first open() does not stutter. */
-  warm(inks: readonly InkId[], pigments: readonly PigmentId[], dpr: number) { this.sprites.prepare([...inks, ...pigments, 'eraser', 'undo'], dpr); }
+  warm(inks: readonly InkId[], pigments: readonly PigmentId[], dpr: number) { this.sprites.prepare([...inks, ...pigments, 'eraser', 'undo', 'blank'], dpr); }
 
   open(o: SheetOpen) {
     this.strokes = o.strokes.slice(); this.history = []; this.wet = []; this.touches.clear();
@@ -104,7 +104,9 @@ export class Sheet {
     this.inks.forEach((id, i) => add(id, -20, 64 + step * i, -1, 0, [-0.05, 0.08, -0.04, 0.1, 0.03][i % 5]!));
     this.pigments.forEach((id, i) => add(id, w * 0.08 + 42 + PAN_STEP * i, h + 46, 0, 1, [0.03, -0.04, 0.05, -0.02][i % 4]!));
     add('eraser', w + 27, h * 0.24, 1, 0, 0.5);
-    add('undo', w + 37, h * 0.24 + 112, 1, 0, 0.05);
+    const down = Math.min(103, h * 0.36);
+    add('undo', w + 37, h * 0.24 + down, 1, 0, 0.05);
+    add('blank', w + 39, h * 0.24 + 2 * down, 1, 0, -0.1);
     this.ids = this.items.map((i) => i.id);
   }
 
@@ -208,8 +210,8 @@ export class Sheet {
     if (deepOnPaper) return null;
     let best: Item | null = null, bd = TOUCH * 1.25;
     for (const i of this.items) {
-      // Where the arrow was, an impatient finger is still asking for it, not for the sheet to go away.
-      if (i.out.x < 0.5 && i.id !== 'undo') continue;
+      // Where the arrow and the ball were, an impatient finger is still asking for them, not for the sheet to go away.
+      if (i.out.x < 0.5 && i.id !== 'undo' && i.id !== 'blank') continue;
       const d = Math.hypot(p.x - this.rect.x - i.x - i.nx * 6, p.y - this.rect.y - i.y - i.ny * 6);
       if (d < bd) { bd = d; best = i; }
     }
@@ -230,6 +232,7 @@ export class Sheet {
     const { id } = item;
     item.nudge = 1; item.fresh = false;
     if (id === 'undo') { if (this.history.length) this.undo(); return; }
+    if (id === 'blank') { if (this.strokes.length) this.newSheet(); return; }
     this.tool = id === 'eraser' ? { kind: 'eraser' } : this.inks.includes(id as InkId) ? { kind: 'pen', ink: id as InkId } : { kind: 'wash', pigment: id as PigmentId };
     this.audio.play('pickTool');
   }
@@ -279,7 +282,8 @@ export class Sheet {
     this.changed();
   }
 
-  private newSheet() {
+  /** Everything away at once. One step back brings it all back. */
+  newSheet() {
     this.stack.v += 4;
     this.audio.play('sheetOpen', { gain: 0.6 });
     if (!this.strokes.length) return;
@@ -353,7 +357,7 @@ export class Sheet {
   }
   private calmNow = false;
   /** Taking back is only offered when there is something to take back. */
-  private shows(i: Item) { return this.phase === 'closing' || (this.phase === 'open' && this.t > i.delay && (i.id !== 'undo' || this.history.length > 0)); }
+  private shows(i: Item) { return this.phase === 'closing' || (this.phase === 'open' && this.t > i.delay && (i.id !== 'undo' || this.history.length > 0) && (i.id !== 'blank' || this.strokes.length > 0)); }
 
   private touch<K extends Touch['kind']>(kind: K): Extract<Touch, { kind: K }> | null {
     for (const t of this.touches.values()) if (t.kind === kind) return t as Extract<Touch, { kind: K }>;
@@ -518,14 +522,14 @@ export class Sheet {
     // Tools slide out from under the paper; news comes from outside, over the edge of the screen.
     let x = this.rect.x + i.x + i.nx * ((i.fresh ? -far : far) * (out - 1) - over), y = this.rect.y + i.y + i.ny * (i.fresh ? -far : far) * (out - 1) - 4 * lift - pan, angle = i.angle - 0.07 * lift, up = lift;
     y += this.dropped * 26 * this.rect.ppt; x -= this.dropped * 5 * this.rect.ppt; angle += this.dropped * (i.x > 0 ? 0.8 : -0.8);
-    if (i.id === 'undo') { angle -= 0.5 * i.nudge * Math.sin(i.nudge * 9); up = Math.sin(i.nudge * Math.PI) * 0.8; }
+    if (i.id === 'undo' || i.id === 'blank') { angle -= 0.5 * i.nudge * Math.sin(i.nudge * 9); up = Math.sin(i.nudge * Math.PI) * 0.8; }
     if (inPlay) {
       x = this.rect.x + inPlay.x * this.rect.ppt + 16; y = this.rect.y + inPlay.y * this.rect.ppt - 12;
       angle = 3.0 + 0.10 * Math.sin((inPlay.x + inPlay.y) * 6); up = 0.35;
     }
     const o = this.itemLook, since = i.fresh ? (this.t - i.delay) % GLINT_S : 0;
     o.alpha = clamp(out * 4, 0, 1); o.glint = i.fresh && this.t - i.delay < 5 * GLINT_S ? clamp((since - 0.5) / 0.7, 0, 1) : 0; o.warm = i.fresh ? 0.55 * smooth(0.5, 1, out) * (0.75 + 0.25 * Math.sin(this.time * 2.1)) : 0; o.dim = lerp(0.84, 1, clamp(lift * 1.5, 0, 1));
-    if (i.id === 'undo') o.dim = 1;
+    if (i.id === 'undo' || i.id === 'blank') o.dim = 1;
     this.sprites.draw(i.id, x * d, y * d, angle, up, f.resX, f.resY, o);
   }
   private readonly itemLook = { alpha: 1, glint: 0, warm: 0, dim: 1 };

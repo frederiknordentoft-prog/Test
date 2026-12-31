@@ -6,7 +6,7 @@ import type { InkId, PigmentId, Stroke } from '../core/types';
 import { GRAIN_TILE } from './grain';
 import type { InkRenderer } from './renderer';
 
-export type ToolId = InkId | PigmentId | 'eraser' | 'undo';
+export type ToolId = InkId | PigmentId | 'eraser' | 'undo' | 'blank';
 
 /** Side of a sprite in css px. The object itself fills about 0.75 of it. */
 export const TOOL_PX = 108;
@@ -71,6 +71,14 @@ const KIND: Record<string, string> = {
   void surf(float m,vec3 p,vec3 n,inout vec3 c,inout float gloss,inout float a){ vec2 q=rot(uTurn)*p.xy;
     if(m<1.5){ c=vec3(0.870,0.860,0.825); float chip=smoothstep(0.70,0.76,n2(q*4.0+uTurn*9.0)); c=mix(c,vec3(0.25,0.27,0.31),chip*0.7); float st=smoothstep(0.52,0.75,n2(q*3.0+4.0)); c=mix(c,uColor,st*0.40*smoothstep(0.0,0.2,p.z)); gloss=0.65; }
     else { float dipk=exp(-dot(q-vec2(0.06,-0.04),q-vec2(0.06,-0.04))*6.5); c=uColor*mix(0.80,0.62,dipk)*(0.90+0.2*n2(q*7.0)); c=mix(c,uColor*1.12,smoothstep(0.25,0.6,length(q))*0.5); gloss=0.25+0.75*smoothstep(0.35,0.65,dipk+0.25*(n2(q*3.0)-0.5)); } }`,
+  // A sheet that was crumpled up: start again. Flat facets, sharp folds, and squares that bend with them.
+  blank: `
+  vec3 dir(int i){ float k=float(i)+0.5, y=1.0-2.0*k/17.0, a=k*2.39996; float r=sqrt(max(0.0,1.0-y*y)); return vec3(cos(a)*r,y,sin(a)*r); }
+  vec3 fold(vec3 p){ return p+0.10*vec3(n2(p.yz*1.3+2.0)-0.5,n2(p.xz*1.3+5.0)-0.5,n2(p.xy*1.3)-0.5); }
+  vec2 map(vec3 p){ vec3 q=fold(p); float d=-1.0,e=-1.0; for(int i=0;i<17;i++){ float v=dot(q,dir(i))-0.52-0.13*fract(sin(float(i)*12.9898)*43758.5453); if(v>d){ e=d; d=v; } else if(v>e) e=v; }
+    d+=0.035*smoothstep(0.05,0.0,abs(d-e-0.09)); return vec2(d*0.72,1); }
+  void surf(float m,vec3 p,vec3 n,inout vec3 c,inout float gloss,inout float a){ vec3 q=fold(p); float best=-9.0,k=0.0; for(int i=0;i<17;i++){ float v=dot(q,dir(i))-0.52-0.13*fract(sin(float(i)*12.9898)*43758.5453); if(v>best){ best=v; k=float(i); } }
+    vec2 g=rot(k*1.9)*p.xy*3.6+k*0.37; vec2 l=abs(fract(g)-0.5); c=vec3(1.16,1.10,0.98)*(0.95+0.08*nf(p.xy*3.0)); c=mix(c,vec3(0.56,0.66,0.74),0.45*smoothstep(0.045,0.015,min(l.x,l.y))); gloss=0.02; }`,
   eraser: `
   vec3 Q(vec3 p){ p.xy=rot(0.38)*p.xy; return p; }
   vec2 map(vec3 p){ vec3 q=Q(p); float d=box(q,vec3(0.74,0.36,0.22),0.10); vec3 w=q-vec3(0.90,0.42,0.25); d=smin(d,1e3,0.01); d=-smin(-d,length(w)-0.30,0.18); d+=0.0022*nf(q.xy*1.2)+0.012*n2(q.xy*1.5);
@@ -142,7 +150,7 @@ export class ToolSprites {
     this.prog = new Program(gl, SPRITE_VS, SPRITE_FS);
     this.tin = new Program(gl, SPRITE_VS, TRAY_FS);
     // Here, not at the first use, so that they compile side by side with everything else.
-    this.bakers = Object.fromEntries(['ink', 'feather', 'graphite', 'amber', 'glow', 'pan', 'eraser', 'undo'].map((k) => [k, new Program(gl, FULL_VS, k === 'undo' ? SCRAP_FS : bakeFs(k))]));
+    this.bakers = Object.fromEntries(['ink', 'feather', 'graphite', 'amber', 'glow', 'pan', 'eraser', 'blank', 'undo'].map((k) => [k, new Program(gl, FULL_VS, k === 'undo' ? SCRAP_FS : bakeFs(k))]));
     this.vao = gl.createVertexArray()!;
   }
 

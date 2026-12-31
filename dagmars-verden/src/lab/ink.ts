@@ -78,7 +78,7 @@ function toolTable(canvas: HTMLCanvasElement, zoom: number) {
   const dpr = devicePixelRatio * zoom;
   canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
   const gl = createGL(canvas), ink = new InkRenderer(gl), tools = new ToolSprites(gl, ink);
-  const ids: ToolId[] = ['ink', 'feather', 'graphite', 'amber', 'glow', 'eraser', 'undo', 'coral', 'sea', 'ochre', 'dusk'];
+  const ids: ToolId[] = ['ink', 'feather', 'graphite', 'amber', 'glow', 'eraser', 'undo', 'blank', 'coral', 'sea', 'ochre', 'dusk'];
   tools.prepare(ids, dpr);
   bindScreen(gl);
   new Program(gl, FULL_VS, `uniform sampler2D uGrain; uniform vec2 uS; in vec2 vUv; out vec4 o; ${PAPER_GLSL} void main(){ vec2 p=vUv*uS; o=vec4(paperSheet(p,vec2(-0.45,-0.89),0.0,0.0)*mix(1.0,0.62,step(0.5,vUv.x)),1); }`)

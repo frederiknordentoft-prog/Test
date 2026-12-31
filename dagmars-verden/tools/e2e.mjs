@@ -31,6 +31,10 @@ try {
 
   await g.draw('cat');
   const onPaper = () => page.evaluate(() => window.__game.sheet.drawing.length), lines = await onPaper();
+  const tool = async (id) => { await g.run(0.6); await g.tap(...await page.evaluate((id) => { const { rect: r, items } = window.__game.sheet, i = items.find((q) => q.id === id); return [r.x + i.x, r.y + i.y]; }, id)); await g.run(0.6); };
+  await tool('blank'); const none = await onPaper();
+  await tool('undo');
+  check(none === 0 && await onPaper() === lines && lines > 3, 'the paper ball clears the sheet in one touch, and one step back brings it all back', { none, lines, back: await onPaper() });
   await g.wake(); await g.until(() => window.__game.stage.hero && !window.__game.stage.awake, 20);
   await g.press(1100, 400); await g.until(() => window.__game.stage.run.restored, 40); await g.lift();
   check((await g.state()).restored, 'the drawing wakes, and a finger leads it to the colour');
