@@ -10,5 +10,19 @@
  "vej.kort": "Kan du gøre det med færre pile?",
  "vej.gentag": "Læg to-tallet oven på en pil. Så går den to skridt.",
  "vej.sten": "Bonk! Der lå en sten. Hvilken pil skal være anderledes?",
- "vej.vand": "Plask! Der var en vandpyt. Hvilken pil skal være anderledes?"
+ "vej.vand": "Plask! Der var en vandpyt. Hvilken pil skal være anderledes?",
+ "valg.vej.stald": "Ud af stalden!",
+ "stald.velkommen": "Ponyen vil ud på engen, men der står noget i vejen.",
+ "stald.ud": "Skub tingene til side, så ponyen kan komme ud ad lågen.",
+ "stald.gulerod": "Ponyen vil have guleroden med, før den går ud.",
+ "stald.to": "Begge ponyer vil gerne ud. Hvem skal ud først?",
+ "stald.kat": "Katten sover, så den må vi køre udenom.",
+ "stald.sover": "Katten sover. Den kan vi ikke flytte.",
+ "stald.vej": "Den kan kun køre den vej, pilene peger.",
+ "stald.fast": "Den sidder fast. Prøv at flytte noget andet først.",
+ "stald.glemt": "Vent! Guleroden skal med ud.",
+ "stald.een": "Der kom den ene ud. Nu mangler vi den anden.",
+ "stald.forfra": "Vi stiller det hele tilbage og prøver igen.",
+ "stald.fri": "Se, hvor glad den løber ud på engen!",
+ "stald.eng": "Nu er der fri bane. Godt tænkt!"
 }
