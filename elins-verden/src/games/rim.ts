@@ -47,7 +47,8 @@ export function hop(s: Scene, n: Node) { n.poke(5); if (!s.drags.size) void s.tw
 /** Hjælpen skifter: ved 2. fejl falder det forkerte kort væk, ved 3. er der to kort tilbage. Returnerer dem, der skal væk; ingen = der er kun ét forkert, så vis svaret i stedet. */
 export function spare<C>(cards: C[], bad: C, fits: (c: C) => boolean, miss: number): C[] {
   const wrong = cards.filter((c) => !fits(c)); if (miss < 2 || wrong.length < 2) return [];
-  return miss === 2 ? [bad] : wrong.filter((c) => c !== wrong.find((k) => k !== bad));
+  return miss === 2 ? [fits(bad) ? wrong[0] : bad] : // et rigtigt kort på det forkerte sted må aldrig forsvinde
+    wrong.filter((c) => c !== wrong.find((k) => k !== bad));
 }
 /** Dryps tur: han hopper hen til en ting, tager den på hovedet, kaster den hen til målet og hopper hjem igen. */
 export async function brings(s: Game, n: Node, to: Pt) {
