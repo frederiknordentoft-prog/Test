@@ -69,6 +69,28 @@ const PROEVER = {
     }
     return ud;
   },
+  perler: async (N) => {
+    const m = await import('/src/games/perler.ts'), ud = [];
+    // Alle rytmer, der er set mindst to gange, og hvad de ville sætte på de tomme pladser
+    const svar = (v) => { const n = v.length, s = new Set(); for (let p = 1; 2 * p <= n; p++) { const u = {}; let ok = true; v.forEach((x, i) => { if (x === null) return; if (u[i % p] === undefined) u[i % p] = x; else if (u[i % p] !== x) ok = false; }); if (ok && Object.keys(u).length === p) s.add(JSON.stringify(v.map((_, i) => u[i % p]))); } return s; };
+    for (let lv = 1; lv <= 8; lv++) for (const [t, [a, z]] of Object.entries(m.TYPER)) if (lv >= a && lv <= z) {
+      let fejl = 0, lang = 0; const sig = new Set(), t0 = performance.now();
+      for (let i = 0; i < N; i++) {
+        const j = m.lavKaede(t, lv), f = [...j.full]; lang = Math.max(lang, f.length); sig.add(j.full + j.gaps + (j.skidt?.i ?? '') + (j.skidt?.sym ?? '')); if (f.length > 14) fejl++;
+        const vis = f.map((c, k) => (j.gaps.includes(k) ? null : c));
+        if (['naeste', 'mangler', 'faerdig'].includes(t)) { const s = svar(vis); if (s.size !== 1 || !s.has(JSON.stringify(f))) fejl++; }
+        if (t === 'vokser') { // antallet i hver gruppe vokser eller falder med én, og ingen fast rytme passer
+          if (svar(vis).size) fejl++; const g = j.full.match(/(.)\1*/g).map((x) => x.length).join(''); if (!['1234', '4321', '11121314', '112233', '11213141', '111121131'].includes(g)) fejl++; }
+        if (t === 'spejl' && (j.full !== f.toReversed().join('') || j.gaps.some((k) => j.gaps.includes(f.length - 1 - k)))) fejl++;
+        if (t === 'to') { const del = (h) => svar(j.koder.map((k, q) => (j.gaps.includes(q) ? null : h(k - 100)))), c = del((k) => k % 4), s = del((k) => (k >> 2) % 4); if (c.size !== 1 || s.size !== 1) fejl++; const C = JSON.parse([...c][0]), S = JSON.parse([...s][0]); for (const g of j.gaps) if ((j.koder[g] - 100) % 4 !== C[g] || ((j.koder[g] - 100) >> 2) % 4 !== S[g] || !j.bakke.includes(j.koder[g])) fejl++; if (new Set(j.bakke).size !== j.bakke.length) fejl++; }
+        if (t === 'fejl') { // præcis ét sted, hvor én ny perle gør rytmen hel
+          const ser = j.koder ? [(k) => (k - 100) % 4, (k) => ((k - 100) >> 2) % 4].map((h) => j.koder.map((k, q) => h(q === j.skidt.i ? j.skidt.k : k))) : [f.map((c, q) => (q === j.skidt.i ? j.skidt.sym : c))], ny = ser.filter((r) => !svar(r).size); if (ny.length !== 1) { fejl++; continue; }
+          const steder = new Set(); ny[0].forEach((x, q) => { for (const r of svar(ny[0].map((y, k) => (k === q ? null : y)))) if (JSON.parse(r)[q] !== x) steder.add(q); }); if (steder.size !== 1 || !steder.has(j.skidt.i)) fejl++; }
+      }
+      ud.push([`${lv} ${t}`, `${sig.size} forskellige af ${N}, længste ${lang}, ${((performance.now() - t0) / N).toFixed(1)} ms`, fejl]);
+    }
+    return ud;
+  },
   spejl: async (N) => {
     const m = await import('/src/games/perler-spejl.ts'), ud = [], nm = JSON.stringify, nh = (h) => h.map((q) => nm([q.x, q.y, q.f])).sort().join();
     for (let lv = 1; lv <= 8; lv++) for (const [t, [a, z]] of Object.entries(m.TYPER)) if (lv >= a && lv <= z) {
