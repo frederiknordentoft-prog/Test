@@ -20,4 +20,26 @@ const r = await s.A(async () => {
   }
   ud.push(`historier: ${Object.keys(FAKTA).length}`); return { ud, fejl: fejl.slice(0, 5), n: fejl.length };
 });
-console.log(r); await browser.close(); assert(!r.n, 'fejl i opgaverne');
+console.log(r);
+// Ansigtsspejlet: alt skal kunne løses med knapperne, og facit skal være entydigt, hvor spillet kræver ét svar
+const a = await s.A(async () => {
+  const { lav, TYPER, afstand, loest } = await import('/src/games/venner-ansigt.ts'), { foeler, DELE, REN, SITUATIONER, FOELELSER } = await import('/src/art/venner-ansigt.ts'), fejl = [], tael = {};
+  for (const f of FOELELSER) if (!foeler(REN[f]).includes(f)) fejl.push('REN ' + f);
+  for (const type of Object.keys(TYPER)) for (let lv = TYPER[type][0]; lv <= TYPER[type][1]; lv++) for (let n = 0; n < 1500; n++) {
+    const p = lav(type, lv), bad = (m) => fejl.push(`${type} ${lv} ${m} ${JSON.stringify(p)}`);
+    if (p.hvem) {
+      const F = p.hvem.map((x) => foeler(x.a)); if (new Set(p.hvem.map((x) => x.person)).size !== p.hvem.length) bad('to ens figurer');
+      if (type === 'par') { if (F.some((f) => f.length !== 1)) bad('tvetydigt ansigt'); let par = 0; F.forEach((x, i) => F.forEach((y, j) => { if (i < j && x[0] === y[0]) { par++; if (!p.svar.includes(i) || !p.svar.includes(j)) bad('forkert par'); } })); if (par !== 1) bad(par + ' par'); }
+      if (type === 'aendret') { const d = afstand(p.hvem[0].a, p.efter); if (d.join() !== p.dele.join() || d.length !== (lv >= 6 ? 2 : 1) || d.includes('h')) bad('dele'); if (foeler(p.efter).length !== 1 || foeler(p.efter)[0] === F[0][0]) bad('følelsen skifter ikke'); }
+      if (type === 'skjult') { const ikke = F.flatMap((f, i) => (f.includes('glad') ? [] : [i])); if (ikke.length !== 1 || ikke[0] !== p.svar[0] || p.hvem.some((x) => x.a.m !== 'smil')) bad('skjult'); }
+      continue;
+    }
+    const V = (d) => [...new Set([...(p.valg[d] ?? []), p.start[d]])]; let gode = 0, alle = 0, faerre = 0;
+    for (const b of V('b')) for (const e of V('e')) for (const m of V('m')) for (const h of V('h')) { const x = { b, e, m, h }; alle++; if (loest(p, x)) { gode++; if (p.kun && afstand(x, p.start).length < p.kun) faerre++; } }
+    if (!gode || !loest(p, p.facit)) bad('kan ikke løses'); if (loest(p, p.start)) bad('løst fra start'); if (p.ens && gode !== 1) bad(gode + ' ens'); if (faerre) bad('for let'); if (gode > alle / 2) bad('næsten alt er rigtigt');
+    for (const d of Object.keys(p.valg)) if (p.facit[d] !== p.start[d] && !p.valg[d].includes(p.facit[d])) bad('knap mangler ' + d);
+    if (type === 'naar') for (const f of p.maal) if (!SITUATIONER[p.sit].includes(f)) bad('mål'); tael[type + lv] = (tael[type + lv] ?? 0) + gode / alle / 1500;
+  }
+  return { n: fejl.length, fejl: fejl.slice(0, 6), rigtige: Object.entries(tael).map(([k, v]) => k + ':' + v.toFixed(2)).join(' ') };
+});
+console.log(a); await browser.close(); assert(!r.n && !a.n, 'fejl i opgaverne');
