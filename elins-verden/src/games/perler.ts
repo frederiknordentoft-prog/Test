@@ -1,7 +1,7 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node, Target } from '../engine/scene';
 import { fx, heartPath, starPath } from '../engine/particles';
-import { bell, say, sfx } from '../engine/audio';
+import { bell, say, sfx, type Line } from '../engine/audio';
 import { DrypTur } from './dryptur';
 import { brings, nod, quiet } from './rim';
 import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, shadow, sprite } from '../art/kit';
@@ -10,14 +10,23 @@ import type { Life } from '../art/critters';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, shuffle } from '../engine/util';
 import { treatOf } from './tal';
 import { motif } from '../art/made';
+import { opgave } from '../store';
+import { FARVER, afkod, fnugPerle, fuglPerle, kode, sten } from '../art/perler';
 
 /** Perlerne: hver sin farve, form og tone, så mønsteret kan ses, mærkes på formen og høres. */
 const BEADS = [
   { c: PAL.orange, f: 523 }, { c: '#ffd02f', f: 587 }, { c: '#ff7fb2', f: 659 }, { c: PAL.blue, f: 784 }, { c: '#a877e6', f: 880 }, { c: PAL.green, f: 1047 }, { c: '#f2514b', f: 1175 },
 ] as const;
 const KINDS = BEADS.map((_, i) => i);
+/** Tone og farve for en perle. Ædelsten (100+) synger efter farve og lidt lysere for hver form. */
+const tone_ = (k: number) => (k < 100 ? BEADS[k].f : [523, 659, 784, 988][afkod(k).c] * [1, 1.122, 1.26, 1.335][afkod(k).s]), kul = (k: number) => (k < 100 ? BEADS[k].c : FARVER[afkod(k).c]);
+/** naeste/mangler/faerdig = mønster, der gentager sig, igen = i egne farver, vokser = en mere for hver gang, fejl = find den forkerte, spejl = ens fra begge ender, to = farve og form hver for sig. */
+export const TYPER = { naeste: [1, 3], mangler: [1, 6], fejl: [2, 8], faerdig: [3, 6], igen: [4, 8], vokser: [4, 8], spejl: [5, 8], to: [5, 8] } as const;
+export type Type = keyof typeof TYPER;
 /** En perle, r = 40, med guldhætter, hvor snoren går igennem. */
-function bead(g: G, k: number) {
+export function bead(g: G, k: number) {
+  if (k >= 1000) return fuglPerle(g, k); if (k >= 900) return fnugPerle(g, k); // sommerfugle og snefnug fra spejlspillet
+  if (k >= 100) { g.save(); g.scale(0.86, 0.86); sten(g, afkod(k)); g.restore(); return; } // ædelsten fra Skattekammeret
   sprite(g, 'per-' + k, 116, 116, (q) => {
     const { c } = BEADS[k], cap = (x: number) => { clay(q, box(x - 6, -10, 12, 20, 5), '#ffd873', -10, 10, 2); };
     cap(-43); cap(43);
@@ -38,17 +47,62 @@ interface Bead { k: number; hop: number; want: number; sym: string }
 /** En snor med perler. dy = på vej ind, pluck = snoren svirper, fly = på vej til ponyen. */
 interface Row { b: Bead[]; y: number; pitch: number; dy: number; pluck: number; fly: number; n: Node }
 /** cuts = hvor hvert led begynder; own = samme mønster i barnets egne farver. */
-interface Job { full: string; gaps: number[]; cuts: number[]; line: 'perler.naeste' | 'perler.mangler' | 'perler.faerdig' | 'perler.igen'; own?: boolean }
+export interface Job { type: Type; full: string; gaps: number[]; cuts: number[]; line: Line; /** Perlerne selv, når de ikke bare er ét bogstav = én slags. */ koder?: number[]; bakke?: number[]; /** fejl: pladsen, og hvad der sidder der. */ skidt?: { i: number; sym: string; k?: number }; own?: boolean }
 interface Pony { n: Node; id: PonyId; walk: number; happy: number; open: number; gem: number[]; way: number }
 /** Hvor smykket sidder i ponyens egne mål: om halsen eller som seletøj langs siden. */
 const WAYS: [Pt, Pt, Pt, Pt][] = [[{ x: 52, y: -82 }, { x: 50, y: -34 }, { x: 4, y: -26 }, { x: -16, y: -72 }], [{ x: 53, y: -80 }, { x: 34, y: -28 }, { x: -40, y: -22 }, { x: -62, y: -76 }]];
 const along = (w: number, u: number): Pt => { const [a, b, c, d] = WAYS[w], v = 1 - u, k = (z: 'x' | 'y') => v ** 3 * a[z] + 3 * v * v * u * b[z] + 3 * v * u * u * c[z] + u ** 3 * d[z]; return { x: k('x'), y: k('y') }; };
 const gemScale = (w: number, n: number) => clamp((w ? 178 : 132) / n / 88, 0.14, 0.27);
 
+// ---- Mønstrene ----
+const fyld = (u: string, n: number) => u.repeat(Math.ceil(n / u.length)).slice(0, n);
+/** De mønstre med en fast rytme (højst halvt så lang som kæden), som passer på alt det, der kan ses. Tomme pladser er null. */
+export function rytmer<T>(vis: (T | null)[]): T[][] {
+  const n = vis.length, ud: T[][] = []; for (let p = 1; p <= n / 2; p++) { const u: (T | null)[] = Array(p).fill(null); if (vis.every((v, i) => v === null || (u[i % p] === null ? ((u[i % p] = v), true) : u[i % p] === v)) && u.every((v) => v !== null)) { const f = vis.map((_, i) => u[i % p]!); if (!ud.some((o) => o.join() === f.join())) ud.push(f); } } return ud;
+}
+/** Kan perlerne på snoren kun fortsætte på én måde? */
+const entydig = (full: string, gaps: number[]) => { const l = rytmer([...full].map((c, i) => (gaps.includes(i) ? null : c))); return l.length === 1 && l[0].join('') === full; };
+/** De steder, hvor én ny perle gør rytmen hel igen. */
+export const retninger = (r: string[]) => r.flatMap((_, i) => rytmer(r.map((c, j) => (j === i ? null : c))).filter((f) => f[i] !== r[i]).map((f) => ({ i, sym: f[i] })));
+export function lavKaede(type: Type, lv: number): Job {
+  const U = (...a: string[]) => pick(a), slut = (n: number, m: number) => Array.from({ length: m }, (_, i) => n - m + i);
+  for (;;) {
+    const j = (full: string, gaps: number[], u: number | number[], line: Line): Job => ({ type, full, gaps, line, cuts: Array.isArray(u) ? u : Array.from({ length: 12 }, (_, i) => i * u) });
+    const u = lv < 2 ? 'AB' : lv < 3 ? U('AAB', 'ABB', 'AB') : lv < 4 ? U('ABC', 'AABB', 'ABB', 'AAB') : lv < 5 ? U('ABC', 'AABB', 'ABB', 'ABAC', 'ABA') : U('ABAC', 'AABC', 'ABBC', 'ABCB', 'AABB', 'ABCC'), n = lv < 2 ? pick([6, 7]) : u.length > 3 ? 9 : pick([7, 8, 9]); let m: Job;
+    if (type === 'naeste') m = j(fyld(u, n), [n - 1], u.length, 'perler.naeste');
+    else if (type === 'mangler') { const a = 2 + Math.floor(Math.random() * (n - 3)), b = a + pick([2, 3]); m = lv > 4 && b < n ? j(fyld(u, n), [a, b], u.length, 'perler.faerdig') : j(fyld(u, n), [a], u.length, 'perler.mangler'); }
+    else if (type === 'faerdig') m = j(fyld(u, n), slut(n, lv > 4 ? 3 : 2), u.length, 'perler.faerdig');
+    // Kun den første perle er givet: barnet skal oversætte resten og vælger selv de andre farver
+    else if (type === 'igen') { const v = lv < 6 ? U('AAB', 'ABB', 'ABC', 'AABB', 'ABA') : U('ABAC', 'AABC', 'ABCB', 'ABBC', 'ABAAC'), l = v.length * (v.length > 4 ? 1 : 2); return { ...j(fyld(v, l), Array.from({ length: l - 1 }, (_, i) => i + 1), v.length, 'perler.igen'), own: true }; }
+    else if (type === 'vokser') {
+      // Mindst tre hele skridt kan ses, så kun ét kan være det næste
+      const [full, g, cuts] = pick<[string, number, number[]]>([['AAAABBBAAB', 2, [0, 4, 7, 9]], ['ABBCCCDDDD', 2, [0, 1, 3, 6]], ['ABABBABBBABBBB', 2, [0, 2, 5, 9]], ['ABAABAAABAAAAB', 2, [0, 2, 5, 9]], ...(lv > 5 ? [['ABAABBAAABBB', 3, [0, 2, 6]], ['ABCABBCABBBC', 3, [0, 3, 7]], ['AAAABBBAAB', 3, [0, 4, 7, 9]]] as [string, number, number[]][] : [])]);
+      return j(full, slut(full.length, g), cuts, 'perler.vokser');
+    } else if (type === 'spejl') {
+      const h = lv < 6 ? 3 : 4, a = Array.from({ length: h }, () => U('A', 'B', 'C', ...(lv > 6 ? ['D'] : []))).join(''), midt = Math.random() < 0.5 || lv > 7 ? U('A', 'B', 'C') : '', full = a + midt + [...a].reverse().join(''); if (new Set(a).size < 3 || a.at(-1) === midt) continue; const l = full.length;
+      return j(full, Array.from({ length: h }, (_, i) => l - h + i).filter((i) => lv > 6 || i < l - 1), [], 'perler.spejlet');
+    } else if (type === 'to' || lv > 6) {
+      // Farven har sin rytme, og formen har sin egen
+      const [a, b] = lv < 6 ? pick([['AB', 'AAB'], ['AB', 'ABB'], ['ABC', 'AB'], ['AB', 'ABC']]) : pick([['ABC', 'AB'], ['AB', 'ABC'], ['ABC', 'AABB'], ['AAB', 'AB'], ['AABB', 'ABC'], ['AB', 'AABB']]), l = Math.max(a.length, b.length) > 3 ? 9 : 8, cs = shuffle([0, 1, 2, 3]), ss = shuffle([0, 1, 2, 3]), c = [...fyld(a, l)].map((x) => cs[x.charCodeAt(0) - 65]), f = [...fyld(b, l)].map((x) => ss[x.charCodeAt(0) - 65]), sten_ = (x: number, y: number) => kode({ c: x, s: y, z: 1, m: 0 }), koder = c.map((x, i) => sten_(x, f[i])), full = koder.map((k) => String.fromCharCode(k)).join('');
+      if (type === 'to') {
+        const g = slut(l, lv < 7 ? 2 : 3), vc = rytmer(c.map((x, i) => (g.includes(i) ? null : x))), vf = rytmer(f.map((x, i) => (g.includes(i) ? null : x))); if (vc.length !== 1 || vf.length !== 1) continue; if (vc[0].join() !== c.join() || vf[0].join() !== f.join()) continue;
+        const ja = [...new Set(g.map((i) => koder[i]))], nej = shuffle([...new Set(g.flatMap((i) => [0, 1, 2, 3].flatMap((x) => [sten_(x, f[i]), sten_(c[i], x)])))].filter((k) => !ja.includes(k))).sort((x, y) => +koder.includes(y) - +koder.includes(x)); return { ...j(full, g, [], 'perler.to'), koder, bakke: [...ja, ...nej].slice(0, lv < 7 ? 5 : 6) };
+      }
+      // Den forkerte har kun forkert farve eller kun forkert form
+      const i = 1 + Math.floor(Math.random() * (l - 1)), nyC = Math.random() < 0.5, x = pick([0, 1, 2, 3].filter((q) => (nyC ? c.includes(q) && q !== c[i] : f.includes(q) && q !== f[i]))), c2 = c.map((q, k) => (k === i && nyC ? x : q)), f2 = f.map((q, k) => (k === i && !nyC ? x : q)), S = (q: number[]) => q.map(String), rc = nyC ? retninger(S(c2)) : [], rf = nyC ? [] : retninger(S(f2));
+      if (rytmer(S(nyC ? f2 : c2)).length !== 1 || rytmer(S(nyC ? c2 : f2)).length || (nyC ? rc : rf).length !== 1) continue; const k = nyC ? sten_(x, f[i]) : sten_(c[i], x), nej = shuffle([...new Set([0, 1, 2, 3].flatMap((q) => [sten_(q, f[i]), sten_(c[i], q)]))].filter((q) => q !== koder[i] && q !== k));
+      return { ...j(full, [], [], 'perler.fejl'), koder, bakke: [koder[i], k, ...nej].slice(0, 4), skidt: { i, sym: '?', k } };
+    } else {
+      const l = u.length > 3 ? 9 : pick([8, 9]), full = fyld(u, l), i = 1 + Math.floor(Math.random() * (l - 2)), sym = pick([...new Set(u)].filter((c) => c !== full[i])), ret = retninger([...full].map((c, k) => (k === i ? sym : c))); if (ret.length !== 1 || ret[0].i !== i || rytmer([...full].map((c, k) => (k === i ? sym : c))).length) continue; return { ...j(full, [], u.length, 'perler.fejl'), skidt: { i, sym } };
+    }
+    if (entydig(m.full, m.gaps)) return m;
+  }
+}
+
 /** Smykkeskrinet: mønstre. Ponyen skal til fest, og mønsteret kan både ses og høres. */
 export class Perler extends Game {
   id = 'perler' as const;
-  rounds = 6;
+  rounds = 6; maxLevel = 8; /** Den forkerte perle, barnet skal pege på først. */ private forkert = -1;
   private row!: Row; private model: Row | null = null;
   private horse: Pony | null = null; private ids: PonyId[] = [];
   private tray: { k: number; n: Node }[] = []; private box_!: Node;
@@ -89,7 +143,7 @@ export class Perler extends Game {
     r.n = this.add((g) => this.drawRow(g, r), { x: 0, y: 0, z: 26, hitW: 110, hitH: 110, tag: 'snor' }); void this.tween(r, { dy: 0 }, 0.6, ease.back).then(() => (r.pluck = 0.5));
     // Et tryk på en perle på snoren spiller dens tone
     r.n.hits = (x, y) => r.dy > -5 && !r.fly && b.some((q, i) => q.k >= 0 && Math.hypot(this.at_(r, i).x - x, this.at_(r, i).y - y) < r.pitch * 0.5);
-    r.n.onDown = () => { const f = this.finger!, i = b.findIndex((q, j) => q.k >= 0 && Math.hypot(this.at_(r, j).x - f.x, this.at_(r, j).y - f.y) < r.pitch * 0.5 + 6); if (i >= 0) this.ding(b[i]); };
+    r.n.onDown = () => { const f = this.finger!, i = b.findIndex((q, j) => q.k >= 0 && Math.hypot(this.at_(r, j).x - f.x, this.at_(r, j).y - f.y) < r.pitch * 0.5 + 6); if (i < 0) return; if (this.forkert >= 0 && !this.busy) this.peger(i); else this.ding(b[i]); };
     return r;
   }
   private drawRow(g: G, r: Row) {
@@ -102,6 +156,8 @@ export class Perler extends Game {
       for (const p of [L, R]) { g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(this.t * 1.6 + p.x) * 0.06); sprite(g, 'per-sloejfe', 120, 100, (q) => { for (const s of [-1, 1]) { clay(q, path((v) => { v.moveTo(s * 3, 6); v.lineTo(s * 24, 40); v.lineTo(s * 9, 38); v.closePath(); }), '#f06fa3', 0, 40, 2); clay(q, path((v) => { v.moveTo(0, 0); v.bezierCurveTo(s * 12, -26, s * 42, -28, s * 40, -2); v.bezierCurveTo(s * 42, 20, s * 12, 18, 0, 0); }), PAL.pink, -24, 16, 4); } clay(q, circle(0, 0, 9), light(PAL.pink, 0.25), -9, 9, 2); }); g.restore(); }
       g.globalAlpha = 1;
     }
+    // Midten af en kæde, der er ens fra begge ender
+    if (!this.free && this.m?.type === 'spejl' && !r.fly) { const x = this.w * (n > 10 ? 0.51 : 0.53), y = r.y + r.dy + 30; g.save(); g.setLineDash([3, 15]); line(g, '#ffb52e', 7, (q) => { q.moveTo(x, y - 82); q.lineTo(x, y + 84); }); g.setLineDash([]); g.restore(); }
     for (let i = 0; i < n; i++) {
       const b = r.b[i], p = this.at_(r, i); g.save(); g.translate(p.x, p.y); g.scale(p.s * k, p.s * k);
       if (b.k >= 0) {
@@ -125,7 +181,7 @@ export class Perler extends Game {
     const tap = !this.drags.size && this.finger && this.finger.y > this.h * 0.5 ? r.b.findIndex((b) => b.k < 0) : -1;
     return r.b.flatMap((b, i) => { if ((!this.free && b.k >= 0) || (tap >= 0 && i !== tap)) return []; let t = this.slots.get(b); if (!t) this.slots.set(b, (t = { x: 0, y: 0, r: 0 })); const p = this.at_(r, i); t.x = p.x; t.y = p.y; t.r = this.free ? 74 : 88; return [t]; });
   }
-  private ding(b: Bead, v = 0.42) { b.hop = 1; if (b.k >= 0) bell(BEADS[b.k].f, v, 0, 0.7); }
+  private ding(b: Bead, v = 0.42) { b.hop = 1; if (b.k >= 0) bell(tone_(b.k), v, 0, 0.7); }
   /** Mønsteret som musik. until = stop før denne plads (den, barnet mangler). parts = en pause før hvert led, så man kan høre, hvor det begynder forfra. */
   private async play(r: Row, gap = 0.16, until = r.b.length, parts = false) {
     const me = ++this.job;
@@ -165,18 +221,6 @@ export class Perler extends Game {
   }
 
   // ---- Opgaver ----
-  /** Mønstrene pr. niveau. Hvert bogstav er en perleslags; _ = tom plads. */
-  private make(): Job {
-    const lv = this.turn ? Math.min(3, this.level) : this.level, U = (...a: string[]) => pick(a), rep = (u: string, n: number, gaps: number[], line: Job['line']): Job => ({ full: u.repeat(9).slice(0, n), gaps, line, cuts: Array.from({ length: 9 }, (_, i) => i * u.length) });
-    if (lv === 1) { const n = pick([6, 7]); return rep('AB', n, [n - 1], 'perler.naeste'); }
-    if (lv === 2) { const n = pick([7, 8]); return rep(U('AAB', 'ABB'), n, [n - 1], 'perler.naeste'); }
-    if (lv === 3) { const n = pick([8, 9]); return rep(U('ABC', 'AABB', 'ABC', 'AAB'), n, this.turn ? [n - 1] : [n - 2, n - 1], this.turn ? 'perler.naeste' : 'perler.faerdig'); }
-    if (lv === 4) { const u = U('ABC', 'AABB', 'ABB', 'AAB', 'ABAC'), n = u.length > 3 ? 9 : pick([8, 9]), a = u.length + Math.floor(Math.random() * 2), two = Math.random() < 0.6; return rep(u, n, two ? [a, a + pick([2, 3])] : [a + 1], two ? 'perler.faerdig' : 'perler.mangler'); }
-    // Det voksende mønster viser tre hele skridt (en, to, tre), så kun fire kan være det næste
-    if (Math.random() < 0.35) return { full: 'ABABBABBBABBBB', gaps: [12, 13], cuts: [0, 2, 5, 9], line: 'perler.faerdig' };
-    // Kun den første perle er givet: barnet skal oversætte resten og vælger selv de andre farver
-    const u = U('AAB', 'ABB', 'ABC', 'AABB'), n = u.length * 2; return { ...rep(u, n, Array.from({ length: n - 1 }, (_, i) => i + 1), 'perler.igen'), own: true };
-  }
   /** Passer perlen på pladsen? Egne farver er rigtige, bare de er nye og bliver brugt ens hele vejen. */
   private fits(b: Bead, k: number) { if (!this.map) return b.want === k; const m = this.map[b.sym]; return m === undefined ? !Object.values(this.map).includes(k) && !this.model!.b.some((q) => q.k === k) : m === k; }
   private clearTray() { for (const t of this.tray) { t.n.enabled = false; void this.tween(t.n, { scale: 0 }, 0.2).then(() => (t.n.dead = true)); } this.tray = []; }
@@ -188,7 +232,7 @@ export class Perler extends Game {
       const back = () => { n.x = x; n.y = y; n.rot = 0; n.scale = 0; void this.tween(n, { scale: s }, 0.3, ease.back, 0.12).then(() => (n.enabled = true)); };
       const index = (t: Target) => this.row.b.findIndex((b) => this.slots.get(b) === t);
       n.drag = {
-        home, targets: () => this.targets(), accepts: (t) => { const i = index(t); return i >= 0 && (this.free || this.fits(this.row.b[i], k)); }, onPick: () => bell(BEADS[k].f, 0.3, 0, 0.5),
+        home, targets: () => this.targets(), accepts: (t) => { const i = index(t); return i >= 0 && (this.free || this.fits(this.row.b[i], k)); }, onPick: () => bell(tone_(k), 0.3, 0, 0.5),
         onAccept: (t) => { const i = index(t); back(); this.put(i, k); },
         onReject: (t) => void this.nope(Math.max(0, index(t)), k),
       };
@@ -198,17 +242,27 @@ export class Perler extends Game {
   /** Hjælpen skifter for hver fejl: se forfra, så færre perler og mønsteret i bidder, til sidst synger den rigtige perle selv med. */
   private async nope(i: number, k: number) {
     const b = this.row.b[i], r = this.model ?? this.row, until = this.model ? i + 1 : i, n = ++this.miss; if (this.horse) this.horse.open = 0.2; this.job++;
-    if (n < 2) { this.wrong('perler.se'); const me = this.job; await this.wait(0.75); if (me === this.job) void this.play(r, 0.2, until); return; }
+    if (n < 2) { this.wrong(['vokser', 'to', 'spejl'].includes(this.m.type) ? ({ vokser: 'perler.taelle', to: 'perler.to', spejl: 'perler.spejlet' } as Record<string, Line>)[this.m.type] : 'perler.se'); const me = this.job; await this.wait(0.75); if (me === this.job) void this.play(r, 0.2, until); return; }
     const open = this.row.b.filter((q) => q.k < 0), need = this.tray.filter((q) => open.some((o) => this.fits(o, q.k))), loose = this.tray.filter((q) => !need.includes(q)), out = n > 2 ? loose.slice(need.length > 1 ? 0 : 1) : loose.filter((q) => q.k === k).concat(loose).slice(0, this.tray.length > 2 ? 1 : 0);
     this.tray = this.tray.filter((q) => !out.includes(q)); for (const q of out) { q.n.enabled = false; void this.wait(0.6).then(() => { sfx.whoosh(); return this.tween(q.n, { y: this.h + 90, rot: 1.6 }, 0.45, ease.in); }).then(() => (q.n.dead = true)); }
     this.wrong('perler.hoer'); const me = this.job; await quiet(this, 4); if (me !== this.job || this.busy) return;
     const ok = this.tray.find((q) => this.fits(b, q.k))!; await this.play(r, 0.24, until, true); if (me + 1 !== this.job || this.busy) return;
-    if (n > 2 || this.tray.length < 3) { ok.n.poke(9); bell(BEADS[ok.k].f, 0.4); } else for (const q of this.tray) { q.n.poke(6); await this.wait(0.12); }
+    if (n > 2 || this.tray.length < 3) { ok.n.poke(9); bell(tone_(ok.k), 0.4); } else for (const q of this.tray) { q.n.poke(6); await this.wait(0.12); }
   }
+  /** Find den forkerte: et tryk på en perle. Rammer hun ved siden af, spiller kæden igen, så leddene skilles ad, og til sidst vipper den selv. */
+  private peger(i: number) {
+    const b = this.row.b[i], p = this.at_(this.row, i); if (b.k < 0) return; this.idle = 0;
+    if (i !== this.forkert) {
+      this.ding(b); const n = ++this.miss; this.wrong(n % 2 ? 'perler.se' : 'perler.hoer'); const me = ++this.job; void this.wait(0.9).then(async () => { if (me !== this.job || this.busy) return; await this.play(this.row, 0.22, this.row.b.length, n > 1); if (n > 2 && this.forkert >= 0) { this.his = this.row.b[this.forkert]; await this.wait(2.5); this.his = null; } }); return;
+    }
+    this.forkert = -1; this.job++; this.his = null; const k = b.k, ud = this.add((g) => bead(g, k), { x: p.x, y: p.y, z: 40, scale: this.row.pitch / 90 }); b.k = -1; this.row.pluck = 1; sfx.pop(); fx.sparkle(p.x, p.y, '#ffd75e', 12, 260); void this.tween(ud, { y: this.h + 80, x: p.x + 60, rot: 3 }, 0.7, ease.in).then(() => (ud.dead = true));
+    this.dryp.react('cheer', 0.8); this.miss = 0; this.stock(this.bakke); void this.ask('perler.skift');
+  }
+  private bakke: number[] = [];
   private put(i: number, k: number) {
     const r = this.row, b = r.b[i]; if (!b) return; this.job++; if (this.map) this.map[b.sym] ??= k; b.k = k; r.pluck = 1; this.ding(b); this.idle = 0; if (this.horse) { this.horse.n.poke(3); this.horse.open = 0.7; }
     const p = this.at_(r, i);
-    if (this.free) { sfx.snap(); fx.sparkle(p.x, p.y, BEADS[k].c, 6, 170); if (r.b.filter((q) => q.k >= 0).length >= 3) this.showCheck(); return; }
+    if (this.free) { sfx.snap(); fx.sparkle(p.x, p.y, kul(k), 6, 170); if (r.b.filter((q) => q.k >= 0).length >= 3) this.showCheck(); return; }
     if (r.b.every((q) => q.k >= 0)) { this.right(p.x, p.y); this.wake?.(); } else { sfx.snap(); fx.sparkle(p.x, p.y, '#ffd75e', 9, 220); this.dryp.react('cheer', 0.6); }
   }
   private showCheck() {
@@ -217,6 +271,7 @@ export class Perler extends Game {
   }
   private next(): { k: number; i: number } | null { const i = this.row.b.findIndex((b) => b.k < 0); return i < 0 ? null : { k: this.free ? -1 : this.tray.find((q) => this.fits(this.row.b[i], q.k))?.k ?? -1, i }; }
   private guide = () => {
+    if (this.forkert >= 0) return this.busy || this.row.dy < -5 ? null : { from: this.at_(this.row, this.forkert) };
     if (this.check) return { from: { x: this.check.x, y: this.check.y } }; const n = this.busy ? null : this.next(); if (!n) return null;
     const k = this.free ? this.tray[n.i % 2 ? 1 : 0]?.k : n.k, t = this.tray.find((q) => q.k === k)?.n; return t && t.enabled && t.scale > 0.8 ? { from: { x: t.x, y: t.y }, to: this.at_(this.row, n.i) } : null;
   };
@@ -225,7 +280,7 @@ export class Perler extends Game {
     const ok = Math.random() < 0.34, i = m.gaps[0], b = this.row.b[i], q = ok ? this.tray.find((q) => q.k === b.want)! : pick(this.tray.filter((q) => q.k !== b.want)), n = q.n, { x, y } = n.drag!.home;
     this.busy = true; this.host.enabled = false; await this.wait(0.7); for (const t of this.tray) t.n.enabled = false;
     await this.after(say('tur.nu')); const p = this.at_(this.row, i); await Promise.all([this.after(say(m.line)), this.play(this.row, 0.17, i).then(() => brings(this, n, p))]); Object.assign(n, { x, y, scale: 0 }); void this.tween(n, { scale: n.drag!.home.scale ?? 1 }, 0.3, ease.back, 0.2);
-    b.k = q.k; this.his = b; this.row.pluck = 1; this.ding(b); fx.sparkle(p.x, p.y, BEADS[q.k].c, 8, 200); await this.wait(0.35); void this.play(this.row, 0.17); this.host.enabled = true;
+    b.k = q.k; this.his = b; this.row.pluck = 1; this.ding(b); fx.sparkle(p.x, p.y, kul(q.k), 8, 200); await this.wait(0.35); void this.play(this.row, 0.17); this.host.enabled = true;
     const d = (this.tur = new DrypTur(this, ok)); this.hint = nod(d); const dom = d.judge(this.w * 0.47, this.h * 0.455); void this.ask('perler.dryp', 'tur.rigtigt');
     const good = await dom; this.tur = this.hint = this.his = null; this.job++;
     if (ok) { this.right(p.x, p.y); this.wake?.(); return; }
@@ -242,15 +297,15 @@ export class Perler extends Game {
       this.turn = true; // et eget mønster kan ikke være rigtigt eller forkert: som i Dryps tur tæller runden ikke
       this.row = this.rowOf(Array.from({ length: 8 }, () => ({ k: -1, hop: 0, want: -1, sym: '' })), this.h * 0.25); this.stock(shuffle(sample(KINDS, 6))); void this.ask('perler.eget');
     } else {
-      let m = this.make(); for (let t = 0; t < 20 && m.full + m.gaps === this.last; t++) m = this.make(); this.last = m.full + m.gaps; this.m = m;
+      const lv = this.level, type = (this.turn ? pick(lv < 3 ? ['naeste', 'mangler'] : ['naeste', 'mangler', 'naeste']) : opgave('perler', TYPER as never, lv)) as Type; let m = lavKaede(type, this.turn ? Math.min(3, lv) : lv); for (let t = 0; t < 20 && m.full + m.gaps === this.last; t++) m = lavKaede(type, this.turn ? Math.min(3, lv) : lv); this.last = m.full + m.gaps; this.m = m;
       // Orange kugle og gul stjerne ligner hinanden mest: aldrig i samme mønster
-      let ks = shuffle(KINDS); while (ks.slice(0, 3).includes(0) && ks.slice(0, 3).includes(1)) ks = shuffle(KINDS);
-      const at = (s: string, o: number) => ks[s.charCodeAt(0) - 65 + o], kinds = new Set(m.full).size;
+      let ks = shuffle(KINDS); while (ks.slice(0, 4).includes(0) && ks.slice(0, 4).includes(1)) ks = shuffle(KINDS);
+      const at = (s: string, o: number) => ks[s.charCodeAt(0) - 65 + o], kinds = new Set(m.full).size, want = [...m.full].map((c, j) => m.koder?.[j] ?? at(c, 0)), x = m.skidt;
       this.model = m.own ? this.rowOf([...m.full].map((c) => ({ k: at(c, 3), hop: 0, want: -1, sym: c })), this.h * 0.165) : null; if (m.own) this.map = { A: ks[0] };
-      this.row = this.rowOf([...m.full].map((c, j) => ({ k: m.gaps.includes(j) ? -1 : at(c, 0), hop: 0, want: at(c, 0), sym: c })), this.h * (this.model ? 0.325 : 0.25));
-      this.stock(shuffle(ks.slice(0, m.own ? 4 : Math.min(4, kinds + 1)))); // ved oversættelse lokker en perle fra forlægget (den fjerde)
+      this.row = this.rowOf([...m.full].map((c, j) => ({ k: m.gaps.includes(j) ? -1 : x?.i === j ? x.k ?? at(x.sym, 0) : want[j], hop: 0, want: want[j], sym: c })), this.h * (this.model ? 0.325 : 0.25));
+      this.forkert = x ? x.i : -1; this.bakke = shuffle(m.bakke ?? ks.slice(0, m.own ? 4 : Math.min(4, kinds + 1))); if (x) this.clearTray(); else this.stock(this.bakke); // ved oversættelse lokker en perle fra forlægget (den fjerde)
       if (this.turn) void this.dryps(m);
-      else { void (i ? this.ask(m.line) : this.ask('perler.velkommen', m.line)); void this.wait(0.65).then(async () => { if (this.model) await this.play(this.model, 0.15); await this.play(this.row, 0.17, m.gaps[0]); }); }
+      else { void (i ? this.ask(m.line) : this.ask('perler.velkommen', m.line)); void this.wait(0.65).then(async () => { if (this.model) await this.play(this.model, 0.15); await this.play(this.row, 0.17, m.gaps[0], type === 'vokser'); }); }
     }
     if (!this.turn || this.free) this.hint = this.guide;
     await done; this.wake = null; this.busy = true; this.hint = null; this.job++;
@@ -264,6 +319,7 @@ export class Perler extends Game {
   bot(): BotMove | null {
     if (this.tur) return this.tur.bot();
     if (this.busy || !this.row || this.row.dy < -5) return null; if (this.check && this.check.scale > 1.2) return { tap: { x: this.check.x, y: this.check.y } };
+    if (this.forkert >= 0) { const a = this.at_(this.row, this.forkert), b = this.at_(this.row, this.forkert ? 0 : 2); return { tap: { x: a.x, y: a.y }, wrong: { tap: { x: b.x, y: b.y } } }; }
     const n = this.next(), t = n && this.tray.find((q) => q.k === (this.free ? this.tray[n.i % 2].k : n.k))?.n; if (!n || !t || !t.enabled || t.scale < 0.8 || this.drags.size) return null;
     const to = this.at_(this.row, n.i), o = this.free ? null : this.tray.find((q) => !this.fits(this.row.b[n.i], q.k) && q.n.enabled)?.n;
     return { drag: [{ x: t.x, y: t.y }, to], wrong: o ? { drag: [{ x: o.x, y: o.y }, to] } : undefined };
