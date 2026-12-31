@@ -33,6 +33,21 @@ const PROEVER = {
     }
     return ud;
   },
+  sort: async (N) => {
+    const m = await import('/src/games/perler-sort.ts'), { passer, kode } = await import('/src/art/perler.ts'), ud = [];
+    for (let lv = 1; lv <= 8; lv++) for (const [t, [a, z]] of Object.entries(m.TYPER)) if (lv >= a && lv <= z) {
+      let fejl = 0, top = 0; const t0 = performance.now(), traek = {};
+      for (let i = 0; i < N; i++) {
+        const t1 = performance.now(), o = m.lav(t, lv); top = Math.max(top, performance.now() - t1); if (new Set(o.sten.map(kode)).size !== o.sten.length && t !== 'ens') fejl++;
+        if (t === 'ens') { const u = m.ulige(o.sten); if (u.length !== 1 || u[0][0] !== o.ulige.i || u[0][1] !== o.ulige.a) fejl++; if (o.ulige.hvorfor.length && !o.ulige.hvorfor.includes(o.ulige.a)) fejl++; traek[o.ulige.a] = 1; }
+        else if (t === 'gaet') { const n = o.skilte.filter((r) => o.sten.every((s) => passer(s, r) === passer(s, o.hemmelig))); if (n.length !== 1 || n[0] !== o.hemmelig) fejl++; traek[o.hemmelig.a] = 1; }
+        else if (t === 'skema') { for (const q of o.zoner) if (o.sten.filter(q.ok).length !== 1) fejl++; }
+        else { for (const s of o.sten) if (o.zoner.filter((q) => q.ok(s)).length !== 1) fejl++; for (const q of o.zoner) if (!o.sten.some(q.ok)) fejl++; if (t === 'ringe' && !m.entydig(o.ligger, o.sten, o.zoner.map((_, i) => i))) fejl++; traek[o.zoner[0].regel.a] = 1; }
+      }
+      ud.push([`${lv} ${t}`, `træk ${Object.keys(traek).sort().join('')}, ${((performance.now() - t0) / N).toFixed(1)} ms (værst ${top.toFixed(0)})`, fejl]);
+    }
+    return ud;
+  },
 };
 for (const [k, f] of Object.entries(PROEVER)) if (hvad === 'alle' || hvad === k) for (const [navn, tekst, fejl] of await s.A(f, +n)) { galt += fejl; console.log(fejl ? '✗' : '✓', k, navn, '–', tekst, fejl ? `${fejl} FEJL` : ''); }
 await browser.close(); process.exit(galt ? 1 : 0);
