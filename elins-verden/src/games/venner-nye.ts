@@ -32,7 +32,7 @@ export function bygNy(v: Venner, id: NyId) {
     v.prop((g) => { if (A.u > 0) { g.scale(A.u, A.u); timeglas(g, v.t); } }, { x: x + 330, y: y - 90, z: 26 }); v.prop((g) => { if (A.v > 0) { g.globalAlpha *= A.v; testel(g); } }, { x, y: y + 26, z: 28 });
   } else if (id === 'slag') {
     v.actor('elin', x - 230); const h = v.actor('hund', x + 90, { mood: 'ked' }); v.prop((g) => loebehjul(g), { x: x + 300, y: y + 4, z: 22 });
-    v.prop((g) => { g.scale(1.3, 1.3); if (A.u < 0.5) { fill(g, oval(0, 0, 13, 9), '#ff9db0'); for (const o of [-5, 0, 5]) line(g, '#e0607a', 2.4, (q) => { q.moveTo(o - 3, 4); q.lineTo(o + 3, -4); }); } if (A.u > 0) { g.scale(2 - A.u, 2 - A.u); g.globalAlpha *= A.u; plaster(g); } }, { x: x + 64, y: y - 34, z: 27, tag: 'knaeet' }).update = function () { const p = v.props[1]; p.x = h.node.x - 34; p.y = h.node.y - 20; };
+    const p = v.prop((g) => { g.scale(1.3, 1.3); if (A.u < 0.5) { fill(g, oval(0, 0, 13, 9), '#ff9db0'); for (const o of [-5, 0, 5]) line(g, '#e0607a', 2.4, (q) => { q.moveTo(o - 3, 4); q.lineTo(o + 3, -4); }); } if (A.u > 0) { g.scale(2 - A.u, 2 - A.u); g.globalAlpha *= A.u; plaster(g); } }, { x: x + 64, y: y - 34, z: 27, tag: 'knaeet' }); p.update = () => { p.x = h.node.x - 34; p.y = h.node.y - 20; };
   } else if (id === 'ny') {
     v.prop((g) => maal(g), { x: x + 350, y: y - 30, z: 16 }); v.actor('kanin', x - 10, { s: 1.3 }).l.happy = true; v.actor('gris', x + 210, { s: 1.25, face: -1 }).l.happy = true; v.actor('egern', x - 300, { mood: 'bange', face: 1 });
     const b = v.prop((g) => ball(g, v.t * 4), { x: x + 100, y: y - 38, z: 26 }); b.update = () => { if (A.u > 0) return; const u = Math.sin(v.t * 2.2) * 0.5 + 0.5; b.x = lerp(x + 45, x + 150, u); b.y = y - 38 - Math.sin(u * Math.PI) * 46; };
@@ -44,9 +44,9 @@ export function bygNy(v: Venner, id: NyId) {
     v.prop((g) => taske(g, A.u, v.t), { x: x + 85, y: y + 10, z: 26, tag: 'tasken' });
   } else {
     A.cold = 0.4; v.prop((g) => { fill(g, oval(0, 0, 120, 22), 'rgba(110,180,235,.75)'); fill(g, oval(-20, -4, 60, 9), 'rgba(255,255,255,.5)'); }, { x: x - 90, y: y + 24, z: 19 });
-    v.actor('elin', x - 285); v.actor('killing', x + 120, { mood: 'ked' }); const p = v.prop((g) => { g.scale(1 + A.u * 0.35, 1 + A.u * 0.35); paraply(g); }, { x: x - 235, y: y - 180, z: 27, tag: 'paraplyen' }); p.update = () => { p.x = v.acts[0].node.x + 50 + A.u * 34; p.y = v.acts[0].node.y - 150 - A.u * 36; };
+    const e = v.actor('elin', x - 285).node; v.actor('killing', x + 120, { mood: 'ked' }); const p = v.prop((g) => { g.scale(1 + A.u * 0.35, 1 + A.u * 0.35); paraply(g); }, { x: x - 235, y: y - 180, z: 27, tag: 'paraplyen' }); p.update = () => { p.x = e.x + 50 + A.u * 34; p.y = e.y - 150 - A.u * 36; };
     v.prop((g) => { if (A.v > 0) { g.rotate(-0.12 + Math.sin(v.t * 2) * 0.03); kaempeblad(g); } }, { x: x + 120, y: y - 700, z: 26 });
-    v.prop((g) => { for (let i = 0; i < 46; i++) { const k = (v.t * 1.5 + i * 0.377) % 1, rx = 230 + ((i * 197) % (v.w - 240)), ry = 90 + k * (y - 90); if (A.u > 0.4 && ry > y - 330 && Math.abs(rx - v.props[1].x) < 175) continue; if (A.v > 0.6 && ry > y - 290 && Math.abs(rx - (x + 120)) < 170) continue; line(g, 'rgba(150,205,250,.85)', 4.5, (q) => { q.moveTo(rx, ry); q.lineTo(rx - 5, ry + 24); }); } }, { z: 29 });
+    v.prop((g) => { for (let i = 0; i < 46; i++) { const k = (v.t * 1.5 + i * 0.377) % 1, rx = 230 + ((i * 197) % (v.w - 240)), ry = 90 + k * (y - 90); if (A.u > 0.4 && ry > y - 330 && Math.abs(rx - p.x) < 175) continue; if (A.v > 0.6 && ry > y - 290 && Math.abs(rx - (x + 120)) < 170) continue; line(g, 'rgba(150,205,250,.85)', 4.5, (q) => { q.moveTo(rx, ry); q.lineTo(rx - 5, ry + 24); }); } }, { z: 29 });
     v.prop((g) => { for (const [o, s] of [[-250, 1.4], [60, 1.8], [330, 1.3]]) { g.save(); g.translate(x + o + Math.sin(v.t * 0.7 + o) * 10, 62); g.scale(s, s); fill(g, path((q) => { for (const [a, b, r] of [[-62, 6, 32], [-20, -12, 44], [34, -8, 40], [70, 10, 26], [0, 14, 36]]) { q.moveTo(a + r, b); q.arc(a, b, r, 0, TAU); } }), '#aab4d0'); g.restore(); } }, { z: 28 });
   }
 }
