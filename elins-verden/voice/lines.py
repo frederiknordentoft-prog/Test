@@ -2,7 +2,13 @@
 import json
 from pathlib import Path
 ORDER = ["kerne", "steder", "ord", "tal20", "figurer", "rap", "rim", "lyd", "helt", "venner", "tal", "killing", "perler", "vej", "skriv", "bogstaver", "leg", "papir", "pony", "dryp"]
+# Enkeltord indtales i to slags hele sætninger. klip.py klipper ordet ud, og pick_voice.py vælger det klip, der høres bedst alene.
 CARRIER = {"w.": "Ordet er", "n.": "Tallet er", "b.": "Bogstavet er"}
+KOLON = {"w.": "Her er ordet:", "n.": "Her er tallet:", "b.": "Her er bogstavet:"}
+
+def saetning(key, t, slags):
+    """Sætningen omkring et enkeltord. slags: 'c' eller 'h' (første tegn i optagelsens nummer)."""
+    return f"{(KOLON if slags == 'h' else CARRIER)[key[:2]]} {t[0].lower() + t[1:] if key[0] != 'b' else t}"
 
 def load():
     d, out = Path(__file__).parent / "lines", {}
