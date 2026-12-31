@@ -24,7 +24,7 @@ const tone_ = (k: number) => (k < 100 ? BEADS[k].f : [523, 659, 784, 988][afkod(
 export const TYPER = { naeste: [1, 3], mangler: [1, 6], fejl: [2, 8], faerdig: [3, 6], igen: [4, 8], vokser: [4, 8], spejl: [5, 8], to: [5, 8] } as const;
 export type Type = keyof typeof TYPER;
 /** En perle, r = 40, med guldhætter, hvor snoren går igennem. */
-function bead(g: G, k: number) {
+export function bead(g: G, k: number) {
   if (k >= 1000) return fuglPerle(g, k); if (k >= 900) return fnugPerle(g, k); // sommerfugle og snefnug fra spejlspillet
   if (k >= 100) { g.save(); g.scale(0.86, 0.86); sten(g, afkod(k)); g.restore(); return; } // ædelsten fra Skattekammeret
   sprite(g, 'per-' + k, 116, 116, (q) => {

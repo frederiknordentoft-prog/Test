@@ -496,7 +496,7 @@ function arrow(g: G, s: number, c: string) {
   g.lineJoin = 'round'; g.lineWidth = 8 * s; g.strokeStyle = g.fillStyle = c; g.fill(p); g.stroke(p);
 }
 /** En pilebrik, 96 × 96. lit 0..1 = bliver udført nu. */
-function drawTile(g: G, c: Cmd, lit: number) {
+export function drawTile(g: G, c: Cmd, lit: number) {
   if (lit > 0.9) { g.fillStyle = 'rgba(255,250,220,.95)'; g.beginPath(); g.roundRect(-58, -62, 116, 116, 34); g.fill(); g.translate(0, -7); }
   const a = g.globalAlpha; if (lit > 0 && lit < 0.9) g.globalAlpha = a * 0.72;
   sprite(g, `vejpil${c.d}${c.n}`, 130, 130, (q) => {
@@ -564,7 +564,7 @@ function drawStar(g: G, t: number) {
   });
 }
 /** Regnbuen, der er hjem. */
-function drawGoal(g: G, t: number) {
+export function drawGoal(g: G, t: number) {
   shadow(g, 0, 2, 58, 0.2); const k = 1 + Math.sin(t * 2.4) * 0.03; g.scale(k, k); g.translate(0, -45);
   sprite(g, 'vejmaal', 150, 130, (q) => {
     q.translate(0, 45); ['#ff6f6b', '#ffa04d', '#ffd64f', '#6dcf79', '#5fb2f5', '#a884e8'].forEach((c, i) => { q.strokeStyle = c; q.lineWidth = 7.6; q.lineCap = 'butt'; q.beginPath(); q.arc(0, -8, 51 - i * 6.6, Math.PI, 0); q.stroke(); });
