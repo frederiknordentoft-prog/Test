@@ -40,5 +40,13 @@
  "vand.moelle": "Se, nu drejer møllen rundt!",
  "vand.blomster": "Nu kan blomsterne folde sig ud!",
  "vand.dam": "Nu har anden en dam at svømme i!",
- "vand.gris": "Nu kan grisen komme i bad!"
+ "vand.gris": "Nu kan grisen komme i bad!",
+ "vej.noegle": "Lågen er låst. Hent nøglen, før du går hjem.",
+ "vej.laast": "Lågen er stadig låst. Den skal bruge nøglen først.",
+ "vej.loekke": "Her bliver pilene brugt igen og igen. Find den lille stump, der gentager sig.",
+ "vej.ring": "Husk, at pilene bliver brugt mere end én gang.",
+ "vej.fejl": "Jeg har lagt en vej, men én af pilene er forkert. Kan du finde den?",
+ "vej.saa": "Så du, hvor det gik galt? Tryk på den forkerte pil, og læg en ny.",
+ "vej.gaet": "Følg pilene med øjnene. Hvilken regnbue kommer enhjørningen hen til?",
+ "vej.foelg": "Prøv at følge pilene med fingeren, én ad gangen."
 }

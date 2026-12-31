@@ -48,6 +48,27 @@ const PROEVER = {
     }
     return ud;
   },
+  vej: async (N) => {
+    const m = await import('/src/games/vej.ts'), ud = [], X = [0, 1, 0, -1], Y = [-1, 0, 1, 0];
+    // En anden udgave af reglerne: gå ét felt ad gangen. 'bump' | 'hjem' | felt
+    const gaa = (b, p, stop = true) => { let x = b.start % b.cols, y = Math.floor(b.start / b.cols), key = false; const st = new Set(); const er = () => stop && y * b.cols + x === b.goal;
+      for (let o = 0; o < b.gange; o++) for (const c of p) for (let i = 0; i < c.n; i++) { x += X[c.d]; y += Y[c.d]; const f = y * b.cols + x; if (x < 0 || y < 0 || x >= b.cols || y >= b.rows || b.block.has(f) || (f === b.gate && !key)) return 'bump'; if (f === b.key) key = true; if (b.stars.includes(f)) st.add(f); if (er()) return st.size === b.stars.length ? 'hjem' : 'bump'; }
+      return y * b.cols + x; };
+    for (let lv = 1; lv <= 8; lv++) for (const [t, [a, z]] of Object.entries(m.TYPER)) if (lv >= a && lv <= z) {
+      let fejl = 0, top = 0, brik = 0, skridt = 0, sv = 0; const t0 = performance.now(), sig = new Set();
+      for (let i = 0; i < N; i++) {
+        const t1 = performance.now(), b = m.lavBane(t, lv); top = Math.max(top, performance.now() - t1); brik += b.plan.length; skridt += b.plan.reduce((q, c) => q + c.n, 0) * b.gange; sig.add(JSON.stringify([b.start, b.goal, b.plan]));
+        const C = [0, 1, 2, 3].flatMap((d) => (b.twice ? [{ d, n: 1 }, { d, n: 2 }] : [{ d, n: 1 }]));
+        if (t === 'gaet') { if (gaa({ ...b, goal: -1 }, b.plan) !== b.goal || b.maal.filter((c) => c === b.goal).length !== 1 || new Set(b.maal).size !== b.maal.length || b.maal.includes(b.start)) fejl++; continue; }
+        if (gaa(b, b.plan) !== 'hjem' || b.plan.length > b.slots || b.slots > 6) fejl++;
+        if (t === 'gentag') { let n = 0; const L = b.slots, tael = (p) => { if (p.length === L) { if (gaa(b, p) === 'hjem') { n++; if (!m.hjemme(b, p)) fejl++; } return; } for (const c of C) tael([...p, c]); }; if (i < 40) { tael([]); sv += n; if (n !== b.loes.length) fejl++; } }
+        if (t === 'fejl') { if (gaa(b, b.lagt) === 'hjem' || b.lagt.filter((c, j) => c.d !== b.plan[j].d || c.n !== b.plan[j].n).length !== 1) fejl++; }
+        if (t === 'noegle' && gaa({ ...b, key: -1 }, b.plan) === 'hjem') fejl++;
+      }
+      ud.push([`${lv} ${t}`, `${(brik / N).toFixed(1)} brikker, ${(skridt / N).toFixed(1)} skridt, ${sig.size}/${N} forskellige${sv ? `, ${(sv / Math.min(N, 40)).toFixed(1)} svar` : ''}, ${((performance.now() - t0) / N).toFixed(0)} ms (værst ${top.toFixed(0)})`, fejl]);
+    }
+    return ud;
+  },
   spejl: async (N) => {
     const m = await import('/src/games/perler-spejl.ts'), ud = [], nm = JSON.stringify, nh = (h) => h.map((q) => nm([q.x, q.y, q.f])).sort().join();
     for (let lv = 1; lv <= 8; lv++) for (const [t, [a, z]] of Object.entries(m.TYPER)) if (lv >= a && lv <= z) {
