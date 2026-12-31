@@ -2,7 +2,7 @@
 import type { G } from '../engine/scene';
 import { TAU, dark, light, seeded } from '../engine/util';
 import { INK, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite } from './kit';
-import { at, blobs, crown, glow, land, lump, puff, softTree, sprinkle, tufts, wash } from './envs';
+import { at, blobs, crown, glow, igloo, land, lump, mound, puff, snowPine, softTree, sprinkle, star, toadstool, tufts, wash } from './envs';
 import { icon } from './icons';
 import type { WordId } from '../words';
 
@@ -166,3 +166,25 @@ export function pakke(g: G, i: number) {
 export const stub = (g: G, H: number) => sprite(g, 'tal-stub' + H, 170, H + 70, (q) => { q.translate(0, H / 2); shadow(q, 0, 4, 78, 0.28); clay(q, path((p) => { p.moveTo(-60, -H); p.lineTo(60, -H); p.quadraticCurveTo(60, -12, 72, 4); p.quadraticCurveTo(0, 18, -72, 4); p.quadraticCurveTo(-60, -12, -60, -H); }), '#b87a4a', -H, 10, 5); clay(q, oval(0, -H, 61, 17), '#f0cf98', -H - 17, -H + 17, 3); for (const k of [0.68, 0.38]) { q.strokeStyle = 'rgba(160,100,50,.4)'; q.lineWidth = 2.5; q.stroke(oval(0, -H, 61 * k, 17 * k)); } });
 export const fjer = (g: G) => sprite(g, 'tal-fjer', 90, 90, (q) => { q.rotate(0.6); clay(q, path((p) => { p.moveTo(0, 34); p.bezierCurveTo(-24, 14, -18, -26, 4, -38); p.bezierCurveTo(20, -20, 20, 14, 0, 34); }), '#ffffff', -38, 34, 4); line(q, '#c8d3ea', 3, (c) => { c.moveTo(2, -26); c.quadraticCurveTo(-3, 10, 0, 42); }); });
 export const sten = (g: G) => sprite(g, 'tal-sten', 110, 90, (q) => { q.translate(0, 26); shadow(q, 0, 2, 46, 0.26); lump(q, blobs(-16, -20, 24, 14, -24, 26, 0, -14, 26), '#a9a6bd', -52, 10, 5); });
+
+// ---- Hoppestiens andre steder ----
+/** Stranden, sneen og aftenskoven bag talbrættet. Rolige farver, så stien og tallene står klart. */
+export function stiBack(g: G, w: number, h: number, tema: string) {
+  const r = seeded(31);
+  if (tema === 'strand') {
+    wash(g, w, 0, h * 0.24, '#8fdcf7', '#e3f7f4'); glow(g, w * 0.8, h * 0.08, 260, '#fff6cf', 0.95); for (const [x, y, s] of [[0.24, 0.12, 0.6], [0.6, 0.09, 0.45]]) puff(g, x * w, y * h, s);
+    wash(g, w, h * 0.2, h * 0.34, '#4fb7e3', '#8fe0ea'); for (let i = 0; i < 16; i++) line(g, 'rgba(255,255,255,.5)', 3, (p) => { const x = r() * w, y = h * (0.215 + r() * 0.09); p.moveTo(x, y); p.quadraticCurveTo(x + 18, y - 6, x + 36, y); });
+    at(g, w * 0.4, h * 0.225, 0.62, () => { clay(g, path((p) => { p.moveTo(-60, -14); p.lineTo(60, -14); p.quadraticCurveTo(44, 16, 20, 16); p.lineTo(-24, 16); p.quadraticCurveTo(-48, 14, -60, -14); }), '#ff8a80', -14, 16, 4); clay(g, box(-4, -96, 8, 84, 3), '#c98a55', -96, -12, 2); clay(g, poly(8, -92, 8, -24, 58, -24), HVID, -92, -24, 3); clay(g, poly(-8, -80, -8, -24, -44, -24), '#ffe08a', -80, -24, 3); });
+    land(g, w, h, h * 0.325, 7, 1.6, 0.4, '#fff6df'); land(g, w, h, h * 0.338, 7, 1.6, 0.4, '#fbe3b0', '#efc987'); for (let i = 0; i < 170; i++) fill(g, oval(r() * w, h * (0.37 + r() * 0.63), 2.5 + r() * 2.5, 1.8), i % 2 ? 'rgba(200,150,80,.28)' : 'rgba(255,255,255,.55)');
+    for (const [x, y, c] of [[0.3, 0.93, '#ff9fb4'], [0.94, 0.62, '#ffb978'], [0.04, 0.55, '#c9a0ff'], [0.72, 0.95, '#ffb978']] as const) at(g, x * w, y * h, 0.6, () => { shadow(g, 0, 12, 24, 0.16); star(g, 0, 0, 24, c, 0.3); });
+    at(g, w * 0.93, h * 0.36, 0.85, () => { shadow(g, 0, 2, 60, 0.16); clay(g, box(-4, -120, 8, 122, 4), HVID, -120, 2, 2); for (let i = 0; i < 6; i++) { const a = -90 + i * 30, b = a + 30; clay(g, path((p) => { p.moveTo(0, -176); p.quadraticCurveTo(a * 0.95, -160, a, -108); p.quadraticCurveTo(a + 15, -118, b, -108); p.quadraticCurveTo(b * 0.95, -160, 0, -176); }), i % 2 ? HVID : '#ff7f8a', -176, -104, 3); } });
+  } else if (tema === 'sne') {
+    wash(g, w, 0, h * 0.34, '#a9cdf2', '#e6effc', '#fdeef2'); glow(g, w * 0.22, h * 0.12, 240, '#fff3df', 0.9); for (const [x, y, s] of [[0.5, 0.1, 0.6], [0.86, 0.13, 0.5]]) puff(g, x * w, y * h, s);
+    for (const [x, rx, ry] of [[0.12, 260, 90], [0.52, 330, 110], [0.9, 280, 96]]) mound(g, x * w, h * 0.33, rx, ry); for (let i = 0; i < 15; i++) snowPine(g, w * (0.03 + i * 0.07) + r() * 18, h * (0.3 + r() * 0.03), 0.36 + r() * 0.22, ['#5fae9f', '#6fbbaa', '#4fa596'][i % 3]);
+    land(g, w, h, h * 0.31, 10, 1.8, 0.7, '#f4f9ff', '#cfe0f6'); at(g, w * 0.86, h * 0.345, 0.42, () => igloo(g)); for (let i = 0; i < 12; i++) fill(g, oval(r() * w, h * (0.4 + r() * 0.58), 50 + r() * 70, 8), 'rgba(150,185,230,.18)'); for (let i = 0; i < 60; i++) fill(g, circle(r() * w, r() * h * 0.98, 2 + r() * 3.5), 'rgba(255,255,255,.85)');
+  } else {
+    wash(g, w, 0, h * 0.36, '#3b3a86', '#7d63b4', '#f0a5b4'); for (let i = 0; i < 46; i++) star(g, r() * w, r() * h * 0.2, 2 + r() * 4, 'rgba(255,248,210,.85)', r()); glow(g, w * 0.78, h * 0.1, 170, '#fff3c0', 0.7); clay(g, circle(w * 0.78, h * 0.1, 34), '#fff0b0', h * 0.1 - 34, h * 0.1 + 34, 4);
+    land(g, w, h, h * 0.27, 20, 1.7, 1.9, '#5a5a9e'); for (let i = 0; i < 13; i++) crown(g, w * (i / 12), h * 0.31, 66, 44, ['#4b6a90', '#547a94', '#466088'][i % 3], i + 2, 3); land(g, w, h, h * 0.325, 8, 1.8, 0.4, '#6fae93', '#3f7f80'); tufts(g, w, h * 0.35, h - 6, '#5a9c88', 60, 9);
+    for (const [x, y, s, c] of [[0.05, 0.6, 0.8, '#ff8fba'], [0.96, 0.64, 0.7, '#ffb347'], [0.3, 0.97, 0.7, '#a78be8'], [0.73, 0.98, 0.8, '#ff8fba']] as const) { glow(g, x * w, y * h - 20, 70, '#fff3c0', 0.4); toadstool(g, x * w, y * h, s, c); } for (let i = 0; i < 26; i++) { const x = r() * w, y = h * (0.3 + r() * 0.65); glow(g, x, y, 16, '#fff08a', 0.7); fill(g, circle(x, y, 2.6), '#fffbd0'); }
+  }
+}
