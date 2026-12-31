@@ -48,6 +48,23 @@ const PROEVER = {
     }
     return ud;
   },
+  spejl: async (N) => {
+    const m = await import('/src/games/perler-spejl.ts'), ud = [], nm = JSON.stringify, nh = (h) => h.map((q) => nm([q.x, q.y, q.f])).sort().join();
+    for (let lv = 1; lv <= 8; lv++) for (const [t, [a, z]] of Object.entries(m.TYPER)) if (lv >= a && lv <= z) {
+      let fejl = 0, top = 0, fyld = 0, pal = 0; const t0 = performance.now(), se = (p) => (t === 'soe' ? m.iVand(p) : p);
+      for (let i = 0; i < N; i++) {
+        const t1 = performance.now(), o = m.lav(t, lv); top = Math.max(top, performance.now() - t1);
+        if (t === 'find') { if (o.valg.filter((v) => nm(v.m) === nm(o.facit)).length !== 1 || o.valg.some((v) => (nm(v.m) === nm(o.facit)) !== !v.galt)) fejl++; continue; }
+        if (t === 'klip') { // fold arket ud på en anden måde: hvert hul spejles i folden(e)
+          const s = new Map(); for (const h of o.huller) for (const x of [h.x, -h.x]) for (const y of o.fold > 1 ? [h.y, 3 - h.y] : [h.y]) s.set(x + ',' + y, { x, y, f: h.f }); const f = nh([...s.values()].map((q) => ({ ...q, x: q.x || 0 })));
+          if (o.ark.filter((q) => nh(q.h.map((r) => ({ ...r, x: r.x || 0 }))) === f).length !== 1 || nh(o.ark.find((q) => !q.galt).h.map((r) => ({ ...r, x: r.x || 0 }))) !== f) fejl++; continue; }
+        const nye = o.facit.map((p, i) => [p, i]).filter(([p, i]) => p && !o.givet[i]); fyld += nye.length; pal += o.palet.length; if (nye.length < 3 || o.palet.length > 7) fejl++;
+        for (const [p, i] of nye) if (o.palet.filter((q) => nm(se(q)) === nm(p)).length !== 1 || !o.vist[i]) fejl++; if (t === 'sne') for (let i = 0; i < 16; i++) if (nm(o.facit[i]) !== nm(o.facit[i % 4])) fejl++;
+      }
+      ud.push([`${lv} ${t}`, `at male ${(fyld / N).toFixed(1)}, palet ${(pal / N).toFixed(1)}, ${((performance.now() - t0) / N).toFixed(1)} ms (værst ${top.toFixed(0)})`, fejl]);
+    }
+    return ud;
+  },
 };
 for (const [k, f] of Object.entries(PROEVER)) if (hvad === 'alle' || hvad === k) for (const [navn, tekst, fejl] of await s.A(f, +n)) { galt += fejl; console.log(fejl ? '✗' : '✓', k, navn, '–', tekst, fejl ? `${fejl} FEJL` : ''); }
 await browser.close(); process.exit(galt ? 1 : 0);

@@ -78,3 +78,43 @@ export function kisteBag(g: G, c: string, l: Kiste) {
 export function kisteFor(g: G, c: string) {
   g.save(); g.translate(0, 50); sprite(g, 'kistefor' + c, 236, 150, (q) => { q.translate(0, -50); clay(q, box(-100, 0, 200, 104, [12, 12, 24, 24]), c, 0, 104, 9); q.save(); q.clip(box(-100, 0, 200, 104, [12, 12, 24, 24])); for (const x of [-74, 74]) clay(q, box(x - 10, 0, 20, 110, 0), '#ffcf4a', 0, 104, 3); line(q, 'rgba(46,31,71,.13)', 4, (v) => { v.moveTo(-100, 56); v.lineTo(100, 56); }); q.restore(); clay(q, box(-106, -6, 212, 18, 8), '#ffcf4a', -6, 12, 3); for (const x of [-74, 74]) fill(q, circle(x, 86, 4), dark('#ffcf4a', 0.4)); }); g.restore();
 }
+
+// ---- Sommerfuglen og de andre spejlbilleder ----
+/** En plet: c = farve, f = form. 3/4 er månen, der åbner sig mod højre/venstre, 5/6 et tag med spidsen op/ned, 7 en byggeklods. */
+export interface Maling { c: number; f: number }
+export const MAL = ['#f4465c', '#ff9330', '#ffc91f', '#3fb866', '#3f98f5', '#9a63dd'];
+export const ensM = (a: Maling | null, b: Maling | null) => a === b || (!!a && !!b && a.c === b.c && a.f === b.f);
+export function plet(g: G, m: Maling, r: number) {
+  sprite(g, `plet${m.c}${m.f}x${Math.round(r)}`, r * 2 + 16, r * 2 + 16, (q) => {
+    const c = MAL[m.c], p = m.f === 0 ? circle(0, 0, r * 0.96) : m.f === 1 ? path((o) => { heartPath(o, r * 1.02); }) : m.f === 2 ? path((o) => { for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, k = i % 2 ? r * 0.56 : r * 1.06; o.lineTo(Math.cos(a) * k, Math.sin(a) * k + r * 0.05); } o.closePath(); })
+      : m.f < 5 ? path((o) => { const s = m.f === 3 ? 1 : -1; o.moveTo(s * r * 0.5, -r * 0.9); o.bezierCurveTo(-s * r * 1.35, -r * 1.2, -s * r * 1.35, r * 1.2, s * r * 0.5, r * 0.9); o.bezierCurveTo(-s * r * 0.15, r * 0.4, -s * r * 0.15, -r * 0.4, s * r * 0.5, -r * 0.9); o.closePath(); })
+      : m.f < 7 ? path((o) => { const s = m.f === 5 ? 1 : -1; o.moveTo(-r * 0.98, s * r * 0.94); o.lineTo(-r * 0.12, -s * r * 0.86); o.quadraticCurveTo(0, -s * r * 1.04, r * 0.12, -s * r * 0.86); o.lineTo(r * 0.98, s * r * 0.94); o.closePath(); }) : box(-r * 0.96, -r * 0.96, r * 1.92, r * 1.92, r * 0.2);
+    if (m.f === 2) { q.lineJoin = 'round'; q.lineWidth = r * 0.16; q.strokeStyle = c; q.stroke(p); } clay(q, p, c, -r, r, r * 0.13); if (m.f === 7) fill(q, box(-r * 0.56, -r * 0.56, r * 1.12, r * 1.12, r * 0.14), light(c, 0.22)); gloss(q, m.f === 3 ? -r * 0.5 : m.f === 4 ? r * 0.12 : m.f > 4 && m.f < 7 ? 0 : -r * 0.36, m.f === 6 ? -r * 0.7 : m.f === 5 ? 0 : -r * 0.52, r * 0.2, r * 0.11, -0.5, 0.65);
+  });
+}
+/** Pletternes pladser på højre vinge (x, y, r). 0–3 er på overvingen, 4–6 på undervingen; inderst først. */
+export const PLET: [number, number, number][] = [[68, -92, 33], [140, -142, 32], [188, -70, 32], [112, -28, 26], [66, 52, 30], [136, 78, 32], [86, 130, 28]];
+export const VINGE = [['#fff3d2', '#9a63dd'], ['#fff1e2', '#ff8a4a'], ['#eefbf0', '#2fb3a4'], ['#fdeaf4', '#ef5f98'], ['#eaf4ff', '#4a8df0']];
+const over = path((p) => { p.moveTo(6, -14); p.bezierCurveTo(22, -110, 82, -206, 168, -204); p.bezierCurveTo(250, -200, 262, -112, 232, -52); p.bezierCurveTo(206, 0, 96, 14, 6, 8); p.closePath(); }), under = path((p) => { p.moveTo(6, 0); p.bezierCurveTo(70, -8, 168, 4, 186, 62); p.bezierCurveTo(200, 122, 150, 182, 92, 176); p.bezierCurveTo(44, 170, 14, 90, 6, 22); p.closePath(); });
+/** Én vinge i højre udgave. Tegnes spejlvendt til venstre side. */
+export function vinge(g: G, slags: number, m: (Maling | null)[], plads?: (i: number) => void) {
+  g.save(); g.translate(130, -14); sprite(g, 'vinge' + slags, 290, 420, (q) => { q.translate(-130, 14); const [c, k] = VINGE[slags]; for (const [p, y0, y1] of [[under, 0, 180], [over, -206, 14]] as const) { clay(q, p, k, y0, y1, 8); q.save(); q.clip(p); q.translate(6, p === over ? -8 : 6); q.scale(0.86, 0.86); q.translate(p === over ? 14 : 6, p === over ? -14 : 14); clay(q, p, c, y0, y1, 4); q.restore(); } }); g.restore();
+  PLET.forEach(([x, y, r], i) => { g.save(); g.translate(x, y); if (m[i]) plet(g, m[i]!, r); else plads?.(i); g.restore(); });
+}
+/** Kroppen med ansigt og følehorn, origo midt mellem vingerne. */
+export function sommerkrop(g: G, t: number, happy: boolean, c: string) {
+  for (const s of [-1, 1]) { const v = Math.sin(t * 2 + s) * 4; line(g, dark(c, 0.35), 6, (q) => { q.moveTo(s * 9, -128); q.quadraticCurveTo(s * 18, -172, s * 40 + v, -186); }); clay(g, circle(s * 41 + v, -188, 9), c, -197, -179, 2); }
+  g.save(); g.translate(0, 10); sprite(g, 'sommerkrop' + c, 90, 280, (q) => { q.translate(0, -10); clay(q, path((p) => { p.moveTo(-19, -70); p.bezierCurveTo(-27, 0, -17, 90, 0, 128); p.bezierCurveTo(17, 90, 27, 0, 19, -70); p.closePath(); }), c, -80, 128, 6); for (const y of [-24, 16, 54]) line(q, 'rgba(255,250,240,.6)', 7, (o) => { o.moveTo(-17 + Math.abs(y) * 0.06, y); o.quadraticCurveTo(0, y + 8, 17 - Math.abs(y) * 0.06, y); }); clay(q, circle(0, -98, 34), light(c, 0.35), -132, -64, 6); }); g.restore();
+  eyes(g, 0, -101, 29, 7.5, { blink: blinkAt(t, 1), happy }); cheeks(g, 0, -89, 43, 9); line(g, '#3b2f4a', 3.4, (q) => { q.moveTo(-6, -88); q.quadraticCurveTo(0, happy ? -78 : -83, 6, -88); });
+}
+/** flap: 1 = vingerne er slået helt ud. */
+export function sommerfugl(g: G, slags: number, v: (Maling | null)[], h: (Maling | null)[] | null, t: number, flap = 1, happy = false, plads?: (i: number) => void) {
+  g.save(); g.scale(-flap, 1); vinge(g, slags, v); g.restore(); if (h) { g.save(); g.scale(flap, 1); vinge(g, slags, h, plads); g.restore(); } sommerkrop(g, t, happy, VINGE[slags][1]);
+}
+/** Sommerfuglens nummer på en kæde: fire af pletternes farver og vingens slags. */
+export const fuglKode = (slags: number, v: (Maling | null)[]) => 1000 + slags * 2401 + [0, 2, 4, 5].reduce((a, i, j) => a + (v[i] ? v[i]!.c + 1 : 0) * 7 ** j, 0);
+export function fuglPerle(g: G, k: number) {
+  sprite(g, 'fuglperle' + k, 116, 116, (q) => { k -= 1000; const s = Math.floor(k / 2401), v: (Maling | null)[] = Array(7).fill(null); [0, 2, 4, 5].forEach((i, j) => { const c = Math.floor(k / 7 ** j) % 7; if (c) v[i] = { c: c - 1, f: 0 }; }); q.translate(0, 2); q.scale(0.21, 0.21); sommerfugl(q, s, v, v, 0.4); });
+}
+/** Snefnugget på en kæde (900 + farve). */
+export function fnugPerle(g: G, k: number) { sprite(g, 'fnugperle' + k, 116, 116, (q) => { clay(q, circle(0, 0, 39), '#6f8df0', -39, 39, 6); for (let i = 0; i < 6; i++) { q.save(); q.rotate((i * TAU) / 6); line(q, '#ffffff', 5, (o) => { o.moveTo(0, 0); o.lineTo(0, -29); o.moveTo(-8, -26); o.lineTo(0, -18); o.lineTo(8, -26); }); q.restore(); } fill(q, circle(0, 0, 7), MAL[k - 900] ?? '#fff'); }); }

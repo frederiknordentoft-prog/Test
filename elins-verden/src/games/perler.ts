@@ -10,6 +10,7 @@ import type { Life } from '../art/critters';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, shuffle } from '../engine/util';
 import { treatOf } from './tal';
 import { motif } from '../art/made';
+import { afkod, fnugPerle, fuglPerle, sten } from '../art/perler';
 
 /** Perlerne: hver sin farve, form og tone, så mønsteret kan ses, mærkes på formen og høres. */
 const BEADS = [
@@ -18,6 +19,8 @@ const BEADS = [
 const KINDS = BEADS.map((_, i) => i);
 /** En perle, r = 40, med guldhætter, hvor snoren går igennem. */
 function bead(g: G, k: number) {
+  if (k >= 1000) return fuglPerle(g, k); if (k >= 900) return fnugPerle(g, k); // sommerfugle og snefnug fra spejlspillet
+  if (k >= 100) { g.save(); g.scale(0.86, 0.86); sten(g, afkod(k)); g.restore(); return; } // ædelsten fra Skattekammeret
   sprite(g, 'per-' + k, 116, 116, (q) => {
     const { c } = BEADS[k], cap = (x: number) => { clay(q, box(x - 6, -10, 12, 20, 5), '#ffd873', -10, 10, 2); };
     cap(-43); cap(43);
