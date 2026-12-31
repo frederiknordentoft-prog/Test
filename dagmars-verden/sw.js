@@ -1,7 +1,7 @@
 // Precache on install, cache-first at runtime. A new build gets a new cache; the old one is dropped on activate.
 // No skipWaiting on install: an update takes over when the page asks for it at its next start, never under a running game.
-const CACHE = 'dagmar-5fee91e2e2';
-const FILES = ["./","assets/index-C2Ou6ivG.js","assets/diag-czjf6tpu.js","assets/alegreya-latin-400-italic-B_rE0_lU.woff2","assets/alegreya-latin-500-normal-BUskTZZP.woff2","assets/alegreya-sans-latin-500-normal-CI8wLRgG.woff2","assets/synth.worker-DmtAL3xC.js","assets/worker-DdL4-3Uz.js","assets/worker-ciLh2saT.js","icon-180.png","icon-192.png","icon-512-maskable.png","icon-512.png","manifest.webmanifest"];
+const CACHE = 'dagmar-b88064a8a7';
+const FILES = ["./","assets/index-CoZ1hke8.js","assets/diag-czjf6tpu.js","assets/alegreya-latin-400-italic-B_rE0_lU.woff2","assets/alegreya-latin-500-normal-BUskTZZP.woff2","assets/alegreya-sans-latin-500-normal-CI8wLRgG.woff2","assets/synth.worker-DmtAL3xC.js","assets/worker-DdL4-3Uz.js","assets/worker-ciLh2saT.js","icon-180.png","icon-192.png","icon-512-maskable.png","icon-512.png","manifest.webmanifest"];
 // The same origin hosts other apps, perhaps another copy of this one: the cache is named after where it lives.
 const MINE = `${CACHE} ${self.registration.scope}`;
 const isOurs = (k) => k.startsWith('dagmar-') && k.endsWith(` ${self.registration.scope}`);
