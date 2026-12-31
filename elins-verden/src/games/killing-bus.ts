@@ -183,9 +183,9 @@ export class Bus extends Game {
     }
     this.auto = 0; for (const k of this.flok) k.drag = undefined; const p = this.check ? { x: this.check.x, y: this.check.y } : this.b(0, -230); this.right(p.x, p.y); await Promise.all([this.rul(0, 0.45), this.taget(1)]); this.skilt = o.maal; if (this.check) vaek(this, this.check); if (this.ring) vaek(this, this.ring); this.check = this.ring = null; for (const e of this.ekstra) vaek(this, e); this.ekstra = []; await this.taelPladser(this.optaget, o.maal > 5);
   }
-  private vent(k: Mis) { k.enabled = true; k.drag = { home: { ...k.hjem, scale: 0.66 }, targets: () => { const p = this.b(0, -200); return [{ x: p.x, y: p.y, r: 330 }]; }, accepts: () => this.styrer && this.fri() >= 0, onPick: () => { k.gab = this.t + 0.5; mjav(1.1, 0.14); }, onAccept: () => this.op2(k) }; }
+  private vent(k: Mis) { k.enabled = true; k.drag = { home: { ...k.hjem, scale: 0.66 }, targets: () => { const p = this.b(0, -200); return [{ x: p.x, y: p.y, r: 330 }]; }, accepts: () => this.styrer && this.inde < (this.auto || 10), onPick: () => { k.gab = this.t + 0.5; mjav(1.1, 0.14); }, onAccept: () => this.op2(k) }; }
   private op2(k: Mis) {
-    if (!this.styrer || !this.flok.includes(k)) return; const i = this.auto ? this.pl.findIndex((p) => !p) : this.fri(); if (i < 0) { mjav(0.8, 0.1); return; } this.selected = null; this.idle = 0; this.flok = this.flok.filter((q) => q !== k); this.taeller.ryd(); if (this.g.k < 0.5 && this.tag.k < 0.5) void this.taget(1); if (typeof this.skilt === 'number' && !this.auto) this.skilt = null;
+    if (!this.styrer || !this.flok.includes(k)) return; const i = this.auto && this.inde >= this.auto ? -1 : this.fri(); if (i < 0) { mjav(0.8, 0.1); return; } this.selected = null; this.idle = 0; this.flok = this.flok.filter((q) => q !== k); this.taeller.ryd(); if (this.g.k < 0.5 && this.tag.k < 0.5) void this.taget(1); if (typeof this.skilt === 'number' && !this.auto) this.skilt = null;
     if (this.g.k > 0.5) { void this.aabnDoer(1); void this.indAdDoeren(k).then(() => { if (this.styrer) void this.aabnDoer(0); }); } else { this.pl[i] = { f: k.f, t0: this.t + 9, glad: 0, seed: 0 }; void this.ned(k, i, 0.42); }
     this.fyldFlok();
   }
