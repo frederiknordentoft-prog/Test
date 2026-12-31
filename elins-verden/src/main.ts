@@ -1,6 +1,6 @@
 import './style.css';
 import { go, resetTime, scene, setSleep, setSpeed, size, speed, start, stats, toScreen, setHome } from './app';
-import { audioState, loadMusic, loadVoice, music, spoken } from './engine/audio';
+import { audioState, voiceState, loadMusic, loadVoice, music, spoken } from './engine/audio';
 import type { Scene } from './engine/scene';
 import { Title } from './scenes/title';
 import { Hub } from './scenes/hub';
@@ -48,7 +48,7 @@ async function boot() {
   if (q.has('test')) {
     setSpeed(+(q.get('speed') ?? 1));
     (window as any).__elin = {
-      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, legs: Object.keys(ALLE), go, toScreen, music, audioState, shelf,
+      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, legs: Object.keys(ALLE), go, toScreen, music, audioState, voiceState, shelf,
       /** Næste rigtige handling i skærmkoordinater */
       bot: () => { const m = (scene as Game).bot?.(), S = (p: { x: number; y: number }) => toScreen(p.x, p.y); if (!m) return null; const f = (o: any): any => ({ ...(o.tap && { tap: S(o.tap) }), ...(o.drag && { drag: o.drag.map(S) }), ...(o.path && { path: o.path.map(S) }), ...(o.wrong && { wrong: f(o.wrong) }) }); return f(m); },
       /** Til de automatiske tests: ting og mål i skærmkoordinater */

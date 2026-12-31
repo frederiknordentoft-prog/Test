@@ -641,8 +641,8 @@
  "w.ugle": {
   "text": "Ugle.",
   "asr": "ule",
-  "cer": 0.698,
-  "forlyd": 0.597,
+  "cer": 0.893,
+  "forlyd": 0.698,
   "dur": 0.31,
   "ratio": 1,
   "take": "h7"
@@ -1272,8 +1272,8 @@
   "text": "Ti.",
   "asr": "ti",
   "cer": 0.0,
-  "forlyd": 0.948,
-  "dur": 0.24,
+  "forlyd": 0.934,
+  "dur": 0.31,
   "ratio": 1,
   "take": "h1"
  },
@@ -9406,9 +9406,9 @@
  },
  "b.u": {
   "text": "U.",
-  "asr": "u",
-  "cer": 0.0,
-  "forlyd": 0.211,
+  "asr": "ru",
+  "cer": 0.235,
+  "forlyd": 0.311,
   "dur": 0.23,
   "ratio": 1,
   "take": "h12"

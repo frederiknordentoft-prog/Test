@@ -40,7 +40,7 @@ def enkeltord(key, text):
             d = len(y) / post.SR; sf.write(tmp, post.process(y, post.SR, trim_silence=False)[0], post.SR)
             for tempo in (0.86 if d < 0.35 else 0.93, 1):
                 mp3 = kod(tmp, f"atempo={tempo},adelay=20"); h, a, p = klip.lyt(pcm(mp3), text, klip.bogstav(key))
-                ud.append((a + 0.6 * (1 - p) + 0.3 * p0 + (0.1 if tempo == 1 else 0), mp3, dict(spor=spor, asr=h, cer=a, forlyd=p, take=g, tempo=tempo, dur=round(d, 2))))
+                ud.append((a + 0.6 * (1 - p) + 0.3 * p0 + (0.1 if tempo == 1 else 0) + max(0, 0.34 - d / tempo) * 3, mp3, dict(spor=spor, asr=h, cer=a, forlyd=p, take=g, tempo=tempo, dur=round(d, 2))))
         if not ud: return None
         r = min(ud, key=lambda t: t[0]); fil.write_bytes(r[1]); ordc[key] = r[2]
     return fil.read_bytes(), ordc[key]

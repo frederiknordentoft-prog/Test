@@ -10,7 +10,7 @@ let ctx: AudioContext | null = null;
 let out!: GainNode, musicBus!: GainNode, sfxBus!: GainNode, voiceBus!: GainNode;
 let noise!: AudioBuffer;
 let stale = false;
-let voiceBytes: ArrayBuffer | null = null;
+let voiceBytes: Uint8Array<ArrayBuffer> | null = null, voiceGot = 0, sagt = 0;
 let musicBuf: AudioBuffer | null = null;
 let musicSrc: AudioBufferSourceNode | null = null;
 let musicBytes: ArrayBuffer | null = null, letGo = 0;
@@ -40,6 +40,8 @@ export function unlock() {
   if (musicWanted && !musicSrc) startMusic();
 }
 export const audioState = () => ctx?.state ?? 'none';
+/** Til testen: hentet andel af talen, og hvor mange replikker der faktisk er afspillet. */
+export const voiceState = () => ({ hentet: voiceBytes ? voiceGot / voiceBytes.length : 0, sagt });
 /** Til moduler, der selv planlægger lyd (beats, optagelser). Undefined før første berøring. */
 export const audioCtx = () => (ctx && ctx.state !== 'closed' ? ctx : undefined);
 export const buses = () => ({ music: musicBus, sfx: sfxBus, voice: voiceBus });
@@ -105,13 +107,22 @@ export const music = {
 };
 
 // ---- Tale ----
-export async function loadVoice() { const r = await fetch('voice.bin'); if (r.ok) voiceBytes = await r.arrayBuffer(); }
+/** Talen fylder 21 MB. Hver replik kan siges, så snart netop dens stykke er hentet; de vigtigste ligger først. */
+export async function loadVoice(forsoeg = 4): Promise<void> {
+  try {
+    const r = await fetch('voice.bin'); if (!r.ok || !r.body) throw new Error('voice.bin');
+    voiceBytes ??= new Uint8Array(Object.values(spans).reduce((m, [o, l]) => Math.max(m, o + l), 0));
+    const rd = r.body.getReader(); let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length > voiceBytes.length) break; voiceBytes.set(value, n); n += value.length; voiceGot = Math.max(voiceGot, n); }
+    if (voiceGot < voiceBytes.length) throw new Error('talen kom ikke helt med');
+  } catch (e) { if (!forsoeg) throw e; await new Promise((r) => setTimeout(r, 3000)); return loadVoice(forsoeg - 1); }
+}
 /** Lydklippet til en replik, fx når en rap skal lægges i takt. */
 export async function clip(k: Line) {
   let b = decoded.get(k);
-  if (!b && voiceBytes && ctx && spans[k]) {
+  if (!b && voiceBytes && ctx && spans[k] && voiceGot >= spans[k][0] + spans[k][1]) {
     const [o, l] = spans[k];
-    b = await ctx.decodeAudioData(voiceBytes.slice(o, o + l));
+    b = await ctx.decodeAudioData(voiceBytes.slice(o, o + l).buffer);
     decoded.set(k, b);
     if (decoded.size > 90) decoded.delete(decoded.keys().next().value!);
   }
@@ -147,7 +158,7 @@ export async function say(...keys: Line[]): Promise<void> {
       if (id !== voiceId) return;
       if (b && ctx && ctx.state === 'running' && store.voice) {
         voiceSrc = ctx.createBufferSource(); voiceSrc.buffer = b; voiceSrc.playbackRate.value = timeScale;
-        voiceSrc.connect(voiceBus); voiceSrc.start();
+        voiceSrc.connect(voiceBus); voiceSrc.start(); sagt++;
         dur = b.duration + 0.12;
       }
     } catch { /* tale må aldrig stoppe spillet */ }

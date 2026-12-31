@@ -114,7 +114,12 @@ test('tale', async () => { // hver eneste replik kan afkodes og har en rimelig l
 test('offline', async () => {
   const s = await open('?test', { sw: true }); await s.A(() => navigator.serviceWorker.ready); await until(s, () => navigator.serviceWorker.controller || true); await sleep(3500);
   await s.ctx.setOffline(true); await s.p.reload(); await until(s, () => window.__elin?.scene?.name === 'title'); await sleep(300); await s.tap({ x: 590, y: 560 }); await until(s, () => __elin.scene.name === 'hub'); await sleep(800);
-  assert(await s.A(() => __elin.music.playing), 'sangen spiller ikke offline'); await s.A(() => __elin.go(__elin.nav.game('perler'))); await until(s, () => __elin.scene.name === 'perler'); await s.A(() => __elin.go(__elin.nav.play('rap'))); await until(s, () => __elin.scene.name === 'rap'); await sleep(500); await s.ctx.close(); return 'starter, spiller sangen og åbner spil og rapscene uden net';
+  assert(await s.A(() => __elin.music.playing), 'sangen spiller ikke offline'); await until(s, () => __elin.voiceState().hentet === 1); await until(s, () => __elin.voiceState().sagt > 0); await s.A(() => __elin.go(__elin.nav.game('perler'))); await until(s, () => __elin.scene.name === 'perler'); await s.A(() => __elin.go(__elin.nav.play('rap'))); await until(s, () => __elin.scene.name === 'rap'); await sleep(500); await s.ctx.close(); return 'starter, spiller sangen og åbner spil og rapscene uden net';
+});
+
+test('langsomt-net', async () => { // 1 MB/s: Dryp skal tale, længe før alle 21 MB er hentet
+  const s = await open('?test', { net: 1e6 }); await until(s, () => __elin.scene.name === 'title'); await sleep(3000); await s.tap({ x: 590, y: 560 }); await until(s, () => __elin.scene.name === 'hub');
+  await until(s, () => __elin.voiceState().sagt > 0, null, 12000); const v = await s.A(() => __elin.voiceState()); assert(v.hentet < 0.9, 'testen var ikke langsom nok'); await s.check(); await s.ctx.close(); return `talte, da ${Math.round(v.hentet * 100)} % var hentet`;
 });
 
 const N = +(process.env.JOBS ?? 2); let i = 0;
