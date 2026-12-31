@@ -7,23 +7,23 @@ import { FIGS } from '../art/figures';
 import { sun } from '../art/things';
 import { bell, hiss, say, sfx, speaking, tone, type Line } from '../engine/audio';
 import { TAU, clamp, dark, ease, lerp, light, pick, rand, sample, seeded, shuffle } from '../engine/util';
-import { store } from '../store';
-import { RHYMES, WORDS, firstOf, rhymeOf, word, type WordId } from '../words';
+import { nyt, opgave, store, type Typer } from '../store';
+import { RHYMES, WORDS, firstOf, rhymeOf, spell, word, type WordId } from '../words';
 import { DrypTur } from './dryptur';
 import { motif } from '../art/made';
 
 // ---- Hvad der rimer ----
-/** Bus har kort u og rimer ikke rent på hus og mus. Den er derfor sin egen her. */
-const fam = (w: WordId): string => (w === 'bus' ? w : rhymeOf(w) ?? w);
-const FAMS = Object.fromEntries(Object.entries(RHYMES).map(([k, v]) => [k, (v as readonly WordId[]).filter((w) => fam(w) === k)])) as Record<string, WordId[]>;
+/** Bus har kort u og rimer ikke rent på hus og mus, og sommerfugl er bare fugl en gang til. De er derfor deres egne her. */
+export const fam = (w: WordId): string => (w === 'bus' || w === 'sommerfugl' ? w : rhymeOf(w) ?? w);
+export const FAMS = Object.fromEntries(Object.entries(RHYMES).map(([k, v]) => [k, (v as readonly WordId[]).filter((w) => fam(w) === k)])) as Record<string, WordId[]>;
 /** Familier og ord, der lyder næsten ens, når man siger dem højt på dansk. De må aldrig stå sammen, for så er "forkert" til diskussion. */
 const NEAR = [
-  ['og', 'o', 'ol', 'aal', 'sok'],                                             // tog/ko/sol/bål
+  ['og', 'o', 'ol', 'aal', 'ok', 'ul'], ['il', 'ol', 'aal', 'ul', 'ejl', 'sommerfugl'],      // tog/ko/sol/bål, bil/sol
   ['at', 'and', 'ane', 'ande', 'ave', 'ampe', 'banan', 'drage', 'slange', 'elefant'], // kat/vand, hane/pande, gave/drage (d'et i and er stumt)
-  ['ane', 'maane', 'krone'], ['ave', 'loeve'], ['is', 'in', 'fisk'], ['us', 'bus'],
-  ['erne', 'oern', 'oed', 'hjerte', 'egern'], ['ugle', 'noegle', 'aeble', 'ukke'],
+  ['ane', 'maane', 'krone', 'telefon', 'in'], ['ave', 'loeve'], ['is', 'in', 'il', 'fisk'], ['us', 'bus'], ['ost', 'est', 'ok', 'us'],
+  ['erne', 'oern', 'oed', 'hjerte', 'egern'], ['ugle', 'noegle', 'aeble', 'ukke', 'ul', 'sommerfugl'], ['noegle', 'ejl'], ['e', 'y', 'oed'], ['aeg', 'raev', 'aeble', 'e'], ['ose', 'krone', 'o'], ['krokodille', 'il'],
 ];
-const clash = (a: WordId, b: WordId) => { const x = fam(a), y = fam(b); return x === y || NEAR.some((n) => n.includes(x) && n.includes(y)); };
+export const clash = (a: WordId, b: WordId) => { const x = fam(a), y = fam(b); return x === y || NEAR.some((n) => n.includes(x) && n.includes(y)); };
 
 /** Ordkort. s er sidelængden. */
 export function wordCard(g: G, w: WordId, s: number, c = '#a9dcf7') {
@@ -60,27 +60,60 @@ export async function brings(s: Game, n: Node, to: Pt) {
 /** Hjælpehånden, mens barnet dømmer. */
 export const nod = (d: DrypTur) => () => { const m = d.bot(); return m && 'tap' in m ? { from: m.tap } : null; };
 
-type Mode = 'en' | 'to' | 'ud' | 'par';
-interface Task { mode: Mode; target: WordId | null; good: WordId[]; cards: WordId[] }
+/** en/to = det, der rimer. ud = det, der ikke gør. par = find selv, hvad der hører sammen. begge = ét til hvert af to ord (husk: de sner til). dob = rimer på det ene OG begynder ligesom det andet. */
+type Mode = 'en' | 'to' | 'ud' | 'par' | 'begge' | 'dob';
+export const TYPER = { en: [1, 4], par: [1, 8], ud: [2, 7], to: [3, 6], begge: [4, 6], dob: [5, 8], husk: [6, 8] } satisfies Typer<string>;
+interface Task { mode: Mode; target: WordId | null; /** Det andet ord, når der er to i krystallen. */ two?: WordId; good: WordId[]; cards: WordId[]; skjul?: boolean }
+/** Alle konsonanterne forrest: 'st' i stol. Vokaler er deres egen forlyd. */
+const onset = (w: WordId) => /^[^aeiouyæøå]+/.exec(spell(w))?.[0] ?? firstOf(w);
+/** Laver en opgave. Ren, så tests/opgaver.mjs kan løse tusinder af dem. */
+export function lavRim(type: keyof typeof TYPER, lv: number, vaelg: (l: string[]) => string = pick): Task {
+  const big = (n: number) => Object.keys(FAMS).filter((k) => FAMS[k].length >= n), first = (w: WordId) => firstOf(w);
+  /** n ord, der hverken rimer på ordene i mod eller på hinanden. */
+  const fremmed = (mod: WordId[], n: number, ok: (w: WordId) => boolean = () => true) => { const r: WordId[] = []; for (const w of shuffle(WORDS)) if (r.length < n && ok(w) && !mod.some((m) => clash(m, w)) && !r.some((b) => clash(b, w))) r.push(w); return r; };
+  if (type === 'par') {
+    const n = lv < 4 ? 2 : lv < 7 ? 3 : 2, lok = lv > 6 ? 2 : 0;
+    for (;;) { const p = sample(big(2), n).map((k) => sample(FAMS[k], 2)); if (p.some((a, x) => p.some((b, y) => x !== y && clash(a[0], b[0])))) continue; const x = fremmed(p.flat(), lok); if (x.length === lok) return { mode: 'par', target: null, good: p.map((a) => a[0]), cards: shuffle([...p.flat(), ...x]) }; }
+  }
+  if (type === 'begge' || type === 'husk') for (;;) {
+    const a = vaelg(big(2)), b = pick(big(2)); if (clash(FAMS[a][0], FAMS[b][0])) continue; const [t, g] = sample(FAMS[a], 2), [u, h] = sample(FAMS[b], 2), x = fremmed([t, u], lv > 6 ? 3 : 2);
+    return { mode: 'begge', target: t, two: u, good: [g, h], cards: shuffle([g, h, ...x]), skjul: type === 'husk' };
+  }
+  if (type === 'dob') for (;;) {
+    const f = FAMS[vaelg(big(2))], [t, g] = sample(f, 2), two = shuffle(WORDS).find((w) => onset(w) === onset(g) && !clash(w, t)); if (!two || onset(g) === onset(t)) continue;
+    // Lokkekortene opfylder hver især den ene regel, men ikke den anden
+    const rim = f.filter((w) => w !== t && w !== g && first(w) !== first(g)).slice(0, 1), lyd = fremmed([t, two], lv > 6 ? 2 : 1, (w) => first(w) === first(g)); if (!lyd.length) continue;
+    return { mode: 'dob', target: t, two, good: [g], cards: shuffle([g, ...rim, ...lyd, ...fremmed([t, two, ...lyd], 4 - 1 - rim.length - lyd.length, (w) => first(w) !== first(g))]) };
+  }
+  if (type === 'ud') { const n = lv < 4 ? 2 : 3, all = sample(FAMS[vaelg(big(n))], n), x = fremmed(all, lv > 5 ? 2 : 1); return { mode: 'ud', target: null, good: x, cards: shuffle([...all, ...x]) }; }
+  const min = type === 'en' ? 2 : 3, keys = lv === 1 ? ['at', 'us', 'is', 'ol', 'est', 'and', 'o', 'og', 'il', 'e', 'ose'] : big(min); // første niveau: korte, kendte ord
+  for (let tries = 0; ; tries++) {
+    const [t, ...good] = sample(FAMS[vaelg(keys)], min), same = (w: WordId) => first(w) === first(t), lyd = lv >= 3 ? fremmed([t], 1, same) : [];
+    // Fra niveau 3 begynder ét kort ligesom målet: øret skal høre enden af ordet, ikke begyndelsen
+    if (lv >= 3 && !lyd.length && tries < 40) continue;
+    return { mode: type, target: t, good, cards: shuffle([...good, ...lyd, ...fremmed([t, ...lyd], lv === 1 ? 1 : 2, (w) => !same(w))]) };
+  }
+}
 /** Et ord inde i krystallen. */
-interface Item { w: WordId; x: number; y: number; s: number; hop: number; wait?: number }
+interface Item { /** Plads i krystallen, når der er fire. */ p?: number; w: WordId; x: number; y: number; s: number; hop: number; wait?: number }
 interface Card { w: WordId; n: Node }
 interface Tower { x: number; top: number; k: number; groups: { words: WordId[]; k: number }[] }
 /** Pladser i krystallen: ét stort ord, et par eller tre. */
-const SPOTS: [number, number, number][][] = [[[0, 0, 1.34]], [[-57, 0, 0.9], [57, 0, 0.9]], [[0, -58, 0.76], [-54, 46, 0.76], [54, 46, 0.76]]];
+const SPOTS: [number, number, number][][] = [[[0, 0, 1.34]], [[-57, 0, 0.9], [57, 0, 0.9]], [[0, -58, 0.76], [-54, 46, 0.76], [54, 46, 0.76]], [[-43, -42, 0.66], [43, -42, 0.66], [-43, 48, 0.66], [43, 48, 0.66]]];
 
 /** Prinsesse Rims isslot: alt, hun fryser, skal rime. */
 export class Rim extends Game {
   id = 'rim' as const;
+  maxLevel = 8;
   need = 3;
   private task!: Task;
   private items: Item[] = [];
   private cards: Card[] = [];
   private towers: Tower[] = [];
-  private used: string[] = [];
   private solved: () => void = () => {};
   private busy = true;
-  private v = { sun: 0, glow: 0, white: 0, beam: 0 };
+  private v = { sun: 0, glow: 0, white: 0, beam: 0, sne: 0 };
+  /** Så længe hun kigger ind gennem sneen. */ private kig = 0;
   private fresh = false;
   private who: 'rim' | 'sol' | null = null;
   private joy = { rim: 0, sol: 0 };
@@ -95,7 +128,7 @@ export class Rim extends Game {
   setup() {
     const { cx, cy, ground: gy } = this;
     this.gem = this.add((g) => this.drawGem(g), { x: cx, y: cy, z: 5, hitW: 250, hitH: 310, tag: 'krystal' });
-    this.gem.onDown = () => { if (this.busy) return; const t = this.items[0]; if (t && this.v.sun < 0.5) { t.hop = 1; void say(word(t.w)); } else this.repeat(); };
+    this.gem.onDown = () => { if (this.busy) return; const t = this.items[0]; if (this.task.skjul) { this.kig = 2.2; sfx.ice(); this.snow(cx, cy, 12); } if (t && this.v.sun < 0.5) { this.items.forEach((q) => (q.hop = 1)); void say(...this.items.map((q) => word(q.w))); } else this.repeat(); };
     this.slot = { x: cx, y: cy, r: 165, node: this.gem };
     const lady = (id: 'rim' | 'sol', x: number) => {
       const n = this.add((g, q) => { g.translate(0, -150); live(g, 'rim-' + id, 320, 400, (k) => { k.translate(0, 150); FIGS[id].draw(k, { t: this.t, seed: id === 'rim' ? 1 : 4, happy: this.joy[id] > 0, open: this.who === id && speaking ? 0.3 + Math.abs(Math.sin(this.t * 12)) * 0.6 : 0, look: this.eye(q) }); }, 1.12); }, { x, y: gy, z: 6, scale: 1.12, hitW: 130, hitH: 240, hitY: -120, tag: id });
@@ -108,30 +141,15 @@ export class Rim extends Game {
 
   // ---- Opgaverne ----
   private make(i: number): Task {
-    const lv = this.turn ? Math.min(3, this.level) : this.level, mode: Mode = lv < 4 ? 'en' : lv === 4 ? 'to' : i % 2 ? 'par' : 'ud';
-    if (mode === 'par') {
-      for (;;) { const f = sample(Object.keys(FAMS).filter((k) => FAMS[k].length > 1), 3), p = f.map((k) => sample(FAMS[k], 2)); if (p.every((a, x) => p.every((b, y) => x === y || !clash(a[0], b[0])))) return { mode, target: null, good: p.map((a) => a[0]), cards: shuffle(p.flat()) }; }
-    }
-    const min = mode === 'en' ? 2 : 3; let keys = Object.keys(FAMS).filter((k) => FAMS[k].length >= min && !this.used.includes(k)); if (!keys.length) keys = Object.keys(FAMS).filter((k) => FAMS[k].length >= min);
-    // Første niveau: korte, kendte ord
-    if (lv === 1) keys = keys.filter((k) => ['at', 'us', 'is', 'ol', 'est', 'and', 'o', 'og'].includes(k));
-    for (let tries = 0; ; tries++) {
-      const k = pick(keys), all = shuffle(FAMS[k]), t = all[0], good = all.slice(1, min), others = shuffle(WORDS.filter((w) => !clash(w, t))), bad: WordId[] = [];
-      const add = (f: (w: WordId) => boolean, n: number) => { for (const w of others) if (n > 0 && f(w) && !bad.some((b) => fam(b) === fam(w))) { bad.push(w); n--; } return n <= 0; };
-      if (mode === 'ud') { add(() => true, 1); this.used.push(k); return { mode, target: null, good: bad, cards: shuffle([...all.slice(0, 3), ...bad]) }; }
-      const same = (w: WordId) => firstOf(w) === firstOf(t);
-      // Fra niveau 3 begynder ét kort ligesom målet: øret skal høre enden af ordet, ikke begyndelsen
-      if (lv >= 3 && !add(same, 1) && tries < 40) continue;
-      add((w) => !same(w), lv === 1 ? 1 : 2); this.used.push(k);
-      return { mode, target: t, good, cards: shuffle([...good, ...bad]) };
-    }
+    const lv = this.turn ? Math.min(3, this.level) : this.level, foerste = !i && (store.plays.rim ?? 1) <= 1 && lv === 1;
+    return lavRim(this.turn || foerste ? 'en' : (opgave('rim', TYPER, lv) as keyof typeof TYPER), lv, (l) => nyt('rim.fam', l));
   }
 
   async round(i: number) {
-    const t = (this.task = this.make(i)), mine = t.mode === 'ud' ? t.good : t.mode === 'par' ? t.cards : [t.target!, ...t.good];
+    const t = (this.task = this.make(i)), mine = t.mode === 'ud' ? t.good : t.mode === 'par' ? t.cards : t.mode === 'dob' ? [...t.good, t.target!] : [t.target!, ...t.good];
     this.treat = mine.find((w) => !store.stickers.includes(w)) ?? mine[0];
     // Et nyt klistermærke popper op midt på skærmen: vent med billedet, til det er fløjet
-    this.items = t.target ? [{ w: t.target, x: 0, y: 0, s: 0.01, hop: 0, wait: this.fresh ? 0.75 : 0 }] : []; this.fresh = !store.stickers.includes(this.treat);
+    this.items = t.target ? [{ w: t.target, x: 0, y: 0, s: 0.01, hop: 0, wait: this.fresh ? 0.75 : 0 }] : []; if (t.two) this.items.push({ ...this.items[0], w: t.two, p: 1 }); this.v.sne = 0; this.kig = 0; this.fresh = !store.stickers.includes(this.treat);
     void this.tween(this.v, { sun: t.mode === 'ud' ? 1 : 0 }, 0.5, ease.inOut);
     if (t.target) { sfx.ice(); this.snow(this.cx, this.cy, 8); }
     this.miss = 0; this.aside = []; this.deal(t); const done = new Promise<void>((r) => (this.solved = r));
@@ -163,31 +181,39 @@ export class Rim extends Game {
       return c;
     });
   }
-  private fits(w: WordId) { const t = this.task; return t.mode === 'ud' ? t.good.includes(w) : t.mode === 'par' ? !this.items.length || (fam(w) === fam(this.items[0].w)) : t.good.includes(w); }
+  private fits(w: WordId) { const t = this.task; return t.mode !== 'par' ? t.good.includes(w) : this.items.length ? fam(w) === fam(this.items[0].w) : this.mage(w); }
+  /** Har kortet en makker blandt kortene? */
+  private mage(w: WordId) { return this.cards.some((k) => k.w !== w && fam(k.w) === fam(w)); }
+  private sporg(t: Task): Line[] { return t.mode === 'ud' ? [t.good.length > 1 ? 'rim.udto' : 'rim.ud'] : t.mode === 'par' ? ['rim.par'] : t.mode === 'begge' ? [t.skjul ? 'rim.husk' : 'rim.begge', word(t.target!), word(t.two!)] : t.mode === 'dob' ? ['rim.hvad', word(t.target!), 'rim.dob', word(t.two!)] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)]; }
   /** Opgaven, og på de første niveauer hvert kort ét for ét, mens det hopper. Alt må afbrydes af barnet. */
   private async present(t: Task, i: number) {
-    const l: Line[] = t.mode === 'ud' ? ['rim.ud'] : t.mode === 'par' ? ['rim.par'] : [t.mode === 'to' ? 'rim.tre' : 'rim.hvad', word(t.target!)], me = ++this.chat; this.prompt = l;
+    const l = this.sporg(t), me = ++this.chat; this.prompt = l;
     if (!i && (store.plays.rim ?? 1) <= 2) {
       for (const [w, k] of [['rim', 'rim.velkommen'], ['sol', 'rim.sol']] as const) { this.who = w; this.joy[w] = 1.8; await this.after(say(k)); this.who = null; if (speaking) return; }
     }
-    await this.ask(...l);
+    await this.ask(...l); if (t.skjul && this.task === t && !this.busy) { void this.tween(this.v, { sne: 1 }, 0.7); this.snow(this.cx, this.cy, 16); sfx.ice(); this.prompt = ['rim.sne']; if (!speaking) void say('rim.sne'); return; }
     if (t.mode === 'par' || t.mode === 'to') return;
     await this.read(me);
   }
   /** Siger kortene ét for ét, mens de hopper. Barnet må altid afbryde. */
   private async read(me: number) { for (const c of [...this.cards]) { if (speaking || me !== this.chat || this.busy || !c.n.enabled) return; hop(this, c.n); await this.after(say(word(c.w))); } }
-  private next() { const t = this.task; if (this.busy) return null; const c = this.cards.filter((k) => k.n.enabled); return (t.mode === 'par' ? (this.items.length ? c.find((k) => this.fits(k.w)) : c[0]) : c.find((k) => t.good.includes(k.w)))?.n ?? null; }
+  private next() { const t = this.task; if (this.busy) return null; const c = this.cards.filter((k) => k.n.enabled); return (t.mode === 'par' ? c.find((k) => this.fits(k.w)) : c.find((k) => t.good.includes(k.w)))?.n ?? null; }
 
   /** Forklaringen skifter for hver fejl: først de to ord, så færre kort og kortene læst op, til sidst svaret sagt højt. */
   private async nope(c: Card) {
-    const t = this.task, ud = t.mode === 'ud', a = this.items[0], ok = (k: Card) => this.fits(k.w), me = ++this.chat, out = spare(this.cards, c, ok, ++this.miss); c.n.rot = 0.5;
+    const t = this.task, ud = t.mode === 'ud', a = this.items[0], ok = (k: Card) => this.fits(k.w), me = ++this.chat, alene = t.mode === 'par' && !a, out = alene ? [] : spare(this.cards, c, ok, ++this.miss); c.n.rot = 0.5;
+    if (alene) { this.miss++; await this.no(me, word(c.w), 'rim.alene'); return; }
+    if (t.two && this.miss < 2) { // to regler: sig, hvilken der ikke holdt
+      this.items.forEach((q) => (q.hop = 1)); this.kig = 2; void this.wait(0.8).then(() => c.n.poke(9));
+      await this.no(me, word(c.w), t.mode === 'begge' ? 'rim.ingen' : fam(c.w) === fam(t.target!) ? 'rim.kunrim' : 'rim.kunlyd'); return;
+    }
     if (this.miss < 2 || !out.length) {
-      const help = this.miss > 1, good = this.cards.find(ok)!, mate = ud ? this.aside[0] ?? this.cards.find((k) => k !== c && !ok(k))! : c;
+      const help = this.miss > 1, good = this.cards.find(ok)!, b = t.mode === 'begge' ? this.items.find((q) => fam(q.w) === fam(good.w)) ?? a : a, mate = ud ? this.aside[0] ?? this.cards.find((k) => k !== c && !ok(k))! : c;
       void this.wait(0.8).then(() => (help ? hop(this, good.n) : mate.n.poke(9)));
-      if (a) a.hop = 1; await this.no(me, ...(ud ? [word(c.w), word(mate.w), 'rim.sammen', 'rim.ud'] : [word(a.w), word(help ? good.w : c.w), help ? 'rim.passer' : 'rim.ikke']) as Line[]); return;
+      if (a) a.hop = 1; await this.no(me, ...(ud ? [word(c.w), word(mate.w), 'rim.sammen', ...this.sporg(t)] : [word(b.w), word(help ? good.w : c.w), help ? 'rim.passer' : 'rim.ikke']) as Line[]); return;
     }
     this.cards = this.cards.filter((k) => !out.includes(k)); for (const k of out) void this.drop(k);
-    if (a) a.hop = 1; await this.no(me, ...(ud ? ['rim.ud'] : ['rim.hvad', word(a.w)]) as Line[]); await quiet(this, 6); void this.read(me);
+    if (a) a.hop = 1; await this.no(me, ...(t.two || ud ? this.sporg(t) : ['rim.hvad', word(a.w)]) as Line[]); await quiet(this, 6); void this.read(me);
   }
   /** Taler, når kortets eget navn er sagt færdig, medmindre barnet er kommet videre imens. */
   private async tell(me: number, ...l: Line[]) { await quiet(this, 0.7); if (me === this.chat) void say(...l); }
@@ -201,15 +227,16 @@ export class Rim extends Game {
   /** Kortet lander i krystallen (eller i solen). */
   private take(c: Card) {
     const t = this.task, { cx, cy } = this; this.chat++; this.cards = this.cards.filter((k) => k !== c);
-    if (t.mode === 'ud') { this.busy = true; this.right(cx, cy, '#ffb84d'); this.melt(c); this.solved(); return; }
-    c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - cx, y: c.n.y - cy, s: 1, hop: 0 }); sfx.ice();
+    if (t.mode === 'ud') { const last = !this.cards.some((k) => t.good.includes(k.w)); if (last) this.busy = true; this.right(cx, cy, '#ffb84d', last ? 0 : 5); this.melt(c); if (last) this.solved(); return; }
+    c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - cx, y: c.n.y - cy, s: 1, hop: 0, p: t.mode !== 'begge' ? undefined : fam(c.w) === fam(t.target!) ? 2 : 3 }); sfx.ice();
+    if (t.mode === 'dob') { this.busy = true; this.right(cx, cy, '#bfeaff'); this.solved(); return; }
     if (t.mode === 'par') {
       if (this.items.length === 1) { sfx.snap(); this.snow(cx, cy, 8); void this.tell(this.chat, 'rim.hvad', word(c.w)); return; }
       this.busy = true; this.right(cx, cy, '#bfeaff'); void this.pair(); return;
     }
-    this.right(cx, cy, '#bfeaff', this.items.length > 2 ? 5 : 0);
-    const found = this.items.slice(1).map((q) => q.w); if (t.good.every((w) => found.includes(w))) { this.busy = true; this.solved(); return; }
-    this.items[0].hop = 1; void this.tell(this.chat, word(t.target!), word(c.w), 'rim.passer');
+    const found = this.items.map((q) => q.w); const last = t.good.every((w) => found.includes(w)); this.right(cx, cy, '#bfeaff', last ? 5 : 0);
+    if (last) { this.busy = true; this.solved(); return; }
+    const til = this.items.find((q) => fam(q.w) === fam(c.w))!; til.hop = 1; void this.tell(this.chat, word(til.w), word(c.w), 'rim.passer');
   }
   /** Solen tør kortet op: damp, dråber og et hop væk. */
   private melt(c: Card) {
@@ -226,20 +253,22 @@ export class Rim extends Game {
   }
   private async pair() {
     const [a, b] = this.items.map((q) => q.w); await this.rap(a, b); this.freeze([a, b], this.done);
-    if (!this.cards.length && !this.aside.length) { this.items = []; this.solved(); return; }
+    if (![...this.cards, ...this.aside].some((c, _, l) => l.some((k) => k !== c && fam(k.w) === fam(c.w)))) { this.items = []; this.solved(); return; }
     await this.wait(0.35); this.items = []; this.busy = false; this.idle = 0; this.miss = 0;
     for (const c of this.aside) { this.cards.push(c); c.n.enabled = true; void this.sendHome(c.n, 0.5); } this.aside = [];
   }
   private async finale(i: number) {
     const t = this.task, left = t.mode === 'ud' ? [...this.aside, ...this.cards] : this.cards;
-    if (t.mode === 'par') { await this.wait(1); return; }
+    if (t.mode === 'par') { for (const c of [...left, ...this.aside]) { c.n.enabled = false; void this.tween(c.n, { y: this.h + 150 }, 0.35, ease.in).then(() => (c.n.dead = true)); } await this.wait(1); return; }
+    void this.tween(this.v, { sne: 0 }, 0.3); if (t.mode === 'dob') this.items = this.items.filter((q) => q.p !== 1);
     if (t.mode !== 'ud') for (const [k, c] of left.entries()) { c.n.enabled = false; void this.tween(c.n, { y: this.h + 140, rot: rand(0.4, -0.4) }, 0.35, ease.in, k * 0.05).then(() => (c.n.dead = true)); }
     else {
       // De tre, der rimer, flyver op og fryser sammen
       await quiet(this, 0.9); await this.after(say('rim.udja')); void this.tween(this.v, { sun: 0 }, 0.4, ease.inOut);
       for (const c of left) { c.n.dead = true; this.items.push({ w: c.w, x: c.n.x - this.cx, y: c.n.y - this.cy, s: c.n.scale, hop: 0 }); } sfx.whoosh(); await this.wait(0.3);
     }
-    const ws = this.items.map((q) => q.w); await this.rap(...ws); this.freeze(ws, i); await this.wait(0.95); await quiet(this, 1.5); this.items = []; for (const c of this.aside) c.n.dead = true;
+    if (t.mode === 'begge') { for (const w of [t.target!, t.two!]) { const l = this.items.filter((q) => fam(q.w) === fam(w)), rest = this.items.filter((q) => !l.includes(q)); await this.rap(...l.map((q) => q.w)); this.freeze(l.map((q) => q.w), i); this.items = rest; await this.wait(0.3); } }
+    else { const ws = this.items.map((q) => q.w); await this.rap(...ws); this.freeze(ws, i); } await this.wait(0.95); await quiet(this, 1.5); this.items = []; for (const c of this.aside) c.n.dead = true;
     if (i === this.rounds - 1) { this.who = 'rim'; this.joy.rim = 2; await this.after(say('rim.flot')); this.who = null; }
   }
   /** Isen gror til en skulptur, som flyver op på sit eget tårn. Slottet vokser. */
@@ -256,10 +285,13 @@ export class Rim extends Game {
   update(dt: number) {
     for (const k of ['rim', 'sol'] as const) this.joy[k] = Math.max(0, this.joy[k] - dt);
     this.v.glow += ((this.slot.near ? 1 : 0) - this.v.glow) * Math.min(1, dt * 10);
-    const n = this.task?.mode === 'to' ? 3 : this.task?.mode === 'par' ? 2 : Math.max(1, this.items.length), sp = SPOTS[Math.min(3, n) - 1], k = 1 - Math.exp(-9 * dt);
-    this.items.forEach((q, i) => { if ((q.wait ?? 0) > 0) { q.wait! -= dt; return; } const [x, y, s] = sp[Math.min(i, sp.length - 1)]; q.x = lerp(q.x, x, k); q.y = lerp(q.y, y, k); q.s = lerp(q.s, s, k); q.hop = Math.max(0, q.hop - dt * 2.4); });
+    const m = this.task?.mode, n = m === 'begge' ? 4 : m === 'to' ? 3 : m === 'par' ? 2 : Math.max(1, this.items.length), sp = SPOTS[Math.min(4, n) - 1], k = 1 - Math.exp(-9 * dt);
+    this.items.forEach((q, i) => { if ((q.wait ?? 0) > 0) { q.wait! -= dt; return; } const [x, y, s] = sp[Math.min(m === 'begge' ? q.p ?? 0 : i, sp.length - 1)]; q.x = lerp(q.x, x, k); q.y = lerp(q.y, y, k); q.s = lerp(q.s, s, k); q.hop = Math.max(0, q.hop - dt * 2.4); });
+    this.kig = Math.max(0, this.kig - dt); const slet = clamp(this.kig * 3); this.sne += ((this.v.sne * (1 - slet)) - this.sne) * Math.min(1, dt * 7);
     if (this.v.beam > 0) { this.v.beam -= dt; const x0 = this.cx - 170, y0 = this.ground - 190, u = Math.random(); fx.emit({ x: lerp(x0, this.cx - 60, u), y: lerp(y0, this.cy, u) + rand(20, -20), vx: 160, vy: -20, life: 0.5, size: rand(18, 8), color: '#ffffff', kind: Math.random() < 0.5 ? 'star' : 'snow' }); }
   }
+
+  private sne = 0;
 
   // ---- Tegning ----
   drawBack(g: G) {
@@ -269,7 +301,7 @@ export class Rim extends Game {
       g.save(); g.beginPath(); g.rect(t.x - 90, 0, 180, gy - 12); g.clip(); g.translate(t.x, t.top + off); sprite(g, `rtaarn${i}${Math.round(H)}`, 150, H * 2 + 60, (q) => tower(q, H, i)); g.restore();
       g.save(); g.translate(t.x, gy - 14); g.globalAlpha = clamp(t.k * 2); sprite(g, 'rsne', 170, 60, (q) => { for (const [x, r] of [[-44, 17], [-14, 24], [20, 22], [48, 15]]) clay(q, oval(x, 6, r * 1.3, r * 0.8), '#f4fbff', -14, 22, 3); }); g.restore();
       t.groups.forEach((s, j) => {
-        const n = t.groups.length, k = s.k, tx = t.x + (n > 1 ? (j - (n - 1) / 2) * 46 : 0), ty = t.top + 4 + (n > 1 && j === 1 ? -6 : 0), S = lerp(1.5, n > 1 || this.task?.mode === 'par' ? 0.56 : 0.86, k);
+        const n = t.groups.length, k = s.k, tx = t.x + (n > 1 ? (j - (n - 1) / 2) * 46 : 0), ty = t.top + 4 + (n > 1 && j === 1 ? -6 : 0), S = lerp(1.5, n > 1 || this.task?.mode === 'par' || this.task?.mode === 'begge' ? 0.56 : 0.86, k);
         g.save(); g.translate(lerp(this.cx, tx, k), lerp(this.cy + 110, ty, k) - Math.sin(k * Math.PI) * 90); g.scale(S, S); sculpture(g, s.words); g.restore();
         const a = Math.sin(this.t * 1.8 + i * 2 + j); if (k === 1 && a > 0.6) { g.save(); g.globalAlpha = (a - 0.6) * 2.4; g.translate(tx + 24 * Math.sin(i * 7 + j), ty - 70); g.rotate(this.t); starPath(g, 13, 0.22, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); }
       });
@@ -281,9 +313,10 @@ export class Rim extends Game {
       g.save(); g.globalAlpha *= clamp(ice * 1.6); g.scale(lerp(0.6, 1, ice), lerp(0.6, 1, ice));
       if (v.glow > 0.02) { g.save(); g.globalAlpha *= v.glow * 0.8; const q = g.createRadialGradient(0, 0, 90, 0, 0, 220); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(1, 'rgba(190,235,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 220, 0, TAU); g.fill(); g.restore(); }
       g.save(); g.translate(0, 14); sprite(g, 'rkrystal', 420, 420, crystal); g.restore();
-      const sp = this.task?.mode === 'to' ? 3 : this.task?.mode === 'par' ? 2 : 0;
-      for (let i = this.items.length; i < sp; i++) { const [x, y, s] = SPOTS[sp - 1][i]; g.save(); g.translate(x, y); g.scale(1 + Math.sin(t * 3 + i) * 0.03, 1 + Math.sin(t * 3 + i) * 0.03); fill(g, circle(0, 0, 58 * s), 'rgba(255,255,255,.4)'); g.strokeStyle = 'rgba(70,130,190,.55)'; g.lineWidth = 5; g.lineCap = 'round'; g.setLineDash([11, 13]); g.beginPath(); g.arc(0, 0, 58 * s, 0, TAU); g.stroke(); g.setLineDash([]); g.restore(); }
-      for (const q of this.items) { const h = Math.sin(clamp(q.hop) * Math.PI); g.save(); g.translate(q.x, q.y - h * 26); g.scale(q.s * (1 + h * 0.16), q.s * (1 + h * 0.16)); sprite(g, 'rord' + q.w, 134, 134, (z) => icon(z, q.w), 1.4); g.restore(); }
+      const md = this.task?.mode, sp = md === 'begge' ? 4 : md === 'to' ? 3 : md === 'par' ? 2 : 0;
+      for (let i = 0; i < sp; i++) { if (md === 'begge' ? this.items.some((q) => (q.p ?? 0) === i) || !this.items.length : i < this.items.length) continue; const [x, y, s] = SPOTS[sp - 1][i]; g.save(); g.translate(x, y); g.scale(1 + Math.sin(t * 3 + i) * 0.03, 1 + Math.sin(t * 3 + i) * 0.03); fill(g, circle(0, 0, 58 * s), 'rgba(255,255,255,.4)'); g.strokeStyle = 'rgba(70,130,190,.55)'; g.lineWidth = 5; g.lineCap = 'round'; g.setLineDash([11, 13]); g.beginPath(); g.arc(0, 0, 58 * s, 0, TAU); g.stroke(); g.setLineDash([]); g.restore(); }
+      for (const q of this.items) { const h = Math.sin(clamp(q.hop) * Math.PI); g.save(); g.translate(q.x, q.y - h * 26); g.scale(q.s * (1 + h * 0.16), q.s * (1 + h * 0.16)); sprite(g, 'rord' + q.w, 134, 134, (z) => icon(z, q.w), 1.4); if (md === 'dob' && q.p === 1) { g.translate(-46, -50); sprite(g, 'rforlyd' + firstOf(q.w), 90, 90, (z) => { clay(z, circle(0, 0, 36), '#ffcb3a', -36, 36, 4); fill(z, circle(0, 0, 30), '#fffdf2'); motif.letter(z, firstOf(q.w), 38, '#9b6bdf'); }); } g.restore(); }
+      if (this.sne > 0.01) { g.save(); g.globalAlpha *= clamp(this.sne); sprite(g, 'rsneet', 300, 320, sneet); g.restore(); }
       g.save(); g.translate(0, 14); sprite(g, 'rkrystal2', 420, 420, glare); g.restore();
       for (let i = 0; i < 5; i++) { const a = Math.sin(t * 1.6 + i * 1.9); if (a < 0.4) continue; g.save(); g.globalAlpha *= (a - 0.4) * 1.6; g.translate([-96, 88, 104, -70, 30][i], [-70, -104, 60, 96, -132][i]); g.rotate(t * 0.6); starPath(g, 15, 0.2, 4); g.fillStyle = '#fff'; g.fill(); g.restore(); }
       if (v.white > 0) { g.globalAlpha *= v.white; g.translate(0, 14); fill(g, GEM, '#ffffff'); }
@@ -298,7 +331,7 @@ export class Rim extends Game {
   bot(): BotMove | null {
     if (this.tur) return this.tur.bot();
     const n = this.next(); if (!n || this.finished || !this.cards.every((c) => c.n.y < this.h)) return null;
-    const p = (q: Node): Pt => ({ x: q.x, y: q.y }), to = { x: this.slot.x, y: this.slot.y }, bad = this.task.mode === 'par' && !this.items.length ? undefined : this.cards.find((c) => c.n.enabled && !this.fits(c.w));
+    const p = (q: Node): Pt => ({ x: q.x, y: q.y }), to = { x: this.slot.x, y: this.slot.y }, bad = this.cards.find((c) => c.n.enabled && !this.fits(c.w));
     return { drag: [p(n), to], ...(bad && { wrong: { drag: [p(bad.n), to] as [Pt, Pt] } }) };
   }
 }
@@ -337,6 +370,13 @@ function glare(g: G) {
   g.save(); g.clip(poly(...INNER)); g.globalAlpha = 0.3; fill(g, poly(-92, 10, -30, -120, 8, -120, -78, 70), '#fff'); fill(g, poly(-56, 100, 40, -120, 54, -120, -40, 100), '#fff'); g.restore();
   g.save(); g.globalAlpha = 0.85; for (const s of [-1, 1]) line(g, '#fff', 4, (q) => { q.moveTo(s * 119, 40); q.lineTo(s * 119, 58); }); line(g, '#fff', 7, (q) => { q.moveTo(-112, -52); q.lineTo(-74, -112); }); g.restore();
 }
+/** Krystallen er sneet til: kun hukommelsen kan se, hvad der er derinde. */
+function sneet(g: G) {
+  g.save(); g.clip(poly(...INNER)); fill(g, box(-100, -120, 200, 230, 0), 'rgba(236,247,255,.97)'); const r = seeded(9);
+  for (let i = 0; i < 26; i++) clay(g, circle((r() - 0.5) * 190, (r() - 0.5) * 220, 14 + r() * 20), i % 3 ? '#f7fcff' : '#dcefff', -120, 110, 1.5);
+  for (const [x, y, k] of [[-34, -40, 26], [38, 4, 32], [-26, 56, 22]]) for (let i = 0; i < 3; i++) line(g, '#a9d6f5', 5, (q) => { const a = (i * Math.PI) / 3; q.moveTo(x - Math.cos(a) * k, y - Math.sin(a) * k); q.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); });
+  g.restore();
+}
 function bowl(g: G) {
   clay(g, path((p) => { p.moveTo(-104, -34); p.quadraticCurveTo(-88, 34, -30, 36); p.lineTo(-40, 60); p.lineTo(40, 60); p.lineTo(30, 36); p.quadraticCurveTo(88, 34, 104, -34); p.quadraticCurveTo(0, 6, -104, -34); }), '#ffb84d', -34, 60, 7);
   for (const x of [-52, 0, 52]) { g.save(); g.translate(x, 14 - Math.abs(x) * 0.12); starPath(g, 11); g.fillStyle = '#fff3c4'; g.fill(); g.restore(); }
@@ -370,3 +410,4 @@ function sculpture(g: G, words: WordId[]) {
   }, 1.4); g.restore();
 }
 motif.sculpture = sculpture;
+export { sculpture, stage, crystal as krystal, GEM };

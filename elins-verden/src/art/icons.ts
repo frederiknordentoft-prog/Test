@@ -485,6 +485,117 @@ const I: Record<WordId, [number, number, number, (g: G) => void]> = {
     clay(g, path((p) => { p.moveTo(-24, 30); p.quadraticCurveTo(-24, 46, -13, 50); p.quadraticCurveTo(-2, 46, -2, 30); }), '#d9a04c', 28, 50, 3); clay(g, path((p) => { p.moveTo(-28, 31); p.quadraticCurveTo(-26, 20, -13, 20); p.quadraticCurveTo(0, 20, 2, 31); p.quadraticCurveTo(-13, 36, -28, 31); }), h, 20, 34, 2.5); line(g, h, 4, (q) => { q.moveTo(-13, 21); q.lineTo(-11, 15); });
     two((s) => clay(g, oval(-13 + s * 14, 36, 8, 6, s * 0.5), c, 30, 42, 2));
   }],
+  // -il, -ost, -e
+  bil: [0, -3, 1, (g) => {
+    const c = '#ec5148'; clay(g, path((p) => { p.moveTo(-34, -6); p.quadraticCurveTo(-26, -40, -8, -40); p.lineTo(12, -40); p.quadraticCurveTo(28, -40, 36, -6); }), light(c, 0.12), -40, -4, 3);
+    fill(g, path((p) => { p.moveTo(-26, -7); p.quadraticCurveTo(-20, -32, -8, -32); p.lineTo(-1, -32); p.lineTo(-1, -7); }), '#c8ecfb'); fill(g, path((p) => { p.moveTo(6, -7); p.lineTo(6, -32); p.lineTo(12, -32); p.quadraticCurveTo(22, -32, 28, -7); }), '#c8ecfb');
+    clay(g, path((p) => { p.moveTo(-55, 24); p.lineTo(-55, 8); p.quadraticCurveTo(-54, -8, -36, -9); p.lineTo(38, -9); p.quadraticCurveTo(56, -6, 56, 10); p.lineTo(56, 24); p.quadraticCurveTo(56, 30, 50, 30); p.lineTo(-49, 30); p.quadraticCurveTo(-55, 30, -55, 24); }), c, -9, 30, 5);
+    fill(g, oval(51, 6, 5, 7), '#fff6c9'); fill(g, oval(-52, 6, 3.5, 6), '#ffb52e'); fill(g, box(8, -1, 13, 4.5, 2), dark(c, 0.3)); line(g, dark(c, 0.22), 2.4, (q) => { q.moveTo(2, -6); q.lineTo(2, 22); }); line(g, 'rgba(255,255,255,.55)', 4, (q) => { q.moveTo(-42, 0); q.lineTo(-14, 0); });
+    for (const x of [-30, 32]) { fill(g, circle(x, 28, 18.5), dark(c, 0.35)); clay(g, circle(x, 31, 16), '#4d4260', 15, 47, 3); clay(g, circle(x, 31, 8), '#e6e3f2', 23, 39, 1.5); }
+  }],
+  pil: [0, 0, 1, (g) => at(g, 0, 0, -0.72, 1, () => {
+    clay(g, box(-46, -5, 82, 10, 5), '#c98a4e', -5, 5, 2); clay(g, path((p) => { p.moveTo(30, -21); p.quadraticCurveTo(52, -12, 68, 0); p.quadraticCurveTo(52, 12, 30, 21); p.quadraticCurveTo(38, 0, 30, -21); }), '#9aa3bd', -21, 21, 4);
+    two((s) => { for (const [x, c] of [[-60, '#ec5148'], [-46, '#ffcb3a'], [-32, '#ec5148']] as const) clay(g, path((p) => { p.moveTo(x + 14, 0); p.lineTo(x, s * 20); p.lineTo(x + 15, s * 20); p.lineTo(x + 28, 0); }), c, s < 0 ? -20 : 0, s < 0 ? 0 : 20, 1.5); });
+  })],
+  ost: [0, 0, 1, (g) => {
+    const c = '#ffc93a', s = path((p) => { p.moveTo(-54, 2); p.lineTo(54, -4); p.lineTo(54, 34); p.quadraticCurveTo(54, 40, 47, 40); p.lineTo(-47, 42); p.quadraticCurveTo(-54, 42, -54, 36); });
+    clay(g, path((p) => { p.moveTo(-55, 4); p.quadraticCurveTo(-54, -2, -46, -6); p.lineTo(26, -42); p.quadraticCurveTo(48, -36, 55, -3); p.closePath(); }), light(c, 0.42), -42, 4, 3); clay(g, s, c, -4, 42, 6);
+    inde(g, s, () => { for (const [x, y, r] of [[-30, 20, 9], [2, 30, 7], [26, 12, 11], [-4, 6, 6], [50, 34, 7]]) { fill(g, circle(x, y, r), '#e09a1c'); fill(g, oval(x + 1, y + 2, r * 0.82, r * 0.76), '#f2b02a'); } });
+    for (const [x, y, a, b] of [[14, -22, 9, 5], [-14, -10, 7, 3.6], [34, -14, 5, 3]]) { fill(g, oval(x, y, a, b, -0.3), '#f0bb45'); }
+  }],
+  kost: [0, 0, 1, (g) => at(g, 0, 0, 0.5, 1, () => {
+    clay(g, box(-5, -66, 10, 82, 5), '#c98a4e', -66, 16, 2); fill(g, circle(0, -61, 2.4), '#7a4a35');
+    const b = path((p) => { p.moveTo(-15, 12); p.bezierCurveTo(-19, 28, -30, 40, -34, 58); p.quadraticCurveTo(0, 68, 34, 58); p.bezierCurveTo(30, 40, 19, 28, 15, 12); p.closePath(); }); clay(g, b, '#f0b84a', 12, 64, 5);
+    inde(g, b, () => { for (const x of [-22, -11, 0, 11, 22]) line(g, 'rgba(160,100,30,.45)', 2.8, (q) => { q.moveTo(x * 0.5, 24); q.quadraticCurveTo(x * 0.8, 40, x * 1.25, 66); }); }); clay(g, box(-18, 8, 36, 12, 6), '#ec5148', 8, 20, 2.5); line(g, '#ffd75e', 3, (q) => { q.moveTo(-14, 25); q.lineTo(14, 25); });
+  })],
+  ske: [0, 0, 1, (g) => at(g, 0, 0, 0.66, 1, () => {
+    const c = '#aab4cf'; clay(g, path((p) => { p.moveTo(-4.5, -20); p.quadraticCurveTo(-3, 20, -8, 56); p.quadraticCurveTo(-8, 66, 0, 66); p.quadraticCurveTo(8, 66, 8, 56); p.quadraticCurveTo(3, 20, 4.5, -20); }), c, -20, 66, 3);
+    clay(g, oval(0, -38, 21, 28), c, -66, -10, 4); fill(g, oval(0, -38, 15, 21.5), dark(c, 0.16)); fill(g, oval(1.5, -34, 13, 17), light(c, 0.28)); gloss(g, -7, -47, 4, 8, 0.3, 0.95); line(g, 'rgba(255,255,255,.75)', 2.6, (q) => { q.moveTo(-2, 22); q.quadraticCurveTo(-2.4, 40, -3.6, 54); });
+  })],
+  te: [-2, -1, 1, (g) => {
+    damp(g, -20, -18, 26); damp(g, 2, -22, 28); damp(g, 24, -18, 24); const c = '#35b6a4';
+    fill(g, oval(0, 48, 52, 8), '#d5dcf0'); clay(g, oval(0, 45, 52, 8), WHITE, 37, 53, 2); kant(g, oval(0, 45, 52, 8), '#cfd8ee', 2);
+    line(g, dark(c, 0.12), 9, (q) => { q.moveTo(36, 2); q.bezierCurveTo(62, -4, 60, 28, 28, 28); });
+    const k = path((p) => { p.moveTo(-42, -10); p.bezierCurveTo(-42, 26, -30, 43, 0, 43); p.bezierCurveTo(30, 43, 42, 26, 42, -10); }); clay(g, k, c, -10, 43, 6); inde(g, k, () => { for (const x of [-26, 26]) at(g, x, 14, 0, 1, () => fill(g, shapePath('hjerte', 7), '#fffaf0')); });
+    clay(g, oval(0, -10, 42, 10), '#fffaf0', -20, 0, 1.5); fill(g, oval(0, -9, 36, 7.4), '#b8682c'); fill(g, oval(-10, -10, 13, 2.8), '#d98a48');
+    line(g, '#fffaf0', 2.6, (q) => { q.moveTo(-4, -6); q.quadraticCurveTo(-3, 4, 0, 10); }); clay(g, box(-10, 9, 21, 24, 4), '#ffe9a8', 9, 33, 2); at(g, 0.5, 22, 0, 1, () => fill(g, shapePath('hjerte', 5.6), '#ec5148'));
+  }],
+  // -ose, -ok (sok), -y
+  rose: [0, 0, 1, (g) => {
+    const c = '#e2364c'; line(g, '#3f9e55', 7, (q) => { q.moveTo(2, 10); q.quadraticCurveTo(-4, 34, 3, 58); }); leaf(g, 0, 40, 0.1, 1.15, '#4fbf63'); at(g, -2, 48, 0, 1, () => { g.scale(-1, 1); leaf(g, 0, 0, -0.1, 1.1, '#4fbf63'); });
+    for (const a of [-0.9, 0, 0.9]) at(g, 0, 8, a, 1, () => fill(g, poly(-6, 0, 0, 20, 6, 0), '#3f9e55'));
+    two((s) => clay(g, path((p) => { p.moveTo(0, 14); p.bezierCurveTo(s * 34, 16, s * 48, -10, s * 38, -34); p.quadraticCurveTo(s * 14, -34, 0, -8); }), c, -36, 16, 4)); clay(g, path((p) => { p.moveTo(-28, -34); p.bezierCurveTo(-34, -2, -20, 16, 0, 16); p.bezierCurveTo(20, 16, 34, -2, 28, -34); p.quadraticCurveTo(0, -22, -28, -34); }), light(c, 0.1), -34, 16, 5);
+    clay(g, oval(0, -36, 27, 18), dark(c, 0.14), -54, -18, 3); clay(g, oval(1, -38, 18, 12), light(c, 0.1), -50, -26, 2); line(g, dark(c, 0.34), 3.6, (q) => { q.moveTo(10, -38); q.bezierCurveTo(8, -48, -10, -46, -10, -37); q.bezierCurveTo(-10, -28, 14, -27, 20, -38); }); gloss(g, -18, -10, 4, 9, 0.2, 0.4);
+  }],
+  pose: [0, 1, 1, (g) => {
+    const c = '#d9a066'; two((s) => line(g, s < 0 ? '#a9714b' : '#c98a4e', 6, (q) => { q.moveTo(-17, -24 + s * 2); q.bezierCurveTo(-18, -62 + s * 3, 18, -62 + s * 3, 17, -24 + s * 2); }));
+    fill(g, poly(-36, -26, 36, -26, 32, -18, -32, -18), dark(c, 0.4)); const p = path((q) => { q.moveTo(-40, -22); q.lineTo(-34, 48); q.quadraticCurveTo(-34, 55, -27, 55); q.lineTo(27, 55); q.quadraticCurveTo(34, 55, 34, 48); q.lineTo(40, -22); for (let i = 0; i < 8; i++) q.lineTo(35 - i * 10, i % 2 ? -22 : -15); q.closePath(); }); clay(g, p, c, -22, 55, 6);
+    inde(g, p, () => { line(g, 'rgba(110,65,35,.22)', 3, (q) => { q.moveTo(23, -20); q.lineTo(19, 34); q.lineTo(36, 56); q.moveTo(19, 34); q.lineTo(-36, 34); }); }); at(g, -5, 12, -0.08, 1, () => fill(g, shapePath('stjerne', 17), '#ffe07a'));
+  }],
+  kok: [0, 1, 0.98, (g) => {
+    hvid(g, path((p) => { p.moveTo(-46, 54); p.bezierCurveTo(-46, 38, -28, 32, 0, 32); p.bezierCurveTo(28, 32, 46, 38, 46, 54); }), 32, 54, 3); clay(g, path((p) => { p.moveTo(-22, 32); p.quadraticCurveTo(0, 44, 22, 32); p.lineTo(8, 50); p.lineTo(0, 42); p.lineTo(-8, 50); }), '#ec5148', 32, 50, 2);
+    two((s) => clay(g, circle(s * 32, 6, 8), '#f6c199', -2, 14, 2)); clay(g, box(-31, -20, 62, 62, 28), '#fbd2b0', -20, 42, 5); two((s) => fill(g, box(s * 28 - 5, -14, 10, 17, 4), '#8a5a3b'));
+    hvid(g, path((p) => { p.moveTo(-28, -14); p.lineTo(-30, -26); p.bezierCurveTo(-56, -30, -48, -58, -26, -50); p.bezierCurveTo(-18, -66, 18, -66, 26, -50); p.bezierCurveTo(48, -58, 56, -30, 30, -26); p.lineTo(28, -14); p.quadraticCurveTo(0, -7, -28, -14); }), -62, -8, 5); line(g, KANT, 3, (q) => { q.moveTo(-29, -24); q.quadraticCurveTo(0, -17, 29, -24); q.moveTo(-12, -28); q.lineTo(-13, -42); q.moveTo(12, -28); q.lineTo(13, -42); });
+    eyes(g, 0, 6, 28, 6); cheeks(g, 0, 18, 44, 9); clay(g, oval(0, 15, 6.5, 6), '#f3b58b', 9, 21, 1.5); mouth(g, 0, 27, 17, 0.4); two((s) => fill(g, path((p) => { p.moveTo(0, 21); p.quadraticCurveTo(s * 9, 16, s * 20, 21); p.quadraticCurveTo(s * 10, 28, 0, 24); }), '#8a5a3b'));
+  }],
+  sky: [0, 2, 1, (g) => {
+    const p = path((q) => { q.moveTo(-34, 32); q.bezierCurveTo(-60, 32, -62, -2, -38, -4); q.bezierCurveTo(-40, -30, -14, -40, 0, -26); q.bezierCurveTo(14, -46, 44, -32, 38, -8); q.bezierCurveTo(62, -8, 62, 32, 36, 32); q.closePath(); }); kant(g, p, '#a9bfe6', 5); clay(g, p, '#dbe8fb', -40, 32, 8); inde(g, p, () => { fill(g, oval(-14, -18, 20, 9, -0.4), 'rgba(255,255,255,.85)'); fill(g, oval(26, -20, 10, 6, 0.3), 'rgba(255,255,255,.75)'); }); eyes(g, 0, 4, 30, 6); cheeks(g, 0, 14, 48, 10); mouth(g, 0, 14, 14, 0);
+  }],
+  paraply: [0, 0, 1, (g) => {
+    line(g, '#8d5a3a', 6.5, (q) => { q.moveTo(0, -46); q.lineTo(0, 42); q.bezierCurveTo(0, 58, 20, 58, 20, 42); }); fill(g, box(-2.6, -58, 5.2, 14, 2.6), '#8d5a3a');
+    const top = (a: number, b: number, c: string) => { const p = path((q) => { q.moveTo(a, 6); q.bezierCurveTo(a * 0.98, -30, a * 0.4, -48, 0, -49); q.bezierCurveTo(b * 0.4, -48, b * 0.98, -30, b, 6); const m = (a + b) / 2; q.quadraticCurveTo(m, -8, a, 6); }); clay(g, p, c, -49, 6, 3); }; top(-56, 56, '#ff8fba'); top(-56, -30, '#ffcb3a'); top(-30, 0, '#ec5148'); top(0, 30, '#3f9cf0'); top(30, 56, '#4fbf63'); gloss(g, -30, -26, 5, 10, 0.8, 0.45);
+  }],
+  // -ul, -ejl
+  fugl: [0, 0, 1, (g) => {
+    const c = '#3f9cf0'; for (const x of [-4, 10]) line(g, '#f58a26', 4.5, (q) => { q.moveTo(x, 40); q.lineTo(x, 53); q.moveTo(x - 7, 55); q.lineTo(x, 52); q.lineTo(x + 7, 55); });
+    clay(g, path((p) => { p.moveTo(26, 10); p.lineTo(58, -8); p.lineTo(56, 8); p.lineTo(60, 20); p.lineTo(30, 30); }), dark(c, 0.14), -8, 30, 3); clay(g, path((p) => { p.moveTo(-42, -16); p.bezierCurveTo(-42, -54, 8, -56, 14, -22); p.bezierCurveTo(20, 0, 46, 0, 42, 18); p.bezierCurveTo(36, 48, -14, 52, -32, 28); p.bezierCurveTo(-42, 12, -42, 0, -42, -16); }), c, -50, 46, 7);
+    fill(g, oval(-14, 24, 21, 18, 0.2), '#ffe7bd'); clay(g, path((p) => { p.moveTo(-4, 2); p.bezierCurveTo(14, -10, 34, 6, 48, 8); p.bezierCurveTo(36, 32, 4, 34, -4, 2); }), dark(c, 0.2), 0, 30, 3); clay(g, poly(-38, -24, -59, -17, -38, -11), '#ff9a3d', -26, -10, 2);
+    line(g, dark(c, 0.15), 4.5, (q) => { q.moveTo(-12, -44); q.quadraticCurveTo(-12, -54, -4, -57); q.moveTo(-8, -45); q.quadraticCurveTo(-4, -52, 4, -52); }); eyes(g, -20, -22, 0.5, 7); cheeks(g, -12, -8, 1, 9, '#ff7f8f', 0.55);
+  }],
+  hjul: [0, 0, 1, (g) => {
+    const c = '#4d4260'; clay(g, circle(0, 0, 54), c, -54, 54, 6); for (let i = 0; i < 16; i++) at(g, 0, 0, (i / 16) * TAU, 1, () => fill(g, box(-3.5, -56, 7, 8, 2), dark(c, 0.35))); fill(g, circle(0, 0, 39), '#ffcb3a'); clay(g, circle(0, 0, 36), '#cfe6f7', -36, 36, 2);
+    for (let i = 0; i < 8; i++) at(g, 0, 0, (i / 8) * TAU, 1, () => line(g, '#8f9bbb', 4, (q) => { q.moveTo(0, -8); q.lineTo(0, -35); })); g.strokeStyle = '#ffb52e'; g.lineWidth = 6; g.stroke(circle(0, 0, 36)); clay(g, circle(0, 0, 11), '#ec5148', -11, 11, 2.5); line(g, 'rgba(255,255,255,.35)', 5, (q) => q.arc(0, 0, 47, 3.5, 4.6));
+  }],
+  snegl: [0, 3, 1, (g) => {
+    const b = '#f2c39a'; for (const [x, y] of [[-46, -34], [-28, -38]]) { line(g, b, 5.5, (q) => { q.moveTo(-36, -6); q.lineTo(x, y); }); clay(g, circle(x, y, 7), light(b, 0.3), y - 7, y + 7, 1.5); fill(g, circle(x - 1, y, 3.6), INK); fill(g, circle(x - 2.2, y - 1.4, 1.3), '#fff'); }
+    clay(g, path((p) => { p.moveTo(-54, 6); p.bezierCurveTo(-54, -18, -22, -18, -22, 6); p.quadraticCurveTo(-18, 26, 4, 26); p.lineTo(40, 28); p.quadraticCurveTo(54, 32, 60, 44); p.lineTo(-26, 44); p.bezierCurveTo(-48, 44, -54, 26, -54, 6); }), b, -14, 44, 5);
+    const s = circle(12, 0, 35); clay(g, s, '#b56bd6', -35, 35, 6); line(g, '#ffd6f2', 6, (q) => { for (let i = 0; i < 60; i++) { const a = i * 0.22 + 0.6, r = 27 - i * 0.44; q.lineTo(12 + Math.cos(a) * r, Math.sin(a) * r); } }); gloss(g, -6, -22, 5, 9, 0.8, 0.5); cheeks(g, -40, 12, 1, 8); line(g, INK, 2.8, (q) => { q.moveTo(-51, 12); q.quadraticCurveTo(-46, 19, -39, 15); });
+  }],
+  spejl: [0, 0, 1, (g) => {
+    const c = '#ff8fba'; clay(g, box(-8, 22, 16, 38, 8), c, 22, 60, 3); clay(g, circle(0, -16, 41), c, -57, 25, 5); clay(g, circle(0, -16, 32), GULD, -48, 16, 2); const v = circle(0, -16, 28.5); fill(g, v, '#bfe6f8'); inde(g, v, () => { fill(g, poly(-30, 6, 8, -48, 24, -48, -22, 18), 'rgba(255,255,255,.75)'); fill(g, poly(-8, 16, 26, -34, 32, -28, 0, 20), 'rgba(255,255,255,.6)'); });
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.39; fill(g, circle(Math.cos(a) * 36.5, -16 + Math.sin(a) * 36.5, 2.4), '#fffaf0'); } at(g, 0, 25, 0, 1, () => fill(g, shapePath('hjerte', 8), '#ec5148')); glimt(g, 40, -48, 12, '#8fd8ff');
+  }],
+  // lange ord og et kort
+  appelsin: [0, 0, 1, (g) => {
+    const c = '#ff9a2e'; at(g, -9, 0, 0, 1, () => { clay(g, circle(0, 4, 43), c, -39, 47, 7); for (const [x, y] of [[-24, 8], [-12, 24], [6, 30], [-26, -10], [-8, 10], [10, 12], [20, -4]]) fill(g, circle(x, y, 1.9), '#e67c14'); line(g, '#7a5a3b', 5, (q) => { q.moveTo(0, -37); q.lineTo(2, -46); }); leaf(g, 2, -40, -0.25, 1.05); gloss(g, -22, -16, 6, 11, 0.6); });
+    clay(g, circle(31, 27, 29), c, -2, 56, 4); fill(g, circle(31, 27, 24.5), '#fff0cf'); for (let i = 0; i < 8; i++) at(g, 31, 27, (i / 8) * TAU, 1, () => fill(g, path((p) => { p.moveTo(0, -3.5); p.quadraticCurveTo(-9, -15, -6.4, -20.5); p.quadraticCurveTo(0, -24, 6.4, -20.5); p.quadraticCurveTo(9, -15, 0, -3.5); }), '#ffab3d'));
+  }],
+  telefon: [0, 0, 1, (g) => {
+    const c = '#ec5148'; line(g, dark(c, 0.25), 4, (q) => { q.moveTo(-40, 40); for (let i = 0; i < 5; i++) q.quadraticCurveTo(-58, 34 - i * 14, -46, 28 - i * 14); });
+    clay(g, path((p) => { p.moveTo(-24, -22); p.lineTo(24, -22); p.bezierCurveTo(30, 6, 46, 18, 48, 42); p.quadraticCurveTo(48, 52, 38, 52); p.lineTo(-38, 52); p.quadraticCurveTo(-48, 52, -48, 42); p.bezierCurveTo(-46, 18, -30, 6, -24, -22); }), c, -22, 52, 6); clay(g, circle(0, 22, 23), '#fffaf0', -1, 45, 3); for (let i = 0; i < 9; i++) { const a = -1.9 + i * 0.6; fill(g, circle(Math.cos(a) * 15.5, 22 + Math.sin(a) * 15.5, 3.4), '#5a4a7a'); } clay(g, circle(0, 22, 7), GULD, 15, 29, 1.5);
+    two((s) => fill(g, box(s * 14 - 4, -32, 8, 14, 3), dark(c, 0.25))); clay(g, path((p) => { p.moveTo(-56, -22); p.bezierCurveTo(-58, -62, 58, -62, 56, -22); p.quadraticCurveTo(56, -16, 49, -16); p.lineTo(35, -16); p.quadraticCurveTo(29, -16, 29, -24); p.quadraticCurveTo(28, -35, 14, -35); p.lineTo(-14, -35); p.quadraticCurveTo(-28, -35, -29, -24); p.quadraticCurveTo(-29, -16, -35, -16); p.lineTo(-49, -16); p.quadraticCurveTo(-56, -16, -56, -22); }), c, -52, -16, 5);
+  }],
+  krokodille: [0, 0, 1, (g) => {
+    const c = '#5cb860', d = '#3f9550'; line(g, d, 16, (q) => { q.moveTo(30, 26); q.quadraticCurveTo(58, 26, 52, -14); }); for (const [x, y] of [[56, 8], [58, -4]]) fill(g, poly(x - 4, y + 7, x + 7, y, x - 2, y - 6), d);
+    for (const x of [-2, 34]) clay(g, box(x, 30, 16, 22, 7), d, 30, 52, 3); clay(g, path((p) => { p.moveTo(-8, -2); p.bezierCurveTo(20, -12, 54, 2, 50, 28); p.quadraticCurveTo(48, 44, 24, 44); p.lineTo(-12, 44); p.closePath(); }), c, -8, 44, 5); for (const x of [10, 24, 38]) clay(g, poly(x - 8, 1 + (x - 10) * 0.12, x, -13 + (x - 10) * 0.16, x + 8, 3 + (x - 10) * 0.16), '#ffcb3a', -13, 4, 1); fill(g, path((p) => { p.moveTo(-10, 34); p.lineTo(44, 36); p.quadraticCurveTo(36, 44, 24, 44); p.lineTo(-10, 44); }), '#e6f0a8');
+    clay(g, path((p) => { p.moveTo(8, 18); p.lineTo(-48, 22); p.quadraticCurveTo(-60, 26, -56, 36); p.quadraticCurveTo(-52, 42, -42, 42); p.lineTo(4, 42); }), d, 18, 42, 3); fill(g, path((p) => { p.moveTo(6, 20); p.lineTo(-50, 22); p.lineTo(-50, 4); p.lineTo(6, 8); }), '#c4384f'); for (let i = 0; i < 6; i++) { const x = -48 + i * 9; fill(g, poly(x - 4, 23, x, 14, x + 4, 23), '#fff'); fill(g, poly(x, 3, x + 4, 13, x + 8, 4), '#fff'); }
+    clay(g, path((p) => { p.moveTo(12, 14); p.lineTo(-44, 8); p.bezierCurveTo(-62, 6, -62, -14, -46, -14); p.quadraticCurveTo(-30, -14, -18, -18); p.bezierCurveTo(-16, -42, 14, -40, 18, -16); p.quadraticCurveTo(22, 4, 12, 14); }), c, -36, 14, 5); fill(g, oval(-49, -7, 3, 2.6), '#2f6b3c'); clay(g, circle(-1, -23, 13), light(c, 0.2), -36, -10, 2); fill(g, circle(-2, -23, 9.5), '#fffdf6'); eyes(g, -3, -22, 0.5, 5.6); cheeks(g, 2, 0, 1, 9);
+  }],
+  sommerfugl: [0, 0, 1, (g) => {
+    two((s) => { clay(g, path((p) => { p.moveTo(s * 4, 2); p.bezierCurveTo(s * 14, 10, s * 50, 8, s * 44, 34); p.bezierCurveTo(s * 38, 58, s * 10, 46, s * 4, 14); }), '#ff8a3d', 4, 52, 4); clay(g, path((p) => { p.moveTo(s * 4, 4); p.bezierCurveTo(s * 6, -30, s * 30, -58, s * 50, -46); p.bezierCurveTo(s * 66, -34, s * 56, 6, s * 34, 10); p.quadraticCurveTo(s * 16, 14, s * 4, 4); }), '#9b6bdf', -50, 12, 6);
+      clay(g, circle(s * 38, -24, 11), '#ffcb3a', -35, -13, 2); fill(g, circle(s * 38, -24, 5), '#ec5148'); fill(g, circle(s * 20, -10, 5), '#ffd6f2'); clay(g, circle(s * 27, 28, 8), '#ffe07a', 20, 36, 1.5); line(g, '#4d3a5e', 3, (q) => { q.moveTo(s * 2, -28); q.quadraticCurveTo(s * 6, -46, s * 16, -50); }); fill(g, circle(s * 17, -50, 4), '#4d3a5e'); });
+    clay(g, oval(0, 10, 7.5, 32), '#6b5080', -22, 42, 3); clay(g, circle(0, -22, 12.5), '#7a5c92', -35, -9, 3); eyes(g, 0, -23, 11, 3.2); mouth(g, 0, -18, 7, 0);
+  }],
+  helikopter: [0, 0, 1, (g) => {
+    const c = '#3f9cf0'; clay(g, box(12, -8, 40, 13, 6), dark(c, 0.12), -8, 5, 3); clay(g, path((p) => { p.moveTo(42, -4); p.lineTo(48, -26); p.lineTo(59, -26); p.lineTo(56, 4); }), '#ffcb3a', -26, 4, 2); fill(g, circle(52, -6, 5), '#fffaf0');
+    line(g, '#7a7392', 5, (q) => { q.moveTo(-38, 50); q.lineTo(24, 50); q.quadraticCurveTo(30, 50, 32, 45); q.moveTo(-22, 34); q.lineTo(-26, 50); q.moveTo(8, 34); q.lineTo(12, 50); }); clay(g, path((p) => { p.moveTo(-8, -28); p.bezierCurveTo(-42, -28, -56, -4, -54, 14); p.bezierCurveTo(-52, 34, -36, 38, -16, 38); p.lineTo(6, 38); p.bezierCurveTo(32, 38, 34, 10, 30, -6); p.bezierCurveTo(26, -22, 12, -28, -8, -28); }), c, -28, 38, 7);
+    fill(g, path((p) => { p.moveTo(-12, -20); p.bezierCurveTo(-36, -20, -46, -4, -46, 8); p.lineTo(-12, 10); p.closePath(); }), '#d6f1fd'); line(g, 'rgba(255,255,255,.9)', 4, (q) => { q.moveTo(-38, 0); q.quadraticCurveTo(-34, -10, -26, -13); }); fill(g, box(-4, -18, 21, 22, 6), '#d6f1fd'); line(g, '#ffcb3a', 6, (q) => { q.moveTo(-48, 24); q.quadraticCurveTo(-20, 28, 27, 22); });
+    clay(g, box(-9, -42, 10, 16, 4), '#7a7392', -42, -26, 2); clay(g, box(-58, -49, 110, 9, 4.5), '#ec5148', -49, -40, 2); clay(g, circle(-4, -45, 7), GULD, -52, -38, 2);
+  }],
+  aeg: [0, -2, 1, (g) => {
+    const e = path((p) => { p.moveTo(0, -48); p.bezierCurveTo(24, -48, 40, -8, 40, 14); p.bezierCurveTo(40, 38, 22, 50, 0, 50); p.bezierCurveTo(-22, 50, -40, 38, -40, 14); p.bezierCurveTo(-40, -8, -24, -48, 0, -48); }); kant(g, e, '#d9a774', 4); clay(g, e, '#ffe6cb', -48, 50, 8); gloss(g, -17, -14, 7, 15, 0.35, 0.8);
+    clay(g, path((p) => { p.moveTo(-41, 24); p.lineTo(41, 24); p.bezierCurveTo(40, 44, 24, 52, 14, 52); p.lineTo(20, 60); p.lineTo(-20, 60); p.lineTo(-14, 52); p.bezierCurveTo(-24, 52, -40, 44, -41, 24); }), '#3f9cf0', 24, 60, 4); for (const x of [-24, 0, 24]) fill(g, circle(x, 37, 4.4), '#fffaf0');
+  }],
 };
 /** Billedet af et ord. Origo i midten, holder sig inden for 120 × 120. */
 export function icon(g: G, w: WordId) { const [x, y, s, f] = I[w]; g.save(); g.translate(x, y); g.scale(s, s); f(g); g.restore(); }

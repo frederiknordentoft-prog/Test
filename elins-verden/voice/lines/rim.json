@@ -10,5 +10,14 @@
  "rim.udja": "Ja! Den rimede ikke.",
  "rim.par": "Find to, der rimer på hinanden.",
  "rim.sol": "@sol Og jeg er Sol. Jeg tør det op igen!",
- "rim.flot": "@rim Iskoldt flot!"
+ "rim.flot": "@rim Iskoldt flot!",
+ "rim.udto": "Læg de to, der ikke rimer, op i solen.",
+ "rim.begge": "Find et rim til dem begge to.",
+ "rim.husk": "Kig godt efter, for om lidt sner de til. Find et rim til dem begge.",
+ "rim.sne": "Nu er de sneet til! Kan du huske, hvem der gemmer sig?",
+ "rim.dob": "og begynder ligesom",
+ "rim.ingen": "Den rimer ikke på nogen af dem.",
+ "rim.kunrim": "Den rimer, men den begynder med en forkert lyd.",
+ "rim.kunlyd": "Den begynder rigtigt, men den rimer ikke.",
+ "rim.alene": "Den har ingen at rime på her. Prøv en anden."
 }

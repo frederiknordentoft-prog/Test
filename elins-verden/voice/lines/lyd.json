@@ -6,10 +6,19 @@
  "lyd.med": "Dragen vil have noget, der begynder med",
  "lyd.mums": "@drage Mums! Det smagte godt.",
  "lyd.nej": "@drage Bvadr! Det begynder med en anden lyd.",
- "lyd.bogstav": "Find bogstavet",
  "lyd.hvilket": "Hvilket bogstav begynder det med?",
  "lyd.begynder": "begynder med",
  "lyd.maet": "@drage Åh, nu er jeg mæt!",
  "lyd.to": "Dragen vil have to ting, der begynder ligesom",
- "lyd.ens": "De begynder ens."
+ "lyd.ens": "De begynder ens.",
+ "lyd.uden": "Giv dragen den, der begynder med en anden lyd end de andre.",
+ "lyd.anden": "begynder med en anden lyd end de andre.",
+ "lyd.udennej": "Den har en makker, der begynder på samme måde.",
+ "lyd.makker": "Find selv to ting, der begynder med den samme lyd.",
+ "lyd.slut": "Hvad slutter med den samme lyd som",
+ "lyd.slutens": "De slutter ens.",
+ "lyd.slutnej": "Den slutter med en anden lyd. Lyt helt til det sidste.",
+ "lyd.spis": "Dragen spiser den første lyd i ordet. Hvad bliver der så tilbage?",
+ "lyd.tilbage": "uden den første lyd bliver til",
+ "lyd.spisnej": "Sig ordet højt, men lad den første lyd blive væk."
 }
