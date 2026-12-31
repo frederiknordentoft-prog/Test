@@ -2,9 +2,10 @@ import { Game, type BotMove } from '../scenes/game';
 import type { G, Node } from '../engine/scene';
 import { fx, heartPath, starPath } from '../engine/particles';
 import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
-import { TAU, clamp, dark, ease, lerp, light, mix, pick, rand, seeded, shuffle } from '../engine/util';
-import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite, live } from '../art/kit';
-import { dyr, guli, type DyrId } from '../art/dyr';
+import { TAU, clamp, dark, ease, lerp, mix, pick, rand, seeded, shuffle } from '../engine/util';
+import { PAL, blinkAt, box, circle, clay, fill, gloss, line, oval, path, poly, shadow, sprite, live } from '../art/kit';
+import { dyr, type DyrId } from '../art/dyr';
+import { FOTO, FUR, drawFace, figure, type Mood, type Who } from '../art/venner';
 import { Elin, drawElin, type Pose } from '../art/elin';
 import type { Life } from '../art/critters';
 import { flame, flower } from '../art/things';
@@ -14,10 +15,8 @@ import { DrypTur } from './dryptur';
 import { quiet } from './tal';
 import { motif } from '../art/made';
 
-type Mood = 'glad' | 'ked' | 'vred' | 'bange';
 const MOODS: Mood[] = ['glad', 'ked', 'vred', 'bange'];
 type SitId = 'moerk' | 'taarn' | 'gynge' | 'alene' | 'is' | 'fange' | 'drage';
-type Who = 'elin' | DyrId;
 /** Flere svar er gode. "bad" er ikke forkert, men man ser, hvad det gør ved den anden. */
 interface Sit { who: DyrId; feel: Mood[]; good: string[]; bad: string; treat: WordId }
 const SITS: Record<SitId, Sit> = {
@@ -360,56 +359,12 @@ export class Venner extends Game {
 }
 
 // ---- Figurer med følelser ----
-const FUR: Partial<Record<Who, string>> = { guli: '#ffd34a', killing: '#cfc7dc', kanin: '#f0d3b4', hund: '#f3c98f', raev: '#7a5058', egern: '#d9784a' };
-/** Øjne (y, afstand, størrelse), mund-y, farven bag munden og evt. skala, så brynene og munden passer til figurerne i dyr.ts. */
-const FACE: Partial<Record<Who, { eye: [number, number, number]; my: number; c: string; s?: number; w?: number }>> = {
-  killing: { eye: [-105, 62, 15], my: -83, c: '#fffaf4', s: 0.9 }, kanin: { eye: [-108, 58, 11.5], my: -82, c: '#fff6ea' }, hund: { eye: [-108, 58, 11.5], my: -83, c: '#fff6e6' }, raev: { eye: [-108, 58, 11.5], my: -83, c: '#fff3e2' }, egern: { eye: [-108, 58, 11.5], my: -82, c: '#fff0da' },
-  pindsvin: { eye: [-54, 46, 11], my: -30, c: '#ffe3c2' }, gris: { eye: [-136, 58, 9.5], my: -83, c: '#ffabba', w: 15 }, drage: { eye: [-117, 66, 12.5], my: -81, c: '#9adbb2', w: 19 }, guli: { eye: [-107, 56, 12], my: -84, c: '#fff0b8' },
-};
-/** En figur med ansigtsudtryk: bryn, mund, tårer og sved lægges oven på, og følger hovedets nik. */
-function figure(g: G, who: DyrId, l: Life, mood: Mood | null) {
-  const F = FACE[who], t = l.t + (l.seed ?? 0) * 0.8, w = l.walk ?? 0; g.save(); if (who === 'guli') guli(g, l, mood === 'bange'); else dyr(g, who, l); g.restore();
-  if (!mood || mood === 'glad' || l.happy || !F) return;
-  g.save(); if (w && who === 'hund') { g.translate(0, -Math.abs(Math.sin(t * 9)) * 6 * w); g.rotate(Math.sin(t * 9) * 0.07 * w); }
-  if (F.s) g.scale(F.s, F.s); if (l.sit) g.translate(0, 5);
-  if (who === 'gris') g.translate(0, Math.sin(l.t * 2.2 + (l.seed ?? 0)) * 1.8); else if (who === 'pindsvin') g.translate(0, Math.sin(t * 2.2) * 0.6);
-  else { g.translate((l.look?.x ?? 0) * 2.5, -72 + Math.sin(t * 2.2) * 1.4 + (l.look?.y ?? 0) * 1.5); g.rotate(Math.sin(t * 1.3) * 0.03); g.translate(0, 72); }
-  const [ey, gap, r] = F.eye, m = F.w ?? 10, br = '#5a3f55', bw = 4.8;
-  for (const s of [-1, 1]) line(g, br, mood === 'vred' ? bw + 1.6 : bw, (q) => { const ix = s * (gap / 2 - r * 1.15), ox = s * (gap / 2 + r * 1.05); if (mood === 'vred') { q.moveTo(ix, ey - r * 0.95); q.quadraticCurveTo(s * gap / 2, ey - r * 1.55, ox, ey - r * 2.1); } else { q.moveTo(ix, ey - r * 2.35); q.quadraticCurveTo(s * gap / 2, ey - r * 2.1, ox, ey - r * 1.45); } });
-  if (who !== 'guli') {
-    fill(g, oval(0, F.my + 1, m + 5, 7.5), F.c);
-    if (mood === 'bange') line(g, br, 3.6, (q) => { for (let i = 0; i <= 18; i++) q.lineTo(-m + (i * m) / 9, F.my + 1.5 + Math.sin(i * 0.87 + Math.sin(t * 9) * 0.5) * 2.4); }); else line(g, br, 3.6, (q) => { q.moveTo(-m, F.my + 5); q.quadraticCurveTo(0, F.my - 6, m, F.my + 5); });
-  }
-  if (mood === 'ked') for (const s of [-1, 1]) { const k = (t * 0.75 + (s > 0 ? 0.5 : 0)) % 1, x = s * (gap / 2 + r * 0.5 + k * 5), y = ey + r * 1.1 + k * k * 34, z = Math.min(1, k * 5) * 6.5; g.globalAlpha = Math.min(1, (1 - k) * 4); clay(g, path((p) => { p.moveTo(x, y - z * 1.5); p.quadraticCurveTo(x + z * 1.2, y, x, y + z); p.quadraticCurveTo(x - z * 1.2, y, x, y - z * 1.5); }), '#6bbcf5', y - z, y + z, 1.5); g.globalAlpha = 1; }
-  if (mood === 'bange') for (const [x, o] of [[-1, 0], [1, 0.5]]) { const k = (t * 0.9 + o) % 1; fill(g, oval(x * (gap / 2 + r * 2.7), ey - r * 1.6 + k * 16, 4, 6.5), `rgba(107,188,245,${(1 - k) * 0.95})`); }
-  if (mood === 'vred') cheeks(g, 0, ey + r * 1.9, gap + 32, 21, '#ff3b3b', 0.55);
-  g.restore();
-}
 /** Armen om vennen, uden på begge. */
 function hugArm(g: G, a: Act, b: Act, s: number, k: number) {
   const elin = a.e, c = elin ? store.dress : FUR[a.who] ?? '#ffffff', y = a.node.y, x0 = a.node.x + s * (elin ? 26 : 34), y0 = y - (elin ? 138 : 92), x1 = lerp(x0 + s * 40, b.node.x + s * 30, k), y1 = y - (b.who === 'pindsvin' ? 40 : 66), mx = lerp(x0, x1, 0.55);
   g.save(); if (elin) { line(g, store.skin, 19, (q) => { q.moveTo(x0, y0); q.quadraticCurveTo(mx, y1 + 22, x1, y1); }); line(g, dark(c, 0.06), 26, (q) => { q.moveTo(x0, y0); q.quadraticCurveTo(lerp(x0, mx, 0.4), lerp(y0, y1, 0.62), lerp(x0, mx, 0.62), lerp(y0, y1 + 10, 0.8)); }); clay(g, circle(x1, y1, 14), store.skin, y1 - 14, y1 + 14, 2); }
   else { line(g, dark(c, 0.12), 27, (q) => { q.moveTo(x0, y0); q.quadraticCurveTo(mx, y1 + 24, x1, y1 + 2); }); line(g, c, 23, (q) => { q.moveTo(x0, y0 - 1); q.quadraticCurveTo(mx, y1 + 22, x1, y1); }); }
   g.restore();
-}
-/** De fire følelser, store og tydelige. */
-function drawFace(g: G, m: Mood, t: number) {
-  const c = { glad: '#ffcf45', ked: '#79b2f2', vred: '#f4695f', bange: '#b49bf2' }[m]; shadow(g, 0, 78, 74, 0.25); if (m === 'bange') g.translate(Math.sin(t * 34) * 1.4, 0); else if (m === 'glad') g.translate(0, -Math.abs(Math.sin(t * 3)) * 5); else if (m === 'vred') g.translate(Math.sin(t * 28) * 0.9, 0);
-  if (m === 'vred') for (const s of [-1, 1]) { const k = (t * 1.1 + (s > 0 ? 0.4 : 0)) % 1; g.fillStyle = `rgba(255,250,240,${0.9 * (1 - k)})`; for (const [a, b, r] of [[0, 0, 12], [12, -8, 10], [20, 4, 8]]) { g.beginPath(); g.arc(s * (70 + k * 18 + a), -40 - k * 16 + b, r * (0.6 + k * 0.7), 0, TAU); g.fill(); } }
-  sprite(g, 'vefj' + m, 170, 170, (q) => { clay(q, circle(0, 0, 76), c, -76, 76, 11); gloss(q, -26, -56, 20, 8, -0.45, 0.4); });
-  const b = 1 - blinkAt(t, 1.1), brow = dark(c, 0.62);
-  if (m === 'glad') { cheeks(g, 0, 14, 104, 20, '#ff7a5c', 0.6); eyes(g, 0, -16, 58, 15, { happy: true }); mouth(g, 0, 12, 66, 1); }
-  else if (m === 'ked') {
-    eyes(g, 0, -4, 58, 14.5, { blink: 1 - b, look: { x: 0, y: 0.6 } }); for (const s of [-1, 1]) line(g, brow, 8, (q) => { q.moveTo(s * 14, -41); q.quadraticCurveTo(s * 30, -39, s * 47, -25); }); line(g, brow, 7.5, (q) => { q.moveTo(-24, 47); q.quadraticCurveTo(0, 22, 24, 47); });
-    const k = (t * 0.6) % 1, y = 18 + k * 34, z = Math.min(1, k * 5) * 12; g.save(); g.globalAlpha *= Math.min(1, (1 - k) * 4); clay(g, path((p) => { p.moveTo(39, y - z * 1.6); p.quadraticCurveTo(39 + z * 1.25, y, 39, y + z); p.quadraticCurveTo(39 - z * 1.25, y, 39, y - z * 1.6); }), '#e4f5ff', y - z, y + z, 2); g.restore(); fill(g, oval(-37, 16, 7, 10), 'rgba(228,245,255,.9)');
-  } else if (m === 'vred') {
-    eyes(g, 0, -5, 58, 13.5, { blink: 1 - b }); for (const s of [-1, 1]) line(g, brow, 12, (q) => { q.moveTo(s * 10, -19); q.lineTo(s * 49, -41); }); cheeks(g, 0, 17, 108, 20, '#c21d1d', 0.4);
-    const p = box(-29, 24, 58, 24, 11); fill(g, p, '#fffaf0'); line(g, brow, 5, (q) => { q.roundRect(-29, 24, 58, 24, 11); q.moveTo(-27, 36); q.lineTo(27, 36); for (const x of [-10, 10]) { q.moveTo(x, 26); q.lineTo(x, 46); } });
-  } else {
-    for (const s of [-1, 1]) { clay(g, oval(s * 28, -12, 20, 24 * b + 1), '#fffaf0', -36, 12, 2); if (b > 0.3) { fill(g, circle(s * 28, -10, 7), INK); fill(g, circle(s * 28 - 2, -13, 2.6), '#fff'); } line(g, brow, 7, (q) => { q.moveTo(s * 15, -53); q.quadraticCurveTo(s * 30, -53, s * 46, -40); }); }
-    line(g, brow, 7, (q) => { for (let i = 0; i <= 6; i++) q.lineTo(-24 + i * 8, 36 + (i % 2 ? -6 : 6) + Math.sin(t * 24 + i) * 0.8); }); for (const s of [-1, 1]) clay(g, oval(s * 52, 34, 15, 19, s * 0.5), light(c, 0.3), 15, 53, 3);
-    const k = (t * 0.8) % 1; fill(g, oval(62, -38 + k * 22, 6, 10), `rgba(228,245,255,${1 - k})`);
-  }
 }
 
 // ---- Rekvisitter ----
@@ -484,4 +439,4 @@ function cardArt(g: G, key: string) {
     case 'drage.raab': me(g, 'aaben', -74, 82, 0.48); g.save(); g.translate(-48, -4); g.scale(0.72, 0.72); shoutLines(g, 0.3, 1); g.restore(); mini(g, 'drage', 70, 70, 0.68); break;
   }
 }
-motif.hug = (g, who) => { me(g, 'idle', -42, 68, 0.5, 1, 0.08); mini(g, who as DyrId, 30, 68, who === 'pindsvin' ? 0.82 : 0.68, { happy: true }, null, 1, -0.08); armAcross(g, -28, 8, 34, who === 'pindsvin' ? 60 : 33, store.dress, store.skin, 13); };
+motif.hug = (g, who) => { const [slags, ...v] = who.split(':'), eget = FOTO[slags]; if (eget) return eget(g, ...v); me(g, 'idle', -42, 68, 0.5, 1, 0.08); mini(g, who as DyrId, 30, 68, who === 'pindsvin' ? 0.82 : 0.68, { happy: true }, null, 1, -0.08); armAcross(g, -28, 8, 34, who === 'pindsvin' ? 60 : 33, store.dress, store.skin, 13); };
