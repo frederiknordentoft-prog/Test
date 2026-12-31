@@ -263,7 +263,7 @@ export class Vand extends Game {
   }
   /** Man gætter på, hvem der får vandet, og så går slusen op. */
   private gaet(j: number) {
-    const b = this.b; if (this.busy || this.slut) return; if (this.type !== 'gaet') { this.maalN[j].poke(6); return; } if (this.aaben > 0) return;
+    const b = this.b; if (this.busy || this.slut) return; if (this.type !== 'gaet') { this.maalN[j].poke(6); return; } if (this.stop > 90) return;
     if (j === b.svar) { sfx.yes(); this.maalN[j].poke(8); this.aabn(); return; }
     // Hjælpen: følg med fingeren; så løber vandet halvvejs; til sidst næsten helt frem
     this.wrong(this.mistakes ? 'vand.lidt' : 'vand.foelg'); this.sur[j] = 1; const l = this.net.s.filter((s) => s.trin >= 0).length; if (this.mistakes > 1) { this.stop = Math.ceil(l * (this.mistakes > 2 ? 0.85 : 0.5)); this.aaben = 0.81; } if (this.mistakes > 2) this.maalN.forEach((n, q) => { if (q !== b.svar && q === j) { n.enabled = false; void this.tween(n, { alpha: 0.35 }, 0.3); } });

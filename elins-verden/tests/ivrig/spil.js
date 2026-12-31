@@ -5,7 +5,7 @@ window.__play = async (g, lv, seed, { kaos = 0.5, max = 900, runder = 99, typer 
   const e0 = __cerr.length + __elin.stats.errors.length; __cerr.length = 0; __elin.stats.errors.length = 0; void e0;
   const old = __elin.scene; __elin.go(__elin.nav.game(g)); for (let i = 0; i < 200 && (__elin.scene === old || __elin.scene.leg !== g); i++) await __tick(1); await __tick(25);
   const S = __elin.scene; for (const k of ['down', 'move', 'up']) { const f = S[k].bind(S); S[k] = (...a) => { try { return f(...a); } catch (e) { __cerr.push(k + ': ' + (e.stack ?? e)); } }; } { const ex = S.exit.bind(S); S.exit = () => { L('EXIT ' + new Error().stack.split('\n').slice(2, 6).join('|')); ex(); }; } for (const n of S.nodes) if (n.tag === 'btn-home') n.enabled = false; const log = [], T = (n) => __tick(n), L = (m) => { log.push(S.t.toFixed(1) + ' ' + m); if (log.length > 14) log.shift(); };
-  let lastDone = S.done, prog = S.t, t0 = S.t, kun = false, moves = 0, maxN = 0, nulS = S.t;
+  let lastDone = S.done, prog = S.t, galt = 0, galtI = 0, t0 = S.t, kun = false, moves = 0, maxN = 0, nulS = S.t;
   const farlig = (x, y) => x - S.camX < 170 && y < 170;
   const f = (n) => ({ x: Math.round(n.x), y: Math.round(n.y + n.hitY * n.scale) });
   const drags = () => S.nodes.filter((n) => n.drag && n.enabled && !n.dead && !/^btn|gear/.test(n.tag)), taps = () => S.nodes.filter((n) => (n.onDown || n.onTap) && n.enabled && !n.dead && n.hitW > 0 && !/btn-home|btn-again|gear/.test(n.tag) && !farlig(n.x, n.y + n.hitY * n.scale));
@@ -34,10 +34,11 @@ window.__play = async (g, lv, seed, { kaos = 0.5, max = 900, runder = 99, typer 
   while (S.t - t0 < max) {
     if (__elin.scene !== S) return { slut: S.finished ? 'ok' : 'andet', scene: __elin.scene.name, log, err: __cerr.slice(0, 2).concat(__elin.stats.errors.slice(0, 2)) };
     maxN = Math.max(maxN, S.nodes.length);
-    if (S.finished) return { slut: 'ok', t: Math.round(S.t - t0), moves, maxN, err: __cerr.slice(0, 2).concat(__elin.stats.errors.slice(0, 2)) };
-    if (S.done !== lastDone) { lastDone = S.done; prog = S.t; kun = false; if (S.done >= runder) return { slut: 'ok', t: Math.round(S.t - t0), moves, maxN, err: __cerr.slice(0, 2) }; }
+    if (S.finished) return { slut: 'ok', t: Math.round(S.t - t0), moves, maxN, galtI, err: __cerr.slice(0, 2).concat(__elin.stats.errors.slice(0, 2)) };
+    if (S.done !== lastDone) { lastDone = S.done; prog = S.t; kun = false; galt = 0; if (S.done >= runder) return { slut: 'ok', t: Math.round(S.t - t0), moves, maxN, err: __cerr.slice(0, 2) }; }
     if (S.t - prog > 100) kun = true;
     if (S.t - prog > 330) { const ty = S.plan?.[S.done] ?? st.brugt[g + '.type']?.at(-1) ?? ''; let b = null; try { b = S.bot?.() ?? null; } catch (e) { b = 'fejl ' + e.message; } return { slut: 'HÆNGT', runde: S.done, type: JSON.stringify(ty), brugt: Object.fromEntries(Object.entries(st.brugt).filter(([k]) => k.startsWith(g)).map(([k, v]) => [k, v.at(-1)])), bot: JSON.stringify(b), nodes: S.nodes.filter((n) => n.tag && !n.tag.startsWith('liv:') && !n.dead).map((n) => `${n.tag}(${n.x | 0},${n.y | 0},s${n.scale.toFixed(2)},a${n.alpha.toFixed(1)},${n.enabled ? 'e' : '-'}${n.drag ? 'd' : ''}${n.onDown ? 't' : ''})`).slice(0, 30), prompt: S.prompt, log, err: __cerr.slice(0, 2).concat(__elin.stats.errors.slice(0, 2)) }; }
+    if (kaos > 1) { const w = galt < 5 && S.bot?.()?.wrong; if (w) { galt++; galtI++; L('forkert ' + JSON.stringify(w).slice(0, 70)); await doMove(w); await T(12 + R() * 20); continue; } } else
     if (!kun && kaos < 0) { await ivrig(); await T(1 + R() * 3); if (R() < 0.7) continue; } else if (!kun && R() < kaos) { await K[P(navne)](); await T(1 + R() * 10); continue; }
     let m = null; try { m = S.bot?.(); } catch (e) { __cerr.push('bot: ' + e.message); }
     if (!m) { await T(3); continue; } L((kun ? 'BOT ' : 'bot ') + JSON.stringify(m).slice(0, 90)); moves++; await doMove(m); await T(3 + R() * 8);
