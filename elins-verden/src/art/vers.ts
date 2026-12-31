@@ -38,7 +38,7 @@ export const VERS = {
   mus: { a: 'hus', b: 'mus', snyd: ['snegl', 'ugle'], bag: 'eng', hul: [0, 78], tegn: (q) => {
     const a = q.s * 2.1, front = Math.cos(a) > 0, m = () => q.ic('mus', Math.sin(a) * 128, 88 + Math.cos(a) * 14 + hop(q.t, 12, 11), 0.62 * pop(q.s) * (1 + Math.cos(a) * 0.14), 0, Math.cos(a) > 0); if (q.s && !front) m(); q.ic('hus', 0, 14 + (q.s ? hop(q.t, 5, 9) : 0), 1.65); if (q.s && front) m();
   } },
-  gris: { a: 'is', b: 'gris', snyd: ['kanin', 'raev'], bag: 'sne', hul: [66, 34], tegn: (q) => {
+  gris: { a: 'is', b: 'gris', snyd: ['hest', 'raev'], bag: 'sne', hul: [66, 34], tegn: (q) => {
     const n = clamp(q.s / 3), sl = q.s ? Math.sin(q.t * 7) : 0; if (q.s) q.ic('gris', 62 - sl * 7, 34 + sl * 4, 1.4 * pop(q.s), -0.12 + sl * 0.05); q.g.save(); q.g.beginPath(); q.g.rect(-200, -90 + n * 74, 400, 300); q.g.clip(); q.ic('is', -58, 34, 1.35, sl * 0.05); q.g.restore();
     if (q.s > 1) { for (const [x, y, r] of [[44, 58, 10], [80, 62, 8], [62, 72, 9]]) fill(q.g, circle(x - sl * 7, y + sl * 4, r), '#ff8fb0'); }
   } },
@@ -58,7 +58,7 @@ export const VERS = {
     const b = hop(q.t, 4, q.s ? 12 : 5); fart(q, -120, 'rgba(255,255,255,.55)'); q.g.save(); q.g.translate(-62, 18 + b); q.g.scale(0.62, 0.62); FIGS.dryp.draw(q.g, { t: q.t, happy: q.s > 0 }); q.g.restore(); q.ic('tog', 24, 34 + b, 1.75);
     if (q.s) q.ic('bog', -72, -38 + b + Math.sin(q.t * 2) * 3, 0.78 * pop(q.s), -0.1 + Math.sin(q.t * 2) * 0.05); damp(q, 62, -44);
   } },
-  svane: { a: 'hane', b: 'svane', snyd: ['kanin', 'and'], bag: 'sne', hul: [76, 40], tegn: (q) => {
+  svane: { a: 'hane', b: 'svane', snyd: ['gris', 'fisk'], bag: 'sne', hul: [76, 40], tegn: (q) => {
     const k = Math.max(0, Math.sin(q.s * 1.9 - 0.8)) * (q.s ? 1 : 0); q.ic('hane', -74 + k * 24, 42, 1.3, k * 0.2, true); if (q.s) { q.ic('svane', 78 - k * 14, 40, 1.35 * pop(q.s), -k * 0.12); hjerter(q, 4, -28); }
   } },
   vest: { a: 'hest', b: 'vest', naer: ['fest'], snyd: ['hat', 'pose'], bag: 'stue', hul: [14, 86], tegn: (q) => {
@@ -77,7 +77,7 @@ export const VERS = {
   oern: { a: 'bjoern', b: 'oern', snyd: ['drage', 'fugl'], bag: 'himmel', hul: [0, 62], tegn: (q) => {
     const y = Math.sin(q.t * 2.2) * 12, fl = 1 + Math.sin(q.t * 9) * 0.1; if (q.s) { fart(q, -130); q.g.save(); q.g.translate(0, 62 + y); q.g.scale(fl, 2 - fl); q.ic('oern', 0, 0, 1.75 * pop(q.s), Math.sin(q.t) * 0.08); q.g.restore(); } q.ic('bjoern', 0, -42 + y, 1.1, Math.sin(q.t) * 0.08);
   } },
-  delfin: { a: 'kanin', b: 'delfin', naer: ['rosin', 'appelsin'], snyd: ['hest', 'fisk'], bag: 'hav', hul: [0, 60], tegn: (q) => {
+  delfin: { a: 'kanin', b: 'delfin', naer: ['rosin', 'appelsin'], snyd: ['hest', 'elefant'], bag: 'hav', hul: [0, 60], tegn: (q) => {
     const a = q.s * 2.4, y = q.s ? -Math.max(0, Math.sin(a)) * 96 : 0, r = q.s ? Math.cos(a) * -0.4 : 0; q.g.save(); q.g.translate(0, 56 + y); q.g.rotate(r); if (q.s) q.ic('delfin', 0, 0, 1.55 * pop(q.s)); q.ic('kanin', -8, -86, 0.92, q.s ? -r * 0.4 : Math.sin(q.t * 2) * 0.05); q.g.restore(); bolger(q, 100);
   } },
   appelsin: { a: 'kanin', b: 'appelsin', naer: ['delfin'], forbi: ['rosin'], bag: 'eng', hul: [0, -104], tegn: (q) => {
@@ -86,13 +86,13 @@ export const VERS = {
   sko: { a: 'ko', b: 'sko', naer: ['bro'], bag: 'eng', hul: [0, 92], tegn: (q) => {
     const d = Math.sin(q.t * 8); q.ic('ko', 0, 0 + (q.s ? hop(q.t, 16, 8) : 0), 1.6, q.s ? d * 0.09 : 0); if (q.s) { for (const s of [-1, 1]) q.ic('sko', s * 52, 98 - Math.max(0, s * d) * 34, 0.82 * pop(q.s), s * d * -0.2, s > 0); noder(q, 0, -84); }
   } },
-  bro: { a: 'ko', b: 'bro', naer: ['sko'], snyd: ['stol', 'pande'], bag: 'eng', hul: [0, 78], tegn: (q) => {
+  bro: { a: 'ko', b: 'bro', naer: ['sko'], snyd: ['pande', 'lampe'], bag: 'eng', hul: [0, 78], tegn: (q) => {
     const x = q.s ? Math.sin(q.s * 0.9 - 1.2) * 92 : 0, y = -Math.cos((x / 130) * 1.5) * 34; if (q.s) { q.g.save(); q.g.translate(0, 78); q.g.rotate(Math.sin(q.t * 7) * 0.02 + x * 0.0004); q.ic('bro', 0, 0, 2.3 * pop(q.s)); q.g.restore(); } q.ic('ko', x, q.s ? y - 12 + hop(q.t, 10, 6) : -20, 1.05, q.s ? Math.sin(q.t * 6) * 0.12 : 0);
   } },
   groed: { a: 'broed', b: 'groed', snyd: ['ost', 'fisk'], bag: 'stue', hul: [0, 66], tegn: (q) => {
     if (q.s) { q.ic('groed', 0, 58, 2.3 * pop(q.s)); damp(q, -90, -10); } const x = q.s ? Math.sin(q.t * 0.9) * 62 : 0; q.g.save(); q.g.translate(x, (q.s ? 22 : 10) + Math.sin(q.t * 2.4) * 5); q.g.rotate(Math.sin(q.t * 2) * 0.12); if (q.s) { const g = q.g; line(g, '#a9714b', 7, (c) => { c.moveTo(0, -20); c.lineTo(0, -128); }); clay(g, path((p) => { p.moveTo(5, -124); p.quadraticCurveTo(66, -88, 5, -46); }), '#ec5148', -124, -46, 4); } q.ic('broed', 0, 0, q.s ? 0.95 : 1.5); q.g.restore();
   } },
-  mave: { a: 'gave', b: 'mave', snyd: ['pose', 'lampe'], bag: 'stue', hul: [40, 30], tegn: (q) => {
+  mave: { a: 'gave', b: 'mave', snyd: ['pose', 'sko'], bag: 'stue', hul: [40, 30], tegn: (q) => {
     if (!q.s) { q.ic('gave', -70, 40 + hop(q.t, 5, 3), 1.15, Math.sin(q.t * 3) * 0.05); return; } const r = Math.sin(q.t * 13) * 0.03; q.ic('mave', 0, 26, 1.95 * pop(q.s), r); q.g.save(); q.g.globalAlpha *= 0.85 * clamp((q.s - 0.4) * 2); q.ic('gave', Math.sin(q.t * 5) * 9, 50 + Math.cos(q.t * 7) * 7, 0.52, Math.sin(q.t * 6) * 0.4); q.g.restore(); line(q.g, '#e0705a', 5, (c) => { for (const s of [-1, 1]) for (const d of [0, 16]) { c.moveTo(s * (112 + d), 24); c.quadraticCurveTo(s * (124 + d + Math.sin(q.t * 13) * 5), 48, s * (112 + d), 72); } });
   } },
   lampe: { a: 'svampe', b: 'lampe', snyd: ['paraply', 'stjerne'], bag: 'skov', hul: [66, -62], tegn: (q) => {
@@ -107,21 +107,21 @@ export const VERS = {
   ost: { a: 'kost', b: 'ost', snyd: ['pose', 'banan'], bag: 'stue', hul: [84, 58], tegn: (q) => {
     const f = Math.sin(q.t * 5), k = pop(q.s - 0.8, 0.6); if (q.s) q.ic('ost', 76, 62, 1.35 * pop(q.s), 0); q.ic('mus', lerp(-20, 78, k), lerp(56, -12, k) - Math.sin(clamp((q.s - 0.8) / 0.6) * Math.PI) * 60 + (k >= 1 ? hop(q.t, 12, 6) : 0), 1.02, 0, k < 0.5); q.ic('kost', lerp(-96, -124, k) + f * 12 * (1 - k), 38 + k * 16, 1.1, f * 0.12 * (1 - k) - k * 0.3);
   } },
-  te: { a: 'fe', b: 'te', naer: ['ske'], snyd: ['groed', 'vand'], bag: 'sne', hul: [0, 66], tegn: (q) => {
+  te: { a: 'fe', b: 'te', naer: ['ske'], snyd: ['vand', 'pande'], bag: 'sne', hul: [0, 66], tegn: (q) => {
     if (!q.s) { q.ic('fe', Math.sin(q.t * 34) * 2, -20 + Math.sin(q.t * 2) * 5, 1.35); return; } q.g.save(); q.g.beginPath(); q.g.rect(-200, -220, 400, 262); q.g.clip(); q.ic('fe', -4, lerp(-40, 0, ease.bounce(clamp(q.s / 0.8))) + Math.sin(q.t * 2.6) * 5, 1.25, Math.sin(q.t * 2.6) * 0.06); q.g.restore(); q.ic('te', 4, 62, 1.7 * pop(q.s)); damp(q, 0, 0); hjerter(q, 90, 0);
   } },
   rose: { a: 'pose', b: 'rose', snyd: ['blomst', 'appelsin'], bag: 'eng', hul: [0, -76], tegn: (q) => {
     const k = ease.back(clamp((q.s - 0.1) / 0.9)); if (q.s) { q.g.save(); q.g.beginPath(); q.g.rect(-200, -220, 400, 246); q.g.clip(); q.ic('rose', 0, lerp(80, -58, k), 1.35, Math.sin(q.t * 2.2) * 0.1); q.g.restore(); } q.ic('pose', 0, 60, 1.5, q.s ? Math.sin(q.t * 8) * 0.03 * (1 - clamp(q.s - 1)) : Math.sin(q.t * 9) * 0.04 * Math.max(0, Math.sin(q.t * 1.4)));
     if (q.s > 0.9) for (let i = 0; i < 2; i++) { const a = q.t * 1.6 + i * Math.PI, x = Math.cos(a) * 112, y = -66 + Math.sin(a * 2) * 28; q.ic('sommerfugl', x, y, 0.4 + Math.sin(q.t * 15 + i) * 0.03, Math.sin(a) * 0.4); }
   } },
-  sok: { a: 'kok', b: 'sok', snyd: ['sko', 'fisk'], bag: 'stue', hul: [56, 34], tegn: (q) => {
+  sok: { a: 'kok', b: 'sok', snyd: ['hat', 'fisk'], bag: 'stue', hul: [56, 34], tegn: (q) => {
     const v = q.s ? Math.sin(q.t * 18) * 0.03 : 0; q.ic('kok', -52, -8, 1.45, v); const u = q.s > 0.4 ? 0.5 - 0.5 * Math.cos((q.s - 0.4) * 2.2) : 0; if (q.s) { q.g.save(); q.g.beginPath(); q.g.rect(-200, -220, 400, 276); q.g.clip(); q.ic('sok', 64, lerp(60, -40, u), 0.95 * pop(q.s), Math.sin(q.t * 3) * 0.16); q.g.restore(); if (u > 0.4) for (const [x, d] of [[44, 0], [62, 0.5], [78, 0.2]]) { const k = (q.t * 1.3 + d) % 1; q.g.save(); q.g.globalAlpha *= 1 - k; fill(q.g, oval(x, lerp(-40 + (1 - u) * 90, 60, k), 5, 8), '#f0a04a'); q.g.restore(); } } q.ic('skaal', 60, 78, 1.35, v * 0.5); damp(q, 62, 30);
   } },
   paraply: { a: 'sky', b: 'paraply', snyd: ['stol', 'hat'], bag: 'eng', hul: [0, 14], tegn: (q) => {
     const g = q.g, tt = q.t; line(g, '#5aa9ea', 5, (c) => { for (let i = 0; i < 16; i++) { const x = -120 + i * 16, k = (tt * 1.5 + i * 0.37) % 1, stop = q.s && Math.abs(x) < 84 ? 0.34 + Math.abs(x) * 0.0012 : 1; if (k < stop) { const y = -66 + k * 180; c.moveTo(x, y); c.lineTo(x - 4, y + 14); } } }); q.ic('sky', 0, -104 + Math.sin(tt * 2) * 5, 1.75);
     q.ic('mus', 0, 82 + (q.s ? hop(tt, 9, 5) : 0), 0.8, q.s ? 0 : Math.sin(tt * 26) * 0.03); if (q.s) q.ic('paraply', 26, 26 + (q.s ? hop(tt, 9, 5) : 0), 1.55 * pop(q.s), Math.sin(tt * 2) * 0.05);
   } },
-  hjul: { a: 'fugl', b: 'hjul', snyd: ['tog', 'aeble'], bag: 'cirkus', hul: [0, 62], tegn: (q) => {
+  hjul: { a: 'fugl', b: 'hjul', snyd: ['hest', 'elefant'], bag: 'cirkus', hul: [0, 62], tegn: (q) => {
     const x = q.s ? Math.sin(q.s * 1.4) * 92 : 0; if (q.s) q.ic('hjul', x, 62, 0.98 * pop(q.s), x / 54); q.ic('fugl', x, q.s ? -38 : 30, 1.12, q.s ? Math.sin(q.t * 7) * 0.13 : Math.sin(q.t * 2) * 0.04, Math.cos(q.s * 1.4) > 0 && !!q.s);
     if (q.s) for (let i = 0; i < 3; i++) { const a = q.t * 3.2 + (i * TAU) / 3; q.g.save(); q.g.translate(x + Math.cos(a) * 62, -122 + Math.sin(a) * 34); clay(q.g, circle(0, 0, 13), ['#ec5148', '#ffcb3a', '#4fbf63'][i], -13, 13, 2.5); q.g.restore(); }
   } },

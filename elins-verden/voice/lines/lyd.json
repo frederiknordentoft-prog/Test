@@ -23,7 +23,7 @@
  "lyd.spisnej": "Sig ordet højt, men lad den første lyd blive væk.",
  "valg.lyd.klap": "Slå ordene på dragens tromme!",
  "klap.velkommen": "@drage Velkommen til min tromme! Når du slår, så spyr jeg ild.",
- "klap.slaa": "Slå én gang på trommen for hver stavelse i ordet",
+ "klap.slaa": "Slå ordet på trommen, ét slag for hver stavelse:",
  "klap.laengst": "Hvilket ord har flest stavelser? Læg det på trommen.",
  "klap.kortest": "Hvilket ord har færrest stavelser? Læg det på trommen.",
  "klap.rytme": "Tæl dragens slag. Hvilket ord passer til?",

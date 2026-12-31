@@ -18,7 +18,7 @@ export type Slags = keyof typeof TYPER;
 /** Flagerne og, ved sig og byt, ordene Dryp siger. Ren, så tests/opgaver.mjs kan prøve tusinder. */
 export function lavIs(type: Slags, lv: number, vaelg: (l: string[]) => string = pick): { ord: WordId[]; hver: number; kald: WordId[] } {
   const hver = type === 'tre' ? 3 : type === 'sig' || type === 'byt' ? 1 : 2;
-  const n = type === 'aaben' ? lv + 2 : type === 'par' ? [3, 4, 4, 4, 4, 5, 5, 5][lv - 1] : type === 'tre' ? (lv < 6 ? 2 : 3) : [4, 4, 4, 5, 5, 6, 6, 8][lv - 1], alene = type === 'par' ? [0, 0, 0, 1, 1, 0, 2, 2][lv - 1] : type === 'tre' && lv > 6 ? 1 : 0;
+  const n = type === 'aaben' ? Math.min(lv, 2) + 2 : type === 'par' ? [3, 4, 4, 4, 4, 5, 5, 5][lv - 1] : type === 'tre' ? (lv < 6 ? 2 : 3) : [4, 4, 4, 5, 5, 6, 6, 8][lv - 1], alene = type === 'par' ? [0, 0, 0, 1, 1, 0, 2, 2][lv - 1] : type === 'tre' && lv > 6 ? 1 : 0;
   for (;;) {
     const f = [vaelg(Object.keys(FAMS).filter((k) => FAMS[k].length >= Math.max(2, hver)))]; for (const k of shuffle(Object.keys(FAMS))) if (f.length < n && FAMS[k].length >= Math.max(2, hver) && !f.some((x) => clash(FAMS[x][0], FAMS[k][0]))) f.push(k);
     if (f.length < n) continue; const valgt = f.map((k) => sample(FAMS[k], Math.max(2, hver))), ord = valgt.flatMap((l) => l.slice(0, hver)), x: WordId[] = [];
@@ -45,7 +45,7 @@ export class RimPar extends Game {
   private blik() { const f = this.finger, on = f && this.t - f.t < 2.5; return on ? { x: clamp((f.x - 112) / 300, -1, 1), y: clamp((f.y - this.h * 0.4) / 300, -1, 1) } : { x: 0.7, y: 0.1 }; }
 
   async round(i: number) {
-    const lv = this.level, plays = store.plays['rim.par'] ?? 1; this.type = !i && plays <= 1 ? 'aaben' : opgave('rim.par', TYPER, lv);
+    const lv = this.level, plays = store.plays['rim.par'] ?? 1; this.type = !i && plays <= 1 && lv < 5 ? 'aaben' : opgave('rim.par', TYPER, lv);
     const o = lavIs(this.type, lv, (l) => nyt('rim.par.fam', l)), T = this.type; this.hver = o.hver; this.vendte = []; this.retur = []; this.kald = null; this.miss = 0; this.busy = true; this.v.boble = 0; this.slaps = 0;
     this.treat = o.ord.find((w) => !store.stickers.includes(w)) ?? o.ord[0]; this.laeg(o.ord); await this.wait(0.75);
     if (T === 'aaben') { for (const f of this.flager) void this.vip(f, true, 0.05 * f.i); this.aaben(); void this.ask(...(plays <= 1 ? ['isen.velkommen' as const] : []), 'rim.par'); }
