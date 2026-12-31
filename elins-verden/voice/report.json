@@ -460,12 +460,12 @@
  },
  "w.is": {
   "text": "Is.",
-  "asr": "i s",
-  "cer": 0.013,
-  "forlyd": 0.746,
-  "dur": 0.16,
+  "asr": "is",
+  "cer": 0.0,
+  "forlyd": 0.558,
+  "dur": 0.21,
   "ratio": 1,
-  "take": "c5"
+  "take": "k4"
  },
  "w.gris": {
   "text": "Gris.",
@@ -641,11 +641,11 @@
  "w.ugle": {
   "text": "Ugle.",
   "asr": "ule",
-  "cer": 0.893,
-  "forlyd": 0.698,
-  "dur": 0.31,
+  "cer": 0.626,
+  "forlyd": 0.532,
+  "dur": 0.34,
   "ratio": 1,
-  "take": "h7"
+  "take": "k4"
  },
  "w.kugle": {
   "text": "Kugle.",
@@ -9307,12 +9307,12 @@
  },
  "b.g": {
   "text": "Ge.",
-  "asr": "g",
+  "asr": "ge",
   "cer": 0.0,
-  "forlyd": 0.794,
-  "dur": 0.18,
+  "forlyd": 0.927,
+  "dur": 0.33,
   "ratio": 1,
-  "take": "c2"
+  "take": "k0"
  },
  "b.h": {
   "text": "Hå.",
@@ -9406,9 +9406,9 @@
  },
  "b.u": {
   "text": "U.",
-  "asr": "ru",
-  "cer": 0.235,
-  "forlyd": 0.311,
+  "asr": "u",
+  "cer": 0.0,
+  "forlyd": 0.211,
   "dur": 0.23,
   "ratio": 1,
   "take": "h12"

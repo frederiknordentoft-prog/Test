@@ -57,10 +57,10 @@ def bedste(takes, key, text, saetning, n=8):
     b = bogstav(key); ud = []
     for f in sorted(takes.glob(f"{key}__*.wav")):
         g = f.stem.split("__")[1]; x, sr = sf.read(f, dtype="float32")
-        try: kand = klip(x, sr, asr_check.read_16k(str(f)), saetning(key, text, g[0])) if g[0] in "ch" else [(0, x)]
+        try: kand = klip(x, sr, asr_check.read_16k(str(f)), saetning(key, text, g[0])) if g[0] in "chk" else [(0, x)]
         except Exception as e: print("KLIP", f.name, repr(e)[:90]); continue
         for s, y in kand:
             y = trim_ende(y); d = len(y) / post.SR
-            if not 0.14 < d < 1.4: continue
+            if not 0.2 < d < 1.4: continue
             h, a, p = lyt(align.to16k(y), text, b); ud.append((a + 0.6 * (1 - p) + max(0, 0.32 - d) * 1.5, y, h, a, p, g))
     return sorted(ud, key=lambda t: t[0])[:n]
