@@ -38,6 +38,11 @@ const r = await s.A(async (only) => {
     // flyt: bredde først, færrest flytninger
     let lag = [l], set = new Set([l.join()]), d = 0; while (!lag.some((q) => q.every((v) => v === o.q))) { d++; const ny = []; for (const q of lag) for (let a = 0; a < o.n; a++) for (let b = 0; b < o.n; b++) if (a !== b && q[a]) { const r = [...q]; r[a]--; r[b]++; if (!set.has(r.join())) { set.add(r.join()); ny.push(r); } } lag = ny; } return d === o.maks ? '' : 'flytninger ' + d;
   }, 500);
+  await koer('killing', '/src/games/killing.ts', (o, lv) => {
+    const { k, n, a, b, ret } = o; if (ret < 1 || ret > 10 || a < 0) return 'svar'; if (k === 'taelt') return n === ret ? '' : 'tælt'; if (k === 'gemt') return a + ret === n && a > 0 && b === ret ? '' : 'gemt'; if (k === 'kommer') return a + b === ret && a > 0 && b > 0 ? '' : 'plus'; if (k === 'gaar') return n - b === ret && b > 0 ? '' : 'minus';
+    if (k === 'lav') return a + b === n && b && a <= 10 && n <= 10 && (!o.led.length || (sum(o.led) === n && o.led.every((v) => v > 0))) ? '' : 'kurv'; if (k === 'mangler') return a + ret === n * o.hver && a > 0 && n <= 10 && (lv < 7) === (o.hver === 1) ? '' : 'garn';
+    return a + b + ret === n && n <= 20 && (o.kurve[0] ? o.kurve[0] === b : b === ret) && b <= 5 ? '' : 'kurve';
+  });
   Storage.prototype.setItem = S; return ud;
 }, only);
 let galt = 0; for (const [n, o] of Object.entries(r)) { galt += o.fejl.length; console.log(o.fejl.length ? '✗' : '✓', n, JSON.stringify(o.typer), '\n  forskellige opgaver:', JSON.stringify(o.forskellige)); for (const f of o.fejl) console.log('   ', f); }
