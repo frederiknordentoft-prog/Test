@@ -108,7 +108,7 @@ export class Labyrint extends Game {
     // Hvor stien går over sig selv, tegnes den som en bro
     for (let i = 0; i < this.P.length; i += 2) for (let j = i + 30; j < this.P.length; j += 2) if (dist(this.P[i].x, this.P[i].y, this.P[j].x, this.P[j].y) < 10 && !this.kryds.some((q) => Math.abs(q[1] - j) < 16)) this.kryds.push([i, j]);
   }
-  private jaevn(p: Pt[]): Pt[] { const r = [p[0]]; let rest = TRIN; for (let i = 1; i < p.length; i++) { let a = p[i - 1]; const b = p[i]; let d = dist(a.x, a.y, b.x, b.y); while (d >= rest && d > 0) { a = { x: lerp(a.x, b.x, rest / d), y: lerp(a.y, b.y, rest / d) }; r.push(a); d = dist(a.x, a.y, b.x, b.y); rest = TRIN; } rest -= d; } r.push(p[p.length - 1]); return r; }
+  private jaevn(p: Pt[]): Pt[] { const r = [p[0]]; let rest = TRIN; for (let i = 1; i < p.length; i++) { let a = p[i - 1]; const b = p[i]; let d = dist(a.x, a.y, b.x, b.y); while (d >= rest && d > 0) { a = { x: lerp(a.x, b.x, rest / d), y: lerp(a.y, b.y, rest / d) }; r.push(a); d = dist(a.x, a.y, b.x, b.y); rest = TRIN; } rest -= d; } const e = p[p.length - 1], l = r[r.length - 1]; if (r.length > 1 && dist(l.x, l.y, e.x, e.y) < TRIN / 2) r.pop(); r.push(e); return r; } // aldrig et sidste skridt, der er for lille til at gå
   private lavHaven(s: Exclude<Slags, 'spor' | 'hvem'>, lv: number) {
     const F = this.F, H = lavHave(s, lv), C = Math.min(F.w / H.c, F.h / H.r, 176), x0 = F.x + (F.w - C * H.c) / 2 + C / 2, y0 = F.y + (F.h - C * H.r) / 2 + C / 2, at = (i: number) => ({ x: x0 + (i % H.c) * C, y: y0 + Math.floor(i / H.c) * C }); this.raekke = C; this.bred = Math.min(108, C * 0.66);
     this.P = Array.from({ length: H.c * H.r }, (_, i) => at(i)); this.nabo = this.P.map(() => []); const n = Math.round(C / TRIN); let lM: Laas[] = [];
