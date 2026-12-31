@@ -152,6 +152,8 @@ export class Historie extends Game {
     if (this.plan.type === 'byt') { this.busy = true; void this.wait(0.45).then(() => this.byttet(c, fra!)); return; }
     if (this.pladser.every((p) => p.kort)) { this.busy = true; void this.wait(0.5).then(() => this.tjek()); }
   }
+  /** Kortet bliver hængende for altid. Uden drag slipper en finger, der stadig holder det. */
+  private laas(c: Kort, q: Plads, s: number) { q.laast = c.last = true; c.n.drag = undefined; c.n.enabled = false; return this.tween(c.n, { x: q.x, y: q.y, scale: q.s }, s, ease.back); }
   private rigtig(q: Plads) { return !!q.kort && passer(this.plan, q.nr, q.kort); }
   private async tjek() {
     const galt = this.pladser.filter((q) => !this.rigtig(q));
@@ -163,11 +165,11 @@ export class Historie extends Game {
     for (const q of galt) { const c = q.kort!; c.n.enabled = false; void this.tween(c.n, { rot: 0.12 }, 0.09).then(() => this.tween(c.n, { rot: -0.1 }, 0.09)).then(() => this.tween(c.n, { rot: 0 }, 0.09)); }
     await this.wait(0.32); for (const q of galt) { const c = q.kort!; this.saet(c, null); this.hjem(c); void this.sendHome(c.n, 0.4); } await this.wait(0.42);
     if (!this.klar) return;
-    for (const q of this.pladser) if (q.kort) { q.laast = true; q.kort.last = true; }
+    for (const q of this.pladser) if (q.kort && !q.laast) void this.laas(q.kort, q, 0.25);
     // Anden gang: billederne, der ikke skal med, går hjem. Tredje gang: det næste rigtige lægger sig selv
     if (this.mistakes >= 2) for (const c of this.kort.filter((k) => !k.plads && (k.h !== this.plan.h || !this.plan.raekke.some((_, i) => passer(this.plan, i, k)))).slice(0, ene && this.mistakes < 3 ? 1 : 9)) { c.n.drag = undefined; c.n.enabled = false; this.kort = this.kort.filter((k) => k !== c); void this.tween(c.n, { y: this.h + 200, rot: 0.5 }, 0.5, ease.in).then(() => { c.n.dead = true; }); }
     const tomme = this.pladser.filter((q) => !q.kort); this.busy = false;
-    if (this.mistakes >= 3 && tomme.length > 1) { const q = tomme[0], c = this.kort.find((k) => !k.plads && passer(this.plan, q.nr, k)); if (c && !this.holder(c)) { this.saet(c, q); this.hjem(c); c.last = q.laast = true; void this.sendHome(c.n, 0.6).then(() => { sfx.snap(); fx.sparkle(c.n.x, c.n.y, '#ffffff', 6, 140); }); } }
+    if (this.mistakes >= 3 && tomme.length > 1) { const q = tomme[0], c = this.kort.find((k) => !k.plads && passer(this.plan, q.nr, k)); if (c && !this.holder(c)) { this.saet(c, q); void this.laas(c, q, 0.6).then(() => { sfx.snap(); fx.sparkle(c.n.x, c.n.y, '#ffffff', 6, 140); }); } }
   }
   /** Dryp har byttet om på to: kun det bytte, der retter det, bliver hængende. */
   private async byttet(c: Kort, fra: Plads) {
