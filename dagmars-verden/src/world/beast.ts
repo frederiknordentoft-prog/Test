@@ -112,11 +112,15 @@ export function beast(page: PageDef): Mover[] {
     head.sheet([pawAt(u + w * 1.5, y - 0.36), pawAt(u + 0.2, y - 0.56), pawAt(u - w * 0.72, y - 0.36), pawAt(u - w * 0.98, y + 0.08), pawAt(u - w * 0.5, y + 0.4), pawAt(u + w * 1.4, y + 0.42)], { paint: skin(0.18), shade: FOLD, step: 0.1, fill: 0.25, depth: 0.55, line: 0.5 });
     head.sheet([pawAt(u - w * 0.36, y - 0.22), pawAt(u - w * 0.9, y - 0.1), pawAt(u - w * 1.14, y + 0.22), pawAt(u - w * 0.88, y + 0.36), pawAt(u - w * 0.4, y + 0.18)], { paint: (_x, q) => mix3(hex('#C2B99E'), hex('#6A6A80'), clamp((q - base + 0.42 - y + 0.2) / 0.55, 0, 1)), shade: HAIR, step: 0.07, depth: 0.24, line: 0.5 });
   }
-  head.sheet([...ridge(0, 9.4), at(10.3, 0.2), at(10.6, 0.5), at(9.8, 0.76), at(7.8, 0.86), at(5.6, 0.86), at(3.6, 0.82), at(1.9, 0.83), at(1.0, 0.78), at(0.3, 0.73), at(-0.35, 0.62), at(-0.6, 0.38), at(-0.38, 0.13)], { paint: skin(0.08), shade: { dx: 0.12, dy: 0.12, soft: 0.6, alpha: 0.45 }, step: 0.14, fill: 0.26, depth: 1.6, line: INK, hatch: Hatch.slope, follow: soft });
+  // Its nose is walked on too, but there it is a drawn animal and not a path: the hide swells a little between the corners, under a pencil line.
+  const bridge = ridge(0, 9.4).flatMap(([x, y], i, all): Pt[] => { const n = all[i + 1]; return n ? [[x, y - (i ? 0.05 : 0)], ...[0.25, 0.5, 0.75].map((t): Pt => [lerp(x, n[0], t), lerp(y, n[1], t) - 0.05 - 0.11 * Math.sin(Math.PI * t)])] : [[x, y, 1]]; });
+  head.sheet([...bridge, at(10.3, 0.2), at(10.6, 0.5), at(9.8, 0.76), at(7.8, 0.86), at(5.6, 0.86), at(3.6, 0.82), at(1.9, 0.83), at(1.0, 0.78), at(0.3, 0.73), at(-0.35, 0.62), at(-0.6, 0.38), at(-0.38, 0.13)], { paint: skin(0.08), shade: { dx: 0.12, dy: 0.12, soft: 0.6, alpha: 0.45 }, step: 0.14, fill: 0.26, depth: 1.6, line: 0.8, hatch: Hatch.slope, follow: soft });
   const eye = at(6, 0.35) as [number, number], bare = (x: number, y: number) => ((x - eye[0] - 0.1) / 1.5) ** 2 + ((y - eye[1] - 0.05) / 0.95) ** 2 < 1;
   coat(head, h, 3.2, 10.6, (u, k) => { const [x, y] = at(u, k); return k < 0.8 && !bare(x, y) && (u > 4.8 || h() < (u - 2.8) / 2.4); }, 1.15, 0.3, 0.26, 0.62);
   // The muzzle is worn: only short hair, lying close.
   for (let i = 0; i < 420; i++) { const u = 0.5 + 5.2 * h(), k = 0.04 + 0.86 * h(), [x, y] = at(u, k); if (bare(x, y) || (u < 2 && k < 0.6)) continue; lock(head, h, x, y, 0.22 + 0.09 * u * h(), 0.014 + 0.012 * h(), { off: h() < 0.55 ? 0.2 : -0.2, line: 0 }); }
+  // Short hair breaks the outline, longer and closer until it is the mane.
+  for (let i = 0; i < 90; i++) { const u = 0.7 + 7.6 * (i + h()) / 90, x = X(u), len = 0.16 + 0.07 * u * (0.5 + h()), y = top(x) + 0.03; head.strip([[x, y], [x + len * 0.5, lerp(y, top(x + len) - 0.12, 0.62)], [x + len, top(x + len) - 0.1 - 0.02 * u * h()]], (t) => (0.012 + 0.003 * u) * (1 - t) + 0.004, { paint: skin(-0.3 + 0.5 * h()), shade: null, step: len / 4, line: 0 }); }
   return finish();
 
   function finish(): Mover[] {
@@ -126,6 +130,7 @@ export function beast(page: PageDef): Mover[] {
     return [
       { paper: torso, how: 'breath', pivot, amount: 0.024, par: 1, thick: 0.08, push: true, tone: TONE },
       { paper: head, ...still, thick: 0.08, push: true, tone: TONE },
+      { paper: nostril(), how: 'nose', pivot: { x: X(0.85), y: Y(0.85, 0.36) }, amount: 0.3, par: 1, thick: 0.05, tone: TONE },
       { paper: ball, ...still, thick: 0.03, tone: [0.08, 0.92] },
       { paper: lid, how: 'lid', pivot: { x: eye[0], y: eye[1] - 0.7 }, par: 1, thick: 0.06, tone: TONE },
       { paper: brow, ...still, thick: 0.08, tone: TONE },
@@ -133,10 +138,14 @@ export function beast(page: PageDef): Mover[] {
     ];
   }
 
-  function face(l: LayerBuilder, q: Rng): void {
-    // One nostril, that can be closed, under a soft fold.
+  /** One nostril under a soft fold. It widens for every breath. */
+  function nostril(): LayerBuilder {
+    const l = new LayerBuilder(0.6);
     l.strip([at(0.22, 0.52), at(0.28, 0.4), at(0.66, 0.3), at(1.1, 0.27), at(1.5, 0.32)], (t) => 0.17 * Math.min(1, 0.01 + t * 5) ** 0.55 * (1 - t) ** 0.7 + 0.008, { paint: '#1B2036', mat: Mat.sheet, line: 0, shade: null, step: 0.08 });
     l.strip([at(0.0, 0.46), at(0.14, 0.31), at(0.6, 0.215), at(1.15, 0.195), at(1.55, 0.27)], (t) => 0.06 * Math.sin(Math.PI * clamp(t, 0.03, 0.97)), { paint: skin(0.28), mat: Mat.brush, shade: null, step: 0.12 });
+    return l;
+  }
+  function face(l: LayerBuilder, q: Rng): void {
     crease(l, [at(1.72, 0.24), at(1.86, 0.36), at(1.72, 0.47)], 0.028);
     // The long upper lip hangs over the mouth, which runs back and down under the cheek.
     crease(l, [at(0.1, 0.72), at(0.9, 0.665), at(2, 0.62), at(3.2, 0.63), at(4.3, 0.68), at(5.1, 0.76), at(5.5, 0.85)], 0.085, 0.3);
@@ -152,22 +161,32 @@ export function beast(page: PageDef): Mover[] {
     for (let i = 0; i < 56; i++) { const u = 7 + 3.6 * q(), x = X(u), len = 0.9 + 1.1 * q(), y = top(x) + 0.16 + 0.4 * q(), up = 0.05 + 0.24 * q() * q(); l.strip([[x, y], [x + len * 0.5, lerp(y, top(x + len) - up, 0.7)], [x + len, top(x + len) - up]], (t) => (0.022 + 0.035 * (i % 3)) * Math.min(1, 0.2 + t * 3) * (1 - t) ** 0.8 + 0.005, { paint: skin(0.4 * (q() - 0.6)), shade: i % 3 ? null : HAIR, step: len / 5, line: 0.2 }); }
   }
 
-  /** Its breath: what lies loose before the nose is drawn in and blown away again. */
+  /** Its breath: air and leaves drawn down the slope into the nose and pushed out again, as far as it can be felt. Then the snort, all at once. */
   function breath(): Mover[] {
-    const mist = new LayerBuilder(0, false), leaves = new LayerBuilder(0.5), q = rng(31), nx = X(-0.4), ny = Y(0, 0.35);
-    for (const [d, w, h, dy] of [[1.9, 2.3, 1.1, -0.75], [3.3, 2.7, 1.3, -1.1], [2.2, 1.6, 0.8, -0.5]] as const) mist.sheet([[nx - d + w, ny + dy], [nx - d + w * 0.35, ny + dy - h * 0.8], [nx - d - w * 0.45, ny + dy - h], [nx - d - w, ny + dy - h * 0.25], [nx - d - w * 0.7, ny + dy + h * 0.6], [nx - d + w * 0.3, ny + dy + h * 0.75]], { paint: '#F4F3DF', mat: Mat.mist, shade: null, depth: 1.1, fill: 0.35, step: 0.2 });
+    const sniff = new LayerBuilder(), snort = new LayerBuilder(), leaves = new LayerBuilder(0.5), q = rng(31), nx = X(0.1), ny = Y(0.2, 0.42), air = ['#FFFDF0', '#A9B5AC', '#87968F'], dry = ['#C79A54', '#A9B064', '#8E6F56', '#DCC58A'];
+    for (let i = 0; i < 24; i++) {
+      const leaf = i % 12 > 4, high = 0.3 + 5 * ((i * 0.618) % 1), far = s.reach + 1 + q();
+      const way = Array.from({ length: 9 }, (_, k): Pt => { const t = k / 8, d = far * (1 - t) ** 1.25, x = nx - d; return [x, lerp(ny, Math.min(top(x), 0.2) - high * (0.5 + 0.5 * smooth(0, s.reach * 0.7, d)), smooth(0, 3.4, d))]; });
+      sniff.stream(way, leaf ? 0.12 + 0.05 * q() : 0.09 + 0.08 * q(), 4.4, ((i * 0.382) % 1), (leaf ? dry : air)[i % (leaf ? 4 : 3)]!, leaf);
+    }
+    for (let i = 0; i < 30; i++) {
+      // Most of it out along the ground and up; some of it back over its own forehead.
+      const leaf = i % 3 === 1, u = ((i * 0.618) % 1), back = i % 5 === 4, a = back ? 1.75 + 0.5 * u : 0.1 + 1.15 * u, len = (back ? 7 : 8) + 4 * q(), dx = -Math.cos(a), dy = -Math.sin(a);
+      const way = Array.from({ length: 7 }, (_, k): Pt => { const t = k / 6, x = nx - 0.2 + dx * len * t + (back ? 3.4 * t * t : 0); return [x, Math.min(ny + dy * len * t - 0.5 * Math.sin(Math.PI * t) + 1.4 * t * t * (back ? 0 : 1), top(x) - 0.3)]; });
+      snort.stream(way, leaf ? 0.13 + 0.06 * q() : 0.1 + 0.14 * q(), len * 1.25, leaf ? -0.2 * q() : -0.12 * q(), (leaf ? dry : air)[i % (leaf ? 4 : 3)]!, leaf);
+    }
     for (let i = 0; i < 22; i++) {
       const d = 0.5 + q() * 4.6, x = nx - d, y = top(x) - 0.04 - (i % 3 ? 0.1 : 0.5 * d) * q(), a = q() * 6, z = 0.3 + 0.26 * q();
-      leaves.strip([[x, y], [x + Math.cos(a) * z * 0.5, y + Math.sin(a) * z * 0.3 - 0.06], [x + Math.cos(a) * z, y + Math.sin(a) * z * 0.5]], (t) => 0.095 * Math.sin(Math.PI * clamp(0.05 + 0.93 * t, 0, 1)) ** 0.8 + 0.004, { paint: ['#C79A54', '#A9B064', '#8E6F56', '#DCC58A'][i % 4]!, shade: HAIR, step: 0.06 });
+      leaves.strip([[x, y], [x + Math.cos(a) * z * 0.5, y + Math.sin(a) * z * 0.3 - 0.06], [x + Math.cos(a) * z, y + Math.sin(a) * z * 0.5]], (t) => 0.095 * Math.sin(Math.PI * clamp(0.05 + 0.93 * t, 0, 1)) ** 0.8 + 0.004, { paint: dry[i % 4]!, shade: HAIR, step: 0.06 });
     }
-    const pivot = { x: nx, y: top(x0 - 2) };
-    return [{ paper: mist, how: 'breath', pivot: { x: nx, y: ny }, amount: -0.85, par: 1, thick: 0.02, tone: [0.8, 1] }, { paper: leaves, how: 'breath', pivot, amount: -0.26, par: 1, thick: 0.05 }];
+    const pivot = { x: nx, y: top(x0 - 2) }, tone: [number, number] = [0.3, 1];
+    return [{ paper: leaves, how: 'nose', pivot, amount: -0.26, par: 1, thick: 0.05 }, { paper: sniff, how: 'sniff', pivot, par: 1, thick: 0.05, tone, front: true }, { paper: snort, how: 'snort', pivot, par: 1, thick: 0.05, tone, front: true }];
   }
 
   /** The eye, the lid that lies over it, and the brow over both. */
   function look(q: Rng): [LayerBuilder, LayerBuilder, LayerBuilder] {
     const [cx, cy] = eye, W = 1.12, tilt = -0.08, ball = new LayerBuilder(0.3), lid = new LayerBuilder(0.6), brow = new LayerBuilder(0.5);
-    const up = (v: number) => -0.62 * (1 - Math.abs(v) ** 2.2) ** 0.8, low = (v: number) => 0.52 * (1 - Math.abs(v) ** 2) ** 0.8;
+    const up = (v: number) => -0.62 * Math.max(0, 1 - Math.abs(v) ** 2.2) ** 0.8, low = (v: number) => 0.52 * Math.max(0, 1 - Math.abs(v) ** 2) ** 0.8;
     const put = (v: number, y: number, c?: 1): Pt => [cx + v * W, cy + y + tilt * v, c];
     const almond = (g = 0): Pt[] => [put(-1 - g, 0.06, 1), ...[-0.8, -0.45, 0, 0.45, 0.8].map((v) => put(v * (1 + g), up(v) - g)), put(1 + g, 0, 1), ...[0.75, 0.35, -0.1, -0.5, -0.8].map((v) => put(v * (1 + g), low(v) + g))];
     ball.sheet(almond(0.07), { paint: skin(-0.4), shade: null, step: 0.07, depth: 0.24, line: 0 });

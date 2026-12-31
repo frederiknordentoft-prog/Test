@@ -49,6 +49,23 @@ describe('on the trunk', () => {
     expect(most, 'share of it in the wood').toBeLessThan(0.05);
     if (feet.length) { expect(off.length).toBeGreaterThan(20); expect(Math.max(...off.map(Math.abs)), 'a standing foot off the face').toBeLessThan(0.2); }
   });
+  test.each([['snake', NaN], ['snake', 40], ['snake-outline', NaN], ['caterpillar', NaN]])('%s goes round the corner and up, never through the ground (jumps at tick %s)', (name, jump) => {
+    const { body, anim, run } = actor(name, 'amber', 'trunk', 22);
+    let deep = 0, where = '', before = anim.verts.slice(), leapt = 0;
+    for (let i = 0; i < 900 && body.x < HI[0] + 1; i++) {
+      const x = body.x, y = body.y;
+      run(1, 1, i === jump);
+      for (let v = 0; v < anim.verts.length; v += STRIDE) {
+        const vx = anim.verts[v]!, vy = anim.verts[v + 1]!, d = vx < LO[0] ? vy - profileAt(PAGES.trunk.ground, vx) : vy > HI[1] + 0.4 && vx < HI[0] + 8 ? depth(vx, vy) : 0;
+        if (body.mode === 'ground' && d > deep) { deep = d; where = `${vx.toFixed(1)}, ${vy.toFixed(1)}, body ${x.toFixed(1)}, ${y.toFixed(1)}`; }
+        if (i > 60) leapt = Math.max(leapt, Math.hypot(vx - before[v]!, vy - before[v + 1]!));
+      }
+      before = anim.verts.slice();
+    }
+    expect(body.x).toBeGreaterThan(HI[0]);
+    expect(deep, `deepest point, at ${where}`).toBeLessThan(0.45);
+    expect(leapt, 'furthest any part of it moves in one picture').toBeLessThan(1);
+  });
   test('it straightens up again on top', () => {
     const { body, anim, run } = actor('cat', 'amber', 'trunk', 25);
     for (let i = 0; i < 1500 && body.x < HI[0] + 5; i++) run(1);
@@ -74,6 +91,13 @@ test('in the pond everybody stays whole, whatever they are made of', () => {
     const { run } = actor(name, ink, 'pond', 31, 3);
     run(1, 120); run(0, 60); run(-1, 60, true); run(1, 400);
   }
+});
+test('an elephant holds its trunk clear of the bank', () => {
+  const { body, anim, run } = actor('elephant', 'graphite', 'pond', 19), bones = new Set(anim['soft'].arms.filter((q) => q.trunk).flatMap((q) => q.parts.map((p) => p.bone))), { boneIdx, boneW } = anim.rig.mesh;
+  let deep = 0;
+  expect(bones.size).toBeGreaterThan(0);
+  while (body.x < 45) { run(1); if (body.x > 30) for (let v = 0; v < anim.count; v++) if (bones.has(boneIdx[4 * v]!) && boneW[4 * v]! > 0.7) deep = Math.max(deep, anim.verts[v * STRIDE + 1]! - profileAt(PAGES.pond.ground, anim.verts[v * STRIDE]!)); }
+  expect(deep).toBeLessThan(0.9);
 });
 test('paddling feet take turns', () => {
   const { body, anim, run } = actor('cat', 'feather', 'pond', 27, 3), { feet } = anim['legs'];

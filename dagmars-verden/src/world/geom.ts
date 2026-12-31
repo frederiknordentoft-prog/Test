@@ -98,17 +98,20 @@ export type Tess = { x: number[]; y: number[]; d: number[]; nx: number[]; ny: nu
  * Triangulate a closed outline together with rings at the given signed inset distances, so that linear
  * interpolation of `d` across the triangles is close to the true distance. Triangles further out than the
  * outermost ring are dropped; with `hollow`, so is everything deeper than the innermost ring. `fill` adds a grid
- * of that spacing between the rings, which resolves the ridge where two edges are equally near.
+ * of that spacing between the rings, which resolves the ridge where two edges are equally near. Between two rings the
+ * distance is a straight line, so `spare` is only laid where the ring after it does not fit: in tips and necks.
  */
-export function tessellate(c: Line, rings: readonly number[], hollow = false, fill = 0): Tess {
+export function tessellate(c: Line, rings: readonly number[], hollow = false, fill = 0, spare = 0): Tess {
   if (area(c) < 0) c.reverse();
   const t: Tess = { x: [], y: [], d: [], nx: [], ny: [], tri: [] };
   const pr = new Probe(c);
   const n = c.length;
   const step = Math.hypot(c[1]![0] - c[0]![0], c[1]![1] - c[0]![1]);
-  for (const r of rings) {
+  const roomy = new Uint8Array(n), next = rings[rings.indexOf(spare) + 1];
+  for (const r of spare && next ? [next, ...rings.filter((q) => q !== next)] : rings) {
     const stride = Math.max(1, Math.floor((Math.abs(r) * 0.6) / Math.max(step, 0.02)));
     for (let i = 0; i < n; i += stride) {
+      if (r === spare && roomy[i]) continue;
       const a = c[(i + n - 1) % n]!, p = c[i]!, b = c[(i + 1) % n]!;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       // Outline runs clockwise on screen (y down), so outward is (dy, -dx).
@@ -116,6 +119,7 @@ export function tessellate(c: Line, rings: readonly number[], hollow = false, fi
       const x = p[0] - nx * r, y = p[1] - ny * r;
       if (r !== 0) { pr.at(x, y); if (Math.abs(pr.d - r) > 0.04 + Math.abs(r) * 0.12) continue; }
       else { pr.d = 0; pr.nx = nx; pr.ny = ny; }
+      if (r === next) roomy.fill(1, i, i + stride);
       t.x.push(x); t.y.push(y); t.d.push(pr.d); t.nx.push(pr.nx); t.ny.push(pr.ny);
     }
   }

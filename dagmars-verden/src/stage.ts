@@ -15,21 +15,21 @@ import { shotAt, STAGING, type Haunt, type Shot } from './pages/staging';
 import { rigAsync } from './rig/client';
 import { createBody, stepBody, type Body } from './sim/body';
 import { Gestures, type OnScreen } from './sim/gesture';
-import { profileAt, VOID, type PageDef } from './sim/page';
+import { profileAt, VOID, type PageDef, type Things } from './sim/page';
 import { landingBefore, PageRun } from './sim/run';
 import { livePage, stepThings } from './sim/things';
 import { wallBetween } from './sim/terrain';
 import { pageLight, World, type Actor, type Post } from './world';
 
-const SHEET_VIEW = 27, AHEAD = 4.5;
+const SHEET_VIEW = 27;
 /** The sky was painted for no more than this. */
 const WIDEST = 41;
 /** While the colour runs out the page is seen from here, for this many seconds: on the way, still, and back. */
 const VISTA = { view: 40, foot: 0.09, out: 3, hold: 4.5, back: 7.5 } as const;
 /** Clear sky between Viskeren and the hero, tern, and the reach of the figure to each side, in its own measure. */
 const CLEAR = 3, WISP_R = 2.3;
-/** Those who live here stand a little behind the path: smaller, and higher in the picture. */
-const BEHIND = { size: 0.88 } as const;
+/** Those who live here stand a little behind the path: smaller, and higher in the picture. Where several are led, whoever waits is also flatter, its shadow softer, and its lines a step towards the paper behind them. */
+const BEHIND = { size: 0.88, volume: 0.35, shadow: 0.4, ink: 0.72 } as const;
 /** World and sheet always share one scale, so a square is a square. Room for the tools: css px. */
 const SIDE = 72, FOOT = 104, TOP = 52;
 /** Below this height the sheet has its tools in two rows, and needs this much on the left. */
@@ -46,6 +46,8 @@ const WISP_WAIT = 5, WISP_WALK = 17;
 const DISSOLVE_S = 0.7;
 /** After a failed attempt it looks at what stopped it, and the pencil stirs, for this many seconds. */
 const SORE_S = 4.5;
+/** Seconds between two times the trunk stirs by itself, and how hard. */
+const STIRS_S = 5, STIR = 1.1;
 /** Left alone this long it looks where the page goes on; if nobody has ever led it, it takes a few steps by itself. */
 const BORED_S = 6, RESTLESS_S = 10;
 
@@ -57,11 +59,13 @@ type Dweller = { who: Being; body: Body; mind: Wander; haunt: Haunt; home: boole
 export type StageHost = {
   /** A new or redrawn creature, to be saved. */
   drawn(d: Drawing): void;
-  /** Lines nobody has woken yet, so that nothing is lost if the game is closed now. null: none. */
-  draft(strokes: Stroke[] | null): void;
+  /** Lines nobody has woken yet, on the sheet and on those of the others by their id, so that nothing is lost if the game is closed now. */
+  draft(strokes: Stroke[], others: Record<string, Stroke[]>): void;
   solved(page: PageId, tag: SolutionTag): void;
   /** Who is led now, and who else stands on the page. */
   here(hero: string, others: string[]): void;
+  /** How far it has got, and what stays as it was left. See Place. */
+  reached(at: number, hooked: string | undefined): void;
   attempts(page: PageId, n: number): void;
   /** The creature walks off the page. False: there is nothing on that side. */
   left(side: -1 | 1): boolean;
@@ -71,9 +75,13 @@ export type StageOptions = {
   restored: boolean; attempts: number;
   /** The creature that arrives, if there is one, and through which edge. */
   hero: Being | null; from: -1 | 1;
+  /** Where on the page it was the last time, instead of at that edge. */
+  at?: number;
+  /** The trunk lies pressed, as it was left; strong: by the hero alone. */
+  hooked: boolean; strong: boolean;
   /** Others who live here, oldest first. */
   dwellers: readonly Being[];
-  draft: Stroke[] | null;
+  draft: Stroke[] | null; drafts: Record<string, Stroke[]>;
   bookId: string; reducedMotion: boolean; firstWake: boolean;
 };
 
@@ -98,9 +106,9 @@ export class Stage {
   private held = 0; private call = 0;
   private readonly spot: OnScreen = { x: 0, y: 0, halfW: 0, height: 0, airborne: false };
   private finger: { x: number; y: number } | null = null;
-  private cam = { x: 0, y: 0, view: 32, foot: 0.16, lead: AHEAD, cut: true }; private sheetK = 0; private focus = { x: 0, y: 0 };
+  private cam = { x: 0, y: 0, view: 32, foot: 0.16, lead: 4.5, cut: true }; private sheetK = 0; private focus = { x: 0, y: 0 };
   private scene: Target | null = null; private sf: Frame = makeFrame();
-  private readonly shot: Shot = { x: 0, view: 0, foot: 0 };
+  private readonly shot: Shot = { x: 0, view: 0, foot: 0, ahead: 0 };
   /** 1 while the finger leads it on: then the picture follows and does not linger. */
   private steered = 0;
   /** Dimming and squares: they come with the paper and leave a little after it. */
@@ -116,7 +124,7 @@ export class Stage {
   pilot: ((run: PageRun) => SimInput) | null = null;
 
   constructor(private k: Kit, private post: Post, private sheet: Sheet, id: PageId, private host: StageHost, private o: StageOptions) {
-    this.page = livePage(PAGES[id], o.restored); this.hooked = this.page.things!.hooked;
+    this.page = livePage(PAGES[id], o.restored, o.hooked); this.hooked = this.page.things!.hooked;
     this.world = new World(k.gl, this.page);
     this.draftKept = o.draft; this.attempts = o.attempts;
     if (o.hero) this.arrive(o.hero, o.from);
@@ -133,7 +141,8 @@ export class Stage {
 
   private arrive(who: Being, from: -1 | 1) {
     this.hero = who;
-    this.run = new PageRun(this.page, who.rig, who.abilities, { restored: this.o.restored, attempts: this.attempts });
+    this.run = new PageRun(this.page, who.rig, who.abilities, { restored: this.o.restored, attempts: this.attempts, at: this.o.at, strong: this.o.strong });
+    this.at = this.run.checkpoint();
     if (from > 0) { const x = this.page.exitX - 3; this.run.body = createBody(who.rig, who.abilities, x, this.floor(x)); this.run.body.facing = -1; }
     else this.run.body.facing = 1;
     this.bind(who, this.run.body);
@@ -160,11 +169,11 @@ export class Stage {
     const body = createBody(who.rig, who.abilities, x, this.floor(x)), [a, b] = this.calmGround(haunt.x);
     if (x === haunt.x) body.facing = haunt.sees.x < x ? -1 : 1;
     this.bind(who, body);
-    this.dwellers.push({ who, body, mind: new Wander(who.animator.p, Math.max(a, haunt.x - 1.6), Math.min(b, haunt.x + 1.6)), haunt, home: x === haunt.x, gone, leaving: false, depth: x === haunt.x ? 1 : 0, stays: false, draft: null });
+    this.dwellers.push({ who, body, mind: new Wander(who.animator.p, Math.max(a, haunt.x - 1.6), Math.min(b, haunt.x + 1.6)), haunt, home: x === haunt.x, gone, leaving: false, depth: x === haunt.x ? 1 : 0, stays: false, draft: this.o.drafts[who.drawing.id] ?? null });
   }
   /** It was led and is left: it stands exactly where it stood, and keeps doing what it did there. One too many: the lightest that does no work moves out. */
   private leave(who: Being, body: Body, draft: Stroke[] | null = null) {
-    const here = this.dwellers.filter((d) => !d.leaving), o = this.page.obstacle.rect, worth = ({ body: q }: Dweller) => (q.x > o.x0 && q.x < o.x1 ? 1000 : 0) + q.a.mass;
+    const here = this.dwellers.filter((d) => !d.leaving), o = this.page.obstacle.rect, worth = ({ body: q, draft: d }: Dweller) => (q.x > o.x0 && q.x < o.x1 ? 1000 : 0) + (d ? 500 : 0) + q.a.mass;
     if (here.length > FLOCK - 2) here.reduce((a, b) => (worth(b) < worth(a) ? b : a)).leaving = true;
     this.dwellers.push({ who, body, mind: new Wander(who.animator.p, body.x, body.x), haunt: { x: body.x, sees: { x: body.x + 9 * body.facing, y: body.y - 2 } }, home: true, gone: this.away, leaving: false, depth: this.depth, stays: true, draft });
   }
@@ -173,10 +182,10 @@ export class Stage {
     const { run, hero, draftKept } = this, { audio } = this.k;
     if (!run || !hero || d.leaving) return;
     this.dwellers.splice(this.dwellers.indexOf(d), 1);
-    // Lines of the one who is left stay with it.
-    const its = draftKept && isStill(hero.drawing, draftKept) ? draftKept : null;
+    // Lines of the one who is left stay with it; those of nobody yet stay on the sheet, unless there are others that belong there.
+    const its = draftKept && (d.draft || isStill(hero.drawing, draftKept)) ? draftKept : null;
     this.leave(hero, run.body, its);
-    if (its || d.draft) { this.draftKept = d.draft; this.host.draft(d.draft); }
+    if (its || d.draft) { this.draftKept = d.draft; this.saveDrafts(); }
     d.body.clock = run.body.clock;
     run.take(d.body);
     this.hero = d.who; this.depth = d.depth; this.away = d.gone; this.onPaper = false; this.sore = this.alone = 0; this.led = Stage.known = true;
@@ -185,6 +194,7 @@ export class Stage {
     this.tell();
   }
   private tell() { if (this.hero) this.host.here(this.hero.drawing.id, this.flock ? this.dwellers.filter((d) => !d.leaving).map((d) => d.who.drawing.id) : []); }
+  private saveDrafts() { const all: Record<string, Stroke[]> = {}; for (const { who, draft } of this.dwellers) if (draft) all[who.drawing.id] = draft; this.host.draft(this.draftKept ?? [], all); }
   /** Another creature under the finger, unless the one that is led is nearer. */
   private otherAt(p: Ptr): Dweller | null {
     const { f, run } = this;
@@ -212,7 +222,7 @@ export class Stage {
     this.letGo();
     this.unfolded = true;
     // An empty sheet is not a draft: put away, it leaves the creature as it was.
-    this.sheet.onChange = (s) => { this.draftKept = s.length ? s : null; this.host.draft(this.draftKept); this.onPaper = isStill(this.hero?.drawing, s); this.think(s); };
+    this.sheet.onChange = (s) => { this.draftKept = s.length ? s : null; this.saveDrafts(); this.onPaper = isStill(this.hero?.drawing, s); this.think(s); };
     this.sheet.onWake = (s) => void this.awaken(s);
     this.sheet.onDismiss = () => { this.shut = true; };
     this.shut = false;
@@ -249,12 +259,12 @@ export class Stage {
     d.id = edited ? d.id : ready.id;
     const who = embody(this.k, d, rig, this.sheet.view(f).ppt);
     const here = old && this.run ? this.run.body : null;
-    if (this.run) this.run.replace(who.rig, who.abilities);
+    if (this.run) this.run.replace(who.rig, who.abilities, edited);
     else this.run = new PageRun(this.page, who.rig, who.abilities, { restored: this.o.restored, attempts: this.attempts });
     if (old && edited) old.dispose();
     else if (old && here) { if (this.flock) this.leave(old, here); else this.stay(old, here); }
     this.hero = who; this.away = this.depth = 0; this.draftKept = null; this.rigging = null; this.sore = 0; this.alone = 0;
-    this.host.drawn(d); this.tell();
+    this.host.drawn(d); this.saveDrafts(); this.tell();
     this.sheet.hideInk();
     this.wake = new Awakening(who, this.run.body, this.floor, this.sheet.view(f), this.k.audio, { surface: this.surface(this.run.body), reducedMotion: f.reducedMotion });
   }
@@ -312,17 +322,39 @@ export class Stage {
 
   /** Whoever has just made room walks briskly home; at home it does as it likes. */
   private steer(d: Dweller): SimInput {
-    // Nobody who lives here moves while something sleeps.
+    const { page: { lever: l, sleeper }, run } = this, { x } = d.body;
     if (d === this.caller && this.hop) { this.hop = false; return HOP; }
-    if (d.stays || d === this.caller || this.page.sleeper && !this.o.restored) return STILL;
+    // Whoever weighs on the trunk stays there, and nobody who lives here moves while something sleeps.
+    if (d === this.caller || l && x > l.near && x < l.far || sleeper && !this.o.restored) return STILL;
+    if (d.stays || d.home) this.makeRoom(d);
+    if (d.stays) return STILL;
     const off = d.haunt.x - d.body.x;
     d.home ||= Math.abs(off) < 0.4 || d.body.blocked !== 0;
-    if (d.home) return d.mind.step(d.body);
+    if (d.home) return run && this.flock && Math.abs(run.body.x - x) < (run.body.rig.bounds.w + d.body.rig.bounds.w) / 2 + 2 ? STILL : d.mind.step(d.body);
     HOMEWARD.move = 0.85 * Math.sign(off);
     return HOMEWARD;
   }
 
+  /** Would somebody nearer hide its face, if it stood at x turned that way? */
+  private behindSomebody(d: Dweller, x: number, turned: number): boolean {
+    const { eyes, origin, facing } = d.body.rig, face = x + (eyes.length ? (eyes.reduce((s, e) => s + e.x, 0) / eyes.length - origin.x) * facing * turned : 0), over = (q: Body) => { const ahead = (face - q.x) * q.facing; return ahead < q.shape.noseX + 0.6 && -ahead < q.shape.tailX + 0.6; };
+    return over(this.run!.body) || this.dwellers.slice(this.dwellers.indexOf(d) + 1).some((o) => !o.leaving && over(o.body));
+  }
+  /** When the one who is led has stopped in front of its face, it moves house to the nearest spot where it can be seen, if there is one. */
+  private makeRoom(d: Dweller) {
+    const b = this.run?.body, { x, facing } = d.body;
+    if (!this.flock || !b || this.wake || b.mode !== 'ground' || Math.abs(b.vx) > 0.3 || !this.behindSomebody(d, x, facing)) return;
+    const [lo, hi] = this.calmGround(x, 9), end = x < this.page.obstacle.rect.x0 ? Math.min(hi, this.page.obstacle.rect.x0) : hi;
+    for (let off = 0.5; off < 9; off += 0.5) for (const s of [-1, 1]) {
+      const to = x + s * off;
+      if (to < lo || to > end || this.behindSomebody(d, to, s)) continue;
+      d.haunt = { x: to, sees: d.haunt.sees }; d.home = d.stays = false; d.mind = new Wander(d.who.animator.p, to, to);
+      return;
+    }
+  }
+
   step() {
+    if (this.page.lever && this.sore >= 2 && this.sore - 1 / 60 < 2 && !this.wake) this.hero?.animator.mind.lookAtYou(1.6);
     this.sore = Math.max(0, this.sore - 1 / 60);
     for (const d of this.dwellers) {
       const input = this.steer(d);
@@ -339,8 +371,11 @@ export class Stage {
     run.others = bodies;
     const b = run.body, free = !this.sheet.isOpen && !this.wake && !this.leftOnce;
     const input = this.wake ? this.wake.input : free ? this.pilot?.(run) ?? this.input(performance.now()) : STILL;
-    run.step(input);
-    if (this.page.lever) this.held = clamp(this.held + (this.surface(b) === 'wood' && b.vx === 0 && !this.page.things!.hooked ? 1 : -0.3) / 60, 0, 9);
+    // While it lies on the paper nothing happens to it out here.
+    if (this.onPaper && this.sheet.isOpen && !this.shut && !this.wake) run.wait(); else run.step(input);
+    if (this.page.lever) this.weigh(b, this.page.things!);
+    this.keepPlace(run, hero);
+    if (this.alone > 1 && this.past(b) && run.standing) b.facing = -1;
     this.steered = damp(this.steered, this.colour > 1.2 && Math.abs(input.move) > 0.5 ? 1 : 0, 1.6, 1 / 60);
     hero.animator.tick();
     this.listen(b, hero);
@@ -360,6 +395,23 @@ export class Stage {
     if (run.exited) this.leftOnce = this.host.left(1);
     else if (back && !this.atEdge) this.leftOnce = this.host.left(-1);
     this.atEdge = back;
+  }
+
+  /** Standing on the trunk without being enough. Alone there it looks at what gives way under it, and then at you. */
+  private weigh(b: Body, t: Things) {
+    const { near } = this.page.lever!, tries = this.surface(b) === 'wood' && b.vx === 0 && !t.hooked && t.pressed < 1;
+    if (this.sore === 0) this.held = clamp(this.held + (tries ? 1 : -0.3) / 60, 0, 9);
+    if (this.held > 2.5 && this.dwellers.every((d) => d.leaving)) { this.held = 0; this.sore = SORE_S; }
+    // Tried again and again: now and then the trunk stirs on its stone by itself.
+    if (this.run!.hint === 'measure' && t.tilt < 0.01 && !t.hooked && b.x < near && b.clock % STIRS_S < 1 / 60) t.turning = STIR;
+  }
+  private at = 0; private presser: string | undefined;
+  /** So that the book opens where it was closed. */
+  private keepPlace(run: PageRun, hero: Being) {
+    const at = run.checkpoint(), by = this.page.things!.hooked ? this.presser ?? (run.strong === run.body ? hero.drawing.id : '') : undefined;
+    if (at === this.at && by === this.presser) return;
+    this.at = at; this.presser = by;
+    this.host.reached(at, by);
   }
 
   private pan(x: number) { return clamp((x - this.f.camX) / 16, -0.8, 0.8); }
@@ -455,6 +507,7 @@ export class Stage {
         this.away = clamp(this.away + (this.onPaper && sheet.isOpen && !this.shut ? dt : -dt) / DISSOLVE_S, 0, 1);
         a.dissolve = this.away; a.sheet.x = this.paperAt.x; a.sheet.y = this.paperAt.y;
         this.gaze(f, a, b); a.update(dt, alpha);
+        this.recede(hero, this.depth);
       }
       const s = worldToScreen(f, b.x, b.y), css = f.ppt / f.dpr;
       this.spot.x = s.x; this.spot.y = s.y; this.spot.halfW = (hero.rig.bounds.w / 2) * css; this.spot.height = b.shape.height * css; this.spot.airborne = b.mode === 'air';
@@ -472,6 +525,7 @@ export class Stage {
       a.dissolve = d.gone; a.sheet.x = d.body.x; a.sheet.y = d.body.y + 2;
       if (d === this.caller) this.ask(d, dt); else this.idle(d, f.time);
       a.update(dt, alpha);
+      this.recede(d.who, d.depth);
     }
 
     world.gustClock = run ? run.body.clock : f.time;
@@ -548,15 +602,21 @@ export class Stage {
   }
   private wispAt: number | null = null;
 
+  /** Sailed over the well while it is still dry: the way on is back. */
+  private past(b: Body) { return !this.o.restored && b.x > this.page.goal.x + 3; }
+  /** What stops it, and where it would have to be done differently: the end of the trunk to press, the eye that must stay shut. */
+  private get trouble() { const { lever, sleeper, obstacle: { rect: o } } = this.page; return lever ? { x: lever.near + 1, y: this.floor(lever.near + 1) } : sleeper ? { x: sleeper.nose.x + 6, y: sleeper.nose.y - 1.2 } : { x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2 }; }
+
   /** It looks at your finger, at what is in the way when you are stuck, and otherwise wherever it likes. */
   private gaze(f: Frame, a: Being['animator'], b: Body) {
-    const o = this.page.obstacle.rect, t = this.colour;
+    const t = this.colour, { goal, exitX } = this.page;
     // It follows the colour out, and then looks where the page goes on.
     if (t > 1 && t < 3.4) a.lookAt(f.revealX + 0.8 * f.revealR, f.revealY - 3 - 0.5 * f.revealR);
-    else if (t >= 3.4 && t < 8 && b.vx === 0) a.lookAt(Math.max(this.page.exitX, b.x + 9), b.y - 2);
+    else if (t >= 3.4 && t < 8 && b.vx === 0) a.lookAt(Math.max(exitX, b.x + 9), b.y - 2);
+    else if (this.past(b) && !this.sheet.isOpen) a.lookAt(goal.x, goal.y);
     else if (this.finger) { const w = screenToWorld(f, this.finger.x, this.finger.y); a.lookAt(w.x, w.y); }
     else if (this.sheet.isOpen) a.lookAt(this.paperAt.x, this.paperAt.y);
-    else if ((this.sore > 0 || this.run!.hint !== 'none') && b.vx === 0) a.lookAt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2);
+    else if ((this.sore > 0 || this.run!.hint !== 'none') && b.vx === 0) { const { x, y } = this.trouble; a.lookAt(x, y); }
     else if (this.alone > BORED_S && !this.o.restored && this.alone % 6 < 2.2) a.lookAt(b.x + 14, b.y - 2);
     else a.lookAway();
   }
@@ -586,13 +646,13 @@ export class Stage {
     const shot = shotAt(STAGING[this.page.id].shots, x, this.shot), vista = this.vista;
     // Closer to a tiny one, further from a giant.
     const near = shot.view * (0.84 + 0.16 * smooth(1.5, 4.5, size)) * (1 + 0.09 * smooth(4, 9, speed)) * (1 + 0.12 * smooth(9, 12, tall));
-    const view = Math.min(WIDEST, lerp(Math.max(near, 1.9 * long), VISTA.view, vista)), foot = lerp(shot.foot, VISTA.foot, vista);
+    const view = Math.min(WIDEST, lerp(Math.max(near, 1.9 * long), VISTA.view, vista)), { vista: whole } = STAGING[this.page.id], foot = lerp(shot.foot, whole?.foot ?? VISTA.foot, vista);
     // It stands to one side of the picture and looks into the rest; that only changes when it really walks the other way.
-    const ahead = this.colour >= 0 && this.colour < VISTA.back ? 1 : b ? b.facing : 1;
-    if (cam.cut) { cam.lead = AHEAD * ahead; cam.view = view; cam.foot = foot; }
-    else if (speed > 0.6 || this.colour >= 0) cam.lead = damp(cam.lead, AHEAD * ahead, 1.3, dt);
+    const ahead = shot.ahead * (this.colour >= 0 && this.colour < VISTA.back ? 1 : b && !this.past(b) ? b.facing : b ? -1 : 1);
+    if (cam.cut) { cam.lead = ahead; cam.view = view; cam.foot = foot; }
+    else if (speed > 0.6 || this.colour >= 0) cam.lead = damp(cam.lead, ahead, 1.3, dt);
     // Whoever has just woken something looks it in the eye.
-    const { sleeper, things } = this.page, eye = sleeper && things!.awake >= 0 && things!.awake < 1.1 ? sleeper.nose.x + 8 : x + cam.lead;
+    const { sleeper, things } = this.page, eye = sleeper && things!.awake >= 0 && things!.awake < 1.1 ? sleeper.nose.x + 8 : lerp(x + cam.lead, whole?.x ?? x + cam.lead, vista);
     const tx = clamp(eye, half - 6, this.page.width + 5 - half);
     const ground = this.floor(x), lift = (0.5 - cam.foot) * cam.view * tallness;
     // Over a hole or in the air it keeps the last ground in view instead of diving after the feet.
@@ -655,6 +715,12 @@ export class Stage {
     if (this.page.obstacle.measure) world.drawMeasure(sf, this.page.obstacle.measure, this.measure);
     scene.resolve();
   }
+  /** After its update(): that is where the ink is whole again. */
+  private recede({ view, animator: a }: Being, depth: number) {
+    if (!this.flock) return;
+    view.volume = lerp(1, BEHIND.volume, depth); view.shadow = lerp(1, BEHIND.shadow, depth);
+    if (a.ink === 1 && a.bare === 0) a.ink = lerp(1, BEHIND.ink, depth);
+  }
   /** The same frame, for somebody a step further in: shrunk towards the feet. */
   private behind(f: Frame, { body: b, depth }: { body: Body; depth: number }): Frame {
     const k = this.sizeOf(depth), d = Object.assign(this.df, f);
@@ -671,8 +737,10 @@ export class Stage {
     v.paper = paper; v.sweep = sweep; v.shadow = shadow; v.awake = awake;
   }
   private readonly hidden = new Float32Array(4);
+  /** Nobody steps the page now: a breath must not hang in the air. */
+  hush() { this.air.breath = 0; this.k.audio.ambience(this.air); }
   /** Give the big textures back while something else covers the page. The next draw() makes them again. */
-  rest() { this.scene?.dispose(); this.scene = null; }
+  rest() { this.hush(); this.scene?.dispose(); this.scene = null; }
 
   /** Give the hero away so that it can walk onto the next page. */
   release(): Being | null { const h = this.hero; if (h) h.animator.dissolve = 0; this.hero = null; this.run = null; return h; }

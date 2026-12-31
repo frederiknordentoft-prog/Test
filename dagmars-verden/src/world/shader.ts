@@ -40,12 +40,16 @@ uniform vec3 uLayer; uniform vec2 uPile; uniform float uSway; uniform float uPus
 uniform vec4 uActors[4]; // x, y, vx, half width
 uniform vec4 uCast;      // skew, flattening, place in the pile, darkness (0 = not a shadow pass)
 uniform vec3 uMove; uniform vec4 uMoved; // see moving.ts
+uniform vec2 uDraw;      // where the sleeper has its nose, and what it draws in
+out vec2 vW; out vec2 vP; out vec2 vN; out vec3 vCol; out float vD; out vec4 vR; out float vK; flat out vec4 vMat;
 /** What lies on the trunk stays on it: along with the slope of its arm, square to it. */
 vec2 moved(vec2 p,out float turn){ turn=0.; if(uMove.z<.5) return p;
+  if(uMove.z>2.5){ // afloat: across at the pace of the current, then in among the others by the bank, until it goes down
+    float wide=uMoved.y-uMoved.x, u=fract((uMoved.y-aRoot.x+uMoved.z)/(wide*1.4))*1.4, q=min(u,.88)+.09*(1.-exp(-max(u-.88,0.)*11.)); vec2 r=p-vec2(aRoot.x,0.);
+    vK*=smoothstep(0.,.05,u)*(1.-smoothstep(1.2,1.4,u)); return vec2(uMoved.y-wide*q+r.x,r.y+.035*sin(uTime*1.3+aRoot.x*3.)+r.x*.07*sin(uTime*.9+aRoot.x*5.)); }
   vec2 r=p-uMove.xy; if(uMove.z>1.5) return uMove.xy+r*uMoved.xy+uMoved.zw;
   float arm=smoothstep(-.6,.6,r.x), rest=r.x*(r.x<0.?uMoved.x:uMoved.y); turn=mix(atan(uMoved.z)-atan(uMoved.x),atan(uMoved.w)-atan(uMoved.y),arm);
   float off=r.y-rest; return uMove.xy+vec2(r.x-off*sin(turn),r.x*(r.x<0.?uMoved.z:uMoved.w)+off*cos(turn)); }
-out vec2 vW; out vec2 vP; out vec2 vN; out vec3 vCol; out float vD; out vec4 vR; out float vK; flat out vec4 vMat;
 void main(){
   vec2 w=aPos.xy, root=aRoot.xy; vW=w; vN=aPos.zw; vR=aRoot; vK=1.;
   int code=int(aSkin.z), mat=code&15; vMat=vec4(float(mat),float((code>>4)&15)*.1,fract(aSkin.z),float(code>>8));
@@ -56,6 +60,7 @@ void main(){
     float sx=abs((aRoot.z>0.?root.x:w.x)-uLayer.y-uCam.x*uLayer.x)*uPpt/(uRes.x*.5);
     float lift=uLayer.z+uCam.y*uLayer.x+uRes.y*.5/uPpt+1.5*(1.-smoothstep(.30,.98,sx))+1.35*max(uSill-uCam.y,0.);
     w.y+=lift; root.y+=lift; }
+  else if(uSill>0.) w.y+=uLayer.z+uCam.y*uLayer.x-uRes.y*.5/uPpt; // and what hangs in from above: from the upper edge
   if(mat==10){ float t=aRoot.x; w+=vec2(.12,.30)*sin(t*7.+aRoot.y*40.-uTime*1.3)*sin(3.14159*t); }
   else if(aRoot.z<0.) w.x+=aRoot.z*sin(uTime*.42+vMat.z*6.283);
   else if(aRoot.z+aRoot.w!=0.||uDuck>0.){
@@ -66,6 +71,7 @@ void main(){
     float a=aRoot.z*uSway*(.35*uWind+uWind*gust*mix(.45,1.,up))+aRoot.w*(1.-rise);
     if(uPush>0.) for(int i=0;i<4;i++){ vec4 A=uActors[i]; float dx=aRoot.x-A.x, q=A.w+.55;
       float near=exp(-dx*dx/(q*q))*step(abs(aRoot.y-A.y),1.6); a+=aRoot.z*near*(sign(dx)*2.6+clamp(A.z*.55,-3.,3.)); }
+    if(uDraw.y!=0.&&c.x<uDraw.x) a+=aRoot.z*uDraw.y*4.5*exp((c.x-uDraw.x)/6.)*smoothstep(.6,.86,uLayer.x);
     float s=sin(a),q=cos(a); mat2 m=mat2(q,s,-s,q);
     w=root+m*r; vN=m*vN;
     if(uDuck>0.){ // the frame nearest the eye keeps to the sides: it sinks away when it would cross the stage
@@ -91,7 +97,7 @@ uniform float uAlpha;
 uniform vec4 uAir;     // aerial haze: colour and amount; also quiets the pencil
 uniform vec3 uShade;   // colour of shadows once the page is restored
 uniform vec3 uSun;     // where the sun stands on screen (offset from the camera), and how far its warmth reaches
-uniform float uGust;
+uniform vec2 uStream;  // the clock that strips of air run by, and how clear they are
 uniform vec2 uTone;    // how dark the darkest and the lightest paint of this layer is while the page is faded
 uniform vec4 uActors[4];
 uniform vec3 uLayer; uniform vec4 uCast;
@@ -106,8 +112,8 @@ ${RUN_GLSL}void main(){
     if(runs()) m+=2.2*exp(-pow((uReveal.z-travel(vP,uLayer.x)-2.5)/2.2,2.)); // flares as the colour reaches it
     o=vec4(vCol*t*(mat==8?.30*m:(.10+.34*pow(.5+.5*sin(uTime*1.7),2.))*max(1.-m,0.)),0.); return; }
   if(mat==10){ // a strip of paper turning over in the wind
-    float u=fract(vR.x-uTime*vR.z+vR.y), turn=cos(u*17.+vR.y*50.+uTime*.8), body=smoothstep(0.,.14,u)*(1.-smoothstep(.22,.40,u)), wide=.36+.64*abs(turn), show=uGust*mix(1.,.45,colour(vP,1.)); // on the painted page the wind is only just seen
-    if(weight>1.){ float q=(u-.016)/.016; body=max(1.-q*q,0.); turn=cos(uTime*4.6+vR.y*90.); wide=.25+.75*abs(turn); show=.4+.6*uGust; } // a leaf, tumbling
+    float u=fract(vR.x-uStream.x*vR.z+vR.y), turn=cos(u*17.+vR.y*50.+uTime*.8), body=smoothstep(0.,.14,u)*(1.-smoothstep(.22,.40,u)), wide=.36+.64*abs(turn), show=uStream.y*mix(1.,.45,colour(vP,1.)); // on the painted page the wind is only just seen
+    if(weight>1.){ float q=(u-.016)/.016; body=max(1.-q*q,0.); turn=cos(uTime*4.6+vR.y*90.); wide=.25+.75*abs(turn); show=min(.4+.6*uStream.y,uStream.y*4.); } // a leaf, tumbling
     float d=vD-vR.w*(1.-body*wide), a=clamp(d*uPpt/1.4+.5,0.,1.)*step(.01,body)*smoothstep(0.,.06,vR.x)*(1.-smoothstep(.86,1.,vR.x))*show;
     float m=colour(vP,1.); vec3 c=mix(vec3(dot(vCol,vec3(.33))),vCol,m)*mix(mix(.80,.84,m),1.,smoothstep(-.7,.7,turn))*(.88+.12*smoothstep(0.,.06,d));
     o=vec4(c*a,a); return; }
@@ -306,9 +312,9 @@ void main(){ float par=.7+aMote.z*.7; vec2 span=vec2(38.,26.);
 export const DUST_FS = FRAME_GLSL + `
 in float vA; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.2,d)*vA*.7; o=vec4(uLightColor*a,a*.4); }`;
 /** Sand and scraps kicked up by feet. x, y, size, life. */
-export const PUFF_VS = FRAME_GLSL + `in vec4 aPuff; out float vA; out vec2 vP; void main(){ gl_Position=project(aPuff.xy,1.); vP=aPuff.xy; gl_PointSize=max(aPuff.z*uPpt,1.); vA=aPuff.w; }`;
-export const PUFF_FS = FRAME_GLSL + FRONT_GLSL + `in float vA; in vec2 vP; uniform vec3 uSand; out vec4 o;
-void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.15,d)*vA; o=vec4(mix(vec3(.88),uSand,colour(vP,1.))*a,a); }`;
+export const PUFF_VS = FRAME_GLSL + `in vec4 aPuff; out float vA; out float vFalls; out vec2 vP; void main(){ gl_Position=project(aPuff.xy,1.); vP=aPuff.xy; gl_PointSize=max(aPuff.z*uPpt,1.); vFalls=step(2.,aPuff.w); vA=aPuff.w-vFalls*2.; }`;
+export const PUFF_FS = FRAME_GLSL + FRONT_GLSL + `in float vA; in float vFalls; in vec2 vP; uniform vec3 uSand; uniform vec3 uFalls; out vec4 o; // uFalls: what drops of it look like on a faded page
+void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.15,d)*vA; o=vec4(mix(mix(vec3(.88),uFalls,vFalls),uSand,colour(vP,1.))*a,a); }`;
 
 /** One square of the world is one square of the sheet. Strongest where there is something to measure. */
 export const GRID_FS = FRAME_GLSL + FRONT_GLSL + `

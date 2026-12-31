@@ -10,10 +10,10 @@ export const flocks = (id: PageId): boolean => PAGE_ORDER.indexOf(id) >= PAGE_OR
 /** So many can be on such a page at once, the one you lead included. */
 export const FLOCK = 3;
 
-/** Where the player was, whom she led, and who else stood there. */
-export type Place = { page: PageId; hero: string | null; others?: string[] };
-/** Lines that nobody has woken yet. */
-export type Draft = { page: PageId; strokes: Stroke[] };
+/** Where the player was, whom she led, and who else stood there. at: the last safe place it passed. hooked: the trunk is up, and who pressed it there alone, or nobody. */
+export type Place = { page: PageId; hero: string | null; others?: string[]; at?: number; hooked?: string };
+/** Lines that nobody has woken yet: on the sheet, and on the sheets of those who were left standing. */
+export type Draft = { page: PageId; strokes: Stroke[]; others?: Record<string, Stroke[]> };
 /** How many solutions the field book had to tell about when each page was last read. */
 export type Read = Partial<Record<PageId, number>>;
 

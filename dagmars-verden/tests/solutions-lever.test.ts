@@ -5,6 +5,7 @@ import { PAGES } from '../src/pages';
 import { createBody, stepBody } from '../src/sim/body';
 import { profileAt } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
+import { livePage } from '../src/sim/things';
 import { body, forest, play } from './forest';
 import { GOLDEN, living, type InkUse, type Living } from './golden';
 
@@ -20,13 +21,15 @@ function step(r: PageRun, i: SimInput): void { for (const o of r.others) stepBod
 describe('the trunk on the stone', () => {
   forest({
     page: 'lever', unlocked: ['ink', 'feather', 'graphite'], also: ['amber', 'feather wings'],
-    comfort: [['giant', 'ink', 0], ['cat', 'graphite', 0], ['spider', 'graphite', 0], ['giraffe', 'graphite', 0], ['blob', 'graphite', 0], ['bird', 'ink', 2], ['bird', 'feather', 2]],
+    comfort: [['giant', 'ink', 0], ['cat', 'graphite', 0], ['horse', 'graphite', 0], ['blob', 'graphite', 0], ['bird', 'ink', 2], ['bird', 'feather', 2]],
   });
 
   test('alone it takes weight or wings', () => {
     expect(play('lever', 'giant').tag).toBe('heavy');
     expect(play('lever', 'cat').solved).toBe(false);
     expect(play('lever', 'cat', 'graphite').tag).toBe('heavy');
+    // What waded through the pond is not always enough here.
+    for (const n of ['spider', 'giraffe']) { expect(play('pond', n, 'graphite').solved, n).toBe(true); expect(play('lever', n, 'graphite').solved, n).toBe(false); }
     expect(play('lever', 'giant', 'feather').solved).toBe(false);
     expect(play('lever', 'bird').tag).toBe('light');
   });
@@ -54,7 +57,7 @@ describe('the trunk on the stone', () => {
   });
 
   test('two who are too light alone are heavy enough together', () => {
-    const PAIRS: [string, InkUse, string, InkUse][] = [['cat', 'ink', 'cat', 'ink'], ['bird', 'ink', 'blob', 'ink'], ['stickman', 'graphite', 'spider', 'ink'], ['giant', 'feather', 'stick-dog', 'graphite']];
+    const PAIRS: [string, InkUse, string, InkUse][] = [['horse', 'ink', 'blob', 'ink'], ['giraffe', 'graphite', 'cat', 'ink'], ['stickman', 'graphite', 'horse', 'ink'], ['giant', 'feather', 'text', 'graphite'], ['spider', 'graphite', 'snake', 'ink']];
     for (const [n1, i1, n2, i2] of PAIRS) {
       const one = body(n1, i1), two = body(n2, i2), at = `${n1} in ${i1} and ${n2} in ${i2}`;
       expect(one.a.mass, at).toBeLessThan(l.load);
@@ -82,6 +85,43 @@ describe('the trunk on the stone', () => {
       for (let i = 0; i < 60 * 30 && !r.exited; i++) step(r, go(1));
       expect(r.exited, at).toBe(true);
     }
+  });
+
+  test('three small ones will do as well', () => {
+    const c = body('cat'), r = start(c), friends = [23, 25].map((x) => createBody(c.rig, c.a, x, 0));
+    r.others = friends.slice(0, 1); lead(r, l.near + 0.7);
+    for (let i = 0; i < 150; i++) step(r, STILL);
+    expect(r.page.things!.hooked).toBe(false);
+    friends[1]!.x = 24; r.others = friends;
+    for (let i = 0; i < 200; i++) step(r, STILL);
+    expect(r.page.things!.hooked).toBe(true);
+  });
+
+  /** Presses the trunk alone and goes on over it until the page is solved. */
+  const alone = () => { const e = body('elephant', 'graphite'), r = start(e); lead(r, l.near + 0.7); for (let i = 0; i < 200 && !r.page.things!.hooked; i++) step(r, STILL); return { r, e }; };
+  const over = (r: PageRun) => { r.solution = null; for (let i = 0; i < 60 * 25 && !r.solution; i++) step(r, go(1)); return r.solution; };
+  test('together means that somebody else pressed', () => {
+    const { r, e } = alone();
+    // Changed on the sheet, it is still the one who did it.
+    r.replace(e.rig, e.a, true);
+    expect(over(r)).toBe('heavy');
+    // A small one that takes the way that is there already has done nothing new.
+    const c = body('cat');
+    r.body = createBody(c.rig, c.a, 12, 0); r.solution = null;
+    for (let i = 0; i < 60 * 25 && !r.exited; i++) step(r, go(1));
+    expect(r.exited).toBe(true);
+    expect(r.solution).toBeNull();
+    // But if the big one stays behind when a new one is drawn, it is.
+    const two = alone(), big = two.r.body;
+    two.r.others = [big]; two.r.replace(c.rig, c.a);
+    expect(over(two.r)).toBe('together');
+  });
+  test('solved on wings, the trunk still waits to be pressed', () => {
+    const e = body('elephant', 'graphite'), r = new PageRun(PAGES.lever, e.rig, e.a, { restored: true });
+    expect(r.page.things!.tilt).toBe(0);
+    lead(r, l.near + 0.7);
+    for (let i = 0; i < 200 && !r.page.things!.hooked; i++) step(r, STILL);
+    expect(over(r)).toBe('heavy');
   });
 
   test('nobody light gets up there by jumping about', () => {
@@ -112,9 +152,8 @@ describe('the trunk on the stone', () => {
 
   test('those who are down by the pressed end climb out by themselves', () => {
     for (const n of GOLDEN) {
-      const c = living(n), r = new PageRun(PAGES.lever, c.rig, c.a, { restored: true }), b = r.body;
+      const c = living(n), r = new PageRun(livePage(PAGES.lever, true, true), c.rig, c.a, { restored: true });
       r.body = createBody(c.rig, c.a, l.near + 1, profileAt(r.page.ground, l.near + 1));
-      void b;
       for (let i = 0; i < 60 * 10 && r.body.x > l.near - 1; i++) r.step({ move: -1, jump: false, hold: true });
       expect(r.body.x, n).toBeLessThan(l.near);
     }

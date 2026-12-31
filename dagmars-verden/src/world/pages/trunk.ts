@@ -1,10 +1,10 @@
 import { clamp, smooth } from '../../core/math';
-import { hex } from '../../core/palette';
-import { rng } from '../../core/rng';
+import { hex, type RGB } from '../../core/palette';
+import { rng, type Rng } from '../../core/rng';
 import type { PageDef } from '../../sim/page';
 import { Hatch, INK, LayerBuilder, Mat, mix3, wash, type Paint, type Shade } from '../builder';
 import { tuft } from '../flora';
-import { beard, caps, column, crown, crozier, deep, fern, foliage, limb, litter, moss, round, seam, stem, twig, type Knot, type Wood } from '../forest';
+import { beard, caps, column, crown, crozier, deep, fern, foliage, limb, litter, moss, round, seam, shine, stem, twig, type Knot, type Wood } from '../forest';
 import { bank } from '../foreground';
 import type { Pt } from '../geom';
 import { shaft } from '../heaven';
@@ -79,17 +79,12 @@ function giant(g: Giant, page: PageDef): LayerBuilder {
   // Its stem goes on behind the path, forks, and takes the light.
   limb(l, r, { pts: [[x1 + 9.4, high + 1.5], [x1 + 10.8, high - 5], [x1 + 13.6, high - 11], [x1 + 18.6, high - 17], [x1 + 22, high - 24]], w: [1.7, 0.6], tones: BOUGH, sun: SUN, rings: 7, line: 0.7 });
   stem(l, r, { left: (y) => x1 + 0.5 + 0.12 * (high - y) + 0.35 * Math.sin((y - high) * 0.3), right: (y) => x1 + 11.4 - 0.13 * (high - y) + 1.6 * Math.exp((y - high) / 2.4) + 0.3 * Math.sin(y * 0.26 + 1), top: high - 24, foot: high + 1.4, tones: GIANT, sun: -0.6, flutes: 7, knots: [{ x: x1 + 4.4, y: high - 8.4, s: 0.6 }, { x: x1 + 7.4, y: high - 13.6, s: 0.5 }], line: 0.8, show: [high - 18, high + 1], sink: { from: high - 3.4, to: high + 0.6, into: GIANT.shade, most: 0.55 } });
-  // The ground, and the wall that stands on it.
+  // The ground, and the wall that stands in it.
   l.sheet([[left.x0, 15, 1], ...left.pts, [g.x0 + 30, foot + 0.3, 1], [g.x0 + 30, 15, 1]], { paint: wash('#C3B47C', '#7D7350', -0.5, 1.9), shade: { dx: 0.1, dy: -0.06, soft: 0.7, alpha: 0.32 }, step: 0.25, line: INK, hatch: Hatch.slope, follow: tl });
   slopeStrokes(l, r, (x) => tl(x) + 0.35, left.x0, g.x0 - 1, 34, 0.5, ['#DCCB8E', '#9A9358', '#B7A76C']);
   strata(l, { ...left, x1: g.x0 + 30 }, (x) => tl(Math.min(x, g.x0)), [{ k: 1.8, amp: 0.34, f: 0.22, paint: wash('#8E7150', '#6B5544', 1.2, 3.2) }, { k: 4, amp: 0.5, f: 0.17, paint: wash('#5A4A44', '#3A3438', 3.4, 6) }]);
   for (const [x, d, w] of [[3, 2.5, 1.1], [9.6, 2.8, 0.8], [15.4, 2.4, 1.2]] as const) pocket(l, r, x, tl(x) + d, w, ['#D6CDAE', '#94907E', '#B0946C']);
   for (const [x, h] of [[-3, 1.5], [1.8, 1.4], [7.4, 1.2], [12.6, 1.5]] as const) roots(l, r, x, tl(x) + 0.35, h, '#C09A68');
-  // It holds on: roots as thick as trees go down through the cut earth.
-  const root = (w: number, x: number, ...p: [number, number][]) => limb(l, r, { pts: [[x, foot - 0.6], ...p.map(([u, v]): Pt => [x + u, foot + v])], w: [w, 0.06], tones: BOUGH, sun: SUN, rings: 7, line: 0.6, shade: { dx: 0.04, dy: 0.12, soft: 0.3, alpha: 0.4 } });
-  root(1.1, g.x0 + 16.4, [0.9, 1.0], [2.8, 2.0], [5.2, 2.6], [8, 4]); root(1.25, g.x0 + 13.4, [0.2, 1.3], [1.3, 2.8], [1.6, 6]); root(0.5, g.x0 + 12.4, [-0.4, 1.0], [-1.5, 2.0], [-3.0, 2.5], [-3.8, 3.8]);
-  root(1.3, g.x0 + 9.9, [-0.1, 1.2], [0.5, 2.6], [-0.4, 6]); root(1.2, g.x0 + 6.6, [-0.3, 1.1], [-1.5, 2.2], [-1.7, 5.5]); root(0.42, g.x0 + 7.4, [0.6, 1.0], [1.1, 2.1], [0.8, 3.8]);
-  root(1.0, g.x0 + 3.5, [-0.5, 0.9], [-2.0, 2.2], [-3.6, 3.4], [-4.0, 5.5]); root(0.95, g.x0 + 1.2, [-0.7, 0.8], [-2.9, 1.7], [-5.6, 2.2], [-8.0, 3.8]); root(0.36, g.x0 + 0.5, [-0.7, 0.62], [-2.4, 0.95], [-4.2, 1.05], [-5.8, 1.7]);
   const under = (x: number) => walk(x) + 1.3 + 3.4 * Math.exp(-(x - x1 - 11) / 5) + 1.1 * smooth(far, x1 + 14, x) + 0.3 * Math.sin(x * 0.6);
   // The bough: the walk from here to the edge of the picture. Its lower side is in shade, with the forest far below.
   const low: Pt[] = [];
@@ -98,9 +93,10 @@ function giant(g: Giant, page: PageDef): LayerBuilder {
   l.sheet([[x1 + 5, high + 4, 1], [x1 + 3, high + 0.4, 1], ...top.pts.slice(1), ...low.slice(1)], { paint: boughPaint, shade: { dx: 0.05, dy: 0.3, soft: 0.8, alpha: 0.4 }, step: 0.3, fill: 0.9, depth: 1.6, line: INK, hatch: Hatch.slope, follow: walk });
   for (let i = 0; i < 26; i++) { const x = x1 + 12 + (far - x1 - 18) * ((i * 0.618) % 1), len = 2.5 + 5 * r(), v = 0.22 + 0.68 * r(), q = (u: number): Pt => { const px = x + u * len; return [px, walk(px) + (under(px) - walk(px)) * (v + 0.05 * Math.sin(u * 5 + i))]; }; seam(l, [q(0), q(0.3), q(0.6), q(1)], 0.035, (px, py) => mix3(boughPaint(px, py) as ReturnType<typeof wood>, hex(GIANT.deep), 0.45)); }
   branches(l, g, page, true);
-  const fibre = stem(l, r, { left: g.face, right: g.back, top: high, foot: foot + 0.05, tones: GIANT, sun: -0.68, flutes: 9, knots: KNOTS.map((k) => ({ ...k, x: k.x + g.x0 - 30, y: k.y + foot })), line: INK, shade: { dx: -0.12, dy: 0.05, soft: 0.9, alpha: 0.34 } });
+  const fibre = stem(l, r, { left: g.face, right: g.back, top: high, foot: foot + 0.6, tones: GIANT, sun: -0.68, flutes: 9, knots: KNOTS.map((k) => ({ ...k, x: k.x + g.x0 - 30, y: k.y + foot })), line: INK, shade: { dx: -0.12, dy: 0.05, soft: 0.9, alpha: 0.34 } });
   // Fine grain, close together, swinging around every knot.
   for (let i = 0; i < 60; i++) { const t = 0.02 + 0.96 * ((i * 0.618) % 1), a = high + 0.8 + (foot - high) * 0.7 * r(), b = Math.min(foot - 0.3, a + 1.5 + 5 * r()), p: Pt[] = []; for (let y = a; y < b; y += 0.7) p.push([fibre(t + 0.004 * Math.sin(y * 0.6 + i), y), y]); if (p.length > 2) seam(l, p, 0.012, i % 3 ? '#A07B5C' : '#FBEBC8'); }
+  base(l, r, g);
   resin(l, g);
   moss(l, r, left.x0, g.x0 - 0.05, tl, 0.42, MOSS, { line: INK, puff: 0 });
   // Up here rain and leaves have turned to earth.
@@ -108,6 +104,21 @@ function giant(g: Giant, page: PageDef): LayerBuilder {
   for (const [u, h, w] of [[13.6, 1.4, 1.1], [18.4, 2.0, 1.5], [25, 1.5, 1.2], [31, 2.1, 1.6]] as const) beard(l, r, x1 + u, under(x1 + u) - 0.1, h, w, ['#A9B65E', '#7F9A50', '#C0C25E']);
   for (const [u, s] of [[15.4, 0.9], [22, 1.1], [28.4, 0.9]] as const) fern(l, r, x1 + u, under(x1 + u) - 0.6, s, FERN, { hang: true });
   return l;
+}
+/** It holds on: its folds run out into roots as thick as trees, and the earth has come up between them. */
+function base(l: LayerBuilder, r: Rng, { x0, foot, face, back }: Giant) {
+  const wood = round(GIANT), lit = shine(-0.68), trunk: Paint = (x, y) => wood(lit((x - face(y)) / (back(y) - face(y))));
+  const earth = (x: number) => foot + 0.12 + 0.3 * Math.sin((x - x0) * 0.9 + 0.6) * Math.sin((x - x0) * 0.37) + 0.12 * Math.sin(x * 2.3) - 0.25 * smooth(x0 + 13, x0 + 22, x), top: Pt[] = [];
+  const root = (w: number, x: number, up: number, ...p: [number, number][]) => limb(l, r, { pts: [[x0 + x, foot - up], ...p.map(([u, v]): Pt => [x0 + x + u, foot + v])], w: [w, 0.06], tones: GIANT, sun: SUN, rings: 5, line: 0.15, grown: 0.55, from: trunk, shade: { dx: 0.05, dy: 0.12, soft: 0.5, alpha: 0.16 } });
+  root(0.5, 12.4, 1.2, [-0.2, 0.4], [-1.5, 1.8], [-3.0, 2.5], [-3.8, 3.8]); root(0.42, 7.4, 1.4, [0.5, 0.6], [1.1, 2.1], [0.8, 3.8]);
+  for (let x = x0 + 0.2; x < x0 + 30; x += 1.1) top.push([x, earth(x)]);
+  l.sheet([[x0 - 1.2, foot + 0.9], [x0 - 0.5, foot + 0.14], [x0 + 0.2, foot + 0.04], ...top.slice(1), [x0 + 30, foot + 2.2, 1], ...top.slice(1).reverse().map(([x, y]): Pt => [x, y + 1.7 + 0.2 * Math.sin(x)])], { paint: wash('#A89A66', '#7D7350', foot, foot + 1.8), shade: { dx: 0.02, dy: -0.12, soft: 0.45, alpha: 0.4 }, step: 0.2, fill: 0.8, depth: 1.1, line: 0.5, hatch: Hatch.slope, follow: earth });
+  moss(l, r, x0 + 0.5, x0 + 24, (x) => earth(x) - 0.02, 0.42, MOSS, { line: 0.5, puff: 0.08 });
+  root(1.2, 13.4, 6, [0.3, -2.6], [1.8, -0.4], [1.8, 0.5], [3.6, 1.6], [6.4, 2.4], [9, 3.8]); root(1.15, 11.4, 6.6, [0.2, -3], [0.9, -0.9], [1.0, 0.9], [1.9, 2.8], [2.2, 6]);
+  root(1.1, 9.2, 5.6, [-0.1, -2.6], [0.1, -0.7], [0.1, 0.9], [0.8, 2.6], [0.1, 6]); root(1.05, 6.4, 6.4, [0.1, -3], [0, -0.8], [-0.4, 0.9], [-1.4, 2.2], [-1.6, 5.5]);
+  root(0.9, 3.6, 5.4, [0.1, -2.6], [0, -0.7], [-0.5, 0.7], [-1.9, 2.1], [-3.5, 3.4], [-3.9, 5.5]); root(0.62, 1.7, 4.6, [0, -2.2], [-0.1, -0.6], [-0.5, 0.35], [-1.7, 1.1], [-4.4, 1.7], [-7.0, 2.4], [-9.2, 3.9]);
+  root(0.3, 0.9, 2.6, [0, -1.2], [-0.15, -0.35], [-0.6, 0.42], [-2.6, 0.85], [-4.4, 1.0], [-6.0, 1.7]);
+  for (const [x, s] of [[4.9, 1.1], [7.9, 0.8], [11.0, 1.2], [16.8, 1.0], [2.5, 0.6]] as const) fern(l, r, x0 + x, earth(x0 + x) + 0.12, s, FERN, { fronds: 6 });
 }
 /** Three places to rest. Each is as strong as it looks as far as one can stand on it; what is beyond bends. */
 function branches(l: LayerBuilder, g: Giant, page: PageDef, mine: boolean) {
@@ -127,11 +138,13 @@ function branches(l: LayerBuilder, g: Giant, page: PageDef, mine: boolean) {
 }
 /** Resin has run here for a thousand years: ribs of it, and drops that hardened on the way. */
 function resin(l: LayerBuilder, g: Giant) {
-  const h = g.foot - g.crown, tear = (x: number, y: number, s: number) => {
-    l.sheet([[x - 0.35 * s, y - 2.2 * s], [x + 0.05 * s, y - 2.5 * s], [x + 0.30 * s, y - 1.2 * s], [x + 0.55 * s, y], [x + 0.3 * s, y + 0.55 * s], [x - 0.25 * s, y + 0.55 * s], [x - 0.55 * s, y], [x - 0.32 * s, y - 1.1 * s]], { paint: (_x, v) => mix3(hex('#B4661A'), hex('#F2B04A'), clamp((v - y + 2 * s) / (2.6 * s), 0, 1)), shade: { dx: 0.05, dy: 0.08, soft: 0.14, alpha: 0.36 }, step: 0.08, depth: 0.24, line: 0.5 });
-    l.strip([[x - 0.18 * s, y - 0.5 * s], [x - 0.22 * s, y + 0.05 * s]], () => 0.07 * s, { paint: '#FFF0C8', mat: Mat.gleam, shade: null, step: 0.1 });
+  const h = g.foot - g.crown, amber = ['#A8702F', '#DDA24C'].map(hex) as [RGB, RGB], tear = (x: number, y: number, s: number) => {
+    l.sheet([[x - 0.35 * s, y - 2.2 * s], [x + 0.05 * s, y - 2.5 * s], [x + 0.30 * s, y - 1.2 * s], [x + 0.55 * s, y], [x + 0.3 * s, y + 0.55 * s], [x - 0.25 * s, y + 0.55 * s], [x - 0.55 * s, y], [x - 0.32 * s, y - 1.1 * s]], { paint: (_x, v) => mix3(amber[0], amber[1], clamp((v - y + 2 * s) / (2.6 * s), 0, 1)), mat: Mat.ink, shade: { dx: 0.05, dy: 0.08, soft: 0.14, alpha: 0.36 }, step: 0.08, depth: 0.24, line: 0.5 });
+    l.strip([[x - 0.18 * s, y - 0.5 * s], [x - 0.22 * s, y + 0.05 * s]], () => 0.07 * s, { paint: '#FFF0C8', mat: Mat.ink, shade: null, step: 0.1 });
   };
-  for (const [u, v, s] of [[2.3, 0.16, 0.34], [3.0, 0.2, 0.2], [2.1, 0.43, 0.24], [2.7, 0.62, 0.38], [2.3, 0.67, 0.18], [3.4, 0.86, 0.26]] as const) { const y = g.crown + h * v; tear(g.face(y) + u, y, s); }
+  for (const [u, v, s] of [[2.3, 0.16, 0.5], [3.0, 0.21, 0.32], [2.2, 0.43, 0.38], [2.8, 0.62, 0.56], [2.2, 0.68, 0.3], [3.3, 0.84, 0.4]] as const) { const y = g.crown + h * v; tear(g.face(y) + u, y, s); }
+  // Where the runs reach the ground they gather.
+  for (const [u, w] of [[-0.1, 0.55], [1.15, 0.42], [0.5, 0.7]] as const) l.sheet([[g.x0 + u - w, g.foot + 0.12], [g.x0 + u - w * 0.4, g.foot - 0.06], [g.x0 + u + w * 0.5, g.foot - 0.05], [g.x0 + u + w, g.foot + 0.14], [g.x0 + u + w * 0.3, g.foot + 0.36], [g.x0 + u - w * 0.6, g.foot + 0.3]], { paint: (_x, v) => mix3(amber[1], amber[0], clamp((v - g.foot) / 0.3, 0, 1)), mat: Mat.ink, shade: { dx: 0.03, dy: 0.05, soft: 0.12, alpha: 0.36 }, step: 0.1, depth: 0.12, line: 0.5 });
 }
 /** The tree beside it, younger; its branch reaches out over the path. */
 function neighbour(page: PageDef, g: Giant): LayerBuilder {
@@ -139,14 +152,14 @@ function neighbour(page: PageDef, g: Giant): LayerBuilder {
   const x = b ? b.x0 - 1.5 : 17;
   branches(l, g, page, false);
   column(l, r, { x, w: 1.05, lean: -1.4, foot: g.foot + 0.6, top: g.foot - 46, tones: NEXT, sun: -0.6, flare: 0.9, ridges: 16, cracks: 24, show: [-38, 0], knots: [{ x: x + 0.2, y: -14.2, s: 0.4 }, { x: x - 0.1, y: -3.4, s: 0.34 }] });
-  limb(l, r, { pts: [[x - 0.6, -17.5], [x - 2.6, -19.4], [x - 5.6, -20.2], [x - 9, -22.4]], w: [0.42, 0.08], tones: NEXT, sun: SUN, rings: 5, line: 0.5 });
-  limb(l, r, { pts: [[x - 0.4, -26], [x + 1.6, -28], [x + 4, -28.8], [x + 6, -30.5]], w: [0.34, 0.06], tones: NEXT, sun: SUN, rings: 5, line: 0.5 });
+  limb(l, r, { pts: [[x - 0.1, -16.9], [x - 2.6, -19.4], [x - 5.6, -20.2], [x - 9, -22.4]], w: [0.42, 0.08], tones: NEXT, sun: SUN, rings: 5, line: 0.5, grown: 0.22 });
+  limb(l, r, { pts: [[x - 0.1, -25.6], [x + 1.6, -28], [x + 4, -28.8], [x + 6, -30.5]], w: [0.34, 0.06], tones: NEXT, sun: SUN, rings: 5, line: 0.5, grown: 0.22 });
   return l;
 }
 /** Leaves with the light in them, high above the path. */
 function leaves(g: Giant): LayerBuilder {
   const l = new LayerBuilder(0.4), r = rng(52), h = g.crown;
-  for (const [x, y, w, k] of [[20, h - 17, 6, 0.8], [30, h - 17.6, 4.6, 0.7], [35, h - 19.6, 7, 0.9], [43.5, h - 17.6, 5, 0.7], [50.5, h - 20.6, 5, 0.6], [57, h - 24, 7, 0.9], [66, h - 19.6, 5.5, 0.7], [24.2, h - 13, 2.6, 0.7], [11, h - 12.4, 4.4, 0.8], [6, h - 4.8, 3.6, 0.8]] as const) crown(l, r, x, y, w, w * k * 0.8, 0.36, LEAF.near, sunny, { n: 12, line: 0.35 });
+  for (const [x, y, w, k] of [[20, h - 17, 6, 0.8], [30, h - 17.6, 4.6, 0.7], [35, h - 19.6, 7, 0.9], [42.5, h - 18.4, 4.6, 0.7], [50.5, h - 23.4, 5, 0.6], [57, h - 24, 7, 0.9], [66, h - 19.6, 5.5, 0.7], [24.2, h - 13, 2.6, 0.7], [11, h - 12.4, 4.4, 0.8], [6, h - 4.8, 3.6, 0.8]] as const) crown(l, r, x, y, w, w * k * 0.8, 0.36, LEAF.near, sunny, { n: 12, line: 0.35 });
   return l;
 }
 function props(page: PageDef, g: Giant): [LayerBuilder, LayerDef] {

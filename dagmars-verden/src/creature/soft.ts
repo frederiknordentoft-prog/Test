@@ -27,7 +27,7 @@ export class Soft {
   /** Per bone: index into parts, or -1 - index into loose. */
   private slot: Int16Array;
   readonly wings: Wing[] = [];
-  readonly heads: Part[][] = []; readonly tails: Part[][] = []; readonly arms: { parts: Part[]; side: 1 | -1; /** Hangs from the head in front of all legs. */ trunk: boolean }[] = []; readonly horns: Part[] = [];
+  readonly heads: Part[][] = []; readonly tails: Part[][] = []; readonly arms: { parts: Part[]; side: 1 | -1; /** Hangs from the head in front of all legs. */ trunk: boolean; /** 0..1, kept off the ground in front of it. */ held: number }[] = []; readonly horns: Part[] = [];
   /** Seconds one beat takes. */
   readonly beatTime: number;
   private beat = 1; private open = 0; private flutter = 0;
@@ -54,7 +54,7 @@ export class Soft {
       if (l.kind === 'head') { this.heads.push(parts); this.faces.add(parts[parts.length - 1]!); }
       if (l.kind === 'tail') this.tails.push(parts);
       if (l.kind === 'horn') this.horns.push(...parts);
-      if (l.kind === 'arm') this.arms.push({ parts, side, trunk: isTrunk(l, limbs, rig) });
+      if (l.kind === 'arm') this.arms.push({ parts, side, trunk: isTrunk(l, limbs, rig), held: 0 });
       if (l.kind !== 'wing') continue;
       area += l.area;
       const down = dx > 0.3 * len ? 1 : -1, toDown = Math.acos(clamp(dy / len, -1, 1)), folded = l.confidence < 0.5;
@@ -94,6 +94,8 @@ export class Soft {
       p.aim = lerp(p.aim, clamp(wrap(angle - a), -1, 1) * p.feel.limit + 0.13 * Math.sin(2.3 * time + 1.7 * p.bone), k * (this.faces.has(p) ? 0.25 : 1));
     }
   }
+  /** How far a trunk is held up. */
+  get held(): number { return this.arms.reduce((m, a) => Math.max(m, a.held), 0); }
   /** Arms that climb reach further than arms that swing. */
   free = 1;
 

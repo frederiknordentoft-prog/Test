@@ -14,7 +14,7 @@ export type LayerDef = {
   push?: boolean;
   /** The frame nearest the eye: keeps to the sides of the screen. */
   duck?: boolean;
-  /** The bank under the eye: its heights are measured from the lower edge of the picture. The camera height above which it sinks out of sight. */
+  /** The bank under the eye: its heights are measured from the lower edge of the picture. The camera height above which it sinks out of sight. Above 0: it hangs in from the upper edge. */
   sill?: number;
   /** While the page is faded: how light its darkest and its lightest paint is. By default the further away, the paler. */
   tone?: [number, number];
@@ -43,9 +43,12 @@ export type Bird = { x: number; y: number; size: number; /** Flying path radius,
 /**
  * A piece of paper in the plane of play that moves by itself; it is painted as it lies at rest.
  * 'lever': turns around pivot with things.tilt. 'breath': swells around pivot by `amount` (parts of its size) as things.breath goes from -1 to 1.
+ * 'nose': the same, but with what goes through the nose of the sleeper, the snort included.
+ * 'sniff', 'snort': a layer of `stream`s that run by the breath, or once, when it has been woken.
+ * 'afloat': carried by the current from one bank to the other. Every piece says with `follow` where its middle is.
  * 'lid': an eyelid, shut at rest, drawn back towards pivot when things.awake >= 0, and trembling a little with things.stir.
  */
-export type Mover = LayerDef & { how: 'lever' | 'breath' | 'lid'; pivot: { x: number; y: number }; amount?: number; /** Drawn over whoever walks there. */ front?: boolean };
+export type Mover = LayerDef & { how: 'lever' | 'breath' | 'nose' | 'sniff' | 'snort' | 'afloat' | 'lid'; pivot: { x: number; y: number }; amount?: number; /** Drawn over whoever walks there. */ front?: boolean };
 /** How the water of a 'water' zone looks. The world draws it: a back sheet behind whoever is in it, a thin veil and the bright surface line in front. */
 export type Water = { surface: RGB; deep: RGB; glint: RGB; /** How much the veil hides at the bottom, 0..1. */ veil: number; /** So many of the last far layers stand in the water, in front of its back sheet. */ inside?: number };
 /** Resin running down a 'resin' zone, and the drops that let go. */

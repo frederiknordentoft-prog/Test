@@ -13,7 +13,7 @@ const COMMON = `
 uniform sampler2D uForm; uniform sampler2D uInk; uniform sampler2D uMat; uniform sampler2D uGrain;
 uniform vec4 uRect;   // where the baked ink lies on the sheet: x, y, and sheet -> texture scale
 uniform vec3 uFill; uniform float uHand; uniform float uSeed; uniform float uPx; // uPx: device px per tern of this creature
-uniform vec3 uBase; uniform float uLoose; // a point of the ground line it stands on and its slope; 1: the ground hides nothing, -1: it has fallen into the hole
+uniform vec3 uBase; uniform float uLoose; // a point of the ground line it stands on and its slope; 1: the ground hides nothing, -1: it has fallen into the hole, or stands in water, and the bank is in front of whatever goes into it
 uniform float uWash; // 0..1: how much of the page's colour has run into the paper
 uniform float uLine; // 1: it is all line and no body: the ink and a wider edge of paper have to carry the colour
 uniform float uCold; // 0..1: it stands out in the grey world and takes its light
@@ -26,7 +26,7 @@ vec2 inkUv(vec2 s){ return vec2((s.x-uRect.x)*uRect.z,1.-(s.y-uRect.y)*uRect.w);
 vec4 grain(vec2 p){ return texture(uGrain,p/${GRAIN_TILE.toFixed(1)}); }
 // The hand that cut it was good, not perfect.
 // Out in the world, less of the bare paper is left around it than on the sheet.
-float cutAt(vec2 s,float sd){ return sd+EDGE-(.05-.075*uLine)*uWash-.04*uCold+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
+float cutAt(vec2 s,float sd){ return sd+EDGE-(.05-.05*uLine)*uWash-.04*uCold+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
 /** Height of the ground at x, and in y how steep it is there. Over the hole it is very far down. */
 vec2 floorAt(float x){ if(x>uGap.x&&x<uGap.y) return vec2(1e3,0.); float u=clamp((x-uSpan.x)/uSpan.y,0.,float(FLOOR)-1.001); int i=int(u); float a=uFloor[i], b=uFloor[i+1]; return vec2(mix(a,b,u-float(i)),abs(b-a)/uSpan.y); }
 /** Height of the ground line it stands on, carried on past its feet. */
@@ -127,13 +127,13 @@ ${eye ? `
     float all=1.+.55*ring-.50*wet, grit=1.+1.5*(.5-g.r)+.7*(.5-g2.r), pool=smoothstep(.12,.62,near);
     float dry=1.-(1.-smoothstep(.55,1.15,length(vS-uFace.xy)/max(uFace.z,.01)+slow*.35))*.78*step(.02,uFace.z);
     if(uOwned>0.) dry*=1.-smoothstep(.03,.22,texture(uOwn,inkUv(vS)).a);
-    float k=wash*dry*all*grit*(.72+.62*pool)*(1.+.45*uHas.x)*(1.+.5*uLine*smoothstep(.12,.0,sd));
+    float k=wash*dry*all*grit*(.72+.62*pool)*(1.+.45*uHas.x)*(1.+.32*uLine*smoothstep(.12,.0,sd));
     // On rough paper a brush that runs dry only touches the tops.
     k*=mix(1.,smoothstep(.30,.62,g.r*.6+.4*g2.r+.35*(k1+k2)),.5);
     paper*=pow(uPigA,vec3(1.15*k*k1))*pow(uPigB,vec3(1.05*k*k2))*mix(mix(vec3(1.),vec3(.93,.965,1.0),wash),mix(vec3(1.),vec3(1.0,.965,.90)*mix(vec3(1.),tone,.35),wash),sun);
     paper*=1.-.20*exp(-pow((tide-.06)*14.,2.))*step(uWash,.999);
     // Ink is made of colours too, and water draws them apart: in the middle of the line, never at its edge.
-    vec2 inward=(F.gb-.5)*2.; float thin=max(.6*uLine,1.-smoothstep(.20,.34,max(sd,dist(form(vS-inward*(.34/max(length(inward),.12)))))));
+    vec2 inward=(F.gb-.5)*2.; float thin=(1.-smoothstep(.20,.34,max(sd,dist(form(vS-inward*(.34/max(length(inward),.12)))))))*(1.-.32*uLine);
     float core=smoothstep(.62,.97,textureLod(uInk,inkUv(at),log2(.10*texel)).a), i1=grain(vS*.42+uSeed*3.3).b*.62+w2.b*.38+(g2.b-.5)*.16;
     open=smoothstep(.37,.66,i1+.20*thin)*core*(.62+.38*thin)*dry; rings=exp(-pow((i1+.20*thin-.40)*26.,2.))*core;
     tint=mix(uPigA,uPigB,smoothstep(.28,.72,w1.b+(g2.b-.5)*.25)); tint=pow(tint,vec3(2.1)); tint=mix(tint,vec3(dot(tint,vec3(.3,.5,.2)))*vec3(.80,.86,1.15),.05+.38*smoothstep(.15,.7,tint.r-tint.b))*(.62+.40*thin+.75*(.5-g.r)+.28*wet); }

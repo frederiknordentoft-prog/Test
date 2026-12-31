@@ -2,7 +2,7 @@ import type { Abilities, Rig, SimInput, Tern } from '../core/types';
 import { rng, type Rng } from '../core/rng';
 import { canGlide, sinkSpeed } from './body';
 import { profileAt, type PageDef } from './page';
-import { PageRun } from './run';
+import { landingBefore, PageRun } from './run';
 import { climbTop, isVoid } from './terrain';
 
 /** How one try is played. Each failed try draws a new one. */
@@ -24,10 +24,14 @@ export class Bot {
   private backTo: Tern | null = null;
   private cooldown = 0;
   private furthest: Tern = -Infinity;
+  /** The last safe place before the obstacle. */
+  private readonly edge: Tern;
 
   constructor(private readonly run: PageRun, seed = 1) {
     this.rand = rng(seed);
     this.now = style(this.rand, 0);
+    const { checkpoints, obstacle } = run.page;
+    this.edge = checkpoints[landingBefore(checkpoints, obstacle.rect.x0)]!.x;
   }
 
   think(): SimInput {
@@ -41,7 +45,7 @@ export class Bot {
     if (b.mode === 'swim') { this.swim(); return i; }
     if (page.lever && b.x < page.lever.pivot && !page.things!.hooked && page.things!.pressed === 1) { i.move = 0; this.stuck = 0; this.backTo = null; return i; }
     if (page.sleeper && this.tries % 2 && b.x > page.sleeper.body.x0 - 4) i.move = 0.4;
-    if (page.sleeper && canGlide(b.a) && b.mode === 'ground' && b.x > page.checkpoints.at(-1)!.x - 0.3 && b.x < page.sleeper.body.x1 - 2) this.press(0.3);
+    if (page.sleeper && canGlide(b.a) && b.mode === 'ground' && b.x > this.edge - 0.3 && b.x < page.sleeper.body.x1 - 2) this.press(0.3);
     if (page.ledges.length && canGlide(b.a) && !b.a.climbs && b.x > page.ledges[1]!.x0 - 3 && b.y > page.obstacle.rect.y0 + 1) { this.flyUp(page); return i; }
     if (b.mode === 'ground' && b.x > this.furthest + 0.01) { this.furthest = b.x; this.backTo = null; }
     if (b.mode !== 'ground' && this.backTo === null) { this.fly(page); return i; }

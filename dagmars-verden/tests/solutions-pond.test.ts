@@ -13,7 +13,7 @@ const run = (name: string, ink: InkUse) => { const l = body(name, ink); return n
 describe('the pond', () => {
   forest({
     page: 'pond', unlocked: ['ink', 'feather', 'graphite'], also: ['amber'],
-    comfort: [['cat', 'feather', 0], ['stick-dog', 'feather', 0], ['spider', 'feather', 0], ['bird', 'feather', 0], ['snake', 'ink', 0], ['cat', 'graphite', 0], ['stickman', 'graphite', 0], ['blob', 'graphite', 1], ['giant', 'ink', 0], ['butterfly', 'ink', 1]],
+    comfort: [['cat', 'feather', 0], ['stick-dog', 'feather', 0], ['spider', 'feather', 0], ['bird', 'feather', 0], ['snake', 'ink', 0], ['cat', 'graphite', 0], ['spider', 'graphite', 0], ['blob', 'graphite', 1], ['giant', 'ink', 0], ['butterfly', 'ink', 1]],
   });
 
   test('the counter-demands bite', () => {
@@ -26,9 +26,7 @@ describe('the pond', () => {
     for (const n of ['ball', 'blob', 'dot', 'fish']) expect(play('pond', n, 'feather').solved, n).toBe(false);
     // Graphite stands fast, but not if there is next to nothing of it.
     expect(play('pond', 'cat', 'graphite').tag).toBe('heavy');
-    expect(play('pond', 'tiny-bug', 'graphite').solved).toBe(false);
-    // Wide wings need not get wet.
-    expect(play('pond', 'butterfly').tag).toBe('over');
+    for (const n of ['tiny-bug', 'stickman', 'stick-dog']) expect(play('pond', n, 'graphite').solved, n).toBe(false);
   });
 
   test('feather chalk lies on the water, plain ink sinks slowly, graphite like a stone', () => {

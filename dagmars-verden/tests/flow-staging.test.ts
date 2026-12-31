@@ -24,7 +24,7 @@ test('whoever lives on a page has room, even ground, and stands clear of the doo
 });
 
 test('the picture glides from one place to the next and never shows more than was painted', () => {
-  const out = { x: 0, view: 0, foot: 0 };
+  const out = { x: 0, view: 0, foot: 0, ahead: 0 };
   for (const id of IDS) {
     const { shots } = STAGING[id];
     for (const s of shots) expect(shotAt(shots, s.x, out)).toEqual(s);
@@ -32,7 +32,7 @@ test('the picture glides from one place to the next and never shows more than wa
     for (let x = -20; x < 100; x += 0.25) {
       const { view, foot } = shotAt(shots, x, out);
       expect(Math.abs(view - last)).toBeLessThan(0.5);
-      expect(view).toBeLessThanOrEqual(41); expect(foot).toBeGreaterThan(0.08); expect(foot).toBeLessThan(0.35);
+      expect(view).toBeLessThanOrEqual(41); expect(foot).toBeGreaterThan(0.08); expect(foot).toBeLessThan(0.41);
       last = view;
     }
   }

@@ -209,6 +209,7 @@ export class Game {
   private async buildStage(id: PageId, hero: Being | null, from: -1 | 1, mine = ++this.ticket) {
     const b = this.book!, st = this.state(id);
     this.loading = true;
+    const was = this.place.page === id ? this.place : null, up = was?.hooked;
     const [draft, others] = await Promise.all([
       save.get<Draft>(`draft:${b.id}`),
       Promise.all(company(this.drawings, id, hero?.drawing.id, this.place).map((d) => raise(this.kit, d, LIVING_PPT))),
@@ -219,20 +220,23 @@ export class Game {
     if (next) void prepareWorld(next);
     if (mine !== this.ticket) { hero?.dispose(); for (const o of others) o.dispose(); return; }
     this.loading = false;
+    const saved = draft?.page === id ? draft : null, kept = lines(saved?.strokes);
     this.stage = new Stage(this.kit, this.post, this.sheet, id, {
       drawn: (d) => this.drawn(d),
-      draft: (strokes) => { void save.set(`draft:${b.id}`, strokes ? ({ page: id, strokes } satisfies Draft) : undefined); },
+      draft: (strokes, others) => { void save.set(`draft:${b.id}`, strokes.length || Object.keys(others).length ? ({ page: id, strokes, others } satisfies Draft) : undefined); },
       solved: (p, tag) => { solve(b, p, tag); this.keep(); },
-      here: (hero, others) => { this.place = { page: id, hero, others }; void save.set(`place:${b.id}`, { ...this.place }); },
+      here: (hero, others) => { this.keepPlace({ hero, others }); },
+      reached: (at, hooked) => { this.keepPlace({ at, hooked }); },
       attempts: (p, n) => { this.state(p).attempts = n; this.keep(); },
       left: (side) => this.leave(side),
       unlocked: () => this.unlocked(b),
     }, {
-      restored: st.restored, attempts: st.attempts, hero, from, dwellers: others, bookId: b.id, reducedMotion: this.f.reducedMotion, firstWake: !this.wokenBefore,
-      draft: draft?.page === id ? adopt(lines(draft.strokes), hero?.drawing.strokes ?? []) : null,
+      restored: st.restored, attempts: st.attempts, hero, from, at: was?.at, hooked: up !== undefined || st.found.some((t) => t === 'heavy' || t === 'together'), strong: up !== undefined && up === hero?.drawing.id, dwellers: others, bookId: b.id, reducedMotion: this.f.reducedMotion, firstWake: !this.wokenBefore,
+      draft: kept.length ? adopt(kept, hero?.drawing.strokes ?? []) : null,
+      drafts: Object.fromEntries(others.flatMap(({ drawing: d }) => { const s = lines(saved?.others?.[d.id]); return s.length ? [[d.id, adopt(s, d.strokes)]] : []; })),
     });
-    this.place = { page: id, hero: hero?.drawing.id ?? null, others: this.place.page === id ? this.place.others ?? [] : [] };
-    void save.set(`place:${b.id}`, { ...this.place });
+    this.place = { ...was, page: id, hero: hero?.drawing.id ?? null, others: was?.others ?? [] };
+    this.keepPlace({});
     this.sheet.warm(b.inks, b.pigments, this.f.dpr);
     // One tick and one update, so that everybody stands where they should in the first picture.
     this.stage.step(); this.f.dt = 1 / 60; this.stage.update(this.f, 1);
@@ -245,6 +249,8 @@ export class Game {
     void save.putDrawing(d); void save.set(`place:${d.bookId}`, { ...this.place }); void save.set(`draft:${d.bookId}`, undefined); void save.set('woken', true);
     this.drawnOn.add(d.pageId);
   }
+
+  private keepPlace(p: Partial<Place>) { Object.assign(this.place, p); void save.set(`place:${this.book!.id}`, { ...this.place }); }
 
   /** The tools of this book, and which of them the sheet has not shown before. */
   private unlocked(b: Book) {
@@ -343,7 +349,7 @@ export class Game {
   private update(alpha: number, dt: number) {
     const { f, stage, props } = this;
     f.dt = dt; f.time += dt;
-    if (this.portrait) { this.scene.wait(dt); return; }
+    if (this.portrait) { this.scene.wait(dt); if (this.mode === 'page') stage?.hush(); return; }
     if (this.mode === 'table') this.scene.update(dt);
     else if (this.mode === 'field') this.field.update(dt);
     else if (this.mode === 'turn') this.updateTurn(dt);

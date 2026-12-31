@@ -75,7 +75,7 @@ export const TEMPLATES: Template[] = [
   { kind: 'ink', when: (f) => share(f, 'graphite') > 0.5, say: () => 'Mest grafit. Smitter af.', weight: 3 },
   { kind: 'ink', when: (f) => share(f, 'graphite') > 0.1 && share(f, 'graphite') <= 0.5, say: () => 'Lidt grafit i kroppen. Det kan mærkes.', weight: 3 },
   { kind: 'ink', when: (f) => share(f, 'amber') > 0.5, say: () => 'Mest rav. Klistrer en smule.', weight: 3 },
-  { kind: 'step', when: (f) => f.e.abilities.climbs, say: () => 'Hænger ved.', weight: 3 },
+  { kind: 'step', when: (f) => f.e.abilities.climbs && share(f, 'amber') <= 0.5, say: () => 'Hænger ved.', weight: 3 },
   { kind: 'depth', when: (f) => f.e.abilities.density > 1.6, say: () => 'Synker som en sten.', weight: 3 },
   { kind: 'depth', when: (f) => f.e.abilities.density < 0.6, say: () => 'Ligger højt i vandet.', weight: 2 },
   { kind: 'depth', when: (f) => f.e.abilities.density >= 0.6 && f.e.abilities.density < 0.95, say: () => 'Flyder, men kun lige.', weight: 2 },

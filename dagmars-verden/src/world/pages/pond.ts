@@ -10,7 +10,7 @@ import type { Pt } from '../geom';
 import { shaft } from '../heaven';
 import { blocks, on, pocket, roots, slab, slopeStrokes, strata, type Block } from '../land';
 import { rock, type Greys } from '../rock';
-import type { LayerDef, Scene } from '../scene';
+import type { LayerDef, Mover, Scene } from '../scene';
 import { water } from '../sea';
 import { well } from '../well';
 import type { Place } from '../places';
@@ -78,15 +78,16 @@ function rushes(l: LayerBuilder, r: Rng, x: number, y: number, n: number, h: num
 }
 /** Pads that lie on the water, seen from low down, some with a flower. */
 function lilies(l: LayerBuilder, r: Rng, y: number, list: readonly (readonly [x: number, s: number, flower?: number])[], paints: readonly string[], squash = 0.17) {
+  const rocks = { drift: 0.12, seed: 0.3 };
   for (const [x, s, flower] of list) {
     const a0 = r() * 6.28, p: Pt[] = [[x, y, 1]];
     for (let i = 0; i <= 12; i++) { const a = a0 + 0.28 + (i / 12) * 5.75, k = s * (0.94 + 0.09 * r()); p.push([x + Math.cos(a) * k, y + Math.sin(a) * k * squash, i === 0 || i === 12 ? 1 : undefined]); }
-    l.sheet(p, { paint: paints[Math.floor(r() * paints.length)]!, shade: { dx: 0.02, dy: 0.05, soft: 0.1, alpha: 0.4 }, step: 0.08, depth: 0.1, line: 0.5, hatch: Hatch.level });
-    for (const a of [-0.5, 0.5, 2.4, 3.6]) l.strip([[x, y], [x + Math.cos(a) * s * 0.8, y + Math.sin(a) * s * 0.8 * squash]], (t) => 0.012 * (1 - t), { paint: '#D3DE9C', mat: Mat.brush, shade: null, step: 0.2 });
+    l.sheet(p, { paint: paints[Math.floor(r() * paints.length)]!, shade: { dx: 0.02, dy: 0.05, soft: 0.1, alpha: 0.4 }, step: 0.08, depth: 0.1, line: 0.5, hatch: Hatch.level, ...rocks });
+    for (const a of [-0.5, 0.5, 2.4, 3.6]) l.strip([[x, y], [x + Math.cos(a) * s * 0.8, y + Math.sin(a) * s * 0.8 * squash]], (t) => 0.012 * (1 - t), { paint: '#D3DE9C', mat: Mat.brush, shade: null, step: 0.2, ...rocks });
     if (!flower) continue;
     const fx = x + s * 0.35, f = flower;
-    for (let i = 0; i < 11; i++) { const k = i / 10, a = -Math.PI * (i % 2 ? 0.08 + 0.84 * k : 0.2 + 0.6 * k), len = f * (i % 2 ? 1 : 0.8), tx = fx + Math.cos(a) * len, ty = y - 0.03 + Math.sin(a) * len * 0.72; l.strip([[fx, y - 0.01], [(fx + tx) / 2 + Math.cos(a) * 0.04, (y + ty) / 2], [tx, ty]], (t) => f * 0.17 * Math.sin(Math.PI * clamp(0.1 + 0.88 * t, 0, 1)), { paint: i % 2 ? '#F1EDDC' : '#FFFDF2', shade: null, step: 0.05, line: 0.4 }); }
-    l.strip([[fx - f * 0.16, y - f * 0.2], [fx + f * 0.16, y - f * 0.22]], () => f * 0.09, { paint: '#E7C765', shade: null, step: 0.05 });
+    for (let i = 0; i < 11; i++) { const k = i / 10, a = -Math.PI * (i % 2 ? 0.08 + 0.84 * k : 0.2 + 0.6 * k), len = f * (i % 2 ? 1 : 0.8), tx = fx + Math.cos(a) * len, ty = y - 0.03 + Math.sin(a) * len * 0.72; l.strip([[fx, y - 0.01], [(fx + tx) / 2 + Math.cos(a) * 0.04, (y + ty) / 2], [tx, ty]], (t) => f * 0.17 * Math.sin(Math.PI * clamp(0.1 + 0.88 * t, 0, 1)), { paint: i % 2 ? '#F1EDDC' : '#FFFDF2', shade: null, step: 0.05, line: 0.4, ...rocks }); }
+    l.strip([[fx - f * 0.16, y - f * 0.2], [fx + f * 0.16, y - f * 0.22]], () => f * 0.09, { paint: '#E7C765', shade: null, step: 0.05, ...rocks });
   }
 }
 
@@ -137,13 +138,14 @@ function great(): LayerBuilder {
     column(l, r, { x, w, foot: y + 1, top: -26, lean: (x < 30 ? 1 : -1) * 1.6, flare: 1.0, ridges: 11, cracks: 9, tones: DIM, sun: SUN, line: 0.4, show: [-15, y], knots: [{ x: x + 0.4, y: -7.4, s: 0.34 }], sink: { from: -3.2, to: 0.4, into: '#8FAE80', most: 0.35 } });
     for (const d of [-1, 1]) limb(l, r, { pts: [[x + d * w * 0.8, -12.6 - r() * 2], [x + d * (w + 1.6), -13.6 - r()], [x + d * (w + 4), -13.9 - r() * 1.4], [x + d * (w + 6.5), -14.8 - r()]], w: [0.4, 0.08], tones: DIM, sun: { x: -0.4, y: -0.9 } });
   }
-  canopy(l, r, 0, 68, (x) => -13.4 - 4.6 * Math.exp(-(((x - 31) / 10) ** 2)) - 0.9 * Math.sin(x * 0.55 + 1), 3.4, 0.36, [['#6F9058', '#325A48'], ['#4C7349', '#214639'], ['#335A42', '#15332B']]);
-  // Boughs let down into the light.
-  for (const [x, yy, d, n] of [[13.4, -13.4, 1, 11], [17, -15.4, 1, 13], [45.4, -14.2, -1, 12], [41.2, -16.6, -1, 13]] as const) {
-    const q: Pt[] = [[x, yy], [x + d * 1.5, yy + 0.3], [x + d * 3.2, yy + 1.1], [x + d * 4.6, yy + 2.6]];
+  const rim = (x: number) => -13.4 - 4.6 * Math.exp(-(((x - 31) / 10) ** 2)) - 0.9 * Math.sin(x * 0.55 + 1);
+  // Boughs let down into the light. They come out of the leaves, so the leaves are laid over them.
+  for (const [x, d, n] of [[13.4, 1, 11], [18.6, 1, 13], [46.4, -1, 12], [40.6, -1, 13]] as const) {
+    const y = rim(x) - 1.2, q: Pt[] = [[x, y], [x + d * 1.3, y + 1.1], [x + d * 2.5, y + 2.7], [x + d * 3.2, y + 4.8]];
     twig(l, r, q, 0.42, n * 2, LEAF, '#24433A', { shade: null });
-    for (const k of [1, 2]) twig(l, r, [q[k]!, [q[k]![0] + d * 0.5, q[k]![1] + 0.8], [q[k]![0] + d * 0.8, q[k]![1] + 1.9]], 0.38, n, LEAF, '#24433A', { shade: null });
+    for (const k of [1, 2]) twig(l, r, [q[k]!, [q[k]![0] + d * 0.3, q[k]![1] + 1.1], [q[k]![0] + d * 0.4, q[k]![1] + 2.3]], 0.38, n, LEAF, '#24433A', { shade: null });
   }
+  canopy(l, r, 0, 68, rim, 3.4, 0.36, [['#6F9058', '#325A48'], ['#4C7349', '#214639'], ['#335A42', '#15332B']]);
   return l;
 }
 const EDGE: Pt[] = [[-16, -2.0], [-8, -1.7], [0, -1.2], [7, -0.9], [13, -0.55], [18, -0.1], [21.5, 0.6], [24, 1.8], [30, 3], [38, 3], [42, 1.8], [44.5, 0.4], [48, -0.6], [55, -1.2], [64, -1.8], [82, -2.8]];
@@ -162,22 +164,28 @@ function alders(page: PageDef): LayerBuilder {
   const l = new LayerBuilder(0.6), r = rng(71), z = page.zones.find((q) => q.kind === 'water')!.rect, bed = on(blocks(page.ground)[0]!.pts), sun = { x: -0.4, y: -0.9 };
   /** Several stems from one stool, as alders grow; d: which way it leans out over the water. */
   const tree = (x: number, d: 1 | -1) => {
-    const foot = z.y0 - 0.75;
-    for (const [dx, reach, k] of [[-1.0, -1.7, 0.26], [1.2, 2.2, 0.28], [-0.4, -0.7, 0.2], [0.5, 1.0, 0.24], [1.6, 3.6, 0.19], [-1.3, -2.7, 0.16], [0.1, 0.25, 0.17]] as const) {
-      const ex = x + reach * d, ey = Math.max(bed(ex) + 0.35, z.y0 + 0.6);
-      limb(l, r, { pts: [[x + dx * d * 0.35, foot - 0.7], [x + dx * d * 0.95, foot + 0.05], [x + reach * d * 0.74, foot + (ey - foot) * 0.42], [x + reach * d * 0.9, foot + (ey - foot) * 0.75], [ex, ey]], w: [k, 0.045], tones: ALDER, sun, rings: 2 });
-    }
+    const foot = z.y0 - 0.1;
     for (const [dx, w, lean, top] of [[-0.75, 0.3, -6, -34], [0.7, 0.34, 7.4, -34], [0, 0.56, 1.4, -34]] as const)
-      column(l, r, { x: x + dx * d, w, foot: foot - (dx ? 0.3 : 0), top, lean: lean * d, flare: dx ? 0.35 : 0.7, ridges: dx ? 4 : 8, cracks: dx ? 3 : 9, tones: ALDER, sun: SUN, line: 0.7, show: [-17, foot], knots: dx ? [] : [{ x: x - 0.12, y: -5.3, s: 0.2 }] });
-    for (const [y, len, up, s] of [[-7.4, 3.3, 0.2, 1], [-9.6, 2.6, 1.1, -1], [-10.9, 5.4, 0.5, 1], [-13.2, 4.4, 0.9, -1], [-14.6, 6.2, 0.4, 1]] as const) {
-      const e = d * s, q: Pt[] = [[x + e * 0.3, y], [x + e * len * 0.35, y - up], [x + e * len * 0.72, y - up * 0.6], [x + e * len, y + 0.9]];
-      limb(l, r, { pts: q, w: [0.14, 0.03], tones: ALDER, sun });
+      column(l, r, { x: x + dx * d, w, foot: foot - (dx ? 0.9 : 0), top, lean: lean * d, flare: dx ? 0.35 : 0.7, ridges: dx ? 4 : 8, cracks: dx ? 3 : 9, tones: ALDER, sun: SUN, line: 0.7, show: [-17, foot], knots: dx ? [] : [{ x: x - 0.12, y: -5.3, s: 0.2 }] });
+    // The stool parts into roots high up, each of them a piece of the trunk that goes on down.
+    for (const [dx, reach, k] of [[0.1, 0.25, 0.2], [-1.3, -2.7, 0.2], [1.6, 3.6, 0.23], [-0.55, -0.8, 0.26], [0.65, 1.1, 0.28], [-1.05, -1.7, 0.3], [1.2, 2.2, 0.31]] as const) {
+      const ex = x + reach * d, ey = Math.max(bed(ex) + 0.35, z.y0 + 0.6);
+      limb(l, r, { pts: [[x + dx * d * 0.22, foot - 2.6], [x + dx * d * 0.4, foot - 1.3], [x + dx * d * 0.9, foot - 0.35], [x + reach * d * 0.74, foot + (ey - foot) * 0.42], [x + reach * d * 0.9, foot + (ey - foot) * 0.75], [ex, ey]], w: [k, 0.045], tones: ALDER, sun, rings: 2, grown: 0.22 });
+    }
+    // Nothing grows low on the side towards the lake: there one looks out.
+    for (const [y, len, up, s] of [[-9.6, 2.6, 1.1, -1], [-10.9, 5.4, 0.5, 1], [-13.2, 4.4, 0.9, -1], [-14.6, 6.2, 0.4, 1]] as const) {
+      const e = d * s, k0 = (foot - y) / 34, mid = x + 1.4 * d * k0 * k0, q: Pt[] = [[mid, y + 0.25], [mid + e * len * 0.35, y - up], [mid + e * len * 0.72, y - up * 0.6], [mid + e * len, y + 0.9]];
+      limb(l, r, { pts: q, w: [0.16, 0.03], tones: ALDER, sun, grown: 0.22 });
       for (let k = 0; k < 6; k++) { const t = 0.3 + 0.14 * k, i = Math.min(2, Math.floor(t * 3)), u = t * 3 - i, px = q[i]![0] + (q[i + 1]![0] - q[i]![0]) * u, py = q[i]![1] + (q[i + 1]![1] - q[i]![1]) * u, g = k % 3 === 1 ? -1 : 1; twig(l, r, [[px, py], [px + e * 0.55, py + g * 0.35], [px + e * (0.9 + 0.5 * r()), py + g * (0.7 + 0.6 * r()) + 0.15]], 0.34, 7, LEAF, '#33463A', { shade: null, bare: 0.25 }); }
     }
   };
   tree(z.x0 + 1.7, 1); tree(z.x1 - 1.5, -1);
-  // Weed that has never been dry: it stands behind whoever comes along the bottom.
-  for (let x = z.x0 + 3.4; x < z.x1 - 3; x += 0.7 + r() * 1.5) { const y = bed(x) + 0.3; tuft(l, r, x, y, { n: 5, h: (y - z.y0) * (0.35 + 0.35 * r()), spread: 0.3, w: 0.06, lean: -0.35, paints: ['#4E7A55', '#6B9660', '#3A6350'], shade: null, wilt: 0 }); }
+  // Weed that has never been dry: it stands behind whoever comes along the bottom, and lies over the way the water runs.
+  const way = Math.sign(page.zones.find((q) => q.kind === 'water')!.current);
+  for (let x = z.x0 + 3.6; x < z.x1 - 2; x += 0.9 + r() * 1.9) for (let i = 0, n = 3 + Math.floor(3 * r()); i < n; i++) {
+    const px = x + 0.5 * (r() - 0.5), y = bed(px) + 0.3, up = (y - z.y0) * (0.14 + 0.42 * r()), len = way * (0.8 + up) * (0.8 + 1.1 * r()), wave = 0.16 * (r() - 0.3) + 0.1;
+    l.strip([[px, y], [px + len * 0.1, y - up * 0.55], [px + len * 0.34, y - up * 0.88], [px + len * 0.6, y - up * 0.92 + wave], [px + len * 0.82, y - up - wave * 0.4], [px + len * 1.05, y - up * 1.05 + wave]], (t) => (0.04 + 0.025 * (i % 3)) * Math.min(1, 0.4 + 3 * t) * (1 - t) ** 0.6 + 0.006, { paint: ['#4E7A55', '#6B9660', '#3A6350'][i % 3]!, bend: { x: px, y, height: up, flex: 0.1, wilt: 0 }, shade: null, step: 0.2 });
+  }
   return l;
 }
 
@@ -233,6 +241,27 @@ function props(page: PageDef, b: Block): [LayerBuilder, LayerDef] {
   lilies(l, r, z.y0 - 0.03, [[z.x0 + 2.9, 0.5], [z.x0 + 3.9, 0.62, 0.3], [z.x0 + 5.1, 0.42], [z.x1 - 3.1, 0.58, 0.26], [z.x1 - 4.4, 0.5], [z.x1 - 5.4, 0.36]], ['#7FA85C', '#9CBF69', '#66924F'], 0.1);
   return [l, well(l, gx, top, ['#A9B871', '#5F6F46'], WET)];
 }
+/** What the lake carries: leaves, a twig, and foam in long rags. It all goes one way. */
+function carried(page: PageDef): Mover {
+  const l = new LayerBuilder(0.5), r = rng(61), { x0, x1, y0 } = page.zones.find((q) => q.kind === 'water')!.rect, way = (x1 - x0) * 1.4, thin: Shade = { dx: 0.02, dy: 0.05, soft: 0.08, alpha: 0.4 };
+  for (let i = 0; i < 13; i++) {
+    const x = x0 + (way * (i + 0.6 * r())) / 13, s = 0.3 + 0.16 * r(), y = y0 - 0.05, follow = () => x;
+    if (i === 6) {
+      l.strip([[x - 1.1, y - 0.02], [x - 0.3, y - 0.06], [x + 0.5, y - 0.03], [x + 1.2, y - 0.1]], (t) => 0.06 * (1.1 - 0.7 * t), { paint: '#5A5A44', follow, shade: thin, step: 0.15 });
+      l.strip([[x + 0.1, y - 0.04], [x + 0.45, y - 0.36], [x + 0.62, y - 0.62]], (t) => 0.035 * (1.1 - t), { paint: '#5A5A44', follow, shade: null, step: 0.12 });
+      continue;
+    }
+    // A leaf that floats has its edges in the air.
+    const tip = r() < 0.5 ? 1 : -1;
+    l.sheet([[x - s * tip, y - 0.2 * s, 1], [x - s * 0.4 * tip, y - 0.02 * s], [x + s * 0.3 * tip, y + 0.05 * s], [x + s * tip, y - 0.36 * s, 1], [x + s * 0.35 * tip, y - 0.42 * s], [x - s * 0.4 * tip, y - 0.4 * s]], { paint: ['#A9B65E', '#C8A25A', '#8FA04E', '#D9BC6E'][i % 4]!, follow, shade: thin, step: 0.06, depth: 0.1, line: 0.6 });
+    l.strip([[x - s * tip, y - 0.2 * s], [x, y - 0.16 * s], [x + s * tip, y - 0.36 * s]], () => 0.012, { paint: '#6E6A3C', follow, mat: Mat.brush, shade: null, step: 0.1 });
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = x0 + way * ((i * 0.618) % 1), w = 0.3 + 0.8 * r(), y = y0 + 0.01 + 0.05 * r(), follow = () => x;
+    l.strip([[x - w, y], [x - w * 0.3, y - 0.03], [x + w * 0.4, y + 0.02], [x + w, y - 0.01]], (t) => (0.02 + 0.035 * r()) * Math.sin(Math.PI * clamp(t, 0.03, 0.97)), { paint: '#F2F5E0', mat: Mat.sheet, line: 0, follow, shade: null, step: 0.12 });
+  }
+  return { paper: l, how: 'afloat', pivot: { x: x0, y: y0 }, par: 1, thick: 0.04, tone: [0.26, 0.97] };
+}
 function light(): LayerBuilder {
   const l = new LayerBuilder();
   for (const [x, w, k] of [[17, 1.3, 0.9], [22.5, 0.8, 1], [26.5, 2.0, 1.1], [33.5, 0.7, 0.8], [47, 1.2, 0.8]] as const) shaft(l, x - 4, -22, x + 6.5, 1.2, w * 0.5, w * 1.5, [0.42 * k, 0.45 * k, 0.24 * k]);
@@ -252,10 +281,11 @@ function build(page: PageDef): Scene {
     sky: { top: hex('#5F8768'), mid: hex('#B4C89C'), low: hex('#E2E5D0'), band: hex('#9DB78E'), sun: hex('#F6F2DC'), horizon: 0.62, sunAt: [0.06, -0.04, 0.26, 0.26], cloud: [0.55, 0.9, 0.3, 0.25] },
     far: [
       { paper: a, par: 0.05, thick: 0.03, haze: 0.30, soft: 2.4 }, { paper: b, par: 0.1, thick: 0.03, haze: 0.16, soft: 1.8 },
-      rows[0]!, rows[1]!, { paper: middle(), par: 0.3, thick: 0.04, haze: 0.12, soft: 1.4 }, rows[2]!, { paper: great(), par: 0.55, thick: 0.06, haze: 0.04, soft: 1.2 }, rows[3]!,
-      { paper: shoreline(), par: 0.84, thick: 0.06, push: true }, { paper: alders(page), par: 0.96, thick: 0.07 },
+      rows[0]!, rows[1]!, { paper: middle(), par: 0.3, thick: 0.04, haze: 0.12, soft: 1.4, tone: [0.78, 0.96] }, rows[2]!, { paper: great(), par: 0.55, thick: 0.06, haze: 0.04, soft: 1.2, tone: [0.68, 0.95] }, rows[3]!,
+      { paper: shoreline(), par: 0.84, thick: 0.06, push: true }, { paper: alders(page), par: 0.96, thick: 0.07, tone: [0.42, 0.84] },
     ],
     ground: { paper: ground(land, page), par: 1, thick: 0.09, push: true },
+    movers: [carried(page)],
     near: [{ paper: things, par: 1, thick: 0.07, push: true }, { paper: light(), par: 0.8, thick: 0.05 }],
     over: rim,
     front: [{ paper: frame(), par: 1.3, thick: 0.08, soft: 4, duck: true, sill: SILL, tone: [0.2, 0.46] }, bank({

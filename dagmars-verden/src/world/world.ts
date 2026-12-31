@@ -9,7 +9,7 @@ import { PAGES } from '../pages/index';
 import { Flow, Lake } from './lake';
 import { measureSheet, type Measure } from './measure';
 import type { Grade } from './post';
-import { Moving, STILL, type Moved } from './moving';
+import { draught, Moving, SNORT, STILL, type Moved } from './moving';
 import { Puffs } from './puffs';
 import { bakeSky, getKit, type Kit } from './resources';
 import { compose, PLACES, type Composed, type Sheets } from './places';
@@ -37,6 +37,8 @@ type Layer = {
 /** The value plan of a faded page: pale far away, a clear step darker where one walks. */
 const tones = (par: number): [number, number] => [par > 0.99 ? 0.24 : lerp(0.80, 0.46, smooth(0.1, 0.95, par)), par > 0.99 ? 0.71 : lerp(0.93, 0.80, smooth(0.05, 0.8, par))];
 
+/** Earth, on a faded page. */
+const SOIL = [0.42, 0.43, 0.48];
 export class World {
   /** 0..1 on the last page: Viskeren turns and walks away along the horizon. */
   wispProgress = 0;
@@ -64,7 +66,7 @@ export class World {
   private castOn = new Float32Array(4); private castOff = new Float32Array(4); private light: Float32Array; private lightColor: Float32Array;
   private slots = { wisp: 0, birds: 0, cast: 0, water: 0, flow: 0 };
   private anchor: Float32Array; private skyAt: Float32Array; private skyHalf = Float32Array.of(21, 15.75); private castPile = new Float32Array(2); private topPile = new Float32Array(2);
-  private wind: Zone | undefined;
+  private wind: Zone | undefined; private stream = new Float32Array(2); private draw = new Float32Array(2);
   private inv = 1;
 
   constructor(readonly gl: GL, readonly page: PageDef) {
@@ -101,7 +103,7 @@ export class World {
       if (z.kind === 'resin' && s.resin) this.flow = new Flow(gl, this.kit, page, z, s.resin);
     }
     for (const m of this.movers) m.how.update(0, 0);
-    this.puffs = new Puffs(gl); this.flock = new Flock(s.birds); this.wisp = new Wisp(gl, s.wisp);
+    this.puffs = new Puffs(gl, page.lever ? page.lever.y + page.lever.drop + 2 : NaN); this.tilt = page.things?.tilt ?? 0; this.flock = new Flock(s.birds); this.wisp = new Wisp(gl, s.wisp);
     for (let i = 0; i < ACTORS; i++) this.actors.push({ x: 0, y: 0, w: 1, h: 1, ground: 0, airborne: false });
     const o = page.obstacle.rect;
     this.spot.set([(o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2, (o.x1 - o.x0) / 2 + 2, (o.y1 - o.y0) / 2 + 2]);
@@ -136,15 +138,30 @@ export class World {
           if (this.steps[i]! > 1.1 + a.w * 0.12) { this.steps[i] = 0; this.puffs.kick(a.x - Math.sign(a.vx) * a.w * 0.25, g, 2, 0.45, a.vx); }
         }
       }
-      this.lake?.meet(i, a.x, a.y, a.h, a.w, a.vx, f.dt);
+      this.lake?.meet(i, a.x, a.y, a.h, a.w, a.vx, f.dt); this.flow?.meet(a);
       s.x = a.x; s.y = a.y; s.w = a.w; s.h = a.h; s.airborne = air; s.ground = g;
       this.actorData[k] = a.x; this.actorData[k + 1] = a.y; this.actorData[k + 2] = a.vx; this.actorData[k + 3] = Math.max(0.2, a.w * 0.42);
     }
+    this.stirred();
     this.puffs.update(f.dt); this.lake?.update(f.dt); this.flow?.update(f.dt);
     for (const m of this.movers) m.how.update(f.dt, f.time);
     this.fadeWisp(f, actors);
     this.flock.update(f, actors);
   }
+
+  /** Earth lets go of the root whenever the trunk moves; dust flies when the sleeper snorts. */
+  private stirred() {
+    const { page: { things: t, lever, sleeper }, puffs } = this;
+    if (!t) return;
+    if (lever) {
+      const far = lever.far - 1.4;
+      this.loose += Math.abs(t.tilt - this.tilt) * 60; this.tilt = t.tilt;
+      for (; this.loose > 1; this.loose--) puffs.kick(far - 1.6 + 2.6 * ((this.loose * 7.3) % 1), profileAt(this.page.ground, far) + 4.2, 3, 0.3, 0, 12);
+    }
+    if (sleeper && t.awake >= SNORT && this.awake < SNORT) for (const d of [0.6, 1.8, 3.2]) puffs.kick(sleeper.nose.x - d, profileAt(this.page.ground, sleeper.nose.x - d), 9, 1.5, 26);
+    this.awake = t.awake;
+  }
+  private tilt = 0; private loose = 0; private awake = -1;
 
   /** Wherever the figure on the horizon still stands behind somebody, it pales. */
   private fadeWisp(f: Frame, actors: readonly Actor[]) {
@@ -157,21 +174,26 @@ export class World {
   private veil = 0;
 
   private setSheets(p: Program, f: Frame): Program {
-    const z = this.wind, s = this.scene;
+    const { scene: s, wind: z, stream, page } = this;
+    stream[0] = f.time; stream[1] = z ? 0.35 + 0.65 * gustAt(z, Number.isNaN(this.gustClock) ? f.time : this.gustClock) : 1;
+    if (page.sleeper) { this.draw[0] = page.sleeper.nose.x; this.draw[1] = draught(page.things); }
     return setFrame(p.use(), f).set('uPaper', this.kit.paper).set('uWash', this.kit.wash).set('uSway', f.reducedMotion ? 0.25 : 1).set('uAlpha', 1)
       .set('uActors', this.actorData).set('uCast', this.castOff).set('uShade', s.shade).set('uSun', s.sun).set('uLight', this.light).set('uLightColor', this.lightColor).set('uWind', f.windX * (s.wind ?? 1))
-      .set('uGust', z ? 0.35 + 0.65 * gustAt(z, Number.isNaN(this.gustClock) ? f.time : this.gustClock) : 1);
+      .set('uDraw', this.draw);
   }
   private setLayer(p: Program, l: Layer) {
     const d = l.def;
+    p.set('uStream', l.moved.air ?? this.stream);
     p.set('uLayer', l.offset).set('uSoft', d.soft ?? 1).set('uThick', d.thick).set('uAir', l.air).set('uPile', l.pile).set('uPush', d.push ? 1 : 0).set('uDuck', d.duck ? 1 : 0).set('uSill', d.sill ?? 0).set('uTone', l.tone).set('uMove', l.moved.at).set('uMoved', l.moved.by);
   }
   /** Draw the stretches that are on screen. Those with little between them share a call: a few unseen triangles cost less. */
   private ranges(f: Frame, l: Layer, rs: readonly Range[]) {
     const par = l.offset[0], half = f.resX / f.ppt / 2 + 1.6, mid = l.offset[1] + f.camX * par;
+    // Heights only count for what stays where it was laid: not for the frame near the eye, long shadows, or what is lifted.
+    const free = l.def.sill || l.def.duck || rs === l.cast || l.moved.at[2] === 1, tall = free ? 1e9 : f.resY / f.ppt / 2 + 1.6, high = l.offset[2] + f.camY * par;
     let first = -1, end = -1;
     for (const r of rs) {
-      if (r.x1 < mid - half || r.x0 > mid + half) continue;
+      if (l.moved.at[2] !== 3 && (r.x1 < mid - half || r.x0 > mid + half || r.y1 < high - tall || r.y0 > high + tall)) continue;
       if (first >= 0 && r.first - end < 1200) { end = r.first + r.count; continue; }
       if (first >= 0) this.call(l, first, end);
       first = r.first; end = r.first + r.count;
@@ -241,7 +263,7 @@ export class World {
     if (this.movers.some((m) => m.front)) this.drawFrontMovers(f);
     const over = this.setSheets(kit.blend, f);
     this.setLayer(over, this.over); this.ranges(f, this.over, this.over.blend);
-    if (this.puffs.active) { setFrame(kit.puff.use(), f).set('uSand', s.sand); this.puffs.mesh.draw(gl.POINTS); }
+    if (this.puffs.active) { setFrame(kit.puff.use(), f).set('uSand', s.sand).set('uFalls', SOIL); this.puffs.mesh.draw(gl.POINTS); }
     this.lake?.drawFront(f); this.flow?.drawFront(f);
     if (f.quality > 0) {
       const blend = this.setSheets(kit.blend, f);

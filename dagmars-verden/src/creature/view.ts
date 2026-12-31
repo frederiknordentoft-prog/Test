@@ -219,7 +219,7 @@ export class CreatureView {
     if (!flying) footing.stand(b.x, b.y - b.settle, b.mode === 'topple' ? 0 : b.slope);
     else if (hole) footing.stand(b.x, Math.min(footing.heights[0]!, footing.heights[FLOOR - 1]!), 0);
     else footing.stand(b.x, g, (a.groundAt(b.x + 0.4) - a.groundAt(b.x - 0.4)) / 0.8);
-    this.loose = a.stage.on || b.grab || b.blown || a.face.k > 0.4 ? 1 : flying && (hole || ink && !a.home) ? -1 : 0;
+    this.loose = a.stage.on || b.grab || b.blown || a.face.k > 0.4 ? 1 : flying && (hole || ink && !a.home) || b.wet > 0 ? -1 : 0;
     const [sx, sy] = footing.base, q = f.revealR < 0 || a.stage.on ? 0 : f.revealR >= 1e5 ? 1 : f.revealR > Math.hypot(sx - f.revealX, sy - f.revealY) + 0.4 ? 1 : 0;
     // Whoever is already here when the page opens in colour has had it all along.
     this.wash = this.wash < 0 ? q : q ? Math.min(1, this.wash + this.passed / WASH_S) : f.revealR < 0 ? 0 : this.wash;

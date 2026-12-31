@@ -60,7 +60,11 @@ export function forest({ page, unlocked, also, comfort }: Forest): void {
     const kinds = new Set(unlocked.flatMap((i) => solvers(i, GOLDEN).map(kind)));
     expect(kinds.size, [...kinds].join(', ')).toBeGreaterThanOrEqual(3);
   });
-  test.each(inks)('no more than 10 of 12 get through in %s', (ink) => expect(solvers(ink, CAST).length).toBeLessThanOrEqual(10));
+  test.each(inks)('no more than 10 of 12 get through in %s', (ink) => {
+    expect(solvers(ink, CAST).length).toBeLessThanOrEqual(10);
+    // The heaviest of them may not be the answer to one page after the other.
+    expect(solvers(ink, GOLDEN).length).toBeLessThanOrEqual(GOLDEN.length * (ink === 'graphite' ? 0.6 : 10 / 12));
+  });
   test('whoever fails keeps failing visibly', () => {
     for (const i of inks) for (const n of GOLDEN) { const c = play(page, n, i); if (!c.solved) expect(c.attempts, `${n} in ${i}, last at ${c.x.toFixed(1)}`).toBeGreaterThanOrEqual(3); }
   });

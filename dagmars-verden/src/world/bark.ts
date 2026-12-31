@@ -36,6 +36,8 @@ export function seam(l: LayerBuilder, p: readonly Pt[], w: number, paint: Paint 
   l.strip(p, (t) => w * Math.sin(Math.PI * clamp(t, 0.03, 0.97)) ** 0.6 * (0.7 + 0.5 * Math.abs(Math.sin(t * 13 + w * 90))) + 0.005, { paint: Array.isArray(paint) ? () => paint : paint, mat: Mat.sheet, line: 0, shade: null, step: 0.35 });
 }
 
+/** How much light lies on something round, from one side of it (0) to the other (1). sun: see Stem. */
+export const shine = (sun: number) => { const cos = Math.sqrt(1 - (sun * 0.8) ** 2); return (t: number) => { const u = clamp(2 * t - 1, -1, 1); return u * sun * 0.8 + Math.sqrt(1 - u * u) * cos; }; };
 /**
  * Something that grew: one round sheet, long ridges laid on it that follow the fibres, and splits between them.
  * The fibres part around every knot. Returns where a fibre runs: t 0..1 across, and a height.
@@ -46,7 +48,7 @@ export function stem(l: LayerBuilder, r: Rng, o: Stem): (t: number, y: number) =
   const part = (x: number, y: number, sign: number) => { for (const k of knots) { const d = x - k.x; x += sign * Math.sign(d || 1) * 0.72 * k.s * Math.exp(-((d / (2.2 * k.s)) ** 2) - ((y - k.y) / (1.9 * k.s)) ** 2); } return x; };
   const at = (t: number, y: number) => part(left(y) + t * (right(y) - left(y)), y, 1);
   const sink = o.sink && { ...o.sink, c: hex(o.sink.into) }, settle = (c: RGB, y: number) => (sink ? mix3(c, sink.c, (sink.most ?? 1) * smooth(sink.from, sink.to, y)) : c);
-  const cos = Math.sqrt(1 - (sun * 0.8) ** 2), lit = (t: number) => { const u = clamp(2 * t - 1, -1, 1); return u * sun * 0.8 + Math.sqrt(1 - u * u) * cos; };
+  const lit = shine(sun);
   const across = (x: number, y: number) => (x - left(y)) / Math.max(0.05, right(y) - left(y));
   // Folds, broad and narrow, that wander a little on their way up. Between them the wood swells like a muscle.
   const f = o.flutes ?? 0, fold = (i: number, y: number) => clamp((i + (i % f ? 0.3 * Math.sin(i * 4.1) + 0.26 * Math.sin(y * 0.19 + i * 1.7) + 0.09 * Math.sin(y * 0.5 + i) : 0)) / Math.max(1, f), 0, 1);
@@ -60,7 +62,7 @@ export function stem(l: LayerBuilder, r: Rng, o: Stem): (t: number, y: number) =
     const t = clamp(((i * 0.618 + 0.21) % 1) * 0.94 + 0.03, 0.05, 0.95), len = (s1 - s0) * (0.75 * (1 - i / n) + 0.12 + 0.16 * r()), y0 = s0 + (s1 - s0 - len) * r(), y1 = y0 + len, w = (0.028 + 0.05 * r()) * (1 + 1.3 / Math.max(1, n / 6)), bow = 0.02 + 0.02 * r();
     const half = (k: number) => w * Math.sin(Math.PI * clamp(k, 0, 1)) ** 0.7, p = run(t, y0, y1, bow, (k) => -half(k)), q = run(t, y0, y1, bow, half).slice(1, -1).reverse();
     p[0]![2] = 1; p[p.length - 1]![2] = 1;
-    l.sheet([...p, ...q], { paint: (x, y) => { const u = across(x, y) - t, side = clamp(u / Math.max(w, 0.02), -1, 1); return settle(col(lit(across(x, y)) + 0.34 * side * Math.sign(sun || -1) + 0.05), y); }, shade: wide < 1.6 ? null : { dx: -0.05 * Math.sign(sun), dy: 0.02, soft: Math.min(0.3, 0.06 * wide), alpha: 0.26 }, step: 0.6, depth: wide < 1.6 ? 0.1 : 0.24, fill: wide * w < 0.35 ? 0 : Math.max(0.5, wide * w * 1.4), line: (o.line ?? 0.5) * 0.45, hatch: Hatch.fall });
+    l.sheet([...p, ...q], { paint: (x, y) => { const u = across(x, y) - t, side = clamp(u / Math.max(w, 0.02), -1, 1); return settle(col(lit(across(x, y)) + 0.34 * side * Math.sign(sun || -1) + 0.05), y); }, shade: wide < 1.6 ? null : { dx: -0.05 * Math.sign(sun), dy: 0.02, soft: Math.min(0.3, 0.06 * wide), alpha: 0.26 }, step: 0.9, depth: wide < 1.6 ? 0.1 : 0.24, fill: wide * w < 0.35 ? 0 : Math.max(0.5, wide * w * 1.4), line: (o.line ?? 0.5) * 0.45, hatch: Hatch.fall });
   }
   for (let i = f - 1; i >= 0; i--) {
     const p: Pt[] = [], q: Pt[] = [], y0 = top + 0.06, over = i < f - 1 ? 0.012 : 0;
@@ -103,13 +105,13 @@ export function column(l: LayerBuilder, r: Rng, o: Column): (t: number, y: numbe
 export type Limb = {
   /** Its spine, thick end first, and half its thickness there and at the tip. */
   pts: readonly Pt[]; w: [number, number]; tones: Wood; /** Direction towards the light. */ sun: { x: number; y: number };
-  line?: number; shade?: Shade | null; rings?: number; /** Its upper side is as flat as the spine laid along it. */ flat?: boolean; /** Its thick end grows out of something larger, without an edge. */ grown?: boolean;
+  line?: number; shade?: Shade | null; rings?: number; /** Its upper side is as flat as the spine laid along it. */ flat?: boolean; /** Its thick end grows out of something larger, without an edge: over this share of its length. */ grown?: number; /** The colour of what it grows out of. */ from?: Paint;
 };
 /** A branch or a root: round, tapering, a little uneven. With `flat` the points are its upper edge, not its middle. */
 export function limb(l: LayerBuilder, r: Rng, o: Limb) {
   const c = curve(o.pts, Math.max(0.12, o.w[0] * 0.5)), n = c.length, col = round(o.tones), deep = hex(o.tones.deep), ph = r() * 9;
   const nor = c.map((_, i) => { const a = c[Math.max(0, i - 1)]!, b = c[Math.min(n - 1, i + 1)]!, m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let x = -(b[1] - a[1]) / m, y = (b[0] - a[0]) / m; if (o.flat && y > 0) { x = -x; y = -y; } return [x, y] as const; });
-  const wide = (i: number) => { const t = i / (n - 1); return (o.w[0] + (o.w[1] - o.w[0]) * t ** 0.8) * (1 + 0.09 * Math.sin(i * 0.9 + ph) + 0.06 * Math.sin(i * 2.3)) * (o.grown ? 0.12 + 0.88 * smooth(0, 0.22, t) : 1); };
+  const wide = (i: number) => { const t = i / (n - 1); return (o.w[0] + (o.w[1] - o.w[0]) * t ** 0.8) * (1 + 0.09 * Math.sin(i * 0.9 + ph) + 0.06 * Math.sin(i * 2.3)) * (o.grown ? 0.03 + 0.97 * smooth(0, o.grown, t) : 1); };
   const mid = (i: number): [number, number] => { const q = c[i]!, m = nor[i]!, w = o.flat ? wide(i) : 0; return [q[0] - m[0] * w, q[1] - m[1] * w]; };
   const up: Pt[] = [], low: Pt[] = [];
   for (let i = 0; i < n; i++) { const q = mid(i), m = nor[i]!, w = wide(i); up.push(o.flat ? [c[i]![0], c[i]![1]] : [q[0] + m[0] * w, q[1] + m[1] * w]); low.unshift([q[0] - m[0] * w, q[1] - m[1] * w]); }
@@ -118,7 +120,8 @@ export function limb(l: LayerBuilder, r: Rng, o: Limb) {
     let best = 1e9, at = 0;
     for (let i = 0; i < n; i++) { const q = mid(i), d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < best) { best = d; at = i; } }
     const q = mid(at), m = nor[at]!, u = clamp(((x - q[0]) * m[0] + (y - q[1]) * m[1]) / Math.max(wide(at), 0.02), -1, 1);
-    return col(u * (m[0] * o.sun.x + m[1] * o.sun.y) + 0.45 * Math.sqrt(1 - u * u));
+    const own = col(u * (m[0] * o.sun.x + m[1] * o.sun.y) + 0.45 * Math.sqrt(1 - u * u));
+    return typeof o.from === 'function' ? mix3(o.from(x, y), own, smooth(0.3, 1, at / (n - 1) / (o.grown ?? 1))) : own;
   };
   l.sheet([...up, ...low], { paint, shade: o.shade === undefined ? { dx: 0.06, dy: 0.14, soft: 0.25, alpha: 0.3 } : o.shade, step: Math.max(0.08, o.w[0] * 0.25), depth: 1.1, fill: Math.max(0.12, o.w[0] * 0.5), line: o.line, hatch: Hatch.slope, follow: (x) => { let y = 0, d = 1e9; for (const q of c) if (Math.abs(q[0] - x) < d) { d = Math.abs(q[0] - x); y = q[1]; } return y; } });
   // The bark runs along it, and wrinkles where it bends.

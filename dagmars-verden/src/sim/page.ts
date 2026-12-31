@@ -29,7 +29,7 @@ export type Things = {
   /** Sleeper: -1 breathing out .. 1 breathing in; how close it is to waking, 0..1; seconds since it opened its eye, or -1. */
   breath: number; stir: number; awake: number;
   /** The page has its colour back: noise no longer matters, and the breath is mild. */
-  calm: boolean;
+  calm: boolean; /** Then: how close it would have been to waking, and 1 for good once it would have. */ heard: number;
 };
 
 /** How the obstacle was passed, from entering it to the goal. */
@@ -42,6 +42,8 @@ export type Passage = {
   swam: boolean; waded: boolean; helped: boolean;
   /** Up a wall by its amber, or past a trunk that never moved, on legs alone. */
   climbed: boolean;
+  /** On its belly. */
+  crawled: boolean;
 };
 
 export type PageDef = {

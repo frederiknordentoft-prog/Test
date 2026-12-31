@@ -7,6 +7,7 @@ import { COYOTE, INK_TIME, createBody, stepBody, type Body, type BodyEventKind, 
 import { playPage } from '../src/sim/bot';
 import { profileAt, VOID, type PageDef, type Profile } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
+import { livePage } from '../src/sim/things';
 import { ARCHETYPES, archetype, make } from './archetypes';
 
 const DT = 1 / 60;
@@ -277,10 +278,45 @@ describe('company', () => {
     expect(b.page.things!.tilt).toBe(0);
     expect(JSON.stringify(PAGES.lever)).toBe(was);
   });
-  test('a restored trunk is a ramp from the start', () => {
-    const c = archetype('small'), r = new PageRun(PAGES.lever, c.rig, c.a, { restored: true });
+  test('a trunk that has been pressed is a ramp from the start', () => {
+    const c = archetype('small'), r = new PageRun(livePage(PAGES.lever, true, true), c.rig, c.a, { restored: true });
     for (let i = 0; i < 60 * 60 && !r.exited; i++) { r.step(go()); expect(r.solution).toBeNull(); }
     expect(r.exited).toBe(true);
+  });
+});
+
+describe('what is reached is kept', () => {
+  const PAST = (['chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper'] as const).map((id) => PAGES[id]), one = archetype('small'), other = archetype('blob');
+  /** Solved, and standing at x. */
+  const solved = (p: PageDef, x: number) => { const r = new PageRun(p, one.rig, one.a, { restored: true, at: 9 }); r.body.x = x; r.body.y = r.body.ground = profileAt(p.ground, x); return r; };
+  test('whoever is drawn on a solved page lands on the side that was reached', () => {
+    for (const p of PAST) { const r = solved(p, p.goal.x + 2); r.replace(other.rig, other.a); expect(r.body.x, p.id).toBeGreaterThan(p.obstacle.rect.x1); expect(Math.abs(r.body.x - p.goal.x), p.id).toBeLessThan(9); }
+  });
+  test('the same one, only changed, stays where it stood', () => {
+    for (const p of PAST) { const x = p.goal.x + 4, r = solved(p, x); r.replace(other.rig, other.a, true); expect(r.body.x, p.id).toBe(x); }
+  });
+  test('on a grey page both begin before the obstacle', () => {
+    for (const p of PAST) for (const same of [true, false]) { const r = new PageRun(p, one.rig, one.a); r.replace(other.rig, other.a, same); expect(r.body.x, p.id).toBeLessThan(p.obstacle.rect.x0); }
+  });
+  test('the book opens where it was closed', () => {
+    for (const p of PAST) for (const at of p.checkpoints.keys()) expect(new PageRun(p, one.rig, one.a, { at }).checkpoint(), `${p.id} ${at}`).toBe(at);
+  });
+  test('nothing happens to somebody who is on the paper, but the trunk still feels it', () => {
+    const c = archetype('giant'), r = new PageRun(PAGES.lever, c.rig, c.a), b = r.body;
+    for (let i = 0; i < 1200 && b.x < 22.8; i++) r.step(go());
+    for (let i = 0; i < 300; i++) r.wait();
+    expect(b.x).toBeLessThan(23); expect(r.page.things!.hooked).toBe(true);
+    const swims = new PageRun(PAGES.pond, one.rig, one.a);
+    for (let i = 0; i < 1200 && swims.body.wet < 0.3; i++) swims.step(go());
+    const { x, y } = swims.body;
+    for (let i = 0; i < 600; i++) swims.wait();
+    expect([swims.body.x, swims.body.y, swims.attempts]).toEqual([x, y, 0]);
+  });
+  test('somebody new does not land on top of those who are there', () => {
+    const r = new PageRun(PAGES.lever, one.rig, one.a), c = archetype('giant');
+    r.others = [createBody(c.rig, c.a, 17, 0)];
+    r.replace(other.rig, other.a);
+    expect(Math.abs(r.body.x - 17)).toBeGreaterThan(3);
   });
 });
 

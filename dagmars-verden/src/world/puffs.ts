@@ -37,7 +37,7 @@ export class Puffs {
         s[k + 5]! -= dt * 1.1; s[k + 2]! *= 1 - 2.2 * dt; s[k + 3]! += (2.6 - s[k + 3]! * 1.5) * dt;
         s[k]! += s[k + 2]! * dt; s[k + 1]! += s[k + 3]! * dt; s[k + 4]! += dt * 0.10;
       }
-      v[j] = s[k]!; v[j + 1] = s[k + 1]!; v[j + 2] = s[k + 4]!; v[j + 3] = Math.min(1, Math.max(0, s[k + 5]!)) * (pull ? 0.95 : 0.5);
+      v[j] = s[k]!; v[j + 1] = s[k + 1]!; v[j + 2] = s[k + 4]!; v[j + 3] = Math.min(1, Math.max(0, s[k + 5]!)) * (pull ? 0.95 : 0.5) + (pull > 0 ? 2 : 0);
     }
     this.mesh.setVerts(v);
   }

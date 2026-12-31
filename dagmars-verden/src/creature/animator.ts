@@ -2,8 +2,8 @@
 import { clamp, damp, easeInOut, lerp, smooth, spring } from '../core/math';
 import type { Abilities, Personality, Rig, Tern } from '../core/types';
 import type { Body } from '../sim/body';
-import type { PageDef } from '../sim/page';
-import { isVoid } from '../sim/terrain';
+import { profileAt, type PageDef } from '../sim/page';
+import { isVoid, SHEER, slopeAt, wallBetween } from '../sim/terrain';
 import { Face } from './face';
 import { Legs, type Footfall, type Ground, type Stance } from './legs';
 import { Mind } from './mind';
@@ -14,6 +14,8 @@ import { Spine } from './spine';
 const TAU = 6.2831853;
 const PATCHES = 12;
 const LEAP = 0.62;
+/** What a snake on a face has under it: there the ground itself is the measure. */
+const LEVEL: Ground = () => 0;
 /** Threads of resin one body can draw at a time. */
 export const THREADS = 6;
 
@@ -198,9 +200,15 @@ export class Animator {
   /** What it follows, and the ground it feels under it. */
   get follows(): Body | null { return this.body; }
   groundAt: Ground = (x) => {
-    const g = this.ground(x), b = this.body, l = b && b.ledge >= 0 ? this.page?.ledges[b.ledge] : undefined;
+    const b = this.body, g = this.page && b ? this.feel(b, this.page.ground, x) : this.ground(x), l = b && b.ledge >= 0 ? this.page?.ledges[b.ledge] : undefined;
     return l && x > l.x0 - 0.1 && x < l.x1 + 0.1 && l.y < g ? l.y : g;
   };
+  /** The floor as a body feels it. Whoever climbs feels a wall all the way up; on one it cannot get over, the head slides off well below the rim. */
+  private feel(b: Body, p: PageDef['ground'], x: Tern): Tern {
+    const g = profileAt(p, x), up = !this.a.climbs && (b.mode === 'ground' || b.mode === 'air' && this.spine) ? wallBetween(p, b.x, x) : 0, reach = 0.6 * b.shape.step;
+    if (up <= b.shape.step) return g;
+    return Math.abs(slopeAt(p, x)) > SHEER ? Math.max(g, profileAt(p, b.x) - reach) : g + up - reach;
+  }
 
   /** One rendered frame. alpha: how far we are between the previous tick and this one. */
   update(dt: number, alpha: number): void {
@@ -210,12 +218,14 @@ export class Animator {
     const x = lerp(b.px, b.x, alpha), y = this.pushOff(b, lerp(b.py, b.y, alpha), dt), pitch = lerp(b.ppitch, b.pitch, alpha);
     this.turnOver(b, dt);
     const { dir, face } = this, grounded = b.mode === 'ground' || b.mode === 'topple' && b.t < 0.45 || b.mode === 'slide';
-    face.read(this.groundAt, x, y, this.half, 0.6 * this.rig.bounds.w + 2, this.a.climbs && !stage.on && grounded && b.ledge < 0, dt);
-    if (face.ds !== 0) { this.legs.turn(face); this.spine?.turn(face, s); }
+    const climbs = this.a.climbs && !stage.on && grounded && b.ledge < 0;
+    if (this.spine) this.coil(this.spine, b, x, y, climbs, dt);
+    else { face.read(this.groundAt, x, y, this.half, 0.6 * this.rig.bounds.w + 2, climbs, dt); if (face.ds !== 0) this.legs.turn(face); }
     const vx = this.vel = face.on ? 60 * ((b.x - b.px) * face.c + (b.y - b.py) * face.s) : b.vx;
     this.ax = damp(this.ax, clamp((vx - this.vx) / dt, -120, 120), 14, dt); this.vx = vx;
     this.situation(b, dt, dir, grounded);
-    s.x = face.on ? face.u(x, y) : x; s.y = face.on ? face.v(x, y) - face.lift : y; s.ground = face.on ? face.ground : this.groundAt; s.dir = dir; s.speed = b.mode === 'slide' ? 0 : vx * dir; s.vy = b.vy; s.airTime = b.airTime; s.gliding = b.gliding; s.grounded = grounded && this.leap >= 1; s.time = this.time;
+    const bent = this.spine && face.on;
+    s.x = bent ? 0 : face.on ? face.u(x, y) : x; s.y = bent ? 0 : face.on ? face.v(x, y) - face.lift : y; s.ground = bent ? LEVEL : face.on ? face.ground : this.groundAt; s.dir = dir; s.speed = b.mode === 'slide' ? 0 : vx * dir; s.vy = b.vy; s.airTime = b.airTime; s.gliding = b.gliding; s.grounded = grounded && this.leap >= 1; s.time = this.time;
     // Hanging from an edge; once the feet are level with it, the rest is a step.
     this.below = b.grab ? clamp((y - b.grabY) / 0.8, 0, 1) : 0; s.hook = this.below > 0.12; s.grounded ||= b.grab !== 0 && !s.hook;
     s.hookX = b.grabX; s.hookY = b.grabY; s.skid = b.mode === 'slide' || face.k > 0.7 && vx * dir < -0.35;
@@ -231,7 +241,7 @@ export class Animator {
     this.habits(dt);
     this.legs.allowed = stage.on ? stage.feet : 99;
     this.legs.step(real, s);
-    if (this.spine) { if (b.mode === 'ink' && b.t > 0.5) { if (!this.filled) m.cut = true; this.filled = s.grounded = true; s.x = b.inkTo.x; s.y = b.inkTo.y; } else this.filled = false; if (m.cut) this.spine.lift(); this.spine.step(real, s, this.time, this.mind, this.p.curious); }
+    if (this.spine) { if (b.mode === 'ink' && b.t > 0.5) { if (!this.filled) m.cut = true; this.filled = s.grounded = true; s.x = b.inkTo.x; s.y = b.inkTo.y; } else this.filled = false; if (m.cut) this.spine.lift(); this.spine.step(real, s, this.time, this.mind, this.p.curious, bent ? face : null); }
     // Counted in steps along the frame, so that its turning is not felt as speed.
     const ex = x - this.wasX, ey = y - this.wasY; this.wasX = x; this.wasY = y;
     this.mx += (ex * face.c + ey * face.s) * dir; this.my += ey * face.c - ex * face.s;
@@ -253,6 +263,15 @@ export class Animator {
     this.stepCount = this.legs.fallCount; this.steps = this.legs.falls;
     if (face.on) for (let i = 0; i < this.stepCount; i++) { const f = this.legs.falls[i]!, u = f.x; f.x = face.worldX(u, f.y); f.y = face.worldY(u, f.y); }
     if (this.bounce.strength > 0) { const f = this.legs.falls[this.stepCount]; if (f) { f.x = this.bounce.x; f.y = this.bounce.y; f.strength = this.bounce.strength; this.stepCount++; } this.bounce.strength = 0; }
+  }
+
+  /** A snake at a face lies along the ground, round the corner and up. */
+  private coil(spine: Spine, b: Body, x: Tern, y: Tern, climbs: boolean, dt: number): void {
+    const { face, page } = this, was = face.on, [lo, hi] = b.climbing && page ? [page.ground[b.face]!, page.ground[b.face + 1]!] : [], g = this.groundAt(x);
+    // Caught in a jump it is up the wall before it has come all the way in: that much of it is still on the ground.
+    const wall = lo && hi ? lo[0] + (hi[0] - lo[0]) * clamp((lo[1] - y) / (lo[1] - hi[1]), 0, 1) : x;
+    face.follow(this.groundAt, x, y, wall, lo ? y : isVoid(g) ? y : g, wall - x, b.facing, this.rig.bounds.w, this.rig.area / this.rig.bounds.w, climbs, dt);
+    if (face.on !== was) spine.shift(was ? y : -y);
   }
 
   /** Water, breath, a floor that gives way, somebody asleep: what the place does to it. */
@@ -315,7 +334,7 @@ export class Animator {
     const bendTo = legs ? 0 : (rig.locomotion === 'roll' ? 0.3 : 1) * clamp(-0.011 * this.ax * dir - 0.02 * this.vel * dir, -0.34, 0.34) + (act === 'glance' || act === 'sniff' ? 0.5 * this.mind.head : 0) + 0.2 * this.effort;
     for (let i = 0; i < n; i++) {
       spring(this.squash, rest, (legs ? 3.4 : 2.9) * slow, legs ? 0.36 : 0.26, h);
-      spring(this.lean, stage.on ? 0 : leanTo, 2.6 * slow, 0.5, h);
+      spring(this.lean, stage.on ? 0 : leanTo - 0.24 * this.soft.held, 2.6 * slow, 0.5, h);
       spring(this.bend, stage.on ? 0 : bendTo, 2.2 * slow, 0.24, h);
       spring(this.sway, this.mind.habit === 'shift' ? 0.13 * this.mind.amount * Math.sin(this.mind.t * TAU) : 0, 1.4, 0.7, h);
     }
@@ -362,12 +381,16 @@ export class Animator {
 
   /** Aims for arms, tail, ears, neck and wings. */
   private limbs(b: Body, dt: number, alarm: number): void {
-    const { soft, mind, legs, time, p, stage } = this, air = b.mode === 'air', water = this.swim, run = clamp(Math.abs(this.vel) / this.a.walkSpeed, 0, 1.2) * (air ? 0 : 1 - water), beat = TAU * legs.cycle;
+    const { soft, mind, legs, time, p, stage, s } = this, air = b.mode === 'air', water = this.swim, run = clamp(Math.abs(this.vel) / this.a.walkSpeed, 0, 1.2) * (air ? 0 : 1 - water), beat = TAU * legs.cycle;
     const falling = air && !b.gliding ? smooth(3, 12, b.vy) : 0, rising = air && !b.gliding ? smooth(1, 9, -b.vy) : 0, raise = Math.max(0.55 * falling, 1.1 * smooth(0, 0.4, this.below), 0.75 * alarm, 0.4 * this.glide, air ? 0.25 + 0.6 * rising : 0, 0.9 * this.stretch, 0.5 * smooth(0.2, 1.5, Math.abs(this.felt))), act = mind.habit;
     for (let k = 0; k < soft.arms.length; k++) {
       const arm = soft.arms[k]!, up = Math.cos(this.pose.joints[arm.parts[0]!.bone]!.angle) > 0 ? -1 : 1;
       // A trunk feels its way ahead. It carries nothing.
       if (arm.trunk) {
+        let deep = -9;
+        for (const { bone } of arm.parts) { const j = this.pose.joints[bone]!, x = j.x + Math.cos(j.angle) * j.len, y = j.y + Math.sin(j.angle) * j.len; deep = Math.max(deep, s.y + this.pose.mapY(bone, x, y) - s.ground(s.x + s.dir * (this.pose.mapX(bone, x, y) + 0.8))); }
+        // Where the bank rises in front of it, it is held up.
+        arm.held = clamp(arm.held + clamp(8 * (deep + 0.45), -0.6, 6) * dt, 0, 1);
         for (let i = 0; i < arm.parts.length; i++) {
           const q = arm.parts[i]!;
           q.want = lerp(1, 0.86, Math.min(1, run));
@@ -391,7 +414,7 @@ export class Animator {
   /** What hangs on it when it is wet, on a face or in a draught. */
   private wetLimbs(): void {
     const { soft, legs, time, swim, sink, s } = this, paddle = swim * (1 - sink), turned = this.lean.x;
-    soft.free = 1 + 1.2 * paddle + 3.2 * s.hang;
+    soft.free = 1 + 1.4 * soft.held + 1.2 * paddle + 3.2 * s.hang;
     if (paddle > 0.01 || s.hang > 0.01) for (let k = 0; k < soft.arms.length; k++) {
       const { parts } = soft.arms[k]!, beat = TAU * (legs.feet.length ? legs.cycle : 0.6 * time) + k * Math.PI, up = s.hang > 0.01;
       for (let i = 0; i < parts.length; i++) {
@@ -409,6 +432,7 @@ export class Animator {
     if (sink > 0.01) soft.stream(-1.5708, 0.9 * sink, time);
     if (swim < 0.5) soft.stream(this.pull < 0 ? Math.PI : 0, 0.75 * smooth(0.05, 0.6, Math.abs(this.pull)), time);
     if (this.still > 0) soft.stream(-1.5708, 0.5, 0);
+    for (const { parts, held } of soft.arms) if (held) for (const q of parts) q.aim -= 1.3 * held;
   }
 
   private root(b: Body, dir: number, pitch: number, alpha: number): void {
@@ -444,7 +468,7 @@ export class Animator {
     this.hand = f * (Math.sign(seen) || 1);
     const jelly = how === 'hop' || how === 'roll', sy = jelly && !(stage.on && stage.alive === 0) ? 1 + this.squash.x : 1, sx = 1 / sy, bend = jelly ? this.bend.x / Math.max(0.3, top) : 0;
     const size = stage.on ? stage.scale : 1, X = stage.on ? stage.x : ink ? (this.home ? b.inkTo.x : b.inkFrom.x) : x, Y = (stage.on ? stage.y : ink ? (this.home ? b.inkTo.y : b.inkFrom.y + 0.6 * (1 - (1 - Math.min(1, t / 0.2)) ** 2)) : y) - (turned > 0 ? 0.1 + 0.05 * top : 0) * turned - this.leapHeight;
-    const spin = stage.on ? stage.turn : this.spin, cs = Math.cos(spin), sn = Math.sin(spin), mid = -0.45 * top, { on: tipped, c: tc, s: ts } = this.face;
+    const spin = stage.on ? stage.turn : this.spin, cs = Math.cos(spin), sn = Math.sin(spin), mid = -0.45 * top, { on: tipped, c: tc, s: ts } = this.face, { bent } = this;
     const near = 1 / Math.max(0.3, rig.bounds.w), sheer = 0.09 * turned * (this.dir > 0 ? 1 : -1);
     for (let v = 0, o = 0; v < this.count; v++, o += STRIDE) {
       pose.skin(v, restX[v]!, restY[v]!, out);
@@ -463,7 +487,8 @@ export class Animator {
       if (spin !== 0) { const q = wx * cs - wy * sn; wy = wx * sn + wy * cs; wx = q; }
       wy += mid * size;
       let ux = ax * cs - ay * sn, uy = ax * sn + ay * cs;
-      if (tipped) { let q = wx * tc - wy * ts; wy = wx * ts + wy * tc; wx = q; q = ux * tc - uy * ts; uy = ux * ts + uy * tc; ux = q; }
+      if (tipped && spine) { this.face.bend(wx, wy, bent); wx = bent[0]!; wy = bent[1]!; const q = ux * bent[2]! - uy * bent[3]!; uy = ux * bent[3]! + uy * bent[2]!; ux = q; }
+      else if (tipped) { let q = wx * tc - wy * ts; wy = wx * ts + wy * tc; wx = q; q = ux * tc - uy * ts; uy = ux * ts + uy * tc; ux = q; }
       verts[o] = X + wx; verts[o + 1] = Y + wy; verts[o + 4] = ux; verts[o + 5] = uy; verts[o + 6] = z;
     }
     this.eyeX = verts[this.eye * STRIDE]!; this.eyeY = verts[this.eye * STRIDE + 1]!;
@@ -517,7 +542,12 @@ export class Animator {
     const near = this.flip < 1 ? Math.abs(Math.cos(Math.PI * easeInOut(this.flip))) : 1, px = x + (wx - x) * near, g = this.s.ground(px), { face } = this, up = Math.max(0, g - foot);
     const strength = full * (1 - smooth(0.04, 0.45, up) * (1 - 0.18 * clamp(1.6 - up, 0, 1))), { patches } = this, o = 4 * this.patchCount;
     if (isVoid(g) || strength < 0.01 || this.patchCount >= PATCHES) return;
-    patches[o] = face.on ? face.worldX(px, g) : px; patches[o + 1] = face.on ? face.worldY(px, g) : g; patches[o + 2] = half * (1 + 0.5 * up); patches[o + 3] = strength; this.patchCount++;
+    patches[o + 2] = half * (1 + 0.5 * up); patches[o + 3] = strength; this.patchCount++;
+    if (this.spine && face.on) {
+      // They are all drawn lying the way the middle of the body lies: round the corner there are none.
+      const { bent, body } = this;
+      face.bend(px, g, bent); patches[o] = body!.x + bent[0]!; patches[o + 1] = body!.y + bent[1]!; patches[o + 3] *= smooth(0.7, 1, bent[2]! * face.c + bent[3]! * face.s);
+    } else { patches[o] = face.on ? face.worldX(px, g) : px; patches[o + 1] = face.on ? face.worldY(px, g) : g; }
   }
 
   // ---- round bodies ----

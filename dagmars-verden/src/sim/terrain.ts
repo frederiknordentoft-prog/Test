@@ -31,14 +31,14 @@ export function climbTop(p: Profile, x: Tern, dir: number, maxSlope: number): Te
 
 /** Steeper than this only amber holds, dy/dx. */
 export const SHEER = 2.2;
-/** The tallest wall, a step or a sheer face, of solid ground on the way from x0 to x1. Positive goes up, 0 is none. */
+/** The tallest wall, a step or a sheer face, of solid ground on the way from x0 to x1, or what is left of it from halfway up. Positive goes up, 0 is none. */
 export function wallBetween(p: Profile, x0: Tern, x1: Tern): Tern {
   const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
   let tallest = 0;
   for (let i = 1; i < p.length; i++) {
     const a = p[i - 1]!, b = p[i]!;
-    if (Math.abs(a[1] - b[1]) <= SHEER * (b[0] - a[0]) || a[0] < lo || a[0] > hi || isVoid(a[1]) || isVoid(b[1])) continue;
-    const up = x1 > x0 ? a[1] - b[1] : b[1] - a[1];
+    if (Math.abs(a[1] - b[1]) <= SHEER * (b[0] - a[0]) || b[0] < lo || a[0] > hi || isVoid(a[1]) || isVoid(b[1])) continue;
+    const left = a[0] < lo ? profileAt(p, lo) : a[1], right = b[0] > hi ? profileAt(p, hi) : b[1], up = x1 > x0 ? left - right : right - left;
     if (Math.abs(up) > Math.abs(tallest)) tallest = up;
   }
   return tallest;

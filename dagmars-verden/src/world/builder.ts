@@ -48,9 +48,11 @@ export type Skin = {
   /** Throws a long shadow on the sand, from this ground height. */
   cast?: number;
 };
-/** A stretch of the index buffer and the x-range it covers. */
-export type Range = { first: number; count: number; x0: number; x1: number };
-type Bucket = { idx: number[]; x0: number; x1: number; at: number };
+/** A stretch of the index buffer and the box it covers. */
+type Box = { x0: number; x1: number; y0: number; y1: number };
+export type Range = Box & { first: number; count: number };
+type Bucket = Box & { idx: number[]; at: number };
+const grow = (b: Box, x: number, y: number) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); };
 export type Baked = { verts: Float32Array; idx: Uint16Array | Uint32Array; solid: Range[]; cast: Range[]; blend: Range[]; orders: number };
 
 /** Collects one parallax layer into a single buffer in painter's order, shadows included. */
@@ -85,15 +87,16 @@ export class LayerBuilder {
   private seed(s: Skin) { this.order++; return s.seed ?? ((this.order * 0.61803) % 1); }
 
   private put(b: Bucket, i: number, j: number, k: number) {
-    const v = this.verts, p = v[i * STRIDE]!, q = v[j * STRIDE]!, r = v[k * STRIDE]!;
+    const v = this.verts;
     b.idx.push(i, j, k);
     // What runs into the depth is never where the layer thinks it is.
-    b.x0 = this.par === null ? Math.min(b.x0, p, q, r) : -1e9; b.x1 = this.par === null ? Math.max(b.x1, p, q, r) : 1e9;
+    if (this.par === null) for (const n of [i, j, k]) grow(b, v[n * STRIDE]!, v[n * STRIDE + 1]!);
+    else { b.x0 = b.y0 = -1e9; b.x1 = b.y1 = 1e9; }
   }
   private cell = (i: number, j: number, k: number) => this.par !== null ? 0 : Math.floor((this.verts[i * STRIDE]! + this.verts[j * STRIDE]! + this.verts[k * STRIDE]!) / (3 * CHUNK));
   private bucket(m: Map<number, Bucket>, at: number) {
     let b = m.get(at);
-    if (!b) m.set(at, (b = { idx: [], x0: 1e9, x1: -1e9, at }));
+    if (!b) m.set(at, (b = { idx: [], x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, at }));
     return b;
   }
   /** Triangles of one part of one shape: they never overlap each other, so they may be regrouped by place. */
@@ -105,7 +108,7 @@ export class LayerBuilder {
     }
     for (const at of [...local.keys()].sort((a, b) => a - b)) {
       const b = local.get(at)!, last = this.runs[this.runs.length - 1];
-      if (last?.at === at) { for (const i of b.idx) last.idx.push(i); last.x0 = Math.min(last.x0, b.x0); last.x1 = Math.max(last.x1, b.x1); }
+      if (last?.at === at) { for (const i of b.idx) last.idx.push(i); grow(last, b.x0, b.y0); grow(last, b.x1, b.y1); }
       else this.runs.push(b);
     }
   }
@@ -120,12 +123,13 @@ export class LayerBuilder {
     const sh = s.shade === undefined ? NEAR : s.shade;
     if (sh) {
       const off = Math.hypot(sh.dx, sh.dy);
-      const t = tessellate(c, [-sh.soft, 0, sh.soft, sh.soft + off], true), base = this.size / STRIDE;
+      // What is blurred this much needs only every second point of the outline.
+      const t = tessellate(sh.soft < 0.2 || c.length < 24 ? c : c.filter((_, i) => i % 2 === 0), [-sh.soft, 0, sh.soft, sh.soft + off], true), base = this.size / STRIDE;
       t.x.forEach((x, i) => this.vert(x + sh.dx, t.y[i]! + sh.dy, 0, 0, clamp(t.d[i]! / sh.soft, -1, 1), Math.round(sh.alpha * 255), Mat.shadow, seed, s, this.order - 0.5));
       this.part(t.tri, base);
     }
     const col = painter(s.paint), deep = s.depth ?? 1.6;
-    const t = tessellate(c, [torn ? -0.25 : -0.05, 0, 0.1, 0.24, 0.55, 0.64, 1.1, 1.6, 2.6].filter((r) => r <= deep && (r !== 0.64 || torn)), false, s.fill);
+    const t = tessellate(c, [torn ? -0.25 : -0.05, 0, 0.1, 0.24, 0.55, 0.64, 1.1, 1.6, 2.6].filter((r) => r <= deep && (r !== 0.64 || torn)), false, s.fill, torn ? 0 : 0.1);
     const base = this.size / STRIDE, mat = s.mat ?? Mat.sheet;
     t.x.forEach((x, i) => this.vert(x, t.y[i]!, t.nx[i]!, t.ny[i]!, t.d[i]!, col(x, t.y[i]!), mat, seed, s));
     this.part(t.tri, base, !this.sortable ? Infinity : mat === Mat.sheet ? SOLID - 0.02 : torn ? SOLID_TORN : Infinity);
@@ -201,7 +205,7 @@ export class LayerBuilder {
     const byPlace = (m: Map<number, Bucket>) => [...m.values()].sort((a, b) => a.at - b.at), parts = [byPlace(this.solid), byPlace(this.casts), this.runs];
     const total = parts.reduce((s, p) => s + p.reduce((n, b) => n + b.idx.length, 0), 0), idx = this.size / STRIDE < 65536 ? new Uint16Array(total) : new Uint32Array(total);
     let at = 0;
-    const [solid, cast, blend] = parts.map((p) => p.map((b): Range => { const first = at; idx.set(b.idx, at); at += b.idx.length; return { first, count: b.idx.length, x0: b.x0, x1: b.x1 }; })) as [Range[], Range[], Range[]];
+    const [solid, cast, blend] = parts.map((p) => p.map((b): Range => { const first = at; idx.set(b.idx, at); at += b.idx.length; return { first, count: b.idx.length, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 }; })) as [Range[], Range[], Range[]];
     return { verts: this.verts.slice(0, this.size), idx, solid, cast, blend, orders: this.order + 1 };
   }
 }

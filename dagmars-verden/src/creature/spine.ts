@@ -69,10 +69,10 @@ export class Spine {
   /** Forget where it lay: it has been turned over or moved. */
   lift(): void { this.y.fill(NaN); }
 
-  /** The frame it is counted in has turned. */
-  turn({ dc, ds, x0, y0 }: Face, st: Stance): void { for (let i = 0; i < N; i++) this.y[i] = y0 + (this.y[i]! - y0) * dc - (st.x + st.dir * this.x[i]! - x0) * ds; }
+  /** The heights it is counted in have moved: it now lies along a face, or no longer. */
+  shift(by: Tern): void { for (let i = 0; i < N; i++) this.y[i]! += by; this.lastY += by; }
 
-  step(dt: number, st: Stance, time: number, mind: Mind, curious: number): void {
+  step(dt: number, st: Stance, time: number, mind: Mind, curious: number, face: Face | null): void {
     const { rest, half, ripple, floor, y, dx } = this, pace = Math.abs(st.speed), breath = 0.09 * Math.min(1, this.span / 6);
     this.go = damp(this.go, st.grounded ? smooth(0.1, 1.6, pace) : 0, 7, dt);
     this.grip = damp(this.grip, st.grounded ? 1 : 0, st.grounded ? 26 : 10, dt);
@@ -90,7 +90,7 @@ export class Spine {
     for (let i = 0; i < N; i++) {
       const x = this.x0 + i * dx, u = i / (N - 1), front = smooth(0.70, 0.95, u), hump = Math.max(0, Math.cos(this.wave * (x + this.travelled))) ** 2;
       const rear = this.tall ? 0 : front * this.head;
-      const over = lerp(ripple[i]!, (this.tall ? 1 : 0.25) * ripple[i]! + this.firm[i]! * this.size * reach * hump * (1 - 0.7 * front) * (0.35 + 0.65 * smooth(0, 0.12, u)), go) + rear + breath * Math.sin(time * 1.7 - u * 5) ** 2 * (1 - go);
+      const over = Math.min(face ? Math.max(0, face.room(st.dir * this.x[i]!) - 2 * half[i]!) : 99, lerp(ripple[i]!, (this.tall ? 1 : 0.25) * ripple[i]! + this.firm[i]! * this.size * reach * hump * (1 - 0.7 * front) * (0.35 + 0.65 * smooth(0, 0.12, u)), go) + rear + breath * Math.sin(time * 1.7 - u * 5) ** 2 * (1 - go));
       const droop = 0.2 * this.span * (u - 0.5) ** 2 * 4 * clamp(st.vy * 0.12, -1, 1) * (1 - st.swim), air = (this.thick ? 0.03 : 0.06) * this.span * Math.sin(this.wave * x - time * 9) * (1 - st.swim);
       // In water the wave runs from the head to the tail and grows on the way; the head is carried over it. Whoever sinks hangs like a rope from its middle.
       const swim = (1 - grip) * (air + deep * (1.15 - 0.95 * u) * Math.sin(0.8 * this.wave * x + this.swum) - st.swim * (1 - st.sink) * 1.1 * size * front) - st.sink * 0.16 * this.span * (2 * u - 1) ** 2;

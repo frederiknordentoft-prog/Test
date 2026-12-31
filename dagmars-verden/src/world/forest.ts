@@ -5,7 +5,7 @@ import { Hatch, LayerBuilder, mix3, wash, type Bend, type Paint, type Shade } fr
 import type { Pt } from './geom';
 
 import { round, seam, type Wood } from './bark';
-export { column, limb, round, seam, stem, type Column, type Knot, type Limb, type Stem, type Wood } from './bark';
+export { column, limb, round, seam, shine, stem, type Column, type Knot, type Limb, type Stem, type Wood } from './bark';
 
 const THIN: Shade = { dx: 0.06, dy: 0.1, soft: 0.13, alpha: 0.26 };
 const pick = <T>(r: Rng, a: readonly T[]) => a[Math.floor(r() * a.length)]!;
@@ -48,7 +48,7 @@ export function foliage(l: LayerBuilder, r: Rng, x: number, y: number, w: number
     const c = Math.cos(da), s = Math.sin(da), leaf = (u: number, v: number, e?: 1): Pt => [bx + (c * u - s * v) * out, by + (s * u * 0.8 + c * v) * out + 0.22 * out * u * u, e];
     p.push([bx - 0.12 * tip * s, by, 1], leaf(0.45, -0.26), leaf(1, 0, 1), leaf(0.5, 0.3));
   }
-  l.sheet(p, { paint, shade: o.shade === undefined ? { dx: 0.1, dy: 0.22, soft: 0.4, alpha: 0.28 } : o.shade, step: Math.max(0.12, tip * 0.6), depth: 0.24, fill: o.fill ?? Math.max(0.6, w / 2.5), line: o.line, drift: o.drift, hatch: Hatch.cross });
+  l.sheet(p, { paint, shade: o.shade === undefined ? { dx: 0.1, dy: 0.22, soft: 0.4, alpha: 0.28 } : o.shade, step: Math.max(0.12, tip * 0.8), depth: 0.24, fill: o.fill ?? Math.max(0.6, w / 2.5), line: o.line, drift: o.drift, hatch: Hatch.cross });
 }
 /** The crown of a tree: leaves in tiers, one over the other, dark below and light where the sun lies on them, with air between. x, y: its middle. */
 export function crown(l: LayerBuilder, r: Rng, x: number, y: number, w: number, h: number, tip: number, paints: readonly [light: string, mid: string, dark: string], sun: { x: number; y: number }, o: { n?: number; line?: number; shade?: Shade | null } = {}) {

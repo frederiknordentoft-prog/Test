@@ -1,18 +1,20 @@
 // How each page is seen, and where on it one can live. Nothing here touches the rules.
 import type { PageId, Tern } from '../core/types';
 
-/** The picture from a place on the page: terns across, and the share of it that lies under the feet. Blends into the next one. */
-export type Shot = { x: Tern; view: Tern; foot: number };
+/** The picture from a place on the page: terns across, the share of it that lies under the feet, and how far ahead of the feet its middle is. Blends into the next one. */
+export type Shot = { x: Tern; view: Tern; foot: number; ahead: Tern };
 /** A place to live, and what there is to look at from it. */
 export type Haunt = { x: Tern; sees: { x: Tern; y: Tern } };
 /** shots: x ascending. haunts: the best first, far from each other, from the well and from where the player comes in. */
 export type Staging = {
+  /** The picture while the colour runs out, where something else than the way on must be seen whole. */
+  vista?: Pick<Shot, 'x' | 'foot'>;
   shots: readonly Shot[]; haunts: readonly Haunt[];
   /** Where rock stands in the sky: from x0 to x1 Viskeren has a clear place here, tern from the middle of the picture, and out of sight there. */
   skies?: readonly { x0: Tern; x1: Tern; clear: Tern; hidden: Tern }[];
 };
 
-const shots = (...s: [x: number, view: number, foot: number][]): Shot[] => s.map(([x, view, foot]) => ({ x, view, foot }));
+const shots = (...s: [x: number, view: number, foot: number, ahead?: number][]): Shot[] => s.map(([x, view, foot, ahead = 4.5]) => ({ x, view, foot, ahead }));
 const haunts = (...h: [x: number, seesX: number, seesY: number][]): Haunt[] => h.map(([x, a, b]) => ({ x, sees: { x: a, y: b } }));
 
 export const STAGING: Record<PageId, Staging> = {
@@ -43,7 +45,8 @@ export const STAGING: Record<PageId, Staging> = {
   lever: { shots: shots([6, 32, 0.15], [16, 38, 0.2], [30, 38, 0.24], [46, 34, 0.15]), haunts: haunts([12.5, 27, -1], [59, 66, -10], [18, 27, -1], [45.5, 40, -9]), skies: [{ x0: -9, x1: 14, clear: 6, hidden: -1.5 }, { x0: 42, x1: 99, clear: 7, hidden: -5 }] },
   // Back and up: the first branch, then the next.
   trunk: { shots: shots([6, 34, 0.12], [18, 36, 0.13], [30, 36, 0.24], [42, 36, 0.16]), haunts: haunts([12, 28, -9], [53, 60, -26], [18.5, 28, -14]), skies: [{ x0: 32, x1: 99, clear: 8, hidden: -11 }] },
-  sleeper: { shots: shots([4, 38, 0.33], [10, 38, 0.32], [17, 36, 0.2], [34, 38, 0.18], [56, 34, 0.15]), haunts: haunts([7.4, 24, -2], [66, 72, -8]) },
+  // As far back as it goes, and low: one must see that it is all one animal.
+  sleeper: { shots: shots([4, 41, 0.36, 13], [10, 41, 0.36, 10], [17, 41, 0.28, 8], [34, 41, 0.4], [50, 38, 0.3], [58, 34, 0.15]), vista: { x: 38, foot: 0.2 }, haunts: haunts([7.4, 24, -2], [66, 72, -8]) },
 };
 
 /** The picture from x, written into `out`. */
@@ -51,6 +54,6 @@ export function shotAt(all: readonly Shot[], x: Tern, out: Shot): Shot {
   let i = 1;
   while (i < all.length - 1 && all[i]!.x < x) i++;
   const a = all[i - 1]!, b = all[i]!, u = Math.min(1, Math.max(0, (x - a.x) / (b.x - a.x))), k = u * u * (3 - 2 * u);
-  out.x = x; out.view = a.view + (b.view - a.view) * k; out.foot = a.foot + (b.foot - a.foot) * k;
+  out.x = x; out.view = a.view + (b.view - a.view) * k; out.foot = a.foot + (b.foot - a.foot) * k; out.ahead = a.ahead + (b.ahead - a.ahead) * k;
   return out;
 }

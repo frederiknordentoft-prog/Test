@@ -4,7 +4,8 @@ import { PAGES } from '../src/pages';
 import { PageRun } from '../src/sim/run';
 import { livePage, stepThings } from '../src/sim/things';
 import { body, forest, play } from './forest';
-import type { InkUse } from './golden';
+import { GOLDEN, type InkUse } from './golden';
+import { canGlide } from '../src/sim/body';
 
 const go = (move: number): SimInput => ({ move, jump: false, hold: false });
 /** Straight over at one pace: how near it came to waking, and whether it did. */
@@ -42,6 +43,15 @@ describe('the sleeper', () => {
     expect(cross('spider', 'feather', 1).restored).toBe(true);
     expect(cross('spider', 'graphite', 1).woke).toBeGreaterThan(0);
   });
+  test('leaping over it is no quieter than walking at the same pace', () => {
+    // The first of the two to wake it, or how near it came.
+    const loud = (n: string, move: number, every: number) => { const l = body(n), r = new PageRun(PAGES.sleeper, l.rig, l.a), t = r.page.things!; let stir = 0; for (let i = 0; i < 60 * 60 && !r.restored && stir < 1; i++) { r.step({ move, jump: every > 0 && i % every === 0, hold: true }); stir = Math.max(stir, t.stir); } return stir; };
+    for (const n of GOLDEN) {
+      const { a, rig } = body(n);
+      if (canGlide(a) || rig.locomotion === 'hop' || rig.locomotion === 'roll') continue;
+      for (const move of [0.6, 1]) { const walk = loud(n, move, 0); for (const every of [20, 35, 50, 70]) expect(loud(n, move, every), `${n} at ${move}, a leap every ${every}`).toBeGreaterThanOrEqual(walk - 0.05); }
+    }
+  });
   test('its breath takes the lightest', () => {
     for (const n of ['stickman', 'stick-dog', 'tiny-bug', 'dot']) expect(play('sleeper', n, 'feather').solved, n).toBe(false);
     expect(play('sleeper', 'cat', 'feather').solved).toBe(true);
@@ -52,6 +62,11 @@ describe('the sleeper', () => {
     const l = body('giant'), r = new PageRun(PAGES.sleeper, l.rig, l.a, { restored: true });
     for (let i = 0; i < 60 * 40 && !r.exited; i++) { r.step(go(1)); expect(r.page.things!.stir).toBe(0); }
     expect(r.exited).toBe(true);
+    // But stamping past it is not called sneaking.
+    expect(r.solution).toBeNull();
+    const quiet = body('snake'), q = new PageRun(PAGES.sleeper, quiet.rig, quiet.a, { restored: true });
+    for (let i = 0; i < 60 * 40 && !q.solution; i++) q.step(go(1));
+    expect(q.solution).toBe('light');
   });
   test('it breathes evenly also when nobody is there', () => {
     const page = livePage(PAGES.sleeper), t = page.things!, breath = PAGES.sleeper.sleeper!.breath;

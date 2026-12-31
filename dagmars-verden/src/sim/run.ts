@@ -11,13 +11,17 @@ export type RunOptions = {
   /** The page already has its colour back. */
   restored?: boolean;
   attempts?: number;
+  /** The one who is led pressed the trunk down alone, before the book was closed. */
+  strong?: boolean;
+  /** Which checkpoint it starts at: where it had got to when the book was closed. */
+  at?: number;
 };
 
 const LOOK_ATTEMPTS = 3, LOOK_SECONDS = 90, MEASURE_ATTEMPTS = 5;
 /** Bumping into the same wall again within this many seconds is still the same attempt. */
 const SAME_BUMP = 4;
 
-/** One page being played. Survives redrawing: `replace` puts a new creature at the last safe place. */
+/** One page being played. Survives redrawing: `replace` puts a new creature at the last safe place, and one that was only changed where it stood once the page is solved. */
 export class PageRun {
   body: Body;
   restored: boolean;
@@ -36,15 +40,16 @@ export class PageRun {
   private bridged = false;
   private jumped = false; private swam = false; private waded = false; private climbed = false;
   /** Pressed the trunk down without help. */
-  private strong: Body | null = null;
-  readonly page: PageDef; /** Grey when the player came. */ private readonly fresh: boolean;
+  strong: Body | null = null; /** The trunk was already up when it set out for the well again. */ private ramp = false;
+  readonly page: PageDef;
   private readonly all: Body[] = [];
 
   constructor(page: PageDef, rig: Rig, a: Abilities, o: RunOptions = {}) {
     this.restored = o.restored ?? false;
     this.page = page.things ? page : livePage(page, this.restored);
-    this.attempts = o.attempts ?? 0; this.fresh = !this.restored;
-    this.body = this.place(rig, a, 0);
+    this.attempts = o.attempts ?? 0;
+    this.body = this.place(rig, a, Math.min(o.at ?? 0, page.checkpoints.length - 1));
+    if (o.strong) this.strong = this.body;
   }
 
   /** Where the next creature arrives: the last safe place reached, but never further back than the one before the obstacle. */
@@ -53,13 +58,18 @@ export class PageRun {
     return this.restored ? this.checkpoint() : Math.max(this.checkpoint(), landingBefore(checkpoints, obstacle.rect.x0));
   }
 
-  replace(rig: Rig, a: Abilities): void {
-    const clock = this.body.clock;
-    this.body = this.place(rig, a, this.landing);
-    this.body.clock = clock;
+  /** same: it is still the one who was led, only drawn differently. */
+  replace(rig: Rig, a: Abilities, same = false): void {
+    const was = this.body, there = same && this.restored && this.standing ? createBody(rig, a, was.x, profileAt(this.page.ground, was.x)) : null;
+    this.body = there && hasRoom(there, this.page, there.x) ? there : this.place(rig, a, this.landing, same ? null : was);
+    this.body.clock = was.clock;
+    if (same && this.strong === was) this.strong = this.body;
     this.trying = false;
     this.clearTrace();
   }
+
+  /** On dry ground, and not on its way up or over anything. */
+  get standing(): boolean { const b = this.body; return b.mode === 'ground' && b.wet === 0 && b.ledge < 0 && !b.climbing && !b.bridging; }
 
   /** The others who are here, wherever they stand: they press the trunk and breathe the same air. Set by the stage. */
   others: readonly Body[] = [];
@@ -69,7 +79,7 @@ export class PageRun {
   step(input: SimInput, dt = 1 / 60): void {
     const b = this.body;
     stepBody(b, input, this.page, dt);
-    this.moveThings(b, dt);
+    this.moveThings(dt);
     this.trace();
     if (!this.restored) {
       this.stuckFor += dt;
@@ -79,10 +89,17 @@ export class PageRun {
     } else this.playAgain();
     this.exited = this.restored && b.x >= this.page.exitX;
   }
+  /** It is on the paper: it stands still in the air or in the water, but weighs what it weighs, and the page goes on. */
+  wait(dt = 1 / 60): void {
+    const b = this.body;
+    b.px = b.x; b.py = b.y; b.ppitch = b.pitch; b.eventCount = 0;
+    // The sleeper hears and draws in only those who are there.
+    this.moveThings(dt, this.page.sleeper !== undefined);
+  }
 
-  private moveThings(b: Body, dt: number): void {
-    const { page, all, others } = this, t = page.things!, was = t.hooked;
-    all.length = 0; all.push(b);
+  private moveThings(dt: number, away = false): void {
+    const { page, all, others, body: b } = this, t = page.things!, was = t.hooked;
+    all.length = 0; if (!away) all.push(b);
     for (const o of others) if (o !== b) all.push(o);
     stepThings(page, all, dt);
     if (t.hooked && !was) this.strong = leverShare(page.lever!, b) >= 1 ? b : null;
@@ -102,18 +119,19 @@ export class PageRun {
 
   /** The page has its colour, but a new way past the obstacle still counts. */
   private playAgain(): void {
-    if (this.body.x < this.page.obstacle.rect.x0 && !this.crossing) { this.crossing = true; this.clearTrace(); }
+    const t = this.page.things!;
+    if (this.body.x < this.page.obstacle.rect.x0 && !this.crossing) { this.crossing = true; this.clearTrace(); this.ramp = t.hooked; t.heard = 0; }
     if (!this.crossing || !this.touchesGoal()) return;
     this.crossing = false;
-    // Up a ramp that was there already is nothing new.
-    if (!this.fresh && this.page.lever && !this.usedWings && !this.climbed) return;
+    // Up a ramp that was there already is nothing new, nor is stamping past somebody who no longer wakes.
+    if ((this.ramp && !this.climbed || t.heard === 1) && !this.usedWings) return;
     this.solution = this.solved();
   }
 
   private solved(): SolutionTag {
     return this.page.tag({
-      maxHeightOver: this.maxHeightOver, usedWings: this.usedWings, bridged: this.bridged, jumped: this.jumped,
-      mass: this.body.a.mass, height: this.body.shape.height, swam: this.swam, waded: this.waded, helped: this.page.things!.hooked && this.strong !== this.body, climbed: this.climbed || this.page.lever !== undefined && !this.page.things!.hooked,
+      maxHeightOver: this.maxHeightOver, usedWings: this.usedWings, bridged: this.bridged, jumped: this.jumped, crawled: this.body.rig.locomotion === 'slither',
+      mass: this.body.a.mass, height: this.body.shape.height, swam: this.swam, waded: this.waded, helped: this.page.things!.hooked && !this.ramp && this.strong !== this.body, climbed: this.climbed || this.page.lever !== undefined && !this.page.things!.hooked,
     });
   }
 
@@ -180,25 +198,28 @@ export class PageRun {
 
   private clearTrace(): void { this.maxHeightOver = 0; this.usedWings = false; this.bridged = false; this.jumped = false; this.swam = this.waded = this.climbed = false; }
 
-  private checkpoint(): number {
+  /** The last safe place it passed, as an index. */
+  checkpoint(): number {
     const all = this.page.checkpoints;
     let i = all.length - 1;
     while (i > 0 && all[i]!.x > this.body.safe.x) i--;
     return i;
   }
 
-  /** The last safe place with room for this body, else an earlier one. */
-  private place(rig: Rig, a: Abilities, from: number): Body {
+  /** The last safe place with room for this body, else an earlier one. Beside whoever stands there, left included: that one was led until now and stays behind. */
+  private place(rig: Rig, a: Abilities, from: number, left: Body | null = null): Body {
+    const { page } = this, o = page.obstacle.rect, here = left ? [...this.others, left] : this.others;
     for (let i = from; i >= 0; i--) {
-      const c = this.page.checkpoints[i]!;
-      const b = createBody(rig, a, c.x, c.y);
-      for (let k = 0; k < 9; k++) {
-        const x = c.x + (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 0.6;
-        if (!hasRoom(b, this.page, x)) continue;
-        return x === c.x ? b : createBody(rig, a, x, profileAt(this.page.ground, x));
+      const c = page.checkpoints[i]!, b = createBody(rig, a, c.x, c.y);
+      let best = NaN, least = Infinity;
+      for (let k = 0; k < (here.length ? 17 : 9); k++) {
+        const off = (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 0.6, x = c.x + off, cost = 0.1 * Math.abs(off) + here.reduce((s, q) => s + Math.max(0, (q.rig.bounds.w + rig.bounds.w) / 2 - Math.abs(q.x - x)), 0);
+        if (cost >= least || !hasRoom(b, page, x) || k > 8 && Math.abs(profileAt(page.ground, x) - c.y) > 0.6 || here.length && (c.x < o.x0 ? x > o.x0 - 0.5 : x < o.x1 + 0.5)) continue;
+        best = x; least = cost;
       }
+      if (least < Infinity) return best === c.x ? b : createBody(rig, a, best, profileAt(page.ground, best));
     }
-    const c = this.page.checkpoints[0]!;
+    const c = page.checkpoints[0]!;
     return createBody(rig, a, c.x, c.y);
   }
 }

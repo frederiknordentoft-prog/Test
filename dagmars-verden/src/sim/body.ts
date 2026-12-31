@@ -24,7 +24,7 @@ const DRIFT = 0.1;
 const SAIL = 1.25, GLIDER_AIR_SPEED = 4.6;
 export const WATER = 0.95;
 /** Weight per square of depth that stands fast in a current of 1 tern/s, and what a wheel has of it. */
-const FOOTHOLD = 2, WHEEL_HOLD = 0.3;
+const FOOTHOLD = 5.5, WHEEL_HOLD = 0.3;
 /** Whoever fights the current this long without getting on is carried back. */
 const TIRED = 1.1;
 /** One stroke upwards, tern/s, and seconds until the next; seconds between two strokes of paddling feet. */
@@ -78,6 +78,8 @@ export type Body = {
   roll: number;
   /** Seconds since take-off (0 on the ground) and since landing (0 in the air). */
   airTime: number; groundTime: number;
+  /** Of the way since take-off so many seconds were a leap: not on open wings, and since the last stroke of them. */
+  leapt: number;
   flapsLeft: number;
   /** Side it is pushing against without getting anywhere, or 0. */
   blocked: -1 | 0 | 1;
@@ -109,7 +111,7 @@ export function createBody(rig: Rig, a: Abilities, x: Tern, y: Tern): Body {
   return {
     rig, a, shape: shapeOf(rig, a),
     x, y, px: x, py: y, vx: 0, vy: 0, facing: 1, pitch: 0, ppitch: 0, mode: 'ground', t: 0,
-    inkFrom: { x, y }, inkTo: { x, y }, gliding: false, bridging: false, wobble: 0, roll: 0, airTime: 0, groundTime: 0,
+    inkFrom: { x, y }, inkTo: { x, y }, gliding: false, bridging: false, wobble: 0, roll: 0, airTime: 0, groundTime: 0, leapt: 0,
     flapsLeft: a.flaps, blocked: 0, clock: 0, wind: { fx: 0, fy: 0 },
     contactX: Float32Array.from(rig.contacts, (c) => x + c * rig.facing), contactY: new Float32Array(n).fill(y), contactOn: new Uint8Array(n).fill(1), safe: { x, y },
     events: Array.from({ length: MAX_EVENTS }, () => ({ kind: 'land', value: 0 }) as BodyEvent), eventCount: 0,
@@ -184,7 +186,7 @@ function tryJump(b: Body, page: PageDef): void {
     const lift = Math.sqrt(2 * GRAVITY * b.a.flapHeight);
     if (b.mode === 'slide') launch(b, 0);
     b.vy = -Math.sqrt(lift * lift + (b.vy < 0 ? b.vy * b.vy : 0));
-    b.flapsLeft--;
+    b.flapsLeft--; b.leapt = 0;
     emit(b, 'flap', b.flapsLeft);
   } else return;
   b.buffer = 0; b.coyote = 0;
@@ -192,7 +194,7 @@ function tryJump(b: Body, page: PageDef): void {
 }
 
 function launch(b: Body, speed: number): void {
-  b.mode = 'air'; b.vy = -speed; b.airTime = 0; b.ledge = -1; b.bridging = false; b.groundTime = 0; b.grab = 0;
+  b.mode = 'air'; b.vy = -speed; b.airTime = b.leapt = 0; b.ledge = -1; b.bridging = false; b.groundTime = 0; b.grab = 0;
 }
 
 // ---------------------------------------------------------------- walking
@@ -355,8 +357,8 @@ function soak(b: Body, page: PageDef): void {
 
 // ---------------------------------------------------------------- climbing
 
-/** Squares per second up a face before the resin takes its part. The heavy are slower. */
-const climbSpeed = (a: Abilities) => Math.min(5, 4.4 * (10 / a.mass) ** 0.33);
+/** Squares per second up a face before the resin takes its part. The heavy are slower, but not so slow that it is only waiting. */
+const climbSpeed = (a: Abilities) => clamp( 4.4 * (10 / a.mass) ** 0.33, 2.7, 5);
 
 function cling(b: Body, face: number, up: Tern): boolean {
   b.climbing = true; b.face = face; b.up = b.upMost = up; b.mode = 'ground'; b.facing = 1; b.ledge = -1; b.settle = 0; b.strain = 0; b.airTime = 0;
@@ -394,6 +396,8 @@ function stepClimb(b: Body, input: SimInput, page: PageDef, dt: number): void {
   }
   b.pitch = damp(b.pitch, -steep * clamp(0.5 + (0.5 * Math.min(b.up, high - b.up)) / half, 0, 1), 9, dt);
   if (!over && b.up > 0) return;
+  // Caught just under the edge: first all the way in to it.
+  if (over && x - b.x > 0.1) { b.up = high; return; }
   b.climbing = false; b.face = -1; b.vy = 0; b.slope = 0;
   // Out over the edge, or back at the foot of it.
   b.x = over ? hi[0] + 0.02 : lo[0] - 0.02; b.y = b.ground = over ? hi[1] : profileAt(page.ground, b.x); b.vx = over ? 0.3 * b.a.walkSpeed : 0;
@@ -578,6 +582,7 @@ function stepAir(b: Body, input: SimInput, page: PageDef, dt: number): void {
   if (b.grab) return heave(b, input, page, dt);
   if (b.a.climbs && b.upMost === 0 && input.move > 0.05 && catchFace(b, page)) return;
   glide(b, input.hold);
+  if (!b.gliding) b.leapt += dt;
   steerAir(b, input.move, dt);
   fallOrRise(b, dt);
   const y0 = b.y;
@@ -622,7 +627,11 @@ function fallOrRise(b: Body, dt: number): void {
 /** Open wings on a slope too steep to stand on: it sinks along it and waits for the next gust instead of tumbling down. */
 function skimSlope(b: Body, page: PageDef, dt: number): boolean {
   if (!b.gliding || b.y < profileAt(page.ground, b.x) || !tooSteep(b, page, b.x)) return false;
-  b.x = b.px + (b.vy * dt) / slopeAt(page.ground, b.x); b.vx = 0;
+  const s = slopeAt(page.ground, b.x);
+  b.vx = 0;
+  // Along a sheer face it slides down where it is; the smallest step in would be a leap up or down.
+  if (Math.abs(s) > SHEER) { b.x += (b.y - profileAt(page.ground, b.x)) / s; return true; }
+  b.x = b.px + (b.vy * dt) / s;
   b.y = profileAt(page.ground, b.x);
   return true;
 }
