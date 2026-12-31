@@ -6,7 +6,7 @@ Et iPad-spil til en 5-årig, der skal i skole til sommer. Samme fundament som Ag
 Løs opgaver i **Eventyrlandet**, få nye venner, og leg med dem i **Legelandet**, hvor Elin selv bestemmer alt.
 
 ```
-Eventyrlandet (9 spil) ──► vælg 1 af 3 gaver ──► ny figur + klistermærker
+Eventyrlandet (9 steder, 27 spil) ──► vælg 1 af 3 gaver ──► ny figur + klistermærker
         ▲                                                  │
         │  "Hvem mangler du?" (samlebogen)                 ▼
         └────────────────────────────── Legelandet: 5 miljøer, papir, ponysalon, rapscene
@@ -15,25 +15,32 @@ Eventyrlandet (9 spil) ──► vælg 1 af 3 gaver ──► ny figur + klister
 ## Hvad forskningen siger, og hvad det gør ved spillet
 | Fund | Konsekvens |
 |---|---|
-| Lydlege i børnehaven giver bedre læsning senere (Lundberg, Frost & Petersen 1988, 235 børn, Bornholm) | Rim, forlyd og bogstaver er tre selvstændige spil. Alt siges højt |
+| Lydlege i børnehaven giver bedre læsning senere (Lundberg, Frost & Petersen 1988, 235 børn, Bornholm) | Rim, forlyd og bogstaver har hver deres spil. Alt siges højt |
 | Fire korte omgange med et *lineært* talbræt løftede talforståelsen; et rundt bræt og et farvebræt gjorde ikke (Siegler & Ramani) | Hoppestien er en lige række med tal, og der tælles videre fra feltet, man står på |
-| Mønsterforståelse før skolestart hænger sammen med matematik flere år senere (Rittle-Johnson, Fyfe). Det er mest korrelation, ikke bevist årsag | Ét mønsterspil, ikke tre |
+| Mønsterforståelse før skolestart hænger sammen med matematik flere år senere (Rittle-Johnson, Fyfe). Det er mest korrelation, ikke bevist årsag | Ét rent mønsterspil. De to andre i skrinet er sortering og spejling |
 | Skolerne nævner selv: lytte, forstå en fælles besked, vente på tur, være en god kammerat | Superheltene (besked i flere led), tur-tagning på Hoppestien, Venneskoven |
 | En *lovet* belønning for noget, barnet i forvejen elsker, dræber lysten (Lepper, Greene & Nisbett 1973) | Gaver kommer kun efter opgaver. Der gives **aldrig** noget for at tegne, lege eller rappe |
 | Gode læringsapps er aktive, uforstyrrede, meningsfulde og sociale (Hirsh-Pasek 2015) | Ingen pynt, der forstyrrer en opgave. Rap og film er lavet til at vise frem |
 
 ## Eventyrlandet
-| Spil | Vært | Øver | Fra let til svær |
-|---|---|---|---|
-| Isslottet `rim` | Prinsesse Rim og søsteren Sol | Rim | 2 → 4 valg, find begge, find den der ikke rimer, find par |
-| Bogstavdragen `lyd` | Dragen | Forlyd og bogstaver | samme lyd → lyd til bogstav |
-| Tryllestaven `skriv` | Feen | Skrive bogstaver og sit navn | følg vej → svag vej → efter hukommelsen |
-| Hoppestien `tal` | Dryp | Tal 1–20, tur-tagning, at tabe | 1–10 → 1–20 → to terninger → tal der mangler |
-| Killingerne `killing` | Kattekillinger | Plus, minus, tallenes dele | til 5 → til 10, skjult mængde |
-| Smykkeskrinet `perler` | Ponyen | Mønstre | AB → AAB/ABB → ABC → hul i midten → samme mønster i nye farver |
-| Enhjørningens vej `vej` | Enhjørningen | Planlægge, rækkefølge, rette fejl | 2 pile → 6 pile, forhindringer, stjerner, gentag |
-| Superheltene `helt` | Superholdet | Arbejdshukommelse, vente | 1 → 3 led, "alle undtagen", rækkefølge |
-| Venneskoven `venner` | Guli-bas og de andre | Følelser og venskab | se følelsen → vælg hjælp; flere svar er gode |
+Hvert sted har tre spil. Dryp siger, hvad de hedder, og Elin vælger på et kort, der viser selve legen. En stjerne betyder "ikke prøvet endnu".
+
+| Sted | Spil | Øver |
+|---|---|---|
+| Isslottet `rim` | Frys det, der rimer · Rimeren (sidste ord i et vers) · Isflagerne (vendespil) | Rim, lytte, huske |
+| Bogstavdragen `lyd` | Giv dragen mad · Dragetrommen · Skattekisten | Forlyd, stavelser, stave korte ord |
+| Tryllestaven `skriv` | Skriv ordet · Stjernebilleder · Ildfluens vej | Bogstaver, tal- og alfabetrækken, styre fingeren |
+| Hoppestien `tal` | Kapløbet · Dryps butik · Vippen | Tælle videre, penge, lige meget |
+| Killingerne `killing` | Gemmeleg · Killingebussen · Lige mange til alle | Plus, minus, tiere, dele |
+| Smykkeskrinet `perler` | Perlekæden · Skattekammeret · Sommerfuglens vinger | Mønstre, sortere og finde regler, spejling |
+| Enhjørningens skov `vej` | Pilevejen · Ud af stalden · Bækken | Planlægge, tænke træk frem, rette fejl |
+| Superheltene `helt` | Giv holdet udstyr · Detektiven · Signalrummet | Høre en besked, udelukke, huske |
+| Venneskoven `venner` | Hjælp en ven · Billedhistorien · Ansigtsspejlet | Følelser, en andens synsvinkel, fortælle |
+
+**Dybde:**
+- Hvert spil har otte trin for sig selv og fem til ni slags opgaver, der kommer til og går ud, efterhånden som hun bliver bedre. Rækkerne `TYPER` øverst i hvert spil viser, hvilke der hører til hvilke trin.
+- `opgave()` og `nyt()` i `src/store.ts` husker det senest brugte, så samme slags opgave eller ord ikke kommer igen med det samme, heller ikke dagen efter.
+- De voksne kan se og flytte trinnet for hvert enkelt spil under tandhjulet.
 
 **Dryps tur:** i de fleste spil svarer Dryp selv en gang imellem, og ofte forkert. Så er det Elin, der dømmer og retter ham. Den runde tæller aldrig som en fejl.
 

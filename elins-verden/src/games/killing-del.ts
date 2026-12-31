@@ -102,7 +102,7 @@ export class Del extends Game {
     if (k === 'en') await this.en(o); else if (k === 'fair') await this.fair(o); else if (k === 'flyt') await this.lige(o); else if (k === 'sokker') await this.soksok(o); else await this.regn(o);
     this.making = { k: 'kurv', furs: this.kis.map((q) => q.f) }; for (const q of this.kis) q.glad = this.t + 3; if (k !== 'sokker') await this.spis(); void this.cheer(); this.kis.forEach((q, i) => void this.wait(i * 0.07 + 0.001).then(() => q.leap(this, q.x, q.y + q.lift, 0.34, 60))); await this.wait(0.9); await quiet(this); this.ryd(); await this.wait(0.35);
   }
-  private get spoerg(): Parameters<Brikker['spoerg']>[2] { return { x: this.X, y: 152, s: 0.92, dx: 156, snor: true, prik: this.lv < 6, fejl: () => ['killing.var'] }; }
+  private get spoerg(): Parameters<Brikker['spoerg']>[2] { return { x: this.X, y: 166, s: 0.92, dx: 156, snor: true, prik: this.lv < 6, fejl: () => ['killing.var'] }; }
   /** Del ud, til fadet er tomt og alle har lige mange. Går det skævt, siges det, og man flytter bare om. */
   private async en(o: Opg) {
     this.stiller('del.en'); await this.wait(0.7 + o.fad * 0.03); this.frigiv('del'); await this.tilLige('del.skaevt'); this.right(this.X, this.Yt); await this.taelAlle(o);

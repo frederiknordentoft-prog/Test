@@ -124,7 +124,7 @@ export class Bus extends Game {
       else if (this.lv > 3) { this.stiller(num(o.start), 'killing.alle'); await this.wait(0.9); await quiet(this); await this.taget(0); await this.rul(1); }
       if (k === 'skjult') await this.bagLastbilen(o); else if (k !== 'fyld') for (const [j, trin] of o.trin.entries()) { if (j) await this.koer(); await this.etStop(trin, tempo, j); }
       const sp: Line = k === 'fyld' ? 'bus.mangler' : k === 'skjult' ? (o.trin[0][0] > 0 ? 'bus.stegpaa' : 'bus.stegaf') : hemmelig ? 'bus.foer' : 'bus.nu'; if (k !== 'skjult' && k !== 'fyld' && !hemmelig) this.skilt = '?'; else if (hemmelig) { await quiet(this); this.skilt = o.slut; await Promise.all([this.rul(0), this.taget(1)]); await this.wait(0.2); await this.taelPladser(this.optaget, true); this.taeller.ryd(); }
-      if (this.turn) await this.dryps(o); else { await quiet(this); this.stiller(...(k === 'skjult' ? ([num(o.slut), 'killing.alle', sp] as Line[]) : [sp])); await this.brik.spoerg(o.ret, o.valg, { x: (this.w + 190) / 2, y: 152, s: 0.92, dx: 156, snor: true, prik: this.lv < 6, fejl: () => ['killing.var'], vis: () => this.vis(o) }); }
+      if (this.turn) await this.dryps(o); else { await quiet(this); this.stiller(...(k === 'skjult' ? ([num(o.slut), 'killing.alle', sp] as Line[]) : [sp])); await this.brik.spoerg(o.ret, o.valg, { x: (this.w + 190) / 2, y: 166, s: 0.92, dx: 156, snor: true, prik: this.lv < 6, fejl: () => ['killing.var'], vis: () => this.vis(o) }); }
       await this.vis(o, true);
     }
     await this.slut(o); await this.wait(0.35);
