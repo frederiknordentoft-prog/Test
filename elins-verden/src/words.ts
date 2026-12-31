@@ -6,10 +6,11 @@ import type { Line } from './lines';
 export const RHYMES = {
   at: ['kat', 'hat', 'skat', 'nat'], us: ['hus', 'mus'], is: ['is', 'gris'], and: ['and', 'mand', 'tand', 'vand'],
   ol: ['sol', 'stol'], og: ['tog', 'bog'], ane: ['hane', 'svane'], est: ['hest', 'fest', 'vest'], aal: ['baal', 'skaal', 'aal'],
-  erne: ['stjerne', 'lanterne'], ugle: ['ugle', 'kugle'], oern: ['bjoern', 'oern'], in: ['kanin', 'delfin', 'rosin'], o: ['ko', 'sko', 'bro'],
+  erne: ['stjerne', 'lanterne'], ugle: ['ugle', 'kugle'], oern: ['bjoern', 'oern'], in: ['kanin', 'delfin', 'rosin', 'appelsin'], o: ['ko', 'sko', 'bro'],
   oed: ['broed', 'groed'], ave: ['gave', 'mave'], ampe: ['lampe', 'svampe'], ukke: ['dukke', 'krukke'], ande: ['pande', 'spande'],
+  il: ['bil', 'pil'], ost: ['ost', 'kost'], e: ['fe', 'ske', 'te'], ose: ['rose', 'pose'], ok: ['sok', 'kok'], y: ['sky', 'paraply'], ul: ['fugl', 'hjul', 'sommerfugl'], ejl: ['snegl', 'spejl'],
 } as const;
-const EXTRA = ['bus', 'fisk', 'maane', 'noegle', 'aeble', 'banan', 'ballon', 'loeve', 'raev', 'slange', 'blomst', 'fe', 'robot', 'drage', 'krone', 'ring', 'hjerte', 'sok', 'elefant', 'egern'] as const;
+const EXTRA = ['bus', 'fisk', 'maane', 'noegle', 'aeble', 'banan', 'ballon', 'loeve', 'raev', 'slange', 'blomst', 'robot', 'drage', 'krone', 'ring', 'hjerte', 'elefant', 'egern', 'aeg', 'telefon', 'krokodille', 'helikopter'] as const;
 export type Rhyme = keyof typeof RHYMES;
 export type WordId = (typeof RHYMES)[Rhyme][number] | (typeof EXTRA)[number];
 export const WORDS = [...Object.values(RHYMES).flat(), ...EXTRA] as WordId[];
