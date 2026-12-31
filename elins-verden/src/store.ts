@@ -4,6 +4,10 @@ import type { WordId } from './words';
 
 export const GAMES = ['rim', 'lyd', 'skriv', 'tal', 'killing', 'perler', 'vej', 'helt', 'venner'] as const;
 export type GameId = (typeof GAMES)[number];
+/** Et spil inde på et af de ni steder: 'rim' er stedets første, 'rim.vers' et af de andre. Hvert har sit eget niveau. */
+export type LegId = GameId | `${GameId}.${string}`;
+/** Højeste niveau i alle spil. */
+export const TOP = 8;
 export const PLAYS = ['leg', 'papir', 'pony', 'rap', 'bog'] as const;
 export type PlayId = (typeof PLAYS)[number];
 export type PlaceId = GameId | PlayId;
@@ -51,10 +55,12 @@ const defaults = {
   guli: 'bamse' as 'bamse' | 'kanin' | 'kat' | 'and',
   /** Ord til tryllestaven, som familien selv har skrevet (store bogstaver). */
   ownWords: [] as string[],
-  level: {} as Partial<Record<GameId, number>>,
-  streak: {} as Partial<Record<GameId, number>>,
-  plays: {} as Partial<Record<PlaceId, number>>,
-  tries: {} as Partial<Record<GameId, number>>, clean: {} as Partial<Record<GameId, number>>,
+  level: {} as Partial<Record<LegId, number>>,
+  streak: {} as Partial<Record<LegId, number>>,
+  plays: {} as Partial<Record<LegId | PlayId, number>>,
+  tries: {} as Partial<Record<LegId, number>>, clean: {} as Partial<Record<LegId, number>>,
+  /** Det senest brugte pr. slags, så intet kommer igen for tidligt (nyt()). */
+  brugt: {} as Record<string, string[]>,
   figs: ['elin', 'guli', 'dryp', 'pony'] as FigId[],
   stickers: ['sol', 'blomst', 'hjerte', 'stjerne', 'ballon', 'is'] as WordId[],
   /** Figuren, barnet har peget på i samlebogen. */
@@ -76,11 +82,13 @@ export const store: Store = load();
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* fuldt lager: spillet kører videre */ } }
 /** Beder noget nyt om at flytte ind i sit miljø. */
 export function flytInd(env: Env, ref: string) { const r = (store.rooms[env] ??= { items: [], time: 'dag', weather: 'sol' }); if (!r.items.some((p) => p.ref === ref)) r.ind = [...new Set([...(r.ind ?? []), ref])]; save(); }
-export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt', 'made', 'draft'] as const) (store as any)[k] = d[k]; save(); }
+export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt', 'made', 'draft', 'brugt'] as const) (store as any)[k] = d[k]; save(); }
 
-export const levelOf = (g: GameId) => store.level[g] ?? 1;
+/** Besøg på et sted, alle stedets spil talt med. */
+export const besoeg = (p: string) => Object.entries(store.plays).reduce((n, [k, v]) => n + (k === p || k.startsWith(p + '.') ? v! : 0), 0);
+export const levelOf = (g: LegId) => store.level[g] ?? 1;
 /** need fejlfri opgaver i træk → sværere. Mange fejl → lettere. Fik barnet hjælp af hånden, tæller opgaven hverken for eller imod: at tænke sig om er ikke en fejl. */
-export function learn(g: GameId, mistakes: number, max: number, need = 2, helped = false) {
+export function learn(g: LegId, mistakes: number, max: number, need = 2, helped = false) {
   const s = mistakes ? 0 : (store.streak[g] ?? 0) + (helped ? 0 : 1);
   let l = levelOf(g);
   store.streak[g] = s; store.tries[g] = (store.tries[g] ?? 0) + 1; if (!mistakes && !helped) store.clean[g] = (store.clean[g] ?? 0) + 1;
@@ -88,6 +96,18 @@ export function learn(g: GameId, mistakes: number, max: number, need = 2, helped
   if (mistakes >= 3 && l > 1) l--;
   store.level[g] = l;
   save();
+}
+/** Vælger noget, der ikke har været brugt for nylig, heller ikke sidst hun spillede. navn er fx 'rim.vers'. */
+export function nyt<T extends string>(navn: string, valg: readonly T[], husk = Math.floor(valg.length * 0.6)): T {
+  const f = (store.brugt[navn] ?? []).filter((k) => valg.includes(k as T)), fri = valg.filter((k) => !f.slice(-Math.min(husk, valg.length - 1)).includes(k) || valg.length < 2), v = fri[Math.floor(Math.random() * fri.length)];
+  store.brugt[navn] = [...(store.brugt[navn] ?? []).filter((k) => k !== v), v].slice(-80); save(); return v;
+}
+/** Opgavetyper med det niveau, de begynder og slutter på. */
+export type Typer<T extends string> = Record<T, [fra: number, til: number]>;
+/** Vælger en slags opgave, der passer til niveauet og ikke lige har været der. ?test&type=… tvinger én igennem. */
+export function opgave<T extends string>(leg: LegId, typer: Typer<T>, niveau: number): T {
+  const q = new URLSearchParams(location.search), t = q.has('test') ? q.get('type') : null; if (t && t in typer) return t as T;
+  return nyt(leg + '.type', (Object.keys(typer) as T[]).filter((k) => niveau >= typer[k][0] && niveau <= typer[k][1]));
 }
 export function addSticker(w: WordId) { if (store.stickers.includes(w)) return false; store.stickers.push(w); save(); return true; }
 export function addFig(f: FigId) { if (store.figs.includes(f)) return false; store.figs.push(f); store.fresh.push(f); if (store.wish === f) store.wish = null; save(); return true; }

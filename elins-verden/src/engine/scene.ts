@@ -11,6 +11,8 @@ export class Node {
   /** Trykfelt i designenheder, centreret om (0, hitY). */
   hitW = 0; hitH = 0; hitY = 0;
   enabled = true; dead = false;
+  /** Kulisse, der kan trykkes på: må aldrig tage et tryk fra spillets egne ting. */
+  bag = false;
   tag = '';
   onDown?: () => void;
   /** Først når fingeren slippes – til navigation. */
@@ -59,14 +61,16 @@ export class Scene {
   nodes: Node[] = [];
   t = 0;
   alive = true;
+  /** Kaldes, før scenen bygges om efter en fejl, så barnet ikke mister det, hun har nået. */
+  bevar() {}
   /** Sekunder siden sidste berøring – styrer hjælpen. */
   idle = 0;
   /** Seneste finger, som øjne følger. */
   finger: { x: number; y: number; t: number } | null = null;
   drags = new Map<number, Drag>();
   private presses = new Map<number, Node>();
-  private tweens: Tween[] = [];
-  private selected: Node | null = null;
+  protected tweens: Tween[] = [];
+  protected selected: Node | null = null;
   /** Et tryk mere på en valgt ting sender den til målet, når der kun er ét (spillene). */
   tapTwice = false;
   private floating = new Map<Node, number>();
@@ -137,16 +141,23 @@ export class Scene {
   }
 
   // ---- Fingre ----
-  private at(x: number, y: number, pad: number) {
+  private at(x: number, y: number, pad: number, bag = false) {
     for (let i = this.nodes.length - 1; i >= 0; i--) {
       const n = this.nodes[i];
-      if (n.enabled && !n.dead && (n.onDown || n.onTap || n.drag) && n.hits(x, y, pad)) return n;
+      if (n.enabled && !n.dead && n.bag === bag && (n.onDown || n.onTap || n.drag) && n.hits(x, y, pad)) return n;
     }
   }
+  /** En opgave kan være slut, mens en ting holdes, falder eller er valgt. Så har den ikke længere noget sted at være på vej hen. */
+  private slipLoese() {
+    for (const [id, d] of [...this.drags]) if (!d.node.drag || d.node.dead) { this.drags.delete(id); d.node.z -= 1000; if (d.near) d.near.near = false; }
+    for (const n of [...this.floating.keys()]) if (!n.drag || n.dead) this.floating.delete(n);
+    if (this.selected && (!this.selected.drag || this.selected.dead)) this.selected = null;
+  }
   down(id: number, x: number, y: number) {
+    this.slipLoese();
     const idle = this.idle; this.idle = 0; this.finger = { x, y, t: this.t };
     // Præcist først, derefter med 22 pt slør: små fingre rammer ved siden af.
-    const n = this.at(x, y, 0) ?? this.at(x, y, 22);
+    const n = this.at(x, y, 0) ?? this.at(x, y, 22) ?? this.at(x, y, 0, true) ?? this.at(x, y, 14, true);
     if (this.selected && !(n?.drag)) {
       const s = this.selected, tg = this.closest(s, x, y, 40);
       if (tg) { this.selected = null; this.resolve(s, tg, 0.35); return; }
@@ -172,7 +183,7 @@ export class Scene {
     this.rawMove(id, x, y);
   }
   up(id: number, x: number, y: number, cancelled = false) {
-    this.idle = 0;
+    this.idle = 0; this.slipLoese();
     this.rawUp(id);
     const p = this.presses.get(id);
     if (p) { this.presses.delete(id); if (!cancelled && p.enabled && !p.dead && p.hits(x, y, 60)) p.onTap?.(); }
@@ -197,15 +208,15 @@ export class Scene {
   held(n: Node) { for (const p of this.presses.values()) if (p === n) return true; return false; }
   closest(n: Node, x: number, y: number, extra = 0): Target | undefined {
     let best: Target | undefined, bd = Infinity;
-    for (const t of n.drag!.targets()) {
+    for (const t of n.drag?.targets() ?? []) {
       if (t.open && !t.open()) continue;
       const d = dist(x, y, t.x, t.y);
       if (d < t.r + extra && d < bd) { bd = d; best = t; }
     }
     return best;
   }
-  private resolve(n: Node, t: Target, fly = 0) {
-    const s = n.drag!;
+  protected resolve(n: Node, t: Target, fly = 0) {
+    const s = n.drag; if (!s) return;
     if (!s.accepts(t)) { s.onReject?.(t); this.sendHome(n, 0.55); return; }
     n.enabled = false;
     // En anden finger kan nå at svare, mens tingen flyver: passer den ikke længere, vender den om
@@ -213,11 +224,11 @@ export class Scene {
     else s.onAccept(t);
   }
   sendHome(n: Node, dur = 0.45) {
-    const h = n.drag!.home;
-    this.floating.delete(n);
+    this.floating.delete(n); const h = n.drag?.home; if (!h) return Promise.resolve();
     return this.tween(n, { x: h.x, y: h.y, rot: 0, scale: h.scale ?? 1 }, dur, ease.back);
   }
   private stepDrags(dt: number) {
+    this.slipLoese();
     for (const d of this.drags.values()) {
       const n = d.node; d.t += dt;
       const full = (n.drag!.home.scale ?? 1);

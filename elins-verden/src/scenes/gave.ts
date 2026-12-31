@@ -19,7 +19,7 @@ import { nav } from '../nav';
 /** Det, der er i gaven: en ven, hun mangler, eller en pony, der kun findes én af. */
 interface Prize { key: string; env: Env; h: number; mode: Fig['mode']; draw: (g: G, l: Life) => void; tap: () => void; name: Line[]; keep: () => string; still?: Life; tone?: [string, string] }
 /** Forestillingen. Ligger uden for scenen, så intet går tabt eller gives to gange, når iPad'en drejes undervejs. */
-export interface Show { id: GameId; making: Making | null; gifts: boolean; env: Env; again: () => Scene; talk?: Promise<void>; made?: Made; step: number; prize?: Prize; ref?: string; three?: Prize[] }
+export interface Show { id: GameId; making: Making | null; gifts: boolean; env: Env; talk?: Promise<void>; made?: Made; step: number; prize?: Prize; ref?: string; three?: Prize[] }
 /** Mærkatens skygge. En pony står i den stilling, hvor horn og vinger kan ses. */
 export const maerke = (g: G, p: Prize, size: number) => skygge(g, p.key + 'm', p.h, (q, l) => p.draw(q, p.still ?? l), size, p.tone ?? '#4b3a78', true);
 export const TINT: Record<Env, string> = { gaard: '#a9dfa0', slot: '#f3c1dc', is: '#bfe6fb', skov: '#7fcf95', by: '#b9a3f0' };
@@ -255,7 +255,7 @@ export class Gave extends Scene {
     if (timeUp()) { await this.beat(1.8); return go(nav.hub); }
     const y = h * 0.885, mid = w / 2, inn = () => go(nav.room(e, ref), mid, cy, TINT[e], 88 * S);
     b.onDown = () => { sfx.pick(); if (s.prize) s.prize.tap(); }; b.onTap = inn; b.hitW = 200; b.hitH = 170; b.hitY = -118;
-    const play = this.button('play', PAL.green, mid, y, inn, 0), again = this.button('again', PAL.yellow, mid + 220, y, () => { store.plays[s.id]!--; go(s.again, again.x, again.y); }, 0);
+    const play = this.button('play', PAL.green, mid, y, inn, 0), again = this.button('again', PAL.yellow, mid + 220, y, () => go(nav.valg(s.id), again.x, again.y), 0);
     this.home.tag = ''; this.home.dead = true; const home = this.home = this.button('home', PAL.purple, mid - 220, y, () => go(nav.hub, home.x, home.y), 0);
     void this.tween(play, { scale: 1.5 }, 0.5, ease.back); void this.tween(home, { scale: 1.1 }, 0.5, ease.back, 0.1); void this.tween(again, { scale: 1.1 }, 0.5, ease.back, 0.15);
     play.update = () => { play.rot = Math.sin(this.t * 2.6) * 0.04; };

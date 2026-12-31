@@ -3,7 +3,8 @@ import { TAU } from './engine/util';
 import { button } from './art/places';
 import { sprite, line } from './art/kit';
 import { hush, loadMusic, music } from './engine/audio';
-import { GAMES, drawings, films, levelOf, raps, resetProgress, save, setSong, store, type GameId } from './store';
+import { GAMES, TOP, drawings, films, levelOf, raps, resetProgress, save, setSong, store, type GameId, type LegId } from './store';
+import { LEGE } from './lege';
 import { resetTime } from './app';
 
 declare const __VERSION__: string;
@@ -24,7 +25,8 @@ export function gear(s: Scene) {
   n.update = (dt) => { held = s.held(n) ? held + dt : 0; if (held > 2) { held = 0; openPanel(); } };
 }
 
-const SKILL: Record<GameId, string> = { rim: 'Rim', lyd: 'Forlyd og bogstaver', skriv: 'Skrive bogstaver', tal: 'Tal og tælle videre', killing: 'Plus og minus', perler: 'Mønstre', vej: 'Planlægge', helt: 'Lytte og huske', venner: 'Følelser og venskab' };
+const STED: Record<GameId, string> = { rim: 'Isslottet', lyd: 'Bogstavdragen', skriv: 'Tryllestaven', tal: 'Hoppestien', killing: 'Killingerne', perler: 'Smykkeskrinet', vej: 'Enhjørningens skov', helt: 'Superheltene', venner: 'Venneskoven' };
+const TAL = (l: LegId) => (store.tries[l] ? `${store.tries[l]} opgaver, ${Math.round((100 * (store.clean[l] ?? 0)) / store.tries[l]!)} % uden hjælp` : 'ikke prøvet');
 const $ = <T extends HTMLElement>(q: string) => dlg.querySelector<T>(q)!;
 let dlg: HTMLDialogElement;
 const HAIR = ['#d9a35c', '#f0c76e', '#8a5a3b', '#4a332c', '#c8643c'], SKIN = ['#ffd9bd', '#f3c39c', '#d89e72', '#a56f4a', '#7a4e34'], DRESS = ['#ff6b8e', '#9b6bdf', '#3f9cf0', '#4fbf63', '#ff9a3d'];
@@ -44,7 +46,8 @@ export function openPanel() {
     <label class="row"><span>Oplæsning</span><input type="checkbox" id="voice" ${store.voice ? 'checked' : ''}></label>
     <label class="row"><span>Mikrofon til rap og film</span><input type="checkbox" id="mic" ${store.mic ? 'checked' : ''}></label>
     <div class="row"><label class="btn file">Vælg jeres egen sang<input type="file" id="song" accept="audio/*,.mp3,.m4a"></label><button class="btn quiet" id="nosong">Brug den oprindelige</button></div><p id="songmsg" role="status">Sangen gemmes kun på denne iPad.</p></section>
-  <section><h2>Hvad øver Elin?</h2><p>Sværhedsgraden følger barnet. "Uden hjælp" er andelen af opgaver løst i første forsøg.</p><table>${GAMES.map((g) => `<tr><td>${SKILL[g]}</td><td aria-label="Niveau ${levelOf(g)} af 5">${'●'.repeat(levelOf(g))}${'○'.repeat(5 - levelOf(g))}</td><td>${store.tries[g] ? `${store.tries[g]} opgaver, ${Math.round(100 * (store.clean[g] ?? 0) / store.tries[g]!)} % uden hjælp` : 'ikke prøvet'}</td></tr>`).join('')}</table></section>
+  <section><h2>Hvad øver Elin?</h2><p>Hvert spil har otte trin og følger barnet: opgaver uden fejl gør det sværere, mange fejl gør det lettere. Du kan også flytte det her. "Uden hjælp" er løst i første forsøg.</p>
+    ${GAMES.map((g) => `<h3>${STED[g]}</h3>${LEGE[g].map((l) => `<div class="row"><span>${l.oever}<small>${TAL(l.id)}</small></span><div class="trin"><button data-trin="-1" data-g="${l.id}" aria-label="${l.oever}, lettere">−</button><b id="t-${l.id}">${levelOf(l.id)}</b><button data-trin="1" data-g="${l.id}" aria-label="${l.oever}, sværere">+</button></div></div>`).join('')}`).join('')}</section>
   <section><h2>Jeres egne ord</h2><p>Kommer med i Tryllestaven, hvor Elin skriver bogstaver. Fx navne på familien eller byen. Ordene bliver på iPad'en.</p>
     <input id="words" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MOR, FAR" aria-label="Egne ord, adskilt med komma" value="${store.ownWords.join(', ')}"><p id="wordmsg" role="status">Op til 12 ord på højst 8 bogstaver, adskilt med komma.</p></section>
   <section><h2>Elin og Guli-bas</h2><div class="row"><span>Hår</span><div>${sw('hair', HAIR)}</div></div><div class="row"><span>Hud</span><div>${sw('skin', SKIN)}</div></div><div class="row"><span>Yndlingsfarve</span><div>${sw('dress', DRESS)}</div></div>
@@ -59,6 +62,7 @@ export function openPanel() {
     const d = t.dataset;
     if (d.limit) { store.limit = +d.limit; press('[data-limit]', t); }
     if (d.guli) { store.guli = d.guli as typeof store.guli; press('[data-guli]', t); }
+    if (d.trin) { const l = d.g as LegId; store.level[l] = Math.min(TOP, Math.max(1, levelOf(l) + +d.trin)); store.streak[l] = 0; document.getElementById('t-' + l)!.textContent = String(store.level[l]); }
     if (d.k) { (store as unknown as Record<string, string>)[d.k] = d.c!; press(`[data-k=${d.k}]`, t); }
     if (t.id === 'wake') { resetTime(); t.textContent = 'Tiden er nulstillet'; }
     if (t.id === 'reset') { if (t.dataset.sure) { resetProgress(); t.textContent = 'Nulstillet'; } else { t.dataset.sure = '1'; t.textContent = 'Tryk igen for at nulstille'; } }

@@ -133,7 +133,7 @@ function stopVoice() {
 }
 /** Siger linjerne efter hinanden. Ny tale afbryder gammel. Løftet resolver altid, også uden lyd. */
 export async function say(...keys: Line[]): Promise<void> {
-  stopVoice();
+  stopVoice(); keys = keys.filter((k) => k in lines); // en ukendt nøgle må ikke låse talen
   const id = voiceId;
   speaking = true;
   spoken.push(...keys); if (spoken.length > 60) spoken.splice(0, 20);
@@ -186,6 +186,22 @@ export function bell(f: number, vol = 0.5, at = 0, dur = 1.1) {
 const C = 523.25, st = (n: number) => C * 2 ** (n / 12);
 let lastTick = 0;
 export const sfx = {
+  // Kælelyde og sjove lyde
+  purr() { for (let i = 0; i < 16; i++) tone(i % 2 ? 62 : 74, { type: 'triangle', dur: 0.07, vol: 0.3, at: i * 0.055 }); hiss(260, { dur: 0.9, vol: 0.16, q: 1.4 }); },
+  coo() { tone(520, { to: 780, dur: 0.28, vol: 0.2, attack: 0.05 }); tone(760, { to: 620, dur: 0.4, vol: 0.2, at: 0.27, attack: 0.05 }); },
+  burp() { for (let i = 0; i < 9; i++) tone(rand(120, 86), { to: 70, type: 'sawtooth', dur: 0.07, vol: 0.2, at: i * 0.05 }); hiss(300, { to: 160, dur: 0.5, vol: 0.3, q: 2 }); },
+  prut() { for (let i = 0; i < 8; i++) tone(rand(170, 110) + i * 9, { to: 90, type: 'square', dur: 0.05, vol: 0.09, at: i * 0.045 }); },
+  sizzle() { hiss(4200, { to: 6200, dur: 0.9, vol: 0.16, q: 0.6 }); for (let i = 0; i < 6; i++) hiss(rand(6000, 3000), { dur: 0.03, vol: 0.16, at: rand(0.8) }); },
+  chop() { hiss(2400, { dur: 0.04, vol: 0.4, q: 2 }); tone(260, { to: 140, dur: 0.06, vol: 0.4 }); },
+  plop() { tone(300, { to: 900, dur: 0.09, vol: 0.34 }); },
+  tweet() { for (const at of [0, 0.12, 0.3]) tone(rand(2300, 1900), { to: 2900, dur: 0.08, vol: 0.12, at }); },
+  buzz() { for (let i = 0; i < 6; i++) tone(210 + (i % 2) * 26, { type: 'sawtooth', dur: 0.09, vol: 0.06, at: i * 0.08 }); },
+  squeak() { tone(1500, { to: 2200, dur: 0.07, vol: 0.16 }); tone(1700, { to: 2400, dur: 0.08, vol: 0.16, at: 0.1 }); },
+  creak() { tone(190, { to: 340, type: 'sawtooth', dur: 0.32, vol: 0.05 }); },
+  ding() { bell(1318, 0.3, 0, 0.9); }, dingdong() { bell(880, 0.4, 0, 1); bell(698, 0.4, 0.36, 1.2); },
+  cuckoo() { for (const at of [0, 0.8]) { tone(740, { dur: 0.26, vol: 0.26, at, attack: 0.03 }); tone(587, { dur: 0.36, vol: 0.26, at: at + 0.3, attack: 0.03 }); } },
+  zap() { tone(1800, { to: 220, type: 'square', dur: 0.2, vol: 0.07 }); hiss(5000, { to: 1200, dur: 0.18, vol: 0.12 }); },
+  slide(up = true) { tone(up ? 300 : 900, { to: up ? 1100 : 260, dur: 0.38, vol: 0.2 }); },
   tap() { tone(rand(620, 540), { to: 880, dur: 0.09, vol: 0.3 }); },
   pick() { tone(330, { to: 620, dur: 0.11, vol: 0.3 }); hiss(2600, { dur: 0.05, vol: 0.08 }); },
   tick() { const n = performance.now(); if (n - lastTick < 90) return; lastTick = n; tone(1150, { dur: 0.05, vol: 0.13 }); },

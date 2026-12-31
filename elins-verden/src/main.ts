@@ -6,30 +6,23 @@ import { Title } from './scenes/title';
 import { Hub } from './scenes/hub';
 import { Sleep } from './scenes/sleep';
 import type { Game } from './scenes/game';
-import { ENVS, getSong, store, type Env, type GameId, type PlayId, shelf } from './store';
+import { ENVS, getSong, store, type Env, type GameId, type LegId, type PlayId, shelf } from './store';
 import { FIGS } from './art/figures';
 import { WORDS } from './words';
 import { setDefaultSong, setOnClose } from './parent';
 import { memory, nav } from './nav';
-import { Rim } from './games/rim';
-import { Lyd } from './games/lyd';
-import { Skriv } from './games/skriv';
-import { Tal } from './games/tal';
-import { Killing } from './games/killing';
-import { Perler } from './games/perler';
-import { Vej } from './games/vej';
-import { Helt } from './games/helt';
-import { Venner } from './games/venner';
+import { ALLE, LEGE } from './lege';
+import { Valg } from './scenes/valg';
 import { Rum } from './play/rum';
 import { Papir } from './play/papir';
 import { Salon } from './play/pony';
 import { RapScene } from './play/rap';
 import { Bog } from './play/bog';
 
-const GAME: Record<GameId, new (w: number, h: number) => Game> = { rim: Rim, lyd: Lyd, skriv: Skriv, tal: Tal, killing: Killing, perler: Perler, vej: Vej, helt: Helt, venner: Venner };
 const PLAY: Record<Exclude<PlayId, 'leg'>, new (w: number, h: number) => Scene> = { papir: Papir, pony: Salon, rap: RapScene, bog: Bog };
 nav.hub = () => new Hub(size().w, size().h);
-nav.game = (id) => { const make = () => { const g = new GAME[id](size().w, size().h); g.remake = make; return g; }; return make; };
+nav.valg = (id) => () => new Valg(size().w, size().h, id);
+nav.game = (leg) => { const L = ALLE[leg], make = () => { const g = new L.spil(size().w, size().h); g.leg = leg; g.remake = make; return g; }; return make; };
 nav.room = (env, ref) => () => new Rum(size().w, size().h, env, ref);
 nav.play = (id) => () => new PLAY[id](size().w, size().h);
 const sleep = () => new Sleep(size().w, size().h, () => { resetTime(); go(nav.hub); });
@@ -48,14 +41,14 @@ async function boot() {
   // Gemte data kan være fra en anden udgave: ukendte figurer og ord ryddes væk
   store.figs = store.figs.filter((f) => FIGS[f]); store.fresh = store.fresh.filter((f) => FIGS[f]); store.stickers = store.stickers.filter((w) => WORDS.includes(w)); if (store.wish && !FIGS[store.wish]) store.wish = null;
   if (store.asleepAt && Date.now() - store.asleepAt > 60 * 60e3) resetTime();
-  /** ?spil=rim, ?rum=gaard, ?sted=rap */
-  const place = () => { const s = q.get('spil') as GameId, r = q.get('rum') as Env, p = q.get('sted') as 'rap'; return GAME[s] ? nav.game(s) : ENVS.includes(r) ? nav.room(r, q.get('ref') ?? undefined) : PLAY[p] ? nav.play(p) : null; };
+  /** ?spil=rim, ?spil=rim.vers, ?valg=rim, ?rum=gaard, ?sted=rap */
+  const place = () => { const s = q.get('spil') as LegId, v = q.get('valg') as GameId, r = q.get('rum') as Env, p = q.get('sted') as 'rap'; return ALLE[s] ? nav.game(s) : LEGE[v] ? nav.valg(v) : ENVS.includes(r) ? nav.room(r, q.get('ref') ?? undefined) : PLAY[p] ? nav.play(p) : null; };
   start(store.asleepAt ? sleep : place() ?? (q.has('hub') ? nav.hub : () => new Title(size().w, size().h, nav.hub)));
   setHome(nav.hub); document.getElementById('boot')?.remove();
   if (q.has('test')) {
     setSpeed(+(q.get('speed') ?? 1));
     (window as any).__elin = {
-      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, go, toScreen, music, audioState, shelf,
+      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, legs: Object.keys(ALLE), go, toScreen, music, audioState, shelf,
       /** Næste rigtige handling i skærmkoordinater */
       bot: () => { const m = (scene as Game).bot?.(), S = (p: { x: number; y: number }) => toScreen(p.x, p.y); if (!m) return null; const f = (o: any): any => ({ ...(o.tap && { tap: S(o.tap) }), ...(o.drag && { drag: o.drag.map(S) }), ...(o.path && { path: o.path.map(S) }), ...(o.wrong && { wrong: f(o.wrong) }) }); return f(m); },
       /** Til de automatiske tests: ting og mål i skærmkoordinater */

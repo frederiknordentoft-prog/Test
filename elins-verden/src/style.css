@@ -23,5 +23,6 @@ dialog input[type=checkbox]:checked { background: #4fae62; } dialog input[type=c
 dialog :focus-visible { outline: 3px solid #6b4fb8; outline-offset: 3px; }
 #draw { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; } #draw figure { margin: 0; } #draw img { width: 100%; background: #fff; border-radius: 12px; display: block; margin-bottom: 8px; box-shadow: 0 2px 8px rgba(59, 47, 74, .18); } #draw button { min-height: 44px; margin-right: 6px; padding: 8px 14px; }
 dialog footer { padding-top: 16px; border-top: 2px solid #f1e4cf; font-size: 15px; color: #6a5d7c; }
-dialog table { width: 100%; border-collapse: collapse; } dialog td { padding: 8px 12px 8px 0; } dialog td:nth-child(2) { color: #6b4fb8; letter-spacing: 2px; white-space: nowrap; } dialog td:last-child { color: #6a5d7c; text-align: right; padding-right: 0; }
+dialog .trin { display: flex; align-items: center; gap: 10px; } dialog .trin button { width: 48px; padding: 0; font-size: 24px; line-height: 1; } dialog .trin b { min-width: 24px; text-align: center; font-size: 22px; }
+dialog h3 { font-size: 17px; margin: 16px 0 2px; color: #6b4fb8; } dialog small { display: block; color: #6a5d7c; font-size: 14px; }
 dialog input[type=text] { width: 100%; font: inherit; color: inherit; min-height: 52px; padding: 10px 16px; border: 2px solid #d9cdb8; border-radius: 14px; background: #fff; -webkit-user-select: text; user-select: text; margin-bottom: 8px; }

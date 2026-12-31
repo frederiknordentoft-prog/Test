@@ -1,0 +1,8 @@
+import type { Leg } from '.';
+import { landmark } from '../art/places';
+import { Helt } from '../games/helt';
+
+/** Stedets spil, i den rækkefølge de står i vælgeren. */
+export const lege: Leg[] = [
+  { id: 'helt', spil: Helt, navn: 'valg.helt', oever: 'Lytte til en besked og huske den', kort: (g, t) => { g.translate(0, 90); landmark(g, 'helt', t); } },
+];

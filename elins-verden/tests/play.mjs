@@ -9,17 +9,18 @@ const { open, playthrough, assert, browser, sleep, OUT } = await import('./lib.m
 const only = process.argv.slice(2), jobs = [], results = [];
 const test = (name, f) => { if (!only.length || only.includes(name)) jobs.push([name, f]); };
 const GAMES = ['rim', 'lyd', 'skriv', 'tal', 'killing', 'perler', 'vej', 'helt', 'venner'], ENVS = ['gaard', 'slot', 'is', 'skov', 'by'], PLAYS = ['papir', 'pony', 'rap', 'bog'];
+const NYE = ['rim.vers', 'rim.par', 'lyd.klap', 'lyd.stav', 'skriv.prik', 'skriv.labyrint', 'tal.butik', 'tal.vaegt', 'killing.bus', 'killing.del', 'perler.sort', 'perler.spejl', 'vej.stald', 'vej.vand', 'helt.hvem', 'helt.signal', 'venner.historie', 'venner.ansigt'], LEGE = [...GAMES, ...NYE];
 const START = ['elin', 'guli', 'dryp', 'pony'], ALL = [...START, 'kanin', 'killing', 'enhjoerning', 'rim', 'sol', 'drage', 'superkat', 'pingvin', 'blomsterfe', 'robot', 'superpige', 'raev'];
 const until = (s, f, a, ms = 15000) => s.p.waitForFunction(f, a, { timeout: ms });
 const find = async (s, tag) => { const n = (await s.nodes()).find((x) => x.tag === tag); assert(n, `mangler ${tag} i ${await s.name()}`); return n; };
 
-for (const g of GAMES) for (const [suffix, lv, w, h] of [['', 1, 1180, 820], ['-mellem', 3, 1366, 1024], ['-svaer', 5, 1024, 768]]) test(g + suffix, async () => {
-  const s = await open(`?test&speed=4&spil=${g}`, { ls: { level: { [g]: lv }, games: lv === 5 ? 2 : 0 }, w, h });
+for (const g of LEGE) for (const [suffix, lv, w, h] of [['', 1, 1180, 820], ['-mellem', 3, 1366, 1024], ['-femte', 5, 1024, 768], ['-svaer', 8, 1133, 744]]) test(g + suffix, async () => {
+  const s = await open(`?test&speed=4&spil=${g}`, { ls: { level: { [g]: lv }, games: lv >= 5 ? 2 : 0 }, w, h });
   const r = await playthrough(s, { max: 100, name: `${g}-${lv}`, shots: 1 });
   // Gavesalen: det, hun lavede, og (de to første gange og så hver anden) en gave. Gå med ind i Legelandet, og hjem igen
   await until(s, () => __elin.scene.name === 'gave'); const has = (t) => s.A((t) => __elin.nodes().some((n) => n.tag.startsWith(t)), t); let got = '';
   for (let i = 0; i < 160 && !(await has('btn-play')); i++) { const gift = (await s.nodes()).find((n) => n.tag.startsWith('gift:')); if (gift && !got) { await sleep(250); await s.tap(gift); if (!(await has('gift:'))) got = gift.tag.slice(5); } await sleep(120); }
-  assert(await has('btn-play'), 'gavesalen gik i stå'); assert(lv === 5 || got, 'ingen gave'); assert(await s.A(() => __elin.store.made.length === 1), 'tingen blev ikke gemt'); if (got) assert(await s.A((f) => __elin.store.figs.includes(f), got), 'figuren kom ikke i bogen');
+  assert(await has('btn-play'), 'gavesalen gik i stå'); assert(lv >= 5 || got, 'ingen gave'); assert(await s.A(() => __elin.store.made.length === 1), 'tingen blev ikke gemt'); if (got) assert(await s.A((f) => __elin.store.figs.includes(f), got), 'figuren kom ikke i bogen');
   await sleep(300); await s.tap(await find(s, 'btn-play')); await until(s, () => __elin.scene.name === 'leg'); await sleep(1500); await s.shot(`${g}-${lv}-rum`);
   await s.tap(await find(s, 'btn-home')); await until(s, () => __elin.scene.name === 'hub'); await sleep(500);
   assert(await s.A((r) => Object.values(__elin.store.rooms).some((q) => q.items.some((i) => i.ref.startsWith(r))), got ? 'fig:' + got : 'lavet:'), 'den kom ikke med ind i rummet');
@@ -34,6 +35,7 @@ test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sange
   for (const id of [...GAMES, ...ENVS, ...PLAYS]) {
     await s.A((id) => { const n = __elin.scene.nodes.find((n) => n.tag === id); if (!n) throw new Error('intet vartegn for ' + id); __elin.scene.cam = __elin.scene.goal = Math.max(0, Math.min(n.x - __elin.scene.w / 2, (__elin.scene.worldW ?? __elin.scene.w * 2) - __elin.scene.w)); }, id);
     await sleep(350); const n = await find(s, id); await s.tap(n); const want = ENVS.includes(id) ? 'leg' : id;
+    if (GAMES.includes(id)) { await until(s, () => __elin.scene.name === 'valg'); await sleep(700); await s.tap(await find(s, 'kort:' + id)); }
     await until(s, (n) => __elin.scene.name === n, want).catch(() => { throw new Error(`${id} åbnede ikke`); }); await sleep(900);
     assert(!(await s.A(() => __elin.music.playing)), `sangen spiller i ${id}`);
     await s.tap(await find(s, 'btn-home')); await until(s, () => __elin.scene.name === 'hub'); await sleep(800); assert(await s.A(() => __elin.music.playing), `sangen kom ikke igen efter ${id}`);
@@ -41,7 +43,7 @@ test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sange
   await s.check(); await s.ctx.close(); return 'alle 18 steder; sangen stopper og starter korrekt';
 });
 
-const seeds = [['a', [...GAMES.slice(0, 5)]], ['b', [...GAMES.slice(5), 'hub']], ['c', ENVS.map((e) => 'rum:' + e)], ['d', PLAYS.map((p) => 'sted:' + p)]];
+const seeds = [['a', GAMES.slice(0, 5)], ['b', [...GAMES.slice(5), 'hub']], ['e', NYE.slice(0, 9)], ['f', NYE.slice(9)], ['c', ENVS.map((e) => 'rum:' + e)], ['d', PLAYS.map((p) => 'sted:' + p)]];
 for (const [n, list] of seeds) test('tumling-' + n, async () => { // op til fem vilkårlige fingre på hele skærmen
   let c = 0;
   for (const g of list) {
@@ -56,7 +58,7 @@ for (const [n, list] of seeds) test('tumling-' + n, async () => { // op til fem 
 
 for (const [w, h, mini] of [[1024, 768, 0], [1133, 744, 1], [1366, 1024, 0]]) test('maal-' + w, async () => { // mindste trykmål, og alt inde på skærmen
   let min = 999, what = ''; const cm = mini ? 2.54 / 163 : 2.54 / 132;
-  for (const q of ['hub', ...GAMES.map((g) => 'spil=' + g), ...ENVS.slice(0, 2).map((e) => 'rum=' + e), ...PLAYS.map((p) => 'sted=' + p)]) {
+  for (const q of ['hub', ...LEGE.map((g) => 'spil=' + g), ...GAMES.map((g) => 'valg=' + g), ...ENVS.slice(0, 2).map((e) => 'rum=' + e), ...PLAYS.map((p) => 'sted=' + p)]) {
     const s = await open('?test&speed=5&' + q, { w, h, ls: { figs: ALL } }); await sleep(1300); const k = await s.A(() => { const a = __elin.toScreen(0, 0), b = __elin.toScreen(100, 0); return Math.hypot(a.x - b.x, a.y - b.y) / 100; });
     for (const n of await s.nodes()) { if (n.tag === 'gear' || !n.w || n.x < -20 || n.x > w + 20) continue; // tandhjulet er til de voksne; uden trykflade er det kun til at se på
       const m = (Math.min(n.w, n.h) + 44) * k * cm; if (m < min) { min = m; what = `${q}/${n.tag}`; } assert(n.y > -10 && n.y < h + 10, `${q}/${n.tag} ligger uden for skærmen (${Math.round(n.x)},${Math.round(n.y)})`); }

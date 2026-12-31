@@ -10,7 +10,7 @@ import { balloonRide, butterfly, cloud, flower, food, moon, sun } from '../art/t
 import { BRIDGE, DEPTH, FALL, HOME, SPOTS, Stamp, TREES, bridgeY, cast, button, dayPart, hubBack, hubSky, landmark, sprite2 } from '../art/places';
 import { music, say, sfx, type Line } from '../engine/audio';
 import { TAU, clamp, dark, dist, ease, light, pick, rand, seeded, shuffle } from '../engine/util';
-import { ENVS, GAMES, PLAYS, save, store, type Env, type GameId, type PlaceId, type PonySpec } from '../store';
+import { ENVS, GAMES, PLAYS, besoeg, save, store, type Env, type GameId, type PlaceId, type PonySpec } from '../store';
 import { go, sleepIfTired } from '../app';
 import { gear } from '../parent';
 import { memory, nav } from '../nav';
@@ -111,7 +111,7 @@ export class Hub extends Scene {
     const e = this.elin.n; this.elin.route = []; this.a.react('walk', 2); this.d.react('cheer', 1.5);
     this.face = n.x < e.x ? -1 : 1; e.z = 890;
     void this.tween(e, { x: n.x, y: n.y + 8 }, 0.42, ease.inOut).then(() => { sfx.pop(); void this.tween(e, { scale: 0.3, alpha: 0 }, 0.16, ease.in); });
-    void this.wait(0.55).then(() => go(isGame(id) ? nav.game(id) : isEnv(id) ? nav.room(id) : nav.play(id), n.x - this.camX, n.y - 90, TINT[id]));
+    void this.wait(0.55).then(() => go(isGame(id) ? nav.valg(id) : isEnv(id) ? nav.room(id) : nav.play(id), n.x - this.camX, n.y - 90, TINT[id]));
   }
 
   // ---- Elin og Dryp ----
@@ -355,7 +355,7 @@ export class Hub extends Scene {
     this.stepHerd(dt);
     if (this.lost) { this.lost.t += dt; const L = this.lost, b = BUSHES[L.bush]; L.h.n.rot = Math.sin(this.t * 3) * 0.03; L.h.n.y = b.y * this.h - 6 - Math.max(0, Math.sin(this.t * 1.3)) ** 3 * 22; if (L.t > 14 && this.idle > 3) { L.t = 6; sfx.neigh(); this.nodes.find((n) => n.tag === 'busk:' + L.bush)?.poke(6); this.d.react('point', 1.6); } }
     // Indbydelse: et af de mindst besøgte steder på skærmen hopper lidt. Kun ét ad gangen
-    if (this.idle > 6 && this.t - this.asked > 4.5 && !this.leaving) { this.asked = this.t; const L = this.side ? RIGHT : LEFT, key = (p: Place) => (isEnv(p) ? store.rooms[p]?.items.length ?? 0 : store.plays[p] ?? 0); this.marks.get(pick([...L].sort((x, y) => key(x) - key(y)).slice(0, 3)))!.poke(5); }
+    if (this.idle > 6 && this.t - this.asked > 4.5 && !this.leaving) { this.asked = this.t; const L = this.side ? RIGHT : LEFT, key = (p: Place) => (isEnv(p) ? store.rooms[p]?.items.length ?? 0 : besoeg(p)); this.marks.get(pick([...L].sort((x, y) => key(x) - key(y)).slice(0, 3)))!.poke(5); }
   }
 
   // ---- Billede ----

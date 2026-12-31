@@ -10,14 +10,14 @@ import { FIGS, type FigId } from '../art/figures';
 import { fortaeppe } from '../art/sal';
 import { say, sfx, speaking, type Line } from '../engine/audio';
 import { clamp, ease, lerp, pick } from '../engine/util';
-import { addSticker, learn, levelOf, save, store, type Env, type GameId, type Making } from '../store';
+import { addSticker, learn, levelOf, save, store, type Env, type GameId, type LegId, type Making } from '../store';
 import type { WordId } from '../words';
 import { go, size } from '../app';
 import { nav } from '../nav';
 import { Gave, VAERT, type Show } from './gave';
 
 /** Gik hun hjem midt i et spil, fortsætter det, hvor hun slap, hvis hun er tilbage inden for tre minutter. */
-let slap: { id: GameId; done: number; making: Making | null; at: number } | null = null;
+let slap: { leg: LegId; done: number; making: Making | null; at: number } | null = null;
 
 export { silhouette } from '../art/skygge';
 
@@ -29,9 +29,12 @@ export const GIFT_ENV: Record<GameId, Env> = { rim: 'is', perler: 'is', lyd: 'sl
 /** Vejen til en figur: spil, der giver figurer fra dens miljø. */
 export const gamesFor = (f: FigId) => (Object.keys(GIFT_ENV) as GameId[]).filter((g) => GIFT_ENV[g] === FIGS[f].env);
 
-/** Fælles ramme for de ni spil: opgaver, hjælp, feedback, klistermærker og gaver. */
+/** Fælles ramme for alle opgavespil: opgaver, hjælp, feedback, klistermærker og gaver. */
 export abstract class Game extends Scene {
+  /** Stedet. */
   abstract id: GameId;
+  /** Hvilket af stedets spil. Niveau og besøg tælles for hvert. Sættes af main.ts. */
+  leg!: LegId;
   maxLevel = 5;
   rounds = 5;
   /** Fejlfri opgaver i træk før næste niveau. */
@@ -54,14 +57,14 @@ export abstract class Game extends Scene {
   private ghost = -1;
   /** Hvad den hjælpende hånd viser: træk fra → til, eller tryk på fra. */
   protected hint: (() => { from: Pt; to?: Pt } | null) | null = null;
-  get level() { return clamp(levelOf(this.id), 1, this.maxLevel); }
+  get level() { return clamp(levelOf(this.leg), 1, this.maxLevel); }
 
   enter() {
     this.name = this.id; this.tapTwice = true;
     this.host = this.add((g) => { g.translate(0, -150); live(g, 'vaert', 360, 400, (q) => { q.translate(0, 150); this.dryp.draw(q); }, this.finished ? 1 : 0.8); }, { x: 104, y: this.h - 26, z: 50, scale: 0.78, hitW: 180, hitH: 300, hitY: -140, tag: 'host' });
     this.host.onDown = () => { this.dryp.react('wave', 1.2); this.repeat(); };
     this.button('home', PAL.purple, 72, 72, () => this.exit());
-    store.plays[this.id] = (store.plays[this.id] ?? 0) + 1; save();
+    store.plays[this.leg] = (store.plays[this.leg] ?? 0) + 1; save();
     this.setup();
     void this.run();
   }
@@ -78,17 +81,17 @@ export abstract class Game extends Scene {
     n.onDown = () => sfx.tap(); n.onTap = f;
     return n;
   }
-  exit() { slap = !this.finished && this.done ? { id: this.id, done: this.done, making: this.making, at: Date.now() } : null; go(nav.hub, 72, 72); }
+  exit() { slap = !this.finished && this.done ? { leg: this.leg, done: this.done, making: this.making, at: Date.now() } : null; go(nav.hub, 72, 72); }
 
   async run() {
     await this.wait(0.5); for (let i = 0; i < 15 && speaking; i++) await this.wait(0.1); // lad hubben tale ud
     await this.intro();
-    if (slap?.id === this.id && Date.now() - slap.at < 180000 && slap.done < this.rounds) { this.done = slap.done; this.making = slap.making; } slap = null;
+    if (slap?.leg === this.leg && Date.now() - slap.at < 180000 && slap.done < this.rounds) { this.done = slap.done; this.making = slap.making; } slap = null;
     for (let i = this.done; i < this.rounds; i++) {
-      this.heard = false; this.mistakes = 0; this.hints = 0; this.idle = 0; this.treat = null; this.turn = this.canTurn && i === 2 && (store.plays[this.id] ?? 0) > 1;
+      this.heard = false; this.mistakes = 0; this.hints = 0; this.idle = 0; this.treat = null; this.turn = this.canTurn && i === 2 && (store.plays[this.leg] ?? 0) > 1;
       try { await this.round(i); } catch (e) { console.error(e); go(this.remake); return; } // hellere forfra end hængende
       this.hint = null;
-      if (!this.turn) learn(this.id, this.mistakes, this.maxLevel, this.need, this.hints > 1);
+      if (!this.turn) learn(this.leg, this.mistakes, this.maxLevel, this.need, this.hints > 1);
       this.done = i + 1;
       sfx.count(Math.min(5, i + 1));
       if (this.treat && addSticker(this.treat)) this.showSticker(this.treat);
@@ -112,7 +115,7 @@ export abstract class Game extends Scene {
     const n = ++store.games; save();
     this.host.z = 1500; void this.tween(this.host, VAERT(this.w, this.h), 0.6, ease.back);
     this.dryp.react('cheer', 5); sfx.fanfare(); fx.confetti(this.w);
-    const show: Show = { id: this.id, making: this.making, gifts: !this.making || n < 3 || n % 2 === 0, env: GIFT_ENV[this.id], again: this.remake, step: 0, talk: say(pick(['done1', 'done2', 'done3'] as const)) };
+    const show: Show = { id: this.id, making: this.making, gifts: !this.making || n < 3 || n % 2 === 0, env: GIFT_ENV[this.id], step: 0, talk: say(pick(['done1', 'done2', 'done3'] as const)) };
     const c = { k: -1 }; this.add((g) => fortaeppe(g, this.w, this.h, c.k, this.t, Math.max(0, c.k) * 0.55), { z: 1450 });
     await this.tween(c, { k: 0 }, 0.45, ease.out); sfx.whoosh(); await this.tween(c, { k: 1 }, 0.75, ease.inOut); await this.wait(0.08);
     go(() => new Gave(size().w, size().h, show), 0, 0, '', 0);
