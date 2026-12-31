@@ -94,7 +94,7 @@ export class Butik extends Game {
     this.kn = this.add((g) => this.tegnKunde(g), { x: this.w + 200, y: h * BUTIK.disk + 44, z: 5, hitW: 230, hitH: 260, hitY: -150, tag: 'kunde' });
     this.kn.onDown = () => { if (this.kn.x > this.w) return; this.K.glad = this.t + 0.8; void this.hopKunde(26); if (this.kunde.navn && speaking) return; if (this.bob && !this.bobAaben) { this.visBoble(3.2); return; } if (!speaking) FIGS[this.kunde.id].tap(); };
     this.add((g) => sprite2(g, 'bg-butikdisk', this.w, h, (q) => disk(q, this.w, h)), { z: 10 });
-    const k = this.add((g) => kasse(g, this.vis, this.ud.k, this.t), { x: 236, y: h * BUTIK.disk + 26, z: 11, hitW: 150, hitH: 170, hitY: -80, tag: 'kasse' });
+    const k = this.add((g) => kasse(g, this.vis, this.ud.k, this.t), { x: 236, y: h * BUTIK.disk + 26, z: 11, hitW: 150, hitH: 230, hitY: 0, tag: 'kasse' });
     k.onDown = () => { sfx.ding(); void this.skuffe(0.5); };
   }
   drawBack(g: G) {

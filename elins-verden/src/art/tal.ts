@@ -1,7 +1,7 @@
 /** Tegninger til talstedets nye spil: Dryps butik og Vippen. */
 import type { G } from '../engine/scene';
 import { TAU, dark, light, seeded } from '../engine/util';
-import { INK, PAL, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite } from './kit';
+import { INK, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite } from './kit';
 import { at, blobs, crown, glow, land, lump, pennant, puff, softTree, sprinkle, star, tufts, wash } from './envs';
 import { icon } from './icons';
 import type { WordId } from '../words';
@@ -113,3 +113,57 @@ export function boble(g: G, W: number, H: number, hx: number, hy: number) {
     q.save(); q.translate(3, 9); q.globalAlpha = 0.16; for (const s of [b, p]) fill(q, s, '#7a4a50'); q.restore(); fill(q, b, '#fffdf8'); fill(q, p, '#fffdf8');
   });
 }
+
+// ---- Vippen på legepladsen ----
+export const VIPPE = { jord: 0.7, hoej: 104 };
+/** Legepladsen: gynger og rutsjebane i det fjerne, sandkasse under vippen og græs forrest. */
+export function legeplads(g: G, w: number, h: number) {
+  const j = h * VIPPE.jord, x0 = (w + 190) / 2; wash(g, w, 0, h * 0.5, '#86d3f4', '#d3f0f5', '#fff2d2'); glow(g, w * 0.74, h * 0.12, 330, '#fff6cf', 0.95); for (const [x, y, s] of [[0.27, 0.2, 0.62], [0.86, 0.17, 0.8], [0.58, 0.27, 0.42]]) puff(g, x * w, y * h, s);
+  land(g, w, h, h * 0.4, 22, 2.1, 2.2, '#bfe6c8'); land(g, w, h, h * 0.455, 14, 1.7, 0.2, '#a6dd9e'); for (let i = 0; i < 9; i++) crown(g, w * (0.2 + i * 0.1), h * 0.462 + (i % 3) * 4, 30, 24, ['#8fd193', '#7fc98d', '#9bd68f'][i % 3], i + 4, 2);
+  land(g, w, h, h * 0.5, 6, 2, 1, '#9bd97f', '#6fbf63');
+  // Gyngestativ og rutsjebane, små og blege, så de ikke stjæler billedet
+  g.save(); g.globalAlpha = 0.9; at(g, w * 0.27, h * 0.545, 0.82, () => { shadow(g, 0, 2, 100, 0.16); for (const s of [-1, 1]) line(g, '#f29a7c', 9, (q) => { q.moveTo(s * 70, -126); q.lineTo(s * 94, 0); q.moveTo(s * 70, -126); q.lineTo(s * 48, 0); }); line(g, '#f6b49c', 10, (q) => { q.moveTo(-78, -126); q.lineTo(78, -126); }); for (const [x, a] of [[-30, 0.24], [30, -0.16]]) { const e = x + Math.sin(a) * 84, y = -124 + Math.cos(a) * 84; line(g, '#fff6e6', 3, (q) => { q.moveTo(x - 10, -124); q.lineTo(e - 10, y); q.moveTo(x + 10, -124); q.lineTo(e + 10, y); }); clay(g, box(e - 17, y - 3, 34, 9, 4), '#6cb8ea', y - 3, y + 6, 2); } });
+  at(g, w * 0.9, h * 0.56, 0.86, () => { shadow(g, -20, 2, 110, 0.16); clay(g, box(24, -120, 12, 122, 4), '#8c9fe6', -120, 2, 2); clay(g, box(64, -120, 12, 122, 4), '#8c9fe6', -120, 2, 2); for (const y of [-24, -50, -76, -102]) clay(g, box(28, y, 44, 8, 4), '#fff6e6', y, y + 8, 2); clay(g, path((p) => { p.moveTo(30, -122); p.bezierCurveTo(-24, -116, -30, -24, -92, -14); p.lineTo(-98, 0); p.bezierCurveTo(-16, -4, -12, -92, 34, -102); p.closePath(); }), '#ffc94f', -122, 0, 4); clay(g, poly(14, -150, 50, -186, 86, -150), '#ff8f7d', -186, -150, 4); for (const x of [22, 72]) line(g, '#8c9fe6', 6, (q) => { q.moveTo(x, -150); q.lineTo(x, -118); }); }); g.restore();
+  softTree(g, w * 0.985, h * 0.62, 1.2, '#62bd6c', 3); softTree(g, 34, h * 0.6, 1.1, '#62bd6c', 8);
+  // Sandkassen, vippen står i
+  shadow(g, x0, j + 18, 470, 0.14); clay(g, oval(x0, j + 10, 446, 62), '#d8a869', j - 52, j + 72, 7); clay(g, oval(x0, j + 6, 426, 52), '#fbe3b0', j - 46, j + 58, 4); const r = seeded(21); g.save(); g.clip(oval(x0, j + 6, 420, 48)); for (let i = 0; i < 90; i++) { const a = r() * TAU, k = Math.sqrt(r()); fill(g, oval(x0 + Math.cos(a) * k * 420, j + 6 + Math.sin(a) * k * 48, 3 + r() * 3, 2), i % 2 ? 'rgba(200,150,80,.35)' : 'rgba(255,255,255,.55)'); } g.restore();
+  at(g, x0 + 372, j + 34, 0.8, () => { clay(g, path((p) => { p.moveTo(-26, -44); p.lineTo(26, -44); p.lineTo(20, 4); p.lineTo(-20, 4); p.closePath(); }), '#ff8fba', -44, 4, 4); line(g, '#ffd166', 4, (q) => q.arc(0, -44, 24, Math.PI, 0)); clay(g, oval(0, -44, 26, 6), '#fbe3b0', -50, -38, 1); });
+  land(g, w, h, h * 0.845, 6, 1.4, 2.4, '#8fd676', '#62b45c'); tufts(g, w, h * 0.87, h - 6, '#72c064', 44, 6, (x) => x < 200); sprinkle(g, w, h * 0.87, h - 10, ['#ffffff', '#ffe066', '#ff9fc0', '#c9a0ff'], 20, 17, (x) => x < 200); sprinkle(g, w, h * 0.52, h * 0.6, ['#ffffff', '#ffe066'], 18, 4);
+  void pennant; void star;
+}
+/** Skildpadden, vippen ligger på. a = hældningen: øjnene følger den tunge side. Origo på jorden. */
+export function skildpadde(g: G, t: number, a: number, glad: boolean) {
+  const b = Math.sin(t * 2) * 1.5; g.save(); g.translate(0, -80); sprite(g, 'tal-skild', 340, 200, (q) => {
+    q.translate(0, 80); shadow(q, 6, 4, 130, 0.3); for (const [x, s] of [[-66, 1], [62, 1], [-30, 0.8], [30, 0.8]]) clay(q, oval(x, -8, 24 * s, 17), '#86cf7c', -25, 9, 4); clay(q, path((p) => { p.moveTo(-104, -20); p.quadraticCurveTo(-132, -14, -138, -2); p.quadraticCurveTo(-112, 2, -92, -8); p.closePath(); }), '#86cf7c', -22, 2, 2);
+    const s = path((p) => { p.moveTo(-108, -16); p.bezierCurveTo(-104, -70, -46, -98, -16, -102); p.lineTo(16, -102); p.bezierCurveTo(46, -98, 104, -70, 108, -16); p.quadraticCurveTo(0, 4, -108, -16); }); clay(q, s, '#4fae8f', -102, -6, 8); q.save(); q.clip(s); for (const [x, y, k] of [[0, -58, 25], [-52, -46, 19], [52, -46, 19], [-86, -20, 13], [86, -20, 13], [-26, -18, 14], [26, -18, 14]]) { const h = path((p) => { for (let i = 0; i < 6; i++) { const v = (i / 6) * TAU + 0.52; p.lineTo(x + Math.cos(v) * k, y + Math.sin(v) * k * 0.84); } p.closePath(); }); clay(q, h, '#7fd0a4', y - k, y + k, 3); } q.restore(); clay(q, box(-110, -26, 220, 18, 9), '#f4d58c', -26, -8, 4);
+    clay(q, circle(0, -103, 15), GULD, -118, -88, 3);
+  }); g.restore();
+  g.save(); g.translate(124, -44 + b); g.rotate(Math.sin(t * 1.1) * 0.04 + a * 0.25); clay(g, path((p) => { p.moveTo(-34, 26); p.quadraticCurveTo(-22, 6, -8, 4); p.lineTo(8, 24); p.quadraticCurveTo(-10, 30, -28, 40); p.closePath(); }), '#86cf7c', 0, 40, 3); clay(g, oval(10, -8, 33, 29), '#93d987', -37, 21, 5); const f = { look: { x: Math.max(-1, Math.min(1, a * 9)), y: -0.7 }, blink: blinkAt(t, 5), happy: glad }; eyes(g, 14, -14, 27, 7.5, f, true); cheeks(g, 14, -1, 44, 10); mouth(g, 15, 2, 15, glad ? 0.7 : 0); g.restore();
+}
+/** Selve vippen, vandret og med origo i omdrejningspunktet. L = armens længde. */
+export function planke(g: G, L: number) {
+  sprite(g, 'tal-planke' + (L | 0), L * 2 + 40, 130, (q) => {
+    const p = box(-L, -13, L * 2, 27, 13); fill(q, box(-L + 4, -6, L * 2 - 4, 27, 13), 'rgba(80,45,25,.18)'); clay(q, p, '#f2796d', -13, 14, 6); q.save(); q.clip(p); for (let i = -3; i < 4; i++) fill(q, poly(i * 104 - 14, -14, i * 104 + 22, -14, i * 104 + 8, 16, i * 104 - 28, 16), 'rgba(255,246,230,.8)'); q.restore(); clay(q, circle(0, 0, 17), GULD, -17, 17, 3); fill(q, circle(0, 0, 6), '#e09a1c');
+    for (const s of [-1, 1]) { const x = s * (L - 138), k = 140; clay(q, path((v) => { v.moveTo(x - k, -34); v.lineTo(x + k, -34); v.quadraticCurveTo(x + k, -10, x + k - 20, -10); v.lineTo(x - k + 20, -10); v.quadraticCurveTo(x - k, -10, x - k, -34); }), '#6cb8ea', -34, -10, 4); fill(q, box(x - 132, -33, 264, 6, 3), 'rgba(255,255,255,.55)'); }
+  });
+}
+/** Pinden, der holder vippen, til der er svaret. */
+export const pind = (g: G, H: number) => sprite(g, 'tal-pind' + (H | 0), 60, H + 40, (q) => { q.translate(0, H / 2); shadow(q, 0, 2, 24, 0.24); clay(q, box(-9, -H, 18, H + 2, 6), '#c98a55', -H, 2, 3); clay(q, path((p) => { p.moveTo(-20, -H - 2); p.lineTo(-9, -H + 16); p.lineTo(9, -H + 16); p.lineTo(20, -H - 2); p.lineTo(12, -H - 2); p.quadraticCurveTo(0, -H + 10, -12, -H - 2); p.closePath(); }), '#b87a4a', -H - 2, -H + 16, 2); });
+const HATTE = ['', 'hat', 'krone', 'ballon', 'paraply'] as const; export type Hat = (typeof HATTE)[number];
+/** En mus på vippen. Alle mus vejer det samme, også dem med store hatte. Origo ved fødderne, ca. 60 bred. */
+export function mus(g: G, c: number, hat: Hat, t: number, glad: boolean) {
+  const b = Math.sin(t * 3 + c * 2) * 0.8 - (glad ? Math.abs(Math.sin(t * 9 + c)) * 7 : 0); g.save(); g.translate(0, b);
+  if (hat === 'ballon') { line(g, HVID, 2, (q) => { q.moveTo(6, -30); q.quadraticCurveTo(12, -50, 8 + Math.sin(t * 2 + c) * 4, -62); }); clay(g, oval(8 + Math.sin(t * 2 + c) * 4, -80, 17, 20), ['#ff8fba', '#6cb8ea', '#ffc94f'][c % 3], -100, -60, 3); }
+  g.save(); g.translate(0, -26); sprite(g, 'tal-mus', 80, 76, (q) => { q.translate(0, 26); q.scale(0.6, 0.6); q.translate(0, -48); icon(q, 'mus'); }, 1.6); g.restore();
+  if (hat === 'hat' || hat === 'krone') { g.save(); g.translate(-10, -56); g.rotate(-0.12); g.scale(0.5, 0.5); icon(g, hat); g.restore(); }
+  if (hat === 'paraply') { line(g, '#8a6a5a', 3, (q) => { q.moveTo(4, -16); q.lineTo(4, -66); }); clay(g, path((p) => { p.moveTo(-26, -58); p.bezierCurveTo(-24, -88, 32, -88, 34, -58); p.quadraticCurveTo(24, -66, 14, -58); p.quadraticCurveTo(4, -66, -6, -58); p.quadraticCurveTo(-16, -66, -26, -58); }), ['#ff8f7d', '#a98cf0', '#5cc4b0'][c % 3], -84, -58, 3); }
+  g.restore();
+}
+/** En indpakket gave med hemmelig vægt. Origo midt i, ca. 92 stor. */
+export function pakke(g: G, i: number) {
+  const [a, b] = [['#ff8fba', '#fff3df'], ['#6cb8ea', '#ffd166'], ['#8fd48a', '#ff8f7d'], ['#b79af2', '#ffd166']][i % 4]; sprite(g, 'tal-pakke' + (i % 4), 130, 140, (q) => { shadow(q, 0, 48, 50, 0.26); clay(q, box(-44, -30, 88, 78, 14), a, -30, 48, 7); if (i % 2) for (let k = 0; k < 9; k++) fill(q, circle(-30 + (k % 3) * 30, -8 + Math.floor(k / 3) * 22, 5), light(a, 0.45)); clay(q, box(-9, -30, 18, 78, 3), b, -30, 48, 2); clay(q, box(-49, -42, 98, 24, 10), light(a, 0.12), -42, -18, 4); clay(q, box(-10, -42, 20, 24, 3), b, -42, -18, 2); for (const s of [-1, 1]) clay(q, path((p) => { p.moveTo(0, -42); p.bezierCurveTo(s * 10, -72, s * 40, -72, s * 34, -50); p.quadraticCurveTo(s * 22, -38, 0, -42); }), b, -68, -40, 3); clay(q, circle(0, -44, 8), dark(b, 0.06), -52, -36, 2); });
+}
+/** Træstubbene, tingene stilles op på: den letteste ved fjeren, den tungeste ved stenen. */
+export const stub = (g: G, H: number) => sprite(g, 'tal-stub' + H, 170, H + 70, (q) => { q.translate(0, H / 2); shadow(q, 0, 4, 78, 0.28); clay(q, path((p) => { p.moveTo(-60, -H); p.lineTo(60, -H); p.quadraticCurveTo(60, -12, 72, 4); p.quadraticCurveTo(0, 18, -72, 4); p.quadraticCurveTo(-60, -12, -60, -H); }), '#b87a4a', -H, 10, 5); clay(q, oval(0, -H, 61, 17), '#f0cf98', -H - 17, -H + 17, 3); for (const k of [0.68, 0.38]) { q.strokeStyle = 'rgba(160,100,50,.4)'; q.lineWidth = 2.5; q.stroke(oval(0, -H, 61 * k, 17 * k)); } });
+export const fjer = (g: G) => sprite(g, 'tal-fjer', 90, 90, (q) => { q.rotate(0.6); clay(q, path((p) => { p.moveTo(0, 34); p.bezierCurveTo(-24, 14, -18, -26, 4, -38); p.bezierCurveTo(20, -20, 20, 14, 0, 34); }), '#ffffff', -38, 34, 4); line(q, '#c8d3ea', 3, (c) => { c.moveTo(2, -26); c.quadraticCurveTo(-3, 10, 0, 42); }); });
+export const sten = (g: G) => sprite(g, 'tal-sten', 110, 90, (q) => { q.translate(0, 26); shadow(q, 0, 2, 46, 0.26); lump(q, blobs(-16, -20, 24, 14, -24, 26, 0, -14, 26), '#a9a6bd', -52, 10, 5); });

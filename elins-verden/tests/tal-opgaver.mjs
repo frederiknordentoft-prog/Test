@@ -15,6 +15,16 @@ const r = await s.A(async (only) => {
     if (o.k === 'par') { let n = 0; for (let i = 0; i < o.priser.length; i++) for (let j = 0; j < i; j++) if (o.priser[i] + o.priser[j] === sum(o.penge)) n++; return n === 1 && new Set(o.priser).size === o.priser.length ? '' : 'par ' + n; }
     return o.betaler - sum(o.priser) > 0 && o.betaler - sum(o.priser) <= 10 && o.priser.every((p) => p > 0) ? '' : 'tilbage';
   });
+  const kombi = (l, k, n) => (k ? l.flatMap((v, i) => kombi(l.slice(i + 1), k - 1, n - v)) : [n]).filter((x) => k || x === 0);
+  await koer('vaegt', '/src/games/tal-vaegt.ts', (o) => {
+    if (o.k === 'flest') return o.a !== o.b && Math.min(o.a, o.b) > 0 && Math.max(o.a, o.b) <= 10 ? '' : 'lige mange';
+    if (o.k === 'lige') return o.n > o.har && o.n <= 10 && o.har >= 0 ? '' : 'intet at gøre';
+    if (o.k === 'mangler') return sum(o.venstre) === sum(o.hoejre) + o.ret && o.valg.filter((v) => sum(o.hoejre) + v === sum(o.venstre)).length === 1 && new Set(o.valg).size === o.valg.length && o.valg.length > 2 && [...o.venstre, ...o.hoejre, ...o.valg].every((v) => v > 0 && v <= 20) ? '' : 'mangler';
+    if (o.k === 'raekke') return new Set(o.tal).size === o.tal.length && o.tal.some((v, i) => i && v < o.tal[i - 1]) ? '' : 'ens eller allerede ordnet';
+    if (o.k === 'byg') { const n = kombi(o.klodser, o.antal, o.n).length; return n > 1 && !o.klodser.includes(o.n) && new Set(o.klodser).size === o.klodser.length ? '' : 'måder ' + n; }
+    if (o.k === 'dyr') return o.antal * o.ret + sum(o.med) + (o.kendt?.v ?? 0) === sum(o.mod) && o.mod.every((v) => v > 0 && v <= 10) && o.valg.filter((v) => v * o.antal + sum(o.med) + (o.kendt?.v ?? 0) === sum(o.mod)).length === 1 && o.valg.length > 2 && o.kendt?.dyr !== o.dyr ? '' : 'ligning';
+    return new Set(o.vaegt).size === o.vaegt.length ? '' : 'ens gaver';
+  });
   Storage.prototype.setItem = S; return ud;
 }, only);
 let galt = 0; for (const [n, o] of Object.entries(r)) { galt += o.fejl.length; console.log(o.fejl.length ? '✗' : '✓', n, JSON.stringify(o.typer), '\n  forskellige opgaver:', JSON.stringify(o.forskellige)); for (const f of o.fejl) console.log('   ', f); }
