@@ -160,7 +160,7 @@ export class LydKlap extends Game {
   }
   update(dt: number) {
     const d = this.d; d.happy = Math.max(0, d.happy - dt); d.burp = Math.max(0, d.burp - dt * 2.6); const want = d.burp > 0.2 ? 0.9 : this.trommer.some((t) => t.t.near) ? 0.5 : 0; d.open += (want - d.open) * Math.min(1, dt * 18); for (const f of this.ild) f.t += dt;
-    if (this.slag && !this.busy) { this.pause += dt; if (this.pause > 1.35) this.faerdig(); }
+    if (this.slag && !this.busy) { this.pause += dt; if (this.pause > 1.8) this.faerdig(); }
   }
 
   // ---- Tegning ----
