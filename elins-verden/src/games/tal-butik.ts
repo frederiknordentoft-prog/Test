@@ -173,7 +173,7 @@ export class Butik extends Game {
     void this.tween(t as Node, { x: t.hjem.x, y: t.hjem.y, scale: this.uendelig ? 0.1 : t.hs, rot: 0 }, 0.28, ease.inOut).then(() => { t.travl = false; if (this.uendelig) { t.dead = true; this.ting = this.ting.filter((q) => q !== t); } else { t.enabled = true; this.fri(t); } });
   }
   /** Rækkerne på bakken lukker sig, når noget tages væk. */
-  private ordne() { for (const t of this.paaBakken()) { const p = this.felt(t); void this.tween(t as Node, { ...p, scale: t.v ? 0.78 : 0.56, rot: 0 }, 0.18, ease.out); t.hitW = t.hitH = t.v ? 88 : 116; } }
+  private ordne() { for (const t of this.paaBakken()) { const p = this.felt(t); void this.tween(t as Node, { ...p, scale: t.v ? 0.78 : 0.56, rot: 0 }, 0.18, ease.out); t.hitW = t.hitH = t.v ? 106 : 146; } }
   up(id: number, x: number, y: number, c = false) { // et tryk er nok: tingen hopper selv på bakken
     const d = this.drags.get(id), n = d && !d.far && !c ? (d.node as Ting) : null; super.up(id, x, y, c); if (!n?.drag || !n.enabled) return; if (this.tilstand === 'peg') { this.selected = null; this.trykVare?.(n); return; }
     if (this.tilstand === 'pak' && this.ting.includes(n) && this.paaBakken().length < this.plads) { this.selected = null; this.op(n); }
