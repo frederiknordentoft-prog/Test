@@ -149,10 +149,10 @@ export class Hub extends Scene {
 
   // ---- Ponyflokken ----
   private flock() {
-    const specs: PonySpec[] = [...store.ponies.slice(-6), ...(Object.keys(PONIES) as PonyId[]).filter((p) => store.figs.includes(p)).map((p) => PONIES[p])].slice(0, 8), z = specs.length > 6 ? 0.34 : 0.38;
+    const specs: PonySpec[] = [...store.ponies.slice(-4), ...(Object.keys(PONIES) as PonyId[]).filter((p) => store.figs.includes(p)).map((p) => PONIES[p])].slice(0, 5), z = 0.38; // flere gør engen til et mylder
     specs.forEach((spec, i) => {
       const h: Horse = { spec, mood: 'staa', left: rand(2.5, 0.3), face: i % 2 ? 1 : -1, roll: 0, dip: 0, hop: 0 } as Horse;
-      const p = this.grass(i % 2 ? 1 : 0), img = this.stamp(290, 290, 40, z * 1.1, () => (h.mood === 'staa' || h.mood === 'graes' ? 8 : 3) + (specs.length > 7 ? 2 : 0), (g) => pony(g, { t: this.t + i * 1.7, seed: i, walk: h.mood === 'gaa' ? 0.7 : h.mood === 'galop' ? 1 : 0, happy: h.mood === 'glad' || h.mood === 'rul' || h.mood === 'galop', open: h.mood === 'graes' ? 0.3 + Math.sin(this.t * 9) * 0.3 : h.mood === 'glad' ? 0.6 : 0 }, spec));
+      const p = this.grass(i % 2 ? 1 : 0), img = this.stamp(290, 290, 40, z * 1.1, () => (h.mood === 'staa' || h.mood === 'graes' ? 8 : 3), (g) => pony(g, { t: this.t + i * 1.7, seed: i, walk: h.mood === 'gaa' ? 0.7 : h.mood === 'galop' ? 1 : 0, happy: h.mood === 'glad' || h.mood === 'rul' || h.mood === 'galop', open: h.mood === 'graes' ? 0.3 + Math.sin(this.t * 9) * 0.3 : h.mood === 'glad' ? 0.6 : 0 }, spec));
       h.n = this.add((g) => {
         if (!this.seen(h.n.x, 70)) return;
         if (h.hop > 0) shadow(g, 0, h.hop / z, 70, 0.16);

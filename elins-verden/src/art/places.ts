@@ -83,11 +83,10 @@ export function hubBack(g: G, w: number, h: number, part: Part) {
   for (const [x, y, k, pine] of TREES) { const q = x > 1 ? Q : L; if (x > 1) lolly(g, x * s, y * h, k, pine ? q.tree2 : q.tree); else tree(g, x * s, y * h, k, pine ? q.tree2 : q.tree, pine); }
   for (const [x, y] of Object.values(SPOTS)) plads(g, x * s, y * h, part);
 }
-/** Pladsen: en lys, rund skive, der er hævet over engen. Alle steder har den, og intet andet på kortet ligner den. */
+/** Pladsen: en lys, rund skive med guldkant, der er hævet over engen. Alle steder har den, og intet andet på kortet ligner den. */
 function plads(g: G, x: number, y: number, part: Part) {
-  const night = part === 'nat', top = night ? '#e4def6' : '#fffaf0', side = night ? '#9389c2' : part === 'aften' ? '#e8c298' : '#ecd2a0', R = 94;
-  g.save(); g.translate(x, y - 4); g.save(); g.scale(1, 0.36); const gl = g.createRadialGradient(0, 24, R * 0.8, 0, 24, R * 1.45); gl.addColorStop(0, night ? 'rgba(190,190,245,.5)' : 'rgba(255,255,225,.7)'); gl.addColorStop(1, 'rgba(255,255,225,0)'); g.fillStyle = gl; g.fill(circle(0, 24, R * 1.45)); g.restore();
-  shadow(g, 0, 24, R + 14, 0.36); clay(g, path((p) => { p.ellipse(0, 15, R, 25, 0, 0, Math.PI); p.ellipse(0, 0, R, 25, 0, Math.PI, TAU); p.closePath(); }), side, -25, 40, 4); fill(g, oval(0, 0, R, 25), top); g.restore();
+  const night = part === 'nat', top = night ? '#e4def6' : '#fffaf0', side = night ? '#d9a851' : part === 'aften' ? '#f0ad4e' : '#f6bb4a', R = 94;
+  g.save(); g.translate(x, y - 4); shadow(g, 0, 24, R + 14, 0.36); clay(g, path((p) => { p.ellipse(0, 15, R, 25, 0, 0, Math.PI); p.ellipse(0, 0, R, 25, 0, Math.PI, TAU); p.closePath(); }), side, -25, 40, 4); fill(g, oval(0, 0, R, 25), top); g.restore();
 }
 /** Træer, der kan rystes: x i skærme, y i højder, størrelse, gran (i Legelandet: slikpind i anden farve). */
 export const TREES: [number, number, number, boolean][] = [[0.9, 0.3, 0.5, true], [1.13, 0.3, 0.5, false]];
