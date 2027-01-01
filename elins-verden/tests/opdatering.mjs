@@ -6,7 +6,7 @@ const T = mkdtempSync(join(tmpdir(), 'elin-')), A = join(T, 'a'), B = join(T, 'b
 execSync('npx vite build', { stdio: 'ignore' }); cpSync('dist', A, { recursive: true }); cpSync('dist', B, { recursive: true });
 // Den "nye": samme spil med et andet nummer
 const V = JSON.parse(readFileSync(join(A, 'version.json'))), walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-for (const f of walk(B).filter((f) => /\.js$/.test(f))) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(`\`${V.version}\``, '`9.9`').replaceAll(`"${V.version}"`, '"9.9"'));
+for (const f of walk(B).filter((f) => /\.js$/.test(f))) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(`\`${V.version}\``, '`9.9`').replaceAll(`"${V.version}"`, '"9.9"').replaceAll(`ersion ${V.version}`, 'ersion 9.9')); // også dér, hvor nummeret er flettet ind i teksten
 writeFileSync(join(B, 'sw.js'), readFileSync(join(B, 'sw.js'), 'utf8').replace(/VERSION = '\w+'/, "VERSION = 'nynynynyny'")); writeFileSync(join(B, 'version.json'), JSON.stringify({ ...V, version: '9.9' }));
 let rod = A, langsom = 0; const srv = createServer(async (q, r) => { const p = join(rod, q.url.split('?')[0].replace(/\/$/, '/index.html')); try { const b = readFileSync(p); if (langsom && /voice/.test(p)) await sleep(langsom); r.writeHead(200, { 'content-type': type[p.split('.').pop()] ?? 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
 await new Promise((r) => srv.listen(0, r)); const U = `http://localhost:${srv.address().port}/?test`;
