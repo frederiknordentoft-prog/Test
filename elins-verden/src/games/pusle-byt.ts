@@ -5,7 +5,7 @@ import { bell, say, sfx, speaking, type Line } from '../engine/audio';
 import { clamp, dist, ease, lerp, pick, rand, sample, shuffle } from '../engine/util';
 import { PAL, box, clay, fill } from '../art/kit';
 import { sprite2 } from '../art/places';
-import { MH, MOTIVER, MW, egne, klar, tegnMotiv } from '../art/motiv';
+import { MH, MOTIVER, MW, egne, klar, slipMotiv, tegnMotiv } from '../art/motiv';
 import { FIGS, type FigId } from '../art/figures';
 import { BAAND, ENS, HISTORIER, Kilde, TH, TOSSER, TW, brik, felter, forskel, gele, historie, kig, laas, ramme, slipKladde, soem, tosse, vaerksted, type HistId, type Udsnit } from '../art/pusle-byt';
 import { nyt, opgave, type Typer } from '../store';
@@ -35,7 +35,7 @@ export function gitre(type: BType, lv: number): Gitter[] {
     case 'bunke': return [lv < 6 ? g(2, 2, HOEJ, 2) : lv < 7 ? g(2, 3, HOEJ, 2) : pick([g(3, 2, HOEJ, 2), g(2, 3, HOEJ, 2)])];
     case 'skub': return [lv < 8 ? pick([g(3, 2), g(2, 3)]) : g(3, 3)];
     case 'historie': return [g(4, lv < 6 ? 1 : 2, { x: 0, y: 0, w: MW, h: lv < 6 ? 330 : 500 })];
-    case 'tosse': { const n = lv < 6 ? 3 : 4, r = lv < 2 ? 2 : 3; return [g(n, r, { x: 0, y: 0, w: kortB(n) * n, h: TH })]; }
+    case 'tosse': { const [n, r] = lv < 2 ? [3, 2] : lv < 4 ? [3, 3] : lv < 6 ? pick([[3, 3], [4, 2]]) : [4, 3]; return [g(n, r, { x: 0, y: 0, w: kortB(n) * n, h: TH })]; }
     default: return [g(1, 3, { x: 0, y: 0, w: TW, h: TH })];
   }
 }
@@ -103,7 +103,8 @@ export function bland(type: BType, lv: number, g: Gitter, fast: boolean[], ens?:
   for (let i = 0; i < 240 && point > 0; i++) {
     const t: Stand = { ...s, plads: [...id] }, puls = type === 'tosse' ? Array.from({ length: g.m }, (_, r) => r).slice(lv < 2 ? 1 : 0) : [-1];
     for (const r of puls) { const P = r < 0 ? fri : fri.filter((p) => Math.floor(p / g.n) === r), ny = shuffle(P); P.forEach((p, j) => (t.plads[p] = ny[j])); }
-    if (!bytninger(t.plads) || (type === 'tosse' && !rest(t))) continue; const maal = type === 'tosse' ? (lv < 2 ? 2 : lv < 4 ? 3 : lv < 6 ? 4 : lv < 7 ? 5 : 6) : 99, v = sammen({ ...t, rot: id.map(() => 0) }) * 2 + (type === 'tosse' ? Math.abs(rest(t) - maal) : fri.filter((p) => t.plads[p] === p).length); if (v < point) { point = v; bedst = t; }
+    if (!bytninger(t.plads) || (type === 'tosse' && !rest(t))) continue; if (fri.length < 4 && type !== 'tosse') return t; // så få brikker, at alle blandinger skal med
+    const maal = type === 'tosse' ? (lv < 2 ? 2 : lv < 4 ? 3 : lv < 6 ? 4 : lv < 7 ? 5 : 6) : 99, v = sammen({ ...t, rot: id.map(() => 0) }) * 2 + (type === 'tosse' ? Math.abs(rest(t) - maal) : fri.filter((p) => t.plads[p] === p).length); if (v < point) { point = v; bedst = t; }
   }
   if (bedst === s && fri.length > 1) { const [a, b] = type === 'tosse' ? [g.n, g.n + 1] : fri; s.plads[a] = b; s.plads[b] = a; } return bedst;
 }
@@ -130,14 +131,14 @@ export class Byt extends Game {
   s!: Stand; type: BType = 'strimler';
   private ids: string[] = []; private kilder: Kilde[] = []; private brikker: Brik[] = []; private braet: Braet[] = []; private maal: Target[] = []; private mine: Node[] = [];
   private cw = 0; private ch = 0; private busy = true; private klar: (() => void) | null = null; private valgt: Brik | null = null; private leder: Brik | null = null; private mt = 0; private ur = 0; private naeste = 0; private fart = 0;
-  private samlet = { k: 0 }; private ingenFuge = false; private skridt = 0; private faerrest = 0; private uden = 0; private bedst = 0; private lyser: Brik[] = []; private tur: DrypTur | null = null; private glad = false; private smeltet = false; private gardin = { k: 1, til: 0 }; private himmel = true; private frit: Frit | null = null; private sluttet = false; private igen: Gemt | null = null;
+  private samlet = { k: 0 }; private ingenFuge = false; private skridt = 0; private faerrest = 0; private uden = 0; private bedst = 0; private lyser: Brik[] = []; private tur: DrypTur | null = null; private glad = false; private smeltet = false; private gardin = { k: 1, til: 0 }; private aaben = false; private himmel = true; private frit: Frit | null = null; private sluttet = false; private igen: Gemt | null = null;
 
   setup() {
     this.rounds = this.level > 4 ? 4 : 5; this.add((g) => this.tegnSkygge(g), { z: 999 });
     if (gemt && gemt.leg === this.leg && Date.now() - gemt.at < 60000) { this.done = gemt.done; this.making = gemt.making; this.igen = gemt; } gemt = null;
   }
   bevar() { gemt = { leg: this.leg, at: Date.now(), done: this.done, making: this.making, s: this.klar && this.brikker.length ? this.s : null, type: this.type, ids: this.ids, skridt: this.skridt }; }
-  leave() { this.slip(); slipKladde(); }
+  leave() { this.slip(); slipKladde(); slipMotiv(); }
   private slip() { for (const k of this.kilder) k.slip(); this.kilder = []; }
   drawBack(g: G) { sprite2(g, 'byt-bag', this.w, this.h, (q) => vaerksted(q, this.w, this.h)); }
 
@@ -148,16 +149,17 @@ export class Byt extends Game {
     if (!igen && i === this.rounds - 1 && !this.making && !MED_MOTIV.includes(type)) type = lv < 3 ? 'strimler' : lv < 6 ? 'byt' : 'drej';
     this.skridt = 0; this.uden = 0; this.valgt = this.leder = null; this.lyser = []; this.glad = false; this.sluttet = false; this.mt = rand(3); this.himmel = lv < 5;
     this.hint = () => { const m = this.bot(); return m && ('tap' in m ? { from: m.tap } : 'drag' in m ? { from: m.drag[0], to: m.drag[1] } : null); };
-    const sig = (...l: Line[]) => void (i ? this.ask(...l) : this.ask('byt.velkommen', ...l));
-    if (type === 'frit') { this.type = type; await this.fritValg(sig); return; }
+    this.prompt = [];
+    if (type === 'frit') { this.type = type; await this.fritValg(); return; }
+    for (const id of igen?.ids ?? []) if (id.includes(':')) await this.after(klar(id).catch(() => false));
     let G = this.turn ? [{ n: lv < 5 ? 2 : 3, m: 2, hold: 1, u: HELE } as Gitter] : gitre(type, lv); let skridt = igen?.skridt ?? 0, faerrest = 0;
     for (let j = 0; j < G.length; j++) {
       let g = G[j], fast: boolean[];
       if (igen?.s && !j) { this.ids = igen.ids; g = { ...g, n: igen.s.n, m: igen.s.m, hold: igen.s.hold }; fast = igen.s.fast; }
       else if (!j) { const v = await this.vaelg(type, g, lv); this.ids = v.ids; fast = v.fast; if (v.type !== type) { type = v.type; g = gitre('byt', 3)[0]; G = [g]; } const ids = v.ids, t = type; G = [g, ...G.slice(1).filter((q) => this.fastFor(t, q, ids).filter((f) => !f).length > Math.max(2, q.antal ?? 0))]; } else fast = this.fastFor(type, g, this.ids);
       this.type = type; this.s = igen?.s && !j ? igen.s : bland(type, lv, g, fast, type === 'skub' ? this.ens : undefined); if (this.turn) this.forTur(); this.faerrest = this.bedst = rest(this.s); faerrest += this.faerrest; this.skridt = 0;
-      const done = new Promise<void>((r) => (this.klar = r)); this.byg(g); if (!j) { this.linje(type, sig, g); await this.visHelt(); } else await this.wait(0.35);
-      if (!this.turn) await this.spred(); if (this.turn) await this.dryps(); else { this.busy = false; if (j) void this.ask(this.navn(type, g)); }
+      const done = new Promise<void>((r) => (this.klar = r)); this.byg(g); if (j) await this.wait(0.35); else { if (this.turn) void this.ask('tur.nu'); else if (type === 'historie') void this.ask('byt.historie'); await this.visHelt(!i && !igen); }
+      if (!this.turn) await this.spred(); if (this.turn) await this.dryps(); else { this.busy = false; if (j || type !== 'historie') void this.ask(this.navn(type, g)); }
       if (!loest(this.s)) await done; this.klar = null; this.busy = true; this.valgt = null; this.lyser = []; skridt += this.skridt;
       if (j < G.length - 1) { this.right(this.braet[0].x, this.braet[0].y, '#ffd75e', j); await this.wait(0.7); this.ryd(true); }
     }
@@ -166,7 +168,6 @@ export class Byt extends Game {
     await this.slutning(); this.ryd();
   }
   private navn(type: BType, g: Gitter): Line { return type === 'vendt' ? ((g.antal ?? 1) > 1 ? 'byt.vendt2' : 'byt.vendt') : (`byt.${type}` as Line); }
-  private linje(type: BType, sig: (...l: Line[]) => void, g: Gitter) { if (this.turn) void this.ask('tur.nu'); else sig(this.navn(type, g)); }
 
   // ---- Billedet: et motiv, hvor brikkerne kan kendes fra hinanden ----
   private tegner(type: BType, ids: string[], j: number): (g: G, t: number) => void {
@@ -215,7 +216,7 @@ export class Byt extends Game {
     this.maal = s.plads.map((_, p) => { const q = this.sted(p), h = this.hoejde(p); return { x: q.x, y: q.y, r: Math.min(190, Math.hypot(this.cw, h) * 0.5) }; });
     s.plads.forEach((id, p) => { if (this.type === 'skub' && id === s.plads.length - 1) { this.brikker[id] = this.nyBrik(id, p); this.brikker[id].n.alpha = 0; return; } this.brikker[id] = this.nyBrik(id, p); });
     if (['strimler', 'byt', 'drej', 'begge', 'skub'].includes(this.type) && !this.turn) {
-      const aaben = this.level < 4; this.gardin = { k: aaben ? 1 : 0, til: 0 }; const n = this.own(this.add((q) => kig(q, this.kilder[0]?.c ?? null, this.gardin.k, this.t), { x: 104, y: 224, z: 20, hitW: 176, hitH: 138, tag: 'kig' }));
+      const aaben = (this.aaben = this.level < 4 || (this.type === 'skub' && this.level < 7)); this.gardin = { k: aaben ? 1 : 0, til: 0 }; const n = this.own(this.add((q) => kig(q, this.kilder[0]?.c ?? null, this.gardin.k, this.t), { x: 104, y: 224, z: 20, hitW: 176, hitH: 138, tag: 'kig' }));
       n.onDown = () => { sfx.slide(); this.gardin.til = this.t + (aaben ? 0 : 3.2); };
     }
     if (this.type === 'skub') skubbeTabel(s.n, s.m, s.ens);
@@ -236,7 +237,7 @@ export class Byt extends Game {
   private get bytter() { return ['strimler', 'byt', 'begge', 'bunke', 'historie', 'tosse'].includes(this.type); }
   private tegnBrik(g: G, b: Brik) {
     const k = this.kilder[b.kilde]; if (!k || this.samlet.k >= 1) return; const c = k.c, { s } = this, h = b.n.hitH, tos = this.type === 'tosse';
-    const lys = this.lyser.includes(b) && !this.busy, gul = this.valgt === b || (this.valgt && !this.busy && this.iGruppe(this.valgt, b)) ? 0.75 + Math.sin(this.t * 6) * 0.25 : lys ? 0.45 + Math.sin(this.t * 5) * 0.45 : 0;
+    const lys = this.lyser.includes(b) && !this.busy, gul = this.valgt === b || (this.valgt && !this.busy && this.iGruppe(this.valgt, b)) ? 0.75 + Math.sin(this.t * 6) * 0.25 : lys ? 0.45 + Math.sin(this.t * 5) * 0.45 : this.maal[this.s.plads.indexOf(b.id)]?.near ? 0.8 : 0; // den, hun bytter med, lyser op
     if (lys) { const u = 1 + Math.sin(this.t * 5) * 0.02; g.scale(u, u); }
     brik(g, c, [b.sx * c.width, b.sy * c.height, tos ? c.width : c.width / s.n, (h / (this.raekker[s.m] - this.raekker[0])) * c.height], this.cw, h, b.fuge, { rot: b.v.r, gul });
     if (s.fast[b.id] && this.samlet.k < 0.5 && b.v.r === 0) soem(g, -this.cw / 2 + 22, -h / 2 + 22);
@@ -245,10 +246,10 @@ export class Byt extends Game {
   private tegnSkygge(g: G) { const l = this.leder; if (!l || this.samlet.k > 0) return; const { s } = this, p = s.plads.indexOf(l.id); g.fillStyle = 'rgba(30,20,50,.28)'; for (const q of gruppe(s, p)) { const b = this.brikker[s.plads[q]], k = clamp((b.n.scale - 1) * 9); g.save(); g.translate(b.n.x + 6 * k, b.n.y + 20 * k); g.rotate(b.n.rot); g.beginPath(); g.roundRect((-this.cw / 2) * b.n.scale, (-b.n.hitH / 2) * b.n.scale, this.cw * b.n.scale, b.n.hitH * b.n.scale, [[0, 3], [0, 1], [2, 1], [2, 3]].map(([u, v]) => 14 * Math.min(b.fuge[u], b.fuge[v]))); g.fill(); g.restore(); } }
 
   // ---- Åbningen: først er billedet helt, så går det i stykker ----
-  private async visHelt() {
+  private async visHelt(foerste: boolean) {
     if (this.type === 'historie' || this.turn) { for (const [p, id] of this.s.plads.entries()) { const b = this.brikker[id]; b.n.scale = 0; void this.tween(b.n, { scale: 1 }, 0.4, ease.back, p * 0.07); } sfx.whoosh(); await this.wait(0.8); return; }
     const tos = this.type === 'tosse'; for (const b of this.brikker) { const q = this.sted(b.id); b.n.x = q.x; b.n.y = q.y; b.v.r = 0; b.n.alpha = 1; b.fuge = naboer(this.s, b.id).map(([side, v]) => (v < 0 || (tos && side % 2) ? 1 : 0)); } this.vises = true; for (const b of this.braet) b.amp = 0;
-    sfx.magic(); await this.wait(this.type === 'vendt' ? 1 : 1.7); if (this.type !== 'vendt') await quiet(this, 3);
+    sfx.magic(); if (foerste) void say('byt.velkommen'); await this.wait(this.type === 'vendt' ? 1 : 1.7); await quiet(this, 3);
   }
   private vises = false;
   private async spred() {
@@ -260,38 +261,56 @@ export class Byt extends Game {
 
   // ---- Fingre ----
   /** Brikken under fingeren, hvis der ikke ligger noget andet øverst. */
-  private ramt(x: number, y: number): Brik | undefined { for (const pad of [0, 22]) for (let i = this.nodes.length - 1; i >= 0; i--) { const n = this.nodes[i]; if (n.enabled && !n.dead && (n.onDown || n.onTap || n.drag) && n.hits(x, y, pad)) return this.brikker.find((b) => b.n === n); } }
+  private ramt(x: number, y: number): Brik | undefined { for (const pad of [0, 22]) { const n = this.rammer(x, y, pad); if (n) return this.brikker.find((b) => b.n === n); } }
+  private rammer(x: number, y: number, pad = 0): Node | undefined { for (let i = this.nodes.length - 1; i >= 0; i--) { const n = this.nodes[i]; if (n.enabled && !n.dead && (n.onDown || n.onTap || n.drag) && n.hits(x, y, pad)) return n; } }
+  /** Brikken, hun har fat i, og hvor på den. Den beholder grebet, så en høj strimmel ikke hopper op eller ned under fingeren. */
+  private greb: { id: number; n: Node; x: number; y: number; ox: number; oy: number } | null = null;
+  /** Det, hun nåede at gøre, mens brikkerne gled på plads. Det sker, så snart de ligger stille. */
+  private koe: { id: number; x0: number; y0: number; x: number; y: number; oppe: boolean } | null = null; private glider = false;
+  private saaNu() { const k = this.koe; this.koe = null; if (!k) return; this.taend(); this.down(k.id, k.x0, k.y0); if (dist(k.x, k.y, k.x0, k.y0) > 1) this.move(k.id, k.x, k.y); if (k.oppe) this.up(k.id, k.x, k.y); }
+  move(id: number, x: number, y: number) { const k = this.koe, g = this.greb; if (k?.id === id && !k.oppe) Object.assign(k, { x, y }); if (g?.id === id) Object.assign(g, { x, y }); super.move(id, x, y); }
+  step(dt: number) { for (const d of this.drags.values()) if (this.greb?.n === d.node && Math.max(d.node.hitW, d.node.hitH) > 170) d.t = 0; super.step(dt); }
+  /** Målet er det felt, brikkens midte er over, og ikke bare det nærmeste: lægger hun den tilbage, sker der ingenting. */
+  closest(n: Node, x: number, y: number, extra = 0): Target | undefined {
+    const g = this.greb; if (g?.n !== n) return super.closest(n, x, y, extra); const X = g.x + g.ox, Y = g.y + g.oy;
+    const p = this.maal.findIndex((_, i) => { const b = this.braet[Math.floor(i / NN(this.s))], m = this.sted(i), cx = clamp(X, b.x - b.w / 2 + 1, b.x + b.w / 2 - 1), cy = clamp(Y, b.y - b.h / 2 + 1, b.y + b.h / 2 - 1); return Math.abs(cx - X) < 70 && Math.abs(cy - Y) < 90 && Math.abs(cx - m.x) <= this.cw / 2 && Math.abs(cy - m.y) <= this.hoejde(i) / 2; });
+    return p < 0 ? undefined : n.drag?.targets().find((t) => t === this.maal[p]);
+  }
   down(id: number, x: number, y: number) {
-    const b = this.ramt(x, y); if (!b) return super.down(id, x, y); if (this.drags.size) return;
+    const b = this.ramt(x, y);
+    if (!b && this.glider && !this.koe && !this.rammer(x, y) && this.brikker.some((q) => q.n.alpha > 0.9 && q.n.hits(x, y, 10))) { this.koe = { id, x0: x, y0: y, x, y, oppe: false }; this.idle = 0; this.finger = { x, y, t: this.t }; return; }
+    if (!b) return super.down(id, x, y); if (this.drags.size) return;
     // Kun brikker, der kan flyttes, følger fingeren; resten svarer med det samme på trykket
-    const p = this.s.plads.indexOf(b.id); if (!this.bytter || laast(this.s, p)) { this.idle = 0; this.finger = { x, y, t: this.t }; if (!this.busy) this.tryk(b); return; } super.down(id, x, y);
+    const p = this.s.plads.indexOf(b.id); if (!this.bytter || laast(this.s, p)) { this.idle = 0; this.finger = { x, y, t: this.t }; if (!this.busy) this.tryk(b); return; } super.down(id, x, y); if (this.drags.has(id)) this.greb = { id, n: b.n, x, y, ox: b.n.x - x, oy: b.n.y - y };
   }
   up(id: number, x: number, y: number, cancelled = false) {
-    const d = this.drags.get(id), b = d && this.brikker.find((q) => q?.n === d.node);
+    const d = this.drags.get(id), b = d && this.brikker.find((q) => q?.n === d.node), k = this.koe; if (k?.id === id && !k.oppe) { if (cancelled) this.koe = null; else Object.assign(k, { x, y, oppe: true }); } if (this.greb?.id === id && !cancelled) Object.assign(this.greb, { x, y });
     if (d && b && !d.far) { // et tryk: drej, skub eller vælg
-      this.drags.delete(id); d.node.z -= 1000; void this.sendHome(d.node, 0.15); this.idle = 0; if (!cancelled && !this.busy) this.tryk(b); return;
+      this.drags.delete(id); this.greb = null; d.node.z -= 1000; void this.sendHome(d.node, 0.15); this.idle = 0; if (!cancelled && !this.busy) this.tryk(b); return;
     }
-    super.up(id, x, y, cancelled); if (b && this.leder === b && d!.far) void this.sendHome(b.n, 0.4);
+    super.up(id, x, y, cancelled); if (this.greb?.id === id) this.greb = null; if (b && this.leder === b && d!.far) void this.sendHome(b.n, 0.4);
   }
   private tryk(b: Brik) {
     const { s } = this, p = s.plads.indexOf(b.id); this.lyser = [];
     if (this.type === 'skub') return this.skub(p);
     if (this.type === 'vendt') { if (!s.rot[b.id]) { b.n.poke(7); void this.tween(b.v, { r: b.v.r + 4 }, 0.6, ease.inOut).then(() => (b.v.r = 0)); this.wrong('byt.rolig'); return; } this.drejer(b, 2); return; }
-    if (this.type === 'drej' || (this.type === 'begge' && !this.valgt && s.rot[b.id])) { if (s.fast[b.id] || (this.type === 'drej' && laast(s, p) && !s.rot[b.id])) return this.sidder(b); this.drejer(b, 1); return; }
+    if (this.type === 'drej' || (this.type === 'begge' && !this.valgt && s.rot[b.id])) { if (s.fast[b.id] || (this.type === 'drej' && laast(s, p) && !s.rot[b.id])) return this.sidder(b); if (this.ret?.b === b && this.t - this.ret.t < 0.45) { b.n.poke(5); return; } this.drejer(b, 1); return; }
     const v = this.valgt; if (v === b) { this.valgt = null; sfx.tick(); return; } if (v && flyt(s, s.plads.indexOf(v.id), p)) { this.valgt = null; this.byt(v, p); return; }
     if (laast(s, p)) return this.sidder(b); this.valgt = b; sfx.pop(); for (const q of gruppe(s, p)) this.brikker[s.plads[q]].n.poke(4);
   }
   /** Hun tager en brik: alt, der er smeltet sammen med den, følger med. Var en anden klump på vej hjem, skynder den sig. */
   private tager(b: Brik) { this.leder = b; for (const q of this.brikker) if (q !== b && !this.iGruppe(b, q)) { const h = q.n.drag!.home; if (dist(q.n.x, q.n.y, h.x, h.y) > 0.5 || Math.abs(q.n.scale - 1) > 0.01) void this.sendHome(q.n, 0.2); q.n.z = 20 + q.id * 0.01; } }
   private sidder(b: Brik) { sfx.tick(); b.n.poke(5); fx.sparkle(b.n.x - this.cw / 2 + 22, b.n.y - b.n.hitH / 2 + 22, '#ffcb3a', 5, 120); }
+  /** Den, der lige er kommet til at vende rigtigt: hamrer hun videre et øjeblik, drejer den ikke forbi. */
+  private ret: { b: Brik; t: number } | null = null;
   /** Drejer et kvart (eller et halvt) hak med uret. */
   private drejer(b: Brik, k: number) {
-    const { s } = this; s.rot[b.id] = (s.rot[b.id] + k) % 4; const til = Math.round(b.v.r) + k; sfx.pick(); bell(392 + til * 60, 0.2, 0.02, 0.4); b.n.poke(5); this.busy = true; b.fuge = [1, 1, 1, 1];
-    void this.tween(b.v, { r: til }, k > 1 ? 0.42 : 0.24, ease.back).then(() => { b.v.r = s.rot[b.id]; this.efter(); });
+    const { s } = this; s.rot[b.id] = (s.rot[b.id] + k) % 4; const til = Math.round(b.v.r) + k; sfx.pick(); bell(392 + til * 60, 0.2, 0.02, 0.4); b.n.poke(5); this.busy = this.glider = true; b.fuge = [1, 1, 1, 1];
+    void this.tween(b.v, { r: til }, k > 1 ? 0.42 : 0.24, ease.back).then(() => { b.v.r = s.rot[b.id]; if (!b.v.r) { this.koe = null; this.ret = { b, t: this.t }; } this.efter(); });
   }
   private byt(b: Brik, til: number) {
     const { s } = this, ny = til >= 0 && !this.busy ? flyt(s, s.plads.indexOf(b.id), til) : null; b.n.enabled = true; if (!ny) { void this.sendHome(b.n); return; }
-    this.busy = true; this.valgt = null; this.lyser = []; const med = gruppe(s, s.plads.indexOf(b.id)).map((p) => s.plads[p]), foer = [...s.plads]; s.plads = ny; sfx.whoosh(); void this.flytHjem(foer, med).then(() => this.efter());
+    this.busy = this.glider = true; this.valgt = null; this.lyser = []; const med = gruppe(s, s.plads.indexOf(b.id)).map((p) => s.plads[p]), foer = [...s.plads]; s.plads = ny; sfx.whoosh(); void this.flytHjem(foer, med).then(() => this.efter());
   }
   /** Alle brikker, der har fået ny plads, glider derhen. med: dem, hun selv flytter. */
   private async flytHjem(foer: number[], med: number[]) {
@@ -303,29 +322,37 @@ export class Byt extends Game {
   private skub(p: number) {
     const { s } = this, H = s.plads.length - 1, h = s.plads.indexOf(H), x = p % s.n, y = Math.floor(p / s.n), hx = h % s.n, hy = Math.floor(h / s.n), b = this.brikker[s.plads[p]];
     if (x !== hx && y !== hy) { sfx.tick(); b.n.poke(7); for (const q of vedHul(s.n, s.m, h)) this.brikker[s.plads[q]].n.poke(3); return; }
-    const d = x === hx ? Math.sign(y - hy) * s.n : Math.sign(x - hx), foer = [...s.plads]; let q = h; while (q !== p) { s.plads[q] = s.plads[q + d]; q += d; this.skridt++; } this.skridt--; s.plads[p] = H; this.busy = true; sfx.slide(d < 0); void this.flytHjem(foer, s.plads.filter((_, i) => foer[i] !== s.plads[i])).then(() => this.efter());
+    const d = x === hx ? Math.sign(y - hy) * s.n : Math.sign(x - hx), foer = [...s.plads]; let q = h; while (q !== p) { s.plads[q] = s.plads[q + d]; q += d; this.skridt++; } this.skridt--; s.plads[p] = H; this.busy = this.glider = true; sfx.slide(d < 0); void this.flytHjem(foer, s.plads.filter((_, i) => foer[i] !== s.plads[i])).then(() => this.efter());
   }
   /** Hvad sker der, når brikkerne ligger stille igen? */
   private efter() {
-    const { s } = this, foer = this.brikker.map((b) => b.fuge.map((f, i) => this.mf.get(b)?.[i] ?? f)); this.skridt++; this.idle = 0; this.maalte(); let nye = 0;
+    const { s } = this, foer = this.brikker.map((b) => b.fuge.map((f, i) => this.mf.get(b)?.[i] ?? f)); this.skridt++; this.idle = 0; this.glider = false; this.maalte(); let nye = 0;
     this.brikker.forEach((b, i) => this.mf.get(b)!.forEach((f, side) => { if (!f && foer[i]?.[side] && (side === 1 || side === 2)) { nye++; const x = b.n.x + (side === 1 ? this.cw / 2 : 0), y = b.n.y + (side === 2 ? b.n.hitH / 2 : 0); for (let j = -2; j <= 2; j++) fx.emit({ x: x + (side === 2 ? j * this.cw * 0.18 : 0), y: y + (side === 1 ? j * b.n.hitH * 0.18 : 0), vx: rand(70, -70), vy: rand(20, -120), g: 200, life: rand(0.8, 0.4), size: rand(14, 8), color: '#fff3b8', kind: 'star' }); } }));
     const r = rest(s); if (nye) { sfx.snap(); bell([523, 587, 659, 784, 880, 1046][Math.min(5, Math.max(0, this.faerrest - r - 1))], 0.34, 0.04, 0.8); if (this.bytter && !this.smeltet && r && !speaking) { this.smeltet = true; void say('byt.smelt'); } } else sfx.plop();
-    if (r === 0) { this.busy = true; void this.wait(0.25).then(() => this.klar?.()); return; }
-    if (r < this.bedst) { this.bedst = r; this.uden = 0; } else if (++this.uden >= (this.type === 'skub' ? 9 : 5)) { this.uden = 0; this.lyser = this.parret(); void say(this.hints++ > 0 || !this.bytter ? 'byt.lyser' : 'byt.kant'); }
-    this.busy = false;
+    if (r === 0) { this.koe = null; this.busy = true; void this.wait(0.25).then(() => this.klar?.()); return; }
+    if (r < this.bedst) { this.bedst = r; this.uden = 0; } else if (++this.uden >= (this.type === 'skub' ? 9 : 5)) { this.uden = 0; this.lyser = this.parret(); void say(this.hints++ > 0 || !['strimler', 'byt', 'bunke', 'begge'].includes(this.type) ? 'byt.lyser' : 'byt.kant'); }
+    this.busy = false; this.saaNu();
   }
   /** De brikker, der hjælper lige nu. */
   private parret(): Brik[] { const p = this.naesteTraek(); return p ? [...new Set(p)].map((q) => this.brikker[this.s.plads[q]]).filter((b) => b.n.alpha > 0) : []; }
   private mf = new Map<Brik, number[]>();
   private maalte() { const { s } = this; s.plads.forEach((id, p) => this.mf.set(this.brikker[id], naboer(s, p).map(([side, q]) => (!this.ingenFuge && passerSammen(s, p, side, q) ? 0 : 1)))); }
 
+  /** Hvilke brikker tager imod en finger lige nu? */
+  private taend() { const traek = this.drags.size > 0; for (const b of this.brikker) b.n.enabled = b.n.alpha > 0.9 && !this.busy && this.samlet.k === 0 && !(this.type === 'skub' && b.id === this.s.plads.length - 1) && (!traek || [...this.drags.values()].some((d) => d.node === b.n)); }
+  /** Før hun er kommet i gang (og når hun går i stå), smutter brikkerne ved hullet et lille stykke hen mod det: dem kan man skubbe. */
+  private lokke = 0;
+  private lok(dt: number) {
+    if (this.busy || (this.skridt && this.idle < 5)) { this.lokke = 1.3; return; } if ((this.lokke -= dt) > 0) return; this.lokke = 2.4;
+    const { s } = this, h = s.plads.indexOf(s.plads.length - 1), H = this.sted(h); vedHul(s.n, s.m, h).forEach((p, i) => { const n = this.brikker[s.plads[p]].n, q = this.sted(p), d = dist(q.x, q.y, H.x, H.y), x = q.x + ((H.x - q.x) / d) * 20, y = q.y + ((H.y - q.y) / d) * 20; void this.tween(n, { x, y }, 0.18, ease.out, i * 0.16).then(() => { const o = n.drag!.home; if (!n.dead) void this.tween(n, { x: o.x, y: o.y }, 0.4, ease.bounce); }); });
+  }
   update(dt: number) {
     const p = this.fart > 0 ? 1 + this.fart * 2.4 : 1; this.fart = Math.max(0, this.fart - dt * 0.9); this.mt += dt * p; this.ur += dt;
     // De levende billeder fornyes på skift, i alt ca. 25 gange i sekundet hver
     if (this.kilder.length && this.ur > 0.04 / this.kilder.length) { this.ur = 0; this.naeste = (this.naeste + 1) % this.kilder.length; const k = this.kilder[this.naeste]; k.nyt(this.mt); }
-    this.gardin.k += ((this.level < 4 || this.t < this.gardin.til || this.sluttet ? 1 : 0) - this.gardin.k) * (1 - Math.exp(-7 * dt)); for (const b of this.braet) { b.amp *= Math.exp(-2.2 * dt); b.hop = Math.max(0, b.hop - dt * 1.6); }
-    if (!this.brikker.length) return; const e = 1 - Math.exp(-13 * dt), l = this.leder, traek = this.drags.size > 0;
-    for (const b of this.brikker) { b.n.enabled = b.n.alpha > 0.9 && !this.busy && this.samlet.k === 0 && !(this.type === 'skub' && b.id === this.s.plads.length - 1) && (!traek || [...this.drags.values()].some((d) => d.node === b.n)); if (!this.vises && !this.busy) { const m = this.mf.get(b); if (m) b.fuge = b.fuge.map((f, i) => f + (m[i] - f) * e); } }
+    this.gardin.k += ((this.aaben || this.t < this.gardin.til || this.sluttet ? 1 : 0) - this.gardin.k) * (1 - Math.exp(-7 * dt)); for (const b of this.braet) { b.amp *= Math.exp(-2.2 * dt); b.hop = Math.max(0, b.hop - dt * 1.6); }
+    if (!this.brikker.length) return; const e = 1 - Math.exp(-13 * dt), l = this.leder;
+    this.taend(); if (this.type === 'skub') this.lok(dt); for (const b of this.brikker) { if (!this.vises && !this.busy) { const m = this.mf.get(b); if (m) b.fuge = b.fuge.map((f, i) => f + (m[i] - f) * e); } }
     if (this.busy && !this.vises && !l && this.samlet.k === 0 && this.sluttet) for (const b of this.brikker) { const m = this.mf.get(b); if (m) b.fuge = b.fuge.map((f, i) => f + (m[i] - f) * e); }
     // Det, der er smeltet sammen med brikken i hånden, følger med
     if (l) {
@@ -346,7 +373,7 @@ export class Byt extends Game {
       const q = { k: 0 }, tr = this.add(() => {}, { z: -1 }); tr.update = () => { midt.w = lerp(fra.w, MW * K, q.k); midt.h = lerp(fra.h, MH * K, q.k); midt.u = { x: lerp(u.x, 0, q.k), y: lerp(u.y, 0, q.k), w: lerp(u.w, MW, q.k), h: lerp(u.h, MH, q.k) }; this.samlet.k = clamp(q.k, 0.001, 0.999); }; await this.tween(q, { k: 1 }, 0.7, ease.inOut); tr.update(0); tr.dead = true; this.samlet.k = 1;
     } else { for (const n of nodes) n.alpha = 1; this.samlet.k = 1; for (const b of this.brikker) b.n.alpha = 0; }
     for (const b of this.braet) { b.amp = 9; b.px = 0; b.hop = 1; } this.fart = 1; for (const n of nodes) n.enabled = true; fx.sparkle(midt.x, midt.y, '#ffd75e', 26, 620);
-    if (!this.fortalt) { this.fortalt = true; void say('byt.faerdig'); } else void this.cheer(); await this.nyd(this.done === this.rounds - 1 ? 4.6 : 3.4); for (const n of nodes) n.enabled = false;
+    if (!this.fortalt && this.braet.length < 2) { this.fortalt = true; void say('byt.faerdig'); } else void this.cheer(); await this.nyd(this.done === this.rounds - 1 ? 4.6 : 3.4); for (const n of nodes) n.enabled = false;
   }
   private fortalt = false;
   /** Bliver der trykket, varer festen lidt længere. */
@@ -371,7 +398,7 @@ export class Byt extends Game {
   private hopper = [0, 0, 0, 0];
   /** Historien bliver fortalt: strimlerne hopper frem, én efter én. */
   private async film() {
-    const { s } = this; this.fart = 0; for (let r = 0; r < s.m; r++) for (let i = 0; i < 4; i++) { const b = this.brikker[r * 4 + i]; b.n.z = 40; bell([523, 659, 784, 1046][i], 0.4, 0, 1); fx.sparkle(b.n.x, b.n.y, '#ffd75e', 7, 220); await this.tween(b.n, { scale: 1.1 }, 0.22, ease.back); await this.wait(0.38); void this.tween(b.n, { scale: 1 }, 0.3, ease.out).then(() => (b.n.z = 20)); }
+    const { s } = this; this.fart = 0; for (let r = 0; r < s.m; r++) for (let i = 0; i < 4; i++) { const b = this.brikker[r * 4 + i], f = this.mf.get(b)!; this.mf.set(b, [1, 1, 1, 1]); b.n.z = 40; bell([523, 659, 784, 1046][i], 0.4, 0, 1); fx.sparkle(b.n.x, b.n.y, '#ffd75e', 7, 220); await this.tween(b.n, { scale: 1.1 }, 0.22, ease.back); await this.wait(0.38); void this.tween(b.n, { scale: 1 }, 0.3, ease.out).then(() => { b.n.z = 20; this.mf.set(b, f); }); }
     await this.wait(0.3); const b = this.braet[0], n = this.mine.find((q) => q.tag === 'billede:0')!; this.samlet.k = 1; n.alpha = 1; for (const q of this.brikker) q.n.alpha = 0; n.enabled = true; b.amp = 8; b.hop = 1; this.kant(b); sfx.grow(); void this.cheer(); await this.nyd(2.8); n.enabled = false;
   }
   private ryd(beholdKilde = false) { for (const n of this.mine) { n.enabled = false; if (beholdKilde) n.dead = true; else void this.tween(n, { alpha: 0 }, 0.25).then(() => (n.dead = true)); } this.mine = []; this.leder = this.valgt = null; this.mf.clear(); }
@@ -385,11 +412,11 @@ export class Byt extends Game {
   }
 
   // ---- Frit: hun laver selv et tossedyr ----
-  private async fritValg(sig: (...l: Line[]) => void) {
+  private async fritValg() {
     this.hints = 2; // det er leg: runden tæller hverken for eller imod
     const o = this.omraade(), H = Math.min(o.h, 620), k = H / TH, W = TW * k, l = sample(TOSSER, 9), F = [l.slice(0, 6), shuffle(l.slice(2, 8)), shuffle(l.slice(3, 9))]; this.slip(); const cx = o.x - 40, top = o.y - H / 2, fr: Frit = (this.frit = { f: F, i: [0, 1, 2].map((r) => Math.floor(rand(F[r].length))), dx: [0, 0, 0], n: [], ok: null, byttet: 0 }); if (new Set(fr.i.map((v, r) => F[r][v])).size < 2) fr.i[0] = (fr.i[0] + 1) % 6;
     let dans = false;
-    this.kilder = [0, 1, 2].map((r) => new Kilde((g, m) => { tosse(g, fr.f[r][fr.i[r]], m, { k: this.kilder[r].k, glad: false, walk: dans ? 1 : 0, kun: r, bag: false }); }, { x: 0, y: 0, w: TW, h: TH }, W)); this.own(this.add((g) => scene(g, W, H), { x: cx, y: o.y, z: 10 }));
+    this.kilder = [0, 1, 2].map((r) => new Kilde((g, m) => { tosse(g, fr.f[r][fr.i[r]], m, { k: this.kilder[r].k, glad: false, walk: dans ? 1 : 0, kun: r, bag: false, udenHale: fr.f[0][fr.i[0]] !== fr.f[1][fr.i[1]] }); }, { x: 0, y: 0, w: TW, h: TH }, W)); this.own(this.add((g) => scene(g, W, H), { x: cx, y: o.y, z: 10 }));
     const Y = [0, BAAND[0], BAAND[0] + BAAND[1], TH]; [0, 1, 2].forEach((r) => {
       const y0 = Y[r] * k, h = (Y[r + 1] - Y[r]) * k, n = this.own(this.add((g) => {
         const c = this.kilder[r]?.c; if (!c?.width) return; const sv = dans ? [Math.sin(this.t * 6) * 16, Math.sin(this.t * 6 - 0.9) * 9, 0][r] : 0, hop = dans ? -Math.abs(Math.sin(this.t * 6)) * 20 : 0, kl = dans ? 0 : 1; g.save(); if (kl) g.clip(box(-W / 2 + 6, -h / 2, W - 12, h, 8)); g.translate(fr.dx[r] * W + sv, hop); if (dans && r === 0) { g.translate(0, h / 2); g.rotate(Math.sin(this.t * 6) * 0.1); g.translate(0, -h / 2); } g.drawImage(c, 0, (Y[r] / TH) * c.height, c.width, ((Y[r + 1] - Y[r]) / TH) * c.height, -W / 2, -h / 2 - 0.5, W, h + 1); g.restore();
@@ -399,7 +426,7 @@ export class Byt extends Game {
       fr.n.push(n);
     });
     const klarKnap = () => { if (fr.ok || !this.frit) return; const ok = (fr.ok = this.own(this.button('check', PAL.green, Math.min(this.w - 74, cx + W / 2 + 92), o.y + H / 2 - 74, () => { if (!this.busy) this.klar?.(); }, 1.15))); ok.scale = 0; void this.tween(ok, { scale: 1.15 }, 0.4, ease.back); };
-    sig('byt.frit'); const faerdig = new Promise<void>((r) => (this.klar = r)); this.busy = false; await faerdig; this.klar = null; this.busy = true; this.hint = null; if (fr.ok) { fr.ok.enabled = false; void this.tween(fr.ok, { scale: 0 }, 0.3, ease.in); } for (const n of fr.n) n.enabled = false;
+    void this.ask('byt.frit'); const faerdig = new Promise<void>((r) => (this.klar = r)); this.busy = false; await faerdig; this.klar = null; this.busy = true; this.hint = null; if (fr.ok) { fr.ok.enabled = false; void this.tween(fr.ok, { scale: 0 }, 0.3, ease.in); } for (const n of fr.n) n.enabled = false;
     dans = true; sfx.fanfare(); this.dryp.react('cheer', 3); void say('byt.danser'); fx.sparkle(cx, o.y, '#ffd75e', 24, 560); const n = this.own(this.add(() => {}, { x: cx, y: o.y, z: 70, hitW: W, hitH: H, tag: 'figur' })); n.onDown = () => { this.sidst = this.t; this.fart = 1; FIGS[fr.f[0][fr.i[0]]].tap(); fx.hearts(n.x, n.y - 160, 5); }; void this.toner(); await this.nyd(4.6); this.frit = null; this.ryd();
   }
   private async toner() { for (const [f, d] of [[523, 0.22], [659, 0.22], [784, 0.22], [659, 0.22], [880, 0.3], [784, 0.45], [698, 0.22], [880, 0.22], [784, 0.22], [587, 0.22], [523, 0.5]]) { bell(f, 0.3, 0, 0.5); await this.wait(d); } }

@@ -91,12 +91,15 @@ export const SNIT: Partial<Record<FigId, [s: number, hals: number, hofte: number
   drage: [1.24, 70, 24], isbjoern: [1.28, 70, 24], rensdyr: [1.1, 70, 24], raev: [1.2, 70, 24], egern: [1.16, 70, 24], superkat: [1.24, 70, 24], superkanin: [1.1, 72, 24], superbamse: [1.28, 72, 24], robot: [1.18, 84, 24], rumvaesen: [1.16, 70, 24], superpige: [0.98, 112, 48], superdreng: [1, 112, 48], blomsterfe: [1.2, 92, 42], stjernefe: [1.18, 92, 42],
 };
 export const TOSSER = Object.keys(SNIT) as FigId[];
+/** Halespidser, der stikker op ved siden af hovedet: uden deres egen krop ville de svæve. */
+const HALE: Partial<Record<FigId, [number, number]>> = { killing: [162, 126], raev: [158, 122], superkat: [166, 118] };
 let kladde: HTMLCanvasElement | null = null;
 /** Tegner figuren på sit kort: (0, 0) er øverste venstre hjørne. Båndene strækkes en anelse, så snittene passer hos alle. */
-export function tosse(g: G, f: FigId, t: number, o: { glad?: boolean; walk?: number; k: number; kun?: number; bag?: boolean }) {
+export function tosse(g: G, f: FigId, t: number, o: { glad?: boolean; walk?: number; k: number; kun?: number; bag?: boolean; udenHale?: boolean }) {
   const [s, hals, hofte] = SNIT[f]!, k = o.k, W = Math.ceil(TW * k), H = Math.ceil((TH + 44) * k); kladde ??= document.createElement('canvas'); if (kladde.width < W || kladde.height < H) { kladde.width = Math.max(W, kladde.width); kladde.height = Math.max(H, kladde.height); }
   if (o.bag !== false) { g.fillStyle = lin(g, 0, TH, '#dff2fb', '#fdf0da'); g.fillRect(0, 0, TW, TH); g.fillStyle = '#f0cf9f'; g.fillRect(0, TH - 34, TW, 34); g.fillStyle = 'rgba(160,100,60,.25)'; g.fillRect(0, TH - 34, TW, 4); }
   const q = kladde.getContext('2d')!; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W, H); q.save(); q.beginPath(); q.rect(0, 0, W, H); q.clip(); q.setTransform(k, 0, 0, k, 0, 0); q.translate(TW / 2, 290); q.scale(s, s); FIGS[f].draw(q, { t, happy: o.glad, walk: o.walk ?? 0, seed: 0 }); q.restore();
+  const ha = o.kun === 0 && o.udenHale && HALE[f]; if (ha) q.clearRect(ha[0] * k, (290 - hals * s - BAAND[0] + ha[1]) * k, W, H);
   const Y = [290 - hals * s - BAAND[0], 290 - hals * s, 290 - hofte * s, 312], D = [0, 150, 212, TH]; for (let i = 0; i < 3; i++) { if (o.kun !== undefined && o.kun !== i) continue; const y = Math.max(0, Y[i]), fra = D[i] + (y - Y[i]); g.drawImage(kladde, 0, y * k, W, (Y[i + 1] - y) * k, 0, fra, TW, D[i + 1] - fra); }
 }
 export const slipKladde = () => { if (kladde) kladde.width = kladde.height = 0; kladde = null; };
