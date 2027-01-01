@@ -1,6 +1,6 @@
 /** Det, Elin selv har lavet i opgaverne, som levende ting i Legelandet. */
 import { MH, MW, motivNu, tegnMotiv } from './motiv';
-import { enGang, fuger } from './motiv-hjaelp';
+import { brik, enGang, fuger } from './motiv-hjaelp';
 import type { G } from '../engine/scene';
 import type { Life } from './critters';
 import { TAU, alpha, clamp, dark, lerp, light } from '../engine/util';
@@ -219,7 +219,7 @@ const DRAW: { [K in Made['k']]: Draw<K> } = {
       clay(q, box(-B / 2 - 15, Y - 15, B + 30, H + 30, 17), c, Y - 15, Y + H + 15, 7); clay(q, box(-B / 2 - 6, Y - 6, B + 12, H + 12, 10), light(c, 0.55), Y - 6, Y + H + 6, 2);
       clay(q, box(-96, Y + H + 11, 192, 14, 7), '#e0a868', Y + H + 11, Y + H + 25, 3);
       // En brik øverst fortæller, at det er et puslespil, og at hun selv samlede det
-      q.save(); q.translate(0, Y - 15); q.rotate(0.12); const k = brik(13); q.lineJoin = 'round'; q.strokeStyle = W; q.lineWidth = 6; q.stroke(k); clay(q, k, GOLD, -19, 14, 2); gloss(q, -5, -7, 3.4, 2.2); q.restore();
+      q.save(); q.translate(0, Y - 15); q.rotate(0.12); const k = brik(13, [1, 1, -1, -1]); q.lineJoin = 'round'; q.strokeStyle = W; q.lineWidth = 6; q.stroke(k); clay(q, k, GOLD, -19, 14, 2); gloss(q, -5, -7, 3.4, 2.2); q.restore();
     };
     if (on) g.rotate(Math.sin(t * 8) * 0.025);
     // Kun det, der hænger stille, gemmes; en tegning på vej fra lageret må ikke blive gemt som en tom plads
@@ -229,8 +229,6 @@ const DRAW: { [K in Made['k']]: Draw<K> } = {
 };
 
 const RAMME = ['#f2b632', '#ff8f6b', '#5cb8d8', '#b48aec', '#6cc46f', '#ff8fba'];
-/** En puslebrik med tap foroven og til højre og hak i de to andre sider. Halv side r, midt i (0, 0). */
-export const brik = (r: number) => path((p) => { const a = r * 0.3, b = r * 0.42, h = r * 0.5; p.moveTo(-r, -r); p.lineTo(-a, -r); p.bezierCurveTo(-a * 0.3, -r - h * 0.3, -b * 1.5, -r - h * 1.3, 0, -r - h * 1.35); p.bezierCurveTo(b * 1.5, -r - h * 1.3, a * 0.3, -r - h * 0.3, a, -r); p.lineTo(r, -r); p.lineTo(r, -a); p.bezierCurveTo(r + h * 0.3, -a * 0.3, r + h * 1.3, -b * 1.5, r + h * 1.35, 0); p.bezierCurveTo(r + h * 1.3, b * 1.5, r + h * 0.3, a * 0.3, r, a); p.lineTo(r, r); p.lineTo(a, r); p.bezierCurveTo(a * 0.3, r - h * 0.3, b * 1.5, r - h * 1.3, 0, r - h * 1.35); p.bezierCurveTo(-b * 1.5, r - h * 1.3, -a * 0.3, r - h * 0.3, -a, r); p.lineTo(-r, r); p.lineTo(-r, a); p.bezierCurveTo(-r + h * 0.3, a * 0.3, -r + h * 1.3, b * 1.5, -r + h * 1.35, 0); p.bezierCurveTo(-r + h * 1.3, -b * 1.5, -r + h * 0.3, -a * 0.3, -r, -a); p.closePath(); });
 
 /** Stjernen fra vejen, uden skygge og glød, så mange kan være sammen. */
 function jarStar(g: G) { sprite(g, 'lavstj', 100, 100, (q) => { const p = path((c) => { for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 19 : 35; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); }); q.lineJoin = 'round'; q.lineWidth = 9; q.strokeStyle = '#f2ae1c'; q.stroke(p); clay(q, p, '#ffcf3f', -36, 32, 4); gloss(q, -9, -9, 6, 4, -0.5, 0.8); }, 0.8); }

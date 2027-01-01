@@ -32,6 +32,13 @@ export const fuger = (n: number, m: number, w: number, h: number) => path((p) =>
   for (let j = 0; j < m; j++) for (let i = 1; i < n; i++) kant(i * bw, j * bh, bh, true, (i + j) % 2 ? 1 : -1);
   for (let j = 1; j < m; j++) for (let i = 0; i < n; i++) kant(i * bw, j * bh, bw, false, (i + j) % 2 ? -1 : 1);
 });
+/** Én puslebrik, halv side r, midt i (0, 0). sider: oven, højre, neden, venstre; 1 = tap, -1 = hak, 0 = lige kant. */
+export const brik = (r: number, sider: readonly number[]) => path((p) => {
+  p.moveTo(-r, -r); sider.forEach((d, i) => {
+    const c = [1, 0, -1, 0][i], s = [0, 1, 0, -1][i], q = (a: number, b: number): [number, number] => [a * c - (-r - b * d) * s, a * s + (-r - b * d) * c];
+    if (d) { const k = r * 0.44; p.lineTo(...q(-k * 0.5, 0)); p.bezierCurveTo(...q(-k * 0.1, -k * 0.1), ...q(-k * 1.15, k * 0.75), ...q(-k * 0.55, k * 1.15)); p.bezierCurveTo(...q(-k * 0.25, k * 1.4), ...q(k * 0.25, k * 1.4), ...q(k * 0.55, k * 1.15)); p.bezierCurveTo(...q(k * 1.15, k * 0.75), ...q(k * 0.1, -k * 0.1), ...q(k * 0.5, 0)); } p.lineTo(...q(r, 0));
+  }); p.closePath();
+});
 /** Et motiv: baggrund, det levende og evt. en stille forgrund, som figurerne står bag. */
 export const motiv = (id: string, svaer: Motiv['svaer'], bag: (g: G) => void, liv: (g: G, t: number) => void, for_?: (g: G) => void, top?: (g: G, t: number) => void): Motiv =>
   ({ id, svaer, tegn: (g, t) => { lag(g, id, bag); liv(g, t); if (for_) lag(g, id + 'F', for_); top?.(g, t); } });
