@@ -224,7 +224,7 @@ const DRAW: { [K in Made['k']]: Draw<K> } = {
     if (on) g.rotate(Math.sin(t * 8) * 0.025);
     // Kun det, der hænger stille, gemmes; en tegning på vej fra lageret må ikke blive gemt som en tom plads
     if (on || nu === 'vent') { still(g, 'psramme' + c, 250, 260, ramme); billedet(g, on ? t : 1); still(g, `psfuger${m.n}x${m.m}`, 250, 260, over); if (on) for (let i = 0; i < 4; i++) glint(g, [-92, 90, -60, 74][i], [-190, -176, -70, -84][i], 15, t * 4 + i * 1.7, '#fff3b0'); return; }
-    still(g, `ps${m.motiv}|${m.n}x${m.m}${nu}`, 250, 260, (q) => { ramme(q); enGang(() => billedet(q, 1)); over(q); });
+    still(g, `ps${m.motiv}|${m.n}x${m.m}${nu}`, 250, 260, (q) => { ramme(q); enGang(() => billedet(q, 1)); over(q); }, 1.05);
   },
 };
 
