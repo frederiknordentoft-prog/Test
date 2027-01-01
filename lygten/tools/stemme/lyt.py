@@ -14,6 +14,11 @@ def norm(t):
     t = t.lower().replace("é", "e"); t = re.sub(r"\b(10|\d)\b", lambda m: TAL[int(m[1])], t)
     return " ".join(re.sub(r"[^\w\s]", " ", t).split())
 
+def ens(t):
+    """Samme lyd, anden stavemåde: uden mellemrum og dobbeltkonsonanter, "siger" siges "sier", "af" og "ad" siges "a"."""
+    t = re.sub(r"\b(1t|2o|3e)\b", lambda m: {"1t": "et", "2o": "to", "3e": "tre"}[m[1]], t); t = re.sub(r"\b(af|ad)\b", "a", re.sub(r"\begn\b", "egen", t))
+    t = re.sub(r"\b(sigr|sir|seer|sigre)\b", "siger", t); return re.sub(r"([bdfgklmnprst])\1", r"\1", re.sub(r"[cs]ig?er", "sier", t.replace(" ", "")))
+
 def lev(a, b):
     p = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
@@ -29,7 +34,7 @@ def lyt(x, sr, tekst):
     with torch.inference_mode(): em = MOD(FE(np.concatenate([z, x16, z]), sampling_rate=16000, return_tensors="pt").input_values).logits[0].log_softmax(-1)
     h = norm(TOK.decode(em.argmax(-1).tolist())); t = norm(tekst); w = t.split()
     ids = [TOK.convert_tokens_to_ids("|" if c == " " else c) for c in t]
-    r = dict(h=h, we=lev(w, h.split()), ce=round(lev(t.replace(" ", ""), h.replace(" ", "")) / len(t.replace(" ", "")), 3), tab=9.0, ord=[])
+    r = dict(h=h, we=0 if ens(t) == ens(h) else max(1, lev(w, h.split())), ce=round(lev(t.replace(" ", ""), h.replace(" ", "")) / len(t.replace(" ", "")), 3), tab=9.0, ord=[])
     if len(ids) < em.shape[0] - 2:
         ali, sc = AF.forced_align(em[None], torch.tensor([ids], dtype=torch.int32), blank=TOK.pad_token_id); sp = AF.merge_tokens(ali[0], sc[0].exp(), blank=TOK.pad_token_id)
         r["tab"] = round((em.max(-1).values.sum().item() - sc[0].sum().item()) / len(ids), 3); i = 0

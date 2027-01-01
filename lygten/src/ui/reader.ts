@@ -6,7 +6,7 @@ import { button, el } from './dom';
 import { sound } from './sound';
 import { save, saved } from './store';
 import { lift, line, putBack } from './words';
-import { hush, readAloud } from './voice';
+import { fetchVoice, hush, readAloud } from './voice';
 
 export class Reader {
   readonly root = el('div', 'side'); private lines = el('div', 'linjer'); private text: HTMLElement; private top: HTMLElement; private number = el('span', 'tal'); private main: HTMLButtonElement; private back: HTMLButtonElement; private ear: HTMLButtonElement;
@@ -25,7 +25,7 @@ export class Reader {
     let x = 0, y = 0; this.root.addEventListener('pointerdown', (e) => { x = e.clientX; y = e.clientY; });
     this.root.addEventListener('pointerup', (e) => { const dx = e.clientX - x; if (Math.abs(dx) < 90 || Math.abs(e.clientY - y) > 70) return; this.swiped = performance.now(); if (dx > 0) void this.turn(this.i - 1); else if (this.th.done) this.press(); });
     this.root.addEventListener('click', (e) => { if (performance.now() - this.swiped < 300) { e.stopPropagation(); e.preventDefault(); } }, { capture: true });
-    void this.show(start, true);
+    void fetchVoice(String(book.nr)); void this.show(start, true);
   }
   private swiped = -1e9;
   get page() { return this.i; }

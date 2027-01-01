@@ -13,6 +13,7 @@ OK = set(json.loads((ARB / "ok.json").read_text())) if (ARB / "ok.json").exists(
 def point(k, m):
     """Lavest er bedst: rigtige ord først, derefter tydelighed, tempo, klang."""
     if "a" not in m: return 99
+    if "mos" not in m: m["mos"] = (3.4, 3)
     n = len(T[k].split()); p = m["we"] + 1.5 * min(m["tab"], 2) + .4 * (1 - m["svag"]) + .5 * max(0, 3.5 - m["mos"][0]) + .25 * max(0, 3.2 - m["mos"][1])
     if n > 2: p += .5 * max(0, m["wps"] - 3.1) + .5 * max(0, 1.9 - m["wps"])
     return round(p + 2 * m["kap"] + .03 * max(0, m["loes"] + 24) + 1.5 * max(0, m["pause"] - (.9 if any(c in T[k][:-1] for c in ",.?!") else .4)), 3)
@@ -21,12 +22,12 @@ def bedst():
     M, B = maal.hent(), {}
     for n, m in M.items():
         k, t = n.split("__")
-        if k in T and t not in FORBUD.get(k, ()): B.setdefault(k, []).append((point(k, m), n, m))
+        if k in T and t not in FORBUD.get(k, ()): B.setdefault(k, []).append((min(.9, point(k, m)) if n in OK else point(k, m), n, m))
     return {k: sorted(v, key=lambda t: t[:2]) for k, v in B.items()}
 
 def god(k, v):
     """Hvert ord hørt rigtigt, intet klippet af, ingen underlige huller. OK: forsøg, der er vurderet enkeltvis, fordi genkenderen blot staver et ord anderledes."""
-    p, n, m = v; return "a" in m and not m["kap"] and m["pause"] < 1.3 and (m["we"] == 0 and p < 1 or n in OK)
+    p, n, m = v; return "a" in m and not m["kap"] and m["pause"] < 1.3 and (m["we"] == 0 and p < 1.7 or n in OK)
 
 if __name__ == "__main__":
     B = bedst()

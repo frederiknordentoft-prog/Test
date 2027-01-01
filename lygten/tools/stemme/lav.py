@@ -18,7 +18,7 @@ FILER = ["t3_mtl23ls_v2.safetensors", "s3gen.pt", "ve.pt", "grapheme_mtl_merged_
 TEMP, TOP_P, MIN_P, GENT, CFG = 0.6, 0.95, 0.05, 2.0, float(os.environ.get("CFG", "0.3"))  # modelkortets rolige indstillinger
 STILLE, MELLEM = 4299, 6  # S3Gens stilhedstoken; antal mellem to forsøg
 TYST = {2031, 4218, 4299, 2112, 3975}
-RK = int(os.environ.get("BATCH", "12")); RK_LYD = 6
+RK = int(os.environ.get("BATCH", "12")); RK_LYD = 12; TRIN = int(os.environ.get("TRIN", "6"))
 
 def straek(tekst, d):
     """Nic taler 4-5 ord/s. Her findes strækningen, der giver roligt fortælletempo: ca. 2,8 ord/s (3,8 stavelser/s) plus pauser ved tegn."""
@@ -46,12 +46,13 @@ class Nic:
         mask = torch.stack([F.pad(torch.ones(len(q), dtype=torch.long), (L - len(q), 0)) for q in seq]); pos = (mask.cumsum(1) - 1).clamp(min=0)
         cache, ud, slut = DynamicCache(), torch.full((n, 1), hp.start_speech_token), torch.zeros(n, dtype=torch.bool)
         lp = [RepetitionPenaltyLogitsProcessor(GENT), lambda i, l: l / TEMP, MinPLogitsWarper(MIN_P), TopPLogitsWarper(TOP_P)]
-        for i in range(60 + 7 * max(map(len, tekster))):
+        loft = torch.tensor([45 + 3 * len(t) for t in tekster])  # løbske forsøg stoppes
+        for i in range(int(loft.max())):
             h = t3.tfmr(inputs_embeds=x, attention_mask=mask, position_ids=pos, past_key_values=cache, use_cache=True).last_hidden_state[:, -1].float()
             l = t3.speech_head(h); l = l[:n] + CFG * (l[:n] - l[n:])
             for p in lp: l = p(ud, l)
             ny = torch.multinomial(l.softmax(-1), 1); ny[slut] = hp.stop_speech_token
-            ud = torch.cat([ud, ny], 1); slut |= ny[:, 0] == hp.stop_speech_token
+            ud = torch.cat([ud, ny], 1); slut |= (ny[:, 0] == hp.stop_speech_token) | (i > loft)
             if slut.all(): break
             e = t3.speech_emb(ny) + t3.speech_pos_emb.get_fixed_embedding(i + 1); x = torch.cat([e, e]).to(torch.bfloat16)
             mask = torch.cat([mask, torch.ones(2 * n, 1, dtype=torch.long)], 1); pos = pos[:, -1:] + 1
@@ -73,7 +74,7 @@ class Nic:
                 k = round(2 * n * ro); ud += [F.interpolate(h[:, :, p:p + 2 * n], size=k, mode="linear", align_corners=False), h[:, :, p + 2 * n:p + 2 * (n + MELLEM)]]
                 pl.append((q, q + k)); p += 2 * (n + MELLEM); q += k + 2 * MELLEM
             h = torch.cat(ud, 2); c = torch.zeros_like(h); c[:, :, :n0] = g["prompt_feat"].transpose(1, 2)
-            mel, _ = fl.decoder(mu=h, mask=torch.ones(1, 1, h.shape[2]), spks=fl.spk_embed_affine_layer(F.normalize(g["embedding"], dim=1)), cond=c, n_timesteps=10)
+            mel, _ = fl.decoder(mu=h, mask=torch.ones(1, 1, h.shape[2]), spks=fl.spk_embed_affine_layer(F.normalize(g["embedding"], dim=1)), cond=c, n_timesteps=TRIN)
         x = s.m.s3gen.hift_inference(mel[:, :, n0:].float(), None)[0][0].numpy()
         return [s.m.watermarker.apply_watermark(x[(a - 4) * 480:(b + 8) * 480].copy(), sample_rate=24000) for a, b in pl]
 

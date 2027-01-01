@@ -31,5 +31,5 @@ export function settingsSheet(change: () => void, close: () => void): HTMLElemen
   const s = saved.settings, row = <T,>(name: string, all: [string, T][], get: () => T, set: (v: T) => void) => { const box = el('div', 'skift'), draw = () => box.replaceChildren(...all.map(([t, v]) => { const k = button('', null, t, () => { set(v); save(); draw(); change(); sound.ui('tryk'); }, true); k.setAttribute('aria-pressed', String(get() === v)); return k; })); draw(); return el('div', 'linje', el('span', '', name), box); };
   return sheet(close, el('div', 'blad', button('knap', 'kryds', 'Luk', close), el('div', 'valg', el('h2', '', 'Siden'),
     row('Bogstaver', [['Små', 0], ['Mellem', 1], ['Store', 2]], () => s.size, (v) => { s.size = v; }), row('Delte ord', [['Ja', true], ['Nej', false]], () => s.split, (v) => { s.split = v; }),
-    row('Papir', [['Lyst', false], ['Mørkt', true]], () => s.evening, (v) => { s.evening = v; }), row('Lyd', [['Til', 1], ['Fra', 0]], () => s.sound, (v) => { s.sound = v; }))));
+    row('Papir', [['Lyst', false], ['Mørkt', true]], () => s.evening, (v) => { s.evening = v; }), row('Lyd', [['Til', 1], ['Fra', 0]], () => s.sound, (v) => { s.sound = v; }), el('small', '', 'Stemmen, der læser op, er lavet på en computer: Røst fra Alexandra Instituttet.'))));
 }
