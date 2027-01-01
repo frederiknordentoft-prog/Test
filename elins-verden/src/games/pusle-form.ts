@@ -24,24 +24,24 @@ export class Form extends Game {
   private o!: Opgave; private felter = new Set<number>(); private klodser: Klods[] = []; private mine: Node[] = []; private maalene = new Map<string, Maal>();
   private U = 100; private ox = 0; private oy = 0; private B = { x: 0, y: 0, w: 0, h: 0 }; private bakke = { x: 0, y: 0, w: 0, h: 0 };
   private busy = true; private wake: (() => void) | null = null; private vej: { vaek: number[]; resten: Lag[] } | null = null; private blind = 0; private blindTrin = 0; private bump = 0; private sagt = -99;
-  private nr = 0; private vis = 1; private kortK = 0; private oejne: Node | null = null; private egne: Pt | null = null; private delNr = 0; private rester = 1; private fri = false; private mangeSagt = false; private vaagen: { b: Bygget; t: number } | null = null;
+  private nr = 0; private vis = 1; private kortK = 0; private oejne: Node | null = null; private egne: Pt | null = null; private oejeplads: Target | null = null; private rester = 1; private fri = false; private mangeSagt = false; private vaagen: { b: Bygget; t: number } | null = null;
 
   setup() {
     const { w, h } = this, tw = clamp(w * 0.27, 292, 340); this.B = { x: 184, y: 74, w: w - 184 - tw - 28, h: h - 92 }; this.bakke = { x: w - tw - 14, y: 74, w: tw, h: h - 92 }; this.rounds = 4; this.tapTwice = false; // et tryk mere drejer klodsen i stedet for at sende den af sted
     if (gemt && Date.now() - gemt.at > 180000) gemt = null; if (gemt?.ombygget) { this.done = gemt.i; this.making = gemt.making; }
   }
   drawBack(g: G) { sprite2(g, 'formbord', this.w, this.h, (q) => bordet(q, this.w, this.h, this.B, this.bakke)); }
-  private husk(ombygget: boolean) { gemt = this.finished || this.busy || !this.klodser.length || this.vaagen ? null : { i: this.done, o: this.o, lagt: this.klodser.map((s) => [s.nr, s.r, s.lagt ?? s.foer]), rester: this.rester, making: this.making, at: Date.now(), ombygget }; }
+  private husk(ombygget: boolean) { gemt = this.finished || this.busy || !this.klodser.length || this.vaagen ? null : { i: this.done, o: this.o, lagt: this.klodser.map((s) => [s.nr, s.r, s.lagt ?? (s.foer && this.steder(s).some((t) => skriv([t.lag]) === skriv([s.foer!])) ? s.foer : null)]), rester: this.rester, making: this.making, at: Date.now(), ombygget }; }
   bevar() { this.husk(true); }
   leave() { if (!gemt?.ombygget) this.husk(false); dropSprites('form'); }
 
   async round(i: number) {
     const lv = this.level, igen = gemt?.i === i ? gemt : null; gemt = null; const tving = new URLSearchParams(location.search), proeve = tving.has('test') ? tving.get('type') : null;
     const type = igen ? igen.o.type : proeve === 'fri' || (!proeve && i === this.rounds - 1 && (store.plays[this.leg] ?? 0) % 2 === 0) ? 'fri' : opgave(this.leg, TYPER as never as Record<Exclude<Type, 'fri'>, [number, number]>, lv);
-    this.rester = igen?.rester ?? (type === 'to' ? (lv < 3 ? 2 : 3) : 1); this.delNr = 0;
+    this.rester = igen?.rester ?? (type === 'to' ? (lv < 3 ? 2 : 3) : 1);
     for (let foerste = true; this.rester > 0; foerste = false) {
-      const o = igen && foerste ? igen.o : lav(type, lv, (l) => nyt('pusle.form.figur', l, Math.min(24, Math.floor(l.length * 0.8))));
-      await this.spil(o, i, foerste, igen && foerste ? igen.lagt : null); this.rester--; this.delNr++;
+      const o = igen && foerste ? igen.o : lav(type, lv, (l) => nyt(type === 'to' ? 'pusle.form.to' : 'pusle.form.figur', l, Math.min(24, Math.floor(l.length * 0.8))));
+      await this.spil(o, i, foerste, igen && foerste ? igen.lagt : null); this.rester--;
     }
   }
   /** Én figur: læg op, lad hende bygge, og væk den. */
@@ -127,12 +127,13 @@ export class Form extends Game {
   }
   /** Det nærmeste sted ud fra, hvor klodsen svæver, og ikke hvor fingeren er. */
   closest(n: Node, x: number, y: number, extra = 0): Target | undefined {
-    if (n === this.oejne) { const s = this.klodser.find((q) => q.lagt && q.n.hits(x, y, 6)); return this.maaVaagne() && s ? { x, y, r: 60 } : undefined; }
+    if (n === this.oejne) { const s = this.klodser.find((q) => q.lagt && q.n.hits(x, y, 6)); return this.maaVaagne() && s ? (this.oejeplads = { x, y, r: 60 }) : undefined; }
     const s = this.klodser.find((q) => q.n === n); if (!s) return super.closest(n, x, y, extra);
     const d = [...this.drags.values()].find((q) => q.node === n); if (d) { const e = Math.exp(-6 * d.t); x = d.px + d.ox * e; y = d.py - 34 + (d.oy + 34) * e; }
-    return this.naermest(this.steder(s), x, y, extra);
+    return this.naermest(this.steder(s), x, y, extra, s.k);
   }
-  private naermest(l: Maal[], x: number, y: number, extra = 0) { let b: Maal | undefined, bd = 1e9; for (const t of l) { const d = dist(x, y, t.x, t.y); if (d < t.r + extra && d < bd) { bd = d; b = t; } } return b; }
+  /** k = klodsen, hvis en streg, den passer til, skal trække i den. */
+  private naermest(l: Maal[], x: number, y: number, extra = 0, k = '') { let b: Maal | undefined, bd = 1e9; for (const t of l) { const d = dist(x, y, t.x, t.y), v = k && this.o.streger.some((q) => q.k === k && q.x === t.lag.x && q.y === t.lag.y && q.r === t.lag.r) ? d * 0.4 : d; if (d < t.r + extra && v < bd) { bd = v; b = t; } } return b; }
 
   private laeg(s: Klods, l: Lag) {
     if (!this.steder(s, l.r).some((t) => skriv([t.lag]) === skriv([l]))) { s.lagt = s.foer = null; this.hjem(s); s.n.enabled = true; void this.sendHome(s.n); return; }
@@ -148,6 +149,12 @@ export class Form extends Game {
   }
 
   // ---- Fingre ----
+  /** Er noget valgt med et tryk, gælder det næste tryk pladsen, også når der ligger en klods lige ved siden af (eller under øjnene). */
+  down(id: number, x: number, y: number) {
+    const v = this.selected, s = this.klodser.find((q) => q.n === v), fri = v && !this.busy && (v === this.oejne || (s && !this.klodser.some((q) => q.n.hits(x, y)))), t = fri ? this.closest(v, x, y, s ? 10 : 0) : undefined, skaev = fri && s && !t ? this.vendt(s, x, y) : undefined;
+    if (!v || (!t && !skaev)) return super.down(id, x, y); this.idle = 0; this.finger = { x, y, t: this.t }; this.selected = null;
+    if (t) this.resolve(v, t, 0.35); else if (this.level < 3) this.vend(s!, skaev!); else this.ramte(s!, true);
+  }
   up(id: number, x: number, y: number, afbrudt = false) {
     const d = this.drags.get(id), s = d && this.klodser.find((q) => q.n === d.node), loest = d?.node === this.oejne; super.up(id, x, y, afbrudt); if (!d || (!s && !loest)) return;
     if (!s) { if (d.far && this.oejne?.drag && !this.egne) { void this.sendHome(this.oejne); if (!this.maaVaagne()) sfx.no(); } return; }
@@ -157,12 +164,14 @@ export class Form extends Game {
     // Sluppet på bordet, hvor den ikke kan ligge: tilbage, hvor den kom fra. Sluppet udenfor: hjem i bakken
     const px0 = s.n.x, py0 = s.n.y, B = this.B, paa = px0 > B.x && px0 < B.x + B.w && py0 > B.y && py0 < B.y + B.h, naer = paa && !this.busy && !afbrudt && !this.fri && this.o.maal.some((l) => dist(px0, py0, ...(Object.values(this.paaBordet(l)) as [number, number])) < this.U * 1.3);
     if (naer) { // passer den, hvis den bliver drejet? På de første trin drejer den selv
-      const andre = Array.from({ length: trin(s.k) }, (_, r) => r).filter((r) => r !== s.r).flatMap((r) => this.steder(s, r)), t = this.naermest(andre, px0, py0, -this.U * 0.12);
-      if (t && this.level < 3) { s.foer = null; s.v = -vinkel(s.k) * ((t.lag.r - s.r + trin(s.k)) % trin(s.k)); s.r = t.lag.r; void this.tween(s, { v: 0 }, 0.3, ease.back); sfx.slide(true); this.laeg(s, t.lag); return; }
+      const t = this.vendt(s, px0, py0); if (t && this.level < 3) { this.vend(s, t); return; }
       s.lagt = fri; s.foer = null; this.hjem(s); void this.sendHome(s.n); this.ramte(s, !!t); this.vejIgen(); return;
     }
     s.lagt = s.foer = null; this.hjem(s); void this.sendHome(s.n); this.vejIgen();
   }
+  /** Et sted tæt på, hvor klodsen kunne ligge, hvis den blev drejet. */
+  private vendt(s: Klods, x: number, y: number) { return this.naermest(Array.from({ length: trin(s.k) }, (_, r) => r).filter((r) => r !== s.r).flatMap((r) => this.steder(s, r)), x, y, -this.U * 0.12, s.k); }
+  private vend(s: Klods, t: Maal) { s.foer = null; s.v = -vinkel(s.k) * ((t.lag.r - s.r + trin(s.k)) % trin(s.k)); s.r = t.lag.r; void this.tween(s, { v: 0 }, 0.3, ease.back); sfx.slide(true); this.laeg(s, t.lag); }
   private vejIgen() { if (!this.busy && !this.fri && this.wake) this.tjek(false); }
   /** Klodsen kunne ikke ligge der. Det er ikke en fejl, før det sker igen og igen. */
   private ramte(s: Klods, kanDrejes: boolean) {
@@ -184,7 +193,7 @@ export class Form extends Game {
   private maaVaagne() { return this.klodser.filter((s) => s.lagt).length > 1; }
   private oejneneOp(x: number, y: number) {
     const n = (this.oejne = this.egen(this.add((g) => { const k = this.maaVaagne() ? 1 + Math.sin(this.t * 4) * 0.05 : 1; if (this.egne) return; g.save(); g.scale(k, k); if (n.z < 900) { fill(g, oval(0, 11, 80, 56), 'rgba(150,90,40,.2)'); fill(g, oval(0, 6, 80, 56), '#fff6e2'); } egetAnsigt(g, 0, -10, this.t); g.restore(); }, { x, y, z: 60, scale: 0, hitW: 170, hitH: 116, tag: 'oejne' })));
-    n.drag = { home: { x, y, scale: 1 }, targets: () => (this.busy || !this.maaVaagne() ? [] : this.klodser.filter((s) => s.lagt).map((s) => ({ x: s.n.x, y: s.n.y, r: this.U * 0.5 }))), accepts: () => true, onPick: () => { if (!this.maaVaagne()) { this.idle = 9; } }, onAccept: (t) => { this.egne = { x: ((t.x - this.ox) * 100) / this.U, y: ((t.y - this.oy) * 100) / this.U }; sfx.plop(); this.busy = true; this.wake?.(); } };
+    n.drag = { home: { x, y, scale: 1 }, targets: () => (this.busy || !this.maaVaagne() ? [] : [...this.klodser.filter((s) => s.lagt).map((s) => ({ x: s.n.x, y: s.n.y, r: this.U * 0.5 })), ...(this.oejeplads ? [this.oejeplads] : [])]), accepts: () => true, onPick: () => { if (!this.maaVaagne()) { this.idle = 9; } }, onAccept: (t) => { this.egne = { x: ((t.x - this.ox) * 100) / this.U, y: ((t.y - this.oy) * 100) / this.U }; sfx.plop(); this.busy = true; this.wake?.(); } };
     void this.tween(n, { scale: 1 }, 0.4, ease.back, 0.5);
   }
 

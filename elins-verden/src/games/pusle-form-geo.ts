@@ -20,7 +20,7 @@ const pkt = (...n: number[]) => n.reduce<P[]>((l, v, i) => (i % 2 ? l[l.length -
  */
 const SLAGS: Record<string, { net: Net; p: P[]; kvart?: P[]; c: string }> = {
   t: { net: 'k', p: pkt(0, 0, 1, 1, 0, 1), c: '#ff9a3d' },            // lille trekant
-  m: { net: 'k', p: pkt(0, 1, 1, 0, 2, 1), c: '#ff8fba' },            // mellemstor trekant med den lange side ned
+  m: { net: 'k', p: pkt(0, 1, 1, 0, 2, 1), c: '#e2589c' },            // mellemstor trekant med den lange side ned
   T: { net: 'k', p: pkt(0, 0, 2, 2, 0, 2), c: '#4fbf63' },            // stor trekant
   k: { net: 'k', p: pkt(0, 0, 1, 0, 1, 1, 0, 1), c: '#ffcb3a' },      // lille firkant
   K: { net: 'k', p: pkt(0, 0, 2, 0, 2, 2, 0, 2), c: '#3f9cf0' },      // stor firkant
@@ -29,8 +29,8 @@ const SLAGS: Record<string, { net: Net; p: P[]; kvart?: P[]; c: string }> = {
   q: { net: 'k', p: pkt(1, 0, 2, 0, 1, 1, 0, 1), c: '#c07be0' },      // … og dens spejlbillede
   d: { net: 'k', p: pkt(1, 0, 2, 1, 1, 2, 0, 1), c: '#35c3b4' },      // firkant på spidsen
   z: { net: 'k', p: pkt(1, 0, 2, 0, 3, 1, 0, 1), c: '#a7cf3f' },      // trapez
-  h: { net: 'k', p: bue(1, 1, 180, 360), kvart: [[4, 4], [8, 4]], c: '#ff7f6b' },               // halv cirkel
-  c: { net: 'k', p: [[0, 1] as P, ...bue(0, 1, 270, 360)], kvart: [[2, 4]], c: '#ffb04a' },     // kvart cirkel
+  h: { net: 'k', p: bue(1, 1, 180, 360), kvart: [[4, 4], [8, 4]], c: '#ff9cc4' },               // halv cirkel
+  c: { net: 'k', p: [[0, 1] as P, ...bue(0, 1, 270, 360)], kvart: [[2, 4]], c: '#8ed4f5' },     // kvart cirkel
   a: { net: 's', p: pkt(1, 0, 2, 1, 0, 1), c: '#4fbf63' },            // mønsterklodser: trekant
   b: { net: 's', p: pkt(1, 0, 3, 0, 2, 1, 0, 1), c: '#3f9cf0' },      // rude
   e: { net: 's', p: pkt(1, 0, 3, 0, 4, 1, 0, 1), c: '#ff6258' },      // trapez
@@ -150,11 +150,11 @@ const DELE = {
   kat: ['t0.0.0 t3.1.0 K0.0.1 K0.0.3 T0.2.3 p1.4.3'],
   hund: ['K0.1.0 k0.0.1 t1.3.0 r0.1.2 r0.3.2 t3.4.1 k0.1.3 k0.4.3'],
   fisk: ['T3.0.0 T0.2.0 T2.0.2 T1.2.2 m3.4.1'],
-  baad: ['T3.0.2 T0.2.0 T1.2.2 t2.0.4 r0.1.4 k0.3.4 t1.4.4'],
+  baad: ['T0.2.0 t3.1.1 t2.0.2 r0.1.2 k0.3.2 t1.4.2'],
   raket: ['m0.1.0 K0.1.1 r0.1.3 r0.1.4 t3.0.3 k0.0.4 t0.3.3 k0.3.4', 1],
   robot: ['r1.1.0 K0.2.0 r1.0.2 K0.1.2 r1.3.2 r1.4.2 k0.1.4 k0.3.4'],
   and: ['h0.1.0 r0.1.1 t2.0.1 r0.1.2 r0.3.2 t3.4.1 c2.1.3 r0.2.3 c1.4.3'],
-  sommerfugl: ['h3.0.0 r1.1.0 r1.3.0 h1.4.0 r1.2.0 r1.2.2 h3.1.2 h1.3.2', 1],
+  sommerfugl: ['h0.0.0 h0.3.0 T2.0.1 T1.3.1 r1.2.1 k0.2.3 c2.1.3 c1.3.3', 1],
   gran: ['T3.0.0 T0.2.0 T3.0.2 T0.2.2 r0.1.4', 1],
   krone: ['T0.0.0 T3.2.0 d0.1.0 r0.0.2 r0.2.2', 1],
   hjerte: ['h0.0.0 h0.2.0 T2.0.1 T1.2.1', 1],
@@ -162,8 +162,8 @@ const DELE = {
   bil: ['z0.1.1 r0.0.2 k0.2.2 r0.3.2 h2.0.3 h2.3.3'],
   tog: ['k0.0.0 K0.0.1 r1.2.1 K0.3.0 r0.3.2 h2.0.3 h2.3.3'],
   elefant: ['K0.0.0 r1.0.2 K0.2.1 r1.4.1 k0.2.3 k0.4.3'],
-  kanin: ['r1.0.0 r1.2.0 r0.0.2 k0.2.2 c2.0.3 k0.1.3 c1.2.3', 1],
-  skildpadde: ['c3.0.1 c3.1.0 r0.2.0 c0.4.0 r0.1.1 r0.3.1 t1.1.2 t2.4.2'],
+  kanin: ['k0.0.0 k0.3.0 p0.0.1 q0.2.1 h3.0.2 K0.1.2 h1.3.2', 1],
+  skildpadde: ['c3.0.1 c3.1.0 r0.2.0 c0.4.0 r0.1.1 r0.3.1 k0.1.2 k0.4.2'],
   hval: ['c3.0.1 r0.1.1 t0.3.1 c2.0.2 r0.1.2 k0.3.2 p1.4.1 t2.4.0'],
   pingvin: ['h0.1.0 K0.1.1 t3.0.2 t0.3.2 r0.1.3 h0.0.4 h0.2.4', 1],
   ugle: ['t0.0.0 t3.3.0 r0.0.1 r0.2.1 K0.0.2 K0.2.2 c2.0.4 r0.1.4 c1.3.4', 1],
@@ -171,7 +171,7 @@ const DELE = {
   svamp: ['c3.0.0 r0.1.0 c0.3.0 r0.0.1 r0.2.1 K0.1.2', 1],
   giraf: ['r0.0.0 r1.1.1 t0.2.2 r0.1.3 k0.3.3 k0.1.4 k0.3.4 t1.4.3'],
   snegl: ['r1.0.1 h0.2.0 r0.2.1 r0.1.2 k0.3.2 t0.4.2'],
-  dino: ['k0.0.1 K0.1.1 m0.1.0 r1.3.1 t0.3.0 t0.4.2 k0.1.3 k0.3.3'],
+  dino: ['k0.0.0 r1.1.0 t0.2.1 K0.1.2 T0.3.2 k0.1.4 k0.3.4'],
   prinsesse: ['h0.1.0 r0.1.1 t3.0.2 r0.1.2 t0.3.2 r0.0.3 r0.2.3', 1],
   enhjoerning: ['t0.1.0 r0.0.1 k0.1.2 t0.2.2 r0.1.3 r0.3.3 k0.1.4 k0.4.4'],
   stjerne: ['x0.2.1 a0.3.0 a1.3.3 a1.1.1 a0.1.2 a1.5.1 a0.5.2', 1],
@@ -211,16 +211,22 @@ const MANGE: Partial<Record<Type, Record<number, [number, number]>>> = {
 /** Figurerne, der kan bruges til opgaven på det niveau. */
 export function egnede(type: Type, lv: number): FigurId[] {
   const m = MANGE[type]?.[lv]; return FIGURER.filter((id) => { const f = FIGUR[id], n = f.dele.length, drej = f.dele.filter((l) => trin(l.k) > 1).length;
-    if (type === 'drej') return drej >= 3 && drej <= 6; if (type === 'hul') return n > 3; if (type === 'spejl') return f.ens && f.dele.filter((l) => 2 * l.x + FORM[l.k][l.r].w < f.x0 + f.w && 2 * l.x + 2 * FORM[l.k][l.r].w <= f.x0 + f.w).length > 1;
+    if (type === 'drej') return drej >= 3 && drej <= 6; if (type === 'hul') return n > 3; if (type === 'spejl') return f.ens && (lv < 7 ? flader(halvdel(f, false)) > 7 : f.net === 'k' && (f.x0 + f.w) % 2 === 0 && flader(halvdel(f, true)) > 15);
     if (type === 'streger' || type === 'nogle' || (type === 'tom' && lv < 6)) return n >= m![0] && n <= m![1]; if (type === 'faerre') return daekAlt(f.dele).size > (f.net === 'k' ? 20 : 8); const s = daekAlt(f.dele).size / (f.net === 'k' ? 1 : 0.42); return s / m![0] > 4.2 && s / m![1] < 10; });
 }
-export function lav(type: Type, lv: number, vaelg: (l: FigurId[]) => FigurId = pick): Opgave {
+/** Den venstre side af en ens figur. hel = figuren deles midt over; ellers bliver klodserne på midten liggende hele. */
+const halvdel = (f: Figur, hel: boolean) => { const S = f.x0 + f.w; return hel ? new Set([...daekAlt(f.dele)].filter((n) => sted(n)[0] < S * 3)) : daekAlt(f.dele.filter((l) => (l.x + FORM[l.k][l.r].w) * 2 <= S)); };
+/** Hvor meget et område fylder: fire for en hel tern. */
+const flader = (s: Set<number>) => [...s].reduce((n, m) => n + (rund(m) ? 3 : 1), 0);
+export function lav(type: Type, lv: number, vaelg: <T extends string>(l: readonly T[]) => T = pick): Opgave {
   const figs = type === 'to' || type === 'fri' ? [] : egnede(type, lv), fig = figs.length ? vaelg(figs) : null;
-  for (let i = 0; i < 40; i++) { const o = forsoeg(type, lv, i < 3 || !fig ? fig : pick(figs)); if (o) return o; }
+  for (let i = 0; i < 40; i++) { const o = type === 'to' ? lavTo(lv, i < 3 ? vaelg : pick) : forsoeg(type, lv, i < 3 || !fig ? fig : pick(figs)); if (o) return o; }
   return forsoeg('streger', 1, 'hjerte')!;
 }
+/** Regnes kun ud én gang for hver figur: det er den tungeste udregning. */
+const FAERREST: Partial<Record<FigurId, Lag[] | null>> = {};
 function forsoeg(type: Type, lv: number, fig: FigurId | null): Opgave | null {
-  if (type === 'to') return lavTo(lv); if (type === 'fri') { const net: Net = Math.random() < 0.72 ? 'k' : 's'; return { type, fig: null, net, w: net === 'k' ? 5 : 9, h: 5, x0: 0, maal: [], fast: [], streger: [], tone: false, lager: shuffle((net === 'k' ? pick(['KrktthTcm', 'KTTrkthht', 'KrrkkttmTd', 'zKTthhkrp']) : pick(['xeebbaaaA', 'xxebbaaa', 'AAeebbaa'])).split('').map((k) => ({ k, r: 0 }))), facit: [], skjult: false, akse: 0, model: [], hoejst: 0 }; }
+  if (type === 'fri') { const net: Net = Math.random() < 0.72 ? 'k' : 's'; return { type, fig: null, net, w: net === 'k' ? 5 : 9, h: 5, x0: 0, maal: [], fast: [], streger: [], tone: false, lager: shuffle((net === 'k' ? pick(['KrktthTcm', 'KTTrkthht', 'KrrkkttmTd', 'zKTthhkrp']) : pick(['xeebbaaaA', 'xxebbaaa', 'AAeebbaa'])).split('').map((k) => ({ k, r: 0 }))), facit: [], skjult: false, akse: 0, model: [], hoejst: 0 }; }
   const f = FIGUR[fig!], alt = daekAlt(f.dele), o: Opgave = { type, fig, net: f.net, w: f.w, h: f.h, x0: f.x0, maal: f.dele, fast: [], streger: [], tone: false, lager: [], facit: f.dele, skjult: false, akse: 0, model: [], hoejst: 0 }, m = MANGE[type]?.[lv];
   const kort = (l: Lag[]) => { o.facit = l; o.lager = shuffle(l.map((q) => (trin(q.k) > 1 && Math.random() < 0.75 ? andenVej(q) : { k: q.k, r: q.r }))); };
   switch (type) {
@@ -235,11 +241,11 @@ function forsoeg(type: Type, lv: number, fig: FigurId | null): Opgave | null {
     case 'andre': { const d = del(alt, f.net, m![0], m![1]); if (!d) return null; const a = tael(d), b = tael(f.dele); if (ens(a, b) || faelles(a, b) > d.length * 0.6) return null; kort(d); o.model = f.dele; return o; }
     case 'ekstra': { const d = lv < 6 && f.dele.length <= m![1] ? f.dele : del(alt, f.net, m![0], m![1]); if (!d) return null; kort(d); const s = KLODSER.filter((k) => netOf(k) === f.net && FORM[k][0].felt.length < 12 && ((k !== 'h' && k !== 'c') || d.some((l) => l.k === 'h' || l.k === 'c'))); o.lager = shuffle([...o.lager, ...sample(s, lv < 7 ? 1 : 2).map((k) => tilfaeldig({ k, r: 0 }))]); return o; }
     case 'spejl': {
-      const S = f.x0 + f.w, over = f.dele.filter((l) => l.x * 2 < S && (l.x + FORM[l.k][l.r].w) * 2 > S), v = f.dele.filter((l) => (l.x + FORM[l.k][l.r].w) * 2 <= S), halvt = daekAlt(v); const d = del(halvt, f.net, lv < 7 ? 3 : 4, lv < 7 ? 4 : lv < 8 ? 5 : 6) ?? v; if (d.length < 2) return null;
+      const S = f.x0 + f.w, over = lv > 6 ? [] : f.dele.filter((l) => l.x * 2 < S && (l.x + FORM[l.k][l.r].w) * 2 > S), halvt = halvdel(f, lv > 6); const d = del(halvt, f.net, Math.max(3, lv - 3), Math.max(4, lv - 2)); if (!d) return null;
       o.fast = [...over, ...d]; kort(d.map((l) => spejl(l, S))); o.akse = S / 2; o.skjult = lv > 6; o.maal = [...o.fast, ...o.facit]; return o;
     }
     case 'faerre': {
-      const b = faerrest(alt, f.net); if (!b || b.length < 3 || b.length > 7) return null; const d = del(alt, f.net, b.length + 2, 10, f.net === 'k' ? 'K' : 'x'); if (!d) return null; const t = tael(b), smaa = d.filter((l) => FORM[l.k][0].felt.length < 9 && !t[l.k]);
+      const b = (FAERREST[f.id] ??= faerrest(alt, f.net)); if (!b || b.length < 3 || b.length > 7) return null; const d = del(alt, f.net, b.length + 2, 10, f.net === 'k' ? 'K' : 'x'); if (!d) return null; const t = tael(b), smaa = d.filter((l) => FORM[l.k][0].felt.length < 9 && !t[l.k]);
       kort(b); o.lager = shuffle([...o.lager, ...sample(smaa.length ? smaa : d, Math.min(smaa.length || d.length, lv < 7 ? 2 : 3, 10 - b.length)).map(tilfaeldig)]); o.model = d; o.hoejst = b.length; return o;
     }
   }
@@ -250,8 +256,8 @@ const TO: [fra: number, til: number, form: string][] = [[1, 3, 'K0.0.0'], [1, 3,
 export const TOFORMER = TO.map(([a, b, s]) => ({ fra: a, til: b, maal: laes(s) }));
 /** Alle måder at dække et område på med de klodser, der er (op til en grænse). */
 export function alle(felter: Set<number>, lager: Lager, hoejst = 9, graense = 300) { const u: Lag[][] = []; loes(felter, lager, (l) => { u.push(l); return u.length < graense; }, { hoejst }); return u; }
-function lavTo(lv: number): Opgave | null {
-  const [, , s] = pick(TO.filter(([a, b]) => lv >= a && lv <= b)), d = laes(s), net = netOf(d[0].k), m = maal(d), felter = new Set<number>(); let n = 0; for (const l of d) for (const q of daek(l)) { felter.add(q); n++; } if (n !== felter.size) return null;
+function lavTo(lv: number, vaelg: (l: readonly string[]) => string): Opgave | null {
+  const d = laes(vaelg(TO.filter(([a, b]) => lv >= a && lv <= b).map((q) => q[2]))), net = netOf(d[0].k), m = maal(d), felter = new Set<number>(); let n = 0; for (const l of d) for (const q of daek(l)) { felter.add(q); n++; } if (n !== felter.size) return null;
   const slags = KLODSER.filter((k) => netOf(k) === net), par = alle(felter, Object.fromEntries(slags.map((k) => [k, 2])), 2).filter((l) => l.length === 2); if (!par.length) return null; const ret = pick(par), falske = shuffle(slags.filter((k) => !ret.some((l) => l.k === k))).slice(0, lv < 3 ? 1 : lv < 4 ? 2 : 3), lager = [...ret.map((l) => l.k), ...falske];
   if (alle(felter, tael(lager.map((k) => ({ k })))).some((l) => l.length !== 2)) return null; // netop to klodser skal kunne fylde den
   return { type: 'to', fig: null, net, w: m.x1, h: m.y1, x0: m.x0, maal: d, fast: [], streger: [], tone: false, lager: shuffle([...ret.map((l) => (lv < 3 ? { k: l.k, r: l.r } : tilfaeldig(l))), ...falske.map((k) => tilfaeldig({ k, r: 0 }))]), facit: ret, skjult: false, akse: 0, model: [], hoejst: 0 };
