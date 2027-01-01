@@ -8649,13 +8649,13 @@
   "n": 3
  },
  "pusle.kantfoerst": {
-  "text": "Find først alle brikker med en lige side. De skal ligge yderst ved rammen.",
-  "asr": "finn først alle brikker med en lige side de skal ligge yderst ved rammen",
-  "cer": 0.0169,
-  "dur": 4.15,
-  "ratio": 0.63,
-  "take": "2",
-  "n": 3
+  "text": "Find først alle brikkerne med en lige side. De skal ligge yderst ved rammen.",
+  "asr": "finn først alle brikkerne med en lige side de skal ligge yderst ved rammen",
+  "cer": 0.0164,
+  "dur": 4.59,
+  "ratio": 0.67,
+  "take": "3",
+  "n": 4
  },
  "pusle.midten": {
   "text": "Nu er hele kanten færdig! Så mangler vi kun midten.",
@@ -8685,13 +8685,13 @@
   "n": 3
  },
  "pusle.gaest": {
-  "text": "Hov, der er kommet noget med fra et andet puslespil! Læg det over i den lille æske.",
-  "asr": "hov der er kommet noget med fra et andet puslespil lægg det over i den lille æske",
-  "cer": 0.0156,
-  "dur": 4.61,
-  "ratio": 0.59,
+  "text": "Hov, der er kommet noget med fra et andet puslespil! Læg det over i den orange æske.",
+  "asr": "hov der er kommet noget med fra et andet pudslespil læggdet over i den orangeæske",
+  "cer": 0.0308,
+  "dur": 5.29,
+  "ratio": 0.65,
   "take": "2",
-  "n": 3
+  "n": 4
  },
  "pusle.mangler": {
   "text": "Hvilke brikker mangler? Se både på formen og på billedet.",
@@ -8820,13 +8820,13 @@
   "n": 3
  },
  "form.to": {
-  "text": "Find to klodser, der tilsammen bliver til den form, du ser her.",
-  "asr": "finn to klodser der tilsammen bliver til den form du ser her",
-  "cer": 0.0204,
-  "dur": 3.48,
-  "ratio": 0.7,
+  "text": "Kan du lave den her form med to klodser?",
+  "asr": "kan du lave den her form med to klodser",
+  "cer": 0.0,
+  "dur": 2.07,
+  "ratio": 0.6,
   "take": "0",
-  "n": 3
+  "n": 4
  },
  "form.nogle": {
   "text": "Nogle af stregerne er væk. Kan du fylde figuren alligevel?",
@@ -8838,22 +8838,22 @@
   "n": 3
  },
  "form.tom": {
-  "text": "Her er kun skyggen. Hvordan skal klodserne mon ligge?",
-  "asr": "her er kunskytten hvordan skal klodserne mån ligge",
-  "cer": 0.0698,
-  "dur": 3.04,
-  "ratio": 0.7,
-  "take": "1",
-  "n": 7
+  "text": "Nu kan du kun se skyggen. Hvordan mon klodserne skal ligge?",
+  "asr": "nu kan du kun se skyggen hvordan mon klodserne skal ligge",
+  "cer": 0.0,
+  "dur": 3.1,
+  "ratio": 0.62,
+  "take": "2",
+  "n": 4
  },
  "form.andre": {
-  "text": "Sådan byggede jeg den. Kan du lave den samme figur med andre klodser?",
-  "asr": "sådan byggede i at den kan du lave den samme figur med andre klodser",
-  "cer": 0.0545,
-  "dur": 3.97,
-  "ratio": 0.6,
-  "take": "1",
-  "n": 7
+  "text": "Her kan du se min figur. Kan du lave den samme med andre klodser?",
+  "asr": "her ka duse min figur kan du lave den samme med andre klodser",
+  "cer": 0.02,
+  "dur": 3.66,
+  "ratio": 0.62,
+  "take": "3",
+  "n": 4
  },
  "form.ekstra": {
   "text": "Pas på, der er for mange klodser. Hvilke skal du bruge?",
@@ -8883,13 +8883,13 @@
   "n": 3
  },
  "form.faerre2": {
-  "text": "Den er fyldt! Kan du også bytte nogle af de små ud med en stor?",
-  "asr": "den er fyldt kan du også byte nogle af de små ud med en stor",
-  "cer": 0.0213,
-  "dur": 3.14,
-  "ratio": 0.56,
-  "take": "1",
-  "n": 3
+  "text": "Figuren er fyldt! Kan du også bytte nogle af de små klodser ud med en stor?",
+  "asr": "figurerne fylt kan du også bytte nogle af de små klodser ud med en stor",
+  "cer": 0.0517,
+  "dur": 4.17,
+  "ratio": 0.61,
+  "take": "2",
+  "n": 4
  },
  "form.fri": {
   "text": "Nu bestemmer du! Byg lige det, du har lyst til. Når du er færdig, sætter du øjnene på.",
@@ -8919,13 +8919,13 @@
   "n": 3
  },
  "form.flyt": {
-  "text": "Hov, det går ikke helt op. Prøv at flytte det, der vipper.",
-  "asr": "hov det går ikke helt op prøve at flytte det der hvipper",
-  "cer": 0.0465,
-  "dur": 2.98,
-  "ratio": 0.63,
-  "take": "0",
-  "n": 3
+  "text": "Hov, nu passer det ikke helt. Prøv at flytte det, der vipper.",
+  "asr": "hov nu passer det ikke helt prøv at flytte det der hvipper",
+  "cer": 0.0217,
+  "dur": 3.24,
+  "ratio": 0.65,
+  "take": "3",
+  "n": 4
  },
  "form.blev": {
   "text": "To former blev til en helt ny form!",
@@ -9090,22 +9090,22 @@
   "n": 3
  },
  "byt.smelt": {
-  "text": "Kan du se? De to passer sammen, og nu hænger de fast.",
-  "asr": "kan du se de to passer sammen og nu hænger de fast",
+  "text": "Kan du se? De to passer til hinanden, og nu hænger de sammen.",
+  "asr": "kan du se de to passer til hinanden og nu hænger de sammen",
   "cer": 0.0,
-  "dur": 3.19,
-  "ratio": 0.68,
+  "dur": 3.46,
+  "ratio": 0.62,
   "take": "0",
-  "n": 3
+  "n": 4
  },
  "byt.kant": {
-  "text": "Kig på kanten. Hvilken brik fortsætter billedet?",
-  "asr": "kigg på kanten hvilken brik fortsætter billedet",
-  "cer": 0.025,
-  "dur": 3.17,
-  "ratio": 0.78,
-  "take": "0",
-  "n": 3
+  "text": "Se på kanten af brikken. Hvilken brik passer ved siden af?",
+  "asr": "se på kanten af brikken hvilken brik passer ved siden af",
+  "cer": 0.0,
+  "dur": 3.75,
+  "ratio": 0.75,
+  "take": "3",
+  "n": 4
  },
  "byt.lyser": {
   "text": "Jeg hjælper dig lidt på vej. Prøv der, hvor det lyser.",
