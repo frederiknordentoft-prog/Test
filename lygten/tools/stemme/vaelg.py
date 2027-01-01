@@ -1,6 +1,6 @@
 """Vælger det bedste forsøg pr. linje og skriver de færdige klip.
   python vaelg.py mangler 3-5 > fil.json   # linjer uden et godt forsøg -> flere forsøg til lav.py job
-  python vaelg.py skriv                     # public/stemme/*.m4a, ARB/valg.json
+  python vaelg.py skriv                     # public/stemme/*.mp3, ARB/valg.json
 """
 import json, sys
 from tekst import ARB, RAA, ROD, linjer
@@ -42,10 +42,10 @@ if __name__ == "__main__":
         side = lambda k: k.rsplit("-", 1)[0] if k[0] != "t" else k
         klar = {k for k in T if k in B and god(k, B[k][0])}; hele = {side(k) for k in T} - {side(k) for k in T if k not in klar}; med = [k for k in T if side(k) in hele]
         for k in med:
-            p, n, m = B[k][0]; f = UD / f"{k}.m4a"
+            p, n, m = B[k][0]; f = UD / f"{k}.mp3"
             if V.get(k, {}).get("fil") != n or not f.exists():
                 x, sr = sf.read(RAA / f"{n}.wav", dtype="float32"); V[k] = dict(fil=n, point=p, sek=lyd.faerdig(x, sr, m["a"], m["b"], f), **m)
-        for f in UD.glob("*.m4a"):
+        for f in UD.glob("*-*.mp3"):
             if f.stem not in med: f.unlink()
         VF.write_text(json.dumps(V, ensure_ascii=False, indent=0)); J = json.loads(JF.read_text()) if JF.exists() else {"linjer": {}, "ord": {}}
         J["linjer"] = {k: V[k]["sek"] for k in med}; JF.write_text(json.dumps(J, ensure_ascii=False, separators=(",", ":"))); print(len(klar), "godkendt,", len(med), "skrevet af", len(T))

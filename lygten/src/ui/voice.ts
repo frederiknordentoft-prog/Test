@@ -8,7 +8,7 @@ export function hush() { turn++; try { playing?.stop(); } catch { /* not begun *
 const packs = new Map<string, Promise<ArrayBuffer>>(), kept = new Map<string, Promise<AudioBuffer | null>>();
 /** All lines of a story lie in one file (tools/stemme/pak.mjs). Asked for when the book opens, so the voice is there when it is wanted. */
 export function fetchVoice(book: string): Promise<ArrayBuffer> {
-  let p = packs.get(book); if (!p) { p = fetch(`${base}${book}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText)))); p.catch(() => packs.delete(book)); packs.clear(); packs.set(book, p); } return p;
+  let p = packs.get(book); if (!p) { p = fetch(`${base}${book}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText)))); p.catch(() => packs.delete(book)); packs.clear(); packs.set(book, p); } return p;
 }
 /** Through the same way as all other sound: a page read from the cache plays too, and the next line needs no new touch. */
 function load(key: string): Promise<AudioBuffer | null> {

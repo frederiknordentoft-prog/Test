@@ -1,9 +1,9 @@
-"""Færdiggør et klip: 60 ms før og 180 ms efter talen, korte fades, -19 LUFS, spids under -1,5 dB, mono AAC 48 kbit/s."""
+"""Færdiggør et klip: 60 ms før og 180 ms efter talen, korte fades, -19 LUFS, spids under -1,5 dB, mono MP3 64 kbit/s."""
 import subprocess
 import numpy as np, pyloudnorm, soundfile as sf
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import butter, resample_poly, sosfiltfilt
-FOER, EFTER, LUFS, LOFT = .06, .18, -19.0, -2.5  # 1 dB luft til AAC
+FOER, EFTER, LUFS, LOFT = .06, .18, -19.0, -2.5  # 1 dB luft til MP3
 
 def lufs(x, sr):
     y = np.trim_zeros(x); return pyloudnorm.Meter(sr).integrated_loudness(np.tile(y, max(1, int(np.ceil(2 * sr / len(y))))))
@@ -15,7 +15,7 @@ def faerdig(x, sr, a, b, fil):
     y[:n] *= np.sin(np.linspace(0, np.pi / 2, n)) ** 2; y[-q:m - q] *= np.cos(np.linspace(0, np.pi / 2, m)) ** 2; y[m - q:] = 0  # ren stilhed efter talen; modellen kan give et lille klik der
     from tekst import ARB
     fil.parent.mkdir(parents=True, exist_ok=True); w = ARB / f"_{fil.stem}.wav"; loft = LOFT
-    for _ in range(5):  # AAC kan skyde over; så sænkes loftet, til den afkodede fil holder -1,5 dB
+    for _ in range(5):  # MP3 kan skyde over; så sænkes loftet, til den afkodede fil holder -1,5 dB
         g = LUFS - lufs(y, sr)
         for _ in range(5):
             v = y * 10 ** (g / 20); top = np.abs(resample_poly(v, 4, 1)[:4 * len(v)]).reshape(-1, 4).max(1); d = np.minimum(1, 10 ** (loft / 20) / np.maximum(top, 1e-9))
@@ -23,7 +23,7 @@ def faerdig(x, sr, a, b, fil):
             if abs(u) < .15: break
             g += u
         sf.write(w, v, sr, subtype="PCM_16")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(w), "-ac", "1", "-c:a", "aac", "-b:a", "48k", "-movflags", "+faststart", "-map_metadata", "-1", str(fil)], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(w), "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k", "-map_metadata", "-1", str(fil)], check=True)
         over = 20 * np.log10(np.abs(laes(fil, sr)).max()) + 1.5
         if over <= 0: break
         loft -= over + .2
