@@ -1,10 +1,12 @@
 // Which words come next, and how hard. Pure functions over the saved state: no DOM, no clock.
+/** Tasks in a set, and beads on the thread. */
+export const SET = 8;
 export const TOP = { ord: 8, byg: 8, saet: 6 };
 const REST = [1, 3, 8, 16, 32, 64]; // sets until a word comes back, by box
 
 export const shuffle = (a, rnd = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-/** Five items for the next set. Opens with something safe, mixes in what was hard last time, may end with a stretch. */
+/** The items for the next set. Opens with something safe, mixes in what was hard last time, may end with a stretch. */
 export function pickSet(mode, items, S, keyOf, rnd = Math.random) {
   const L = S.level[mode], rec = S.rec[mode], now = S.sets, out = [], used = new Set();
   const take = (o) => { if (o && !used.has(keyOf(o))) { used.add(keyOf(o)); out.push(o); return true; } return false; };
@@ -15,9 +17,9 @@ export function pickSet(mode, items, S, keyOf, rnd = Math.random) {
   const freshAt = (l) => shuffle(items.filter((o) => o.l === l && !seen(o)), rnd);
   const h = S.hist[mode], strong = h.length >= 5 && h.slice(-5).every(Boolean) && L < TOP[mode];
 
-  for (const o of missed.slice(0, 2)) take(o);
-  if (old.length) take(old[0]);
-  const stretch = strong ? freshAt(L + 1)[0] : null, room = 5 - (stretch ? 1 : 0);
+  for (const o of missed.slice(0, 3)) take(o);
+  for (const o of old.slice(0, 2)) take(o);
+  const stretch = strong ? freshAt(L + 1)[0] : null, room = SET - (stretch ? 1 : 0);
   for (const o of freshAt(L)) if (out.length < room) take(o);
   // The level is used up: older words, then neighbours, and at last anything at all.
   for (const o of [...missed, ...old]) if (out.length < room) take(o);
@@ -26,7 +28,7 @@ export function pickSet(mode, items, S, keyOf, rnd = Math.random) {
   const s = (o) => o.l * 10 + (o.w || o.t).length;
   const easy = out.reduce((a, b) => (s(b) < s(a) ? b : a));
   const rest = shuffle(out.filter((o) => o !== easy), rnd);
-  return [easy, ...rest, ...(stretch && !used.has(keyOf(stretch)) ? [stretch] : [])].slice(0, 5);
+  return [easy, ...rest, ...(stretch && !used.has(keyOf(stretch)) ? [stretch] : [])].slice(0, SET);
 }
 
 /** result: 'clean' (read alone, first try), 'help' (heard it), 'miss' (one wrong) or 'guess' (more). */
@@ -47,16 +49,25 @@ export function carry(mode, S) {
 
 /** After a set. Returns how the level moved. Aims at eight to nine right out of ten. */
 export function adjust(mode, S) {
-  const h = S.hist[mode], five = h.slice(-5), ten = h.slice(-10), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const h = S.hist[mode], one = h.slice(-SET), two = h.slice(-2 * SET), sum = (a) => a.reduce((x, y) => x + y, 0);
   let step = 0;
-  if (S.placing[mode]) { if (five.length === 5 && sum(five) === 5) step = 2; else S.placing[mode] = false; }
-  if (!step && ten.length === 10 && sum(ten) >= 9) step = 1;
-  if (!step && five.length === 5 && sum(five) <= 2) step = -1;
-  if (!step && ten.length === 10 && sum(ten) <= 6) step = -1;
+  if (S.placing[mode]) { if (one.length === SET && sum(one) >= SET - 1) step = 2; else S.placing[mode] = false; }
+  if (!step && one.length === SET && sum(one) === SET) step = 1;
+  if (!step && two.length === 2 * SET && sum(two) >= 14) step = 1;
+  if (!step && one.length === SET && sum(one) <= 3) step = -1;
+  if (!step && two.length === 2 * SET && sum(two) <= 10) step = -1;
   const to = Math.max(1, Math.min(TOP[mode], S.level[mode] + step));
   step = to - S.level[mode];
   if (step) { S.level[mode] = to; S.hist[mode] = []; }
   return step;
+}
+
+/** Whose turn it is among the toys: all of them once before any comes again, new ones first, never the same twice in a row. */
+export function turn(ids, S, rnd = Math.random) {
+  S.bag = S.bag.filter((id, i, a) => ids.includes(id) && a.indexOf(id) === i);
+  if (!S.bag.length) { S.bag = shuffle(ids, rnd); if (S.bag[0] === S.last) S.bag.push(S.bag.shift()); }
+  const fresh = ids.filter((id) => !(id in S.toys)); S.bag = [...fresh, ...S.bag.filter((id) => !fresh.includes(id))];
+  return S.bag[0];
 }
 
 /** Edit distance. */

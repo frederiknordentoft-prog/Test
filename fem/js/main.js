@@ -1,6 +1,6 @@
-import { h, button, beads, wait, calm, ICON, COLORS, FULL, SPRING } from './core/ui.js';
+import { h, button, beads, wait, calm, ICON, BEADS, FULL, SPRING } from './core/ui.js';
 import { S, load, save, today } from './core/store.js';
-import { pickSet, record, adjust, carry } from './core/engine.js';
+import { pickSet, record, adjust, carry, SET } from './core/engine.js';
 import { prime, hush } from './core/voice.js';
 import * as snd from './core/sound.js';
 import { home, summary, shelf, grownups } from './screens.js';
@@ -42,7 +42,7 @@ async function go(where) {
 async function runSet(mod, t) {
   const find = new Map(mod.items.map((o) => [mod.key(o), o]));
   let open = S.open[mod.id], items = open?.keys.map((k) => find.get(k));
-  if (!items || items.some((o) => !o) || items.length !== 5) { carry(mod.id, S); items = pickSet(mod.id, mod.items, S, mod.key); open = S.open[mod.id] = { keys: items.map(mod.key), res: [] }; save(); }
+  if (!items || items.some((o) => !o) || items.length !== SET) { carry(mod.id, S); items = pickSet(mod.id, mod.items, S, mod.key); open = S.open[mod.id] = { keys: items.map(mod.key), res: [] }; save(); }
   const before = S.got.length;
   const res = open.res, thread = beads(), stage = h('div', { class: 'stage' });
   app.replaceChildren(h('section', { class: `screen set ${mod.id}` }, h('header', { class: 'bar' }, button('icon', ICON.back, () => go('home'), { aria: 'Forside' }), thread.el), stage));
@@ -50,7 +50,7 @@ async function runSet(mod, t) {
   res.forEach((r, i) => thread.fill(i, full(r), true));
   const size = () => stage.onresize?.(); addEventListener('resize', size); t.cleanup = () => removeEventListener('resize', size);
 
-  for (let i = res.length; i < 5; i++) {
+  for (let i = res.length; i < SET; i++) {
     thread.at(i); let clock = performance.now();
     const pause = () => { if (!document.hidden) clock = performance.now(); }; document.addEventListener('visibilitychange', pause);
     const r = await mod.ask(stage, items[i], { onFly: (el, result) => fly(el, thread, i, full(result)), alive: () => t.alive });
@@ -59,16 +59,16 @@ async function runSet(mod, t) {
     record(mod.id, mod.key(items[i]), r, S); res.push(r);
     const d = today(); d.n++; if (r === 'clean') d.ok++; d.read += Math.min(90, (performance.now() - clock) / 1000);
     if (r === 'clean' && mod.id !== 'saet' && !S.got.includes(items[i].w)) S.got.push(items[i].w);
-    if (i === 2) warm();
+    if (i === SET - 3) warm();
     save();
-    if (i < 4) { await clear(stage); if (!t.alive) return; }
+    if (i < SET - 1) { await clear(stage); if (!t.alive) return; }
   }
   t.cleanup?.(); t.cleanup = null; S.sets++; adjust(mod.id, S); S.open[mod.id] = null; S.owed = res.map(full); save();
-  // The five beads meet, the light goes out.
-  thread.at(-1); [0, 1, 2, 3, 4].forEach((i) => { snd.bell(snd.note(i), 0.4, 0, i * 0.09); setTimeout(() => thread.pop(i), i * 90); });
+  // The beads meet, the light goes out.
+  thread.at(-1); BEADS.forEach((_, i) => { snd.bell(snd.note(i), 0.4, 0, i * 0.09); setTimeout(() => thread.pop(i), i * 90); });
   await wait(620); if (!t.alive) return;
   clear(stage);
-  if (!calm) await thread.el.animate([{ transform: 'translate(-50%, -50%)' }, { transform: `translate(-50%, calc(-50% + ${innerHeight / 2 - 42}px)) scale(2.2)` }], { duration: 640, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+  if (!calm) await thread.el.animate([{ transform: 'translate(-50%, -50%)' }, { transform: `translate(-50%, calc(-50% + ${innerHeight / 2 - 42}px)) scale(${Math.min(2.2, (innerWidth - 60) / thread.el.offsetWidth)})` }], { duration: 640, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
   if (!t.alive) return; touch = [innerWidth / 2, innerHeight / 2];
   moving = true; await new Promise((ok) => into(GROUND.dark, () => ok(play(app, res.map(full), t))).finally(() => { moving = false; }));
   S.owed = null; save();
@@ -87,7 +87,7 @@ function fly(el, thread, i, v) {
   const land = () => { thread.fill(i, v); thread.pop(i); snd.glass(snd.note(i), v === 1 ? 0.9 : 0.5); if (v === 1) snd.bell(snd.note(i), 0.45); };
   if (calm) return land();
   const a = el.getBoundingClientRect(), b = thread.list[i].getBoundingClientRect(), x = a.left + a.width / 2, y = a.top + a.height * 0.12;
-  const c = h('div', { class: 'drop', style: `--c:${COLORS[i]};left:${x - 17}px;top:${y - 17}px` }), dx = b.left + b.width / 2 - x, dy = b.top + b.height / 2 - y; document.body.append(c);
+  const c = h('div', { class: 'drop', style: `--c:${BEADS[i]};left:${x - 17}px;top:${y - 17}px` }), dx = b.left + b.width / 2 - x, dy = b.top + b.height / 2 - y; document.body.append(c);
   c.animate([{ transform: 'scale(.2)', opacity: 0, easing: SPRING }, { transform: 'scale(1.9)', opacity: 1, offset: 0.35, easing: 'ease-in' }, { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: 1 }], { duration: 700, delay: 160, fill: 'backwards' }).onfinish = () => { c.remove(); land(); };
 }
 

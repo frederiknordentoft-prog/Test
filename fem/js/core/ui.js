@@ -1,6 +1,8 @@
 // Small DOM helpers, the beads, and the feel of pressing things.
 import * as snd from './sound.js';
 export const COLORS = ['#F2603C', '#F5B84B', '#4FB99F', '#4E8FD0', '#D07FBE'];
+/** One for each task in a set (SET in engine.js). */
+export const BEADS = ['#F2603C', '#F5B84B', '#A3C259', '#4FB99F', '#4E8FD0', '#8A7AD4', '#D07FBE', '#E4587C'];
 /** How full a bead gets. Asking for help pays better than guessing. */
 export const FULL = { clean: 1, help: 0.7, miss: 0.5, guess: 0.3 };
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,9 +44,9 @@ export function press(el, act, { sound = true, slop = 24 } = {}) {
 }
 export const button = (cls, label, act, opt) => press(h('button', { class: cls, type: 'button', ...(opt?.aria ? { 'aria-label': opt.aria } : {}), html: label }), act, opt);
 
-/** Five beads on a thread. fill(i, 0..1) pours colour into bead i. */
+/** The beads on their thread. fill(i, 0..1) pours colour into bead i. */
 export function beads() {
-  const el = h('div', { class: 'beads', 'aria-hidden': 'true' }, COLORS.map((c) => h('i', { style: `--c:${c}` }, h('b'), h('u'))));
+  const el = h('div', { class: 'beads', 'aria-hidden': 'true' }, BEADS.map((c) => h('i', { style: `--c:${c}` }, h('b'), h('u'))));
   const list = [...el.children];
   return {
     el, list,
