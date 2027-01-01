@@ -24,8 +24,9 @@ const COL: Color[] = ['pink', 'red', 'yellow', 'purple', 'orange', 'blue'];
 /** Farven på overgangen ind til hvert sted. */
 const TINT: Record<Place, string> = { rim: '#cfeaff', lyd: '#f7dcae', skriv: '#b79bf0', tal: '#a9dfa0', killing: '#ffc48a', perler: '#ffc3da', vej: '#bfe6fb', helt: '#8fb8f5', venner: '#a9dfa0', pusle: '#ffd9a0', gaard: '#8fd6f5', slot: '#ffc3dd', is: '#cfe4ff', skov: '#a5dcae', by: '#b3a6ee', papir: '#fff6e6', pony: '#ffd3e3', rap: '#7a65c4', bog: '#ffd3e3' };
 /** Buske, der kan rystes, og som en pony kan gemme sig bag. side: hvor halen stikker ud. */
-const BUSHES: { x: number; y: number; side: -1 | 1 }[] = [{ x: 0.265, y: 0.575, side: 1 }, { x: 0.3, y: 0.775, side: 1 }, { x: 0.545, y: 0.78, side: -1 }, { x: 0.565, y: 0.6, side: 1 }, { x: 1.43, y: 0.575, side: 1 }, { x: 1.765, y: 0.6, side: -1 }, { x: 1.525, y: 0.775, side: 1 }, { x: 1.765, y: 0.785, side: -1 }];
-const MEADOW = { x0: 0.775, x1: 1.225, y0: 0.835, y1: 0.97 };
+const BUSHES: { x: number; y: number; side: -1 | 1 }[] = [{ x: 0.565, y: 0.6, side: 1 }, { x: 0.222, y: 0.795, side: 1 }, { x: 0.43, y: 0.79, side: 1 }, { x: 0.9, y: 0.765, side: 1 }, { x: 1.43, y: 0.575, side: 1 }, { x: 1.765, y: 0.6, side: -1 }, { x: 1.525, y: 0.775, side: 1 }, { x: 1.765, y: 0.785, side: -1 }];
+/** Engen til højre for Puslebordet og ind under broen. Her er der plads til tre ponyer i den halvdel, resten går på den anden side. */
+const MEADOW = { x0: 0.885, x1: 1.27, y0: 0.8, y1: 0.97 };
 
 /** Hvad der allerede er sagt og vist, siden spillet blev åbnet. */
 export const once = { hello: false, bro: false, lege: false, wish: null as FigId | null, games: -1, jokes: [] as number[], lost: null as { who: number; bush: number; told: boolean } | null };
@@ -116,7 +117,7 @@ export class Hub extends Scene {
 
   // ---- Elin og Dryp ----
   private face = 1;
-  private spot(who: 'elin' | 'dryp', side: number): Pt { return who === 'elin' ? { x: HOME[side][0] * this.w, y: HOME[side][1] * this.h } : { x: this.w * (side ? 1.17 : 0.85), y: this.h * 0.765 }; }
+  private spot(who: 'elin' | 'dryp', side: number): Pt { return who === 'elin' ? { x: HOME[side][0] * this.w, y: HOME[side][1] * this.h } : { x: this.w * (side ? 1.17 : 0.283), y: this.h * (side ? 0.765 : 0.715) }; }
   private people() {
     const last = memory.last as Place | null, from = last && SPOTS[last] && (SPOTS[last][0] > 1 ? 1 : 0) === this.side ? { x: SPOTS[last][0] * this.w, y: SPOTS[last][1] * this.h + 16 } : null, home = this.spot('elin', this.side), d = this.spot('dryp', this.side);
     const ei = this.stamp(330, 430, 40, 0.68, () => (this.elin.busy ? 2 : 3), (g) => this.a.draw(g)), di = this.stamp(400, 420, 40, 0.64, () => 3, (g) => this.d.draw(g));
@@ -139,8 +140,8 @@ export class Hub extends Scene {
     [this.elin, this.dryp].forEach((k, i) => {
       const to = this.spot(i ? 'dryp' : 'elin', side), way: Pt[] = [];
       for (let j = 0; j <= 10; j++) { const dx = -s * r + (s * 2 * r * j) / 10; way.push({ x: W + dx, y: bridgeY(dx, this.h) - 22 }); }
-      // Elin følger stien foran tårnet og ponysalonen
-      if (!i) { const a = { x: W * 0.7, y: this.h * 0.775 }, b = { x: W * 1.305, y: this.h * 0.775 }; way.unshift(side ? a : b); way.push(side ? b : a); }
+      // Stien går foran tårnet og ponysalonen. I Legelandet står Dryp lige ved broen
+      if (!i || !side || k.n.x < W * 0.6) { const a = { x: W * 0.7, y: this.h * 0.775 }, b = { x: W * 1.305, y: this.h * 0.775 }; if (!i || side) way.unshift(side ? a : b); if (!i || !side) way.push(side ? b : a); }
       k.go([...way.filter((p) => (p.x - k.n.x) * s > 0), to], i ? 2 : 1.6);
     });
     this.face = s; this.a.react('walk', 1.6);
@@ -165,7 +166,7 @@ export class Hub extends Scene {
     // En gang imellem er én af dem blevet væk
     if (store.games >= store.hideAt + 2 && this.herd.length) {
       const L = (once.lost ??= { who: Math.floor(rand(this.herd.length)), bush: Math.floor(rand(BUSHES.length)), told: false }), h = this.herd[L.who % this.herd.length], b = BUSHES[L.bush];
-      const B = { x: b.x * this.w, y: b.y * this.h }, from = { x: this.w * (b.x > 1 ? 1.2 : 0.8), y: this.h * 0.86 }, n = Math.round(dist(from.x, from.y, B.x, B.y) / 40), prints: Pt[] = [];
+      const B = { x: b.x * this.w, y: b.y * this.h }, from = { x: this.w * (b.x > 1 ? 1.2 : 0.93), y: this.h * 0.87 }, n = Math.round(dist(from.x, from.y, B.x, B.y) / 40), prints: Pt[] = [];
       for (let i = 1; i < n; i++) { const u = i / n, yy = from.y + (B.y + 14 - from.y) * u + Math.sin(u * Math.PI) * 26; prints.push({ x: from.x + (B.x + b.side * 60 - from.x) * u, y: yy + (i % 2 ? 7 : -7) }); }
       this.lost = { h, bush: L.bush, prints, t: 0 };
       Object.assign(h.n, { x: B.x + b.side * 32, y: B.y - 6, z: B.y - 8, enabled: false }); h.face = -b.side; h.mood = 'staa'; h.left = 1e9;
@@ -174,8 +175,8 @@ export class Hub extends Scene {
   }
   /** Et ledigt sted på engen, helst i den halvdel, man kan se, men højst fire ad gangen, så de ikke står oven i hinanden. */
   private grass(side = Math.random() < 0.78 ? this.side : 1 - this.side, me?: Horse): Pt {
-    const there = (k: number) => this.herd.filter((h) => h !== me && ((h.w.route.at(-1) ?? h.n).x > this.w ? 1 : 0) === k).length; if (there(side) >= 4) side = 1 - side;
-    const a = side ? 1.03 : MEADOW.x0, b = side ? MEADOW.x1 : 0.97; const free = (p: Pt) => Math.min(...this.herd.filter((h) => h !== me).map((h) => { const q = h.w.route.at(-1) ?? h.n; return dist(q.x, q.y * 2, p.x, p.y * 2); }), 999); return Array.from({ length: 14 }, () => ({ x: rand(b, a) * this.w, y: rand(MEADOW.y1, MEADOW.y0) * this.h })).sort((p, q) => free(q) - free(p))[0]; }
+    const there = (k: number) => this.herd.filter((h) => h !== me && ((h.w.route.at(-1) ?? h.n).x > this.w ? 1 : 0) === k).length; if (there(side) >= (side ? 5 : 3)) side = 1 - side;
+    const a = side ? 1.03 : MEADOW.x0, b = side ? MEADOW.x1 : 0.985; const free = (p: Pt) => Math.min(...this.herd.filter((h) => h !== me).map((h) => { const q = h.w.route.at(-1) ?? h.n; return dist(q.x, q.y * 2, p.x, p.y * 2); }), 999); return Array.from({ length: 14 }, () => ({ x: rand(b, a) * this.w, y: rand(MEADOW.y1, MEADOW.y0) * this.h })).sort((p, q) => free(q) - free(p))[0]; }
   private pet(h: Horse) { if (h.mood === 'galop') return; h.w.route = []; h.mood = 'glad'; h.left = 1.5; sfx.neigh(); fx.hearts(h.n.x, h.n.y - 90, 4); }
   private async found(h: Horse, b: Pt) {
     const n = h.n; this.lost = null; once.lost = null; store.hideAt = store.games; save();
@@ -229,7 +230,7 @@ export class Hub extends Scene {
     for (let i = 0; i < 9000 && this.beds.length < 84; i++) {
       const x = (0.02 + r() * 1.96) * w, y = h * (0.46 + r() * 0.52);
       if (Object.values(SPOTS).some(([a, b]) => Math.abs(x - a * w) < 124 && y - b * h > -215 && y - b * h < 44)) continue;
-      if (HOME.some(([a, b]) => Math.abs(x - a * w) < 120 && Math.abs(y - b * h + 40) < 100) || (Math.abs(x - w) < 250 && y < h * 0.8)) continue;
+      if ([...HOME, [0.283, 0.715]].some(([a, b]) => Math.abs(x - a * w) < 120 && Math.abs(y - b * h + 40) < 100) || (Math.abs(x - w) < 250 && y < h * 0.8)) continue;
       if (BUSHES.some((b) => Math.abs(x - b.x * w) < 74 && Math.abs(y - b.y * h + 24) < 44) || this.beds.some((o) => dist(o.x, o.y, x, y) < 46)) continue;
       this.beds.push({ x, y });
     }

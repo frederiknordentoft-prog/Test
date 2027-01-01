@@ -1,5 +1,6 @@
 /** Det, Elin selv har lavet i opgaverne, som levende ting i Legelandet. */
-import { tegnMotiv } from './motiv';
+import { MH, MW, motivNu, tegnMotiv } from './motiv';
+import { brik, enGang, fuger } from './motiv-hjaelp';
 import type { G } from '../engine/scene';
 import type { Life } from './critters';
 import { TAU, alpha, clamp, dark, lerp, light } from '../engine/util';
@@ -29,7 +30,7 @@ export interface MadeKind { w: number; h: number; env: Env; worn?: boolean; sky?
 export const MADE: Record<Made['k'], MadeKind> = {
   kaede: { w: 164, h: 124, env: 'slot', worn: true }, skilt: { w: 210, h: 196, env: 'gaard' }, is: { w: 180, h: 226, env: 'is' },
   ballon: { w: 130, h: 226, env: 'slot', sky: true }, sten: { w: 156, h: 98, env: 'gaard', seat: [0, -76] }, kurv: { w: 240, h: 186, env: 'gaard' },
-  glas: { w: 124, h: 160, env: 'skov' }, signal: { w: 150, h: 150, env: 'by' }, foto: { w: 164, h: 200, env: 'slot' }, puslespil: { w: 230, h: 200, env: 'by' },
+  glas: { w: 124, h: 160, env: 'skov' }, signal: { w: 150, h: 150, env: 'by' }, foto: { w: 164, h: 200, env: 'slot' }, puslespil: { w: 212, h: 226, env: 'by' },
 };
 /** straale = hvor langt lyskasterens stråle når (i gavesalen er der lavere til loftet end i et rum). */
 interface See { t: number; nat: boolean; on: boolean; straale?: number }
@@ -208,9 +209,26 @@ const DRAW: { [K in Made['k']]: Draw<K> } = {
     }, 1.5);
     for (let i = 0; i < 3; i++) { const k = (t * (on ? 0.7 : 0.22) + i * 0.33) % 1; g.save(); g.globalAlpha *= Math.sin(k * Math.PI) * (on ? 1 : 0.75); g.translate([-62, 58, 10][i] + Math.sin(t * 2 + i) * 6, -150 - k * 70); g.beginPath(); heartPath(g, on ? 11 : 8); g.fillStyle = '#ff8fba'; g.fill(); g.restore(); }
   },
-  /** Puslespillet i en ramme. Motivet lever, når man trykker på det. */
-  puslespil(g, m, { t, on }) { g.translate(-108, -170); g.scale(0.3, 0.3); tegnMotiv(g, m.motiv, on ? t : 1); },
+  /** Puslespillet i en ramme på et staffeli. Motivet lever, når man trykker på det. */
+  puslespil(g, m, { t, on }) {
+    const B = 172, H = (B * MH) / MW, Y = -198, nu = motivNu(m.motiv), c = RAMME[[...m.motiv].reduce((s, l) => s + l.charCodeAt(0), m.n) % RAMME.length];
+    const billedet = (q: G, tid: number) => { q.save(); q.translate(-B / 2, Y); q.beginPath(); q.roundRect(0, 0, B, H, 5); q.clip(); q.save(); q.scale(B / MW, B / MW); tegnMotiv(q, m.motiv, tid); q.restore(); q.restore(); };
+    const over = (q: G) => { const p = fuger(m.n, m.m, B, H), r = box(0, 0, B, H, 5); q.save(); q.translate(-B / 2, Y); q.clip(r); q.lineJoin = 'round'; q.translate(0.5, 0.9); q.strokeStyle = 'rgba(255,255,255,.55)'; q.lineWidth = 1.3; q.stroke(p); q.translate(-0.5, -0.9); q.strokeStyle = 'rgba(59,47,74,.42)'; q.lineWidth = 1.1; q.stroke(p); q.strokeStyle = 'rgba(59,47,74,.22)'; q.lineWidth = 4; q.stroke(r); fill(q, poly(0, 62, 74, 0, 96, 0, 0, 84), 'rgba(255,255,255,.14)'); q.restore(); };
+    const ramme = (q: G) => {
+      shadow(q, 4, 2, 92, 0.28); line(q, '#8a5a3b', 9, (v) => { v.moveTo(0, -196); v.lineTo(16, -6); }); for (const s of [-1, 1]) { clay(q, path((p) => { p.moveTo(s * 24, -222); p.lineTo(s * 36, -222); p.lineTo(s * 88, -1); p.quadraticCurveTo(s * 82, 5, s * 74, 1); p.closePath(); }), '#c98a55', -222, 3, 3); }
+      clay(q, box(-B / 2 - 15, Y - 15, B + 30, H + 30, 17), c, Y - 15, Y + H + 15, 7); clay(q, box(-B / 2 - 6, Y - 6, B + 12, H + 12, 10), light(c, 0.55), Y - 6, Y + H + 6, 2);
+      clay(q, box(-96, Y + H + 11, 192, 14, 7), '#e0a868', Y + H + 11, Y + H + 25, 3);
+      // En brik øverst fortæller, at det er et puslespil, og at hun selv samlede det
+      q.save(); q.translate(0, Y - 15); q.rotate(0.12); const k = brik(13, [1, 1, -1, -1]); q.lineJoin = 'round'; q.strokeStyle = W; q.lineWidth = 6; q.stroke(k); clay(q, k, GOLD, -19, 14, 2); gloss(q, -5, -7, 3.4, 2.2); q.restore();
+    };
+    if (on) g.rotate(Math.sin(t * 8) * 0.025);
+    // Kun det, der hænger stille, gemmes; en tegning på vej fra lageret må ikke blive gemt som en tom plads
+    if (on || nu === 'vent') { still(g, 'psramme' + c, 250, 260, ramme); billedet(g, on ? t : 1); still(g, `psfuger${m.n}x${m.m}`, 250, 260, over); if (on) for (let i = 0; i < 4; i++) glint(g, [-92, 90, -60, 74][i], [-190, -176, -70, -84][i], 15, t * 4 + i * 1.7, '#fff3b0'); return; }
+    still(g, `ps${m.motiv}|${m.n}x${m.m}${nu}`, 250, 260, (q) => { ramme(q); enGang(() => billedet(q, 1)); over(q); }, 1.05);
+  },
 };
+
+const RAMME = ['#f2b632', '#ff8f6b', '#5cb8d8', '#b48aec', '#6cc46f', '#ff8fba'];
 
 /** Stjernen fra vejen, uden skygge og glød, så mange kan være sammen. */
 function jarStar(g: G) { sprite(g, 'lavstj', 100, 100, (q) => { const p = path((c) => { for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 19 : 35; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); }); q.lineJoin = 'round'; q.lineWidth = 9; q.strokeStyle = '#f2ae1c'; q.stroke(p); clay(q, p, '#ffcf3f', -36, 32, 4); gloss(q, -9, -9, 6, 4, -0.5, 0.8); }, 0.8); }
