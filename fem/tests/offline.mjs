@@ -1,6 +1,6 @@
 // node tests/offline.mjs  One visit, then no net, then a new version that takes over on the front page.
 import { serve, launch, ROOT } from '../tools/shoot.mjs'; import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict';
-const D = path.join(ROOT, 'dist'); let s = await serve(D); const port = +new URL(s.base).port, b = await launch(), c = await b.newContext({ viewport: { width: 1180, height: 820 } }), p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+const D = path.join(ROOT, 'dist'); let s = await serve(D); const port = +new URL(s.base).port, b = await launch(), c = await b.newContext({ viewport: { width: 1180, height: 820 } }), errs = []; let p = await c.newPage(); p.on('pageerror', (e) => errs.push(String(e)));
 await p.goto(s.base + '/'); await p.evaluate(() => navigator.serviceWorker.ready.then(() => new Promise((ok) => { const t = () => navigator.serviceWorker.controller ? ok() : setTimeout(t, 50); t(); })));
 s.close();
 // As on an iPad that starts without net: register() fails once. The update must come through all the same.
@@ -10,6 +10,8 @@ const r = await p.evaluate(async () => { const w = (await import('./data/words.j
 assert.deepEqual(r, []); console.log('offline: all pictures and toys load');
 await c.setOffline(false); const sw = path.join(D, 'sw.js'), was = fs.readFileSync(sw, 'utf8'); fs.writeFileSync(sw, was.replace(/fem-[0-9a-f]{10}/, 'fem-0000000000')); s = await serve(D, port);
 try {
+  // Opened again: Chromium can hold on to a worker from the simulated time without net (seen 1 in 10), and then swaps at the next start instead.
+  await p.close(); p = await c.newPage(); p.on('pageerror', (e) => errs.push(String(e))); await p.goto(s.base + '/'); await p.waitForSelector('.panels');
   // Found while she reads: must wait. Back on the front page: takes over by itself.
   await p.click('.p-ord'); await p.waitForSelector('.tile'); await p.evaluate(() => { self.__old = true; return navigator.serviceWorker.getRegistration().then((r) => r.update()); });
   await p.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => !!r?.waiting), null, { timeout: 20000 }); await p.waitForTimeout(600); assert.ok(await p.evaluate(() => self.__old && !!document.querySelector('.tile')));
