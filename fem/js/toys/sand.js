@@ -271,7 +271,7 @@ function create(host, ctx) {
   const light = new Uint8Array(MW * MH * 2), occ = new Float32Array(MW * MH), tmp = new Float32Array(MW * MH), lum = new Float32Array(MW * MH);
   const colourSum = new Float32Array(5), tint = new Float32Array(3);
   let np = 0, count = 0, capacity = 0, seed = (Math.random() * 2 ** 31) | 1, dirty = true;
-  let colour = 0, tick = 0, flip = false, loose = 0;
+  let colour = 0, tick = 0, flip = false, loose = 0, flood = false;
   let tilt = 0, tiltV = 0, tiltTo = 0, shake = 0, shakeV = 0, warm = 0;
   let drain = 0, valve = 0, spill = 0;                // drain: 0 closed, >0 ticks since it opened
   let emitted = 0, landed = 0, slid = 0, aFlow = 0, aLand = 0, aSlide = 0;
@@ -345,10 +345,14 @@ function create(host, ctx) {
             g[at] = 0; count--; wake(cx, cy - 1, cy + 1); spawn(nx, cy - 0.5, (rnd() - 0.5) * 2.4, -0.5 - rnd() * 1.5, hit);
           }
           let px = x | 0, py = Math.max(0, Math.floor(y)), at2 = px * H + py;
-          for (let roll = (rnd() * 34) | 0; roll > 0 && g[at2] === 0 && py < H - 2; roll--) { // run down the slope a little before settling
-            const s = (roll & 1) === (px & 1) ? H : -H;
-            if (g[at2 + 1] === 0) { at2++; py++; } else if (g[at2 + s] === 0 && g[at2 + s + 1] === 0) { at2 += s + 1; px += s / H; py++; }
-            else if (g[at2 - s] === 0 && g[at2 - s + 1] === 0) { at2 -= s - 1; px -= s / H; py++; } else break;
+          // Run down the slope before settling. Under a long pour the grains run all the way, or the heap would be a tower that chokes the stream.
+          for (let roll = (rnd() * (flood ? 300 : 34)) | 0, d = rnd() < 0.5 ? H : -H, reach = flood ? 3 : 1; roll > 0 && py < H - 2; roll--) {
+            if (g[at2] !== 0) break;
+            if (g[at2 + 1] === 0) { at2++; py++; continue; }
+            let to = 0;
+            for (let t = 0; t < 2 && !to; t++, d = to ? d : -d) for (let m = 1; m <= reach && g[at2 + m * d] === 0; m++) if (g[at2 + m * d + 1] === 0) { to = m * d + 1; break; }
+            if (!to) break;
+            at2 += to; px += (to - 1) / H; py++;
           }
           place(px, py, P[i + 4]); gone = true; break;
         }
@@ -403,8 +407,8 @@ function create(host, ctx) {
   }
 
   // --- Hands
-  const fingers = Array.from({ length: 10 }, () => ({ id: -1, mode: '', x: 0, y: 0, sx: 0, sy: 0, lx: 0, ly: 0, c: 0, age: 0, down: 0, downY: 0, from: 0, side: 0 }));
-  const ghost = { c: 0, age: 0, lx: CX, ly: 0, sx: 0, sy: 0 };
+  const fingers = Array.from({ length: 10 }, () => ({ id: -1, mode: '', x: 0, y: 0, sx: 0, sy: 0, lx: 0, ly: 0, c: 0, age: 0, ax: 0, ay: 0, move: false, src: 0, down: 0, downY: 0, from: 0, side: 0 }));
+  const ghost = { c: 0, age: 0, ax: 0, ay: 0, move: false, src: 0, lx: CX, ly: 0, sx: 0, sy: 0 };
   let touched = false, idle = 0, over = false, dead = false, width = 1, height = 1, S = 2, footX = 0, footY = 0, dpr = 1, quality = 2;
   const T = new Float32Array(4);                      // grid to screen: origin, cos * S, sin * S
   function transform() {
@@ -449,23 +453,30 @@ function create(host, ctx) {
     const dx = f.lx - f.sx, dy = f.ly - f.sy, dist = Math.hypot(dx, dy);
     const yy = Math.min(f.ly, PLUG - 3), r = HWT[clamp(yy | 0, 0, H)] - 4, x = clamp(f.lx, CX - r, CX + r), y = yy;
     const buried = y > 1 && sand(g[(x | 0) * H + (y | 0)]);
-    if (dist > 0.35 && y > -8) plough({ lx: x, ly: y }, dx, dy);
-    f.age++;
-    if (buried) {                                     // held still inside the sand, new colour wells up
-      // and a moving finger leaves a thread of it in its groove
-      const still = dist < 1.2, n = still ? rate * 0.8 : Math.min(40, dist * 3.2);
-      for (let k = 0; k < n; k++) {
-        const t = rnd(), qx = still ? x + 22 * bell(spread()) : x - dx * t + (rnd() - 0.5) * 3, qy = still ? y + 8 * bell(q2 = (q2 + 0.7548776662) % 1) : y - dy * t + (rnd() - 0.5) * 3;
-        if (squeeze(qx | 0, qy | 0, grain(f.c))) emitted += 0.8;
+    // A child's finger trembles. It is drawn only when it gets away from an anchor that follows it slowly.
+    if (f.age < 1) { f.ax = f.lx; f.ay = f.ly; f.move = false; }
+    f.ax += (f.lx - f.ax) * 0.1; f.ay += (f.ly - f.ay) * 0.1; f.move = Math.hypot(f.lx - f.ax, f.ly - f.ay) > (f.move ? 4 : 8);
+    if (f.move && dist > 0.35 && y > -8) plough({ lx: x, ly: y }, dx, dy);
+    f.age++; if (f.age > 30 && f !== ghost) flood = true;
+    if (buried && f.move) {                            // a finger moving through the sand leaves a thread of new colour in its groove
+      for (let k = 0, n = Math.min(40, dist * 3.2); k < n; k++) {
+        const t = rnd(); if (squeeze((x - dx * t + (rnd() - 0.5) * 3) | 0, (y - dy * t + (rnd() - 0.5) * 3) | 0, grain(f.c))) emitted += 0.8;
       }
     } else {
-      const n = rate * (0.82 + 0.36 * rnd()) | 0, vx = clamp(dx * 0.3, -3, 3);
+      // Held still it pours for as long as the finger is there, also when the finger is down in the sand: the stream
+      // starts well above the heap and climbs with it. It also grows, so that holding fills the glass faster than tapping.
+      const grow = f === ghost ? 0 : clamp((f.age - 20) / 90, 0, 1);
+      let top = 0; while (top < PLUG && !sand(g[(x | 0) * H + top])) top++;
+      const from = f.move ? 0 : Math.max(-34, Math.min(y, top - 76)) - y;   // above the finger
+      f.src = f.age < 2 ? from : f.src + (from - f.src) * 0.16;
+      const n = rate * (drain ? 0.3 : 1 + 1.9 * grow) * (0.82 + 0.36 * rnd()) | 0, rim = Math.min(r, HWT[clamp(y + f.src | 0, 0, H)] - 4), vx = clamp(dx * 0.3, -3, 3), wide = 4.2 + 4.6 * grow;
       for (let k = 0; k < n; k++) {
-        const t = rnd(), a = (rnd() + rnd() + rnd() - 1.5) * 4.2;
-        const qx = clamp(x - dx * t + a, CX - r, CX + r), qy = y - dy * t + (rnd() - 0.5) * 7;
+        const t = rnd(), a = (rnd() + rnd() + rnd() - 1.5) * wide;
+        const qx = clamp(x - dx * t + a, CX - rim, CX + rim), qy = y + f.src - dy * t + (rnd() - 0.5) * 7;
         if (qy > 1 && g[(qx | 0) * H + (qy | 0)] !== 0) continue;
         if (spawn(qx, qy, vx + (rnd() - 0.5) * 0.35, 1.2 + rnd() * 0.9 + Math.max(0, dy * 0.3), grain(f.c))) emitted++;
       }
+      if (f !== ghost && f.age % 200 === 0) { f.c = colour; colour = (colour + 1) % 5; snd.glass(snd.note(f.c - 2), 0.3, clamp(f.lx / CX - 1, -1, 1) * 0.6); } // a long hold lays stripes by itself
     }
     f.sx = f.lx; f.sy = f.ly;
   }
@@ -477,7 +488,7 @@ function create(host, ctx) {
     const f = slot(e.pointerId) || slot(-1); if (!f) return;
     try { canvas.setPointerCapture(e.pointerId); } catch {}
     const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
-    f.id = e.pointerId; f.x = f.down = x; f.y = f.downY = y; f.age = 0; toGrid(f, x, y); f.sx = f.lx; f.sy = f.ly;
+    f.id = e.pointerId; f.touch = e.pointerType === 'touch'; f.x = f.down = x; f.y = f.downY = y; f.age = 0; toGrid(f, x, y); f.sx = f.lx; f.sy = f.ly;
     touched = true; idle = 0;
     const d = Math.abs(f.lx - CX) - HWT[clamp(f.ly | 0, 0, H)];
     if (f.ly > PLUG + 2) { f.mode = 'tilt'; f.side = f.lx < CX ? -1 : 1; f.from = tiltTo; snd.tick(0.5, 700); return; }
@@ -491,21 +502,28 @@ function create(host, ctx) {
     const b = canvas.getBoundingClientRect(); f.x = e.clientX - b.left; f.y = e.clientY - b.top;
   }
   function release(f) { if (f.mode === 'tilt') tiltTo = 0; f.id = -1; f.mode = ''; }
-  function onUp(e) { const f = slot(e.pointerId); if (f) release(f); }
-  const stop = (e) => e.preventDefault();
+  // The glass must not think the finger is gone while it is still there: for a touch, only a real lift counts, or that no finger is left.
+  let down = 0;
+  function onUp(e) { const f = slot(e.pointerId); if (f && !(e.type !== 'pointerup' && e.pointerType === 'touch' && down)) release(f); }
+  const stop = (e) => { e.preventDefault(); down = e.targetTouches.length; };
+  const lift = (e) => { down = e.targetTouches.length; if (!down) for (const f of fingers) if (f.id >= 0 && f.touch) release(f); };
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp); canvas.addEventListener('lostpointercapture', onUp);
-  canvas.addEventListener('touchstart', stop, { passive: false }); canvas.addEventListener('contextmenu', stop);
+  canvas.addEventListener('touchstart', stop, { passive: false }); canvas.addEventListener('touchend', lift); canvas.addEventListener('touchcancel', lift); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // --- One tick, 1/60 s
   function step() {
-    tick++; emitted = landed = slid = 0;
+    tick++; emitted = landed = slid = 0; flood = false;
     transform();
     for (let i = 0; i < 10; i++) {
       const f = fingers[i]; if (f.id < 0) continue;
-      if (f.mode === 'tilt') { tiltTo = clamp(f.from + (f.x - f.down + (f.y - f.downY) * f.side) / (S * 420), -0.23, 0.23); continue; }
+      if (f.mode === 'tilt') {
+        // Held on the foot without rocking the glass: then she wants sand, as everywhere else.
+        if (++f.age > 18 && Math.hypot(f.x - f.down, f.y - f.downY) < 8 && !tiltTo) { f.mode = 'wall'; f.c = colour; colour = (colour + 1) % 5; }
+        else { if (Math.hypot(f.x - f.down, f.y - f.downY) >= 8 || tiltTo) tiltTo = clamp(f.from + (f.x - f.down + (f.y - f.downY) * f.side) / (S * 420), -0.23, 0.23); continue; }
+      }
       toGrid(f, f.x, f.y);
-      if (f.mode === 'wall' && ++f.age > 11) { f.mode = 'pour'; f.sx = f.lx; f.sy = f.ly; }
+      if (f.mode === 'wall' && ++f.age > 11) { f.mode = 'pour'; f.age = 0; f.sx = f.lx; f.sy = f.ly; }
       if (f.mode === 'pour') pour(f, 15);
     }
     if (!touched && !over) demo();
@@ -521,7 +539,7 @@ function create(host, ctx) {
     if (loose > 0) { loose--; if (loose <= 0) { loose = 0; } else wakeAll(); }
     const rep = drain ? 0.24 : loose ? 0.34 : 0.56 - Math.abs(tilt) * 0.35, kR = 1 / Math.tan(Math.max(0.17, rep - tilt)), kL = 1 / Math.tan(Math.max(0.17, rep + tilt));
     if (drain) outflow();
-    for (let k = 0; k < (drain ? 4 : 3); k++) sweep(kL, kR, 40);
+    for (let k = 0; k < (drain || flood ? 5 : 3); k++) sweep(kL, kR, 40);
     sink();
     openWhenFull();
 
@@ -566,12 +584,12 @@ function create(host, ctx) {
     if (!drain) {
       if (over || tick % 6) return;
       let full = 0; for (let x = 8; x < W - 8; x++) if (sand(g[x * H + 3])) full++;
-      if (count < capacity * (full < 9 ? 0.94 : 0.85)) return;   // one narrow tower at the rim is not a full glass
+      if (count < capacity * (full < 9 ? 0.94 : 0.8)) return;   // one narrow tower at the rim is not a full glass
       drain = 1; spill = 0; snd.bell(snd.note(-5), 0.8); snd.wood(520, 0.8); snd.thud(0.7, 110); snd.whoosh(0.8, 1.2, false);
       return;
     }
     drain++;
-    if (drain % 90 === 0) { const s = spill; spill = 0; if (s < 30) { drain = 0; snd.wood(440, 0.4); snd.bell(snd.note(0), 0.35); } }
+    if (drain % 90 === 0) { const s = spill; spill = 0; if (s < 30 || count < capacity * 0.04) { drain = 0; snd.wood(440, 0.4); snd.bell(snd.note(0), 0.35); } }
   }
 
   // --- Sound
@@ -746,7 +764,7 @@ function create(host, ctx) {
   function destroy() {
     if (dead) return;
     halt(); dead = true; settle?.done();
-    if (voice) { voice.pour.stop(); voice.slide.stop(); voice.land?.stop(); voice = null; }
+    if (voice) { voice.pour.stop(); voice.slide.stop(); voice.neck.stop(); voice.land?.stop(); voice = null; }
     canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack);
     gl?.getExtension('WEBGL_lose_context')?.loseContext(); R = gl = null; canvas.remove();
   }
