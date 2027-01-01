@@ -13,7 +13,7 @@ export interface Udsnit { x: number; y: number; w: number; h: number }
 export class Kilde {
   c = document.createElement('canvas'); k: number;
   constructor(private tegn: (g: G, t: number) => void, public u: Udsnit, bredde: number) {
-    this.k = Math.min((bredde / u.w) * quality, Math.sqrt(1.5e6 / (u.w * u.h))); this.c.width = Math.round(u.w * this.k); this.c.height = Math.round(u.h * this.k);
+    this.k = Math.min((bredde / u.w) * quality, Math.sqrt(1.25e6 / (u.w * u.h))); this.c.width = Math.round(u.w * this.k); this.c.height = Math.round(u.h * this.k);
   }
   nyt(t: number) { const g = this.c.getContext('2d'); if (!g || !this.c.width) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.c.width, this.c.height); g.scale(this.k, this.k); g.translate(-this.u.x, -this.u.y); this.tegn(g, t); g.restore(); }
   /** Safari frigiver først lærredet, når det er tomt. */
@@ -68,7 +68,7 @@ export function gele(g: G, c: HTMLCanvasElement, w: number, h: number, amp: numb
 export function ramme(g: G, w: number, h: number, c = '#e0a463', levende = false) {
   const f = (q: G) => {
     shadow(q, 0, h / 2 + 24, w * 0.55, 0.3); clay(q, box(-w / 2 - 17, -h / 2 - 17, w + 34, h + 34, 30), c, -h / 2 - 17, h / 2 + 17, 8);
-    const r = seeded(7); q.save(); q.globalAlpha = 0.3; for (let i = 0; i < 14; i++) { const s = r() < 0.5 ? -1 : 1, x = (r() - 0.5) * w; line(q, dark(c, 0.22), 2, (v) => { v.moveTo(x, s * (h / 2 + 8 + r() * 4)); v.lineTo(x + 30 + r() * 60, s * (h / 2 + 9)); }); } q.restore();
+    const r = seeded(7); q.save(); q.clip(box(-w / 2 - 14, -h / 2 - 14, w + 28, h + 28, 27)); q.globalAlpha = 0.3; for (let i = 0; i < 14; i++) { const s = r() < 0.5 ? -1 : 1, x = (r() - 0.5) * w; line(q, dark(c, 0.22), 2, (v) => { v.moveTo(x, s * (h / 2 + 8 + r() * 4)); v.lineTo(x + 30 + r() * 60, s * (h / 2 + 9)); }); } q.restore();
     fill(q, box(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 18), dark(c, 0.55)); fill(q, box(-w / 2 - 1, -h / 2 + 2, w + 2, h + 1, 16), '#6a5578');
   };
   if (levende) f(g); else sprite(g, `byt-ramme${Math.round(w)}x${Math.round(h)}${c}`, w + 90, h + 90, f);
@@ -176,7 +176,7 @@ export function historie(g: G, id: HistId, H: number, t: number, himmel: boolean
     const bak = (y: number, a: number, ph: number, c: string) => { q.fillStyle = c; q.beginPath(); q.moveTo(0, H); for (let x = 0; x <= MW; x += 12) q.lineTo(x, y + Math.sin(x * 0.0125 + ph) * a + Math.sin(x * 0.029 + ph) * a * 0.3); q.lineTo(MW, H); q.fill(); };
     bak(J - 42, 22, 0.6, vinter ? '#dbe8f8' : '#a5dc9a'); bak(J - 8, 9, 2.5, vinter ? '#f3f8ff' : '#7fca74'); if (!vinter) tufts(q, MW, J + 8, H - 4, '#5fae5c', 30, 3);
   }); g.restore();
-  for (let i = 0; i < 4; i++) { g.save(); g.beginPath(); g.rect(i * 180, 0, 180, H); g.clip(); g.translate(i * 180 + 90, J); SCENER[id](g, i, t + i * 0.7, glad); if (vinter) for (let k = 0; k < 5; k++) { const u = (t * 0.2 + k * 0.23 + i * 0.1) % 1; fill(g, circle(-80 + ((k * 47) % 160) + Math.sin(t + k) * 8, -J + u * J, 3 + (k % 2)), '#ffffff'); } g.restore(); }
+  for (let i = 0; i < 4; i++) { g.save(); g.beginPath(); g.rect(i * 180, 0, 180, H); g.clip(); g.translate(i * 180 + 90, J); g.save(); if (J < 236) g.scale(J / 236, J / 236); SCENER[id](g, i, t + i * 0.7, glad); g.restore(); if (vinter) for (let k = 0; k < 5; k++) { const u = (t * 0.2 + k * 0.23 + i * 0.1) % 1; fill(g, circle(-80 + ((k * 47) % 160) + Math.sin(t + k) * 8, -J + u * J, 3 + (k % 2)), '#ffffff'); } g.restore(); }
 }
 
 // ---- Scenen ----
@@ -190,12 +190,12 @@ export function vaerksted(g: G, w: number, h: number) {
 
 /** Kortet i vælgeren: fire brikker bytter plads, smelter sammen, og dyret hopper. */
 export function kort(g: G, t: number) {
-  const u = t % 6, B = 232, h = B / 2, e1 = ease.inOut(clamp((u - 0.9) / 0.6)), e2 = ease.inOut(clamp((u - 2.3) / 0.6)), samlet = u > 2.9, f = samlet ? Math.max(0, 1 - (u - 2.9) * 4) : 1;
-  fill(g, box(-135, -135, 270, 270, 30), '#35b5c9'); fill(g, box(-B / 2 - 3, -B / 2 - 3, B + 6, B + 6, 20), '#5b4a6e');
+  const u = t % 6, B = 240, h = B / 2, e1 = ease.inOut(clamp((u - 0.9) / 0.6)), e2 = ease.inOut(clamp((u - 2.3) / 0.6)), samlet = u > 2.9, f = samlet ? Math.max(0, 1 - (u - 2.9) * 4) : 1;
+  fill(g, box(-135, -135, 270, 270, 30), '#35b5c9'); fill(g, box(-B / 2 - 3, -B / 2 - 3, B + 6, B + 6, 24), '#5b4a6e'); g.clip(box(-B / 2, -B / 2, B, B, 21));
   const H = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
   H.forEach((q, i) => {
     const e = i < 2 ? e1 : e2, x = lerp(-q[0], q[0], e), y = q[1], loeft = Math.sin(e * Math.PI); // først bytter de øverste, så de nederste
-    g.save(); g.translate((x * h) / 2, (y * h) / 2 - loeft * 10 * (i % 2 ? 1 : -1)); g.scale(1 + loeft * 0.07, 1 + loeft * 0.07); g.clip(box(-h / 2 + 2.5 * f, -h / 2 + 2.5 * f, h - 5 * f, h - 5 * f, 13 * f)); g.translate((-q[0] * h) / 2, (-q[1] * h) / 2);
+    g.save(); g.translate((x * h) / 2, (y * h) / 2 - loeft * 10 * (i % 2 ? 1 : -1)); g.scale(1 + loeft * 0.07, 1 + loeft * 0.07); const z = 3.3 * f - 0.8; g.clip(box(-h / 2 + z, -h / 2 + z, h - z * 2, h - z * 2, 13 * f)); g.translate((-q[0] * h) / 2, (-q[1] * h) / 2);
     g.fillStyle = lin(g, -B / 2, B / 2, '#ffe08a', '#ff9f8a'); g.fillRect(-B / 2, -B / 2, B, B); fill(g, circle(66, -66, 27), '#fffaf0'); fill(g, oval(0, 126, 150, 52), '#6cc46a'); g.translate(0, 102 - (samlet ? Math.abs(Math.sin(t * 5)) * 12 : 0)); g.scale(1.02, 1.02); FIGS.raev.draw(g, { t, happy: samlet }); g.restore();
   });
 }

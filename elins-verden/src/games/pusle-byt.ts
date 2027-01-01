@@ -1,7 +1,7 @@
 import { Game, type BotMove, type Pt } from '../scenes/game';
 import type { G, Node, Target } from '../engine/scene';
 import { fx } from '../engine/particles';
-import { bell, say, sfx, type Line } from '../engine/audio';
+import { bell, say, sfx, speaking, type Line } from '../engine/audio';
 import { clamp, dist, ease, lerp, pick, rand, sample, shuffle } from '../engine/util';
 import { PAL, box, clay, fill } from '../art/kit';
 import { sprite2 } from '../art/places';
@@ -46,6 +46,7 @@ const NN = (s: Stand) => s.n * s.m, naboer = (s: Stand, p: number): [number, num
 export function passerSammen(s: Stand, p: number, side: number, q: number): boolean {
   if (q < 0) return false; const a = s.plads[p], b = s.plads[q]; if (s.rot[a] || s.rot[b]) return false;
   if (s.type === 'tosse') return side % 2 === 0 && a % s.n === b % s.n;
+  if (s.type === 'historie' && side % 2 === 0) return false; // to historier under hinanden hænger ikke sammen
   if (s.type === 'skub') { const H = s.plads.length - 1; const e = (i: number) => s.ens?.[i] ?? i; return a !== H && b !== H && e(a) === e(p) && e(b) === e(q); }
   return naboer(s, a)[side][1] === b;
 }
@@ -229,7 +230,7 @@ export class Byt extends Game {
     const { s } = this, tos = this.type === 'tosse', q = this.sted(p), h = this.hoejde(p), N = NN(s), r = this.raekke(id), c = id % s.n, y0 = (this.raekker[r] - this.raekker[0]) / (this.raekker[s.m] - this.raekker[0]);
     const b: Brik = { id, v: { r: s.rot[id] }, fuge: [1, 1, 1, 1], kilde: tos ? c : this.type === 'historie' ? 0 : Math.floor(id / N), sx: tos ? 0 : c / s.n, sy: y0, n: null! };
     b.n = this.own(this.add((g) => this.tegnBrik(g, b), { x: q.x, y: q.y, z: 20 + id * 0.01, hitW: this.cw, hitH: h, tag: 'brik:' + id }));
-    b.n.drag = { home: { x: q.x, y: q.y, scale: 1 }, targets: () => (this.busy || this.bytter ? this.maal.filter((_, t) => s.plads[t] !== b.id && !this.busy && flyt(s, s.plads.indexOf(b.id), t)) : []), accepts: () => true, onPick: () => { this.leder = b; }, onAccept: (t) => this.byt(b, this.maal.indexOf(t)) };
+    b.n.drag = { home: { x: q.x, y: q.y, scale: 1 }, targets: () => (this.busy || this.bytter ? this.maal.filter((_, t) => s.plads[t] !== b.id && !this.busy && flyt(s, s.plads.indexOf(b.id), t)) : []), accepts: () => true, onPick: () => this.tager(b), onAccept: (t) => this.byt(b, this.maal.indexOf(t)) };
     return b;
   }
   private get bytter() { return ['strimler', 'byt', 'begge', 'bunke', 'historie', 'tosse'].includes(this.type); }
@@ -241,7 +242,7 @@ export class Byt extends Game {
     if (s.fast[b.id] && this.samlet.k < 0.5 && b.v.r === 0) soem(g, -this.cw / 2 + 22, -h / 2 + 22);
   }
   private iGruppe(a: Brik, b: Brik) { const { s } = this; return gruppe(s, s.plads.indexOf(a.id)).includes(s.plads.indexOf(b.id)); }
-  private tegnSkygge(g: G) { const l = this.leder; if (!l || this.samlet.k > 0) return; const { s } = this, p = s.plads.indexOf(l.id); g.fillStyle = 'rgba(30,20,50,.28)'; for (const q of gruppe(s, p)) { const b = this.brikker[s.plads[q]], k = clamp((b.n.scale - 1) * 9); g.save(); g.translate(b.n.x + 6 * k, b.n.y + 20 * k); g.rotate(b.n.rot); g.beginPath(); g.roundRect((-this.cw / 2) * b.n.scale, (-b.n.hitH / 2) * b.n.scale, this.cw * b.n.scale, b.n.hitH * b.n.scale, 14); g.fill(); g.restore(); } }
+  private tegnSkygge(g: G) { const l = this.leder; if (!l || this.samlet.k > 0) return; const { s } = this, p = s.plads.indexOf(l.id); g.fillStyle = 'rgba(30,20,50,.28)'; for (const q of gruppe(s, p)) { const b = this.brikker[s.plads[q]], k = clamp((b.n.scale - 1) * 9); g.save(); g.translate(b.n.x + 6 * k, b.n.y + 20 * k); g.rotate(b.n.rot); g.beginPath(); g.roundRect((-this.cw / 2) * b.n.scale, (-b.n.hitH / 2) * b.n.scale, this.cw * b.n.scale, b.n.hitH * b.n.scale, [[0, 3], [0, 1], [2, 1], [2, 3]].map(([u, v]) => 14 * Math.min(b.fuge[u], b.fuge[v]))); g.fill(); g.restore(); } }
 
   // ---- Åbningen: først er billedet helt, så går det i stykker ----
   private async visHelt() {
@@ -258,7 +259,13 @@ export class Byt extends Game {
   }
 
   // ---- Fingre ----
-  down(id: number, x: number, y: number) { const f = this.brikker.some((b) => b && this.drags.size && b.n.enabled && b.n.hits(x, y)); if (f) return; super.down(id, x, y); }
+  /** Brikken under fingeren, hvis der ikke ligger noget andet øverst. */
+  private ramt(x: number, y: number): Brik | undefined { for (const pad of [0, 22]) for (let i = this.nodes.length - 1; i >= 0; i--) { const n = this.nodes[i]; if (n.enabled && !n.dead && (n.onDown || n.onTap || n.drag) && n.hits(x, y, pad)) return this.brikker.find((b) => b.n === n); } }
+  down(id: number, x: number, y: number) {
+    const b = this.ramt(x, y); if (!b) return super.down(id, x, y); if (this.drags.size) return;
+    // Kun brikker, der kan flyttes, følger fingeren; resten svarer med det samme på trykket
+    const p = this.s.plads.indexOf(b.id); if (!this.bytter || laast(this.s, p)) { this.idle = 0; this.finger = { x, y, t: this.t }; if (!this.busy) this.tryk(b); return; } super.down(id, x, y);
+  }
   up(id: number, x: number, y: number, cancelled = false) {
     const d = this.drags.get(id), b = d && this.brikker.find((q) => q?.n === d.node);
     if (d && b && !d.far) { // et tryk: drej, skub eller vælg
@@ -274,6 +281,8 @@ export class Byt extends Game {
     const v = this.valgt; if (v === b) { this.valgt = null; sfx.tick(); return; } if (v && flyt(s, s.plads.indexOf(v.id), p)) { this.valgt = null; this.byt(v, p); return; }
     if (laast(s, p)) return this.sidder(b); this.valgt = b; sfx.pop(); for (const q of gruppe(s, p)) this.brikker[s.plads[q]].n.poke(4);
   }
+  /** Hun tager en brik: alt, der er smeltet sammen med den, følger med. Var en anden klump på vej hjem, skynder den sig. */
+  private tager(b: Brik) { this.leder = b; for (const q of this.brikker) if (q !== b && !this.iGruppe(b, q)) { const h = q.n.drag!.home; if (dist(q.n.x, q.n.y, h.x, h.y) > 0.5 || Math.abs(q.n.scale - 1) > 0.01) void this.sendHome(q.n, 0.2); q.n.z = 20 + q.id * 0.01; } }
   private sidder(b: Brik) { sfx.tick(); b.n.poke(5); fx.sparkle(b.n.x - this.cw / 2 + 22, b.n.y - b.n.hitH / 2 + 22, '#ffcb3a', 5, 120); }
   /** Drejer et kvart (eller et halvt) hak med uret. */
   private drejer(b: Brik, k: number) {
@@ -300,9 +309,9 @@ export class Byt extends Game {
   private efter() {
     const { s } = this, foer = this.brikker.map((b) => b.fuge.map((f, i) => this.mf.get(b)?.[i] ?? f)); this.skridt++; this.idle = 0; this.maalte(); let nye = 0;
     this.brikker.forEach((b, i) => this.mf.get(b)!.forEach((f, side) => { if (!f && foer[i]?.[side] && (side === 1 || side === 2)) { nye++; const x = b.n.x + (side === 1 ? this.cw / 2 : 0), y = b.n.y + (side === 2 ? b.n.hitH / 2 : 0); for (let j = -2; j <= 2; j++) fx.emit({ x: x + (side === 2 ? j * this.cw * 0.18 : 0), y: y + (side === 1 ? j * b.n.hitH * 0.18 : 0), vx: rand(70, -70), vy: rand(20, -120), g: 200, life: rand(0.8, 0.4), size: rand(14, 8), color: '#fff3b8', kind: 'star' }); } }));
-    const r = rest(s); if (nye) { sfx.snap(); bell([523, 587, 659, 784, 880, 1046][Math.min(5, Math.max(0, this.faerrest - r - 1))], 0.34, 0.04, 0.8); if (this.bytter && !this.smeltet && r) { this.smeltet = true; void say('byt.smelt'); } } else sfx.plop();
+    const r = rest(s); if (nye) { sfx.snap(); bell([523, 587, 659, 784, 880, 1046][Math.min(5, Math.max(0, this.faerrest - r - 1))], 0.34, 0.04, 0.8); if (this.bytter && !this.smeltet && r && !speaking) { this.smeltet = true; void say('byt.smelt'); } } else sfx.plop();
     if (r === 0) { this.busy = true; void this.wait(0.25).then(() => this.klar?.()); return; }
-    if (r < this.bedst) { this.bedst = r; this.uden = 0; } else if (++this.uden >= (this.type === 'skub' ? 9 : 5)) { this.uden = 0; this.lyser = this.parret(); void say(this.hints++ > 0 && this.type !== 'skub' ? 'byt.lyser' : this.type === 'skub' ? 'byt.lyser' : 'byt.kant'); }
+    if (r < this.bedst) { this.bedst = r; this.uden = 0; } else if (++this.uden >= (this.type === 'skub' ? 9 : 5)) { this.uden = 0; this.lyser = this.parret(); void say(this.hints++ > 0 || !this.bytter ? 'byt.lyser' : 'byt.kant'); }
     this.busy = false;
   }
   /** De brikker, der hjælper lige nu. */
