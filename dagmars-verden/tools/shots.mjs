@@ -8,7 +8,7 @@ let n = 0;
 const shot = async (name) => { const f = `${out}/${String(n++).padStart(2, '0')}-${name}.png`; await g.shot(f); console.log(f, JSON.stringify(await g.state())); };
 try {
   await g.load(); await g.run(2); await shot('table');
-  await g.nameBook('Dagmar'); await g.run(1); await shot('naming');
+  await g.nameBook('Dagmar'); await shot('naming'); await g.okay();
   await g.run(4.4); await shot('title');
   await g.until(() => window.__game.scene.mode === 'opening'); await g.run(1.2); await shot('opening');
   await g.until(() => window.__game.mode === 'page'); await g.run(0.5); await shot('shore-first');

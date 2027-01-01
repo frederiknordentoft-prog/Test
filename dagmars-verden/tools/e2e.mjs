@@ -20,7 +20,9 @@ const saved = () => page.evaluate(async () => {
 
 try {
   await g.load();
-  await g.nameBook('Prøve');
+  await g.nameBook('Prøve'); await g.run(8);
+  check(await page.evaluate(() => window.__game.scene.mode) === 'naming', 'a name is never finished by itself, however long the pen rests');
+  await g.okay();
   await g.until(() => window.__game.mode === 'page', 30);
   await g.until(() => window.__game.sheet.isOpen, 10); await g.run(1);
   check(true, 'an empty shelf: a book is named and opens, the paper unfolds by itself');

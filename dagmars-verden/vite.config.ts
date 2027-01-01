@@ -46,11 +46,18 @@ function launchPictures(): Plugin {
   };
 }
 
+/** Said at the corner of the table. The first number in package.json goes up by one for every version that is put out. */
+const number = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version.split('.')[0]!;
+const date = new Date().toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Copenhagen' });
+/** So that one can also see from outside what has been put out. */
+const versionFile = (): Plugin => ({ name: 'version', apply: 'build', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.txt', source: `${number}\n` }); } });
+
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify({ number, date }) },
   base: './',
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
   worker: { format: 'es' },
-  plugins: [launchPictures(), offline()],
+  plugins: [launchPictures(), versionFile(), offline()],
   server: { host: '127.0.0.1' },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 60000 },
 } as Parameters<typeof defineConfig>[0]);

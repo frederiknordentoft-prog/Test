@@ -76,7 +76,7 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   s.show(all, settings, all[0]?.id);
   const run = (sec: number) => { for (let i = 0; i < sec * 60; i++) { s.update(1 / 60); } }, raw = s as unknown as Record<string, unknown>;
   s.draw(f); run(3);
-  if (state === 'naming' || state === 'sinking') { (raw.startNaming as () => void).call(s); raw.strokes = by(q); raw.stale = true; run(state === 'naming' ? 2 : 2.6 + num('t', 1) * 2.3 + 0.1); }
+  if (state === 'naming' || state === 'sinking') { (raw.startNaming as () => void).call(s); raw.strokes = by(q); raw.stale = true; run(2); if (state === 'sinking') { raw.mode = 'sinking'; raw.t = 0; run(num('t', 1) * 2.3 + 0.1); } }
   if (state === 'opening') { s.open(); run(num('t', 0.5) * 2.9); }
   if (state === 'note') { (raw.openNote as () => void).call(s); run(num('t', 1) * 0.95 + 0.02); }
   if (q.get('play')) {

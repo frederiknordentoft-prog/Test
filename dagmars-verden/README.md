@@ -8,7 +8,7 @@ Dansk, uden net, uden konto, uden indsamling af data. Alt gemmes kun på enheden
 2. Del-knappen → **Føj til hjemmeskærm** → Tilføj.
 3. Åbn den én gang fra hjemmeskærmen, mens der er net. Derefter virker den uden.
 
-Tegn først, når den er åbnet fra hjemmeskærmen: iPadOS kan give app og Safari hver sit lager. En ny udgave slår igennem ved næste start.
+Tegn først, når den er åbnet fra hjemmeskærmen: iPadOS kan give app og Safari hver sit lager. Nederst til venstre på bordet står versionen. Er en nyere hentet, står det der, og et tryk på linjen skifter til den. Ellers slår den igennem ved næste start.
 
 - **Indstillinger, eksport og import:** hold på bogen på bordet i 2 sekunder.
 - **Måling:** åbn adressen med `?diag=1` i Safari, tryk "Mål i 60 sekunder", spil videre, tryk "Kopiér".

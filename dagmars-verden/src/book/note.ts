@@ -120,6 +120,17 @@ export function writeNote(paper: Paper, ink: InkRenderer, type: Typesetter, s: S
   });
 }
 
+/** The slip that says the name is finished. Nothing happens before it is touched. */
+export const SLIP_W = 5, SLIP_H = 3.5;
+export function writeSlip(paper: Paper, ink: InkRenderer, type: Typesetter) {
+  const { ppt } = paper, px = (n: number) => Math.round(n * ppt), at = (pts: XY[], seed: number, p: number[]) => line(pts.map(([x, y]) => [x / FINE, y / FINE] as const), { ink: 'ink', seed, p, step: 0.1 });
+  paper.mark((res) => {
+    const l = type.set('OK', 'note', px(1.9));
+    type.draw(l, px(SLIP_W / 2) - (l.w / 2 - l.pad), px(2.2), INK_BLUE, res);
+    ink.draw([at([[1.35, 2.68], [2.4, 2.62], [3.75, 2.72]], 8, [0.3, 0.5, 0.15])], { ox: 0, oy: 0, ppt: ppt * FINE, w: res.resX, h: res.resY });
+  });
+}
+
 export const SCRAP = 3.1;
 export function writeScrap(paper: Paper, ink: InkRenderer) {
   const k = FINE * 1.3, at = (pts: XY[], seed: number, p: number | number[]) => line(pts.map(([x, y]) => [x / k, y / k] as const), { seed, p, step: 0.16 });

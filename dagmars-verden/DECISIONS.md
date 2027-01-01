@@ -28,3 +28,5 @@
 | Farvekilden er også koral i skoven | Ét fast signal for "her". Rav ville ligne harpiksen |
 | Viskeren går mod højre efter side 4 | Mod skoven, ikke væk fra den |
 | Papirkuglen ved arket sletter hele tegningen og kan fortrydes | Et barn skal kunne begynde forfra uden viskelæder |
+| Navnet på omslaget er først færdigt, når man rører OK-lappen | Før gik bogen videre af sig selv efter 2,6 sekunder, også midt i navnet |
+| Versionslinje på bordet, som også siger til, når en nyere er hentet | Ellers kan man ikke se, om opdateringen er slået igennem. Nummeret er første tal i `package.json` og tælles op ved hver udgivelse |

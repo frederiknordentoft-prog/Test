@@ -113,7 +113,11 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
       await g.run(2);
       await g.tap(590, 430); await g.run(1.6);
       await g.stroke([[440, 380], [440, 470], [500, 425], [445, 390]]); await g.stroke([[520, 420], [540, 460], [560, 420]]);
-      await p.fill('input', name); await p.evaluate(() => document.activeElement?.blur());
+      await p.fill('input', name); await p.evaluate(() => document.activeElement?.blur()); await g.run(1);
+    },
+    /** The slip beside the cover: without it nothing happens. */
+    async okay() {
+      await g.tap(...await p.evaluate(() => { const { scene: s } = window.__game; window.__game.picture(); const m = s.slip.model, q = s.lens.project(m[12], m[13], 0); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; }));
     },
     /** Finger far to the right until cond, jumping when `jump` says so. */
     async hold(dir, cond, { limit = 40, jump } = {}) {

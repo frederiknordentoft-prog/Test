@@ -27,7 +27,7 @@ try {
   p.on('requestfailed', (r) => lost.push(r.url()));
   await p.reload(); await ready(p);
   const g = await start({ page: p });
-  await g.nameBook('Test');
+  await g.nameBook('Test'); await g.okay();
   await g.until(() => window.__game.mode === 'page', 30);
   await g.until(() => window.__game.sheet.isOpen, 20); await g.run(1);
   await g.draw('cat'); await g.wake();
@@ -48,9 +48,13 @@ try {
   await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting, null, { timeout: 30000, polling: 200 });
   await p.waitForTimeout(1000);
   check(!await isNew(), 'a new version does not disturb a running game');
-  await p.reload();
+  const says = () => p.textContent('#version');
+  check(/^Version \d+ · .*Rør her\.$/.test(await says()), 'the table says that it is ready', await says());
+  await p.click('#version', { timeout: 20000 });
   await p.waitForFunction(() => 'next' in document.body.dataset && window.__ready === true, null, { timeout: 60000, polling: 100 }).catch(() => {});
   check(await isNew(), 'the next start is the new version', await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return `waiting ${r.waiting?.state}, active ${r.active?.state}`; }));
+  const newest = await p.waitForFunction(() => document.getElementById('version')?.textContent.endsWith('den nyeste'), null, { timeout: 20000, polling: 200 }).catch(() => null);
+  check(!!newest, 'and then that this is the newest', await says());
   const names = await p.evaluate(() => caches.keys());
   check(names.length === 3 && names.includes('other-app-v1') && names.some((n) => n.includes('/else/')), 'old files are gone, other apps are left alone', names.join(' | '));
   // The root of the live site has a worker that empties every cache on the origin.

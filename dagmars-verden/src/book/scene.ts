@@ -11,7 +11,7 @@ import { penStyle, StrokeBuilder } from '../ink/strokes';
 import { NameField } from './field';
 import { fetchBook, packBook, sendFile } from './files';
 import { CLOSED, THICK, type BookLook, type Opening } from './model';
-import { NOTE_H, NOTE_W, noteHit, Paper, SCRAP, sliderValue, writeNote, writeScrap, type NoteHit, type PlacedPaper } from './note';
+import { NOTE_H, NOTE_W, noteHit, Paper, SCRAP, sliderValue, SLIP_H, SLIP_W, writeNote, writeScrap, writeSlip, type NoteHit, type PlacedPaper } from './note';
 import { PEN_REST, Room, type PenPose, type PlacedBook, type RoomView } from './room';
 import { distFor, heldMatrix, Lens, mat4, PAGE_H, PAGE_W, poseMatrix, seg, spreadView, type Camera, type Pose } from './space';
 import { loadFonts, type Typesetter } from './text';
@@ -25,8 +25,8 @@ const MAX_BOOKS = 5;
 const CLOTHS = ['#2B5272', '#7E3B33', '#4F6242', '#94713A', '#5C4A66'].map(hex);
 
 const OPEN_S = 2.9, CLOSE_S = 2.1, MOVE_S = 0.95;
-/** The pen has rested this long: the name begins to sink. Touching the cover again brings it back. */
-const REST_S = 2.6, SINK_S = 2.3, ADMIRE_S = 1.3;
+/** Once OK has been touched the name sinks. A new line on the cover brings it back. */
+const SINK_S = 2.3, ADMIRE_S = 1.3;
 const HOLD_S = 2, PALM_MS = 10_000;
 
 type Shot = { y: number; vh: number; pitch: number };
@@ -36,7 +36,7 @@ const SHOT = {
 
 type Slot = { book: Book | null; plate: TitlePlate | null; look: BookLook; pose: Pose; from: Pose; to: Pose; t: number };
 type Mode = 'table' | 'naming' | 'sinking' | 'opening' | 'open' | 'closing';
-type Touch = { id: number; kind: 'book' | 'shelf' | 'write' | 'hurry' | 'undo' | 'note' | 'outside'; slot?: Slot; row?: NoteHit | null; held: number; at?: { x: number; y: number } };
+type Touch = { id: number; kind: 'book' | 'shelf' | 'write' | 'hurry' | 'undo' | 'ok' | 'note' | 'outside'; slot?: Slot; row?: NoteHit | null; held: number; at?: { x: number; y: number } };
 
 const CENTRE: Pose = { x: -PAGE_W / 2, y: 0.4, z: 0, yaw: -0.055 };
 const PEN_ON: PenPose = { x: 1.6, y: 2.6, z: THICK + PEN_REST, yaw: -0.52, roll: 0 };
@@ -61,13 +61,13 @@ export class BookScene {
   private room: Room; private lens = new Lens();
   private slots: Slot[] = []; private now: Slot | null = null;
   private shot: Shot = { ...SHOT.alone }; private from: Shot & { pose: Pose } = { ...SHOT.alone, pose: { ...CENTRE } };
-  private t = 0; private lamp = 0; private rested = 0;
+  private t = 0; private lamp = 0;
   private strokes: Stroke[] = []; private live: StrokeBuilder | null = null; private stale = false;
   private pen: PenPose = { ...PEN_ON }; private penT = 0;
   private field: NameField | null = null;
   private touch: Touch | null = null;
   private note = { paper: null as Paper | null, t: 0, want: 0, word: '', dirty: true, file: null as File | null };
-  private scrap: Paper; private scrapIn = 0;
+  private scrap: Paper; private scrapIn = 0; private slip: PlacedPaper | null = null; private slipIn = 0;
   private settings: Settings = { volume: 0.9, music: 0.8, reducedMotion: false };
   private res = { w: 1, h: 1, dpr: 1 };
   private opening: Opening & { leaves: number[] } = { ...CLOSED, leaves: [] };
@@ -79,7 +79,7 @@ export class BookScene {
     this.scrap = new Paper(gl, SCRAP, SCRAP, 64);
     writeScrap(this.scrap, ink);
     this.scrapPlace = { paper: this.scrap, model: mat4(), seed: 6.3, curl: 0.12, corner: 0.35, held: 0, squared: 0, found: false, drop: { model: mat4(), soft: 0.5, dark: 0.5 } };
-    this.view = { lens: this.lens, books: this.placed, pen: null, under: null, over: null, strewn: strew(gl, ink), stones: STONES, lamp: 0, flicker: 1, revision: 0, flat: 0 };
+    this.view = { lens: this.lens, books: this.placed, pen: null, under: null, over: [], strewn: strew(gl, ink), stones: STONES, lamp: 0, flicker: 1, revision: 0, flat: 0 };
   }
 
   /** Fonts. Await once before the first frame. */
@@ -162,8 +162,9 @@ export class BookScene {
     else {
       const to = this.mode === 'table' ? this.home() : SHOT.naming, k = this.settings.reducedMotion ? 2.2 : 3.4;
       for (const key of ['y', 'vh', 'pitch'] as const) this.shot[key] = damp(this.shot[key], to[key], k, dt);
-      if (this.mode === 'naming') this.updateNaming(dt); else if (this.mode === 'sinking') this.updateSinking(dt);
+      if (this.mode === 'naming') this.updateNaming(); else if (this.mode === 'sinking') this.updateSinking(dt);
     }
+    this.slipIn = damp(this.slipIn, this.mode === 'naming' && this.named ? 1 : 0, 9, dt);
     this.scrapIn = damp(this.scrapIn, this.mode === 'naming' && this.strokes.length ? 1 : 0, 9, dt);
   }
 
@@ -195,7 +196,7 @@ export class BookScene {
   // ---- the name ----
 
   private startNaming() {
-    this.mode = 'naming'; this.rested = 0; this.strokes = [];
+    this.mode = 'naming'; this.strokes = [];
     const s = this.now!;
     s.plate ??= new TitlePlate(this.gl, this.ink, this.type);
     s.plate.write([], '', 0, 0);
@@ -203,14 +204,12 @@ export class BookScene {
     this.field = new NameField(document.body);
     this.audio.play('pickTool');
   }
-  private updateNaming(dt: number) {
+  private updateNaming() {
     if (this.live) this.audio.penMove(this.live.speed, this.live.pressure);
     if (this.stale || this.live) { this.view.revision++; this.now!.plate!.write(this.strokes, '', 0, 0, this.live); this.stale = false; }
-    const ready = isWriting(this.strokes) || (this.field?.value.trim() ?? '') !== '';
-    if (this.live || !ready || this.field?.busy) { this.rested = 0; return; }
-    this.rested += dt;
-    if (this.rested > REST_S) { this.mode = 'sinking'; this.t = 0; this.audio.play('coverInk'); }
   }
+  /** Is there a name to say OK to? */
+  private get named() { return isWriting(this.strokes) || (this.field?.value.trim() ?? '') !== ''; }
   private updateSinking(dt: number) {
     const s = this.now!;
     this.t += dt;
@@ -229,7 +228,7 @@ export class BookScene {
     this.open();
   }
   /** Not finished after all: the ink rises to the surface again. */
-  private wakeInk() { this.mode = 'naming'; this.rested = 0; this.now!.look.wet = 1; this.stale = true; }
+  private wakeInk() { this.mode = 'naming'; this.now!.look.wet = 1; this.stale = true; }
   private leaveNaming() {
     this.field?.remove(); this.field = null; this.live = null; this.strokes = [];
     const s = this.now!;
@@ -312,6 +311,8 @@ export class BookScene {
   }
 
   private downNaming(p: Ptr, c: { x: number; y: number }, cover: boolean) {
+    const at = this.ndc(p), near = (on: PlacedPaper, w: number, h: number) => { const s = this.lens.project(on.model[12]!, on.model[13]!, 0); return Math.abs(at.x - s.x) < w && Math.abs(at.y - s.y) < h; };
+    if (this.slip && this.slipIn > 0.5 && near(this.slip, 0.14, 0.14)) { this.field?.blur(); this.touch = { id: p.id, kind: 'ok', held: 0 }; return; }
     if (this.field?.busy) { this.field.blur(); return; }
     if (cover && c.x > 0) {
       if (!p.pen && p.t - lastPenAt < PALM_MS) return;
@@ -319,8 +320,7 @@ export class BookScene {
       if (this.mode === 'sinking') this.touch = { id: p.id, kind: 'hurry', held: 0, at: c }; else this.write(p, c);
       return;
     }
-    const n = this.ndc(p), s = this.lens.project(this.scrapPlace.model[12]!, this.scrapPlace.model[13]!, 0);
-    if (this.scrapIn > 0.5 && Math.abs(n.x - s.x) < 0.09 && Math.abs(n.y - s.y) < 0.12) { this.touch = { id: p.id, kind: 'undo', held: 0 }; return; }
+    if (this.scrapIn > 0.5 && near(this.scrapPlace, 0.09, 0.12)) { this.touch = { id: p.id, kind: 'undo', held: 0 }; return; }
     const slot = this.slotAt(p);
     if (slot) this.touch = { id: p.id, kind: 'shelf', slot, held: 0 };
   }
@@ -346,14 +346,15 @@ export class BookScene {
     this.touch = null;
     if (t.kind === 'write') {
       if (this.live && !cancelled) this.strokes.push(this.live.finish());
-      this.live = null; this.stale = true; this.rested = 0;
+      this.live = null; this.stale = true;
       this.audio.penStop();
     }
     if (cancelled) return;
     if (t.kind === 'note' && (t.row === 'calm' || t.row === 'export' || t.row === 'import')) this.useNote(t.row, 0);
     else if (t.kind === 'outside') { this.note.want = 0; this.audio.play('sheetClose', { gain: 0.8 }); }
     else if (t.kind === 'hurry' && this.mode === 'sinking') this.t = Math.max(this.t, SINK_S + ADMIRE_S);
-    else if (t.kind === 'undo') { this.strokes.pop(); this.stale = true; this.rested = 0; this.audio.play('undo'); }
+    else if (t.kind === 'ok' && this.mode === 'naming' && this.named) { this.mode = 'sinking'; this.t = 0; this.audio.play('paperTap'); this.audio.play('coverInk'); }
+    else if (t.kind === 'undo') { this.strokes.pop(); this.stale = true; this.audio.play('undo'); }
     else if (t.kind === 'book' && t.held < 0.7) { this.audio.play('paperTap'); if (this.now!.book) this.open(); else this.startNaming(); }
     else if (t.kind === 'shelf') this.take(t.slot!);
   }
@@ -421,7 +422,7 @@ export class BookScene {
 
   private papers(f: Frame) {
     const v = this.view, n = this.note;
-    v.under = v.over = null;
+    v.under = null; v.over.length = 0;
     if (n.t > 0 && n.paper) {
       const place = (this.notePlace ??= { paper: n.paper, model: mat4(), seed: 2.4, curl: 0.35, corner: 0.8, held: 0, squared: 0, found: false, drop: { model: mat4(), soft: 1, dark: 0 } });
       const out = easeOut(seg(n.t, 0, 0.42)), up = easeInOut(seg(n.t, 0.36, 1)), o = this.now!.pose, cam = this.camera;
@@ -434,13 +435,20 @@ export class BookScene {
       place.held = up; place.curl = lerp(0.1, 0.45, up); place.corner = lerp(0.1, 0.9, up);
       p.x += p.z * 0.10; p.y += p.z * 0.12; p.z = up > 0.02 ? THICK : 0.02;
       heldMatrix(place.drop.model, p, 0, size); place.drop.soft = 0.4 + 5 * up; place.drop.dark = lerp(0.55, 0.42, up);
-      if (up > 0) v.over = place; else v.under = place;
+      if (up > 0) v.over.push(place); else v.under = place;
     }
-    if (this.scrapIn > 0.01 && !v.over) {
+    if (this.slipIn > 0.01 && !v.over.length) {
+      if (!this.slip) { const paper = new Paper(this.gl, SLIP_W, SLIP_H, 64); writeSlip(paper, this.ink, this.type); this.slip = { paper, model: mat4(), seed: 3.7, curl: 0.15, corner: 0.4, held: 0, squared: 0, found: false, drop: { model: mat4(), soft: 0.5, dark: 0.5 } }; }
+      const s = this.slip, p = this.held;
+      p.x = lerp(24, 14.7, easeOut(this.slipIn)); p.y = 6.1; p.z = 0.03; p.yaw = -0.07;
+      poseMatrix(s.model, p); poseMatrix(s.drop.model, { ...p, x: p.x + 0.12, y: p.y + 0.16, z: 0.01 });
+      v.over.push(s);
+    }
+    if (this.scrapIn > 0.01 && (!v.over.length || v.over[0] === this.slip)) {
       const s = this.scrapPlace, k = this.scrapIn, p = this.held;
       p.x = lerp(20, 12.6, easeOut(k)); p.y = 10.2; p.z = 0.03; p.yaw = 0.16;
       poseMatrix(s.model, p); poseMatrix(s.drop.model, { ...p, x: p.x + 0.12, y: p.y + 0.16, z: 0.01 });
-      v.over = s;
+      v.over.push(s);
     }
   }
   private held: Pose = { x: 0, y: 0, z: 0, yaw: 0 };

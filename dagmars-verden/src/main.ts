@@ -1,5 +1,6 @@
 import { watchScreen } from './core/screen';
 import { Game } from './game';
+import { VersionLine } from './version';
 
 const canvas = document.getElementById('c') as HTMLCanvasElement, lamp = document.getElementById('lamp'), q = new URLSearchParams(location.search);
 const rest = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
@@ -39,6 +40,8 @@ function guard(game: Game) {
   });
 }
 
+const version = new VersionLine(() => location.reload());
+
 async function launch() {
   if (import.meta.env.PROD && await renewed()) { location.reload(); return; }
   // Missing on plain http, which is how the game is tried out on a home network.
@@ -47,6 +50,7 @@ async function launch() {
   // Off to the graphics process, so that it compiles while fonts and books are being fetched.
   game.gl.flush();
   guard(game);
+  game.onTable = (on) => version.show(on);
   await game.start();
   watchScreen(canvas);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (lamp) { lamp.style.opacity = '0'; setTimeout(() => lamp.remove(), 1000); } }));
@@ -56,4 +60,4 @@ async function launch() {
   Object.assign(window, { __ready: true });
 }
 
-void launch().catch(giveUp).finally(() => { if (import.meta.env.PROD) void navigator.serviceWorker?.register('./sw.js').catch(() => undefined); });
+void launch().catch(giveUp).finally(() => { if (import.meta.env.PROD) void navigator.serviceWorker?.register('./sw.js').then((r) => version.follow(r), () => undefined); });

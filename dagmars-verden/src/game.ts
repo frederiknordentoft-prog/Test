@@ -47,6 +47,9 @@ export class Game {
   private fingers = new Map<number, { hand: Hand; at: Ptr }>();
   readonly governor = new Governor(() => { this.f.quality = this.governor.quality; });
 
+  /** Does the book lie closed on the table, with nobody writing on it? */
+  onTable: (on: boolean) => void = () => {};
+
   constructor(private canvas: HTMLCanvasElement) {
     const gl = (this.gl = createGL(canvas));
     this.audio = createAudio();
@@ -349,6 +352,7 @@ export class Game {
   private update(alpha: number, dt: number) {
     const { f, stage, props } = this;
     f.dt = dt; f.time += dt;
+    this.onTable(this.mode === 'table' && this.scene.mode === 'table');
     if (this.portrait) { this.scene.wait(dt); if (this.mode === 'page') stage?.hush(); return; }
     if (this.mode === 'table') this.scene.update(dt);
     else if (this.mode === 'field') this.field.update(dt);

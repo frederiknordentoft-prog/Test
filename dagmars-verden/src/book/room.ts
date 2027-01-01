@@ -14,7 +14,7 @@ export type PenPose = Pose & { roll: number };
 export type RoomView = {
   lens: Lens; books: readonly PlacedBook[]; pen: PenPose | null;
   /** Loose papers: behind the last book, and in front of everything. */
-  under: PlacedPaper | null; over: PlacedPaper | null;
+  under: PlacedPaper | null; over: PlacedPaper[];
   /** What always lies on the table, under everything else. */
   strewn: readonly PlacedPaper[]; stones: readonly Stone[];
   /** 0 dark .. 1 lamp fully up. flicker: around 1, only for the finished picture. */
@@ -144,7 +144,7 @@ export class Room {
       this.notePose(b.pose); this.note(b.look.wet); this.note(b.look.title ? 1 : 0); this.note(b.look.cloth[0]);
       if (b.open) { this.note(b.open.cover); this.note(b.open.flat); this.note(b.open.image ? 1 : 0); this.noteAll(b.open.leaves); }
     }
-    this.notePose(v.pen); this.note(v.pen ? v.pen.roll : 0); this.notePaper(v.under); this.notePaper(v.over);
+    this.notePose(v.pen); this.note(v.pen ? v.pen.roll : 0); this.notePaper(v.under); this.note(v.over.length); for (const p of v.over) this.notePaper(p);
     return this.moved;
   }
   /** Compared with what was drawn, not with the last frame: slow movements add up until they can be seen. */
@@ -175,7 +175,7 @@ export class Room {
       gl.disable(gl.BLEND);
     }
     if (v.pen) this.drawPen(this.penProg, v.pen, v, f.time, false);
-    if (v.over) this.paper.draw(v.over, v.lens, v.lamp, f.time, this.cast);
+    for (const p of v.over) this.paper.draw(p, v.lens, v.lamp, f.time, this.cast);
     s.scene.resolve();
   }
 

@@ -26,7 +26,10 @@
     @media (prefers-reduced-motion:reduce){#lamp{animation:none}}
     #word{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#d6be9c;background:#0E0C0A;font:italic 24px Alegreya,Georgia,serif}
     #turn{display:none;position:absolute;left:0;right:0;bottom:calc(9% + env(safe-area-inset-bottom));padding:0 24px;text-align:center;text-wrap:balance;color:#d6be9c;text-shadow:0 1px 6px #0E0C0A,0 0 18px #0E0C0A;font:italic 24px/1.35 Alegreya,Georgia,serif;pointer-events:none}
-    @media (orientation:portrait){#turn{display:block}}
+    #version{position:absolute;left:calc(8px + env(safe-area-inset-left));bottom:calc(4px + env(safe-area-inset-bottom));padding:14px 16px;color:rgba(214,190,156,.62);text-shadow:0 1px 4px #0E0C0A;font:500 20px "Alegreya Sans",sans-serif;pointer-events:none;transition:opacity .5s}
+    #version.ready{color:#f0dec0;pointer-events:auto}
+    #version.away{opacity:0;pointer-events:none}
+    @media (orientation:portrait){#turn{display:block}#version{display:none}}
   </style>
 </head>
 <body><canvas id="c"></canvas><div id="lamp"></div><div id="turn">Vend skærmen på langs.<br>Virker det ikke, så slå rotationslåsen fra.</div><script type="module" src="./src/main.ts"></script></body>
