@@ -13,6 +13,8 @@ Vil I holde hende inde i spillet, så brug **Styret adgang** (Indstillinger → 
 ## Er det den nyeste udgave?
 Øverst til venstre på startskærmen står versionen og datoen. Under står **✓ Nyeste version**, eller at en ny er på vej. Når den er hentet, bliver feltet grønt: **Ny version er klar. Tryk her**. Det samme findes nederst i forældrepanelet. Appen spørger nettet, når den åbnes, og hver gang den kommer frem fra baggrunden.
 
+Intet felt betyder en udgave fra før 2.1. "Opdater" i Safari hjælper ikke på den: luk appen helt, og åbn den igen med wi-fi. Fra 2.2 afløser den nye så selv den gamle, mens den er åben.
+
 ## Til de voksne
 Hold tandhjulet i hubben nede i to sekunder: tidsgrænse, lyd, mikrofon, egen titelsang, hvad Elin øver, og hvilket trin hvert spil står på, familiens egne ord til Tryllestaven, Elins udseende, hvilket dyr Guli-bas er, tegninger og optagelser.
 

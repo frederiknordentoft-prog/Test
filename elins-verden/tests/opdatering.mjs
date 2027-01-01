@@ -2,13 +2,15 @@
 // node tests/opdatering.mjs [prøve …]  (bygger først tre udgaver i en midlertidig mappe)
 import { execSync } from 'node:child_process'; import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs'; import { createServer } from 'node:http'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { assert, browser, sleep } from './lib.mjs';
-const T = mkdtempSync(join(tmpdir(), 'elin-')), [A, B, C] = ['a', 'b', 'c'].map((d) => join(T, d)), type = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', png: 'image/png', mp3: 'audio/mpeg', webmanifest: 'application/json' };
-execSync('npx vite build', { stdio: 'ignore' }); for (const d of [A, B, C]) cpSync('dist', d, { recursive: true });
+const T = mkdtempSync(join(tmpdir(), 'elin-')), [A, B, C, D] = ['a', 'b', 'c', 'd'].map((d) => join(T, d)), type = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', png: 'image/png', mp3: 'audio/mpeg', webmanifest: 'application/json' };
+execSync('npx vite build', { stdio: 'ignore' }); for (const d of [A, B, C, D]) cpSync('dist', d, { recursive: true });
 const V = JSON.parse(readFileSync(join(A, 'version.json'))), walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 // B er "den nye" med et andet nummer, også dér hvor det er flettet ind i teksten. C er lagt op samme dag uden nyt nummer
 for (const f of walk(B).filter((f) => /\.js$/.test(f))) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(`\`${V.version}\``, '`9.9`').replaceAll(`"${V.version}"`, '"9.9"').replaceAll(`ersion ${V.version}`, 'ersion 9.9'));
 const maerk = (d, id, version) => { for (const f of ['sw.js', 'index.html']) writeFileSync(join(d, f), readFileSync(join(d, f), 'utf8').replaceAll(V.id, id)); writeFileSync(join(d, 'version.json'), JSON.stringify({ ...V, id, version })); };
 maerk(B, 'nynynynyny', '9.9'); maerk(C, 'sammenummer', V.version);
+// D er som dem fra før versionsfeltet: uden mærke i siden
+maerk(D, 'gammelgamm', '2.0'); writeFileSync(join(D, 'index.html'), readFileSync(join(D, 'index.html'), 'utf8').replace(/<meta name="udgave"[^>]*>/, '')); writeFileSync(join(D, 'sw.js'), readFileSync(join(D, 'sw.js'), 'utf8').replace(/if \(!\(await \(await c\.match.*\n/, '\n'));
 
 // Serveren: rod = den udgave, der ligger på nettet. saer[fil] = { rod, status, vent, haeng, max }
 let rod = A, saer = {}, spurgt = {};
@@ -32,7 +34,7 @@ const side = async (ctx) => {
 };
 const klarA = async (s) => { rod = A; await s.aabn(); await s.vent('nyeste'); await s.lager(); await sleep(300); };
 const PR = {
-  async 'hele vejen'(s) { await klarA(s); await s.skud('nyeste'); await s.p.reload(); await s.vent('nyeste'); rod = B; saer['voice.bin'] = { vent: 1500 }; await s.frem(); const h = await s.vent('henter'); assert(h.ny === '9.9', 'forkert nummer'); await s.skud('henter'); await s.vent('klar'); await s.skud('klar'); await s.skiftet('nynynynyny'); await s.skud('skiftet'); },
+  async 'hele vejen'(s) { await klarA(s); await s.skud('nyeste'); await s.p.reload(); await s.vent('nyeste'); rod = B; saer['voice.bin'] = { vent: 1500 }; await s.frem(); const h = await s.vent('henter'), n0 = s.n; assert(h.ny === '9.9', 'forkert nummer'); await s.skud('henter'); await s.vent('klar'); await s.skud('klar'); await sleep(1500); assert(s.n === n0, 'genindlæste uden tryk'); await s.skiftet('nynynynyny'); await s.skud('skiftet'); },
   async 'uden net'(s, ctx) { await klarA(s); await ctx.setOffline(true); await s.p.reload(); await s.vent('net'); await s.skud('net'); await ctx.setOffline(false); await s.vent('nyeste'); await ctx.setOffline(true); await s.felt(); await s.vent('net'); },
   async 'samme nummer, nyt indhold'(s) { await klarA(s); rod = C; await s.frem(); await s.vent('klar'); await s.skiftet('sammenummer'); },
   async 'en fil kan ikke hentes'(s) { await klarA(s); rod = B; saer['voice.bin'] = { status: 503 }; await s.frem(); await s.vent('fejl'); await s.skud('fejl'); saer = {}; await s.vent('klar', 30000); },
@@ -44,6 +46,7 @@ const PR = {
   async 'fejlsvar'(s) { await klarA(s); saer['version.json'] = { status: 500 }; await s.felt(); await s.vent('net'); saer = {}; await s.vent('nyeste', 30000); },
   async 'første hentning knækker'(s) { rod = A; saer['voice.bin'] = { status: 503 }; await s.aabn(); await s.vent('nyeste'); await sleep(800); saer = {}; await s.frem(); await s.lager(); rod = B; await sleep(500); await s.frem(); await s.vent('klar'); await s.skiftet('nynynynyny'); },
   async 'første besøg med gammel side'(s) { rod = B; saer['index.html'] = { rod: A }; for (const f of walk(A).filter((f) => /\.(js|css)$/.test(f) && !/sw\.js$/.test(f)).map((f) => f.slice(A.length + 1))) saer[f] = { rod: A }; await s.aabn(); await s.aldrig('nyeste', 1500); saer = {}; await s.vent('klar', 30000); await s.skiftet('nynynynyny'); },
+  async 'fra før versionsfeltet'(s) { rod = D; await s.p.goto(U); await s.p.waitForFunction(() => window.__elin?.scene); await s.lager(); await sleep(500); rod = B; const f = s.n; await s.p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())); for (let i = 0; i < 100 && s.n === f; i++) await sleep(80); const o = await s.vent('nyeste'); assert(o.id === 'nynynynyny', 'tog ikke selv over'); await sleep(1500); assert(s.n === f + 1, `genindlæst ${s.n - f} gange`); assert((await s.p.evaluate(() => caches.keys())).length === 1, 'den gamle ligger der endnu'); },
   async 'barnet når at gå i gang'(s) { await klarA(s); rod = B; await s.frem(); await s.vent('klar'); await s.p.evaluate(() => { navigator.serviceWorker.addEventListener('controllerchange', () => 0); __elin.scene.begin(); }); const f = s.n; await s.p.evaluate(() => __elin.scene.nodes.find((n) => n.tag === 'version').onTap()); await sleep(4000); assert(s.n === f, 'afbrød barnet'); assert((await s.nu()).scene === 'hub', 'ikke i hubben'); },
   async 'forældrepanelet'(s) { await klarA(s); rod = B; await s.p.evaluate(() => { const n = __elin.nodes().find((n) => n.tag === 'gear'); window.__g = { x: n.x, y: n.y }; }); const g = await s.p.evaluate(() => __g), cdp = await s.p.context().newCDPSession(s.p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [g] }); await s.p.waitForSelector('#udgave', { state: 'attached' }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await s.vent('klar'); await sleep(600); assert((await s.p.textContent('#udgave')) === 'Skift til den nye version', 'panelet siger det ikke'); const f = s.n; await s.p.evaluate(() => document.querySelector('#udgave').click()); await sleep(3000); assert(s.n === f + 1 && (await s.nu()).id === 'nynynynyny', 'skiftede ikke'); },
 };
