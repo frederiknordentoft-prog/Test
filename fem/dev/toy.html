@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Legetøj</title>
+<style>html,body{margin:0;height:100%;background:#1B0E18;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}#host{position:absolute;inset:0}
+#t{position:absolute;top:24px;left:50%;transform:translateX(-50%);color:#FFF1E2;font:16px system-ui;opacity:.5;pointer-events:none}</style></head>
+<body><div id="host"></div><div id="t"></div>
+<script type="module">
+import * as snd from '../js/core/sound.js';
+const q = new URLSearchParams(location.search), id = q.get('toy') || 'sand', key = 'devtoy.' + id, secs = +(q.get('secs') || 40);
+if (q.get('fresh')) localStorage.removeItem(key);
+addEventListener('pointerdown', () => snd.unlock(), true);
+let saved = null; try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+const mod = (await import(`../js/toys/${id}.js`)).default, host = document.getElementById('host');
+const make = (s) => mod.create(host, { saved: s, colors: ['#F2603C', '#F5B84B', '#4FB99F', '#4E8FD0', '#D07FBE'], snd, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+let toy = make(saved); toy.start();
+addEventListener('resize', () => toy.resize());
+document.addEventListener('visibilitychange', () => document.hidden ? toy.pause() : toy.resume());
+const end = performance.now() + secs * 1000; let over = false;
+self.__toy = () => toy;
+self.__finish = async () => { if (over) return; over = true; await toy.finish(); const s = toy.save(); localStorage.setItem(key, JSON.stringify(s)); document.getElementById('t').textContent = 'slut · ' + JSON.stringify(s)?.length + ' tegn'; return s; };
+self.__remake = () => { const s = toy.save(); toy.destroy(); toy = make(s); toy.start(); over = false; };
+setInterval(() => { if (over) return; const l = Math.ceil((end - performance.now()) / 1000); document.getElementById('t').textContent = l; if (l <= 0) self.__finish(); }, 250);
+</script></body></html>

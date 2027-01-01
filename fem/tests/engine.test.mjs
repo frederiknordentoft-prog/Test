@@ -1,0 +1,38 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { pickSet, record, adjust, lookalikes, differing, tilesFor, distance, TOP } from '../js/core/engine.js';
+import { WORDS } from '../data/words.js'; import { SENTENCES } from '../data/sentences.js';
+const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const fresh = (l = 1) => ({ sets: 0, level: { ord: l, byg: l, saet: l }, placing: { ord: true, byg: true, saet: true }, hist: { ord: [], byg: [], saet: [] }, rec: { ord: {}, byg: {}, saet: {} } });
+const key = (o) => o.w;
+/** A child who reads words up to `skill` well, and harder ones worse and worse; guesses 1 of 4. */
+function child(skill, sets, seed, mode = 'ord', items = WORDS, k = key) {
+  const S = fresh(), r = rng(seed), seen = [], lv = [];
+  for (let s = 0; s < sets; s++) {
+    const set = pickSet(mode, items, S, k, r); assert.equal(set.length, 5); assert.equal(new Set(set.map(k)).size, 5);
+    for (const o of set) { const p = Math.max(0.25, Math.min(0.97, 0.95 - (o.l - skill) * 0.22)); record(mode, k(o), r() < p ? 'clean' : 'miss', S); seen.push(o); }
+    S.sets++; adjust(mode, S); lv.push(S.level[mode]);
+  }
+  return { S, seen, lv };
+}
+test('a beginner stays low, a good reader gets up fast', () => {
+  const end = (k) => { const a = []; for (let i = 0; i < 40; i++) { const { lv } = child(k, 40, i + 1); a.push(lv.slice(-20).reduce((x, y) => x + y) / 20); } return a.reduce((x, y) => x + y) / 40; };
+  const low = end(1), mid = end(4), high = end(8); console.log('mean level after 20-40 sets: skill 1 →', low.toFixed(1), '· 4 →', mid.toFixed(1), '· 8 →', high.toFixed(1));
+  assert.ok(low < 3.2, 'low ' + low); assert.ok(mid > 3 && mid < 6.5, 'mid ' + mid); assert.ok(high > 6.8, 'high ' + high);
+});
+test('variation: few repeats, hard words come back', () => {
+  const { seen, S } = child(4, 30, 7), uniq = new Set(seen.map(key)).size; console.log(uniq, 'different words in', seen.length);
+  assert.ok(uniq > 75); const missed = Object.values(S.rec.ord).filter((r) => r.miss && r.due < S.sets - 6 && r.box === 0); assert.ok(missed.length <= 12, 'forgotten ' + missed.length);
+});
+test('a word never comes twice in a row of two sets unless it was missed', () => {
+  for (let i = 0; i < 30; i++) { const { seen } = child(6, 20, 100 + i); for (let s = 1; s < 20; s++) { const a = new Set(seen.slice(s * 5 - 5, s * 5).map(key)); const same = seen.slice(s * 5, s * 5 + 5).filter((o) => a.has(key(o))).length; assert.ok(same <= 2, `${same} repeats`); } }
+});
+test('goes on for ever without running dry', () => { child(9, 400, 3); child(6, 200, 5, 'saet', SENTENCES, (o) => o.id); });
+test('wrong pictures look like the word and can never also be right', () => {
+  let first = 0, n = 0; for (const o of WORDS) for (let i = 0; i < 4; i++) { const l = lookalikes(o, WORDS, 3, rng(i)); assert.equal(l.length, 3, o.w); assert.equal(new Set(l.map(key)).size, 3); for (const p of l) { assert.ok(p !== o && !(o.x || []).includes(p.w) && !(p.x || []).includes(o.w), `${o.w}/${p.w}`); n++; if (p.w[0] === o.w[0]) first++; } }
+  console.log(Math.round((100 * first) / n) + ' % of the wrong answers start with the same letter');
+});
+test('tiles can always build the word, and the extra ones are no use', () => {
+  for (const o of WORDS) { const t = tilesFor(o, WORDS, rng(4)); assert.equal(t.parts.join(''), o.w); const left = t.tiles.slice(); for (const p of t.parts) { const i = left.indexOf(p); assert.ok(i >= 0, o.w); left.splice(i, 1); } assert.ok(left.length >= 1, o.w + ' has no extra'); for (const p of left) assert.ok(!t.parts.includes(p)); assert.ok(t.tiles.length <= 9, o.w + ' ' + t.tiles.length); }
+});
+test('differing letters', () => { assert.deepEqual(differing('ben', 'bus'), [false, true, true]); assert.deepEqual(differing('fjernsyn', 'fjer'), [false, false, false, false]); assert.equal(distance('hus', 'mus'), 1); });
+test('top level holds', () => { const S = fresh(8); S.hist.ord = Array(10).fill(1); assert.equal(adjust('ord', S), 0); assert.equal(S.level.ord, TOP.ord); });

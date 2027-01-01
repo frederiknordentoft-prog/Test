@@ -1,0 +1,1 @@
+{"type":"module","private":true,"name":"fem","scripts":{"test":"node --test tests/ && node tools/check-data.mjs","build":"node tools/build.mjs"}}
