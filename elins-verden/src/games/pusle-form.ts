@@ -15,7 +15,9 @@ interface Maal extends Target { lag: Lag }
 /** En klods på bordet. lagt = dens plads i figuren, foer = pladsen, den lige er løftet fra, v = vinklen, der mangler, mens den drejer. */
 interface Klods { nr: number; k: string; r: number; n: Node; lagt: Lag | null; foer: Lag | null; v: number; /** Midten af dens fag i bakken. */ fx: number; fy: number; fs: number; vip: number }
 /** Det, hun var i gang med. Kommer hun tilbage, eller bygges scenen om, ligger klodserne der endnu. */
-let gemt: { i: number; o: Opgave; lagt: [number, number, Lag | null][]; rester: number; making: Form['making']; at: number; ombygget: boolean } | null = null;
+let gemt: { i: number; o: Opgave; lagt: [number, number, Lag | null][]; rester: number; at: number; ombygget: boolean } | null = null;
+/** Hvor langt hun var nået. Gik noget i stykker midt i en fest, begynder hun ikke forfra. */
+let naaet: { done: number; making: Form['making']; at: number } | null = null;
 const LILLE = 124;
 
 /** Formpuslespillet: klodser bliver til figurer, og figurerne vågner. */
@@ -28,12 +30,12 @@ export class Form extends Game {
 
   setup() {
     const { w, h } = this, tw = clamp(w * 0.27, 292, 340); this.B = { x: 184, y: 74, w: w - 184 - tw - 28, h: h - 92 }; this.bakke = { x: w - tw - 14, y: 74, w: tw, h: h - 92 }; this.rounds = 4; this.tapTwice = false; // et tryk mere drejer klodsen i stedet for at sende den af sted
-    if (gemt && Date.now() - gemt.at > 180000) gemt = null; if (gemt?.ombygget) { this.done = gemt.i; this.making = gemt.making; }
+    if (gemt && Date.now() - gemt.at > 180000) gemt = null; if (naaet && Date.now() - naaet.at < 180000) { this.done = naaet.done; this.making = naaet.making; } naaet = null;
   }
   drawBack(g: G) { sprite2(g, 'formbord', this.w, this.h, (q) => bordet(q, this.w, this.h, this.B, this.bakke)); }
-  private husk(ombygget: boolean) { gemt = this.finished || this.busy || !this.klodser.length || this.vaagen ? null : { i: this.done, o: this.o, lagt: this.klodser.map((s) => [s.nr, s.r, s.lagt ?? (s.foer && this.steder(s).some((t) => skriv([t.lag]) === skriv([s.foer!])) ? s.foer : null)]), rester: this.rester, making: this.making, at: Date.now(), ombygget }; }
+  private husk(ombygget: boolean) { gemt = this.finished || this.busy || !this.klodser.length || this.vaagen ? null : { i: this.done, o: this.o, lagt: this.klodser.map((s) => [s.nr, s.r, s.lagt ?? (s.foer && this.steder(s).some((t) => skriv([t.lag]) === skriv([s.foer!])) ? s.foer : null)]), rester: this.rester, at: Date.now(), ombygget }; }
   bevar() { this.husk(true); }
-  leave() { if (!gemt?.ombygget) this.husk(false); dropSprites('form'); }
+  leave() { if (!gemt?.ombygget) this.husk(false); naaet = this.finished || !this.done ? null : { done: this.done, making: this.making, at: Date.now() }; dropSprites('form'); }
 
   async round(i: number) {
     const lv = this.level, igen = gemt?.i === i ? gemt : null; gemt = null; const tving = new URLSearchParams(location.search), proeve = tving.has('test') ? tving.get('type') : null;
