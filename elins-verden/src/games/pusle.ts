@@ -103,7 +103,7 @@ export class Puslespil extends Game {
     await faerdig; this.spiller = false; this.loest = null; this.hint = null; this.prompt = [];
     if (store.pusle === pl) { store.pusle = null; save(); } // et andet halvt puslespil bliver liggende
     // Et par skæve forsøg hører med til at lægge puslespil; kun mange tæller
-    const taal = pl.type === 'mangler' ? 2 : Math.ceil((pl.n * pl.m) / 4) + 1; this.mistakes = this.fejl <= taal ? 0 : this.fejl <= taal * 2.5 ? 1 : 3; this.hints = this.hjulpet > 1 + pl.n * pl.m * 0.2 ? 2 : 1;
+    const taal = pl.type === 'mangler' ? 2 : Math.ceil((pl.n * pl.m) / 4) + 1; this.mistakes = this.fejl <= taal ? 0 : this.fejl <= taal * 2.5 ? 1 : 3; this.hints = this.hjulpet > (pl.type === 'mangler' ? 0 : 1 + pl.n * pl.m * 0.2) ? 2 : 1; // i 'mangler' er hver brik en hel opgave
     const m = this.making; if (!m || m.k !== 'puslespil' || m.n * m.m <= pl.n * pl.m) this.making = { k: 'puslespil', motiv: pl.motiv, n: pl.n, m: pl.m };
     if (pl.type !== 'mangler') this.hele++; this.lagt.push(pl.motiv); await this.levende(pl); this.ryd(); this.pl = null;
   }
