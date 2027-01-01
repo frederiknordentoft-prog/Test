@@ -1,5 +1,23 @@
 {
  "valg.pusle": "Saml et puslespil!",
  "valg.pusle.form": "Byg med former!",
- "valg.pusle.byt": "Brikkerne er byttet om!"
+ "valg.pusle.byt": "Brikkerne er byttet om!",
+ "byt.velkommen": "Åh nej, brikkerne er hoppet rundt! Kan du hjælpe?",
+ "byt.strimler": "Billedet er klippet i strimler. Byt dem, til det passer.",
+ "byt.vendt": "En af brikkerne står på hovedet. Tryk på den!",
+ "byt.vendt2": "Nogle af brikkerne står på hovedet. Kan du finde dem alle sammen?",
+ "byt.rolig": "Den her vender rigtigt. Kig efter en, der ser tosset ud.",
+ "byt.tosse": "Hov, de er blevet blandet sammen! Giv dem deres eget hoved og deres egen krop igen.",
+ "byt.frit": "Lav dit helt eget tossedyr! Tryk på hoved, krop og ben.",
+ "byt.danser": "Se, den danser! Sikke et skønt tossedyr!",
+ "byt.byt": "Byt om på brikkerne, til hele billedet er samlet.",
+ "byt.historie": "Hvad sker der først, og hvad sker der så? Sæt historien i rækkefølge.",
+ "byt.drej": "Brikkerne ligger på siden. Tryk på dem, så drejer de rundt.",
+ "byt.bunke": "To billeder er blandet sammen. Kan du skille dem ad igen?",
+ "byt.begge": "Brikkerne er både drejet og byttet om. Tryk for at dreje, og træk for at bytte.",
+ "byt.skub": "Der er ét tomt hul. Tryk på en brik, så glider den hen i hullet.",
+ "byt.smelt": "Kan du se? De to passer sammen, og nu hænger de fast.",
+ "byt.kant": "Kig på kanten. Hvilken brik fortsætter billedet?",
+ "byt.lyser": "Jeg hjælper dig lidt på vej. Prøv der, hvor det lyser.",
+ "byt.faerdig": "Nu er hele billedet samlet! Prøv at trykke på det."
 }
