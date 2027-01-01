@@ -6,7 +6,7 @@ import { hush, loadMusic, music } from './engine/audio';
 import { GAMES, TOP, drawings, films, levelOf, raps, resetProgress, save, setSong, store, type GameId, type LegId } from './store';
 import { LEGE } from './lege';
 import { resetTime } from './app';
-import { DATO, VERSION } from './version';
+import { DATO, VERSION, skift, standTekst, tjek, udgave } from './version';
 
 export let defaultSong: () => Promise<void> = async () => {};
 export const setDefaultSong = (f: () => Promise<void>) => (defaultSong = f);
@@ -55,7 +55,8 @@ export function openPanel() {
   <section><h2>Tegninger</h2><div id="draw"><p>Her er ingen tegninger endnu.</p></div></section>
   <section><h2>Optagelser</h2><p>Raps og film ligger kun på denne iPad.</p><button class="btn quiet" id="norec">Slet alle optagelser</button></section>
   <section><h2>Begynd forfra</h2><p>Spillene tilpasser sværhedsgraden efter barnet. ${store.figs.length} figurer er samlet.</p><button class="btn quiet" id="reset">Nulstil figurer, rum og niveauer</button></section>
-  <footer>Elins Verden, version ${VERSION} fra ${DATO}. Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
+  <section><h2>Version ${VERSION}</h2><p>Fra ${DATO}. <b id="stand"></b></p><button class="btn quiet" id="udgave"></button></section>
+  <footer>Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('button'); if (!t) return;
@@ -67,6 +68,7 @@ export function openPanel() {
     if (t.id === 'wake') { resetTime(); t.textContent = 'Tiden er nulstillet'; }
     if (t.id === 'reset') { if (t.dataset.sure) { resetProgress(); t.textContent = 'Nulstillet'; } else { t.dataset.sure = '1'; t.textContent = 'Tryk igen for at nulstille'; } }
     if (t.id === 'norec') { if (d.sure) void Promise.all([raps, films].map(async (h) => { for (const r of await h.all()) await h.remove(r.key); })).then(() => (t.textContent = 'Slettet')); else { d.sure = '1'; t.textContent = 'Tryk igen for at slette'; } }
+    if (t.id === 'udgave' && !skift()) void tjek(true);
     if (t.id === 'nosong') void setSong(null).then(() => defaultSong()).then(() => ($('#songmsg').textContent = 'Den oprindelige sang er valgt.'));
     save();
     if (t.classList.contains('x')) dlg.close();
@@ -92,10 +94,11 @@ export function openPanel() {
       fig.innerHTML = `<img src="${url}" alt="Tegning"><div><button class="btn">Del</button><button class="btn quiet">Slet</button></div>`;
       const [share, del] = fig.querySelectorAll('button');
       share.onclick = () => { const f = new File([blob], 'tegning.png', { type: 'image/png' }); if (navigator.canShare?.({ files: [f] })) void navigator.share({ files: [f] }).catch(() => {}); };
-      del.onclick = () => { void drawings.remove(key); URL.revokeObjectURL(url); fig.remove(); };
+      del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'Tryk igen for at slette'; return; } void drawings.remove(key); URL.revokeObjectURL(url); fig.remove(); };
       box.append(fig);
     }
   });
-  dlg.addEventListener('close', () => { dlg.remove(); onClose(); });
+  const visStand = () => { const klar = udgave.stand === 'klar'; $('#stand').textContent = klar ? 'En ny version er klar.' : standTekst() + (udgave.stand === 'nyeste' ? '.' : ''); $('#udgave').textContent = klar ? 'Skift til den nye version' : 'Se efter ny version'; }, ur = setInterval(visStand, 400); visStand();
+  dlg.addEventListener('close', () => { clearInterval(ur); dlg.remove(); onClose(); });
   dlg.showModal();
 }

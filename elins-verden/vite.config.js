@@ -20,10 +20,11 @@ export default defineConfig({
       // Opstartsbilleder hentes af iPadOS ved installation og skal ikke fylde i offline-lageret
       const files = walk('dist').filter((f) => !/splash|sw\.js|LICENSE/.test(f)).sort(), h = createHash('sha1');
       for (const f of files) h.update(relative('dist', f)).update(readFileSync(f));
+      const id = h.digest('hex').slice(0, 10); writeFileSync('dist/index.html', readFileSync('dist/index.html', 'utf8').replace('__UDGAVE__', id));
       const list = ['./', ...files.map((f) => './' + relative('dist', f)).filter((f) => f !== './index.html')];
-      writeFileSync('dist/sw.js', readFileSync('src/sw.js', 'utf8').replace('__HASH__', h.digest('hex').slice(0, 10)).replace('__FILES__', JSON.stringify(list)));
+      writeFileSync('dist/sw.js', readFileSync('src/sw.js', 'utf8').replace('__HASH__', id).replace('__FILES__', JSON.stringify(list)));
       // Ligger uden for offline-lageret, så den altid fortæller, hvad der er på nettet lige nu
-      writeFileSync('dist/version.json', JSON.stringify({ version, dato }));
+      writeFileSync('dist/version.json', JSON.stringify({ version, dato, id }));
     },
   }],
 });

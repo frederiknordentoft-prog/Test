@@ -92,7 +92,7 @@ export class Hub extends Scene {
   }
   /** Ønsket fra samlebogen: en tankeboble med skyggen over de spil, der kan give den. */
   private dream(at: Node, i: number) {
-    const f = store.wish!, dx = at.x < this.w * 0.2 ? 66 : -62;
+    const f = store.wish!, dx = at.x < this.w * 0.2 || at.tag === 'pusle' ? 66 : -62; // ved Puslebordet til højre, fri af tårnet
     const n = this.add((g) => {
       sprite(g, 'hdream' + dx, 170, 190, (q) => { q.shadowColor = 'rgba(46,31,71,.22)'; q.shadowBlur = 10; q.shadowOffsetY = 5; const s = dx > 0 ? -1 : 1; fill(q, path((p) => { for (const [x, y, r] of [[0, -20, 48], [-34, -8, 30], [34, -10, 30], [0, 10, 34], [s * 28, 48, 10], [s * 40, 66, 6]]) { p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU); } }), '#ffffff'); });
       g.translate(0, -14); silhouette(g, f, 74, '#7a65b8');
