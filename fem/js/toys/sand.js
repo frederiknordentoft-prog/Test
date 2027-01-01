@@ -407,7 +407,8 @@ function create(host, ctx) {
   }
 
   // --- Hands
-  const fingers = Array.from({ length: 10 }, () => ({ id: -1, mode: '', x: 0, y: 0, sx: 0, sy: 0, lx: 0, ly: 0, c: 0, age: 0, ax: 0, ay: 0, move: false, src: 0, down: 0, downY: 0, from: 0, side: 0 }));
+  // A free slot has id null. Never test the sign: Safari on iPad gives fingers large negative ids.
+  const fingers = Array.from({ length: 10 }, () => ({ id: null, mode: '', x: 0, y: 0, sx: 0, sy: 0, lx: 0, ly: 0, c: 0, age: 0, ax: 0, ay: 0, move: false, src: 0, down: 0, downY: 0, from: 0, side: 0 }));
   const ghost = { c: 0, age: 0, ax: 0, ay: 0, move: false, src: 0, lx: CX, ly: 0, sx: 0, sy: 0 };
   let touched = false, idle = 0, over = false, dead = false, width = 1, height = 1, S = 2, footX = 0, footY = 0, dpr = 1, quality = 2;
   const T = new Float32Array(4);                      // grid to screen: origin, cos * S, sin * S
@@ -485,7 +486,7 @@ function create(host, ctx) {
   function onDown(e) {
     if (over || dead) return;
     e.preventDefault(); snd.unlock(); sounds();
-    const f = slot(e.pointerId) || slot(-1); if (!f) return;
+    const f = slot(e.pointerId) || slot(null); if (!f) return;
     try { canvas.setPointerCapture(e.pointerId); } catch {}
     const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     f.id = e.pointerId; f.touch = e.pointerType === 'touch'; f.x = f.down = x; f.y = f.downY = y; f.age = 0; toGrid(f, x, y); f.sx = f.lx; f.sy = f.ly;
@@ -501,12 +502,12 @@ function create(host, ctx) {
     const f = slot(e.pointerId); if (!f) return;
     const b = canvas.getBoundingClientRect(); f.x = e.clientX - b.left; f.y = e.clientY - b.top;
   }
-  function release(f) { if (f.mode === 'tilt') tiltTo = 0; f.id = -1; f.mode = ''; }
+  function release(f) { if (f.mode === 'tilt') tiltTo = 0; f.id = null; f.mode = ''; }
   // The glass must not think the finger is gone while it is still there: for a touch, only a real lift counts, or that no finger is left.
   let down = 0;
   function onUp(e) { const f = slot(e.pointerId); if (f && !(e.type !== 'pointerup' && e.pointerType === 'touch' && down)) release(f); }
   const stop = (e) => { e.preventDefault(); down = e.targetTouches.length; };
-  const lift = (e) => { down = e.targetTouches.length; if (!down) for (const f of fingers) if (f.id >= 0 && f.touch) release(f); };
+  const lift = (e) => { down = e.targetTouches.length; if (!down) for (const f of fingers) if (f.id !== null && f.touch) release(f); };
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp); canvas.addEventListener('lostpointercapture', onUp);
   canvas.addEventListener('touchstart', stop, { passive: false }); canvas.addEventListener('touchend', lift); canvas.addEventListener('touchcancel', lift); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -516,7 +517,7 @@ function create(host, ctx) {
     tick++; emitted = landed = slid = 0; flood = false;
     transform();
     for (let i = 0; i < 10; i++) {
-      const f = fingers[i]; if (f.id < 0) continue;
+      const f = fingers[i]; if (f.id === null) continue;
       if (f.mode === 'tilt') {
         // Held on the foot without rocking the glass: then she wants sand, as everywhere else.
         if (++f.age > 18 && Math.hypot(f.x - f.down, f.y - f.downY) < 8 && !tiltTo) { f.mode = 'wall'; f.c = colour; colour = (colour + 1) % 5; }
@@ -701,7 +702,7 @@ function create(host, ctx) {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     let n = 0;                                        // a breath of coloured light under each finger
-    for (let i = 0; i < 10; i++) { const f = fingers[i]; if (f.id < 0 || f.mode === 'tilt') continue; const k = n++ * STRIDE; glow[k] = f.lx; glow[k + 1] = f.ly; glow[k + 2] = 92; glow[k + 3] = 0.34; glow[k + 4] = 1 + f.c * SHADES; }
+    for (let i = 0; i < 10; i++) { const f = fingers[i]; if (f.id === null || f.mode === 'tilt') continue; const k = n++ * STRIDE; glow[k] = f.lx; glow[k + 1] = f.ly; glow[k + 2] = 92; glow[k + 3] = 0.34; glow[k + 4] = 1 + f.c * SHADES; }
     if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, R.glow); gl.bufferSubData(gl.ARRAY_BUFFER, 0, glow); points(n, 1, 0); }
   }
   function points(n, mode, lag) {
@@ -734,7 +735,7 @@ function create(host, ctx) {
     resize();
   }
   function run() { if (raf || dead) return; last = performance.now(); raf = requestAnimationFrame(frame); }
-  function halt() { cancelAnimationFrame(raf); raf = 0; for (const f of fingers) if (f.id >= 0) release(f); hush(); }
+  function halt() { cancelAnimationFrame(raf); raf = 0; for (const f of fingers) if (f.id !== null) release(f); hush(); }
   function resize() {
     width = host.clientWidth || 1; height = host.clientHeight || 1; dpr = Math.min(self.devicePixelRatio || 1, quality);
     const w = Math.round(width * dpr), h = Math.round(height * dpr);
@@ -748,7 +749,7 @@ function create(host, ctx) {
   let settle = null, ending = null;
   function finish() {
     if (ending) return ending;
-    over = true; for (const f of fingers) if (f.id >= 0) release(f);
+    over = true; for (const f of fingers) if (f.id !== null) release(f);
     drain = 0;
     snd.bell(snd.note(-3), 0.28); snd.bell(snd.note(2), 0.2, 0, 0.16);
     return (ending = new Promise((ok) => {
