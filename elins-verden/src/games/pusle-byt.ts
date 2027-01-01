@@ -277,6 +277,7 @@ export class Byt extends Game {
     return p < 0 ? undefined : n.drag?.targets().find((t) => t === this.maal[p]);
   }
   down(id: number, x: number, y: number) {
+    this.taend(); // to fingre kan lande i samme billede: en brik, der er på vej, må ikke gribes, for så kom den aldrig frem
     const b = this.ramt(x, y);
     if (!b && this.glider && !this.koe && !this.rammer(x, y) && this.brikker.some((q) => q.n.alpha > 0.9 && q.n.hits(x, y, 10))) { this.koe = { id, x0: x, y0: y, x, y, oppe: false }; this.idle = 0; this.finger = { x, y, t: this.t }; return; }
     if (!b) return super.down(id, x, y); if (this.drags.size) return;
