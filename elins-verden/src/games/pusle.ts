@@ -5,7 +5,7 @@ import { bell, hiss, say, sfx, tone, type Line } from '../engine/audio';
 import { clamp, dist, ease, lerp, pick, rand, seeded, shuffle } from '../engine/util';
 import { box, fill, line, live, quality, sprite } from '../art/kit';
 import { sprite2 } from '../art/places';
-import { MH, MOTIVER, MW, egne, klar, tegnMotiv } from '../art/motiv';
+import { MH, MOTIVER, MW, egne, klar, slipMotiv, tegnMotiv } from '../art/motiv';
 import { aeskeBund, bord, brikSti, dug, gavepapir, kortramme, laag, laerred, lige, maatte, midte, omfang, omrids, ramme, skaer, slip, snit, tegnBrik, traebrik, type Ark, type Klip, type Snit } from '../art/pusle-brik';
 import { nyt, opgave, save, store, type Store } from '../store';
 
@@ -41,7 +41,7 @@ export class Puslespil extends Game {
   private pl: Plan | null = null; private z: Snit | null = null; private brikker: Brik[] = []; private ark: Ark | null = null; private kilde: HTMLCanvasElement | null = null; private kilde2: HTMLCanvasElement | null = null; private klip: Klip[] = [];
   private s = 1; private felter: Pt[] = []; private dx = 150; private spiller = false; private loest: (() => void) | null = null; private ting: Node[] = [];
   private fejl = 0; private hjulpet = 0; private gaver = 0; private sidst: Brik | null = null; private raekke = 0; private drypLagt = false; private drypHer: Brik | null = null; private midtLukket = false; private talt = false;
-  private aeske: Node | null = null; private kig = 0; private kurv: Node | null = null; private valg: Node[] = []; private valgt: ((i: number) => void) | null = null; private vaelgNr = 0; /** Hele puslespil lagt i dette besøg: det store kommer altid, også når de manglende brikker kom først. */ private hele = 0; private raad = 0;
+  private aeske: Node | null = null; private kig = 0; private kurv: Node | null = null; private valg: Node[] = []; private valgt: ((i: number) => void) | null = null; private vaelgNr = 0; /** Hele puslespil lagt i dette besøg: det store kommer altid, også når de manglende brikker kom først. */ private hele = 0; /** Billederne fra dette besøg: de kommer ikke igen med det samme. */ private lagt: string[] = []; private raad = 0;
   // ---- Bordet ----
   private get bx() { return this.w - 22 - MW / 2; }
   private get by() { return 74 + MH / 2 + (this.h - 800) * 0.35; }
@@ -53,7 +53,7 @@ export class Puslespil extends Game {
     if (g && Date.now() - direkte < 8000) this.done = Math.min(g.runde, this.rounds - 1);
   }
   bevar() { direkte = Date.now(); this.gem(); }
-  leave() { this.ryd(); }
+  leave() { this.ryd(); if (!this.finished) slipMotiv(); } // gavesalen viser straks hendes billede, så det bliver liggende
   drawBack(g: G) { sprite2(g, 'pusle-bord', this.w, this.h, (q) => bord(q, this.w, this.h)); }
   private ryd() {
     for (const b of this.brikker) b.n.dead = true; for (const n of this.ting) n.dead = true; this.brikker = []; this.ting = []; this.aeske = this.kurv = null; this.drypHer = this.sidst = null;
@@ -61,18 +61,19 @@ export class Puslespil extends Game {
   }
 
   // ---- Valget ----
-  private async motiver(): Promise<string[]> {
+  private async motiver(halv = ''): Promise<string[]> {
     const l = this.level, max = l < 3 ? 1 : l < 5 ? 2 : 3, alle = MOTIVER.map((m) => m.id), let_ = MOTIVER.filter((m) => m.svaer <= max && (l < 6 || m.svaer > 1)).map((m) => m.id), fra = let_.length > 4 ? let_ : alle, ud: string[] = [];
-    const mine: string[] = []; for (const id of shuffle(await this.after(egne()))) if (mine.length < 24 && await this.after(klar(id))) mine.push(id);
-    if (mine.length) ud.push(nyt('pusle.egen', mine));
-    for (let g = 0; ud.length < 3 && g < 30; g++) { const fri = fra.filter((k) => !ud.includes(k)), id = nyt('pusle.motiv', fri.length ? fri : alle, Math.max(3, Math.floor(fra.length * 0.6))); if (!ud.includes(id) && await this.after(klar(id))) ud.push(id); }
-    return shuffle(ud);
+    if (halv) ud.push(halv);
+    // Ét af hendes egne. Kun det valgte hentes frem: tegninger fylder
+    for (let mine = (await this.after(egne())).filter((k) => k !== halv && !this.lagt.includes(k)); mine.length && ud.length < (halv ? 2 : 1);) { const id = nyt('pusle.egen', mine); if (await this.after(klar(id))) ud.push(id); mine = mine.filter((k) => k !== id); }
+    for (let g = 0; ud.length < 3 && g < 30; g++) { const fri = fra.filter((k) => !ud.includes(k) && !this.lagt.includes(k)), id = nyt('pusle.motiv', fri.length ? fri : alle, Math.max(3, Math.floor(fra.length * 0.6))); if (!ud.includes(id) && await this.after(klar(id))) ud.push(id); }
+    const l3 = shuffle(ud.slice(halv ? 1 : 0)); if (halv) l3.splice(1, 0, halv); return l3; // det halve puslespil ligger i midten
   }
   /** Tre billeder (eller tre lukkede æsker) at vælge imellem. Ligger der et halvt puslespil fra tidligere i dag, er det det ene. */
   private async vaelg(i: number): Promise<{ pl: Plan; kort: Node | null }> {
-    const g = store.pusle as Plan | null, gl = g && g.type in TYPER && await this.after(klar(g.motiv)) && (!g.gm || await this.after(klar(g.gm))) ? g : null; if (gl && Date.now() - direkte < 8000) { direkte = 0; return { pl: gl, kort: null }; }
-    const type = opgave('pusle', TYPER as unknown as Record<Type, [number, number]>, this.level), ids = await this.motiver(), hem = type === 'skjult', halv = i === this.vaelgNr && !i ? gl : null; this.vaelgNr = i + 1;
-    if (halv) ids[1] = halv.motiv; const N = ids.length, bred = Math.min(326, (this.w - 50) / N), zoom = Math.min(1, (bred - 22) / 308), c0 = Math.floor(rand(5)), hz = halv && snit(halv.n, halv.m, halv.froe);
+    slipMotiv(); const g = store.pusle as Plan | null, gl = g && g.type in TYPER && await this.after(klar(g.motiv)) && (!g.gm || await this.after(klar(g.gm))) ? g : null; if (gl && Date.now() - direkte < 8000) { direkte = 0; this.vaelgNr = 1; return { pl: gl, kort: null }; }
+    const type = opgave('pusle', TYPER as unknown as Record<Type, [number, number]>, this.level), halv = this.vaelgNr++ ? null : gl, ids = await this.motiver(halv?.motiv), hem = type === 'skjult'; if (i && this.vaelgNr === 1) { this.hele = i; if (this.making?.k === 'puslespil') this.lagt.push(this.making.motiv); } // hun var hjemme midt i besøget
+    const N = ids.length, bred = Math.min(326, (this.w - 50) / N), zoom = Math.min(1, (bred - 22) / 308), c0 = Math.floor(rand(5)), hz = halv && snit(halv.n, halv.m, halv.froe);
     const kort = ids.map((id, j) => {
       const lukket = hem && !(halv && j === 1), x = this.w / 2 + (j - (N - 1) / 2) * bred, y = this.h * 0.4, farve = FARVER[(c0 + j) % 5];
       const n = this.add((q) => {
@@ -88,7 +89,8 @@ export class Puslespil extends Game {
     const j = await new Promise<number>((r) => { this.valgt = r; }); this.valgt = null; this.valg = []; this.prompt = []; sfx.yes(1); const v = kort[j]; fx.sparkle(v.x, v.y, '#ffd75e', 14, 320); this.dryp.react('cheer', 1);
     for (const n of pynt) { n.enabled = false; void this.tween(n, { scale: 0 }, 0.3, ease.in).then(() => { n.dead = true; }); } for (const n of kort) { n.enabled = false; n.update = undefined; if (n !== v) void this.tween(n, { y: this.h + 260, rot: rand(0.4, -0.4) }, 0.45, ease.in).then(() => { n.dead = true; }); } void this.tween(v, { rot: 0 }, 0.2);
     let gm = ''; if (type === 'gaest') { const l = MOTIVER.map((m) => m.id).filter((k) => k !== ids[j]); gm = pick(l); await this.after(klar(gm)); }
-    return { pl: halv && j === 1 ? halv : { ...lavPlan(type, this.level, this.level > 5 ? this.hele : i, ids[j], gm, Math.floor(rand(1e9))), runde: i }, kort: v };
+    if (halv && j === 1) { halv.runde = i; return { pl: halv, kort: v }; }
+    return { pl: { ...lavPlan(type, this.level, this.level > 5 ? this.hele : i, ids[j], gm, Math.floor(rand(1e9))), runde: i }, kort: v };
   }
 
   // ---- En runde ----
@@ -97,14 +99,18 @@ export class Puslespil extends Game {
     if (kort && !hem) { kort.z = 15; sfx.whoosh(); void this.tween(kort, { scale: MW / 280 }, 0.55, ease.inOut); await this.tween(kort, { x: this.bx, y: this.by }, 0.55, ease.inOut); }
     this.byg(pl, !!kort && !hem && frisk); if (kort) { if (hem) { sfx.whoosh(); const a = this.aeskeHjem; kort.z = 41; void this.tween(kort, { ...a, scale: 0.56 }, 0.55, ease.inOut).then(() => { kort.dead = true; }); await this.wait(0.5); } else kort.dead = true; }
     await this.delUd(pl, !!kort && !hem && frisk);
-    const L: Record<Type, Line[]> = { svag: ['pusle.saml'], ramme: ['pusle.ramme'], gaest: pl.vend ? ['pusle.gaest', 'pusle.drej'] : ['pusle.gaest'], drej: ['pusle.drej'], kant: [this.midtLukket ? 'pusle.kantfoerst' : 'pusle.ramme'], skjult: ['pusle.skjult'], mangler: ['pusle.mangler'] };
-    const faerdig = new Promise<void>((r) => { this.loest = r; }); void this.ask(...L[pl.type]); this.hint = () => this.hjaelp(); this.spiller = true; if (this.faerdig()) this.loest!();
+    const faerdig = new Promise<void>((r) => { this.loest = r; }); void this.ask(...this.linjer()); this.hint = () => this.hjaelp(); this.spiller = true; if (this.faerdig()) this.loest!();
     await faerdig; this.spiller = false; this.loest = null; this.hint = null; this.prompt = [];
-    if (store.pusle) { store.pusle = null; save(); }
+    if (store.pusle === pl) { store.pusle = null; save(); } // et andet halvt puslespil bliver liggende
     // Et par skæve forsøg hører med til at lægge puslespil; kun mange tæller
-    const taal = Math.ceil((pl.n * pl.m) / 4) + 1; this.mistakes = this.fejl <= taal ? 0 : this.fejl <= taal * 2.5 ? 1 : 3; this.hints = this.hjulpet > 1 + pl.n * pl.m * 0.2 ? 2 : 1;
+    const taal = pl.type === 'mangler' ? 2 : Math.ceil((pl.n * pl.m) / 4) + 1; this.mistakes = this.fejl <= taal ? 0 : this.fejl <= taal * 2.5 ? 1 : 3; this.hints = this.hjulpet > 1 + pl.n * pl.m * 0.2 ? 2 : 1;
     const m = this.making; if (!m || m.k !== 'puslespil' || m.n * m.m <= pl.n * pl.m) this.making = { k: 'puslespil', motiv: pl.motiv, n: pl.n, m: pl.m };
-    if (pl.type !== 'mangler') this.hele++; await this.levende(pl); this.ryd(); this.pl = null;
+    if (pl.type !== 'mangler') this.hele++; this.lagt.push(pl.motiv); await this.levende(pl); this.ryd(); this.pl = null;
+  }
+  /** Opgaven, som den er lige nu: når gæsterne er sorteret fra, eller alt vender rigtigt, skal Dryp ikke blive ved med at sige det. */
+  private linjer(): Line[] {
+    const ty = this.pl!.type, l: Line[] = []; if (ty === 'svag') return ['pusle.saml']; if (ty === 'skjult') return ['pusle.skjult']; if (ty === 'mangler') return ['pusle.mangler']; if (this.midtLukket) return ['pusle.kantfoerst'];
+    if (this.brikker.some((b) => b.galt === 'gaest' && !b.fast)) l.push('pusle.gaest'); if (this.brikker.some((b) => b.drej && !b.fast)) l.push('pusle.drej'); return l.length ? l : ['pusle.ramme'];
   }
   private get aeskeHjem() { const v = this.matter[0]; return { x: clamp((146 + v[0] + v[2]) / 2, 232, 300), y: 90 }; }
 
@@ -148,7 +154,7 @@ export class Puslespil extends Game {
   private pladser(z: Snit) {
     const s = this.s, dx = (this.dx = z.cw * s + z.tap * s * 0.85 + 5), dy = 152; this.felter = []; let mangler = this.brikker.filter((b) => !b.fast && !b.n.dead).length;
     for (const [x, y, b, h] of this.matter) { const m = Math.max(1, Math.floor((h + 6) / dy)), n = Math.min(Math.max(0, Math.floor((b - 4) / dx + 0.13)), m > 1 ? 9 : Math.max(3, mangler)); /* få brikker fordeles over hele måtten */
-      for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = { x: x + (b * (i + 0.5)) / n, y: y + (h * (j + 0.5)) / m }; if (!this.kurv || Math.abs(p.x - this.kurv.x) > 74 + dx / 2 - 8 || Math.abs(p.y - this.kurv.y) > 120) this.felter.push(p); } mangler -= this.felter.length;
+      for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = { x: x + (b * (i + 0.5)) / n, y: y + (h * (j + 0.5)) / m - (m < 2 ? 6 : 0) }; if (!this.kurv || Math.abs(p.x - this.kurv.x) > 74 + dx / 2 - 8 || Math.abs(p.y - this.kurv.y) > 120) this.felter.push(p); } mangler -= this.felter.length;
     }
     this.felter.reverse(); // nederst først: dér er der kortest op til billedet
   }
@@ -244,7 +250,7 @@ export class Puslespil extends Game {
   }
   /** Efter hvert træk: nye brikker op af æsken, Dryps hjælp, eller måske var det den sidste. */
   private efter(N: number) {
-    if (this.faerdig()) { this.loest?.(); return; }
+    if (this.faerdig()) { this.loest?.(); return; } if (this.pl!.type === 'gaest' || this.pl!.type === 'drej') this.prompt = this.linjer();
     const ude = this.brikker.filter((b) => !b.fast && !b.gemt).length; if (ude < this.felter.length && this.bunke.length) void this.frem(this.bunke.shift()!, false, 0.25);
     const lagt = this.brikker.filter((b) => b.fast && b.plads >= 0).length; if (!this.drypLagt && N > 5 && N < 1e8 && (store.plays[this.leg] ?? 0) > 1 && this.pl!.type !== 'mangler' && !this.pl!.vend && !this.midtLukket && lagt >= N / 2) void this.drypsTur();
   }
@@ -257,9 +263,9 @@ export class Puslespil extends Game {
     if (felt === b.plads && b.drej) { say_('pusle.raaddrej'); b.n.poke(6); return; }
     if (felt === b.plads && this.midtLukket) { say_('pusle.kantfoerst'); return; }
     this.fejl++; b.fejl++; this.raekke = 0;
-    if (b.galt === 'form' || b.galt === 'billede') { if (felt === b.hul) { say_(b.galt === 'form' ? 'pusle.raadform' : 'pusle.raadbillede'); if (b.fejl > 1) this.vaek(b); } else if (b.fejl > 2) say_('pusle.raadbillede'); return; }
+    if (b.galt === 'form' || b.galt === 'billede') { if (felt === b.hul) { say_(b.galt === 'form' ? 'pusle.raadform' : 'pusle.raadbillede'); if (b.fejl > 1) this.vaek(b); } else if (b.fejl > 1) say_('try2'); return; }
     if (b.fejl > 2) { this.sidst = b; this.hints = 1; this.idle = 11; } // tredje gang: hånden viser det
-    else if (++this.raad % 2 === 0 || b.fejl === 2) say_(b.galt === 'gaest' ? 'pusle.fremmed' : felt === GAEST ? 'try2' : b.kant === 2 ? 'pusle.raadhjoerne' : b.kant ? 'pusle.raadkant' : 'pusle.raadfarve');
+    else if (++this.raad % 2 === 0 || b.fejl === 2) say_(b.galt === 'gaest' ? 'pusle.fremmed' : felt === GAEST ? 'try2' : b.drej || b.kant === lige(this.z!, felt) ? 'pusle.raadfarve' : b.kant === 2 ? 'pusle.raadhjoerne' : b.kant ? 'pusle.raadkant' : 'pusle.raadfarve');
   }
   private gem() { const p = this.pl; if (!p || !this.spiller && !p.fast.length || p.type === 'mangler' || this.faerdig()) return; if (p.fast.length) { store.pusle = p; save(); } }
 
