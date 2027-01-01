@@ -38,6 +38,7 @@ const PIGMENTS: Record<PageId, readonly (readonly [RGB, RGB])[]> = {
   // By night everything around is blue and violet: whoever lives there is warm.
   dark: [[HONEY, CORAL], [APRICOT, ROSE], [CORAL, HONEY], [ROSE, APRICOT], [HONEY, ROSE], [APRICOT, OCHRE]], deep: [[CORAL, HONEY], [HONEY, APRICOT], [ROSE, HONEY], [APRICOT, CORAL], [OCHRE, ROSE], [HONEY, CORAL]],
   thread: [[ROSE, HONEY], [HONEY, APRICOT], [CORAL, ROSE], [APRICOT, HONEY], [OCHRE, CORAL], [HONEY, ROSE]], hand: [[CORAL, HONEY], [ROSE, APRICOT], [HONEY, CORAL], [APRICOT, ROSE], [OCHRE, CORAL], [ROSE, HONEY]],
+  white: [[CORAL, HONEY], [TEAL, OCHRE], [ROSE, BLUE], [MARRAM, HONEY], [DUSK, APRICOT], [FERN, LICHEN]],
 };
 /** Flying bits: x, y, speed, size, life, kind. */
 const MOTES = 56, MOTE = 7, CHALK = 0, DUST = 1, DROP = 2, WATER = 3, BUBBLE = 4;

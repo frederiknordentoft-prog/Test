@@ -48,6 +48,8 @@ const ANIMAL: Record<PageId, { draw: () => Drawn; x: number; w: number; h: numbe
   trunk: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.moss }, sleeper: { draw: owl, x: 4, w: 48, h: 41, ground: 40.6, tint: TINT.slate },
   dark: { draw: anglerfish, x: 1, w: 53, h: 43, ground: 43.0, tint: TINT.glow }, deep: { draw: whale, x: 5, w: 46, h: 52, ground: 51.0, tint: TINT.sea },
   thread: { draw: strider, x: 2.5, w: 51, h: 46, ground: 46.0, tint: TINT.slate }, hand: { draw: lizard, x: 3, w: 46, h: 35, ground: 41.0, tint: TINT.rose },
+  // PLACEHOLDER: Viskeren itself, with the face it got.
+  white: { draw: lizard, x: 3, w: 46, h: 35, ground: 41.0, tint: TINT.rose },
 };
 /** Of the room it could have had. It is not what the page is about. */
 const MODEST = 0.74, LEFT_MIDDLE = 300;

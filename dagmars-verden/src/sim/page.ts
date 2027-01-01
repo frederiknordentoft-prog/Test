@@ -40,6 +40,14 @@ export type Web = { x0: Tern; x1: Tern; holds: number; sag: Tern; mend: number }
 /** Viskeren's hand comes after whoever is led, from `from` to `to`, and rubs out what it touches. pace: parts of that creature's own walking speed, never slower than `least` tern/s. Whoever gets past `grasps` untouched, it reaches out for, once. */
 export type Chase = { from: Tern; to: Tern; grasps: Tern; pace: number; least: number; /** Seconds it is content after it got something. */ rest: number };
 
+/**
+ * The last page. Viskeren sits by the path with no face. Where whoever is led has come to `notice` it turns to it; everybody who was ever drawn comes in from the left and builds a stair over stair.x0..x1;
+ * at the top its open hand waits, and lifts whoever steps on it up before the face. hand: width of the palm, and the height it lifts to. face: middle and size of the blank face, head upright.
+ */
+export type Giant = { x: Tern; face: { x: Tern; y: Tern; w: Tern; h: Tern }; notice: Tern; stair: { x0: Tern; x1: Tern; /** As high as it gets, with everybody there. */ top: Tern }; hand: { w: Tern; up: Tern } };
+/** What happens there, in this order. WAIT: nobody is near. SEEN: it turns its head. COME: they come, one after the other. CLIMB: the stair stands. LIFT: on the hand, on its way up. FACE: before the face, the sheet is or may be open. WAKE: the face comes alive. COLOUR: it runs out from there. FREE: for good. */
+export const ACT = { WAIT: 0, SEEN: 1, COME: 2, CLIMB: 3, LIFT: 4, FACE: 5, WAKE: 6, COLOUR: 7, FREE: 8 } as const;
+
 /** What moves by itself on a page, and is the same for everybody who is there. Only sim/things.ts writes it. */
 export type Things = {
   clock: number;
@@ -57,6 +65,10 @@ export type Things = {
   strain: number; tornAt: Tern; torn: number; /** What landings add to it, and it dies away slowly; the first vertex of the thread in page.ground, and for each of them where it was hung up, how far it hangs below that and how fast it swings. */ jolt: number; knot: number; hung: Float32Array; hang: Float32Array; swing: Float32Array;
   /** The hand: where its finger tips are; 0 waiting .. 1 after you; seconds it is still content; how many pieces it has taken; and whether it has had anything at all. */
   handX: Tern; handY: Tern; after: number; content: number; taken: number; had: boolean;
+  /** The last page: see ACT, and seconds in it. guests: how many are on their way, set by the stage. there: how many of them have taken their place, set by whoever moves them. */
+  act: number; actT: number; guests: number; there: number;
+  /** How high the stair is, tern: its steps are part of page.ground. Where the palm is: whoever stands on it goes with it. 0..1 up to the face. */
+  stair: Tern; palm: { x: Tern; y: Tern }; lift: number;
 };
 
 /** How the obstacle was passed, from entering it to the goal. */
@@ -97,7 +109,7 @@ export type PageDef = {
   checkpoints: { x: Tern; y: Tern }[];
   lever?: Lever;
   sleeper?: Sleeper;
-  shades?: Shade[]; swarm?: Swarm; moths?: Moths; shy?: Shy; web?: Web; chase?: Chase;
+  shades?: Shade[]; swarm?: Swarm; moths?: Moths; shy?: Shy; web?: Web; chase?: Chase; giant?: Giant;
   /** Only on a page that is being played, see sim/things.ts. */
   things?: Things;
   /** Which kind of solution was this? Read from how the obstacle was passed. */

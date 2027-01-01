@@ -17,8 +17,8 @@ export type Draft = { page: PageId; strokes: Stroke[]; others?: Record<string, S
 /** How many solutions the field book had to tell about when each page was last read. */
 export type Read = Partial<Record<PageId, number>>;
 
-/** The page on that side, or null at either end of the book. */
-export const beside = (id: PageId, side: -1 | 1): PageId | null => PAGE_ORDER[PAGE_ORDER.indexOf(id) + side] ?? null;
+/** The page on that side, or null at either end of the book. ring: the book has ended, and its last page leads on to the first. */
+export const beside = (id: PageId, side: -1 | 1, ring = false): PageId | null => PAGE_ORDER[PAGE_ORDER.indexOf(id) + side] ?? (ring ? PAGE_ORDER.at(side < 0 ? -1 : 0)! : null);
 
 export const newBook = (id: string, name: string, coverStrokes: Stroke[], createdAt: string): Book => ({
   id, name, coverStrokes, pages: PAGE_ORDER.map((pageId) => ({ pageId, restored: false, found: [], attempts: 0 })),
@@ -36,7 +36,8 @@ export function solve(b: Book, id: PageId, tag: SolutionTag): void {
 function reward(b: Book): void {
   for (const p of b.pages) {
     if (!p.restored) continue;
-    if (!b.pigments.includes(PAGE_PIGMENT[p.pageId])) b.pigments.push(PAGE_PIGMENT[p.pageId]);
+    const pigment = PAGE_PIGMENT[p.pageId];
+    if (pigment && !b.pigments.includes(pigment)) b.pigments.push(pigment);
     const ink = PAGE_INK[p.pageId];
     if (ink && !b.inks.includes(ink)) b.inks.push(ink);
   }
@@ -56,6 +57,7 @@ export function mend(b: Book): Book {
     return { pageId, restored: p?.restored === true, found: list(p?.found), attempts: Number(p?.attempts) || 0 };
   });
   b.name = String(b.name ?? ''); b.coverStrokes = lines(b.coverStrokes); b.createdAt = String(b.createdAt ?? '');
+  if (b.face) { b.face = lines(b.face); if (!b.face.length) delete b.face; }
   b.inks = [...new Set(['ink' as const, ...list(b.inks)])]; b.pigments = list(b.pigments);
   reward(b);
   return b;

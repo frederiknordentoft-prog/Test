@@ -1,5 +1,6 @@
 import { profileAt, VOID, type PageDef, type Profile } from '../sim/page';
 import type { PageId } from '../core/types';
+import { white } from './white';
 import { hand } from './hand';
 
 // Every number here is checked by tests/solutions.test.ts: change one, run it, look at the matrix.
@@ -142,4 +143,4 @@ const thread: PageDef = {
   tag: (t) => (t.usedWings ? 'over' : t.crawled ? 'under' : 'light'),
 };
 
-export const PAGES: Record<PageId, PageDef> = { shore, chasm, crevice, gale, pond, lever, trunk, sleeper, dark, deep, thread, hand };
+export const PAGES: Record<PageId, PageDef> = { shore, chasm, crevice, gale, pond, lever, trunk, sleeper, dark, deep, thread, hand, white };

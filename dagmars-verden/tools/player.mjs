@@ -4,7 +4,7 @@ import { serve, launch, newPage } from './browser.mjs';
 
 export const golden = (n) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${n}.json`, import.meta.url), 'utf8'));
 
-export const PAGES = ['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand'];
+export const PAGES = ['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand', 'white'];
 export const PIGMENTS = ['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night', 'moon', 'abyss', 'dew', 'dawn'];
 
 export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = '', page: reuse } = {}) {

@@ -3,12 +3,13 @@ import { clamp, damp, lerp } from '../core/math';
 import type { Tern } from '../core/types';
 import { emit, hurl, lightness, toInk, type Body } from './body';
 import { stepChase } from './chase';
+import { stepFinale } from './finale';
 import { distanceTo, lampOf, lightsOf, shines, type Light } from './light';
-import { profileAt, VOID, type Lever, type PageDef, type Shy, type Sleeper, type Swarm, type Things, type Web } from './page';
+import { ACT, profileAt, VOID, type Lever, type PageDef, type Shy, type Sleeper, type Swarm, type Things, type Web } from './page';
 import { isVoid } from './terrain';
 
 export const newThings = (): Things => ({ clock: 0, tilt: 0, turning: 0, pressed: 0, held: 0, hooked: false, breath: 0, stir: 0, awake: -1, calm: false, heard: 0,
-  lit: new Float32Array(0), swarm: { x: 0, y: 0 }, swarmWay: 1, swarmRest: 0, fetching: false, moths: 0, mothX: 0, mothY: 0, open: 0, spark: { x: 0, y: 0, r: 0, t: 0 }, strain: 0, tornAt: 0, torn: 0, jolt: 0, knot: 0, hung: new Float32Array(0), hang: new Float32Array(0), swing: new Float32Array(0), handX: -99, handY: 0, after: 0, content: 0, taken: 0, had: false });
+  lit: new Float32Array(0), swarm: { x: 0, y: 0 }, swarmWay: 1, swarmRest: 0, fetching: false, moths: 0, mothX: 0, mothY: 0, open: 0, spark: { x: 0, y: 0, r: 0, t: 0 }, strain: 0, tornAt: 0, torn: 0, jolt: 0, knot: 0, hung: new Float32Array(0), hang: new Float32Array(0), swing: new Float32Array(0), handX: -99, handY: 0, after: 0, content: 0, taken: 0, had: false, act: ACT.WAIT, actT: 0, guests: 0, there: 0, stair: 0, palm: { x: 0, y: 0 }, lift: 0 });
 
 /** A page of its own to play on: its ground can move, and what happens there touches no other game. hooked: the trunk lies as it was left, up. */
 export function livePage(def: PageDef, restored = false, hooked = false): PageDef {
@@ -20,7 +21,7 @@ export function livePage(def: PageDef, restored = false, hooked = false): PageDe
     const { x0, x1 } = def.web, n = page.ground.findIndex((v) => v[0] >= x1) - (t.knot = page.ground.findLastIndex((v) => v[0] <= x0)) + 1;
     t.hung = Float32Array.from({ length: n }, (_, i) => page.ground[t.knot + i]![1]); t.hang = new Float32Array(n); t.swing = new Float32Array(n);
   }
-  if (restored) { t.lit.fill(1); t.open = 1; }
+  if (restored) { t.lit.fill(1); t.open = 1; t.act = ACT.FREE; }
   if (hooked && page.lever) { t.tilt = 1; t.hooked = true; tiltGround(page, page.lever, 1); }
   return page;
 }
@@ -39,6 +40,7 @@ export function stepThings(page: PageDef, bodies: readonly Body[], dt: number): 
   if (page.shy) draw(page.shy, t, bodies, dt);
   if (page.web) hang(page, page.web, t, bodies, dt);
   if (page.chase) stepChase(page, page.chase, t, bodies[0], dt, toInk);
+  if (page.giant) stepFinale(page, page.giant, t, bodies[0], dt);
 }
 
 // ---------------------------------------------------------------- the trunk on the stone

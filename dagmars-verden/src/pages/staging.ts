@@ -55,6 +55,7 @@ export const STAGING: Record<PageId, Staging> = {
   thread: { shots: shots([6, 33, 0.16], [15, 40, 0.36, 7.5], [29, 40, 0.38, 6], [44, 38, 0.28], [52, 35, 0.16]), haunts: haunts([10.6, 24, -2], [58.5, 66, -8]) },
   // Whoever runs is in the middle: as much room for what comes as for the way home.
   hand: { shots: shots([8, 36, 0.17, 5], [16, 40, 0.19, 0], [124, 40, 0.19, 0], [135, 38, 0.18, 5], [142, 35, 0.15]), haunts: haunts([4.4, 0, -4], [146.5, 152, -6]) },
+  white: { shots: shots([6, 34, 0.16], [40, 38, 0.18], [56, 41, 0.16, 9], [74, 41, 0.3, 6], [96, 38, 0.18], [130, 36, 0.18], [166, 34, 0.16]), haunts: haunts([30, 40, -4], [140, 150, -6]) },
 };
 
 /** The picture from x, written into `out`. */

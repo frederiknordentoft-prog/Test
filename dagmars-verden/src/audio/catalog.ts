@@ -41,7 +41,7 @@ const ONLY: Record<string, Chapter[]> = {
 };
 /** Null for what is always there. */
 export const chaptersOf = (id: string): readonly Chapter[] | null => ONLY[id.slice(0, id.lastIndexOf('/'))] ?? ONLY[id] ?? null;
-const WHERE: Record<Place, Chapter | null> = { table: null, shore: 'sea', chasm: 'sea', crevice: 'sea', gale: 'sea', pond: 'forest', lever: 'forest', trunk: 'forest', sleeper: 'forest', dark: 'night', deep: 'night', thread: 'night', hand: 'night' };
+const WHERE: Record<Place, Chapter | null> = { table: null, shore: 'sea', chasm: 'sea', crevice: 'sea', gale: 'sea', pond: 'forest', lever: 'forest', trunk: 'forest', sleeper: 'forest', dark: 'night', deep: 'night', thread: 'night', hand: 'night', white: 'night' };
 export const chapterAt = (p: Place | null): Chapter | null => p && WHERE[p];
 
 export function renderSound(id: SoundId): Clip {

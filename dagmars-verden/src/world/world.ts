@@ -22,6 +22,8 @@ import type { RGB } from '../core/palette';
 import type { Light } from './scene';
 import { Curtain } from './shy';
 import { Silk } from './web';
+import { GiantView } from './giant';
+import { Heavens } from './weather';
 import { Wisp } from './wisp';
 
 /** Whoever walks here: feet at x, y. */
@@ -55,6 +57,8 @@ export class World {
   /** The clock the simulation uses for gusts, so that what is seen is what pushes. Follows f.time if never set. */
   gustClock = NaN;
   readonly grade: Grade;
+  /** Only on the last page: Viskeren by the path, and a sky one can reach. */
+  readonly giant: GiantView | null; readonly heavens: Heavens | null;
   private kit: Kit;
   private scene: Composed;
   private far: Layer[]; private ground: Layer; private near: Layer[]; private over: Layer; private front: Layer[];
@@ -118,6 +122,7 @@ export class World {
     if (page.web) this.silk = new Silk(gl, this.kit, page);
     if (page.shy) this.curtain = new Curtain(gl, this.kit, page);
     if (page.chase) this.hand = new Hand(gl, this.kit, page, s.hand);
+    this.giant = page.giant ? new GiantView(gl, page, s.giant) : null; this.heavens = page.giant ? new Heavens() : null;
     this.puffs = new Puffs(gl, page.lever ? page.lever.y + page.lever.drop + 2 : NaN); this.tilt = page.things?.tilt ?? 0; this.flock = new Flock(s.birds); this.wisp = new Wisp(gl, s.wisp);
     for (let i = 0; i < ACTORS; i++) this.actors.push({ x: 0, y: 0, w: 1, h: 1, ground: 0, airborne: false });
     const o = page.obstacle.rect;
@@ -136,7 +141,7 @@ export class World {
 
   get stats() {
     const { all } = this;
-    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0) + (this.lake?.tris ?? 0) + (this.flow?.tris ?? 0) + (this.flyers?.tris ?? 0) + (this.silk?.tris ?? 0) + (this.curtain?.tris ?? 0) + (this.hand?.tris ?? 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
+    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0) + (this.lake?.tris ?? 0) + (this.flow?.tris ?? 0) + (this.flyers?.tris ?? 0) + (this.silk?.tris ?? 0) + (this.curtain?.tris ?? 0) + (this.hand?.tris ?? 0) + (this.giant?.tris ?? 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
   }
   private draws = 0; private drawnTris = 0;
 
@@ -168,6 +173,7 @@ export class World {
     this.flyers?.update(f); this.silk?.update(f, bodies);
     if (this.curtain) { const { x, y } = this.curtain.at; this.curtain.near = this.lightNear(x, y); this.curtain.update(f); }
     if (this.page.things) this.hand?.update(f, this.page.things);
+    this.heavens?.update(f); this.giant?.update(f);
     this.fadeWisp(f, actors);
     this.asks = damp(this.asks, f.revealR < 0 && actors[0] && actors[0].x > this.page.goal.x + 3 ? 1 : 0, 1.6, f.dt);
     this.flock.update(f, actors);
@@ -271,7 +277,7 @@ export class World {
     this.lake?.drawFarRings(f, this.z(this.slots.flow)); this.flow?.draw(f, this.z(this.slots.flow));
     for (const l of this.near) { this.setLayer(blend.use(), l); this.ranges(f, l, l.blend); }
     gl.disable(gl.DEPTH_TEST);
-    this.silk?.draw(f); this.curtain?.draw(f, false);
+    this.silk?.draw(f); this.curtain?.draw(f, false); this.giant?.drawBack(f, this.heavens!.night);
     this.drawBirds(f, false);
     gl.depthMask(true);
   }
@@ -300,7 +306,7 @@ export class World {
     this.setLayer(over, this.over); this.ranges(f, this.over, this.over.blend);
     if (this.puffs.active) { setFrame(kit.puff.use(), f).set('uSand', s.sand).set('uFalls', SOIL); this.puffs.mesh.draw(gl.POINTS); }
     this.curtain?.draw(f, true); this.lake?.drawFront(f); this.flow?.drawFront(f);
-    this.flyers?.draw(f); this.hand?.draw(f, this.night);
+    this.flyers?.draw(f); this.hand?.draw(f, this.night); this.giant?.drawFront(f, this.heavens!.night);
     if (f.quality > 0) {
       const blend = this.setSheets(kit.blend, f);
       for (const l of this.front) { this.setLayer(blend, l); this.ranges(f, l, l.blend); }
@@ -338,7 +344,7 @@ export class World {
   /** Textures and programs are shared between pages and stay. */
   dispose() {
     for (const l of this.all) l.mesh.dispose();
-    this.lake?.dispose(); this.flow?.dispose(); this.flyers?.dispose(); this.silk?.dispose(); this.curtain?.dispose(); this.hand?.dispose();
+    this.lake?.dispose(); this.flow?.dispose(); this.flyers?.dispose(); this.silk?.dispose(); this.curtain?.dispose(); this.hand?.dispose(); this.giant?.dispose();
     this.measure?.mesh.dispose(); this.puffs.dispose(); this.wisp.dispose(); this.sky.dispose();
   }
 }

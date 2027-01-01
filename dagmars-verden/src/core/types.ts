@@ -5,7 +5,7 @@
 export type Tern = number;
 export type InkId = 'ink' | 'feather' | 'graphite' | 'amber' | 'glow';
 export type PigmentId = 'coral' | 'sea' | 'ochre' | 'dusk' | 'fir' | 'russet' | 'leaf' | 'night' | 'moon' | 'abyss' | 'dew' | 'dawn';
-export type PageId = 'shore' | 'chasm' | 'crevice' | 'gale' | 'pond' | 'lever' | 'trunk' | 'sleeper' | 'dark' | 'deep' | 'thread' | 'hand';
+export type PageId = 'shore' | 'chasm' | 'crevice' | 'gale' | 'pond' | 'lever' | 'trunk' | 'sleeper' | 'dark' | 'deep' | 'thread' | 'hand' | 'white';
 
 /** p: pressure 0..1 (already derived from speed for fingers). t: ms since stroke start. */
 export type Point = { x: Tern; y: Tern; p: number; t: number };
@@ -67,6 +67,8 @@ export type PageState = { pageId: PageId; restored: boolean; found: SolutionTag[
 export type Book = {
   id: string; name: string; coverStrokes: Stroke[]; pages: PageState[];
   inks: InkId[]; pigments: PigmentId[]; finished: boolean; version: 1; createdAt: string;
+  /** The face Viskeren got, in sheet coordinates, and when it got its first one. */
+  face?: Stroke[]; ended?: string;
 };
 export type Settings = { volume: number; music: number; reducedMotion: boolean };
 export type Backup = { format: 'dagmar-book'; version: 1; book: Book; drawings: Drawing[] };

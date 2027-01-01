@@ -239,6 +239,8 @@ export const SCORES: Record<Place, PlaceScore> = {
     ],
     pulse: [[0, 3, 0.42, 0], [2.5, 4, 0.28, 0.1], [5, 5, 0.36, 0], [7.25, 4, 0.22, 0.35], [6, 3, 0.18, 0.7]],
   },
+  // PLACEHOLDER until the last page has its own music.
+  get white() { return this.shore; },
   // D, where the book began, but in minor and running: a five, a six that has already lost a beat. Before the colour there are only pieces of the motif.
   // Then the run lets go, the shore's own scale comes back with the light, and the whole tune is played once more, slowly.
   hand: {
