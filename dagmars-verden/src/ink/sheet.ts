@@ -17,10 +17,12 @@ export type SheetOpen = { strokes: readonly Stroke[]; inks: readonly InkId[]; pi
   fresh?: readonly (InkId | PigmentId)[];
   /** Lines that were here once: a trace of lead, to draw after. */
   trace?: readonly Stroke[];
+  /** The trace is the outline of what the paper lies over, and stays when the sheet is emptied. */
+  lasting?: boolean;
 };
 export type Tool = { kind: 'pen'; ink: InkId } | { kind: 'wash'; pigment: PigmentId } | { kind: 'eraser' };
 
-const OPEN_S = 0.46, CLOSE_S = 0.36, FLIP_S = 0.5;
+const OPEN_S = 0.46, CLOSE_S = 0.36, FLIP_S = 0.5, MELT_S = 1.1;
 const REST_S = 1.2, CURL = 2.55, ROLL = 2.75;
 const ERASER_R = 0.42, PALM_MS = 10_000, TOUCH = 40;
 /** Beside a sheet lower than this, css px, the tools are smaller and lie in two rows. */
@@ -50,7 +52,7 @@ export class Sheet {
   private inks: readonly InkId[] = ['ink']; private pigments: readonly PigmentId[] = [];
   private fresh: readonly ToolId[] = [];
   private items: Item[] = []; private ids: ToolId[] = [];
-  private trace: readonly Stroke[] = []; private strokes: Stroke[] = []; private history: Stroke[][] = [];
+  private trace: readonly Stroke[] = []; private lasting = false; private strokes: Stroke[] = []; private history: Stroke[][] = [];
   /** Finished but still wet: drawn live until they have dried into the layer. */
   private wet: { stroke: Stroke; at: number }[] = [];
   private layer: Target | null = null; private spare: Target | null = null;
@@ -73,7 +75,9 @@ export class Sheet {
   /** Folding or unfolding: input is ignored. */
   get busy() { return this.phase === 'opening' || this.phase === 'closing'; }
   /** 0 folded away .. 1 flat. Drive the world's grid, dimming and music from this. */
-  get openness() { return this.phase === 'open' ? 1 : this.phase === 'closed' ? 0 : this.phase === 'opening' ? clamp(this.t / OPEN_S, 0, 1) : 1 - clamp(this.t / CLOSE_S, 0, 1); }
+  get openness() { return this.phase === 'open' ? 1 : this.phase === 'closed' ? 0 : this.phase === 'opening' ? clamp(this.t / OPEN_S, 0, 1) : 1 - clamp(this.t / this.closes, 0, 1); }
+  /** It does not fold away, but melts into what it lies on. */
+  private melting = false; private get closes() { return this.melting ? MELT_S : CLOSE_S; }
   get drawing(): readonly Stroke[] { return this.strokes; }
 
   /** Bake the tools ahead of time (behind a page turn, say), so the first open() does not stutter. */
@@ -82,6 +86,7 @@ export class Sheet {
   open(o: SheetOpen) {
     this.strokes = o.strokes.slice(); this.history = []; this.wet = []; this.touches.clear();
     this.inks = o.inks; this.pigments = o.pigments; this.fresh = o.fresh ?? [];
+    this.lasting = o.lasting ?? false; this.melting = false;
     this.trace = (o.trace ?? []).filter((s) => s.tool === 'pen').map((s) => ({ ...s, ink: 'graphite', pts: s.pts.map((p) => ({ ...p, p: 0.35 * p.p })) }));
     const { tool } = this;
     if ((tool.kind === 'pen' && !o.inks.includes(tool.ink)) || (tool.kind === 'wash' && !o.pigments.includes(tool.pigment)) || tool.kind === 'eraser')
@@ -92,7 +97,7 @@ export class Sheet {
     this.items = [];
     this.place(o.rect);
     this.stale = PAPER_CLIP;
-    this.audio.play('sheetOpen');
+    this.audio.play('sheetOpen', this.lasting ? { rate: 0.62 } : undefined);
   }
 
   /** Size of the tools, and the distance from pan to pan, css px. */
@@ -127,6 +132,13 @@ export class Sheet {
     this.endStrokes(true);
     this.touches.clear();
     this.audio.play('sheetClose');
+  }
+  /** Instead of close(), when the same ink already lies in the same place under it: only the paper goes, from its edges in. */
+  melt() {
+    if (this.phase !== 'open') return;
+    this.phase = 'closing'; this.melting = true; this.t = 0;
+    this.endStrokes(true);
+    this.touches.clear();
   }
 
   /** The creature has taken over: from now on the paper is empty where it was. */
@@ -300,7 +312,7 @@ export class Sheet {
     this.settle();
     if (this.layer) this.refresh(this.layerPpt, performance.now()); // The old sheet takes its wet lines along.
     this.remember();
-    this.strokes = []; this.trace = [];
+    this.strokes = []; if (!this.lasting) this.trace = [];
     [this.layer, this.spare] = [this.spare, this.layer];
     this.flip = 0;
     this.stale = PAPER_CLIP;
@@ -329,7 +341,7 @@ export class Sheet {
     if (this.phase === 'closed') return;
     this.t += dt; this.time += dt; this.flip = Math.min(1, this.flip + dt / FLIP_S);
     if (this.phase === 'opening' && this.t >= OPEN_S) { this.phase = 'open'; this.t = 0; }
-    if (this.phase === 'closing' && this.t >= CLOSE_S) { this.phase = 'closed'; this.still?.dispose(); this.still = null; return; }
+    if (this.phase === 'closing' && this.t >= this.closes) { this.phase = 'closed'; this.still?.dispose(); this.still = null; return; }
     let active = false;
     for (const t of this.touches.values()) if (t.kind === 'draw') {
       active = true;
@@ -367,7 +379,7 @@ export class Sheet {
   }
   private calmNow = false;
   /** Taking back is only offered when there is something to take back. */
-  private shows(i: Item) { return this.phase === 'closing' || (this.phase === 'open' && this.t > i.delay && (i.id !== 'undo' || this.history.length > 0) && (i.id !== 'blank' || this.strokes.length > 0)); }
+  private shows(i: Item) { return this.phase === 'closing' && (!this.melting || i.out.x > 0.5) || (this.phase === 'open' && this.t > i.delay && (i.id !== 'undo' || this.history.length > 0) && (i.id !== 'blank' || this.strokes.length > 0)); }
 
   private touch<K extends Touch['kind']>(kind: K): Extract<Touch, { kind: K }> | null {
     for (const t of this.touches.values()) if (t.kind === kind) return t as Extract<Touch, { kind: K }>;
@@ -386,6 +398,7 @@ export class Sheet {
     at.x = Math.round(this.rect.x * f.dpr); at.y = Math.round(this.rect.y * f.dpr); at.ppt = view.ppt; at.resX = f.resX; at.resY = f.resY;
     this.sprites.prepare(this.ids, f.dpr);
     this.refresh(view.ppt, now);
+    if (this.melting) { this.drawMelting(f); return; }
     const pose = this.sheetPose(), glow = clamp(this.curl.x, 0, 1) * (0.72 + 0.28 * Math.sin(this.time * 2.1));
     if (this.phase === 'open' && this.calmNow && this.flip >= 1) this.drawStill(f, pose, glow); else this.drawPaper(f, pose, glow);
     if (this.phase === 'open' && !this.inkHidden) {
@@ -401,6 +414,18 @@ export class Sheet {
     }
   }
   private readonly at: Placement = { x: 0, y: 0, ppt: 1, resX: 1, resY: 1 };
+
+  private drawMelting(f: Frame) {
+    const { gl, at } = this, u = clamp(this.t / MELT_S, 0, 1);
+    if (!this.still || this.still.w !== f.resX || this.still.h !== f.resY) { this.still?.dispose(); this.still = new Target(gl, f.resX, f.resY); }
+    const before = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    this.still.bind([0, 0, 0, 0]);
+    this.drawPaper(f, this.sheetPose(), 0);
+    for (const i of this.items) if (i.lift.x > 0.5) this.drawItem(i, f);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, before);
+    gl.viewport(0, 0, f.resX, f.resY);
+    this.paper.melt(this.still.tex, at, u);
+  }
 
   /** Everything but the ink on a flat sheet. As soon as the sheet bends, its ink is part of it. */
   private drawPaper(f: Frame, pose: Pose, glow: number) {
@@ -492,7 +517,7 @@ export class Sheet {
   private settle() { for (const w of this.wet) w.at = -1e9; }
 
   private sheetPose(): Pose {
-    const p = this.pose, o = this.openness, u = this.calm ? 1 : o;
+    const p = this.pose, o = this.melting ? 1 : this.openness, u = this.calm ? 1 : o;
     const a = easeInOut(smooth01(0.10, 0.74, u)), b = easeInOut(smooth01(0.40, 1, u)), slide = easeOut(smooth01(0, 0.62, u));
     p.foldX = Math.PI * (1 - a); p.foldY = Math.PI * (1 - b);
     p.bendX = 0.11 * Math.sin(Math.PI * a); p.bendY = 0.13 * Math.sin(Math.PI * b);
@@ -503,7 +528,7 @@ export class Sheet {
   }
 
   /** While the top sheet folds, the blank ones and the tools just slip off the table. 0..1. */
-  private get dropped() { return this.phase === 'closing' ? (1 - this.openness) ** 2 : 0; }
+  private get dropped() { return this.phase === 'closing' && !this.melting ? (1 - this.openness) ** 2 : 0; }
 
   private stackPoses() {
     const k = this.stack.x, [a, b] = this.under, gone = this.dropped;

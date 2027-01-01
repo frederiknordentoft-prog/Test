@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import type { Rig } from '../src/core/types';
 import { catalog, chapterAt, chaptersOf, noteId, renderSound, type Chapter } from '../src/audio/catalog';
 import type { Clip } from '../src/audio/dsp';
-import type { Ambience } from '../src/audio/api';
+import { whiteAir } from '../src/audio/air';
+import type { Ambience, AudioApi } from '../src/audio/api';
 import type { Bank } from '../src/audio/bank';
 import { Engine, nextTake } from '../src/audio/engine';
 import { nearestSample, RANGE, type Instrument } from '../src/audio/instruments';
-import { barSeconds, composeBar, cycleBars, degree, flourish, HOME, MOTIF, SCORES, type Note, type Place } from '../src/audio/score';
+import { barSeconds, compose, composeBar, cycleBars, degree, flourish, HOME, MOTIF, pace, partTones, SCORES, TUTTI, VOICE_AT, weathered, type Note, type Part, type Place, type Sky } from '../src/audio/score';
 import { MOODS, renderVoice, voiceOf } from '../src/audio/voice';
 import { rng } from '../src/core/rng';
 import { PAGES } from '../src/pages';
+import { ACT } from '../src/sim/page';
 import { SAMPLE_VOICES } from '../src/lab/audio-samples';
 
-const PLACES = Object.keys(SCORES) as Place[], LATER = ['pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand'] as const;
+const PLACES = Object.keys(SCORES) as Place[], LATER = ['pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand', 'white'] as const;
 const cycle = (p: Place, k: number, seed = 1): Note[] => Array.from({ length: cycleBars(p) }, (_, i) => composeBar(p, k * cycleBars(p) + i, seed)).flat();
 const stats = (c: Clip) => {
   let peak = 0, sum = 0, n = 0, bad = 0;
@@ -137,24 +139,27 @@ describe('what is in memory', () => {
   it('is at most 110 MB in any chapter', () => {
     const all = catalog().map((id) => [chaptersOf(id), weight.get(id) ?? mb(renderSound(id))] as const), sum = (c: Chapter) => all.reduce((a, [of, mb]) => a + (!of || of.includes(c) ? mb : 0), 0);
     for (const c of ['sea', 'forest', 'night'] as const) expect(sum(c), c).toBeLessThan(110);
+    // And there are the calls of everybody who comes.
+    expect(sum('white')).toBeLessThan(105);
   }, 60000);
   it('has every note a place asks for', () => {
     for (const p of PLACES) for (const n of [...cycle(p, 0), ...cycle(p, 1), ...flourish(p, 1)]) { const of = chaptersOf(noteId(n.inst, n.midi)); expect(!of || of.includes(chapterAt(p)!), `${p} ${n.inst}`).toBe(true); }
   });
 });
 
+/** An engine on a clock of our own, that writes down what it plays instead of playing it. */
+function deaf(run: (e: Engine, t: number) => void, seconds: number) {
+  const param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
+  const node = () => { const n = { gain: param(), pan: param(), frequency: param(), Q: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), buffer: null, connect: (to: unknown) => to, disconnect() {}, start() {}, stop() {} }; return n; };
+  const ctx = { currentTime: 0, sampleRate: 48000, destination: {}, createGain: node, createBiquadFilter: node, createWaveShaper: node, createDynamicsCompressor: node, createConvolver: node, createStereoPanner: node, createBufferSource: node };
+  const bank = { get: (id: string) => ({ id, sampleRate: 48000, duration: 4, length: 1 }), herd() {} } as unknown as Bank, e = new Engine(ctx as unknown as BaseAudioContext, bank);
+  const heard: { id: string; at: number; beat: number }[] = [], music = (e as unknown as { score: { beat(t: number): { at: number } } }).score;
+  e.mixer.shot = (b, _bus, o) => { heard.push({ id: (b as unknown as { id: string }).id, at: o.when, beat: music.beat(o.when).at }); };
+  for (let i = 0; i < seconds * 60; i++) { ctx.currentTime = i / 60; run(e, i / 60); if (i % 6 === 0) e.tick(); }
+  return { heard, music };
+}
+
 describe('the forest and the night', () => {
-  /** An engine on a clock of our own, that writes down what it plays instead of playing it. */
-  function deaf(run: (e: Engine, t: number) => void, seconds: number) {
-    const param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
-    const node = () => { const n = { gain: param(), pan: param(), frequency: param(), Q: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), buffer: null, connect: (to: unknown) => to, disconnect() {}, start() {}, stop() {} }; return n; };
-    const ctx = { currentTime: 0, sampleRate: 48000, destination: {}, createGain: node, createBiquadFilter: node, createWaveShaper: node, createDynamicsCompressor: node, createConvolver: node, createStereoPanner: node, createBufferSource: node };
-    const bank = { get: (id: string) => ({ id, sampleRate: 48000, duration: 4, length: 1 }) } as unknown as Bank, e = new Engine(ctx as unknown as BaseAudioContext, bank);
-    const heard: { id: string; at: number; beat: number }[] = [], music = (e as unknown as { score: { beat(t: number): { at: number } } }).score;
-    e.mixer.shot = (b, _bus, o) => { heard.push({ id: (b as unknown as { id: string }).id, at: o.when, beat: music.beat(o.when).at }); };
-    for (let i = 0; i < seconds * 60; i++) { ctx.currentTime = i / 60; run(e, i / 60); if (i % 6 === 0) e.tick(); }
-    return { heard, music };
-  }
   const listen = (warmth: number) => deaf((e) => { e.ambience({ wind: 0, sea: 0, leaves: 0.4 }); e.music({ place: 'lever', pulse: 0.5, melody: 1, warmth }); }, 1800).heard;
   it('is rarely heard, never twice the same running, and never on the beat', () => {
     const all = listen(1), kinds = all.map((h) => h.id.split('/')[1]);
@@ -201,6 +206,87 @@ describe('the forest and the night', () => {
     const { music } = deaf((e, t) => { e.ambience({ wind: 0, sea: 0, breath: Math.sin(((t + 2.3) * 2 * Math.PI) / 6.4) }); e.music({ place: 'sleeper', pulse: 1, melody: 1, warmth: 0 }); }, 90);
     const off = (((music as unknown as { stage: { barAt: number } }).stage.barAt + 2.3) / 6.4) % 1;
     expect(Math.min(off, 1 - off) * 6.4).toBeLessThan(0.15);
+  });
+});
+
+describe('the last page', () => {
+  const CLEAR: Sky = { hour: 12, cloud: 0, rain: 0, snow: 0, wind: 0 }, SKIES: Record<string, Partial<Sky>> = { day: {}, dusk: { hour: 19 }, night: { hour: 0 }, rain: { rain: 1, cloud: 1 }, snow: { snow: 1 }, wind: { wind: 1 } };
+  const bars = (p: Part, n: number, k: Partial<Sky> = {}) => Array.from({ length: n }, (_, b) => compose(p, b, 1, { ...CLEAR, ...k })), voices = Array.from({ length: 30 }, (_, i) => ({ ...SAMPLE_VOICES.mouse, pitch: 100 + 20 * i, seed: i }));
+  /** What the score plays when: [second, pitch, instrument]. */
+  const played = (at: (t: number) => Partial<Parameters<AudioApi['music']>[0]>, seconds: number, more?: (e: Engine, t: number) => void) => {
+    const notes: { t: number; midi: number; inst: string }[] = [];
+    const { heard } = deaf((e, t) => {
+      if (!t) { const m = (e as unknown as { score: { play(n: Note, at: number, end: number, to: unknown): void } }).score, play = m.play.bind(m); m.play = (n, when, end, to) => { notes.push({ t: when, midi: n.midi, inst: n.inst }); play(n, when, end, to); }; }
+      e.music({ place: 'white', pulse: 0.5, melody: 1, warmth: 0, ...at(t) }); more?.(e, t);
+    }, seconds);
+    return { notes, heard };
+  };
+  it('is silent but for one far note now and then, never two, and never the last of the tune', () => {
+    const { notes } = played(() => ({ act: ACT.WAIT }), 200);
+    expect(notes.length).toBeGreaterThan(6); expect(notes.length).toBeLessThan(13);
+    for (let i = 1; i < notes.length; i++) { expect(notes[i]!.t - notes[i - 1]!.t).toBeGreaterThan(14); expect(notes[i]!.midi).not.toBe(notes[i - 1]!.midi); }
+    for (const n of notes) expect(n.midi % 12).not.toBe(6);
+    expect(played((t) => ({ act: t < 2 ? ACT.WAIT : ACT.SEEN }), 30).notes.filter((n) => n.t > 2.1)).toEqual([]);
+  });
+  it('is played by more the more have come: nobody before the first, three are a trio, forty are everybody; and it never gets home', () => {
+    const who = (n: number) => new Set(bars('come', 16).flat().filter((x) => x.from <= n / 40).map((x) => x.inst));
+    expect(who(0).size).toBe(0); expect(who(1)).toEqual(new Set(['felt'])); expect(who(3)).toEqual(new Set(['felt', 'log', 'kalimba'])); expect(who(40).size).toBe(6);
+    const count = [1, 3, 8, 15, 25, 40].map((n) => bars('come', 16).flat().filter((x) => x.from <= n / 40).length);
+    for (let i = 1; i < count.length; i++) expect(count[i]!).toBeGreaterThan(count[i - 1]!);
+    // No thirds before the colour: no F sharp in the whole march.
+    for (const n of bars('come', 16).flat().filter((x) => x.inst === 'felt')) expect(n.midi % 12).not.toBe(6);
+  });
+  it('makes one walk out of many', () => {
+    const { heard } = played((t) => ({ act: ACT.COME, crowd: Math.min(1, t / 60) }), 30, (e, t) => e.crowd({ coming: 25, there: Math.floor(t / 2), voices })), steps = heard.filter((h) => h.id.startsWith('step/blank'));
+    const off = (a: number, b: number) => { const q = steps.filter((h) => h.at > a && h.at <= b).map((h) => Math.abs(h.beat * 2 - Math.round(h.beat * 2)) * 2); return q.reduce((x, y) => x + y, 0) / q.length; };
+    expect(off(1, 4)).toBeGreaterThan(0.3); expect(off(12, 30)).toBeLessThan(0.2);
+    expect(steps.filter((h) => h.at < 2).length).toBeLessThan(steps.filter((h) => h.at > 12 && h.at < 14).length);
+    expect(heard.filter((h) => h.id.includes('happy')).slice(0, 4).map((h) => h.id)).toEqual([0, 1, 2, 3].map((i) => `voice/${i}/happy/0`));
+    for (let i = 1; i < steps.length; i++) expect(steps[i]!.id).not.toBe(steps[i - 1]!.id);
+    expect(played(() => ({ act: ACT.FREE, warmth: 1 }), 5, (e) => e.crowd({ coming: 5, there: 20, voices })).heard).toEqual([]);
+  });
+  it('lets Viskeren sing the note the tune has been missing, and then everybody closes it', () => {
+    const { notes, heard } = played((t) => ({ act: t < 1 ? ACT.FACE : t < 4.2 ? ACT.WAKE : t < 13 ? ACT.COLOUR : ACT.FREE, warmth: Math.min(1, Math.max(0, (t - 4.2) / 4)) }), 40), sung = heard.filter((h) => h.id.includes('giantVoice'));
+    expect(sung.length).toBe(1); expect(sung[0]!.at - 1).toBeCloseTo(VOICE_AT, 0);
+    expect(notes.filter((n) => n.t > 1 && n.t < 4).map((n) => n.midi)).toEqual([57, 62, 64, 68]);
+    for (const inst of ['felt', 'kalimba', 'glass', 'log', 'bow']) {
+      const line = notes.filter((n) => n.inst === inst && n.t > 6.8 && n.t < 11.5).map((n) => n.midi % 12), tune = [9, 2, 4, 8, 6];
+      let k = 0;
+      for (const m of line) if (m === tune[k]) k++;
+      expect(k, inst).toBe(5);
+    }
+    // It goes straight on into the day.
+    const gaps = notes.filter((n) => n.t > 6).map((n) => n.t).sort((a, b) => a - b); for (let i = 1; i < gaps.length; i++) expect(gaps[i]! - gaps[i - 1]!).toBeLessThan(4.2);
+  });
+  it('is heard on waking even if the sheet has not gone yet', () => {
+    expect(played((t) => ({ act: t < 1 ? ACT.FACE : ACT.WAKE }), 4, (e) => e.duck(1)).notes.length).toBe(4);
+  });
+  it('is the same piece by another light: in key, slower in the dark, thinner in the snow, and never without notes', () => {
+    const all = Object.fromEntries(Object.entries(SKIES).map(([n, k]) => [n, bars('free', 32, k)])), key = new Set(SCORES.white.scale.map((s) => (s + SCORES.white.root) % 12));
+    for (const [n, b] of Object.entries(all)) {
+      for (const x of b.flat()) { expect(key.has(x.midi % 12), `${n} ${x.midi}`).toBe(true); expect(Math.abs(nearestSample(x.inst, x.midi) - x.midi), `${n} ${x.inst} ${x.midi}`).toBeLessThanOrEqual(5); expect(x.beat).toBeGreaterThanOrEqual(0); expect(x.beat).toBeLessThan(8); }
+      expect(JSON.stringify(b) === JSON.stringify(all.day), n).toBe(n === 'day');
+    }
+    expect(all.night!.flat().length).toBeLessThan(all.day!.flat().length * 0.7); expect(all.snow!.flat().length).toBeLessThan(all.day!.flat().length * 0.85); expect(all.rain!.flat().length).toBeGreaterThan(all.day!.flat().length);
+    const at = (k: Partial<Sky>) => pace({ ...CLEAR, ...k });
+    expect(at({ hour: 0 })).toBeLessThan(at({ hour: 19 })); expect(at({ hour: 19 })).toBeLessThan(at({})); expect(at({ wind: 1 })).toBeGreaterThan(at({}));
+    expect(weathered([], CLEAR, rng(1), [50, 57, 64])).toEqual([]);
+  });
+  it('only asks for sounds the page holds', () => {
+    const parts: [Part, number][] = [['wait', 40], ['come', 16], ['rise', 2], ['wake', 2], ['home', TUTTI + 8], ['free', 16]];
+    for (const [p, n] of parts) for (const k of Object.values(SKIES)) for (const x of bars(p, n, k).flat()) { const of = chaptersOf(noteId(x.inst, x.midi)); expect(!of || of.includes('white')).toBe(true); expect(Math.abs(nearestSample(x.inst, x.midi) - x.midi), `${p} ${x.inst} ${x.midi}`).toBeLessThanOrEqual(5); }
+    for (let b = 0; b < 12; b++) expect(partTones('home', b).length).toBe(3);
+  });
+  it('has nothing in its air before the colour but room, and afterwards the sea on the left, leaves in the wood and crickets at night', () => {
+    const w = { hour: 8, cloud: 0, rain: 0, snow: 0, wind: 0.2 }, { room, ...rest } = whiteAir(10, { ...w, rain: 1 }, 1, 0);
+    expect(room).toBe(1); for (const v of Object.values(rest)) expect(v).toBe(0);
+    expect(whiteAir(5, w, 0, 1).sea).toBeGreaterThan(0.5); expect(whiteAir(90, w, 0, 1).sea).toBe(0); expect(whiteAir(135, w, 0, 1).leaves).toBeGreaterThan(0.3); expect(whiteAir(20, w, 0, 1).leaves).toBe(0);
+    expect(whiteAir(90, w, 1, 1).crickets).toBeGreaterThan(0.3); expect(whiteAir(90, w, 0, 1).crickets).toBe(0); expect(whiteAir(90, { ...w, rain: 1 }, 1, 1).crickets).toBeLessThan(0.12);
+  });
+  it('lets the sun sound only while it is led', () => {
+    const level: number[] = [];
+    deaf((e, t) => { if (!t) { const rim = (e as unknown as { weather: { rim: { tick(v: number, ...a: number[]): void } } }).weather.rim, tick = rim.tick.bind(rim); rim.tick = (v, ...a) => { level.push(v); tick(v, ...a); }; } if (t < 3) e.sun(t / 6); }, 6);
+    expect(Math.max(...level.slice(2, 28))).toBeGreaterThan(0.2); expect(Math.max(...level.slice(32))).toBe(0);
   });
 });
 

@@ -120,6 +120,16 @@ export function writeNote(paper: Paper, ink: InkRenderer, type: Typesetter, s: S
   });
 }
 
+/** A slip with a word on it, and a line under that: something happens when it is touched. */
+export function writeWord(paper: Paper, ink: InkRenderer, type: Typesetter, word: string) {
+  const { ppt, w, h } = paper, size = 1.1, y = h * 0.6, px = (n: number) => Math.round(n * ppt);
+  paper.mark((res) => {
+    const l = type.set(word, 'note', px(size)), half = (l.w / 2 - l.pad) / ppt;
+    type.draw(l, px(w / 2) - (l.w / 2 - l.pad), px(y), INK_BLUE, res);
+    ink.draw([line([[w / 2 - half - 0.1, y + 0.5], [w / 2 - half * 0.2, y + 0.43], [w / 2 + half + 0.15, y + 0.52]].map(([a, b]) => [a! / FINE, b! / FINE] as const), { ink: 'ink', seed: 9, p: [0.1, 0.24, 0.05], step: 0.1 })], { ox: 0, oy: 0, ppt: ppt * FINE, w: res.resX, h: res.resY });
+  });
+}
+
 /** The slip that says the name is finished. Nothing happens before it is touched. */
 export const SLIP_W = 5, SLIP_H = 3.5;
 export function writeSlip(paper: Paper, ink: InkRenderer, type: Typesetter) {

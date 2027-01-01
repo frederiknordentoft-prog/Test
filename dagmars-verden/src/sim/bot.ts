@@ -48,7 +48,7 @@ export class Bot {
     if (page.web && b.mode === 'ground' && b.x < page.web.x1) { this.balance(page, page.web); return i; }
     if (page.sleeper && this.tries % 2 && b.x > page.sleeper.body.x0 - 4) i.move = 0.4;
     if (page.sleeper && canGlide(b.a) && b.mode === 'ground' && b.x > this.edge - 0.3 && b.x < page.sleeper.body.x1 - 2) this.press(0.3);
-    if (page.ledges.length && canGlide(b.a) && !b.a.climbs && b.x > page.ledges[1]!.x0 - 3 && b.y > page.obstacle.rect.y0 + 1) { this.flyUp(page); return i; }
+    if (page.ledges.length && !page.giant && canGlide(b.a) && !b.a.climbs && b.x > page.ledges[1]!.x0 - 3 && b.y > page.obstacle.rect.y0 + 1) { this.flyUp(page); return i; }
     if (b.mode === 'ground' && b.x > this.furthest + 0.01) { this.furthest = b.x; this.backTo = null; }
     if (b.mode !== 'ground' && this.backTo === null) { this.fly(page); return i; }
     if (this.backTo !== null) {

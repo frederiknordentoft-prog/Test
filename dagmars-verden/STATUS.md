@@ -1,11 +1,11 @@
 # Status
 
-Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natten, side 9–12. Finalen (side 13) og Den frie side er ikke begyndt.
+Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natten, side 9–12. Side 13 er finalen og bagefter den frie side. Den er bygget, men aldrig spillet på en iPad.
 
 ## Afprøvet på pc
 | Hvad | Resultat |
 |---|---|
-| Enhedstests | 520 af 520 |
+| Enhedstests | 590 af 590 |
 | Tegning → væsen | 47 golden-tegninger: alle kan bevæge sig, mindst 95 % læses som ment. Samme tegning giver samme væsen, bit for bit |
 | Løsninger | Side 2–4 løses hver af mindst 3 kropstyper i almindeligt blæk; intet blæk lukker mere end 10 af 12 igennem. Se `tests/solutions-matrix.md` |
 | Løsninger, skoven | Mindst 3 kropstyper på hver side; intet blæk lukker mere end 10 af 12 igennem, og grafit højst 60 % på side 5 og 6. Se `tests/forest/` |
@@ -14,6 +14,9 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 | Gamle bøger | En bog med fire løste sider åbner ved kanten til skoven, en med otte ved natten, med alle væsner og det nye blæk |
 | Spil igennem | Bygget udgave i Chromium: tom bog → navn → tegning → farve → genstart → feltbog → side 2. Ingen fejl |
 | Side 1–12 | Hver løst i det rigtige spil af en bot |
+| Finalen | Spillet i det rigtige spil med 0, 3, 25 og 80 tidligere væsner: `tools/e2e-finale.mjs` (`come` og `free` i `npm run test:e2e`, `many` i hånden, ca. to minutter) |
+| Finalen afbrudt | Genindlæst i hvert trin. Før ansigtet vågner, begynder siden forfra med kladden gemt. Derefter åbner den frie side |
+| Side 1–12 efter finalen | 24 billeder, før og efter farven, er punkt for punkt ens med udgaven før finalen |
 | Kold start | `npm run test:launch`: telefon og tablet, stående og liggende, uden testkroge: bordet er oplyst, og stående beder spillet om at blive vendt |
 | Uden net | Ét besøg gemmer alle filer; derefter tegning, opvågning og gang uden net. Ny version først ved næste start |
 | WebKit | WebKitGTK: tegning, opvågning, gang, tabt grafikkontekst |
@@ -25,9 +28,9 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 - Tegnefølelse med finger og Pencil, forsinkelse, håndflade.
 - Installation, lydstart og kanter i den installerede app.
 - **Ingen har hørt lyden.** Den er kun målt (niveau, spektrum, klip). Den er syntetisk; optagelser ville være bedre.
-- Skoven og natten er kun spillet af botter og på billeder.
-- **Skoven er tungere:** 420–475.000 trekanter pr. side mod 160–280.000 i kapitel 1. Hakker spillet, er det først her. Natten ligger på 160–190.000.
-- Lydene fylder 71, 91 og 102 MB i hukommelsen i kapitel 1, 2 og 3.
+- Skoven, natten og finalen er kun spillet af botter og på billeder.
+- **Skoven er tungere:** 420–475.000 trekanter pr. side mod 160–280.000 i kapitel 1. Hakker spillet, er det først her. Natten ligger på 160–190.000. Side 13 har 352.000, hvoraf 202.000 tegnes, når hele landet ses med 80 væsner. Målet var 180.000.
+- Lydene fylder 71, 91 og 102 MB i hukommelsen i kapitel 1, 2 og 3, og 105–110 MB på side 13.
 
 ## Kendte svagheder
 - Spillet er lavet til iPad. På en liggende telefon kan det spilles, men værktøjet fylder meget om arket. Stående kan det ikke spilles.
@@ -41,9 +44,14 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 - Side 11 kan en slange løse i alle blæk.
 - Bolde og klatter har ingen lemmer at miste på side 12. De får kun et gnid.
 - Et væsen, der begynder at klatre, har et øjeblik en meget tynd halerod.
+- Genindlæses spillet, mens Viskeren vågner eller farven løber, ses de ikke igen. Bogen slutter, næste gang den lukkes.
+- Med 80 væsner er nogle stadig på vej, når trappen kan bruges.
+- På den frie side står væsnerne tæt og dækker hinanden. De, der ikke kan svømme, går på bunden af tjernet.
+- Et halvt lukket øje ser et øjeblik søvnigt ud.
+- På en telefon er teksten på bagsiden lille.
 
 ## Karakterer
-Planen kræver mindst 8 på alle otte punkter fra en frisk bedømmer, der kun ser billederne. Seneste bedømmelse, med natten:
+Planen kræver mindst 8 på alle otte punkter fra en frisk bedømmer, der kun ser billederne. Seneste bedømmelse, med natten, men uden finalen:
 
 | Punkt | Karakter |
 |---|---|

@@ -26,6 +26,8 @@ export class Mind {
   calm = 0;
   /** Set for one frame when a habit wants the body to jump on the spot. */
   leap = false;
+  /** 0..1, set from outside: how fast asleep it is. */
+  sleep = 0;
   /** True in the first picture of a habit. */
   fresh = false;
 
@@ -58,7 +60,8 @@ export class Mind {
     this.still = busy ? 0 : this.still + dt;
     this.calm = damp(this.calm, busy ? 0 : smooth(1.5, 5, this.still) * (this.habit === 'sit' ? 1.6 : 1) * (0.25 + 0.75 * p.lazy), 2, dt);
     if (busy && this.habit !== 'none') this.wait = 0.8;
-    if (busy) this.habit = 'none';
+    if (busy || this.sleep > 0.3) this.habit = 'none';
+    if (this.sleep > 0) { this.calm = Math.max(this.calm, 1.6 * this.sleep); this.wait = Math.max(this.wait, 0.5); }
     if (this.habit === 'none') { this.amount = damp(this.amount, 0, 9, dt); this.wait -= busy ? 0 : dt; if (this.wait <= 0) this.pick(); }
     else {
       const from = this.t; this.t += dt / this.length; this.fresh = from <= 0 && this.t > 0; this.amount = smooth(0, 0.18, this.t) * (1 - smooth(0.8, 1, this.t));
@@ -130,6 +133,6 @@ export class Mind {
     if (this.blinkT < 1) { this.blinkT = Math.min(1, this.blinkT + dt / T); if (this.blinkT === 1 && --this.blinks > 0) this.blinkT = 0; }
     const shut = this.blinkT < 1 ? smooth(0, 0.32, this.blinkT) * (1 - smooth(0.5, 1, this.blinkT)) : 0;
     const sleepy = this.habit === 'yawn' ? smooth(0.2, 0.45, this.t) * (1 - smooth(0.7, 0.85, this.t)) : 0;
-    this.lid = Math.max(shut, sleepy, 0.42 * this.calm * p.lazy * (1 - this.you) * (open ? 0 : 1));
+    this.lid = Math.max(shut, sleepy, this.sleep, 0.42 * this.calm * p.lazy * (1 - this.you) * (open ? 0 : 1));
   }
 }

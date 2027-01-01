@@ -1,8 +1,11 @@
 // A scripted child: real pointer events, golden drawings, and the game's own clock run by hand (software WebGL is far too slow for real time).
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { serve, launch, newPage } from './browser.mjs';
 
 export const golden = (n) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${n}.json`, import.meta.url), 'utf8'));
+
+/** Every golden drawing, in a fixed order. */
+const ALL = readdirSync(new URL('../fixtures/golden/', import.meta.url)).map((n) => n.slice(0, -5)).filter((n) => n !== 'expected').sort();
 
 export const PAGES = ['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand', 'white'];
 export const PIGMENTS = ['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night', 'moon', 'abyss', 'dew', 'dawn'];
@@ -52,19 +55,22 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
       await p.evaluate(() => { window.__game.manual = true; window.__game.picture(); document.getElementById('lamp')?.remove(); });
     },
     /** Start inside a saved book: page, golden drawing of the one who is there, and which pages have their colour. */
-    async seed({ page = 'shore', hero = 'cat', done = [], others = [], map = (q) => q, ink = null, old = false } = {}) {
+    async seed({ page = 'shore', hero = 'cat', done = [], others = [], map = (q) => q, ink = null, old = false, everybody = 0, face = null, sketch = null, ended = null } = {}) {
       // done: 'before' means every page before this one. ink: the material the one who is there is drawn in. old: a finished book from when there were only so many pages.
+      // everybody: so many golden drawings more, over all the pages. face: Viskeren has this golden one, and the page is done; sketch: it lies half drawn on its sheet. ended: an ISO date.
       const order = PAGES.slice(0, old || PAGES.length);
       if (done === 'before') done = order.slice(0, order.indexOf(page));
       if (old) done = order;
+      if (face) done = [...done, 'white'];
+      others = [...others, ...Array.from({ length: everybody }, (_, i) => [ALL[(i * 7 + 2) % ALL.length], order[Math.floor(12 * i / everybody)]])];
       const at = (i) => new Date(1.7e12 + i * 1000).toISOString();
       const mk = (name, i, pageId) => { const d = golden(name); return { ...d, id: `d${i}`, bookId: 'b', createdAt: at(i), pageId, strokes: d.strokes.map((q) => ({ ...q, ink: ink && i === 99 ? ink : q.ink, pts: q.pts.map((t) => ({ ...t, ...map(t) })) })) }; };
       const drawings = [...others.map(([n, pg], i) => mk(n, i, pg)), ...(hero ? [mk(hero, 99, page)] : [])];
-      const book = { id: 'b', name: 'Dagmar', coverStrokes: golden('letter-a').strokes, pages: order.map((q) => ({ pageId: q, restored: done.includes(q), found: done.includes(q) ? ['over'] : [], attempts: 0 })), inks: done.includes('crevice') ? ['ink', 'feather'] : ['ink'], pigments: PIGMENTS.filter((_, i) => done.includes(order[i])), finished: done.length === order.length, version: 1, createdAt: at(0) };
+      const book = { id: 'b', name: 'Dagmar', coverStrokes: golden('letter-a').strokes, pages: order.map((q) => ({ pageId: q, restored: done.includes(q), found: done.includes(q) ? ['over'] : [], attempts: 0 })), inks: done.includes('crevice') ? ['ink', 'feather'] : ['ink'], pigments: PIGMENTS.filter((_, i) => done.includes(order[i])), finished: done.length === order.length, version: 1, createdAt: at(0), ...(face && { face: golden(face).strokes }), ...(ended && { ended }) };
       // Same origin, but not the game: the save is in place before it starts.
       await p.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '' }));
       await p.goto(`${s.url}/blank`);
-      await p.evaluate(async ({ book, drawings, place }) => {
+      await p.evaluate(async ({ book, drawings, place, sketch }) => {
         const db = await new Promise((r) => {
           const q = indexedDB.open('dagmars-verden', 1);
           q.onupgradeneeded = () => { q.result.createObjectStore('books', { keyPath: 'id' }); q.result.createObjectStore('drawings', { keyPath: 'id' }).createIndex('book', 'bookId'); q.result.createObjectStore('kv'); };
@@ -72,10 +78,10 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
         });
         const t = db.transaction(['books', 'drawings', 'kv'], 'readwrite');
         t.objectStore('books').put(book); for (const d of drawings) t.objectStore('drawings').put(d);
-        t.objectStore('kv').put(place, 'place:b'); t.objectStore('kv').put('b', 'last');
+        t.objectStore('kv').put(place, 'place:b'); t.objectStore('kv').put('b', 'last'); if (sketch) t.objectStore('kv').put(sketch, 'face:b');
         await new Promise((r) => { t.oncomplete = r; });
         db.close();
-      }, { book, drawings, place: { page, hero: hero ? 'd99' : null } });
+      }, { book, drawings, place: { page, hero: hero ? 'd99' : null }, sketch: sketch && golden(sketch).strokes });
       await g.load();
       await g.run(1.5); await g.tap(...await p.evaluate(() => [innerWidth / 2, innerHeight * 0.525]));
       for (let i = 0; i < 400 && !(await p.evaluate(() => !!window.__game.stage)); i++) await p.waitForTimeout(50);

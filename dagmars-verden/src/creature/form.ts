@@ -21,6 +21,8 @@ function blur(a: Float32Array, w: number, h: number, passes: number): Float32Arr
   return cur;
 }
 
+/** Made in the worker together with the rig, where there is one: it takes as long as half a picture. */
+export const forms = new WeakMap<Rig, Uint8Array>();
 /** RGBA over the whole sheet: signed distance | outward slope x, y | depth inside. */
 export function formTexels(rig: Rig): Uint8Array {
   const { w, h, data } = rig.sdf, px = w / 16, cap = clamp(0.85 * rig.torso.r, 0.3, 1.3), out = new Uint8Array(4 * w * h);

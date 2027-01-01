@@ -92,4 +92,6 @@ export type Scene = {
   /** Which way the wind blows; to the right when missing. */
   wind?: 1 | -1;
   night?: NightSky;
+  /** Only on a page with a giant, which has all hours and all weathers: where the land meets the sky, as it was laid and how far off; and where glow-worms dance at night. */
+  hours?: { skyline: { y: number; par: number }; worms?: { x: number; y: number }[] };
 };

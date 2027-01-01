@@ -75,6 +75,11 @@ const CAST_FS = `uniform sampler2D uT; uniform float uA; in vec2 vUv; out vec4 o
 
 export const COPY_FS = `uniform sampler2D uT; in vec2 vUv; out vec4 o; void main(){ o=texture(uT,vec2(vUv.x,1.0-vUv.y)); }`;
 
+/** uT, a picture of the whole screen with the sheet on it, goes from the edges of the sheet in: uS is its middle and half its size in uv, uU how far it has got. */
+const MELT_FS = `uniform sampler2D uT; uniform sampler2D uGrain; uniform vec4 uS; uniform float uU; uniform vec2 uRes; in vec2 vUv; out vec4 o;
+void main(){ vec2 q=(vUv-uS.xy)/uS.zw; vec2 g=vUv*uRes/900.0; float n=texture(uGrain,g).b-0.5+0.5*(texture(uGrain,g*3.1).b-0.5), d=min(1.25,pow(pow(abs(q.x),3.0)+pow(abs(q.y),3.0),0.3333));
+  o=texture(uT,vec2(vUv.x,1.0-vUv.y))*(1.0-smoothstep(0.0,0.55,uU*2.3-(1.5-d)-0.28*n)); }`;
+
 /** How the sheet is bent and placed right now. Angles in radians: 0 is flat, PI folded over. */
 export type Pose = {
   foldX: number; foldY: number; bendX: number; bendY: number;
@@ -100,7 +105,7 @@ const NONE = [0, 0, 0, 0];
 
 export class PaperMesh {
   private mesh: Mesh; private prog: Program; private blur: Program; private cast: Program;
-  private shade: [Target, Target] | null = null; private copier: Program;
+  private shade: [Target, Target] | null = null; private copier: Program; private melter: Program | null = null;
   /** The caller draws through a scissor: it must not cut into what is made on the side. */
   clipped = false;
   constructor(private gl: GL, private grain: Tex) {
@@ -121,6 +126,13 @@ export class PaperMesh {
 
   /** A finished picture of the whole screen, laid over what is there. */
   copy(t: Tex) { this.copier.use().set('uT', t); drawFull(this.gl); }
+
+  /** The same picture, u of its way into what lies under the sheet. */
+  melt(t: Tex, at: Placement, u: number) {
+    const w = SHEET_W * at.ppt / 2, h = SHEET_H * at.ppt / 2;
+    (this.melter ??= new Program(this.gl, FULL_VS, MELT_FS)).use().set('uT', t).set('uGrain', this.grain).set('uRes', [at.resX, at.resY]).set('uS', [(at.x + w) / at.resX, (at.y + h) / at.resY, w / at.resX, h / at.resY]).set('uU', u);
+    drawFull(this.gl);
+  }
 
   /** Soft shadow of any number of sheets on whatever lies below. Leaves the screen framebuffer bound. */
   shadow(at: Placement, poses: readonly Pose[], strength: number) {

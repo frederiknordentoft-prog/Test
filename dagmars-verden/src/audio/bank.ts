@@ -42,6 +42,20 @@ export class Bank {
     for (const id of this.buffers.keys()) if (!this.here(id)) this.buffers.delete(id);
     this.worker.postMessage({ chapter: catalog().filter((id) => chaptersOf(id)?.includes(c) && !this.buffers.has(id)) } satisfies Order);
   }
+  /** So many live on the last page that a voice is only made once it is heard. */
+  get crowded() { return this.chapter === 'white'; }
+  private calls: string[] = [];
+  /** One call of everybody who is on the way, in that order. They are not all known at once, so each is asked for when it turns up. An empty list: they have come. */
+  herd(all: readonly Voice[], mood: Mood) {
+    const was = this.calls;
+    this.calls = all.map((v) => `${voiceKey(v)}/${mood}/0`);
+    for (const id of was) if (!this.calls.includes(id) && !this.voices.some((k) => id.startsWith(`${k}/`))) this.buffers.delete(id);
+    for (const v of [...all].reverse()) {
+      const id = `${voiceKey(v)}/${mood}/0`;
+      if (!this.worker) this.voiceTake(v, mood, 0);
+      else if (!was.includes(id) && !this.buffers.has(id)) this.worker.postMessage({ key: voiceKey(v), voice: v, only: mood } satisfies Order);
+    }
+  }
   get(id: string): AudioBuffer | undefined { return this.buffers.get(id); }
 
   addVoice(v: Voice) {
@@ -53,7 +67,7 @@ export class Bank {
       const old = this.voices.shift()!;
       for (const m of MOODS) for (let t = 0; t < VOICE_TAKES; t++) this.buffers.delete(`${old}/${m}/${t}`);
     }
-    if (this.worker) this.worker.postMessage({ key, voice: v });
+    if (this.worker) this.worker.postMessage({ key, voice: v } satisfies Order);
     else for (const m of MOODS) for (let t = 0; t < VOICE_TAKES; t++) this.voiceTake(v, m, t);
   }
   /** Rendered on the spot (a few ms) if the worker has not got to it. */

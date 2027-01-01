@@ -33,28 +33,28 @@ export class Plate {
   readonly target: Target;
   /** Where the pen is, in the units of the strokes. */
   readonly pen = { x: 0, y: 0 };
-  private lines: readonly Stroke[] = []; private ends: number[] = []; private view!: View; private done = 0; private at = 0;
+  private lines: readonly Stroke[] = []; private ends: number[] = []; private views!: readonly [View, View]; private split = 0; private done = 0; private at = 0;
   /** x: where on the spread this layer lies, device px. */
   constructor(gl: GL, private ink: InkRenderer, private x: number, w: number, h: number) { this.target = new Target(gl, w, h); }
 
-  /** Start on a new drawing. view: of the whole spread. */
-  load(lines: readonly Stroke[], view: View) {
+  /** Start on a new drawing. view: of the whole spread. then: drawn into it afterwards, in a measure of its own. */
+  load(lines: readonly Stroke[], view: View, then: { lines: readonly Stroke[]; view: View } = { lines: [], view }) {
     let total = 0;
-    this.lines = lines; this.view = view; this.done = this.at = 0;
-    this.ends = lines.map((s) => (total += effort(s)));
+    this.lines = [...lines, ...then.lines]; this.split = lines.length; this.views = [view, then.view]; this.done = this.at = 0;
+    this.ends = this.lines.map((s) => (total += effort(s)));
     this.target.bind([0, 0, 0, 0]);
   }
 
   /** Everything finished since last time moves into the texture, so a drawing of a thousand strokes costs a few per frame. u 0..1 of the whole work. */
   advance(u: number) {
-    const { lines, ends, view: v, target } = this, from = this.done;
+    const { lines, ends, target, split } = this, from = this.done;
     this.at = (ends.at(-1) ?? 0) * u;
     while (this.done < lines.length && ends[this.done]! <= this.at + 1e-6) this.done++;
     if (this.done === from) return;
     target.bind();
-    const mine = { ...v, ox: v.ox + this.x / v.ppt, w: target.w };
-    for (let i = from; i < this.done; i += 24) {
-      const some = lines.slice(i, Math.min(this.done, i + 24));
+    for (let i = from, to; i < this.done; i = to) {
+      to = Math.min(this.done, i + 24, i < split ? split : Infinity);
+      const some = lines.slice(i, to), v = this.views[i < split ? 0 : 1], mine = { ...v, ox: v.ox + this.x / v.ppt, w: target.w };
       this.ink.draw(some.filter((s) => s.tool === 'pen'), mine);
       this.ink.draw(some.filter((s) => s.tool === 'wash'), mine, { order: 'under' });
     }
@@ -62,7 +62,7 @@ export class Plate {
 
   /** The stroke that is being drawn right now, straight onto the page. */
   tip(slide = 0) {
-    const { done, lines, ends, view: v, pen } = this, s = lines[done], start = done ? ends[done - 1]! : 0;
+    const { done, lines, ends, pen } = this, v = this.views[done < this.split ? 0 : 1], s = lines[done], start = done ? ends[done - 1]! : 0;
     if (!s || this.at <= start) return;
     const k = (this.at - start) / (ends[done]! - start), p = s.pts[Math.round(k * (s.pts.length - 1))]!;
     pen.x = p.x; pen.y = p.y;

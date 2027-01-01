@@ -58,6 +58,7 @@ export function mend(b: Book): Book {
   });
   b.name = String(b.name ?? ''); b.coverStrokes = lines(b.coverStrokes); b.createdAt = String(b.createdAt ?? '');
   if (b.face) { b.face = lines(b.face); if (!b.face.length) delete b.face; }
+  if (!b.face || typeof b.ended !== 'string') delete b.ended;
   b.inks = [...new Set(['ink' as const, ...list(b.inks)])]; b.pigments = list(b.pigments);
   reward(b);
   return b;

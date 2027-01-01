@@ -1,7 +1,7 @@
 import type { PageId } from '../core/types';
 import type { PageDef } from '../sim/page';
 import type { Baked } from './builder';
-import type { GiantCut } from './giant';
+import { sculptGiant, type GiantCut } from './giant';
 import { sculpt, type Cut } from './hand';
 import { chasm } from './pages/chasm';
 import { crevice } from './pages/crevice';
@@ -30,5 +30,5 @@ export type Composed = Omit<Scene, 'far' | 'ground' | 'near' | 'over' | 'front' 
 /** Cut all the paper of a page. The heavy part of opening one, and free of anything a worker does not have. */
 export function compose(page: PageDef): Composed {
   const s = PLACES[page.id].build(page), cut = <T extends LayerDef>({ paper, ...d }: T) => ({ ...d, baked: paper.bake() });
-  return { ...s, far: s.far.map(cut), ground: cut(s.ground), near: s.near.map(cut), over: cut(s.over), front: s.front.map(cut), movers: (s.movers ?? []).map(cut), hand: page.chase && sculpt() };
+  return { ...s, far: s.far.map(cut), ground: cut(s.ground), near: s.near.map(cut), over: cut(s.over), front: s.front.map(cut), movers: (s.movers ?? []).map(cut), hand: page.chase && sculpt(), giant: page.giant && sculptGiant() };
 }

@@ -10,6 +10,7 @@ import { profileAt, VOID, type PageDef, type Profile } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
 import { livePage } from '../src/sim/things';
 import { ARCHETYPES, archetype, make } from './archetypes';
+import { host, settle } from './host';
 
 const DT = 1 / 60;
 const go = (move = 1, jump = false, hold = false): SimInput => ({ move, jump, hold });
@@ -188,14 +189,15 @@ describe('the ground', () => {
   });
 
   test('random play: never inside the ground, never through anything, never stuck', () => {
-    for (const id of PAGE_ORDER) for (const n of ARCHETYPES) {
-      const c = archetype(n, 'ink'), r = rng(n.length * 31 + id.length), game = new PageRun(PAGES[id], c.rig, c.a), g = game.page.ground;
+    // The last page twice: while everybody comes, and when it is where they all live.
+    for (const [id, restored] of [...PAGE_ORDER.map((id) => [id, false] as const), ['white', true] as const]) for (const n of ARCHETYPES) {
+      const c = archetype(n, 'ink'), r = rng(n.length * 31 + id.length), game = new PageRun(PAGES[id], c.rig, c.a, { restored }), g = game.page.ground;
       const input = go();
       for (let i = 0; i < 60 * 60; i++) {
         if (i % 20 === 0) { input.move = r() < 0.7 ? 1 : r() * 2 - 1; input.hold = r() < 0.5; }
         input.jump = r() < 0.04;
         const b = game.body;
-        game.step(input);
+        game.step(input); host(game, n.length);
         const at = `${n} on ${id}, tick ${i}, x ${b.x.toFixed(2)}, y ${b.y.toFixed(2)}, ${b.mode}`;
         expect(Number.isFinite(b.x + b.y + b.vx + b.vy + b.pitch), at).toBe(true);
         if (b.mode === 'ink' || b.mode === 'topple') continue;
@@ -203,9 +205,10 @@ describe('the ground', () => {
         const deep = (b.mode === 'air' ? b.y : b.ground) - profileAt(g, b.x);
         expect(deep, at).toBeLessThan(b.mode === 'air' ? b.shape.catchUp + 0.5 : 0.02);
       }
+      settle(game, n.length);
       const from = game.body.x;
       let far = 0;
-      for (const dir of [1, -1]) for (let i = 0; i < 300; i++) { game.step(go(dir, i % 40 === 0, true)); far = Math.max(far, Math.abs(game.body.x - from)); }
+      for (const dir of [1, -1]) for (let i = 0; i < 300; i++) { game.step(go(dir, i % 40 === 0, true)); host(game, n.length); far = Math.max(far, Math.abs(game.body.x - from)); }
       expect(far, `${n} on ${id} stuck at ${from}`).toBeGreaterThan(2);
     }
   }, 300000);

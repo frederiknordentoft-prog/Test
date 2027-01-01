@@ -5,7 +5,7 @@ import type { Abilities, Drawing, Limb, LimbKind, PageId, Rig, SolutionTag } fro
 
 export type Entry = { drawing: Drawing; rig: Rig; abilities: Abilities };
 
-/** Word for word from the plan, as whole sentences. No other claims about nature are made anywhere. */
+/** Word for word from the plan, as whole sentences; the last one is not about an animal. No other claims about nature are made anywhere. */
 export const FACTS: Record<PageId, string> = {
   shore: 'Giraf: en nyfødt unge rejser sig typisk inden for en time.',
   chasm: 'Kænguru: senerne i benene virker som fjedre.',
@@ -19,7 +19,7 @@ export const FACTS: Record<PageId, string> = {
   deep: 'Kaskelot: kan dykke mere end 1.000 meter.',
   thread: 'Vandløber: fordeler vægten og står på vandet.',
   hand: 'Firben: mange arter kan kaste halen og gro en ny.',
-  white: 'Viskeren: nogen gjorde den aldrig færdig.',
+  white: 'Viskeren: nogen gjorde den aldrig færdig. Det er den nu.',
 };
 export const TAG_WORD: Record<SolutionTag, string> = { over: 'over', under: 'under', through: 'igennem', heavy: 'tungt', light: 'let', together: 'sammen' };
 

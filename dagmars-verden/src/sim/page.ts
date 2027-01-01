@@ -42,9 +42,11 @@ export type Chase = { from: Tern; to: Tern; grasps: Tern; pace: number; least: n
 
 /**
  * The last page. Viskeren sits by the path with no face. Where whoever is led has come to `notice` it turns to it; everybody who was ever drawn comes in from the left and builds a stair over stair.x0..x1;
- * at the top its open hand waits, and lifts whoever steps on it up before the face. hand: width of the palm, and the height it lifts to. face: middle and size of the blank face, head upright.
+ * at the top its open hand waits, and lifts whoever steps on it up before the face. hand: width of the palm, the height it lifts to, and how far to the left it goes on its way up. face: middle and size of the blank face, head upright.
  */
-export type Giant = { x: Tern; face: { x: Tern; y: Tern; w: Tern; h: Tern }; notice: Tern; stair: { x0: Tern; x1: Tern; /** As high as it gets, with everybody there. */ top: Tern }; hand: { w: Tern; up: Tern } };
+export type Giant = { x: Tern; face: { x: Tern; y: Tern; w: Tern; h: Tern }; notice: Tern; stair: { x0: Tern; x1: Tern; /** As high as it gets, with everybody there. */ top: Tern }; hand: { w: Tern; up: Tern; aside: Tern }; /** Until FREE its knee, or its other hand, lies across the path from here on. */ knee: Tern };
+/** A smooth trunk that everybody walks past and only amber walks up. top: where its branch goes out, over page.ledges[branch]. */
+export type Tree = { x: Tern; top: Tern; branch: number };
 /** What happens there, in this order. WAIT: nobody is near. SEEN: it turns its head. COME: they come, one after the other. CLIMB: the stair stands. LIFT: on the hand, on its way up. FACE: before the face, the sheet is or may be open. WAKE: the face comes alive. COLOUR: it runs out from there. FREE: for good. */
 export const ACT = { WAIT: 0, SEEN: 1, COME: 2, CLIMB: 3, LIFT: 4, FACE: 5, WAKE: 6, COLOUR: 7, FREE: 8 } as const;
 
@@ -69,6 +71,8 @@ export type Things = {
   act: number; actT: number; guests: number; there: number;
   /** How high the stair is, tern: its steps are part of page.ground. Where the palm is: whoever stands on it goes with it. 0..1 up to the face. */
   stair: Tern; palm: { x: Tern; y: Tern }; lift: number;
+  /** FREE: up or down, 1 or -1, or 0 where it rests, for so many seconds now; how fast lift goes, parts a second; whoever is led wants to get on. */
+  lifts: number; waits: number; rising: number; asked: boolean;
 };
 
 /** How the obstacle was passed, from entering it to the goal. */
@@ -109,7 +113,7 @@ export type PageDef = {
   checkpoints: { x: Tern; y: Tern }[];
   lever?: Lever;
   sleeper?: Sleeper;
-  shades?: Shade[]; swarm?: Swarm; moths?: Moths; shy?: Shy; web?: Web; chase?: Chase; giant?: Giant;
+  shades?: Shade[]; swarm?: Swarm; moths?: Moths; shy?: Shy; web?: Web; chase?: Chase; giant?: Giant; tree?: Tree;
   /** Only on a page that is being played, see sim/things.ts. */
   things?: Things;
   /** Which kind of solution was this? Read from how the obstacle was passed. */

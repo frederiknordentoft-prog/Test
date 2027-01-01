@@ -5,12 +5,12 @@ import { Typesetter } from '../book/text';
 import { makeFrame } from '../core/frame';
 import { bindScreen, createGL, drawFull, FULL_VS, Program, Target } from '../core/gl';
 import { attachPointers } from '../core/pointer';
-import type { Book, Stroke } from '../core/types';
+import type { Book, Drawing, Stroke } from '../core/types';
 import { InkRenderer } from '../ink/renderer';
-import { penStyle } from '../ink/strokes';
+import { penStyle, washStyle } from '../ink/strokes';
 import { hand } from './ink';
 
-// /lab.html?lab=book&state=first|table|many|naming|sinking|opening|note|portrait&t=0..1&time=&play=1&books=3&name=Dagmar&at=4.2,9.4,1.45 (x, baseline, size) or &scribble=x0,y0,x1,y1
+// /lab.html?lab=book&state=first|table|many|naming|sinking|opening|note|turning|back|ended|portrait&who=cat,ball | n=25&face=1&t=0..1 (back: seconds)&time=&play=1&books=3&name=Dagmar&at=4.2,9.4,1.45 (x, baseline, size) or &scribble=x0,y0,x1,y1
 const silent = new Proxy({}, { get: () => () => {} }) as AudioApi;
 
 /** Someone's careful handwriting, one square per x-height. */
@@ -42,6 +42,26 @@ export function written(name: string, x: number, y: number, k: number): Stroke[]
   });
   return out;
 }
+
+const golden = import.meta.glob<{ default: Drawing }>('../../fixtures/golden/*.json');
+/** So many golden drawings, or those with these names, oldest first. */
+async function crowd(q: URLSearchParams): Promise<Drawing[]> {
+  const names = Object.keys(golden).filter((n) => !n.includes('expected')), who = q.get('who')?.split(',').map((n) => `../../fixtures/golden/${n}.json`) ?? Array.from({ length: Number(q.get('n') ?? 25) }, (_, i) => names[(i * 17 + 5) % names.length]!);
+  return Promise.all(who.map(async (n, i) => ({ ...(await golden[n]!()).default, id: `${i}` })));
+}
+
+/** A face somebody might give Viskeren, inside the oval on the sheet. */
+export const FACE: Stroke[] = (() => {
+  const go = (style: Parameters<typeof hand>[0], pts: [number, number][], seed: number, v = 9) => hand(style, pts, () => v, seed, false, 0.03).finish();
+  const ring = (x: number, y: number, rx: number, ry: number): [number, number][] => Array.from({ length: 12 }, (_, i) => { const a = -1.4 + i / 11 * 6.5; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; });
+  const ink = penStyle('ink'), blob = (x: number, y: number, r: number): [number, number][] => [[x - r, y], [x, y - r], [x + r, y], [x, y + r], [x - r * 0.5, y], [x + r * 0.4, y - r * 0.3], [x, y + r * 0.4]];
+  return [
+    go(washStyle('coral'), [[4.8, 7.2], [5.9, 7.3], [5.2, 7.7]], 1), go(washStyle('coral'), [[10.2, 7.1], [11.2, 7.2], [10.6, 7.6]], 2), go(washStyle('sea'), [[6.0, 4.9], [6.5, 5.3], [6.0, 5.6]], 3), go(washStyle('sea'), [[9.6, 4.8], [10.1, 5.2], [9.6, 5.5]], 4),
+    go(ink, ring(6.2, 5.2, 1.05, 1.15), 5), go(ink, ring(9.8, 5.1, 1.15, 1.2), 6), go(ink, blob(6.4, 5.4, 0.3), 7), go(ink, blob(9.6, 5.3, 0.32), 8),
+    go(ink, [[5.0, 3.6], [5.9, 3.1], [7.0, 3.5]], 9), go(ink, [[9.0, 3.3], [10.1, 2.9], [11.1, 3.5]], 10), go(ink, [[8.1, 5.9], [7.5, 7.2], [8.2, 7.5]], 11), go(ink, [[5.5, 8.6], [6.6, 9.7], [8.2, 10.0], [9.7, 9.5], [10.6, 8.3]], 12),
+    go(penStyle('amber'), [[5.6, 1.5], [6.0, 2.2], [6.4, 1.1]], 13), go(penStyle('amber'), [[7.2, 0.9], [7.5, 1.9], [8.0, 0.8]], 14), go(penStyle('amber'), [[8.8, 0.9], [9.2, 1.8], [9.9, 1.2]], 15),
+  ];
+})();
 
 function by(q: URLSearchParams): Stroke[] {
   const box = q.get('scribble')?.split(',').map(Number), [x, y, k] = (q.get('at') ?? '4.2,9.4,1.45').split(',').map(Number) as [number, number, number];
@@ -78,6 +98,16 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   s.draw(f); run(3);
   if (state === 'naming' || state === 'sinking') { (raw.startNaming as () => void).call(s); raw.strokes = by(q); raw.stale = true; run(2); if (state === 'sinking') { raw.mode = 'sinking'; raw.t = 0; run(num('t', 1) * 2.3 + 0.1); } }
   if (state === 'opening') { s.open(); run(num('t', 0.5) * 2.9); }
+  if (state === 'turning' || state === 'back' || state === 'ended') {
+    const all = await crowd(q), b = s as unknown as { now: { book: Book }; back: { live: boolean } };
+    Object.assign(b.now.book, { ended: '2027-01-01T10:00:00Z', ...(q.has('face') ? { face: FACE } : {}) });
+    s.everybody = async () => all;
+    s.show([b.now.book, ...names.slice(1).map((n, i) => book(n, i + 1, 1.9))], settings, b.now.book.id);
+    const t0 = performance.now();
+    if (state !== 'ended') { s.close(shore(gl, f.resX, f.resY)); s.ending(s.image, all); run(2.1 + (state === 'turning' ? 0.55 + num('t', 0.5) * 1.9 : 2.5)); if (state === 'back') { if (!q.has('t')) b.back.live = false; run(num('t', 3)); } }
+    else run(2);
+    console.log('ms', Math.round(performance.now() - t0));
+  }
   if (state === 'note') { (raw.openNote as () => void).call(s); run(num('t', 1) * 0.95 + 0.02); }
   if (q.get('play')) {
     attachPointers(canvas, { down: (p) => s.down(p), move: (p, c) => s.move(p, c), up: (p, c) => s.up(p, c) });
@@ -85,5 +115,5 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     const loop = (t: number) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; f.time += dt; s.update(dt); s.draw(f); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   } else s.draw(f);
-  Object.assign(window, { scene: s, __ready: gl.getError() === 0 });
+  Object.assign(window, { scene: s, __f: f, __ready: gl.getError() === 0 });
 };

@@ -14,7 +14,15 @@ describe('the pages of a book', () => {
     expect(beside('gale', -1)).toBe('crevice');
     expect(beside('gale', 1)).toBe('pond');
     expect(beside('sleeper', 1)).toBe('dark');
-    expect(beside('hand', 1)).toBeNull();
+    expect(beside('hand', 1)).toBe('white');
+    expect(beside('white', 1)).toBeNull();
+  });
+
+  test('once the book has ended they are a ring', () => {
+    expect(beside('white', 1, true)).toBe('shore');
+    expect(beside('shore', -1, true)).toBe('white');
+    expect(beside('white', -1, true)).toBe('hand');
+    expect(beside('gale', 1, true)).toBe('pond');
   });
 
   test('every page gives its colour, some give an ink for the next, the last ends the book', () => {
@@ -26,7 +34,7 @@ describe('the pages of a book', () => {
     expect(inks[3]).toEqual(['ink', 'feather', 'graphite']);
     expect(inks[5]).toEqual(['ink', 'feather', 'graphite', 'amber']);
     expect(inks[7]).toEqual(['ink', 'feather', 'graphite', 'amber', 'glow']);
-    expect(inks[11]).toEqual(inks[7]);
+    expect(inks[12]).toEqual(inks[7]);
     expect(b.finished).toBe(true);
   });
 
@@ -53,7 +61,7 @@ describe('a book from outside', () => {
     mend(old);
     expect(old.finished).toBe(false);
     expect(old.inks).toEqual(['ink', 'feather', 'graphite']);
-    expect(old.pages).toHaveLength(12);
+    expect(old.pages).toHaveLength(13);
     expect(old.pages[3]).toEqual(b.pages[3]);
     expect(doorstep(old)).toBe('gale');
     expect(hasGrown(old)).toBe(false);
@@ -72,9 +80,26 @@ describe('a book from outside', () => {
     expect(beside(doorstep(old), 1)).toBe('dark');
   });
 
+  test('one that ended with the night goes on into the white', () => {
+    const b = book();
+    for (const p of b.pages.slice(0, 12)) solve(b, p.pageId, 'over');
+    const old = { ...stored(b), pages: stored(b.pages.slice(0, 12)), finished: true } as Book;
+    expect(hasGrown(old)).toBe(true);
+    mend(old);
+    expect([old.finished, doorstep(old), beside(doorstep(old), 1)]).toEqual([false, 'hand', 'white']);
+    expect(old.pigments).toHaveLength(12);
+  });
+
+  test('the face and the day it was drawn come along, and no day without a face', () => {
+    const b = { ...book(), face: [line(3)], ended: '2026-02-03' };
+    expect(mend(stored(b))).toEqual(b);
+    const torn = mend({ ...stored(b), face: 'x' } as unknown as Book);
+    expect('face' in torn || 'ended' in torn).toBe(false);
+  });
+
   test('a torn one can still be played', () => {
     const b = mend({ id: 'x', pages: [{ pageId: 'crevice', restored: true }, { pageId: 'nowhere', restored: true }, null] } as unknown as Book);
-    expect(b.pages.map((p) => p.pageId)).toEqual(['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand']);
+    expect(b.pages.map((p) => p.pageId)).toEqual(['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand', 'white']);
     expect(b.inks).toEqual(['ink', 'feather']);
     expect(b.pigments).toEqual(['ochre']);
     expect(b.pages[0]).toEqual({ pageId: 'shore', restored: false, found: [], attempts: 0 });

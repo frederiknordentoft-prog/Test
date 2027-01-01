@@ -9,8 +9,9 @@ import { mat4, mul, poseMatrix, type Lens, type Pose } from './space';
 import { bakeWood, WOOD } from './surfaces';
 import type { Stone } from './things';
 
-export type PlacedBook = { pose: Pose; look: BookLook; open?: Opening };
-export type PenPose = Pose & { roll: number };
+export type PlacedBook = { pose: Pose; look: BookLook; open?: Opening; /** How far it is turned onto its face, 0..PI. */ over?: number };
+/** lean: how steeply it stands on its nib, from lying flat. on: height of what its shadow falls on. */
+export type PenPose = Pose & { roll: number; lean?: number; on?: number };
 export type RoomView = {
   lens: Lens; books: readonly PlacedBook[]; pen: PenPose | null;
   /** Loose papers: behind the last book, and in front of everything. */
@@ -141,10 +142,10 @@ export class Room {
     this.at = 0; this.moved = this.fresh; this.fresh = false;
     this.noteAll(v.lens.vp); this.note(v.lamp); this.note(v.flat); this.note(v.revision); this.note(v.books.length);
     for (const b of v.books) {
-      this.notePose(b.pose); this.note(b.look.wet); this.note(b.look.title ? 1 : 0); this.note(b.look.cloth[0]);
+      this.notePose(b.pose); this.note(b.look.wet); this.note(b.look.title ? 1 : 0); this.note(b.look.cloth[0]); this.note(b.look.whole ? 1 : 0); this.note(b.over ?? 0);
       if (b.open) { this.note(b.open.cover); this.note(b.open.flat); this.note(b.open.image ? 1 : 0); this.noteAll(b.open.leaves); }
     }
-    this.notePose(v.pen); this.note(v.pen ? v.pen.roll : 0); this.notePaper(v.under); this.note(v.over.length); for (const p of v.over) this.notePaper(p);
+    this.notePose(v.pen); this.note(v.pen ? v.pen.roll : 0); this.note(v.pen?.lean ?? 0); this.notePaper(v.under); this.note(v.over.length); for (const p of v.over) this.notePaper(p);
     return this.moved;
   }
   /** Compared with what was drawn, not with the last frame: slow movements add up until they can be seen. */
@@ -167,11 +168,11 @@ export class Room {
     }
     v.books.forEach((b, i) => {
       if (v.under && i === v.books.length - 1) this.paper.draw(v.under, v.lens, v.lamp, f.time, this.cast);
-      this.model.draw(b.pose, b.look, b.open ?? CLOSED, v.lens, v.lamp, f.time);
+      this.model.draw(b.pose, b.look, b.open ?? CLOSED, v.lens, v.lamp, f.time, false, b.over);
     });
     if (v.pen && v.pen.z > 1) {
       gl.enable(gl.BLEND);
-      for (const [x, y] of WICK) this.drawPen(this.fall, v.pen, v, f.time, false, [x, y, v.pen.z - PEN_REST]);
+      for (const [x, y] of WICK) this.drawPen(this.fall, v.pen, v, f.time, false, v.pen.on === undefined ? [x, y, v.pen.z - PEN_REST] : [x * 0.28, y * 0.28, v.pen.on]);
       gl.disable(gl.BLEND);
     }
     if (v.pen) this.drawPen(this.penProg, v.pen, v, f.time, false);
@@ -182,7 +183,9 @@ export class Room {
   private drawPen(p: Program, pose: PenPose, v: RoomView, time: number, shadow: boolean, fall: readonly number[] = NONE3) {
     const { gl } = this, c = Math.cos(pose.roll), s = Math.sin(pose.roll), r = this.rollM;
     r.fill(0); r[0] = 1; r[5] = c; r[6] = s; r[9] = -s; r[10] = c; r[15] = 1;
-    mul(this.penM, poseMatrix(this.penM, pose), r);
+    poseMatrix(this.penM, pose);
+    if (pose.lean) { const a = Math.cos(pose.lean), b = Math.sin(pose.lean); mul(this.penM, this.penM, Float32Array.of(a, 0, -b, 0, 0, 1, 0, 0, b, 0, a, 0, 0, 0, 0, 1)); }
+    mul(this.penM, this.penM, r);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CW);
     p.use().set('uVP', v.lens.vp).set('uModel', this.penM).set('uStretch', ONE).set('uCast', shadow ? CAST : NONE).set('uFall', fall).set('uEye', v.lens.eye).set('uLamp', v.lamp).set('uTime', time).set('uGrain', this.grain);
     this.pen.draw();
@@ -202,7 +205,7 @@ export class Room {
     const { gl } = this, { sharp, soft, spare } = this.cast;
     gl.disable(gl.BLEND);
     sharp.bind([0, 0, 0, 0]);
-    if (v.flat < 1) for (const b of v.books) this.model.draw(b.pose, b.look, b.open ?? CLOSED, v.lens, v.lamp, time, true);
+    if (v.flat < 1) for (const b of v.books) this.model.draw(b.pose, b.look, b.open ?? CLOSED, v.lens, v.lamp, time, true, b.over);
     if (v.flat < 1) for (const p of v.stones) this.drawStone(this.shade, p, v, time, true);
     if (v.pen) this.drawPen(this.shade, v.pen, v, time, true);
     this.smear(sharp, sharp, spare, 0.7);

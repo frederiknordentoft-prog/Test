@@ -60,5 +60,6 @@ describe('facts', () => {
     deep: 'Kaskelot: kan dykke mere end 1.000 meter.',
     thread: 'Vandløber: fordeler vægten og står på vandet.',
     hand: 'Firben: mange arter kan kaste halen og gro en ny.',
+    white: 'Viskeren: nogen gjorde den aldrig færdig. Det er den nu.',
   }));
 });

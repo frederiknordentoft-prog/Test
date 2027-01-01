@@ -79,6 +79,10 @@ export class Animator {
   private melt: Float32Array | null = null; private melts = -1;
   /** Strength of a landing that nobody has seen yet, 0..1.5: dust flies. And how many drops it shakes off: 1 dust or ink, 2 water. */
   thud = 0; spray = 0;
+  /** Lies like this, radians on screen about the middle of its body: whoever is part of a heap. */
+  tumble = 0;
+  /** Counts the poses, so that one that has been handed to the graphics card is not handed over again. */
+  stamp = 0;
   /** +1 or -1: does the world show the drawing as drawn, or mirrored. */
   hand = 1;
   /** 0..1 in the middle of a turn, when the paper is seen from its edge. */
@@ -286,6 +290,8 @@ export class Animator {
   lookAway(): void { this.look.on = false; this.mind.lookAway(); }
   /** Somebody touched it. */
   touched(): void { this.mind.lookAtYou(1.6); this.mind.blink(); this.squash.v -= 1.6; this.soft.jolt(2.5); this.lean.v -= 0.6; }
+  /** The rain is over: it shakes itself dry. */
+  dry(): void { this.drenched = true; this.mind.shake(); }
   /** A shudder through everything loose, and a push on the body as if it had landed (negative) or taken off. */
   shake(v: number): void { this.soft.jolt(v); }
   knock(v: number): void { this.squash.v += v; }
@@ -620,13 +626,14 @@ export class Animator {
 
   private write(b: Body, x: Tern, y: Tern, alpha: number, dt: number): void {
     const ink = b.mode === 'ink', t = this.run(b, alpha, dt);
+    this.stamp++;
     const { rig, stage, verts, restX, restY, out, pose, top, spine, spineShare } = this, k = stage.on ? stage.alive : 1, f = rig.facing, how = rig.locomotion;
     const e = stage.on || this.flip >= 1 ? 1 : -Math.cos(Math.PI * easeInOut(this.flip)), turned = Math.sqrt(Math.max(0, 1 - e * e)), seen = stage.on ? stage.dir : this.dir * e;
     this.edge = stage.on ? Math.sqrt(Math.max(0, 1 - stage.dir * stage.dir)) : turned;
     this.hand = f * (Math.sign(seen) || 1);
     const jelly = how === 'hop' || how === 'roll', sy = jelly && !(stage.on && stage.alive === 0) ? 1 + this.squash.x : 1, sx = 1 / sy, bend = jelly ? this.bend.x / Math.max(0.3, top) : 0;
     const size = stage.on ? stage.scale : 1, X = stage.on ? stage.x : ink ? (this.home ? b.inkTo.x : b.inkFrom.x) : x, Y = (stage.on ? stage.y : ink ? (this.home ? b.inkTo.y : b.inkFrom.y + 0.6 * (1 - (1 - Math.min(1, t / 0.2)) ** 2)) : y) - (turned > 0 ? 0.1 + 0.05 * top : 0) * turned - this.leapHeight;
-    const spin = stage.on ? stage.turn : this.spin, cs = Math.cos(spin), sn = Math.sin(spin), mid = -0.45 * top, { on: tipped, c: tc, s: ts, k: lies } = this.face, { bent, foot } = this;
+    const spin = stage.on ? stage.turn : this.spin + this.tumble, cs = Math.cos(spin), sn = Math.sin(spin), mid = -0.45 * top, { on: tipped, c: tc, s: ts, k: lies } = this.face, { bent, foot } = this;
     const near = 1 / Math.max(0.3, rig.bounds.w), sheer = 0.09 * turned * (this.dir > 0 ? 1 : -1);
     const { sunk } = this;
     let deep = 0;

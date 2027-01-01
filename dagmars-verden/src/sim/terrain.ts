@@ -69,6 +69,8 @@ export function gapAt(p: Profile, x: Tern, out: Gap): Gap {
 export type Wind = { fx: number; fy: number };
 export function windAt(page: PageDef, x: Tern, y: Tern, clock: number, out: Wind): void {
   out.fx = 0; out.fy = 0;
+  // While everything is white no air moves.
+  if (page.giant && page.things?.calm === false) return;
   for (const z of page.zones) {
     if (z.kind !== 'wind' || !inside(z.rect, x, y)) continue;
     const k = gustAt(z, clock);

@@ -7,7 +7,7 @@ import { PAGE_ORDER, type RGB } from '../core/palette';
 import type { Ptr } from '../core/pointer';
 import type { PageId, SolutionTag, Stroke } from '../core/types';
 import { COPY_FS, PAPER_GLSL } from '../ink/paper';
-import type { InkRenderer } from '../ink/renderer';
+import type { InkRenderer, View } from '../ink/renderer';
 import { albatross } from './animals/albatross';
 import { anglerfish } from './animals/anglerfish';
 import { elephant } from './animals/elephant';
@@ -19,6 +19,7 @@ import { octopus } from './animals/octopus';
 import { otter } from './animals/otter';
 import { owl } from './animals/owl';
 import { strider } from './animals/strider';
+import { HEAD, viskeren } from './animals/viskeren';
 import { whale } from './animals/whale';
 import { Painter, TINT } from './glaze';
 import { FACTS, TAG_WORD, type Entry } from './notes';
@@ -38,6 +39,8 @@ export type FieldPage = {
   before?: number;
   /** The animal appears only when the page is restored; fresh: it draws itself now. */
   restored: boolean; fresh: boolean;
+  /** What Viskeren got for a face, in sheet coordinates. Only its own page shows it. */
+  face?: readonly Stroke[];
 };
 
 /** Sketch units: what part of its plane each animal takes up, and the height of the ground it stands on. */
@@ -48,11 +51,10 @@ const ANIMAL: Record<PageId, { draw: () => Drawn; x: number; w: number; h: numbe
   trunk: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.moss }, sleeper: { draw: owl, x: 4, w: 48, h: 41, ground: 40.6, tint: TINT.slate },
   dark: { draw: anglerfish, x: 1, w: 53, h: 43, ground: 43.0, tint: TINT.glow }, deep: { draw: whale, x: 5, w: 46, h: 52, ground: 51.0, tint: TINT.sea },
   thread: { draw: strider, x: 2.5, w: 51, h: 46, ground: 46.0, tint: TINT.slate }, hand: { draw: lizard, x: 3, w: 46, h: 35, ground: 41.0, tint: TINT.rose },
-  // PLACEHOLDER: Viskeren itself, with the face it got.
-  white: { draw: lizard, x: 3, w: 46, h: 35, ground: 41.0, tint: TINT.rose },
+  white: { draw: viskeren, x: 1, w: 44, h: 44, ground: 43.6, tint: TINT.mist },
 };
-/** Of the room it could have had. It is not what the page is about. */
-const MODEST = 0.74, LEFT_MIDDLE = 300;
+/** Of the room it could have had. It is not what the page is about, except for the last one. */
+const MODEST = 0.74, ITS_OWN = 0.82, LEFT_MIDDLE = 300;
 /** Seconds. The animal waits until everything has been said about the creature. */
 const DRAW = 4.5, DRAWN = 7.6, END = 8.8;
 
@@ -65,6 +67,9 @@ void main(){ vec2 p=vUv*uRes/uPpt, half_=uRes/uPpt*0.5; float x=p.x-half_.x, s=a
   // The edges of the leaves beneath: read ones to the left, the rest of the book to the right.
   float w=0.34*(side<0.0?0.45+1.1*uAt:1.55-1.1*uAt)+0.05*pg(vec2(p.y*0.1,1.0)).b, k=half_.x-s; if(k<w){ float q=k*14.7, f=fract(q); c=vec3(0.80,0.735,0.62)*(0.72+0.26*f)*(0.92+0.16*pg(vec2(p.y*0.8,floor(q)*3.1)).a); c*=0.80+0.20*smoothstep(0.0,0.5,k/w); } else c*=1.0-0.20*exp(-(k-w)*9.0);
   vec2 v=(vUv-vec2(0.44,0.42))*vec2(0.9,1.0); c*=1.045-0.30*dot(v,v); o=vec4(c,1); }`;
+
+/** Where the sheet lies over the head of Viskeren, when one sketch unit is that large. */
+export const faceView = (v: View): View => ({ ...v, ox: 8 - (HEAD.x - v.ox) / HEAD.k, oy: 6 - (HEAD.y - v.oy) / HEAD.k, ppt: v.ppt * HEAD.k });
 
 /** Another creature is leafed to: the whole page as one picture, on its way in or out. */
 type Leaf = { flat: Target; show: number };
@@ -178,7 +183,7 @@ export class FieldBook {
   }
 
   private animalView(k: number) {
-    const a = ANIMAL[this.page!.page], { u, H, ground, resX, resY } = this.at, size = Math.min(456 / a.w, (H - 215) / a.h) * MODEST;
+    const a = ANIMAL[this.page!.page], { u, H, ground, resX, resY } = this.at, size = Math.min(456 / a.w, (H - 215) / a.h) * (this.page!.page === 'white' ? ITS_OWN : MODEST);
     return { ox: (a.x + a.w / 2 - LEFT_MIDDLE / size) * k, oy: (a.ground - ground / size) * k, ppt: size * u / k, w: resX, h: resY };
   }
 
@@ -202,7 +207,8 @@ export class FieldBook {
     });
     if (!this.drawn) return;
     this.plate = new Plate(gl, this.ink, 0, w, f.resY);
-    this.plate.load(this.drawn.lines, this.animalView(LINE_K));
+    const on = this.animalView(1);
+    this.plate.load(this.drawn.lines, this.animalView(LINE_K), page.page === 'white' && page.face ? { lines: page.face, view: faceView(on) } : undefined);
     this.washes = new Target(gl, w, f.resY);
     this.washes.bind([0, 0, 0, 0]);
     this.tools.painter.paint(this.drawn.washes, { ...this.animalView(1), w }, this.washes);
@@ -223,8 +229,8 @@ export class FieldBook {
 }
 
 const MARK_STEP = 104;
-/** Room for three; a page that knows a fourth way makes room for it, and the first page only knows one. */
-const places = (page: PageId, found: readonly SolutionTag[]) => Math.max(page === 'shore' ? 1 : 3, found.length), markX = (i: number, room: number) => LEFT_MIDDLE + (i - (room - 1) / 2) * MARK_STEP;
+/** Room for three; a page that knows a fourth way makes room for it, and the first and the last page only know one. */
+const places = (page: PageId, found: readonly SolutionTag[]) => Math.max(page === 'shore' || page === 'white' ? 1 : 3, found.length), markX = (i: number, room: number) => LEFT_MIDDLE + (i - (room - 1) / 2) * MARK_STEP;
 /** Three short pencil lines at the foot of the page. A kind of solution that has been found stands on its line as a small sketch; the others are just lines. */
 function marks(found: readonly SolutionTag[], room: number, H: number): Stroke[] {
   return Array.from({ length: room }, (_, i) => i).flatMap((i) => {

@@ -49,7 +49,7 @@ export class Mixer {
   /** Music arrives here after its own faders; the reverb hears the same. */
   readonly music: GainNode;
   private room: ConvolverNode; private master: GainNode; private masterFader: Fader; private musicFader: Fader;
-  private shots = 0; private veils: Fader[] = []; private depth: Fader;
+  private shots = 0; private veils: Fader[] = []; private depth: Fader; private around: Fader;
 
   constructor(readonly ctx: BaseAudioContext) {
     const gain = (v: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -64,12 +64,14 @@ export class Mixer {
     const veil = (v: number) => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.2; f.connect(this.master); this.veils.push(new Fader(f.frequency, OPEN)); return [gain(v, f), f] as const; };
     const [far, farOut] = veil(1.3), [weather] = veil(0.3), [music, musicOut] = veil(1), sent = gain(0.42, this.room);
     this.near = gain(1.5, this.master); this.far = far; this.weather = weather; this.music = music;
-    this.near.connect(gain(0.06, this.room)); farOut.connect(gain(0.45, this.room)); musicOut.connect(sent);
+    const close = gain(0.06, this.room); this.near.connect(close); this.around = new Fader(close.gain, 0.06); farOut.connect(gain(0.45, this.room)); musicOut.connect(sent);
     this.depth = new Fader(sent.gain, 0.42);
     this.masterFader = new Fader(this.master.gain, 1); this.musicFader = new Fader(this.music.gain, 1);
   }
   /** 0 in the air .. 1 deep down, where there is also more room around the music. */
   under(v: number, now: number) { for (const f of this.veils) f.to(OPEN * (SUNK / OPEN) ** v, now, 0.25); this.depth.to(0.42 + 0.34 * v, now, 0.5); }
+  /** 0 at the hand .. 1 alone in a very large one. */
+  space(v: number, now: number) { this.around.to(0.06 + 0.5 * v, now, 0.8); }
   get roomReady() { return this.room.buffer !== null; }
   setRoom(impulse: AudioBuffer) { this.room.buffer = atRate(impulse, this.ctx.sampleRate); }
   setMaster(v: number, tau: number) { this.masterFader.to(v, this.ctx.currentTime, tau); }

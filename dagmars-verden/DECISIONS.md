@@ -39,3 +39,11 @@
 | Et væsen uden glød kan krydse side 9 sammen med ildfluerne | Siden skal kunne løses af den, der ikke har opdaget det nye blæk |
 | Natten er næsten grå, til farven kommer | Blå til lidt lysere blå var ingen belønning |
 | Lyde hentes pr. kapitel | Alt på én gang fyldte 108 MB i hukommelsen |
+| Finalen og den frie side er samme side | Landet, der farves, er det, man bagefter bor i. Der er ingen menu og intet at vælge |
+| Er siden lukket, før ansigtet er tegnet, begynder den forfra; kladden er gemt | De få minutter hænger sammen. Halvvejs inde i dem giver de ingen mening |
+| Ansigtet er gemt, før øjnene åbner | Intet af det, der sker bagefter, kan gå tabt |
+| Højst 40 kommer tæt på, resten står mindre og længere inde | Flere kan hverken ses eller tegnes i tide |
+| Få væsner giver en lav trappe, og hånden rækker længere ned | Ingen skal mangle noget, fordi de har tegnet lidt |
+| De andres skridt og kald laves af lydmotoren, ikke af væsnerne selv | Kun så kan de gå fra hver sin takt til en fælles |
+| Viskeren farves af timens lys som alt andet | Hvid om natten lignede den noget, der var klistret på |
+| Er alt, hvad der er tegnet, to ringe, er de øjnene, ikke hovedet | Ellers blinkede kun pupillerne |

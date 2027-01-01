@@ -1,4 +1,5 @@
 import type { Drawing, Rig } from '../core/types';
+import { forms } from '../creature/form';
 import { buildRig } from './build';
 
 export type Rigged = { rig: Rig; ms: number };
@@ -20,7 +21,7 @@ function giveUp(): void {
 
 function start(): Worker {
   const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  w.onmessage = (e: MessageEvent<Rigged & { id: number }>) => { const j = jobs.get(e.data.id); jobs.delete(e.data.id); j?.done({ rig: e.data.rig, ms: e.data.ms }); };
+  w.onmessage = (e: MessageEvent<Rigged & { id: number; form: Uint8Array }>) => { const j = jobs.get(e.data.id); jobs.delete(e.data.id); forms.set(e.data.rig, e.data.form); j?.done({ rig: e.data.rig, ms: e.data.ms }); };
   w.onerror = giveUp;
   w.onmessageerror = giveUp;
   return w;

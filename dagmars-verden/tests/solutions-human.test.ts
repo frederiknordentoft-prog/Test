@@ -6,6 +6,7 @@ import { PAGES } from '../src/pages';
 import { profileAt } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
 import { GOLDEN, living, type InkUse, type Redraw } from './golden';
+import { host, settle } from './host';
 import { playHuman } from './human';
 
 const PLAYERS = 20;
@@ -32,15 +33,16 @@ test('drawings of every shape survive a minute of nonsense: never inside the gro
       for (let n = 0; n < 60 * 60; n++) {
         if (n % 24 === 0) { i.move = r() < 0.7 ? 1 : r() * 2 - 1; i.hold = r() < 0.6; }
         i.jump = r() < 0.04;
-        run.step(i);
+        run.step(i); host(run, name.length);
         const b = run.body;
         if (b.mode === 'ink' || b.mode === 'topple') continue;
         const deep = (b.mode === 'air' ? b.y : b.ground) - profileAt(page.ground, b.x);
         if (!(deep < (b.mode === 'air' ? b.shape.catchUp + 0.5 : 0.02)) || !(Math.abs(b.x - b.px) < 0.5)) expect.fail(`${name} on ${id}, tick ${n}: x ${b.x}, y ${b.y}, ${deep} deep, ${b.mode}, grab ${b.grab}`);
       }
+      settle(run, name.length);
       const from = run.body.x;
       let far = 0;
-      for (const move of [1, -1]) for (let n = 0; n < 300; n++) { run.step({ move, jump: n % 40 === 0, hold: true }); far = Math.max(far, Math.abs(run.body.x - from)); }
+      for (const move of [1, -1]) for (let n = 0; n < 300; n++) { run.step({ move, jump: n % 40 === 0, hold: true }); host(run, name.length); far = Math.max(far, Math.abs(run.body.x - from)); }
       expect(far, `${name} on ${id} stuck at ${from}`).toBeGreaterThan(2);
     });
   }

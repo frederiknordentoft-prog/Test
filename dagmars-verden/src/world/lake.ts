@@ -21,7 +21,7 @@ export const WATER_VS = FRAME_GLSL + `in vec3 aAt; uniform float uPart,uZ; unifo
 void main(){ float top=uPool.x-(uPart>.5?${ROOM}:0.), low=uPart==1.?uPool.x:max(aAt.y+(uPart>1.?0.:.35),uPool.x); vG=aAt.y; vP=vec2(aAt.x,mix(top,low,aAt.z)); gl_Position=project(vP,1.); gl_Position.z=uZ; }`;
 export const WATER_FS = PAINT + `
 in vec2 vP; in float vG; out vec4 o; uniform float uPart; uniform vec4 uPool; // surface, depth, current, how much the veil hides
-uniform vec3 uTop,uDeep,uGlint,uOwn; uniform vec4 uRings[${RINGS}]; // x, seconds, strength
+uniform vec3 uTop,uDeep,uGlint,uOwn; uniform vec4 uRings[${RINGS}]; uniform float uRain; // x, seconds, strength; and how hard it rains
 float beams(vec2 p){ float q=p.x-p.y*.42; return smoothstep(.47,.64,textureLod(uWash,vec2(q*.036+uTime*.0021,.31),1.).r*.62+textureLod(uWash,vec2(q*.083-uTime*.0037,.73),1.).g*.38); }
 void main(){
   float d=vP.y-uPool.x+.022*sin(vP.x*1.15-uTime*.9)+.013*sin(vP.x*2.7+uTime*1.35), ring=0.;
@@ -29,8 +29,12 @@ void main(){
     float life=1.-R.y/${RING_S.toFixed(1)}, r=.25+1.45*R.y, x=vP.x-R.x-uPool.z*.5*R.y; vec2 e=vec2(x,(vP.y-uPool.x)*6.5); float l=length(e), w=.05+.07*R.y;
     ring+=R.z*life*(.4+.6*life)*(exp(-pow((l-r)/w,2.))+.7*exp(-pow((l-r*.62)/w,2.)));
     d+=.07*R.z*life*sin((abs(x)-r)*5.)*exp(-pow((abs(x)-r)/.6,2.)); }
+  // Every drop has a place and a moment of its own: three rows of them, each square in its own time.
+  if(uRain>0.) for(int i=0;i<3;i++){ float n=float(i), wide=.9+.35*n, t=uTime*(.8+.13*n)+n*.37, cell=floor(vP.x/wide+n*.4), on=hash21(vec2(cell,n+3.)), life=fract(t+on), turn=floor(t+on), h=hash21(vec2(cell*1.7+turn,n));
+    float x=vP.x-(cell+.3+.4*h-n*.4)*wide, l=length(vec2(x,(vP.y-uPool.x-(h-.3)*.10)*6.)), r=.03+.34*life; ring+=step(h,uRain)*(1.-life)*.7*exp(-pow((l-r)/(.022+.02*life),2.)); }
   bool run=runs(); float f=uReveal.z<0.?-99.:99.; if(run) f=front(vP,1.,1.);
   float m=run?smoothstep(0.,.05,f):step(0.,f);
+  if(uHours.x>0.&&m<=0.){ float q=exp(-pow((d-.05)/.05,2.)); o=uPart<.5?vec4(embossed(-.75*exp(-max(d,0.)*4.)+.5*q-.10*step(0.,d),texture(uPaper,vP*.125).r),1.):vec4(0.); return; } // white: a dent in the paper
   if(uPart==1.){ float a=clamp(ring*1.4,0.,1.)*.8; o=vec4(inNight(mix(vec3(.93),uGlint,m),vP,1.,m)*a,a); return; }
   float k=clamp(d/uPool.y,0.,1.), under=smoothstep(-.02,.02,d);
   // Strokes laid level, and drawn along by the current.
@@ -144,10 +148,12 @@ export class Lake {
     for (let i = 0; i < RINGS; i++) { const k = i * 4; if (this.rings[k + 2]! > 0 && (this.rings[k + 1]! += dt) > RING_S) this.rings[k + 2] = 0; }
     this.spray.update(dt);
   }
-  private get stirred() { for (let i = 0; i < RINGS; i++) if (this.rings[i * 4 + 2]! > 0) return true; return false; }
+  /** How hard it rains on it. */
+  rain = 0;
+  private get stirred() { if (this.rain > 0) return true; for (let i = 0; i < RINGS; i++) if (this.rings[i * 4 + 2]! > 0) return true; return false; }
   private use(f: Frame, part: number, z: number): Program {
     const { kit, look } = this;
-    return setFrame(kit.water.use(), f).set('uPaper', kit.paper).set('uWash', kit.wash).set('uPart', part).set('uZ', z).set('uPool', this.pool).set('uTop', look.surface).set('uDeep', look.deep).set('uGlint', look.glint).set('uOwn', look.own ?? NONE).set('uRings', this.rings);
+    return setFrame(kit.water.use(), f).set('uPaper', kit.paper).set('uWash', kit.wash).set('uPart', part).set('uZ', z).set('uPool', this.pool).set('uTop', look.surface).set('uDeep', look.deep).set('uGlint', look.glint).set('uOwn', look.own ?? NONE).set('uRings', this.rings).set('uRain', this.rain);
   }
   /** Opaque: goes with the solid sheets, at its own place in the pile. */
   drawBack(f: Frame, z: number): void { this.use(f, 0, z); this.mesh.draw(); }

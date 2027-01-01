@@ -5,6 +5,7 @@ import { Gestures, type OnScreen } from '../src/sim/gesture';
 import { profileAt, type PageDef } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
 import { climbTop, isVoid } from '../src/sim/terrain';
+import { host } from './host';
 
 /** Seconds from seeing to doing, and the spread of every timed movement. */
 const REACTION = 0.2, JITTER = 0.055;
@@ -108,11 +109,11 @@ class Human {
 
   private tiptoes(seen: Seen): boolean { const s = this.run.page.sleeper; return this.quiet && s !== undefined && !seen.air && seen.x > s.body.x0 - 3 && seen.x < s.body.x1; }
 
-  private upwards(): boolean { const { body: b, page } = this.run; return (page.ledges.length > 0 && b.x > 18 || page.lever !== undefined && b.x > page.lever.pivot) && b.x < page.obstacle.rect.x1 && b.y > page.obstacle.rect.y0; }
+  private upwards(): boolean { const { body: b, page } = this.run; return !page.giant && (page.ledges.length > 0 && b.x > 18 || page.lever !== undefined && b.x > page.lever.pivot) && b.x < page.obstacle.rect.x1 && b.y > page.obstacle.rect.y0; }
 
   /** Wings on the way up a trunk: how far it is to the lowest branch that is still over it. */
   private branch(): Tern | undefined {
-    const { body: b, page } = this.run, on = page.ledges[b.ledge], next = canGlide(b.a) && !b.a.climbs && b.x < page.obstacle.rect.x1 ? page.ledges.filter((l) => l.y < b.ground - 0.5).sort((p, q) => q.y - p.y)[0] : undefined;
+    const { body: b, page } = this.run, on = page.ledges[b.ledge], next = !page.giant && canGlide(b.a) && !b.a.climbs && b.x < page.obstacle.rect.x1 ? page.ledges.filter((l) => l.y < b.ground - 0.5).sort((p, q) => q.y - p.y)[0] : undefined;
     if (!next || b.x < 18) return undefined;
     const x = Math.max(next.x0 + 1, Math.min(next.x1 - 1, b.x));
     // Not over the end of the one it rests on.
@@ -161,9 +162,9 @@ class Human {
   }
 }
 
-export function playHuman(page: PageDef, rig: Rig, a: Abilities, seed: number, seconds = 120): HumanResult {
+export function playHuman(page: PageDef, rig: Rig, a: Abilities, seed: number, seconds = 120, guests = 0): HumanResult {
   const run = new PageRun(page, rig, a), human = new Human(run, seed);
   let n = 0;
-  while (n < seconds * 60 && !run.exited) { human.step(); n++; }
+  while (n < seconds * 60 && !run.exited) { human.step(); host(run, guests); n++; }
   return { solved: run.restored, seconds: n / 60, attempts: run.attempts, run };
 }

@@ -23,7 +23,8 @@ import type { Light } from './scene';
 import { Curtain } from './shy';
 import { Silk } from './web';
 import { GiantView } from './giant';
-import { Heavens } from './weather';
+import { SkyView } from './sky';
+import { Heavens, type Weather } from './weather';
 import { Wisp } from './wisp';
 
 /** Whoever walks here: feet at x, y. */
@@ -38,7 +39,7 @@ export function pageLight(page: PageDef, x = page.spawn.x): Light {
   return { x: mix(l.x, 0.8), y: mix(l.y, -0.6), color: [mix(l.color[0], 0.72 + 0.4 * dawn), mix(l.color[1], 0.78 + 0.2 * dawn), mix(l.color[2], 0.92 - 0.1 * dawn)] };
 }
 
-const NOBODY: readonly Body[] = [], DRY = Float32Array.of(0, 0, 1, -1);
+const NOWHERE: readonly { x: number; y: number }[] = [], NOBODY: readonly Body[] = [], DRY = Float32Array.of(0, 0, 1, -1);
 const ACTORS = 4, FLAT = Float32Array.of(1, 0, 0), NOAIR = new Float32Array(4), FLAT_TONE = Float32Array.of(0, 1);
 type Layer = {
   mesh: Mesh; solid: Range[]; cast: Range[]; blend: Range[]; def: Sheets;
@@ -78,15 +79,18 @@ export class World {
   private spot = new Float32Array(4);
   private castOn = new Float32Array(4); private castOff = new Float32Array(4); private light: Float32Array; private lightColor: Float32Array;
   private slots = { wisp: 0, birds: 0, cast: 0, water: 0, flow: 0 };
+  /** The last page: what hangs in the sky and falls from it, and what the page looks like at noon. */
+  private skies: SkyView | null = null; private day: { air: RGB; shade: RGB; haze: number[] } | null = null;
   private anchor: Float32Array; private skyAt: Float32Array; private skyHalf = Float32Array.of(21, 15.75); private castPile = new Float32Array(2); private topPile = new Float32Array(2);
   private wind: Zone | undefined; private stream = new Float32Array(2); private draw = new Float32Array(2);
   private inv = 1;
 
-  constructor(readonly gl: GL, readonly page: PageDef) {
+  /** weather: as it was left, on the page that has any. */
+  constructor(readonly gl: GL, readonly page: PageDef, weather?: Weather) {
     const place = PLACES[page.id];
     this.kit = getKit(gl);
     this.scene = takeWorld(page.id) ?? compose(PAGES[page.id]);
-    this.grade = place.grade;
+    this.grade = page.giant ? { ...place.grade, edge: 0.08 } : place.grade;
     this.light = Float32Array.of(place.light.x, place.light.y); this.lightColor = Float32Array.from(place.light.color);
     const { anchor } = this.scene;
     this.anchor = Float32Array.of(anchor.x, anchor.y); this.skyAt = Float32Array.of(anchor.x, anchor.y, 0.02);
@@ -122,7 +126,8 @@ export class World {
     if (page.web) this.silk = new Silk(gl, this.kit, page);
     if (page.shy) this.curtain = new Curtain(gl, this.kit, page);
     if (page.chase) this.hand = new Hand(gl, this.kit, page, s.hand);
-    this.giant = page.giant ? new GiantView(gl, page, s.giant) : null; this.heavens = page.giant ? new Heavens() : null;
+    this.giant = page.giant ? new GiantView(gl, page, s.giant) : null; this.heavens = page.giant ? new Heavens(weather) : null;
+    if (this.heavens) { this.skies = new SkyView(gl, this.kit, this.heavens, this.night, s.hours?.worms ?? []); this.day = { air: [...s.air], shade: [...s.shade], haze: this.all.map((l) => l.air[3]) }; s.shade = [...s.shade]; }
     this.puffs = new Puffs(gl, page.lever ? page.lever.y + page.lever.drop + 2 : NaN); this.tilt = page.things?.tilt ?? 0; this.flock = new Flock(s.birds); this.wisp = new Wisp(gl, s.wisp);
     for (let i = 0; i < ACTORS; i++) this.actors.push({ x: 0, y: 0, w: 1, h: 1, ground: 0, airborne: false });
     const o = page.obstacle.rect;
@@ -141,7 +146,7 @@ export class World {
 
   get stats() {
     const { all } = this;
-    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0) + (this.lake?.tris ?? 0) + (this.flow?.tris ?? 0) + (this.flyers?.tris ?? 0) + (this.silk?.tris ?? 0) + (this.curtain?.tris ?? 0) + (this.hand?.tris ?? 0) + (this.giant?.tris ?? 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
+    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0) + (this.lake?.tris ?? 0) + (this.flow?.tris ?? 0) + (this.flyers?.tris ?? 0) + (this.silk?.tris ?? 0) + (this.curtain?.tris ?? 0) + (this.hand?.tris ?? 0) + (this.giant?.tris ?? 0) + (this.skies?.tris ?? 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
   }
   private draws = 0; private drawnTris = 0;
 
@@ -166,15 +171,15 @@ export class World {
       s.x = a.x; s.y = a.y; s.w = a.w; s.h = a.h; s.airborne = air; s.ground = g;
       this.actorData[k] = a.x; this.actorData[k + 1] = a.y; this.actorData[k + 2] = a.vx; this.actorData[k + 3] = Math.max(0.2, a.w * 0.42);
     }
-    this.stirred();
+    this.stirred(); this.hours(f);
     this.puffs.update(f.dt); this.lake?.update(f.dt); this.flow?.update(f.dt);
     this.night.update(f, bodies, actors[0]);
     for (const m of this.movers) m.how.update(f.dt, f.time, this.outline);
     this.flyers?.update(f); this.silk?.update(f, bodies);
     if (this.curtain) { const { x, y } = this.curtain.at; this.curtain.near = this.lightNear(x, y); this.curtain.update(f); }
     if (this.page.things) this.hand?.update(f, this.page.things);
-    this.heavens?.update(f); this.giant?.update(f);
-    this.fadeWisp(f, actors);
+    this.giant?.update(f);
+    if (!this.giant) this.fadeWisp(f, actors);
     this.asks = damp(this.asks, f.revealR < 0 && actors[0] && actors[0].x > this.page.goal.x + 3 ? 1 : 0, 1.6, f.dt);
     this.flock.update(f, actors);
   }
@@ -193,6 +198,28 @@ export class World {
   }
   private tilt = 0; private loose = 0; private awake = -1;
 
+  /** What sheets of their own ask for at night: for whoever brings a program with NIGHT_GLSL in it. It must be in use. */
+  lamps(p: Program): Program { return this.night.set(p); }
+  /** The hour and the weather, into everything that has a colour. */
+  private hours(f: Frame) {
+    const { heavens: h, day, scene: s } = this;
+    if (!h || !day) return;
+    const at = s.hours?.skyline ?? { y: -3, par: 0.05 }, y = this.anchor[1]! * (1 - at.par) + f.camY * at.par;
+    h.skyline = 0.5 + ((at.y - y) * f.ppt) / f.resY;
+    h.update(f);
+    const { tone: t, now } = h, body = h.sun.lit > h.moon.lit ? h.sun : h.moon, thick = 0.5 * now.rain + 0.35 * now.snow + 0.12 * Math.max(0, now.cloud - 0.4);
+    this.night.tell(t, h.lies, h.wet, s.hours?.worms ?? NOWHERE);
+    for (const i of [0, 1, 2] as const) { s.shade[i] = lerp(t.shade[i], day.shade[i], t.day); this.grade.warm[i] = t.warm[i]; this.grade.cool[i] = t.cool[i]; }
+    this.all.forEach((l, n) => { const k = l.offset[0]; for (let i = 0; i < 3; i++) l.air[i] = lerp(t.air[i]!, day.air[i]!, t.day * (1 - thick)); l.air[3] = lerp(day.haze[n]!, 1, thick * (1 - Math.min(1, k)) * 0.75); });
+    // The one light: where it stands, how far its warmth reaches, and which way the shadows fall.
+    const half = f.resX / f.ppt / 2; s.sun[0] = body.x * half; s.sun[1] = (body.y * f.resY) / f.ppt / 2; s.sun[2] = h.lit * (1 - t.night) * body.lit;
+    this.grade.sun[0] = 0.5 + 0.5 * (h.sun.x * h.sun.lit + h.moon.x * h.moon.lit); this.grade.sun[1] = 0.5 + 0.5 * Math.min(h.sun.y, h.moon.y);
+    this.castOn[0] = Math.max(-1.6, Math.min(1.6, (1.1 * f.lightX) / f.lightY)); this.castOn[3] = s.cast[2] * (0.25 + 0.75 * h.lit);
+    const come = f.revealR < 0 ? 0 : smooth(0, 16, f.revealR); for (const i of [0, 1, 2] as const) this.giant!.tone[i] = lerp(1, h.tint[i], come); this.giant!.tone[3] = h.lit;
+    this.light[0] = f.lightX; this.light[1] = f.lightY; this.lightColor.set(f.lightColor);
+    this.blown += f.dt * (0.25 + 1.0 * now.wind); this.skies!.update(f); if (this.lake) this.lake.rain = now.rain;
+  }
+  private blown = 0;
   /** Wherever the figure on the horizon still stands behind somebody, it pales. */
   private fadeWisp(f: Frame, actors: readonly Actor[]) {
     const { par, x: home, size } = this.scene.wisp, x = home + this.wispX + (f.camX - this.anchor[0]!) * (1 - par), a = actors[0];
@@ -212,6 +239,7 @@ export class World {
   private setSheets(p: Program, f: Frame): Program {
     const { scene: s, wind: z, stream, page } = this;
     stream[0] = f.time; stream[1] = z ? 0.35 + 0.65 * gustAt(z, Number.isNaN(this.gustClock) ? f.time : this.gustClock) : 1;
+    if (this.heavens) { const { wind: w } = this.heavens.now; stream[0] = this.blown; stream[1] = smooth(0.45, 0.9, w); }
     if (page.sleeper) { this.draw[0] = page.sleeper.nose.x; this.draw[1] = draught(page.things); }
     return setFrame(p.use(), f).set('uPaper', this.kit.paper).set('uWash', this.kit.wash).set('uSway', f.reducedMotion ? 0.25 : 1).set('uAlpha', 1)
       .set('uActors', this.actorData).set('uCast', this.castOff).set('uShade', s.shade).set('uSun', s.sun).set('uLight', this.light).set('uLightColor', this.lightColor).set('uWind', f.windX * (s.wind ?? 1))
@@ -219,6 +247,8 @@ export class World {
   }
   private setLayer(p: Program, l: Layer) {
     const d = l.def;
+    // Of the ground only what is walked on lies under the sky.
+    if (this.skies) p.set('uBuried', l === this.ground ? 1 : 0);
     p.set('uStream', l.moved.air ?? this.stream);
     p.set('uLayer', l.offset).set('uSoft', d.soft ?? 1).set('uThick', d.thick).set('uAir', l.air).set('uPile', l.pile).set('uPush', d.push ? 1 : 0).set('uDuck', d.duck ? 1 : 0).set('uSill', d.sill ?? 0).set('uTone', l.tone).set('uMove', l.moved.at).set('uMoved', l.moved.by).set('uBleed', l.moved.bleed ?? DRY).set('uFree', d.free ?? 0);
   }
@@ -261,14 +291,15 @@ export class World {
       if (this.lake && i === this.sheet) { this.lake.drawBack(f, this.z(this.slots.water)); solid.use(); }
       this.solid(solid, f, this.far[i]!);
     }
-    setFrame(kit.sky.use(), f).set('uSky', this.sky.tex).set('uPaper', kit.paper).set('uWash', kit.wash).set('uAt', this.skyAt).set('uHalf', this.skyHalf);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (this.skies) this.skies.drawBack(f, this.z(0.25), this.inv);
+    else { setFrame(kit.sky.use(), f).set('uSky', this.sky.tex).set('uPaper', kit.paper).set('uWash', kit.wash).set('uAt', this.skyAt).set('uHalf', this.skyHalf);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     // Edges and shadows, from the back.
     gl.enable(gl.BLEND); gl.depthMask(false);
     const blend = this.setSheets(kit.blend, f);
     this.far.forEach((l, i) => {
       this.setLayer(blend.use(), l); this.ranges(f, l, l.blend);
-      if (i === this.scene.wisp.after) this.wisp.draw(f, kit, clamp(this.wispProgress, 0, 1), this.wispX, this.veil, this.anchor, this.z(this.slots.wisp), this.heaven);
+      if (i === this.scene.wisp.after && !this.giant) this.wisp.draw(f, kit, clamp(this.wispProgress, 0, 1), this.wispX, this.veil, this.anchor, this.z(this.slots.wisp), this.heaven);
       if (i === 1) this.drawBirds(f, true);
     });
     this.setLayer(blend.use(), this.ground); this.ranges(f, this.ground, this.ground.blend);
@@ -278,7 +309,7 @@ export class World {
     for (const l of this.near) { this.setLayer(blend.use(), l); this.ranges(f, l, l.blend); }
     gl.disable(gl.DEPTH_TEST);
     this.silk?.draw(f); this.curtain?.draw(f, false); this.giant?.drawBack(f, this.heavens!.night);
-    this.drawBirds(f, false);
+    this.drawBirds(f, false); this.skies?.drawFall(f, 0);
     gl.depthMask(true);
   }
   /** Air that stands still is not there, nor is a stone far from all light. */
@@ -311,6 +342,7 @@ export class World {
       const blend = this.setSheets(kit.blend, f);
       for (const l of this.front) { this.setLayer(blend, l); this.ranges(f, l, l.blend); }
     }
+    this.skies?.drawFall(f, 1);
     if (f.quality === 2) { setFrame(kit.dust.use(), f).set('uDrift', s.dust).set('uWind', f.windX * (s.wind ?? 1)).set('uLightColor', this.lightColor); kit.motes.draw(gl.POINTS); }
     if (f.grid > 0.001) { setFrame(kit.grid.use(), f).set('uSpot', this.spot).set('uPaper', kit.paper); drawFull(gl); }
   }
@@ -344,7 +376,7 @@ export class World {
   /** Textures and programs are shared between pages and stay. */
   dispose() {
     for (const l of this.all) l.mesh.dispose();
-    this.lake?.dispose(); this.flow?.dispose(); this.flyers?.dispose(); this.silk?.dispose(); this.curtain?.dispose(); this.hand?.dispose(); this.giant?.dispose();
+    this.lake?.dispose(); this.flow?.dispose(); this.flyers?.dispose(); this.silk?.dispose(); this.curtain?.dispose(); this.hand?.dispose(); this.giant?.dispose(); this.skies?.dispose();
     this.measure?.mesh.dispose(); this.puffs.dispose(); this.wisp.dispose(); this.sky.dispose();
   }
 }

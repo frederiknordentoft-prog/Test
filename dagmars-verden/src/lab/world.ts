@@ -8,10 +8,11 @@ import { outline, type Line, type Pt } from '../world/geom';
 import { getKit } from '../world/resources';
 import { pageLight, Post, World, type Actor } from '../world';
 
+// &free=1: this page with every hour and weather of the last one: &h=<hour>&cloud=&rain=&snow=&wind=<0..1>
 // ?lab=world&page=shore|chasm|crevice|gale&r=<reveal radius, -1 faded, 1e6 restored>&x=&y=&cx=&foot=&t=&grid=&view=&dim=&m=<measure 0..1>&wisp=<0..1>&q=<quality>&run=1&nocreature=1
 export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const num = (k: string, d: number) => Number(q.get(k) ?? d);
-  const page = PAGES[(q.get('page') ?? 'shore') as PageId], f = makeFrame();
+  const plain = PAGES[(q.get('page') ?? 'shore') as PageId], page = q.get('free') ? { ...plain, giant: PAGES.white.giant } : plain, f = makeFrame();
   f.dpr = devicePixelRatio;
   canvas.width = f.resX = Math.round(innerWidth * f.dpr); canvas.height = f.resY = Math.round(innerHeight * f.dpr);
   const gl = createGL(canvas), floor = (x: number) => { const y = profileAt(page.ground, x); return y >= VOID ? 0 : y; };
@@ -21,7 +22,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   actor.y = num('cy', floor(actor.x));
   f.revealX = num('rx', actor.x); f.revealY = num('ry', actor.y); f.revealR = num('r', 1e6);
   const scene = new Target(gl, f.resX, f.resY, { msaa: 4, depth: true }), post = new Post(gl);
-  const t0 = performance.now(), world = new World(gl, page);
+  const t0 = performance.now(), world = new World(gl, page, page.giant && { hour: num('h', 9), cloud: num('cloud', 0.2), rain: num('rain', 0), snow: num('snow', 0), wind: num('wind', 0.2) });
   const built = performance.now() - t0;
   post.grade = world.grade;
   world.wispProgress = num('wisp', 0);

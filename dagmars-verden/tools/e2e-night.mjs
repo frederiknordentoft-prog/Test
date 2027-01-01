@@ -39,7 +39,7 @@ try {
     await g.seed({ page: 'shore', hero: 'cat', old: 8 });
     const book = await page.evaluate(() => { const { finished, inks, pages } = window.__game.book; return { finished, inks, pages: pages.length }; }), at = await g.state();
     check(at.page === 'sleeper' && at.x > 60, 'a book that ended after eight pages opens by the night', at);
-    check(!book.finished && book.pages === 12 && book.inks.includes('glow'), 'it is not finished any more, and has light to draw with', book);
+    check(!book.finished && book.pages === 13 && book.inks.includes('glow'), 'it is not finished any more, and has light to draw with', book);
     await g.press(1100, 400); await g.until(() => window.__game.mode === 'field' || window.__game.stage?.page.id === 'dark', 30); await g.lift();
     if ((await g.state()).mode === 'field') { await g.run(9); await g.tap(600, 400); }
     await g.until(() => window.__game.mode === 'page' && window.__game.stage.page.id === 'dark', 30); await g.run(0.5);

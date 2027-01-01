@@ -18,8 +18,11 @@ uniform vec4 uNight; uniform vec4 uFall; // what the dark leaves of white paper,
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uHue[${LAMPS}]; // x, y, reach, strength
 uniform vec4 uDusk; // while the page is faded: what the dark leaves of white paper then, nearly grey, and how much of its light the sky has
 uniform float uTint; // how much colour the faded sky has kept
+uniform vec4 uHours; // the last page, which has all hours: 1, how much of the night there is, how much snow lies, how wet everything is
 uniform vec2 uRub; // left of x the hand has rubbed everything out
 vec3 ambient(vec2 p,float m){ return mix(vec3(1.),mix(uDusk.rgb,uNight.rgb,m)*exp(-max(p.y-uFall.x,0.)*uFall.y),uNight.a*mix(1.,uFall.z,m)); }
+/** White paper on white paper: one only sees which way it is turned. relief: -1 away from the light .. 1 towards it. */
+vec3 embossed(float relief,float grain){ float v=.970+.030*max(relief,0.)-.23*max(-relief,0.)+(grain-.5)*.03; return v*mix(vec3(.955,.975,1.02),vec3(1.,1.,.994),smoothstep(.78,.96,v)); }
 /** rag: what the paper does to the edge of the light. to: where the light comes from. */
 vec3 lamps(vec2 p,float par,float rag,out vec2 to){ vec3 s=vec3(0.); to=vec2(0.); if(par<.45) return s;
   for(int i=0;i<${LAMPS};i++){ vec4 L=uLamp[i]; if(L.w<=0.) continue; vec2 e=(L.xy-p)/L.z; float q=L.w*(1.-smoothstep(.12,1.04,length(e)+rag));
@@ -36,6 +39,7 @@ float rubbed(vec2 p,float edge){ return uRub.y<=0.?0.:uRub.y*smoothstep(-.10,.16
 export class Night {
   readonly lamps = new Float32Array(LAMPS * 4); private hues = new Float32Array(LAMPS * 3);
   private tint = 0.25; private dark = new Float32Array(4); private dusk = new Float32Array(4); private fall = new Float32Array(4); private rub = new Float32Array(2);
+  private hours = new Float32Array(4);
   private found: { x: number; y: number; r: number }[] = [];
   /** How bright each lamp is by now: nobody is switched on. */
   private glow = new Float32Array(LAMPS);
@@ -43,6 +47,13 @@ export class Night {
     if (n) { this.dark.set([...n.dark, n.deep]); this.dusk.set([...(n.dusk ?? n.dark), n.sky ?? 1]); this.fall.set([n.from ?? 1e6, n.perTern ?? 0, n.calm ?? 0.3, 0]); this.tint = n.hue ?? 0.25; }
     this.rub[0] = -1e4;
   }
+  /** On the last page the hour says how dark it is, every time anew. */
+  tell(h: { tint: RGB; night: number }, lies: number, wet: number, worms: readonly { x: number; y: number }[]): void {
+    const { dark: d, hours: q } = this;
+    d[0] = h.tint[0]; d[1] = h.tint[1]; d[2] = h.tint[2]; d[3] = 1; this.fall[0] = 1e6; this.fall[2] = 1; this.dusk.fill(1);
+    q[0] = 1; q[1] = h.night; q[2] = lies; q[3] = wet; this.worms = worms;
+  }
+  private worms: readonly { x: number; y: number }[] = [];
   get on() { return this.dark[3]! > 0; }
   /** x of the white edge, for whoever draws along it. */
   get edge() { return this.rub[0]!; }
@@ -57,21 +68,23 @@ export class Night {
     }
     if (!this.on) return;
     lightsOf(page, bodies, found);
+    const dark = this.hours[0] ? this.hours[1]! : 1;
+    if (dark > 0.02) for (const w of this.worms) found.push({ x: w.x, y: w.y, r: 4.2 });
     // The nearest first: what is out of the picture lights nothing in it.
     if (found.length > LAMPS - 1) found.sort((a, b) => Math.abs(a.x - f.camX) - Math.abs(b.x - f.camX));
     l.fill(0);
-    if (led) this.put(0, led.x, led.y - led.h / 2, Math.max(led.w, led.h) * 0.7 + 1.6, 0.17, MOON);
+    if (led) this.put(0, led.x, led.y - led.h / 2, Math.max(led.w, led.h) * 0.7 + 1.6, 0.17 * dark, MOON);
     let n = 1;
     for (const q of found) {
       if (n === LAMPS) break;
       if (q.r <= 0.2) continue;
-      const worm = !!t && Math.hypot(q.x - t.swarm.x, q.y - t.swarm.y) < 0.01, breath = f.reducedMotion ? 1 : 1 + 0.022 * Math.sin(f.time * 1.7 + n) + 0.012 * Math.sin(f.time * 4.3 + n * 2);
+      const wild = this.worms.some((w) => w.x === q.x && w.y === q.y), worm = wild || !!t && Math.hypot(q.x - t.swarm.x, q.y - t.swarm.y) < 0.01, breath = f.reducedMotion ? 1 : 1 + 0.022 * Math.sin(f.time * 1.7 + n) + 0.012 * Math.sin(f.time * 4.3 + n * 2);
       this.glow[n] = damp(this.glow[n]!, 1, 4, f.dt);
-      this.put(n, q.x, q.y, q.r * breath, this.glow[n]! * (worm ? 0.8 : 1), worm ? WORMS : GLOW); n++;
+      this.put(n, q.x, q.y, q.r * breath, this.glow[n]! * (worm ? 0.8 : 1) * (wild ? 0.6 * dark : this.hours[0] ? 0.25 + 0.75 * dark : 1), worm ? WORMS : GLOW); n++;
     }
     for (let i = n; i < LAMPS; i++) this.glow[i] = 0;
     // The well still glimmers, until it has run out.
-    if (n < LAMPS && f.revealR < 1e5) this.put(n, page.goal.x, page.goal.y - 0.6, 5, (0.30 + 0.10 * Math.sin(f.time * 1.7)) * (1 - smooth(0, 30, f.revealR)), CORAL);
+    if (n < LAMPS && f.revealR < 1e5 && !this.hours[0]) this.put(n, page.goal.x, page.goal.y - 0.6, 5, (0.30 + 0.10 * Math.sin(f.time * 1.7)) * (1 - smooth(0, 30, f.revealR)), CORAL);
   }
   private put(i: number, x: number, y: number, r: number, k: number, c: RGB) { const l = this.lamps, h = this.hues; l[i * 4] = x; l[i * 4 + 1] = y; l[i * 4 + 2] = r; l[i * 4 + 3] = k; h[i * 3] = c[0]; h[i * 3 + 1] = c[1]; h[i * 3 + 2] = c[2]; }
 
@@ -90,5 +103,5 @@ export class Night {
     return clamp(best, 0, 1);
   }
   /** Programs are shared between pages: to be called whenever one is taken into use. */
-  set(p: Program): Program { return p.set('uNight', this.dark).set('uFall', this.fall).set('uLamp', this.lamps).set('uHue', this.hues).set('uRub', this.rub).set('uTint', this.tint).set('uDusk', this.dusk); }
+  set(p: Program): Program { return p.set('uNight', this.dark).set('uFall', this.fall).set('uLamp', this.lamps).set('uHue', this.hues).set('uRub', this.rub).set('uTint', this.tint).set('uDusk', this.dusk).set('uHours', this.hours); }
 }

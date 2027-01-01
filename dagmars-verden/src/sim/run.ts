@@ -1,8 +1,9 @@
 import type { Abilities, Rig, SimInput, SolutionTag, Tern } from '../core/types';
 import { clamp } from '../core/math';
 import { createBody, emit, stepBody, type Body } from './body';
+import { heed } from './finale';
 import { shines } from './light';
-import { profileAt, type PageDef } from './page';
+import { ACT, profileAt, type PageDef } from './page';
 import { shapeOf } from './shape';
 import { ceilingOver, climbTop, isVoid, wallBetween, waterAt } from './terrain';
 import { drift, inShy, leverShare, livePage, opensShy, stepThings } from './things';
@@ -60,18 +61,25 @@ export class PageRun {
 
   /** Where the next creature arrives: the last safe place reached, but never further back than the one before the obstacle. */
   get landing(): number {
-    const { checkpoints, obstacle } = this.page;
+    const { checkpoints, obstacle, giant } = this.page, { x } = this.body;
+    if (giant) return checkpoints.reduce((best, c, i) => (Math.abs(c.x - x) < Math.abs(checkpoints[best]!.x - x) ? i : best), 0);
     return this.restored ? this.checkpoint() : Math.max(this.checkpoint(), landingBefore(checkpoints, obstacle.rect.x0));
   }
 
   /** same: it is still the one who was led, only drawn differently. */
   replace(rig: Rig, a: Abilities, same = false): void {
     const was = this.body, there = same && this.restored && this.standing ? createBody(rig, a, was.x, profileAt(this.page.ground, was.x)) : null;
-    this.body = there && hasRoom(there, this.page, there.x) ? there : this.place(rig, a, this.landing, same ? null : was);
+    this.body = there && hasRoom(there, this.page, there.x) ? there : this.place(rig, a, this.landing, same ? null : was, this.page.giant ? this.beside(was) : null);
     this.body.clock = was.clock;
     if (same && this.strong === was) this.strong = this.body;
     this.trying = false;
     this.clearTrace();
+  }
+
+  /** On the last page one draws where one is: on dry ground there, and past the palm for whoever is up on it. */
+  private beside(b: Body): { x: Tern; y: Tern } | null {
+    const t = this.page.things!, x = t.lift > 0 && b.ledge >= 0 && Math.abs(b.x - t.palm.x) < 4 ? this.page.giant!.stair.x1 + 10 : this.standing ? b.x : NaN;
+    return Number.isNaN(x) ? null : { x, y: profileAt(this.page.ground, x) };
   }
 
   /** On dry ground, and not on its way up or over anything. */
@@ -95,8 +103,11 @@ export class PageRun {
 
   step(input: SimInput, dt = 1 / 60): void {
     const b = this.body;
-    stepBody(b, input, this.page, dt);
+    const { giant } = this.page;
+    stepBody(b, giant ? heed(this.page, b, input) : input, this.page, dt);
     this.moveThings(dt);
+    // Nothing there can be tried or failed: see end().
+    if (giant) { this.exited = this.restored && this.page.things!.act === ACT.FREE && b.x >= this.page.exitX; return; }
     this.trace();
     if (!this.restored) {
       this.stuckFor += dt;
@@ -126,9 +137,16 @@ export class PageRun {
   }
 
   get hint(): Hint {
-    if (this.restored) return 'none';
+    if (this.restored || this.page.giant) return 'none';
     if (this.attempts >= MEASURE_ATTEMPTS) return 'measure';
     return this.attempts >= LOOK_ATTEMPTS || this.stuckFor >= LOOK_SECONDS ? 'look' : 'none';
+  }
+
+  /** The last page has no well: it is whole when Viskeren has opened its eyes, and whoever shows that says so. */
+  end(): void {
+    if (this.restored) return;
+    this.restored = this.page.things!.calm = true;
+    this.solution = 'together';
   }
 
   private restore(): void {
@@ -233,14 +251,14 @@ export class PageRun {
   }
 
   /** The last safe place with room for this body, else an earlier one. Beside whoever stands there, left included: that one was led until now and stays behind. */
-  private place(rig: Rig, a: Abilities, from: number, left: Body | null = null): Body {
+  private place(rig: Rig, a: Abilities, from: number, left: Body | null = null, near: PageDef['checkpoints'][number] | null = null): Body {
     const { page } = this, o = page.obstacle.rect, here = left ? [...this.others, left] : this.others;
-    for (let i = from; i >= 0; i--) {
-      const c = page.checkpoints[i]!, b = createBody(rig, a, c.x, c.y);
+    for (let i = near ? from + 1 : from; i >= 0; i--) {
+      const c = near && i > from ? near : page.checkpoints[i]!, b = createBody(rig, a, c.x, c.y);
       let best = NaN, least = Infinity;
       for (let k = 0; k < (here.length ? 17 : 9); k++) {
         const off = (k & 1 ? 1 : -1) * ((k + 1) >> 1) * 0.6, x = c.x + off, cost = 0.1 * Math.abs(off) + here.reduce((s, q) => s + Math.max(0, (q.rig.bounds.w + rig.bounds.w) / 2 - Math.abs(q.x - x)), 0);
-        if (cost >= least || !hasRoom(b, page, x) || k > 8 && Math.abs(profileAt(page.ground, x) - c.y) > 0.6 || here.length && (c.x < o.x0 ? x > o.x0 - 0.5 : x < o.x1 + 0.5)) continue;
+        if (cost >= least || !hasRoom(b, page, x) || k > 8 && Math.abs(profileAt(page.ground, x) - c.y) > 0.6 || here.length && c !== near && (c.x < o.x0 ? x > o.x0 - 0.5 : x < o.x1 + 0.5)) continue;
         best = x; least = cost;
       }
       if (least < Infinity) return best === c.x ? b : createBody(rig, a, best, profileAt(page.ground, best));

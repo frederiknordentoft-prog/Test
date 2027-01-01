@@ -8,6 +8,7 @@ import { RESIN_FS, RESIN_VS, WATER_FS, WATER_VS } from './lake';
 import { FLY_FS, FLY_VS } from './moths';
 import type { Sky } from './scene';
 import * as S from './shader';
+import { BODY_FS, BODY_VS, FALL_FS, FALL_VS, HEAVEN_BAKE_FS, HEAVEN_FS, HEAVEN_VS } from './sky';
 import { SHY_FS, SHY_VS } from './shy';
 import { bakeTextures } from './textures';
 import { SILK_FS, SILK_VS } from './web';
@@ -34,6 +35,10 @@ function makeKit(gl: GL) {
     fly: new Program(gl, FLY_VS, FLY_FS, ['aFly', 'aLook']),
     silk: new Program(gl, SILK_VS, SILK_FS, ['aAt', 'aOf']),
     shy: new Program(gl, SHY_VS, SHY_FS, ['aArm', 'aBow']),
+    heavenBake: new Program(gl, FULL_VS, HEAVEN_BAKE_FS),
+    heaven: new Program(gl, HEAVEN_VS, HEAVEN_FS),
+    body: new Program(gl, BODY_VS, BODY_FS),
+    fall: new Program(gl, FALL_VS, FALL_FS, ['aAt', 'aSeed']),
     birdMesh: birdMesh(gl), motes: motes(gl),
   };
 }

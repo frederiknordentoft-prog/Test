@@ -263,6 +263,38 @@ export function rub(r: Rng): Clip {
   // Louder than any weather: it is what one runs from.
   return loop([b], SR_LOW, 0.26);
 }
+/** Rain on a sheet of paper as big as a country: drops one can count close by, and a hush of those one cannot. */
+export function rain(r: Rng): Clip {
+  const s = 9, n = s * SR_LOW, ch: Buf[] = [], thick = tide(r, 4), tap = Array.from({ length: 510 }, () => ({ t: r() * s, f: 480 * 5 ** r(), t60: between(r, 0.006, 0.03), g: 0.5 * Math.min(1, 0.07 / (r() + 0.05)), side: r() }));
+  for (let c = 0; c < 2; c++) {
+    const own = tide(r, 30), sheet = new Svf(SR_LOW, 1500, 0.6), fine = new Svf(SR_LOW, 4200, 0.5), b = noise(r, s, SR_LOW), dry = b.slice(), long = new Float32Array(n + SR_LOW / 4);
+    wrap(b, (x, i) => { const u = i / n, g = 0.5 + 0.5 * thick(u); return (sheet.run(x).bp * 0.7 + fine.run(dry[(i + 9001) % n]!).bp * 0.45) * g * (0.75 + 0.35 * own(u)); });
+    rms([b], 0.07);
+    for (const d of tap) ring(long, { t: d.t, f: d.f, t60: d.t60, gain: d.g * (c ? d.side : 1 - d.side), hit: 0.0004, bend: 1.15, bendT: 0.006, sr: SR_LOW });
+    const d = fold(long, n);
+    for (let i = 0; i < n; i++) b[i]! += d[i]!;
+    ch.push(b);
+  }
+  return loop(ch, SR_LOW, 0.09);
+}
+/** Snow makes no sound. This is what is left of the others: a breath behind wool, and a flake now and then that one believes one heard. */
+export function snow(r: Rng): Clip {
+  const s = 8, n = s * SR_LOW, b = noise(r, s, SR_LOW), wool = new Svf(SR_LOW), long = new Float32Array(n + SR_LOW), slow = tide(r, 3);
+  wrap(b, (x, i) => { const u = i / n; if ((i & 31) === 0) wool.tune(lerp(260, 420, slow(u)), 0.6); return wool.run(x).bp * (0.6 + 0.5 * slow(u)); });
+  rms([b], 0.05);
+  for (let i = 0; i < 17; i++) ring(long, { t: r() * s, f: 2900 * 1.9 ** r(), t60: between(r, 0.05, 0.16), gain: 0.05 * r(), hit: 0.004, sr: SR_LOW });
+  const d = fold(long, n);
+  for (let i = 0; i < n; i++) b[i]! += d[i]!;
+  return loop([b], SR_LOW, 0.05);
+}
+/** A wet finger round the rim of a glass, on A. The engine leads it along the sky. */
+export function rim(r: Rng): Clip {
+  const s = 4, n = s * SR_LOW, b = noise(r, s, SR_LOW), skin = new Svf(SR_LOW, 1760, 4), stick = tide(r, 46), sway = tide(r, 9);
+  wrap(b, (x, i) => skin.run(x).bp * stick(i / n) ** 2);
+  rms([b], 0.012);
+  for (const [f, g] of [[880, 0.1], [880.5, 0.07], [1765, 0.022], [2411, 0.012]] as const) { const k = Math.round(f * s), ph = r() * 6.283; for (let i = 0; i < n; i++) b[i]! += Math.sin(6.2831853 * ((k * i) % n) / n + ph) * g * (0.7 + 0.5 * sway(i / n)); }
+  return loop([b], SR_LOW, 0.1);
+}
 /** The room: a small wooden hall with paper on every wall. Bright echoes die first. */
 export function hall(r: Rng): Clip {
   const len = 3.1, n = Math.round(len * SR), ch: Buf[] = [];

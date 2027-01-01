@@ -28,6 +28,15 @@ const scenes = {
   async deep() { await g.seed({ page: 'deep', hero: 'cat', ink: 'graphite', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 15.5); await shot('bank'); await g.hold(1, () => window.__game.stage.run.body.x > 30); await shot('shut'); },
   async thread() { await g.seed({ page: 'thread', hero: 'spider', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 24); await shot('thread'); },
   async hand() { await g.seed({ page: 'hand', hero: 'cat', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 28); await shot('run'); await g.until(() => window.__game.stage.losing, 20, 0.05); await shot('touch'); await g.until(() => window.__game.stage.whole, 5, 0.05); await g.run(0.5); await shot('less'); await g.page.keyboard.press('KeyE'); await g.run(1.3); await shot('sheet'); },
+  /** The last page, act by act, with a dozen of them. The rest of it goes by itself. */
+  async white() {
+    const act = (n) => `window.__game.stage.page.things.act >= ${n}`;
+    await g.seed({ page: 'white', hero: 'cat', done: 'before', everybody: 12 }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 34); await shot('dune'); await g.hold(1, act(1)); await g.run(1.5); await shot('seen');
+    await g.until(act(2), 10); await g.run(4); await shot('come'); await g.until(act(3), 40); await shot('stair'); await g.hold(1, () => window.__game.stage.run.body.x > 69); await shot('climb'); await g.hold(1, act(4)); await g.run(1); await shot('lift'); await g.until(act(5)); await g.run(2.8); await shot('sheet');
+    await g.draw('only-eyes'); await g.run(2.4); await g.tap(...await g.onSheet(15.4, 11.4)); await g.run(0.5); await shot('melts'); await g.run(1.6); await shot('shut'); await g.run(1); await shot('open'); await g.until(act(7)); await g.run(2); await shot('colour'); await g.run(4); await shot('land');
+    await g.until(() => window.__game.scene.mode === 'back', 30); await g.run(12); await shot('back');
+  },
+  async free() { await g.seed({ page: 'white', hero: 'cat', done: 'before', everybody: 25, face: 'only-eyes', ended: '2026-01-01T12:00:00.000Z' }); await g.run(2); await shot('shore'); await g.hold(1, () => window.__game.stage.run.body.x > 60); await g.run(1); await shot('giant'); await g.hold(1, () => window.__game.stage.run.body.x > 76.5); await g.run(6); await shot('palm'); },
   async portrait() { await g.seed({}); await g.page.setViewportSize({ width: 820, height: 1180 }); await g.page.waitForTimeout(300); await g.run(0.2); await shot('rotated'); },
 };
 try { await scenes[name](); } catch (e) { console.error(name, e.message); await shot('FAILED').catch(() => {}); process.exitCode = 1; }

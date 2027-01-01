@@ -8,7 +8,8 @@ import type { PageId } from '../core/types';
 import type { Instrument } from './instruments';
 
 export type Place = PageId | 'table';
-export type Layer = 'room' | 'pulse' | 'melody' | 'warmth';
+/** crowd: only on the last page, and as loud as there are many. */
+export type Layer = 'room' | 'pulse' | 'melody' | 'warmth' | 'crowd';
 /** beat/dur in beats from the bar line. The note sounds while warmth is in [from, to) and, for the pulse, when movement (or danger) >= from. need: and only while at least this much of the creature is left. */
 export type Note = { beat: number; dur: number; midi: number; vel: number; inst: Instrument; layer: Layer; from: number; to: number; pan: number; need?: number };
 
@@ -239,8 +240,22 @@ export const SCORES: Record<Place, PlaceScore> = {
     ],
     pulse: [[0, 3, 0.42, 0], [2.5, 4, 0.28, 0.1], [5, 5, 0.36, 0], [7.25, 4, 0.22, 0.35], [6, 3, 0.18, 0.7]],
   },
-  // PLACEHOLDER until the last page has its own music.
-  get white() { return this.shore; },
+  // D for the last time, and plain major: what leaned upwards through twelve pages has been allowed to sit down. This is a clear day; see weathered().
+  // How one gets here is in compose() below.
+  white: {
+    bpm: 62, beats: 4, barsPerChord: 2, root: 62, scale: MAJOR, hush: 0.3, pulseInst: 'kalimba',
+    chords: [
+      { hollow: [50, 57, 64], bass: 38, inner: [54, 57, 66], top: 69 }, { hollow: [47, 54, 62], bass: 47, inner: [57, 62, 66], top: 71 },
+      { hollow: [55, 62, 69], bass: 43, inner: [59, 62, 66], top: 74 }, { hollow: [45, 52, 62], bass: 45, inner: [57, 59, 64], top: 73 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0, 1], [0, 1, 0.5], [1, 1.5, 1.5], [3, 3, 1], [2, 4, 4]], hollowEnd: 1, oct: 0, inst: 'felt', vel: 0.72, chance: 1 },
+      { bar: 2, notes: [[4, 1, 1], [2, 2, 4]], hollowEnd: null, oct: 1, inst: 'kalimba', vel: 0.34, chance: 0.6 },
+      { bar: 4, notes: [[-3, 0, 1], [0, 1, 0.5], [1, 1.5, 1.5], [4, 3, 1], [5, 4, 3]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.58, chance: 0.75 },
+      { bar: 6, notes: [[4, 0.5, 1], [2, 1.5, 1], [0, 2.5, 1.5], [1, 4, 4]], hollowEnd: null, oct: 0, inst: 'kalimba', vel: 0.46, chance: 0.6 },
+    ],
+    pulse: [[0, 0, 0.5, 0], [1.5, 1, 0.34, 0.1], [2.5, 2, 0.36, 0], [3.5, 3, 0.26, 0.4], [1, 4, 0.2, 0.7]],
+  },
   // D, where the book began, but in minor and running: a five, a six that has already lost a beat. Before the colour there are only pieces of the motif.
   // Then the run lets go, the shore's own scale comes back with the light, and the whole tune is played once more, slowly.
   hand: {
@@ -342,4 +357,108 @@ export function flourish(place: Place, seed: number): Note[] {
     beat: (0.25 + 2.3 * (i / line.length) ** 0.8 + r() * 0.03) / beat, dur: 2, midi: degree(s, d) - s.root + low, vel: 0.3 + 0.32 * Math.sin((Math.PI * (i + 1)) / line.length),
     inst: 'kalimba' as const, layer: 'warmth' as const, from: 0, to: 2, pan: (i % 2 ? 0.4 : -0.4) * (i / line.length),
   }));
+}
+
+// ---- The last page, act by act. ----
+
+/** wait: nothing. come: they come. rise: everything is held up. wake: four notes. home: the whole tune, closed, and then what the day is like. */
+export type Part = 'wait' | 'hush' | 'come' | 'rise' | 'wake' | 'home' | 'free';
+/** Seconds in a beat. They walk in at their own pace, and what follows is measured in seconds. */
+export const partBeat = (p: Part) => p === 'come' ? 0.6 : p === 'home' || p === 'free' ? 60 / SCORES.white.bpm : 1;
+/** How much of full strength one is, of forty. */
+const COUNT = 40, nth = (n: number) => (n - 0.5) / COUNT;
+/** Bars in which everybody plays. */
+export const TUTTI = 4;
+/** The bar of a free day that bar n at home is. */
+const dayOf = (bar: number) => bar - TUTTI + 2;
+const TUNE = [[-3, 0, 1], [0, 1, 0.5], [1, 1.5, 1.5], [3, 3, 1], [2, 4, 4]] as const;
+export function partTones(part: Part, bar: number): readonly number[] {
+  return part === 'come' ? walkTo(bar).hollow : part === 'free' ? tonesAt('white', bar) : part === 'home' && bar >= TUTTI ? tonesAt('white', dayOf(bar)) : part === 'home' && bar === 2 ? SCORES.white.chords[2]!.hollow : SCORES.white.chords[0]!.hollow;
+}
+/** The chords of the shore, where the first of them was drawn. */
+const walkTo = (bar: number) => SCORES.shore.chords[Math.floor(bar / 2) % 4]!;
+
+export function compose(part: Part, bar: number, seed: number, sky: Sky): Note[] {
+  const r = rng(hash(`${part}/${bar}/${seed}`));
+  return part === 'wait' ? wait(bar, r) : part === 'come' ? come(bar, r) : part === 'rise' ? rise(bar) : part === 'wake' ? wake(bar) : part === 'home' && bar < TUTTI ? tutti(bar, r) : part === 'hush' ? [] : weathered(composeBar('white', part === 'home' ? dayOf(bar) : bar, seed), sky, r, partTones(part, bar));
+}
+/** One note, far off, and it gets no answer. Whoever waits long enough has heard the tune, but for the end. */
+function wait(bar: number, r: Rng): Note[] {
+  const k = Math.floor(bar / 5);
+  return bar % 5 !== 3 ? [] : [{ beat: 3 * r(), dur: 4, midi: 74 + [-5, 0, 2, 6][k % 4]!, vel: 0.56, inst: k % 2 ? 'glass' : 'felt', layer: 'room', from: 0, to: 2, pan: between(r, 0.1, 0.5) }];
+}
+const between = (r: Rng, a: number, b: number) => a + (b - a) * r();
+
+/** Out of their steps. Who plays depends on how many have come: three are a trio, forty an orchestra. Still no thirds, and still the tune does not get home. */
+function come(bar: number, r: Rng): Note[] {
+  const out: Note[] = [], c = walkTo(bar), s = SCORES.shore, grow = 0.72 + 0.28 * Math.min(1, bar / 12);
+  const add = (n: number, inst: Instrument, beat: number, midi: number, vel: number, dur = 1, pan = 0) => out.push({ beat: beat + (beat ? 0.03 * r() : 0), dur, midi, vel: vel * grow, inst, layer: 'crowd', from: nth(n), to: 2, pan });
+  // Two feet, heavy and light.
+  add(2, 'log', 0, 50, 0.62, 1, -0.2); add(2, 'log', 2.5, 50, 0.4, 1, -0.2); add(5, 'log', 1.5, 57, 0.34, 1, -0.3); add(9, 'log', 3.5, 57, 0.3, 1, -0.3); add(18, 'log', 2, 45, 0.5, 1, -0.15); add(28, 'log', 0, 43 + (c.bass % 12 === 2 ? 7 : 0), 0.5, 1, -0.1);
+  // Many small feet.
+  [0, 1, 2, 3, 4, 3, 2, 1].forEach((i, k) => { if (k % 2 === 0 || r() < 0.7) add(3 + 2 * (k % 2), 'kalimba', k / 2, tone(c, i) + 12, k % 4 ? 0.3 : 0.4, 1, 0.35); if (r() < 0.55) add(26, 'kalimba', k / 2 + 0.25, tone(c, (i + 2) % 6) + 12, 0.22, 1, 0.5); });
+  if (bar % 2 === 0) {
+    const high = bar % 4 === 2, notes = TUNE.map(([d, b, l], i) => [high && i > 2 ? [4, 3][i - 3]! : i === 4 ? 1 : d, b, l] as const);
+    for (const [d, b, l] of notes) {
+      const m = degree(s, d);
+      add(1, 'felt', b, m, 0.78, l, 0.08); add(34, 'felt', b, m - 12, 0.6, l, -0.1); add(20, 'bow', b, m, 0.5, l, -0.3); add(30, 'bow', b, m + 12 > 78 ? m : m + 12, 0.5, l, -0.2);
+    }
+    // One of them is always a little behind.
+    if (bar % 4 === 0) for (const [d, b, l] of notes) add(14, 'glass', b + 2, degree(s, d) + 12, 0.42, l, 0.45);
+    const held = (n: number, inst: 'bow' | 'air', midi: number, vel: number, pan: number) => add(n, inst, 0, midi, vel, 8, pan);
+    // The ground does not move until there are feet enough on it.
+    held(6, 'bow', bar < 8 ? 38 : c.bass, 0.78, 0.2); held(12, 'bow', bar < 8 ? 45 : c.bass + 7, 0.44, 0.1);
+    c.hollow.forEach((m, i) => held(8 + 3 * i, 'air', m + 12, 0.52, 0.3 * (i - 1))); held(36, 'air', c.hollow[2]! + 24, 0.42, 0.2);
+  }
+  return out;
+}
+/** On the hand: one after the other they breathe in, and nobody breathes out. On top hangs the fourth note of the tune. */
+const rise = (bar: number): Note[] => bar ? [] : ([[38, 'bow'], [45, 'bow'], [50, 'bow'], [57, 'bow'], [64, 'bow'], [69, 'air'], [76, 'air'], [80, 'air']] as const).map(([midi, inst], i) => ({ beat: 0.42 * i, dur: 13 - 0.42 * i, midi, vel: 0.62 - 0.02 * i, inst, layer: 'room', from: 0, to: 2, pan: (i % 2 ? 0.3 : -0.3) * (i / 8) }));
+/** Seconds into WAKE when Viskeren begins to sing. It takes the last of these notes with it. */
+export const VOICE_AT = 2.55;
+const wake = (bar: number): Note[] => bar ? [] : ([[57, 0.35], [62, 0.95], [64, 1.25], [68, 1.85]] as const).map(([midi, beat], i) => ({ beat, dur: 2.5, midi, vel: 0.5 + 0.06 * i, inst: 'felt', layer: 'room', from: 0, to: 2, pan: 0.08 }));
+
+/** The whole tune from beginning to end, for the first time and by everybody; and then down to where it came from. */
+function tutti(bar: number, r: Rng): Note[] {
+  const out: Note[] = [], s = SCORES.shore, c = SCORES.white.chords[bar === 2 ? 2 : 0]!;
+  const add = (inst: Instrument, beat: number, dur: number, midi: number, vel: number, pan = 0) => out.push({ beat: beat + 0.025 * r(), dur, midi, vel, inst, layer: 'room', from: 0, to: 2, pan });
+  const line = bar === 0 ? TUNE : bar === 2 ? [[4, 0.5, 1.5], [2, 2, 1], [1, 3, 1], [0, 4, 4]] as const : [];
+  for (const [d, b, l] of line) {
+    const m = degree(s, d);
+    add('felt', b, l, m, 0.84, 0.05); add('felt', b, l, m - 12, 0.5, -0.1); add('kalimba', b, l, m + 12, 0.5, 0.4); add('glass', b, l, m + 12, 0.56, -0.4); add('log', b, l, m, 0.5, -0.25); add('bow', b, l, m, 0.66, -0.3);
+  }
+  if (bar !== 1) {
+    const len = bar ? 4 : 8;
+    add('bow', 0, len, c.bass, 0.84, 0.2); add('bow', 0, len, c.bass + 12, 0.44, 0.1);
+    c.inner.forEach((m, i) => add('bow', 0.3 * i, len, m, 0.5, 0.3 * i - 0.3)); c.hollow.forEach((m, i) => add('air', 0, len, m + 12, 0.5, 0.3 - 0.3 * i));
+    add('air', len / 2, len / 2, bar === 0 ? 78 : bar === 2 ? 83 : 86, 0.5, 0.2);
+  }
+  for (let k = 0; k < 8; k++) add('kalimba', k / 2, 1, tone(c, [0, 2, 4, 5, 4, 3, 2, 1][k]!) + 12, k % 4 ? 0.22 : 0.32, 0.45 - 0.1 * k);
+  add('log', 0, 1, 50, 0.6, -0.2); add('log', 2.5, 1, 57, 0.34, -0.2);
+  return out;
+}
+
+/** hour 0..24, the rest 0..1. See world/weather.ts. */
+export type Sky = { hour: number; cloud: number; rain: number; snow: number; wind: number };
+const ramp = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+export const nightOf = (h: number) => h > 12 ? ramp(h, 20, 22) : 1 - ramp(h, 4.5, 6.5);
+export const duskOf = (h: number) => Math.min(ramp(h, 16.5, 18.5), 1 - ramp(h, 19.5, 21.5));
+/** The same music goes slower in the dark and under snow, and a little faster before the wind. */
+export const pace = (k: Sky) => (1 - 0.27 * nightOf(k.hour)) * (1 - 0.12 * duskOf(k.hour)) * (1 - 0.1 * k.snow) * (1 - 0.05 * k.rain) * (1 + 0.12 * k.wind);
+/** The same piece by another light: who plays it, how high, and what is left out. */
+export function weathered(bar: readonly Note[], k: Sky, r: Rng, tones: readonly number[]): Note[] {
+  const night = r() < nightOf(k.hour), dusk = !night && r() < duskOf(k.hour), out: Note[] = [];
+  for (const n of bar) {
+    const luck = r(), glass = { ...n, inst: 'glass' as const, midi: n.midi < 76 ? n.midi + 12 : n.midi };
+    if (n.layer === 'melody') out.push(night || k.snow > 0.5 ? { ...glass, vel: n.vel * 0.9 } : dusk ? { ...n, midi: n.midi - 12, inst: n.inst === 'kalimba' ? 'log' : n.inst } : n);
+    else if (n.layer === 'pulse') { if (luck > Math.max(night ? 0.75 : 0, 0.6 * k.rain, 0.5 * k.snow)) out.push(k.snow > 0.5 || night ? { ...glass, vel: n.vel * 0.7 } : dusk ? { ...n, inst: 'log' } : n); }
+    else if (n.inst === 'kalimba') out.push(night || k.snow > 0.5 ? glass : n);
+    // At night the ground stays, and what fills the middle goes to sleep.
+    else if (!(n.layer === 'warmth' && n.midi >= 50 && luck < Math.max(night ? 0.7 : 0, 0.45 * k.snow))) out.push({ ...n, vel: n.vel * (1 - 0.2 * k.cloud * (n.midi > 62 ? 1 : 0)) });
+  }
+  const more = (inst: Instrument, beat: number, midi: number, vel: number, pan: number) => out.push({ beat, dur: 1, midi, vel, inst, layer: 'pulse', from: 0, to: 2, pan });
+  // Rain falls on the thumb piano, where it likes. Wind runs up and down it.
+  if (k.rain > 0.1) for (let i = Math.round(2 + 6 * k.rain); i > 0; i--) more('kalimba', 4 * r(), tones[Math.floor(3 * r())]! + (r() < 0.5 ? 24 : 12), between(r, 0.14, 0.3), between(r, -0.8, 0.8));
+  if (k.wind > 0.45) [0, 1, 2, 4, 5, 4, 2, 1].forEach((i, b) => { if (r() < 0.85) more('kalimba', b / 2, tones[i % 3]! + 12 * Math.floor(i / 3) + 12, (0.18 + 0.1 * Math.sin((Math.PI * b) / 7)) * ramp(k.wind, 0.3, 1), b / 5 - 0.7); });
+  return out;
 }

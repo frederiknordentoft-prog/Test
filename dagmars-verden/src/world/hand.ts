@@ -13,28 +13,28 @@ import { FRONT_GLSL } from './shader';
  * hung on seventeen bones, and drawn as bare paper that a pencil has shaded. Here x points along the fingers, y out of the back of the hand
  * and z towards the thumb and the eye; on the page x is to the right and y up, until the shader turns it down.
  */
-type V3 = [number, number, number];
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const mix = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+export type V3 = [number, number, number];
+export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const mix = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 /** Where a bone begins, its direction, and which way its back is turned. */
-type Bone = { o: V3; x: V3; y: V3; z: V3 };
-const bone = (o: V3, x: V3, back: V3): Bone => { const y = unit(add(back, x, -dot(back, x))); return { o, x, y, z: cross(x, y) }; };
+export type Bone = { o: V3; x: V3; y: V3; z: V3 };
+export const bone = (o: V3, x: V3, back: V3): Bone => { const y = unit(add(back, x, -dot(back, x))); return { o, x, y, z: cross(x, y) }; };
 
 type Digit = { root: V3; dir: V3; back: V3; len: V3; r: [number, number, number, number]; /** Where it stands compared with the longest finger, which lane, and when in the ripple it steps. */ home: number; lane: number; turn: number };
 const finger = (root: V3, splay: number, len: V3, r: Digit['r'], home: number, lane: number, turn: number): Digit => ({ root, dir: [Math.cos(splay), 0, Math.sin(splay)], back: [0, 1, 0], len, r, home, lane, turn });
 /** Fore, middle, ring, little finger and thumb. */
-const DIGITS: readonly Digit[] = [
+export const DIGITS: readonly Digit[] = [
   finger([7.7, 0.15, 2.85], 0.24, [5.6, 3.6, 2.7], [0.98, 0.82, 0.68, 0.52], -2.2, 4.2, 0.62),
   finger([8.1, 0.35, 0.9], 0.05, [6.2, 4.2, 2.9], [1.0, 0.84, 0.70, 0.54], -0.2, 1.4, 0.41),
   finger([7.5, 0.2, -1.05], -0.15, [5.8, 4.0, 2.8], [0.94, 0.79, 0.66, 0.51], 0, -1.6, 0.2),
   finger([6.6, -0.15, -2.8], -0.36, [4.7, 3.0, 2.5], [0.84, 0.69, 0.57, 0.45], -0.9, -4.6, 0),
   { root: [1.5, -0.7, 2.3], dir: unit([0.74, -0.2, 0.62]), back: [-0.3, 0.62, 0.72], len: [4.9, 3.9, 3.1], r: [1.25, 0.95, 0.86, 0.6], home: -7.6, lane: 5.6, turn: 0.84 },
 ];
-const THUMB = 4, BONES = 17, ARM = 0, PALM = 1, first = (d: number) => 2 + d * 3;
+export const THUMB = 4, BONES = 17, ARM = 0, PALM = 1, first = (d: number) => 2 + d * 3;
 /** The joints of a digit in the rest pose, its tip last. */
 const jointsOf = ({ root, dir, len }: Digit): [V3, V3, V3, V3] => { const a = add(root, dir, len[0]), b = add(a, dir, len[1]); return [root, a, b, add(b, dir, len[2])]; };
-const REST: readonly Bone[] = [bone([0, 0, 0], [1, 0, 0], [0, 1, 0]), bone([0, 0, 0], [1, 0, 0], [0, 1, 0]), ...DIGITS.flatMap((d) => jointsOf(d).slice(0, 3).map((o) => bone(o, d.dir, d.back)))];
+export const REST: readonly Bone[] = [bone([0, 0, 0], [1, 0, 0], [0, 1, 0]), bone([0, 0, 0], [1, 0, 0], [0, 1, 0]), ...DIGITS.flatMap((d) => jointsOf(d).slice(0, 3).map((o) => bone(o, d.dir, d.back)))];
 
 // ---------------------------------------------------------------- carving
 
@@ -92,11 +92,12 @@ function carve(x: number, y: number, z: number): number {
   return all;
 }
 
-const CELL = 0.375, LOW: V3 = [-15.4, -4.4, -8.2], SIZE = [102, 23, 52] as const, BLOCK = 4, FLOATS = 20;
+const CELL = 0.375, LOW: V3 = [-15.4, -4.4, -8.2], SIZE: V3 = [102, 23, 52], BLOCK = 4, FLOATS = 20;
 export type Cut = { verts: Float32Array; idx: Uint16Array };
-/** Cut it out, which takes a while and needs no screen: one point in every cell the surface runs through, moved onto it, with its normal, how deep it lies between others, and the bones that carry it. */
-export function sculpt(): Cut {
-  const [nx, ny, nz] = SIZE, at = (i: number, j: number, k: number) => i + nx * (j + ny * k), val = new Float32Array(nx * ny * nz), half = (BLOCK * CELL) / 2, pos = (n: number, c: number) => LOW[c]! + n * CELL;
+type Net = { /** Points on the surface, the way out of it there, how deep they lie between others, 0..1, and who lies beside whom. */ p: V3[]; n: V3[]; deep: number[]; tri: number[]; beside: Set<number>[] };
+/** The skin of whatever `carve` measures the distance to: one point in every cell the surface runs through, moved onto it. */
+export function net(carve: (x: number, y: number, z: number) => number, low: V3, size: Readonly<V3>, cell_: number): Net {
+  const [nx, ny, nz] = size, at = (i: number, j: number, k: number) => i + nx * (j + ny * k), val = new Float32Array(nx * ny * nz), half = (BLOCK * cell_) / 2, pos = (n: number, c: number) => low[c]! + n * cell_;
   /** Corners of the blocks the surface may run through. Nothing happens in the others. */
   const live: [number, number, number][] = [], each = (from: number, f: (i: number, j: number, k: number) => void) => { for (const [a, b, c] of live) for (let k = Math.max(from, c); k < Math.min(nz - 1, c + BLOCK); k++) for (let j = Math.max(from, b); j < Math.min(ny - 1, b + BLOCK); j++) for (let i = Math.max(from, a); i < Math.min(nx - 1, a + BLOCK); i++) f(i, j, k); };
   for (let k = 0; k < nz; k += BLOCK) for (let j = 0; j < ny; j += BLOCK) for (let i = 0; i < nx; i += BLOCK) {
@@ -123,11 +124,28 @@ export function sculpt(): Cut {
     const [u, v] = ax === 0 ? [[0, 1, 0], [0, 0, 1]] : ax === 1 ? [[0, 0, 1], [1, 0, 0]] : [[1, 0, 0], [0, 1, 0]], c = (s: number, t: number) => cell[at(i - s * u![0]! - t * v![0]!, j - s * u![1]! - t * v![1]!, k - s * u![2]! - t * v![2]!)]!;
     tri.push(c(0, 0), c(1, 0), c(1, 1), c(0, 0), c(1, 1), c(0, 1));
   } });
-  const verts = new Float32Array(p.length * FLOATS), carried: Float32Array[] = [], beside: Set<number>[] = p.map(() => new Set());
+  const beside: Set<number>[] = p.map(() => new Set()), out: V3[] = [], deep: number[] = [];
   for (let t = 0; t < tri.length; t += 3) for (let q = 0; q < 3; q++) { beside[tri[t + q]!]!.add(tri[t + ((q + 1) % 3)]!); beside[tri[t + q]!]!.add(tri[t + ((q + 2) % 3)]!); }
   p.forEach((q, i) => {
     const e = 0.04, c = (a: number, b: number, d: number) => carve(q[0] + a * e, q[1] + b * e, q[2] + d * e), s0 = c(1, -1, -1), s1 = c(-1, -1, 1), s2 = c(-1, 1, -1), s3 = c(1, 1, 1), n = unit([s0 - s1 - s2 + s3, s2 + s3 - s0 - s1, s1 + s3 - s0 - s2]);
-    q = add(q, n, -(s0 + s1 + s2 + s3) / 4);
+    p[i] = q = add(q, n, -(s0 + s1 + s2 + s3) / 4); out.push(n); deep.push(clamp(carve(...add(q, n, 1.3)) / 1.3, 0, 1));
+  });
+  return { p, n: out, deep, tri, beside };
+}
+/** Skin gives: what carries a point is shared with its neighbours. Then the four that carry it most, and how much each. */
+export function carry(verts: Float32Array, carried: Float32Array[], beside: readonly Set<number>[]): void {
+  const bones = carried[0]!.length;
+  for (let pass = 0; pass < 4; pass++) { const was = carried.map((w) => w.slice()); beside.forEach((s, i) => { const w = carried[i]!; for (const j of s) for (let b = 0; b < bones; b++) w[b]! += was[j]![b]! / s.size; for (let b = 0; b < bones; b++) w[b]! /= 2; }); }
+  carried.forEach((w, i) => {
+    const top = [...w.keys()].sort((a, b) => w[b]! - w[a]!).slice(0, 4), sum = top.reduce((s, b) => s + w[b]!, 0);
+    top.forEach((b, k) => { verts[i * FLOATS + 12 + k] = b; verts[i * FLOATS + 16 + k] = w[b]! / sum; });
+  });
+}
+/** Cut it out, which takes a while and needs no screen: every point with its normal, how deep it lies between others, and the bones that carry it. from: where the forearm is cut off. */
+export function sculpt(cell = CELL, from = LOW[0]): Cut {
+  const { p, n: out, deep, tri, beside } = net(carve, [from, LOW[1], LOW[2]], [Math.ceil((SIZE[0] * CELL + LOW[0] - from) / cell), Math.ceil((SIZE[1] * CELL) / cell), Math.ceil((SIZE[2] * CELL) / cell)], cell), verts = new Float32Array(p.length * FLOATS), carried: Float32Array[] = [];
+  p.forEach((q, i) => {
+    const n = out[i]!;
     carve(...q);
     const o = i * FLOATS, g = near.part, r = near.r, w = new Float32Array(BONES), lie = [99, 0, 0, 99];
     // Who carries it: along the nearest digit, or the palm and the arm.
@@ -140,36 +158,35 @@ export function sculpt(): Cut {
       if (g > 0) { const e1 = s - f.len[0], e2 = e1 - f.len[1]; lie[0] = (e2 * 2.6) / f.len[2]; lie[1] = dot(v, z) / r; lie[2] = dot(n, y); lie[3] = Math.abs(e1) < Math.abs(e2) ? e1 : e2; }
     }
     carried.push(w);
-    const deep = clamp(carve(...add(q, n, 1.3)) / 1.3, 0, 1);
-    verts.set([...q, r, ...n, deep, ...lie], o);
+    verts.set([...q, r, ...n, deep[i]!, ...lie], o);
   });
-  // Skin gives: what carries a point is shared with its neighbours.
-  for (let pass = 0; pass < 4; pass++) { const was = carried.map((w) => w.slice()); beside.forEach((s, i) => { const w = carried[i]!; for (const j of s) for (let b = 0; b < BONES; b++) w[b]! += was[j]![b]! / s.size; for (let b = 0; b < BONES; b++) w[b]! /= 2; }); }
-  carried.forEach((w, i) => {
-    const top = [...w.keys()].sort((a, b) => w[b]! - w[a]!).slice(0, 4), sum = top.reduce((s, b) => s + w[b]!, 0);
-    top.forEach((b, k) => { verts[i * FLOATS + 12 + k] = b; verts[i * FLOATS + 16 + k] = w[b]! / sum; });
-  });
+  carry(verts, carried, beside);
   return { verts, idx: Uint16Array.from(tri) };
 }
 
 // ---------------------------------------------------------------- shaders
 
-const SKIN_VS = FRAME_GLSL + `
-in vec4 aAt; in vec4 aOut; in vec4 aLie; in vec4 aWho; in vec4 aHow; uniform vec4 uBone[${BONES * 3}]; out vec3 vRest; out vec3 vN; out vec4 vLie; out vec2 vP; out vec2 vForm; out float vDeep;
+export const skinVs = (bones: number) => FRAME_GLSL + `
+in vec4 aAt; in vec4 aOut; in vec4 aLie; in vec4 aWho; in vec4 aHow; uniform vec4 uBone[${bones * 3}]; out vec3 vRest; out vec3 vN; out vec4 vLie; out vec2 vP; out vec2 vForm; out float vDeep;
 void main(){ vec4 a=vec4(0.),b=a,c=a; for(int i=0;i<4;i++){ int k=int(aWho[i]+.5)*3; float w=aHow[i]; a+=uBone[k]*w; b+=uBone[k+1]*w; c+=uBone[k+2]*w; }
   vec4 q=vec4(aAt.xyz,1.); vec3 p=vec3(dot(a,q),dot(b,q),dot(c,q)); vN=vec3(dot(a.xyz,aOut.xyz),dot(b.xyz,aOut.xyz),dot(c.xyz,aOut.xyz));
   vRest=aAt.xyz; vForm=vec2(aAt.w,aOut.w); vLie=aLie; vDeep=p.z; vP=vec2(p.x,-p.y); gl_Position=project(vP,1.); gl_Position.z=-p.z*.03; }`;
-const SKIN_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `
-in vec3 vRest; in vec3 vN; in vec4 vLie; in vec2 vP; in vec2 vForm; in float vDeep; out vec4 o; uniform sampler2D uPaper,uWash; uniform float uShow;
-void main(){ vec3 n=normalize(vN); float px=1./uPpt, nz=clamp(n.z,0.,1.);
-  vec2 q=vec2(vRest.y*.9-vRest.z*.75,vRest.x+.16*(vRest.y+vRest.z)); vec4 g=texture(uPaper,vP*.125), w=texture(uWash,vRest.xz*.05+vRest.y*.03), h=texture(uPaper,q*vec2(.085,.10)), h2=texture(uPaper,vec2(q.x*.8+q.y*.55,q.y*.8-q.x*.55)*.10+.37);
+/** How a pencil shades a round form, 0..1: r where it is at rest, form how thick it is there and how open it lies, g and w the two textures of the kit. */
+export const PENCIL_GLSL = `
+float pencil(sampler2D paper,vec3 r,vec3 n,vec2 form,vec4 g,vec4 w){ float px=1./uPpt, nz=clamp(n.z,0.,1.);
+  vec2 q=vec2(r.y*.9-r.z*.75,r.x+.16*(r.y+r.z)); vec4 h=texture(paper,q*vec2(.085,.10)), h2=texture(paper,vec2(q.x*.8+q.y*.55,q.y*.8-q.x*.55)*.10+.37);
   // Light from above and ahead, where the morning will be. Between the fingers it does not reach.
-  float lit=dot(n,normalize(vec3(.42,.80,.52))), tone=smoothstep(.72,-.62,lit)+.42*(1.-vForm.y)+(w.r-.5)*.22;
+  float lit=dot(n,normalize(vec3(.42,.80,.52))), tone=smoothstep(.72,-.62,lit)+.42*(1.-form.y)+(w.r-.5)*.22;
   // Cross-hatching runs around the form, a second layer over the first where it is darkest; a thumb has softened it.
   float a1=h.b*smoothstep(.24,.62,tone), a2=h.a*smoothstep(.44,.80,tone), a3=h2.a*smoothstep(.66,1.05,tone), lead_=.05*smoothstep(.1,.5,tone)+.20*smoothstep(.35,1.15,tone)*(.7+.6*w.g)+(.46*a1+.52*a2+.50*a3)*(.55+.55*g.g);
   // The contour: pressed where the form turns from the light, let go where it meets it.
-  float e=vForm.x*(1.-sqrt(1.-nz*nz)), press=smoothstep(.95,-.35,lit)*.75+.25*smoothstep(.35,.7,w.b), wide=.022+.062*press*(.5+w.a);
-  lead_=max(lead_,(1.-smoothstep(wide-px*.6,wide+px*.9,e))*(.34+.66*press)*(.55+.6*g.g)*smoothstep(-.22,.02,n.z));
+  float e=form.x*(1.-sqrt(1.-nz*nz)), press=smoothstep(.95,-.35,lit)*.75+.25*smoothstep(.35,.7,w.b), wide=.022+.062*press*(.5+w.a);
+  return max(lead_,(1.-smoothstep(wide-px*.6,wide+px*.9,e))*(.34+.66*press)*(.55+.6*g.g)*smoothstep(-.22,.02,n.z)); }
+`;
+const SKIN_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + PENCIL_GLSL + `
+in vec3 vRest; in vec3 vN; in vec4 vLie; in vec2 vP; in vec2 vForm; in float vDeep; out vec4 o; uniform sampler2D uPaper,uWash; uniform float uShow;
+void main(){ vec3 n=normalize(vN); float px=1./uPpt;
+  vec4 g=texture(uPaper,vP*.125), w=texture(uWash,vRest.xz*.05+vRest.y*.03); float lead_=pencil(uPaper,vRest,n,vForm,g,w);
   // Folds of skin over the joints, and the nail, cut short.
   float back=smoothstep(.15,.6,vLie.z), s=vLie.w+.16*vLie.y*vLie.y;
   for(int i=-1;i<2;i++){ float k=float(i), d=abs(s-k*.25-(w.g-.5)*.12); lead_=max(lead_,(1.-smoothstep(.010,.022+px,d))*back*(.62-.16*abs(k))*smoothstep(.75+.1*k,.35,abs(vLie.y))*(.5+.7*g.g)); }
@@ -179,13 +196,13 @@ void main(){ vec3 n=normalize(vN); float px=1./uPpt, nz=clamp(n.z,0.,1.);
   c=mix(c,inNight(c,vP,1.,mm),.14);
   o=vec4(c,1.)*uShow; }`;
 /** Shadows, rubbed places and crumbs: points that say how light and how thick they are. */
-const FLAT_VS = FRAME_GLSL + `in vec3 aAt; out float vA; void main(){ vA=aAt.z; gl_Position=project(aAt.xy,1.); }`;
-const FLAT_FS = `in float vA; out vec4 o; void main(){ o=vec4(vec3(.035,.05,.13)*vA,vA); }`;
+export const FLAT_VS = FRAME_GLSL + `in vec3 aAt; out float vA; void main(){ vA=aAt.z; gl_Position=project(aAt.xy,1.); }`;
+export const FLAT_FS = `in float vA; out vec4 o; void main(){ o=vec4(vec3(.035,.05,.13)*vA,vA); }`;
 
 let made: { gl: GL; skin: Program; flat: Program; crumb: Program; mesh: Mesh } | null = null;
 let cut: Cut | null = null;
 function tools(gl: GL) {
-  if (made?.gl !== gl) { cut ??= sculpt(); made = { gl, skin: new Program(gl, SKIN_VS, SKIN_FS, ['aAt', 'aOut', 'aLie', 'aWho', 'aHow']), flat: new Program(gl, FLAT_VS, FLAT_FS, ['aAt']), crumb: new Program(gl, CRUMB_VS, CRUMB_FS, ['aPos', 'aC', 'aBit']), mesh: new Mesh(gl, [4, 4, 4, 4, 4], cut.verts, cut.idx) }; }
+  if (made?.gl !== gl) { cut ??= sculpt(); made = { gl, skin: new Program(gl, skinVs(BONES), SKIN_FS, ['aAt', 'aOut', 'aLie', 'aWho', 'aHow']), flat: new Program(gl, FLAT_VS, FLAT_FS, ['aAt']), crumb: new Program(gl, CRUMB_VS, CRUMB_FS, ['aPos', 'aC', 'aBit']), mesh: new Mesh(gl, [4, 4, 4, 4, 4], cut.verts, cut.idx) }; }
   return made;
 }
 
@@ -207,22 +224,50 @@ type Scrap = { x: number; y: number; vx: number; vy: number; turn: number; spin:
 /** The colours creature/view.ts gives its own. */
 const RUBBED = Float32Array.of(0.52, 0.57, 0.70), RUBBER = Float32Array.of(0.74, 0.79, 0.90);
 
+/** Searching lines of graphite over what is drawn: y up, in the world. */
+export class Pencil {
+  private data: Float32Array; private mesh: Mesh; n = 0; time = 0; readonly lead = Float32Array.of(0.24, 0.25, 0.32);
+  constructor(private gl: GL, lines = LINES) { this.data = new Float32Array(lines * LINE_FLOATS); this.mesh = new Mesh(gl, [2, 2, 1], this.data, undefined, true); }
+  /** One searching line through the points, begun and ended in the air; now and then it is drawn again a little differently. */
+  stroke(p: readonly (readonly [number, number])[], width: number, press: number, seed: number) {
+    const v = this.data, N = 8 * (p.length - 1), q = Math.floor(this.time * 5 + seed * 0.37) % 7, last = p.length - 1;
+    if ((this.n + N * 2 + 4) * LINE_FLOATS > v.length) return;
+    let run = seed * 7.3, x0 = p[0]![0], y0 = p[0]![1], x = x0, y = y0;
+    for (let i = 0; i <= N; i++) {
+      // One point ahead of the one that is drawn: the line runs the way from the last to the next.
+      const j = Math.min(N, i + 1), s = Math.min(last - 1, j >> 3), u = j / 8 - s, a = p[Math.max(0, s - 1)]!, b = p[s]!, c = p[s + 1]!, d = p[Math.min(last, s + 2)]!;
+      const x1 = spline(a[0], b[0], c[0], d[0], u), y1 = spline(a[1], b[1], c[1], d[1], u), l = len(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l, ny = (x1 - x0) / l;
+      if (i) run += len(x - x0, y - y0);
+      const off = 0.05 * Math.sin(run * 1.1 + seed * 5 + q) + 0.03 * Math.sin(run * 2.9 + seed * 11 + q * 2), force = press * Math.sin(Math.PI * (0.03 + (0.94 * i) / N)) ** 0.6, w = width * (0.7 + 0.3 * Math.sin(run * 0.9 + seed));
+      if (!i && this.n) { v.copyWithin(this.n * LINE_FLOATS, (this.n - 1) * LINE_FLOATS, this.n * LINE_FLOATS); this.n++; }
+      for (let k = i || !this.n ? 0 : -1; k < 2; k++) { const o = this.n++ * LINE_FLOATS, side = k > 0 ? 1 : -1, at = off + side * w; v[o] = x + nx * at; v[o + 1] = -(y + ny * at); v[o + 2] = side; v[o + 3] = run; v[o + 4] = force; }
+      x0 = x; y0 = y; x = x1; y = y1;
+    }
+  }
+  draw(f: Frame, kit: Kit, night?: Night) {
+    setFrame(kit.wispLine.use(), f).set('uPaper', kit.paper).set('uWisp', AT).set('uPar', 1).set('uZ', 0).set('uAnchor', ANCHOR).set('uLead', this.lead).set('uFade', FADE);
+    night?.set(kit.wispLine);
+    this.mesh.setVerts(this.data, this.n * LINE_FLOATS); this.mesh.draw(this.gl.TRIANGLE_STRIP);
+  }
+  dispose() { this.mesh.dispose(); }
+}
+const AT = Float32Array.of(0, 0, 1, 1), ANCHOR = new Float32Array(2), FADE = Float32Array.of(1e5, 2e5);
+
 export class Hand {
   private bones = new Float32Array(BONES * 12); private pose: Bone[] = [...REST]; private tips: V3[] = DIGITS.map(() => [0, 0, 0]);
-  private lines: Mesh; private lineData = new Float32Array(LINES * LINE_FLOATS); private n = 0;
+  private lines: Pencil;
   private flats: Mesh; private flatData = new Float32Array(COLUMNS * 5 * 6 * FLAT_FLOATS); private m = 0; private rolls: Mesh; private rollData = new Float32Array(SCRAPS * 6 * SCRAP_FLOATS); /** For each column how dark it is at every height, and then its ground. */ private darks = new Float32Array((COLUMNS + 1) * 7);
   private scraps: Scrap[] = []; private r = rng(77);
   private line: Profile; private show = 0; private x = NaN; private speed = 0; private time = 0;
   /** Closed around something, open again, reaching for somebody, lying down: 0..1 each. And what it had when we last looked. */
   private held = 0; private reach = 0; /** How high it feels for whoever runs there. */ private up = 0; private rest = 0; private taken = 0; private let = true;
-  private at = Float32Array.of(0, 0, 1, 1); private anchor = new Float32Array(2); private fade = Float32Array.of(1e5, 2e5); private graphite = Float32Array.of(0.24, 0.25, 0.32);
 
   constructor(private gl: GL, private kit: Kit, private page: PageDef, ready?: Cut) {
     cut ??= ready ?? null; tools(gl);
-    this.lines = new Mesh(gl, [2, 2, 1], this.lineData, undefined, true); this.flats = new Mesh(gl, [2, 1], this.flatData, undefined, true); this.rolls = new Mesh(gl, [2, 2, 2], this.rollData, undefined, true);
+    this.lines = new Pencil(gl); this.flats = new Mesh(gl, [2, 1], this.flatData, undefined, true); this.rolls = new Mesh(gl, [2, 2, 2], this.rollData, undefined, true);
     this.line = page.ground.filter(([, y]) => y < VOID);
   }
-  get tris() { return tools(this.gl).mesh.count / 3 + this.n + this.m / 3 + this.scraps.length * 2; }
+  get tris() { return tools(this.gl).mesh.count / 3 + this.lines.n + this.m / 3 + this.scraps.length * 2; }
   /** Over a hole it feels its way as if the ground went on. */
   private floor = (x: number) => -profileAt(this.line, x);
 
@@ -292,39 +337,23 @@ export class Hand {
 
   // ---- the pencil ----
 
-  /** One searching line through the points, begun and ended in the air; now and then it is drawn again a little differently. */
-  private stroke(p: readonly (readonly [number, number])[], width: number, press: number, seed: number) {
-    const v = this.lineData, N = 8 * (p.length - 1), q = Math.floor(this.time * 5 + seed * 0.37) % 7, last = p.length - 1;
-    if ((this.n + N * 2 + 4) * LINE_FLOATS > v.length) return;
-    let run = seed * 7.3, x0 = p[0]![0], y0 = p[0]![1], x = x0, y = y0;
-    for (let i = 0; i <= N; i++) {
-      // One point ahead of the one that is drawn: the line runs the way from the last to the next.
-      const j = Math.min(N, i + 1), s = Math.min(last - 1, j >> 3), u = j / 8 - s, a = p[Math.max(0, s - 1)]!, b = p[s]!, c = p[s + 1]!, d = p[Math.min(last, s + 2)]!;
-      const x1 = spline(a[0], b[0], c[0], d[0], u), y1 = spline(a[1], b[1], c[1], d[1], u), l = len(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l, ny = (x1 - x0) / l;
-      if (i) run += len(x - x0, y - y0);
-      const off = 0.05 * Math.sin(run * 1.1 + seed * 5 + q) + 0.03 * Math.sin(run * 2.9 + seed * 11 + q * 2), force = press * Math.sin(Math.PI * (0.03 + (0.94 * i) / N)) ** 0.6, w = width * (0.7 + 0.3 * Math.sin(run * 0.9 + seed));
-      if (!i && this.n) { v.copyWithin(this.n * LINE_FLOATS, (this.n - 1) * LINE_FLOATS, this.n * LINE_FLOATS); this.n++; }
-      for (let k = i || !this.n ? 0 : -1; k < 2; k++) { const o = this.n++ * LINE_FLOATS, side = k > 0 ? 1 : -1, at = off + side * w; v[o] = x + nx * at; v[o + 1] = -(y + ny * at); v[o + 2] = side; v[o + 3] = run; v[o + 4] = force; }
-      x0 = x; y0 = y; x = x1; y = y1;
-    }
-  }
   /** What the one who drew it needed first: the axis of every finger, a loop at the joints, an arc over the knuckles, long lines down the arm. */
   private sketch() {
-    const { pose, tips } = this, xy = (p: V3): [number, number] => [p[0], p[1]], roots: V3[] = [];
-    this.n = 0;
+    const { pose, tips, lines } = this, xy = (p: V3): [number, number] => [p[0], p[1]], roots: V3[] = [];
+    lines.n = 0; lines.time = this.time;
     DIGITS.forEach((d, i) => {
       const b = [0, 1, 2].map((j) => pose[first(i) + j]!), e = tips[i]!, soft = i === THUMB || i === 0 ? 1 : 0.7;
       roots.push(add(b[0]!.o, b[0]!.y, 1.15));
-      b.forEach((q, j) => { const len = d.len[j]!; this.stroke([xy(add(q.o, q.x, -0.9 - 0.3 * j)), xy(add(add(q.o, q.x, len * 0.5), q.y, 0.10)), xy(add(q.o, q.x, len + 1.1 - 0.3 * j))], 0.022, 0.34 * soft, i * 5 + j); });
+      b.forEach((q, j) => { const len = d.len[j]!; lines.stroke([xy(add(q.o, q.x, -0.9 - 0.3 * j)), xy(add(add(q.o, q.x, len * 0.5), q.y, 0.10)), xy(add(q.o, q.x, len + 1.1 - 0.3 * j))], 0.022, 0.34 * soft, i * 5 + j); });
       // The outer contour, looked for once more beside itself.
-      this.stroke([add(b[0]!.o, b[0]!.y, d.r[0] + 0.28), add(add(b[0]!.o, b[0]!.x, d.len[0] * 0.55), b[0]!.y, d.r[1] + 0.12), add(b[1]!.o, b[1]!.y, d.r[1] + 0.28), add(add(b[1]!.o, b[1]!.x, d.len[1] * 0.6), b[1]!.y, d.r[2] + 0.14)].map(xy), 0.026, 0.46 * soft, 31 + i);
-      for (const [j, k] of [[1, 1.34], [2, 1.3]] as const) { const q = b[j]!, r = d.r[j]! * k, a0 = 1.1 + i * 0.7 + j; this.stroke(Array.from({ length: 8 }, (_, s): [number, number] => { const a = a0 + s * 0.84; return [q.o[0] + Math.cos(a) * r * 0.9, q.o[1] + Math.sin(a) * r]; }), 0.02, 0.4 * soft, 50 + i * 3 + j); }
-      this.stroke([xy(add(e, b[2]!.x, 0.2)), xy(add(e, b[2]!.x, 1.3)), xy(add(e, b[2]!.x, 2.6))], 0.016, 0.3 * soft, 70 + i);
+      lines.stroke([add(b[0]!.o, b[0]!.y, d.r[0] + 0.28), add(add(b[0]!.o, b[0]!.x, d.len[0] * 0.55), b[0]!.y, d.r[1] + 0.12), add(b[1]!.o, b[1]!.y, d.r[1] + 0.28), add(add(b[1]!.o, b[1]!.x, d.len[1] * 0.6), b[1]!.y, d.r[2] + 0.14)].map(xy), 0.026, 0.46 * soft, 31 + i);
+      for (const [j, k] of [[1, 1.34], [2, 1.3]] as const) { const q = b[j]!, r = d.r[j]! * k, a0 = 1.1 + i * 0.7 + j; lines.stroke(Array.from({ length: 8 }, (_, s): [number, number] => { const a = a0 + s * 0.84; return [q.o[0] + Math.cos(a) * r * 0.9, q.o[1] + Math.sin(a) * r]; }), 0.02, 0.4 * soft, 50 + i * 3 + j); }
+      lines.stroke([xy(add(e, b[2]!.x, 0.2)), xy(add(e, b[2]!.x, 1.3)), xy(add(e, b[2]!.x, 2.6))], 0.016, 0.3 * soft, 70 + i);
     });
     const { o, x, y } = pose[PALM]!, arm = pose[ARM]!, [k0, k1, k2, k3] = roots as [V3, V3, V3, V3];
-    this.stroke([add(k0, x, -1.6), k0, k1, k2, k3, add(add(k3, x, -1.4), y, -1)].map(xy), 0.03, 0.5, 80); this.stroke([add(k0, y, 0.5), add(k1, y, 0.42), add(k2, y, 0.5), add(k3, y, 0.3)].map(xy), 0.022, 0.34, 81);
-    for (const [s, h, p, w] of [[82, 1.9, 0.5, 0.03], [83, 2.4, 0.3, 0.022], [84, -2.0, 0.36, 0.024]] as const) this.stroke([add(add(o, arm.x, -15), arm.y, h * 1.5), add(add(o, arm.x, -6), arm.y, h * 1.1), add(o, arm.y, h * 0.82), add(add(o, x, 4), y, h * 0.86), add(add(o, x, 9), y, h * 0.9)].map(xy), w, p, s);
-    for (let i = 0; i < 4; i++) { const r = roots[i]!; this.stroke([add(add(o, x, 0.6), y, 1.4), mix(add(add(o, x, 0.6), y, 1.4), r, 0.5), r].map(xy), 0.016, 0.26, 90 + i); }
+    lines.stroke([add(k0, x, -1.6), k0, k1, k2, k3, add(add(k3, x, -1.4), y, -1)].map(xy), 0.03, 0.5, 80); lines.stroke([add(k0, y, 0.5), add(k1, y, 0.42), add(k2, y, 0.5), add(k3, y, 0.3)].map(xy), 0.022, 0.34, 81);
+    for (const [s, h, p, w] of [[82, 1.9, 0.5, 0.03], [83, 2.4, 0.3, 0.022], [84, -2.0, 0.36, 0.024]] as const) lines.stroke([add(add(o, arm.x, -15), arm.y, h * 1.5), add(add(o, arm.x, -6), arm.y, h * 1.1), add(o, arm.y, h * 0.82), add(add(o, x, 4), y, h * 0.86), add(add(o, x, 9), y, h * 0.9)].map(xy), w, p, s);
+    for (let i = 0; i < 4; i++) { const r = roots[i]!; lines.stroke([add(add(o, x, 0.6), y, 1.4), mix(add(add(o, x, 0.6), y, 1.4), r, 0.5), r].map(xy), 0.016, 0.26, 90 + i); }
   }
 
   // ---- shadow and crumbs ----
@@ -366,9 +395,7 @@ export class Hand {
     mesh.draw();
     gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     this.sketch();
-    setFrame(kit.wispLine.use(), f).set('uPaper', kit.paper).set('uWisp', this.at).set('uPar', 1).set('uZ', 0).set('uAnchor', this.anchor).set('uLead', this.graphite).set('uFade', this.fade);
-    night.set(kit.wispLine);
-    this.lines.setVerts(this.lineData, this.n * LINE_FLOATS); this.lines.draw(gl.TRIANGLE_STRIP);
+    this.lines.draw(f, kit, night);
     this.crumbs(f);
   }
   dispose() { this.lines.dispose(); this.flats.dispose(); this.rolls.dispose(); }

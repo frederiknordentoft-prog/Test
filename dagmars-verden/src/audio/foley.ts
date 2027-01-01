@@ -1,5 +1,5 @@
 // The foley table: paper, wood, felt, water, breath. Each take is rendered once, from a seed.
-import { lerp, smooth } from '../core/math';
+import { clamp, lerp, smooth } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { OneShot, Surface } from './api';
 import { bell, between, bubble, clean, crackle, creak, friction, mono, ring, seconds, strike, Svf, SR, wander, white, type Clip } from './dsp';
@@ -77,6 +77,34 @@ function silk(out: Float32Array, r: Rng, t: number, f: number, t60: number, gain
 /** A pencil line, drawn or taken away, there and back. */
 const scribble = (out: Float32Array, r: Rng, t: number, dur: number, f: number, gain: number) =>
   friction(out, r, { t, dur, env: bell(0.45, 0.9), f: (u) => f * (0.75 + 0.5 * Math.sin(Math.PI * u)), q: 1.1, grit: 0.85, gritHz: 150, gain });
+
+/** Hz at each second, and vowel (0 a hum, 1 u, 2 o, 3 an open a) at each second. */
+type Sung = { dur: number; hz: readonly (readonly [t: number, hz: number])[]; mouth: readonly (readonly [t: number, v: number])[]; loud: readonly (readonly [t: number, g: number])[] };
+const along = (k: readonly (readonly [number, number])[], t: number) => { let i = 0; while (i < k.length - 2 && t > k[i + 1]![0]) i++; const [t0, a] = k[i]!, [t1, b] = k[i + 1]!; return lerp(a, b, smooth(t0, t1, t)); };
+/** First three resonances of a throat one could walk into. They lie on the octaves and fifths of its own note: round, and nothing in it that quarrels with a chord. */
+const THROAT = [[185, 560, 1700], [277, 650, 1900], [372, 740, 2100], [552, 742, 2220]] as const, throat = (v: number, k: 0 | 1 | 2) => { const i = clamp(Math.floor(v), 0, 2); return lerp(THROAT[i]![k], THROAT[i + 1]![k], clamp(v - i, 0, 1)); };
+/** Viskeren. Three pairs of vocal folds that are not quite agreed, much air, and a chest. */
+function sing(out: Float32Array, r: Rng, t0: number, o: Sung) {
+  const n0 = Math.round(t0 * SR), n = Math.min(out.length - n0, Math.round(o.dur * SR)), f = [0, 1, 2].map(() => new Svf(SR)), chest = new Svf(SR, 130, 1.4), lip = new Svf(SR, 900, 0.6), drift = wander(r, 0.8), gust = wander(r, 5);
+  const folds = [[1, 1], [1.0035, 0.7], [0.9962, 0.7]].map(([d, g]) => ({ d: d!, g: g!, ph: r() }));
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, g = along(o.loud, t), hz = along(o.hz, t) * (1 + 0.004 * drift() + 0.0055 * smooth(0.9, 2.2, t) * Math.sin(6.2831853 * 4.3 * t));
+    let x = 0, open = 0;
+    // The folds open slowly and close at once: it is the closing that rings in the throat, and what a tablet can play of a note this low.
+    for (const d of folds) { d.ph += (hz * d.d) / SR; if (d.ph >= 1) d.ph -= 1; const p = d.ph; x += (p < 0.44 ? Math.sin((Math.PI * p) / 0.44) : p < 0.62 ? -1.56 * Math.sin((Math.PI * (p - 0.44)) / 0.36) : 0) * d.g; open += p < 0.62 ? d.g : 0; }
+    x += white(r) * (0.06 + 0.14 * open) * (1.1 - 0.5 * g) * (1 + 0.3 * gust());
+    if ((i & 31) === 0) { const v = along(o.mouth, t); for (let k = 0; k < 3; k++) f[k]!.tune(throat(v, k as 0), [4, 5, 5][k]!); lip.tune(lerp(600, 3200, clamp(v / 2.2, 0, 1)), 0.6); }
+    const y = f[0]!.run(x).bp * 1.3 + f[1]!.run(x).bp * 1.5 + f[2]!.run(x).bp * 0.9 + chest.run(x).bp * 0.16;
+    out[n0 + i]! += lip.run(y).lp * g;
+  }
+}
+/** Breath of something the size of a hill, warm, far down. way 1 in, -1 out. */
+function lung(out: Float32Array, r: Rng, t: number, dur: number, way: 1 | -1, gain: number) {
+  const k = way > 0 ? 1 : 0.8;
+  friction(out, r, { t, dur, env: bell(way > 0 ? 0.62 : 0.3, 1.1), f: (u) => k * lerp(170, 300, way > 0 ? u : 1 - u), q: 0.9, grit: 0.25, gritHz: 5, gain });
+  friction(out, r, { t, dur, env: bell(way > 0 ? 0.68 : 0.25, 1.4), f: (u) => k * lerp(420, 760, way > 0 ? u : 1 - u), q: 1.1, grit: 0.3, gritHz: 9, gain: gain * 0.34 });
+  for (const [f, g] of [[58, 0.1], [116, 0.13], [174, 0.08]] as const) { const n0 = Math.round(t * SR), n = Math.round(dur * SR); for (let i = 0, ph = 0; i < n && n0 + i < out.length; i++) { const u = i / n; ph += (6.2831853 * f * (1 + 0.05 * way * (u - 0.5))) / SR; out[n0 + i]! += Math.sin(ph) * bell(0.45)(u) * g * gain; } }
+}
 
 const shot = (dur: number, fn: (out: Float32Array, r: Rng) => void, fadeOut = 0.04) => (r: Rng): Clip => {
   const out = seconds(dur); fn(out, r); return mono(clean(out, SR, 45, 0.001, fadeOut));
@@ -432,6 +460,91 @@ export const SHOTS: Record<OneShot, Recipe> = {
     creak(o, r, { dur: 2.5, env: bell(0.35, 1.3), rate: (u) => 9 + 8 * bell(0.4)(u), body: [[132 * k, 8, 1], [214 * k, 10, 0.8], [361 * k, 11, 0.4]], gain: 1 });
     friction(o, r, { t: 0.1, dur: 2.6, env: bell(0.4, 1.3), f: (u) => lerp(210, 150, u), q: 1.4, grit: 0.5, gritHz: 7, gain: 0.5 });
   }, 0.6) },
+  // ---- The last page. Everything here is as big as a house, and careful. ----
+  // A sheet the size of a wall bends at the neck.
+  giantTurn: { takes: 2, db: -29, low: true, make: shot(3.6, (o, r) => {
+    const k = between(r, 0.92, 1.1);
+    creak(o, r, { t: 0.1, dur: 2.9, env: bell(0.45, 1.2), rate: (u) => 7 + 15 * bell(0.5)(u), body: [[148 * k, 5, 0.8], [318 * k, 7, 1], [690 * k, 8, 0.45]], gain: 1.1 });
+    friction(o, r, { dur: 3.1, env: bell(0.45, 1.1), f: (u) => lerp(420, 900, bell(0.5)(u)), q: 0.7, grit: 0.7, gritHz: 9, gain: 0.3 });
+    crackle(o, r, { t: 0.2, dur: 2.7, rate: (u) => 90 * bell(0.45)(u), lo: 380, hi: 2400, ring: 0.014, gain: 0.5 });
+    air(o, r, 0.3, 2.4, 90, 210, 0.5);
+  }, 0.5) },
+  giantBreath: { takes: 2, db: -33, low: true, make: shot(4.6, (o, r) => {
+    const t = between(r, 1.55, 1.75);
+    lung(o, r, 0, t, 1, 0.9); lung(o, r, t + 0.22, 2.5, -1, 1);
+    crackle(o, r, { t: 0.3, dur: 1.4, rate: () => 9, lo: 300, hi: 1100, ring: 0.012, gain: 0.16 });
+  }, 0.6) },
+  // Wet lines as wide as paths: light runs along them.
+  gleam: { takes: 1, db: -33, far: true, make: shot(2.6, (o, r) => {
+    // D, A, E, A: the hollow chord of the whole book, far up.
+    for (const [t, f, g] of [[0.1, 587.3, 0.3], [0.32, 880, 0.3], [0.56, 1318.5, 0.26], [0.84, 1760, 0.2]] as const) glassy(o, r, t, f, 1.7, g, 0.09);
+    friction(o, r, { dur: 1.7, env: bell(0.5), f: (u) => lerp(1100, 3800, u), q: 1.2, grit: 0.7, gritHz: 22, gain: 0.09 });
+    drops(o, r, 0.05, 1.1, 9, 1, 0.05);
+  }, 0.5) },
+  // Two lids, each as heavy as a blanket: they meet, and let go.
+  giantBlink: { takes: 2, db: -28, make: shot(0.95, (o, r) => {
+    for (const [t, k, g] of [[0.01, 1, 0.9], [between(r, 0.3, 0.35), 1.2, 1]] as const) {
+      ring(o, { t, f: 104 * k, t60: 0.2, hit: 0.005, bend: 1.5, bendT: 0.018, gain: 0.5 * g });
+      strike(o, r, [[228 * k, 0.085, 0.8], [455 * k, 0.05, 0.55], [930 * k, 0.024, 0.28]], { t, gain: 0.55 * g, hit: 0.0025, loose: 0.03 });
+      friction(o, r, { t, dur: 0.13, env: bell(0.18, 1.8), f: (u) => lerp(1100, 520, u), q: 0.8, grit: 0.4, gritHz: 50, gain: 0.35 * g });
+      bubble(o, { t: t + 0.02, f: 330 * k, rise: 1.6, t60: 0.07, gain: 0.22 * g });
+    }
+  }, 0.2) },
+  // It takes the note the piano left hanging, far down, and carries it home: G sharp, F sharp. Nobody has sung that note in twelve pages.
+  giantVoice: { takes: 1, db: -20, low: true, make: shot(7, (o, r) => {
+    sing(o, r, 0, { dur: 6.9, hz: [[0, 100], [0.3, 103.8], [0.52, 103.8], [0.78, 92.5], [5, 92.5], [6.9, 90.5]], mouth: [[0, 0], [0.45, 0.6], [1.3, 2.5], [2.6, 2.9], [4.4, 1.2], [6, 0]], loud: [[0, 0], [0.35, 0.4], [0.8, 0.75], [1.8, 1], [3.2, 0.85], [6.9, 0]] });
+    lung(o, r, 4.8, 2, -1, 0.05);
+  }, 0.4) },
+  // Three things it can say: yes, oh, and the one that is only content.
+  giantHum: { takes: 3, db: -27, low: true, midi: 42, make: shot(2.5, (o, r) => {
+    const say = Math.floor(r() * 6) % 3, f = 92.5;
+    sing(o, r, 0, say === 0 ? { dur: 1.5, hz: [[0, f * 0.84], [0.45, f], [1.5, f]], mouth: [[0, 0], [0.6, 1.6], [1.5, 0.2]], loud: [[0, 0], [0.4, 1], [1.5, 0]] }
+      : say === 1 ? { dur: 1.9, hz: [[0, f * 0.97], [0.3, f], [0.95, f * 1.122], [1.2, f * 1.122], [1.9, f]], mouth: [[0, 0.4], [0.8, 2.5], [1.9, 0]], loud: [[0, 0], [0.35, 0.8], [0.9, 1], [1.9, 0]] }
+      : { dur: 2.4, hz: [[0, f * 1.02], [0.5, f], [2, f], [2.4, f * 0.95]], mouth: [[0, 0], [1, 0.5], [2.4, 0]], loud: [[0, 0], [0.6, 1], [2.4, 0]] });
+  }, 0.3) },
+  // The hand sets off, a wall of paper through still air; and comes to rest again.
+  palmUp: { takes: 2, db: -31, low: true, make: shot(3.2, (o, r) => {
+    air(o, r, 0, 2.9, 110, 430, 0.9, 0.6);
+    friction(o, r, { t: 0.05, dur: 2.5, env: bell(0.4, 1.1), f: (u) => lerp(380, 1050, u), q: 0.8, grit: 0.8, gritHz: 7, gain: 0.2 });
+    creak(o, r, { t: 0.02, dur: 1.1, env: bell(0.3, 1.3), rate: (u) => lerp(11, 24, u), body: [[176, 5, 0.8], [372, 7, 0.9], [760, 7, 0.35]], gain: 0.55 });
+    crackle(o, r, { dur: 2.2, rate: (u) => 50 * bell(0.3)(u), lo: 400, hi: 2200, ring: 0.01, gain: 0.35 });
+  }, 0.5) },
+  palmDown: { takes: 2, db: -32, low: true, make: shot(3, (o, r) => {
+    air(o, r, 0, 2.3, 390, 120, 0.9, 0.5);
+    friction(o, r, { dur: 2.2, env: bell(0.45, 1.1), f: (u) => lerp(900, 360, u), q: 0.8, grit: 0.8, gritHz: 7, gain: 0.18 });
+    thud(o, r, 2.15, between(r, 86, 98), 0.5);
+    friction(o, r, { t: 2.15, dur: 0.6, env: bell(0.1, 2), f: (u) => lerp(1000, 420, u), q: 0.6, grit: 0.7, gritHz: 30, gain: 0.3 });
+  }, 0.4) },
+  // Cotton wool and torn tissue: one pushes, and something shifts inside.
+  cloudTouch: { takes: 4, db: -32, make: shot(1.1, (o, r) => {
+    air(o, r, 0, 0.8, 180, between(r, 420, 560), 0.9, 0.3);
+    friction(o, r, { t: 0.02, dur: 0.6, env: bell(0.25, 1.5), f: (u) => lerp(1700, 1000, u), q: 0.6, grit: 0.75, gritHz: 26, gain: 0.22 });
+    ring(o, { t: 0.02, f: between(r, 150, 176), t60: 0.3, hit: 0.02, bend: 1.12, bendT: 0.06, gain: 0.25 });
+    drops(o, r, 0.15, 0.55, 4, 1, 0.07);
+  }, 0.25) },
+  // Somebody in the crowd looks up: an edge of paper flips, and a small note that means you.
+  chosen: { takes: 4, db: -31, midi: 74, make: shot(1.5, (o, r) => {
+    friction(o, r, { dur: 0.14, env: bell(0.35, 1.5), f: (u) => lerp(1300, 2800, u), q: 0.9, grit: 0.7, gritHz: 90, gain: 0.3 });
+    crackle(o, r, { dur: 0.12, rate: () => 120, lo: 1500, hi: 5000, gain: 0.3 });
+    ring(o, { t: 0.09, f: 587.3, t60: 1.2, hit: 0.004, gain: 0.34 }); ring(o, { t: 0.09, f: 589, t60: 0.9, hit: 0.006, gain: 0.2, phase: 1 });
+    ring(o, { t: 0.09, f: 587.3 * 3.02, t60: 0.25, hit: 0.002, gain: 0.05 });
+  }, 0.3) },
+  // All of it at once, both covers and everything between them, over on its face.
+  bookTurn: { takes: 1, db: -23, make: shot(2.6, (o, r) => {
+    friction(o, r, { dur: 0.7, env: bell(0.6), f: (u) => lerp(420, 800, u), q: 0.7, grit: 0.7, gritHz: 26, gain: 0.35 });
+    creak(o, r, { t: 0.1, dur: 0.9, env: bell(0.5), rate: (u) => 30 + 34 * bell(0.5)(u), body: [[260, 7, 0.9], [610, 9, 0.5], [1300, 8, 0.2]], gain: 1 });
+    air(o, r, 0.45, 1, 95, 340, 0.95, 0.65);
+    flutter(o, r, 0.95, 0.4, 13, 0.22);
+    thud(o, r, 1.52, 70, 1); strike(o, r, TABLE, { t: 1.523, gain: 0.75, hit: 0.0035 });
+    friction(o, r, { t: 1.52, dur: 0.7, env: bell(0.07, 2.6), f: (u) => lerp(1000, 280, u), q: 0.5, grit: 0.4, gain: 0.55 });
+    thud(o, r, 1.72, 104, 0.25);
+  }, 0.3) },
+  // A strip of paper slides out from between two others.
+  slip: { takes: 3, db: -32, make: shot(0.6, (o, r) => {
+    friction(o, r, { dur: 0.42, env: bell(0.6, 1.2), f: (u) => lerp(1400, 3100, u), q: 0.9, grit: 0.65, gritHz: 70, gain: 0.45 });
+    crackle(o, r, { t: 0.3, dur: 0.16, rate: () => 130, lo: 1500, hi: 5500, gain: 0.35 });
+    strike(o, r, [[380, 0.03, 0.6], [860, 0.02, 0.4]], { t: 0.41, gain: 0.16, hit: 0.0015, loose: 0.1 });
+  }, 0.1) },
 };
 
 /** Footsteps: the ground answers (one clip), and the weight answers (thump, mixed in by mass). */
@@ -461,6 +574,12 @@ export const STEPS: Record<Surface, Recipe> = {
     strike(o, r, [[185, 0.05, 0.9], [410, 0.035, 0.6], [870, 0.02, 0.35]], { t: 0.002, gain: 0.4, hit: 0.0016, loose: 0.1 });
     friction(o, r, { dur: 0.11, env: bell(0.15, 1.8), f: (u) => lerp(2400, 1500, u), grit: 0.7, gritHz: 100, gain: 0.45 });
     crackle(o, r, { dur: 0.16, rate: (u) => 220 * (1 - u), lo: 1300, hi: 6000, gain: 0.55 });
+  }) },
+  // Bare paper, and nothing under it: the one sound there is.
+  blank: { takes: STEP_TAKES, db: -33, make: step(0.3, (o, r) => {
+    strike(o, r, [[152, 0.07, 1], [318, 0.045, 0.6], [690, 0.022, 0.25]], { t: 0.002, gain: 0.42, hit: 0.0028, loose: 0.08 });
+    friction(o, r, { dur: between(r, 0.1, 0.15), env: bell(0.2, 1.7), f: (u) => lerp(1900, 1200, u), q: 0.7, grit: 0.55, gritHz: 90, gain: 0.34 });
+    crackle(o, r, { t: 0.01, dur: 0.16, rate: (u) => 90 * (1 - u), lo: 900, hi: 3600, ring: 0.008, gain: 0.4 });
   }) },
   // Hollow: the trunk answers from inside, a moment after the foot.
   wood: { takes: STEP_TAKES, db: -31, make: step(0.36, (o, r) => {

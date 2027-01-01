@@ -4,7 +4,7 @@ import { Painter } from '../book/glaze';
 import { COPY_FS, PAPER_GLSL } from '../ink/paper';
 import { InkRenderer } from '../ink/renderer';
 
-// /lab.html?lab=animals&which=giraffe|kangaroo|octopus|albatross|otter|elephant|gecko|owl|anglerfish|whale|strider|lizard&u=13&ox=0&oy=0&progress=1&bare=1
+// /lab.html?lab=animals&which=giraffe|kangaroo|octopus|albatross|otter|elephant|gecko|owl|anglerfish|whale|strider|lizard|viskeren&u=13&ox=0&oy=0&progress=1&bare=1
 const all = import.meta.glob<Record<string, () => Drawn>>('../book/animals/*.ts');
 export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const dpr = devicePixelRatio, which = q.get('which') ?? 'giraffe', num = (k: string, d: number) => Number(q.get(k) ?? d);

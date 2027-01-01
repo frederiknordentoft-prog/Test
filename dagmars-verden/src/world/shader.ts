@@ -111,17 +111,19 @@ uniform vec2 uStream;  // the clock that strips of air run by, and how clear the
 uniform vec2 uTone;    // how dark the darkest and the lightest paint of this layer is while the page is faded
 uniform vec4 uActors[4];
 uniform vec3 uLayer; uniform vec4 uCast;
+uniform float uBuried; // this layer has insides that no snow falls on
 uniform float uFree;   // how much of the dark this layer is spared
 uniform vec4 uBleed;   // a stone that only light brings out: the middle of its top, how far it has come up, how close light is; below 0: no such stone
 in vec2 vW; in vec2 vP; in vec2 vN; in vec3 vCol; in float vD; in vec4 vR; in float vK; flat in vec4 vMat; out vec4 o;
-const vec3 SHEET=vec3(.957,.933,.875), ACCENT=vec3(.894,.341,.18);
+const vec3 SHEET=vec3(.957,.933,.875), ACCENT=vec3(.894,.341,.18), BLIND=vec3(.60,.62,.68);
 ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
   int mat=int(vMat.x+.5); float weight=vMat.y, sd=vMat.z;
 #ifndef SOLID
   float keep=uRub.y>0.&&mat!=0?1.-rubbed(vP,0.)*(1.-colour(vP,1.)):1.;
-  if(uCast.w>0.){ float m=colour(vP,1.), a=smoothstep(-.03,.03+.02*vK,vD)*uCast.w*mix(.55,1.,m)*exp(-vK*.20)*keep; o=vec4(inNight(mix(vec3(.24,.25,.29),uShade,m),vP,1.,m)*a,a); return; }
-  if(mat==2){ float t=vD*.5+.5, a=t*t*(3.-2.*t)*vCol.b*uAlpha*vK*keep*(uBleed.w<0.?1.:smoothstep(.3,.9,uBleed.z)), m=colour(vP,uLayer.x); a*=mix(uLayer.x>.99?1.5:1.,1.,m); o=vec4(inNight(mix(vec3(.20,.21,.26),uShade,m),vP,uLayer.x,m)*a,a); return; }
-  if(mat==8||mat==9){ float t=clamp(vD*.5+.5,0.,1.), m=colour(vP,uLayer.x); t=t*t*(3.-2.*t)*(weight>.5?level():1.);
+  if(uCast.w>0.){ float m=colour(vP,1.), a=smoothstep(-.03,.03+.02*vK,vD)*uCast.w*mix(uHours.x>0.?.25:.55,1.,m)*exp(-vK*.20)*keep; o=vec4(inNight(mix(uHours.x>0.?BLIND:vec3(.24,.25,.29),uShade,m),vP,1.,m)*a,a); return; }
+  if(mat==2){ float t=vD*.5+.5, a=t*t*(3.-2.*t)*vCol.b*uAlpha*vK*keep*(uBleed.w<0.?1.:smoothstep(.3,.9,uBleed.z)), m=colour(vP,uLayer.x); a*=mix(uHours.x>0.?.62:uLayer.x>.99?1.5:1.,1.,m); o=vec4(inNight(mix(uHours.x>0.?BLIND:vec3(.20,.21,.26),uShade,m),vP,uLayer.x,m)*a,a); return; }
+  if(mat==8||mat==9){ float t=clamp(vD*.5+.5,0.,1.), m=colour(vP,uLayer.x); t=t*t*(3.-2.*t)*(weight>.5&&uHours.x<=0.?level():1.);
+    if(uHours.x>0.){ vec3 c=vCol*t*m*(weight>.5?.55*uHours.y*(.85+.15*sin(uTime*1.1+vP.x)):.30*uSun.z); o=vec4(c,weight>.5?max(c.r,max(c.g,c.b))*.6:0.); return; } // sunlight, or what only comes out at night
     if(runs()) m+=(uNight.a>0.?.6:2.2)*exp(-pow((uReveal.z-travel(vP,uLayer.x)-2.5)/2.2,2.)); // flares as the colour reaches it
     vec3 c=keep*vCol*t*(mat==8?(uNight.a>0.?.55:.30)*m:((uNight.a>0.?.24:.10)+(uNight.a>0.?.22:.34)*pow(.5+.5*sin(uTime*1.7),2.)+(weight>.5?uCall*(.35+.25*sin(uTime*1.7)):0.))*max(1.-m,0.));
     if(uNight.a>0.) c=min(c,1.); o=vec4(c,uNight.a>0.?max(c.r,max(c.g,c.b)):0.); return; } // by night it tints what is light instead of burning it out
@@ -137,9 +139,9 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
   if(mat==10){ // a strip of paper turning over in the wind
     float u=fract(vR.x-uStream.x*vR.z+vR.y), turn=cos(u*17.+vR.y*50.+uTime*.8), body=smoothstep(0.,.14,u)*(1.-smoothstep(.22,.40,u)), wide=.36+.64*abs(turn), show=uStream.y*mix(1.,.45,colour(vP,1.)); // on the painted page the wind is only just seen
     if(weight>1.){ float q=(u-.016)/.016; body=max(1.-q*q,0.); turn=cos(uTime*4.6+vR.y*90.); wide=.25+.75*abs(turn); show=min(.4+.6*uStream.y,uStream.y*4.); } // a leaf, tumbling
-    float d=vD-vR.w*(1.-body*wide), a=(uNight.a>0.?.55*smoothstep(0.,vR.w,d):clamp(d*uPpt/1.4+.5,0.,1.))*step(.01,body)*smoothstep(0.,.06,vR.x)*(1.-smoothstep(.86,1.,vR.x))*show;
+    float d=vD-vR.w*(1.-body*wide), a=(uNight.a>0.&&uHours.x<=0.?.55*smoothstep(0.,vR.w,d):clamp(d*uPpt/1.4+.5,0.,1.))*step(.01,body)*smoothstep(0.,.06,vR.x)*(1.-smoothstep(.86,1.,vR.x))*show;
     float m=colour(vP,1.); vec3 c=mix(vec3(dot(vCol,vec3(.33))),vCol,m)*mix(mix(.80,.84,m),1.,smoothstep(-.7,.7,turn))*(.88+.12*smoothstep(0.,.06,d));
-    a*=keep; o=vec4(inNight(c,vP,1.,m)*a,a); return; }
+    a*=uHours.x>0.?m:keep; o=vec4(inNight(c,vP,1.,m)*a,a); return; }
 #endif
   vec2 sh=vec2(sd*7.3,sd*3.7);
   vec4 g=texture(uPaper,vW*.125+sh), w=texture(uWash,vW*.045+sh);
@@ -149,7 +151,7 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
 #ifdef SOLID
   float a=1.;
 #else
-  float a=mat==11? smoothstep(-.02,1.25,vD+(w.r-.5)*.5)*(uNight.a>0.?.58:uReveal.z<0.?.30:.62) : clamp(d*uPpt/uSoft+.5,0.,1.);
+  float a=mat==11? smoothstep(-.02,1.25,vD+(w.r-.5)*.5)*(uNight.a>0.&&uHours.x<=0.?.58:uReveal.z<0.?.30:.62) : clamp(d*uPpt/uSoft+.5,0.,1.);
   a*=uAlpha*vK;
 #endif
 
@@ -159,6 +161,7 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
   float m=run?smoothstep(0.,.05,f):step(0.,f);
 
 #ifndef SOLID
+  if(uHours.x>0.&&(mat==3||mat==5)){ vec3 c=mix(embossed(-.55,g.r),mat==3?mix(vCol,vCol*1.5+.05,g.g*.35):vCol,m); a*=mix(.55,mat==3?.9+.25*(w.b-.5):.1,m); o=vec4(inNight(c,vP,par,m)*a,a); return; } // in the white only the dent of the pen
   if(mat==3){ float dry=.9+.25*(w.b-.5); vec3 c=mix(vCol,vCol*1.5+.05,g.g*.35); a*=dry*keep; o=vec4(inNight(c,vP,par,m)*a,a); return; }
   if(mat==7){ a*=.85*m; o=vec4(inNight(vCol,vP,par,m)*a,a); return; }
   if(mat==5){ a*=(1.-.9*m)*keep; o=vec4(inNight(vCol,vP,par,m)*a,a); return; } // cracks close when the well fills
@@ -175,7 +178,13 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
 #ifndef SOLID
   float face=dot(normalize(vN+1e-5),uLight), spine=length(vN);
 #endif
-  if(f<.1){ // grey paper and a pencil: first the value, then hatching that follows the form, then the contour
+  if(f<.1&&uHours.x>0.){ // everything has been rubbed out: white paper, pressed from behind. One sees where it turns, and hardly that
+    float turn=dot(normalize(vN+1e-5),uLight), rise=turn*.34*exp(-max(d,0.)/.55)*(brush?0.:1.);
+#ifndef SOLID
+    rise+=(turn*(1.-smoothstep(.02,.20,abs(d-.02)))*.75-.34*min(weight,1.1)*exp(-pow((d-.115)/.035,2.))*smoothstep(.30,.62,w.r*.8+w.a*.2))*(brush||vD>20.?0.:blade?.55:1.)*mix(.55,1.,near)*(torn?.5:1.);
+#endif
+    grey=embossed(rise,g.r); }
+  else if(f<.1){ // grey paper and a pencil: first the value, then hatching that follows the form, then the contour
     float v=mix(uTone.x,uTone.y,smoothstep(.10,.96,lum))*(1.+(w.r-.5)*.13);
     int dir=int(vMat.w);
     if(dir>0&&!brush){
@@ -216,6 +225,10 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
     if(weight>.5) a*=mix(1.,.90,m); }
 #endif
   c*=1.+(g.r-.5)*mix(.18+.06*near,.30,m)*(vD>20.?.55:1.);
+  if(uHours.w>0.) c*=mix(vec3(1.),vec3(.74,.78,.84)+.10*w.r,uHours.w*near*m);
+  if(uHours.z>0.&&!brush&&int(vMat.w)!=1&&vD<9.&&(uBuried==0.||weight>1.05)){ // snow lies in torn scraps on whatever is turned up, but not on water
+    float top=smoothstep(.45,.85,-normalize(vN+1e-5).y)*(blade?1.:smoothstep(.45,.95,length(vN)))*(par<1.05?1.:.5), thick=(uBuried>0.?.09+.14*w.g:.08+.22*w.g+.12*w.b)*mix(.6,1.,near)*min(1.,uHours.z*1.4)*(blade?.5:1.), e=d+(g.g-.5)*.05, on=top*m*smoothstep(0.,.25,uHours.z-.35*w.a)*(1.-smoothstep(thick-.012,thick+.012+.8/uPpt,e));
+    c=mix(c,vec3(.965,.98,1.)*(1.+(g.r-.5)*.14)*(1.-.17*smoothstep(thick*.55,thick,e)),on*.96); c*=1.-.16*top*m*smoothstep(0.,.3,uHours.z)*(1.-smoothstep(0.,.07,abs(e-thick-.05)))*(blade?0.:1.); }
 
 #ifndef SOLID
   // Cut edge: the paper core shows where the sheet faces the light, and falls into shade where it turns away.
@@ -236,7 +249,7 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
   if(!brush) c*=1.+face*.12*exp(-max(d,0.)/(uThick*4.5))*edge*min(1.,hard*2.+.2)*max(cut,.2);
 #endif
   vec2 s=(vP-uCam-uSun.xy)*vec2(.055,.080); float warm=uSun.z*exp(-dot(s,s))*m;
-  c=mix(c,mix(uAir.rgb,vec3(dot(uAir.rgb,vec3(.33)))*vec3(.99,1.,1.),1.-m),uAir.w);
+  c=mix(c,mix(uAir.rgb,uHours.x>0.?vec3(.975):vec3(dot(uAir.rgb,vec3(.33)))*vec3(.99,1.,1.),1.-m),uAir.w);
   c=1.-(1.-c)*(1.-uLightColor*vec3(1.,.86,.62)*warm*(.05+.45*uAir.w+.05*(1.-min(par,1.))));
   if(uNight.a>0.){ vec2 to; vec3 lit=lamps(vP,par,(w.g-.5)*.34+(g.g-.5)*.12,to), dim=mix(ambient(vP,m),vec3(1.),uFree);
     if(uBleed.w>=0.) lit+=uBleed.z*(1.-m)*vec3(.40,.44,.36)*exp(-max(vW.y-uBleed.y,0.)*.42); // what light has brought out keeps a little of it
@@ -244,7 +257,7 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
 #ifndef SOLID
     // Whatever edge is turned towards a lamp catches it, and what is turned up catches the moon.
     float lip=exp(-max(d,0.)/.055)*edge*(brush?0.:hard); vec2 n=normalize(vN+1e-5);
-    c+=lip*(lit*.55*(1.-.7*m)*smoothstep(.0,.9,dot(n,normalize(to+1e-5)))+dim*uLightColor*.42*up*near);
+    c+=lip*(lit*.55*(1.-.7*m)*smoothstep(.0,.9,dot(n,normalize(to+1e-5)))+dim*uLightColor*.42*up*near*(uHours.x>0.?uHours.y:1.));
 #endif
   }
 #ifndef SOLID
@@ -341,18 +354,19 @@ export const BIRD_VS = FRAME_GLSL + `in vec3 aB; in float aTone; uniform vec4 uB
 void main(){ float w=abs(aB.z); vec2 p=aB.xy; vTone=aTone;
   p+=vec2(aB.z<0.?w*1.0-w*w*.75:w*.10-w*w*.75,-w*(.16+1.15*uLift)-.38*uLift*sin(w*3.14)); p.x*=uBird.w;
   gl_Position=project(uBird.xy+p*uBird.z+uShift-uAnchor*(1.-uPar),uPar); gl_Position.z=uZ; }`;
-export const BIRD_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `in float vTone; uniform vec4 uBird; uniform vec3 uInk; uniform float uPar; uniform float uGhost; out vec4 o;
-void main(){ float m=colour(uBird.xy,1.); vec3 c=mix(vec3(.985,.98,.965),uInk,vTone); if(uPar<1.) c=mix(uInk,c,.30)*1.15;
-  c=inNight(mix(vec3(dot(c,vec3(.33))),c,m),uBird.xy,uPar,m); o=uGhost>0.?vec4(uInk*uGhost,uGhost):vec4(c,1.); }`;
+export const BIRD_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `in float vTone; uniform vec4 uBird; uniform vec3 uInk; uniform float uPar; uniform float uGhost; uniform vec2 uAnchor; out vec4 o;
+void main(){ float m=uHours.x>0.?colour(uCam*(1.-uPar)+uBird.xy-uAnchor*(1.-uPar),uPar):colour(uBird.xy,1.); vec3 c=mix(vec3(.985,.98,.965),uInk,vTone); if(uPar<1.) c=mix(uInk,c,.30)*1.15;
+  c=inNight(mix(vec3(dot(c,vec3(.33))),c,m),uBird.xy,uPar,m); o=uGhost>0.?vec4(uInk*uGhost,uGhost):vec4(c,1.); if(uHours.x>0.) o*=m; }`;
 
 /** Floating dust: a handful of points, wrapped around the camera. */
 export const DUST_VS = FRAME_GLSL + `
 in vec4 aMote; out float vA; uniform vec2 uDrift;
 void main(){ float par=.7+aMote.z*.7; vec2 span=vec2(38.,26.);
-  vec2 p=aMote.xy*span+uDrift*uTime*(.3+.7*aMote.w)*uWind+vec2(0.,sin(uTime*.4+aMote.w*40.)*.5)-uCam*par;
-  p=mod(p,span)-span*.5;
+  float k=max(1.,uRes.x/uPpt/42.); // only ever wider than that on the last page
+  vec2 p=aMote.xy*span+uDrift*uTime*(.3+.7*aMote.w)*uWind+vec2(0.,sin(uTime*.4+aMote.w*40.)*.5)-uCam*par/k;
+  p=(mod(p,span)-span*.5)*k;
   gl_Position=vec4(p*uPpt/(uRes*.5)*vec2(1.,-1.),0.,1.);
-  gl_PointSize=uPpt*(.04+.08*aMote.w*aMote.z); vA=.35+.35*sin(uTime*.7+aMote.x*50.); }`;
+  gl_PointSize=uPpt*k*(.04+.08*aMote.w*aMote.z); vA=.35+.35*sin(uTime*.7+aMote.x*50.); }`;
 export const DUST_FS = FRAME_GLSL + `
 in float vA; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.2,d)*vA*.7; o=vec4(uLightColor*a,a*.4); }`;
 /** Sand and scraps kicked up by feet. x, y, size, life. */

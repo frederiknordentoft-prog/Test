@@ -444,7 +444,7 @@ function cling(b: Body, face: number, up: Tern): boolean {
 /** At the foot of a face, or over its top edge on the way down. */
 function startClimb(b: Body, move: number, page: PageDef): boolean {
   const g = page.ground;
-  if (move > 0.05) { const f = faceAt(g, b.x - 0.05, b.x + 0.3, b.shape.step); return f >= 0 && Math.abs(g[f]![1] - b.ground) < 1 && cling(b, f, 0); }
+  if (move > 0.05) { const f = faceAt(g, b.x - 0.05, b.x + 0.3, b.shape.step); return f >= 0 && Math.abs(g[f]![1] - b.ground) < (page.tree ? 2 : 1) && cling(b, f, 0); }
   if (move < -0.05) for (let i = 1; i < g.length; i++) { const x = g[i]![0]; if (b.x >= x && b.x < x + 0.3 && faceAt(g, g[i - 1]![0], g[i - 1]![0], 1.5) === i - 1) return cling(b, i - 1, g[i - 1]![1] - g[i]![1] - 0.05); }
   return false;
 }
@@ -554,7 +554,7 @@ function findSupport(b: Body, page: PageDef, yref: Tern, up: Tern, down: Tern): 
     const cx = c[i]! * dir, g = surface(b, page, b.x + cx);
     // No leaning on top of a wall: what is up there is only reached by climbing it.
     const lean = wallBetween(page.ground, b.x, b.x + cx) ? 0 : Math.min(2.1, b.shape.maxSlope) * Math.abs(cx);
-    const on = !isVoid(g) && !(page.lever && b.x > page.lever.near && b.x + cx < page.lever.near) && g >= yref - up - lean && g <= yref + down + lean && !tooSteep(b, page, b.x + cx) && !(b.ledge >= 0 && g < page.ledges[b.ledge]!.y - 0.1 && Math.abs(slopeAt(page.ground, b.x + cx)) > SHEER);
+    const on = !isVoid(g) && !(page.lever && b.x > page.lever.near && b.x + cx < page.lever.near) && g >= yref - up - lean && g <= yref + down + lean && !tooSteep(b, page, b.x + cx) && !(b.ledge >= 0 && g < page.ledges[b.ledge]!.y - 0.1 && Math.abs(slopeAt(page.ground, b.x + cx)) > SHEER) && !(page.giant && b.ledge >= 0 && g > page.ledges[b.ledge]!.y + 0.5);
     b.contactX[i] = b.x + cx; b.contactY[i] = on ? g : yref; b.contactOn[i] = on ? 1 : 0;
     if (!on || n >= 48) continue;
     ptX[n] = cx; ptY[n++] = g;

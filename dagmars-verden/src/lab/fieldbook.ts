@@ -7,9 +7,10 @@ import { makeFrame } from '../core/frame';
 import { createGL, Target } from '../core/gl';
 import type { Abilities, Drawing, PageId, SolutionTag } from '../core/types';
 import { InkRenderer } from '../ink/renderer';
+import { FACE } from './book';
 import { buildRig } from '../rig/build';
 
-// /lab.html?lab=fieldbook&page=shore&found=over,light&who=cat,spider&t=0..9&turn=0..1&back=1&play=1
+// /lab.html?lab=fieldbook&page=shore&found=over,light&who=cat,spider&t=0..9&face=1&turn=0..1&back=1&play=1
 const silent = new Proxy({}, { get: () => () => {} }) as AudioApi;
 const golden = import.meta.glob<{ default: Drawing }>('../../fixtures/golden/*.json');
 
@@ -25,7 +26,7 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     creatures.push({ drawing, rig, abilities });
   }
   const page = (q.get('page') ?? 'shore') as PageId, found = (q.get('found') ?? 'over').split(',').filter(Boolean) as SolutionTag[];
-  book.open({ page, found, creatures, restored: !q.has('faded'), fresh: true });
+  book.open({ page, found, creatures, restored: !q.has('faded'), fresh: true, ...(q.has('face') ? { face: FACE } : {}) });
   let t = num('t', 9);
   book.draw(f);
   for (; t > 0; t -= 1 / 30) { book.update(1 / 30); if (t % 0.5 < 1 / 30) book.draw(f); }
