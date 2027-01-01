@@ -5,7 +5,7 @@ Læsespil til iPad for 1. klasse og op: læs fem ord, og få lov at lege. PWA ud
 - **Ord:** læs ordet, find billedet blandt fire. De forkerte ligner på skrift, så første bogstav er ikke nok.
 - **Byg:** se og hør ordet, saml det af bogstaver eller stavelser.
 - **Sætninger:** find det ene billede, hvor hele sætningen passer.
-- **Legerummet:** Sand, Perler, Domino, Blæk. De fem perler er både belønning og ur: fuld perle = læst selv i første forsøg, mindre = hjælp eller fejl.
+- **Legerummet:** Sand og vand (samme glas; en knap i hjørnet skifter), Perler, Domino, Blæk. De fem perler er både belønning og ur: fuld perle = læst selv i første forsøg, mindre = hjælp eller fejl.
 
 400 ord på 8 trin, 175 sætninger på 6. Niveauet flytter sig selv efter hvert sæt, og ord, der drillede, kommer igen. Hold på symbolet øverst til højre for siden til voksne.
 

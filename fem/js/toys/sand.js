@@ -1,7 +1,9 @@
-// Sand: a tall glass vessel, filled with coloured strata from the fingertips.
+// Sand and water: a tall glass vessel, filled with coloured strata from the fingertips. The water lives in water.js.
 // Settled grains live in a byte grid (cellular automaton), grains in the air are free particles that
 // accelerate, splash and become cells when they land. Drawn with WebGL1: room, sand, grains, glass.
 // The grid is the same size on every screen, so turning the iPad or coming back later never loses a grain.
+
+import { createWater } from './water.js';
 
 // --- Geometry, in cells. y points down, 0 is just below the rim. Keep hw() in step with PROFILE below.
 const W = 210, H = 330, CX = 105, MW = W / 2, MH = H / 2;
@@ -274,7 +276,7 @@ function create(host, ctx) {
   let colour = 0, tick = 0, flip = false, loose = 0, flood = false;
   let tilt = 0, tiltV = 0, tiltTo = 0, shake = 0, shakeV = 0, warm = 0;
   let drain = 0, valve = 0, spill = 0;                // drain: 0 closed, >0 ticks since it opened
-  let emitted = 0, landed = 0, slid = 0, aFlow = 0, aLand = 0, aSlide = 0;
+  let emitted = 0, landed = 0, slid = 0, aFlow = 0, aLand = 0, aSlide = 0, aWet = 0;
   const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
   let q1 = 0, q2 = 0;                                 // even sequences: strata bend smoothly where pure chance would fray them
   const spread = () => (q1 = (q1 + 0.6180339887) % 1);
@@ -283,15 +285,16 @@ function create(host, ctx) {
   const grain = (c) => 1 + c * SHADES + ((rnd() * SHADES) | 0);
 
   for (let x = 0; x < W; x++) for (let y = 0; y < H - 1; y++) if (Math.abs(x + 0.5 - CX) < HWT[y] - 0.3) { g[x * H + y] = 0; if (y < PLUG) capacity++; }
-  const wake = (x, a, b) => { for (let k = x < 6 ? 0 : x - 6, e = Math.min(W - 1, x + 6); k <= e; k++) { if (a < lo[k]) lo[k] = a < 0 ? 0 : a; if (b > hi[k]) hi[k] = b > H - 2 ? H - 2 : b; } dirty = true; };
-  const wakeAll = () => { lo.fill(0); hi.fill(H - 2); dirty = true; };
+  let wet = false; const water = createWater({ g, W, H, CX, plug: PLUG, hwt: HWT, colors: ctx.colors, rnd, calm });
+  const wake = (x, a, b) => { for (let k = x < 6 ? 0 : x - 6, e = Math.min(W - 1, x + 6); k <= e; k++) { if (a < lo[k]) lo[k] = a < 0 ? 0 : a; if (b > hi[k]) hi[k] = b > H - 2 ? H - 2 : b; } dirty = true; water.sandMoved(); };
+  const wakeAll = () => { lo.fill(0); hi.fill(H - 2); dirty = true; water.sandMoved(); };
   for (let x = CX - 12; x < CX + 12; x++) g[x * H + PLUG] = g[x * H + PLUG + 1] = WALL;   // the shutter; the outflow takes grains from just above it
 
   (function restore(s) {
     try {
       if (!s || typeof s !== 'object' || s.v !== 1 || typeof s.s !== 'string' || s.s.length > 90000) throw 0;
       if (s.c >= 0 && s.c < 5) colour = s.c | 0;
-      const cols = s.s.split(' ');
+      wet = s.m === 1; const cols = s.s.split(' ');
       for (let x = 0; x < W; x++) {
         let y = 0; const col = cols[x] || '';
         for (let j = 0; j < col.length && y < PLUG; j++) {
@@ -308,6 +311,7 @@ function create(host, ctx) {
       colour = 0;
     }
   })(ctx.saved);
+  try { water.restore(ctx.saved?.w); } catch {}
 
   // --- Grains in the air
   function spawn(x, y, vx, vy, b) {
@@ -325,6 +329,10 @@ function create(host, ctx) {
       const i = n * STRIDE;
       let vx = (P[i + 2] + gx) * 0.992, vy = (P[i + 3] + gy) * 0.992;
       let x = P[i], y = P[i + 1];
+      if (water.vol > 40 && y < PLUG && y + vy > water.surf(x)) {         // grains sink through water, and wrinkle it on the way in
+        if (y < water.surf(x)) water.kick(x, Math.min(0.05, vy * 0.005) * (rnd() * 2 - 1));
+        vx = vx * 0.84 + (rnd() - 0.5) * 0.3; vy = Math.min(vy, mix(vy, 1.9, 0.35)); if (rnd() < 0.05) water.push(x, y, 0, 0.12, 1);
+      }
       const far = Math.max(Math.abs(vx), Math.abs(vy)), steps = Math.ceil(far) || 1, sx = vx / steps, sy = vy / steps;
       let gone = false;
       for (let k = 0; k < steps; k++) {
@@ -428,6 +436,7 @@ function create(host, ctx) {
         spawn(x + 0.5, q, -side * (0.3 + rnd() * 1.1) * vel * (0.5 + near), -lift, g[col + q]); g[col + q] = 0; count--;
       }
     }
+    for (let k = 0; k < 9; k++) water.kick(Math.abs(from - 8 - k * 6), -1.3 * vel * Math.cos(k / 9 * 1.57) ** 2); water.push(from ? W - 24 : 24, clamp(y, 20, PLUG - 20), -side * 2.2 * vel, 0, 4);
     loose = Math.max(loose, 26 * vel); wakeAll(); shakeV -= side * 0.9 * vel; tiltV -= calm ? 0 : side * 0.004 * vel;
     snd.glass(snd.note(-7 + Math.round(4 * count / capacity)), 0.75 * vel, side * 0.5); snd.thud(0.55 * vel, 150, side * 0.4);
   }
@@ -457,9 +466,13 @@ function create(host, ctx) {
     // A child's finger trembles. It is drawn only when it gets away from an anchor that follows it slowly.
     if (f.age < 1) { f.ax = f.lx; f.ay = f.ly; f.move = false; }
     f.ax += (f.lx - f.ax) * 0.1; f.ay += (f.ly - f.ay) * 0.1; f.move = Math.hypot(f.lx - f.ax, f.ly - f.ay) > (f.move ? 4 : 8);
+    const under = water.vol > 40 && y > water.surf(x);
+    if (under && dist > 0.3) { water.push(x, y, dx * 0.12, dy * 0.12, 2.6); if (Math.abs(y - water.surf(x)) < 26) water.kick(x, clamp(dy * 0.05 + Math.abs(dx) * 0.02, -0.5, 0.5)); }
     if (f.move && dist > 0.35 && y > -8) plough({ lx: x, ly: y }, dx, dy);
     f.age++; if (f.age > 30 && f !== ghost) flood = true;
-    if (buried && f.move) {                            // a finger moving through the sand leaves a thread of new colour in its groove
+    if (wet && f.move && (buried || under)) {         // a finger drawn through the water leaves a ribbon of dye
+      const n = Math.ceil(dist / 3); for (let k = 0; k < n; k++) water.add(x - dx * k / n, Math.min(y - dy * k / n, PLUG - 2), f.c, 16 / n); emitted += 12;
+    } else if (buried && f.move) {                            // a finger moving through the sand leaves a thread of new colour in its groove
       for (let k = 0, n = Math.min(40, dist * 3.2); k < n; k++) {
         const t = rnd(); if (squeeze((x - dx * t + (rnd() - 0.5) * 3) | 0, (y - dy * t + (rnd() - 0.5) * 3) | 0, grain(f.c))) emitted += 0.8;
       }
@@ -468,10 +481,16 @@ function create(host, ctx) {
       // starts well above the heap and climbs with it. It also grows, so that holding fills the glass faster than tapping.
       const grow = f === ghost ? 0 : clamp((f.age - 20) / 90, 0, 1);
       let top = 0; while (top < PLUG && !sand(g[(x | 0) * H + top])) top++;
+      if (water.vol > 40) top = Math.min(top, water.surf(x));
       const from = f.move ? 0 : Math.max(-34, Math.min(y, top - 76)) - y;   // above the finger
       f.src = f.age < 2 ? from : f.src + (from - f.src) * 0.16;
       const n = rate * (drain ? 0.3 : 1 + 1.9 * grow) * (0.82 + 0.36 * rnd()) | 0, rim = Math.min(r, HWT[clamp(y + f.src | 0, 0, H)] - 4), vx = clamp(dx * 0.3, -3, 3), wide = 4.2 + 4.6 * grow;
-      for (let k = 0; k < n; k++) {
+      if (wet) {                                      // a jet: close together and with one speed, so it reads as one ribbon
+        for (let k = 0, m = n * 0.68; k < m; k++) {
+          const t = k / m, a = (rnd() + rnd() - 1) * (0.4 + 0.7 * grow) + Math.sin((tick + t) * 0.11) * 0.5;
+          if (water.drop(clamp(x - dx * t + vx * 0.7 * t + a, CX - rim, CX + rim), y + f.src - dy * t + t * 2.84, vx * 0.7 + a * 0.02, 2.5 + t * 0.36 + Math.max(0, dy * 0.3), f.c)) emitted++;
+        }
+      } else for (let k = 0; k < n; k++) {
         const t = rnd(), a = (rnd() + rnd() + rnd() - 1.5) * wide;
         const qx = clamp(x - dx * t + a, CX - rim, CX + rim), qy = y + f.src - dy * t + (rnd() - 0.5) * 7;
         if (qy > 1 && g[(qx | 0) * H + (qy | 0)] !== 0) continue;
@@ -506,6 +525,23 @@ function create(host, ctx) {
   // The glass must not think the finger is gone while it is still there: for a touch, only a real lift counts, or that no finger is left.
   let down = 0;
   function onUp(e) { const f = slot(e.pointerId); if (f && !(e.type !== 'pointerup' && e.pointerType === 'touch' && down)) release(f); }
+  // --- Sand or water: two halves of one pill, down in the corner
+  const pick = document.createElement('div'), halves = [];
+  pick.style.cssText = 'position:absolute;z-index:2;display:flex;gap:4px;padding:5px;border-radius:40px;background:rgb(255 241 226/.1);box-shadow:inset 0 0 0 1.5px rgb(255 241 226/.22)';
+  const ICONS = ['<path d="M3 19.5c3.2-.6 5.3-7.5 9-7.5s5.8 6.9 9 7.5z" fill="currentColor"/><g fill="currentColor"><circle cx="12" cy="3.4" r="1.3"/><circle cx="10.6" cy="7.6" r="1.1"/><circle cx="13.6" cy="6.4" r=".9"/></g>', '<path d="M12 2.6c3.5 4.6 6.3 7.8 6.3 11.5a6.3 6.3 0 0 1-12.6 0C5.7 10.4 8.5 7.2 12 2.6z" fill="currentColor"/>'];
+  function choose(w, loud) {
+    wet = w; halves.forEach((b, i) => { const on = i === (w ? 1 : 0); b.setAttribute('aria-pressed', on); b.style.background = on ? '#FFF1E2' : 'transparent'; b.style.color = on ? '#2B1622' : '#FFF1E2'; });
+    if (!loud) return; if (w) { snd.bloop(snd.note(-3), 0.9); snd.bloop(snd.note(1), 0.5, 0.2); } else { snd.wood(snd.note(2), 0.5); snd.tick(0.7, 900); }
+    for (const f of fingers) if (f.id !== null) f.age = Math.min(f.age, 1);
+  }
+  ICONS.forEach((icon, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', i ? 'Vand' : 'Sand'); b.innerHTML = `<svg viewBox="0 0 24 24" width="28" height="28" style="display:block;pointer-events:none">${icon}</svg>`;
+    b.style.cssText = 'width:64px;height:54px;border:0;padding:0;border-radius:36px;display:grid;place-items:center;touch-action:none;cursor:pointer;transition:background .18s,color .18s;-webkit-tap-highlight-color:transparent';
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (over || dead) return; snd.unlock(); sounds(); choose(i === 1, true); }); b.addEventListener('click', () => { if (!over && !dead && wet !== (i === 1)) choose(i === 1, true); });
+    halves.push(b); pick.append(b);
+  });
+  host.append(pick); choose(wet);
+
   const stop = (e) => { e.preventDefault(); down = e.targetTouches.length; };
   const lift = (e) => { down = e.targetTouches.length; if (!down) for (const f of fingers) if (f.id !== null && f.touch) release(f); };
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove);
@@ -536,7 +572,7 @@ function create(host, ctx) {
     if (Math.abs(tilt - was) > 0.0004) wakeAll();
     shakeV += -shake * 0.42; shakeV *= 0.74; shake += shakeV;
 
-    particles(Math.sin(tilt) * 0.36, 0.36);
+    particles(Math.sin(tilt) * 0.36, 0.36); spill += water.step(tilt, drain > 0);
     if (loose > 0) { loose--; if (loose <= 0) { loose = 0; } else wakeAll(); }
     const rep = drain ? 0.24 : loose ? 0.34 : 0.56 - Math.abs(tilt) * 0.35, kR = 1 / Math.tan(Math.max(0.17, rep - tilt)), kL = 1 / Math.tan(Math.max(0.17, rep + tilt));
     if (drain) outflow();
@@ -544,7 +580,7 @@ function create(host, ctx) {
     sink();
     openWhenFull();
 
-    aFlow += (Math.min(1, emitted / 26) - aFlow) * 0.25; aLand += (Math.min(1, landed / 30) - aLand) * 0.2; aSlide += (Math.min(1, slid / 220) - aSlide) * 0.16;
+    aFlow += (Math.min(1, wet ? 0 : emitted / 26) - aFlow) * 0.25; aWet += (Math.min(1, water.landed / 44) - aWet) * 0.2; aLand += (Math.min(1, landed / 30) - aLand) * 0.2; aSlide += (Math.min(1, slid / 220) - aSlide) * 0.16;
     if (tick % 3 === 0 && voice) mixSound();
   }
   function demo() {
@@ -585,29 +621,33 @@ function create(host, ctx) {
     if (!drain) {
       if (over || tick % 6) return;
       let full = 0; for (let x = 8; x < W - 8; x++) if (sand(g[x * H + 3])) full++;
-      if (count < capacity * (full < 9 ? 0.94 : 0.8)) return;   // one narrow tower at the rim is not a full glass
+      if (count + water.vol < capacity * (full < 9 ? 0.94 : 0.8) && !(water.vol > 400 && water.level < 9)) return;   // one narrow tower at the rim is not a full glass
       drain = 1; spill = 0; snd.bell(snd.note(-5), 0.8); snd.wood(520, 0.8); snd.thud(0.7, 110); snd.whoosh(0.8, 1.2, false);
       return;
     }
     drain++;
-    if (drain % 90 === 0) { const s = spill; spill = 0; if (s < 30 || count < capacity * 0.04) { drain = 0; snd.wood(440, 0.4); snd.bell(snd.note(0), 0.35); } }
+    if (drain % 90 === 0) { const s = spill; spill = 0; if (s < 30 || count + water.vol < capacity * 0.04) { drain = 0; snd.wood(440, 0.4); snd.bell(snd.note(0), 0.35); } }
   }
 
   // --- Sound
   let voice = null;
-  function sounds() { if (!voice && snd.raw()) voice = { pour: snd.hiss({ freq: 4200, q: 0.5 }), slide: snd.hiss({ freq: 900, q: 0.6 }), land: patter(snd), neck: snd.hiss({ freq: 500, q: 7 }) }; }
+  function sounds() { if (!voice && snd.raw()) voice = { pour: snd.hiss({ freq: 4200, q: 0.5 }), slide: snd.hiss({ freq: 900, q: 0.6 }), land: patter(snd), neck: snd.hiss({ freq: 500, q: 7 }), wash: snd.hiss({ freq: 700, q: 0.8 }) }; }
   let lastTing = 0;
   function mixSound() {
-    const full = count / capacity;
+    const full = Math.min(1, (count + water.vol) / capacity), runs = drain && water.vol > 0;
     voice.pour.set(aFlow, 3300 + 1700 * full);
-    voice.slide.set(aSlide * 0.9 + (drain ? 0.45 : 0), (drain ? 620 : 850) + 700 * aSlide);
+    voice.slide.set(aSlide * 0.9 + (drain && !runs ? 0.45 : 0), (drain ? 620 : 850) + 700 * aSlide);
     voice.land?.set(aLand * 1.5, 1900 + 1500 * full);
     // The glass sings higher the fuller it gets, as a bottle does, and now and then a grain rings against it.
-    voice.neck.set(aLand * 1.6, 460 + 1900 * full * full + 500 * full);
+    voice.neck.set(aLand * 1.6 + aWet * 1.2, 460 + 1900 * full * full + 500 * full);
     const now = performance.now();
+    // Water murmurs where it lands, washes when it rocks, and drops ring in it; the fuller, the higher.
+    const rock = Math.min(0.4, water.energy * 2.5); voice.wash.set(Math.max(aWet * 0.85, rock) + (runs ? 0.55 : 0), 420 + 700 * full + 900 * Math.max(aWet, rock));
+    if (aWet > 0.1 && now - lastTing > 70 && Math.random() < 0.22 + aWet * 0.25) { lastTing = now; snd.bloop(snd.note(-9 + Math.round(full * 8) + Math.floor(Math.random() * 5)), 0.2 + Math.random() * 0.3, Math.random() * 0.8 - 0.4); }
+    else if (runs && now - lastTing > 90 && Math.random() < 0.4) { lastTing = now; snd.bloop(snd.note(-12 + Math.floor(Math.random() * 4)), 0.35, 0); }
     if (aLand > 0.12 && now - lastTing > 110 && Math.random() < 0.1 + aLand * 0.1) { lastTing = now; snd.glass(snd.note(3 + colour + Math.floor(Math.random() * 4)), 0.12 + Math.random() * 0.2, Math.random() * 1.2 - 0.6); }
   }
-  function hush() { aFlow = aLand = aSlide = 0; if (voice) { voice.pour.set(0); voice.slide.set(0); voice.neck.set(0); voice.land?.set(0, 2400); } }
+  function hush() { aFlow = aLand = aSlide = aWet = 0; if (voice) { voice.wash.set(0); voice.pour.set(0); voice.slide.set(0); voice.neck.set(0); voice.land?.set(0, 2400); } }
 
   // --- Light: half resolution. Brightness seeps down from the upper left; density gives soft normals.
   function shade() {
@@ -625,7 +665,7 @@ function create(host, ctx) {
     }
     for (let m = 0, e = MW * MH; m < e; m++) { light[2 * m] = lum[m] * 255; light[2 * m + 1] = occ[m] * 255; }
     let all = 300 ** 3; for (let c = 0; c < 5; c++) all += colourSum[c] ** 3;      // the strongest colour leads
-    for (let j = 0; j < 3; j++) { let t = 0; for (let c = 0; c < 5; c++) t += (LUT[(1 + c * SHADES) * 4 + j] / 255) ** 2 * colourSum[c] ** 3 / all; tint[j] += (t - tint[j]) * 0.06; }
+    for (let j = 0; j < 3; j++) { let t = 0; for (let c = 0; c < 5; c++) t += (LUT[(1 + c * SHADES) * 4 + j] / 255) ** 2 * colourSum[c] ** 3 / all; const w = water.vol / (water.vol + count * 0.7 + 1); tint[j] += (mix(t, water.tint(j), w) - tint[j]) * 0.06; }
   }
 
   // --- WebGL
@@ -660,6 +700,7 @@ function create(host, ctx) {
     R.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     R.pts = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.pts); gl.bufferData(gl.ARRAY_BUFFER, P.byteLength, gl.DYNAMIC_DRAW);
     R.glow = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.glow); gl.bufferData(gl.ARRAY_BUFFER, glow.byteLength, gl.DYNAMIC_DRAW);
+    water.init(gl, program, texture, { HEAD, PROFILE, VS_QUAD });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enableVertexAttribArray(0);
     dirty = true; bake();
   }
@@ -697,7 +738,7 @@ function create(host, ctx) {
     gl.uniform1f(u.uTime, (tick % 36000) / 60); gl.uniform1f(u.uWarm, warm); gl.uniform1f(u.uValve, valve); gl.uniform1f(u.uCell, S * dpr);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    if (np) { gl.bindBuffer(gl.ARRAY_BUFFER, R.pts); gl.bufferSubData(gl.ARRAY_BUFFER, 0, views[Math.ceil(np / 250)]); points(np, 0, lag); again(np, lag - 0.33, 1); again(np, lag - 0.67, -1); }
+    water.draw(() => { if (np) { gl.bindBuffer(gl.ARRAY_BUFFER, R.pts); gl.bufferSubData(gl.ARRAY_BUFFER, 0, views[Math.ceil(np / 250)]); points(np, 0, lag); again(np, lag - 0.33, 1); again(np, lag - 0.67, -1); } }, gl, quad, BOX, T, width, height, dpr, warm, lag);
     quad(R.glass, BOX, T[0], T[1], T[2], T[3], width, height); gl.uniform1i(R.glass.u.uS, 3); gl.uniform1f(R.glass.u.uWarm, warm);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -714,7 +755,7 @@ function create(host, ctx) {
     gl.drawArrays(gl.POINTS, 0, n);
   }
   function again(n, lag, jit) { gl.uniform1f(R.grain.u.uLag, lag); gl.uniform1f(R.grain.u.uJit, jit); gl.drawArrays(gl.POINTS, 0, n); } // the same grains between ticks: a denser stream for free
-  const onLost = (e) => { e.preventDefault(); R = null; }, onBack = () => { if (!dead) initGL(); };
+  const onLost = (e) => { e.preventDefault(); R = null; water.lost(); }, onBack = () => { if (!dead) initGL(); };
   canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onBack);
 
   // --- Loop
@@ -726,7 +767,7 @@ function create(host, ctx) {
     warm += ((over ? 1 : 0) - warm) * (1 - Math.exp(-dt / 420));
     draw(clamp(acc / 16.6667, 0, 1) - 1);
     if (!fixed && gap < 200 && ++seen > 40) { slow += gap; if (seen === 85) { adapt(slow / 45); seen = slow = 0; } }
-    if (settle && performance.now() > settle.from && np === 0 && aSlide < 0.02 && warm > 0.9) settle.done();
+    if (settle && performance.now() > settle.from && np === 0 && water.drops === 0 && water.energy < 0.05 && aSlide < 0.02 && warm > 0.9) settle.done();
   }
   // A tired iPad gets fewer pixels, not fewer frames. Where that does not help (Low Power Mode is 30 fps), take it back and stop.
   function adapt(avg) {
@@ -740,9 +781,11 @@ function create(host, ctx) {
     width = host.clientWidth || 1; height = host.clientHeight || 1; dpr = Math.min(self.devicePixelRatio || 1, quality);
     const w = Math.round(width * dpr), h = Math.round(height * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const side = width < 500 ? 22 : 56, above = 122, below = width < 500 ? 70 : 42;
+    const side = width < 500 ? 22 : 56, above = 122, below = width < 700 ? 70 : 42;
     S = Math.max(0.2, Math.min((width - 2 * side) / 216, (height - above - below) / (FOOT + 10)));
     footX = width / 2; footY = height - below - Math.max(0, (height - above - below - S * (FOOT + 10)) * 0.42);
+    const low = width < 700; pick.style.left = low ? '50%' : 'calc(30px + env(safe-area-inset-left))'; pick.style.transform = low ? 'translateX(-50%)' : ''; pick.style.bottom = low ? '8px' : 'calc(28px + env(safe-area-inset-bottom))';
+    pick.style.flexDirection = !low && footX - BASE_HW * S < 190 ? 'column' : 'row';   // upright: clear of the foot, which is for tilting
     transform(); bake(); if (raf) draw(0);
   }
 
@@ -760,14 +803,14 @@ function create(host, ctx) {
   function save() {
     const g2 = g.slice();                             // grains still in the air are laid to rest in the copy
     for (let n = 0; n < np; n++) { const i = n * STRIDE, x = clamp(P[i] | 0, 1, W - 2); if (P[i + 1] >= PLUG) continue; let y = clamp(P[i + 1] | 0, 0, PLUG - 1); while (y < PLUG - 1 && g2[x * H + y + 1] === 0) y++; while (y >= 0 && g2[x * H + y] !== 0) y--; if (y >= 0) g2[x * H + y] = P[i + 4]; }
-    return { v: 1, c: colour, s: pack(g2) };
+    return { v: 1, c: colour, s: pack(g2), m: wet ? 1 : 0, w: water.save() };
   }
   function destroy() {
     if (dead) return;
     halt(); dead = true; settle?.done();
-    if (voice) { voice.pour.stop(); voice.slide.stop(); voice.neck.stop(); voice.land?.stop(); voice = null; }
+    if (voice) { voice.pour.stop(); voice.slide.stop(); voice.neck.stop(); voice.wash.stop(); voice.land?.stop(); voice = null; }
     canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onBack);
-    gl?.getExtension('WEBGL_lose_context')?.loseContext(); R = gl = null; canvas.remove();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext(); R = gl = null; canvas.remove(); pick.remove();
   }
 
   wakeAll(); resize(); initGL();

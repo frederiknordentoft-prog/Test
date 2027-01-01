@@ -3,7 +3,7 @@ import { h, press, button, beads, enter, wait, calm, COLORS, OUT, ICON } from '.
 import { S, save, today } from './core/store.js';
 import * as snd from './core/sound.js';
 
-export const TOYS = [['sand', 'Sand'], ['perler', 'Perler'], ['domino', 'Domino'], ['blaek', 'Blæk']];
+export const TOYS = [['sand', 'Sand og vand'], ['perler', 'Perler'], ['domino', 'Domino'], ['blaek', 'Blæk']];
 const load = (id) => import(`./toys/${id}.js`).then((m) => m.default);
 export const warm = () => { if (S.sets < 4) load(TOYS[S.sets][0]).catch(() => {}); };
 
