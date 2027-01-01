@@ -208,8 +208,9 @@ function create(host, ctx) {
     if (now - lastClick < 0.03) return;
     lastClick = now;
     const v = vel / Math.sqrt(Math.max(1, crowd / 3)), pan = clamp(X[i] / reach, -0.8, 0.8), f = snd.note(pitch(i, k));
-    snd.wood(f, v, pan);
-    if (ring && crowd < 9) snd.glass(f, v * 0.34, pan);
+    snd.wood(f, Math.min(1, v * 1.5), pan);
+    if (crowd < 9) snd.glass(f, v * (ring ? 0.7 : 0.3), pan);
+    if (ring && vel > 0.5 && crowd < 5) snd.thud(0.22, 190, pan);
   }
 
   // ---------- stones ----------
@@ -326,7 +327,7 @@ function create(host, ctx) {
       const s = st[i];
       if (!s) continue;
       if (s === STAND) {
-        if (age[i] < RISE) { const a = age[i]; age[i] += dt; dirty[i] = 1; if (a < 0 && age[i] >= 0) click(i, born[i], 0.16, false); }
+        if (age[i] < RISE) { const a = age[i]; age[i] += dt; dirty[i] = 1; if (a < 0 && age[i] >= 0) click(i, born[i], 0.3, false); }
         if (yaw[i] !== yawT[i]) { const d = yawT[i] - yaw[i]; yaw[i] = Math.abs(d) < 0.002 ? yawT[i] : yaw[i] + d * 0.1; dirty[i] = 1; }
         if (wob[i] > 0) { wob[i] = Math.max(0, wob[i] - dt); dirty[i] = 1; }
         if (due[i] >= 0 && now >= due[i]) { const d = (X[i] - midX) * fx[i] + (Z[i] - midZ) * fz[i]; trigger(i, d >= 0 ? 1 : -1, 12, 0.7); click(i, 4, 0.45, true); }
@@ -357,7 +358,7 @@ function create(host, ctx) {
   }
   function land(i, w) {
     snd.thud(clamp(w * 0.035, 0.08, 0.3), 170, clamp(X[i] / reach, -0.8, 0.8));
-    if (chain[i] > 11 && !finishing) snd.bell(snd.note(pitch(i, chain[i]) - 5), 0.3, clamp(X[i] / reach, -0.8, 0.8), 0.04);
+    if (chain[i] > 11 && !finishing) snd.bell(snd.note(pitch(i, chain[i]) - 5), 0.75, clamp(X[i] / reach, -0.8, 0.8), 0.04);
   }
 
   // ---------- drawing a line ----------

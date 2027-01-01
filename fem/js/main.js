@@ -27,7 +27,7 @@ async function into(color, change) {
   if (me === turn) veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => { veil.getAnimations().forEach((a) => a.cancel()); veil.style.display = 'none'; };
 }
 const GROUND = { ord: '#FF8F73', byg: '#FFC65C', saet: '#E3A1D3', dark: '#1B0E18', shelf: '#2B1622', cream: '#FFF1E2' };
-const front = () => { leave(); app.replaceChildren(home(go)); };
+const front = () => { leave(); app.replaceChildren(home(go)); dispatchEvent(new Event('front')); };
 let moving = false;
 async function go(where) {
   if (moving) return; moving = true; leave();
@@ -93,7 +93,7 @@ function fly(el, thread, i, v) {
 
 addEventListener('pointerdown', (e) => { touch = [e.clientX, e.clientY]; }, true);
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { snd.unlock(); prime(); }, true);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); hush(); snd.suspend(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); hush(); snd.suspend(); } else snd.wake(); });
 for (const e of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(e, (v) => v.preventDefault(), { passive: false });
 addEventListener('touchmove', (e) => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
 addEventListener('pagehide', save);

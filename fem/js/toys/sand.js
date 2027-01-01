@@ -253,7 +253,7 @@ function patter(snd) {
   s.buffer = patterBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.6; g.gain.value = 0;
   s.connect(f).connect(g).connect(r.bus); s.start();
   return {
-    set(v, hz) { g.gain.setTargetAtTime(clamp(v, 0, 1) * 0.5, a.currentTime, 0.05); f.frequency.setTargetAtTime(hz, a.currentTime, 0.1); },
+    set(v, hz) { g.gain.setTargetAtTime(clamp(v, 0, 1.5) * 0.5, a.currentTime, 0.05); f.frequency.setTargetAtTime(hz, a.currentTime, 0.1); },
     stop() { g.gain.setTargetAtTime(0, a.currentTime, 0.05); s.stop(a.currentTime + 0.4); s.onended = () => g.disconnect(); },
   };
 }
@@ -567,7 +567,7 @@ function create(host, ctx) {
       if (over || tick % 6) return;
       let full = 0; for (let x = 8; x < W - 8; x++) if (sand(g[x * H + 3])) full++;
       if (count < capacity * (full < 9 ? 0.94 : 0.85)) return;   // one narrow tower at the rim is not a full glass
-      drain = 1; spill = 0; snd.bell(snd.note(-5), 0.6); snd.wood(520, 0.5);
+      drain = 1; spill = 0; snd.bell(snd.note(-5), 0.8); snd.wood(520, 0.8); snd.thud(0.7, 110); snd.whoosh(0.8, 1.2, false);
       return;
     }
     drain++;
@@ -576,14 +576,19 @@ function create(host, ctx) {
 
   // --- Sound
   let voice = null;
-  function sounds() { if (!voice && snd.raw()) voice = { pour: snd.hiss({ freq: 4200, q: 0.5 }), slide: snd.hiss({ freq: 900, q: 0.6 }), land: patter(snd) }; }
+  function sounds() { if (!voice && snd.raw()) voice = { pour: snd.hiss({ freq: 4200, q: 0.5 }), slide: snd.hiss({ freq: 900, q: 0.6 }), land: patter(snd), neck: snd.hiss({ freq: 500, q: 7 }) }; }
+  let lastTing = 0;
   function mixSound() {
     const full = count / capacity;
-    voice.pour.set(aFlow * 0.8, 3300 + 1700 * full);
+    voice.pour.set(aFlow, 3300 + 1700 * full);
     voice.slide.set(aSlide * 0.9 + (drain ? 0.45 : 0), (drain ? 620 : 850) + 700 * aSlide);
-    voice.land?.set(aLand, 1900 + 1500 * full);
+    voice.land?.set(aLand * 1.5, 1900 + 1500 * full);
+    // The glass sings higher the fuller it gets, as a bottle does, and now and then a grain rings against it.
+    voice.neck.set(aLand * 1.6, 460 + 1900 * full * full + 500 * full);
+    const now = performance.now();
+    if (aLand > 0.12 && now - lastTing > 110 && Math.random() < 0.1 + aLand * 0.1) { lastTing = now; snd.glass(snd.note(3 + colour + Math.floor(Math.random() * 4)), 0.12 + Math.random() * 0.2, Math.random() * 1.2 - 0.6); }
   }
-  function hush() { aFlow = aLand = aSlide = 0; if (voice) { voice.pour.set(0); voice.slide.set(0); voice.land?.set(0, 2400); } }
+  function hush() { aFlow = aLand = aSlide = 0; if (voice) { voice.pour.set(0); voice.slide.set(0); voice.neck.set(0); voice.land?.set(0, 2400); } }
 
   // --- Light: half resolution. Brightness seeps down from the upper left; density gives soft normals.
   function shade() {

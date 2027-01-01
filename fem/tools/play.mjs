@@ -28,7 +28,7 @@ function document_parts(o, n) { return n === o.s.length && n !== o.w.length ? o.
 await wait(1900); await shot('4room');
 if (await p.$('.door')) { await tap('.door:nth-child(2)'); await wait(700); }
 await p.mouse.move(W * 0.4, H * 0.4); await p.mouse.down(); await p.mouse.move(W * 0.6, H * 0.5, { steps: 25 }); await wait(700); await p.mouse.up(); await wait(900); await shot('5play');
-await p.evaluate(() => self.__endPlay()); await p.waitForSelector('.summary', { timeout: 12000 }); await wait(1100); await shot('6sum');
+if (process.env.SKIP) { const t = Date.now(); await tap('.skip'); await p.waitForSelector('.summary'); console.log('skip to summary', Date.now() - t, 'ms'); } else await p.evaluate(() => self.__endPlay()); await p.waitForSelector('.summary', { timeout: 12000 }); await wait(1100); await shot('6sum');
 await tap('.summary .icon'); await wait(1300); await shot('7home'); await tap('.shelf'); await wait(1100); await shot('8shelf'); await tap('.shelves .icon'); await wait(1000);
 const g = await p.locator('.gear').boundingBox(); await p.mouse.move(g.x + 20, g.y + 20); await p.mouse.down(); await wait(1500); await p.mouse.up(); await wait(900); await shot('9grown');
 console.log(size, mode, lvl, JSON.stringify((await st()).level), errs.length ? 'ERRORS\n' + [...new Set(errs)].join('\n') : 'no errors'); await b.close(); s.close();

@@ -438,16 +438,17 @@ export default {
       if (clock - lastGlass < 0.09) return;
       lastGlass = clock; snd.glass(snd.note(Math.round(clamp(y / sy, 0, 1) * 9) - 3), vel, (x / sx) * 1.4 - 0.7);
     }
+    let lastDrop = 0;
     function turnNote(f) {
       if (f === ghost) return;
       const l = Math.hypot(f.vx, f.vy); if (l < 0.25) return;
       const ux = f.vx / l, uy = f.vy / l;
-      if (f.hx * ux + f.hy * uy < 0.25 && clock - lastGlass > 0.16) { if (f.hx || f.hy) glass(f.x, f.y, 0.16 + 0.16 * Math.min(1, l / 2)); f.hx = ux; f.hy = uy; }
+      if (f.hx * ux + f.hy * uy < 0.25 && clock - lastGlass > 0.16) { if (f.hx || f.hy) glass(f.x, f.y, 0.4 + 0.35 * Math.min(1, l / 2)); f.hx = ux; f.hy = uy; }
       f.hx += (ux - f.hx) * 0.09; f.hy += (uy - f.hy) * 0.09;
     }
     function voices() {
       if (pad || !snd.raw()) return;
-      pad = snd.pad([snd.note(-10), snd.note(-7), snd.note(-5), snd.note(-3)]); water = snd.hiss({ type: 'lowpass', freq: 420, q: 0.3 });
+      pad = snd.pad([snd.note(-10), snd.note(-5), snd.note(-3), snd.note(-2), snd.note(0)]); water = snd.hiss({ type: 'bandpass', freq: 600, q: 0.9 });
     }
     function sound() {
       let level = 0, bright = 0;
@@ -455,7 +456,9 @@ export default {
       if (fin >= 0) { level = 0.5 * (1 - fin); bright = 0.35 * (1 - fin); }
       loud += (Math.min(1, level) - loud) * 0.12; tone += (bright - tone) * 0.1;
       if (++soundTick % 3) return;
-      pad?.set(loud, tone); water?.set(loud * 0.3, 300 + tone * 900);
+      pad?.set(loud, tone); water?.set(loud * 0.7 * (0.35 + tone), 420 + tone * 1500);
+      // A hand through water leaves drops behind.
+      if (tone > 0.22 && fingers.length && clock - lastDrop > 0.16 && Math.random() < 0.12 + tone * 0.2) { lastDrop = clock; snd.bloop(snd.note(-4 + Math.floor(Math.random() * 8)), 0.16 + tone * 0.22, Math.random() * 1.2 - 0.6); }
     }
 
     // ---- lights: a small lamp under each finger, and the pearl

@@ -21,3 +21,6 @@ npm run build && node tests/offline.mjs # dist/, offline, opdatering
 Udgives ved at kopiere `dist/` til `fem/` på oversigts-branchen, se `CLAUDE.md` på `main`.
 
 Billeder: Microsoft Fluent Emoji (MIT). Skrift: Lexend (SIL OFL). 3D: three.js (MIT). Al lyd er syntetiseret; ordene læses op af enhedens egen danske stemme.
+
+## Version
+Nederst i højre hjørne på alle skærme: nummeret i `package.json` og tidspunktet for `npm run build`. Hæv nummeret ved en ændring, hun kan mærke. En ny version hentes i baggrunden ("henter ny") og tager over af sig selv, når forsiden er åben, aldrig midt i et ord eller et legetøj.

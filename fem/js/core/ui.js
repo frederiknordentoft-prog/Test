@@ -19,6 +19,7 @@ export const picture = (code, cls = 'pic') => h('img', { class: cls, src: img(co
 
 export const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></svg>',
   hear: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>',
   split: '<svg viewBox="0 0 24 24"><path d="M3.5 9c1.5 5 5.5 5 7 0M13.5 9c1.5 5 5.5 5 7 0"/><path d="M12 15.5v3"/></svg>',
   grown: '<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',

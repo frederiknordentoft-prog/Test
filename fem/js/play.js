@@ -28,9 +28,13 @@ function choose(room) {
 
 /** values: how full each bead is, 0..1. Resolves when the time is used. */
 export async function play(app, values, token) {
-  const thread = beads(), host = h('div', { class: 'host' }), room = h('section', { class: 'screen room' }, host, h('header', { class: 'bar' }, thread.el));
+  const thread = beads(), host = h('div', { class: 'host' }), room = h('section', { class: 'screen room' }, host);
+  let stop, leave, quick = false; const over = new Promise((ok) => { stop = ok; });
+  room.append(h('header', { class: 'bar' }, thread.el, button('skip', '<span>Videre</span>' + ICON.next, () => { quick = true; stop(); leave?.(); }, { aria: 'Videre' })));
+  snd.wake();
   app.replaceChildren(room); values.forEach((v, i) => thread.fill(i, v, true));
-  const { id, reveal } = await choose(room); if (!token.alive) return;
+  const picked = await Promise.race([choose(room), over]); if (!token.alive || !picked) return;
+  const { id, reveal } = picked;
   let toy;
   const make = async () => { const mod = await load(id); return mod.create(host, { saved: S.toys[id] ?? null, colors: COLORS, snd, calm }); };
   try { toy = await make(); if (!token.alive) { toy.destroy(); return; } toy.start(); } catch (e) { console.error(e); try { toy?.destroy(); } catch {} return; }
@@ -38,8 +42,7 @@ export async function play(app, values, token) {
   let left = values.map((v) => v * S.set.play);
   // What is left of the time is hers, also if the iPad closes the app in the meantime.
   const keep = () => { try { const s = toy.save(); if (s !== undefined) S.toys[id] = s; } catch (e) { console.error(e); } S.owed = left.some((x) => x > 1) ? left.map((x) => x / S.set.play) : null; save(); };
-  let running = false, last = 0, raf = 0, hidden = document.hidden, stop, beat = -1;
-  const over = new Promise((ok) => { stop = ok; });
+  let running = false, last = 0, raf = 0, hidden = document.hidden, beat = -1;
   const begin = () => { if (!running) { running = true; last = performance.now(); } };
   host.addEventListener('pointerdown', begin, { once: true, capture: true }); const idle = setTimeout(begin, 5000);
   const loop = (t) => {
@@ -48,7 +51,7 @@ export async function play(app, values, token) {
     // The last bead on the thread goes out first.
     for (let i = left.length - 1; i >= 0 && dt > 0; i--) { const use = Math.min(left[i], dt); left[i] -= use; dt -= use; thread.fill(i, left[i] / S.set.play, true); }
     const rest = left.reduce((a, b) => a + b, 0), sec = Math.ceil(rest);
-    if (rest < 4 && sec !== beat) { beat = sec; thread.el.classList.add('ending'); if (sec) snd.tick(0.5, 700 + sec * 60); }
+    if (rest < 4 && sec !== beat) { beat = sec; thread.el.classList.add('ending'); if (sec) snd.glass(snd.note(sec - 1), 0.4); }
     if (rest <= 0) stop();
   };
   raf = requestAnimationFrame(loop);
@@ -58,7 +61,8 @@ export async function play(app, values, token) {
   self.__endPlay = stop; // for tests
   await over; left.fill(0);
   cancelAnimationFrame(raf); host.style.pointerEvents = 'none';
-  await Promise.race([(async () => toy.finish())(), wait(3500)]).catch((e) => console.error(e)); keep();
-  await host.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 150 : 600, easing: OUT, fill: 'forwards' }).finished.catch(() => {});
+  if (!quick) await Promise.race([(async () => toy.finish())(), new Promise((ok) => { leave = ok; }), wait(3500)]).catch((e) => console.error(e));
+  keep();
+  await host.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm || quick ? 130 : 600, easing: OUT, fill: 'forwards' }).finished.catch(() => {});
   token.cleanup?.();
 }
