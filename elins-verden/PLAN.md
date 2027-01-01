@@ -6,7 +6,7 @@ Et iPad-spil til en 5-årig, der skal i skole til sommer. Samme fundament som Ag
 Løs opgaver i **Eventyrlandet**, få nye venner, og leg med dem i **Legelandet**, hvor Elin selv bestemmer alt.
 
 ```
-Eventyrlandet (9 steder, 27 spil) ──► vælg 1 af 3 gaver ──► ny figur + klistermærker
+Eventyrlandet (10 steder, 30 spil) ──► vælg 1 af 3 gaver ──► ny figur + klistermærker
         ▲                                                  │
         │  "Hvem mangler du?" (samlebogen)                 ▼
         └────────────────────────────── Legelandet: 5 miljøer, papir, ponysalon, rapscene
@@ -36,6 +36,7 @@ Hvert sted har tre spil. Dryp siger, hvad de hedder, og Elin vælger på et kort
 | Enhjørningens skov `vej` | Pilevejen · Ud af stalden · Bækken | Planlægge, tænke træk frem, rette fejl |
 | Superheltene `helt` | Giv holdet udstyr · Detektiven · Signalrummet | Høre en besked, udelukke, huske |
 | Venneskoven `venner` | Hjælp en ven · Billedhistorien · Ansigtsspejlet | Følelser, en andens synsvinkel, fortælle |
+| Puslebordet `pusle` | Puslespil (4-24 brikker) · Byg med former · Brikkerne er byttet om | Form, del og helhed, rumlig drejning, rækkefølge |
 
 **Dybde:**
 - Hvert spil har otte trin for sig selv og fem til ni slags opgaver, der kommer til og går ud, efterhånden som hun bliver bedre. Rækkerne `TYPER` øverst i hvert spil viser, hvilke der hører til hvilke trin.

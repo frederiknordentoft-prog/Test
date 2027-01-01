@@ -1,6 +1,6 @@
 # Elins Verden
 
-Et iPad-spil til Elin på 5 år, der skal i skole til sommer. Ni steder med tre opgavespil hver giver nye venner, og dem leger man med i Legelandet, på papiret, i ponysalonen og på rapscenen. Planen og begrundelserne står i [PLAN.md](PLAN.md).
+Et iPad-spil til Elin på 5 år, der skal i skole til sommer. Ti steder med tre opgavespil hver giver nye venner, og dem leger man med i Legelandet, på papiret, i ponysalonen og på rapscenen. Planen og begrundelserne står i [PLAN.md](PLAN.md).
 
 ## Læg det på en iPad
 1. iPadOS skal være 16.4 eller nyere, men helst ikke 26.0 eller 26.1. De kan gøre apps på hjemmeskærmen tavse. Opdatér dem først.
@@ -9,6 +9,9 @@ Et iPad-spil til Elin på 5 år, der skal i skole til sommer. Ni steder med tre 
 4. Første gang Elin vil rappe eller optage en film, spørger iPad'en om mikrofonen. Tryk **Tillad**.
 
 Vil I holde hende inde i spillet, så brug **Styret adgang** (Indstillinger → Tilgængelighed).
+
+## Er det den nyeste udgave?
+Øverst til venstre på startskærmen står versionen og datoen. Under står **✓ Nyeste version**, eller at en ny er på vej. Når den er hentet, bliver feltet grønt: **Ny version er klar. Tryk her**. Det samme findes nederst i forældrepanelet. Appen spørger nettet, når den åbnes, og hver gang den kommer frem fra baggrunden.
 
 ## Til de voksne
 Hold tandhjulet i hubben nede i to sekunder: tidsgrænse, lyd, mikrofon, egen titelsang, hvad Elin øver, og hvilket trin hvert spil står på, familiens egne ord til Tryllestaven, Elins udseende, hvilket dyr Guli-bas er, tegninger og optagelser.
@@ -25,6 +28,8 @@ npm test -- rim.vers  # kun ét spil. JOBS=2 kører to ad gangen
 URL=… node tests/ivrig/koer.mjs rim.vers 1,8 3   # urolige fingre: spil, niveauer, antal gange
 node tests/billede.mjs "ark.html?m=figurer" ark    # tegneark
 ```
+**Ny udgave:** sæt `version` op i `package.json` før hver udgivelse; det er nummeret på startskærmen. Om to udgaver er den samme, afgøres af et aftryk af indholdet (`id` i `dist/version.json`). `node tests/opdatering.mjs` prøver hele forløbet.
+
 | Mappe | Indhold |
 |---|---|
 | `src/engine` | scene, træk, partikler, lyd, mikrofon |

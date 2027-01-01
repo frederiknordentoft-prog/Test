@@ -40,7 +40,7 @@ test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sange
     assert(!(await s.A(() => __elin.music.playing)), `sangen spiller i ${id}`);
     await s.tap(await find(s, 'btn-home')); await until(s, () => __elin.scene.name === 'hub'); await sleep(800); assert(await s.A(() => __elin.music.playing), `sangen kom ikke igen efter ${id}`);
   }
-  await s.check(); await s.ctx.close(); return 'alle 18 steder; sangen stopper og starter korrekt';
+  await s.check(); await s.ctx.close(); return 'alle 19 steder; sangen stopper og starter korrekt';
 });
 
 const seeds = [['a', GAMES.slice(0, 5)], ['b', [...GAMES.slice(5), 'hub']], ['e', NYE.slice(0, 9)], ['f', NYE.slice(9)], ['c', ENVS.map((e) => 'rum:' + e)], ['d', PLAYS.map((p) => 'sted:' + p)]];
