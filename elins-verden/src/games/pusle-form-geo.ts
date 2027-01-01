@@ -189,7 +189,7 @@ export const FIGURER = Object.keys(DELE) as FigurId[];
 
 // ---- Opgaverne ----
 /** Opgavetyperne og de niveauer, de hører til. fri kommer af sig selv sidst i hvert andet besøg. */
-export const TYPER = { hul: [1, 3], streger: [1, 3], drej: [2, 4], to: [2, 5], nogle: [3, 5], tom: [4, 8], andre: [4, 7], ekstra: [5, 8], spejl: [5, 8], faerre: [6, 8] } as const;
+export const TYPER = { hul: [1, 3], streger: [1, 3], drej: [2, 4], to: [1, 5], nogle: [3, 5], tom: [4, 8], andre: [4, 8], ekstra: [5, 8], spejl: [5, 8], faerre: [6, 8] } as const;
 export type Type = keyof typeof TYPER | 'fri';
 export interface Stk { k: string; r: number }
 export interface Opgave {
@@ -206,7 +206,7 @@ const andenVej = (l: Stk): Stk => ({ k: l.k, r: trin(l.k) < 2 ? 0 : pick(Array.f
 const ens = (a: Lager, b: Lager) => Object.keys({ ...a, ...b }).every((k) => (a[k] ?? 0) === (b[k] ?? 0)), faelles = (a: Lager, b: Lager) => Object.keys(a).reduce((n, k) => n + Math.min(a[k], b[k] ?? 0), 0);
 const MANGE: Partial<Record<Type, Record<number, [number, number]>>> = {
   streger: { 1: [4, 6], 2: [5, 7], 3: [6, 8] }, nogle: { 3: [4, 6], 4: [5, 7], 5: [6, 9] }, tom: { 4: [4, 6], 5: [5, 7], 6: [6, 7], 7: [7, 8], 8: [8, 9] },
-  andre: { 4: [4, 6], 5: [5, 7], 6: [6, 8], 7: [7, 9] }, ekstra: { 5: [5, 6], 6: [6, 7], 7: [6, 7], 8: [7, 8] },
+  andre: { 4: [4, 6], 5: [5, 7], 6: [6, 8], 7: [7, 9], 8: [8, 9] }, ekstra: { 5: [5, 6], 6: [6, 7], 7: [6, 7], 8: [7, 8] },
 };
 /** Figurerne, der kan bruges til opgaven på det niveau. */
 export function egnede(type: Type, lv: number): FigurId[] {
@@ -246,7 +246,7 @@ function forsoeg(type: Type, lv: number, fig: FigurId | null): Opgave | null {
   return null;
 }
 /** Former, som to klodser kan blive til, fra de nemme til de svære. */
-const TO: [fra: number, til: number, form: string][] = [[2, 3, 'K0.0.0'], [2, 3, 'h0.0.0 h2.0.1'], [2, 4, 'T3.0.0 T0.2.0'], [2, 4, 'r0.0.0 r0.0.1 k0.2.0 k0.2.1'], [2, 4, 'x0.1.0'], [3, 5, 'd0.0.0'], [3, 5, 'T0.0.0'], [3, 5, 'z0.0.0'], [3, 5, 'b0.1.0'], [3, 5, 'e0.1.0'], [3, 5, 'h0.0.0 r0.0.1'], [4, 5, 'A0.0.0'], [4, 5, 'r0.0.0 k0.2.0 m0.0.1'], [4, 5, 'm0.0.0 r0.0.1'], [4, 5, 'K0.0.0 t0.2.0 t1.2.1'], [4, 5, 'T0.0.0 T1.0.2'], [4, 5, 'K0.0.0 T0.2.0'], [4, 5, 'e0.1.0 a1.1.1 a1.3.1'], [4, 5, 'e0.1.0 b1.4.0'], [5, 5, 'd0.0.0 t1.1.1'], [5, 5, 'p0.0.0 k0.2.0 t0.1.0']];
+const TO: [fra: number, til: number, form: string][] = [[1, 3, 'K0.0.0'], [1, 3, 'h0.0.0 h2.0.1'], [1, 4, 'T3.0.0 T0.2.0'], [1, 4, 'x0.1.0'], [2, 4, 'r0.0.0 r0.0.1 k0.2.0 k0.2.1'], [3, 5, 'd0.0.0'], [3, 5, 'T0.0.0'], [3, 5, 'z0.0.0'], [3, 5, 'b0.1.0'], [3, 5, 'e0.1.0'], [3, 5, 'h0.0.0 r0.0.1'], [4, 5, 'A0.0.0'], [4, 5, 'r0.0.0 k0.2.0 m0.0.1'], [4, 5, 'm0.0.0 r0.0.1'], [4, 5, 'K0.0.0 t0.2.0 t1.2.1'], [4, 5, 'T0.0.0 T1.0.2'], [4, 5, 'K0.0.0 T0.2.0'], [4, 5, 'e0.1.0 a1.1.1 a1.3.1'], [4, 5, 'e0.1.0 b1.4.0'], [5, 5, 'd0.0.0 t1.1.1'], [5, 5, 'p0.0.0 k0.2.0 t0.1.0']];
 export const TOFORMER = TO.map(([a, b, s]) => ({ fra: a, til: b, maal: laes(s) }));
 /** Alle måder at dække et område på med de klodser, der er (op til en grænse). */
 export function alle(felter: Set<number>, lager: Lager, hoejst = 9, graense = 300) { const u: Lag[][] = []; loes(felter, lager, (l) => { u.push(l); return u.length < graense; }, { hoejst }); return u; }

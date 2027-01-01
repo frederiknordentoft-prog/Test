@@ -30,10 +30,10 @@ export class Form extends Game {
     const { w, h } = this, tw = clamp(w * 0.27, 292, 340); this.B = { x: 184, y: 74, w: w - 184 - tw - 28, h: h - 92 }; this.bakke = { x: w - tw - 14, y: 74, w: tw, h: h - 92 }; this.rounds = 4; this.tapTwice = false; // et tryk mere drejer klodsen i stedet for at sende den af sted
     if (gemt && Date.now() - gemt.at > 180000) gemt = null; if (gemt?.ombygget) { this.done = gemt.i; this.making = gemt.making; }
   }
-  drawBack(g: G) { sprite2(g, 'form-bag', this.w, this.h, (q) => bordet(q, this.w, this.h, this.B, this.bakke)); }
+  drawBack(g: G) { sprite2(g, 'formbord', this.w, this.h, (q) => bordet(q, this.w, this.h, this.B, this.bakke)); }
   private husk(ombygget: boolean) { gemt = this.finished || this.busy || !this.klodser.length || this.vaagen ? null : { i: this.done, o: this.o, lagt: this.klodser.map((s) => [s.nr, s.r, s.lagt ?? s.foer]), rester: this.rester, making: this.making, at: Date.now(), ombygget }; }
   bevar() { this.husk(true); }
-  leave() { if (!gemt?.ombygget) this.husk(false); dropSprites('form-'); }
+  leave() { if (!gemt?.ombygget) this.husk(false); dropSprites('form'); }
 
   async round(i: number) {
     const lv = this.level, igen = gemt?.i === i ? gemt : null; gemt = null; const tving = new URLSearchParams(location.search), proeve = tving.has('test') ? tving.get('type') : null;
@@ -67,6 +67,7 @@ export class Form extends Game {
   private paaBordet = (l: Lag): Pt => { const m = midt(l, this.U); return { x: this.ox + m.x, y: this.oy + m.y }; };
   /** Silhuetten, stregerne, de faste klodser og pladsen, en klods er på vej til. */
   private plade(g: G) {
+    if (this.vaagen) return; // figuren er sprunget ud af bordet
     const { o, U, B } = this; g.save(); g.translate(B.x + B.w / 2, B.y + B.h / 2);
     sprite(g, 'form-plade' + this.nr, B.w, B.h, (q) => {
       q.translate(this.ox - B.x - B.w / 2, this.oy - B.y - B.h / 2); const ss = o.net === 'k' ? 1 : 2;
@@ -77,7 +78,7 @@ export class Form extends Game {
     }); g.restore();
     for (const l of o.fast) { const p = this.paaBordet(l); g.save(); g.translate(p.x, p.y); brik(g, l.k, l.r, U); g.restore(); }
     // spejl uden streger: sidder hun fast, kommer omridset svagt frem
-    if (o.skjult && this.hints > 1 && !this.vaagen) { g.save(); g.translate(this.ox, this.oy); g.globalAlpha *= 0.3; fill(g, samlet(o.facit, U, 0.4), '#8d9ac4'); g.restore(); }
+    if (o.skjult && this.hints > 1) { g.save(); g.translate(this.ox, this.oy); g.globalAlpha *= 0.3; fill(g, samlet(o.facit, U, 0.4), '#8d9ac4'); g.restore(); }
     for (const [n, s] of this.klodser.entries()) { const d = [...this.drags.values()].find((q) => q.node === s.n), t = d?.near as Maal | undefined; if (!t?.lag) continue; void n; const p = this.paaBordet(t.lag), f = form(s.k, s.r, U, 3, U * 0.07, p.x, p.y); fill(g, f, alpha(light(farve(s.k), 0.5), 0.75)); g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#ffffff'; g.stroke(f); }
     if (o.model.length) this.kortet(g);
   }
@@ -201,7 +202,7 @@ export class Form extends Game {
       if (!lille && k.v > 0.4) { g.save(); g.globalAlpha *= clamp(k.v * 3 - 1); g.translate(B.x, B.y); foran(g, sc, B.w, B.h, bund - B.y, t); g.restore(); } g.restore();
     }, { x: 0, y: 0, z: 30 }));
     const fang = this.egen(this.add(() => {}, { x: cx, y: cy, z: 31, hitW: 320, hitH: 320, tag: 'figur' })); fang.onDown = () => { if (tryk < this.t) { tryk = this.t + 0.45; (liv?.lyd ?? sfx.giggle)(); fx.hearts(cx, cy - 60, 4); } }; void n;
-    void this.tween(k, { v: 1 }, lille ? 0.4 : 0.75, ease.inOut); this.dryp.react('dance', 3);
+    void this.tween(k, { v: 1 }, lille ? 0.4 : 0.75, ease.inOut); this.dryp.react('cheer', 3);
     if (lille) { sfx.giggle(); if (this.rester === 1) await this.after(say('form.blev')); await this.wait(this.rester === 1 ? 0.4 : 1.3); return; }
     (liv?.lyd ?? sfx.fanfare)(); fx.sparkle(cx, cy, '#ffd75e', 22, 480); if (gangFor(b) === 'flyv') void this.wait(0.7).then(() => sfx.whoosh());
     if (this.fri) this.hints = 2; if (liv?.ord) this.treat = liv.ord; // at bygge frit er hverken let eller svært

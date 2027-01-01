@@ -235,6 +235,6 @@ export function tegnForm(g: G, id: string, t: number) {
   verden(g, s, w, h, j, t); g.save(); g.translate(w / 2 - px(net, (m.x0 + m.x1) / 2, U), j - py(net, m.y1, U)); if (s !== 'hav' && s !== 'rum' && s !== 'soe') shadow(g, px(net, (m.x0 + m.x1) / 2, U), py(net, m.y1, U) + 4, px(net, m.x1 - m.x0, U) * 0.5, 0.25); levende(g, b, U, t, { rolig: true, zoom: 1 }); g.restore(); foran(g, s, w, h, j, t);
 }
 /** Motivlisten slår 'form:…' op her, når den kan; ellers ligger tegningen klar i vores eget objekt, så der ikke opstår importring. */
-export const formKilde: Record<string, (g: G, id: string, t: number) => void> = (motiver as { motivKilde?: Record<string, (g: G, id: string, t: number) => void> }).motivKilde ?? {};
+export const formKilde: { form?: (g: G, id: string, t: number) => void } = (motiver as unknown as { motivKilde?: { form?: (g: G, id: string, t: number) => void } }).motivKilde ?? {};
 formKilde.form = tegnForm;
 export type { Figur };

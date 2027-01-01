@@ -37,4 +37,14 @@ for (const [type, [a, b]] of Object.entries(typer)) for (let lv = a; lv <= b; lv
   }, [type, lv, N]);
   galt += r.n; console.log(r.n ? '✗' : '✓', type, lv, JSON.stringify({ ...r, fejl: undefined })); for (const f of r.fejl) console.log('   ', f.slice(0, 700));
 }
+// I selve spillet: klodser lagt forkert, og så rører hun ikke mere ved noget. Spillet skal selv åbne vejen igen (i hurtig tid)
+const { page } = await import('./ivrig/sim.mjs'); let hjulpet = 0, set = 0;
+for (const [type, lv] of [['hul', 3], ['streger', 3], ['to', 5], ['nogle', 5], ['tom', 8], ['andre', 6], ['ekstra', 8], ['spejl', 8], ['faerre', 8]]) {
+  const { ctx, p } = await page(`?test&spil=pusle.form&type=${type}`, { ls: { level: { 'pusle.form': lv } } }), r = await p.evaluate(async () => {
+    const S = () => __elin.scene, T = __tick, gaa = async (m) => { const [a, b] = m.drag; S().down(1, a.x, a.y); await T(1); for (let i = 1; i <= 5; i++) { S().move(1, a.x + ((b.x - a.x) * i) / 5, a.y + ((b.y - a.y) * i) / 5); await T(1); } await T(3); S().up(1, b.x, b.y); await T(20); };
+    for (let i = 0; i < 400 && !S().bot?.(); i++) await T(2); let n = 0; for (let i = 0; i < 8 && n < 3; i++) { const m = S().bot()?.wrong; if (m?.drag) { await gaa(m); n = S().vej?.vaek.length ?? 0; } await T(20); }
+    const laast = S().vej?.vaek.length ?? 0, t0 = S().t; while (S().t - t0 < 60 && S().vej?.vaek.length) await T(10); return { laast, efter: S().vej?.vaek.length ?? 0, sek: Math.round(S().t - t0), err: __cerr.slice(0, 1) };
+  }); await ctx.close(); if (r.laast) set++; if (r.laast && !r.efter) hjulpet++; if (r.efter || r.err.length) { galt++; } console.log(r.efter || r.err.length ? '✗' : '✓', type, lv, JSON.stringify(r));
+}
+console.log(`blindgyder: ${set} lavet, ${hjulpet} hjulpet ud af uden en finger på skærmen`);
 await browser.close(); console.log(galt ? galt + ' fejl' : 'Alt går op.'); process.exit(galt ? 1 : 0);
