@@ -5,6 +5,7 @@ import { clamp, easeInOut, lerp, smooth } from '../core/math';
 import type { SimInput } from '../core/types';
 import type { View } from '../ink/renderer';
 import type { Body } from '../sim/body';
+import type { PageDef } from '../sim/page';
 import type { Creature } from './index';
 import type { Ground } from './legs';
 
@@ -27,12 +28,12 @@ export class Awakening {
   private cues: { at: number; run: () => void }[];
   private readonly calm: number; private readonly surface: Surface;
 
-  /** body: already placed in the world, at rest. It is turned the way it was drawn. view: sheet.view(frame). */
-  constructor(private c: Creature, private body: Body, ground: Ground, private view: View, private audio: AudioApi, o: { surface?: Surface; reducedMotion?: boolean } = {}) {
+  /** body: already placed in the world, at rest. It is turned the way it was drawn. view: sheet.view(frame). page: where it wakes, so that it is at home there from the first step. */
+  constructor(private c: Creature, private body: Body, ground: Ground, private view: View, private audio: AudioApi, o: { surface?: Surface; reducedMotion?: boolean; page?: PageDef } = {}) {
     const { animator: a, view: v } = c, st = a.stage, legs = a.footCount, surface = this.surface = o.surface ?? 'sand';
     this.calm = o.reducedMotion ? 0.25 : 1;
     body.facing = a.rig.facing;
-    a.bind(body, ground);
+    a.bind(body, ground, o.page);
     Object.assign(st, { on: true, dir: a.rig.facing, turn: 0, alive: 0, peel: 0, height: 0, breath: 0, feet: 0, hover: 0, tilt: 0, abroad: 0 });
     v.paper = 0; v.sweep = 0; v.volume = 0; v.shadow = 0; v.gleam = 0; v.awake = false;
     const bump = (k: number) => () => { a.knock(-3.2 * k); audio.footstep(surface, (0.5 + 0.5 * k) * a.a.mass); };

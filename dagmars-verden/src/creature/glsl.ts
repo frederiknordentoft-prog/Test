@@ -85,6 +85,7 @@ uniform vec4 uBleed;   // how high the first has climbed, which way the second c
 uniform vec4 uFoot;    // the drawing on the sheet: its middle, the line it stands on, half its width, its height
 uniform vec3 uFace;    // around the eyes the paper stays dry
 uniform float uGlow;   // how bright what is drawn with glow ink burns right now
+uniform float uKept;   // 0..1: it stays ink on paper all the same, for in the dark the light it throws is the bright thing. Less so behind water
 uniform float uRub;    // what goes: 1 white under the hand, 0 comes back as ink
 uniform vec3 uLineInk; uniform float uTwine;   // 0..1: winds round a thread
 uniform sampler2D uOwn; uniform float uOwned; // where she has painted herself
@@ -173,14 +174,14 @@ ${eye ? `
     c+=vec3(1.,.56,.16)*mt.z*(.14+.26*max(-l,0.))*(.7+.6*g.b); c+=vec3(1.,.93,.76)*mt.z*pow(max(l,0.),4.)*.45;
     c*=mix(vec3(1.),vec3(1.03,.80,.46),min(1.,1.5*rub.z)*(1.-ink.a)*(.55+.45*smoothstep(.5,-.6,l))); c+=vec3(.30,.13,.02)*rub.z*(1.-ink.a)*(.5+.5*max(-l,0.));
     }
-  float spark=0., eyed=0.;
+  float spark=0., eyed=0., ringed=0.;
 ${eye ? `
   // A spark of light in the dark of the eye, always on the side the light comes from.
   float pr=max(uPupil.z,.03); vec2 pc=uPupil.xy+go, side=toSheet(uLight)*.36+look*.10;
   pr*=1.+wide; float gr=max(pr*(.25+.09*uGaze.w+.03*uDark),(1.3+.2*uDark)*px); vec2 gp=vS-pc-side*pr; float dark=ink.a*(1.-smoothstep(.25,.6,dot(ink.rgb/max(ink.a,.01),vec3(.34))));
   // An eye is wet: pencil goes dark there, and in light ink it needs a pupil to look with.
   if(uHas.x+uHas.y+uHas.z+uHas.w>0.){ vec4 pm=texture(uMat,inkUv(uPupil.xy))*uHas; float od=length(vS-pc)/pr, spot=(1.-smoothstep(.62-px/pr,.62+px/pr,od))*max(pm.x,max(pm.z,pm.w)), lead=ink.a*mt.y*(1.-smoothstep(1.,1.25,od));
-    c=mix(c,vec3(.10,.115,.15),lead*.82); c=mix(c,vec3(.075,.095,.15),spot*.95); dark=max(dark,max(spot,lead)); }
+    c=mix(c,vec3(.10,.115,.15),lead*.82); c=mix(c,vec3(.075,.095,.15),spot*.95); dark=max(dark,max(spot,lead)); ringed=pm.w*smoothstep(.58,.70,od)*(1.-smoothstep(.80,1.15,od)); }
   float glint=(1.-smoothstep(gr-px,gr+px,length(gp)))+.55*uGaze.w*(1.-smoothstep(gr*.5-px,gr*.5+px,length(vS-pc+side*pr*1.05)));
   glint*=smoothstep(.25,.8,dark);
   c=mix(c,vec3(1.,.995,.97),glint*.96); spark=glint; eyed=dark;
@@ -208,8 +209,10 @@ ${eye ? `
     c=mix(c,vec3(.90,.96,1.),spark*uDark); }
   // Glow ink gives light instead of taking it: a core that burns, and its shine on the paper around it.
   if(uHas.w>0.){ float far=textureLod(uMat,inkUv(vS),log2(2.1*texel)).w, core=smoothstep(.45,1.,textureLod(uMat,inkUv(vS),log2(max(1.,.09*texel))).w)*(1.-.9*eyed), breath=.90+.10*sin(uTime*2.1+vS.x*1.3+vS.y*.7);
-    c+=mix(uFill,vec3(1.),.3)*vec3(.20,.72,.60)*(1.-ink.a)*(.62*rub.w+.42*far)*uGlow*breath*(1.-.6*eyed);
-    c=mix(c,mix(vec3(.27,.84,.70),vec3(.86,1.,.96),core*core*core*min(1.,.3+.7*uGlow))*(.86+.16*uGlow*breath),mt.w*(.25+.75*min(uGlow,1.))*(1.-.9*eyed)); }
+    float pool=smoothstep(.30,.70,grain(vS*.8+uSeed).b*.65+g2.b*.35), laid=1.+.34*(.5-g.r)+.16*(.5-g2.r);
+    vec3 burn=mix(vec3(.27,.84,.70),vec3(.86,1.,.96),core*core*core*min(1.,.3+.7*uGlow)), kept_=mix(vec3(.11,.51,.44),vec3(.60,.97,.86),core*(.35+.65*pool))*laid;
+    c+=mix(uFill,vec3(1.),.3)*vec3(.20,.72,.60)*(1.-ink.a)*(.62*rub.w+.42*far)*uGlow*breath*(1.-mix(.6,.95,uKept)*eyed)*mix(vec3(1.),.65*max(1.-c,0.),uKept);
+    c=mix(c,mix(burn,kept_,uKept)*(.86+.16*uGlow*breath),mt.w*(.25+.75*min(uGlow,1.))*(1.-.9*eyed)); c=mix(c,vec3(.72,1.,.92),.75*ringed*uKept); }
   if(uTwine>0.){ // the thread it winds round runs in front of every other turn
     float d=abs(vW.y-floorAt(vW.x).x), over=uTwine*smoothstep(.05,.16,vAx.y*sign(vAx.x))*(1.-smoothstep(.030,.030+1.4*px,d)); c=mix(c,vec3(.74,.82,.98),over); c*=1.-.35*uTwine*smoothstep(.05,.16,vAx.y*sign(vAx.x))*smoothstep(.16,.03,d)*(1.-over); }
   if(vGone>0.) c=mix(c,mix(uLineInk,vec3(.95,.96,.98),uRub),smoothstep(.0,.30,vGone)*.94);
@@ -268,10 +271,13 @@ void main(){ float d=length(vC);
   if(uTint.a>.5){ float a=vA*pow(max(1.-d,0.),1.6)*.55; o=vec4(uTint.rgb*a,a); return; }
   float a=smoothstep(1.,.80,d)*min(vA*4.,1.); vec3 c=uTint.rgb+vec3(.6,.72,.86)*pow(max(dot(vC,uLight),0.),2.)*smoothstep(.9,.5,d); o=vec4(c*a,a); }`;
 
-/** Crumbs and pieces of line. */
+/** Pieces of line, and crumbs of an eraser: rolled, bent, round in the light and with some of the ink in them. */
 export const CRUMB_VS = FRAME_GLSL + `in vec2 aPos; in vec2 aC; in vec2 aBit; out vec2 vC; out vec2 vBit; void main(){ vC=aC; vBit=aBit; gl_Position=project(aPos,1.); }`;
 export const CRUMB_FS = `in vec2 vC; in vec2 vBit; out vec4 o; uniform vec3 uPen; uniform vec3 uWhite;
-void main(){ vec2 q=abs(vC); float a=vBit.y>.5?smoothstep(1.,.35,q.y)*smoothstep(1.,.75,q.x):smoothstep(1.,.45,length(vC)+.18*sin(vC.x*5.+vC.y*3.)); a*=vBit.x; o=vec4(mix(uWhite,uPen,vBit.y)*a,a); }`;
+void main(){ vec2 q=abs(vC); float a; vec3 c=uPen;
+  if(vBit.y<1.){ float r=(vC.y+.28-.65*vC.x*vC.x)/(.62-.26*q.x*q.x); a=smoothstep(1.,.7,abs(r))*smoothstep(1.,.84,q.x); c=mix(uWhite,uPen,clamp(vBit.y+.35*sin(vC.x*9.+r*2.5+vBit.y*40.),0.,1.))*(.86-.26*r); }
+  else { a=smoothstep(1.,.35,q.y)*smoothstep(1.,.75,q.x); if(vBit.y>1.5) c=uWhite; }
+  a*=vBit.x; o=vec4(c*a,a); }`;
 
 /** The place in the sheet the creature was lifted out of: a hole with the next sheet below it. */
 export const HOLE_FS = FRAME_GLSL + COMMON + IN + `uniform float uOpen;

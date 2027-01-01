@@ -1,6 +1,6 @@
 import type { Frame } from '../core/frame';
 import { setFrame } from '../core/frame';
-import { blendPremultiplied, drawFull, Mesh, type GL, type Program, type Target } from '../core/gl';
+import { blendPremultiplied, drawFull, Mesh, type GL, type Program, type Target, type Tex } from '../core/gl';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { gustAt, profileAt, VOID, type PageDef, type Zone } from '../sim/page';
 import type { Body } from '../sim/body';
@@ -58,7 +58,7 @@ export class World {
   private kit: Kit;
   private scene: Composed;
   private far: Layer[]; private ground: Layer; private near: Layer[]; private over: Layer; private front: Layer[];
-  private sky: Target;
+  private sky: Target; private heaven: { tex: Tex; at: Float32Array; half: Float32Array };
   private movers: { layer: Layer; how: Moving; front: boolean }[] = []; private lake: Lake | null = null; private flow: Flow | null = null;
   private night: Night; private flyers: Flyers | null = null; private silk: Silk | null = null; private curtain: Curtain | null = null; private hand: Hand | null = null;
   /** The last far layer that lies behind the back sheet of the water. */
@@ -87,6 +87,7 @@ export class World {
     const { anchor } = this.scene;
     this.anchor = Float32Array.of(anchor.x, anchor.y); this.skyAt = Float32Array.of(anchor.x, anchor.y, 0.02);
     this.sky = bakeSky(gl, this.kit, this.scene.sky);
+    this.heaven = { tex: this.sky.tex, at: this.skyAt, half: this.skyHalf };
     this.wind = page.zones.find((z) => z.kind === 'wind');
     this.sheet = this.scene.far.length - (this.scene.water?.inside ?? 0) - 1;
     let pile = 2;
@@ -163,8 +164,8 @@ export class World {
     this.stirred();
     this.puffs.update(f.dt); this.lake?.update(f.dt); this.flow?.update(f.dt);
     this.night.update(f, bodies, actors[0]);
-    for (const m of this.movers) m.how.update(f.dt, f.time, this.lightNear);
-    this.flyers?.update(f); this.silk?.update(f);
+    for (const m of this.movers) m.how.update(f.dt, f.time, this.outline);
+    this.flyers?.update(f); this.silk?.update(f, bodies);
     if (this.curtain) { const { x, y } = this.curtain.at; this.curtain.near = this.lightNear(x, y); this.curtain.update(f); }
     if (this.page.things) this.hand?.update(f, this.page.things);
     this.fadeWisp(f, actors);
@@ -199,6 +200,8 @@ export class World {
   private asks = 0;
 
   private lightNear = (x: number, y: number) => this.night.near(x, y);
+  /** A stone nobody lights: its outline shows all the same to whoever is within a few steps of it. */
+  private outline = (x: number, y: number) => Math.max(this.night.near(x, y), this.actorCount ? 0.9 * (1 - smooth(9.5, 12.5, Math.abs(x - this.actors[0]!.x))) : 0);
 
   private setSheets(p: Program, f: Frame): Program {
     const { scene: s, wind: z, stream, page } = this;
@@ -235,7 +238,7 @@ export class World {
     const { gl, kit } = this;
     this.draws = this.drawnTris = 0;
     // Programs are shared, so every picture begins with saying how dark it is here.
-    for (const p of [kit.solid, kit.blend, kit.sky, kit.wispBody, kit.trail, kit.bird, kit.puff, kit.water, kit.resin, kit.fly, kit.silk, kit.shy]) this.night.set(p.use());
+    for (const p of [kit.solid, kit.blend, kit.sky, kit.wispBody, kit.wispLine, kit.trail, kit.bird, kit.puff, kit.water, kit.resin, kit.fly, kit.silk, kit.shy]) this.night.set(p.use());
     blendPremultiplied(gl);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
     if (hidden) { // Nothing gets in front of depth 0, so nothing there is shaded.
@@ -259,7 +262,7 @@ export class World {
     const blend = this.setSheets(kit.blend, f);
     this.far.forEach((l, i) => {
       this.setLayer(blend.use(), l); this.ranges(f, l, l.blend);
-      if (i === this.scene.wisp.after) this.wisp.draw(f, kit, clamp(this.wispProgress, 0, 1), this.wispX, this.veil, this.anchor, this.z(this.slots.wisp));
+      if (i === this.scene.wisp.after) this.wisp.draw(f, kit, clamp(this.wispProgress, 0, 1), this.wispX, this.veil, this.anchor, this.z(this.slots.wisp), this.heaven);
       if (i === 1) this.drawBirds(f, true);
     });
     this.setLayer(blend.use(), this.ground); this.ranges(f, this.ground, this.ground.blend);

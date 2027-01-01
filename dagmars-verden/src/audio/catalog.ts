@@ -23,9 +23,9 @@ export function catalog(): SoundId[] {
     ...(Object.keys(STEPS) as Surface[]).flatMap((s) => range(STEP_TAKES).map((t): SoundId => `step/${s}/${t}`)), ...range(STEP_TAKES).map((t): SoundId => `thump/${t}`),
     ...pitches('felt').map((m): SoundId => `note/felt/${m}`), 'tex/sea', 'tex/wind',
     ...pitches('kalimba').map((m): SoundId => `note/kalimba/${m}`), ...pitches('air').map((m): SoundId => `note/air/${m}`),
-    'tex/brushWet', 'tex/rubber', ...shots((Object.keys(SHOTS) as OneShot[]).filter((s) => !first.includes(s))), ...pitches('bow').map((m): SoundId => `note/bow/${m}`),
+    'tex/brushWet', 'tex/rubber', ...shots((Object.keys(SHOTS) as OneShot[]).filter((s) => !first.includes(s))),
     ...pitches('glass').map((m): SoundId => `note/glass/${m}`), ...pitches('log').map((m): SoundId => `note/log/${m}`), 'tex/leaves', 'tex/water', 'tex/breathIn', 'tex/breathOut',
-    'tex/crickets', 'tex/deepwater', 'tex/high', 'tex/swarm', 'tex/moths', 'tex/rub',
+    'tex/crickets', 'tex/deepwater', 'tex/high', 'tex/swarm', 'tex/moths', 'tex/rub', ...pitches('bow').map((m): SoundId => `note/bow/${m}`),
   ];
 }
 

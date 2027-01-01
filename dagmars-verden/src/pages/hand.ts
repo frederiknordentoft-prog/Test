@@ -13,9 +13,9 @@ const handGround: Profile = [[-20, -0.5], [0, -0.2], [12, 0], [18, 0.2], [26, 1.
 export const hand: PageDef = {
   id: 'hand', width: 152,
   ground: handGround, ceilings: [], ledges: [], zones: [],
-  chase: { from: 2, to: TEAR - 0.6, pace: 0.94, least: 2, rest: 3 },
+  chase: { from: 2, to: TEAR - 0.6, grasps: 58, pace: 0.94, least: 2, rest: 3 },
   spawn: on(handGround, 8)[0]!, goal: on(handGround, 139)[0]!, exitX: 149,
   obstacle: { rect: { x0: 16, y0: -9, x1: TEAR + 2, y1: 3 }, measure: null },
   checkpoints: on(handGround, 8, 30, 60, 80, 106, 135),
-  tag: (t) => (t.lost === 0 ? 'over' : t.lost < 3 ? 'light' : 'through'),
+  tag: (t) => (t.lost < 2 ? 'over' : t.lost < 4 ? 'light' : 'through'),
 };

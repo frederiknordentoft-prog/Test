@@ -22,7 +22,7 @@ function scene(name: string) {
   const view = { puff: () => {} } as unknown as CreatureView, voice = {} as Voice, f = Object.assign(makeFrame(), { resX: 1180, resY: 820, ppt: 37, camX: 90, camY: -5 });
   const note = (what: string) => heard.push({ what, at: wake.t });
   const audio = { play: note, footstep: () => note('step'), speak: (_: Voice, what: string) => note(what) } as unknown as AudioApi;
-  const wake: Awakening = new Awakening({ animator, view, voice, dispose: () => {} }, body, () => 0, { ox: 0, oy: 0, ppt: 46, w: 1180, h: 820 }, audio);
+  const wake: Awakening = new Awakening({ animator, view, voice, dispose: () => {} }, body, () => 0, { ox: 0, oy: 0, ppt: 46, w: 1180, h: 820 }, audio, { page: PAGE });
   return { l, animator, view, body, heard, wake, step: () => { stepBody(body, wake.input, PAGE); animator.tick(); wake.update(DT, f); } };
 }
 
@@ -40,8 +40,9 @@ test('begins exactly where it was drawn', () => {
 });
 
 test('is heard in the right order, one step per leg', () => {
-  const { heard, wake, step } = scene('cat');
+  const { animator, heard, wake, step } = scene('cat');
   while (!wake.done) step();
+  expect(animator.place, 'it knows where it woke').toBe(PAGE);
   const table = [['breath', 0.35], ['blink', 0.85], ['blink', 1], ['peel', 1.07], ['shake', 1.5], ['wake', 2]] as const, cues = heard.filter((h) => h.what !== 'step');
   expect(cues.map((h) => h.what)).toEqual(table.map(([what]) => what));
   cues.forEach((h, i) => expect(Math.abs(h.at - table[i]![1])).toBeLessThan(0.05));

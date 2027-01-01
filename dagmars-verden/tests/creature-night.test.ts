@@ -7,7 +7,7 @@ import { STRIDE } from '../src/creature/skeleton';
 import { PAGES } from '../src/pages';
 import { buildRig } from '../src/rig/build';
 import { lookingAs, nextLoss, withoutLimb } from '../src/rig/lose';
-import { emit, floorAt } from '../src/sim/body';
+import { emit, floorAt, toInk } from '../src/sim/body';
 import { profileAt, type PageDef } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
 import { living } from './golden';
@@ -78,6 +78,42 @@ describe('the hand takes a limb', () => {
     for (let i = 0; i < 20; i++) it.anim.update(DT, 1);
     expect(gone(l.tip.x, l.tip.y)).toBeGreaterThan(0.8);
     expect(gone(it.rig.torso.x, it.rig.torso.y)).toBeLessThan(0.2);
+  });
+  /** Loses its tail, and the one who was drawn stays behind while the rest of it goes on for a while. */
+  const maimed = () => {
+    const it = actor('cat', 'ink', 'hand', 20, chased), { run, p, rig } = it, whole = it.anim, limb = rig.limbs.findIndex((l) => l.kind === 'leg'), d = withoutLimb(it.d, rig, limb), left = lookingAs(buildRig(d), rig);
+    const swap = (to: Animator, how: 'takeOver' | 'flowBack') => { const old = it.anim; run.shed(to.rig, to.a); to.bind(run.body, (q) => profileAt(it.page.ground, q), it.page); to[how](old); it.anim = to; };
+    it.go(1, 40); whole.crumble(limb); it.go(1, 18);
+    swap(new Animator(left, deriveAbilities(left, d), p), 'takeOver'); it.go(1, 180);
+    return { ...it, it, whole, swap };
+  };
+  const hidden = (a: Animator) => { let n = 0; for (let v = 0; v < a.count; v++) if (a.verts[v * STRIDE + 6]! < 0) n++; return n; };
+  /** How far the foot that is furthest off hangs from where it was drawn. */
+  const astray = (a: Animator, x: number, dir: number) => Math.max(...a.feet.map((f) => (f.state === 2 ? Math.abs(f.bx - f.home.x) : Math.abs((f.x - x) * dir - f.home.x))));
+  test('it turns to ink and is all there again, in the picture too', () => {
+    const { it, whole, swap, run } = maimed();
+    Object.assign(run.body.safe, { x: 20, y: profileAt(it.page.ground, 20) }); toInk(run.body); it.go(0, 30);
+    expect(run.body.mode).toBe('ink');
+    swap(whole, 'flowBack');
+    expect(whole.shed).toBe(null);
+    for (let i = 0; i < 60; i++) { it.go(0, 1); expect(astray(whole, run.body.x, run.body.facing), `feet, ${i} ticks later`).toBeLessThan(1.2); }
+    expect(run.body.mode).toBe('ground'); expect(hidden(whole)).toBe(0);
+    whole.crumble(0); it.go(0, 18);
+    expect(whole.crumbled).toBe(true);
+  });
+  test('a leg that flows back does not come from where it once stood', () => {
+    const { it, whole, swap, run } = maimed();
+    swap(whole, 'flowBack');
+    for (let i = 0; i < 40; i++) { it.go(1, 1); expect(astray(whole, run.body.x, run.body.facing), `feet, ${i} ticks later`).toBeLessThan(2); }
+  });
+  test('what was rubbed at the last moment comes back when it is over', () => {
+    const it = actor('cat', 'ink', 'hand', 20, chased);
+    it.go(1, 20); it.anim.crumble(0); it.go(0, 30);
+    expect(hidden(it.anim)).toBeGreaterThan(0);
+    it.page.things!.calm = true; it.go(0, 1);
+    expect(it.anim.flowing).toBe(true);
+    it.go(0, 110);
+    expect(hidden(it.anim)).toBe(0);
   });
   test('it looks over its shoulder', () => {
     const it = actor('cat', 'ink', 'hand', 20, (page, { body }) => { Object.assign(page.things!, { handX: body.x - 6, handY: body.y - 2, after: 1, content: 2 }); });

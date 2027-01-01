@@ -7,7 +7,7 @@ import { seedheads, sward, tuft } from '../flora';
 import { deep, fern, foliage } from '../forest';
 import type { Pt } from '../geom';
 import { rag, shaft, sunDisc } from '../heaven';
-import { blocks, on, slab, slopeStrokes, strata, type Block } from '../land';
+import { ammonite, blocks, on, pocket, roots, slab, slopeStrokes, strata, type Block } from '../land';
 import type { Place } from '../places';
 import { rock, type Greys } from '../rock';
 import type { Scene } from '../scene';
@@ -101,6 +101,7 @@ function ground(l: LayerBuilder, land: Block[], tear: number): LayerBuilder {
     l.sheet(slab(b.pts), { paint: (x, y) => mix3(cover(x, 0), cover(x, 1), smooth(0, 5, y - top(x))), shade: { dx: 0.1, dy: -0.06, soft: 0.8, alpha: 0.36 }, step: 0.4, fill: 2, depth: 0.55, line: INK, hatch: Hatch.slope, follow: top });
     slopeStrokes(l, r, (x) => top(x) + 0.3, b.x0, b.x1, Math.round((b.x1 - b.x0) * 0.7), 0.6, ['#B7C0E8', '#7C86BE', '#D9BCCB']);
     strata(l, b, top, [{ k: 2.3, amp: 0.4, f: 0.19, paint: (x, y) => mix3(cover(x, 1), hue(x, 1), smooth(0, 3, y - top(x) - 2)) }]);
+    for (let x = b.x0 + 1.5 + 2 * r(); x < b.x1 - 1.5; x += 3.4 + 3.6 * r()) { const c = [0.1, 0.5].map((k) => mix3(cover(x, 0), hue(x, 1), k)).map((q) => '#' + q.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')) as [string, string], y = top(x), k = r(); if (k < 0.42) roots(l, r, x, y + 0.5, 1.8 + 1.8 * r(), c[0]); else if (k < 0.86) pocket(l, r, x, y + 2.6 + 2 * r(), 0.9 + 0.9 * r(), [...c, '#8C86B8']); else ammonite(l, x, y + 4, 0.6 + 0.7 * r(), r() < 0.5 ? 1 : -1, c[0]); }
     for (let x = b.x1 - 0.3; x > b.x0 + 0.3; x -= 0.7) rags.push([x, top(x) + 0.66 + 0.13 * Math.sin(x * 1.9) + 0.10 * Math.sin(x * 4.3) + 0.24 * r() ** 3]);
     l.sheet([...P, ...rags], { paint: (x, y) => mix3(mix3(cover(x, 0), [1, 1, 1], 0.28), cover(x, 0), smooth(0, 0.5, y - top(x))), shade: { dx: 0.06, dy: 0.14, soft: 0.3, alpha: 0.2 }, step: 0.28, depth: 0.24, fill: 0.5, line: INK });
     if (b.x1 === tear) for (const d of [0, 1]) l.sheet(torn(b.x1 - 0.42 + d * 0.16, top(b.x1) + 0.02, 15, 0.5 - d * 0.14, r), { paint: d ? '#FFFDF6' : '#DCD3DC', mat: Mat.torn, shade: { dx: 0.1, dy: 0.05, soft: 0.3, alpha: 0.3 }, step: 0.25, depth: 0.55 });
@@ -158,6 +159,16 @@ function logs(l: LayerBuilder, page: PageDef) {
     for (const k of [0.34, 0.66]) l.strip([[x0 + 0.06, y + h * k], [m, y + h * (k + 0.05)], [x1 - 0.04, y + h * k]], (t) => 0.02 * Math.sin(Math.PI * clamp(t, 0.03, 0.97)), { paint: () => wood[1], mat: Mat.sheet, line: 0, shade: null, step: 0.3 });
   }
 }
+/** Low along the edge of the picture, all the way across: what one runs past. Ferns in the forest, grass before and after. */
+function verge(): LayerBuilder {
+  const l = new LayerBuilder(0.3, false), r = rng(83), par = 1.35, x = (X: number) => ANCHOR.x + (X - ANCHOR.x) * par, dark = (X: number): Paint[] => [0.35, 0.6, 0.78].map((k) => { const c = mix3(hue(X, 1), [0.05, 0.06, 0.16], k); return () => c; });
+  for (let X = -12; X < 124; X += 3.2 + 3.4 * r()) {
+    const u = x(X), p = dark(X), h = 3.4 + 1.4 * r();
+    if (X > TREES - 4 && X < DUNES && r() < 0.75) fern(l, r, u, 0.2, h, p, { fronds: 5, shade: null });
+    else tuft(l, r, u, 0.2, { n: 8, h: h * 0.95, w: 0.12, lean: 0.6, dir: -1, shade: null, paints: p, wilt: 0.3 });
+  }
+  return l;
+}
 /** Right before the eye and gone again: dark grass and ferns from below, boughs from above. Nothing tells more about speed. */
 function rush(above: boolean): LayerBuilder {
   const l = new LayerBuilder(0.3, false), r = rng(above ? 81 : 80), par = 1.5, x = (X: number) => ANCHOR.x + (X - ANCHOR.x) * par, dark = (X: number): Paint[] => [0.2, 0.45, 0.65].map((k) => { const c = mix3(hue(X, 1), [0.06, 0.07, 0.18], k); return () => c; });
@@ -178,7 +189,7 @@ function build(page: PageDef): Scene {
       { paper: morning(last, page.width + 24), par: 1, thick: 0.09, free: 0.8, tone: [0.44, 0.97] },
     ],
     ground: { paper: ground(new LayerBuilder(1), land.slice(0, -1), tear), par: 1, thick: 0.1, push: true }, near: [{ paper: props(page, land), par: 1, thick: 0.06, push: true }, { paper: spring, par: 1, thick: 0.06, free: 0.7 }, { paper: beams, par: 0.9, thick: 0.05 }], over: { ...rim, free: 0.7 },
-    front: [{ paper: rush(true), par: 1.5, thick: 0.1, soft: 4, sill: 1, tone: [0.2, 0.5] }, { paper: rush(false), par: 1.5, thick: 0.1, soft: 4, duck: true, sill: -60, tone: [0.18, 0.46] }],
+    front: [{ paper: verge(), par: 1.35, thick: 0.1, soft: 3.2, sill: -60, tone: [0.18, 0.46] }, { paper: rush(true), par: 1.5, thick: 0.1, soft: 4, sill: 1, tone: [0.2, 0.5] }, { paper: rush(false), par: 1.5, thick: 0.1, soft: 4, duck: true, sill: -60, tone: [0.18, 0.46] }],
     // It does not stand on the horizon here.
     wisp: { x: 70, y: -5, size: 0.001, par: 0.05, after: 0, paper: hex('#FFF9EC'), graphite: hex('#5E6480'), lead: 0, fade: [-2, 1], pose: { yaw: 90, hip: [0, 4.6], spine: [4, 10, 20], right: [6, 10], left: [6, 10], legRight: [2, -2], legLeft: [-2, -4] } },
     birds: [{ x: last.x0 + 9, y: -15, size: 0.5, fly: 4.5, par: 0.96 }, { x: last.x0 + 11, y: -17, size: 0.4, fly: 5, par: 0.96 }],

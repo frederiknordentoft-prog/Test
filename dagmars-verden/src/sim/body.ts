@@ -3,7 +3,7 @@ import { clamp, damp, easeInOut, lerp } from '../core/math';
 import { gustAt, profileAt, VOID, type PageDef } from './page';
 import { shines } from './light';
 import { shapeOf, type Shape } from './shape';
-import { breathAt, ceilingOver, climbTop, faceAt, gapAt, isVoid, onLooseTrunk, onToppleGround, resinAt, SHEER, slopeAt, wallBetween, wallUnder, waterAt, windAt, type Gap, type Wind } from './terrain';
+import { breathAt, ceilingOver, climbTop, densityAt, faceAt, gapAt, isVoid, onLooseTrunk, onToppleGround, resinAt, SHEER, slopeAt, wallBetween, wallUnder, WATER, waterAt, windAt, type Gap, type Wind } from './terrain';
 
 export const GRAVITY = 30;
 export const COYOTE = 0.1;
@@ -23,7 +23,6 @@ const AIR_SPEED = 1 / 7;
 const DRIFT = 0.1;
 /** Open wings catch the side wind; above this air speed they cannot hold it. */
 const SAIL = 1.25, GLIDER_AIR_SPEED = 4.6;
-export const WATER = 0.95;
 /** Weight per square of depth that stands fast in a current of 1 tern/s, and what a wheel has of it. */
 const FOOTHOLD = 5.5, WHEEL_HOLD = 0.3;
 /** Whoever fights the current this long without getting on is carried back. */
@@ -378,11 +377,13 @@ function wade(b: Body, move: number, page: PageDef, dt: number): void {
   b.strain = move !== 0 && b.vx * Math.sign(move) < 0.3 ? b.strain + dt : Math.max(0, b.strain - 2 * dt);
 }
 
+/** How dense the water is around its middle. */
+const around = (w: NonNullable<ReturnType<typeof waterAt>>, b: Body) => densityAt(w, b.y - b.shape.height / 2);
 /** Does the water lift it off the ground? What floats, a snake on its way, and whoever the current has worn out. */
 function afloat(b: Body, move: number, page: PageDef): boolean {
-  const { density } = b.a;
-  if (b.strain > TIRED && waterAt(page, b.x)?.current) { swim(b); b.swept = true; b.strain = 0; b.vy = -2; emit(b, 'slip'); return true; }
-  if (b.wet < density / WATER && !(snakesAlong(b, move, page) && b.wet > SNAKE_SWIMS)) return false;
+  const { density } = b.a, w = waterAt(page, b.x);
+  if (b.strain > TIRED && w?.current) { swim(b); b.swept = true; b.strain = 0; b.vy = -2; emit(b, 'slip'); return true; }
+  if (b.wet < density / (w ? around(w, b) : WATER) && !(snakesAlong(b, move, page) && b.wet > SNAKE_SWIMS)) return false;
   swim(b);
   return true;
 }
@@ -399,11 +400,11 @@ function swim(b: Body): void {
 function stepSwim(b: Body, input: SimInput, page: PageDef, dt: number): void {
   const w = waterAt(page, b.x), { move } = input, { density } = b.a;
   if (!w || b.wet === 0) { launch(b, -b.vy); b.swept = false; return stepAir(b, input, page, dt); }
-  const snake = snakesAlong(b, move, page), rho = b.swept ? 0.9 : snake ? Math.min(density, 0.8) : density;
+  const snake = snakesAlong(b, move, page), rho = b.swept ? 0.9 : snake ? Math.min(density, 0.8) : density, water = around(w, b);
   // Under the surface it paddles in vain.
-  const oars = b.shape.paddle * (rho < WATER ? 1 : 0.4), power = b.swept ? 0 : w.current === 0 ? Math.max(WRIGGLE, oars) : oars;
-  b.vx = damp(b.vx, move * power + w.current * (b.swept ? 1.2 : 1), 2.6 * Math.min(1, WATER / rho), dt);
-  b.vy = clamp(damp(b.vy + GRAVITY * (1 - (WATER * b.wet) / rho) * dt, 0, 1.2 + 2.8 * b.wet, dt), -12, 12);
+  const oars = b.shape.paddle * (rho < water ? 1 : 0.4), power = b.swept ? 0 : w.current === 0 ? Math.max(WRIGGLE, oars) : oars;
+  b.vx = damp(b.vx, move * power + w.current * (b.swept ? 1.2 : 1), 2.6 * Math.min(1, water / rho), dt);
+  b.vy = clamp(damp(b.vy + GRAVITY * (1 - (water * b.wet) / rho) * dt, 0, 1.2 + 2.8 * b.wet, dt), -12, 12);
   if (move !== 0 && power > 0 && (b.hopWait += dt) > PADDLE_BEAT) { b.hopWait = 0; emit(b, 'stroke'); }
   if (!b.swept) b.out = Math.max(b.out, b.x - w.rect.x0);
   // Paddling as hard as it can and not getting on.
@@ -414,7 +415,7 @@ function stepSwim(b: Body, input: SimInput, page: PageDef, dt: number): void {
   b.y += b.vy * dt;
   if (page.ceilings.length) keepUnderCeiling(b, page);
   if (!findSupport(b, page, b.y, b.shape.step + 0.3, 0.02) || b.y < support.y - 1e-3) { b.y = Math.min(b.y, profileAt(page.ground, b.x)); return; }
-  const deep = support.y - w.rect.y0, floats = rho < WATER && deep > (snake ? 0.8 * SNAKE_SWIMS : rho / WATER - 0.04) * b.shape.height;
+  const deep = support.y - w.rect.y0, floats = rho < water && deep > (snake ? 0.8 * SNAKE_SWIMS : rho / water - 0.04) * b.shape.height;
   if (floats && !b.swept || b.swept && deep > Math.max(0.25, 0.08 * b.shape.height)) { b.y = support.y; b.vy = Math.min(0, b.vy); return; }
   b.mode = 'ground'; b.vy = 0; b.ground = support.y; b.slope = support.slope; b.settle = clamp(b.y - support.y, 0, 3); b.swept = false; b.flapsLeft = b.a.flaps;
   // Back where it started.

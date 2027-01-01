@@ -7,6 +7,10 @@ export function sunDisc(l: LayerBuilder, x: number, y: number, r: number, paint:
   l.glow(x, y, r * 5.5, r * 4.6, glow);
   l.sheet(Array.from({ length: 14 }, (_, i): Pt => { const a = (i / 14) * 6.2832, q = r * (1 + 0.018 * Math.sin(i * 2.4)); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }), { paint, shade: null, step: 0.12, line: 0.3 });
 }
+/** Stars, the faintest of them by far the most. */
+export function stars(l: LayerBuilder, r: Rng, n: number, x0: number, x1: number, y0: number, y1: number) {
+  for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * ((i * 0.618 + 0.05 * r()) % 1), y = y0 + (y1 - y0) * r(), s = 0.022 + 0.05 * r() ** 4, c = 0.5 + 0.5 * r(); l.sheet([[x - s, y], [x, y - s], [x + s, y], [x, y + s]], { paint: () => [0.95 * c, 0.96 * c, c], shade: null, step: s * 1.5, depth: 0, line: 0 }); }
+}
 type Shape = readonly (readonly [number, number])[];
 /** Cloud shapes, each used once on a page: x 0..1 along the base, y in heights above it. */
 export const CLOUDS = {

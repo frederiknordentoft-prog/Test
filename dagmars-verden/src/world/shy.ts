@@ -1,16 +1,22 @@
 // Something alive in the passage: a curtain of soft arms that hangs and stands in the way, and only draws aside for light.
 import { FRAME_GLSL, setFrame, type Frame } from '../core/frame';
 import { Mesh, type GL } from '../core/gl';
-import { damp } from '../core/math';
+import { damp, smooth } from '../core/math';
 import { rng } from '../core/rng';
 import type { PageDef, Shy } from '../sim/page';
 import { NIGHT_GLSL } from './dark';
 import type { Kit } from './resources';
 import { FRONT_GLSL } from './shader';
 
+/** A small light that drifts by now and then, close past its arms: what it likes, one can see before one has any. Written into out: x, y, and how bright. */
+export function strayAt({ rect: { x0, y0, y1 } }: Shy, time: number, out: Float32Array): void {
+  const u = (time / 11) % 1, s = smooth(0.05, 0.95, u);
+  out[0] = x0 - 5 + 1.5 * Math.sin(u * 5) + 5.1 * Math.exp(-(((s - 0.55) / 0.26) ** 2)) + 0.18 * Math.sin(time * 2.1); out[1] = y1 - 0.9 - (y1 - y0 - 1.6) * s + 0.14 * Math.sin(time * 3.1); out[2] = smooth(0, 0.14, u) * (1 - smooth(0.86, 1, u));
+}
+
 /** aArm: root, length, half width. aBow: where along it 0..1, across -1..1, which side it goes to when it opens, and how much it leans that way always, seed + 2 if it grows from below. */
-export const SHY_VS = FRAME_GLSL + `in vec4 aArm; in vec4 aBow; uniform vec3 uShy; out vec2 vP; out vec3 vT; out float vSeed; out float vFace; // uShy: how far open, how curious, how lively
-void main(){ float t=aBow.x, seed=fract(aBow.w), up=step(2.,aBow.w), side=sign(aBow.z), live=uShy.z, slow=.6+.8*seed, open=smoothstep(.22*seed,.72+.28*seed,uShy.x)*smoothstep(1.2,2.6,aArm.z), lies=step(2.,aBow.w), k0=1.-.30*open, L=aArm.z*k0*(1.+.03*live*sin(uTime*.8+seed*40.));
+export const SHY_VS = FRAME_GLSL + `in vec4 aArm; in vec4 aBow; uniform vec3 uShy,uStray; out vec2 vP; out vec3 vT; out float vSeed; out float vFace; // uShy: how far open, how curious, how lively
+void main(){ float t=aBow.x, seed=fract(aBow.w), up=step(2.,aBow.w), side=sign(aBow.z), live=uShy.z, slow=.6+.8*seed, like=.62*uStray.z*exp(-pow((aArm.x-uStray.x)/1.1,2.))*smoothstep(3.6,1.2,abs(aArm.y+(up>.5?-.6:.45)*aArm.z-uStray.y)), open=smoothstep(.22*seed,.72+.28*seed,max(uShy.x,like))*smoothstep(1.2,2.6,aArm.z), lies=step(2.,aBow.w), k0=1.-.30*open, L=aArm.z*k0*(1.+.03*live*sin(uTime*.8+seed*40.));
   // Every arm is an arc: where it sets out, and how much it turns on its way. Shut they only sway; open they roll up to the sides like young ferns.
   float sway=live*(.07*sin(uTime*.5*slow+seed*6.3+aArm.x*.9)+.035*sin(uTime*1.25+seed*17.)), nosy=uShy.y*(1.-open)*(.35*sin(uTime*.9*slow+seed*25.)-.25*side);
   float a0=mix(side*(.16*(seed-.2)+abs(aBow.z)-1.)+sway,side*(mix(.55,.95,lies)+mix(.75,.3,lies)*seed),open), k=mix(.55*(seed-.5)+sway*3.+nosy,side*mix(1.5+2.2*seed,.25+.25*seed,lies)+sway*2.*(1.-lies),open); if(abs(k)<.05) k=k<0.?-.05:.05;
@@ -36,7 +42,7 @@ void main(){ float m=colour(vP,1.), t=vT.x, r=abs(vT.y); vec4 g=texture(uPaper,v
 /** Rows along an arm: even ones, and then closer and closer where it ends in a drop. */
 const ROWS = [...Array.from({ length: 15 }, (_, i) => (i / 15) * 0.955), 0.958, 0.967, 0.975, 0.983, 0.99, 0.995, 0.9985, 1];
 export class Curtain {
-  private mesh: Mesh; private look = new Float32Array(3); private split: number; private shy: Shy;
+  private mesh: Mesh; private look = new Float32Array(3); private stray = new Float32Array(3); private split: number; private shy: Shy;
   constructor(gl: GL, private kit: Kit, private page: PageDef) {
     const s = (this.shy = page.shy!), { x0, x1, y0, y1 } = s.rect, r = rng(71), v: number[] = [], idx: number[] = [], tall = y1 - y0, mid = (x0 + x1) / 2, wide = (x1 - x0) / 2, roof = page.ceilings[0]?.[0]?.[0] ?? x0;
     const arm = (to: number, y: number, len: number, w: number, below: boolean) => {
@@ -53,6 +59,7 @@ export class Curtain {
   }
   get tris() { return this.mesh.count / 3; }
   update(f: Frame): void {
+    strayAt(this.shy, f.time, this.stray);
     const t = this.page.things, near = t?.calm ? 1 : this.near;
     this.look[0] = t?.open ?? 0; this.look[1] = damp(this.look[1]!, near, 2, f.dt); this.look[2] = f.reducedMotion ? 0.35 : 1;
   }
@@ -61,7 +68,7 @@ export class Curtain {
   get at() { return this.shy; }
   draw(f: Frame, front: boolean): void {
     const { kit, mesh, split } = this;
-    setFrame(kit.shy.use(), f).set('uPaper', kit.paper).set('uWash', kit.wash).set('uShy', this.look).set('uBack', front ? 1.08 : 0.9);
+    setFrame(kit.shy.use(), f).set('uPaper', kit.paper).set('uWash', kit.wash).set('uShy', this.look).set('uStray', this.stray).set('uBack', front ? 1.08 : 0.9);
     if (front) mesh.draw(4, mesh.count - split, split); else mesh.draw(4, split);
   }
   dispose(): void { this.mesh.dispose(); }

@@ -21,7 +21,7 @@ export const WATER_VS = FRAME_GLSL + `in vec3 aAt; uniform float uPart,uZ; unifo
 void main(){ float top=uPool.x-(uPart>.5?${ROOM}:0.), low=uPart==1.?uPool.x:max(aAt.y+(uPart>1.?0.:.35),uPool.x); vG=aAt.y; vP=vec2(aAt.x,mix(top,low,aAt.z)); gl_Position=project(vP,1.); gl_Position.z=uZ; }`;
 export const WATER_FS = PAINT + `
 in vec2 vP; in float vG; out vec4 o; uniform float uPart; uniform vec4 uPool; // surface, depth, current, how much the veil hides
-uniform vec3 uTop,uDeep,uGlint; uniform vec4 uRings[${RINGS}]; // x, seconds, strength
+uniform vec3 uTop,uDeep,uGlint,uOwn; uniform vec4 uRings[${RINGS}]; // x, seconds, strength
 float beams(vec2 p){ float q=p.x-p.y*.42; return smoothstep(.47,.64,textureLod(uWash,vec2(q*.036+uTime*.0021,.31),1.).r*.62+textureLod(uWash,vec2(q*.083-uTime*.0037,.73),1.).g*.38); }
 void main(){
   float d=vP.y-uPool.x+.022*sin(vP.x*1.15-uTime*.9)+.013*sin(vP.x*2.7+uTime*1.35), ring=0.;
@@ -43,7 +43,9 @@ void main(){
     // Under its own skin the water is a mirror: a paler band that hangs from the surface.
     col=mix(col,uTop*1.22,.42*exp(-d*3.2)*(.55+.9*(drag+.5)));
     vec3 grey=lead(tone), c=run&&f>-3.&&f<14.?soak(grey,col,f,m,w,g):mix(grey,col,m);
-    o=vec4(inNight(c*(1.+(g.r-.5)*.2),vP,1.,m),1.); return; }
+    vec3 dark=c*(1.+(g.r-.5)*.2); c=inNight(dark,vP,1.,m);
+    if(uNight.a>0.) c+=mix(vec3(dot(uOwn,vec3(.3,.59,.11)))*1.25+uOwn*.85,uOwn,m)*(.22+.78*smoothstep(.05,.85,k))*(.72+.5*w.g+.5*drag); // light of its own, from the bottom
+    o=vec4(c,1.); return; }
   // In front: a thin wash that thickens with depth, and light that wanders over the bottom.
   float a=uPool.w*under*(.30+.70*smoothstep(0.,.9,k))*(1.+.35*drag), bed=vG-vP.y; vec3 c=mix(lead(mix(.30,.10,k)),mix(uTop,uDeep,.30+.55*k),m)*a;
   float web=1.-abs(textureLod(uWash,vP*vec2(.11,.20)+vec2(uTime*.011,uTime*.006),1.).g+textureLod(uWash,vP*vec2(.13,.17)+vec2(.4-uTime*.009,uTime*.008),1.).g-1.)*9.;
@@ -145,7 +147,7 @@ export class Lake {
   private get stirred() { for (let i = 0; i < RINGS; i++) if (this.rings[i * 4 + 2]! > 0) return true; return false; }
   private use(f: Frame, part: number, z: number): Program {
     const { kit, look } = this;
-    return setFrame(kit.water.use(), f).set('uPaper', kit.paper).set('uWash', kit.wash).set('uPart', part).set('uZ', z).set('uPool', this.pool).set('uTop', look.surface).set('uDeep', look.deep).set('uGlint', look.glint).set('uRings', this.rings);
+    return setFrame(kit.water.use(), f).set('uPaper', kit.paper).set('uWash', kit.wash).set('uPart', part).set('uZ', z).set('uPool', this.pool).set('uTop', look.surface).set('uDeep', look.deep).set('uGlint', look.glint).set('uOwn', look.own ?? NONE).set('uRings', this.rings);
   }
   /** Opaque: goes with the solid sheets, at its own place in the pile. */
   drawBack(f: Frame, z: number): void { this.use(f, 0, z); this.mesh.draw(); }
@@ -159,6 +161,7 @@ export class Lake {
 /** gl.POINTS */
 const POINTS = 0;
 
+const NONE = [0, 0, 0];
 /** Drops on a faded page. */
 const FOAM = [0.88, 0.88, 0.88], AMBER = [0.78, 0.55, 0.26];
 /** How far from the wood it still hangs in threads. */

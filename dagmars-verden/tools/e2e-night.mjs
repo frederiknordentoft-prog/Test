@@ -68,7 +68,7 @@ try {
   // The book is closed in the middle of it, and opened again.
   await g.tap(1120, 30); await g.run(3); await g.tap(590, 430); await g.until(() => window.__game.mode === 'page', 20); await g.run(0.3);
   const again = await led();
-  check(again.id === anew.id && !again.whole && again.lines === anew.lines, 'closed and opened in mid-chase: whole, at a safe place', again);
+  check(again.id === anew.id && !again.whole && again.lines === kept.find((d) => d.id === anew.id).lines, 'closed and opened in mid-chase: whole, at a safe place', again);
   await g.glCheck();
 
   await g.seed({ page: 'shore', hero: 'cat', done: PAGES });

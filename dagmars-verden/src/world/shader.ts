@@ -36,7 +36,7 @@ const RUB_GLSL = `
 vec3 rubOut(vec3 c,vec3 grey,vec2 p,float m){ if(uRub.y<=0.||p.x>uRub.x+3.) return c;
   vec4 q=texture(uWash,p*.11), h=texture(uPaper,p*.125); float k=rubbed(p,(q.g-.5)*.9+(h.g-.5)*.4)*(1.-m); if(k<=0.) return c;
   float x=max(uRub.x-p.x,0.), side=texture(uWash,vec2(p.x*.05+p.y*.035,p.y*.34-p.x*.22)).b, was=1.-clamp(dot(grey,vec3(.3,.59,.11)),0.,1.);
-  float left=(.75*exp(-x*.30)*smoothstep(.40,.66,side)+.10+.05*h.b)*was;
+  float left=.75*exp(-x*.30)*smoothstep(.40,.66,side)*mix(.5,was,.25)+(.03+.04*h.b)*was;
   return mix(c,vec3(.945,.938,.918)*(1.+(h.r-.5)*.18)*(1.-left*vec3(1.,.97,.90)),k); }
 `;
 /** Half axes of the pool, and how far the paint stands above the middle line where it hides the feet. */
@@ -122,8 +122,9 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
   if(uCast.w>0.){ float m=colour(vP,1.), a=smoothstep(-.03,.03+.02*vK,vD)*uCast.w*mix(.55,1.,m)*exp(-vK*.20)*keep; o=vec4(inNight(mix(vec3(.24,.25,.29),uShade,m),vP,1.,m)*a,a); return; }
   if(mat==2){ float t=vD*.5+.5, a=t*t*(3.-2.*t)*vCol.b*uAlpha*vK*keep*(uBleed.w<0.?1.:smoothstep(.3,.9,uBleed.z)), m=colour(vP,uLayer.x); a*=mix(uLayer.x>.99?1.5:1.,1.,m); o=vec4(inNight(mix(vec3(.20,.21,.26),uShade,m),vP,uLayer.x,m)*a,a); return; }
   if(mat==8||mat==9){ float t=clamp(vD*.5+.5,0.,1.), m=colour(vP,uLayer.x); t=t*t*(3.-2.*t)*(weight>.5?level():1.);
-    if(runs()) m+=2.2*exp(-pow((uReveal.z-travel(vP,uLayer.x)-2.5)/2.2,2.)); // flares as the colour reaches it
-    o=vec4(keep*vCol*t*(mat==8?(uNight.a>0.?.55:.30)*m:(.10+.34*pow(.5+.5*sin(uTime*1.7),2.)+(weight>.5?uCall*(.35+.25*sin(uTime*1.7)):0.))*max(1.-m,0.)),0.); return; }
+    if(runs()) m+=(uNight.a>0.?.6:2.2)*exp(-pow((uReveal.z-travel(vP,uLayer.x)-2.5)/2.2,2.)); // flares as the colour reaches it
+    vec3 c=keep*vCol*t*(mat==8?(uNight.a>0.?.55:.30)*m:((uNight.a>0.?.24:.10)+(uNight.a>0.?.22:.34)*pow(.5+.5*sin(uTime*1.7),2.)+(weight>.5?uCall*(.35+.25*sin(uTime*1.7)):0.))*max(1.-m,0.));
+    if(uNight.a>0.) c=min(c,1.); o=vec4(c,uNight.a>0.?max(c.r,max(c.g,c.b)):0.); return; } // by night it tints what is light instead of burning it out
   if(mat==10&&weight<.9){ // air: a few feathered lines of chalk and lead in a faint haze, never as much as half there
     float x=vR.x, u=fract(x-uStream.x*vR.z+vR.y), m=colour(vP,1.), big=step(.65,weight), pale=0., dark=0., all=0.; vec4 g=texture(uPaper,vP*.23+vR.y);
     for(int i=0;i<5;i++){ float k=float(i), h=fract(vR.y*7.3+k*.618), q=u-.10*h, body=smoothstep(0.,.20,q)*(1.-smoothstep(.34,.46,q));
@@ -136,7 +137,7 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
   if(mat==10){ // a strip of paper turning over in the wind
     float u=fract(vR.x-uStream.x*vR.z+vR.y), turn=cos(u*17.+vR.y*50.+uTime*.8), body=smoothstep(0.,.14,u)*(1.-smoothstep(.22,.40,u)), wide=.36+.64*abs(turn), show=uStream.y*mix(1.,.45,colour(vP,1.)); // on the painted page the wind is only just seen
     if(weight>1.){ float q=(u-.016)/.016; body=max(1.-q*q,0.); turn=cos(uTime*4.6+vR.y*90.); wide=.25+.75*abs(turn); show=min(.4+.6*uStream.y,uStream.y*4.); } // a leaf, tumbling
-    float d=vD-vR.w*(1.-body*wide), a=clamp(d*uPpt/1.4+.5,0.,1.)*step(.01,body)*smoothstep(0.,.06,vR.x)*(1.-smoothstep(.86,1.,vR.x))*show;
+    float d=vD-vR.w*(1.-body*wide), a=(uNight.a>0.?.55*smoothstep(0.,vR.w,d):clamp(d*uPpt/1.4+.5,0.,1.))*step(.01,body)*smoothstep(0.,.06,vR.x)*(1.-smoothstep(.86,1.,vR.x))*show;
     float m=colour(vP,1.); vec3 c=mix(vec3(dot(vCol,vec3(.33))),vCol,m)*mix(mix(.80,.84,m),1.,smoothstep(-.7,.7,turn))*(.88+.12*smoothstep(0.,.06,d));
     a*=keep; o=vec4(inNight(c,vP,1.,m)*a,a); return; }
 #endif
@@ -237,18 +238,20 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){
   vec2 s=(vP-uCam-uSun.xy)*vec2(.055,.080); float warm=uSun.z*exp(-dot(s,s))*m;
   c=mix(c,mix(uAir.rgb,vec3(dot(uAir.rgb,vec3(.33)))*vec3(.99,1.,1.),1.-m),uAir.w);
   c=1.-(1.-c)*(1.-uLightColor*vec3(1.,.86,.62)*warm*(.05+.45*uAir.w+.05*(1.-min(par,1.))));
-  if(uNight.a>0.){ vec2 to; vec3 lit=lamps(vP,par,(w.g-.5)*.34+(g.g-.5)*.12,to), dim=mix(ambient(vP,m),vec3(1.),uFree); c*=dim+lit;
+  if(uNight.a>0.){ vec2 to; vec3 lit=lamps(vP,par,(w.g-.5)*.34+(g.g-.5)*.12,to), dim=mix(ambient(vP,m),vec3(1.),uFree);
+    if(uBleed.w>=0.) lit+=uBleed.z*(1.-m)*vec3(.40,.44,.36)*exp(-max(vW.y-uBleed.y,0.)*.42); // what light has brought out keeps a little of it
+    c*=shone(dim,lit);
 #ifndef SOLID
     // Whatever edge is turned towards a lamp catches it, and what is turned up catches the moon.
     float lip=exp(-max(d,0.)/.055)*edge*(brush?0.:hard); vec2 n=normalize(vN+1e-5);
-    c+=lip*(lit*.55*smoothstep(.0,.9,dot(n,normalize(to+1e-5)))+dim*uLightColor*.42*up*near);
+    c+=lip*(lit*.55*(1.-.7*m)*smoothstep(.0,.9,dot(n,normalize(to+1e-5)))+dim*uLightColor*.42*up*near);
 #endif
   }
 #ifndef SOLID
   if(uBleed.w>=0.){ // it comes up in the paper like wet ink, from the middle of its top; lower down there never was more of it
     vec2 q=vW-uBleed.xy; float far=length(q*vec2(.36,q.y>0.?.17:.5))+(w.g-.5)*.55+(g.g-.5)*.14, e=1.75*uBleed.z-.06-far, in_=uBleed.z>=1.?1.:smoothstep(-.02,.05,e);
     c*=1.-(uBleed.z<1.?.55*exp(-abs(e-.03)/.07):0.);
-    float trace=exp(-abs(d-.03)/.035)*smoothstep(.45,.75,g.g*.6+w.a*.5)*.5*uBleed.w*(1.-in_); c=mix(c,vec3(.62,.74,.92),trace/(trace+in_+1e-4));
+    float trace=exp(-abs(d-.04)/.045)*smoothstep(.25,.65,g.g*.6+w.a*.5)*.8*uBleed.w*(1.-in_); c=mix(c,vec3(.68,.74,.84),trace/(trace+in_+1e-4));
     a*=max(in_,trace)*(1.-smoothstep(3.,7.4,q.y+(w.g-.5)*3.)); }
 #endif
   c=rubOut(c,grey,vP,m);
@@ -288,7 +291,7 @@ ${RUN_GLSL}${NIGHT_GLSL}${RUB_GLSL}void main(){ vec4 s=texture(uSky,vec2(vUv.x,1
   float thumb=textureLod(uWash,A*vec2(.07,.15)+.4,5.).g;
   vec3 grey=lead(.915+.03*(s.a-.7)-.10*smoothstep(.44,.72,thumb)*(.6+.5*g.g)*smoothstep(.62,.25,vUv.y)), plain=grey; float m=uReveal.z<0.?0.:1.;
   // By night the same sky, drained: what was moonlight is still paler.
-  if(uNight.a>0.) grey=mix(vec3(dot(col,vec3(.3,.59,.11)))*vec3(.80,.94,1.34),col,uTint)*(.94-.12*smoothstep(.44,.72,thumb)*g.g);
+  if(uNight.a>0.) grey=drained(col)*(.94-.12*smoothstep(.44,.72,thumb)*g.g);
   vec3 c=mix(grey,col,m);
   if(runs()){ float f=(front(vP,0.,.5)+(g.g-.5)*.5)*.62; m=smoothstep(0.,.07,f); c=soak(grey,col,f,m,w,g); }
   o=vec4(rubOut(c*(1.+(g.r-.5)*mix(.10,.17,m)),plain,vP,m),1.); }`;
@@ -298,7 +301,7 @@ void place(vec2 p){ vL=p; vec2 l=uWisp.xy+p*uWisp.z-uAnchor*(1.-uPar); vP=uCam+(
 /** Viskeren is where nobody painted: the wash stops short of a body made of bare paper, and below the knees there is no body yet. */
 export const WISP_BODY_VS = FRAME_GLSL + WISP_AT + `uniform vec4 uBox; void main(){ place(mix(uBox.xy,uBox.zw,vec2(gl_VertexID&1,gl_VertexID>>1))); }`;
 export const WISP_BODY_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `
-in vec2 vL; in vec2 vP; out vec4 o; uniform sampler2D uPaper,uWash; uniform vec4 uSeg[11]; uniform vec2 uRad[11]; uniform vec3 uSheet,uLead; uniform vec2 uFade; uniform vec4 uWisp; uniform float uVeil;
+in vec2 vL; in vec2 vP; out vec4 o; uniform sampler2D uPaper,uWash,uSky; uniform vec3 uAt; uniform vec2 uHalf; uniform vec4 uSeg[11]; uniform vec2 uRad[11]; uniform vec3 uSheet,uLead; uniform vec2 uFade; uniform vec4 uWisp; uniform float uVeil;
 void main(){ float d=-9.; vec2 side=vec2(0.);
   for(int i=0;i<11;i++){ vec2 p=vL-uSeg[i].xy, b=uSeg[i].zw-uSeg[i].xy; float h=clamp(dot(p,b)/dot(b,b),0.,1.), r=mix(uRad[i].x,uRad[i].y,h); vec2 q=p-b*h; float e=r-length(q);
     float k=clamp(.5+.5*(e-d)/.32,0.,1.); d=mix(d,e,k)+.32*k*(1.-k); side=mix(side,q/r,k); }
@@ -314,14 +317,15 @@ void main(){ float d=-9.; vec2 side=vec2(0.);
   float rim=exp(-pow((edge+.05)/.075,2.))*.26*m*foot*(1.-.5*uVeil);
   // So far off that the air has got into it.
   float a=in_*foot*mix(.86,.72,m)*(1.-.5*uVeil);
-  // It is the palest thing out there, also by night.
-  c*=min(ambient(vP,m)*1.3+.22,1.); o=vec4(c*a,a)+vec4(uLead,1.)*rim*(1.-a); }`;
+  if(uNight.a>0.){ // by night the sky goes through where nobody painted, a shade lighter, and no hill does: the pencil has to carry it
+    vec2 s=vP-uCam, u=(s-(uAt.xy-uCam)*uAt.z)/uHalf*.5+.5; vec3 sky=texture(uSky,vec2(u.x,1.-u.y)).rgb; c=mix(drained(sky),sky,m)*(1.+(g.r-.5)*.12)*(1.-tone*.16*g.b)+.032; a=in_*foot; rim*=.5; }
+  o=vec4(c*a,a)+vec4(uLead,1.)*rim*(1.-a); }`;
 export const WISP_LINE_VS = FRAME_GLSL + WISP_AT + `in vec2 aAt; in vec2 aRun; in float aPress; out vec3 vPen; void main(){ vPen=vec3(aRun,aPress); place(aAt); }`;
-export const WISP_LINE_FS = FRAME_GLSL + FRONT_GLSL + `
+export const WISP_LINE_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `
 in vec2 vL; in vec2 vP; in vec3 vPen; out vec4 o; uniform sampler2D uPaper; uniform vec3 uLead; uniform vec2 uFade; uniform vec4 uWisp;
 void main(){ float m=colour(vP,.05); vec4 g=texture(uPaper,vP*.17);
   float tooth=smoothstep(.75-vPen.z*.75,1.35-vPen.z*.6,g.g*.7+g.r*.6), foot=1.-smoothstep(uFade.x+.6,uFade.y+1.1,vL.y);
-  float a=smoothstep(1.,.35,abs(vPen.x))*vPen.z*(.35+.75*tooth)*foot*uWisp.w; o=vec4(mix(vec3(.33,.34,.39),uLead,m)*a,a); }`;
+  float a=smoothstep(1.,.35,abs(vPen.x))*vPen.z*(.35+.75*tooth)*foot*uWisp.w; o=vec4(mix(uNight.a>0.?uLead:vec3(.33,.34,.39),uLead,m)*a,a); }`;
 /** What it leaves behind: the picture rubbed out with the side of a hand: a pale, soft band where the paper shows through. */
 export const TRAIL_VS = FRAME_GLSL + `uniform vec4 uRect; uniform float uPar,uZ; uniform vec2 uAnchor; out vec2 vL;
 void main(){ vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1); vec2 w=mix(uRect.xy,uRect.zw,c); vL=w; gl_Position=project(w-uAnchor*(1.-uPar),uPar); gl_Position.z=uZ; }`;

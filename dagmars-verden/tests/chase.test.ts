@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { rng } from '../src/core/rng';
-import type { Drawing, Rig, SimInput } from '../src/core/types';
+import type { Drawing, Rig, SimInput, Stroke } from '../src/core/types';
 import { deriveAbilities } from '../src/creature/abilities';
 import { PAGES } from '../src/pages';
 import { buildRig } from '../src/rig/build';
-import { nextLoss, withoutLimb } from '../src/rig/lose';
+import { giveBack, nextLoss, withoutLimb } from '../src/rig/lose';
 import type { Body } from '../src/sim/body';
 import { PageRun } from '../src/sim/run';
 import { profileAt } from '../src/sim/page';
@@ -70,6 +70,20 @@ describe('a drawing without a limb', () => {
     expect([a.kind, b.kind]).toEqual(['tail', 'leg']);
     expect(b.root.x).toBeGreaterThan(rig.torso.x);
   });
+  test('somebody drawn on gets back what the hand took, but for what was drawn anew or rubbed out', () => {
+    const { drawing, rig } = living('cat'), { strokes: whole } = drawing, left = withoutLimb(drawing, rig, nextLoss(rig, back(rig))).strokes;
+    const line = (pts: [number, number][]): Stroke => ({ ...whole[0]!, pts: pts.map(([x, y]) => ({ x, y, p: 0.5, t: 0 })) }), gone = whole.filter((s) => !left.includes(s));
+    expect(gone.length).toBeGreaterThan(0);
+    const hat = line([[8, 0.2], [9, 0.2]]), more = giveBack([...left, hat], left, whole);
+    expect(more).toContain(hat);
+    for (const s of whole) expect(more).toContain(s);
+    expect(more.length).toBe(whole.length + 1);
+    // Another tail where the tail was; the paper begun anew.
+    const tail = gone.map((s) => ({ ...s, pts: s.pts.map((p) => ({ ...p, x: p.x + 0.3 })) })), anew = [...left, ...tail];
+    expect(giveBack(anew, left, whole)).toBe(anew);
+    const other = [hat];
+    expect(giveBack(other, left, whole)).toBe(other);
+  });
   test('is ready before the next step', () => {
     const ms: number[] = [];
     for (const name of GOLDEN) {
@@ -105,6 +119,19 @@ describe('the hand', () => {
     const r = start('cat', true), t = r.page.things!;
     run(r, 1, () => r.exited);
     expect([t.handX, t.after, t.taken]).toEqual([C.from, 0, 0]);
+  });
+  test('reaches out for everybody once, and of whoever has no limbs it gets only crumbs', () => {
+    for (const name of ['cat', 'ball']) {
+      const r = start(name), t = r.page.things!;
+      let at = 0;
+      run(r, 1, () => { const e = had(r.body, 'rubbed'); if (e) { expect(at).toBe(0); at = r.body.x; expect(e.value < 0, name).toBe(name === 'ball'); } return r.restored; });
+      expect(at, name).toBeGreaterThan(C.grasps); expect(at, name).toBeLessThan(C.grasps + 10);
+      expect(t.taken).toBe(name === 'ball' ? 0 : 1);
+    }
+    // Opened further on, the hand has met that one before.
+    const l = living('cat'), r = new PageRun(PAGES.hand, l.rig, l.a, { at: 4 });
+    run(r, 1, () => r.restored);
+    expect(r.page.things!.taken).toBe(0);
   });
   test('takes what is nearest, is content, draws back, and comes again', () => {
     const r = start(), t = r.page.things!;

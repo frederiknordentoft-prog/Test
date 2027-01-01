@@ -72,6 +72,23 @@ export function withoutLimb(d: Drawing, rig: Rig, limb: number): Drawing {
   return { ...d, strokes };
 }
 
+/** A line that was lost is made up for when this much of it has something new within so many squares. */
+const MOSTLY = 0.4, INSTEAD = 1;
+/** Somebody drew on what was `left` of the `whole`: that drawing with the lost lines back, but for those she made up for or whose remains she took away. The same array when there are none, or nothing of the first one is left. */
+export function giveBack(drawn: Stroke[], left: readonly Stroke[], whole: readonly Stroke[]): Stroke[] {
+  if (!drawn.some((s) => left.includes(s))) return drawn;
+  const fresh = drawn.filter((s) => !left.includes(s) && !whole.includes(s)).flatMap((s) => s.pts), bits = new Set<Stroke>();
+  const back = whole.filter((s) => {
+    if (left.includes(s) || drawn.includes(s)) return drawn.includes(s);
+    const own = new Set(s.pts), rest = left.filter((q) => q.pts.every((p) => own.has(p)));
+    for (const q of rest) for (const p of q.pts) own.delete(p);
+    if (!rest.every((q) => drawn.includes(q)) || [...own].filter((p) => fresh.some((q) => step(p, q) < INSTEAD)).length > MOSTLY * own.size) return false;
+    for (const q of rest) bits.add(q);
+    return true;
+  });
+  return back.every((s) => drawn.includes(s)) ? drawn : [...back, ...drawn.filter((s) => !bits.has(s) && !whole.includes(s))];
+}
+
 /** Which limb a hand that comes from `side` of the sheet gets: the one that reaches furthest that way, a head last. -1: there is only the trunk left. */
 export function nextLoss(rig: Rig, side: -1 | 1): number {
   let best = -1, far = -Infinity;

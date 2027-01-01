@@ -270,7 +270,7 @@ export class CreatureView {
     const t = page?.things, worms = page?.swarm;
     let n = 0;
     lamp.x = lamp.y = 1e9;
-    if (shines(b)) { lampOf(b, lamp); this.put(n++, lamp.x, lamp.y, 0.8 * lamp.r, 0.15, LAMP); }
+    if (shines(b)) { lampOf(b, lamp); this.put(n++, lamp.x, lamp.y, 0.8 * lamp.r, 0.3, LAMP); }
     if (worms && t) this.put(n++, t.swarm.x, t.swarm.y, worms.reach * 1.5, 1, WORMS);
     if (this.lights) for (const q of this.lights) if (n < LAMPS && Math.abs(q.x - lamp.x) + Math.abs(q.y - lamp.y) > 0.05 && !(worms && t && Math.abs(q.x - t.swarm.x) + Math.abs(q.y - t.swarm.y) < 0.05) && Math.abs(q.x - b.x) < q.r + this.rig.bounds.w) this.put(n++, q.x, q.y, q.r, 0.9, LAMP);
   }
@@ -283,10 +283,10 @@ export class CreatureView {
   }
   /** What the hand has rubbed out is on its way to it, or comes home. */
   private scatter(f: Frame, a: Animator, p: Program): void {
-    const t = a.place?.things, b = a.follows, n = this.crumbs!.step(Math.min(this.passed, 0.05), a.verts, t && t.handX > -90 ? t.handX : (b?.x ?? 0) - 9, t && t.handX > -90 ? t.handY : b?.y ?? 0);
+    const t = a.place?.things, b = a.follows, n = this.crumbs!.step(Math.min(this.passed, a.shed?.t ?? 9), a.verts, t && t.handX > -90 ? t.handX : (b?.x ?? 0) - 9, t && t.handX > -90 ? t.handY : b?.y ?? 0);
     if (!n) return;
     const home = a.flowing, [c, d] = this.tint;
-    setFrame(p.use(), f).set('uPen', home ? v3(d[0] + 0.12 * this.night, d[1] + 0.16 * this.night, d[2] + 0.28 * this.night) : v3(lerp(c[0], 0.62, 0.6), lerp(c[1], 0.66, 0.6), lerp(c[2], 0.78, 0.6))).set('uWhite', v3(0.93, 0.95, 0.99));
+    setFrame(p.use(), f).set('uPen', home ? v3(d[0] + 0.12 * this.night, d[1] + 0.16 * this.night, d[2] + 0.28 * this.night) : v3(lerp(c[0], 0.62, 0.6), lerp(c[1], 0.66, 0.6), lerp(c[2], 0.78, 0.6))).set('uWhite', v3(0.74, 0.79, 0.90));
     this.crumbs!.draw(n);
   }
 
@@ -310,7 +310,7 @@ export class CreatureView {
     const { torso: t, bounds: { w, h } } = this.rig, e = a.verts, m = this.middle * STRIDE;
     const [pa, pb] = PIGMENTS[this.page][Math.floor(this.pair * PIGMENTS[this.page].length)]!;
     return this.common(p, f, px).set('uPigA', pa).set('uPigB', pb).set('uBleed', this.bleed).set('uFoot', this.foot).set('uFace', this.face).set('uOwn', this.own?.color.tex ?? warmCreatures(this.gl).none).set('uOwned', this.own ? 1 : 0).set('uMat', this.baked.material.tex).set('uHas', this.has).set('uCast', v4(0, 0, 0, 0)).set('uPaper', this.paper).set('uSweep', v3(this.sweep * 1.12, t.x, t.y))
-      .set('uGleam', v2(this.gleam, 0.55 * Math.max(w, h))).set('uFlat', this.volume).set('uTurn', a.edge).set('uBody', v3(e[m]!, e[m + 1]!, 0.5 * Math.hypot(w, h))).set('uWet', v3(a.bare, a.bare, a.ink)).set('uRub', a.flowing ? 0 : 1).set('uLineInk', this.tint[0]).set('uTwine', a.winds);
+      .set('uGleam', v2(this.gleam, 0.55 * Math.max(w, h))).set('uFlat', this.volume).set('uTurn', a.edge).set('uBody', v3(e[m]!, e[m + 1]!, 0.5 * Math.hypot(w, h))).set('uWet', v3(a.bare, a.bare, a.ink)).set('uRub', a.flowing ? 0 : 1).set('uLineInk', this.tint[0]).set('uTwine', a.winds).set('uKept', this.night * (1 - 0.6 * (a.follows?.wet ?? 0)));
   }
 
   private drops(f: Frame, a: Animator, p: Program): void {

@@ -1,6 +1,6 @@
 import type { Frame } from '../core/frame';
 import { setFrame } from '../core/frame';
-import { Mesh, type GL } from '../core/gl';
+import { Mesh, type GL, type Tex } from '../core/gl';
 import { clamp, lerp, smooth } from '../core/math';
 import type { Kit } from './resources';
 import type { Wisp as Def } from './scene';
@@ -56,7 +56,7 @@ export class Wisp {
   }
 
   /** progress 0..1: it turns and goes. dx: how far it stands from its place. veil 0..1: held back behind somebody. */
-  draw(f: Frame, kit: Kit, progress: number, dx: number, veil: number, anchor: Float32Array, z: number) {
+  draw(f: Frame, kit: Kit, progress: number, dx: number, veil: number, anchor: Float32Array, z: number, sky: { tex: Tex; at: Float32Array; half: Float32Array }) {
     const { gl } = this.mesh, { def, at } = this, to = def.leave?.to ?? def.x, { par } = def;
     const turn = smooth(0.02, 0.24, progress), walk = smooth(0.16, 1, progress) * 0.35 + clamp((progress - 0.16) / 0.84, 0, 1) * 0.65;
     at[0] = def.x + dx + (to - def.x) * walk; at[1] = def.y; at[2] = def.size * (1 - 0.12 * walk); at[3] = def.lead * (1 - 0.5 * veil);
@@ -69,7 +69,7 @@ export class Wisp {
     // Standing, it moves a tenth of a pixel between two of these.
     const t = f.reducedMotion ? 0 : f.time, fresh = !this.n || turn > 0 || Math.abs(t - this.time) > REDRAW_S;
     if (fresh) { this.move(t, turn, Math.abs(to - def.x) * walk / def.size); this.sketch(); }
-    setFrame(kit.wispBody.use(), f).set('uPaper', kit.paper).set('uWash', kit.wash).set('uWisp', at).set('uPar', par).set('uZ', z).set('uAnchor', anchor)
+    setFrame(kit.wispBody.use(), f).set('uSky', sky.tex).set('uAt', sky.at).set('uHalf', sky.half).set('uPaper', kit.paper).set('uWash', kit.wash).set('uWisp', at).set('uPar', par).set('uZ', z).set('uAnchor', anchor)
       .set('uSeg', this.seg).set('uRad', this.radii).set('uBox', this.box).set('uSheet', def.paper).set('uVeil', veil).set('uLead', def.graphite).set('uFade', this.fade);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     setFrame(kit.wispLine.use(), f).set('uPaper', kit.paper).set('uWisp', at).set('uPar', par).set('uZ', z).set('uAnchor', anchor).set('uLead', def.graphite).set('uFade', this.fade);

@@ -1,11 +1,11 @@
 import type { Abilities, Rig, SimInput, SolutionTag, Tern } from '../core/types';
 import { clamp } from '../core/math';
 import { createBody, emit, stepBody, type Body } from './body';
-import { lampOf, shines } from './light';
+import { shines } from './light';
 import { profileAt, type PageDef } from './page';
 import { shapeOf } from './shape';
 import { ceilingOver, climbTop, isVoid, wallBetween, waterAt } from './terrain';
-import { inShy, leverShare, livePage, reachesShy, stepThings } from './things';
+import { drift, inShy, leverShare, livePage, opensShy, stepThings } from './things';
 
 /** 'look': the creature looks at what matters. 'measure': a pencil line shows the measure too. */
 export type Hint = 'none' | 'look' | 'measure';
@@ -120,6 +120,7 @@ export class PageRun {
     const { page, all, others, body: b } = this, t = page.things!, was = t.hooked;
     all.length = 0; if (!away) all.push(b);
     for (const o of others) if (o !== b) all.push(o);
+    if (page.shy) { if (this.hint !== 'none' && t.open < 0.5) drift(page.shy, t, dt); else t.spark.r = t.spark.t = 0; }
     stepThings(page, all, dt);
     if (t.hooked && !was) this.strong = leverShare(page.lever!, b) >= 1 ? b : null;
   }
@@ -171,8 +172,7 @@ export class PageRun {
     this.jumped ||= b.airTime > 0.15;
     this.climbed ||= b.climbing && b.up > 1;
     const { shy } = this.page;
-    const gives = (q: Body) => shines(q) && reachesShy(shy!, lampOf(q, { x: 0, y: 0, r: 0 }));
-    this.lent ||= shy !== undefined && inShy(shy, b) && !gives(b) && this.others.some(gives);
+    this.lent ||= shy !== undefined && inShy(shy, b) && !opensShy(shy, b) && this.others.some((q) => opensShy(shy, q));
     const w = b.wet > 0 ? waterAt(this.page, b.x) : null;
     // What counts is how it got through the middle, not wet feet by the bank.
     if (w && b.x > w.rect.x0 + 8 && b.x < w.rect.x1 - 8) { this.swam = true; this.waded ||= b.mode === 'ground'; }

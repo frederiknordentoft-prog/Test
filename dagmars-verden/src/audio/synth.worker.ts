@@ -7,9 +7,11 @@ export type Rendered = { id: string; clip: Clip };
 /** A voice, or all a chapter needs that is not there yet. */
 export type Order = { key: string; voice: Voice } | { chapter: SoundId[] };
 const send = (id: string, clip: Clip) => postMessage({ id, clip } satisfies Rendered, { transfer: clip.ch.map((c) => c.buffer) });
-type Job = { chapter?: true; run: () => void };
-const sound = (id: SoundId) => () => send(id, renderSound(id));
-let queue: Job[] = catalog().filter((id) => !chaptersOf(id)).map((id) => ({ run: sound(id) })), busy = true;
+/** `at`: its place in the order things are needed in. */
+type Job = { at: number; chapter?: boolean; run: () => void };
+const ORDER = catalog();
+const sound = (id: SoundId): Job => ({ at: ORDER.indexOf(id), chapter: !!chaptersOf(id), run: () => send(id, renderSound(id)) });
+let queue = ORDER.filter((id) => !chaptersOf(id)).map(sound), busy = true;
 
 /** One sound per task, so that a new creature's voice can jump the queue. */
 function next() {
@@ -18,8 +20,8 @@ function next() {
   if (job) { job.run(); setTimeout(next, 0); }
 }
 onmessage = ({ data: e }: MessageEvent<Order>) => {
-  if ('chapter' in e) queue = [...e.chapter.map((id): Job => ({ chapter: true, run: sound(id) })), ...queue.filter((j) => !j.chapter)];
-  else queue.unshift(...MOODS.flatMap((m) => Array.from({ length: VOICE_TAKES }, (_, t): Job => ({ run: () => send(`${e.key}/${m}/${t}`, renderVoice(e.voice, m, t)) }))));
+  if ('chapter' in e) queue = [...queue.filter((j) => !j.chapter), ...e.chapter.map(sound)].sort((a, b) => a.at - b.at);
+  else queue.unshift(...MOODS.flatMap((m) => Array.from({ length: VOICE_TAKES }, (_, t): Job => ({ at: -1, run: () => send(`${e.key}/${m}/${t}`, renderVoice(e.voice, m, t)) }))));
   if (!busy) next();
 };
 next();

@@ -9,7 +9,7 @@ export type Zone =
   /** Wobbly footing: a creature too tall for its stance topples. */
   | { kind: 'topple'; rect: Rect }
   /** Water of density 0.95. rect.y0 is the surface, the ground under it is the bottom. current: tern/s, negative flows back towards the start. */
-  | { kind: 'water'; rect: Rect; current: number }
+  | { kind: 'water'; rect: Rect; current: number; /** From y0 down it gets heavier, and from y1 on it is this dense: what weighs less hangs there and never sees the bottom. */ brine?: { y0: Tern; y1: Tern; density: number } }
   /** Running resin on a steep face: whoever does not keep climbing sinks back at this speed, tern/s. */
   | { kind: 'resin'; rect: Rect; slide: number };
 
@@ -30,15 +30,15 @@ export type Shade = { x0: Tern; x1: Tern; y: Tern };
 export type Swarm = { from: { x: Tern; y: Tern }; to: { x: Tern; y: Tern }; seconds: number; reach: Tern };
 /** Night moths gather around whoever shines further than `over` in there, and shove. */
 export type Moths = { rect: Rect; over: Tern };
-/** Something alive that fills a passage and only draws aside for light that falls on any of rect; x, y is its heart. Open after `hold` seconds, and shut again when it is dark. */
+/** Something alive that fills a passage and only draws aside for light that falls on any of rect, a little for light that nearly does; x, y is its heart. Open after `hold` seconds, and shut again when it is dark. */
 export type Shy = { x: Tern; y: Tern; rect: Rect; hold: number };
 /**
  * One thread over nothing: the ground between x0 and x1 is hung up at both ends and sags under what walks on it. holds: mass per foot; more and it breaks there, and is mended after `mend` seconds.
  * While it is broken the vertices inside the hole have y VOID and stand over its two edges.
  */
 export type Web = { x0: Tern; x1: Tern; holds: number; sag: Tern; mend: number };
-/** Viskeren's hand comes after whoever is led, from `from` to `to`, and rubs out what it touches. pace: parts of that creature's own walking speed, never slower than `least` tern/s. */
-export type Chase = { from: Tern; to: Tern; pace: number; least: number; /** Seconds it is content after it got something. */ rest: number };
+/** Viskeren's hand comes after whoever is led, from `from` to `to`, and rubs out what it touches. pace: parts of that creature's own walking speed, never slower than `least` tern/s. Whoever gets past `grasps` untouched, it reaches out for, once. */
+export type Chase = { from: Tern; to: Tern; grasps: Tern; pace: number; least: number; /** Seconds it is content after it got something. */ rest: number };
 
 /** What moves by itself on a page, and is the same for everybody who is there. Only sim/things.ts writes it. */
 export type Things = {
@@ -51,12 +51,12 @@ export type Things = {
   calm: boolean; /** Then: how close it would have been to waking, and 1 for good once it would have. */ heard: number;
   /** One for each shade; where the glow-worms are; how many moths have come, 0..1, and where they are. */
   lit: Float32Array; swarm: { x: Tern; y: Tern }; /** Parts of its way a second, signed; seconds it rests yet. */ swarmWay: number; swarmRest: number; /** On the way to somebody who waits. */ fetching: boolean; moths: number; mothX: Tern; mothY: Tern;
-  /** How far the shy one has drawn aside, 0..1. */
-  open: number;
+  /** How far the shy one has drawn aside, 0..1: past a half there is room. A small light that drifts by it when somebody does not get on, r 0 when there is none, and for how long it has been on its way. */
+  open: number; spark: { x: Tern; y: Tern; r: Tern; t: number };
   /** The thread: how near it is to breaking where somebody stands, 0..1; where it is broken, and for how many seconds yet, 0 when whole. */
   strain: number; tornAt: Tern; torn: number; /** What landings add to it, and it dies away slowly; the first vertex of the thread in page.ground, and for each of them where it was hung up, how far it hangs below that and how fast it swings. */ jolt: number; knot: number; hung: Float32Array; hang: Float32Array; swing: Float32Array;
-  /** The hand: where its finger tips are; 0 waiting .. 1 after you; seconds it is still content; and how many pieces it has taken. */
-  handX: Tern; handY: Tern; after: number; content: number; taken: number;
+  /** The hand: where its finger tips are; 0 waiting .. 1 after you; seconds it is still content; how many pieces it has taken; and whether it has had anything at all. */
+  handX: Tern; handY: Tern; after: number; content: number; taken: number; had: boolean;
 };
 
 /** How the obstacle was passed, from entering it to the goal. */

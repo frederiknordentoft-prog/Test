@@ -126,6 +126,8 @@ export class Legs {
   release(s: Stance): void {
     for (const f of this.feet) if (f.state !== FREE) this.free(f, (f.x - s.x) * -s.dir, f.y - s.y);
   }
+  /** They hang where they were drawn, and have stood nowhere. */
+  home(): void { for (const f of this.feet) this.free(f, f.home.x, f.home.y); }
   private free(f: Foot, bx: Tern, by: Tern): void { f.state = FREE; f.bx = bx; f.by = by; f.hold = 0; }
 
   /** The frame the feet are counted in has turned: those that stand stay where they are in the world. */

@@ -7,6 +7,7 @@ import type { PageDef } from '../sim/page';
 import { NIGHT_GLSL, type Night } from './dark';
 import type { Kit } from './resources';
 import { FRONT_GLSL } from './shader';
+import { strayAt } from './shy';
 
 const WORMS = 26, MOTHS = 30, LAMPS = 6, CORNERS = 6, STRIDE = 8;
 /** aFly: middle, half size, angle. aLook: how far the wings are open 0..1, alpha, what it is (0 haze, 1 worm, 2 moth), seed. */
@@ -17,7 +18,7 @@ export const FLY_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `in vec2 vQ; in vec
 /** A wing is an egg that leans: middle, half axes, lean. */
 float egg(vec2 p,vec2 c,vec2 r,float a){ p-=c; p=vec2(p.x*cos(a)+p.y*sin(a),p.y*cos(a)-p.x*sin(a))/r; p.y*=1.+.35*p.x; return (1.-length(p))*min(r.x,r.y); }
 void main(){ float d=length(vQ), m=colour(vP,1.);
-  if(vLook.z<.5){ float a=max(1.-d,0.); int i=int(vLook.w+.5); o=vec4(uHue[i]*a*sqrt(a)*(.5+.5*a)*vLook.y*(.9+.2*vnoise(vP*1.3+uTime*.05)),0.); return; }
+  if(vLook.z<.5){ float a=max(1.-d,0.); int i=int(vLook.w+.5); vec3 c=uHue[i]*a*sqrt(a)*(.5+.5*a)*vLook.y*(.9+.2*vnoise(vP*1.3+uTime*.05))*(1.-.6*m); o=vec4(c,max(c.r,max(c.g,c.b))*m); return; }
   if(vLook.z<1.5){ vec3 c=mix(vec3(.86,1.,.52),vec3(.55,1.,.80),vLook.w); float core=smoothstep(.20,.07,d); o=vec4((c*.62*exp(-d*d*9.)*max(1.-d,0.)+vec3(1.,1.,.86)*core)*vLook.y,core*.5*vLook.y); return; }
   vec2 p=vec2(abs(vQ.x)/max(vLook.x,.10),vQ.y); float aa=1.3/vPx;
   float fore=egg(p,vec2(.47,-.20),vec2(.50,.27),-.42), hind=egg(p,vec2(.33,.30),vec2(.34,.27),.55), body=(.09-length(vec2(vQ.x,max(abs(vQ.y+.02)-.30,0.))))*1., wing=max(fore,hind);
@@ -31,13 +32,13 @@ void main(){ float d=length(vQ), m=colour(vP,1.);
 type Moth = { x: number; y: number; vx: number; vy: number; hx: number; hy: number; r: number; w: number; p: number; size: number; turn: number };
 export class Flyers {
   private mesh: Mesh; private v: Float32Array; private n = 0; private moths: Moth[] = [];
-  private worms: { a: number; b: number; p: number; r: number; hue: number }[] = [];
+  private stray = new Float32Array(3); private worms: { a: number; b: number; p: number; r: number; hue: number }[] = [];
   constructor(gl: GL, private kit: Kit, private page: PageDef, private night: Night) {
     const r = rng(47), m = page.moths?.rect;
     if (page.swarm) for (let i = 0; i < WORMS; i++) this.worms.push({ a: 0.35 + r() * 0.8, b: 0.5 + r() * 0.9, p: r() * 6.28, r: 0.35 + r() ** 0.6, hue: r() });
     // Until there is light they sit and drift far out in the dark.
     if (m) for (let i = 0; i < MOTHS; i++) { const hx = m.x0 + r() * (m.x1 - m.x0), hy = m.y0 + r() * (m.y1 - m.y0) * 0.8; this.moths.push({ x: hx, y: hy, vx: 0, vy: 0, hx, hy, r: 1.1 + r() * 2.2, w: (1.4 + r() * 2.2) * (r() < 0.5 ? -1 : 1), p: r() * 6.28, size: 0.26 + r() * 0.2, turn: 0 }); }
-    this.v = new Float32Array((LAMPS + this.worms.length + this.moths.length) * CORNERS * STRIDE);
+    this.v = new Float32Array((LAMPS + 2 + this.worms.length + this.moths.length) * CORNERS * STRIDE);
     this.mesh = new Mesh(gl, [4, 4], this.v, undefined, true);
   }
   get tris() { return this.n * 2; }
@@ -55,6 +56,8 @@ export class Flyers {
       const u = time * calm, s = w.r * 1.7, x = t.swarm.x + s * Math.sin(u * w.a + w.p) + 0.25 * Math.sin(u * 2.1 + w.p * 3), y = t.swarm.y + 0.62 * s * Math.sin(u * w.b + w.p * 2) + 0.14 * Math.sin(u * 2.9 + w.p * 5);
       this.put(x, y, 0.42, 0, 0, 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(u * (1.1 + w.a) + w.p * 7)) ** 1.5, 1, w.hue);
     }
+    const { shy } = this.page;
+    if (shy) { strayAt(shy, time, this.stray); const [x, y, k] = this.stray as unknown as [number, number, number]; this.put(x, y, 1.9, 0, 0, 0.45 * k, 1, 0.8); this.put(x, y, 0.5, 0, 0, k, 1, 0.8); }
     const dt = Math.min(f.dt, 0.05);
     this.moths.forEach((q, i) => {
       // They come one by one, and stay as long as there is something to circle.

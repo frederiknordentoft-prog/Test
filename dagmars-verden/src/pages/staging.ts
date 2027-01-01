@@ -53,8 +53,8 @@ export const STAGING: Record<PageId, Staging> = {
   deep: { shots: shots([6, 34, 0.24], [13, 41, 0.4, 9], [20, 40, 0.34, 7.5], [29, 36, 0.24, 5.5], [43, 36, 0.22, 5], [54, 36, 0.24], [65, 35, 0.16]), haunts: haunts([9.4, 20, 4], [71, 77, -6]) },
   // Everything hangs in the upper half: below it there is only night.
   thread: { shots: shots([6, 33, 0.16], [15, 40, 0.36, 7.5], [29, 40, 0.38, 6], [44, 38, 0.28], [52, 35, 0.16]), haunts: haunts([10.6, 24, -2], [58.5, 66, -8]) },
-  // Room ahead for whoever runs, and behind just enough for what comes.
-  hand: { shots: shots([8, 36, 0.17, 5], [18, 40, 0.19, 6.5], [124, 40, 0.19, 6.5], [135, 38, 0.18, 5], [142, 35, 0.15]), haunts: haunts([4.4, 0, -4], [146.5, 152, -6]) },
+  // Whoever runs is in the middle: as much room for what comes as for the way home.
+  hand: { shots: shots([8, 36, 0.17, 5], [16, 40, 0.19, 0], [124, 40, 0.19, 0], [135, 38, 0.18, 5], [142, 35, 0.15]), haunts: haunts([4.4, 0, -4], [146.5, 152, -6]) },
 };
 
 /** The picture from x, written into `out`. */

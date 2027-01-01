@@ -44,9 +44,9 @@ describe('the hand', () => {
     expect(home(GOLDEN, 2).length).toBeGreaterThanOrEqual(0.9 * GOLDEN.length);
     expect(home(GOLDEN, 12).length, 'only the trunk').toBeGreaterThanOrEqual(0.9 * GOLDEN.length);
   });
-  test('whoever runs without stopping is never touched, but feels it behind', () => {
-    for (const n of GOLDEN) for (const k of [0, 2, 5, 12]) { const c = go(n, k, 'bot'); if (c.falls === 0) { expect([c.rubbed, c.gone], `${n} without ${k}`).toEqual([0, 0]); expect(c.near, n).toBeLessThan(11); } }
-    for (const n of CAST) { const c = go(n, 0, 'finger'); expect([c.rubbed, c.gone], n).toEqual([0, 0]); }
+  test('whoever runs without stopping is touched exactly once', () => {
+    for (const n of GOLDEN) for (const k of [0, 2, 5, 12]) { const c = go(n, k, 'bot'); if (c.falls === 0) expect([c.rubbed, c.gone], `${n} without ${k}`).toEqual([1, 0]); }
+    for (const n of CAST) { const c = go(n, 0, 'finger'); expect([c.rubbed, c.gone], n).toEqual([1, 0]); }
   });
   test('whoever stops and turns is caught now and then, and always gets home', () => {
     for (const n of CAST) {

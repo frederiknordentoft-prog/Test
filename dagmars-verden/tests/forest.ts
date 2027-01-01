@@ -57,7 +57,8 @@ export function forest({ page, unlocked, also, comfort, dir = 'forest', answers 
     const md = [`# Side ${PAGE_ORDER.indexOf(page) + 1}: hvem kan komme igennem`, '', `Skrevet af \`npm run test:solutions\`. Højst 100 s og ${TRIES} forsøg; – betyder ikke igennem. De første ${unlocked.length} blæk er låst op, når siden mødes.`, '', '## De tolv', '', ...table(CAST), '', '## Alle golden-tegninger', '', ...table(GOLDEN), ''];
     mkdirSync(new URL(`./${dir}/`, import.meta.url), { recursive: true });
     writeFileSync(new URL(`./${dir}/${page}.md`, import.meta.url), md.join('\n'));
-  });
+    // Plays everybody in every ink: on a busy machine that takes its time.
+  }, 180000);
   test('at least three kinds of body get through in the inks there are', () => {
     const kinds = new Set([...unlocked, ...answers].flatMap((i) => solvers(i, GOLDEN).map(kind)));
     expect(kinds.size, [...kinds].join(', ')).toBeGreaterThanOrEqual(3);

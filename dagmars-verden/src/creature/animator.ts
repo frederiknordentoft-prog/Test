@@ -19,8 +19,8 @@ const LEAP = 0.62;
 const LEVEL: Ground = () => 0;
 /** So high over the ground a hind end begins to draw together that has no room below. */
 const ROUND = 1.5;
-/** Seconds a limb takes to go white and crumble, and the picture of one body to slide into that of the next. */
-const CRUMBLES = 0.26, MELTS = 0.24;
+/** Seconds a limb takes to go white and crumble, the picture of one body to slide into that of the next, and a limb to run back. */
+const CRUMBLES = 0.26, MELTS = 0.24, FLOWS = 1.6;
 /** What another body takes over as it is. */
 const CARRIED = ['mx', 'my', 'vel', 'swim', 'sink', 'work', 'soft_', 'still', 'awake', 'pull', 'felt', 'heed', 'soaked', 'drenched', 'dripped', 'time', 'dir', 'flip', 'flipFrom', 'vx', 'ax', 'exert', 'glide', 'push', 'pushY', 'taps', 'spin', 'effort', 'rollWas', 'stretch', 'slump', 'slipped', 'bare', 'ink'] as const;
 
@@ -170,8 +170,10 @@ export class Animator {
     });
   }
 
-  /** The simulated body to follow, the ground it walks on, and the page if there is more to feel than ground. */
+  /** The simulated body to follow, the ground it walks on, and the page if there is more to feel than ground. Somewhere else its feet forget where they stood, and it is all there again. */
   bind(body: Body, ground: Ground, page: PageDef | null = null): void {
+    if (Math.hypot(body.x - this.wasX, body.y - this.wasY) > 0.5) this.legs.home();
+    this.shed = this.melt = null; this.fresh = false;
     this.body = body; this.ground = ground; this.page = page; this.feltX = body.x; this.feltY = NaN; this.awake = page?.things?.awake ?? -1; this.face.k = 0; this.dir = this.rig.locomotion === 'roll' ? this.rig.facing : body.facing; this.flip = 1;
     this.m.cut = true; this.vx = body.vx; this.rollWas = body.roll;
   }
@@ -208,7 +210,7 @@ export class Animator {
 
   // ---- a limb less, a limb more ----
 
-  /** The hand has got this limb of rig.limbs: it goes white and crumbles at once. What flies off is gone after `seconds`. */
+  /** The hand has got this limb of rig.limbs: it goes white and crumbles at once. What is left of it in the air is gone after `seconds`. */
   crumble(limb: number, seconds = 0.9): void {
     const l = this.rig.limbs[limb];
     if (!l || this.shed?.way === 1) return;
@@ -258,7 +260,7 @@ export class Animator {
   }
   private nearest(x: Tern, y: Tern): number { const { verts } = this; let best = 0, near = Infinity; for (let v = 0; v < this.count; v++) { const d = (verts[v * STRIDE + 2]! - x) ** 2 + (verts[v * STRIDE + 3]! - y) ** 2; if (d < near) { near = d; best = v; } } return best; }
   /** As takeOver, when this body has limbs that `from` had lost: they come running back as ink. */
-  flowBack(from: Animator, seconds = 1.6): void {
+  flowBack(from: Animator, seconds = FLOWS): void {
     this.takeOver(from);
     this.maimed = false;
     if (this.body?.mode === 'ink') return;
@@ -666,6 +668,8 @@ export class Animator {
       if (k === 0) this.melt = null;
     }
     if (!shed) return;
+    // Nobody comes after it any more: what was just rubbed out of it runs back.
+    if (shed.way > 0 && this.page?.things?.calm) { shed.way = -1; shed.t = 0; shed.seconds = FLOWS; this.fresh = true; }
     shed.t += dt;
     const k = shed.t / (shed.way > 0 ? CRUMBLES : shed.seconds);
     if (shed.way < 0 && k >= 1) { this.shed = null; return; }

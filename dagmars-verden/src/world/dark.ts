@@ -16,26 +16,31 @@ const GLOW: RGB = NIGHT.accent, WORMS: RGB = [0.72, 0.94, 0.56], MOON: RGB = [0.
 export const NIGHT_GLSL = `
 uniform vec4 uNight; uniform vec4 uFall; // what the dark leaves of white paper, and how deep it is, 0 by day; then the height below which it gets deeper, by how much, and what stays of it when the colour is back
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uHue[${LAMPS}]; // x, y, reach, strength
+uniform vec4 uDusk; // while the page is faded: what the dark leaves of white paper then, nearly grey, and how much of its light the sky has
 uniform float uTint; // how much colour the faded sky has kept
 uniform vec2 uRub; // left of x the hand has rubbed everything out
-vec3 ambient(vec2 p,float m){ return mix(vec3(1.),uNight.rgb*exp(-max(p.y-uFall.x,0.)*uFall.y),uNight.a*mix(1.,uFall.z,m)); }
+vec3 ambient(vec2 p,float m){ return mix(vec3(1.),mix(uDusk.rgb,uNight.rgb,m)*exp(-max(p.y-uFall.x,0.)*uFall.y),uNight.a*mix(1.,uFall.z,m)); }
 /** rag: what the paper does to the edge of the light. to: where the light comes from. */
 vec3 lamps(vec2 p,float par,float rag,out vec2 to){ vec3 s=vec3(0.); to=vec2(0.); if(par<.45) return s;
   for(int i=0;i<${LAMPS};i++){ vec4 L=uLamp[i]; if(L.w<=0.) continue; vec2 e=(L.xy-p)/L.z; float q=L.w*(1.-smoothstep(.12,1.04,length(e)+rag));
     s+=mix(uHue[i],vec3(1.,1.02,.90),.55*q*q)*q*(i>0?1.5:1.); to+=e*q; }
   return s*smoothstep(.45,.95,par)*(par>1.05?.30:1.); }
-vec3 inNight(vec3 c,vec2 p,float par,float m){ if(uNight.a<=0.) return c; vec2 to; return c*(ambient(p,m)+lamps(p,par,0.,to)); }
+/** The same lamp does less where it is light already: nothing burns out. */
+vec3 shone(vec3 dim,vec3 lit){ return dim+lit*clamp(1.32-1.28*dim,.05,1.); }
+vec3 inNight(vec3 c,vec2 p,float par,float m){ if(uNight.a<=0.) return c; vec2 to; return c*shone(ambient(p,m),lamps(p,par,0.,to)); }
+/** The painted sky as it is before its colour comes: drained, in the grey of this page. */
+vec3 drained(vec3 c){ const vec3 L=vec3(.3,.59,.11); return mix(dot(c,L)*uDusk.rgb/max(dot(uDusk.rgb,L),.01),c,uTint)*uDusk.a; }
 float rubbed(vec2 p,float edge){ return uRub.y<=0.?0.:uRub.y*smoothstep(-.10,.16,uRub.x-p.x+edge*2.8+.9*sin(p.y*.55+uRub.x*.12)+.3*sin(p.y*2.3)); }
 `;
 
 export class Night {
   readonly lamps = new Float32Array(LAMPS * 4); private hues = new Float32Array(LAMPS * 3);
-  private tint = 0.25; private dark = new Float32Array(4); private fall = new Float32Array(4); private rub = new Float32Array(2);
+  private tint = 0.25; private dark = new Float32Array(4); private dusk = new Float32Array(4); private fall = new Float32Array(4); private rub = new Float32Array(2);
   private found: { x: number; y: number; r: number }[] = [];
   /** How bright each lamp is by now: nobody is switched on. */
   private glow = new Float32Array(LAMPS);
   constructor(private page: PageDef, n?: NightSky) {
-    if (n) { this.dark.set([...n.dark, n.deep]); this.fall.set([n.from ?? 1e6, n.perTern ?? 0, n.calm ?? 0.3, 0]); this.tint = n.hue ?? 0.25; }
+    if (n) { this.dark.set([...n.dark, n.deep]); this.dusk.set([...(n.dusk ?? n.dark), n.sky ?? 1]); this.fall.set([n.from ?? 1e6, n.perTern ?? 0, n.calm ?? 0.3, 0]); this.tint = n.hue ?? 0.25; }
     this.rub[0] = -1e4;
   }
   get on() { return this.dark[3]! > 0; }
@@ -85,5 +90,5 @@ export class Night {
     return clamp(best, 0, 1);
   }
   /** Programs are shared between pages: to be called whenever one is taken into use. */
-  set(p: Program): Program { return p.set('uNight', this.dark).set('uFall', this.fall).set('uLamp', this.lamps).set('uHue', this.hues).set('uRub', this.rub).set('uTint', this.tint); }
+  set(p: Program): Program { return p.set('uNight', this.dark).set('uFall', this.fall).set('uLamp', this.lamps).set('uHue', this.hues).set('uRub', this.rub).set('uTint', this.tint).set('uDusk', this.dusk); }
 }

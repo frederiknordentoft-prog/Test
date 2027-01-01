@@ -14,10 +14,10 @@ import type { Sheet } from './ink/sheet';
 import { PAGES } from './pages/index';
 import { shotAt, STAGING, type Haunt, type Shot } from './pages/staging';
 import { rigAsync } from './rig/client';
-import { lookingAs, nextLoss, withoutLimb } from './rig/lose';
+import { giveBack, lookingAs, nextLoss, withoutLimb } from './rig/lose';
 import { createBody, stepBody, type Body } from './sim/body';
 import { Gestures, type OnScreen } from './sim/gesture';
-import { lightsOf, type Light } from './sim/light';
+import { lampOf, lightsOf, type Light } from './sim/light';
 import { profileAt, VOID, type PageDef, type Things } from './sim/page';
 import { landingBefore, PageRun } from './sim/run';
 import { livePage, stepThings } from './sim/things';
@@ -54,8 +54,6 @@ const DISSOLVE_S = 0.7;
 const SORE_S = 4.5;
 /** Seconds between two times the trunk stirs by itself, and how hard. */
 const STIRS_S = 5, STIR = 1.1;
-/** How far the picture leans in when the hand is near: parts of its width. */
-const LEANS = 0.06;
 /** Left alone this long it looks where the page goes on; if nobody has ever led it, it takes a few steps by itself. */
 const BORED_S = 6, RESTLESS_S = 10;
 
@@ -120,7 +118,7 @@ export class Stage {
   private held = 0; private call = 0;
   private readonly spot: OnScreen = { x: 0, y: 0, halfW: 0, height: 0, airborne: false };
   private finger: { x: number; y: number } | null = null;
-  private cam = { x: 0, y: 0, view: 32, foot: 0.16, lead: 4.5, cut: true }; private sheetK = 0; private push = 0; private focus = { x: 0, y: 0 };
+  private cam = { x: 0, y: 0, view: 32, foot: 0.16, lead: 4.5, cut: true }; private sheetK = 0; private focus = { x: 0, y: 0 };
   private scene: Target | null = null; private sf: Frame = makeFrame();
   private readonly shot: Shot = { x: 0, view: 0, foot: 0, ahead: 0 };
   /** 1 while the finger leads it on: then the picture follows and does not linger. */
@@ -261,7 +259,8 @@ export class Stage {
   }
   private compose(strokes: Stroke[]): Drawing {
     const h = this.hero?.drawing;
-    if (h && (this.hunted ? sameStrokes(h.strokes, strokes) : isStill(h, strokes))) return { ...h, strokes };
+    // The sheet may have been opened just before the hand got something.
+    if (h && (this.hunted ? sameStrokes(h.strokes, strokes) || this.whole && sameStrokes(this.whole.drawing.strokes, strokes) : isStill(h, strokes))) return { ...h, strokes };
     return { id: crypto.randomUUID(), bookId: this.o.bookId, createdAt: new Date().toISOString(), pageId: this.page.id, strokes, version: 1 };
   }
 
@@ -269,25 +268,30 @@ export class Stage {
     clearTimeout(this.rigTimer);
     this.waking = true;
     const ready = this.rigging && sameStrokes(this.rigging.strokes, strokes) ? this.rigging : this.startRig(strokes);
-    const rig = await ready.rig;
+    const d = this.compose(strokes), old = this.hero, edited = old?.drawing.id === d.id, { whole } = this;
+    if (!edited) d.id = ready.id;
+    // Somebody new is made of what the hand has left, and what it took will flow back to that one.
+    const all = whole && old && !edited ? { ...d, strokes: giveBack(strokes, old.drawing.strokes, whole.drawing.strokes) } : d;
+    const [rig, more] = await Promise.all([ready.rig, all.strokes === strokes ? null : rigAsync(all)]);
     if (this.dead) return;
-    const d = this.compose(strokes), f = this.f, old = this.hero, edited = old?.drawing.id === d.id;
-    d.id = edited ? d.id : ready.id;
+    const f = this.f;
     const who = embody(this.k, d, rig, this.sheet.view(f).ppt);
     const here = old && this.run ? this.run.body : null;
     if (this.run && this.hunted) this.run.shed(who.rig, who.abilities);
     else if (this.run) this.run.replace(who.rig, who.abilities, edited);
     else this.run = new PageRun(this.page, who.rig, who.abilities, { restored: this.o.restored, attempts: this.attempts });
     // The one who was drawn first is not here any more, but safe and whole in the book.
-    if (this.hunted && !edited && this.whole && this.whole !== old) this.whole.dispose();
-    if (this.hunted) { this.forget(); if (!edited) this.whole = null; }
+    if (!edited && whole && whole !== old) whole.dispose();
+    if (this.hunted) { this.forget(); if (!edited) this.whole = more && remains(this.k, who, all, lookingAs(more.rig, rig)); }
     if (old && (edited || this.hunted)) old.dispose();
     else if (old && here) { if (this.flock) this.leave(old, here); else this.stay(old, here); }
     this.hero = who; this.away = this.depth = 0; this.draftKept = null; this.rigging = null; this.sore = 0; this.alone = 0;
-    if (!this.hunted || !edited) this.host.drawn(d);
+    if (!this.hunted || !edited) this.host.drawn(all);
     this.saveDrafts(); this.tell();
     this.sheet.hideInk();
-    this.wake = new Awakening(who, this.run.body, this.floor, this.sheet.view(f), this.k.audio, { surface: this.surface(this.run.body), reducedMotion: f.reducedMotion });
+    who.view.page = this.page.id;
+    const { body } = this.run;
+    this.wake = new Awakening(who, body, (x) => this.under(body, x), this.sheet.view(f), this.k.audio, { surface: this.surface(body), reducedMotion: f.reducedMotion, page: this.page });
   }
   /** Whoever was here before stays and lives here from now on. It walks home if there is a way, else it seeps through the ground. */
   private stay(who: Being, body: Body) {
@@ -518,6 +522,8 @@ export class Stage {
       else if (e.kind === 'rubbed') {
         audio.play('rubOut', { pan }); say('worry'); this.jolt = 0.04;
         this.losing = this.foresee(e.value);
+        // Nothing of this one sticks out: it only felt the finger tips.
+        if (e.value < 0) hero.animator.mind.startle();
       }
       else if (e.kind === 'slip') audio.footstep(this.surface(b), b.a.mass * 0.6, pan);
       else if (e.kind === 'wobble' || e.kind === 'topple' || e.kind === 'blown') say('worry');
@@ -579,7 +585,12 @@ export class Stage {
       a.under = under; a.deepwater = 0.7 * under; a.crickets = a.crickets! * (1 - under);
       if (b && under > 0.9 && every(4.3)) audio.play('bubbles', { pan: this.pan(b.x), gain: 0.6 });
     }
-    if (shy) { const way = Math.sign(Math.round((t.open - was.open) * 1e4)); if (way && way !== was.way) { was.way = way; audio.play(way > 0 ? 'shyOpen' : 'shyClose', { pan: this.pan(shy.x), gain: 0.3 + 0.7 * near(shy.x, 16) }); } was.open = t.open; }
+    if (shy) {
+      // Where it turned last. When it only trembles it is quiet.
+      const way = Math.sign(t.open - was.open), turned = way !== was.way && Math.abs(t.open - was.open) > 0.12;
+      if (turned) { was.way = way; audio.play(way > 0 ? 'shyOpen' : 'shyClose', { pan: this.pan(shy.x), gain: (0.3 + 0.7 * near(shy.x, 16)) * (t.open < 0.5 && way > 0 ? 0.6 : 1) }); }
+      if (turned || way === was.way) was.open = t.open;
+    }
     if (web) {
       audio.thread(t.torn > 0 ? 0 : t.strain, this.pan(x));
       if (t.torn > 0 !== was.torn) { was.torn = t.torn > 0; audio.play(was.torn ? 'threadSnap' : 'threadMend', { pan: this.pan(t.tornAt) }); if (was.torn) this.jolt = 0.1; }
@@ -668,7 +679,7 @@ export class Stage {
     this.placeWisp(f);
     // On the open sheet the squares are what counts, so there the measure comes one step earlier.
     const hint = run?.hint ?? 'none';
-    this.measure = damp(this.measure, hint === 'measure' || hint === 'look' && sheet.isOpen && !this.shut ? 1 : 0, 2.5, dt);
+    this.measure = damp(this.measure, !this.fits && (hint === 'measure' || hint === 'look' && sheet.isOpen && !this.shut) ? 1 : 0, 2.5, dt);
     if (world['scene'].wisp.leave && f.revealR >= 1e5) world.wispProgress = Math.min(1, world.wispProgress + (this.colour >= 0 && this.colour < WISP_WAIT ? 0 : dt / WISP_WALK));
 
     const quiet = sheet.isOpen && !(wake && wake.t > 2) ? 1 : 0;
@@ -730,8 +741,16 @@ export class Stage {
 
   /** Sailed over the well while it is still dry: the way on is back. */
   private past(b: Body) { return !this.o.restored && b.x > this.page.goal.x + 3; }
-  /** What stops it, and where it would have to be done differently: the end of the trunk to press, the eye that must stay shut. */
-  private get trouble() { const { lever, sleeper, shy, obstacle: { rect: o } } = this.page; return shy ? shy : lever ? { x: lever.near + 1, y: this.floor(lever.near + 1) } : sleeper ? { x: sleeper.nose.x + 6, y: sleeper.nose.y - 1.2 } : { x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2 }; }
+  /** Low enough for the way under the rock: then it is not its height that stops it. */
+  private get fits() { const { shy, obstacle: { measure } } = this.page; return shy !== undefined && (!this.run || this.run.body.shape.height < measure!.terns); }
+  /** What stops it, and where it would have to be done differently: the end of the trunk to press, the eye that must stay shut, the lamp they all come to, the worms that went on without it, the feet on the thread. */
+  private get trouble() {
+    const { lever, sleeper, shy, moths, web, things, obstacle: { rect: o } } = this.page, b = this.run!.body;
+    if (moths) return b.a.lightRadius > moths.over ? lampOf(b, this.own) : things!.swarm;
+    if (web) return { x: b.x + b.facing, y: b.y };
+    return shy ? shy : lever ? { x: lever.near + 1, y: this.floor(lever.near + 1) } : sleeper ? { x: sleeper.nose.x + 6, y: sleeper.nose.y - 1.2 } : { x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2 };
+  }
+  private readonly own: Light = { x: 0, y: 0, r: 0 };
 
   /** It looks at your finger, at what is in the way when you are stuck, and otherwise wherever it likes. */
   private gaze(f: Frame, a: Being['animator'], b: Body) {
@@ -760,7 +779,7 @@ export class Stage {
     if (this.hunted && run) { this.chased = true; return; }
     this.chased = false;
     const past = this.o.restored || land.x > rect.x1, thing = page.lever ? page.lever.near + 2 : page.sleeper ? page.sleeper.nose.x + 1 : page.shades ? page.shades[0]!.x1 : page.web ? page.web.x0 + 2 : null;
-    this.focus.x = past ? land.x + 2.5 : thing ?? (!measure ? land.x + 2.5 : page.shy ? page.shy.x - 1.5 : this.water ? measure.x0 + 4 : (measure.x0 + measure.x1) / 2);
+    this.focus.x = past ? land.x + 2.5 : thing ?? (!measure ? land.x + 2.5 : page.shy ? (this.fits ? page.shy.x - 1.5 : measure.x0 - 2.5) : this.water ? measure.x0 + 4 : (measure.x0 + measure.x1) / 2);
     // High up it shows all of the height, over water the bottom too.
     this.focus.y = page.shy && !past ? (this.water!.y0 + page.shy.rect.y1) / 2 : past || !measure ? this.floor(past || page.shades || page.web ? land.x : thing ?? land.x) - (page.shades || page.web ? 2.6 : 4.2) : this.water ? this.water.y0 - 2.6 : Math.min(-4.2, (rect.y0 + rect.y1) / 2);
   }
@@ -780,11 +799,9 @@ export class Stage {
     const shot = shotAt(STAGING[this.page.id].shots, x, this.shot), vista = this.vista;
     // Closer to a tiny one, further from a giant.
     const near = shot.view * (0.84 + 0.16 * smooth(1.5, 4.5, size)) * (1 + 0.09 * smooth(4, 9, speed)) * (1 + 0.12 * smooth(9, 12, tall));
-    // The hand pushes the picture before it, a very little.
-    const { hunted } = this; this.push = damp(this.push, hunted && !f.reducedMotion ? this.reach * this.page.things!.after : 0, 1.5, dt);
-    const view = Math.min(WIDEST, lerp(Math.max(near, 1.9 * long), VISTA.view, vista)) * (1 - LEANS * this.push), { vista: whole } = STAGING[this.page.id], foot = lerp(shot.foot, whole?.foot ?? VISTA.foot, vista);
+    const view = Math.min(WIDEST, lerp(Math.max(near, 1.9 * long), VISTA.view, vista)), { vista: whole } = STAGING[this.page.id], foot = lerp(shot.foot, whole?.foot ?? VISTA.foot, vista);
     // It stands to one side of the picture and looks into the rest; that only changes when it really walks the other way.
-    const ahead = shot.ahead * (hunted ? 1 : this.colour >= 0 && this.colour < VISTA.back ? 1 : b && !this.past(b) ? b.facing : b ? -1 : 1);
+    const ahead = shot.ahead * (this.hunted ? 1 : this.colour >= 0 && this.colour < VISTA.back ? 1 : b && !this.past(b) ? b.facing : b ? -1 : 1);
     if (cam.cut) { cam.lead = ahead; cam.view = view; cam.foot = foot; }
     else if (speed > 0.6 || this.colour >= 0) cam.lead = damp(cam.lead, ahead, 1.3, dt);
     // Whoever has just woken something looks it in the eye. In the wide picture whoever did it is always whole.
@@ -892,7 +909,7 @@ const STILL: SimInput = { move: 0, jump: false, hold: false }, HOMEWARD: SimInpu
 const actor = (w: Being, b: Body, k = 1): Actor => ({ x: b.x, y: b.y, vx: b.vx, w: k * w.rig.bounds.w, h: k * b.shape.height });
 const sameStrokes = (a: readonly Stroke[], b: readonly Stroke[]) => a.length === b.length && a.every((s, i) => s === b[i]);
 /** What is left of somebody: another body, the same character and the same voice. */
-function remains({ gl, ink, audio }: Kit, of: Being, drawing: Drawing, rig: Rig): Being {
+function remains({ gl, ink }: Kit, of: Being, drawing: Drawing, rig: Rig): Being {
   const abilities = deriveAbilities(rig, drawing);
-  return { ...createCreature(gl, ink, audio, drawing, rig, abilities, of.animator.p, { ppt: LIVING_PPT }), voice: of.voice, drawing, rig, abilities };
+  return { ...createCreature(gl, ink, { makeVoice: () => of.voice }, drawing, rig, abilities, of.animator.p, { ppt: LIVING_PPT }), drawing, rig, abilities };
 }

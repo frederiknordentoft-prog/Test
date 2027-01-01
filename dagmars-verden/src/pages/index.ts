@@ -118,14 +118,14 @@ const dark: PageDef = {
   tag: (t) => (t.usedWings ? 'over' : t.shone ? 'through' : 'together'),
 };
 
-/** Thirteen squares down in the dark, and a way under the rock that somebody shy fills up. It bulges out in front of the rock, so that light from the surface falls on it too. */
+/** Thirteen squares down in the dark, where the water bears more than ink weighs, and a way under the rock that somebody shy fills up. It bulges out in front of the rock, so that light from the surface falls on it too. */
 const deepGround: Profile = [[-20, -0.8], [0, -0.3], [12.5, 0], [14.5, 1.3], [21.5, 6.9], [28.4, 12.4], [30, 13], [43.8, 13.1], [46, 12.4], [53.3, 6.6], [61.3, 0.1], [66, -0.5], [78, -0.9], [96, -1.5]];
 const deep: PageDef = {
   id: 'deep', width: 78,
-  ground: deepGround, ceilings: [[[35, 4.9], [36.2, 5.6], [39, 5.6], [40.5, 4.7]]], ledges: [], zones: [{ kind: 'water', rect: { x0: 13.4, y0: 0.6, x1: 60.7, y1: 14 }, current: 0 }],
+  ground: deepGround, ceilings: [[[35, 4.9], [36.2, 5.6], [39, 5.6], [40.5, 4.7]]], ledges: [], zones: [{ kind: 'water', rect: { x0: 13.4, y0: 0.6, x1: 60.7, y1: 14 }, current: 0, brine: { y0: 4, y1: 7, density: 1.3 } }],
   shy: { x: 36, y: 9.6, rect: { x0: 34, y0: 5.2, x1: 37.6, y1: 13.1 }, hold: 1 },
   spawn: on(deepGround, 6)[0]!, goal: on(deepGround, 65.5)[0]!, exitX: 75,
-  obstacle: { rect: { x0: 15, y0: 0, x1: 59, y1: 13.5 }, measure: { x0: 33, y0: 13.05, x1: 33, y1: 5.6, terns: 7.5 } },
+  obstacle: { rect: { x0: 15, y0: 0, x1: 59, y1: 13.5 }, measure: { x0: 42.2, y0: 13.05, x1: 42.2, y1: 5.6, terns: 7.5 } },
   checkpoints: on(deepGround, 6, 11, 63),
   tag: (t) => (t.lent ? 'together' : t.mass > 50 ? 'heavy' : 'under'),
 };

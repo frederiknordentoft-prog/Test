@@ -1,5 +1,5 @@
 // What moves by itself on a page: the trunk on the stone, the breath of the sleeper, and in the night light, moths, somebody shy and the thread. One per page being played, shared by everybody there.
-import { clamp, damp } from '../core/math';
+import { clamp, damp, lerp } from '../core/math';
 import type { Tern } from '../core/types';
 import { emit, hurl, lightness, toInk, type Body } from './body';
 import { stepChase } from './chase';
@@ -8,7 +8,7 @@ import { profileAt, VOID, type Lever, type PageDef, type Shy, type Sleeper, type
 import { isVoid } from './terrain';
 
 export const newThings = (): Things => ({ clock: 0, tilt: 0, turning: 0, pressed: 0, held: 0, hooked: false, breath: 0, stir: 0, awake: -1, calm: false, heard: 0,
-  lit: new Float32Array(0), swarm: { x: 0, y: 0 }, swarmWay: 1, swarmRest: 0, fetching: false, moths: 0, mothX: 0, mothY: 0, open: 0, strain: 0, tornAt: 0, torn: 0, jolt: 0, knot: 0, hung: new Float32Array(0), hang: new Float32Array(0), swing: new Float32Array(0), handX: -99, handY: 0, after: 0, content: 0, taken: 0 });
+  lit: new Float32Array(0), swarm: { x: 0, y: 0 }, swarmWay: 1, swarmRest: 0, fetching: false, moths: 0, mothX: 0, mothY: 0, open: 0, spark: { x: 0, y: 0, r: 0, t: 0 }, strain: 0, tornAt: 0, torn: 0, jolt: 0, knot: 0, hung: new Float32Array(0), hang: new Float32Array(0), swing: new Float32Array(0), handX: -99, handY: 0, after: 0, content: 0, taken: 0, had: false });
 
 /** A page of its own to play on: its ground can move, and what happens there touches no other game. hooked: the trunk lies as it was left, up. */
 export function livePage(def: PageDef, restored = false, hooked = false): PageDef {
@@ -186,14 +186,28 @@ function gather(page: PageDef, t: Things, bodies: readonly Body[], dt: number): 
 
 // ---------------------------------------------------------------- somebody shy
 
-/** It feels a light that nearly reaches it; and so much less is enough once it has drawn aside. */
-const TRUSTS = 0.6, FEELS = 0.3;
+/** How far short of it a light may fall: in the open water, from somebody who leans against it, and once it has drawn aside. Within NEARLY more than that it trembles, and draws so far aside at most. */
+const FEELS = 0.3, TOUCHED = 0.8, TRUSTS = 0.6, NEARLY = 1.5, HESITATES = 0.45;
 export const inShy = (s: Shy, b: Body): boolean => b.y > s.rect.y0 && b.x + Math.max(b.shape.noseX, b.shape.tailX) > s.rect.x0 && b.x - Math.max(b.shape.noseX, b.shape.tailX) < s.rect.x1;
-export const reachesShy = (s: Shy, l: Light, more = FEELS): boolean => distanceTo(l, s.rect.x0, s.rect.y0, s.rect.x1, s.rect.y1) < l.r + more;
+/** How far a light falls short of it. */
+const short = (s: Shy, l: Light): Tern => distanceTo(l, s.rect.x0, s.rect.y0, s.rect.x1, s.rect.y1) - l.r;
+/** Does this one give it enough light? */
+export const opensShy = (s: Shy, b: Body): boolean => shines(b) && short(s, lampOf(b, lamp)) < (inShy(s, b) ? TOUCHED : FEELS);
 
 function draw(s: Shy, t: Things, bodies: readonly Body[], dt: number): void {
-  const open = t.calm || lights.some((l) => reachesShy(s, l, t.open > 0.5 ? TRUSTS : FEELS)) || t.open >= 0.5 && bodies.some((b) => inShy(s, b));
-  t.open = clamp(t.open + (open ? dt : -0.7 * dt) / s.hold, 0, 1);
+  let off = Infinity;
+  for (const l of lights) off = Math.min(off, short(s, l));
+  const open = t.calm || off < (t.open > 0.5 ? TRUSTS : FEELS) || bodies.some((b) => opensShy(s, b) || t.open >= 0.5 && inShy(s, b));
+  const to = open ? 1 : HESITATES * clamp(1 - (off - FEELS) / NEARLY, 0, 1) * (0.85 + 0.15 * Math.sin(t.clock * 5));
+  t.open = t.open < to ? Math.min(to, t.open + dt / s.hold) : Math.max(to, t.open - (0.7 * dt) / s.hold);
+}
+
+/** Seconds between two of them, and the way of one: it comes in from the side, out of the dark, nearly touches it and is off again. */
+const SPARKS = 7, FLIES = 4.5, SPARK = 1;
+/** Somebody does not get on here: a small light drifts past, and what is shy stirs where it does. */
+export function drift(s: Shy, t: Things, dt: number): void {
+  const k = t.spark, u = (k.t = (k.t + dt) % SPARKS) / FLIES, near = Math.sin(Math.PI * Math.min(1, u));
+  k.r = SPARK * Math.min(1, 3 * near); k.x = s.rect.x0 - SPARK - FEELS - 0.1 - 6 * (1 - near) ** 2; k.y = lerp(s.rect.y0 - 0.5, s.y, Math.min(1, u)) + 0.3 * Math.sin(k.t * 2.3);
 }
 
 // ---------------------------------------------------------------- the thread

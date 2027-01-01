@@ -7,11 +7,11 @@ import { profileAt, type Chase, type PageDef, type Things } from './page';
 import { isVoid } from './terrain';
 
 /** It comes once somebody is this far ahead of where it lies, and begins this far behind whoever has come back to a safe place, tern. */
-const WAITS = 16, BACK = 11;
+const WAITS = 12, BACK = 11;
 /** The distance it likes to keep behind a runner, how much faster it gets for each square more, and how hard it hurries at most; and how much of that is added until the end of the page. */
-const GAP = 5, BAND = 0.06, HURRY = 1.7, CLOSER = 0.12;
-/** How far the finger tips reach in over what they touch, tern. */
-const TOUCH = 0.35;
+const GAP = 5, BAND = 0.1, HURRY = 2, CLOSER = 0.12;
+/** How far the finger tips reach in over what they touch, tern, and how fast they come when it reaches out for somebody, tern/s. */
+const TOUCH = 0.35, REACHES = 9;
 /** After a catch it draws back, tern/s, and lifts what it got up to look at it, tern. */
 const DRAWS_BACK = 2.2, LIFTS = 2.4;
 /** And so it goes when there is nobody to come after, tern/s. */
@@ -27,7 +27,7 @@ export const stride = (b: Body) => b.a.walkSpeed * (b.rig.locomotion === 'hop' ?
 /** One tick of the hand. Calls `ink` when it has got the last of somebody. dt is small while the one who is led is on the paper. */
 export function stepChase(page: PageDef, c: Chase, t: Things, b: Body | undefined, dt: number, ink: (b: Body) => void): void {
   // A book that was closed on the way opens there, and the hand is not far.
-  if (t.handX < c.from) { t.handX = Math.max(c.from, b && !t.calm ? b.safe.x - BACK : 0); t.handY = rests(page, t.handX); }
+  if (t.handX < c.from) { t.handX = Math.max(c.from, b && !t.calm ? b.safe.x - BACK : 0); t.handY = rests(page, t.handX); t.had = b !== undefined && b.safe.x > c.grasps; }
   if (!b || t.calm) { t.after = damp(t.after, 0, 2, dt); t.content = 0; t.handX = Math.max(c.from, t.handX - LEAVES * dt); t.handY = damp(t.handY, rests(page, t.handX), 2, dt); return; }
   const slow = dt < SLOW, behind = b.facing > 0 ? b.shape.tailX : b.shape.noseX, rear = b.x - behind;
   // Whoever turns to ink gets a start: the hand is drawn back further than the place it comes back to.
@@ -49,12 +49,17 @@ export function stepChase(page: PageDef, c: Chase, t: Things, b: Body | undefine
   t.after = Math.min(1, t.after + 0.9 * dt);
   const gap = rear - t.handX, way = clamp((t.handX - c.from) / (c.to - c.from), 0, 1);
   const pace = Math.max(c.least, c.pace * stride(b)) * clamp(1 + CLOSER * way + BAND * (gap - GAP), 0.3, HURRY) * t.after;
-  t.handX = Math.min(until, t.handX + (slow ? Math.min(pace * dt, Math.max(0, gap - LOOKS_ON)) : pace * dt));
+  // Somebody it has never touched, and there they go: everybody is to be felt once. After that, whoever runs is safe.
+  const grasps = !t.had && b.x > c.grasps && b.facing > 0;
+  t.handX = Math.min(until, t.handX + (slow ? Math.min(pace * dt, Math.max(0, gap - LOOKS_ON)) : grasps ? (Math.max(0, b.vx) + REACHES * t.after) * dt : pace * dt));
   t.handY = damp(t.handY, mid, 2.5, dt);
   if (slow) { t.content = Math.max(t.content, PAUSE); return; }
   if (t.handX < rear + TOUCH || b.mode === 'topple' || b.hurled >= 0 || Math.abs(t.handY - mid) > b.shape.height / 2 + 2.5) return;
   // The hand comes from the left; the drawing may be turned round.
-  const limb = t.taken < ALL ? nextLoss(b.rig, b.facing * b.rig.facing > 0 ? -1 : 1) : -1;
+  const limb = t.taken < ALL ? nextLoss(b.rig, b.facing * b.rig.facing > 0 ? -1 : 1) : -1, first = !t.had;
+  t.had = true;
+  // Nothing sticks out of this one: the first time it only gets a few crumbs.
+  if (limb < 0 && first) { emit(b, 'rubbed', -1); t.content = c.rest; return; }
   if (limb < 0) { emit(b, 'gone'); t.taken = 0; t.after = 0.3; ink(b); return; }
   emit(b, 'rubbed', limb); t.taken++; t.content = c.rest;
 }

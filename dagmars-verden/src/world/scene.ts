@@ -36,6 +36,8 @@ export type Sky = {
 export type NightSky = {
   /** What is left of white paper where no light falls. */
   dark: RGB;
+  /** The same while the page is faded, nearly grey and with a tinge of its own; and how much of its light the faded sky has. */
+  dusk?: RGB; sky?: number;
   /** How much of that dark there is on the faded page, and once it has its colour back, 0..1. */
   deep: number; calm?: number;
   /** How much colour the faded sky has kept, 0..1: 0.25 if nothing is said. What is spared the dark keeps its share of it. */
@@ -66,7 +68,7 @@ export type Bird = { x: number; y: number; size: number; /** Flying path radius,
  */
 export type Mover = LayerDef & { how: 'lever' | 'breath' | 'nose' | 'sniff' | 'snort' | 'afloat' | 'lid' | 'shade'; pivot: { x: number; y: number }; amount?: number; /** Drawn over whoever walks there. */ front?: boolean };
 /** How the water of a 'water' zone looks. The world draws it: a back sheet behind whoever is in it, a thin veil and the bright surface line in front. */
-export type Water = { surface: RGB; deep: RGB; glint: RGB; /** How much the veil hides at the bottom, 0..1. */ veil: number; /** So many of the last far layers stand in the water, in front of its back sheet. */ inside?: number };
+export type Water = { surface: RGB; deep: RGB; glint: RGB; /** How much the veil hides at the bottom, 0..1. */ veil: number; /** By night: what it gives off itself, most of it down by the bottom. */ own?: RGB; /** So many of the last far layers stand in the water, in front of its back sheet. */ inside?: number };
 /** Resin running down a 'resin' zone, and the drops that let go. */
 export type Resin = { color: RGB; light: RGB };
 export type Scene = {

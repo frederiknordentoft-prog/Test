@@ -53,7 +53,7 @@ export function chased(l: Living & { path?: string }, play: Play, each?: (run: P
     let whole = false;
     for (let i = 0; i < b.eventCount; i++) {
       const e = b.events[i]!;
-      if (e.kind === 'rubbed') { out.rubbed++; next = { limb: e.value, at: n + RIGGING * 60 }; }
+      if (e.kind === 'rubbed') { out.rubbed++; if (e.value >= 0) next = { limb: e.value, at: n + RIGGING * 60 }; }
       else if (e.kind === 'gone') { out.gone++; whole = true; }
       else if (e.kind === 'fall') out.falls++;
     }

@@ -13,12 +13,13 @@ export function lampOf(b: Body, out: Light): Light {
   out.x = b.x + Math.max(-r / 2, Math.min(r / 2, lamp.x)) * b.facing; out.y = b.y - Math.min(lamp.y, 0.55 * r); out.r = r;
   return out;
 }
-/** Everything that shines here: whoever has glow in it, in the order of bodies, and last the glow-worms. out is filled again and returned. */
+/** Everything that shines here: whoever has glow in it, in the order of bodies, and last the glow-worms, or the one that got lost in the deep. out is filled again and returned. */
 export function lightsOf(page: PageDef, bodies: readonly Body[], out: Light[] = []): Light[] {
   let n = 0;
   const next = () => (out[n++] ??= { x: 0, y: 0, r: 0 });
   for (const b of bodies) if (shines(b)) lampOf(b, next());
   if (page.swarm && page.things) { const l = next(), s = page.things.swarm; l.x = s.x; l.y = s.y; l.r = page.swarm.reach; }
+  if (page.things?.spark.r) Object.assign(next(), { x: page.things.spark.x, y: page.things.spark.y, r: page.things.spark.r });
   out.length = n;
   return out;
 }

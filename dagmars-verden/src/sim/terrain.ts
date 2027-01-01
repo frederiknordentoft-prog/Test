@@ -1,4 +1,4 @@
-import { clamp } from '../core/math';
+import { clamp, lerp, smooth } from '../core/math';
 import type { Tern } from '../core/types';
 import { VOID, gustAt, profileAt, type PageDef, type Profile, type Zone } from './page';
 
@@ -83,6 +83,9 @@ export function waterAt(page: PageDef, x: Tern): Extract<Zone, { kind: 'water' }
   for (const z of page.zones) if (z.kind === 'water' && x >= z.rect.x0 && x <= z.rect.x1) return z;
   return null;
 }
+export const WATER = 0.95;
+/** How dense that water is at y. */
+export function densityAt(w: Extract<Zone, { kind: 'water' }>, y: Tern): number { return w.brine ? lerp(WATER, w.brine.density, smooth(w.brine.y0, w.brine.y1, y)) : WATER; }
 /** How fast resin runs here, tern/s. */
 export function resinAt(page: PageDef, x: Tern, y: Tern): number {
   for (const z of page.zones) if (z.kind === 'resin' && inside(z.rect, x, y)) return z.slide;

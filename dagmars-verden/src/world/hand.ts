@@ -190,15 +190,23 @@ function tools(gl: GL) {
 
 // ---------------------------------------------------------------- the hand
 
+/** A smooth line through four points, between the two in the middle. */
+const spline = (a: number, b: number, c: number, d: number, u: number) => b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+
+/** Math.hypot makes garbage of its arguments, and this runs over a thousand times a picture. */
+const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
+
 /** Length of one round of the fingers, and the share of it that each of them stands. */
 const ROUND = 7.4, STAND = 0.66;
+/** Heights over the ground that the shadow is worked out at, and the corners of the two triangles between four of them: 1 the next column, 2 the next row. */
+const ROWS = [15, 5, 0.02, -0.4, -1.2, -3.6], QUAD = [0, 1, 2, 1, 3, 2];
 const SCRAPS = 90, COLUMNS = 40, FLAT_FLOATS = 4, LINE_FLOATS = 5, LINES = 3000;
 type Scrap = { x: number; y: number; vx: number; vy: number; turn: number; spin: number; size: number; life: number; pen: boolean };
 
 export class Hand {
   private bones = new Float32Array(BONES * 12); private pose: Bone[] = [...REST]; private tips: V3[] = DIGITS.map(() => [0, 0, 0]);
   private lines: Mesh; private lineData = new Float32Array(LINES * LINE_FLOATS); private n = 0;
-  private flats: Mesh; private flatData = new Float32Array((COLUMNS * 5 * 6 + SCRAPS * 6) * FLAT_FLOATS); private m = 0;
+  private flats: Mesh; private flatData = new Float32Array((COLUMNS * 5 * 6 + SCRAPS * 6) * FLAT_FLOATS); private m = 0; /** For each column how dark it is at every height, and then its ground. */ private darks = new Float32Array((COLUMNS + 1) * 7);
   private scraps: Scrap[] = []; private r = rng(77);
   private line: Profile; private show = 0; private x = NaN; private speed = 0; private time = 0;
   /** Closed around something, open again, reaching for somebody, lying down: 0..1 each. And what it had when we last looked. */
@@ -281,16 +289,18 @@ export class Hand {
 
   /** One searching line through the points, begun and ended in the air; now and then it is drawn again a little differently. */
   private stroke(p: readonly (readonly [number, number])[], width: number, press: number, seed: number) {
-    const v = this.lineData, N = 8 * (p.length - 1), q = Math.floor(this.time * 5 + seed * 0.37) % 7, at = (i: number): [number, number] => { const s = Math.min(p.length - 2, Math.floor(i / 8)), u = i / 8 - s, a = p[Math.max(0, s - 1)]!, b = p[s]!, c = p[s + 1]!, d = p[Math.min(p.length - 1, s + 2)]!, h = (k: 0 | 1) => b[k] + 0.5 * u * (c[k] - a[k] + u * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + u * (3 * (b[k] - c[k]) + d[k] - a[k]))); return [h(0), h(1)]; };
+    const v = this.lineData, N = 8 * (p.length - 1), q = Math.floor(this.time * 5 + seed * 0.37) % 7, last = p.length - 1;
     if ((this.n + N * 2 + 4) * LINE_FLOATS > v.length) return;
-    let run = seed * 7.3;
+    let run = seed * 7.3, x0 = p[0]![0], y0 = p[0]![1], x = x0, y = y0;
     for (let i = 0; i <= N; i++) {
-      const [x, y] = at(i), [x0, y0] = at(Math.max(0, i - 1)), [x1, y1] = at(Math.min(N, i + 1)), l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l, ny = (x1 - x0) / l;
-      if (i) run += Math.hypot(x - x0, y - y0);
+      // One point ahead of the one that is drawn: the line runs the way from the last to the next.
+      const j = Math.min(N, i + 1), s = Math.min(last - 1, j >> 3), u = j / 8 - s, a = p[Math.max(0, s - 1)]!, b = p[s]!, c = p[s + 1]!, d = p[Math.min(last, s + 2)]!;
+      const x1 = spline(a[0], b[0], c[0], d[0], u), y1 = spline(a[1], b[1], c[1], d[1], u), l = len(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l, ny = (x1 - x0) / l;
+      if (i) run += len(x - x0, y - y0);
       const off = 0.05 * Math.sin(run * 1.1 + seed * 5 + q) + 0.03 * Math.sin(run * 2.9 + seed * 11 + q * 2), force = press * Math.sin(Math.PI * (0.03 + (0.94 * i) / N)) ** 0.6, w = width * (0.7 + 0.3 * Math.sin(run * 0.9 + seed));
-      const put = (s: number) => { v.set([x + nx * (off + s * w), -(y + ny * (off + s * w)), s, run, force], this.n++ * LINE_FLOATS); };
-      if (!i && this.n) { v.copyWithin(this.n * LINE_FLOATS, (this.n - 1) * LINE_FLOATS, this.n * LINE_FLOATS); this.n++; put(-1); }
-      put(-1); put(1);
+      if (!i && this.n) { v.copyWithin(this.n * LINE_FLOATS, (this.n - 1) * LINE_FLOATS, this.n * LINE_FLOATS); this.n++; }
+      for (let k = i || !this.n ? 0 : -1; k < 2; k++) { const o = this.n++ * LINE_FLOATS, side = k > 0 ? 1 : -1, at = off + side * w; v[o] = x + nx * at; v[o + 1] = -(y + ny * at); v[o + 2] = side; v[o + 3] = run; v[o + 4] = force; }
+      x0 = x; y0 = y; x = x1; y = y1;
     }
   }
   /** What the one who drew it needed first: the axis of every finger, a loop at the joints, an arc over the knuckles, long lines down the arm. */
@@ -314,17 +324,20 @@ export class Hand {
 
   // ---- shadow and crumbs ----
 
-  private point(x: number, y: number, tone: number, a: number) { this.flatData.set([x, -y, tone, a], this.m++ * FLAT_FLOATS); }
+  private point(x: number, y: number, tone: number, a: number) { const v = this.flatData; let o = this.m++ * FLAT_FLOATS; v[o++] = x; v[o++] = -y; v[o++] = tone; v[o] = a; }
   /** It darkens the page ahead of it before it is there; under every finger lies its own small shadow, sharper the nearer it is to the ground. */
   private gloom(f: Frame) {
-    const { x, tips, show, rest } = this, near = (1 - 0.72 * rest) * show, x0 = Math.max(x - 12, f.camX - f.resX / f.ppt / 2 - 1), dx = (x + 15 - x0) / COLUMNS, rows = [15, 5, 0.02, -0.4, -1.2, -3.6];
+    const { x, tips, show, rest } = this, near = (1 - 0.72 * rest) * show, x0 = Math.max(x - 12, f.camX - f.resX / f.ppt / 2 - 1), dx = (x + 15 - x0) / COLUMNS;
     this.m = 0;
-    const dark = (px: number, k: number) => {
-      const fall = smooth(x + 14, x - 1, px) * smooth(x - 7, x - 1, px), g = this.floor(px); let own = 0;
+    if (dx <= 0) return;
+    const dark = this.darks;
+    for (let i = 0; i <= COLUMNS; i++) {
+      const px = x0 + i * dx, fall = smooth(x + 14, x - 1, px) * smooth(x - 7, x - 1, px), g = this.floor(px); let own = 0;
       for (const [tx, ty] of tips) { const h = Math.max(0, ty - g - 0.5), w = 1.0 + 0.5 * h; own += (0.5 / (1 + 0.5 * h)) * Math.exp(-(((px - tx - 0.5 - 0.6 * h) / w) ** 2)); }
-      return near * smooth(x - 11, x - 7, px) * clamp([0, 0.20 * fall, 0.34 * fall, 0.46 * fall + own, 0.34 * fall + 0.3 * own, 0][k]!, 0, 0.8);
-    };
-    for (let i = 0; i < COLUMNS; i++) { const a = x0 + i * dx, b = a + dx; if (dx <= 0) break; for (let k = 0; k < 5; k++) for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]] as const) { const q = u ? b : a; this.point(q, this.floor(q) + rows[k + v]!, 0, dark(q, k + v)); } }
+      const all = near * smooth(x - 11, x - 7, px), o = i * 7;
+      dark[o] = dark[o + 5] = 0; dark[o + 1] = all * 0.20 * fall; dark[o + 2] = all * 0.34 * fall; dark[o + 3] = all * Math.min(0.8, 0.46 * fall + own); dark[o + 4] = all * Math.min(0.8, 0.34 * fall + 0.3 * own); dark[o + 6] = g;
+    }
+    for (let i = 0; i < COLUMNS; i++) for (let k = 0; k < 5; k++) for (const c of QUAD) { const q = i + (c & 1), r = k + (c >> 1); this.point(x0 + q * dx, dark[q * 7 + 6]! + ROWS[r]!, 0, dark[q * 7 + r]!); }
   }
   private crumbs() {
     this.m = 0;
