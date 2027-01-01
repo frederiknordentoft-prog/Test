@@ -47,6 +47,11 @@ export const STAGING: Record<PageId, Staging> = {
   trunk: { shots: shots([6, 34, 0.12], [18, 36, 0.13], [30, 36, 0.24], [42, 36, 0.16]), haunts: haunts([12, 28, -9], [53, 60, -26], [18.5, 28, -14]), skies: [{ x0: 32, x1: 99, clear: 10, hidden: -11 }] },
   // As far back as it goes, and low: one must see that it is all one animal.
   sleeper: { shots: shots([4, 41, 0.36, 13], [10, 41, 0.36, 10], [17, 41, 0.28, 8], [34, 41, 0.4], [50, 38, 0.3], [58, 34, 0.15]), vista: { x: 38, foot: 0.2 }, haunts: haunts([7.4, 24, -2], [66, 72, -8]) },
+  // First guesses for the night.
+  dark: { shots: shots([6, 32, 0.15], [16, 36, 0.3], [30, 36, 0.32], [46, 34, 0.15]), haunts: haunts([12.5, 24, -3], [56, 64, -6]) },
+  deep: { shots: shots([6, 32, 0.15], [18, 36, 0.4], [30, 34, 0.3], [44, 34, 0.25], [58, 34, 0.15]), haunts: haunts([9.5, 20, 2], [65, 72, -6]) },
+  thread: { shots: shots([6, 32, 0.15], [16, 38, 0.3], [30, 38, 0.32], [46, 34, 0.15]), haunts: haunts([11.5, 24, -2], [58, 66, -8]) },
+  hand: { shots: shots([8, 36, 0.2], [60, 38, 0.24], [108, 34, 0.15]), haunts: haunts([114, 122, -6]) },
 };
 
 /** The picture from x, written into `out`. */

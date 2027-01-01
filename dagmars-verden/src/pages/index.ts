@@ -1,5 +1,6 @@
 import { profileAt, VOID, type PageDef, type Profile } from '../sim/page';
 import type { PageId } from '../core/types';
+import { hand } from './hand';
 
 // Every number here is checked by tests/solutions.test.ts: change one, run it, look at the matrix.
 
@@ -101,4 +102,44 @@ const sleeper: PageDef = {
   checkpoints: on(sleeperGround, 4, 9, 55),
   tag: (t) => (t.usedWings ? 'over' : t.mass < 8 ? 'light' : 'under'),
 };
-export const PAGES: Record<PageId, PageDef> = { shore, chasm, crevice, gale, pond, lever, trunk, sleeper };
+// ---- The night: here it is light that counts, and in the end what you can do without. ----
+
+/** Twenty-four squares of nothing. What is not lit is not there. */
+const darkGround: Profile = [[-20, -0.9], [0, -0.3], [17, 0], [17, VOID], [41, VOID], [41, -0.6], [64, -1.2], [84, -1.8]];
+const dark: PageDef = {
+  id: 'dark', width: 64,
+  ground: darkGround, ceilings: [], ledges: [], zones: [],
+  shades: [{ x0: 18.6, x1: 21.4, y: -0.2 }, { x0: 23, x1: 25.6, y: -0.9 }, { x0: 27.2, x1: 29.6, y: -0.3 }, { x0: 31.4, x1: 34, y: -1.1 }, { x0: 35.6, x1: 39.2, y: -0.6 }],
+  swarm: { from: { x: 16, y: -2.5 }, to: { x: 42, y: -3 }, seconds: 15, reach: 3.6 },
+  moths: { rect: { x0: 17, y0: -12, x1: 41, y1: 6 }, over: 6.5 },
+  spawn: on(darkGround, 6)[0]!, goal: on(darkGround, 48)[0]!, exitX: 61,
+  obstacle: { rect: { x0: 17, y0: -4, x1: 41, y1: 3 }, measure: null },
+  checkpoints: on(darkGround, 6, 15, 44),
+  tag: (t) => (t.usedWings ? 'over' : t.shone ? 'through' : 'together'),
+};
+
+/** Thirteen squares down in the dark, and a way under the rock that somebody shy fills up. */
+const deepGround: Profile = [[-20, -0.8], [0, -0.3], [13, 0], [19, 2.4], [25, 12.6], [30, 13.2], [41, 13], [47, 7], [54, 0.2], [60, -0.4], [72, -0.8], [90, -1.4]];
+const deep: PageDef = {
+  id: 'deep', width: 72,
+  ground: deepGround, ceilings: [[[31, 7.6], [32.5, 8.6], [38, 8.8], [39.5, 7.4]]], ledges: [], zones: [{ kind: 'water', rect: { x0: 13.6, y0: 0.6, x1: 53.6, y1: 14 }, current: 0 }],
+  shy: { x: 33.5, y: 11, rect: { x0: 33, y0: 8.6, x1: 35, y1: 13.2 }, hold: 1 },
+  spawn: on(deepGround, 6)[0]!, goal: on(deepGround, 59)[0]!, exitX: 69,
+  obstacle: { rect: { x0: 15, y0: 0, x1: 52, y1: 13.5 }, measure: { x0: 29, y0: 0.6, x1: 29, y1: 12.6, terns: 12 } },
+  checkpoints: on(deepGround, 6, 12, 56),
+  tag: (t) => (t.lent ? 'together' : t.mass > 50 ? 'heavy' : 'under'),
+};
+
+/** One thread over twenty-six squares of nothing. It holds two for each foot, and the night wind takes whoever is broad. */
+const threadGround: Profile = [[-20, -0.7], [0, -0.3], [16, 0], ...Array.from({ length: 27 }, (_, i): [number, number] => [16 + i, 2.2 * (1 - ((i - 13) / 13) ** 2)]), [42, 0], [66, -0.8], [86, -1.4]];
+const thread: PageDef = {
+  id: 'thread', width: 66,
+  ground: threadGround, ceilings: [], ledges: [], zones: [{ kind: 'wind', rect: { x0: 17, y0: -14, x1: 41, y1: 6 }, fx: -7, fy: -1, gust: 5 }],
+  web: { x0: 16, x1: 42, holds: 2, sag: 1.6, mend: 3 },
+  spawn: on(threadGround, 6)[0]!, goal: on(threadGround, 50)[0]!, exitX: 63,
+  obstacle: { rect: { x0: 16, y0: -4, x1: 42, y1: 5 }, measure: null },
+  checkpoints: on(threadGround, 6, 14, 45),
+  tag: (t) => (t.usedWings ? 'over' : t.crawled ? 'under' : 'light'),
+};
+
+export const PAGES: Record<PageId, PageDef> = { shore, chasm, crevice, gale, pond, lever, trunk, sleeper, dark, deep, thread, hand };

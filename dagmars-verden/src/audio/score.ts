@@ -186,6 +186,8 @@ export const SCORES: Record<Place, PlaceScore> = {
     ],
     pulse: [[0, 0, 0.44, 0], [3, 1, 0.3, 0]],
   },
+  // PLACEHOLDER until the night has its own music.
+  get dark() { return this.sleeper; }, get deep() { return this.pond; }, get thread() { return this.gale; }, get hand() { return this.chasm; },
 };
 
 export const beatSeconds = (p: Place) => 60 / SCORES[p].bpm;

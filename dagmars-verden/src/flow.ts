@@ -3,7 +3,7 @@ import { PAGE_ORDER, PAGE_PIGMENT } from './core/palette';
 import type { Book, Drawing, InkId, PageId, SolutionTag, Stroke } from './core/types';
 
 /** Each new ink is there when the page that asks for it is opened. */
-const PAGE_INK: Partial<Record<PageId, InkId>> = { crevice: 'feather', gale: 'graphite', lever: 'amber' };
+const PAGE_INK: Partial<Record<PageId, InkId>> = { crevice: 'feather', gale: 'graphite', lever: 'amber', sleeper: 'glow' };
 
 /** From this page on creatures work together: a touch on another one, and it is the one you lead. */
 export const flocks = (id: PageId): boolean => PAGE_ORDER.indexOf(id) >= PAGE_ORDER.indexOf('lever');

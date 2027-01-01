@@ -42,6 +42,9 @@ const ANIMAL: Record<PageId, { draw: () => Drawn; x: number; w: number; h: numbe
   crevice: { draw: octopus, x: 2, w: 43, h: 42, ground: 39.6, tint: TINT.sand }, gale: { draw: albatross, x: -1, w: 54, h: 42, ground: 40.6, tint: TINT.dusk },
   pond: { draw: otter, x: 1.5, w: 45, h: 32, ground: 32.0, tint: TINT.fir }, lever: { draw: elephant, x: 1.5, w: 45, h: 42, ground: 42.2, tint: TINT.russet },
   trunk: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.moss }, sleeper: { draw: owl, x: 4, w: 48, h: 41, ground: 40.6, tint: TINT.slate },
+  // PLACEHOLDER: anglerfish, sperm whale, water strider, lizard.
+  dark: { draw: octopus, x: 2, w: 43, h: 42, ground: 39.6, tint: TINT.slate }, deep: { draw: otter, x: 1.5, w: 45, h: 32, ground: 32.0, tint: TINT.sea },
+  thread: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.fir }, hand: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.coral },
 };
 /** Of the room it could have had. It is not what the page is about. */
 const MODEST = 0.74, LEFT_MIDDLE = 300;

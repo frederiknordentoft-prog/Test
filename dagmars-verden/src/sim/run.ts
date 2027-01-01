@@ -131,7 +131,7 @@ export class PageRun {
   private solved(): SolutionTag {
     return this.page.tag({
       maxHeightOver: this.maxHeightOver, usedWings: this.usedWings, bridged: this.bridged, jumped: this.jumped, crawled: this.body.rig.locomotion === 'slither',
-      mass: this.body.a.mass, height: this.body.shape.height, swam: this.swam, waded: this.waded, helped: this.page.things!.hooked && !this.ramp && this.strong !== this.body, climbed: this.climbed || this.page.lever !== undefined && !this.page.things!.hooked,
+      mass: this.body.a.mass, height: this.body.shape.height, swam: this.swam, waded: this.waded, helped: this.page.things!.hooked && !this.ramp && this.strong !== this.body, shone: false, lent: false, lost: 0, climbed: this.climbed || this.page.lever !== undefined && !this.page.things!.hooked,
     });
   }
 

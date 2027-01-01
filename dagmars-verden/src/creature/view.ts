@@ -32,6 +32,9 @@ const PIGMENTS: Record<PageId, readonly (readonly [RGB, RGB])[]> = {
   lever: [[HONEY, PLUM], [CORAL, APRICOT], [ROSE, HONEY], [APRICOT, DUSK], [CORAL, SLATE], [ROSE, CORAL]],
   trunk: [[ROSE, BLUE], [CORAL, HEATHER], [BLUE, APRICOT], [HEATHER, ROSE], [APRICOT, BLUE], [HONEY, DUSK]],
   sleeper: [[APRICOT, HEATHER], [CORAL, BLUE], [ROSE, APRICOT], [PLUM, HONEY], [CORAL, ROSE], [HONEY, DUSK]],
+  // PLACEHOLDER: to be tuned to the night.
+  dark: [[APRICOT, BLUE], [ROSE, HONEY], [CORAL, BLUE], [HONEY, ROSE]], deep: [[HONEY, CORAL], [ROSE, APRICOT], [CORAL, BLUE], [APRICOT, ROSE]],
+  thread: [[ROSE, HONEY], [HONEY, PLUM], [CORAL, BLUE], [APRICOT, DUSK]], hand: [[CORAL, HONEY], [ROSE, BLUE], [HONEY, TEAL], [APRICOT, BLUE]],
 };
 /** Flying bits: x, y, speed, size, life, kind. */
 const MOTES = 56, MOTE = 7, CHALK = 0, DUST = 1, DROP = 2, WATER = 3;

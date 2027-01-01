@@ -14,6 +14,10 @@ export const FACTS: Record<PageId, string> = {
   lever: 'Elefant: voksne elefanter kan ikke hoppe.',
   trunk: 'Gekko: millioner af bittesmå hår under tæerne.',
   sleeper: 'Ugle: fjerene gør flugten næsten lydløs.',
+  dark: 'Dybhavstudsefisk: lokker med lys fra bakterier.',
+  deep: 'Kaskelot: kan dykke mere end 1.000 meter.',
+  thread: 'Vandløber: fordeler vægten og står på vandet.',
+  hand: 'Firben: mange arter kan kaste halen og gro en ny.',
 };
 export const TAG_WORD: Record<SolutionTag, string> = { over: 'over', under: 'under', through: 'igennem', heavy: 'tungt', light: 'let', together: 'sammen' };
 

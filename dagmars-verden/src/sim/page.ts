@@ -21,6 +21,22 @@ export type Lever = { near: Tern; pivot: Tern; far: Tern; /** Ground y of the pi
 /** Somebody huge asleep across the path: the ground over `body` is its back. nose: where its breath goes in and out. Reach of the breath in tern. */
 export type Sleeper = { body: Rect; nose: { x: Tern; y: Tern }; reach: Tern; /** Seconds for one breath in and out. */ breath: number };
 
+/**
+ * Stepping stones over nothing that are only there while light falls on them. lit: 0..1 in things.lit, one for each; solid from a half.
+ * They are also the first of page.ledges: an unlit one lies out of reach.
+ */
+export type Shade = { x0: Tern; x1: Tern; y: Tern };
+/** Glow-worms on their way over the dark and back, `seconds` one way; they light as far as `reach`. */
+export type Swarm = { from: { x: Tern; y: Tern }; to: { x: Tern; y: Tern }; seconds: number; reach: Tern };
+/** Night moths gather around whoever shines further than `over` in there, and shove. */
+export type Moths = { rect: Rect; over: Tern };
+/** Something alive that fills a passage and only draws aside for light: `need` tern of it must reach x, y. Open after `hold` seconds, and shut again when it is dark. */
+export type Shy = { x: Tern; y: Tern; rect: Rect; hold: number };
+/** One thread over nothing: the ground between x0 and x1 is hung up at both ends and sags under what walks on it. holds: mass per foot; more and it breaks there, and is mended after `mend` seconds. */
+export type Web = { x0: Tern; x1: Tern; holds: number; sag: Tern; mend: number };
+/** Viskeren's hand comes after whoever is led, from `from` to `to`, and rubs out what it touches. pace: parts of that creature's own walking speed, never slower than `least` tern/s. */
+export type Chase = { from: Tern; to: Tern; pace: number; least: number; /** Seconds it is content after it got something. */ rest: number };
+
 /** What moves by itself on a page, and is the same for everybody who is there. Only sim/things.ts writes it. */
 export type Things = {
   clock: number;
@@ -30,6 +46,14 @@ export type Things = {
   breath: number; stir: number; awake: number;
   /** The page has its colour back: noise no longer matters, and the breath is mild. */
   calm: boolean; /** Then: how close it would have been to waking, and 1 for good once it would have. */ heard: number;
+  /** One for each shade; where the glow-worms are; how many moths have come, 0..1, and where they are. */
+  lit: Float32Array; swarm: { x: Tern; y: Tern }; moths: number; mothX: Tern; mothY: Tern;
+  /** How far the shy one has drawn aside, 0..1. */
+  open: number;
+  /** The thread: how near it is to breaking where somebody stands, 0..1; where it is broken, and for how many seconds yet, 0 when whole. */
+  strain: number; tornAt: Tern; torn: number;
+  /** The hand: where its finger tips are; 0 waiting .. 1 after you; seconds it is still content; and how many pieces it has taken. */
+  handX: Tern; handY: Tern; after: number; content: number; taken: number;
 };
 
 /** How the obstacle was passed, from entering it to the goal. */
@@ -44,6 +68,8 @@ export type Passage = {
   climbed: boolean;
   /** On its belly. */
   crawled: boolean;
+  /** It brought its own light; somebody else who is here gave light where it was needed; pieces the hand got on the way. */
+  shone: boolean; lent: boolean; lost: number;
 };
 
 export type PageDef = {
@@ -68,6 +94,7 @@ export type PageDef = {
   checkpoints: { x: Tern; y: Tern }[];
   lever?: Lever;
   sleeper?: Sleeper;
+  shades?: Shade[]; swarm?: Swarm; moths?: Moths; shy?: Shy; web?: Web; chase?: Chase;
   /** Only on a page that is being played, see sim/things.ts. */
   things?: Things;
   /** Which kind of solution was this? Read from how the obstacle was passed. */

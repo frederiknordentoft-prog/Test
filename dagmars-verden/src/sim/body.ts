@@ -48,7 +48,9 @@ export type BodyMode =
 export type BodyEventKind =
   | 'jump' | 'hop' | 'flap' | 'glide' | 'land' | 'grab' | 'slip' | 'bonk' | 'wall' | 'ceiling' | 'wobble' | 'topple' | 'blown' | 'fall' | 'return' | 'bridge' | 'wellTouched'
   /** Into the water and out of it; one paddling stroke; the sleeper opens its eye because of this one. */
-  | 'splash' | 'surface' | 'stroke' | 'woke';
+  | 'splash' | 'surface' | 'stroke' | 'woke'
+  /** The thread breaks under it; the hand has got one of its limbs, value: which of rig.limbs; or has got what was left. */
+  | 'snap' | 'rubbed' | 'gone';
 /** value: impact speed for 'land'/'wall'/'bonk', flaps left for 'flap', side (-1/1) for 'blown', otherwise 0. */
 export type BodyEvent = { kind: BodyEventKind; value: number };
 

@@ -34,9 +34,10 @@ const BEHIND = { size: 0.88, volume: 0.35, shadow: 0.4, ink: 0.72 } as const;
 const SIDE = 72, FOOT = 104, TOP = 52;
 /** Below this height the sheet has its tools in two rows, and needs this much on the left. */
 const LOW = 420, SIDE_LOW = 104;
-const SURFACE: Record<PageId, Surface> = { shore: 'sand', chasm: 'sand', crevice: 'rock', gale: 'grass', pond: 'moss', lever: 'moss', trunk: 'moss', sleeper: 'moss' };
+const SURFACE: Record<PageId, Surface> = { shore: 'sand', chasm: 'sand', crevice: 'rock', gale: 'grass', pond: 'moss', lever: 'moss', trunk: 'moss', sleeper: 'moss', dark: 'rock', deep: 'rock', thread: 'grass', hand: 'sand' };
 const AIR: Record<PageId, { wind: number; sea: number; leaves?: number; water?: number }> = { shore: { wind: 0.25, sea: 0.6 }, chasm: { wind: 0.5, sea: 0.15 }, crevice: { wind: 0.12, sea: 0.05 }, gale: { wind: 0.85, sea: 0.1 },
-  pond: { wind: 0.06, sea: 0, leaves: 0.3, water: 0.6 }, lever: { wind: 0.12, sea: 0, leaves: 0.45 }, trunk: { wind: 0.2, sea: 0, leaves: 0.6 }, sleeper: { wind: 0.04, sea: 0, leaves: 0.22 } };
+  pond: { wind: 0.06, sea: 0, leaves: 0.3, water: 0.6 }, lever: { wind: 0.12, sea: 0, leaves: 0.45 }, trunk: { wind: 0.2, sea: 0, leaves: 0.6 }, sleeper: { wind: 0.04, sea: 0, leaves: 0.22 },
+  dark: { wind: 0.08, sea: 0 }, deep: { wind: 0.05, sea: 0, water: 0.5 }, thread: { wind: 0.6, sea: 0 }, hand: { wind: 0.3, sea: 0 } };
 /** A finger on another creature is a touch for this long, ms, or until it has moved this far, css px. After that it shows the way like any other. */
 const PICK_MS = 200, PICK_FAR = 14;
 /** Seconds from full colour until the wisp turns away, and how long its walk takes. */

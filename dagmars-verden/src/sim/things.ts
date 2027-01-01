@@ -4,12 +4,15 @@ import type { Tern } from '../core/types';
 import { emit, hurl, lightness, type Body } from './body';
 import { profileAt, type Lever, type PageDef, type Sleeper, type Things } from './page';
 
-export const newThings = (): Things => ({ clock: 0, tilt: 0, turning: 0, pressed: 0, held: 0, hooked: false, breath: 0, stir: 0, awake: -1, calm: false, heard: 0 });
+export const newThings = (): Things => ({ clock: 0, tilt: 0, turning: 0, pressed: 0, held: 0, hooked: false, breath: 0, stir: 0, awake: -1, calm: false, heard: 0,
+  lit: new Float32Array(0), swarm: { x: 0, y: 0 }, moths: 0, mothX: 0, mothY: 0, open: 0, strain: 0, tornAt: 0, torn: 0, handX: -99, handY: 0, after: 0, content: 0, taken: 0 });
 
 /** A page of its own to play on: its ground can move, and what happens there touches no other game. hooked: the trunk lies as it was left, up. */
 export function livePage(def: PageDef, restored = false, hooked = false): PageDef {
   const page: PageDef = { ...def, ground: def.ground.map(([x, y]) => [x, y]), things: newThings() }, t = page.things!;
   t.calm = restored;
+  if (def.shades) { t.lit = new Float32Array(def.shades.length); page.ledges = [...def.shades.map((s) => ({ ...s })), ...def.ledges.map((l) => ({ ...l }))]; }
+  if (restored) { t.lit.fill(1); t.open = 1; }
   if (hooked && page.lever) { t.tilt = 1; t.hooked = true; tiltGround(page, page.lever, 1); }
   return page;
 }
