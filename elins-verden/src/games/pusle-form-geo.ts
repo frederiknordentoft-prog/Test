@@ -3,7 +3,7 @@
  * kvadratnettet ('k') har fire trekanter i hver tern, mønsternettet ('s') er ligesidede trekanter. En figur er en mængde felter,
  * og den er løst, når felterne er dækket. Derfor er enhver lovlig måde at lægge klodserne på rigtig.
  */
-import { shuffle } from '../engine/util';
+import { pick, sample, shuffle } from '../engine/util';
 
 export type Net = 'k' | 's';
 /** En klods på plads: slags, drejning i trin (90° eller 60°) og øverste venstre hjørne i nettet. */
@@ -12,7 +12,7 @@ type P = [x: number, y: number];
 /** En klods i én drejning. cx, cy = tyngdepunktet; par = hjørnernes lige/ulige i mønsternettet. */
 export interface Form { p: P[]; felt: P[]; cx: number; cy: number; w: number; h: number; par: number }
 
-const bue = (cx: number, cy: number, a: number, b: number) => Array.from({ length: 13 }, (_, i): P => { const v = ((a + ((b - a) * i) / 12) * Math.PI) / 180; return [cx + Math.cos(v), cy + Math.sin(v)]; });
+const bue = (cx: number, cy: number, a: number, b: number) => Array.from({ length: 19 }, (_, i): P => { const v = ((a + ((b - a) * i) / 18) * Math.PI) / 180; return [cx + Math.cos(v), cy + Math.sin(v)]; });
 const pkt = (...n: number[]) => n.reduce<P[]>((l, v, i) => (i % 2 ? l[l.length - 1].push(v) : l.push([v] as unknown as P), l), []);
 /**
  * Klodserne. Hjørnerne er i nettets mål (i mønsternettet er x halve sider og y rækker).
@@ -22,7 +22,6 @@ const SLAGS: Record<string, { net: Net; p: P[]; kvart?: P[]; c: string }> = {
   t: { net: 'k', p: pkt(0, 0, 1, 1, 0, 1), c: '#ff9a3d' },            // lille trekant
   m: { net: 'k', p: pkt(0, 1, 1, 0, 2, 1), c: '#ff8fba' },            // mellemstor trekant med den lange side ned
   T: { net: 'k', p: pkt(0, 0, 2, 2, 0, 2), c: '#4fbf63' },            // stor trekant
-  M: { net: 'k', p: pkt(0, 2, 2, 0, 4, 2), c: '#35b5c9' },            // kæmpe trekant
   k: { net: 'k', p: pkt(0, 0, 1, 0, 1, 1, 0, 1), c: '#ffcb3a' },      // lille firkant
   K: { net: 'k', p: pkt(0, 0, 2, 0, 2, 2, 0, 2), c: '#3f9cf0' },      // stor firkant
   r: { net: 'k', p: pkt(0, 0, 2, 0, 2, 1, 0, 1), c: '#ff6258' },      // rektangel
@@ -100,8 +99,8 @@ export const talt = { knuder: 0 };
 export function loes(felter: Set<number>, lager: Lager, besoeg: (l: Lag[]) => boolean, o: { maks?: number; orden?: (k: string[]) => string[]; hoejst?: number } = {}) {
   const fri = new Set(felter), lagt: Lag[] = [], rest = { ...lager }, maks = o.maks ?? 60000, slags = Object.keys(lager).sort((a, b) => flade(b) - flade(a)), stoerst = Math.max(1, ...slags.map((k) => FORM[k][0].felt.length)); let knuder = 0, stop = false;
   const gaa = () => {
-    if (!fri.size) { stop = !besoeg([...lagt]); return; } if (++knuder > maks) { stop = true; return; }
     if (o.hoejst !== undefined && lagt.length + Math.ceil(fri.size / stoerst) > o.hoejst) return;
+    if (!fri.size) { stop = !besoeg([...lagt]); return; } if (++knuder > maks) { stop = true; return; }
     let n = Infinity; for (const m of fri) { const [x, y] = sted(m), v = y * 10000 + x; if (v < n) n = v; } const foerst = noegle(((n + 5000) % 10000) - 5000, Math.round((n - (((n + 5000) % 10000) - 5000)) / 10000));
     for (const k of o.orden ? o.orden(slags) : slags) { if (!rest[k]) continue; const l = [...daekker(k, foerst, fri)]; for (const v of o.orden ? shuffle(l) : l) { const d = daek(v); rest[k]--; lagt.push(v); for (const m of d) fri.delete(m); gaa(); for (const m of d) fri.add(m); lagt.pop(); rest[k]++; if (stop) return; } }
   };
@@ -118,8 +117,8 @@ export function videre(felter: Set<number>, lagt: readonly Lag[], rest: readonly
   const gode = lagt.map((l) => daek(l).every((n) => felter.has(n)));
   const proev = (vaek: number[]) => { const bliver = lagt.filter((_, i) => !vaek.includes(i)), s = loesning(felterUden(felter, bliver.flatMap(daek)), tael([...rest, ...vaek.map((i) => lagt[i])]), { maks: 6000, hoejst: hoejst === undefined ? undefined : hoejst - bliver.length }); return s && { vaek, resten: s }; };
   const maa = lagt.flatMap((_, i) => (gode[i] ? [] : [i])), fri = lagt.flatMap((_, i) => (gode[i] ? [i] : [])).reverse();
-  for (let m = 0; m <= fri.length; m++) for (const v of udvalg(fri, m)) { const s = proev([...maa, ...v]); if (s) return s; }
-  return null;
+  for (let m = 0; m <= Math.min(3, fri.length); m++) for (const v of udvalg(fri, m)) { const s = proev([...maa, ...v]); if (s) return s; }
+  return null; // der skal mere til: så viser spillet sin egen løsning
 }
 function udvalg(l: number[], m: number): number[][] { if (!m) return [[]]; return l.flatMap((v, i) => udvalg(l.slice(i + 1), m - 1).map((r) => [v, ...r])); }
 
@@ -135,23 +134,23 @@ export const laes = (s: string): Lag[] => s.split(' ').filter(Boolean).map((q) =
 /** Deler et område på en ny, tilfældig måde med mellem fra og til klodser. Højst tre af samme slags små. */
 export function del(felter: Set<number>, net: Net, fra: number, til: number, uden = ''): Lag[] | null {
   const runde = [...felter].some((n) => net === 'k' && rund(n)), slags = KLODSER.filter((k) => netOf(k) === net && !uden.includes(k) && (runde || !SLAGS[k].kvart)), lager = Object.fromEntries(slags.map((k) => [k, FORM[k][0].felt.length > 7 ? 3 : 4]));
-  for (let i = 0; i < 60; i++) { const s = loesning(felter, lager, { maks: 160, hoejst: til, orden: (l) => { const v = Object.fromEntries(l.map((k) => [k, Math.random() * (k === 't' || k === 'a' || k === 'c' ? 0.75 : 1)])); return [...l].sort((a, b) => v[b] - v[a]); } }); if (s && s.length >= fra) return s; }
+  for (let i = 0; i < 14; i++) { const s = loesning(felter, lager, { maks: 90, hoejst: til, orden: (l) => { const v = Object.fromEntries(l.map((k) => [k, Math.random() * (k === 't' || k === 'a' || k === 'c' ? 0.75 : 1)])); return [...l].sort((a, b) => v[b] - v[a]); } }); if (s && s.length >= fra) return s; }
   return null;
 }
 /** Den måde, der bruger færrest klodser. */
 export function faerrest(felter: Set<number>, net: Net): Lag[] | null {
   const lager = Object.fromEntries(KLODSER.filter((k) => netOf(k) === net).map((k) => [k, 4]));
-  for (let n = 1; n < 12; n++) { const s = loesning(felter, lager, { hoejst: n, maks: 4000 }); if (s) return s; } return null;
+  for (let n = 1; n < 12; n++) { const s = loesning(felter, lager, { hoejst: n, maks: 1500 }); if (s) return s; } return null;
 }
 
 // ---- Figurerne ----
 /** Hver figur er bygget af klodser, så den altid kan løses. ens = de to sider er hinandens spejlbillede. */
 const DELE = {
-  hus: ['M0.0.0 k0.3.0 t2.3.1 K0.0.2 r1.2.2 k0.3.2 k0.3.3'],
+  hus: ['T3.0.0 T0.2.0 k0.3.0 t2.3.1 K0.0.2 r1.2.2 k0.3.2 k0.3.3'],
   kat: ['t0.0.0 t3.1.0 K0.0.1 K0.0.3 T0.2.3 p1.4.3'],
   hund: ['K0.1.0 k0.0.1 t1.3.0 r0.1.2 r0.3.2 t3.4.1 k0.1.3 k0.4.3'],
   fisk: ['T3.0.0 T0.2.0 T2.0.2 T1.2.2 m3.4.1'],
-  baad: ['T3.0.2 M1.2.0 t2.0.4 r0.1.4 k0.3.4 t1.4.4'],
+  baad: ['T3.0.2 T0.2.0 T1.2.2 t2.0.4 r0.1.4 k0.3.4 t1.4.4'],
   raket: ['m0.1.0 K0.1.1 r0.1.3 r0.1.4 t3.0.3 k0.0.4 t0.3.3 k0.3.4', 1],
   robot: ['r1.1.0 K0.2.0 r1.0.2 K0.1.2 r1.3.2 r1.4.2 k0.1.4 k0.3.4'],
   and: ['h0.1.0 r0.1.1 t2.0.1 r0.1.2 r0.3.2 t3.4.1 c2.1.3 r0.2.3 c1.4.3'],
@@ -187,3 +186,83 @@ export interface Figur { id: FigurId; net: Net; dele: Lag[]; /** Brættets mål 
 export const maal = (l: readonly Lag[]) => ({ x0: Math.min(...l.map((q) => q.x)), y0: Math.min(...l.map((q) => q.y)), x1: Math.max(...l.map((q) => q.x + FORM[q.k][q.r].w)), y1: Math.max(...l.map((q) => q.y + FORM[q.k][q.r].h)) });
 export const FIGUR = Object.fromEntries((Object.entries(DELE) as [FigurId, [string, 1?]][]).map(([id, [s, ens]]) => { const dele = laes(s), m = maal(dele); return [id, { id, net: netOf(dele[0].k), dele, w: m.x1, h: m.y1, x0: m.x0, ens: !!ens }]; })) as Record<FigurId, Figur>;
 export const FIGURER = Object.keys(DELE) as FigurId[];
+
+// ---- Opgaverne ----
+/** Opgavetyperne og de niveauer, de hører til. fri kommer af sig selv sidst i hvert andet besøg. */
+export const TYPER = { hul: [1, 3], streger: [1, 3], drej: [2, 4], to: [2, 5], nogle: [3, 5], tom: [4, 8], andre: [4, 7], ekstra: [5, 8], spejl: [5, 8], faerre: [6, 8] } as const;
+export type Type = keyof typeof TYPER | 'fri';
+export interface Stk { k: string; r: number }
+export interface Opgave {
+  type: Type; fig: FigurId | null; net: Net; w: number; h: number; x0: number;
+  /** Hele formen, der skal fyldes (silhuetten), og det, der ligger der i forvejen. */ maal: Lag[]; fast: Lag[];
+  /** Klodser, der er tegnet streger for, og om de er tonet i klodsernes farver. */ streger: Lag[]; tone: boolean;
+  /** Klodserne i bakken, og én måde at gøre det på (kun til hjælpen: alle måder er rigtige). */ lager: Stk[]; facit: Lag[];
+  /** spejl: silhuetten vises ikke, og spejlets plads. */ skjult: boolean; akse: number;
+  /** andre og faerre: figuren, som Dryp byggede den, og hvor få klodser der skal til. */ model: Lag[]; hoejst: number;
+}
+/** Felterne, der mangler at blive dækket. */
+export const mangler = (o: Opgave) => felterUden(daekAlt(o.maal), o.fast.flatMap(daek));
+const andenVej = (l: Stk): Stk => ({ k: l.k, r: trin(l.k) < 2 ? 0 : pick(Array.from({ length: trin(l.k) }, (_, i) => i).filter((r) => r !== l.r)) }), tilfaeldig = (l: Stk): Stk => ({ k: l.k, r: Math.floor(Math.random() * trin(l.k)) });
+const ens = (a: Lager, b: Lager) => Object.keys({ ...a, ...b }).every((k) => (a[k] ?? 0) === (b[k] ?? 0)), faelles = (a: Lager, b: Lager) => Object.keys(a).reduce((n, k) => n + Math.min(a[k], b[k] ?? 0), 0);
+const MANGE: Partial<Record<Type, Record<number, [number, number]>>> = {
+  streger: { 1: [4, 6], 2: [5, 7], 3: [6, 8] }, nogle: { 3: [4, 6], 4: [5, 7], 5: [6, 9] }, tom: { 4: [4, 6], 5: [5, 7], 6: [6, 7], 7: [7, 8], 8: [8, 9] },
+  andre: { 4: [4, 6], 5: [5, 7], 6: [6, 8], 7: [7, 9] }, ekstra: { 5: [5, 6], 6: [6, 7], 7: [6, 7], 8: [7, 8] },
+};
+/** Figurerne, der kan bruges til opgaven på det niveau. */
+export function egnede(type: Type, lv: number): FigurId[] {
+  const m = MANGE[type]?.[lv]; return FIGURER.filter((id) => { const f = FIGUR[id], n = f.dele.length, drej = f.dele.filter((l) => trin(l.k) > 1).length;
+    if (type === 'drej') return drej >= 3 && drej <= 6; if (type === 'hul') return n > 3; if (type === 'spejl') return f.ens && f.dele.filter((l) => 2 * l.x + FORM[l.k][l.r].w < f.x0 + f.w && 2 * l.x + 2 * FORM[l.k][l.r].w <= f.x0 + f.w).length > 1;
+    if (type === 'streger' || type === 'nogle' || (type === 'tom' && lv < 6)) return n >= m![0] && n <= m![1]; if (type === 'faerre') return daekAlt(f.dele).size > (f.net === 'k' ? 20 : 8); const s = daekAlt(f.dele).size / (f.net === 'k' ? 1 : 0.42); return s / m![0] > 4.2 && s / m![1] < 10; });
+}
+export function lav(type: Type, lv: number, vaelg: (l: FigurId[]) => FigurId = pick): Opgave {
+  const figs = type === 'to' || type === 'fri' ? [] : egnede(type, lv), fig = figs.length ? vaelg(figs) : null;
+  for (let i = 0; i < 40; i++) { const o = forsoeg(type, lv, i < 3 || !fig ? fig : pick(figs)); if (o) return o; }
+  return forsoeg('streger', 1, 'hjerte')!;
+}
+function forsoeg(type: Type, lv: number, fig: FigurId | null): Opgave | null {
+  if (type === 'to') return lavTo(lv); if (type === 'fri') { const net: Net = Math.random() < 0.72 ? 'k' : 's'; return { type, fig: null, net, w: net === 'k' ? 5 : 9, h: 5, x0: 0, maal: [], fast: [], streger: [], tone: false, lager: shuffle((net === 'k' ? pick(['KrktthTcm', 'KTTrkthht', 'KrrkkttmTd', 'zKTthhkrp']) : pick(['xeebbaaaA', 'xxebbaaa', 'AAeebbaa'])).split('').map((k) => ({ k, r: 0 }))), facit: [], skjult: false, akse: 0, model: [], hoejst: 0 }; }
+  const f = FIGUR[fig!], alt = daekAlt(f.dele), o: Opgave = { type, fig, net: f.net, w: f.w, h: f.h, x0: f.x0, maal: f.dele, fast: [], streger: [], tone: false, lager: [], facit: f.dele, skjult: false, akse: 0, model: [], hoejst: 0 }, m = MANGE[type]?.[lv];
+  const kort = (l: Lag[]) => { o.facit = l; o.lager = shuffle(l.map((q) => (trin(q.k) > 1 && Math.random() < 0.75 ? andenVej(q) : { k: q.k, r: q.r }))); };
+  switch (type) {
+    case 'hul': {
+      const n = lv < 3 ? 1 : 2, h = sample(f.dele, n); if (n > 1 && h[0].k === h[1].k) return null; o.facit = h; o.fast = f.dele.filter((l) => !h.includes(l));
+      const falske = sample(KLODSER.filter((k) => netOf(k) === f.net && !h.some((l) => l.k === k) && !(k === 'p' && h[0].k === 'q') && !(k === 'q' && h[0].k === 'p')), lv < 3 ? lv + 1 : 2); o.lager = shuffle([...h.map((l) => (lv < 2 ? { k: l.k, r: l.r } : tilfaeldig(l))), ...falske.map((k) => tilfaeldig({ k, r: 0 }))]); return o;
+    }
+    case 'streger': o.lager = shuffle(f.dele.map((l) => (lv > 2 && Math.random() < 0.5 ? andenVej(l) : { k: l.k, r: l.r }))); o.streger = f.dele; o.tone = lv < 2; return o;
+    case 'drej': o.fast = f.dele.filter((l) => trin(l.k) < 2); o.facit = f.dele.filter((l) => trin(l.k) > 1); o.lager = shuffle(o.facit.map(andenVej)); o.streger = o.facit; o.tone = lv < 3; return o;
+    case 'nogle': kort(f.dele); o.streger = sample(f.dele, Math.max(1, Math.round(f.dele.length * (lv < 4 ? 0.6 : lv < 5 ? 0.45 : 0.3)))); return o;
+    case 'tom': { const d = lv < 6 ? f.dele : del(alt, f.net, m![0], m![1]); if (!d) return null; kort(d); return o; }
+    case 'andre': { const d = del(alt, f.net, m![0], m![1]); if (!d) return null; const a = tael(d), b = tael(f.dele); if (ens(a, b) || faelles(a, b) > d.length * 0.6) return null; kort(d); o.model = f.dele; return o; }
+    case 'ekstra': { const d = lv < 6 && f.dele.length <= m![1] ? f.dele : del(alt, f.net, m![0], m![1]); if (!d) return null; kort(d); const s = KLODSER.filter((k) => netOf(k) === f.net && FORM[k][0].felt.length < 12 && ((k !== 'h' && k !== 'c') || d.some((l) => l.k === 'h' || l.k === 'c'))); o.lager = shuffle([...o.lager, ...sample(s, lv < 7 ? 1 : 2).map((k) => tilfaeldig({ k, r: 0 }))]); return o; }
+    case 'spejl': {
+      const S = f.x0 + f.w, over = f.dele.filter((l) => l.x * 2 < S && (l.x + FORM[l.k][l.r].w) * 2 > S), v = f.dele.filter((l) => (l.x + FORM[l.k][l.r].w) * 2 <= S), halvt = daekAlt(v); const d = del(halvt, f.net, lv < 7 ? 3 : 4, lv < 7 ? 4 : lv < 8 ? 5 : 6) ?? v; if (d.length < 2) return null;
+      o.fast = [...over, ...d]; kort(d.map((l) => spejl(l, S))); o.akse = S / 2; o.skjult = lv > 6; o.maal = [...o.fast, ...o.facit]; return o;
+    }
+    case 'faerre': {
+      const b = faerrest(alt, f.net); if (!b || b.length < 3 || b.length > 7) return null; const d = del(alt, f.net, b.length + 2, 10, f.net === 'k' ? 'K' : 'x'); if (!d) return null; const t = tael(b), smaa = d.filter((l) => FORM[l.k][0].felt.length < 9 && !t[l.k]);
+      kort(b); o.lager = shuffle([...o.lager, ...sample(smaa.length ? smaa : d, Math.min(smaa.length || d.length, lv < 7 ? 2 : 3, 10 - b.length)).map(tilfaeldig)]); o.model = d; o.hoejst = b.length; return o;
+    }
+  }
+  return null;
+}
+/** Former, som to klodser kan blive til, fra de nemme til de svære. */
+const TO: [fra: number, til: number, form: string][] = [[2, 3, 'K0.0.0'], [2, 3, 'h0.0.0 h2.0.1'], [2, 4, 'T3.0.0 T0.2.0'], [2, 4, 'r0.0.0 r0.0.1 k0.2.0 k0.2.1'], [2, 4, 'x0.1.0'], [3, 5, 'd0.0.0'], [3, 5, 'T0.0.0'], [3, 5, 'z0.0.0'], [3, 5, 'b0.1.0'], [3, 5, 'e0.1.0'], [3, 5, 'h0.0.0 r0.0.1'], [4, 5, 'A0.0.0'], [4, 5, 'r0.0.0 k0.2.0 m0.0.1'], [4, 5, 'm0.0.0 r0.0.1'], [4, 5, 'K0.0.0 t0.2.0 t1.2.1'], [4, 5, 'T0.0.0 T1.0.2'], [4, 5, 'K0.0.0 T0.2.0'], [4, 5, 'e0.1.0 a1.1.1 a1.3.1'], [4, 5, 'e0.1.0 b1.4.0'], [5, 5, 'd0.0.0 t1.1.1'], [5, 5, 'p0.0.0 k0.2.0 t0.1.0']];
+export const TOFORMER = TO.map(([a, b, s]) => ({ fra: a, til: b, maal: laes(s) }));
+/** Alle måder at dække et område på med de klodser, der er (op til en grænse). */
+export function alle(felter: Set<number>, lager: Lager, hoejst = 9, graense = 300) { const u: Lag[][] = []; loes(felter, lager, (l) => { u.push(l); return u.length < graense; }, { hoejst }); return u; }
+function lavTo(lv: number): Opgave | null {
+  const [, , s] = pick(TO.filter(([a, b]) => lv >= a && lv <= b)), d = laes(s), net = netOf(d[0].k), m = maal(d), felter = new Set<number>(); let n = 0; for (const l of d) for (const q of daek(l)) { felter.add(q); n++; } if (n !== felter.size) return null;
+  const slags = KLODSER.filter((k) => netOf(k) === net), par = alle(felter, Object.fromEntries(slags.map((k) => [k, 2])), 2).filter((l) => l.length === 2); if (!par.length) return null; const ret = pick(par), falske = shuffle(slags.filter((k) => !ret.some((l) => l.k === k))).slice(0, lv < 3 ? 1 : lv < 4 ? 2 : 3), lager = [...ret.map((l) => l.k), ...falske];
+  if (alle(felter, tael(lager.map((k) => ({ k })))).some((l) => l.length !== 2)) return null; // netop to klodser skal kunne fylde den
+  return { type: 'to', fig: null, net, w: m.x1, h: m.y1, x0: m.x0, maal: d, fast: [], streger: [], tone: false, lager: shuffle([...ret.map((l) => (lv < 3 ? { k: l.k, r: l.r } : tilfaeldig(l))), ...falske.map((k) => tilfaeldig({ k, r: 0 }))]), facit: ret, skjult: false, akse: 0, model: [], hoejst: 0 };
+}
+
+/** Er opgaven løst? Alle felter dækket og intet udenfor; hvilke klodser, der ligger hvor, er lige meget. */
+export const fyldt = (o: Opgave, lagt: readonly Lag[], felter = mangler(o)) => { const d = lagt.flatMap(daek); return d.length === felter.size && d.every((n) => felter.has(n)) && (!o.hoejst || lagt.length <= o.hoejst); };
+/** Må klodsen ligge her lige nu? Alt inde i silhuetten er tilladt, også det, der ikke fører til målet. */
+export const maaLigge = (o: Opgave, k: string, r: number, lagt: readonly Lag[], felter = mangler(o)) => pladser(k, r, new Set([...o.fast, ...lagt].flatMap(daek)), o.w, o.h, o.type === 'fri' || o.skjult ? null : felter).filter((l) => !o.skjult || l.x >= o.akse - 0.5);
+/** Vejen videre: hvad skal væk, og hvad skal hvorhen? Svaret findes altid, for facit kan altid lægges. */
+export function plan(o: Opgave, lagt: readonly Lag[], rest: readonly { k: string }[], felter = mangler(o)): { vaek: number[]; resten: Lag[] } {
+  const v = videre(felter, lagt, rest, o.hoejst || undefined); if (v) return v; const l = [...o.facit], vaek: number[] = [];
+  lagt.forEach((q, i) => { const j = l.findIndex((f) => f.k === q.k && f.r === q.r && f.x === q.x && f.y === q.y); if (j < 0) vaek.push(i); else l.splice(j, 1); }); return { vaek, resten: l };
+}

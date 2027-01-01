@@ -8,7 +8,7 @@ import type { WordId } from '../words';
 import { INK, blinkAt, box, cheeks, circle, clay, eyes, fill, gloss, line, mouth, oval, path, poly, shadow, sprite } from './kit';
 import { at, bloom, glow, land, lin, puff, softTree, sprinkle, star, toadstool, tufts, wash } from './envs';
 import * as motiver from './motiv';
-import { FIGUR, FORM, farve, laes, maal, netOf, skriv, vinkel, type Figur, type FigurId, type Lag, type Net } from '../games/pusle-form-geo';
+import { FIGUR, FORM, farve, indeI, laes, maal, netOf, skriv, vinkel, type Figur, type FigurId, type Lag, type Net } from '../games/pusle-form-geo';
 
 // ---- Nettet på skærmen ----
 /** Fra nettets mål til enheder, når en side er U lang. */
@@ -25,7 +25,7 @@ export function form(k: string, r: number, U: number, ind = 0, rund = 0, x = 0, 
     return [ax * U + x - (Math.sin(a) + Math.sin(b)) * d, ay * U + y + (Math.cos(a) + Math.cos(b)) * d, v];
   });
   const m = (i: number) => [(q[i % n][0] + q[(i + 1) % n][0]) / 2, (q[i % n][1] + q[(i + 1) % n][1]) / 2]; const [sx, sy] = m(0); p.moveTo(sx, sy);
-  for (let i = 1; i <= n; i++) { const [ax, ay, v] = q[i % n], [mx, my] = m(i); if (rund && v > 0.35) p.arcTo(ax, ay, mx, my, rund); else p.lineTo(ax, ay); p.lineTo(mx, my); } p.closePath(); return p;
+  for (let i = 1; i <= n; i++) { const [ax, ay, v] = q[i % n], [mx, my] = m(i); if (v < 0.35) p.quadraticCurveTo(ax, ay, mx, my); else { if (rund) p.arcTo(ax, ay, mx, my, rund); else p.lineTo(ax, ay); p.lineTo(mx, my); } } p.closePath(); return p;
 }
 /** Halvdelen af klodsens højde og bredde i enheder. */
 export const halv = (k: string, r: number, U: number) => { const o = omrids(k, r); return { x0: Math.min(...o.map((q) => q[0])) * U, x1: Math.max(...o.map((q) => q[0])) * U, y0: Math.min(...o.map((q) => q[1])) * U, y1: Math.max(...o.map((q) => q[1])) * U }; };
@@ -47,12 +47,12 @@ export const samlet = (l: readonly Lag[], U: number, ud = 0) => { const p = new 
 /** Fordybningen i bordet, som klodserne skal ligge i. */
 export function silhuet(g: G, l: readonly Lag[], U: number, c = '#5d6b8a') {
   const p = samlet(l, U, 0.4); g.lineJoin = 'round'; g.save(); g.translate(0, 3); g.strokeStyle = '#ffffff'; g.lineWidth = 17; g.stroke(p); g.restore();
-  g.strokeStyle = light(c, 0.15); g.lineWidth = 10; g.stroke(p); fill(g, p, c);
-  g.save(); g.clip(p); g.translate(0, -2); g.strokeStyle = alpha(dark(c, 0.6), 0.35); g.lineWidth = 16; const u = samlet(l, U, 4), r = new Path2D(); r.rect(-2000, -2000, 6000, 6000); r.addPath(u, new DOMMatrix([1, 0, 0, 1, 0, 9])); g.fillStyle = alpha(dark(c, 0.7), 0.35); g.fill(r, 'evenodd'); g.restore();
+  g.strokeStyle = light(c, 0.15); g.lineWidth = 10; g.stroke(p); fill(g, p, dark(c, 0.3)); // skyggen under kanten
+  g.save(); g.clip(p); g.translate(0, 9); fill(g, p, c); g.strokeStyle = c; g.lineWidth = 5; g.stroke(p); g.restore(); // i ét stykke: sømmene må ikke røbe løsningen
 }
 /** Stregerne, der viser, hvor klodserne kan ligge. tone = også klodsernes farver. */
 export function streger(g: G, l: readonly Lag[], U: number, toner: boolean) {
-  for (const q of l) { const m = midt(q, U), f = form(q.k, q.r, U, 5, U * 0.06, m.x, m.y); if (toner) fill(g, f, alpha(farve(q.k), 0.5)); g.setLineDash([13, 10]); g.lineCap = 'round'; g.lineWidth = 4.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke(f); g.setLineDash([]); }
+  for (const q of l) { const m = midt(q, U), f = form(q.k, q.r, U, 5, U * 0.06, m.x, m.y); if (toner) fill(g, f, alpha(light(farve(q.k), 0.3), 0.8)); g.setLineDash([13, 10]); g.lineCap = 'round'; g.lineWidth = 4.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke(f); g.setLineDash([]); }
 }
 
 // ---- Verdenerne, som figurerne vågner op i ----
@@ -209,11 +209,22 @@ export const sceneFor = (b: Bygget): Scene => (b.fig === 'fri' ? FRI[(b.dele.len
 export function levende(g: G, b: Bygget, U: number, t: number, o: { rolig?: boolean; vaagen?: number; zoom?: number } = {}) {
   const k = U / 100, net = netOf(b.dele[0].k), m = maal(b.dele), x = px(net, (m.x0 + m.x1) / 2, U), y = py(net, m.y1, U), v = o.vaagen ?? 1, s = gang(gangFor(b), t, !!o.rolig), L = b.fig === 'fri' ? null : LIV[b.fig], dans = gangFor(b) === 'dans';
   g.save(); g.translate(x + s.x * k, y + s.y * k); g.rotate(s.r); g.scale(s.sx, s.sy); g.translate(-x, -y);
+  if (b.fig === 'fri' && b.oejne && v > 0) { g.save(); g.globalAlpha *= v; g.scale(k, k); lemmer(g, b, t); g.restore(); }
   if (L?.bag && v > 0) { g.save(); g.globalAlpha *= v; g.scale(k, k); L.bag(g, t); g.restore(); }
   if (v > 0) for (const l of b.dele) { const c = midt(l, U); g.save(); g.globalAlpha *= v; fill(g, form(l.k, l.r, U, -0.5, 0, c.x, c.y), dark(farve(l.k), 0.18)); g.restore(); } // fugerne fyldes, så himlen ikke skinner igennem
   for (const [i, l] of b.dele.entries()) { const c = midt(l, U); g.save(); g.translate(c.x + (dans ? Math.sin(t * 7.5 + i * 2) * 4 * k : 0), c.y + (dans ? Math.cos(t * 7.5 + i * 1.3) * 4 * k : 0)); if (o.zoom) { g.scale(k, k); brik(g, l.k, l.r, 100, o.zoom); } else brik(g, l.k, l.r, U); g.restore(); }
   if (v > 0) { g.save(); g.globalAlpha *= v; g.scale(k, k); if (L) L.for(g, t); else if (b.oejne) egetAnsigt(g, b.oejne.x, b.oejne.y, t); g.restore(); }
   g.restore();
+}
+/** Arme og fødder til hendes egen figur: armene sidder yderst i ansigtets højde, fødderne under det, der rører jorden. */
+const LEM = new WeakMap<Bygget, { arme: [number, number][]; foed: number[]; bund: number }>();
+function lemmer(g: G, b: Bygget, t: number) {
+  let l = LEM.get(b); if (!l) {
+    const net = netOf(b.dele[0].k), m = maal(b.dele), i = (X: number, Y: number) => b.dele.some((q) => indeI(FORM[q.k][q.r].p, X / px(net, 1, 100) - q.x, Y / py(net, 1, 100) - q.y)), x0 = px(net, m.x0, 100), x1 = px(net, m.x1, 100), bund = py(net, m.y1, 100), y = Math.min(bund - 20, b.oejne!.y + 44); let v = b.oejne!.x, h = v;
+    while (v > x0 && i(v - 4, y)) v -= 4; while (h < x1 && i(h + 4, y)) h += 4; const bredde: number[] = []; for (let x = x0 + 8; x < x1; x += 8) if (i(x, bund - 9)) bredde.push(x); const a = bredde[0] ?? (x0 + x1) / 2, c = bredde.at(-1) ?? a; l = { arme: [[v, y], [h, y]], foed: c - a > 70 ? [a + 22, c - 22] : [(a + c) / 2 - 17, (a + c) / 2 + 17], bund }; LEM.set(b, l);
+  }
+  l.arme.forEach(([x, y], i) => { const s = i ? 1 : -1, k = Math.sin(t * 7 + i * 2) * 20; line(g, '#6a4a8c', 13, (q) => { q.moveTo(x - s * 8, y); q.quadraticCurveTo(x + s * 32, y + 8, x + s * 48, y - 34 + k); }); nap(g, x + s * 48, y - 36 + k, 13, '#ffcb3a'); });
+  for (const x of l.foed) clay(g, path((p) => { p.ellipse(x, l.bund + 9, 23, 15, 0, 0, TAU); }), '#6a4a8c', l.bund - 6, l.bund + 24, 4);
 }
 /** Øjnene, hun selv sætter på. */
 export function egetAnsigt(g: G, x: number, y: number, t: number) { cheeks(g, x, y + 30, 120, 22); eyes(g, x, y, 62, 19, { blink: blinkAt(t), look: { x: Math.sin(t * 0.8), y: 0.1 } }, true); mouth(g, x, y + 36, 40, 0.5); }
