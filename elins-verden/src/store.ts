@@ -74,6 +74,8 @@ const defaults = {
   draft: null as PonySpec | null,
   /** Det, hun har lavet i opgaverne (ældste først), og næste nummer. */
   made: [] as Made[], madeNo: 1,
+  /** Puslespillet, hun ikke er færdig med (games/pusle.ts). Ligger fremme resten af dagen. */
+  pusle: null as null | { dag: string; motiv: string; type: string; n: number; m: number; froe: number; spor: boolean; gaester: number; gm: string; vend: number; runde: number; fast: number[] },
 };
 export type Store = typeof defaults;
 function load(): Store {
@@ -83,7 +85,7 @@ export const store: Store = load();
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* fuldt lager: spillet kører videre */ } }
 /** Beder noget nyt om at flytte ind i sit miljø. */
 export function flytInd(env: Env, ref: string) { const r = (store.rooms[env] ??= { items: [], time: 'dag', weather: 'sol' }); if (!r.items.some((p) => p.ref === ref)) r.ind = [...new Set([...(r.ind ?? []), ref])]; save(); }
-export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt', 'made', 'draft', 'brugt'] as const) (store as any)[k] = d[k]; save(); }
+export function resetProgress() { const d = structuredClone(defaults); for (const k of ['level', 'streak', 'plays', 'tries', 'clean', 'figs', 'stickers', 'wish', 'fresh', 'rooms', 'ponies', 'games', 'hideAt', 'made', 'draft', 'brugt', 'pusle'] as const) (store as any)[k] = d[k]; save(); }
 
 /** Besøg på et sted, alle stedets spil talt med. */
 export const besoeg = (p: string) => Object.entries(store.plays).reduce((n, [k, v]) => n + (k === p || k.startsWith(p + '.') ? v! : 0), 0);
