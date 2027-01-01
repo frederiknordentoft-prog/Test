@@ -12,7 +12,7 @@ const tap = async (sel) => { const r = await (typeof sel === 'string' ? p.locato
 await tap('.p-' + mode); await wait(1500);
 const data = await p.evaluate(async () => { const w = (await import('./data/words.js')).WORDS, q = (await import('./data/sentences.js')).SENTENCES; return { w: Object.fromEntries(w.map((o) => [o.w, o])), q: Object.fromEntries(q.map((o) => [o.id, o])) }; });
 const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('fem.v1')));
-for (let i = 0; i < 5; i++) {
+for (let i = 0; i < 8; i++) {
   const key = (await st()).open[mode].keys[i]; await wait(500); await shot(`1q${i}`);
   if (mode === 'byg') { const o = data.w[key]; for (let g = 0; g < 20 && !(await p.$('.fused')); g++) { const t = await p.evaluate((parts) => { const n = document.querySelectorAll('.slot .piece').length, e = [...document.querySelectorAll('.nest .piece')].find((x) => x.p === (parts.length === document.querySelectorAll('.slot').length ? parts[n] : o[n])); if (e) e.dataset.go = 1; return !!e; }, document_parts(o, await p.locator('.slot').count())); if (!t) break; await tap('.nest .piece[data-go]'); await wait(330); } await wait(450); if (i < 2) await shot(`2a${i}`); }
   else {
@@ -26,7 +26,6 @@ for (let i = 0; i < 5; i++) {
 }
 function document_parts(o, n) { return n === o.s.length && n !== o.w.length ? o.s : [...o.w]; }
 await wait(1900); await shot('4room');
-if (await p.$('.door')) { await tap('.door:nth-child(2)'); await wait(700); }
 await p.mouse.move(W * 0.4, H * 0.4); await p.mouse.down(); await p.mouse.move(W * 0.6, H * 0.5, { steps: 25 }); await wait(700); await p.mouse.up(); await wait(900); await shot('5play');
 if (process.env.SKIP) { const t = Date.now(); await tap('.skip'); await p.waitForSelector('.summary'); console.log('skip to summary', Date.now() - t, 'ms'); } else await p.evaluate(() => self.__endPlay()); await p.waitForSelector('.summary', { timeout: 12000 }); await wait(1100); await shot('6sum');
 await tap('.summary .icon'); await wait(1300); await shot('7home'); await tap('.shelf'); await wait(1100); await shot('8shelf'); await tap('.shelves .icon'); await wait(1000);

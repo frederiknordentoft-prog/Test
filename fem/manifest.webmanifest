@@ -1,7 +1,7 @@
 {
   "name": "Fem",
   "short_name": "Fem",
-  "description": "Læs fem ord, og få lov at lege.",
+  "description": "Læs otte ord, og få lov at lege.",
   "lang": "da",
   "start_url": "./",
   "scope": "./",

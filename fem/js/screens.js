@@ -1,7 +1,7 @@
 // Front page, her shelf of words, and the page for grown-ups.
-import { h, picture, press, button, beads, enter, ICON, calm, SPRING, OUT, COLORS, FULL } from './core/ui.js';
+import { h, picture, press, button, beads, enter, ICON, calm, SPRING, OUT, BEADS, FULL } from './core/ui.js';
 import { S, save, reset, today } from './core/store.js';
-import { TOP } from './core/engine.js';
+import { TOP, SET } from './core/engine.js';
 import { danish, speak, canSpeak } from './core/voice.js';
 import { renderScene } from './core/scene.js';
 import { WORDS } from '../data/words.js';
@@ -14,13 +14,13 @@ const mine = () => S.got.map((w) => BY.get(w)).filter(Boolean);
 
 export function home(go) {
   const got = mine(), thread = beads(), open = S.open;
-  COLORS.forEach((_, i) => thread.fill(i, 1, true));
+  BEADS.forEach((_, i) => thread.fill(i, 1, true));
   const art = {
     ord: h('div', { class: 'art a-ord' }, picture('forside')),
     byg: h('div', { class: 'art a-byg' }, h('i', {}, 'b'), h('i', {}, 'y'), h('i', {}, 'g')),
     saet: h('div', { class: 'art a-saet' }, renderScene({ bg: 'nat', p: [['1f319', 74, 22, 24], ['1f3e0', 47, 56, 62], ['1f989', 50, 18.5, 27]] })),
   };
-  const door = (id, name) => press(h('button', { class: `panel p-${id}`, type: 'button' }, art[id], h('span', { class: 'title' }, name), open[id]?.res.length > 0 && h('span', { class: 'left' }, `${5 - open[id].res.length} tilbage`)), () => go(id));
+  const door = (id, name) => press(h('button', { class: `panel p-${id}`, type: 'button' }, art[id], h('span', { class: 'title' }, name), open[id]?.res.length > 0 && h('span', { class: 'left' }, `${SET - open[id].res.length} tilbage`)), () => go(id));
   const panels = [door('ord', 'Ord'), door('byg', 'Byg'), door('saet', 'Sætninger')];
   const shelf = press(h('button', { class: 'shelf', type: 'button', 'aria-label': 'Mine ord' },
     h('span', { class: 'count' }, h('b', {}, String(got.length)), h('span', {}, S.set.name ? `ord på ${owner(S.set.name)} hylde` : 'ord på hylden')),
@@ -38,12 +38,12 @@ export function home(go) {
 export function summary(mod, items, res, next, out, { added = 0, open } = {}) {
   const cards = items.map((o, i) => {
     const p = mod.scene ? h('div', { class: 'mini' }, renderScene(mod.scene(o))) : picture(mod.pic(o));
-    return press(h('button', { class: `done${mod.scene ? ' wide' : ''}`, type: 'button', style: `--c:${COLORS[i]};--v:${FULL[res[i]] ?? 0.5}` }, h('em', { class: 'pearl' }), p, h('span', {}, S.set.caps ? mod.label(o).toLocaleUpperCase('da') : mod.label(o))), () => { speak(mod.say(o)); p.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 400, easing: SPRING }); }, { sound: false });
+    return press(h('button', { class: `done${mod.scene ? ' wide' : ''}`, type: 'button', style: `--c:${BEADS[i]};--v:${FULL[res[i]] ?? 0.5}` }, h('em', { class: 'pearl' }), p, h('span', {}, S.set.caps ? mod.label(o).toLocaleUpperCase('da') : mod.label(o))), () => { speak(mod.say(o)); p.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 400, easing: SPRING }); }, { sound: false });
   });
   const n = h('b', {}, String(S.got.length - added)), tally = press(h('button', { class: 'tally', type: 'button' }, n, h('span', {}, 'ord på hylden')), () => open());
   for (let i = 1; i <= added; i++) setTimeout(() => { if (!n.isConnected) return; n.textContent = S.got.length - added + i; snd.glass(snd.note(i), 0.5); if (!calm) n.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 260, easing: OUT }); }, 900 + i * 170);
   const el = h('section', { class: `screen set ${mod.id} summary` }, h('header', { class: 'bar' }, button('icon', ICON.back, out, { aria: 'Forside' })),
-    h('h2', {}, mod.scene ? 'Dem læste du' : mod.id === 'byg' ? 'Dem byggede du' : 'Dem læste du'), h('div', { class: 'dones' }, cards), added > 0 && tally, button('go', mod.scene ? 'Fem nye sætninger' : 'Fem nye ord', next));
+    h('h2', {}, mod.scene ? 'Dem læste du' : mod.id === 'byg' ? 'Dem byggede du' : 'Dem læste du'), h('div', { class: 'dones' }, cards), added > 0 && tally, button('go', mod.scene ? 'Otte nye sætninger' : 'Otte nye ord', next));
   requestAnimationFrame(() => enter(cards, { step: 80 })); return el;
 }
 
@@ -91,7 +91,7 @@ export function grownups(out, again) {
       h('h3', {}, 'Sværhed'), h('p', {}, 'Flytter sig selv. Ret kun, hvis den rammer forkert.'), step('ord', 'Ord', LV), step('byg', 'Byg', LV), step('saet', 'Sætninger', LS)),
     h('div', {},
       h('h3', {}, 'Indstillinger'),
-      pick('Legetid', S.set.play, [[6, 'Kort'], [10, 'Mellem'], [16, 'Lang']], (v) => { S.set.play = v; }, 'Højst 30, 50 eller 80 sekunder efter fem ord'),
+      pick('Legetid', S.set.play, [[6, 'Kort'], [10, 'Mellem'], [16, 'Lang']], (v) => { S.set.play = v; }, 'Højst 30, 50 eller 80 sekunder efter otte opgaver'),
       pick('Del lange ord', S.set.split, [['auto', 'Efter behov'], ['altid', 'Altid'], ['aldrig', 'Aldrig']], (v) => { S.set.split = v; }, 'Efter behov: først delt, siden hele og kun delt, hvis hun går i stå. Den tykke bue har trykket'),
       pick('Bogstaver', S.set.caps, [[false, 'små'], [true, 'STORE']], (v) => { S.set.caps = v; }),
       pick('Lyd', S.set.volume, [[0, 'Fra'], [0.4, 'Lav'], [0.9, 'Fuld']], (v) => { S.set.volume = v; snd.setVolume(v); }),
