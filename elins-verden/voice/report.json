@@ -341,6 +341,15 @@
   "take": "0",
   "n": 1
  },
+ "g.pusle": {
+  "text": "Puslebordet! Kan du få brikkerne til at passe?",
+  "asr": "puslebordet kan du fa brikkerne til at passe",
+  "cer": 0.027,
+  "dur": 2.71,
+  "ratio": 0.62,
+  "take": "0",
+  "n": 3
+ },
  "g.leg": {
   "text": "Legelandet! Her laver du dine egne historier.",
   "asr": "legelandet her laver du dine egne historier",
@@ -8566,6 +8575,555 @@
   "ratio": 0.59,
   "take": "0",
   "n": 1
+ },
+ "valg.pusle": {
+  "text": "Saml et puslespil!",
+  "asr": "samlet pusle spil",
+  "cer": 0.0667,
+  "dur": 1.73,
+  "ratio": 1.11,
+  "take": "6",
+  "n": 7
+ },
+ "valg.pusle.form": {
+  "text": "Byg med former!",
+  "asr": "byg med former",
+  "cer": 0.0,
+  "dur": 1.2,
+  "ratio": 0.96,
+  "take": "0",
+  "n": 3
+ },
+ "valg.pusle.byt": {
+  "text": "Brikkerne er byttet om!",
+  "asr": "brikkerne er byttet om",
+  "cer": 0.0,
+  "dur": 1.5,
+  "ratio": 0.69,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.vaelg": {
+  "text": "Hvilket billede vil du samle?",
+  "asr": "hvilket billede vil du samle",
+  "cer": 0.0,
+  "dur": 1.78,
+  "ratio": 0.63,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.aeske": {
+  "text": "Vælg en æske! Hvad mon der gemmer sig på billedet?",
+  "asr": "velgen eske hvad mon der gemmer sig på billedet",
+  "cer": 0.0513,
+  "dur": 2.71,
+  "ratio": 0.62,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.videre": {
+  "text": "Dit puslespil ligger her endnu. Du kan samle videre på det, eller du kan vælge et nyt.",
+  "asr": "det pudslespil ligger her endnu du kan samme videre på det eller du kan vælge et nyt",
+  "cer": 0.0448,
+  "dur": 4.94,
+  "ratio": 0.61,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.saml": {
+  "text": "Træk brikkerne hen på billedet, hvor de passer.",
+  "asr": "træk brikkerne hen på billedet hvor de passer",
+  "cer": 0.0,
+  "dur": 2.24,
+  "ratio": 0.55,
+  "take": "1",
+  "n": 3
+ },
+ "pusle.ramme": {
+  "text": "Saml billedet i rammen. På æsken kan du se, hvordan det skal se ud.",
+  "asr": "samle billedet i rammen på isken kan du se hvordan det skal se ud",
+  "cer": 0.0392,
+  "dur": 4.16,
+  "ratio": 0.7,
+  "take": "1",
+  "n": 3
+ },
+ "pusle.kantfoerst": {
+  "text": "Find først alle brikker med en lige side. De skal ligge yderst ved rammen.",
+  "asr": "finn først alle brikker med en lige side de skal ligge yderst ved rammen",
+  "cer": 0.0169,
+  "dur": 4.15,
+  "ratio": 0.63,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.midten": {
+  "text": "Nu er hele kanten færdig! Så mangler vi kun midten.",
+  "asr": "nu er hele kanten færdig så mangler vi kun midten",
+  "cer": 0.0,
+  "dur": 3.15,
+  "ratio": 0.67,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.skjult": {
+  "text": "Hvad mon det bliver til? Hold fingeren på æsken, hvis du vil kigge.",
+  "asr": "vamon det bliver til holdfingeren på esken hvis du vil kigge",
+  "cer": 0.0577,
+  "dur": 3.51,
+  "ratio": 0.62,
+  "take": "2",
+  "n": 7
+ },
+ "pusle.drej": {
+  "text": "Nogle af brikkerne vender forkert. Tryk på en brik, så drejer den sig.",
+  "asr": "nogle af brikkerne vender forkert tryk på en brik så drejer den sig",
+  "cer": 0.0,
+  "dur": 3.79,
+  "ratio": 0.64,
+  "take": "1",
+  "n": 3
+ },
+ "pusle.gaest": {
+  "text": "Hov, der er kommet noget med fra et andet puslespil! Læg det over i den lille æske.",
+  "asr": "hov der er kommet noget med fra et andet puslespil lægg det over i den lille æske",
+  "cer": 0.0156,
+  "dur": 4.61,
+  "ratio": 0.59,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.mangler": {
+  "text": "Hvilke brikker mangler? Se både på formen og på billedet.",
+  "asr": "hvilke brikker mangler se både på formen og på billedet",
+  "cer": 0.0,
+  "dur": 3.53,
+  "ratio": 0.66,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.raadfarve": {
+  "text": "Se på farverne på brikken. Hvor på billedet kan du finde dem?",
+  "asr": "se på farverne på brikken hvor på billedet kan du finde dem",
+  "cer": 0.0,
+  "dur": 3.55,
+  "ratio": 0.63,
+  "take": "0",
+  "n": 3
+ },
+ "pusle.raadkant": {
+  "text": "Den brik har en lige side. Den lige side skal ud til rammen.",
+  "asr": "den brik har en lige side den lige side skal ud til hammen",
+  "cer": 0.0217,
+  "dur": 3.45,
+  "ratio": 0.61,
+  "take": "1",
+  "n": 3
+ },
+ "pusle.raadhjoerne": {
+  "text": "Den brik har to lige sider. Så skal den ligge i et hjørne.",
+  "asr": "den brik har to lige sider så skal den ligge i et hjørne",
+  "cer": 0.0,
+  "dur": 3.67,
+  "ratio": 0.69,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.raadform": {
+  "text": "Billedet passer fint, men formen passer ikke helt.",
+  "asr": "billedet passer fint men formen passer ikke helt",
+  "cer": 0.0,
+  "dur": 3.48,
+  "ratio": 0.8,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.raadbillede": {
+  "text": "Formen passer fint, men se lige på billedet.",
+  "asr": "formen passer fint men se lige på billedet",
+  "cer": 0.0,
+  "dur": 3.2,
+  "ratio": 0.79,
+  "take": "0",
+  "n": 3
+ },
+ "pusle.raaddrej": {
+  "text": "Næsten! Brikken skal bare drejes først.",
+  "asr": "næsten brikken skal bare drejes først",
+  "cer": 0.0,
+  "dur": 2.63,
+  "ratio": 0.84,
+  "take": "0",
+  "n": 3
+ },
+ "pusle.fremmed": {
+  "text": "Den brik hører til et andet puslespil.",
+  "asr": "den prik hører til et andet puslespil",
+  "cer": 0.0323,
+  "dur": 2.5,
+  "ratio": 0.73,
+  "take": "6",
+  "n": 7
+ },
+ "pusle.dryp": {
+  "text": "Jeg har lagt en brik for dig. Ligger den rigtigt?",
+  "asr": "jeg har lagt en brik for dig ligger den rigtigt",
+  "cer": 0.0,
+  "dur": 2.52,
+  "ratio": 0.67,
+  "take": "2",
+  "n": 3
+ },
+ "pusle.levende": {
+  "text": "Se, billedet er blevet levende! Prøv at røre ved det.",
+  "asr": "c billedet er blevet levende prøve at røre ved det",
+  "cer": 0.0732,
+  "dur": 3.29,
+  "ratio": 0.66,
+  "take": "5",
+  "n": 7
+ },
+ "form.velkommen": {
+  "text": "Klodser kan blive til næsten alt. Hvad mon det bliver i dag?",
+  "asr": "klodser kan blive til næsten alt hvad mon det bliver i dag",
+  "cer": 0.0,
+  "dur": 3.27,
+  "ratio": 0.65,
+  "take": "2",
+  "n": 3
+ },
+ "form.hul": {
+  "text": "Der mangler noget i figuren. Kan du finde det, der passer?",
+  "asr": "der mangler noget i figuren kan du finde det der passer",
+  "cer": 0.0,
+  "dur": 2.95,
+  "ratio": 0.56,
+  "take": "1",
+  "n": 3
+ },
+ "form.streger": {
+  "text": "Læg klodserne på plads, så hele figuren bliver fyldt.",
+  "asr": "læt klodserne på plads så hele figuren bliver fyldt",
+  "cer": 0.0233,
+  "dur": 3.22,
+  "ratio": 0.69,
+  "take": "2",
+  "n": 3
+ },
+ "form.drej": {
+  "text": "Klodserne vender forkert. Tryk på en klods, så drejer den sig.",
+  "asr": "klodserne vender forkert tryk på en klos så drejer den sig",
+  "cer": 0.0204,
+  "dur": 3.57,
+  "ratio": 0.71,
+  "take": "0",
+  "n": 3
+ },
+ "form.to": {
+  "text": "Find to klodser, der tilsammen bliver til den form, du ser her.",
+  "asr": "finn to klodser der tilsammen bliver til den form du ser her",
+  "cer": 0.0204,
+  "dur": 3.48,
+  "ratio": 0.7,
+  "take": "0",
+  "n": 3
+ },
+ "form.nogle": {
+  "text": "Nogle af stregerne er væk. Kan du fylde figuren alligevel?",
+  "asr": "nogle af stregerne er væk kan du fylde figurern alligevel",
+  "cer": 0.0213,
+  "dur": 3.21,
+  "ratio": 0.54,
+  "take": "0",
+  "n": 3
+ },
+ "form.tom": {
+  "text": "Her er kun skyggen. Hvordan skal klodserne mon ligge?",
+  "asr": "her er kunskytten hvordan skal klodserne mån ligge",
+  "cer": 0.0698,
+  "dur": 3.04,
+  "ratio": 0.7,
+  "take": "1",
+  "n": 7
+ },
+ "form.andre": {
+  "text": "Sådan byggede jeg den. Kan du lave den samme figur med andre klodser?",
+  "asr": "sådan byggede i at den kan du lave den samme figur med andre klodser",
+  "cer": 0.0545,
+  "dur": 3.97,
+  "ratio": 0.6,
+  "take": "1",
+  "n": 7
+ },
+ "form.ekstra": {
+  "text": "Pas på, der er for mange klodser. Hvilke skal du bruge?",
+  "asr": "pas på der er for mange klodser hvilke skal du bruge",
+  "cer": 0.0,
+  "dur": 3.5,
+  "ratio": 0.75,
+  "take": "1",
+  "n": 3
+ },
+ "form.spejl": {
+  "text": "Byg den anden side, så de to sider er ens, ligesom i et spejl.",
+  "asr": "byg den anden side så de to sider er ens ligesom i et spejl",
+  "cer": 0.0,
+  "dur": 4.05,
+  "ratio": 0.68,
+  "take": "2",
+  "n": 3
+ },
+ "form.faerre": {
+  "text": "Jeg brugte mange små klodser. Kan du lave figuren med færre?",
+  "asr": "jeg brugte mange små klodser kan du lave figuren med færre",
+  "cer": 0.0,
+  "dur": 3.09,
+  "ratio": 0.55,
+  "take": "0",
+  "n": 3
+ },
+ "form.faerre2": {
+  "text": "Den er fyldt! Kan du også bytte nogle af de små ud med en stor?",
+  "asr": "den er fyldt kan du også byte nogle af de små ud med en stor",
+  "cer": 0.0213,
+  "dur": 3.14,
+  "ratio": 0.56,
+  "take": "1",
+  "n": 3
+ },
+ "form.fri": {
+  "text": "Nu bestemmer du! Byg lige det, du har lyst til. Når du er færdig, sætter du øjnene på.",
+  "asr": "nu bestemmer du byggelige det du har lyst til når du er færdig sætter du øjnene på",
+  "cer": 0.0312,
+  "dur": 4.85,
+  "ratio": 0.62,
+  "take": "0",
+  "n": 3
+ },
+ "form.passer": {
+  "text": "Den har en anden form end hullet. Se godt på kanterne og hjørnerne.",
+  "asr": "den har en anden form en hullet se godt på kanterne og hjørnerne",
+  "cer": 0.0189,
+  "dur": 3.87,
+  "ratio": 0.65,
+  "take": "1",
+  "n": 3
+ },
+ "form.drejhjaelp": {
+  "text": "Prøv at dreje klodsen. Du skal bare trykke på den.",
+  "asr": "prøve at dreje klodsen du skal bare trykke på den",
+  "cer": 0.0256,
+  "dur": 2.78,
+  "ratio": 0.63,
+  "take": "1",
+  "n": 3
+ },
+ "form.flyt": {
+  "text": "Hov, det går ikke helt op. Prøv at flytte det, der vipper.",
+  "asr": "hov det går ikke helt op prøve at flytte det der hvipper",
+  "cer": 0.0465,
+  "dur": 2.98,
+  "ratio": 0.63,
+  "take": "0",
+  "n": 3
+ },
+ "form.blev": {
+  "text": "To former blev til en helt ny form!",
+  "asr": "to former blev til en helt ny form",
+  "cer": 0.0,
+  "dur": 2.58,
+  "ratio": 0.92,
+  "take": "0",
+  "n": 3
+ },
+ "form.liv1": {
+  "text": "Se, den blev levende!",
+  "asr": "se den blev levende",
+  "cer": 0.0,
+  "dur": 1.43,
+  "ratio": 0.76,
+  "take": "0",
+  "n": 3
+ },
+ "form.liv2": {
+  "text": "Du har vækket den! Hvor ser den glad ud!",
+  "asr": "du har vækket den hvor ser den glad ud",
+  "cer": 0.0,
+  "dur": 2.28,
+  "ratio": 0.73,
+  "take": "2",
+  "n": 3
+ },
+ "form.ven": {
+  "text": "Sådan en har jeg aldrig set før! Den vil gerne med dig hjem.",
+  "asr": "sådan en har jeg aldrig set før den vil gerne med dig hjem",
+  "cer": 0.0,
+  "dur": 3.69,
+  "ratio": 0.74,
+  "take": "2",
+  "n": 3
+ },
+ "byt.velkommen": {
+  "text": "Se godt på billedet! Lige om lidt går det hele i fisk.",
+  "asr": "se godt på billedet lige om lidt går det hele i fisk",
+  "cer": 0.0,
+  "dur": 3.01,
+  "ratio": 0.6,
+  "take": "0",
+  "n": 3
+ },
+ "byt.strimler": {
+  "text": "Billedet er klippet i strimler. Byt om på dem, til det passer.",
+  "asr": "billedet er klippet i strimler bydt om på dem til det passer",
+  "cer": 0.0208,
+  "dur": 3.84,
+  "ratio": 0.72,
+  "take": "4",
+  "n": 7
+ },
+ "byt.vendt": {
+  "text": "En af brikkerne står på hovedet. Tryk på den!",
+  "asr": "en af brikkerne står på hovedet tryk på den",
+  "cer": 0.0,
+  "dur": 2.87,
+  "ratio": 0.71,
+  "take": "0",
+  "n": 3
+ },
+ "byt.vendt2": {
+  "text": "Nogle af brikkerne står på hovedet. Kan du finde dem alle sammen?",
+  "asr": "nogle af brikkerne står på hovedet kan du finde dem alle sammen",
+  "cer": 0.0,
+  "dur": 3.27,
+  "ratio": 0.52,
+  "take": "0",
+  "n": 3
+ },
+ "byt.rolig": {
+  "text": "Den her vender rigtigt. Kig efter en, der ser tosset ud.",
+  "asr": "den he vender rigtigt kig efter en der ser tosset ud",
+  "cer": 0.0233,
+  "dur": 3.39,
+  "ratio": 0.72,
+  "take": "0",
+  "n": 3
+ },
+ "byt.tosse": {
+  "text": "Hov, de er blevet blandet sammen! Giv dem deres eget hoved og deres egen krop igen.",
+  "asr": "hov de er blevet blandet sammen give dem deres eget hoved og deres egen krop igen",
+  "cer": 0.0154,
+  "dur": 5.25,
+  "ratio": 0.67,
+  "take": "1",
+  "n": 3
+ },
+ "byt.frit": {
+  "text": "Lav dit helt eget tossedyr! Tryk på hoved, krop og ben.",
+  "asr": "lavt iet helt eget tossedyr tryk på hovedkrop og ben",
+  "cer": 0.0476,
+  "dur": 3.99,
+  "ratio": 0.85,
+  "take": "0",
+  "n": 3
+ },
+ "byt.danser": {
+  "text": "Se, den danser! Sikke et skønt tossedyr!",
+  "asr": "se den danser sikke et skønt tossedyr",
+  "cer": 0.0,
+  "dur": 3.04,
+  "ratio": 0.88,
+  "take": "0",
+  "n": 3
+ },
+ "byt.byt": {
+  "text": "Byt om på brikkerne, til hele billedet er samlet.",
+  "asr": "byt om på brikkerne til hele billedet er samlet",
+  "cer": 0.0,
+  "dur": 3.03,
+  "ratio": 0.65,
+  "take": "0",
+  "n": 3
+ },
+ "byt.historie": {
+  "text": "Hvad sker der først, og hvad sker der så? Sæt historien i rækkefølge.",
+  "asr": "hvad sker der først og hvad sker der så sæt historien i rækkefølge",
+  "cer": 0.0,
+  "dur": 3.89,
+  "ratio": 0.66,
+  "take": "0",
+  "n": 3
+ },
+ "byt.drej": {
+  "text": "Brikkerne er drejet rundt. Tryk på dem, til de vender rigtigt.",
+  "asr": "brikkerne er drejet rundt tryk på dem til de vender rigtigt",
+  "cer": 0.0,
+  "dur": 3.4,
+  "ratio": 0.68,
+  "take": "0",
+  "n": 3
+ },
+ "byt.bunke": {
+  "text": "To billeder er blandet sammen. Kan du skille dem ad igen?",
+  "asr": "to billeder er blandet sammen kan du skille de ad igen",
+  "cer": 0.0222,
+  "dur": 3.73,
+  "ratio": 0.7,
+  "take": "1",
+  "n": 3
+ },
+ "byt.begge": {
+  "text": "Brikkerne er både drejet og byttet om. Tryk for at dreje, og træk for at bytte.",
+  "asr": "brikkerne er både dreget og byttet om tryk for at dreje og træk for at bytte",
+  "cer": 0.0164,
+  "dur": 4.79,
+  "ratio": 0.67,
+  "take": "6",
+  "n": 7
+ },
+ "byt.skub": {
+  "text": "Der er et tomt hul. Tryk på en brik ved siden af, så glider den derhen.",
+  "asr": "der er et tomthul tryk på en brik ved siden af så glæder den derhen",
+  "cer": 0.0189,
+  "dur": 4.36,
+  "ratio": 0.73,
+  "take": "0",
+  "n": 3
+ },
+ "byt.smelt": {
+  "text": "Kan du se? De to passer sammen, og nu hænger de fast.",
+  "asr": "kan du se de to passer sammen og nu hænger de fast",
+  "cer": 0.0,
+  "dur": 3.19,
+  "ratio": 0.68,
+  "take": "0",
+  "n": 3
+ },
+ "byt.kant": {
+  "text": "Kig på kanten. Hvilken brik fortsætter billedet?",
+  "asr": "kigg på kanten hvilken brik fortsætter billedet",
+  "cer": 0.025,
+  "dur": 3.17,
+  "ratio": 0.78,
+  "take": "0",
+  "n": 3
+ },
+ "byt.lyser": {
+  "text": "Jeg hjælper dig lidt på vej. Prøv der, hvor det lyser.",
+  "asr": "jeg hjælper dig lidt på vej prøv der hvor det lyser",
+  "cer": 0.0,
+  "dur": 2.67,
+  "ratio": 0.66,
+  "take": "0",
+  "n": 3
+ },
+ "byt.faerdig": {
+  "text": "Nu er hele billedet samlet! Prøv at trykke på det.",
+  "asr": "nu er hele billedet samlet prøvt at trykke på det",
+  "cer": 0.0256,
+  "dur": 3.08,
+  "ratio": 0.66,
+  "take": "0",
+  "n": 3
  },
  "valg.skriv": {
   "text": "Skriv med tryllestaven!",
