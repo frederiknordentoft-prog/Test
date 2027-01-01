@@ -6,8 +6,8 @@ import { hush, loadMusic, music } from './engine/audio';
 import { GAMES, TOP, drawings, films, levelOf, raps, resetProgress, save, setSong, store, type GameId, type LegId } from './store';
 import { LEGE } from './lege';
 import { resetTime } from './app';
+import { DATO, VERSION } from './version';
 
-declare const __VERSION__: string;
 export let defaultSong: () => Promise<void> = async () => {};
 export const setDefaultSong = (f: () => Promise<void>) => (defaultSong = f);
 let onClose: () => void = () => {};
@@ -25,7 +25,7 @@ export function gear(s: Scene) {
   n.update = (dt) => { held = s.held(n) ? held + dt : 0; if (held > 2) { held = 0; openPanel(); } };
 }
 
-const STED: Record<GameId, string> = { rim: 'Isslottet', lyd: 'Bogstavdragen', skriv: 'Tryllestaven', tal: 'Hoppestien', killing: 'Killingerne', perler: 'Smykkeskrinet', vej: 'Enhjørningens skov', helt: 'Superheltene', venner: 'Venneskoven' };
+const STED: Record<GameId, string> = { rim: 'Isslottet', lyd: 'Bogstavdragen', skriv: 'Tryllestaven', tal: 'Hoppestien', killing: 'Killingerne', perler: 'Smykkeskrinet', vej: 'Enhjørningens skov', helt: 'Superheltene', venner: 'Venneskoven', pusle: 'Puslebordet' };
 const TAL = (l: LegId) => (store.tries[l] ? `${store.tries[l]} opgaver, ${Math.round((100 * (store.clean[l] ?? 0)) / store.tries[l]!)} % uden hjælp` : 'ikke prøvet');
 const $ = <T extends HTMLElement>(q: string) => dlg.querySelector<T>(q)!;
 let dlg: HTMLDialogElement;
@@ -55,7 +55,7 @@ export function openPanel() {
   <section><h2>Tegninger</h2><div id="draw"><p>Her er ingen tegninger endnu.</p></div></section>
   <section><h2>Optagelser</h2><p>Raps og film ligger kun på denne iPad.</p><button class="btn quiet" id="norec">Slet alle optagelser</button></section>
   <section><h2>Begynd forfra</h2><p>Spillene tilpasser sværhedsgraden efter barnet. ${store.figs.length} figurer er samlet.</p><button class="btn quiet" id="reset">Nulstil figurer, rum og niveauer</button></section>
-  <footer>Elins Verden ${__VERSION__}. Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
+  <footer>Elins Verden, version ${VERSION} fra ${DATO}. Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('button'); if (!t) return;

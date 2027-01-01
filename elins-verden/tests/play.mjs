@@ -8,8 +8,8 @@ let srv; if (process.env.URL.includes(':4327')) { srv = spawn('npx', ['vite', 'p
 const { open, playthrough, assert, browser, sleep, OUT } = await import('./lib.mjs');
 const only = process.argv.slice(2), jobs = [], results = [];
 const test = (name, f) => { if (!only.length || only.includes(name)) jobs.push([name, f]); };
-const GAMES = ['rim', 'lyd', 'skriv', 'tal', 'killing', 'perler', 'vej', 'helt', 'venner'], ENVS = ['gaard', 'slot', 'is', 'skov', 'by'], PLAYS = ['papir', 'pony', 'rap', 'bog'];
-const NYE = ['rim.vers', 'rim.par', 'lyd.klap', 'lyd.stav', 'skriv.prik', 'skriv.labyrint', 'tal.butik', 'tal.vaegt', 'killing.bus', 'killing.del', 'perler.sort', 'perler.spejl', 'vej.stald', 'vej.vand', 'helt.hvem', 'helt.signal', 'venner.historie', 'venner.ansigt'], LEGE = [...GAMES, ...NYE];
+const GAMES = ['rim', 'lyd', 'skriv', 'tal', 'killing', 'perler', 'vej', 'helt', 'venner', 'pusle'], ENVS = ['gaard', 'slot', 'is', 'skov', 'by'], PLAYS = ['papir', 'pony', 'rap', 'bog'];
+const NYE = ['rim.vers', 'rim.par', 'lyd.klap', 'lyd.stav', 'skriv.prik', 'skriv.labyrint', 'tal.butik', 'tal.vaegt', 'killing.bus', 'killing.del', 'perler.sort', 'perler.spejl', 'vej.stald', 'vej.vand', 'helt.hvem', 'helt.signal', 'venner.historie', 'venner.ansigt', 'pusle.form', 'pusle.byt'], LEGE = [...GAMES, ...NYE];
 const START = ['elin', 'guli', 'dryp', 'pony'], ALL = [...START, 'kanin', 'killing', 'enhjoerning', 'rim', 'sol', 'drage', 'superkat', 'pingvin', 'blomsterfe', 'robot', 'superpige', 'raev'];
 const until = (s, f, a, ms = 15000) => s.p.waitForFunction(f, a, { timeout: ms });
 const find = async (s, tag) => { const n = (await s.nodes()).find((x) => x.tag === tag); assert(n, `mangler ${tag} i ${await s.name()}`); return n; };

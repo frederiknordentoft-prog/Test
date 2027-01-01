@@ -22,7 +22,7 @@ const isGame = (p: string): p is GameId => (GAMES as readonly string[]).includes
 const LEFT = GAMES as readonly Place[], RIGHT: Place[] = [...ENVS, 'papir', 'pony', 'rap', 'bog'], ALL = [...LEFT, ...RIGHT];
 const COL: Color[] = ['pink', 'red', 'yellow', 'purple', 'orange', 'blue'];
 /** Farven på overgangen ind til hvert sted. */
-const TINT: Record<Place, string> = { rim: '#cfeaff', lyd: '#f7dcae', skriv: '#b79bf0', tal: '#a9dfa0', killing: '#ffc48a', perler: '#ffc3da', vej: '#bfe6fb', helt: '#8fb8f5', venner: '#a9dfa0', gaard: '#8fd6f5', slot: '#ffc3dd', is: '#cfe4ff', skov: '#a5dcae', by: '#b3a6ee', papir: '#fff6e6', pony: '#ffd3e3', rap: '#7a65c4', bog: '#ffd3e3' };
+const TINT: Record<Place, string> = { rim: '#cfeaff', lyd: '#f7dcae', skriv: '#b79bf0', tal: '#a9dfa0', killing: '#ffc48a', perler: '#ffc3da', vej: '#bfe6fb', helt: '#8fb8f5', venner: '#a9dfa0', pusle: '#ffd9a0', gaard: '#8fd6f5', slot: '#ffc3dd', is: '#cfe4ff', skov: '#a5dcae', by: '#b3a6ee', papir: '#fff6e6', pony: '#ffd3e3', rap: '#7a65c4', bog: '#ffd3e3' };
 /** Buske, der kan rystes, og som en pony kan gemme sig bag. side: hvor halen stikker ud. */
 const BUSHES: { x: number; y: number; side: -1 | 1 }[] = [{ x: 0.265, y: 0.575, side: 1 }, { x: 0.3, y: 0.775, side: 1 }, { x: 0.545, y: 0.78, side: -1 }, { x: 0.565, y: 0.6, side: 1 }, { x: 1.43, y: 0.575, side: 1 }, { x: 1.765, y: 0.6, side: -1 }, { x: 1.525, y: 0.775, side: 1 }, { x: 1.765, y: 0.785, side: -1 }];
 const MEADOW = { x0: 0.775, x1: 1.225, y0: 0.835, y1: 0.97 };

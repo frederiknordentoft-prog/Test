@@ -14,6 +14,7 @@ import { memory, nav } from './nav';
 import { ALLE, LEGE } from './lege';
 import { Valg } from './scenes/valg';
 import { Rum } from './play/rum';
+import { start as versionStart, udgave } from './version';
 import { Papir } from './play/papir';
 import { Salon } from './play/pony';
 import { RapScene } from './play/rap';
@@ -48,14 +49,14 @@ async function boot() {
   if (q.has('test')) {
     setSpeed(+(q.get('speed') ?? 1));
     (window as any).__elin = {
-      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, legs: Object.keys(ALLE), go, toScreen, music, audioState, voiceState, shelf,
+      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, legs: Object.keys(ALLE), go, toScreen, music, audioState, voiceState, shelf, udgave,
       /** Næste rigtige handling i skærmkoordinater */
       bot: () => { const m = (scene as Game).bot?.(), S = (p: { x: number; y: number }) => toScreen(p.x, p.y); if (!m) return null; const f = (o: any): any => ({ ...(o.tap && { tap: S(o.tap) }), ...(o.drag && { drag: o.drag.map(S) }), ...(o.path && { path: o.path.map(S) }), ...(o.wrong && { wrong: f(o.wrong) }) }); return f(m); },
       /** Til de automatiske tests: ting og mål i skærmkoordinater */
       nodes: () => scene.nodes.filter((n) => n.enabled && !n.dead && n.tag).map((n) => ({ tag: n.tag, ...toScreen(n.x, n.y + n.hitY * n.scale), w: n.hitW * n.scale, h: n.hitH * n.scale, drag: !!n.drag, targets: n.drag?.targets().filter((t) => !t.open || t.open()).map((t) => ({ ok: n.drag!.accepts(t), ...toScreen(t.x, t.y) })) })),
     };
   }
-  if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('sw.js', { scope: './' });
+  void versionStart();
   void navigator.storage?.persist?.();
 }
 void boot();

@@ -32,6 +32,8 @@ function grain(g: G, w: number, h: number, c: string, a: number, gap: number) { 
 const planks = (g: G, w: number, h: number, c: string, ph: number) => { g.fillStyle = c; g.fillRect(-2, -2, w + 4, h + 4); for (let y = 0, i = 0; y < h; y += ph, i++) { g.fillStyle = lin(g, y, y + ph, i % 2 ? light(c, 0.16) : light(c, 0.06), i % 2 ? light(c, 0.05) : dark(c, 0.02)); g.fillRect(-2, y, w + 4, ph); fill(g, box(-4, y + ph - 4, w + 8, 4, 0), alpha(dark(c, 0.5), 0.22)); fill(g, box(-4, y, w + 8, 3, 0), 'rgba(255,255,255,.35)'); } grain(g, w, h, c, 0.09, 26); };
 
 const BACK: Record<PlaceId, Back> = {
+  // Puslebordet
+  pusle(g, w, h) { wash(g, w, 0, h, '#d8f0ee', '#fff1d8'); },
   // Isslottets sal
   rim(g, w, h) {
     wash(g, w, 0, h, '#b9d8fb', '#dceeff', '#f1e9ff'); g.save(); g.globalAlpha = 0.5; for (let i = 0; i < 7; i++) { const x = (w * (i + 0.5)) / 7; fill(g, poly(x - 46, h * 0.8, x - 46, 190, x, 96, x + 46, 190, x + 46, h * 0.8), i % 2 ? 'rgba(255,255,255,.34)' : 'rgba(198,190,246,.2)'); } g.restore(); calm(g, w, h, '#ffffff', 0.85);

@@ -1,6 +1,6 @@
 import { Scene, type G } from '../engine/scene';
 import { fx } from '../engine/particles';
-import { PAL, circle, clay, fill, line, path, sprite, type Color } from '../art/kit';
+import { PAL, box, circle, clay, fill, line, path, sprite, type Color } from '../art/kit';
 import { Elin } from '../art/elin';
 import { Dryp } from '../art/dryp';
 import { PONIES, pony, type PonyId } from '../art/pony';
@@ -10,6 +10,7 @@ import { music, say, sfx } from '../engine/audio';
 import { ease, light, seeded } from '../engine/util';
 import { go } from '../app';
 import { gear } from '../parent';
+import { DATO, VERSION, skift, tjek, udgave, type Stand } from '../version';
 
 const COLORS: Color[] = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
 const HILLS = { dag: ['#b5e2ae', '#9ddb93', '#84cc78'], aften: ['#c9c795', '#b3c684', '#97b873'], nat: ['#56809a', '#4c7788', '#426c78'] };
@@ -41,7 +42,20 @@ export class Title extends Scene {
     this.add((g) => this.d.draw(g), { x: w / 2 + 170, y: h * 0.945, scale: 0.98, z: 5 });
     this.a.react('wave', 3); this.d.react('wave', 3.4);
     this.word('Elins', h * 0.185, 146, 0); this.word('Verden', h * 0.36, 124, 5);
-    gear(this);
+    gear(this); this.version();
+  }
+  /** Til de voksne: udgaven, og om den er den nyeste. Er en ny hentet, tager et tryk den i brug. */
+  private version() {
+    const TEKST: Record<Stand, string> = { ukendt: 'Ser efter ny version …', net: 'Uden net: kan ikke se efter ny version', nyeste: 'Nyeste version', henter: '', klar: 'Ny version er klar. Tryk her' };
+    const B = 330, H = 66, n = this.add((g) => {
+      const s = udgave.stand, klar = s === 'klar'; if (klar) g.scale(1 + Math.sin(this.t * 4) * 0.02, 1 + Math.sin(this.t * 4) * 0.02);
+      sprite(g, 'ttlver' + s + udgave.ny, B + 20, H + 20, (q) => {
+        fill(q, box(-B / 2, -H / 2, B, H, 22), klar ? '#4fbf63' : 'rgba(255,250,240,.86)'); q.textBaseline = 'middle'; q.fillStyle = klar ? '#fffaf0' : '#3b2f4a';
+        q.font = '700 21px Fredoka'; q.fillText(`Version ${VERSION}`, -B / 2 + 20, -13); const b = q.measureText(`Version ${VERSION}`).width; q.font = '500 17px Fredoka'; q.fillText(DATO, -B / 2 + 32 + b, -12);
+        q.fillText(s === 'henter' ? `Version ${udgave.ny} hentes …` : TEKST[s], -B / 2 + (s === 'nyeste' ? 44 : 20), 14); if (s === 'nyeste') line(q, '#3a9d4e', 5, (c) => { c.moveTo(-B / 2 + 21, 13); c.lineTo(-B / 2 + 27, 19); c.lineTo(-B / 2 + 37, 6); });
+      });
+    }, { x: B / 2 + 16, y: H / 2 + 14, z: 940, hitW: B, hitH: H + 10, tag: 'version' });
+    n.onDown = () => sfx.tap(); n.onTap = () => { if (!skift()) void tjek(); };
   }
   leave() { for (const s of this.herd) s.free(); }
   private word(s: string, y: number, px: number, off: number) {

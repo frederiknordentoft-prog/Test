@@ -54,6 +54,8 @@ export function landmark(g: G, id: PlaceId | Env, t: number) {
 type Mark = (g: G, t: number, still: (k: string, f: F) => void) => void;
 
 const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
+  /** Puslebordet. */
+  pusle(_g, _t, still) { still('', (q) => clay(q, box(-80, -110, 160, 110, 20), '#35b5c9', -110, 0, 8)); },
   /** Isslottet: krystaltårne, istapper og de to søstre. */
   rim(g, t, still) {
     pennant(g, 0, -178, 26, t, PAL.pink);

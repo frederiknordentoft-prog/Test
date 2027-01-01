@@ -2,9 +2,9 @@
 import type { FigId } from './art/figures';
 import type { WordId } from './words';
 
-export const GAMES = ['rim', 'lyd', 'skriv', 'tal', 'killing', 'perler', 'vej', 'helt', 'venner'] as const;
+export const GAMES = ['rim', 'lyd', 'skriv', 'tal', 'killing', 'perler', 'vej', 'helt', 'venner', 'pusle'] as const;
 export type GameId = (typeof GAMES)[number];
-/** Et spil inde på et af de ni steder: 'rim' er stedets første, 'rim.vers' et af de andre. Hvert har sit eget niveau. */
+/** Et spil inde på et af de ti steder: 'rim' er stedets første, 'rim.vers' et af de andre. Hvert har sit eget niveau. */
 export type LegId = GameId | `${GameId}.${string}`;
 /** Højeste niveau i alle spil. */
 export const TOP = 8;
@@ -31,7 +31,8 @@ export type Making =
   | { k: 'kurv'; furs: number[] }            // Killingerne: kurven med dem, hun talte
   | { k: 'glas'; stars: number }             // Enhjørningens vej: stjerneglasset, der lyser om natten
   | { k: 'signal'; who: string; thing: string; c: string } // Heltene: lyskasteren, der tegner heltens tegn på himlen
-  | { k: 'foto'; who: string };              // Vennerne: et billede af krammet
+  | { k: 'foto'; who: string }               // Vennerne: et billede af krammet
+  | { k: 'puslespil'; motiv: string; n: number; m: number }; // Puslebordet: billedet, hun samlede, i n × m brikker (art/motiv.ts)
 export type Made = Making & { id: number };
 /** En ting i et miljø. ref: 'lavet:<id>', 'fig:<FigId>', 'ord:<WordId>', 'pony:<nr>' eller 'tegn:<nøgle>'. */
 export interface Placed { ref: string; x: number; y: number; s: number; flip: boolean }

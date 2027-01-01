@@ -25,7 +25,7 @@ export interface Pt { x: number; y: number }
 /** tap = tryk, drag = træk fra/til, path = følg med fingeren. wrong = et tryk/træk, der er forkert (valgfrit). */
 export type BotMove = { tap: Pt; wrong?: { tap: Pt } | { drag: [Pt, Pt] } } | { drag: [Pt, Pt]; wrong?: { tap: Pt } | { drag: [Pt, Pt] } } | { path: Pt[] };
 /** Hvilket miljø spillets gaver helst kommer fra. */
-export const GIFT_ENV: Record<GameId, Env> = { rim: 'is', perler: 'is', lyd: 'slot', killing: 'gaard', tal: 'gaard', skriv: 'skov', vej: 'skov', helt: 'by', venner: 'slot' };
+export const GIFT_ENV: Record<GameId, Env> = { rim: 'is', perler: 'is', lyd: 'slot', killing: 'gaard', tal: 'gaard', skriv: 'skov', vej: 'skov', helt: 'by', venner: 'slot', pusle: 'by' };
 /** Vejen til en figur: spil, der giver figurer fra dens miljø. */
 export const gamesFor = (f: FigId) => (Object.keys(GIFT_ENV) as GameId[]).filter((g) => GIFT_ENV[g] === FIGS[f].env);
 

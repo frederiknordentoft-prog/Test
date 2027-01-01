@@ -11,7 +11,7 @@ import { LEGE, type Leg } from '../lege';
 import { go } from '../app';
 import { nav } from '../nav';
 
-const KORT = 300, KANT: Record<GameId, string> = { rim: '#6cc4ef', lyd: '#ff9a3d', skriv: '#9b6bdf', tal: '#4fbf63', killing: '#ff8a4a', perler: '#ff8fba', vej: '#35c3b4', helt: '#3f9cf0', venner: '#4fbf63' };
+const KORT = 300, KANT: Record<GameId, string> = { rim: '#6cc4ef', lyd: '#ff9a3d', skriv: '#9b6bdf', tal: '#4fbf63', killing: '#ff8a4a', perler: '#ff8fba', vej: '#35c3b4', helt: '#3f9cf0', venner: '#4fbf63', pusle: '#35b5c9' };
 
 /** Vælgeren: stedets spil som billeder. Dryp siger, hvad de hedder, men hun kan trykke med det samme. */
 export class Valg extends Scene {

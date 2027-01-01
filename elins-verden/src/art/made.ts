@@ -1,4 +1,5 @@
 /** Det, Elin selv har lavet i opgaverne, som levende ting i Legelandet. */
+import { tegnMotiv } from './motiv';
 import type { G } from '../engine/scene';
 import type { Life } from './critters';
 import { TAU, alpha, clamp, dark, lerp, light } from '../engine/util';
@@ -28,7 +29,7 @@ export interface MadeKind { w: number; h: number; env: Env; worn?: boolean; sky?
 export const MADE: Record<Made['k'], MadeKind> = {
   kaede: { w: 164, h: 124, env: 'slot', worn: true }, skilt: { w: 210, h: 196, env: 'gaard' }, is: { w: 180, h: 226, env: 'is' },
   ballon: { w: 130, h: 226, env: 'slot', sky: true }, sten: { w: 156, h: 98, env: 'gaard', seat: [0, -76] }, kurv: { w: 240, h: 186, env: 'gaard' },
-  glas: { w: 124, h: 160, env: 'skov' }, signal: { w: 150, h: 150, env: 'by' }, foto: { w: 164, h: 200, env: 'slot' },
+  glas: { w: 124, h: 160, env: 'skov' }, signal: { w: 150, h: 150, env: 'by' }, foto: { w: 164, h: 200, env: 'slot' }, puslespil: { w: 230, h: 200, env: 'by' },
 };
 /** straale = hvor langt lyskasterens stråle når (i gavesalen er der lavere til loftet end i et rum). */
 interface See { t: number; nat: boolean; on: boolean; straale?: number }
@@ -207,6 +208,8 @@ const DRAW: { [K in Made['k']]: Draw<K> } = {
     }, 1.5);
     for (let i = 0; i < 3; i++) { const k = (t * (on ? 0.7 : 0.22) + i * 0.33) % 1; g.save(); g.globalAlpha *= Math.sin(k * Math.PI) * (on ? 1 : 0.75); g.translate([-62, 58, 10][i] + Math.sin(t * 2 + i) * 6, -150 - k * 70); g.beginPath(); heartPath(g, on ? 11 : 8); g.fillStyle = '#ff8fba'; g.fill(); g.restore(); }
   },
+  /** Puslespillet i en ramme. Motivet lever, når man trykker på det. */
+  puslespil(g, m, { t, on }) { g.translate(-108, -170); g.scale(0.3, 0.3); tegnMotiv(g, m.motiv, on ? t : 1); },
 };
 
 /** Stjernen fra vejen, uden skygge og glød, så mange kan være sammen. */

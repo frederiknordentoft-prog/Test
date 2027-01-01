@@ -37,7 +37,7 @@ const QUILT: Record<Part, Land> = {
 };
 /** Hvor stederne ligger: x i skærmbredder (0–2), y i skærmhøjder. */
 export const SPOTS: Record<Exclude<PlaceId, 'leg'> | Env, [number, number]> = {
-  rim: [0.115, 0.43], lyd: [0.322, 0.405], vej: [0.532, 0.42], helt: [0.737, 0.405], venner: [0.11, 0.695], skriv: [0.7, 0.69], killing: [0.185, 0.945], tal: [0.418, 0.95], perler: [0.64, 0.94],
+  rim: [0.115, 0.43], lyd: [0.322, 0.405], vej: [0.532, 0.42], helt: [0.737, 0.405], venner: [0.11, 0.695], skriv: [0.7, 0.69], killing: [0.135, 0.945], tal: [0.36, 0.95], perler: [0.58, 0.94], pusle: [0.81, 0.95],
   is: [1.29, 0.415], slot: [1.49, 0.4], skov: [1.69, 0.415], by: [1.89, 0.405], pony: [1.305, 0.69], gaard: [1.885, 0.69], papir: [1.415, 0.945], rap: [1.645, 0.95], bog: [1.87, 0.945],
 };
 /** Hvor Elin står i hver halvdel. */

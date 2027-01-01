@@ -1,7 +1,7 @@
 """Samler replikkerne. "@drage Mums!" betyder: sig "Mums!" med dragens stemme."""
 import json
 from pathlib import Path
-ORDER = ["kerne", "steder", "ord", "tal20", "figurer", "rap", "rim", "lyd", "helt", "venner", "tal", "killing", "perler", "vej", "skriv", "bogstaver", "leg", "papir", "pony", "dryp"]
+ORDER = ["kerne", "steder", "ord", "tal20", "figurer", "rap", "rim", "lyd", "helt", "venner", "tal", "killing", "perler", "vej", "pusle", "skriv", "bogstaver", "leg", "papir", "pony", "dryp"]
 # Enkeltord indtales i to slags hele sætninger. klip.py klipper ordet ud, og pick_voice.py vælger det klip, der høres bedst alene.
 CARRIER = {"w.": "Ordet er", "n.": "Tallet er", "b.": "Bogstavet er"}
 KOLON = {"w.": "Her er ordet:", "n.": "Her er tallet:", "b.": "Her er bogstavet:"}
