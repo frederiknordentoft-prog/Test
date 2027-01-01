@@ -1,0 +1,142 @@
+{
+  "nr": 2,
+  "titel": "Nede i hullet",
+  "lix": 4,
+  "dyr": "fem hvide kaniner",
+  "monster": "Muld",
+  "bagside": "Noget bor nede i jorden. Det kan høre dig.",
+  "sider": [
+    {
+      "linjer": [
+        "I går sad her en kanin.",
+        "Og fire til.",
+        "Nu er marken grå.",
+        "Fem spor går ned i et hul.",
+        "Ingen går op igen."
+      ],
+      "sted": "a1",
+      "foer": "Åben, tom mark i blyant under en lav himmel, visne strå og ingen dyr. Sif kommer ind fra venstre med lygten i hånden og Nat lige bag sig; langt til højre anes en mørk plet i jorden.",
+      "sker": "Sif løfter lygten, og fem rækker små poteaftryk dukker op i jorden, én række ad gangen, fra venstre mod den mørke plet til højre, hvor de stopper. Marken får kun farve i lygtens kegle: gult strå og rustbrun jord, mens resten bliver ved med at være grå."
+    },
+    {
+      "linjer": [
+        "Sif lyser ned i hullet.",
+        "Det er alt for stort.",
+        "Hvem har gravet det?",
+        "Nat vil hjem.",
+        "Så ånder hullet."
+      ],
+      "sted": "a2",
+      "foer": "Et kæmpe, helt sort hul fylder højre halvdel, bredere end Sif er høj, med lange ridser i kanten. Sif står yderst på kanten til venstre og holder lygten frem; Nat står bag hende og har allerede vendt sig om mod venstre.",
+      "sker": "Et varmt, støvet pust ruller op af hullet: Sifs røde halsdug og alle strå blæser vandret mod venstre, og Nats pels rejser sig. Så suges luften ned igen, og halsdugen peger et øjeblik mod hullet."
+    },
+    {
+      "linjer": [
+        "Sif hopper ned.",
+        "Nat venter.",
+        "Så hopper den.",
+        "Der ligger en tot hvid pels.",
+        "Den er stadig varm."
+      ],
+      "sted": "b1",
+      "foer": "Snit gennem jorden: en smal gang fører skråt ned fra øverste venstre hjørne, hvor en smule gråt dagslys falder ind. Rødder hænger fra loftet, og gangen forsvinder i mørke til højre; gangen er tom, og der ligger noget lille på bunden i midten.",
+      "sker": "Sif hopper ned i gangen fra øverste venstre hjørne, og lidt efter lander Nat ved siden af hende. Lygten rammer totten af pels, som bliver lysende hvid mod den rødbrune jord, og en tynd stribe varm damp stiger op fra den."
+    },
+    {
+      "linjer": [
+        "Sif går.",
+        "Noget andet går også.",
+        "Sif står stille.",
+        "Dunk.",
+        "Det skridt var ikke Sifs."
+      ],
+      "sted": "b2",
+      "foer": "Lang, lav gang set fra siden. Sif og Nat er små og står til venstre i lygtens runde lys; hele højre side er tæt, sort blyant uden nogen form.",
+      "sker": "Sif går tre skridt mod højre og stopper brat med en fod i luften. Så ryster hele gangen én gang: jord drysser fra loftet i det gule lys, og dybt inde i det sorte til højre flytter en stor skygge sig."
+    },
+    {
+      "linjer": [
+        "En hånd kommer ud af mørket.",
+        "Den er større end Sif.",
+        "Sif lyser på den.",
+        "– Stop, siger Sif.",
+        "To ører drejer sig mod hende."
+      ],
+      "sted": "b3",
+      "foer": "Sif står til venstre med lygten sænket, Nat trykker sig mod væggen ved siden af hende. Højre side er helt sort bortset fra to svage, store buer øverst, der kunne ligne rødder.",
+      "sker": "En kæmpe, jordbrun hånd med lange, tynde fingre skydes ind fra højre og lægger sig på gulvet foran Sif, der løfter lygten mod den. De to buer øverst folder sig ud som enorme ører og drejer langsomt, til de begge peger på Sif."
+    },
+    {
+      "linjer": [
+        "Det er Muld.",
+        "Muld har ingen øjne.",
+        "Den ser ikke lyset.",
+        "Men den hører alt.",
+        "Sif er helt stille."
+      ],
+      "sted": "b4",
+      "foer": "Sif står med ryggen mod en lerjordsvæg til venstre og lygten tændt foran sig. Et stort hoved hænger ned fra højre, kun tegnet i omrids, med ansigtet skjult i skygge.",
+      "sker": "Muld læner hovedet helt ind i lygtens gule lys: glat, mørkebrunt ansigt uden øjne, flad snude og kæmpestore, lyserøde ører. En lang finger føler sig hen ad væggen og stopper en håndsbred fra Sifs næse, mens hun står stiv som et bræt."
+    },
+    {
+      "linjer": [
+        "Muld går lige forbi Nat.",
+        "Nats poter larmer ikke.",
+        "Sif ser på sine fødder.",
+        "Så tager hun den ene støvle af.",
+        "Så den anden."
+      ],
+      "sted": "b5",
+      "foer": "Nat sidder midt på gangens gulv i lyset, helt rolig. Muld rager op bagved i gangen som en stor mørk ryg, og Sif står til venstre i sine store støvler med lygten i hånden.",
+      "sker": "Mulds hænder træder hen over Nat uden at røre den, og Muld glider ud til højre. Sif trækker støvlerne af, en ad gangen, og hænger dem om halsen i snørebåndene; hun har røde sokker på, og der er hul til storetåen."
+    },
+    {
+      "linjer": [
+        "Hulen er fuld af blå sten.",
+        "Der sidder en kanin.",
+        "Og fire til, grå og stille.",
+        "Mulds fingre er som et bur.",
+        "Så rumler dens mave."
+      ],
+      "sted": "c1",
+      "foer": "Stor hule i blyant: høje, kantede krystaller langs væggene, svampe på gulvet. Muld sidder som et bjerg i baggrunden til højre med begge hænder plantet i jorden foran sig; man kan ikke se, hvad der er mellem fingrene.",
+      "sker": "Krystallerne tænder en efter en fra venstre mod højre i klart blåt, og svampene gløder grønt. I skæret ses fem grå kaniner, trykket sammen bag Mulds fingre, og den forreste løfter det ene øre mod Sif, som lister ind fra venstre på sokker. Til sidst bølger Mulds mave, og småsten hopper på gulvet."
+    },
+    {
+      "linjer": [
+        "Et dryp rammer en blå sten.",
+        "Pling.",
+        "Mulds ører ryster.",
+        "Så træder Sif på en svamp.",
+        "Svup."
+      ],
+      "sted": "c2",
+      "foer": "Tættere på: Sif i forgrunden til venstre, støvlerne om halsen og lygten i hånden, med den ene fod løftet over et gulv med svampe. Muld fylder højre side med slappe ører, hænderne er stadig et bur om kaninerne.",
+      "sker": "En dråbe falder fra loftet og rammer en krystal: en blå ring af lyd breder sig, og Muld krymper sig og lægger ørerne ned. Så sætter Sif foden på en tyk, grøn svamp, som klapper sammen og skyder en sky af lysende sporer op. Kaninerne stivner, Mulds ører smækker op mod Sif, og dens skygge falder hen over hende."
+    },
+    {
+      "linjer": [
+        "– Hør her, siger Sif.",
+        "Hun kaster sin støvle mod de blå sten.",
+        "Hele hulen ringer.",
+        "Muld holder sig for ørerne.",
+        "Så løber alle fem."
+      ],
+      "sted": "c3",
+      "foer": "Sif til venstre med en støvle i den højre hånd og armen trukket tilbage, den anden hænger stadig om halsen; lygten står på jorden ved hendes fod. Muld læner sig ind over hende fra højre, hænderne står stadig om kaninerne, og bag den rejser den største krystal i hulen sig.",
+      "sker": "Støvlen flyver i en bue hen over Muld og rammer den store krystal; blå ringe af lyd breder sig fra sten til sten. Muld river hænderne op for ørerne, og de fem kaniner spurter mod venstre gennem lygtens lys og bliver hvide, en efter en."
+    },
+    {
+      "linjer": [
+        "– En, to, tre, fire, siger Sif.",
+        "Nummer fem sidder på Nat.",
+        "Nat kigger væk.",
+        "Så flyver der en støvle op af hullet.",
+        "– Tak, siger Sif."
+      ],
+      "sted": "a3",
+      "foer": "Marken igen ved solnedgang, i blyant, med hullet til højre. Sif står i midten med lygten i hånden, en støvle på den ene fod og en rød sok på den anden; fire kaniner sidder i strået til venstre, og Nat sidder lidt for sig selv med ryggen til.",
+      "sker": "Farven løber ud over hele marken: gyldent strå, orange himmel, hvide kaniner, og Nat drejer sig, så man ser den femte kanin sidde på dens ryg. Så kommer støvlen flyvende op af hullet i en bue, og Sif griber den med den frie hånd; to store ører forsvinder ned i mørket."
+    }
+  ]
+}

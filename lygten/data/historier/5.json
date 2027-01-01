@@ -1,0 +1,153 @@
+{
+  "nr": 5,
+  "titel": "Fyret",
+  "lix": 6,
+  "dyr": "en sælunge",
+  "monster": "Dyb",
+  "bagside": "Fyret er gået ud, og havet er sort. Noget i vandet vil have Sifs lygte.",
+  "sider": [
+    {
+      "linjer": [
+        "Vinden hyler, og havet er sort.",
+        "Sif og Nat går langs vandet.",
+        "Fyret lyser ud i mørket.",
+        "En gang. To gange.",
+        "Så lyser det ikke mere."
+      ],
+      "sted": "a1",
+      "foer": "Blyant: en bred strand i storm med lave, skumklædte bølger. Sif og Nat små til venstre, skråt mod vinden; fyret højt på en klippe langt til højre med en svag, ufarvet stråle.",
+      "sker": "Fyrets varme gule stråle fejer hen over havet og Sif én gang, så én gang til, og farver det, den rammer. Tredje gang når den kun halvvejs, flimrer og dør, og billedet bliver blågråt."
+    },
+    {
+      "linjer": [
+        "Tre lamper lyser på den lange bro.",
+        "Nu er der to.",
+        "Nu er der én.",
+        "– Det er ikke vinden, siger Sif.",
+        "Så kommer en våd arm op af havet."
+      ],
+      "sted": "a2",
+      "foer": "Blyant: en træbro på pæle går ud i vandet mod højre med tre lygtepæle på række, alle tændt. Sif og Nat står i forgrunden til venstre og ser ud ad broen.",
+      "sker": "Den yderste lampe går ud, så den midterste. En tyk, våd, mørkegrøn arm med sugekopper rejser sig ved den sidste, lukker sig om glasset, og lyset forsvinder."
+    },
+    {
+      "linjer": [
+        "En sælunge ligger ude på en sten.",
+        "Den er helt alene.",
+        "Vandet stiger om den.",
+        "Bag den stiger noget andet."
+      ],
+      "sted": "a3",
+      "foer": "Blyant: et lavt, sort skær midt i billedet med en lys sælunge, skumsprøjt omkring. Sif og Nat står på stranden i forgrunden til venstre; havet bag skæret er tomt.",
+      "sker": "Vandet kryber op ad skæret, og ungen trækker halen til sig. Bag den løfter havet sig i en kæmpe rund, sort pukkel, som vandet fosser ned ad."
+    },
+    {
+      "linjer": [
+        "Først kommer arme, alt for mange.",
+        "Så kommer et øje, stort som et hus.",
+        "Det er Dyb, der har taget alt lyset.",
+        "Nu er der kun Sifs lygte.",
+        "Og øjet har set den."
+      ],
+      "sted": "a4",
+      "foer": "Blyant: den mørke pukkel fylder baggrunden bag skæret med sælungen. Sif står lille nederst til venstre på stranden med lygten, det eneste varme lys; Nat bag hendes støvler.",
+      "sker": "Arme folder sig ud til begge sider, og midt i puklen går ét kæmpe, blegt søgrønt øje op. Pupillen ruller rundt og standser lige på lygten."
+    },
+    {
+      "linjer": [
+        "Sif løfter lygten, og øjet følger den.",
+        "– Du æder lys, siger Sif.",
+        "Men lygten er kun en bid.",
+        "Hun ser op på det sorte fyr.",
+        "– Hold fast! råber hun til sælen."
+      ],
+      "sted": "a5",
+      "foer": "Blyant: Sif i midten på de glatte sten med lygten nede langs siden. Dybs øje og arme rager ind fra venstre over skæret og ungen; til højre stien op til det slukkede fyr.",
+      "sker": "Sif løfter lygten og flytter den fra side til side, og øjets pupil følger den som en kat, der følger en mus. En arm rækker ud efter lyset. Hun drejer om og løber med Nat mod fyret til højre."
+    },
+    {
+      "linjer": [
+        "Inde i fyret går en trappe op og op.",
+        "Alle trin er våde.",
+        "Nat går, som om de er tørre.",
+        "Noget har været her før dem.",
+        "Så ryger en rude bag dem."
+      ],
+      "sted": "b1",
+      "foer": "Blyant: fyret i gennemskåret profil, en snoet stentrappe og et lille vindue nederst. Sif er på vej op i midten, Nat to trin foran hende med hævet hale.",
+      "sker": "Lygtens lys glider op ad trappen og får brede, våde slimspor til at glinse grønt på hvert trin. Så splintres ruden nede bag Sif, og regn og mørke slår ind."
+    },
+    {
+      "linjer": [
+        "En lang arm snor sig ind.",
+        "– Løb! råber Sif.",
+        "Men Nat er langt foran.",
+        "Armen vil have lygten, men får en støvle.",
+        "– Behold den, siger Sif."
+      ],
+      "sted": "b2",
+      "foer": "Blyant: højere oppe på trappen. Sif midt i billedet med lygten strakt op over hovedet, det knuste vindue nede til venstre, Nats hale på vej ud øverst til højre.",
+      "sker": "Armen snor sig op ad trinene, snapper efter lygten og griber Sifs ene støvle. Hun trækker foden ud og løber videre op i en stribet sok, mens armen sidder tilbage med støvlen."
+    },
+    {
+      "linjer": [
+        "Øverst står lampen, stor og kold.",
+        "Sif har kun lyset i sin lygte.",
+        "Hun hælder det hele over i lampen.",
+        "Nu er lygten tom.",
+        "Men lampen vil ikke tænde."
+      ],
+      "sted": "c1",
+      "foer": "Blyant: fyrets runde glasrum med regn på ruderne. Den store lampe med slebne linser midt i, mørk; Sif i én støvle og én sok til venstre med den tændte lygte, Nat på gulvet.",
+      "sker": "Sif åbner lygten og vipper den, og lyset løber som flydende guld ned i den store lampe. Det gløder et øjeblik dybt inde, så synker det væk, og hele rummet bliver mørkt."
+    },
+    {
+      "linjer": [
+        "Noget vådt glider hen over ruden.",
+        "Det er øjet. Det leder efter lys.",
+        "Nu er der kun to små lys.",
+        "Det er Nats gule øjne.",
+        "– Luk dem, siger Sif lavt."
+      ],
+      "sted": "c2",
+      "foer": "Næsten sort side: kun svage blyantstreger af ruden til højre og af Sif, der sidder på hug til venstre ved lampen. Ved siden af hende svæver to små gule prikker, den eneste farve.",
+      "sker": "Det kæmpe, blege øje glider frem bag ruden, og i dets matte skær ses, at prikkerne er Nats øjne. Nat lukker først det ene, så det andet, og øjet standser og stirrer ind i mørket."
+    },
+    {
+      "linjer": [
+        "Inde i lampen gløder en prik.",
+        "Sif puster, og den vokser.",
+        "Hun drejer lampen mod øjet.",
+        "– Her er dit lys, siger hun.",
+        "Dyb får det hele og falder i havet."
+      ],
+      "sted": "c3",
+      "foer": "Blyant på mørk bund: Sif med begge hænder på den tunge lampe i midten, Nat ved hendes fod. Dybs øje fylder hele ruden til højre, og dens arme ligger om glasset.",
+      "sker": "Sif bøjer sig ind og puster, og prikken bliver til en flamme. Hun skubber lampen rundt, og den flammer op i hvidgult lys, lige ind i øjet. Øjet drikker og drikker, til det er fuldt og strålende hvidt, armene slipper glasset, og Dyb vælter baglæns ned i havet, mens farven skyller ud gennem ruden."
+    },
+    {
+      "linjer": [
+        "Fyret lyser, og havet bliver blåt.",
+        "Ude på stenen ser sælen op.",
+        "Dens mor kommer op af vandet.",
+        "Hun har ledt i mørket.",
+        "Nu kan hun se sin unge."
+      ],
+      "sted": "c4",
+      "foer": "Blyant: udsigt oppefra, Sif og Nat bagfra ved fyrets gelænder nederst til venstre. Nede til højre det lille skær med sælungen på den sidste tørre plet, havet roligere.",
+      "sker": "Strålen fejer fra venstre mod højre og gør havet dybt blåt. Den standser på skæret, en stor sæl dukker op i lyset, og ungen glider ned til den, snude mod snude."
+    },
+    {
+      "linjer": [
+        "Sif fylder lygten ved lampen.",
+        "Nat ser på hendes sok. Nat siger ikke noget.",
+        "Lyset når helt ind over skoven.",
+        "Så rammer det et bjerg.",
+        "Bjerget sluger lyset."
+      ],
+      "sted": "c5",
+      "foer": "Blyant: fyrets balkon mod land. Sif til venstre med den tomme lygte op til lampen, den ene fod i stribet sok, Nat på gelænderet; i baggrunden skov, mose og et gult hus, og yderst til højre et spidst bjerg.",
+      "sker": "Lygten tændes i Sifs hånd. Fyrets stråle glider ind over landet og tænder kobberrød skov, grøn mose og det gule hus; den rammer bjerget og bliver ædt fra kanten og ind, så strålen ender tværs af i gråt."
+    }
+  ]
+}

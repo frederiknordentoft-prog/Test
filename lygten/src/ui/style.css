@@ -1,0 +1,78 @@
+@font-face { font-family: Andika; src: url(../fonts/andika-latin-400-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Andika; font-weight: 700; src: url(../fonts/andika-latin-700-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Almendra; font-weight: 700; src: url(../fonts/almendra-latin-700-normal.woff2) format('woff2'); font-display: block; }
+:root { --papir: #F4EEDF; --blaek: #1B2333; --anden: #1F7189; --stille: #6B6A6C; --streg: #1B233333; --roed: #C43E26; --seddel: #FFFBF0; --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); }
+:root.aften { --papir: #1A1D29; --blaek: #EFE6D2; --anden: #8CC7D6; --stille: #A09C98; --streg: #EFE6D233; --roed: #E8644A; --seddel: #2A2E3E; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--papir); color: var(--blaek); font-family: Andika, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body { position: fixed; inset: 0; }
+canvas#billede { position: absolute; left: 0; top: 0; display: block; }
+#bog { position: absolute; inset: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:focus { outline: none; } button:focus-visible { outline: 3px solid var(--roed); outline-offset: 3px; border-radius: 8px; }
+svg { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
+h1, h2, h3 { font-family: Almendra, serif; font-weight: 700; margin: 0; line-height: 1.05; text-wrap: balance; }
+.knap { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; font-size: 19px; background: color-mix(in srgb, var(--papir) 88%, transparent); color: var(--blaek); transition: transform .12s; }
+.knap:active, .stor:active { transform: scale(.94); }
+
+/* The page one reads. */
+.side { position: absolute; inset: 0; }
+.side .billedfelt { position: absolute; }
+.top { position: absolute; top: calc(12px + var(--t)); left: calc(14px + var(--l)); right: calc(14px + var(--r)); display: flex; justify-content: space-between; pointer-events: none; } .top > * { pointer-events: auto; }
+.tekst { position: absolute; display: flex; flex-direction: column; }
+.linjer { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity .35s; }
+.linjer p { margin: 0; line-height: 1.46; letter-spacing: .012em; word-spacing: .09em; text-wrap: pretty; padding-left: .9em; text-indent: -.9em; transition: opacity .3s; }
+.linjer.ny p { animation: ind .5s both; animation-delay: calc(var(--i) * 70ms + .1s); } @keyframes ind { from { opacity: 0; transform: translateY(7px); } }
+.linjer.hoejt p { opacity: .38; } .linjer.hoejt p.nu { opacity: 1; }
+.ord { border-radius: .22em; padding: .1em 0; } .ord.valgt { background: color-mix(in srgb, var(--roed) 20%, transparent); box-shadow: 0 0 0 .12em color-mix(in srgb, var(--roed) 20%, transparent); }
+.delt .ord .b { color: var(--anden); }
+.bund { display: flex; align-items: center; gap: 14px; height: 64px; flex: none; }
+.bund .tal { color: var(--stille); font-size: 17px; font-variant-numeric: tabular-nums; min-width: 4.2em; text-align: center; }
+.bund .knap { background: none; } .bund .luft { flex: 1; }
+.stor { display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-height: 60px; padding: 0 30px 0 24px; border-radius: 31px 28px 32px 29px; background: var(--blaek); color: var(--papir); font-size: 23px; transition: transform .12s, opacity .3s; }
+.stor.lys { background: #F2B23C; color: #1B2333; } .stor.lys svg { stroke-width: 1.9; }
+.stor.venter { opacity: 0; pointer-events: none; } .stor.let { background: none; color: var(--blaek); box-shadow: inset 0 0 0 2px var(--streg); }
+.seddel { position: absolute; z-index: 5; display: flex; align-items: center; gap: 18px; padding: 12px 20px 16px 24px; background: var(--seddel); color: var(--blaek); border-radius: 14px 17px 13px 16px; box-shadow: 0 10px 34px #0E12204D, 0 1px 3px #0E122040; animation: op .18s ease-out both; white-space: nowrap; }
+@keyframes op { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+.seddel::after { content: ''; position: absolute; left: var(--pil); width: 20px; height: 20px; margin-left: -10px; background: inherit; transform: rotate(45deg); border-radius: 3px; } .seddel.over::after { bottom: -8px; } .seddel.under::after { top: -8px; }
+.stykker { display: flex; gap: .42em; font-size: var(--seddelstr, 52px); line-height: 1.15; } .stykke { position: relative; padding-bottom: .24em; }
+.stykke::after { content: ''; position: absolute; left: .02em; right: .02em; bottom: .06em; height: .2em; border: solid var(--roed); border-width: 0 0 .065em; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+.seddel svg { font-size: 22px; color: var(--stille); position: relative; z-index: 1; } .seddel.lyd svg { color: var(--roed); } .seddel.lyd .stykke { animation: hop .5s both; } .seddel.lyd .stykke:nth-child(2) { animation-delay: .14s; } .seddel.lyd .stykke:nth-child(3) { animation-delay: .28s; } @keyframes hop { 40% { transform: translateY(-5px); } }
+
+/* Choosing a story. */
+.hjem { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.hjem header { padding: calc(20px + var(--t)) calc(28px + var(--r)) 0 calc(34px + var(--l)); display: flex; justify-content: space-between; align-items: flex-start; }
+.hjem h1 { font-size: clamp(40px, 7.2vmin, 74px); color: #FFF6E2; text-shadow: 0 2px 18px #131127CC, 0 1px 2px #131127; }
+.hylde { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; padding: 0 calc(26px + var(--r)) 10px calc(26px + var(--l)); }
+.bog { text-align: left; display: flex; flex-direction: column; gap: 7px; min-width: 0; transition: transform .14s; } .bog:active { transform: scale(.97); }
+.omslag { position: relative; aspect-ratio: 3/4; overflow: hidden; border-radius: 3px 7px 7px 3px; background: #cfcbc2; box-shadow: 0 1px 2px #0003, 0 10px 22px -8px #14122999; }
+.omslag img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; } .omslag .farve { -webkit-mask: linear-gradient(to top, #000 calc(var(--laest) - 7%), #0000 calc(var(--laest) + 7%)); mask: linear-gradient(to top, #000 calc(var(--laest) - 7%), #0000 calc(var(--laest) + 7%)); }
+.omslag::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0004, #0000 3.5%, #fff3 4.5%, #0000 7%); pointer-events: none; }
+.omslag .titel { position: absolute; left: 11%; right: 15%; top: 6%; font: 700 clamp(17px, 2.05vw, 32px)/1.02 Almendra, serif; color: #FFF8E8; text-shadow: 0 1px 10px #0E0C1EE6, 0 1px 3px #0E0C1E; }
+.baand { position: absolute; top: -2px; right: 7%; width: 12px; height: 19%; background: var(--roed); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); box-shadow: 0 2px 4px #0005; }
+.bog small { font-size: 15px; color: var(--stille); font-variant-numeric: tabular-nums; }
+.hjem footer { padding: 0 calc(28px + var(--r)) calc(12px + var(--b)) calc(28px + var(--l)); color: var(--stille); font-size: 15px; display: flex; justify-content: space-between; min-height: 34px; }
+
+/* The back of a book, the end of one, and the settings: a sheet of paper laid on top. */
+.ark { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: #1213208C; animation: frem .2s both; padding: 20px; } @keyframes frem { from { opacity: 0; } }
+.blad { position: relative; background: var(--papir); border-radius: 6px 11px 9px 7px; box-shadow: 0 24px 70px #0008; max-width: 760px; max-height: 100%; overflow: auto; animation: op .24s ease-out both; }
+.ryg { display: grid; grid-template-columns: 270px 1fr; gap: 34px; padding: 30px 36px 30px 30px; align-items: center; } .ryg h2 { font-size: 46px; margin-bottom: 12px; } .ryg .omslag { width: 270px; } .ryg .omslag .titel { display: none; }
+.bagside { font-size: 25px; line-height: 1.5; } .bagside p { margin: 0 0 4px; } .ryg small { display: block; color: var(--stille); font-size: 16px; margin: 12px 0 20px; }
+.raekke { display: flex; flex-wrap: wrap; gap: 12px; } .blad > .knap { position: absolute; right: 8px; top: 8px; background: none; z-index: 2; }
+.valg { padding: 30px 34px 32px; width: min(480px, 92vw); } .valg h2 { font-size: 34px; margin-bottom: 16px; } .valg .linje { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 64px; border-top: 1.5px solid var(--streg); font-size: 20px; }
+.skift { display: flex; gap: 4px; } .skift button { min-width: 52px; min-height: 46px; padding: 0 14px; border-radius: 23px; } .skift button[aria-pressed=true] { background: var(--blaek); color: var(--papir); }
+.slut { text-align: left; } .slut .stort { font: 700 64px/1 Almendra, serif; margin-bottom: 14px; } .slut p { font-size: 23px; margin: 0 0 6px; line-height: 1.45; } .slut .raekke { margin-top: 22px; }
+.slaebt { visibility: hidden; }
+
+@media (orientation: portrait) {
+  .hylde { grid-template-columns: repeat(3, 1fr); gap: 18px 20px; padding-left: calc(34px + var(--l)); padding-right: calc(34px + var(--r)); } .omslag .titel { font-size: clamp(16px, 4vw, 36px); } .hylde .omslag { aspect-ratio: 4/4.7; }
+}
+@media (max-width: 620px) {
+  .knap { width: 46px; height: 46px; font-size: 17px; } .hjem header { padding-left: 18px; padding-right: 10px; } .hylde { gap: 10px 12px; padding: 0 14px 4px; } .bog small { font-size: 12.5px; } .omslag .titel { font-size: 17px; } .hjem footer { padding-left: 16px; padding-right: 16px; font-size: 13px; }
+  .ryg { grid-template-columns: 1fr; gap: 14px; padding: 18px 20px 20px; } .ryg .omslag { width: 100%; aspect-ratio: 16/10; } .ryg h2 { font-size: 34px; margin-bottom: 6px; } .bagside { font-size: 20px; } .ryg small { margin: 6px 0 12px; } .stor { min-height: 54px; font-size: 20px; padding: 0 22px 0 18px; } .bund { gap: 6px; height: 58px; } .bund .tal { font-size: 15px; } .slut .stort { font-size: 46px; } .slut p { font-size: 19px; } .valg { padding: 22px; }
+}
+@media (max-height: 480px) {
+  .hylde { grid-template-columns: repeat(6, 1fr); gap: 9px; padding-top: 0; } .hylde .omslag { aspect-ratio: 3/3.6; } .omslag .titel { font-size: 14px; } .bog small { font-size: 11px; } .bog { gap: 3px; } .hjem footer { min-height: 20px; font-size: 11px; padding-bottom: calc(4px + var(--b)); } .hjem header { padding-top: calc(8px + var(--t)); }
+  .knap { width: 42px; height: 42px; font-size: 16px; } .ryg { grid-template-columns: 170px 1fr; gap: 20px; padding: 16px 20px; } .ryg .omslag { width: 170px; aspect-ratio: 3/4; } .ryg h2 { font-size: 28px; margin-bottom: 4px; } .bagside { font-size: 17px; } .ryg small { margin: 4px 0 8px; font-size: 13px; } .stor { min-height: 46px; font-size: 18px; padding: 0 18px 0 14px; } .bund { gap: 4px; height: 50px; } .bund .tal { font-size: 13px; min-width: 3.6em; } .slut .stort { font-size: 34px; margin-bottom: 4px; } .slut p { font-size: 17px; } .slut .raekke { margin-top: 10px; } .valg { padding: 12px 22px; } .valg h2 { font-size: 24px; margin-bottom: 4px; } .valg .linje { min-height: 50px; font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }

@@ -1,0 +1,140 @@
+{
+  "nr": 1,
+  "titel": "Det sorte træ",
+  "lix": 4,
+  "dyr": "en sort kat",
+  "monster": "Rod",
+  "bagside": "En kat er væk. Noget i skoven er vågent.",
+  "sider": [
+    {
+      "linjer": [
+        "Skoven er helt grå.",
+        "Ingen fugle synger.",
+        "Sif har fundet en lygte.",
+        "Hun tænder den.",
+        "Et blad bliver rødt."
+      ],
+      "sted": "a1",
+      "foer": "Sif står til venstre, hvor skovstien begynder, med en slukket lygte i hånden. Høje, nøgne stammer i gråt blyant, og ét enkelt blad hænger på en gren lige over lygten.",
+      "sker": "Lygten tændes med et varmt gult skær, og bladet over den bliver langsomt knaldrødt. Resten af skoven bliver ved med at være grå."
+    },
+    {
+      "linjer": [
+        "Her har en kat gået.",
+        "Sif følger dens spor.",
+        "Et, to, tre, fire.",
+        "Så er der ikke flere.",
+        "Hvor er katten?"
+      ],
+      "sted": "a2",
+      "foer": "Sif står bøjet til venstre med lygten lavt over stien. Stien foran hende ligger i mørk blyantskravering, så man ikke kan se noget på jorden.",
+      "sker": "Lysskæret glider mod højre, og fire poteaftryk dukker op ét ad gangen i varm brun jord. Lyset glider videre hen over stien, og dér er jorden helt tom."
+    },
+    {
+      "linjer": [
+        "Der ligger en rod på stien.",
+        "Sif træder over den.",
+        "Hun går videre.",
+        "Så ligger der en til.",
+        "Er det den samme?"
+      ],
+      "sted": "a3",
+      "foer": "Sif står til venstre foran en tyk, krum rod med en tydelig knude på midten. Roden ligger tværs over stien, og til højre er stien fri.",
+      "sker": "Sif træder over roden og går mod højre. Bag hendes ryg glider roden med knuden gennem skyggen i forgrunden og lægger sig tværs over stien foran hende igen."
+    },
+    {
+      "linjer": [
+        "Ja.",
+        "Roden snor sig om Sifs støvle.",
+        "Hun lyser på den.",
+        "Så giver den slip.",
+        "– Du hader lys, siger Sif."
+      ],
+      "sted": "a4",
+      "foer": "Tæt på: Sifs store støvler midt i billedet og den nederste kant af frakken. Roden med knuden ligger stille lige ved den ene støvle, og lygten hænger højt oppe til højre.",
+      "sker": "Roden snor sig én gang rundt om støvlen. Lygten sænkes, det gule lys rammer roden, og den slipper med et ryk, efterlader en ridse på støvlen og smutter ud i mørket til venstre."
+    },
+    {
+      "linjer": [
+        "Stien er fuld af rødder.",
+        "Alle peger samme vej.",
+        "Den vej går Sif.",
+        "Bag hende lukker stien sig.",
+        "Det ser hun ikke."
+      ],
+      "sted": "a5",
+      "foer": "Sif ses bagfra midt på stien i en lille kreds af lys. Lange rødder ligger på jorden og peger alle mod højre, ind mellem tætte, mørke stammer.",
+      "sker": "Sif går mod højre med lyset omkring sig. Bag hende til venstre glider rødder ind fra begge sider og fletter sig sammen til en mur."
+    },
+    {
+      "linjer": [
+        "Her ender stien.",
+        "Et sort træ venter.",
+        "To gule øjne ser på Sif.",
+        "Det er katten.",
+        "Så åbner træet øjnene."
+      ],
+      "sted": "b1",
+      "foer": "En tom lysning med lav tåge. Sif står lille til venstre, og til højre rejser et kæmpestort, dødt og bladløst træ sig mod en mat måne, med en mørk klump nede mellem rødderne og lukkede revner i barken.",
+      "sker": "Nede mellem rødderne tændes to små gule katteøjne. Kort efter glider to store revner højt i stammen op, og to dybe, kolde øjne ser ned på Sif."
+    },
+    {
+      "linjer": [
+        "– Jeg er Rod, siger træet. Katten er min.",
+        "Dens rødder er fingre.",
+        "De lukker sig om katten.",
+        "– Slip den, siger Sif."
+      ],
+      "sted": "b2",
+      "foer": "Tæt på træets fod: den sorte kat sidder til højre med fladt blik og gule øjne. Rundt om den står rødderne spredt som en åben hånd, og Sif står til venstre med lygten.",
+      "sker": "Rødderne krummer sig som lange fingre og lukker sig om katten, til kun hovedet og de gule øjne kan ses. Sif går ét skridt frem."
+    },
+    {
+      "linjer": [
+        "Sif lyser på en finger.",
+        "Den giver slip.",
+        "Så kommer der ti nye.",
+        "– Sluk lygten, siger Rod. Så får du katten."
+      ],
+      "sted": "b3",
+      "foer": "Sif står midt i lysningen med løftet lygte, og lyset når kun ud i en lille kreds. Til højre sidder katten i grebet under Rods store øjne, og jorden rundt om Sif er tom og mørk.",
+      "sker": "Lyset rammer én rod, som trækker sig hurtigt væk. Så skyder ti nye rødder op af jorden i en ring rundt om Sif, lige uden for lysets kant."
+    },
+    {
+      "linjer": [
+        "Rod åbner munden.",
+        "Sif ved, hvad Rod hader.",
+        "– Sluk den selv, siger hun.",
+        "Hun kaster den ind.",
+        "Alt bliver sort."
+      ],
+      "sted": "b4",
+      "foer": "Rods stamme fylder højre halvdel, med øjnene åbne og en lang, lukket revne under dem. Sif står til venstre med lygten sænket, så lyset falder på hendes ene støvle med ridsen efter roden.",
+      "sker": "Revnen åbner sig til en kæmpe mund, og lygten flyver i en bue ind i den. Munden klapper i, og billedet bliver sort, så kun kattens to gule øjne er tilbage."
+    },
+    {
+      "linjer": [
+        "Det lyser inde i Rod.",
+        "Rod kan ikke slukke det.",
+        "Hver finger giver slip.",
+        "Træet får røde blade.",
+        "Nu lukker Rod øjnene."
+      ],
+      "sted": "b5",
+      "foer": "Næsten helt mørkt: kun omridset af det store træ midt i billedet, Sif uden lygte til venstre og kattens gule øjne nede til højre. Alle grene er nøgne.",
+      "sker": "Gyldent lys vælter ud af øjne, mund og hver revne i barken, og rødderne åbner sig, så katten kan gå. Røde og kobberfarvede blade springer ud på grenene, og de store øjne falder i."
+    },
+    {
+      "linjer": [
+        "Sif henter lygten i Rods mund.",
+        "Katten går med.",
+        "– Jeg kalder dig Nat, siger Sif.",
+        "Nat siger ikke noget.",
+        "Bag dem åbner Rod et øje."
+      ],
+      "sted": "b6",
+      "foer": "Træet sover til venstre med røde blade, lukkede øjne og åben mund, og lygten lyser inde i munden. Sif står foran det, og katten sidder et stykke væk med ryggen til og slikker en pote.",
+      "sker": "Sif går hen til munden, stikker hele armen ind mellem de spidse træsplinter og trækker lygten ud. Så går hun mod højre, og Nat følger efter med halen lige op. Da lyset er langt væk, glider ét af Rods øjne op bag dem, mens et rødt blad falder."
+    }
+  ]
+}

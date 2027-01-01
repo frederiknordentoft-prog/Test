@@ -1,0 +1,142 @@
+{
+  "nr": 3,
+  "titel": "Stemmen i mosen",
+  "lix": 4,
+  "dyr": "en ræveunge",
+  "monster": "Slam",
+  "bagside": "Noget kalder på Sif ude i mosen. Det har hendes egen stemme.",
+  "sider": [
+    {
+      "linjer": [
+        "Der står en ræv ved mosen.",
+        "Den kalder på sin unge.",
+        "Noget svarer ude i tågen.",
+        "Det er ikke ungen.",
+        "– Kom, Nat, siger Sif."
+      ],
+      "sted": "a1",
+      "foer": "Yderst til venstre: fast land, hvor en smal træbro begynder og løber mod højre ud i tågen. En voksen ræv står ved den første planke med snuden mod tågen; Sif står bag den med lygten, Nat ved hendes støvler. Plankerne er tomme.",
+      "sker": "Lygtens lys løber ud ad broen, og ræven bliver rustrød. Den løfter snuden og kalder: lydringe går ud i tågen mod højre. Der er en pause, og så kommer andre, skæve og grønne ringe tilbage. Ræven tager et skridt baglæns."
+    },
+    {
+      "linjer": [
+        "Broen er smal, og vandet er sort.",
+        "– Er du bange? siger Sif.",
+        "Nat siger ikke noget.",
+        "Nat siger aldrig noget.",
+        "Den går bare foran."
+      ],
+      "sted": "a2",
+      "foer": "Den smalle bro på skæve pæle med blankt sort vand på begge sider og siv i forgrunden. Sif står midt på broen og ser ned på Nat, som sidder lige bag hende til venstre.",
+      "sker": "Nat rejser sig, går forbi Sifs støvler uden at se på hende og fører an mod højre med halen lige op. Sivene bliver dybt grønne, og en enkelt boble følger med under broen."
+    },
+    {
+      "linjer": [
+        "Tågen lukker sig om dem.",
+        "– Hallo? råber Sif.",
+        "– Hallo? siger mosen.",
+        "– Er her nogen? råber Sif.",
+        "– Ja, siger mosen."
+      ],
+      "sted": "a3",
+      "foer": "Sif står til venstre på broen med en hånd ved munden. Nat står foran hende med rejste ører. Til højre er der kun lys tåge og en række lodrette siv.",
+      "sker": "Tågen glider ind fra begge sider. Lydringe går fra Sif mod højre, og et øjeblik efter kommer ringe tilbage; så bøjer alle siv sig langsomt ind mod Sif, selv om det ikke blæser."
+    },
+    {
+      "linjer": [
+        "Sif står helt stille.",
+        "– Kom her, Sif, siger en stemme.",
+        "Den kender hun godt.",
+        "Det er hendes egen.",
+        "Men Sif har ikke sagt noget."
+      ],
+      "sted": "a4",
+      "foer": "Sif tæt på, midt i billedet, set forfra på broen med lygten ned langs siden. Nat står ved hendes fødder. Tågen bag dem er tom og grå.",
+      "sker": "Lydringe kommer ud af tågen fra højre og rammer Sif. Hun lægger hånden over sin egen lukkede mund, men ringene bliver ved med at komme, og halsdugen blafrer rødt."
+    },
+    {
+      "linjer": [
+        "Små lys tændes i tågen.",
+        "– Ungen er herude, siger de.",
+        "Så lukker de sig, alle sammen.",
+        "Det er ikke lys.",
+        "Det er øjne."
+      ],
+      "sted": "a5",
+      "foer": "Sif og Nat ses bagfra til venstre på broen, små mod en stor mørk flade af tåge og sort vand til højre. Der er ingen lys derude endnu.",
+      "sker": "Ti blege, gulgrønne lys tændes ét for ét over vandet og spejler sig i det. Så lukker de sig på samme tid som øjenlåg, åbner sig igen med smalle pupiller og ser på Sif."
+    },
+    {
+      "linjer": [
+        "Sif ser sig om efter Nat.",
+        "Nat er væk.",
+        "– Miav, siger det ude på vandet.",
+        "– Nat? Jeg kommer! råber Sif.",
+        "Hun løfter foden ud over vandet."
+      ],
+      "sted": "a6",
+      "foer": "Sif står alene midt på broen i tyk tåge og holder lygten højt. Nat kan ikke ses nogen steder. Til højre mangler rækværket, og under kanten ligger det sorte vand.",
+      "sker": "Sif vender sig mod højre, går helt hen til kanten og løfter den ene støvle ud over vandet. Under støvlen breder ringe sig, som om noget venter lige under overfladen."
+    },
+    {
+      "linjer": [
+        "– Nej, siger Sif.",
+        "Nat siger aldrig miav.",
+        "Hun tager foden til sig.",
+        "Nat sidder lige bag hende.",
+        "Den ser meget sur ud."
+      ],
+      "sted": "a7",
+      "foer": "Sif står på broens kant med den ene støvle ude over vandet til højre. Tågen ligger tæt bag hendes frakke til venstre, så man ikke kan se, hvad der er dér.",
+      "sker": "Sif trækker støvlen ind på plankerne. Tågen bag hende glider til side, og dér sidder Nat, kulsort med to smalle gule øjne, slår én gang med halen og stirrer på hende."
+    },
+    {
+      "linjer": [
+        "Mosen kalder ude fra vandet.",
+        "Men der er stille i sivene.",
+        "Nat ser den vej.",
+        "Sif lyser ind i sivene.",
+        "Dér sidder ungen og ryster."
+      ],
+      "sted": "b1",
+      "foer": "Nyt landskab: broen er slut, og Sif står på en græstue i det sorte vand. Til højre ligger det åbne vand med lydringe og disede lys; til venstre en tæt, mørk væg af høje siv. Ungen må ikke kunne ses.",
+      "sker": "Nat drejer hovedet fra vandet mod sivene til venstre. Sif følger blikket og rækker lygten derind; sivene glider fra hinanden, og lyset tegner en rustrød, mudret ræveunge, der sidder og ryster på en tue."
+    },
+    {
+      "linjer": [
+        "Så bliver hele mosen stille.",
+        "Noget kommer op af vandet.",
+        "Det er Slam, kun mund og øjne.",
+        "– Hvem er du? siger Sif.",
+        "– Hvem er du? siger Slam med Sifs stemme."
+      ],
+      "sted": "b2",
+      "foer": "Sif står til venstre på en tue med ungen under den ene arm og lygten i den anden hånd, Nat ved siden af. Det sorte vand til højre er spejlblankt og helt tomt.",
+      "sker": "Vandet hvælver sig op til Slam: en kæmpe, dryppende, sortgrøn form, højere end billedet, med ti blege øjne og en bred mund. Den bøjer sig over Sif, og munden bevæger sig præcis som hendes."
+    },
+    {
+      "linjer": [
+        "Slam åbner sin mund over Sif.",
+        "– Hvor er din egen stemme? siger Sif.",
+        "Der kommer ikke en lyd.",
+        "Så synker Slam ned i vandet.",
+        "– Det var alt? siger Sif."
+      ],
+      "sted": "b3",
+      "foer": "Sif nederst til venstre med lygten løftet og ungen i armen, Nat foran hende. Slam fylder højre side og læner sig helt ind over dem med lukket mund og alle ti øjne åbne.",
+      "sker": "Slam åbner munden på vid gab lige over Sif, så den er større end hun er. Hun bliver stående med lygten oppe. Der kommer ingen lydringe ud. Øjnene lukker sig ét for ét, den synker sammen og ned i vandet, og lygtens lys farver vandet mørkeblåt. Én boble brister."
+    },
+    {
+      "linjer": [
+        "Sif bærer ungen i land.",
+        "Ræven vasker den med tungen.",
+        "Ingen siger noget.",
+        "– Miav, siger det svagt i mosen.",
+        "Nat ser sig ikke om."
+      ],
+      "sted": "b4",
+      "foer": "Fast land til højre, hvor ræven venter med spidse ører. Sif kommer fra venstre med ungen i favnen, og Nat går ved siden af hende. Bag dem ligger mosen stille i morgendis.",
+      "sker": "Sif sætter ungen ned, og ræven slikker mudderet af den, så begge pelse lyser rustrødt. Så kommer små grønne lydringe ind over vandet fra tågen og stopper lige bag Nats hale; Sif vender hovedet, men Nat går videre mod højre med halen i vejret."
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "nr": 6,
+  "titel": "Kongen af Det Grå",
+  "lix": 7,
+  "dyr": "alle dyrene fra de andre historier",
+  "monster": "Kongen",
+  "bagside": "En konge har taget næsten al farve i verden. Nu vil han også have Sifs.",
+  "sider": [
+    {
+      "linjer": [
+        "Det Grå var i skoven, i mosen og ved havet.",
+        "Nu ved Sif, hvor det kommer fra.",
+        "Fra et slot helt oppe på et bjerg.",
+        "Sif går op, og Nat går med.",
+        "Hendes røde halsdug er ved at blive grå."
+      ],
+      "sted": "a1",
+      "foer": "Sif og Nat står til venstre for foden af et stejlt bjerg, tegnet i blyant. Slottet er kun en lille takket form øverst til højre i skyerne.",
+      "sker": "Lygtens lys giver Sif, Nat og stien farve, og halsdugen bliver knaldrød. Så kravler en grå kant ind fra enden af halsdugen og stopper midt på den, mens den flagrer i vinden."
+    },
+    {
+      "linjer": [
+        "På stien sidder en fugl helt stille.",
+        "Den er grå, også i øjnene.",
+        "Sif lyser på den med lygten.",
+        "Der sker ikke noget.",
+        "Så bliver den blå og flyver væk."
+      ],
+      "sted": "a2",
+      "foer": "En bjergsti med en afgrund til højre. Midt på stien sidder en grå fugl stift på en sten, og Sif og Nat står til venstre med lygten sænket.",
+      "sker": "Lyskeglen rammer fuglen. Der går et sekund, så løber klar blå farve fra næb til hale, og den letter og flyver ud af billedet til venstre, ned mod dalen."
+    },
+    {
+      "linjer": [
+        "Porten er lavet til en kæmpe.",
+        "Den står lidt åben, som om nogen venter.",
+        "Sif lyser ind i mørket.",
+        "– Kom bare ind, Sif, siger en stemme.",
+        "Sif har ikke sagt sit navn."
+      ],
+      "sted": "a3",
+      "foer": "En enorm dobbeltport fylder højre side, med en smal sort sprække i midten. Sif og Nat er små i nederste venstre hjørne, set bagfra.",
+      "sker": "Sif løfter lygten, og den gule lysstribe glider ind gennem sprækken, men mørket sluger den. Nat skyder ryg, og grå støv puster ud af sprækken, som om slottet ånder."
+    },
+    {
+      "linjer": [
+        "Salen er fuld af glas.",
+        "I hvert glas er der en farve.",
+        "Rødt fra skoven, blåt fra havet.",
+        "Det sidste glas er tomt.",
+        "Der står SIF på det."
+      ],
+      "sted": "b1",
+      "foer": "En lang grå sal med høje hylder fulde af glas, alle tegnet i blyant uden farve. Sif går ind fra venstre med Nat, og yderst til højre står et enkelt glas for sig selv med etiketten vendt væk.",
+      "sker": "Lygtens lys glider hen over hylderne fra venstre mod højre, og glassene tændes ét for ét i rød, blå, grøn og gul. Lyset stopper ved det tomme glas, som drejer sig langsomt, så navnet SIF kan ses."
+    },
+    {
+      "linjer": [
+        "For enden står en trone.",
+        "Bag den kommer noget sort op.",
+        "Det bliver ved med at vokse.",
+        "Det når helt op til loftet.",
+        "Og det har krone på."
+      ],
+      "sted": "b2",
+      "foer": "En høj, tom trone af sten står midt i billedet foran en bar bagvæg. Sif og Nat er små i nederste venstre hjørne.",
+      "sker": "En kulsort skikkelse vokser op ad bagvæggen fra gulvet bag tronen, til den knækker hen over loftet og bøjer sig ind over Sif. Til sidst folder kronens takker sig ud."
+    },
+    {
+      "linjer": [
+        "– Jeg er kongen. Og du mangler i mit glas.",
+        "– Nej, siger Sif.",
+        "Så kommer Det Grå hen over gulvet.",
+        "Det rammer Nat først."
+      ],
+      "sted": "b3",
+      "foer": "Kongen fylder hele bagvæggen og rækker en kæmpe sort hånd frem fra højre. Sif står til venstre og holder lygten ind til sig, og Nat sidder foran hende på et gulv med lidt varm farve.",
+      "sker": "En grå bølge glider fra højre hen over gulvet og suger farven ud af fliserne. Den når Nats poter, og billedet fryser."
+    },
+    {
+      "linjer": [
+        "Nat bliver grå fra halen og frem.",
+        "Sif lyser på Nat, men det er ikke nok.",
+        "Nu står Nat helt stille.",
+        "Kun det ene øje er gult.",
+        "– Du er alene, siger kongen."
+      ],
+      "sted": "b4",
+      "foer": "Nat ses stor og tæt på i midten, tegnet i blyant og med lukkede øjne. Sif knæler til venstre med lygten, og kongens sorte fingre hænger ned fra oven.",
+      "sker": "Nat åbner to gule øjne. Gråt løber op over kroppen fra halen, den stivner som sten, og det ene øje går ud, så kun ét gult øje lyser."
+    },
+    {
+      "linjer": [
+        "Så går porten op med et brag.",
+        "Den blå fugl har hentet hjælp.",
+        "Ræven, fem kaniner og tre små katte.",
+        "Sælen kommer sidst, for der er mange trin.",
+        "– Er jeg alene? siger Sif."
+      ],
+      "sted": "b5",
+      "foer": "Salen set mod den lukkede port i venstre side. Sif står til højre ved den grå Nat og vender hovedet mod porten, og kongens skygge ligger over det hele.",
+      "sker": "Porten springer op, og varmt dagslys vælter ind. Den blå fugl flyver først, så løber ræven, de fem hvide kaniner og de tre killinger ind, og sidst kommer sælen hoppende på maven og puster."
+    },
+    {
+      "linjer": [
+        "Vinden blæser ind ad porten.",
+        "Kongen ryster, helt op til kronen.",
+        "Sådan ryster en konge ikke.",
+        "Men sådan ryster et lys, når det blæser.",
+        "Så lader Sif lygten gå ud."
+      ],
+      "sted": "b6",
+      "foer": "Kongen står kæmpestor og stille på bagvæggen til højre. Sif står i midten med den tændte lygte foran sig, og dyrene står samlet til venstre.",
+      "sker": "Vind og støv fejer ind fra venstre, og kongen flakrer og bølger som en flamme. Sif ser op på ham, drejer på lygten, og hele billedet bliver mørkt."
+    },
+    {
+      "linjer": [
+        "Nu er her næsten helt mørkt.",
+        "Bag tronen er der et lille lys.",
+        "Sif går mod det, og kongen brøler.",
+        "Hans hånd slår lige gennem hende.",
+        "Han er kun en skygge. Men af hvem?"
+      ],
+      "sted": "b7",
+      "foer": "Næsten sort billede, hvor tronens ryg kun anes til højre. Sif er en mørk form til venstre med den slukkede lygte, og dyrenes øjne skinner svagt bag hende.",
+      "sker": "En tynd gylden kant tændes omkring tronen. Sif går mod højre, kongens hånd falder ned over hende og glider hen over frakken som en almindelig skygge, og hun går bare videre."
+    },
+    {
+      "linjer": [
+        "Ved lyset sidder en lille konge.",
+        "Han er mindre end Nat, og han ryster.",
+        "– Jeg har ikke selv nogen farve, siger han.",
+        "Sif tænder lygten og lyser på ham.",
+        "– Du er jo grøn, siger Sif."
+      ],
+      "sted": "b8",
+      "foer": "Bag tronen: et stearinlys på gulvet, og i venstre side Sif, der kigger ind. Til højre sidder en lille grå skikkelse i blyant med ryggen til og en alt for stor papirkrone, og dens skygge rejser sig mørk på væggen.",
+      "sker": "Den lille vender sig om. Lygtens lys rammer ham, og han bliver mosgrøn fra tæer til ører, mens den store skygge på væggen skrumper og forsvinder. Han ser på sine egne hænder."
+    },
+    {
+      "linjer": [
+        "– Nu åbner du alle glas, siger Sif.",
+        "Farven løber hjem, og Nat bliver sort og sur.",
+        "Så banker det på en dør bag tronen.",
+        "– Jeg tør ikke åbne den, siger kongen.",
+        "– Så flyt dig lidt, siger Sif."
+      ],
+      "sted": "b9",
+      "foer": "Salen i blyant, med alle glassene på hylderne til venstre. Dyrene og den lille konge står klar med poter og hænder på lågene, og yderst til højre anes en smal, lukket dør bag tronen.",
+      "sker": "Den lille konge river lågene af, så hurtigt han kan, og farverne strømmer ud ad porten og ned over hele bjerget; halsdugen bliver rød helt ud i enden, og Nat ryster det grå af sig. Så går Sif hen til døren med lygten løftet, og et fremmed violet lys tændes i sprækken under den."
+    }
+  ]
+}

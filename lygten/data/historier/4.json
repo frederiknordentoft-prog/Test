@@ -1,0 +1,154 @@
+{
+  "nr": 4,
+  "titel": "Spejlet på loftet",
+  "lix": 5,
+  "dyr": "tre små katte",
+  "monster": "Skab",
+  "bagside": "Sif ser noget i det gamle spejl. Det står lige bag hende.",
+  "sider": [
+    {
+      "linjer": [
+        "Det gule hus er ikke gult mere.",
+        "Det Grå har taget farven.",
+        "Tre små katte er væk.",
+        "Sif og Nat lytter.",
+        "– Miav, siger det oppe på loftet."
+      ],
+      "sted": "a1",
+      "foer": "Aften. Et højt, skævt, tomt hus midt i billedet, alt i grå blyant, med sorte ruder og et lille rundt loftsvindue øverst. Sif står til venstre i forgrunden med ryggen til os og lygten sænket, Nat ved hendes støvler.",
+      "sker": "Sif løfter lygten, og gul farve løber op ad huset fra døren til taget. Kun det runde loftsvindue bliver ved med at være gråt, og Nats ører drejer op mod det."
+    },
+    {
+      "linjer": [
+        "Døren er åben.",
+        "Sif går ind.",
+        "Støvet ligger tykt som sne.",
+        "Så går døren i bag dem.",
+        "Ingen har rørt den."
+      ],
+      "sted": "a2",
+      "foer": "Gangen set indefra: den åbne dør til venstre med blåt aftenlys, foden af en trappe til højre i mørke. Gulvet er ét gråt lag støv, sporene kan ikke ses endnu. Sif står på dørtrinnet.",
+      "sker": "Sif går ind over det urørte støv, og hendes støvler efterlader spor i det. Nat følger lige efter. Lygten varmer gangen op i gult og rødbrunt, og så glider døren langsomt i bag dem af sig selv, så det blå aftenlys bliver til en tynd stribe og forsvinder."
+    },
+    {
+      "linjer": [
+        "Sif går op, trin for trin.",
+        "Knirk, siger det under hende.",
+        "Hun står helt stille.",
+        "Knirk, siger det bag hende.",
+        "Det er bare Nat."
+      ],
+      "sted": "a3",
+      "foer": "En stejl, smal trappe fra nederst til venstre til øverst til højre. Sif står midt på den, lygten foran sig. Nederst er der kun sort mørke, Nat kan ikke ses.",
+      "sker": "Sif går ét trin op og stivner. En kæmpe skygge med spidse ører vokser op ad væggen bag hende, og så træder Nat roligt ind i lyset, lille og sort, og ser den anden vej."
+    },
+    {
+      "linjer": [
+        "Loftet er fuldt af gamle ure.",
+        "Alle er gået i stå.",
+        "Ved døren hænger et lille spejl.",
+        "Længst inde står der et stort.",
+        "– Miav, siger det store spejl."
+      ],
+      "sted": "b1",
+      "foer": "Langt loft under skrå bjælker, blåt måneskin fra det runde vindue. Døren og det lille spejl på sin krog til venstre, ure af alle slags langs væggene. Længst til højre en høj, mørk form, man ikke kan kende. Sif og Nat i døren.",
+      "sker": "Sif løfter lygten. Lyset glider fra venstre mod højre: glimt i det lille spejl, varm farve på urene, der ikke rører sig, og til sidst et stort glimt i et spejl så højt som en dør. Dets rude skælver, hver gang det miaver."
+    },
+    {
+      "linjer": [
+        "Sif går hen til det store spejl.",
+        "Hun ser et skab bag sig ved døren.",
+        "Et skab?",
+        "Sif vender sig om.",
+        "Der er ikke noget skab."
+      ],
+      "sted": "b2",
+      "foer": "Det store spejl fylder højre halvdel, i en udskåret guldramme. Sif og Nat ses bagfra til venstre. I spejlet ses kun deres forsider, bag dem er spejlet sort.",
+      "sker": "Lygtens lys når ind i spejlets mørke: langt inde, ved døren, står et højt mørkt skab med lukkede låger. Sif snurrer rundt mod os og lyser på loftet bag sig, hvor gulvet er helt tomt."
+    },
+    {
+      "linjer": [
+        "Sif ser i det store spejl igen.",
+        "Før stod skabet henne ved døren.",
+        "Nu står det midt på gulvet.",
+        "Kan et skab gå?",
+        "Det her har fødder."
+      ],
+      "sted": "b3",
+      "foer": "Samme spejl, tættere på. Sif har ryggen mod spejlet og ser ud på loftet til venstre. Spejlet ses så skråt, at man kun aner mørke i det.",
+      "sker": "Sif vender hovedet mod spejlet, og lyset falder ind i det. Skabet står nu midt på spejlets gulv, dobbelt så stort og uden at røre sig, og lyset glider ned til to krogede fødder med lange tæer og friske spor i støvet."
+    },
+    {
+      "linjer": [
+        "Sif ser ned på Nat.",
+        "Nat vasker en pote.",
+        "Da Sif ser op, er skabet åbent.",
+        "I mørket sidder tre små katte.",
+        "– Blink, Sif, siger Skab."
+      ],
+      "sted": "b4",
+      "foer": "Spejlet fylder næsten hele billedet. Sif og Nat står små i nederste venstre hjørne. I spejlet tårner skabet sig op med lukkede låger, lange arme langs siderne og to lukkede øjne i træet over lågerne.",
+      "sker": "Sif ser ned på Nat. Imens går skabets låger op i spejlet, og de to øjne åbner sig, blege og gule. Da hun ser op, står alt i skabet stille, og tre par små øjne lyser dybt inde i mørket."
+    },
+    {
+      "linjer": [
+        "– Nej, siger Sif.",
+        "Skab går kun, når ingen ser den.",
+        "Hun skal hen til det lille spejl.",
+        "Derfor går hun med ryggen først.",
+        "Hun ser på Skab hele vejen."
+      ],
+      "sted": "b5",
+      "foer": "Det store spejl set lige forfra, Sif ses også bagfra foran det. Inde i spejlet står hun forrest med vidt åbne øjne, Skab et stykke bag hende med stive, udstrakte arme, og helt inde bag Skab glimter det lille spejl på sin krog ved døren.",
+      "sker": "Sif går langsomt baglæns mod os med lygten foran sig og blikket låst fast på spejlet. Inde i det bliver hun mindre for hvert skridt og kommer helt ind mellem de lange arme, mens Skab står bomstille."
+    },
+    {
+      "linjer": [
+        "Hun bliver kold i nakken.",
+        "Hendes hånd finder det lille spejl.",
+        "Men øjnene svier.",
+        "Hun må ikke blinke nu.",
+        "Så gør hun det."
+      ],
+      "sted": "b6",
+      "foer": "Nærbillede af Sif forfra ved væggen til venstre, lygten i den ene hånd, den anden famler bag ryggen efter krogen. Det store spejl ses længere væk til højre, og i det rager Skab op lige bag hende.",
+      "sker": "Fingrene lukker sig om det lille spejls ramme. Sifs øjne fyldes med vand, der glimter i lygtens lys, og så lukker de sig. Hele billedet bliver mørkt på nær lygtens glød."
+    },
+    {
+      "linjer": [
+        "To lange hænder tager om Sif.",
+        "Hun løfter det lille spejl op.",
+        "Nu holder Skab øje med Skab.",
+        "Så kan den ikke gå mere.",
+        "– Blink bare, siger Sif."
+      ],
+      "sted": "b7",
+      "foer": "Det store spejl fylder billedet. I det bøjer Skab sig ind over Sif med gabende låger og de lange hænder en håndsbredde fra hendes røde halsdug. Hun holder det lille spejl nede ved siden, glasset vendt væk.",
+      "sker": "Hænderne griber om Sif, og hun svinger det lille spejl op foran sig. I det viser sig Skab bag Skab bag Skab, en endeløs række, og det store Skab stivner midt i sit greb med vidt åbne øjne."
+    },
+    {
+      "linjer": [
+        "Skabet er stadig åbent.",
+        "En lille kat hopper ud af det store spejl.",
+        "Så en til. Så den sidste.",
+        "En af dem bider Nat i halen.",
+        "Det gør den kun en gang."
+      ],
+      "sted": "b8",
+      "foer": "Det store spejl til højre med det stivnede Skab i, hænderne griber nu om tom luft. Sif er gået helt hen til det fra venstre og holder det lille spejl op mod det. Inde mellem de åbne låger ses tre par øjne, Nat sidder på gulvet i midten.",
+      "sker": "Spejlets rude bølger som vand, og tre killinger hopper ud, én ad gangen: en rød, en hvid og en stribet, grå i spejlet og i farver, når de lander. Den stribede bider Nat i halen. Nat vender hovedet langsomt og ser på den, og killingen sætter sig pænt ned."
+    },
+    {
+      "linjer": [
+        "Sif sætter det lille spejl foran det store.",
+        "Så har Skab noget at se på.",
+        "Tik, siger et ur. Tak, siger et andet.",
+        "Nat går sidst og ser på Skab.",
+        "Så lukker Nat øjnene. Med vilje."
+      ],
+      "sted": "b9",
+      "foer": "Hele loftet, stadig mest gråt. Det store spejl til højre med Skab stivnet i, en stol foran det. Sif står med det lille spejl i hænderne, lygten på gulvet, de tre killinger på vej mod døren til venstre, Nat alene midt på gulvet.",
+      "sker": "Sif sætter det lille spejl på stolen med glasset mod det store, tager lygten og går ud til venstre efter killingerne, mens urenes penduler begynder at svinge, og farven breder sig. Nat ser op på Skab, lukker øjnene langsomt og åbner dem igen. Skab rører sig ikke, og Nat går med halen lige op."
+    }
+  ]
+}

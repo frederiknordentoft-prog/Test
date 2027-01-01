@@ -1,0 +1,21 @@
+{
+  "name": "lygten",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lix": "node tools/lix.mjs data/historier/1.json data/historier/2.json data/historier/3.json data/historier/4.json data/historier/5.json data/historier/6.json"
+  },
+  "devDependencies": {
+    "@types/delaunator": "^5.0.3",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "delaunator": "^5.1.0"
+  }
+}

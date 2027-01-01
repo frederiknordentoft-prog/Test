@@ -1,0 +1,4 @@
+// The sound if there is one; the book reads just as well without.
+type Sound = { unlock(): void; scene(o: { beds: { bed: string; level?: number }[]; music: string | null }): void; reading(on: boolean): void; cue(name: string, gain?: number, pan?: number): void; step(who: 'sif' | 'nat', kind: string): void; ui(name: 'tryk' | 'blad' | 'bog' | 'ord' | 'taend'): void; duck(v: number): void; volume(v: number): void; suspend(): void; resume(): void };
+const found = Object.values(import.meta.glob<{ createSound: () => Sound }>('../audio/index.ts', { eager: true }))[0], nothing = () => {};
+export const sound: Sound = found?.createSound() ?? { unlock: nothing, scene: nothing, reading: nothing, cue: nothing, step: nothing, ui: nothing, duck: nothing, volume: nothing, suspend: nothing, resume: nothing };

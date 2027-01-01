@@ -1,0 +1,24 @@
+// Precache on install, cache-first at runtime. A new build gets a new cache; the old one is dropped on activate.
+// No skipWaiting on install: an update takes over when the page asks for it at its next start, never under a running game.
+const CACHE = 'lygten-__VERSION__';
+const FILES = [/*FILES*/];
+// The same origin hosts other apps, perhaps another copy of this one: the cache is named after where it lives.
+const MINE = `${CACHE} ${self.registration.scope}`;
+const isOurs = (k) => k.startsWith('lygten-') && k.endsWith(` ${self.registration.scope}`);
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(MINE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+});
+self.addEventListener('message', (e) => { if (e.data === 'begin') self.skipWaiting(); });
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => isOurs(k) && k !== MINE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  const { request } = e;
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  const key = request.mode === 'navigate' ? './' : request;
+  e.respondWith(caches.open(MINE).then((c) => c.match(key, { ignoreSearch: true, ignoreVary: true }).then((r) => {
+    // Another app on this origin may have emptied every cache. Then everything is fetched again, whole or not at all.
+    if (!r && key === './') e.waitUntil(c.addAll(FILES).catch(() => {}));
+    return r || fetch(request);
+  })));
+});
