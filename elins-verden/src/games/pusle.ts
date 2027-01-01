@@ -6,7 +6,7 @@ import { clamp, dist, ease, lerp, pick, rand, seeded, shuffle } from '../engine/
 import { box, fill, line, live, quality, sprite } from '../art/kit';
 import { sprite2 } from '../art/places';
 import { MH, MOTIVER, MW, egne, klar, tegnMotiv } from '../art/motiv';
-import { aeskeBund, bord, brikSti, dug, gavepapir, kortramme, laag, laerred, lige, maatte, midte, omrids, ramme, skaer, slip, snit, tegnBrik, traebrik, type Ark, type Klip, type Snit } from '../art/pusle-brik';
+import { aeskeBund, bord, brikSti, dug, gavepapir, kortramme, laag, laerred, lige, maatte, midte, omfang, omrids, ramme, skaer, slip, snit, tegnBrik, traebrik, type Ark, type Klip, type Snit } from '../art/pusle-brik';
 import { nyt, opgave, save, store, type Store } from '../store';
 
 // ---- Opgaverne ----
@@ -29,7 +29,7 @@ export function lavPlan(type: Type, niveau: number, runde: number, motiv: string
 const huller = (niveau: number) => ({ n: niveau < 6 ? 2 : 3, valg: niveau < 7 ? 2 : 3 });
 
 /** ægte brikker har deres egen plads; gæster og lokkebrikker har −1. */
-interface Brik { nr: number; plads: number; n: Node; sti: Path2D; ark: number; fast: boolean; /** I æsken, endnu ikke på bordet. */ gemt: boolean; drej: number; vis: number; galt: '' | 'form' | 'billede' | 'gaest'; hul: number; fejl: number; maal: Maal[]; lys: number; op: number; afvist: number; skaev: number; kant: number }
+interface Brik { nr: number; plads: number; n: Node; sti: Path2D; ark: number; fast: boolean; /** I æsken, endnu ikke på bordet. */ gemt: boolean; drej: number; vis: number; galt: '' | 'form' | 'billede' | 'gaest'; hul: number; fejl: number; maal: Maal[]; lys: number; op: number; afvist: number; skaev: number; kant: number; /** Størrelse på måtten, og hvor langt brikkens synlige midte er fra pladsens. */ s: number; mx: number; my: number }
 interface Maal extends Target { felt: number }
 const PYNTFARVE = ['#ffcb3a', '#6cc4ef', '#ff8fba', '#8fd07a', '#b99bf0'], GAEST = -2, FARVER = ['#9b6bdf', '#ff8a4a', '#3f9cf0', '#4fbf63', '#ff6f91'];
 /** Sat, når scenen bygges om midt i det hele: så fortsætter hun uden at skulle vælge igen. */
@@ -41,7 +41,7 @@ export class Puslespil extends Game {
   private pl: Plan | null = null; private z: Snit | null = null; private brikker: Brik[] = []; private ark: Ark | null = null; private kilde: HTMLCanvasElement | null = null; private kilde2: HTMLCanvasElement | null = null; private klip: Klip[] = [];
   private s = 1; private felter: Pt[] = []; private dx = 150; private spiller = false; private loest: (() => void) | null = null; private ting: Node[] = [];
   private fejl = 0; private hjulpet = 0; private gaver = 0; private sidst: Brik | null = null; private raekke = 0; private drypLagt = false; private drypHer: Brik | null = null; private midtLukket = false; private talt = false;
-  private aeske: Node | null = null; private kig = 0; private kurv: Node | null = null; private valg: Node[] = []; private valgt: ((i: number) => void) | null = null; private vaelgNr = 0; private raad = 0;
+  private aeske: Node | null = null; private kig = 0; private kurv: Node | null = null; private valg: Node[] = []; private valgt: ((i: number) => void) | null = null; private vaelgNr = 0; /** Hele puslespil lagt i dette besøg: det store kommer altid, også når de manglende brikker kom først. */ private hele = 0; private raad = 0;
   // ---- Bordet ----
   private get bx() { return this.w - 22 - MW / 2; }
   private get by() { return 74 + MH / 2 + (this.h - 800) * 0.35; }
@@ -88,7 +88,7 @@ export class Puslespil extends Game {
     const j = await new Promise<number>((r) => { this.valgt = r; }); this.valgt = null; this.valg = []; this.prompt = []; sfx.yes(1); const v = kort[j]; fx.sparkle(v.x, v.y, '#ffd75e', 14, 320); this.dryp.react('cheer', 1);
     for (const n of pynt) { n.enabled = false; void this.tween(n, { scale: 0 }, 0.3, ease.in).then(() => { n.dead = true; }); } for (const n of kort) { n.enabled = false; n.update = undefined; if (n !== v) void this.tween(n, { y: this.h + 260, rot: rand(0.4, -0.4) }, 0.45, ease.in).then(() => { n.dead = true; }); } void this.tween(v, { rot: 0 }, 0.2);
     let gm = ''; if (type === 'gaest') { const l = MOTIVER.map((m) => m.id).filter((k) => k !== ids[j]); gm = pick(l); await this.after(klar(gm)); }
-    return { pl: halv && j === 1 ? halv : lavPlan(type, this.level, i, ids[j], gm, Math.floor(rand(1e9))), kort: v };
+    return { pl: halv && j === 1 ? halv : { ...lavPlan(type, this.level, this.level > 5 ? this.hele : i, ids[j], gm, Math.floor(rand(1e9))), runde: i }, kort: v };
   }
 
   // ---- En runde ----
@@ -104,7 +104,7 @@ export class Puslespil extends Game {
     // Et par skæve forsøg hører med til at lægge puslespil; kun mange tæller
     const taal = Math.ceil((pl.n * pl.m) / 4) + 1; this.mistakes = this.fejl <= taal ? 0 : this.fejl <= taal * 2.5 ? 1 : 3; this.hints = this.hjulpet > 1 + pl.n * pl.m * 0.2 ? 2 : 1;
     const m = this.making; if (!m || m.k !== 'puslespil' || m.n * m.m <= pl.n * pl.m) this.making = { k: 'puslespil', motiv: pl.motiv, n: pl.n, m: pl.m };
-    await this.levende(pl); this.ryd(); this.pl = null;
+    if (pl.type !== 'mangler') this.hele++; await this.levende(pl); this.ryd(); this.pl = null;
   }
   private get aeskeHjem() { const v = this.matter[0]; return { x: clamp((146 + v[0] + v[2]) / 2, 232, 300), y: 90 }; }
 
@@ -114,13 +114,15 @@ export class Puslespil extends Game {
     this.kilde = laerred(q, (g) => tegnMotiv(g, pl.motiv, 1)); this.midtLukket = pl.type === 'kant';
     const ny = (b: Partial<Brik> & { sti: Path2D }, k: { x: number; y: number; kilde: HTMLCanvasElement }) => {
       const nr = this.brikker.length, n = this.add((g) => this.tegn(g, o), { x: bx, y: by, z: 30 + nr * 0.01, alpha: 0, enabled: false, hitW: z.cw * 1.06, hitH: z.ch * 1.06, tag: 'brik' + nr });
-      const o: Brik = { nr, plads: -1, n, ark: this.klip.length, fast: false, gemt: true, drej: 0, vis: 0, galt: '', hul: -1, fejl: 0, maal: [], lys: 0, op: 0, afvist: -9, skaev: 0, kant: 0, ...b }; this.klip.push({ sti: b.sti, ...k }); this.brikker.push(o);
+      const o: Brik = { nr, plads: -1, n, ark: this.klip.length, fast: false, gemt: true, drej: 0, vis: 0, galt: '', hul: -1, fejl: 0, maal: [], lys: 0, op: 0, afvist: -9, skaev: 0, kant: 0, s: 1, mx: 0, my: 0, ...b }; this.klip.push({ sti: b.sti, ...k }); this.brikker.push(o);
       n.update = (dt) => { const oppe = n.z >= 1000; o.op += ((oppe ? 1 : 0) - o.op) * (1 - Math.exp(-16 * dt)); o.lys = Math.max(0, o.lys - dt * 1.9); o.vis += (Math.round(o.vis + shortest(o.vis, o.drej)) - o.vis) * (1 - Math.exp(-15 * dt)); }; return o;
     };
-    for (let i = 0; i < N; i++) { const p = midte(z, i); ny({ plads: i, sti: brikSti(z, i), kant: lige(z, i) }, { ...p, kilde: this.kilde }); }
+    // På måtten vises brikkerne så store, der er plads til: helst mindst 1,8 cm på den mindste iPad. Dem med tapper op og ned lidt mindre
+    const s = (this.s = Math.min(0.92, 168 / (z.ch + z.tap * (pl.m > 2 ? 1.05 : 0.92)))), maal = (q: Snit, i: number) => { const o = omfang(q, i); return pl.vend ? { s: s * 0.92 } : { s: clamp(168 / o.h, s * 0.86, s), mx: o.x, my: o.y }; };
+    for (let i = 0; i < N; i++) { const p = midte(z, i); ny({ plads: i, sti: brikSti(z, i), kant: lige(z, i), ...maal(z, i) }, { ...p, kilde: this.kilde }); }
     if (pl.gaester) { // gæsterne er skåret af et andet billede med et andet snit, og aldrig et hjørne: så ville formen røbe for lidt
       const z2 = snit(pl.n, pl.m, pl.froe + 77), k2 = (this.kilde2 = laerred(q, (g) => tegnMotiv(g, pl.gm, 1))), l = Array.from({ length: N }, (_, i) => i).filter((i) => lige(z2, i) < 2 || N < 9).sort(() => R() - 0.5);
-      for (const i of l.slice(0, pl.gaester)) ny({ sti: brikSti(z2, i), galt: 'gaest', kant: lige(z2, i) }, { ...midte(z2, i), kilde: k2 });
+      for (const i of l.slice(0, pl.gaester)) ny({ sti: brikSti(z2, i), galt: 'gaest', kant: lige(z2, i), ...maal(z2, i) }, { ...midte(z2, i), kilde: k2 });
     }
     if (pl.type === 'mangler') this.lokkere(z, R, ny);
     this.ark = skaer(this.klip, z.cw + pad * 2, z.ch + pad * 2, q);
@@ -131,19 +133,22 @@ export class Puslespil extends Game {
     if (this.midtLukket && this.brikker.every((b) => b.fast || b.kant === 0)) this.midtLukket = false;
     // Rammen, dugen, æsken og gæsternes æske
     const T = (n: Node) => { this.ting.push(n); return n; };
-    const r = T(this.add((g) => this.tegnRamme(g, pl, z), { x: bx, y: by, z: 3, alpha: hel ? 1 : 0 })); if (!hel) void this.tween(r, { alpha: 1 }, 0.3);
-    for (const [x, y, b, h] of this.matter) { const k = T(this.add((g) => sprite(g, 'pusle-matte' + Math.round(b), b + 20, h + 20, (p) => maatte(p, b, h)), { x: x + b / 2, y: y + h / 2, z: 1, alpha: 0 })); void this.tween(k, { alpha: 1 }, 0.35); }
+    this.matterNoder = []; const r = T(this.add((g) => this.tegnRamme(g, pl, z), { x: bx, y: by, z: 3, alpha: hel ? 1 : 0 })); if (!hel) void this.tween(r, { alpha: 1 }, 0.3);
+    for (const [x, y, b, h] of this.matter) { const k = T(this.add((g) => sprite(g, 'pusle-matte' + Math.round(b), b + 20, h + 20, (p) => maatte(p, b, h)), { x: x + b / 2, y: y + h / 2, z: 1, alpha: 0 })); this.matterNoder.push(k); void this.tween(k, { alpha: 1 }, 0.35); }
     if (this.midtLukket) { const b = (z.n - 2) * z.cw, h = (z.m - 2) * z.ch, d = T(this.add((g) => sprite(g, 'pusle-dug', b + 40, h + 40, (p) => dug(p, b, h)), { x: bx, y: by, z: 6, scale: 0 })); d.tag = ''; this.dug = d; void this.tween(d, { scale: 1 }, 0.4, ease.back, 0.3); }
     const a = (this.aeske = T(this.add((g) => this.tegnAeske(g, pl), { ...this.aeskeHjem, z: 40, scale: 0, hitW: 176, hitH: 140, tag: 'aeske' }))); void this.tween(a, { scale: 0.94 }, 0.4, ease.back, pl.type === 'skjult' ? 0.5 : 0.1);
     a.onDown = () => { sfx.pop(); fx.puff(a.x, a.y - 50, '#fffaf0', 3); }; a.onTap = () => {}; // hold: billedet kigges frem (update)
     if (pl.gaester) { const v = this.matter[0], n = (this.kurv = T(this.add((g) => this.tegnKurv(g), { x: v[0] + v[2] - 78, y: v[1] + v[3] - 66, z: 8, scale: 0 }))); void this.tween(n, { scale: 1 }, 0.4, ease.back, 0.2); }
     this.pladser(z);
   }
-  private dug: Node | null = null;
-  /** Hvor store er brikkerne på måtten, og hvor er der plads? Målet er alle pladser uden overlap og aldrig under 1,8 cm. */
+  private dug: Node | null = null; private matterNoder: Node[] = [];
+  /** Hvor store er brikkerne på måtten, og hvor er der plads? */
   private pladser(z: Snit) {
-    const s = (this.s = Math.min(0.84, 150 / (z.ch + z.tap * 1.05))), dx = (this.dx = z.cw * s + z.tap * s * 0.85 + 5), dy = 152; this.felter = [];
-    for (const [x, y, b, h] of this.matter) { const n = Math.max(0, Math.floor((b - 4) / dx + 0.13)), m = Math.max(1, Math.floor((h + 6) / dy)); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = { x: x + (b * (i + 0.5)) / n, y: y + (h * (j + 0.5)) / m }; if (!this.kurv || Math.abs(p.x - this.kurv.x) > 74 + dx / 2 - 8 || Math.abs(p.y - this.kurv.y) > 120) this.felter.push(p); } }
+    const s = this.s, dx = (this.dx = z.cw * s + z.tap * s * 0.85 + 5), dy = 152; this.felter = []; let mangler = this.brikker.filter((b) => !b.fast && !b.n.dead).length;
+    for (const [x, y, b, h] of this.matter) { const m = Math.max(1, Math.floor((h + 6) / dy)), n = Math.min(Math.max(0, Math.floor((b - 4) / dx + 0.13)), m > 1 ? 9 : Math.max(3, mangler)); /* få brikker fordeles over hele måtten */
+      for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = { x: x + (b * (i + 0.5)) / n, y: y + (h * (j + 0.5)) / m }; if (!this.kurv || Math.abs(p.x - this.kurv.x) > 74 + dx / 2 - 8 || Math.abs(p.y - this.kurv.y) > 120) this.felter.push(p); } mangler -= this.felter.length;
+    }
+    this.felter.reverse(); // nederst først: dér er der kortest op til billedet
   }
   /** Lokkebrikkerne: enten rigtigt billede med en forkert tap eller rigtig form med et andet stykke af billedet. */
   private lokkere(z: Snit, R: () => number, ny: (b: Partial<Brik> & { sti: Path2D }, k: { x: number; y: number; kilde: HTMLCanvasElement }) => Brik) {
@@ -159,7 +164,7 @@ export class Puslespil extends Game {
     for (const i of hul) {
       const b = this.brikker[i], p = midte(z, i); b.hul = i; const inde = faste(i, hul).sort(() => R() - 0.5);
       const andre = Array.from({ length: N }, (_, j) => j).filter((j) => j !== i).map((j) => ({ ...midte(z, j), u: ulig(p, midte(z, j)) })).filter((o) => o.u > 0.25).sort((a, c) => a.u - c.u);
-      for (let v = 0; v < h.valg - 1; v++) { const o = (v + i) % 2 === 0 ? andre[Math.floor(R() * Math.min(4, andre.length))] : undefined; if (o) ny({ sti: b.sti, galt: 'billede', hul: i, kant: b.kant }, { x: o.x, y: o.y, kilde: this.kilde! }); else ny({ sti: brikSti(z, i, inde[v % inde.length]), galt: 'form', hul: i, kant: b.kant }, { ...p, kilde: this.kilde! }); }
+      for (let v = 0; v < h.valg - 1; v++) { const o = (v + i) % 2 === 0 ? andre[Math.floor(R() * Math.min(4, andre.length))] : undefined; if (o) ny({ sti: b.sti, galt: 'billede', hul: i, kant: b.kant, s: b.s, mx: b.mx, my: b.my }, { x: o.x, y: o.y, kilde: this.kilde! }); else ny({ sti: brikSti(z, i, inde[v % inde.length]), galt: 'form', hul: i, kant: b.kant, s: b.s, mx: b.mx, my: b.my }, { ...p, kilde: this.kilde! }); }
     }
     slip(k);
   }
@@ -191,23 +196,23 @@ export class Puslespil extends Game {
   /** En brik kommer ud på måtten, fra billedet eller op af æsken. */
   private async frem(b: Brik, herfra = false, vent = 0) {
     const a = this.aeskeHjem, n = b.n, h = this.ledig(b); b.gemt = false; if (!herfra || b.plads < 0) Object.assign(n, { ...a, scale: 0.16, alpha: 1 }); n.alpha = 1; this.tag(b, h);
-    n.z = 60 + b.nr * 0.01; void this.tween(n, { scale: this.s }, 0.5, ease.back, vent); await this.tween(n, h, 0.5, ease.inOut, vent); if (n.dead || b.fast) return; n.z = 30 + b.nr * 0.01; n.enabled = true; n.poke(4); tone(rand(330, 260), { to: 180, dur: 0.05, vol: 0.12 });
+    n.z = 60 + b.nr * 0.01; void this.tween(n, { scale: b.s }, 0.5, ease.back, vent); await this.tween(n, h, 0.5, ease.inOut, vent); if (n.dead || b.fast) return; n.z = 30 + b.nr * 0.01; n.enabled = true; n.poke(4); tone(rand(330, 260), { to: 180, dur: 0.05, vol: 0.12 });
   }
   /** Gør brikken til noget, man kan tage. */
   private tag(b: Brik, h: Pt) {
     const own = (t: Target) => (t as Maal).felt;
     b.n.drag = {
-      home: { ...h, scale: this.s }, targets: () => b.maal,
+      home: { ...h, scale: b.s }, targets: () => b.maal,
       accepts: (t) => (b.galt === 'gaest' ? own(t) === GAEST : b.plads >= 0 && own(t) === b.plads && b.drej % 4 === 0 && !(this.midtLukket && !b.kant)),
-      onPick: () => { this.sidst = b; b.skaev = 0; if (this.drypHer === b) { this.drypHer = null; b.n.drag!.home = { ...this.ledig(b), scale: this.s }; void say('tur.fejl'); } },
+      onPick: () => { this.sidst = b; b.skaev = 0; if (this.drypHer === b) { this.drypHer = null; b.n.drag!.home = { ...this.ledig(b), scale: b.s }; void say('tur.fejl'); } },
       onAccept: () => (b.galt === 'gaest' ? this.iKurv(b) : this.laeg(b)), onReject: (t) => this.nej(b, own(t)),
     };
   }
   /** Et frit sted på måtten: et felt uden andre brikker, helst tæt på (x, y). */
   private ledig(b: Brik, ved?: Pt): Pt {
-    const andre = this.brikker.filter((o) => o !== b && !o.fast && !o.gemt && o.n.drag && this.drypHer !== o).map((o) => o.n.drag!.home), fri = (p: Pt) => andre.every((o) => Math.abs(o.x - p.x) > this.dx * 0.78 || Math.abs(o.y - p.y) > 104);
-    const l = [...(ved ? [ved] : []), ...this.felter.filter(Boolean)].filter(fri); if (l.length) return ved ? l.sort((p, q) => dist(p.x, p.y, ved.x, ved.y) - dist(q.x, q.y, ved.x, ved.y))[0] : l[0];
-    let bedst = this.felter[0], m = -1; for (let i = 0; i < 60; i++) { const [x, y, w, h] = pick(this.matter), p = { x: x + rand(w - 60, 60), y: y + rand(h - 60, 60) }, d = Math.min(...andre.map((o) => dist(o.x, o.y, p.x, p.y)), 999); if (d > m) { m = d; bedst = p; } } return bedst;
+    const andre = this.brikker.filter((o) => o !== b && !o.fast && !o.gemt && o.n.drag && this.drypHer !== o).map((o) => { const h = o.n.drag!.home; return { x: h.x + o.mx * o.s, y: h.y + o.my * o.s }; }), hjem = (p: Pt) => ({ x: p.x - b.mx * b.s, y: p.y - b.my * b.s }), set = ved && { x: ved.x + b.mx * b.s, y: ved.y + b.my * b.s }, fri = (p: Pt) => andre.every((o) => Math.abs(o.x - p.x) > this.dx * 0.78 || Math.abs(o.y - p.y) > 104);
+    const l = [...(set ? [set] : []), ...this.felter].filter(fri); if (l.length) return hjem(set ? l.sort((p, q) => dist(p.x, p.y, set.x, set.y) - dist(q.x, q.y, set.x, set.y))[0] : l[0]);
+    let bedst = this.felter[0], m = -1; for (let i = 0; i < 60; i++) { const [x, y, w, h] = pick(this.matter), p = { x: x + rand(w - 60, 60), y: y + rand(h - 60, 60) }, d = Math.min(...andre.map((o) => dist(o.x, o.y, p.x, p.y)), 999); if (d > m) { m = d; bedst = p; } } return hjem(bedst);
   }
 
   // ---- Fingeren ----
@@ -218,7 +223,7 @@ export class Puslespil extends Game {
     if (b.afvist === this.t || cancelled || !hjem) return;
     // Sluppet ude på bordet: dér må den godt ligge. Ellers glider den hjem
     const r = this.s * 0.5, p = this.matter.map(([mx, my, mw, mh]) => ({ x: clamp(b.n.x, mx + this.z!.cw * r, mx + mw - this.z!.cw * r), y: clamp(b.n.y, my + Math.min(mh / 2, this.z!.ch * r), my + mh - Math.min(mh / 2, this.z!.ch * r)) })).sort((a, c) => dist(a.x, a.y, b.n.x, b.n.y) - dist(c.x, c.y, b.n.x, b.n.y))[0];
-    if (dist(p.x, p.y, b.n.x, b.n.y) < 90 && !(this.kurv && dist(p.x, p.y, this.kurv.x, this.kurv.y) < 120)) b.n.drag.home = { ...this.ledig(b, p), scale: this.s }; void this.sendHome(b.n, 0.35); tone(200, { to: 150, dur: 0.05, vol: 0.14 });
+    if (dist(p.x, p.y, b.n.x, b.n.y) < 90 && !(this.kurv && dist(p.x, p.y, this.kurv.x, this.kurv.y) < 120)) b.n.drag.home = { ...this.ledig(b, p), scale: b.s }; void this.sendHome(b.n, 0.35); tone(200, { to: 150, dur: 0.05, vol: 0.14 });
   }
   private drejDen(b: Brik) { b.drej = (b.drej + 1) % 4; b.n.poke(5); tone(420, { to: 640, dur: 0.09, vol: 0.24 }); hiss(1800, { dur: 0.04, vol: 0.1 }); if (b.drej === 0 && b.plads >= 0) b.lys = 0.6; }
 
@@ -228,7 +233,7 @@ export class Puslespil extends Game {
     void this.tween(n, p, 0.1, ease.out).then(() => { b.lys = 1; sfx.snap(); bell(392 * 2 ** ([0, 2, 4, 7, 9][this.raekke % 5] / 12) * (this.raekke % 10 > 4 ? 2 : 1), 0.26, 0.03, 0.6); fx.sparkle(p.x, p.y, '#fff2b8', 7, 210); n.poke(-5); this.naboer(b); });
     void this.tween(n, { scale: 1.13 }, 0.09).then(() => this.tween(n, { scale: 1, rot: 0 }, 0.28, ease.back)).then(() => { n.z = 10; n.bag = true; n.enabled = this.spiller; n.onDown = () => { n.poke(-2); b.lys = 0.5; sfx.tick(); }; });
     if (!dryp) { this.gaver = 0; this.dryp.react('cheer', 0.7); } this.hints = 1; this.idle = 0;
-    const oven = this.drypHer; if (oven && oven.skaev && dist(oven.n.x, oven.n.y, p.x, p.y) < 40) { this.drypHer = null; oven.skaev = 0; oven.n.drag!.home = { ...this.ledig(oven), scale: this.s }; void this.sendHome(oven.n, 0.6); }
+    const oven = this.drypHer; if (oven && oven.skaev && dist(oven.n.x, oven.n.y, p.x, p.y) < 40) { this.drypHer = null; oven.skaev = 0; oven.n.drag!.home = { ...this.ledig(oven), scale: oven.s }; void this.sendHome(oven.n, 0.6); }
     if (pl.type === 'mangler') for (const o of this.brikker) if (o.galt && o.hul === b.plads) this.vaek(o);
     pl.fast.push(b.nr); this.gem();
     if (this.midtLukket && this.brikker.every((o) => o.fast || !o.kant)) { this.midtLukket = false; void this.aabnMidten(); }
@@ -237,7 +242,7 @@ export class Puslespil extends Game {
   private naboer(b: Brik) { const z = this.z; if (!z) return; for (const o of this.brikker) { const dx = (o.plads % z.n) - (b.plads % z.n), dy = ((o.plads / z.n) | 0) - ((b.plads / z.n) | 0); if (!o.fast || Math.abs(dx) + Math.abs(dy) !== 1) continue; const p = this.skaermPlads(o.plads); void this.tween(o.n, { x: p.x + dx * 6, y: p.y + dy * 6 }, 0.07).then(() => this.tween(o.n, p, 0.3, ease.back)); } }
   private async aabnMidten() { const d = this.dug; this.dug = null; if (!d) return; await this.wait(0.35); sfx.whoosh(); sfx.yes(2); void this.ask('pusle.midten'); void this.tween(d, { rot: 0.25, scale: 1.15, alpha: 0 }, 0.6, ease.in); await this.tween(d, { y: d.y - 260 }, 0.6, ease.in); d.dead = true; }
   private iKurv(b: Brik) {
-    const k = this.kurv!; b.fast = true; b.n.drag = undefined; b.n.enabled = false; this.pl!.fast.push(b.nr); this.gem(); void this.tween(b.n, { x: k.x, y: k.y - 8, scale: this.s * 0.3, alpha: 0 }, 0.25, ease.in).then(() => { b.n.dead = true; k.poke(8); this.right(k.x, k.y - 20, '#ffd75e', 2); }); this.hints = 1; this.efter(1e9);
+    const k = this.kurv!; b.fast = true; b.n.drag = undefined; b.n.enabled = false; this.pl!.fast.push(b.nr); this.gem(); void this.tween(b.n, { x: k.x, y: k.y - 8, scale: b.s * 0.3, alpha: 0 }, 0.25, ease.in).then(() => { b.n.dead = true; k.poke(8); this.right(k.x, k.y - 20, '#ffd75e', 2); }); this.hints = 1; this.efter(1e9);
   }
   /** Efter hvert træk: nye brikker op af æsken, Dryps hjælp, eller måske var det den sidste. */
   private efter(N: number) {
@@ -273,7 +278,7 @@ export class Puslespil extends Game {
   /** Hånden har vist vej, og hun tøver stadig: Dryp lægger én brik. Højst tre, før hun selv har lagt en. */
   private async drypHjaelper() {
     const b = this.naeste(); if (!b || this.gaver >= 3 || [...this.drags.values()].some((d) => d.node === b.n)) { this.hints = 4; return; } this.gaver++; this.hjulpet++; this.hints = 1; this.idle = 0; b.n.enabled = false; b.n.drag = undefined; b.drej = 0; this.selected = null; this.dryp.react('point', 1.6); if (this.drypHer === b) this.drypHer = null; b.skaev = 0; b.n.z = 1000; sfx.magic();
-    void this.tween(b.n, { scale: b.galt ? this.s : 1.1 }, 0.5); await this.tween(b.n, this.til(b), 0.9, ease.inOut); if (!this.spiller || b.n.dead) return; if (b.galt) this.iKurv(b); else this.laeg(b, true);
+    void this.tween(b.n, { scale: b.galt ? b.s : 1.1 }, 0.5); await this.tween(b.n, this.til(b), 0.9, ease.inOut); if (!this.spiller || b.n.dead) return; if (b.galt) this.iKurv(b); else this.laeg(b, true);
   }
   /** Dryps tur: han lægger en brik forkert, og hun retter ham. */
   private async drypsTur() {
@@ -286,7 +291,7 @@ export class Puslespil extends Game {
   update(dt: number) {
     if (this.level > 3) this.idle = Math.max(0, this.idle - dt * 0.35); // store puslespil kræver betænkningstid
     if (this.spiller && this.hints >= 3 && this.idle > 7 && !this.drags.size) void this.drypHjaelper();
-    const a = this.aeske; if (a) { const k = this.held(a) ? 1 : 0; this.kig += (k - this.kig) * (1 - Math.exp(-12 * dt)); const h = this.aeskeHjem; if (this.kig > 0.01) { a.x = lerp(h.x, 232, this.kig); a.y = lerp(h.y, 176, this.kig); a.scale = lerp(0.94, 2.3, this.kig); a.z = 800; if (k) this.idle = 0; } else if (a.z > 40) { a.z = 40; a.x = h.x; a.y = h.y; a.scale = 0.94; } }
+    const a = this.aeske; if (a) { const k = this.held(a) ? 1 : 0; this.kig += (k - this.kig) * (1 - Math.exp(-12 * dt)); const h = this.aeskeHjem; if (this.kig > 0.01) { a.x = lerp(h.x, 356, this.kig); a.y = lerp(h.y, 186, this.kig); a.scale = lerp(0.94, 2.3, this.kig); a.z = 800; if (k) this.idle = 0; } else if (a.z > 40) { a.z = 40; a.x = h.x; a.y = h.y; a.scale = 0.94; } }
     // Skifter skærmens opløsning, skæres brikkerne om
     if (this.ark && this.kilde && Math.abs(Math.min(quality, 2) - this.ark.q) > 0.01 && this.pl) { const q = Math.min(quality, 2), { w, h } = this.ark, g = [this.kilde, this.kilde2], n = [laerred(q, (c) => tegnMotiv(c, this.pl!.motiv, 1)), this.kilde2 && laerred(q, (c) => tegnMotiv(c, this.pl!.gm, 1))]; for (const k of this.klip) k.kilde = n[g.indexOf(k.kilde as HTMLCanvasElement)]!; slip(this.ark.c); this.ark = skaer(this.klip, w, h, q); g.forEach(slip); this.kilde = n[0]; this.kilde2 = n[1]; }
   }
@@ -320,7 +325,10 @@ export class Puslespil extends Game {
     let fart = 1, t = 1, glimt = 0; const n = this.add((g) => { live(g, 'pusle-levende', MW, MH, (q) => { q.translate(-MW / 2, -MH / 2); tegnMotiv(q, pl.motiv, t); }); if (glimt < 1) { g.save(); g.beginPath(); g.rect(-MW / 2, -MH / 2, MW, MH); g.clip(); const x = lerp(-MW, MW, glimt), gr = g.createLinearGradient(x - 120, 0, x + 120, 60); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(-MW / 2, -MH / 2, MW, MH); g.restore(); } }, { x: this.bx, y: this.by, z: 14, alpha: 0, hitW: MW, hitH: MH, tag: 'billede' });
     let roert = this.t, kys = 0; n.update = (dt) => { fart += (1 - fart) * Math.min(1, dt * 1.6); t += dt * fart; glimt = Math.min(1.01, glimt + dt * 1.1); };
     n.onDown = () => { const f = this.finger!; roert = this.t; fart = 3; kys++; fx.hearts(f.x, f.y, 4); fx.sparkle(f.x, f.y, pick(['#ffd75e', '#ff8fba', '#8fe0ff']), 9, 260); [sfx.giggle, sfx.boing, sfx.coo, sfx.squeak][kys % 4](); this.dryp.react('cheer', 1); };
-    this.ting.push(n); sfx.fanfare(); void this.tween(n, { alpha: 1 }, 0.5).then(() => { for (const b of this.brikker) b.n.dead = true; slip(this.ark?.c); this.ark = null; slip(this.kilde2); this.kilde2 = null; }); fx.confetti(this.w, 60); this.dryp.react('cheer', 3); const t0 = this.t;
+    this.ting.push(n); sfx.fanfare(); void this.tween(n, { alpha: 1 }, 0.5).then(() => { for (const b of this.brikker) b.n.dead = true; slip(this.ark?.c); this.ark = null; slip(this.kilde2); this.kilde2 = null;
+      // Måtterne er tomme nu: billedet rykker ind midt på bordet
+      for (const k of this.matterNoder) void this.tween(k, { alpha: 0 }, 0.3); for (const k of [this.ting[0], n]) if (k && !k.dead) void this.tween(k, { x: this.w / 2 + 66, y: this.h / 2 + 18, scale: 1.14 }, 0.6, ease.inOut);
+    }); fx.confetti(this.w, 60); this.dryp.react('cheer', 3); const t0 = this.t;
     await this.cheer(); if (!this.talt) { this.talt = true; await this.after(say('pusle.levende')); }
     while (this.t - t0 < 3.5 || (this.t - roert < 2.2 && this.t - t0 < 14)) await this.wait(0.2);
     n.enabled = false; sfx.whoosh(); const r = this.ting[0]; if (r) void this.tween(r, { y: -400, scale: 0.5 }, 0.5, ease.in); await this.tween(n, { y: -400, scale: 0.5 }, 0.5, ease.in);

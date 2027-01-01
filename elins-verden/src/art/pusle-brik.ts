@@ -24,6 +24,8 @@ export function afstand(a: Side[], b: Side[], k = 0) {
 }
 /** Så meget skal to brikker mindst være forskellige, for at det ses og mærkes. */
 export const forskel = (z: Snit) => Math.max(8, Math.min(z.cw, z.ch) * 0.055);
+/** Brikkens ydre mål med tapper, og hvor meget dens midte er forskudt fra pladsens. */
+export function omfang(z: Snit, i: number) { const [o, h, u, v] = sider(z, i).map((s) => (s.ud > 0 ? s.r * HOEJ : 0)); return { b: z.cw + h + v, h: z.ch + o + u, x: (h - v) / 2, y: (u - o) / 2 }; }
 /** To huller, der støder sammen inde i brikken ved et hjørne. */
 const klemt = (s: Side[]) => s.findIndex((a, j) => { const b = s[(j + 1) % 4]; return a.ud < 0 && b.ud < 0 && Math.hypot(a.L - a.p - 1.3 * b.r, 1.3 * a.r - b.p) < a.r + b.r + 8; });
 
