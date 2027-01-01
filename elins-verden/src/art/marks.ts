@@ -8,6 +8,7 @@ import { folk } from './folk';
 import { PONIES, pony } from './pony';
 import { FIGS, type FigId } from './figures';
 import { tree } from './places';
+import { brik } from './motiv-hjaelp';
 
 /** Vartegnene i Elins verden. Origo ved jorden, ca. 200 × 190. Stillestående dele tegnes én gang; figurer og småting er levende. */
 const W = '#fffaf0', GOLD = '#ffcb3a';
@@ -55,7 +56,21 @@ type Mark = (g: G, t: number, still: (k: string, f: F) => void) => void;
 
 const MARKS: Record<Exclude<PlaceId, 'leg'>, Mark> = {
   /** Puslebordet. */
-  pusle(_g, _t, still) { still('', (q) => clay(q, box(-80, -110, 160, 110, 20), '#35b5c9', -110, 0, 8)); },
+  pusle(g, t, still) {
+    const R = 37, Y = -116, B = (q: G, x: number, y: number, c: string, s: number[]) => { q.save(); q.translate(x, y); const p = brik(R, s); q.lineJoin = 'round'; q.strokeStyle = W; q.lineWidth = 7; q.stroke(p); q.restore(); return () => { q.save(); q.translate(x, y); clay(q, p, c, -R * 1.5, R * 1.1, 6); gloss(q, -R * 0.55, -R * 0.62, 8, 4.5, -0.5, 0.55); q.restore(); }; };
+    still('', (q) => {
+      // Et rundt bord på én fod; billedet af fire store brikker står oven på det
+      clay(q, path((p) => { p.moveTo(-16, -30); p.lineTo(16, -30); p.quadraticCurveTo(16, -8, 50, 3); p.quadraticCurveTo(0, 14, -50, 3); p.quadraticCurveTo(-16, -8, -16, -30); }), '#b97a45', -30, 9, 4); clay(q, oval(0, -33, 98, 22), '#b97a45', -55, -9, 3); clay(q, oval(0, -40, 98, 22), '#eeb777', -62, -18, 4); for (const k of [0.72, 0.42]) line(q, 'rgba(150,90,40,.22)', 2.5, (o) => o.ellipse(0, -41, 98 * k, 22 * k, 0, 0, TAU));
+      fill(q, oval(4, -40, 78, 9), 'rgba(90,50,30,.25)'); [B(q, -R, Y - R, PAL.red, [0, 1, -1, 0]), B(q, -R, Y + R, PAL.yellow, [1, -1, 0, 0]), B(q, R, Y + R, PAL.blue, [1, 0, 0, 1])].forEach((f) => f());
+      heart(q, -R + 1, Y - R + 4, 12, W); star(q, -R + 2, Y + R + 3, 14, W); q.save(); q.translate(R + 2, Y + R + 5); for (let i = 0; i < 5; i++) fill(q, circle(Math.cos(i * 1.257 - 1.57) * 8, Math.sin(i * 1.257 - 1.57) * 8, 5.4), W); fill(q, circle(0, 0, 4.4), GOLD); q.restore();
+    });
+    // Den sidste brik hopper på plads, bliver siddende lidt og hopper ud igen
+    const p = (t % 4.6) / 4.6, ud = p < 0.34 ? 1 - Math.max(0, (p - 0.16) / 0.18) ** 2.2 : p > 0.9 ? (p - 0.9) / 0.1 : 0, inde = p > 0.34 && p < 0.46 ? Math.sin(((p - 0.34) / 0.12) * Math.PI) : 0;
+    g.save(); g.translate(R + ud * 30, Y - R - ud * (30 + Math.sin(t * 3) * 4)); g.rotate(ud * 0.3); g.scale(1 + ud * 0.06 + inde * 0.08, 1 + ud * 0.06 - inde * 0.06); sprite(g, 'mkbrik', 140, 140, (q) => { B(q, 0, 0, PAL.green, [0, 0, -1, -1])(); q.save(); q.translate(1, 3); line(q, W, 6, (o) => { o.arc(0, -3, 13, 0.25, Math.PI - 0.25); }); for (const s of [-1, 1]) fill(q, circle(s * 8, -7, 3.4), W); q.restore(); }, 1.15); g.restore();
+    if (inde > 0) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, r = 50 + inde * 22; star(g, R + Math.cos(a) * r, Y - R + Math.sin(a) * r, 7 * inde, GOLD, a); }
+    actor(g, 'n', -84, 8 + (inde ? -inde * 14 : 0), 0.44, (q) => dyr(q, 'raev', { t, seed: 2, happy: p > 0.34 && p < 0.72, look: { x: 0.8, y: -0.6 } }));
+    still('d', (q) => { q.save(); q.translate(74, -6); q.rotate(-0.24); const k = brik(15, [1, -1, 0, 1]); q.lineJoin = 'round'; q.strokeStyle = W; q.lineWidth = 5; q.stroke(k); clay(q, k, PAL.purple, -22, 16, 3); q.restore(); q.save(); q.translate(103, 0); q.rotate(0.3); const o = brik(11, [0, 1, 1, -1]); q.strokeStyle = W; q.lineWidth = 4; q.lineJoin = 'round'; q.stroke(o); clay(q, o, PAL.orange, -11, 16, 2); q.restore(); });
+  },
   /** Isslottet: krystaltårne, istapper og de to søstre. */
   rim(g, t, still) {
     pennant(g, 0, -178, 26, t, PAL.pink);

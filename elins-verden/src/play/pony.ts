@@ -26,11 +26,12 @@ let work: PonySpec = store.draft ?? blank();
 
 /** Gemmer ponyen. Er stalden fuld, flytter den ældste ud, der ikke står i et rum, og numrene i rummene flytter med. */
 export function keepPony(s: PonySpec) {
-  const rooms = Object.values(store.rooms), out = store.ponies.length < 40 ? -1 : store.ponies.findIndex((_, i) => !rooms.some((r) => r!.items.some((p) => p.ref === 'pony:' + i) || r!.ind?.includes('pony:' + i)));
+  const rooms = Object.values(store.rooms), out = store.ponies.length < 40 ? -1 : store.ponies.findIndex((_, i) => !rooms.some((r) => r!.items.some((p) => p.ref === 'pony:' + i) || r!.ind?.includes('pony:' + i)) && !store.made.some((m) => m.k === 'puslespil' && m.motiv === 'pony:' + i));
   if (out >= 0) {
     store.ponies.splice(out, 1);
     const nyt = (ref: string) => { const m = /^pony:(\d+)$/.exec(ref); return m && +m[1] > out ? `pony:${+m[1] - 1}` : ref; };
     for (const r of rooms) { r!.items = r!.items.map((i) => ({ ...i, ref: nyt(i.ref) })); r!.ind = r!.ind?.map(nyt); }
+    for (const m of store.made) if (m.k === 'puslespil') m.motiv = nyt(m.motiv);
   }
   store.ponies.push({ ...s }); save(); return store.ponies.length - 1;
 }

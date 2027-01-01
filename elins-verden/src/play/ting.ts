@@ -6,6 +6,7 @@ import { starPath } from '../engine/particles';
 import { FIGS, type Fig, type FigId } from '../art/figures';
 import { PONIES, SADDLE, pony, type PonyId } from '../art/pony';
 import { MADE, drawMade, wearMade } from '../art/made';
+import { motivNu } from '../art/motiv';
 import { sfx } from '../engine/audio';
 import { rand } from '../engine/util';
 import { store, type Drawing, type Film, type Made, type PonySpec } from '../store';
@@ -72,7 +73,7 @@ export class Ting {
     else if (k === 'lavet') { this.M = store.made.find((m) => m.id === +id); if (this.M) { this.w = MADE[this.M.k].w; this.h = MADE[this.M.k].h; } }
     else if (k === 'sted') { this.S = STEDER[id]; this.w = this.S.w; this.h = this.S.h; }
     if (this.F || this.spec) { const W = this.pony ? 370 : this.F?.kind === 'folk' ? 330 : 290; this.live = new Live(W, this.h + 130, this.h + 92); }
-    else if (this.M && ['kaede', 'skilt', 'kurv', 'foto'].includes(this.M.k)) this.live = new Live(this.w + 90, this.h + 140, this.h + 60); // de andre lyser ud over deres egen kant
+    else if (this.M && ['kaede', 'skilt', 'kurv', 'foto', 'puslespil'].includes(this.M.k)) this.live = new Live(this.w + 90, this.h + 140, this.h + 60); // de andre lyser ud over deres egen kant
   }
   static ok(ref: string) { const [k, id] = ref.split(':'); return k === 'fig' ? !!FIGS[id as FigId] : k === 'pony' ? !!store.ponies[+id] : k === 'ord' ? WORDS.includes(id as WordId) : k === 'pynt' ? id in PYNT : k === 'lavet' ? store.made.some((m) => m.id === +id) : k === 'sted' ? id in STEDER : k === 'tegn'; }
   /** Figurer, ponyer og tegninger er i live. Klistermærker og pynt er ting. */
@@ -141,6 +142,6 @@ export const bodyHeight = (a: Ting) => (a.F || a.spec ? Math.max(120, 14 - measu
 /** Et stille billede af en ting til skuffe, plakater og miniaturer. Passer i en kasse på size × size med bunden i origo. */
 export function mini(g: G, ref: string, size: number, papers?: Map<string, Paper>) {
   const a = new Ting(ref, papers), k = a.F || a.spec ? Math.min(size / bodyHeight(a), size / (a.pony ? 185 : 140)) : Math.min(size / (a.h + 8), size / Math.max(a.w, 90)), o: Look = { t: 0.6, on: false, zoom: 1, nat: false, wob: 0 };
-  if (a.F || a.spec || a.M) { g.save(); g.translate(0, -size * 0.55); billede(g, `mini${ref}${size}`, size * 1.7, size * 1.45, (q) => { q.translate(0, size * 0.55); q.scale(k, k); a.body(q, { t: 0.6, seed: 1 }, o); }); g.restore(); }
+  if (a.F || a.spec || a.M) { g.save(); g.translate(0, -size * 0.55); billede(g, `mini${ref}${size}${a.M?.k === 'puslespil' ? motivNu(a.M.motiv) : ''}`, size * 1.7, size * 1.45, (q) => { q.translate(0, size * 0.55); q.scale(k, k); a.body(q, { t: 0.6, seed: 1 }, o); }); g.restore(); }
   else { g.save(); g.scale(k, k); if (a.kind === 'tegn' && !a.paper) { shadow(g, 0, 0, 50); fill(g, box(-50, -120, 100, 120, 10), '#fffaf0'); } else if (a.kind === 'ord') { g.translate(0, -62); sticker(g, a.id as WordId); } else a.body(g, { t: 0.6 }, o); g.restore(); }
 }
