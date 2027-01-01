@@ -21,8 +21,14 @@ export function unlock() {
     ctx = new AC({ latencyHint: 'interactive' });
     bus = ctx.createGain(); bus.gain.value = volume;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16;
-    bus.connect(comp).connect(ctx.destination);
+    comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.16;
+    // Measured, the toys lay 15-20 dB below the speaking voice: too quiet for an iPad's speakers. Lift first, then catch the peaks.
+    const lift = ctx.createGain(); lift.gain.value = 2.6;
+    const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -5; limit.knee.value = 2; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.08;
+    const trim = ctx.createGain(); trim.gain.value = 0.8;
+    bus.connect(lift).connect(comp).connect(limit).connect(trim).connect(ctx.destination);
+    // The speaking voice and phone calls take the sound away on iOS. Take it back without waiting for a touch.
+    ctx.onstatechange = () => { if (ctx.state !== 'running' && !document.hidden) setTimeout(wake, 150); };
     const rev = ctx.createConvolver(); rev.buffer = impulse(2.2, 3.2);
     wet = ctx.createGain(); wet.gain.value = 0.34;
     wet.connect(rev).connect(bus);
@@ -33,6 +39,8 @@ export function unlock() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 
+/** Resumes what was already unlocked. */
+export function wake() { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); }
 export function setVolume(v) { volume = v; if (bus) bus.gain.setTargetAtTime(v, ctx.currentTime, 0.03); }
 export function suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
 
@@ -117,6 +125,14 @@ export function thud(vel = 0.5, freq = 120, pan = 0) {
   const t = ctx.currentTime, d = out(pan, 0.1);
   partial(freq, 0.35 * vel, 0.003, 0.16, 'sine', d, t, 0.45);
   burst(0.05 * vel, 0.05, 400, 0.7, 'lowpass', d, t);
+}
+
+/** A drop falling in water: a round tone that bends upwards. */
+export function bloop(freq = 420, vel = 0.5, pan = 0) {
+  if (!live() || voices > MAX) return;
+  const t = ctx.currentTime, d = out(pan, 0.45);
+  partial(freq, 0.3 * vel, 0.004, 0.13, 'sine', d, t, 2.3);
+  partial(freq * 1.9, 0.09 * vel, 0.003, 0.07, 'sine', d, t + 0.05, 1.8);
 }
 
 /** Air moving: transitions. */

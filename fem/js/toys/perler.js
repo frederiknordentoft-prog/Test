@@ -348,8 +348,8 @@ function create(host, ctx) {
   function hit(a, b, v) {
     if (clock - lastClick < 0.028) return; lastClick = clock;
     const s = b ? Math.min(a.size, b.size) : a.size, k = clamp((v - 60) / 1100, 0.04, 1), pan = a.x / half * 0.6;
-    snd.wood(note(11 - s), 0.16 + k * 0.5, pan);
-    if (v > 260) snd.glass(note(b ? 9 - s : 4 - s), k * (b ? 0.28 : 0.4), pan);
+    snd.wood(note(11 - s), 0.25 + k * 0.7, pan);
+    if (v > 160) snd.glass(note(b ? 9 - s : 4 - s), 0.1 + k * (b ? 0.45 : 0.6), pan);
     if (v > 500 && a.size > 2) snd.thud(k * 0.35, 150 - a.size * 8, pan);
     a.glow = Math.max(a.glow, k * 0.3);
   }
@@ -495,7 +495,7 @@ function create(host, ctx) {
     shock(x, y, R[s], 95 + s * 16);
     for (let i = 0; i < 3 + s; i++) { const t = Math.random() * 6.28, q = R[s] * (0.5 + Math.random() * 0.5); mote(x + Math.cos(t) * q, y + Math.sin(t) * q, Math.cos(t) * 90, Math.sin(t) * 90 - 50, 0.5 + Math.random() * 0.6, 2.2 + Math.random() * 2.4, AVG[s], 0); }
     if (muted) return;
-    snd.glass(note(s), 0.75, pan); snd.glass(note(s + 5), 0.22, pan); snd.bell(note(s - 5), 0.24 + s * 0.045, pan, 0.02);
+    snd.bloop(note(s - 4), 0.7, pan); snd.glass(note(s), 1, pan); snd.glass(note(s + 5), 0.35, pan); snd.bell(note(s - 5), 0.4 + s * 0.06, pan, 0.03);
     if (s > 3) snd.thud(0.16 + s * 0.05, 130 - s * 7, pan);
     if (s > best) { best = s; if (s > 4) { snd.bell(note(s - 3), 0.34, pan, 0.16); snd.bell(note(s), 0.3, pan, 0.32); flash = Math.max(flash, 0.20); } }
   }
@@ -556,7 +556,7 @@ function create(host, ctx) {
   function release(l) {
     const x = bound(l.tx, l.size), b = add(l.size, x, hangY, l.th * 2);
     if (b) { b.vy = 120; b.px = x; b.age = 0.05; }
-    snd.tick(0.5, note(8 - l.size));
+    snd.tick(0.8, note(8 - l.size)); snd.bloop(note(3 - l.size), 0.3, x / half * 0.6);
     relieve();
     const other = lines.some((k) => k !== l && !k.ptr);
     if (other || lines.length > 3) lines.splice(lines.indexOf(l), 1);
@@ -800,7 +800,7 @@ function create(host, ctx) {
       if (over) l.lift += dt * (300 + l.lift * 5);
     }
     moveMotes(dt); runDemo(dt);
-    const v = clamp(rolling / 90000, 0, 1) * 0.20; if (roar && (Math.abs(v - roarV) > 0.004)) { roarV = v; roar.set(v, 300 + v * 1600); }
+    const v = clamp(rolling / 90000, 0, 1) * 0.55; if (roar && (Math.abs(v - roarV) > 0.004)) { roarV = v; roar.set(v, 300 + v * 1600); }
     if (over) {
       overT += dt; const k = (overT - 0.25) / SWEEP; sweepX = k < 0 || k > 1.15 ? -1e6 : mix(-half - 60, half + 60, k);
       if (k >= 0) for (let i = 0; i < bodies.length; i++) { const b = bodies[i]; if (!b.rung && b.x < sweepX + 20) { b.rung = true; b.glow = Math.max(b.glow, 0.62); if (clock - sweepRing > 0.045) { sweepRing = clock; snd.glass(note(8 - b.size), 0.15, b.x / half * 0.7); } } }
