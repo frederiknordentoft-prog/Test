@@ -13,15 +13,15 @@ await tap('.p-' + mode); await wait(1500);
 const data = await p.evaluate(async () => { const w = (await import('./data/words.js')).WORDS, q = (await import('./data/sentences.js')).SENTENCES; return { w: Object.fromEntries(w.map((o) => [o.w, o])), q: Object.fromEntries(q.map((o) => [o.id, o])) }; });
 const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('fem.v1')));
 for (let i = 0; i < 5; i++) {
-  const key = (await st()).open.keys[i]; await wait(500); await shot(`1q${i}`);
+  const key = (await st()).open[mode].keys[i]; await wait(500); await shot(`1q${i}`);
   if (mode === 'byg') { const o = data.w[key]; for (let g = 0; g < 20 && !(await p.$('.fused')); g++) { const t = await p.evaluate((parts) => { const n = document.querySelectorAll('.slot .piece').length, e = [...document.querySelectorAll('.nest .piece')].find((x) => x.p === (parts.length === document.querySelectorAll('.slot').length ? parts[n] : o[n])); if (e) e.dataset.go = 1; return !!e; }, document_parts(o, await p.locator('.slot').count())); if (!t) break; await tap('.nest .piece[data-go]'); await wait(330); } await wait(450); if (i < 2) await shot(`2a${i}`); }
   else {
     const right = mode === 'ord' ? await p.evaluate((c) => [...document.querySelectorAll('.tile')].findIndex((t) => t.querySelector('img').src.includes('/' + c + '.webp')), data.w[key].i) : await p.evaluate((ok) => [...document.querySelectorAll('.card')].findIndex((c) => { const im = [...c.querySelectorAll('img')]; return im.length === ok.p.length && im.every((m, j) => m.src.includes('/' + ok.p[j][0] + '.webp') && Math.abs(parseFloat(m.style.top) - ok.p[j][2]) < 0.01 && Math.abs(parseFloat(m.style.width) - ok.p[j][3]) < 0.01 && Math.abs(parseFloat(m.style.left) - (ok.p[j][1] - ok.p[j][3] / 2)) < 0.01 && /scaleX/.test(m.style.transform) === !!ok.p[j][4]?.f); }), data.q[key].ok);
     const sel = mode === 'ord' ? '.tile' : '.card', all = p.locator(sel), n = await all.count();
-    if (i === 1) { await tap(all.nth((right + 1) % n)); await wait(900); await shot('2wrong'); await wait(300); }
+    if (i === 1) { await tap(all.nth((right + 1) % n)); await wait(900); await shot('2wrong'); await wait(1200); }
     await tap(all.nth(right)); await wait(430); if (i < 2) await shot(`3right${i}`);
   }
-  for (let k = 0; k < 90 && (await p.evaluate(() => JSON.parse(localStorage.getItem('fem.v1')).open?.res.length ?? 9)) <= i; k++) await wait(100);
+  for (let k = 0; k < 90 && (await p.evaluate((m) => JSON.parse(localStorage.getItem('fem.v1')).open[m]?.res.length ?? 9, mode)) <= i; k++) await wait(100);
   await wait(300);
 }
 function document_parts(o, n) { return n === o.s.length && n !== o.w.length ? o.s : [...o.w]; }

@@ -542,11 +542,22 @@ function create(host, ctx) {
   }
   function take() { while (queue.length < 2) queue.push(pick()); const s = queue.shift(); queue.push(pick()); return s; }
   function addLine(x) { const l = { size: take(), next: 0, x, tx: x, th: 0, tv: 0, t: 0, ptr: null, lift: 0 }; l.next = queue[0]; lines.push(l); return l; }
+  // When the heap reaches the hanging bead, the largest one turns to light and the heap sinks.
+  function relieve() {
+    let big = null, high = false;
+    for (const b of bodies) {
+      if (b.dead || b.out || b.age < 1) continue;
+      if (b.y - b.r < hangY + 70) high = true;
+      if (!b.held && (!big || b.size > big.size)) big = b;
+    }
+    if (high && big) { remove(big); dissolve(big, big); wake(); }
+  }
   const bound = (x, s) => clamp(x, -half + R[s] + 4, half - R[s] - 4);
   function release(l) {
     const x = bound(l.tx, l.size), b = add(l.size, x, hangY, l.th * 2);
     if (b) { b.vy = 120; b.px = x; b.age = 0.05; }
     snd.tick(0.5, note(8 - l.size));
+    relieve();
     const other = lines.some((k) => k !== l && !k.ptr);
     if (other || lines.length > 3) lines.splice(lines.indexOf(l), 1);
     else { l.size = take(); l.next = queue[0]; l.t = 0; l.ptr = null; l.tx = x; l.tv += 1.4 * (Math.random() < 0.5 ? -1 : 1); }
@@ -769,8 +780,14 @@ function create(host, ctx) {
     raf = requestAnimationFrame(frame);
     const gap = now - last, dt = clamp(gap / 1000, 0, 0.05); last = now;
     tick(dt); draw(asleep ? 1 : acc / STEP);
-    // an old iPad gets fewer pixels rather than fewer frames
-    if (dpr > 1.3 && ++frames > 40 && gap < 200) { slow = slow * 0.95 + gap * 0.05; if (slow > 24) { slow = 12; frames = 0; cap = Math.max(1.25, dpr - 0.4); size(); } }
+    if (!fixed && gap < 200 && ++frames > 40) { slow += gap; if (frames === 85) { adapt(slow / 45); frames = slow = 0; } }
+  }
+  // An old iPad gets fewer pixels rather than fewer frames. Where that does not help (Low Power Mode is 30 fps), take it back and stop.
+  let sharp = 2, before = 0, fixed = false;
+  function adapt(avg) {
+    if (avg < 24) { before = 0; sharp = cap; return; }
+    if (before && avg > before * 0.88) { fixed = true; cap = sharp; } else if (dpr > 1.3) { before = avg; cap = Math.max(1.25, dpr - 0.4); } else return;
+    size();
   }
   function tick(dt) {
     pulse += dt; if (asleep) clock += dt;

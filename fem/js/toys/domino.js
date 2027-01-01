@@ -8,7 +8,7 @@ const W = 0.54, D = 0.22, R = 0.075, GAP = 0.5;
 const MAX = 400, NC = 8, STEP = 1 / 180, HALF = Math.PI / 2;
 const ARM = Math.hypot(1 - R, R), EPS = Math.atan(R / (1 - R));
 const FREE = 0, STAND = 1, FALL = 2, REST = 3, SINK = 4;
-const RISE = 0.34, SINKT = 0.55, IDLE = 2.5, G = 15;
+const RISE = 0.34, SINKT = 0.55, G = 15;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** A box whose edges are quarter cylinders and corners are spheres, with exact normals. */
@@ -44,8 +44,8 @@ function create(host, ctx) {
   const strokes = new Map();
   let now = 0, top = 0, count = 0, lineId = 0, serial = 0, colorAt = (Math.random() * 5) | 0, idle = 0, falling = 0, clearBefore = -1, touched = false;
   let lastFig = null, finishing = 0, finishDone = null, destroyed = false, running = false, raf = 0, last = 0, acc = 0, redraw = true, shadowsDirty = true;
-  let lastClick = -1, crowd = 0, clearing = false, sinkFrom = 0, sinkSpan = 1, ghost = null, ghosts = 0, byItself = false, brim = false, midX = 0, midZ = 0;
-  let quality = 1, slow = 0, seen = 0;
+  let mine = false, lastClick = -1, crowd = 0, clearing = false, sinkFrom = 0, sinkSpan = 1, ghost = null, ghosts = 0, byItself = false, brim = false, midX = 0, midZ = 0;
+  let quality = 1, sharp = 1, before = 0, fixed = false, slow = 0, seen = 0;
   const timers = new Set();
 
   // ---------- scene ----------
@@ -451,7 +451,7 @@ function create(host, ctx) {
     const list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
     if (list && list.length > 1) for (const q of list) { ground(q.clientX, q.clientY); extend(p.s, ray.x, ray.z); }
     else { ground(e.clientX, e.clientY); extend(p.s, ray.x, ray.z); }
-    if (brim) { strokes.delete(e.pointerId); idle = IDLE; brim = false; } // no room for more: let it go
+    if (brim) { strokes.delete(e.pointerId); idle = patience(); brim = false; } // no room for more: let it go
   }
   /** Going on from the last stone of a row continues that row. */
   function resumeLine(i) {
@@ -548,11 +548,12 @@ function create(host, ctx) {
       swX += (swayX - swX) * k; swZ += (swayZ - swZ) * k; dolly += (sway - dolly) * k; fit += (fitT - fit) * k; placeCamera();
     }
   }
+  const patience = () => (touched || mine ? 8 : 4); // seconds before a row falls by itself; her own wait for her
   function autoplay(dt) {
     if (ghost) return demo(dt);
-    if (finishing || strokes.size || falling) { if (falling) idle = byItself ? IDLE - 1.3 : 0; return; }
+    if (finishing || strokes.size || falling) { if (falling) idle = byItself ? patience() - 1.3 : 0; return; }
     idle += dt;
-    if (idle < IDLE) return;
+    if (idle < patience()) return;
     let f = -1;
     for (let i = 0; i < top; i++) if (st[i] === STAND && age[i] >= RISE && (f < 0 || born[i] < born[f])) f = i;
     if (f >= 0) { byItself = true; idle = 0; while (standing(prev[f])) f = prev[f]; trigger(f, next[f] >= 0 ? 1 : -1, 0, 0.5); click(f, 0, 0.4, true); }
@@ -568,8 +569,13 @@ function create(host, ctx) {
     if (!redraw) { seen = slow = 0; return; }
     renderer.shadowMap.needsUpdate = shadowsDirty; shadowsDirty = redraw = false;
     renderer.render(scene, camera);
-    // Hold the frame rate on old tablets by giving up a little sharpness.
-    slow += raw; if (++seen === 45) { if (slow / seen > 0.0215 && quality > 0.6 && raw < 0.2) { quality *= 0.82; sharpness(); } seen = slow = 0; }
+    if (!fixed && raw < 0.2) { slow += raw; if (++seen === 45) { adapt(slow / seen); seen = slow = 0; } }
+  }
+  /** Hold the frame rate on old tablets by giving up a little sharpness. Where that does not help (Low Power Mode is 30 fps), take it back and stop. */
+  function adapt(avg) {
+    if (avg < 0.0215) { before = 0; sharp = quality; return; }
+    if (before && avg > before * 0.88) { fixed = true; quality = sharp; } else if (quality > 0.6) { before = avg; quality *= 0.82; } else return;
+    sharpness();
   }
 
   // ---------- ending ----------
@@ -604,7 +610,8 @@ function create(host, ctx) {
   }
 
   resize();
-  if (restore(ctx.saved) < 3) volute();
+  mine = restore(ctx.saved) >= 3;
+  if (!mine) volute();
   fitContent(); fit = fitT; placeCamera(); writeMatrices();
   return { start, pause, resume: start, resize, finish, destroy, save };
 }

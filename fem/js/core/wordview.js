@@ -7,7 +7,7 @@ const ARC = '<svg class="arc" viewBox="0 0 100 14" preserveAspectRatio="none"><p
 export function wordView(o, { split = false } = {}) {
   const el = h('div', { class: 'word', lang: 'da', 'aria-label': o.w }), chars = [];
   o.s.forEach((p, i) => {
-    const part = h('span', { class: 'part' + (i === o.t ? ' stress' : '') });
+    const part = h('span', { class: 'part' + (i === o.t ? ' stress' : '') + (i === o.m ? ' join' : '') });
     for (const c of S.set.caps ? p.toLocaleUpperCase('da') : p) { const s = h('span', { class: 'ch' }, c); chars.push(s); part.append(s); }
     part.insertAdjacentHTML('beforeend', ARC); el.append(part);
   });

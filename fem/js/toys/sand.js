@@ -566,7 +566,7 @@ function create(host, ctx) {
     if (!drain) {
       if (over || tick % 6) return;
       let full = 0; for (let x = 8; x < W - 8; x++) if (sand(g[x * H + 3])) full++;
-      if (full < 9 && count < capacity * 0.94) return;
+      if (count < capacity * (full < 9 ? 0.94 : 0.85)) return;   // one narrow tower at the rim is not a full glass
       drain = 1; spill = 0; snd.bell(snd.note(-5), 0.6); snd.wood(520, 0.5);
       return;
     }
@@ -694,16 +694,21 @@ function create(host, ctx) {
   canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onBack);
 
   // --- Loop
-  let raf = 0, last = 0, acc = 0, slow = 0;
+  let raf = 0, last = 0, acc = 0, slow = 0, seen = 0, sharp = 2, before = 0, fixed = false;
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(50, Math.max(0, now - last)); last = now; acc += dt;
+    const gap = now - last, dt = clamp(gap, 0, 50); last = now; acc += dt;
     while (acc >= 16.6) { acc -= 16.6667; step(); }
     warm += ((over ? 1 : 0) - warm) * (1 - Math.exp(-dt / 420));
     draw(clamp(acc / 16.6667, 0, 1) - 1);
-    slow += ((dt > 24 ? 1 : 0) - slow) * 0.02;        // a tired iPad gets fewer pixels, not fewer frames
-    if (slow > 0.75 && quality > 1.5) { quality -= 0.25; slow = 0; resize(); }
+    if (!fixed && gap < 200 && ++seen > 40) { slow += gap; if (seen === 85) { adapt(slow / 45); seen = slow = 0; } }
     if (settle && performance.now() > settle.from && np === 0 && aSlide < 0.02 && warm > 0.9) settle.done();
+  }
+  // A tired iPad gets fewer pixels, not fewer frames. Where that does not help (Low Power Mode is 30 fps), take it back and stop.
+  function adapt(avg) {
+    if (avg < 24) { before = 0; sharp = quality; return; }
+    if (before && avg > before * 0.88) { fixed = true; quality = sharp; } else if (quality > 1.5) { before = avg; quality -= 0.25; } else return;
+    resize();
   }
   function run() { if (raf || dead) return; last = performance.now(); raf = requestAnimationFrame(frame); }
   function halt() { cancelAnimationFrame(raf); raf = 0; for (const f of fingers) if (f.id >= 0) release(f); hush(); }

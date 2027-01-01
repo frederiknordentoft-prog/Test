@@ -9,8 +9,9 @@ if (synth) { synth.getVoices(); synth.addEventListener?.('voiceschanged', () => 
 let primed = false, current = 0;
 /** iOS only lets speech start later if something was spoken inside a touch. */
 export function prime() {
-  if (primed || !synth) return; primed = true;
-  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'da-DK'; synth.speak(u); } catch {}
+  if (primed || !synth) return;
+  // Dropped silently when the event is not a gesture in WebKit's eyes, so only count it when the engine took it.
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'da-DK'; synth.speak(u); primed = synth.speaking || synth.pending; } catch {}
 }
 export function speak(text, rate = S.set.rate) {
   const v = danish(); if (!v.length) return Promise.resolve(false);

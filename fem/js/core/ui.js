@@ -1,6 +1,8 @@
 // Small DOM helpers, the beads, and the feel of pressing things.
 import * as snd from './sound.js';
 export const COLORS = ['#F2603C', '#F5B84B', '#4FB99F', '#4E8FD0', '#D07FBE'];
+/** How full a bead gets. Asking for help pays better than guessing. */
+export const FULL = { clean: 1, help: 0.7, miss: 0.5, guess: 0.3 };
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export const img = (code) => `./img/${code}.webp`;

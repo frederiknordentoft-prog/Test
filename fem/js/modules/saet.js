@@ -19,7 +19,7 @@ export default {
       const light = (s) => { if (s === last) return; last?.classList.remove('on'); last = s; if (s) { s.classList.add('on'); snd.tick(0.4, 1200 + spans.indexOf(s) * 40); } };
       text.addEventListener('pointerdown', (e) => { if (id !== null) return; id = e.pointerId; far = 0; x0 = e.clientX; y0 = e.clientY; try { text.setPointerCapture(id); } catch {} light(at(e.clientX, e.clientY)); });
       text.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; far = Math.max(far, Math.hypot(e.clientX - x0, e.clientY - y0)); light(at(e.clientX, e.clientY) || last); });
-      const end = (e) => { if (e.pointerId !== id) return; id = null; const s = last; light(null); if (e.type === 'pointerup' && far < 12 && s && !over && canSpeak()) { if (++words > 1) helped = true; speak(s.textContent.replace(/[.,?:]/g, '').toLocaleLowerCase('da')); } };
+      const end = (e) => { if (e.pointerId !== id) return; id = null; const s = last; light(null); if (e.type === 'pointerup' && far < 12 && s && !over && canSpeak()) { if (++words > (spans.length > 5 ? 1 : 0)) helped = true; speak(s.textContent.replace(/[.,?:]/g, '').toLocaleLowerCase('da')); } };
       text.addEventListener('pointerup', end); text.addEventListener('pointercancel', end);
 
       const hear = canSpeak() && button('tool', ICON.hear + '<span>Hør</span>', () => { if (over) return; helped = true; hear.classList.add('used'); speak(o.t); }, { sound: false });
@@ -28,13 +28,13 @@ export default {
         return press(c, async () => {
           if (!open || over || c.classList.contains('gone')) return;
           if (sc === o.ok) {
-            over = true; snd.thud(0.25, 180); const result = misses ? 'miss' : helped ? 'help' : 'clean';
+            over = true; snd.thud(0.25, 180); const result = misses > 1 ? 'guess' : misses ? 'miss' : helped ? 'help' : 'clean';
             cards.forEach((x) => x !== c && x.classList.add('away')); c.classList.add('right');
             c.animate(calm ? [{}, {}] : [{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }], { duration: 400, easing: SPRING, fill: 'forwards' });
             const talk = speak(o.t); onFly(c, result); await Promise.all([wait(1300), Promise.race([talk, wait(6000)])]); done(result);
           } else {
-            misses++; open = false; setTimeout(() => { open = true; }, 800); snd.thud(0.5, 95); shake(c); c.classList.add('gone');
-            if (misses === 1) for (const s of spans) { s.classList.add('on'); await wait(190); s.classList.remove('on'); } else speak(o.t);
+            misses++; open = false; grid.classList.add('look'); setTimeout(() => { open = true; grid.classList.remove('look'); }, 1800); snd.thud(0.5, 95); shake(c); c.classList.add('gone');
+            if (misses === 1) for (const s of spans) { if (over || !s.isConnected) break; s.classList.add('on'); await wait(420); s.classList.remove('on'); } else speak(o.t);
           }
         }, { sound: false });
       });
@@ -44,7 +44,7 @@ export default {
         const r = stage.getBoundingClientRect(), wide = r.width > r.height * 1.05, gap = 14, head = Math.max(150, r.height * (wide ? 0.36 : 0.27));
         const side = wide ? Math.min((r.width - 48 - gap * 3) / 4, r.height - head - 30) : Math.min((r.width - 40 - gap) / 2, (r.height - head - gap - 24) / 2);
         grid.style.setProperty('--side', Math.floor(side) + 'px'); grid.classList.toggle('wide', wide);
-        const n = o.t.length; text.style.fontSize = Math.max(26, Math.min(64, (r.width * (n > 48 ? 2.0 : n > 26 ? 1.5 : 1.1)) / n * 1.15)) + 'px';
+        const n = o.t.length; text.style.fontSize = Math.max(26, Math.min(64, (r.width * (n > 48 ? (wide ? 2 : 2.7) : n > 26 ? (wide ? 1.5 : 1.8) : 1.1)) / n * 1.15)) + 'px';
       };
       size(); stage.onresize = size;
       enter(spans, { step: 60, y: 10, scale: 1, duration: 380 }); enter(cards, { delay: 200 });

@@ -29,24 +29,30 @@ export function pickSet(mode, items, S, keyOf, rnd = Math.random) {
   return [easy, ...rest, ...(stretch && !used.has(keyOf(stretch)) ? [stretch] : [])].slice(0, 5);
 }
 
-/** result: 'clean' (read alone, first try), 'help' or 'miss'. */
+/** result: 'clean' (read alone, first try), 'help' (heard it), 'miss' (one wrong) or 'guess' (more). */
 export function record(mode, key, result, S) {
   const r = (S.rec[mode][key] ||= { n: 0, ok: 0, miss: 0, box: 0, due: 0 });
   r.n++;
-  if (result === 'clean') { r.ok++; r.box = Math.min(5, r.box + 1); } else { r.box = 0; if (result === 'miss') r.miss++; }
+  if (result === 'clean') { r.ok++; r.box = Math.min(5, r.box + 1); } else { r.box = 0; if (result === 'miss' || result === 'guess') r.miss++; }
   r.due = S.sets + REST[r.box];
   const h = S.hist[mode]; h.push(result === 'clean' ? 1 : 0); if (h.length > 20) h.shift();
   return r;
 }
 
-/** After a set. Returns -1, 0 or 1: how the level moved. */
+/** The first time in a module: start from what the words already showed. */
+export function carry(mode, S) {
+  if (mode === 'ord' || !S.placing[mode] || Object.keys(S.rec[mode]).length || !Object.keys(S.rec.ord).length) return;
+  S.level[mode] = Math.max(S.level[mode], Math.min(TOP[mode], S.level.ord - (mode === 'byg' ? 2 : 1)));
+}
+
+/** After a set. Returns how the level moved. Aims at eight to nine right out of ten. */
 export function adjust(mode, S) {
   const h = S.hist[mode], five = h.slice(-5), ten = h.slice(-10), sum = (a) => a.reduce((x, y) => x + y, 0);
   let step = 0;
-  if (S.placing[mode]) { if (five.length === 5 && sum(five) === 5) step = 1; else S.placing[mode] = false; }
+  if (S.placing[mode]) { if (five.length === 5 && sum(five) === 5) step = 2; else S.placing[mode] = false; }
   if (!step && ten.length === 10 && sum(ten) >= 9) step = 1;
-  if (!step && five.length === 5 && sum(five) <= 1) step = -1;
-  if (!step && ten.length === 10 && sum(ten) <= 4) step = -1;
+  if (!step && five.length === 5 && sum(five) <= 2) step = -1;
+  if (!step && ten.length === 10 && sum(ten) <= 6) step = -1;
   const to = Math.max(1, Math.min(TOP[mode], S.level[mode] + step));
   step = to - S.level[mode];
   if (step) { S.level[mode] = to; S.hist[mode] = []; }
@@ -81,10 +87,14 @@ export function differing(a, b) {
 }
 
 const TWINS = { b: 'pd', p: 'bd', d: 'tb', t: 'dk', g: 'kj', k: 'gt', f: 'vs', v: 'fb', s: 'fv', m: 'n', n: 'm', l: 'r', r: 'l', j: 'gi', h: 'n', a: 'eæ', e: 'æi', i: 'ey', o: 'åu', u: 'oy', y: 'øi', æ: 'eø', ø: 'yæ', å: 'oa' };
+/** A spelling a child might believe in: hjul → jul, hvid → vid, bold → bol. */
+const SLIPS = [[/^hj/, 'j'], [/^hv/, 'v'], [/nd$/, 'n'], [/ld$/, 'l'], [/d$/, 't'], [/æ/, 'e'], [/ø/, 'y'], [/å/, 'o'], [/e/, 'æ'], [/o/, 'å'], [/y/, 'ø']];
+const slip = (p, not) => SLIPS.filter(([r]) => r.test(p)).map(([r, t]) => p.replace(r, t)).find((q) => q && !not.includes(q));
 /** Tiles for building a word: its own pieces and two that are easily mistaken for them. */
 export function tilesFor(o, words, rnd = Math.random) {
   const whole = o.s.length > 1 && (o.l >= 6 || o.w.length > 6), parts = whole ? o.s.slice() : [...o.w], extra = [];
   if (whole) {
+    for (const p of shuffle(parts, rnd)) { const q = slip(p, parts); if (q) { extra.push(q); break; } }
     const pool = shuffle([...new Set(words.flatMap((w) => (w.s.length > 1 ? w.s : [])))].filter((p) => !parts.includes(p)), rnd).map((p) => [Math.min(...parts.map((q) => distance(p, q) - (p[0] === q[0] ? 0.5 : 0) + Math.abs(p.length - q.length) * 0.3)), p]).sort((a, b) => a[0] - b[0]);
     for (const [, p] of pool) { if (extra.length >= 2) break; if (!extra.includes(p)) extra.push(p); }
   } else {

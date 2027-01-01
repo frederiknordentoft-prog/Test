@@ -12,7 +12,7 @@ function impulse(seconds, decay) {
   return b;
 }
 
-/** Call from a user gesture. iOS suspends the context on interruptions, so call it on every pointerdown. */
+/** Call on every touch. For a finger, iOS counts only the release (pointerup, touchend, click) as a gesture, and it suspends the context on interruptions. */
 export function unlock() {
   if (!ctx) {
     const AC = self.AudioContext || self.webkitAudioContext;
