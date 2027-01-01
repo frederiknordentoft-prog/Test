@@ -121,7 +121,9 @@ export class Puslespil extends Game {
     const s = (this.s = Math.min(0.92, 168 / (z.ch + z.tap * (pl.m > 2 ? 1.05 : 0.92)))), maal = (q: Snit, i: number) => { const o = omfang(q, i); return pl.vend ? { s: s * 0.92 } : { s: clamp(168 / o.h, s * 0.86, s), mx: o.x, my: o.y }; };
     for (let i = 0; i < N; i++) { const p = midte(z, i); ny({ plads: i, sti: brikSti(z, i), kant: lige(z, i), ...maal(z, i) }, { ...p, kilde: this.kilde }); }
     if (pl.gaester) { // gæsterne er skåret af et andet billede med et andet snit, og aldrig et hjørne: så ville formen røbe for lidt
-      const z2 = snit(pl.n, pl.m, pl.froe + 77), k2 = (this.kilde2 = laerred(q, (g) => tegnMotiv(g, pl.gm, 1))), l = Array.from({ length: N }, (_, i) => i).filter((i) => lige(z2, i) < 2 || N < 9).sort(() => R() - 0.5);
+      const z2 = snit(pl.n, pl.m, pl.froe + 77), k2 = (this.kilde2 = laerred(q, (g) => tegnMotiv(g, pl.gm, 1))), l = Array.from({ length: N }, (_, i) => i).filter((i) => lige(z2, i) < 2 || N < 9).sort(() => R() - 0.5), ulig = ulighed(z, this.kilde, k2);
+      // … og den skal kunne kendes på billedet: vælg blandt dem, der ligner puslespillets egne brikker mindst
+      const u = new Map(l.map((i) => [i, Math.min(...Array.from({ length: N }, (_, j) => ulig(midte(z, j), midte(z2, i))))])); l.sort((a, b) => u.get(b)! - u.get(a)!).splice(pl.gaester + 2); l.sort(() => R() - 0.5);
       for (const i of l.slice(0, pl.gaester)) ny({ sti: brikSti(z2, i), galt: 'gaest', kant: lige(z2, i), ...maal(z2, i) }, { ...midte(z2, i), kilde: k2 });
     }
     if (pl.type === 'mangler') this.lokkere(z, R, ny);
@@ -157,16 +159,12 @@ export class Puslespil extends Game {
     const faste = (i: number, H: number[]) => [0, 1, 2, 3].filter((j) => [i >= z.n, i % z.n < z.n - 1, i < N - z.n, i % z.n > 0][j] && !H.includes(i + [-z.n, 1, z.n, -1][j])), kan = (i: number) => !hul.includes(i) && [...hul, i].every((o) => faste(o, [...hul, i]).length >= h.valg - 1);
     // På øverste trin ligger hullerne op ad hinanden, så naboerne ikke røber så meget
     for (const i of l.slice(1)) if (hul.length < h.n && kan(i) && (this.level < 7 || hul.some((o) => dist(i % z.n, (i / z.n) | 0, o % z.n, (o / z.n) | 0) === 1))) hul.push(i); for (const i of l) if (hul.length < h.n && kan(i)) hul.push(i);
-    const k = document.createElement('canvas'); k.width = 180; k.height = 135; const g = k.getContext('2d', { willReadFrequently: true })!; try { g.drawImage(this.kilde!, 0, 0, 180, 135); } catch { /* uden billede bruges kun formen */ }
-    const px = g.getImageData(0, 0, 180, 135).data, W = Math.round(z.cw / 4) - 4, H = Math.round(z.ch / 4) - 4;
-    /** Hvor forskellige ser to udsnit ud? 0–1, målt på alle billedpunkter i brikkens krop. */
-    const ulig = (a: Pt, b: Pt) => { let n = 0, d = 0; for (let y = -H >> 1; y < H / 2; y += 2) for (let x = -W >> 1; x < W / 2; x += 2) { const p = ((Math.round(a.y / 4) + y) * 180 + Math.round(a.x / 4) + x) * 4, q = ((Math.round(b.y / 4) + y) * 180 + Math.round(b.x / 4) + x) * 4; n++; if (Math.abs(px[p] - px[q]) + Math.abs(px[p + 1] - px[q + 1]) + Math.abs(px[p + 2] - px[q + 2]) > 90) d++; } return d / n; };
+    const ulig = ulighed(z, this.kilde!, this.kilde!);
     for (const i of hul) {
       const b = this.brikker[i], p = midte(z, i); b.hul = i; const inde = faste(i, hul).sort(() => R() - 0.5);
       const andre = Array.from({ length: N }, (_, j) => j).filter((j) => j !== i).map((j) => ({ ...midte(z, j), u: ulig(p, midte(z, j)) })).filter((o) => o.u > 0.25).sort((a, c) => a.u - c.u);
       for (let v = 0; v < h.valg - 1; v++) { const o = (v + i) % 2 === 0 ? andre[Math.floor(R() * Math.min(4, andre.length))] : undefined; if (o) ny({ sti: b.sti, galt: 'billede', hul: i, kant: b.kant, s: b.s, mx: b.mx, my: b.my }, { x: o.x, y: o.y, kilde: this.kilde! }); else ny({ sti: brikSti(z, i, inde[v % inde.length]), galt: 'form', hul: i, kant: b.kant, s: b.s, mx: b.mx, my: b.my }, { ...p, kilde: this.kilde! }); }
     }
-    slip(k);
   }
   /** Alle pladser er mål hele tiden, så et forkert sted også er et svar. Den rigtige griber lidt længere ud. */
   private maal(b: Brik): Maal[] {
@@ -348,3 +346,9 @@ export class Puslespil extends Game {
 const shortest = (fra: number, til: number) => { let d = (til - fra) % 4; if (d > 2) d -= 4; if (d < -2) d += 4; return d; };
 /** Den store æskes underkant, når tre lukkede æsker står på bordet. */
 function aeskeBundStor(g: G, c: string) { fill(g, box(-150, -96, 300, 222, 16), 'rgba(92,52,30,.24)'); fill(g, box(-145, -90, 290, 212, 14), c); fill(g, box(-145, -90, 290, 212, 14), 'rgba(46,31,71,.28)'); }
+/** Måler, hvor forskellige to udsnit ser ud (0–1): andelen af brikkens krop, hvor farven tydeligt er en anden. */
+function ulighed(z: Snit, a: HTMLCanvasElement, b: HTMLCanvasElement) {
+  const c = document.createElement('canvas'); c.width = 180; c.height = 135; const g = c.getContext('2d', { willReadFrequently: true })!, laes = (k: HTMLCanvasElement) => { g.clearRect(0, 0, 180, 135); try { g.drawImage(k, 0, 0, 180, 135); } catch { /* uden billede er alt ens */ } return g.getImageData(0, 0, 180, 135).data; };
+  const A = laes(a), B = a === b ? A : laes(b), W = Math.round(z.cw / 4) - 4, H = Math.round(z.ch / 4) - 4; slip(c);
+  return (p: Pt, q: Pt) => { let n = 0, d = 0; for (let y = -H >> 1; y < H / 2; y += 2) for (let x = -W >> 1; x < W / 2; x += 2) { const i = ((Math.round(p.y / 4) + y) * 180 + Math.round(p.x / 4) + x) * 4, j = ((Math.round(q.y / 4) + y) * 180 + Math.round(q.x / 4) + x) * 4; n++; if (Math.abs(A[i] - B[j]) + Math.abs(A[i + 1] - B[j + 1]) + Math.abs(A[i + 2] - B[j + 2]) > 90) d++; } return d / n; };
+}
