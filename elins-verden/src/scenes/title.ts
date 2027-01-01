@@ -54,7 +54,7 @@ export class Title extends Scene {
         q.fillText(standTekst(), -B / 2 + (s === 'nyeste' ? 44 : 20), 14); if (s === 'nyeste') line(q, '#3a9d4e', 5, (c) => { c.moveTo(-B / 2 + 21, 13); c.lineTo(-B / 2 + 27, 19); c.lineTo(-B / 2 + 37, 6); });
       });
     }, { x: B / 2 + 16, y: H / 2 + 32, z: 940, hitW: B, hitH: H + 10, tag: 'version' });
-    n.onDown = () => sfx.tap(); n.onTap = () => { if (!skift()) void tjek(true); };
+    n.onDown = () => sfx.tap(); n.onTap = () => { if (!skift(() => !this.leaving)) void tjek(true); };
   }
   leave() { for (const s of this.herd) s.free(); }
   private word(s: string, y: number, px: number, off: number) {

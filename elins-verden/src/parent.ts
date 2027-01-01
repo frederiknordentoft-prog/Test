@@ -68,7 +68,7 @@ export function openPanel() {
     if (t.id === 'wake') { resetTime(); t.textContent = 'Tiden er nulstillet'; }
     if (t.id === 'reset') { if (t.dataset.sure) { resetProgress(); t.textContent = 'Nulstillet'; } else { t.dataset.sure = '1'; t.textContent = 'Tryk igen for at nulstille'; } }
     if (t.id === 'norec') { if (d.sure) void Promise.all([raps, films].map(async (h) => { for (const r of await h.all()) await h.remove(r.key); })).then(() => (t.textContent = 'Slettet')); else { d.sure = '1'; t.textContent = 'Tryk igen for at slette'; } }
-    if (t.id === 'udgave' && !skift()) void tjek(true);
+    if (t.id === 'udgave' && !skift(() => dlg.open)) void tjek(true);
     if (t.id === 'nosong') void setSong(null).then(() => defaultSong()).then(() => ($('#songmsg').textContent = 'Den oprindelige sang er valgt.'));
     save();
     if (t.classList.contains('x')) dlg.close();
@@ -98,7 +98,7 @@ export function openPanel() {
       box.append(fig);
     }
   });
-  const visStand = () => { const klar = udgave.stand === 'klar'; $('#stand').textContent = klar ? 'En ny version er klar.' : standTekst() + (udgave.stand === 'nyeste' ? '.' : ''); $('#udgave').textContent = klar ? 'Skift til den nye version' : 'Se efter ny version'; }, ur = setInterval(visStand, 400); visStand();
+  const visStand = () => { const klar = udgave.stand === 'klar'; $('#stand').textContent = klar ? 'En ny version er klar.' : standTekst() + (udgave.stand === 'nyeste' ? '.' : ''); $('#udgave').textContent = klar ? 'Skift til den nye version' : 'Se efter ny version'; }, ur = setInterval(visStand, 400); void tjek(true); visStand();
   dlg.addEventListener('close', () => { clearInterval(ur); dlg.remove(); onClose(); });
   dlg.showModal();
 }

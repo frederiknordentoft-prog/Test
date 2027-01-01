@@ -85,8 +85,8 @@ export class Puslespil extends Game {
     });
     // Løse træbrikker på bordet, mens hun vælger. De hopper, når man rører dem
     const pynt = [0, 1, 2, 3, 4].map((j) => { const x = lerp(300, this.w - 110, j / 4), y = this.h - 118 + (j % 2) * 34, n = this.add((g) => sprite(g, 'pusle-pynt' + j, 200, 180, (q) => traebrik(q, PYNTFARVE[j], j)), { x, y, z: 5, rot: Math.sin(j * 2.3) * 0.4, scale: 0, hitW: 130, hitH: 120, bag: true, tag: 'pynt' }); void this.tween(n, { scale: 1 }, 0.35, ease.back, 0.3 + j * 0.06); n.onDown = () => { sfx.boing(); void this.tween(n, { y: y - 70, rot: n.rot + 1.2 }, 0.22).then(() => this.tween(n, { y }, 0.35, ease.bounce)); }; return n; });
-    this.valg = kort; void this.ask(halv ? 'pusle.videre' : hem ? 'pusle.aeske' : 'pusle.vaelg'); this.hint = null; await this.wait(0.35);
-    const j = await new Promise<number>((r) => { this.valgt = r; }); this.valgt = null; this.valg = []; this.prompt = []; sfx.yes(1); const v = kort[j]; fx.sparkle(v.x, v.y, '#ffd75e', 14, 320); this.dryp.react('cheer', 1);
+    this.valg = kort; void this.ask(halv ? 'pusle.videre' : hem ? 'pusle.aeske' : 'pusle.vaelg'); await this.wait(0.35); this.hints = this.idle = 0; this.hint = () => ({ from: kort[Math.min(1, N - 1)] });
+    const j = await new Promise<number>((r) => { this.valgt = r; }); this.valgt = null; this.hint = null; this.hints = this.idle = 0; this.valg = []; this.prompt = []; sfx.yes(1); const v = kort[j]; fx.sparkle(v.x, v.y, '#ffd75e', 14, 320); this.dryp.react('cheer', 1);
     for (const n of pynt) { n.enabled = false; void this.tween(n, { scale: 0 }, 0.3, ease.in).then(() => { n.dead = true; }); } for (const n of kort) { n.enabled = false; n.update = undefined; if (n !== v) void this.tween(n, { y: this.h + 260, rot: rand(0.4, -0.4) }, 0.45, ease.in).then(() => { n.dead = true; }); } void this.tween(v, { rot: 0 }, 0.2);
     let gm = ''; if (type === 'gaest') { const l = MOTIVER.map((m) => m.id).filter((k) => k !== ids[j]); gm = pick(l); await this.after(klar(gm)); }
     if (halv && j === 1) { halv.runde = i; return { pl: halv, kort: v }; }
@@ -143,7 +143,7 @@ export class Puslespil extends Game {
     const T = (n: Node) => { this.ting.push(n); return n; };
     this.matterNoder = []; const r = T(this.add((g) => this.tegnRamme(g, pl, z), { x: bx, y: by, z: 3, alpha: hel ? 1 : 0 })); if (!hel) void this.tween(r, { alpha: 1 }, 0.3);
     for (const [x, y, b, h] of this.matter) { const k = T(this.add((g) => sprite(g, 'pusle-matte' + Math.round(b), b + 20, h + 20, (p) => maatte(p, b, h)), { x: x + b / 2, y: y + h / 2, z: 1, alpha: 0 })); this.matterNoder.push(k); void this.tween(k, { alpha: 1 }, 0.35); }
-    if (this.midtLukket) { const b = (z.n - 2) * z.cw, h = (z.m - 2) * z.ch, d = T(this.add((g) => sprite(g, 'pusle-dug', b + 40, h + 40, (p) => dug(p, b, h)), { x: bx, y: by, z: 6, scale: 0 })); d.tag = ''; this.dug = d; void this.tween(d, { scale: 1 }, 0.4, ease.back, 0.3); }
+    if (this.midtLukket) { const b = (z.n - 2) * z.cw, h = (z.m - 2) * z.ch, d = T(this.add((g) => sprite(g, `pusle-dug${b | 0}x${h | 0}`, b + 40, h + 40, (p) => dug(p, b, h)), { x: bx, y: by, z: 6, scale: 0 })); d.tag = ''; this.dug = d; void this.tween(d, { scale: 1 }, 0.4, ease.back, 0.3); }
     const a = (this.aeske = T(this.add((g) => this.tegnAeske(g, pl), { ...this.aeskeHjem, z: 40, scale: 0, hitW: 176, hitH: 140, tag: 'aeske' }))); void this.tween(a, { scale: 0.94 }, 0.4, ease.back, pl.type === 'skjult' ? 0.5 : 0.1);
     a.onDown = () => { sfx.pop(); fx.puff(a.x, a.y - 50, '#fffaf0', 3); }; a.onTap = () => {}; // hold: billedet kigges frem (update)
     if (pl.gaester) { const v = this.matter[0], n = (this.kurv = T(this.add((g) => this.tegnKurv(g), { x: v[0] + v[2] - 78, y: v[1] + v[3] - 66, z: 8, scale: 0 }))); void this.tween(n, { scale: 1 }, 0.4, ease.back, 0.2); }
@@ -227,6 +227,7 @@ export class Puslespil extends Game {
     if (b.afvist === this.t || cancelled || !hjem) return;
     // Sluppet ude på bordet: dér må den godt ligge. Ellers glider den hjem
     const r = this.s * 0.5, p = this.matter.map(([mx, my, mw, mh]) => ({ x: clamp(b.n.x, mx + this.z!.cw * r, mx + mw - this.z!.cw * r), y: clamp(b.n.y, my + Math.min(mh / 2, this.z!.ch * r), my + mh - Math.min(mh / 2, this.z!.ch * r)) })).sort((a, c) => dist(a.x, a.y, b.n.x, b.n.y) - dist(c.x, c.y, b.n.x, b.n.y))[0];
+    if (b.galt === 'gaest' && this.kurv && dist(p.x, p.y, this.aeskeHjem.x, this.aeskeHjem.y) < 110) { this.kurv.poke(12); void say('pusle.gaest'); } // den forkerte af de to æsker
     if (dist(p.x, p.y, b.n.x, b.n.y) < 90 && !(this.kurv && dist(p.x, p.y, this.kurv.x, this.kurv.y) < 120)) b.n.drag.home = { ...this.ledig(b, p), scale: b.s }; void this.sendHome(b.n, 0.35); tone(200, { to: 150, dur: 0.05, vol: 0.14 });
   }
   private drejDen(b: Brik) { b.drej = (b.drej + 1) % 4; b.n.poke(5); tone(420, { to: 640, dur: 0.09, vol: 0.24 }); hiss(1800, { dur: 0.04, vol: 0.1 }); if (b.drej === 0 && b.plads >= 0) b.lys = 0.6; }

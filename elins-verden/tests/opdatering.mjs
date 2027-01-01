@@ -1,31 +1,55 @@
-// Versionsfeltet på startskærmen hele vejen: nyeste → en ny lægges op → hentes → klar → tryk → den nye kører. Og uden net.
-// node tests/opdatering.mjs (bygger først to udgaver i en midlertidig mappe)
+// Versionsfeltet på startskærmen hele vejen: nyeste → en ny lægges op → hentes → klar → tryk → den nye kører. Og alt det, der kan gå galt undervejs.
+// node tests/opdatering.mjs [prøve …]  (bygger først tre udgaver i en midlertidig mappe)
 import { execSync } from 'node:child_process'; import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs'; import { createServer } from 'node:http'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { assert, browser, sleep } from './lib.mjs';
-const T = mkdtempSync(join(tmpdir(), 'elin-')), A = join(T, 'a'), B = join(T, 'b'), type = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', png: 'image/png', mp3: 'audio/mpeg', webmanifest: 'application/json' };
-execSync('npx vite build', { stdio: 'ignore' }); cpSync('dist', A, { recursive: true }); cpSync('dist', B, { recursive: true });
-// Den "nye": samme spil med et andet nummer
+const T = mkdtempSync(join(tmpdir(), 'elin-')), [A, B, C] = ['a', 'b', 'c'].map((d) => join(T, d)), type = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', png: 'image/png', mp3: 'audio/mpeg', webmanifest: 'application/json' };
+execSync('npx vite build', { stdio: 'ignore' }); for (const d of [A, B, C]) cpSync('dist', d, { recursive: true });
 const V = JSON.parse(readFileSync(join(A, 'version.json'))), walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-for (const f of walk(B).filter((f) => /\.js$/.test(f))) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(`\`${V.version}\``, '`9.9`').replaceAll(`"${V.version}"`, '"9.9"').replaceAll(`ersion ${V.version}`, 'ersion 9.9')); // også dér, hvor nummeret er flettet ind i teksten
-const NY = 'nynynynyny', maerk = (d, id, version) => { for (const f of ['sw.js', 'index.html']) writeFileSync(join(d, f), readFileSync(join(d, f), 'utf8').replace(V.id, id)); writeFileSync(join(d, 'version.json'), JSON.stringify({ ...V, id, version })); };
-maerk(B, NY, '9.9'); const C = join(T, 'c'); cpSync('dist', C, { recursive: true }); maerk(C, 'sammenummer', V.version); // C: lagt op samme dag uden nyt nummer
-let rod = A, langsom = 0, knaek = false; const srv = createServer(async (q, r) => { const p = join(rod, q.url.split('?')[0].replace(/\/$/, '/index.html')); try { const b = readFileSync(p); if (knaek && /voice/.test(p)) { r.writeHead(503); return void r.end(); } if (langsom && /voice/.test(p)) await sleep(langsom); r.writeHead(200, { 'content-type': type[p.split('.').pop()] ?? 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b); } catch { r.writeHead(404); r.end(); } });
+// B er "den nye" med et andet nummer, også dér hvor det er flettet ind i teksten. C er lagt op samme dag uden nyt nummer
+for (const f of walk(B).filter((f) => /\.js$/.test(f))) writeFileSync(f, readFileSync(f, 'utf8').replaceAll(`\`${V.version}\``, '`9.9`').replaceAll(`"${V.version}"`, '"9.9"').replaceAll(`ersion ${V.version}`, 'ersion 9.9'));
+const maerk = (d, id, version) => { for (const f of ['sw.js', 'index.html']) writeFileSync(join(d, f), readFileSync(join(d, f), 'utf8').replaceAll(V.id, id)); writeFileSync(join(d, 'version.json'), JSON.stringify({ ...V, id, version })); };
+maerk(B, 'nynynynyny', '9.9'); maerk(C, 'sammenummer', V.version);
+
+// Serveren: rod = den udgave, der ligger på nettet. saer[fil] = { rod, status, vent, haeng, max }
+let rod = A, saer = {}, spurgt = {};
+const srv = createServer(async (q, r) => {
+  const f = q.url.split('?')[0].replace(/^\//, '') || 'index.html', s = saer[f] ?? {}; spurgt[f] = (spurgt[f] ?? 0) + 1; if (s.haeng) return; if (s.vent) await sleep(s.vent);
+  if (s.status) { r.writeHead(s.status, { 'content-type': 'application/json' }); return void r.end('{"message":"fejl"}'); }
+  try { const b = readFileSync(join(s.rod ?? rod, f)); r.writeHead(200, { 'content-type': type[f.split('.').pop()] ?? 'application/octet-stream', 'cache-control': s.max ? `max-age=${s.max}` : 'no-store' }); r.end(b); } catch { r.writeHead(404); r.end(); }
+});
 await new Promise((r) => srv.listen(0, r)); const U = `http://localhost:${srv.address().port}/?test`;
-const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true }), p = await ctx.newPage(); let indlaest = 0; p.on('load', () => indlaest++);
-const stand = () => p.evaluate(() => ({ ...__elin.udgave })), vent = async (s, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(100)) { const o = await stand().catch(() => null); if (o?.stand === s) return o; } throw new Error(`kom aldrig til "${s}", men står på ${JSON.stringify(await stand())}`); }, billede = (n) => process.env.OUT && p.screenshot({ path: `${process.env.OUT}/version-${n}.png` });
-const frem = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))), felt = async () => { const n = await p.evaluate(() => __elin.nodes().find((n) => n.tag === 'version')); await p.touchscreen.tap(n.x, n.y); };
-let fejl = 0;
-try {
-  await p.goto(U); await vent('nyeste'); await p.evaluate(() => navigator.serviceWorker.ready); await sleep(500); await billede('nyeste'); console.log('✓ nyeste', V.version);
-  await p.reload(); await vent('nyeste'); console.log('✓ stadig nyeste fra offline-lageret');
-  knaek = true; rod = B; await frem(); await vent('fejl'); await billede('fejl'); console.log('✓ frem fra baggrunden: spørger igen, og en hentning, der knækker, siges højt');
-  knaek = false; langsom = 2500; const h = await vent('henter', 30000); assert(h.ny === '9.9', 'forkert nyt nummer'); await sleep(300); await billede('henter'); console.log('✓ prøver selv igen og henter', h.ny);
-  await vent('klar'); await sleep(300); await billede('klar'); const n0 = indlaest; console.log('✓ klar');
-  await felt(); await sleep(1500); await vent('nyeste');
-  assert((await p.evaluate(() => navigator.serviceWorker.controller && fetch('sw.js').then(() => 1))) && indlaest === n0 + 1, `genindlæst ${indlaest - n0} gange`); assert(await p.evaluate(() => __elin.scene.name === 'title'), 'spillet gik i gang ved trykket'); await billede('skiftet'); console.log('✓ et tryk skiftede til den nye, én genindlæsning');
-  await sleep(2500); assert(indlaest === n0 + 1, 'bliver ved med at genindlæse'); console.log('✓ bliver stående');
-  await ctx.setOffline(true); await p.reload(); await vent('net'); await billede('net'); console.log('✓ uden net: siger, at den ikke kan se efter');
-  await ctx.setOffline(false); langsom = 0; await felt(); await vent('nyeste'); await ctx.setOffline(true); await felt(); await vent('net'); console.log('✓ et tryk uden net siger det også, når der før stod nyeste');
-  await ctx.setOffline(false); rod = C; await frem(); await vent('klar'); console.log('✓ samme nummer, nyt indhold: opdaget');
-} catch (e) { fejl = 1; console.log('✗', e.message); }
-await browser.close(); srv.close(); rmSync(T, { recursive: true }); process.exit(fejl);
+const side = async (ctx) => {
+  const p = await ctx.newPage(), s = { p, n: 0 }; p.on('load', () => s.n++);
+  s.nu = () => p.evaluate(() => ({ ...__elin.udgave, id: document.querySelector('meta[name=udgave]').content, scene: __elin.scene.name })).catch(() => ({}));
+  s.vent = async (st, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(80)) { const o = await s.nu(); if (o.stand === st) return o; } throw new Error(`kom aldrig til "${st}", men står på ${JSON.stringify(await s.nu())}`); };
+  s.aldrig = async (st, ms) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(60)) assert((await s.nu()).stand !== st, `siger "${st}"`); };
+  s.frem = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  s.felt = async () => { const n = await p.evaluate(() => __elin.nodes().find((n) => n.tag === 'version')); await p.touchscreen.tap(n.x, n.y); };
+  s.aabn = async () => { await p.goto(U); await p.waitForFunction(() => window.__elin?.scene, null, { timeout: 15000 }); }; s.lager = () => p.evaluate(() => navigator.serviceWorker.ready.then(() => 1));
+  s.skud = async (n) => { if (process.env.OUT) { await sleep(250); await p.screenshot({ path: `${process.env.OUT}/version-${n}.png` }); } };
+  s.skiftet = async (id, n = 1) => { const f = s.n; await s.felt(); for (let i = 0; i < 150 && s.n === f; i++) await sleep(80); const o = await s.vent('nyeste'); assert(o.id === id && o.scene === 'title', `kører ${JSON.stringify(o)}`); await sleep(1200); assert(s.n === f + n, `genindlæst ${s.n - f} gange`); };
+  return s;
+};
+const klarA = async (s) => { rod = A; await s.aabn(); await s.vent('nyeste'); await s.lager(); await sleep(300); };
+const PR = {
+  async 'hele vejen'(s) { await klarA(s); await s.skud('nyeste'); await s.p.reload(); await s.vent('nyeste'); rod = B; saer['voice.bin'] = { vent: 1500 }; await s.frem(); const h = await s.vent('henter'); assert(h.ny === '9.9', 'forkert nummer'); await s.skud('henter'); await s.vent('klar'); await s.skud('klar'); await s.skiftet('nynynynyny'); await s.skud('skiftet'); },
+  async 'uden net'(s, ctx) { await klarA(s); await ctx.setOffline(true); await s.p.reload(); await s.vent('net'); await s.skud('net'); await ctx.setOffline(false); await s.vent('nyeste'); await ctx.setOffline(true); await s.felt(); await s.vent('net'); },
+  async 'samme nummer, nyt indhold'(s) { await klarA(s); rod = C; await s.frem(); await s.vent('klar'); await s.skiftet('sammenummer'); },
+  async 'en fil kan ikke hentes'(s) { await klarA(s); rod = B; saer['voice.bin'] = { status: 503 }; await s.frem(); await s.vent('fejl'); await s.skud('fejl'); saer = {}; await s.vent('klar', 30000); },
+  async 'blandede filer fra et mellemlager'(s) { await klarA(s); rod = B; saer['index.html'] = { rod: A }; await s.frem(); await s.vent('fejl'); await s.aldrig('klar', 1500); assert((await s.p.evaluate(() => caches.keys())).length === 1, 'den blandede udgave blev gemt'); saer = {}; await s.felt(); await s.vent('klar'); await s.skiftet('nynynynyny'); },
+  async 'to faner'(s, ctx) { await klarA(s); const s2 = await side(ctx); await s2.aabn(); await s2.vent('nyeste'); rod = B; await s.p.bringToFront(); await s.frem(); await s.vent('klar'); await s2.frem(); await s2.vent('klar'); await s.skiftet('nynynynyny'); await s2.p.bringToFront(); assert(s2.n === 1, 'den anden fane blev genindlæst'); await sleep(600); await s2.vent('klar'); await s2.skiftet('nynynynyny'); },
+  async 'langsomt svar'(s) { await klarA(s); rod = B; saer['version.json'] = { haeng: 1 }; await s.frem(); await sleep(900); await s.aldrig('nyeste', 2000); saer = {}; await s.frem(); await s.vent('klar'); },
+  async 'version.json halter bagefter'(s) { await klarA(s); rod = B; saer['version.json'] = { rod: A }; await s.frem(); await s.vent('klar'); await s.felt(); await sleep(3000); assert((await s.nu()).id === 'nynynynyny', 'skiftede ikke'); },
+  async 'sw.js halter bagefter'(s) { await klarA(s); rod = B; saer['sw.js'] = { rod: A }; await s.frem(); await s.vent('henter'); await s.aldrig('nyeste', 1000); saer = {}; await s.vent('klar', 30000); },
+  async 'fejlsvar'(s) { await klarA(s); saer['version.json'] = { status: 500 }; await s.felt(); await s.vent('net'); saer = {}; await s.vent('nyeste', 30000); },
+  async 'første hentning knækker'(s) { rod = A; saer['voice.bin'] = { status: 503 }; await s.aabn(); await s.vent('nyeste'); await sleep(800); saer = {}; await s.frem(); await s.lager(); rod = B; await sleep(500); await s.frem(); await s.vent('klar'); await s.skiftet('nynynynyny'); },
+  async 'første besøg med gammel side'(s) { rod = B; saer['index.html'] = { rod: A }; for (const f of walk(A).filter((f) => /\.(js|css)$/.test(f) && !/sw\.js$/.test(f)).map((f) => f.slice(A.length + 1))) saer[f] = { rod: A }; await s.aabn(); await s.aldrig('nyeste', 1500); saer = {}; await s.vent('klar', 30000); await s.skiftet('nynynynyny'); },
+  async 'barnet når at gå i gang'(s) { await klarA(s); rod = B; await s.frem(); await s.vent('klar'); await s.p.evaluate(() => { navigator.serviceWorker.addEventListener('controllerchange', () => 0); __elin.scene.begin(); }); const f = s.n; await s.p.evaluate(() => __elin.scene.nodes.find((n) => n.tag === 'version').onTap()); await sleep(4000); assert(s.n === f, 'afbrød barnet'); assert((await s.nu()).scene === 'hub', 'ikke i hubben'); },
+  async 'forældrepanelet'(s) { await klarA(s); rod = B; await s.p.evaluate(() => { const n = __elin.nodes().find((n) => n.tag === 'gear'); window.__g = { x: n.x, y: n.y }; }); const g = await s.p.evaluate(() => __g), cdp = await s.p.context().newCDPSession(s.p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [g] }); await s.p.waitForSelector('#udgave', { state: 'attached' }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await s.vent('klar'); await sleep(600); assert((await s.p.textContent('#udgave')) === 'Skift til den nye version', 'panelet siger det ikke'); const f = s.n; await s.p.evaluate(() => document.querySelector('#udgave').click()); await sleep(3000); assert(s.n === f + 1 && (await s.nu()).id === 'nynynynyny', 'skiftede ikke'); },
+};
+let fejl = 0; const vil = process.argv.slice(2);
+for (const [navn, f] of Object.entries(PR)) {
+  if (vil.length && !vil.includes(navn)) continue; rod = A; saer = {}; spurgt = {};
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true }), t = Date.now(); try { await f(await side(ctx), ctx); console.log(`✓ ${navn} (${((Date.now() - t) / 1000).toFixed(0)} s)`); } catch (e) { fejl++; console.log(`✗ ${navn}: ${e.message}`); } await ctx.close();
+}
+await browser.close(); srv.closeAllConnections?.(); srv.close(); rmSync(T, { recursive: true }); process.exit(fejl ? 1 : 0);
