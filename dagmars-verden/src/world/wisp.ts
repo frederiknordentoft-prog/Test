@@ -70,7 +70,7 @@ export class Wisp {
     const t = f.reducedMotion ? 0 : f.time, fresh = !this.n || turn > 0 || Math.abs(t - this.time) > REDRAW_S;
     if (fresh) { this.move(t, turn, Math.abs(to - def.x) * walk / def.size); this.sketch(); }
     setFrame(kit.wispBody.use(), f).set('uSky', sky.tex).set('uAt', sky.at).set('uHalf', sky.half).set('uPaper', kit.paper).set('uWash', kit.wash).set('uWisp', at).set('uPar', par).set('uZ', z).set('uAnchor', anchor)
-      .set('uSeg', this.seg).set('uRad', this.radii).set('uBox', this.box).set('uSheet', def.paper).set('uVeil', veil).set('uLead', def.graphite).set('uFade', this.fade);
+      .set('uSeg', this.seg).set('uRad', this.radii).set('uBox', this.box).set('uSheet', def.paper).set('uLift', def.lift ?? 0).set('uVeil', veil).set('uLead', def.graphite).set('uFade', this.fade);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     setFrame(kit.wispLine.use(), f).set('uPaper', kit.paper).set('uWisp', at).set('uPar', par).set('uZ', z).set('uAnchor', anchor).set('uLead', def.graphite).set('uFade', this.fade);
     if (fresh) this.mesh.setVerts(this.verts, this.n * FLOATS);

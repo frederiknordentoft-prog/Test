@@ -20,17 +20,17 @@ const HAND: Record<string, { w: number; lines: Pt[][] }> = {
   n: { w: 0.48, lines: [[[0.04, 0.48], [0.09, 0.62], [0.08, 1]], [[0.09, 0.68], [0.26, 0.47], [0.36, 0.62], [0.35, 0.9], [0.46, 0.98]]] },
 };
 const GAP = 0.13, SPACE = 0.42;
-const PENCIL = '#2C4256';
+const PENCIL = '#2C4256', CHALK = '#AFC4C2';
 
 export type Measure = { x0: number; y0: number; x1: number; y1: number; terns: number };
 
-/** A thin pencil dimension line: end ticks, a mark for every square, and the number written beside it. */
-export function measureSheet(m: Measure): Baked {
-  const l = new LayerBuilder(1, false), dx = m.x1 - m.x0, dy = m.y1 - m.y0, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+/** A thin pencil dimension line: end ticks, a mark for every square, and the number written beside it. In the dark it is chalk. */
+export function measureSheet(m: Measure, dark = false): Baked {
+  const l = new LayerBuilder(1, false), paint = dark ? CHALK : PENCIL, dx = m.x1 - m.x0, dy = m.y1 - m.y0, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
   // Beside the thing measured: above a gap, to the left of a height.
   const nx = uy === 0 ? 0 : -Math.abs(uy), ny = uy === 0 ? -1 : 0, off = 0.55;
   const at = (t: number, n: number): Pt => [m.x0 + ux * t + nx * n, m.y0 + uy * t + ny * n];
-  const pen = (pts: readonly Pt[], w: number) => l.strip(pts, (t) => w * (0.75 + 0.35 * Math.sin(t * 7 + pts[0]![0])), { paint: PENCIL, mat: Mat.ink, step: 0.1 });
+  const pen = (pts: readonly Pt[], w: number) => l.strip(pts, (t) => w * (0.75 + 0.35 * Math.sin(t * 7 + pts[0]![0])), { paint, mat: Mat.ink, step: 0.1 });
   const bow = (t: number) => 0.035 * Math.sin((t / len) * 5.1);
   pen(Array.from({ length: 9 }, (_, i) => at((len * i) / 8, off + bow((len * i) / 8))), 0.028);
   for (let i = 0; i <= Math.round(len); i++) { const t = Math.min(i, len), end = i === 0 || i === Math.round(len), h = end ? 0.42 : 0.14; pen([at(t - 0.02, off - (end ? 0.4 : h)), at(t + 0.02, off + h)], end ? 0.034 : 0.022); }
@@ -42,7 +42,7 @@ export function measureSheet(m: Measure): Baked {
   for (const c of text) {
     const g = HAND[c];
     if (!g) { x += SPACE * size; continue; }
-    for (const line of g.lines) l.strip(line.map((p): Pt => { const q: [number, number] = [x + (p[0] + (1 - p[1]) * 0.08) * size, top + p[1] * size]; return p[2] ? [q[0], q[1], 1] : q; }), (t) => 0.043 * size * (0.8 + 0.3 * Math.sin(t * 5 + x)), { paint: PENCIL, mat: Mat.ink, step: 0.05 });
+    for (const line of g.lines) l.strip(line.map((p): Pt => { const q: [number, number] = [x + (p[0] + (1 - p[1]) * 0.08) * size, top + p[1] * size]; return p[2] ? [q[0], q[1], 1] : q; }), (t) => 0.043 * size * (0.8 + 0.3 * Math.sin(t * 5 + x)), { paint, mat: Mat.ink, step: 0.05 });
     x += (g.w + GAP) * size;
   }
   return l.bake();

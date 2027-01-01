@@ -2,6 +2,7 @@ import { FRAME_GLSL, setFrame, type Frame } from '../core/frame';
 import { Mesh, Program, type GL } from '../core/gl';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { rng } from '../core/rng';
+import { CRUMB_FS, CRUMB_VS } from '../creature/glsl';
 import { profileAt, VOID, type PageDef, type Profile, type Things } from '../sim/page';
 import { NIGHT_GLSL, type Night } from './dark';
 import type { Kit } from './resources';
@@ -178,13 +179,13 @@ void main(){ vec3 n=normalize(vN); float px=1./uPpt, nz=clamp(n.z,0.,1.);
   c=mix(c,inNight(c,vP,1.,mm),.14);
   o=vec4(c,1.)*uShow; }`;
 /** Shadows, rubbed places and crumbs: points that say how light and how thick they are. */
-const FLAT_VS = FRAME_GLSL + `in vec4 aAt; out vec2 vT; void main(){ vT=aAt.zw; gl_Position=project(aAt.xy,1.); }`;
-const FLAT_FS = `in vec2 vT; out vec4 o; void main(){ o=vec4(mix(vec3(.035,.05,.13),vec3(.95,.94,.92),vT.x)*vT.y,vT.y); }`;
+const FLAT_VS = FRAME_GLSL + `in vec3 aAt; out float vA; void main(){ vA=aAt.z; gl_Position=project(aAt.xy,1.); }`;
+const FLAT_FS = `in float vA; out vec4 o; void main(){ o=vec4(vec3(.035,.05,.13)*vA,vA); }`;
 
-let made: { gl: GL; skin: Program; flat: Program; mesh: Mesh } | null = null;
+let made: { gl: GL; skin: Program; flat: Program; crumb: Program; mesh: Mesh } | null = null;
 let cut: Cut | null = null;
 function tools(gl: GL) {
-  if (made?.gl !== gl) { cut ??= sculpt(); made = { gl, skin: new Program(gl, SKIN_VS, SKIN_FS, ['aAt', 'aOut', 'aLie', 'aWho', 'aHow']), flat: new Program(gl, FLAT_VS, FLAT_FS, ['aAt']), mesh: new Mesh(gl, [4, 4, 4, 4, 4], cut.verts, cut.idx) }; }
+  if (made?.gl !== gl) { cut ??= sculpt(); made = { gl, skin: new Program(gl, SKIN_VS, SKIN_FS, ['aAt', 'aOut', 'aLie', 'aWho', 'aHow']), flat: new Program(gl, FLAT_VS, FLAT_FS, ['aAt']), crumb: new Program(gl, CRUMB_VS, CRUMB_FS, ['aPos', 'aC', 'aBit']), mesh: new Mesh(gl, [4, 4, 4, 4, 4], cut.verts, cut.idx) }; }
   return made;
 }
 
@@ -200,13 +201,16 @@ const len = (x: number, y: number) => Math.sqrt(x * x + y * y);
 const ROUND = 7.4, STAND = 0.66;
 /** Heights over the ground that the shadow is worked out at, and the corners of the two triangles between four of them: 1 the next column, 2 the next row. */
 const ROWS = [15, 5, 0.02, -0.4, -1.2, -3.6], QUAD = [0, 1, 2, 1, 3, 2];
-const SCRAPS = 90, COLUMNS = 40, FLAT_FLOATS = 4, LINE_FLOATS = 5, LINES = 3000;
-type Scrap = { x: number; y: number; vx: number; vy: number; turn: number; spin: number; size: number; life: number; pen: boolean };
+const SCRAPS = 90, COLUMNS = 40, FLAT_FLOATS = 3, SCRAP_FLOATS = 6, LINE_FLOATS = 5, LINES = 3000;
+/** A rolled crumb of eraser: half its length and width, and how much of the ink is in it. */
+type Scrap = { x: number; y: number; vx: number; vy: number; turn: number; spin: number; len: number; wide: number; ink: number; life: number };
+/** The colours creature/view.ts gives its own. */
+const RUBBED = Float32Array.of(0.52, 0.57, 0.70), RUBBER = Float32Array.of(0.74, 0.79, 0.90);
 
 export class Hand {
   private bones = new Float32Array(BONES * 12); private pose: Bone[] = [...REST]; private tips: V3[] = DIGITS.map(() => [0, 0, 0]);
   private lines: Mesh; private lineData = new Float32Array(LINES * LINE_FLOATS); private n = 0;
-  private flats: Mesh; private flatData = new Float32Array((COLUMNS * 5 * 6 + SCRAPS * 6) * FLAT_FLOATS); private m = 0; /** For each column how dark it is at every height, and then its ground. */ private darks = new Float32Array((COLUMNS + 1) * 7);
+  private flats: Mesh; private flatData = new Float32Array(COLUMNS * 5 * 6 * FLAT_FLOATS); private m = 0; private rolls: Mesh; private rollData = new Float32Array(SCRAPS * 6 * SCRAP_FLOATS); /** For each column how dark it is at every height, and then its ground. */ private darks = new Float32Array((COLUMNS + 1) * 7);
   private scraps: Scrap[] = []; private r = rng(77);
   private line: Profile; private show = 0; private x = NaN; private speed = 0; private time = 0;
   /** Closed around something, open again, reaching for somebody, lying down: 0..1 each. And what it had when we last looked. */
@@ -215,10 +219,10 @@ export class Hand {
 
   constructor(private gl: GL, private kit: Kit, private page: PageDef, ready?: Cut) {
     cut ??= ready ?? null; tools(gl);
-    this.lines = new Mesh(gl, [2, 2, 1], this.lineData, undefined, true); this.flats = new Mesh(gl, [4], this.flatData, undefined, true);
+    this.lines = new Mesh(gl, [2, 2, 1], this.lineData, undefined, true); this.flats = new Mesh(gl, [2, 1], this.flatData, undefined, true); this.rolls = new Mesh(gl, [2, 2, 2], this.rollData, undefined, true);
     this.line = page.ground.filter(([, y]) => y < VOID);
   }
-  get tris() { return tools(this.gl).mesh.count / 3 + this.n + this.m / 3; }
+  get tris() { return tools(this.gl).mesh.count / 3 + this.n + this.m / 3 + this.scraps.length * 2; }
   /** Over a hole it feels its way as if the ground went on. */
   private floor = (x: number) => -profileAt(this.line, x);
 
@@ -236,13 +240,14 @@ export class Hand {
     this.reach = damp(this.reach, lies || t.content > 0 ? 0 : smooth(0.3, 1, t.after), 2.2, dt); this.up = damp(this.up, -t.handY, 6, dt);
     this.stand();
     const [fx, fy] = this.tips[0]!;
-    if (t.content > 0 && !this.let) { if (this.r() < dt * 22) this.scrap(fx, fy, 1.2, this.r() < 0.35); if (open) { this.let = true; for (let i = 0; i < 46; i++) this.scrap(fx, fy, 8, i % 3 === 0); } }
-    for (const s of this.scraps) { s.life -= dt; s.vy -= 11 * dt; s.vx *= 1 - 0.8 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.turn += s.spin * dt; const g = this.floor(s.x) + 0.05; if (s.y < g) { s.y = g; s.vy *= -0.2; s.vx *= 0.5; s.spin *= 0.4; } }
+    if (t.content > 0 && !this.let) { if (this.r() < dt * 22) this.scrap(fx, fy, 1); if (open) { this.let = true; for (let i = 0; i < 46; i++) this.scrap(fx, fy, 3); } }
+    for (const s of this.scraps) { s.life -= dt; s.vy -= 11 * dt; s.vx *= 1 - 0.8 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.turn += s.spin * dt; const g = this.floor(s.x) + 0.05 - 0.4 * s.ink; if (s.y < g) { s.y = g; s.vy *= -0.2; s.vx *= 0.5; s.spin *= 0.4; } }
     this.scraps = this.scraps.filter((s) => s.life > 0);
   }
-  private scrap(x: number, y: number, v: number, pen: boolean) {
+  /** They fall and are gone; one in nine stays on the ground a little. */
+  private scrap(x: number, y: number, v: number) {
     const { r } = this, a = 6.28 * r();
-    if (this.scraps.length < SCRAPS) this.scraps.push({ x: x + r() - 0.5, y: y + r() - 0.5, vx: Math.cos(a) * v * r() + 1, vy: Math.abs(Math.sin(a)) * v * (0.4 + 0.8 * r()), turn: a, spin: (r() - 0.5) * 12, size: pen ? 0.35 + 0.5 * r() : 0.12 + 0.17 * r(), life: 1.4 + 1.6 * r(), pen });
+    if (this.scraps.length < SCRAPS) this.scraps.push({ x: x + 2 * (r() - 0.5), y: y + r() - 0.5, vx: Math.cos(a) * v * r() + 0.6, vy: v * (0.2 - 1.3 * r()), turn: a, spin: (r() - 0.5) * 18, len: 0.1 + 0.17 * r() * r(), wide: 0.07 + 0.06 * r(), ink: 0.7 * r() * r(), life: r() < 0.11 ? 2.2 : 0.5 + 0.45 * r() });
   }
 
   // ---- the pose ----
@@ -324,7 +329,7 @@ export class Hand {
 
   // ---- shadow and crumbs ----
 
-  private point(x: number, y: number, tone: number, a: number) { const v = this.flatData; let o = this.m++ * FLAT_FLOATS; v[o++] = x; v[o++] = -y; v[o++] = tone; v[o] = a; }
+  private point(x: number, y: number, a: number) { const v = this.flatData; let o = this.m++ * FLAT_FLOATS; v[o++] = x; v[o++] = -y; v[o] = a; }
   /** It darkens the page ahead of it before it is there; under every finger lies its own small shadow, sharper the nearer it is to the ground. */
   private gloom(f: Frame) {
     const { x, tips, show, rest } = this, near = (1 - 0.72 * rest) * show, x0 = Math.max(x - 12, f.camX - f.resX / f.ppt / 2 - 1), dx = (x + 15 - x0) / COLUMNS;
@@ -337,14 +342,16 @@ export class Hand {
       const all = near * smooth(x - 11, x - 7, px), o = i * 7;
       dark[o] = dark[o + 5] = 0; dark[o + 1] = all * 0.20 * fall; dark[o + 2] = all * 0.34 * fall; dark[o + 3] = all * Math.min(0.8, 0.46 * fall + own); dark[o + 4] = all * Math.min(0.8, 0.34 * fall + 0.3 * own); dark[o + 6] = g;
     }
-    for (let i = 0; i < COLUMNS; i++) for (let k = 0; k < 5; k++) for (const c of QUAD) { const q = i + (c & 1), r = k + (c >> 1); this.point(x0 + q * dx, dark[q * 7 + 6]! + ROWS[r]!, 0, dark[q * 7 + r]!); }
+    for (let i = 0; i < COLUMNS; i++) for (let k = 0; k < 5; k++) for (const c of QUAD) { const q = i + (c & 1), r = k + (c >> 1); this.point(x0 + q * dx, dark[q * 7 + 6]! + ROWS[r]!, dark[q * 7 + r]!); }
   }
-  private crumbs() {
-    this.m = 0;
-    for (const s of this.scraps) {
-      const c = Math.cos(s.turn), q = Math.sin(s.turn), a = Math.min(1, s.life * 2), flat = s.pen ? 0.035 / s.size : 1, at = (u: number, v: number) => this.point(s.x + (u * c - v * flat * q) * s.size, s.y + (u * q + v * flat * c) * s.size, s.pen ? 0.5 : v > 0 ? 1 : 0.72, a);
-      at(-1, -0.3); at(0.2, -0.6); at(1, 0.2); at(-1, -0.3); at(1, 0.2); at(-0.3, 0.6);
+  private crumbs(f: Frame) {
+    const { rollData: v, scraps } = this, p = tools(this.gl).crumb; let o = 0;
+    if (!scraps.length) return;
+    for (const s of scraps) {
+      const c = Math.cos(s.turn), q = Math.sin(s.turn), a = smooth(0, 0.3, s.life);
+      for (const k of QUAD) { const ex = k & 1 ? 1 : -1, ey = k >> 1 ? 1 : -1, l = ex * s.len, w = ey * s.wide; v[o++] = s.x + l * c - w * q; v[o++] = -(s.y + l * q + w * c); v[o++] = ex; v[o++] = ey; v[o++] = a; v[o++] = s.ink; }
     }
+    setFrame(p.use(), f).set('uPen', RUBBED).set('uWhite', RUBBER); this.rolls.setVerts(v, o); this.rolls.draw();
   }
   private flat(f: Frame) { const p = tools(this.gl).flat; setFrame(p.use(), f); this.flats.setVerts(this.flatData, this.m * FLAT_FLOATS); this.flats.draw(); }
 
@@ -362,7 +369,7 @@ export class Hand {
     setFrame(kit.wispLine.use(), f).set('uPaper', kit.paper).set('uWisp', this.at).set('uPar', 1).set('uZ', 0).set('uAnchor', this.anchor).set('uLead', this.graphite).set('uFade', this.fade);
     night.set(kit.wispLine);
     this.lines.setVerts(this.lineData, this.n * LINE_FLOATS); this.lines.draw(gl.TRIANGLE_STRIP);
-    this.crumbs(); if (this.m) this.flat(f);
+    this.crumbs(f);
   }
-  dispose() { this.lines.dispose(); this.flats.dispose(); }
+  dispose() { this.lines.dispose(); this.flats.dispose(); this.rolls.dispose(); }
 }

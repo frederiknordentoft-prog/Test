@@ -1,4 +1,4 @@
-// What the shaders know about the ground a creature stands on: a line of heights, the hole in it if there is one, and how it stands.
+// What the shaders know about the ground a creature stands on: a line of heights, the holes in it, and how it stands.
 import { damp, smooth } from '../core/math';
 import type { Tern } from '../core/types';
 import { isVoid } from '../sim/terrain';
@@ -6,6 +6,9 @@ import type { Ground } from './legs';
 
 /** Samples of the ground handed to the shaders. */
 export const FLOOR = 32;
+/** The most holes it can have there, and how many times between two samples somebody looks for one. */
+export const HOLES = 8;
+const LOOKS = 3;
 
 /** Steeper than this it is a wall, dy/dx. */
 const STEEP = 1.6;
@@ -20,35 +23,51 @@ export class Footing {
   touch = 1;
   /** x of the first sample, and the step. */
   readonly span: [number, number] = [0, 1];
-  /** The hole in the ground, from x to x. */
-  readonly gap: [number, number] = [0, 0];
+  /** The holes in the ground from left to right: from x to x, and how high the ground is at either edge. */
+  readonly holes = new Float32Array(4 * HOLES); count = 0;
   /** A point of the line it stands on, and the slope of that line. */
   readonly base: [number, number, number] = [0, 0, 0];
 
-  /** x0..x1: the stretch that matters. */
+  /** x0..x1: the stretch that matters. Stones, cracks and torn threads come and go: this is how it is right now. */
   read(ground: Ground, x0: Tern, x1: Tern): void {
-    const { heights, span, gap } = this, dx = (x1 - x0) / (FLOOR - 1);
-    span[0] = x0; span[1] = dx; gap[0] = gap[1] = 0;
-    let first = -1, last = -1;
-    for (let i = 0; i < FLOOR; i++) {
-      heights[i] = ground(x0 + i * dx);
-      if (!isVoid(heights[i]!) || (first >= 0 && last < i - 1)) continue;
-      if (first < 0) first = i;
-      last = i;
+    const { heights, span, holes } = this, n = LOOKS * (FLOOR - 1), dx = (x1 - x0) / n;
+    span[0] = x0; span[1] = LOOKS * dx; this.count = 0;
+    let open = false, o = 0;
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + i * dx, g = ground(x), empty = isVoid(g);
+      if (i % LOOKS === 0) heights[i / LOOKS] = g;
+      if (empty === open) continue;
+      if (empty) {
+        if (this.count === HOLES) continue;
+        o = 4 * this.count++;
+        const e = i ? edge(ground, x - dx, x) : x0 - 1e3, y = i ? ground(e) : 1e3;
+        holes[o] = e; holes[o + 1] = x1 + 1e3; holes[o + 2] = holes[o + 3] = y;
+      } else {
+        const e = edge(ground, x, x - dx), y = (holes[o + 3] = ground(e));
+        holes[o + 1] = e; if (isVoid(holes[o + 2]!)) holes[o + 2] = y;
+      }
+      open = empty;
     }
-    if (first < 0) return;
-    gap[0] = first ? edge(ground, x0 + (first - 1) * dx, x0 + first * dx) : x0 - 1e3; gap[1] = last < FLOOR - 1 ? edge(ground, x0 + (last + 1) * dx, x0 + last * dx) : x1 + 1e3;
-    // Up to the edge the ground is as high as at the edge.
-    const l = first ? ground(gap[0]) : NaN, r = last < FLOOR - 1 ? ground(gap[1]) : NaN;
-    for (let i = first; i <= last; i++) heights[i] = Number.isNaN(r) || (!Number.isNaN(l) && x0 + i * dx < (gap[0] + gap[1]) / 2) ? l : r;
-    for (let i = 0; i < FLOOR; i++) if (isVoid(heights[i]!)) heights[i] = Number.isNaN(l) ? Number.isNaN(r) ? 1e3 : r : l;
+    // Over a hole the ground is as high as at the nearer edge.
+    for (let i = 0; i < FLOOR; i++) if (isVoid(heights[i]!)) heights[i] = this.beside(x0 + i * span[1]);
+  }
+  private beside(x: Tern): Tern {
+    const { holes } = this;
+    for (let o = 0; o < 4 * this.count; o += 4) if (x <= holes[o + 1]!) return holes[x < (holes[o]! + holes[o + 1]!) / 2 ? o + 2 : o + 3]!;
+    return 1e3;
+  }
+  /** Is there a hole anywhere between two neighbouring samples? */
+  private torn(i: number): boolean {
+    const { holes, span: [x0, dx] } = this;
+    for (let o = 0; o < 4 * this.count; o += 4) if (holes[o]! < x0 + (i + 1) * dx && holes[o + 1]! > x0 + i * dx) return true;
+    return false;
   }
   stand(x: Tern, y: Tern, slope: number): void { this.base[0] = x; this.base[1] = y; this.base[2] = Math.abs(slope) > STEEP ? 0 : slope; }
-  /** After read. Everything the ground does to the body fades out towards a wall, and in the air: neither is a floor. */
+  /** After read. Everything the ground does to the body fades out towards a wall, and in the air: neither is a floor. Across a hole there is no wall, however high the other side is. */
   weigh(grounded: boolean, dt: number): void {
     const { heights: h, floor, span: [, dx] } = this, last = FLOOR - 1;
     this.touch = damp(this.touch, grounded ? 1 : 0, 12, dt);
-    for (let i = 0; i < FLOOR; i++) { floor[2 * i] = h[i]!; floor[2 * i + 1] = 1 - smooth(0.9, STEEP, Math.max(Math.abs(h[i]! - h[Math.max(0, i - 1)]!), Math.abs(h[Math.min(last, i + 1)]! - h[i]!)) / dx); }
+    for (let i = 0, was = 0; i < FLOOR; i++) { const up = i < last && !this.torn(i) ? Math.abs(h[i + 1]! - h[i]!) : 0; floor[2 * i] = h[i]!; floor[2 * i + 1] = 1 - smooth(0.9, STEEP, Math.max(was, up) / dx); was = up; }
     for (let i = 1; i <= last; i++) { const o = 2 * i + 1, p = 2 * (last - i) + 1; floor[o] = Math.min(floor[o]!, floor[o - 2]! + dx / FADE); floor[p] = Math.min(floor[p]!, floor[p + 2]! + dx / FADE); }
   }
 }

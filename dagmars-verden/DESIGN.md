@@ -26,6 +26,8 @@ Falmet verden = gråt papir med blyantsstreg. Restaureret = akvarel i fuld farve
 - **Blyanten:** en blyant ligger i sidens nederste venstre hjørne og åbner arket (ud over at holde på væsnet).
 
 - **Skoven (side 5–8):** her tæller det, man er lavet af. Søen, stammen på stenen, harpiksen og den sovende bor i `sim/things.ts`; `livePage` giver hver side sin egen bevægelige grund.
+- **Natten (side 9–12):** lys er en ting i reglerne (`sim/light.ts`), og billedet bruger samme lys (`world/dark.ts`). Sten findes kun, når de er belyst; tråden er sidens grund, som giver sig; den sky i passagen er en blød væg.
+- **Hånden (side 12):** `sim/chase.ts` styrer jagten. `rig/lose.ts` klipper et lems streger ud, resten rigges i workeren og overtager kroppen midt i løbet. Tegningen i bogen røres aldrig.
 - **Flokken:** fra side 6 skifter man væsen ved at trykke på det.
 
 ## Koordinater

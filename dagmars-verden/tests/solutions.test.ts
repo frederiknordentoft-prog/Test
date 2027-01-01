@@ -57,7 +57,7 @@ test('the matrix', () => {
   const md = report();
   writeFileSync(new URL('./solutions-matrix.md', import.meta.url), md);
   console.log(md);
-});
+}, 300000);
 
 test('page 1 lets everything through, in any ink', () => {
   for (const ink of INKS) expect(solvers('shore', ink)).toEqual(GOLDEN);

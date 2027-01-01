@@ -7,6 +7,7 @@ import { hash, rng } from '../core/rng';
 import type { Drawing, InkId, PageId, Rig, Tern } from '../core/types';
 import type { Baked, InkRenderer } from '../ink/renderer';
 import { lampOf, shines, type Light } from '../sim/light';
+import { VOID } from '../sim/page';
 import { isVoid, waterAt } from '../sim/terrain';
 import { THREADS, type Animator } from './animator';
 import { Crumbs } from './crumbs';
@@ -245,8 +246,9 @@ export class CreatureView {
     const b = a.follows, { footing, rig: { bounds } } = this;
     if (!b) return;
     const reach = 0.6 * bounds.w + 1, far = 1.1 * bounds.h * Math.min(2, Math.abs(f.lightX / f.lightY)), ink = b.mode === 'ink', x0 = ink ? Math.min(b.inkFrom.x, b.inkTo.x) : b.x, x1 = ink ? Math.max(b.inkFrom.x, b.inkTo.x) : b.x;
-    footing.read(a.floorAt, x0 - reach - (f.lightX > 0 ? far : 0), x1 + reach + (f.lightX < 0 ? far : 0));
-    const g = a.floorAt(b.x), hole = isVoid(g), flying = b.mode === 'air' || b.mode === 'swim' || ink;
+    // Nobody can hide behind a thread.
+    const web = a.place?.web, g = a.floorAt(b.x), flying = b.mode === 'air' || b.mode === 'swim' || ink, hole = isVoid(g) || flying && (web || a.place?.shades) !== undefined && b.y > g + 0.6;
+    footing.read(web && flying ? (x) => (x > web.x0 && x < web.x1 ? VOID : a.floorAt(x)) : a.floorAt, x0 - reach - (f.lightX > 0 ? far : 0), x1 + reach + (f.lightX < 0 ? far : 0));
     if (!flying) footing.stand(b.x, b.y - b.settle, b.mode === 'topple' ? 0 : b.slope);
     else if (hole) footing.stand(b.x, Math.min(footing.heights[0]!, footing.heights[FLOOR - 1]!), 0);
     else footing.stand(b.x, g, (a.floorAt(b.x + 0.4) - a.floorAt(b.x - 0.4)) / 0.8);
@@ -283,7 +285,7 @@ export class CreatureView {
   }
   /** What the hand has rubbed out is on its way to it, or comes home. */
   private scatter(f: Frame, a: Animator, p: Program): void {
-    const t = a.place?.things, b = a.follows, n = this.crumbs!.step(Math.min(this.passed, a.shed?.t ?? 9), a.verts, t && t.handX > -90 ? t.handX : (b?.x ?? 0) - 9, t && t.handX > -90 ? t.handY : b?.y ?? 0);
+    const t = a.place?.things, b = a.follows, n = this.crumbs!.step(Math.min(this.passed, a.shed?.t ?? 0.1), a.verts, t && t.handX > -90 ? t.handX : (b?.x ?? 0) - 9, t && t.handX > -90 ? t.handY : b?.y ?? 0);
     if (!n) return;
     const home = a.flowing, [c, d] = this.tint;
     setFrame(p.use(), f).set('uPen', home ? v3(d[0] + 0.12 * this.night, d[1] + 0.16 * this.night, d[2] + 0.28 * this.night) : v3(lerp(c[0], 0.62, 0.6), lerp(c[1], 0.66, 0.6), lerp(c[2], 0.78, 0.6))).set('uWhite', v3(0.74, 0.79, 0.90));
@@ -304,7 +306,7 @@ export class CreatureView {
     const { footing: g } = this;
     return setFrame(p.use(), f).set('uForm', this.form).set('uInk', this.baked.color.tex).set('uGrain', this.ink.grain).set('uRect', this.rect)
       .set('uFill', this.fill).set('uLine', this.line).set('uHand', this.hand).set('uSeed', this.seed).set('uPx', px).set('uWash', Math.max(0, this.wash)).set('uCold', this.cold)
-      .set('uSpan', g.span).set('uFloor', g.floor).set('uTouch', g.touch).set('uGap', g.gap).set('uBase', g.base).set('uLoose', this.loose).set('uDark', this.night).set('uLamp', this.lamps).set('uHue', this.hues).set('uGlow', this.has[3] ? this.burns : 0);
+      .set('uSpan', g.span).set('uFloor', g.floor).set('uTouch', g.touch).set('uHole', g.holes).set('uHoles', g.count).set('uBase', g.base).set('uLoose', this.loose).set('uDark', this.night).set('uLamp', this.lamps).set('uHue', this.hues).set('uGlow', this.has[3] ? this.burns : 0);
   }
   private surface(p: Program, f: Frame, a: Animator, px: number): Program {
     const { torso: t, bounds: { w, h } } = this.rig, e = a.verts, m = this.middle * STRIDE;
@@ -339,13 +341,14 @@ export class CreatureView {
   }
   private pour(f: Frame, p: Program, drops: Float32Array, box: Float32Array, dry: number): void {
     if (box[2]! < box[0]!) return;
-    this.common(p, f, f.ppt).set('uBox', box).set('uDrop', drops).set('uBow', dry > 0 || drops === this.strands ? STRAIGHT : this.liquid.bows).set('uDeep', this.tint[0]).set('uThin', this.tint[1]).set('uDry', dry).set('uLoose', this.flowing);
+    this.common(p, f, f.ppt).set('uBox', box).set('uDrop', drops).set('uBow', dry > 0 || drops === this.strands ? STRAIGHT : this.liquid.bows).set('uDeep', this.tint[0]).set('uThin', this.tint[1]).set('uDry', dry).set('uLoose', this.flowing).set('uGlow', dry === 0 && this.tint === LIQUID.glow ? this.burns : 0);
     this.gl.bindVertexArray(this.blank); this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, LIQUID_TILES * LIQUID_TILES); this.gl.bindVertexArray(null);
   }
 
   /** What a landing or a good shake sends flying. */
   private fling(a: Animator): void {
     if (a.fresh && a.shed) { a.fresh = false; const t = a.place?.things, b = a.follows; (this.crumbs ??= new Crumbs(this.gl)).burst(this.drawing, this.rig, a.shed, a.verts, a.hand, t && t.handX > -90 ? Math.max(t.handX, a.eyeX - 14) : (b?.x ?? 0) - 9, b?.y ?? 0); }
+    if (a.grazed) { a.grazed = false; (this.crumbs ??= new Crumbs(this.gl)).graze(a.verts, a.heading); }
     if (a.dusk.bubbles) { this.add(a.eyeX + 0.3 * a.heading, a.eyeY + 0.25, a.dusk.bubbles, 0.5, BUBBLE); a.dusk.bubbles = 0; }
     for (let i = 0; i < a.stepCount; i++) { const s = a.steps[i]!; this.puff(s.x, s.y, 3, 0.5 + s.strength); }
     if (a.thud > 0) { for (let i = 0; i < a.patchCount; i++) this.add(a.patches[4 * i]!, a.patches[4 * i + 1]!, Math.round((2 + 5 * a.thud) * Math.min(1, 4 / a.patchCount)), 0.9 + 1.5 * a.thud, DUST); a.thud = 0; }

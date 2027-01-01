@@ -5,6 +5,7 @@ import { Animator } from '../src/creature/animator';
 import { derivePersonality } from '../src/creature/personality';
 import { DROPS, Liquid } from '../src/creature/liquid';
 import { STRIDE } from '../src/creature/skeleton';
+import { PAGES } from '../src/pages';
 import { createBody, stepBody, type Body } from '../src/sim/body';
 import { profileAt, VOID, type PageDef } from '../src/sim/page';
 import { GOLDEN, living, type Living } from './golden';
@@ -174,6 +175,25 @@ test('a fall runs out of the hole, over its edge, and stands up where the body i
     for (let i = 0; i < 140; i++) ink.rest(DT);
     expect(ink.wet, name).toBe(0);
   }
+});
+
+test('over stones its trail has no thread out into the air', () => {
+  const stones = PAGES.dark.shades!, ground = (x: number): number => (x < 16.5 ? 0 : stones.find((s) => x > s.x0 && x < s.x1)?.y ?? VOID);
+  const l = living('bird'), { anim, run } = actor(l, FLAT), ink = new Liquid(l.drawing, l.rig);
+  run(go(0));
+  let threads = 0;
+  for (const s of stones) {
+    const x = s.x0 - 0.2;
+    ink.fall(0, anim.verts, 1, { x, y: 4 }, { x: 6, y: 0 }, ground);
+    for (let i = 0; i < DROPS - 1; i++) {
+      const o = 4 * i; if (!(ink.stain[o + 2]! > 0 && ink.stain[o + 3]! > 0)) continue;
+      threads++;
+      expect(ink.stain[o + 6]!, `from ${x}, drop ${i}`).toBeGreaterThan(0);
+      if (i < 16) for (let k = 0; k <= 8; k++) expect(ground(ink.stain[o]! + (ink.stain[o + 4]! - ink.stain[o]!) * k / 8), `from ${x}, drop ${i}`).toBeLessThan(VOID / 2);
+    }
+    ink.rest(9);
+  }
+  expect(threads).toBeGreaterThan(10);
 });
 
 test('is cheap', () => {

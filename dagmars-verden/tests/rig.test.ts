@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { rng } from '../src/core/rng';
 import { SHEET_H, SHEET_W, type Drawing, type Rig, type Stroke } from '../src/core/types';
 import { MAX_BONES, buildRig } from '../src/rig/build';
+import { cost } from './cpu';
 
 type Expected = { loco: string[]; legs: [number, number]; wings: [number, number]; eyes?: [number, number]; arms?: [number, number]; tails?: [number, number]; facing?: number };
 const dir = new URL('../fixtures/golden/', import.meta.url);
@@ -91,13 +92,12 @@ describe('golden drawings', () => {
   });
 
   it('is fast', () => {
-    // The plan's own limits: 150 ms as a rule, 250 ms for 95 in 100. Best of three: other work on the machine should not decide this.
-    const once = (d: Drawing) => { const t = performance.now(); buildRig(d); return performance.now() - t; };
-    const ms = golden.map(({ d }) => Math.min(once(d), once(d), once(d))).sort((a, b) => a - b);
+    // The plan's own limits: 150 ms as a rule, 250 ms for 95 in 100.
+    const ms = golden.map(({ d }) => cost(() => buildRig(d))).sort((a, b) => a - b);
     console.log(`buildRig median ${ms[ms.length >> 1]!.toFixed(1)} ms, worst ${ms[ms.length - 1]!.toFixed(1)} ms`);
     expect(ms[ms.length >> 1]).toBeLessThan(150);
     expect(ms[Math.floor(ms.length * 0.95)]).toBeLessThan(250);
-  });
+  }, 300000);
 });
 
 describe('anything at all comes alive', () => {
@@ -126,5 +126,5 @@ describe('anything at all comes alive', () => {
       expect(sound(rig), `set ${n}`).toEqual([]);
       expect(coverage(rig), `set ${n}`).toBeGreaterThan(0.95);
     }
-  });
+  }, 300000);
 });

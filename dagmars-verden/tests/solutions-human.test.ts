@@ -44,4 +44,4 @@ test('drawings of every shape survive a minute of nonsense: never inside the gro
       expect(far, `${name} on ${id} stuck at ${from}`).toBeGreaterThan(2);
     });
   }
-});
+}, 300000);

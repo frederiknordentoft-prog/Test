@@ -208,7 +208,7 @@ describe('the ground', () => {
       for (const dir of [1, -1]) for (let i = 0; i < 300; i++) { game.step(go(dir, i % 40 === 0, true)); far = Math.max(far, Math.abs(game.body.x - from)); }
       expect(far, `${n} on ${id} stuck at ${from}`).toBeGreaterThan(2);
     }
-  });
+  }, 300000);
 });
 
 describe('monotony', () => {

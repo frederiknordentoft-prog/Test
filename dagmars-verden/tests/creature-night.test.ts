@@ -10,6 +10,7 @@ import { lookingAs, nextLoss, withoutLimb } from '../src/rig/lose';
 import { emit, floorAt, toInk } from '../src/sim/body';
 import { profileAt, type PageDef } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
+import { cost, CHEAP } from './creature-cost';
 import { living } from './golden';
 
 const DT = 1 / 60;
@@ -115,6 +116,12 @@ describe('the hand takes a limb', () => {
     it.go(0, 110);
     expect(hidden(it.anim)).toBe(0);
   });
+  test('somebody with nothing to lose gets a fright and keeps everything', () => {
+    const it = actor('ball', 'ink', 'hand', 20, chased);
+    it.go(1, 20); emit(it.run.body, 'rubbed', -1); it.anim.tick();
+    expect(it.anim.grazed).toBe(true); expect(it.anim.shed).toBe(null); expect(it.anim.crumbled).toBe(false);
+    it.go(1, 30); expect(hidden(it.anim)).toBe(0);
+  });
   test('it looks over its shoulder', () => {
     const it = actor('cat', 'ink', 'hand', 20, (page, { body }) => { Object.assign(page.things!, { handX: body.x - 6, handY: body.y - 2, after: 1, content: 2 }); });
     let back = 0;
@@ -152,8 +159,7 @@ describe('the night', () => {
   test('the night is cheap', () => {
     for (const it of [actor('spider', 'feather', 'thread', 24), actor('cat', 'graphite', 'deep', 22), actor('giraffe', 'ink', 'hand', 24, chased), actor('cat', 'ink', 'dark', 14.5)]) {
       it.go(1, 60);
-      const best = Math.min(...[0, 1, 2, 3, 4].map(() => { const t = performance.now(); for (let i = 0; i < 100; i++) it.anim.update(DT, 1); return (performance.now() - t) / 100; }));
-      expect(best).toBeLessThan(0.6);
+      expect(cost(() => it.anim.update(DT, 1))).toBeLessThan(CHEAP);
     }
   });
   test('the same drawing does the same thing', () => {

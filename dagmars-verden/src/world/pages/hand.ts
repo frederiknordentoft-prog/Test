@@ -82,7 +82,7 @@ function sky(): LayerBuilder {
   const l = new LayerBuilder(0.2), r = rng(12);
   const moon: Pt[] = []; for (let i = 0; i <= 12; i++) { const a = -1.9 + (i / 12) * 3.5; moon.push([60.4 + 1.15 * Math.cos(a), -15.6 + 1.15 * Math.sin(a), i % 12 ? undefined : 1]); } for (let i = 11; i > 0; i--) { const a = -1.9 + (i / 12) * 3.5; moon.push([60.05 + 1.02 * Math.cos(a), -15.72 + 1.06 * Math.sin(a)]); }
   l.sheet(moon, { paint: '#FFF8E4', shade: null, step: 0.12, depth: 0.1, line: 0.3 });
-  for (const [x, y, w, h, t] of [[48, -12.6, 17, 0.9, 0.02], [66, -14.4, 15, 1.0, -0.03], [75, -11.2, 18, 0.9, -0.02], [58, -9.6, 13, 0.6, 0.01], [80, -17.6, 14, 1.2, -0.05], [72, -8.4, 16, 0.5, -0.01]] as const) { const d = smooth(52, 84, x + w / 2); rag(l, r, x, y, w, h, d > 0.5 ? ['#A48FC0', '#FFC4B2'] : ['#6F7CC0', '#B7A4D0'], 0.5, t, 1); }
+  for (const [x, y, w, h, t] of [[48, -12.6, 17, 0.9, 0.02], [66, -14.4, 15, 1.0, -0.03], [75, -11.2, 18, 0.9, -0.02], [58, -9.6, 13, 0.6, 0.01], [80, -17.6, 14, 1.2, -0.05], [72, -8.4, 16, 0.5, -0.01]] as const) { const d = smooth(52, 84, x + w / 2); rag(l, r, x, y, w, h, d > 0.5 ? ['#A48FC0', '#FFC4B2'] : ['#6F7CC0', '#B7A4D0'], 0.5, t, 1, true); }
   return l;
 }
 
@@ -122,7 +122,7 @@ function morning(b: Block, end: number): LayerBuilder {
   const day = (px: number, y: number): RGB => { const v = clamp((y - H + 16) / 16, 0, 1), c = v < 0.55 ? mix3(hex('#A9B4E0'), hex('#E3C3D8'), v / 0.55) : mix3(hex('#E3C3D8'), hex('#FFDDC0'), (v - 0.55) / 0.45), s = Math.exp(-(((px - sun.x) / 9) ** 2) - ((y - sun.y) / 5) ** 2); return mix3(c, hex('#FFF1D2'), 0.85 * s); };
   sheet(0.3, [[end, y0, 1], [end, 15, 1]], Mat.sheet, day, { dx: -0.3, dy: 0.1, soft: 0.9, alpha: 0.42 });
   sunDisc(l, sun.x, sun.y, 1.35, '#FFFDF0', '#6A3A2E');
-  for (const [u, y, w, h] of [[3, H - 8.6, 12, 0.8], [13, H - 11.4, 13, 1.0], [6, H - 5.2, 8, 0.4]] as const) rag(l, r, x + u, y, w, h, ['#F6D8DC', '#E8A9A8'], 0.4, -0.02, 1);
+  for (const [u, y, w, h] of [[3, H - 8.6, 12, 0.8], [13, H - 11.4, 13, 1.0], [6, H - 5.2, 8, 0.4]] as const) rag(l, r, x + u, y, w, h, ['#F6D8DC', '#E8A9A8'], 0.4, -0.02, 1, true);
   const wide = end - x - 0.3, sea = (y: number, k: number) => ({ y, amp: 0.02 + k * 0.05, len: 4, top: k ? '#8FA3CC' : '#A9A8CC', low: k ? '#D9BFD0' : '#E9C4BE', glint: '#FFF0DC', drift: 0, deep: 9 });
   water(l, r, x + 0.5, x + wide, sea(H, 0), { x: sun.x, spread: 2.2, color: '#FFF6DE' }, null); surf(l, r, x + 0.5, x + wide, { ...sea(H + 2.1, 1), deep: 16 }, '#FFF9EE');
   ground(l, [b], NaN);

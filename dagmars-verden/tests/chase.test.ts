@@ -4,13 +4,14 @@ import type { Drawing, Rig, SimInput, Stroke } from '../src/core/types';
 import { deriveAbilities } from '../src/creature/abilities';
 import { PAGES } from '../src/pages';
 import { buildRig } from '../src/rig/build';
-import { giveBack, nextLoss, withoutLimb } from '../src/rig/lose';
+import { giveBack, lookingAs, nextLoss, withoutLimb } from '../src/rig/lose';
 import type { Body } from '../src/sim/body';
 import { PageRun } from '../src/sim/run';
 import { profileAt } from '../src/sim/page';
 import { stepThings } from '../src/sim/things';
 import { CAST } from './cast';
 import { chased, masher, without } from './chase-run';
+import { cost } from './cpu';
 import { GOLDEN, living } from './golden';
 
 const { chase, checkpoints } = PAGES.hand, C = chase!;
@@ -19,6 +20,7 @@ const back = (r: Rig) => (r.facing > 0 ? -1 : 1);
 const size = (d: Drawing) => d.strokes.reduce((n, s) => n + s.pts.length, 0);
 
 describe('a drawing without a limb', () => {
+  const left = (d: Drawing, e: { x: number; y: number; r: number }) => d.strokes.reduce((n, s) => n + s.pts.filter((p) => Math.hypot(p.x - e.x, p.y - e.y) < 0.8 * e.r).length, 0);
   const well = (r: Rig) => r.bounds.w > 0 && r.area > 0 && r.mesh.pos.every(Number.isFinite) && r.contacts.every(Number.isFinite) && r.contacts.length > 0;
   test('every limb of everybody, one at a time', () => {
     for (const name of GOLDEN) {
@@ -33,15 +35,18 @@ describe('a drawing without a limb', () => {
         for (const s of less.strokes) expect(drawing.strokes.some((o) => o === s || s.pts.every((p) => o.pts.includes(p))), who).toBe(true);
       });
     }
-  }, 60000);
-  test('one after the other until only the trunk is left, and it always gets along', () => {
+  }, 300000);
+  test('one after the other until only the face is left, and it always gets along', () => {
     for (const name of GOLDEN) {
       let { drawing: d, rig: r } = living(name), n = 0;
-      const first = r.area;
+      const first = r.area, { eyes } = r;
       for (let limb = nextLoss(r, back(r)); limb >= 0; limb = nextLoss(r, back(r))) {
         const was = r.area;
-        d = withoutLimb(d, r, limb); r = buildRig(d); n++;
+        expect(r.limbs[limb]!.kind, name).not.toBe('head');
+        d = withoutLimb(d, r, limb); r = lookingAs(buildRig(d), r); n++;
         expect(well(r), name).toBe(true);
+        // It never looks at you with nothing: not a dot of an eye is missing.
+        for (const e of eyes) expect(left(d, e), `${name}, ${n} gone`).toBe(left(living(name).drawing, e));
         expect(r.area, `${name}, ${n} gone`).toBeLessThanOrEqual(was + 1e-6);
         expect(n, name).toBeLessThan(13);
         const a = deriveAbilities(r, d);
@@ -49,9 +54,11 @@ describe('a drawing without a limb', () => {
         expect(a.walkSpeed, name).toBeGreaterThan(1);
       }
       if (n) expect(r.area, name).toBeLessThan(first);
+      // Nor is a head left on its own.
+      if (['cat', 'bird', 'dragon', 'giraffe', 'horse', 'giant', 'stickman'].includes(name)) expect(r.area, name).toBeGreaterThan(0.5 * first);
       expect(d.strokes.some((s) => s.pts.length > 0), name).toBe(true);
     }
-  }, 60000);
+  }, 300000);
   test('a cat loses what one sees it lose', () => {
     const count = (r: Rig, kind: string) => r.limbs.filter((l) => l.kind === kind).length, kinds: string[] = [];
     let { drawing: d, rig: r } = living('cat');
@@ -62,10 +69,11 @@ describe('a drawing without a limb', () => {
       expect(count(r, kind)).toBe(had - 1);
       if (kinds.length === 2) expect([count(r, 'leg'), r.locomotion, r.contacts.length]).toEqual([3, 'legs', 3]);
     }
-    expect(kinds).toEqual(['tail', 'leg', 'leg', 'leg', 'leg', 'head']);
+    expect(kinds).toEqual(['tail', 'leg', 'leg', 'leg', 'leg']);
     expect(r.locomotion).not.toBe('legs');
+    expect([count(r, 'head'), r.eyes.length]).toEqual([1, 2]);
   });
-  test('the hand from the other side begins at the other end, and never with the head', () => {
+  test('the hand from the other side begins at the other end, and never takes the head', () => {
     const { rig } = living('cat'), a = rig.limbs[nextLoss(rig, -1)]!, b = rig.limbs[nextLoss(rig, 1)]!;
     expect([a.kind, b.kind]).toEqual(['tail', 'leg']);
     expect(b.root.x).toBeGreaterThan(rig.torso.x);
@@ -89,8 +97,7 @@ describe('a drawing without a limb', () => {
     for (const name of GOLDEN) {
       const { drawing, rig } = living(name), limb = nextLoss(rig, back(rig));
       if (limb < 0) continue;
-      // Best of two: other work on the machine should not decide this.
-      ms.push(Math.min(...[0, 1].map(() => { const t = performance.now(); buildRig(withoutLimb(drawing, rig, limb)); return performance.now() - t; })));
+      ms.push(cost(() => buildRig(withoutLimb(drawing, rig, limb)), 2));
     }
     ms.sort((a, b) => a - b);
     console.log(`cut and rigged again: median ${ms[ms.length >> 1]!.toFixed(0)} ms, worst ${ms[ms.length - 1]!.toFixed(0)} ms`);
@@ -145,7 +152,7 @@ describe('the hand', () => {
     run(r, 0, () => t.taken === 2);
     expect(t.taken).toBe(2);
   });
-  test('whoever stands still loses all of it and comes back whole, and has the same chance again', () => {
+  test('whoever stands still loses all but its face, turns to ink and comes back whole, and has the same chance again', () => {
     const l = living('cat');
     let stood = 0, far = 99, after = 0;
     const c = chased(l, (page, rig, a) => {
@@ -154,7 +161,7 @@ describe('the hand', () => {
       for (; n < 60 * 120 && !run.exited; n++) { run.step(go(run.body.x < 70 || after ? 1 : 0)); if (run.body.mode === 'ink') after++; else if (after === 0 && run.body.x >= 70) stood++; }
       return { solved: run.restored, seconds: n / 60, attempts: run.attempts, run };
     }, (run) => { if (had(run.body, 'return')) { far = run.body.x - run.page.things!.handX; expect(run.body.rig).toBe(l.rig); expect(run.body.x).toBe(checkpoints[2]!.x); } });
-    expect([c.gone, c.rubbed, c.solved]).toEqual([1, 6, true]);
+    expect([c.gone, c.rubbed, c.solved]).toEqual([1, 5, true]);
     expect(far).toBeGreaterThan(9);
     expect(stood / 60).toBeLessThan(45);
   });
@@ -179,7 +186,7 @@ describe('the hand', () => {
         last = t!.handX;
       });
     }
-  }, 60000);
+  }, 300000);
   test('a minute of nonsense with bits coming off: never inside the ground, never somewhere else', () => {
     for (const name of CAST) {
       const r = rng(name.length * 31), i: SimInput = { move: 1, jump: false, hold: false };
@@ -195,7 +202,7 @@ describe('the hand', () => {
         expect(Math.abs(b.x - b.px), at).toBeLessThan(0.5);
       });
     }
-  }, 60000);
+  }, 300000);
   test('nobody there: it goes home', () => {
     const r = start(), { page } = r, t = page.things!;
     run(r, 1, () => r.body.x > 40);

@@ -72,7 +72,7 @@ export class Animator {
   /** How much of the paper has soaked away, and how much of the drawn ink is still in its lines: the rest of it runs. */
   bare = 0; ink = 1;
   /** What is rubbed out of it right now, or flows back; `fresh` until the view has seen it begin. */
-  shed: Shed | null = null; fresh = false; /** What the night does to it. */ readonly dusk = new Dusk();
+  shed: Shed | null = null; fresh = false; /** The hand touched it and got no more than crumbs; whoever draws them takes it. */ grazed = false; /** What the night does to it. */ readonly dusk = new Dusk();
   /** How much of its tail end lost its legs: it drags on the ground, the head end or the hind end, radians and how far it sinks. */
   private drag = { turn: 0, drop: 0, k: 0 }; private maimed = false;
   /** What the picture still differs by from the body this one came out of, per vertex. */
@@ -210,11 +210,11 @@ export class Animator {
 
   // ---- a limb less, a limb more ----
 
-  /** The hand has got this limb of rig.limbs: it goes white and crumbles at once. What is left of it in the air is gone after `seconds`. */
+  /** The hand has got this limb of rig.limbs: it goes white and crumbles at once. What is left of it in the air is gone after `seconds`. Below 0: nothing of it sticks out, and it only gets a fright. */
   crumble(limb: number, seconds = 0.9): void {
     const l = this.rig.limbs[limb];
-    if (!l || this.shed?.way === 1) return;
-    this.shed = this.part([l], 1, seconds); this.fresh = true;
+    if (!l && limb >= 0 || this.shed?.way === 1) return;
+    if (l) { this.shed = this.part([l], 1, seconds); this.fresh = true; } else this.grazed = true;
     this.mind.startle(); this.mind.blink(); this.soft.jolt(3); this.squash.v -= 1.6; this.lean.v -= 1.4;
   }
   /** Nothing of the limb is left to see. */

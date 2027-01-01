@@ -326,11 +326,12 @@ export class World {
     if (alpha <= 0.001) return;
     if (this.measure?.key !== measure) {
       this.measure?.mesh.dispose();
-      const b = measureSheet(measure);
+      const b = measureSheet(measure, this.night.on);
       this.measure = { key: measure, mesh: new Mesh(this.gl, LAYOUT, b.verts, b.idx) };
     }
     const p = this.setSheets(this.kit.blend, f);
-    p.set('uLayer', FLAT).set('uSoft', 1.4).set('uThick', 0.05).set('uAir', NOAIR).set('uPile', this.topPile).set('uPush', 0).set('uDuck', 0).set('uSill', 0).set('uTone', FLAT_TONE).set('uAlpha', alpha).set('uMove', STILL.at).set('uBleed', DRY).set('uFree', 0);
+    // It lies on the picture, not in the dark of it. drawBack gives the program its night again.
+    p.set('uNight', NOAIR).set('uLayer', FLAT).set('uSoft', 1.4).set('uThick', 0.05).set('uAir', NOAIR).set('uPile', this.topPile).set('uPush', 0).set('uDuck', 0).set('uSill', 0).set('uTone', FLAT_TONE).set('uAlpha', alpha).set('uMove', STILL.at).set('uBleed', DRY).set('uFree', 0);
     this.measure.mesh.draw();
   }
 

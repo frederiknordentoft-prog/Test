@@ -30,3 +30,12 @@
 | Papirkuglen ved arket sletter hele tegningen og kan fortrydes | Et barn skal kunne begynde forfra uden viskelæder |
 | Navnet på omslaget er først færdigt, når man rører OK-lappen | Før gik bogen videre af sig selv efter 2,6 sekunder, også midt i navnet |
 | Versionslinje på bordet, som også siger til, når en nyere er hentet | Ellers kan man ikke se, om opdateringen er slået igennem. Nummeret er første tal i `package.json` og tælles op ved hver udgivelse |
+| Et lem rammes én gang hos alle på side 12, første gang de løber igennem | Ellers løb de fleste hele vejen uden at opleve sidens idé. Derefter er den sikker, der bliver ved med at løbe |
+| Hånden tager aldrig den del, øjnene sidder på | Et væsen uden hoved er uhyggeligt. I stedet bliver det til blæk og løber helt tilbage |
+| Det, der tegnes under jagten, gemmes som et nyt væsen | Originalen i bogen må aldrig miste streger |
+| Side 12 er 152 tern lang, ikke 100, og slipper alle igennem | 100 tern er kun 20 sekunder for en kat. Siden er en oplevelse, ikke en prøve |
+| Vandet på side 10 bliver tungere nedad | Ellers løste blæk med en enkelt streg glød tre sider i træk |
+| Side 10 kan ikke løses med ét blæk | Her skal man blande eller være to. Et lille lys driver forbi den sky, når man sidder fast, og viser hvorfor |
+| Et væsen uden glød kan krydse side 9 sammen med ildfluerne | Siden skal kunne løses af den, der ikke har opdaget det nye blæk |
+| Natten er næsten grå, til farven kommer | Blå til lidt lysere blå var ingen belønning |
+| Lyde hentes pr. kapitel | Alt på én gang fyldte 108 MB i hukommelsen |

@@ -301,7 +301,7 @@ void place(vec2 p){ vL=p; vec2 l=uWisp.xy+p*uWisp.z-uAnchor*(1.-uPar); vP=uCam+(
 /** Viskeren is where nobody painted: the wash stops short of a body made of bare paper, and below the knees there is no body yet. */
 export const WISP_BODY_VS = FRAME_GLSL + WISP_AT + `uniform vec4 uBox; void main(){ place(mix(uBox.xy,uBox.zw,vec2(gl_VertexID&1,gl_VertexID>>1))); }`;
 export const WISP_BODY_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `
-in vec2 vL; in vec2 vP; out vec4 o; uniform sampler2D uPaper,uWash,uSky; uniform vec3 uAt; uniform vec2 uHalf; uniform vec4 uSeg[11]; uniform vec2 uRad[11]; uniform vec3 uSheet,uLead; uniform vec2 uFade; uniform vec4 uWisp; uniform float uVeil;
+in vec2 vL; in vec2 vP; out vec4 o; uniform sampler2D uPaper,uWash,uSky; uniform vec3 uAt; uniform vec2 uHalf; uniform vec4 uSeg[11]; uniform vec2 uRad[11]; uniform vec3 uSheet,uLead; uniform vec2 uFade; uniform vec4 uWisp; uniform float uVeil,uLift;
 void main(){ float d=-9.; vec2 side=vec2(0.);
   for(int i=0;i<11;i++){ vec2 p=vL-uSeg[i].xy, b=uSeg[i].zw-uSeg[i].xy; float h=clamp(dot(p,b)/dot(b,b),0.,1.), r=mix(uRad[i].x,uRad[i].y,h); vec2 q=p-b*h; float e=r-length(q);
     float k=clamp(.5+.5*(e-d)/.32,0.,1.); d=mix(d,e,k)+.32*k*(1.-k); side=mix(side,q/r,k); }
@@ -318,7 +318,7 @@ void main(){ float d=-9.; vec2 side=vec2(0.);
   // So far off that the air has got into it.
   float a=in_*foot*mix(.86,.72,m)*(1.-.5*uVeil);
   if(uNight.a>0.){ // by night the sky goes through where nobody painted, a shade lighter, and no hill does: the pencil has to carry it
-    vec2 s=vP-uCam, u=(s-(uAt.xy-uCam)*uAt.z)/uHalf*.5+.5; vec3 sky=texture(uSky,vec2(u.x,1.-u.y)).rgb; c=mix(drained(sky),sky,m)*(1.+(g.r-.5)*.12)*(1.-tone*.16*g.b)+.032; a=in_*foot; rim*=.5; }
+    vec2 s=vP-uCam, u=(s-(uAt.xy-uCam)*uAt.z)/uHalf*.5+.5; vec3 sky=texture(uSky,vec2(u.x,1.-u.y)).rgb; c=mix(mix(drained(sky),sky,m)+.032,mix(drained(uSheet),uSheet,m),uLift)*(1.+(g.r-.5)*.12)*(1.-tone*.16*g.b); a=in_*foot; rim*=.5; }
   o=vec4(c*a,a)+vec4(uLead,1.)*rim*(1.-a); }`;
 export const WISP_LINE_VS = FRAME_GLSL + WISP_AT + `in vec2 aAt; in vec2 aRun; in float aPress; out vec3 vPen; void main(){ vPen=vec3(aRun,aPress); place(aAt); }`;
 export const WISP_LINE_FS = FRAME_GLSL + FRONT_GLSL + NIGHT_GLSL + `

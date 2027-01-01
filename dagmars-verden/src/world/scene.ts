@@ -53,6 +53,8 @@ export type Wisp = {
   pose: Pose;
   /** Bare paper and pencil once the page has its colour, how firmly it was drawn, and between which heights it dissolves. */
   paper: RGB; graphite: RGB; lead: number; fade: [number, number];
+  /** At night, when the sky goes through it: how much of its paper there is, 0..1. */
+  lift?: number;
   /** Where it walks to when it leaves, and the strip of white there. */
   leave?: { to: number; y0: number; y1: number };
 };

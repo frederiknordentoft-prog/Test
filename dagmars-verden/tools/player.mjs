@@ -5,6 +5,7 @@ import { serve, launch, newPage } from './browser.mjs';
 export const golden = (n) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${n}.json`, import.meta.url), 'utf8'));
 
 export const PAGES = ['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand'];
+export const PIGMENTS = ['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night', 'moon', 'abyss', 'dew', 'dawn'];
 
 export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = '', page: reuse } = {}) {
   const s = reuse ? null : await serve(mode), b = reuse ? null : await launch(), p = reuse ?? await newPage(b, { w, h, dpr });
@@ -53,13 +54,13 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
     /** Start inside a saved book: page, golden drawing of the one who is there, and which pages have their colour. */
     async seed({ page = 'shore', hero = 'cat', done = [], others = [], map = (q) => q, ink = null, old = false } = {}) {
       // done: 'before' means every page before this one. ink: the material the one who is there is drawn in. old: a finished book from when there were only so many pages.
-      const order = PAGES.slice(0, old || PAGES.length), pig = ['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night', 'moon', 'abyss', 'dew', 'dawn'];
+      const order = PAGES.slice(0, old || PAGES.length);
       if (done === 'before') done = order.slice(0, order.indexOf(page));
       if (old) done = order;
       const at = (i) => new Date(1.7e12 + i * 1000).toISOString();
       const mk = (name, i, pageId) => { const d = golden(name); return { ...d, id: `d${i}`, bookId: 'b', createdAt: at(i), pageId, strokes: d.strokes.map((q) => ({ ...q, ink: ink && i === 99 ? ink : q.ink, pts: q.pts.map((t) => ({ ...t, ...map(t) })) })) }; };
       const drawings = [...others.map(([n, pg], i) => mk(n, i, pg)), ...(hero ? [mk(hero, 99, page)] : [])];
-      const book = { id: 'b', name: 'Dagmar', coverStrokes: golden('letter-a').strokes, pages: order.map((q) => ({ pageId: q, restored: done.includes(q), found: done.includes(q) ? ['over'] : [], attempts: 0 })), inks: done.includes('crevice') ? ['ink', 'feather'] : ['ink'], pigments: pig.filter((_, i) => done.includes(order[i])), finished: done.length === order.length, version: 1, createdAt: at(0) };
+      const book = { id: 'b', name: 'Dagmar', coverStrokes: golden('letter-a').strokes, pages: order.map((q) => ({ pageId: q, restored: done.includes(q), found: done.includes(q) ? ['over'] : [], attempts: 0 })), inks: done.includes('crevice') ? ['ink', 'feather'] : ['ink'], pigments: PIGMENTS.filter((_, i) => done.includes(order[i])), finished: done.length === order.length, version: 1, createdAt: at(0) };
       // Same origin, but not the game: the save is in place before it starts.
       await p.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '' }));
       await p.goto(`${s.url}/blank`);

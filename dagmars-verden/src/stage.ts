@@ -818,7 +818,9 @@ export class Stage {
 
     if (wake) this.sheetK = Math.min(this.sheetK, 1 - wake.camera);
     else this.sheetK = clamp(this.sheetK + (sheet.isOpen && !this.shut ? dt : -dt) / 0.55, 0, 1);
-    if (this.chased && b) { this.focus.x = Math.min(b.x - 0.5, Math.max(b.x - 10, this.page.things!.handX - 1.5)); this.focus.y = damp(this.focus.y || ground, Math.min(y, this.floor(x)) - 5, 4, dt); }
+    // Where there is far from what one looked at while drawing to where it lands, the picture is there before it is.
+    if (wake && b && (this.page.shy || this.page.chase)) { if (wake.t > 0.35) { this.focus.x = damp(this.focus.x, b.x + 2.5, 5, dt); this.focus.y = damp(this.focus.y, this.floor(b.x) - 4.2, 5, dt); } }
+    else if (this.chased && b) { this.focus.x = Math.min(b.x - 0.5, Math.max(b.x - 10, this.page.things!.handX - 1.5)); this.focus.y = damp(this.focus.y || ground, Math.min(y, this.floor(x)) - 5, 4, dt); }
     const k = easeInOut(this.sheetK), ppt = lerp(w / cam.view, this.sheetPpt(f), k), sp = this.sheetPpt(f);
     // The middle of what is left of the screen to the right of the sheet.
     const right = this.sheetRect(f).x + 16 * sp + 46, sx = this.focus.x - ((right + w) / 2 - w / 2) / sp;

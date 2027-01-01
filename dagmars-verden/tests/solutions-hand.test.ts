@@ -24,7 +24,7 @@ describe('the hand', () => {
     const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
     const mashed = (n: string) => { const all = SEEDS.map((s) => go(n, 0, 'masher', s)); return `${mid(all.map((c) => c.seconds)).toFixed(0)} s, −${mid(all.map((c) => c.rubbed))}, ${mid(all.map((c) => c.gone))}× blæk`; };
     const table = (names: readonly string[]) => [
-      '| tegning | krop | hel | uden 2 lemmer | uden 5 | kun kroppen |', '|---|---|---|---|---|---|',
+      '| tegning | krop | hel | uden 2 lemmer | uden 5 | kun ansigt og krop |', '|---|---|---|---|---|---|',
       ...names.map((n) => `| ${n} | ${kind(n)} | ${[0, 2, 5, 12].map((k) => cell(go(n, k, 'bot'))).join(' | ')} |`),
       `| **i alt** | | ${[0, 2, 5, 12].map((k) => `${home(names, k).length}/${names.length}`).join(' | ')} |`,
     ];
@@ -42,7 +42,7 @@ describe('the hand', () => {
   test('and so does what is left of them', () => {
     expect(home(CAST, 2).length).toBeGreaterThanOrEqual(8);
     expect(home(GOLDEN, 2).length).toBeGreaterThanOrEqual(0.9 * GOLDEN.length);
-    expect(home(GOLDEN, 12).length, 'only the trunk').toBeGreaterThanOrEqual(0.9 * GOLDEN.length);
+    expect(home(GOLDEN, 12).length, 'only trunk and face').toBeGreaterThanOrEqual(0.9 * GOLDEN.length);
   });
   test('whoever runs without stopping is touched exactly once', () => {
     for (const n of GOLDEN) for (const k of [0, 2, 5, 12]) { const c = go(n, k, 'bot'); if (c.falls === 0) expect([c.rubbed, c.gone], `${n} without ${k}`).toEqual([1, 0]); }

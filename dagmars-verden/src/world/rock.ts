@@ -18,6 +18,8 @@ type Chalk = {
   show?: [number, number];
   /** How deep the one crack goes that leads through the whole wall, 0..1. None when missing. */
   crack?: number;
+  /** Line weight of the shelves. They are so thin that their two cut edges meet and break up into blocks wherever the rock is dark: there 0, and the paint alone says which side is lit. */
+  shelf?: number;
 };
 /** Widths of the folds: a few broad walls, many slivers. */
 const FOLDS = [1.9, 0.5, 1.2, 0.4, 2.5, 0.85, 0.45, 1.5, 0.6];
@@ -80,7 +82,7 @@ export function chalk(l: LayerBuilder, r: Rng, o: Chalk) {
     // Shelves grow out of the ridge and run out to nothing. Under them it is dark.
     if (covered && wide > o.fold * 0.45 && y1 - y0 > 2) for (let y = y0 + 0.6 + r() * 5; y < y1 - 0.8; y += 3.5 + r() * 7) {
       const xb = at(b, y), len = (xb - at(a, y)) * (0.45 + 0.4 * r()), h = 0.2 + 0.2 * r(), tilt = (r() - 0.35) * 0.35;
-      l.sheet([[xb + 0.35, y, 1], [xb - len * 0.4, y + tilt * 0.4 - 0.03, 1], [xb - len, y + tilt, 1], [xb - len * 0.72, y + tilt * 0.8 + h * 0.45, 1], [xb - len * 0.5, y + tilt * 0.5 + h * 0.4, 1], [xb - len * 0.22, y + h, 1], [xb + 0.35, y + h * 0.9, 1]], { paint: (px, py) => settle(mix3(light, base(px, py), 0.25 + 0.6 * clamp((py - y) / h, 0, 1)), px, py), shade: { dx: 0.06, dy: 0.24, soft: 0.24, alpha: (o.shade?.alpha ?? 0.26) * 1.35 }, step: 0.2, depth: 0.24, line: 0.3 });
+      l.sheet([[xb + 0.35, y, 1], [xb - len * 0.4, y + tilt * 0.4 - 0.03, 1], [xb - len, y + tilt, 1], [xb - len * 0.72, y + tilt * 0.8 + h * 0.45, 1], [xb - len * 0.5, y + tilt * 0.5 + h * 0.4, 1], [xb - len * 0.22, y + h, 1], [xb + 0.35, y + h * 0.9, 1]], { paint: (px, py) => settle(mix3(light, base(px, py), 0.25 + 0.6 * clamp((py - y) / h, 0, 1)), px, py), shade: { dx: 0.06, dy: 0.24, soft: 0.24, alpha: (o.shade?.alpha ?? 0.26) * 1.35 }, step: 0.2, depth: 0.24, line: o.shelf ?? 0.3 });
     }
     // Flint lies level in the chalk. Most of it has weathered away.
     for (const bed of o.beds ?? []) {

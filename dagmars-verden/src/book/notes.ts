@@ -1,4 +1,5 @@
 // What the book writes about a creature: dry, exact, and never a word of praise.
+import { PAGE_ORDER } from '../core/palette';
 import { hash, rng } from '../core/rng';
 import type { Abilities, Drawing, Limb, LimbKind, PageId, Rig, SolutionTag } from '../core/types';
 
@@ -39,6 +40,8 @@ type Template = { kind: Kind; when: (f: Facts) => boolean; say: (f: Facts) => st
 const gait = (f: Facts, w: Rig['locomotion']) => f.e.rig.locomotion === w;
 /** Eyes alone see two squares; the rest is glow. */
 const shines = (f: Facts) => f.e.abilities.lightRadius > 2;
+/** First drawn in the night. What is already written in a book stays word for word, so whatever is new here only speaks of those. */
+const late = (f: Facts) => PAGE_ORDER.indexOf(f.e.drawing.pageId) >= PAGE_ORDER.indexOf('dark');
 export const TEMPLATES: Template[] = [
   { kind: 'legs', when: (f) => f.legs.length > 0, say: (f) => `Benlængde ${terns(f.legLen)}.`, weight: 2 },
   { kind: 'legs', when: (f) => f.legs.length > 1 && spread(f.legs) > 0.35, say: () => 'Benene er ikke enige om længden.', weight: 2 },
@@ -74,8 +77,8 @@ export const TEMPLATES: Template[] = [
   { kind: 'step', when: (f) => f.e.abilities.footPressure < 1, say: () => 'Sætter næsten ingen spor.', weight: 2 },
   { kind: 'step', when: (f) => f.e.abilities.noise > 0.7, say: () => 'Høres, før det ses.', weight: 2 },
   { kind: 'step', when: (f) => f.e.abilities.noise < 0.15, say: () => 'Høres ikke.' },
-  { kind: 'step', when: (f) => f.e.abilities.footPressure < 0.5, say: () => 'Træder, som om gulvet er tyndt.', weight: 3 },
-  { kind: 'step', when: (f) => f.legs.length >= 6 && f.e.abilities.footPressure < 2, say: () => 'Vægten er delt ud på mange fødder.', weight: 3 },
+  { kind: 'step', when: (f) => late(f) && f.e.abilities.footPressure < 0.5, say: () => 'Træder, som om gulvet er tyndt.', weight: 3 },
+  { kind: 'step', when: (f) => late(f) && f.legs.length >= 6 && f.e.abilities.footPressure < 2, say: () => 'Vægten er delt ud på mange fødder.', weight: 3 },
   { kind: 'leap', when: (f) => f.e.abilities.jumpHeight >= 2, say: (f) => `Springer ${terns(f.e.abilities.jumpHeight)} op.` },
   { kind: 'leap', when: (f) => f.e.abilities.jumpHeight < 1.2, say: () => 'Springer nødigt.', weight: 2 },
   { kind: 'wind', when: (f) => f.e.abilities.windFactor > 1.2, say: () => 'Holdes inde i blæsevejr.', weight: 2 },

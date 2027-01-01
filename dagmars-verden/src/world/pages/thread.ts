@@ -42,7 +42,7 @@ function heaven(): [LayerBuilder, LayerBuilder] {
   for (const [u, v, k] of [[0.84, 0.2, 0.05], [0.82, -0.26, 0.035], [0.74, 0.46, 0.03]] as const) l.strip(Array.from({ length: 4 }, (_, i): Pt => at(u + Math.cos(i * 0.9) * k, v + Math.sin(i * 0.9) * k * 1.5)), (t) => 0.014 * Math.sin(Math.PI * clamp(t, 0.05, 0.95)), { paint: '#C4BCC0', mat: Mat.sheet, line: 0, shade: null, step: 0.12 });
   maker(b, x - 0.9, y + 2.2, 18, 0.2, '#D6D2DC');
   // Cloud drawn out by the wind up here: long, thin, and only a few.
-  for (const [cx, cy, w, h, t] of [[10, -11.4, 15, 0.6, 0.02], [31.5, -3.4, 15, 0.5, 0.02], [5, -6.2, 13, 0.5, 0.02], [37.4, -10.6, 15, 0.55, 0.02], [20, -14.4, 11, 0.4, 0.02], [17.5, -1.9, 13, 0.4, 0.02]] as const) rag(b, r, cx, cy, w, h, ['#E8B4A8', '#8C7098'], 0.9, t, -1);
+  for (const [cx, cy, w, h, t] of [[10, -11.4, 15, 0.6, 0.02], [31.5, -3.4, 15, 0.5, 0.02], [5, -6.2, 13, 0.5, 0.02], [37.4, -10.6, 15, 0.55, 0.02], [20, -14.4, 11, 0.4, 0.02], [17.5, -1.9, 13, 0.4, 0.02]] as const) rag(b, r, cx, cy, w, h, ['#E8B4A8', '#8C7098'], 0.9, t, -1, true);
   return [l, b];
 }
 /** Everything one looks down on. */
@@ -73,7 +73,7 @@ function remains([a, z]: [Crag, Crag]): LayerBuilder {
   // Standing walls, broken off at the top: what is seen of each is one height after another.
   for (const [x, d, hs] of [[xl, -1, [[-18, 3], [-15.4, -2.6], [-14.4, -6.8], [-13, -8.2], [-12, -7], [-10.9, -11.4], [-9.8, -14.6], [-8.6, -15.4], [-7.6, -13.8], [-7.1, -9.6], [-6.4, -6.2], [-5.9, -2.6], [-5.2, 2]]], [xr, 1, [[5.6, 2], [6.3, -3], [6.9, -9], [7.4, -13], [8.3, -16.8], [9.7, -17.4], [10.8, -15], [11.6, -12.2], [13, -11.4], [14, -7], [15.8, -5.4], [17.4, -1], [19, 2.6]]]] as const) {
     const at = on(hs.map(([u, y]): Pt => [x + u, y, 1]));
-    chalk(l, r, { x0: x + hs[0]![0], x1: x + hs.at(-1)![0], top: at, foot: 4, fold: 2, wander: 0.2, tones: HORN, beds: [-11, -7.5, -3.6], line: 0.5, shade: { dx: -0.07 * d, dy: 0.04, soft: 0.34, alpha: 0.34 }, sink: [-4, 3] });
+    chalk(l, r, { x0: x + hs[0]![0], x1: x + hs.at(-1)![0], top: at, foot: 4, fold: 2, wander: 0.2, tones: HORN, beds: [-11, -7.5, -3.6], line: 0.5, shelf: 0, shade: { dx: -0.07 * d, dy: 0.04, soft: 0.34, alpha: 0.34 }, sink: [-4, 3] });
   }
   const left = orb(l, r, [xl - 2.6, -6.2], [[xl - 7.9, -13.5], [xl - 7.5, -10.4], [xl - 7, -7.6], [xl - 6.5, -4.2], [xl - 5.8, -0.4], [xl - 3.4, -0.2], [xl - 0.9, -0.1]], 9, 0.92, SILK, DROP);
   const right = orb(l, r, [xr + 3, -8.2], [[xr + 0.8, 0.0], [xr + 3.6, -0.1], [xr + 6.3, -0.3], [xr + 6.9, -4.6], [xr + 7.3, -8.6], [xr + 7.8, -12.2], [xr + 8.4, -16]], 11, 0.86, SILK, DROP);
@@ -88,7 +88,7 @@ function ground(all: readonly Crag[]): LayerBuilder {
     l.sheet(d > 0 ? [[end, low, 1], ...chain] : [...chain, [end, low, 1]], { paint: wash('#8C80A8', '#2A2654', -1.4, 3.6), shade: { dx: 0.1 * d, dy: 0.05, soft: 0.8, alpha: 0.34 }, step: 0.28, fill: 1.5, line: INK, hatch: Hatch.fall });
     // Folds of slate under the turf, deepest where it breaks off.
     const wide = d > 0 ? 24 : 32, from = d > 0 ? edge - wide : edge, to = d > 0 ? edge : edge + wide, over = (x: number) => top(x) + 0.55, own = face.map(([x, y], i): Pt => [x - d * 0.12, i ? y : over(edge), 1]), other: Pt[] = [[edge - d * wide, over(edge - d * wide), 1], [edge - d * wide, low, 1]];
-    chalk(l, r, { x0: from, x1: to, top: over, foot: low, fold: 2.7, wander: 0.3, tones: SLATE, show: [-1, 14], beds: [2.6, 4.9, 7.6, 10.4], crack: 1, line: 0.5, sink: [1.5, 13], left: d > 0 ? other : own, right: d > 0 ? own : other, shade: { dx: 0.08 * d, dy: 0.05, soft: 0.36, alpha: 0.34 } });
+    chalk(l, r, { x0: from, x1: to, top: over, foot: low, fold: 2.7, wander: 0.3, tones: SLATE, show: [-1, 14], beds: [2.6, 4.9, 7.6, 10.4], crack: 1, line: 0.5, shelf: 0, sink: [1.5, 13], left: d > 0 ? other : own, right: d > 0 ? own : other, shade: { dx: 0.08 * d, dy: 0.05, soft: 0.36, alpha: 0.34 } });
     const [p, q] = d > 0 ? [b.x0, edge - 0.05] : [edge + 0.05, b.x1];
     turf(l, r, p, q, top, 0.42, wash('#A4B4AC', '#5C5C84', -1.4, 0.8), INK, b.pts.map(([x]) => x));
     for (let i = 0; i < 7; i++) { const t = face[1 + (i % 4)]!; loose(l, r, t[0] - d * 0.1, t[1] + 0.4 * i * r(), 1.6 + 2.6 * r(), -1, 0.016, SILK, d > 0 ? 0.35 : 0.75); }
@@ -141,7 +141,7 @@ function build(page: PageDef): Scene {
     near: [{ paper: wind(page), par: 1, thick: 0.04, free: 0.3 }, { paper: things, par: 1, thick: 0.06, push: true }],
     over: rim,
     front: [{ paper: frame(all), par: 1.3, thick: 0.08, soft: 3.5, duck: true, sill: SILL, tone: [0.18, 0.44] }],
-    wisp: { x: 42, y: level(0.06) + 0.4, size: 0.46, par: 0.06, after: 1, paper: hex('#E4EAFC'), graphite: hex('#2A2640'), lead: 0.8, fade: [0, 3], pose: { yaw: 150, hip: [0, 4.6], spine: [14, 42, 96], right: [16, 30], left: [24, 46], legRight: [6, -4], legLeft: [-8, -10] } },
+    wisp: { x: 42, y: level(0.06) + 0.4, size: 0.46, par: 0.06, after: 1, paper: hex('#E4EAFC'), graphite: hex('#2A2640'), lead: 0.8, lift: 0.24, fade: [0, 3], pose: { yaw: 150, hip: [0, 4.6], spine: [14, 42, 96], right: [16, 30], left: [24, 46], legRight: [6, -4], legLeft: [-8, -10] } },
     birds: [], air: hex('#D8A8B0'), shade: hex('#161230'), sun: [5, -6, 0.5], cast: [-0.6, 0.26, 0.4], wind: -1, sand: hex('#C8C0CC'), dust: [2.2, -0.3],
     night: { dark: hex('#70688C'), dusk: [0.39, 0.38, 0.425], sky: 0.78, hue: 0.07, deep: 1, calm: 0.34 },
   };

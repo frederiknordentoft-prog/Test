@@ -51,7 +51,7 @@ export class Flyers {
     const { page: { things: t }, night: { lamps: l } } = this, time = f.time, calm = f.reducedMotion ? 0.35 : 1;
     this.n = 0;
     if (!this.night.on) return;
-    for (let i = 1; i < LAMPS; i++) if (l[i * 4 + 3]! > 0) this.put(l[i * 4]!, l[i * 4 + 1]!, l[i * 4 + 2]! * 1.05, 0, 0, 0.30 * l[i * 4 + 3]!, 0, i);
+    for (let i = 1; i < LAMPS; i++) if (l[i * 4 + 3]! > 0) this.put(l[i * 4]!, l[i * 4 + 1]!, l[i * 4 + 2]! * 1.05, 0, 0, 0.19 * l[i * 4 + 3]!, 0, i);
     if (t) for (const w of this.worms) {
       const u = time * calm, s = w.r * 1.7, x = t.swarm.x + s * Math.sin(u * w.a + w.p) + 0.25 * Math.sin(u * 2.1 + w.p * 3), y = t.swarm.y + 0.62 * s * Math.sin(u * w.b + w.p * 2) + 0.14 * Math.sin(u * 2.9 + w.p * 5);
       this.put(x, y, 0.42, 0, 0, 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(u * (1.1 + w.a) + w.p * 7)) ** 1.5, 1, w.hue);

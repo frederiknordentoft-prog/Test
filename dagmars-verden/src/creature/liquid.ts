@@ -27,7 +27,7 @@ export class Liquid {
   readonly box = new Float32Array(4); readonly stainBox = new Float32Array(4);
 
   private beads: Bead[]; private from = new Float32Array(2 * BEADS); private fly = new Float32Array(5 * SPLASH);
-  private way = new Float32Array(3 * WAY); private long = 1; private falling = false; private at = { x: 0, y: 0 };
+  private way = new Float32Array(4 * WAY); private long = 1; private falling = false; private at = { x: 0, y: 0, /** Which way the free side of a wall is beside it, -1..1, 0 on the ground. */ face: 0 };
   private span: number;
 
   constructor(d: Drawing, rig: Rig) {
@@ -50,9 +50,9 @@ export class Liquid {
       if (early) { from[2 * i] = place(verts, q, 0); from[2 * i + 1] = place(verts, q, 1); }
       const u = clamp((t - 0.17 - 0.21 * q.late) / 0.50, 0, 1), home = smooth(0.62, 1, u), run = smooth(0, 0.42, u) * (1 - home), loose = smooth(0.10, 0.26, t) * (1 - smooth(0.74, 0.94, t));
       this.along(easeInOut(u));
-      const x0 = from[2 * i]!, y0 = from[2 * i + 1]! + sag * (0.6 + 0.8 * q.side) * (1 - home), off = 0.35 * (q.side - 0.5) * Math.sin(Math.PI * u);
-      let x = lerp(x0, at.x + off, smooth(0, 0.42, u)), y = lerp(y0, at.y - 0.55 * q.big, smooth(0, 0.42, u));
-      if (home > 0) { x = lerp(at.x + off, place(verts, q, 0), home); y = lerp(at.y - 0.55 * q.big, place(verts, q, 1), home) - 0.5 * Math.sin(Math.PI * home); }
+      const x0 = from[2 * i]!, y0 = from[2 * i + 1]! + sag * (0.6 + 0.8 * q.side) * (1 - home), free = Math.abs(at.face), tx = at.x + 0.35 * (q.side - 0.5) * Math.sin(Math.PI * u) * (1 - free) + at.face * (q.big + 0.3 * q.side), ty = at.y - 0.55 * q.big * (1 - free);
+      let x = lerp(x0, tx, smooth(0, 0.42, u)), y = lerp(y0, ty, smooth(0, 0.42, u));
+      if (home > 0) { x = lerp(tx, place(verts, q, 0), home); y = lerp(ty, place(verts, q, 1), home) - 0.5 * Math.sin(Math.PI * home); }
       this.put(i, x, y, loose, run);
     }
     this.join(smooth(0.09, 0.34, t) * (1 - smooth(0.70, 0.90, t)), hand);
@@ -105,19 +105,25 @@ export class Liquid {
     }
   }
 
-  /** From the hole to the wall, up over the edge and along the ground. */
+  /** From the hole to the nearest edge on the way home, up over it, and along the ground. Over the next hole it leaps: from stone to stone it is in the air. */
   private plan(a: { x: Tern; y: Tern }, b: { x: Tern; y: Tern }, ground: Ground, verts: Float32Array): void {
     const { way } = this, dir = Math.sign(b.x - a.x) || 1;
     let n = 0, len = 0, lip = a.x;
-    const add = (x: Tern, y: Tern) => { if (n) len += Math.hypot(x - way[3 * n - 3]!, y - way[3 * n - 2]!); way[3 * n] = x; way[3 * n + 1] = y; way[3 * n + 2] = len; n++; };
+    // face: 1 beside a wall, which it keeps clear of, 0 on top of the ground.
+    const add = (x: Tern, y: Tern, face: number) => { if (n) len += Math.hypot(x - way[4 * n - 4]!, y - way[4 * n - 3]!); way.set([x, y, len, -dir * face], 4 * n++); };
     if (isVoid(ground(a.x))) {
       let out = b.x;
-      for (let k = 0; k < 14; k++) { const m = (lip + out) / 2; if (isVoid(ground(m))) lip = m; else out = m; }
-      add(lip - 0.3 * dir, a.y + 0.6); add(lip - 0.02 * dir, a.y - 0.5); add(lip - 0.02 * dir, ground(out) + 0.12);
+      for (let x = a.x; (b.x - x) * dir > 0; x += 0.3 * dir) if (!isVoid(ground(x))) { out = x; break; } else lip = x;
+      for (let k = 0; k < 10; k++) { const m = (lip + out) / 2; if (isVoid(ground(m))) lip = m; else out = m; }
+      add(lip - 0.3 * dir, a.y + 0.6, 1); add(lip, a.y - 0.5, 1); add(lip, ground(out) + 0.12, 1);
       lip = out;
-    } else add(a.x, a.y);
-    const left = WAY - n, step = (b.x - lip) / Math.max(1, left - 1);
-    for (let k = 0; k < left; k++) { const x = lip + k * step, g = ground(x); add(x, isVoid(g) ? way[3 * n - 2]! : g); }
+    } else add(a.x, a.y, 0);
+    const left = WAY - n, step = (b.x - lip) / Math.max(1, left - 1), at = (k: number) => ground(lip + k * step);
+    for (let k = 0; k < left; k++) {
+      let y = at(k), q = k;
+      if (isVoid(y)) { while (q < left - 1 && isVoid(at(q))) q++; y = Math.min(way[4 * n - 3]!, at(q)) - 0.12; }
+      add(lip + k * step, y, 0);
+    }
     this.long = Math.max(len, 1e-3);
     // Those nearest the way out go first.
     for (const q of this.beads) q.late = clamp(0.5 - (dir * (place(verts, q, 0) - a.x)) / this.span + 0.3 * (q.side - 0.5), 0, 1);
@@ -126,18 +132,20 @@ export class Liquid {
   private along(k: number): void {
     const { way, at } = this, d = k * this.long;
     let i = 1;
-    while (i < WAY - 1 && way[3 * i + 2]! < d) i++;
-    const o = 3 * i, s = way[o - 1]!, u = clamp((d - s) / Math.max(1e-4, way[o + 2]! - s), 0, 1);
-    at.x = lerp(way[o - 3]!, way[o]!, u); at.y = lerp(way[o - 2]!, way[o + 1]!, u);
+    while (i < WAY - 1 && way[4 * i + 2]! < d) i++;
+    const o = 4 * i, s = way[o - 2]!, u = clamp((d - s) / Math.max(1e-4, way[o + 2]! - s), 0, 1);
+    at.x = lerp(way[o - 4]!, way[o]!, u); at.y = lerp(way[o - 3]!, way[o + 1]!, u); at.face = lerp(way[o - 1]!, way[o + 3]!, u);
   }
 
   /** Where the ink will have been: a ragged ribbon on the ground, and three runs down the face of the edge. */
   private soak(lip: Tern, dir: number, ground: Ground): void {
-    const { stain } = this, r = rng(9 + Math.round(Math.abs(lip) * 7)), end = this.way[3 * WAY - 3]!, far = Math.min(Math.abs(end - lip), 6);
+    const { stain } = this, r = rng(9 + Math.round(Math.abs(lip) * 7)), end = this.way[4 * WAY - 4]!, far = Math.min(Math.abs(end - lip), 6);
     stain.fill(0);
+    // A thread runs from drop to drop, but not out over a hole: nothing lies there to hold the other end.
+    const held = (x: number, step: number): boolean => { for (let k = 1; k <= 6; k++) if (isVoid(ground(x + (step * k) / 6))) return false; return true; };
     for (let i = 0; i < STAIN; i++) {
       const x = lip + dir * (0.05 + (far * i) / (STAIN - 1)), g = ground(x), w = 0.05 + 0.10 * r() * (1 - (0.6 * i) / STAIN);
-      if (!isVoid(g)) stain.set([x, g + 0.04 + 0.05 * r(), w, i < STAIN - 1 && r() < 0.8 ? 0.035 : 0], 4 * i);
+      if (!isVoid(g)) stain.set([x, g + 0.04 + 0.05 * r(), w, i < STAIN - 1 && r() < 0.8 && held(x, (dir * far) / (STAIN - 1)) ? 0.035 : 0], 4 * i);
     }
     for (let i = 0; i < 3; i++) {
       const x = lip + dir * (0.18 + 0.42 * i + 0.2 * r()), g = ground(x), o = 4 * (STAIN + 2 * i), h = 0.35 + 1.0 * r();

@@ -8,8 +8,10 @@ import { STRIDE } from '../src/creature/skeleton';
 import { PAGES } from '../src/pages';
 import { buildRig } from '../src/rig/build';
 import { createBody, stepBody, type Body } from '../src/sim/body';
-import { profileAt, type PageDef } from '../src/sim/page';
+import { profileAt, VOID, type PageDef } from '../src/sim/page';
+import { isVoid } from '../src/sim/terrain';
 import { livePage, stepThings } from '../src/sim/things';
+import { cost, CHEAP } from './creature-cost';
 import { living } from './golden';
 
 const DT = 1 / 60;
@@ -167,6 +169,28 @@ test('what is beside the foot of a wall is no floor to shade or hide a body with
   for (let i = 1; i < FLOOR; i++) expect(Math.abs(f.floor[2 * i + 1]! - f.floor[2 * i - 1]!)).toBeLessThan(0.3);
   expect(f.touch).toBeCloseTo(1); f.weigh(false, 1); expect(f.touch).toBeLessThan(0.01);
 });
+test('only what is there hides a body: every stone, every crack and every torn thread for itself', () => {
+  const f = new Footing(), { holes } = f, stones = [[18.9, 21.3, -0.2], [23.4, 25.5, -0.9], [27.6, 29.6, -0.3], [31.7, 33.9, -1.1], [36.1, 38.8, -0.6]] as const, lit = [1, 1, 1, 1, 1];
+  const ground = (x: number) => { const i = stones.findIndex(([a, b]) => x >= a && x <= b); return i >= 0 && lit[i] ? stones[i]![2] : profileAt(PAGES.dark.ground, x); };
+  /** As floorAt in glsl.ts has it. */
+  const seen = (x: number) => {
+    const { floor, span: [x0, dx] } = f, u = Math.min(Math.max((x - x0) / dx, 0), FLOOR - 1.001), i = Math.floor(u);
+    let l = x0 + i * dx, r = l + dx, a = floor[2 * i]!, b = floor[2 * i + 2]!;
+    for (let k = 0; k < f.count; k++) { const [h0, h1, y0, y1] = holes.slice(4 * k, 4 * k + 4) as unknown as [number, number, number, number]; if (x > h0 && x < h1) return 1e3; if (h1 <= x && h1 > l) { l = h1; a = y1; } if (h0 >= x && h0 < r) { r = h0; b = y0; } }
+    return a + (b - a) * Math.min(Math.max((x - l) / Math.max(r - l, 1e-4), 0), 1);
+  };
+  const check = (g: (x: number) => number, from: number, to: number) => {
+    f.read(g, from, to); f.weigh(true, 1);
+    // Right at an edge half a pixel does not matter, and at a step between two samples the picture may be a slope.
+    for (let x = from; x < to; x += 0.037) { const y = g(x); if (isVoid(y) === isVoid(g(x - 0.01)) && isVoid(y) === isVoid(g(x + 0.01))) expect(isVoid(y) ? 1e3 : y, `at ${x}, from ${from} to ${to}`).toSatisfy((v: number) => isVoid(v) === isVoid(seen(x)) && (isVoid(v) || Math.abs(v - seen(x)) < 0.25)); }
+  };
+  for (const [from, to] of [[8, 46], [10, 45], [14, 27], [22, 36], [19.5, 20.5], [21.5, 23]] as const) for (const out of [-1, 0, 2, 3]) { lit.fill(1); if (out >= 0) lit[out] = 0; check(ground, from, to); }
+  lit.fill(1); f.read(ground, 10, 45); f.weigh(true, 1);
+  expect(f.count).toBe(6);
+  // Stones of different heights are no walls to each other.
+  for (let i = 1; i < FLOOR; i++) expect(f.floor[2 * i + 1]).toBe(1);
+  check((x) => profileAt(PAGES.hand.ground, x), 86, 100); check((x) => (x > 20 && x < 21.2 || x > 30 && x < 30.8 ? VOID : profileAt(PAGES.thread.ground, x)), 10, 40);
+});
 test('a branch carries the feet, not the ground far below it', () => {
   const l = PAGES.trunk.ledges[0]!, { body, anim, run } = actor('bird', 'ink', 'trunk', (l.x0 + l.x1) / 2, -l.y + 1);
   run(0, 90);
@@ -218,7 +242,6 @@ test('the same drawing does the same thing', () => {
 test('climbing and swimming are cheap', () => {
   for (const q of [actor('spider', 'amber', 'trunk', 25), actor('snake-outline', 'amber', 'trunk', 25), actor('cat', 'feather', 'pond', 27, 3)]) {
     q.run(1, 240);
-    const best = Math.min(...[0, 1, 2, 3, 4].map(() => { const t = performance.now(); for (let i = 0; i < 100; i++) q.anim.update(DT, 1); return (performance.now() - t) / 100; }));
-    expect(best).toBeLessThan(0.6);
+    expect(cost(() => q.anim.update(DT, 1))).toBeLessThan(CHEAP);
   }
 });

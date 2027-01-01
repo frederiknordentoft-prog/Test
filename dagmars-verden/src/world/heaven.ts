@@ -28,13 +28,13 @@ export function cloud(l: LayerBuilder, shape: keyof typeof CLOUDS, x: number, y:
   if (behind) piece(x + behind.dx * w, y + behind.dy * h, behind.k, [paint[1], paint[1]]);
   piece(x, y, 1, paint);
 }
-/** Cloud ripped by the wind: a torn wedge, blunt to windward, drawn out into rags to lee. */
-export function rag(l: LayerBuilder, r: Rng, x: number, y: number, w: number, h: number, paint: [string, string], drift: number, tilt = 0, dir: 1 | -1 = 1) {
+/** Cloud ripped by the wind: a torn wedge, blunt to windward, drawn out into rags to lee. whole: it ends before it is thinner than the tear is ragged, where it would fall apart into squares. */
+export function rag(l: LayerBuilder, r: Rng, x: number, y: number, w: number, h: number, paint: [string, string], drift: number, tilt = 0, dir: 1 | -1 = 1, whole = false) {
   const up: Pt[] = [], low: Pt[] = [], n = Math.max(8, Math.round(w / 0.9));
   for (let i = 0; i <= n; i++) {
-    const t = i / n, body = Math.sin(Math.PI * Math.min(1, t * 1.6 + 0.10)) ** 0.7 * (1 - t * 0.2) * (t < 0.5 ? 1 : 1 - (t - 0.5) * 1.6), px = dir > 0 ? x + t * w : x + (1 - t) * w, base = y + tilt * w * t;
-    up.push([px, base - h * (0.62 * Math.max(body, 0.12) + 0.16 * r() * body) - 0.05]);
-    low.unshift([px + r() * 0.3, base + h * (0.26 * Math.max(body, 0.10) + 0.20 * r() * body) + 0.05]);
+    const t = i / n, body = whole ? 1.5 * Math.sin(Math.PI * t ** 0.6) ** 1.4 : Math.sin(Math.PI * Math.min(1, t * 1.6 + 0.10)) ** 0.7 * (1 - t * 0.2) * (t < 0.5 ? 1 : 1 - (t - 0.5) * 1.6), px = dir > 0 ? x + t * w : x + (1 - t) * w, base = y + tilt * w * t;
+    const high: Pt = [px, base - h * (0.62 * Math.max(body, 0.12) + 0.16 * r() * body) - 0.05], deep: Pt = [px + r() * 0.3, base + h * (0.26 * Math.max(body, 0.10) + 0.20 * r() * body) + 0.05];
+    if (!whole || h * body > 0.24) { up.push(high); low.unshift(deep); }
   }
   l.sheet([...up, ...low], { paint: wash(paint[0], paint[1], y - h * 0.7, y + h * 0.4 + tilt * w), mat: Mat.torn, shade: { ...FAR, soft: 0.5, alpha: 0.10 }, drift, depth: 1.1, fill: 0.5, step: 0.25 });
 }

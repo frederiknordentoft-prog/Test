@@ -34,7 +34,7 @@ function cirque({ y0 }: Basin): LayerDef[] {
   const a = new LayerBuilder(0.2), b = new LayerBuilder(0.3), r = rng(19), ya = level(0.04, y0) + 0.3, yb = level(0.1, y0) + 0.3;
   a.glow(34, ya - 4, 20, 8, '#2E6A62');
   const far: Stone = { lit: '#ECBCA8', mid: '#8490B0', dark: '#4F7490', air: '#8CC4BC' }, near: Stone = { lit: '#B89CA4', mid: '#4E6488', dark: '#2D4464', air: '#5C9C9C' };
-  peaks(a, r, 6, 62, ya, [[12.6, ya - 7.4, 8], [18.4, ya - 9.0, 8], [24.2, ya - 11, 9], [29, ya - 7.8, 7], [36.4, ya - 6.4, 7], [43.2, ya - 11.8, 9], [48.4, ya - 9, 8], [55, ya - 8.6, 8]], far, { snow: '#F8E8D8' });
+  peaks(a, r, 6, 62, ya, [[12.6, ya - 7.4, 8], [18.4, ya - 9.0, 8], [24, ya - 11, 8], [28.4, ya - 6.6, 5.4], [36, ya - 2.6, 9], [47.4, ya - 11.8, 8.4], [52, ya - 8.6, 7], [57, ya - 8.6, 8]], far, { snow: '#F8E8D8' });
   peaks(b, r, 2, 34, yb, [[5, yb - 13, 11], [11.6, yb - 10.6, 9], [18.2, yb - 7.4, 8], [25, yb - 3.4, 6.5]], near, { snow: '#E8D0C0' }); peaks(b, r, 36, 68, yb, [[42.6, yb - 4, 6], [48.6, yb - 8.2, 8], [55, yb - 11, 9], [62, yb - 13.4, 10]], near, { sun: -1, snow: '#E8D0C0' });
   for (let i = 0; i < 7; i++) { const x = 4 + i * 9 + 4 * r(), w = 6 + 4 * r(), q = yb - 0.5 - 0.6 * r(); b.sheet([[x - w, q], [x - w * 0.4, q - 0.9], [x + w * 0.3, q - 0.6], [x + w, q + 0.1], [x + w * 0.3, q + 0.7], [x - w * 0.5, q + 0.6]], { paint: '#A8E0CC', mat: Mat.mist, shade: null, depth: 1.1, fill: 0.8, step: 0.5, drift: 0.6 }); }
   return [{ paper: a, par: 0.04, thick: 0.03, haze: 0.14, soft: 1.8, tone: [0.62, 0.9] }, { paper: b, par: 0.1, thick: 0.03, haze: 0.06, soft: 1.5, tone: [0.42, 0.78] }];
@@ -62,7 +62,7 @@ function shoreline({ x0, x1, y0 }: Basin): LayerBuilder {
 /** What the cliff is the foot of: it fills the sky, and nobody thinks of going over. */
 function massif({ roof, y0 }: Basin): LayerBuilder {
   const l = new LayerBuilder(0.4), r = rng(57), x0 = roof[0]![0], x1 = roof.at(-1)![0], tones: Tones = { light: '#94A0BC', mid: '#4E5E84', shade: '#2C3658', deep: '#4C8C90', flint: '#1B2450' }, top = () => -38;
-  chalk(l, r, { x0: x0 - 4.6, x1: x1 + 7.2, top, foot: y0 + 1.4, fold: 2.9, wander: 0.24, tones, show: [-20, 0], crack: 0.7, beds: [-11, -6.4], line: 0.35, sink: [-6, 2],
+  chalk(l, r, { x0: x0 - 4.6, x1: x1 + 7.2, top, foot: y0 + 1.4, fold: 2.9, wander: 0.24, tones, show: [-20, 0], crack: 0.7, beds: [-11, -6.4], line: 0.35, shelf: 0, sink: [-6, 2],
     left: [[x0 - 13, top(), 1], [x0 - 11, -19, 1], [x0 - 7.8, -14.6, 1], [x0 - 8.2, -12.4, 1], [x0 - 5.2, -8.2, 1], [x0 - 5.6, -6, 1], [x0 - 3.2, -3, 1], [x0 - 3.4, -1.2, 1], [x0 - 2, y0 + 1.4, 1]], right: [[x1 + 13, top(), 1], [x1 + 11.8, -20, 1], [x1 + 10.6, -15, 1], [x1 + 10.8, -12.4, 1], [x1 + 9.4, -8.6, 1], [x1 + 7.6, -5, 1], [x1 + 7.3, -2.6, 1], [x1 + 6.2, y0 + 1.4, 1]] });
   for (const [x, w, h] of [[x0 - 2.6, 1.1, 0.7], [x1 + 5.4, 1.3, 0.9], [x1 + 7.3, 0.7, 0.4]] as const) rock(l, r, x, y0 - 0.1, w, h, STONE);
   return l;
@@ -124,7 +124,7 @@ function cliff(c: Basin): LayerBuilder {
   const l = new LayerBuilder(1), r = rng(27), { roof, low, y0 } = c, x0 = roof[0]![0], x1 = roof.at(-1)![0], up = -40;
   const lean = (y: number) => 3.4 * smooth(-7, -24, y), rim = (x: number) => low(x) - 0.08;
   l.sheet([[x0 - lean(up), up, 1], [x0 - lean(-24), -24, 1], [x0 - lean(-15), -15, 1], [x0, -7, 1], ...roof, [x1, -7, 1], [x1 + lean(-15), -15, 1], [x1 + lean(-24), -24, 1], [x1 + lean(up), up, 1]], { paint: wash('#464C7C', '#17545A', -2, 6), shade: { dx: 0.05, dy: 0.24, soft: 0.8, alpha: 0.5 }, step: 0.35, fill: 3, depth: 0.55, line: INK, hatch: Hatch.fall });
-  chalk(l, r, { x0: x0 + 0.1, x1: x1 - 0.1, top: () => up, foot: rim, fold: 2.3, wander: 0.2, tones: CLIFF, show: [-20, 7], crack: 1, beds: [-12, -8.6, -5.4, -2.6, 3], line: 0.6, sink: [y0 - 0.4, 8.5], shade: { dx: 0.09, dy: 0.05, soft: 0.35, alpha: 0.4 },
+  chalk(l, r, { x0: x0 + 0.1, x1: x1 - 0.1, top: () => up, foot: rim, fold: 2.3, wander: 0.2, tones: CLIFF, show: [-20, 7], crack: 1, beds: [-12, -8.6, -5.4, -2.6, 3], line: 0.6, shelf: 0, sink: [y0 - 0.4, 8.5], shade: { dx: 0.09, dy: 0.05, soft: 0.35, alpha: 0.4 },
     left: [[x0 - lean(up), up, 1], [x0 - lean(-24) + 0.05, -24, 1], [x0 - lean(-17), -17, 1], [x0 - lean(-12) + 0.3, -12, 1], [x0 + 0.05, -7, 1], [x0 + 0.22, -3.4, 1], [x0 + 0.06, y0, 1], [x0 + 0.3, 4, 1], [x0 + 0.15, rim(x0 + 0.15), 1]], right: [[x1 + lean(up), up, 1], [x1 + lean(-24) - 0.05, -24, 1], [x1 + lean(-16) - 0.2, -16, 1], [x1 - 0.05, -7, 1], [x1 - 0.3, -2, 1], [x1 - 0.08, 1.4, 1], [x1 - 0.3, 5, 1], [x1 - 0.15, rim(x1 - 0.15), 1]] });
   // How high the water has stood: a pale line, and under it everything is overgrown.
   for (const [k, w] of [[0.28, 0.05], [0.62, 0.03]] as const) l.strip(Array.from({ length: 12 }, (_, i): Pt => [x0 + 0.05 + ((x1 - x0 - 0.1) * i) / 11, y0 - k + 0.05 * Math.sin(i * 1.9)]), (t) => w * (0.7 + 0.5 * Math.sin(t * 21)), { paint: '#C6D2F4', mat: Mat.brush, shade: null, step: 0.4 });
@@ -190,7 +190,7 @@ function build(page: PageDef): Scene {
       plant: (l, x, y, s) => tuft(l, g, x, y, { n: 6, h: 1.7 * s, w: 0.1, lean: 0.12, paints: ['#5C5C70', '#8C7460', '#343858'], shade: null }),
     })],
     water: { surface: hex('#2C8C8C'), deep: hex('#0B3440'), glint: hex('#E8FFF0'), veil: 0.40, own: [0.10, 0.31, 0.25], inside: 3 },
-    wisp: { x: 33.2, y: level(0.04, c.y0) + 0.3, size: 0.8, par: 0.035, after: 0, paper: hex('#DDE4FA'), graphite: hex('#14242E'), lead: 0.8, fade: [0, 3], pose: { yaw: 168, hip: [0, 4.6], spine: [10, 38, 84], right: [10, 20], left: [14, 24], legRight: [4, -4], legLeft: [-6, -8] } },
+    wisp: { x: 33.2, y: level(0.04, c.y0) - 1.2, size: 0.68, par: 0.035, after: 0, paper: hex('#DDE4FA'), graphite: hex('#14242E'), lead: 0.9, lift: 0.3, fade: [0, 3], pose: { yaw: 168, hip: [0, 4.6], spine: [10, 38, 84], right: [10, 20], left: [14, 24], legRight: [4, -4], legLeft: [-6, -8] } },
     birds: [], air: hex('#84C0BC'), shade: hex('#0A1428'), sun: [3, -6, 0.3], cast: [0.5, 0.26, 0.4], sand: hex('#A8B8E8'), dust: [0.06, -0.05],
     night: { dark: hex('#54707C'), dusk: [0.235, 0.285, 0.305], sky: 0.55, hue: 0.06, deep: 1, calm: 0.34, from: 1, perTern: -0.035 },
   };

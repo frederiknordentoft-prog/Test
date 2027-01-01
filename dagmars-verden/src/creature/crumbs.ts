@@ -7,7 +7,7 @@ import { strokeWidth } from '../ink/strokes';
 import type { Shed } from './animator';
 import { STRIDE } from './skeleton';
 
-const MAX = 110, LINES = 44, ROLLS = 42, FLOATS = 6;
+const MAX = 110, LINES = 44, ROLLS = 42, GRAZED = 16, FLOATS = 6;
 /** Tern/s² at which the hand draws them in, and at which they fall. */
 const PULL = 24, FALL = 11;
 
@@ -48,6 +48,14 @@ export class Crumbs {
       const v = mine[Math.floor(r() * mine.length)]!, o = v * STRIDE;
       this.add({ kind: 0.7 * r() * r(), x: verts[o]!, y: verts[o + 1]!, vx: 3 * (r() - 0.5), vy: -2.4 * r(), angle: 6.28 * r(), spin: (r() - 0.5) * 18, len: 0.1 + 0.17 * r() * r(), wide: 0.07 + 0.06 * r(), wait: 0.2 * (1 - shed.out[v]!) + 0.05 * r(), life: shed.seconds * (0.45 + 0.25 * r()), home: -1 });
     }
+  }
+  /** The finger tips only brushed it: a few crumbs from the edge that is turned to them. dir: which way it runs. */
+  graze(verts: Float32Array, dir: number): void {
+    const { r } = this, far: number[] = [];
+    let lo = Infinity, hi = -Infinity;
+    for (let o = 0; o < verts.length; o += STRIDE) { const x = dir * verts[o]!; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    for (let o = 0; o < verts.length; o += STRIDE) if (dir * verts[o]! < lo + 0.12 * (hi - lo)) far.push(o);
+    for (let i = 0; i < GRAZED; i++) { const o = far[Math.floor(r() * far.length)]!; this.add({ kind: 0.7 * r() * r(), x: verts[o]!, y: verts[o + 1]!, vx: 3 * (r() - 0.5), vy: -3.4 * r(), angle: 6.28 * r(), spin: (r() - 0.5) * 18, len: 0.1 + 0.17 * r() * r(), wide: 0.07 + 0.06 * r(), wait: 0.16 * r(), life: 0.5 + 0.3 * r(), home: -1 }); }
   }
   private add(b: Omit<Bit, 'age' | 'ox' | 'oy' | 'side'>): void { const q = this.bits[this.next]!; this.next = (this.next + 1) % MAX; Object.assign(q, b); q.age = 0; q.ox = b.x; q.oy = b.y; q.side = this.r() - 0.5; this.left = Math.max(this.left, b.wait + b.life + 0.1); }
 

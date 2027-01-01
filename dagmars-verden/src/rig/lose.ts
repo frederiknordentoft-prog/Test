@@ -9,6 +9,8 @@ const DETOUR = 0.6;
 
 /** A limb shorter than this is none, in parts of the whole body. */
 const STUMP = 0.12;
+/** And what is more than this part of everybody there is no limb either, but the trunk. */
+const MOST = 0.55;
 
 /** The bones of the limb and of everything that hangs on it. */
 function hanging(rig: Rig, limb: Limb): Uint8Array {
@@ -89,18 +91,21 @@ export function giveBack(drawn: Stroke[], left: readonly Stroke[], whole: readon
   return back.every((s) => drawn.includes(s)) ? drawn : [...back, ...drawn.filter((s) => !bits.has(s) && !whole.includes(s))];
 }
 
-/** Which limb a hand that comes from `side` of the sheet gets: the one that reaches furthest that way, a head last. -1: there is only the trunk left. */
+/** Which limb a hand that comes from `side` of the sheet gets: the one that reaches furthest that way, but never the face (the head, or whatever the eyes are on, or without any what goes first) nor what was the trunk from the beginning. -1: there is nothing else left. */
 export function nextLoss(rig: Rig, side: -1 | 1): number {
+  const { pos, boneIdx, boneW } = rig.mesh, crumb = STUMP * Math.max(rig.bounds.w, rig.bounds.h);
+  const at = (p: { x: number; y: number }) => { let v = 0, near = Infinity; for (let i = 0; i < pos.length / 2; i++) { const d = Math.hypot(pos[2 * i]! - p.x, pos[2 * i + 1]! - p.y); if (d < near) { near = d; v = i; } } return v; };
+  const eyes = (rig.eyes.length ? rig.eyes : [{ x: rig.min.x + (rig.facing > 0 ? rig.bounds.w : 0), y: rig.min.y + 0.3 * rig.bounds.h }]).map(at), trunk = at(rig.torso);
+  const spared = (l: Limb) => { const on = hanging(rig, l), share = (v: number) => [0, 1, 2, 3].reduce((s, k) => s + (on[boneIdx[4 * v + k]!] ? boneW[4 * v + k]! : 0), 0); return eyes.some((v) => share(v) > 0.3) || rig.locomotion !== 'slither' && share(trunk) > 0.5 || rig.limbs.reduce((n, q) => n + (on[q.bones[0]!] ? q.area : 0), 0) > MOST * rig.area; };
   let best = -1, far = -Infinity;
-  const crumb = STUMP * Math.max(rig.bounds.w, rig.bounds.h);
   rig.limbs.forEach((l, i) => {
     // What hangs on another limb goes with that one. A stump or a tuft is a part of the trunk.
-    if (l.length < crumb || rig.bones[rig.bones[l.bones[0]!]!.parent]!.len > 0) return;
-    const v = Math.max(l.root.x * side, l.tip.x * side) - (l.kind === 'head' ? 99 : 0);
-    if (v > far) { far = v; best = i; }
+    if (l.kind === 'head' || l.length < crumb || rig.bones[rig.bones[l.bones[0]!]!.parent]!.len > 0) return;
+    const v = Math.max(l.root.x * side, l.tip.x * side);
+    if (v > far && !spared(l)) { far = v; best = i; }
   });
   return best;
 }
 
-/** The rig of what is left, looking the way it did: a body that has lost its head must not turn round in the middle of a run. */
-export const lookingAs = (rig: Rig, was: Rig): Rig => (rig.facing === was.facing ? rig : { ...rig, facing: was.facing });
+/** The rig of what is left, with the same eyes, the same trunk and looking the same way: a body that has lost a limb must not turn round in the middle of a run, and the end of a line that was cut off is no eye. */
+export const lookingAs = (rig: Rig, was: Rig): Rig => ({ ...rig, facing: was.facing, eyes: was.eyes, torso: was.torso });

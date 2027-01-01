@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FACTS, likeness, observe, TEMPLATES, terns, words, type Entry } from '../src/book/notes';
-import type { Drawing, InkId } from '../src/core/types';
+import type { Drawing, InkId, PageId } from '../src/core/types';
 import { deriveAbilities } from '../src/creature/abilities';
 import { buildRig } from '../src/rig/build';
 
@@ -29,6 +29,17 @@ describe('observations', () => {
       expect(all.filter((s) => own.test(s)).length, ink).toBeGreaterThan(all.length * 0.4);
     }
     for (const s of say('ink')) expect(s).not.toMatch(/[Ll]yser|Tændt|grafit|rav\.|kridt|som en sten|vandet|Hænger/);
+  });
+  it('only says the new things about whoever was first drawn in the night', () => {
+    const fresh = /gulvet er tyndt|mange fødder/, on = (pageId: PageId) => entries.flatMap(({ drawing: d, rig }) => 'abcde'.split('').map((k) => { const drawing = { ...d, id: d.id + k, pageId, strokes: d.strokes.map((s) => ({ ...s, ink: 'feather' as const })) }; return observe({ drawing, rig, abilities: deriveAbilities(rig, drawing) }); }));
+    for (const s of [...on('shore'), ...on('sleeper')]) expect(s).not.toMatch(fresh);
+    expect(on('dark').some((s) => fresh.test(s))).toBe(true);
+    expect(on('hand').some((s) => fresh.test(s))).toBe(true);
+  });
+  it('leaves what is already written in a book word for word', () => {
+    const note = (name: string, id: string) => { const d = JSON.parse(readFileSync(`fixtures/golden/${name}.json`, 'utf8')) as Drawing, drawing = { ...d, id, strokes: d.strokes.map((s) => ({ ...s, ink: 'feather' as const })) }, rig = buildRig(drawing); return observe({ drawing, rig, abilities: deriveAbilities(rig, drawing) }); };
+    expect(note('spider', 'a')).toBe('Benlængde 5,5 tern. Vejer som et egern. Sætter næsten ingen spor.');
+    expect(note('snake', 'e')).toBe('Halen måler 7,5 tern. Mest kridt. Støver lidt. Vejer som en mus.');
   });
   it('is not the same note over and over', () => expect(new Set(entries.map(observe)).size).toBeGreaterThan(entries.length * 0.6));
   it('writes numbers the Danish way', () => { expect(terns(2.4)).toBe('2,5 tern'); expect(terns(5.1)).toBe('5 tern'); expect(terns(0)).toBe('0,5 tern'); });

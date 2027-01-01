@@ -37,7 +37,7 @@ const wisps = (l: LayerBuilder, r: Rng, x: number, y: number, w: number, h: numb
 function veils(): LayerBuilder {
   const l = new LayerBuilder(0.1), r = rng(8);
   for (const [x, y, w, h] of [[35, -4.3, 10, 3.0], [41, -5.9, 7, 2.3], [27, -6.4, 8, 2.1], [39, -10.9, 7, 1.9], [30.5, -9.3, 6, 1.5], [17, -8.8, 10, 3.0], [48, -12.8, 9, 3.0], [21, -14, 10, 2.4], [47, -4.6, 9, 2.8], [12, -4.9, 10, 2.8], [33.6, -8.8, 6.4, 2.2], [30.2, -9.3, 4.6, 1.5], [32.6, -8.4, 5, 1.9], [34, -11.4, 3.6, 0.7]] as const) wisps(l, r, x, y, w, h, Math.abs(x - MOON.x) < 9 ? '#7E5F78' : '#86709A', 0.4 + 0.4 * r());
-  for (const [x, y, w, h, t] of [[2, -10.8, 13, 0.6, 0.01], [45, -7.9, 13, 0.6, 0.01], [10, -6.6, 11, 0.5, 0]] as const) rag(l, r, x, y, w, h, ['#C8A08C', '#6E5A84'], 0.5, t, r() < 0.5 ? 1 : -1);
+  for (const [x, y, w, h, t] of [[2, -10.8, 13, 0.6, 0.01], [45, -7.9, 13, 0.6, 0.01], [10, -6.6, 11, 0.5, 0]] as const) rag(l, r, x, y, w, h, ['#C8A08C', '#6E5A84'], 0.5, t, r() < 0.5 ? 1 : -1, true);
   return l;
 }
 const ridge = (x0: number, x1: number, y: (x: number) => number, step: number): Pt[] => { const p: Pt[] = []; for (let x = x0; x <= x1; x += step) p.push([x, y(x)]); return p; };
@@ -134,20 +134,23 @@ function ground(l: LayerBuilder, b: Block, cut: 1 | -1, r: Rng): void {
   moss(l, r, cut > 0 ? 9.5 : e, cut > 0 ? e : e + 6, (x) => top(x) + 0.02, 0.5, MOSS, { puff: 0.02 });
 }
 
+const STRAIGHT = 3.2;
 /** One stone: the top of a pillar whose foot nobody has ever seen. Painted whole; light decides how much of it there is. */
 function pillar(s: Stone, i: number): Mover {
   const l = new LayerBuilder(1, false), r = rng(140 + i * 7), w = (s.x1 - s.x0) / 2, x = (s.x0 + s.x1) / 2, y = s.y, lean = [-0.5, 0.35, -0.2, 0.6, -0.45][i % 5]!;
+  // As far down as somebody who falls is seen beside it, it stands straight: that is where the stone hides them.
+  const sway = (b: number): number => lean * Math.max(0, (b - STRAIGHT) / 2);
   // It breaks off in beds: every one a step out or in, and no two sides alike.
   const beds = [0.5, 1.15, 2.1, 3.0, 4.3, 5.7, 7.6], side = (d: 1 | -1): Pt[] => {
     const p: Pt[] = [[x + d * w, y, 1]]; let k = 1;
-    beds.forEach((b) => { const cx = x + lean * (b / 5), was = k; k = clamp(k - 0.30 * (r() - 0.22), 0.36, 1.02); p.push([cx + d * w * was * (0.99 + 0.04 * r()), y + b - 0.1 + 0.1 * r(), 1], [cx + d * w * k, y + b + 0.06 * r(), 1]); });
+    beds.forEach((b) => { const cx = x + sway(b), was = k; k = clamp(k - 0.30 * (r() - 0.22), b < STRAIGHT ? 0.97 : 0.36, 1.02); p.push([cx + d * w * was * (0.99 + 0.04 * r()), y + b - 0.1 + 0.1 * r(), 1], [cx + d * w * k, y + b + 0.06 * r(), 1]); });
     return p;
   };
   const [hi, mid, lo] = [hex('#EAD4B4'), hex('#98869A'), hex('#383058')], left = side(-1), right = side(1);
   const paint: Paint = (px, py) => { const k = (py - y) / 5 - 0.18 * (px - x) / w + 0.05 * Math.sin(py * 2.3 + px); return k < 0.3 ? mix3(hi, mid, clamp(k / 0.3, 0, 1)) : mix3(mid, lo, clamp((k - 0.3) / 0.7, 0, 1)); };
   l.sheet([...left.slice().reverse(), ...right], { paint, shade: null, step: 0.14, line: INK, fill: 0.5, hatch: Hatch.fall });
   // The side turned from the moon begins at an edge that runs down through all the beds.
-  const c = (b: number): number => x + lean * (b / 5) - w * (0.16 + 0.12 * Math.sin(b * 2.1 + i * 2));
+  const c = (b: number): number => x + sway(b) - w * (0.16 + 0.12 * Math.sin(b * 2.1 + i * 2));
   l.sheet([...beds.map((b): Pt => [c(b), y + b, 1]), ...left.slice(2).reverse(), [c(0.3) - 0.1, y + 0.34, 1]], { paint: wash('#6A5C80', '#2A2448', y + 0.4, y + 5), shade: null, step: 0.16, line: 0.4, fill: 0.5, hatch: Hatch.fall });
   beds.slice(0, 5).forEach((b, n) => { const a = left[1 + n * 2]![0], e = right[1 + n * 2]![0], t = (r() - 0.5) * 0.16; l.strip([[a + 0.03, y + b - 0.04], [a + (e - a) * 0.3, y + b + 0.05 + t], [a + (e - a) * 0.65, y + b - 0.05 - t], [e - 0.03, y + b - 0.03]], (u) => 0.03 * (0.5 + 0.8 * Math.abs(Math.sin(u * 7 + n))), { paint: '#2F3868', mat: Mat.sheet, line: 0, shade: null, step: 0.3 }); });
   // Cracks, and what has found a hold in them.

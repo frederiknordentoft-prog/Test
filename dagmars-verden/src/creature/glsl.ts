@@ -2,7 +2,7 @@
 import { FRAME_GLSL } from '../core/frame';
 import { PAPER, type RGB } from '../core/palette';
 import { GRAIN_TILE } from '../ink/grain';
-import { FLOOR } from './footing';
+import { FLOOR, HOLES } from './footing';
 import { DROPS } from './liquid';
 
 /** The form texture stores the signed distance in red as (sd + FORM_LOW) / FORM_SPAN. */
@@ -21,10 +21,10 @@ uniform float uLine; // 1: it is all line and no body: the ink and a wider edge 
 uniform float uCold; // 0..1: it stands out in the grey world and takes its light
 const vec3 PAPER=${v3(PAPER)};
 const float EDGE=0.115; const int FLOOR=${FLOOR};
-uniform vec2 uSpan; uniform vec2 uFloor[FLOOR]; uniform vec2 uGap; // the ground under it: first x and step, heights and how far from a wall they are, 0..1, and the hole in it from x to x
+uniform vec2 uSpan; uniform vec2 uFloor[FLOOR]; uniform vec4 uHole[${HOLES}]; uniform int uHoles; // the ground under it: first x and step, heights and how far from a wall they are, 0..1, and the holes in it, from x to x and the heights of their edges
 uniform float uTouch; // 1: on its feet, 0: in the air
 uniform float uDark; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uHue[${LAMPS}]; // how much of the night there is, and the lights in it: x, y, reach, strength
-const vec3 MOONLIT=vec3(.57,.63,.88); // what the night leaves of white paper that somebody is made of: more than of the ground
+#define MOONLIT mix(vec3(.64,.67,.80),vec3(.57,.63,.88),uWash) // what the night leaves of white paper that somebody is made of: more than of the ground, and as grey as that is until the colour comes
 /** What falls on a point of the paper that is turned towards n. edge: the same for the very rim of it. */
 vec3 lamps(vec2 w,vec2 n,out vec3 edge){ vec3 s=vec3(0.); edge=s; for(int i=0;i<${LAMPS};i++){ vec4 L=uLamp[i]; if(L.w<=0.) continue; vec2 e=L.xy-w; float d=length(e), q=L.w*(1.-smoothstep(.12,1.06,d/L.z)), t=dot(n,e/max(d,.05)); s+=uHue[i]*q*(.55+.85*smoothstep(-.35,.55,t)); edge+=uHue[i]*q*smoothstep(.02,.6,t); } return s; }
 vec4 form(vec2 s){ return texture(uForm,s/vec2(16.,12.)); }
@@ -34,8 +34,10 @@ vec4 grain(vec2 p){ return texture(uGrain,p/${GRAIN_TILE.toFixed(1)}); }
 // The hand that cut it was good, not perfect.
 // Out in the world, less of the bare paper is left around it than on the sheet.
 float cutAt(vec2 s,float sd){ return sd+EDGE-(.05-.05*uLine)*uWash-.04*uCold+(grain(s*.6+uSeed).b-.5)*.035+(grain(s*1.7+uSeed).a-.5)*.012; }
-/** Height of the ground at x, and in y how far it is from a wall, 0..1. Over the hole it is very far down. */
-vec2 floorAt(float x){ if(x>uGap.x&&x<uGap.y) return vec2(1e3,1.); float u=clamp((x-uSpan.x)/uSpan.y,0.,float(FLOOR)-1.001); int i=int(u); return mix(uFloor[i],uFloor[i+1],u-float(i)); }
+/** Height of the ground at x, and in y how far it is from a wall, 0..1. Over a hole it is very far down, and no height is carried across one. */
+vec2 floorAt(float x){ float u=clamp((x-uSpan.x)/uSpan.y,0.,float(FLOOR)-1.001); int i=int(u); float l=uSpan.x+float(i)*uSpan.y, r=l+uSpan.y; vec2 a=uFloor[i], b=uFloor[i+1];
+  for(int k=0;k<uHoles;k++){ vec4 h=uHole[k]; if(x>h.x&&x<h.y) return vec2(1e3,1.); if(h.y<=x&&h.y>l){ l=h.y; a.x=h.w; } if(h.x>=x&&h.x<r){ r=h.x; b.x=h.z; } }
+  return mix(a,b,clamp((x-l)/max(r-l,1e-4),0.,1.)); }
 /** What the hand rubs out goes in crumbs, and what comes back closes up the same way. */
 float kept(vec2 s,float gone){ if(gone<=0.) return 1.; float at=.28+.44*(grain(s*1.6+uSeed).b*.6+grain(s*3.1).a*.4); return 1.-smoothstep(at-.03,at+.03,gone); }
 /** Height of the ground line it stands on, carried on past its feet. */
@@ -235,8 +237,10 @@ void main(){ float d=length(vC), a=(.72*smoothstep(1.05,.25,d)+.34*pow(max(1.-d/
 /** Ink on the run. Every drop knows the next one along its stroke, and a thread as thick as w joins them, bowed by uBow: as wide as the pen it is still the stroke. */
 /** The box around all drops in LIQUID_TILES squared tiles, one instance each. A tile that no drop touches is folded away: most of the box is air. */
 export const LIQUID_TILES = 14;
-export const LIQUID_VS = FRAME_GLSL + `uniform vec4 uBox; uniform highp vec4 uDrop[${DROPS}]; uniform highp vec2 uBow[${DROPS}]; out vec2 vW;
-void main(){ vec2 n=(uBox.zw-uBox.xy)/${LIQUID_TILES}., lo=uBox.xy+n*vec2(gl_InstanceID%${LIQUID_TILES},gl_InstanceID/${LIQUID_TILES}), m=lo+.5*n; float reach=.5*length(n)+.12, hit=0.;
+/** How far glow ink on the run lights the air around it, tern. */
+const HALO = '.62';
+export const LIQUID_VS = FRAME_GLSL + `uniform vec4 uBox; uniform highp vec4 uDrop[${DROPS}]; uniform highp vec2 uBow[${DROPS}]; uniform float uGlow; out vec2 vW;
+void main(){ float halo=uGlow>0.?${HALO}:0.; vec4 B=uBox+vec4(-halo,-halo,halo,halo); vec2 n=(B.zw-B.xy)/${LIQUID_TILES}., lo=B.xy+n*vec2(gl_InstanceID%${LIQUID_TILES},gl_InstanceID/${LIQUID_TILES}), m=lo+.5*n; float reach=.5*length(n)+.12+halo, hit=0.;
   for(int i=0;i<${DROPS};i++){ vec4 A=uDrop[i]; if(A.z<=0.) continue; vec2 b=A.w>0.&&i<${DROPS - 1}?uDrop[i+1].xy-A.xy:vec2(0.), p=m-A.xy; float r=b==vec2(0.)?A.z:max(A.z,uDrop[i+1].z)+length(uBow[i]);
     if(length(p-b*clamp(dot(p,b)/max(dot(b,b),1e-5),0.,1.))<reach+r){ hit=1.; break; } }
   vW=lo+n*hit*vec2(gl_VertexID&1,gl_VertexID>>1); gl_Position=project(vW,1.); }`;
@@ -247,10 +251,10 @@ void main(){
   for(int i=0;i<${DROPS};i++){ vec4 A=uDrop[i]; if(A.z<=0.) continue; vec2 p=vW-A.xy; join(A.z-length(p),p,A.z);
     if(A.w>0.&&i<${DROPS - 1}){ vec4 B=uDrop[i+1]; vec2 b=B.xy-A.xy; float h=clamp(dot(p,b)/max(dot(b,b),1e-5),0.,1.), q=2.*h-1., w=min(A.w,min(A.z,B.z)), r=mix(w,mix(A.z,B.z,h),pow(abs(q),2.6)); vec2 v=p-b*h-uBow[i]*(1.-q*q); join(r-length(v),v,r); } }
   vec4 g=grain(vW), g2=grain(vW*2.3+1.7); float px=1./uPpt; e+=(g2.a-.5)*(uDry>0.?.05:.012);
-  if(e<-px) discard;
+  float halo=uGlow*smoothstep(.02,.11,R)*pow(smoothstep(-${HALO},.05,e),2.); if(halo<=0.&&e<-px) discard;
   float a=clamp(e*uPpt+.5,0.,1.);
   if(uDry>0.){ float rim=exp(-e*26.), t=smoothstep(-.10,.12,uDry*1.25-.15-mix(g.r,g.b,.55)); a*=t*(.26+.42*rim+.30*(g.b-.5)+.2*uDry); o=vec4(mix(uDeep,uThin,.45)*a,a); return; }
-  a*=sunk(vW-vec2(0.,.06));
+  float seen=sunk(vW-vec2(0.,.06)); a*=seen;
   float t=clamp(e/max(R,.02),0.,1.), up=dot(side,uLight);
   // Thin at the rim, where light comes through; then the dark line where pigment gathers; then slow clouds.
   float pool=exp(-pow((e-.045)*34.,2.)), cloud=smoothstep(.35,.75,g.b*.7+g2.b*.3);
@@ -259,8 +263,10 @@ void main(){
   float fat=smoothstep(.05,.13,R);
   c+=vec3(.80,.88,.96)*smoothstep(.45,.80,up)*smoothstep(.10,.26,t)*smoothstep(.62,.34,t)*(.35+.65*fat);
   // In the dark it is its rim one sees.
-  c+=uDark*(vec3(.20,.27,.48)*(1.-smoothstep(.0,.06,e))+uGlow*uThin*.55);
-  a*=mix(.70,.97,smoothstep(0.,.05,e)); o=vec4(c*a,a); }`;
+  c+=uDark*vec3(.20,.27,.48)*(1.-smoothstep(.0,.06,e))*(1.-step(.001,uGlow));
+  // Glow ink burns from within, as it does in the lines: dark at the edge, palest in the middle of what is thick.
+  if(uGlow>0.){ float deep=smoothstep(.05,.8,t); vec3 burn=mix(uDeep*.72,uThin*.86,deep); burn=mix(burn,vec3(.74,1.,.92),smoothstep(.40,.92,t)*(.45+.45*fat)*(.75+.4*cloud)); burn+=.30*vec3(.80,1.,.96)*smoothstep(.55,.85,up)*smoothstep(.10,.26,t)*smoothstep(.62,.34,t)*fat; c=mix(c,mix(burn*(.84+.14*uGlow),uThin*(.8+.45*deep),.45*step(.5,uLoose)),uDark); } // paler on its way to the sheet, where it will lie pale
+  a*=mix(.70,.97,smoothstep(0.,.05,e)); float air=(.05+.27*uDark)*halo*(1.-a)*mix(.3+.7*seen,seen,uDark); o=vec4(c*a+uThin*air,a+air); }`; // it tints the air: added up it would burn the open sheet white
 
 /** What flies off when it lands or shakes itself: chalk, paper dust, or the last of the ink. */
 export const DROP_VS = FRAME_GLSL + `in vec4 aDrop; in vec2 aC; out vec2 vC; out float vA; void main(){ vC=aC; vA=aDrop.w; gl_Position=project(aDrop.xy+aC*aDrop.z,1.); }`;
