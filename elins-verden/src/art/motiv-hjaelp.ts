@@ -1,6 +1,6 @@
 /** Værktøjet til motiverne på Puslebordet: en stille baggrund, der gemmes, og levende figurer ovenpå. */
 import type { G } from '../engine/scene';
-import type { Env } from '../store';
+import type { Env, Room } from '../store';
 import type { WordId } from '../words';
 import type { Life } from './critters';
 import { TAU, clamp, dark, light } from '../engine/util';
@@ -15,11 +15,23 @@ export const MW = 720, MH = 540;
 export interface Motiv { id: string; svaer: 1 | 2 | 3; tegn: (g: G, t: number) => void }
 
 const TRIN = [0.16, 0.25, 0.4, 0.6, 0.8, 1, 1.25];
+/** Inde i f gemmes baggrunden ikke: billedet skal kun tegnes denne ene gang. */
+export function enGang(f: () => void) { const foer = en; en = true; try { f(); } finally { en = foer; } }
+let en = false;
 /** Det stillestående lag. Gemmes i den størrelse, der er brug for lige nu: et lille billede på en hylde må ikke koste en hel skærm. */
 export function lag(g: G, key: string, f: (q: G) => void) {
+  if (en) { g.save(); f(g); g.restore(); return; }
   const m = g.getTransform(), k = Math.hypot(m.a, m.b) / quality, z = TRIN.find((s) => s >= k * 0.95) ?? 1.25;
   g.save(); g.translate(MW / 2, MH / 2); sprite(g, 'motiv' + key, MW, MH, (q) => { q.translate(-MW / 2, -MH / 2); f(q); }, z); g.restore();
 }
+/** Fugerne mellem n × m brikker, hen over et billede på w × h. Tappene peger frem og tilbage, som var de skåret ud. */
+export const fuger = (n: number, m: number, w: number, h: number) => path((p) => {
+  const bw = w / n, bh = h / m, k = Math.min(bw, bh) * 0.2;
+  // En kant fra (0,0) og L hen ad aksen; d er siden, tappen går ud til
+  const kant = (x: number, y: number, L: number, op: boolean, d: number) => { const q = (a: number, b: number): [number, number] => (op ? [x + b * d, y + a] : [x + a, y + b * d]), c = L / 2; p.moveTo(x, y); p.lineTo(...q(c - k * 0.5, 0)); p.bezierCurveTo(...q(c - k * 0.1, -k * 0.1), ...q(c - k * 1.15, k * 0.75), ...q(c - k * 0.55, k * 1.15)); p.bezierCurveTo(...q(c - k * 0.25, k * 1.4), ...q(c + k * 0.25, k * 1.4), ...q(c + k * 0.55, k * 1.15)); p.bezierCurveTo(...q(c + k * 1.15, k * 0.75), ...q(c + k * 0.1, -k * 0.1), ...q(c + k * 0.5, 0)); p.lineTo(...q(L, 0)); };
+  for (let j = 0; j < m; j++) for (let i = 1; i < n; i++) kant(i * bw, j * bh, bh, true, (i + j) % 2 ? 1 : -1);
+  for (let j = 1; j < m; j++) for (let i = 0; i < n; i++) kant(i * bw, j * bh, bw, false, (i + j) % 2 ? -1 : 1);
+});
 /** Et motiv: baggrund, det levende og evt. en stille forgrund, som figurerne står bag. */
 export const motiv = (id: string, svaer: Motiv['svaer'], bag: (g: G) => void, liv: (g: G, t: number) => void, for_?: (g: G) => void, top?: (g: G, t: number) => void): Motiv =>
   ({ id, svaer, tegn: (g, t) => { lag(g, id, bag); liv(g, t); if (for_) lag(g, id + 'F', for_); top?.(g, t); } });
@@ -32,7 +44,7 @@ export const glad = (t: number, i: number) => Math.sin(t * 0.9 - 0.9 + (i * TAU)
 export const hop = (t: number, i: number, h: number, fart = 3) => -Math.abs(Math.sin(t * fart + i * 1.1)) * h;
 export const ik = (g: G, w: WordId, x: number, y: number, s: number, rot = 0, flip = false) => at(g, x, y, s, () => icon(g, w), rot, flip);
 /** Et udsnit af et af Legelandets steder: (x, y) er udsnittets øverste venstre hjørne, k er størrelsen. */
-export const kulisse = (g: G, e: Env, x: number, y: number, k: number, nat = false, w = 1180, h = 820) => { g.save(); g.scale(k, k); g.translate(-x, -y); envBack(g, e, w, h, nat ? 'nat' : 'dag', { x0: x, x1: x + MW / k }); g.restore(); };
+export const kulisse = (g: G, e: Env, x: number, y: number, k: number, nat = false, w = 1180, h = 820, weather: Room['weather'] = 'sol', x0 = x, x1 = x + MW / k) => { g.save(); g.scale(k, k); g.translate(-x, -y); envBack(g, e, w, h, nat ? 'nat' : 'dag', { weather, x0, x1 }); g.restore(); };
 /** Lys, der trækker øjet ind, og en smule dybde i kanten. */
 export const straaler = (g: G, x: number, y: number, n: number, c: string) => { g.fillStyle = c; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, b = a + TAU / n / 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 1000, y + Math.sin(a) * 1000); g.lineTo(x + Math.cos(b) * 1000, y + Math.sin(b) * 1000); g.fill(); } };
 export const hjerte = (g: G, x: number, y: number, r: number, c: string) => { const p = new Path2D(); heartPath(p, r); at(g, x, y, 1, () => { clay(g, p, c, -r, r, r > 14 ? 3 : 0); if (r > 14) gloss(g, -r * 0.45, -r * 0.4, r * 0.2, r * 0.14); }); };
