@@ -27,7 +27,9 @@ async function play(dense) {
   await line(3, 10, 6, 10); await g.run(0.5); await line(9, 10, 12, 10); await g.run(0.5); await shot('sheet-wet');
   await g.tap(...await p.evaluate(() => { const { rect: r, items } = window.__game.sheet, u = items.find((i) => i.id === 'undo'); return [r.x + u.x, r.y + u.y]; })); await g.run(3); await shot('sheet-undone');
   await g.run(4); await shot('sheet-curl');
-  await g.tap(...await g.onSheet(15.4, 11.4)); await g.run(0.25); await g.idle(); await g.run(1); await shot('waking');
+  await g.tap(...await g.onSheet(15.4, 11.4)); await g.run(0.25); await g.idle();
+  // The hole in the sheet stays where the drawing lay when it was first drawn, so one picture is due before it gets up.
+  await p.evaluate(() => window.__game.picture()); await g.run(1); await shot('waking');
   await g.run(3); await shot('awake');
   await p.keyboard.press('KeyE'); await g.run(3); await shot('sheet-again');
   await g.run(2);
@@ -50,7 +52,8 @@ const differ = (a, b) => g.page.evaluate(async ([a, b]) => {
 }, [a, b]);
 let failed = 0;
 for (const k in sparse.shots) {
-  const d = await differ(sparse.shots[k], dense.shots[k]), noise = await differ(sparse.shots[k], again.shots[k]), ok = d < 0.004 + 2 * noise;
+  // What is out of date differs from both; somebody who is moving may have come a pixel further in one of them.
+  const d = Math.min(await differ(sparse.shots[k], dense.shots[k]), await differ(again.shots[k], dense.shots[k])), noise = await differ(sparse.shots[k], again.shots[k]), ok = d < 0.004 + 2 * noise;
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${k.padEnd(14)} differs ${(100 * d).toFixed(2)} %   same run twice ${(100 * noise).toFixed(2)} %`);
 }
