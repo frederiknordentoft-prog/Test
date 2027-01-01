@@ -1,0 +1,9 @@
+// The built book without a network: visit once, pull the plug, read all six. node tools/uden-net.mjs (after npx vite build)
+import { serve, launch, newPage } from './browser.mjs';
+const s = await serve('dist'), b = await launch();
+try { const p = await newPage(b, { w: 820, h: 620 }); await p.goto(s.url + '/'); await p.waitForFunction(() => window.lygten?.th.world, null, { timeout: 30000 });
+  await p.evaluate(async () => { const r = await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; await new Promise((ok) => { const t = setInterval(() => { if (r.active?.state === 'activated') { clearInterval(t); ok(); } }, 100); }); });
+  await p.reload(); await p.waitForFunction(() => window.lygten?.th.world && navigator.serviceWorker.controller); await p.context().setOffline(true); await p.reload(); await p.waitForFunction(() => window.lygten?.th.world, null, { timeout: 30000 });
+  const r = await p.evaluate(async () => { const q = window.lygten, out = []; q.th.render = () => {}; for (const b of Object.values(q.books)) for (const at of b.sider.map((x, i) => [x.sted[0], i]).filter(([x], i, a) => !i || a[i - 1][0] !== x)) { const t = performance.now(); await q.begin(b, at[1]); while (q.reader.busy || !q.th.world) { q.th.update(1 / 30); await new Promise((r) => setTimeout(r, 5)); } for (let i = 0; i < 90; i++) q.th.update(1 / 30); q.reader.press(); const a = performance.now(); for (let i = 0; i < 120; i++) q.th.update(1 / 60); out.push(`${b.nr}${at[0]}: ${((performance.now() - a) / 120).toFixed(2)} ms/billede`); } out.push('omslag ' + (await Promise.all([1, 2, 3, 4, 5, 6].map((n) => fetch(`./forsider/${n}f.webp`).then((r) => r.ok)))).every(Boolean)); return out; });
+  console.log(r.join('\n'), p.errors.length ? p.errors : 'ingen fejl uden net'); if (p.errors.length) process.exitCode = 1;
+} finally { await b.close(); await s.close(); }

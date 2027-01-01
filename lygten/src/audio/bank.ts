@@ -3,7 +3,7 @@ import type { Clip } from './dsp';
 import type { Order, Rendered } from './synth.worker';
 
 /** Bytes of places and music kept beyond those in use: one landscape back, without running a tablet out of memory. */
-const KEEP = 24e6;
+const KEEP = 18e6;
 const size = (b: AudioBuffer) => b.length * b.numberOfChannels * 4;
 const toBuffer = (c: Clip): AudioBuffer => {
   const b = new AudioBuffer({ length: c.ch[0]!.length, numberOfChannels: c.ch.length, sampleRate: c.sr });
@@ -27,7 +27,7 @@ export class Bank {
     return b;
   }
   /** Renders on the spot. For the lab. */
-  static now(ids: readonly SoundId[]): Bank { const b = new Bank(); for (const id of ids) if (!b.buffers.has(id)) b.buffers.set(id, toBuffer(renderSound(id))); return b; }
+  static now(ids: readonly SoundId[], b = new Bank()): Bank { for (const id of ids) if (!b.buffers.has(id)) b.buffers.set(id, toBuffer(renderSound(id))); return b; }
 
   get(id: string): AudioBuffer | undefined { return this.buffers.get(id); }
   get bytes() { let n = 0; for (const b of this.buffers.values()) n += size(b); return n; }

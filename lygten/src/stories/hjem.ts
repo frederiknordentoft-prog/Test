@@ -4,6 +4,7 @@ import { hex, type RGB } from '../core/palette';
 import { rng } from '../core/rng';
 import { KANIN, moveKanin } from '../cast/kanin';
 import { killingDef, moveKilling } from '../cast/killing';
+import { LILLE, moveLille } from '../cast/konge';
 import { RAEV, RAEVUNGE, moveRaev } from '../cast/raev';
 import { SAELUNGE, moveSael } from '../cast/sael';
 import { Hatch, INK, LayerBuilder, Mat, mix3, wash, type Shade } from '../paper/builder';
@@ -80,13 +81,14 @@ const tub: PuppetDef = { free: 0.3, shadow: 1.1, parts: [{ name: 'kar', at: [0, 
 const rabbits = [[-6.1, 1], [-5.2, -1], [-7.4, 1], [2.1, -1], [-8.5, 1]] as const, cats = [['roed', 7.9, -0.02, 1], ['hvid', 9.0, 0, -1], ['stribet', 3.3, -0.1, -1]] as const;
 const hjem: SetDef = {
   id: 'hjem', ground, scene,
-  cast: { ...Object.fromEntries(rabbits.map((_, i) => [`k${i}`, { def: KANIN, order: -4 + (i % 2) }])), ...Object.fromEntries(cats.map(([k]) => [k, { def: killingDef(k), order: 2 }])), raev: { def: RAEV, order: -6 }, unge: { def: RAEVUNGE, order: -5 }, sael: { def: SAELUNGE, order: -3 }, kar: { def: tub, order: -2 } },
+  cast: { ...Object.fromEntries(rabbits.map((_, i) => [`k${i}`, { def: KANIN, order: -4 + (i % 2) }])), ...Object.fromEntries(cats.map(([k]) => [k, { def: killingDef(k), order: 2 }])), raev: { def: RAEV, order: -6 }, unge: { def: RAEVUNGE, order: -5 }, sael: { def: SAELUNGE, order: -3 }, kar: { def: tub, order: -2 }, lille: { def: LILLE, order: 3 } },
   weather: [{ kind: 'gnist', rate: 0.035, wind: 0.1, colors: ['#E8E29A', '#CFE08A'] }], sound: [{ bed: 'mark', level: 0.6 }], music: 'ro',
   stations: [{ side: 1, x: 0, sif: { x: -1.7, pose: 'sid' }, nat: { x: 0.8, pose: 'sid', flip: -1 }, dur: 1, play: (s) => {
     const has = (n: number) => reddet.has(n), t = s.now; s.nat.shown = has(1); s.lamp(5.6, -4.4, 5.5, 0.85 + 0.04 * Math.sin(t * 2.1), [1, 0.76, 0.4]); s.sif.y -= 0.1;
     rabbits.forEach(([x, d], i) => { const p = s.p(`k${i}`), ear = Math.sin(t * 0.37 + i * 2) > 0.55; p.shown = has(2); p.x = x; p.y = top(x) + 0.04; p.flip = d; p.size = 0.92; moveKanin(p, { pose: ear ? 'lyt' : 'sid', now: t + i * 1.7, graa: 0 }); });
     const f = s.p('raev'), u = s.p('unge'); f.shown = u.shown = has(3); f.x = -9.6; f.y = top(-9.6) + 0.02; u.x = -4.1; u.y = top(-4.1) + 0.04; u.flip = 1; moveRaev(f, { pose: 'sid', now: t }); moveRaev(u, { pose: 'sid', now: t + 2 });
     cats.forEach(([k, x, y, d], i) => { const p = s.p(k); p.shown = has(4); p.x = x; p.y = top(x) + y; p.flip = d; moveKilling(p, { pose: i === 1 ? 'staa' : 'sid', now: t + i * 2.3 }); });
+    const o = s.p('lille'); o.shown = has(6); o.x = 4.55; o.y = top(4.55) + 0.14; o.size = 1.1; moveLille(o, { pose: 'staa', now: t, groen: 1, vendt: 1 });
     const q = s.p('sael'), b = s.p('kar'); q.shown = b.shown = has(5); b.x = 11.4; b.y = top(11.4) + 0.05; q.x = 11.3; q.y = b.y - 0.55; q.flip = -1; q.size = 0.8; moveSael(q, { pose: 'op', now: t });
   } }],
 };

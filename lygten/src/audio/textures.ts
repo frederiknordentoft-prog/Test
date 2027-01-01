@@ -5,16 +5,18 @@ import type { Rng } from '../core/rng';
 import { between, ring, Svf, SR, SR_LOW, white, type Clip } from './dsp';
 
 type Buf = Float32Array<ArrayBuffer>;
-/** Periodic wander in 0..1 over the loop: `cycles` is how fast. */
+/** Periodic wander in 0..1 over the loop: `cycles` is how fast. Read from a table: it is asked for every sample. */
 export function tide(r: Rng, cycles: number): (u: number) => number {
-  const p = Array.from({ length: 5 }, (_, i) => [Math.max(1, Math.round(cycles * (0.4 + i * 0.45))), r() * 6.283, 1 / (1 + i * 0.6)] as const);
-  const sum = p.reduce((a, q) => a + q[2], 0);
-  return (u) => { let s = 0; for (const [k, ph, a] of p) s += a * Math.sin(6.2831853 * k * u + ph); return clamp(0.5 + (0.75 * s) / sum, 0, 1); };
+  const p = Array.from({ length: 5 }, (_, i) => [Math.max(1, Math.round(cycles * (0.4 + i * 0.45))), r() * 6.283, 1 / (1 + i * 0.6)] as const), sum = p.reduce((a, q) => a + q[2], 0);
+  const n = Math.max(256, 2 ** Math.ceil(Math.log2(cycles * 48))), table = new Float32Array(n + 1);
+  for (let i = 0; i <= n; i++) { let s = 0; for (const [k, ph, a] of p) s += a * Math.sin((6.2831853 * k * i) / n + ph); table[i] = clamp(0.5 + (0.75 * s) / sum, 0, 1); }
+  return (u) => { const x = (u - Math.floor(u)) * n, i = x | 0; return table[i]! + (table[i + 1]! - table[i]!) * (x - i); };
 }
-/** Run `f` twice over the loop; the second pass starts from the state the first one ended in. */
+/** Run `f` over the loop, having first run it over the last two seconds: it starts from the state it will end in. */
 export function wrap(b: Buf, f: (x: number, i: number) => number): Buf {
-  const src = b.slice();
-  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < b.length; i++) b[i] = f(src[i]!, i);
+  const from = Math.max(0, b.length - 2 * SR_LOW);
+  for (let i = from; i < b.length; i++) f(b[i]!, i);
+  for (let i = 0; i < b.length; i++) b[i] = f(b[i]!, i);
   return b;
 }
 const noise = (r: Rng, s: number, sr: number): Buf => { const b = new Float32Array(Math.round(s * sr)); for (let i = 0; i < b.length; i++) b[i] = white(r); return b; };
@@ -30,7 +32,7 @@ const loop = (ch: Buf[], sr: number, to: number): Clip => { rms(ch, to); return 
 
 /** Wind through dune grass: gusts open the filter, a hollow whistle rides on the strongest. */
 export function wind(r: Rng): Clip {
-  const s = 19, n = s * SR_LOW, gust = tide(r, 5), ch: Buf[] = [];
+  const s = 15, n = s * SR_LOW, gust = tide(r, 5), ch: Buf[] = [];
   for (let c = 0; c < 2; c++) {
     const own = tide(r, 9), tone = tide(r, 7), fine = tide(r, 40), lo = new Svf(SR_LOW), mid = new Svf(SR_LOW), hi = new Svf(SR_LOW, 4200, 0.6), hoot = new Svf(SR_LOW), hoot2 = new Svf(SR_LOW), b = noise(r, s, SR_LOW), dry = b.slice();
     ch.push(wrap(b, (x, i) => {
@@ -81,7 +83,7 @@ export function leaves(r: Rng): Clip {
 }
 /** A lake with almost nothing to say: water folding in under a bank, and small hollows closing. */
 export function water(r: Rng): Clip {
-  const s = 23, n = s * SR_LOW, ch: Buf[] = [];
+  const s = 17, n = s * SR_LOW, ch: Buf[] = [];
   const laps = Array.from({ length: 11 }, (_, i) => ({ at: (i + between(r, -0.35, 0.35)) / 11, size: between(r, 0.4, 0.8), len: between(r, 0.035, 0.07), side: between(r, 0.15, 0.85) }));
   for (let c = 0; c < 2; c++) {
     const long = new Float32Array(n + SR_LOW), bed = new Svf(SR_LOW, 240, 0.6), fold1 = new Svf(SR_LOW), ripple = tide(r, 60), calm = tide(r, 6), b = noise(r, s, SR_LOW), dry = b.slice();
@@ -140,7 +142,7 @@ function cave(r: Rng): Clip {
 }
 /** Fog on black water: almost no sound, and under it two tones that cannot agree. */
 function mire(r: Rng): Clip {
-  const s = 19, n = s * SR_LOW, ch: Buf[] = [];
+  const s = 16, n = s * SR_LOW, ch: Buf[] = [];
   for (let c = 0; c < 2; c++) {
     const a = new Svf(SR_LOW, 110, 24), b2 = new Svf(SR_LOW, 164 + 3 * c, 26), fog = new Svf(SR_LOW, 360, 0.6), reed = new Svf(SR_LOW, 2600, 1), come = tide(r, 4), rust = tide(r, 24), b = noise(r, s, SR_LOW), dry = b.slice();
     ch.push(wrap(b, (x, i) => {

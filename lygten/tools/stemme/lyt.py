@@ -7,7 +7,7 @@ from transformers import Wav2Vec2CTCTokenizer, Wav2Vec2FeatureExtractor, Wav2Vec
 torch.set_num_threads(int(os.environ.get("TRAADE", "2")))
 _d = snapshot_download("CoRal-project/roest-v3-wav2vec2-315m", revision="beb3e790246d6b9dec1df596b0b21d5c42f4d99c", local_files_only=True,
     allow_patterns=["config.json", "preprocessor_config.json", "vocab.json", "tokenizer_config.json", "special_tokens_map.json", "added_tokens.json", "model.safetensors", "README.md"])
-TOK, FE, MOD = Wav2Vec2CTCTokenizer.from_pretrained(_d), Wav2Vec2FeatureExtractor.from_pretrained(_d), Wav2Vec2ForCTC.from_pretrained(_d).eval()
+TOK, FE, MOD = Wav2Vec2CTCTokenizer.from_pretrained(_d), Wav2Vec2FeatureExtractor.from_pretrained(_d), Wav2Vec2ForCTC.from_pretrained(_d, dtype=torch.float32).eval()
 TAL = "nul en to tre fire fem seks syv otte ni ti".split()
 
 def norm(t):
@@ -40,3 +40,18 @@ def lyt(x, sr, tekst):
 def db(x, sr, ms=10):
     n = max(1, int(sr * ms / 1000)); c = np.concatenate([[0], np.cumsum(np.asarray(x, np.float64) ** 2)]); i = np.arange(len(x)); a, b = np.clip(i - n // 2, 0, len(x)), np.clip(i + n // 2 + 1, 0, len(x))
     return 10 * np.log10((c[b] - c[a]) / (b - a) + 1e-12)
+
+def graenser(x, sr, r, loft=-42):
+    """(start, slut, løse ender) i sekunder: talens rigtige kanter ud fra ordenes plads og lydstyrken. Løse ender er lyd uden for teksten (klik, hale)."""
+    e = db(x, sr); top = e.max(); tav = e < top + loft; a, b = int(max(0, r["ord"][0][1]) * sr), int(min(len(x) / sr, r["ord"][-1][2]) * sr)
+    n, m = int(.03 * sr), int(.07 * sr); c = np.concatenate([[0], np.cumsum(tav)]); i = a; j = min(b, len(x) - 1)
+    while i > n and c[i] - c[i - n] < n and (a - i < .12 * sr or e[i] > top - 30): i -= 48  # svag lyd længe før første ord er åndedræt
+    while j < len(x) - m and c[j + m] - c[j] < m: j += 48
+    if j >= len(x) - m: j = len(x)
+    loes = float(max(e[:max(0, i - n)].max(initial=-99), e[min(len(x), j + m):].max(initial=-99)) - top)
+    return max(0, i) / sr, j / sr, round(loes, 1)
+
+def mos(x, sr):
+    """DNSMOS: (stemmens kvalitet, helhed), 1-5. Fanger skrattende og metalliske forsøg."""
+    from speechmos import dnsmos
+    y = AF.resample(torch.from_numpy(np.asarray(x, np.float32)), sr, 16000).numpy(); d = dnsmos.run(y / max(1e-6, abs(y).max()) * .5, 16000); return round(float(d["sig_mos"]), 2), round(float(d["ovrl_mos"]), 2)

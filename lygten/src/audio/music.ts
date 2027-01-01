@@ -67,6 +67,8 @@ export type Piece = keyof typeof PIECES;
 export const notesOf = (p: Piece) => [...new Set(PIECES[p].flatMap((f) => f.notes.map((n) => noteId(n.inst, n.midi))))];
 
 const LEVEL: Record<Instrument, number> = { kalimba: 0.5, felt: 0.72, bow: 0.4, air: 0.3, log: 0.66, cello: 0.5, kor: 0.5, horn: 0.62, orgel: 0.34 };
+/** The pieces against each other, and all of them under what happens. */
+const TRIM: Record<Piece, number> = { rod: 0.34, muld: 0.6, slam: 0.42, skab: 0.85, dyb: 0.38, konge: 0.7, ro: 0.37 };
 const AHEAD = 0.35;
 
 export class Music {
@@ -99,7 +101,7 @@ export class Music {
     }
     this.due = this.due.filter((d) => { if (d.at > now + AHEAD) return true; this.play(d.n, Math.max(now, d.at), this.out!.node); return false; });
   }
-  private get level() { return (1 - 0.8 * this.ducked); }
+  private get level() { return this.piece ? TRIM[this.piece] * (1 - 0.8 * this.ducked) : 0; }
   private leave(now: number, tau: number) {
     const { out } = this;
     if (this.piece !== this.want) this.phrase = 0;

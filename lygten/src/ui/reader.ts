@@ -9,12 +9,12 @@ import { lift, line, putBack } from './words';
 import { hush, readAloud } from './voice';
 
 export class Reader {
-  readonly root = el('div', 'side'); private lines = el('div', 'linjer'); private text: HTMLElement; private number = el('span', 'tal'); private main: HTMLButtonElement; private back: HTMLButtonElement; private ear: HTMLButtonElement;
+  readonly root = el('div', 'side'); private lines = el('div', 'linjer'); private text: HTMLElement; private top: HTMLElement; private number = el('span', 'tal'); private main: HTMLButtonElement; private back: HTMLButtonElement; private ear: HTMLButtonElement;
   private i = 0; private busy = false; private aloud = false; private set = ''; private gone = false;
   constructor(private th: Theatre, readonly book: Book, start: number, private on: { close: () => void; end: () => void; settings: () => void }) {
     this.main = button('stor lys', 'lygte', 'Tænd', () => this.press(), true); this.back = button('knap', 'tilbage', 'Forrige side', () => void this.turn(this.i - 1)); this.ear = button('knap', 'hoer', 'Læs siden højt', () => this.listen());
     this.text = el('div', 'tekst', this.lines, el('div', 'bund', this.back, this.number, this.ear, el('span', 'luft'), this.main));
-    this.root.append(el('div', 'top', button('knap', 'luk', 'Luk bogen', () => on.close()), button('knap', 'aa', 'Tekst og lyd', () => on.settings())), this.text);
+    this.root.append(this.top = el('div', 'top', button('knap', 'luk', 'Luk bogen', () => on.close()), button('knap', 'aa', 'Tekst og lyd', () => on.settings())), this.text);
     this.lines.setAttribute('aria-live', 'polite');
     this.root.addEventListener('click', (e) => {
       const t = e.target as HTMLElement, w = t.closest<HTMLElement>('.ord'); if (w) { hush(); lift(w, this.root, () => sound.ui('ord')); return; }
@@ -67,7 +67,7 @@ export class Reader {
   /** Where the picture ends and the words begin. */
   layout() {
     const W = innerWidth, H = innerHeight, cs = getComputedStyle(document.documentElement), px = (v: string) => parseFloat(cs.getPropertyValue(v)) || 0, safe = { t: px('--st'), r: px('--sr'), b: px('--sb'), l: px('--sl') }, wide = W > H * 1.25 && H < 560, s = this.text.style, th = this.th;
-    if (wide) { const w = Math.round(W * 0.52); th.view = { x: 0, y: 0, w, h: H, bleed: [90, 0, 90, 90] }; s.cssText = `left:${w + 18}px;top:${14}px;right:${16 + safe.r}px;bottom:${6 + safe.b}px`; }
+    this.top.style.right = wide ? `${Math.round(W * 0.48) + 20}px` : ''; if (wide) { const w = Math.round(W * 0.52); th.view = { x: 0, y: 0, w, h: H, bleed: [90, 0, 90, 90] }; s.cssText = `left:${w + 18}px;top:${14}px;right:${16 + safe.r}px;bottom:${6 + safe.b}px`; }
     else { const h = Math.round(W > H ? H * 0.625 : Math.min(H * 0.58, W * 1.02)), m = Math.max(20, (W - 900) / 2, W * 0.045); th.view = { x: 0, y: 0, w: W, h, bleed: [90, 90, 90, 0] }; s.cssText = `left:${m + safe.l}px;right:${m + safe.r}px;top:${h + 8}px;bottom:${10 + safe.b}px`; }
     // As large as she likes it, or as large as there is room for.
     const top = (wide ? [23, 27, 31] : W < 620 ? [23, 27, 31] : W > H ? [31, 37, 44] : [37, 45, 54])[saved.settings.size]!, box = this.lines, fits = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;

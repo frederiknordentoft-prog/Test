@@ -11,6 +11,7 @@ import { nextBook, Reader } from './ui/reader';
 import { sound } from './ui/sound';
 import { save, saved } from './ui/store';
 import { setVolume } from './ui/voice';
+import { line } from './ui/words';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#billede')!, ui = document.querySelector<HTMLElement>('#bog')!;
 // The safe areas as numbers, for what is laid out by hand.
@@ -59,5 +60,9 @@ startLoop(() => { th.update(STEP); reader?.tick(); }, (_a, dt) => {
 });
 settle(); void document.fonts.ready.then(size); void goHome();
 // For the tools.
-Object.assign(window, { lygten: { th, books: BOOKS, begin, goHome, saved, get reader() { return reader; } } });
-if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+Object.assign(window, { lygten: { th, line, books: BOOKS, begin, goHome, saved, get reader() { return reader; } } });
+// A newer book takes over while nobody is reading.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => {
+  const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reader) location.reload(); });
+  navigator.serviceWorker.register('./sw.js').then((r) => { if (!reader) r.waiting?.postMessage('begin'); }).catch(() => {});
+});

@@ -1,12 +1,13 @@
 // Story 2, above ground: a grey field of dead straw, and a hole that is far too large. Much further right the same field at sunset, for the last page.
 import { clamp, lerp, smooth } from '../core/math';
 import { hex, type RGB } from '../core/palette';
-import { rng, type Rng } from '../core/rng';
+import { rng } from '../core/rng';
 import { KANIN, moveKanin } from '../cast/kanin';
 import { haand, moveMuld, MULD, muld } from '../cast/muld';
 import { STOEVLE } from '../cast/sif';
-import { Hatch, INK, LayerBuilder, Mat, mix3, wash, type Paint, type Shade } from '../paper/builder';
+import { Hatch, INK, LayerBuilder, Mat, mix3, wash, type Shade } from '../paper/builder';
 import { seedheads, tuft } from '../paper/flora';
+import { foliage } from '../paper/forest';
 import { bank } from '../paper/foreground';
 import type { Pt } from '../paper/geom';
 import type { Profile } from '../paper/ground';
@@ -18,25 +19,25 @@ import type { PuppetDef } from '../stage/puppet';
 import type { SetDef, Show } from '../stage/set';
 
 /** The stations, and how far off the evening lies. */
-const A = 0, B = 12, C = 240, EVE = C - 26;
-const HOLES = [{ c: B + 1.6, w: 6.3 }, { c: C + 8.6, w: 5.2 }];
-const S: Shade = { dx: 0.08, dy: -0.08, soft: 0.6, alpha: 0.34 }, eve = (x: number) => x > EVE;
+const A = 0, B = 18.9, C = 240, EVE = C - 26, PAN = 4.9;
+const HOLES = [{ c: B + 1.6, w: 6.3 }, { c: C + 8.7, w: 4.7 }];
+const S: Shade = { dx: 0.08, dy: -0.08, soft: 0.6, alpha: 0.34 };
 const level = (x: number) => 0.12 * Math.sin(x * 0.31) + 0.07 * Math.sin(x * 0.83 + 2);
 /** 0 outside a hole, 1 in the middle of its mouth. */
 const mouth = (x: number) => { let k = 0; for (const h of HOLES) { const u = Math.abs((x - h.c) / h.w); if (u < 1) k = Math.max(k, (1 - u ** 2.4) ** 0.6); } return k; };
-const ground: Profile = []; for (let x = -26; x <= C + 30; x += x < 46 || x > EVE - 8 ? 0.75 : 4) ground.push([x, level(x)]);
+const ground: Profile = []; for (let x = -26; x <= C + 30; x += x < 54 || x > EVE - 8 ? 0.75 : 4) ground.push([x, level(x)]);
 const lip = (x: number) => level(x) + 1.75 * mouth(x);
 const STRAW = ['#E9C767', '#C99A43', '#F3DC94', '#A8773A'], GOLD = ['#FFD36A', '#F0A23C', '#FFE9A4', '#C8702E'], STONE: Greys = [['#CFC8B8', '#77737A'], ['#B8AF9F', '#625E68']];
 const mixHex = (a: string, b: string, k: number): RGB => mix3(hex(a), hex(b), clamp(k, 0, 1));
 
 function path(): LayerBuilder {
   const l = new LayerBuilder(1), r = rng(21);
-  for (const [x0, x1, e] of [[-26, 46, 0], [EVE - 6, C + 30, 1]] as const) {
+  for (const [x0, x1, e] of [[-26, 54, 0], [EVE - 6, C + 30, 1]] as const) {
     const pts: Pt[] = []; for (let x = x0; x <= x1; x += 0.5) pts.push([x, lip(x) + (mouth(x) > 0 ? 0.07 * Math.sin(x * 5) : 0)]); const top = on(pts), hi = e ? '#D98A45' : '#BE8450', lo = e ? '#7A3E36' : '#7C4B38';
     l.sheet(slab(pts), { paint: (x, y) => mix3(mixHex(hi, lo, (y - top(x)) / 1.5), hex(e ? '#3E2436' : '#3F2E34'), clamp((y - top(x) - 1) / 2.4, 0, 1)), shade: S, step: 0.25, fill: 1, line: INK, hatch: Hatch.slope, follow: top });
     slopeStrokes(l, r, (x) => top(x) + 0.3, x0 + 2, x1 - 2, 44, 0.9, e ? ['#FFC070', '#A65A3C'] : ['#E0B071', '#8A5538', '#CF9A5C'], 0.9);
     strata(l, { x0, x1, pts }, top, [{ k: 1.6, amp: 0.22, f: 0.34, paint: (_x, y) => mixHex(e ? '#7C3F3C' : '#754638', '#3A2730', (y - 1.5) / 1.8) }]);
-    for (const x of e ? [C - 9, C - 2] : [-9, 2.5, 24, 33]) pocket(l, r, x, top(x) + 1.15, 1.3, ['#D8B98C', '#A98A74', '#8C6C5C', '#C29A72']);
+    for (const x of e ? [C - 9, C - 2] : [-5, 33, 40]) pocket(l, r, x, top(x) + 1.15, 1.3, ['#D8B98C', '#A98A74', '#8C6C5C', '#C29A72']);
   }
   return l;
 }
@@ -60,11 +61,11 @@ function pits(): LayerBuilder {
 }
 function plants(): LayerBuilder {
   const l = new LayerBuilder(0.9), r = rng(4);
-  for (const [x0, x1, e] of [[-16, 32, 0], [EVE, C + 20, 1]] as const) {
+  for (const [x0, x1, e] of [[-16, 42, 0], [EVE, C + 20, 1]] as const) {
     const top = lip, P = e ? GOLD : STRAW;
-    for (let x = x0; x < x1; x += 0.55 + 1.15 * r()) { if (mouth(x) > 0.05) { tuft(l, r, x, top(x) + 0.05, { n: 4, h: 0.3 + 0.3 * r(), w: 0.035, lean: 0.3, paints: P, shade: null }); continue; } tuft(l, r, x, top(x) + 0.1, { n: 5 + Math.floor(5 * r()), h: 0.45 + 0.75 * r() * r(), w: 0.05, lean: 0.5, paints: P, cast: true }); }
-    for (const x of e ? [C - 9.4, C - 0.2, C + 2.9, C + 16] : [-8.2, -6.4, 1.6, 23, 26.5]) { tuft(l, r, x, top(x) + 0.12, { n: 13, h: 1.7 + 0.5 * r(), w: 0.07, lean: 0.35, paints: P, cast: true }); seedheads(l, r, x + 0.2, top(x), 4, 2.1, P[3]!, 0.3); }
-    for (const [x, w] of e ? [[C - 8.4, 0.4], [C + 1.2, 0.3]] as const : [[-4.9, 0.36], [3.4, 0.3], [25, 0.5]] as const) rock(l, r, x, top(x) + 0.14, w, w * 0.7, STONE, { cast: true });
+    for (let x = x0; x < x1; x += 0.7 + 1.3 * r()) { if (mouth(x) > 0.05) { tuft(l, r, x, top(x) + 0.05, { n: 4, h: 0.3 + 0.3 * r(), w: 0.035, lean: 0.3, paints: P, shade: null }); continue; } tuft(l, r, x, top(x) + 0.1, { n: 5 + Math.floor(5 * r()), h: 0.45 + 0.75 * r() * r(), w: 0.05, lean: 0.5, paints: P, cast: true }); }
+    for (const x of e ? [C - 9.4, C - 8.1, C + 3.9, C + 16] : [-9.6, 3.1, B + 10.5, B + 15]) { tuft(l, r, x, top(x) + 0.12, { n: 13, h: 1.7 + 0.5 * r(), w: 0.07, lean: 0.35, paints: P, cast: true }); seedheads(l, r, x + 0.2, top(x), 4, 2.1, P[3]!, 0.3); }
+    for (const [x, w] of e ? [[C - 8.4, 0.4], [C + 1.2, 0.3]] as const : [[-2.9, 0.36], [9.4, 0.3], [B + 13, 0.5]] as const) rock(l, r, x, top(x) + 0.14, w, w * 0.7, STONE, { cast: true });
   }
   return l;
 }
@@ -73,11 +74,11 @@ function field(o: { par: number; floor: number; amp: number; hi: string; lo: str
   const l = new LayerBuilder(0.2 + 0.4 * o.par), r = rng(o.seed), p = o.par, top = (x: number) => o.floor + o.amp * Math.sin(x * 0.28 + o.seed) + o.amp * 0.4 * Math.sin(x * 0.71 + 2 * o.seed);
   for (const [a, b, e] of [[A * p - 14, B * p + 15, 0], [C * p - 14, C * p + 14, 1]] as const) {
     const [hi, lo, far] = e ? [o.ev[0], o.ev[1], o.ev[2]] : [o.hi, o.lo, o.far], pts: Pt[] = []; for (let x = a; x <= b; x += 0.8) pts.push([x, top(x)]);
-    if (o.trees) for (let x = a + 1; x < b; x += 2.4 + 5 * r()) { const h = 0.5 + 0.5 * r(), w = 0.6 + r(); l.sheet([[x - w, top(x) + 0.3, 1], [x - w * 0.8, top(x) - h * 0.5], [x - w * 0.3, top(x) - h], [x + w * 0.3, top(x) - h * 0.8], [x + w * 0.9, top(x) - h * 0.45], [x + w, top(x) + 0.3, 1]], { paint: far, shade: null, step: 0.2, line: 0.1, depth: 0.24, hatch: Hatch.cross }); }
+    if (o.trees) for (let x = a + 1; x < b; x += 1.2 + 4.5 * r()) { const n = 1 + Math.floor(3 * r()); for (let k = 0; k < n; k++) foliage(l, r, x + k * 0.75, top(x) - 0.2 - 0.25 * r(), 0.45 + 0.35 * r(), 0.42 + 0.3 * r(), 0.16, far, { crude: true, shade: null, line: 0.1 }); }
     if (o.posts) { let was: Pt | null = null; for (let x = a + 1.2; x < b; x += 2.3 + 0.5 * r()) { const y = top(x), d = (r() - 0.45) * 0.4, h = 1.25 + 0.2 * r(), q: Pt = [x + d * 0.8, y - h * 0.8]; l.strip([[x, y + 0.2], [x + d * 0.5, y - h * 0.5], [x + d, y - h]], () => 0.075, { paint: wash(e ? '#C77B4C' : '#8D8580', e ? '#5E3040' : '#55505A', y - h, y), shade: null, step: 0.4, mat: Mat.sheet, line: 0.4 }); if (was) for (const k of [0, 0.42]) l.strip([[was[0], was[1] + k], [(was[0] + q[0]) / 2, (was[1] + q[1]) / 2 + k + 0.16], [q[0], q[1] + k]], () => 0.014, { paint: e ? '#6E3A44' : '#67626C', shade: null, mat: Mat.sheet, line: 0, step: 0.4 }); was = q; } }
     l.sheet(slab(pts, 9), { paint: (x, y) => mixHex(hi, lo, (y - top(x)) / (0.8 + 2.4 * p)), shade: { dx: 0.05, dy: -0.07, soft: 0.4, alpha: 0.18 }, step: 0.3, fill: 1, depth: 1.1, hatch: Hatch.slope, follow: top });
     for (let i = 0; i < 26; i++) { const x = a + (b - a) * r(), k = 0.15 + 1.3 * p * r(), w = 0.8 + 2 * r(); l.strip([[x, top(x) + k], [x + w, top(x + w) + k * 0.95]], (t) => 0.03 * Math.sin(Math.PI * clamp(t, 0.03, 0.97)), { paint: i % 2 ? far : hi, mat: Mat.brush, shade: null, step: 0.4 }); }
-    if (o.straw) for (let x = a; x < b; x += 0.28 + 0.4 * r()) tuft(l, r, x, top(x) + 0.05, { n: 4, h: o.straw * (0.5 + 0.8 * r()), w: 0.03 * (0.6 + p), lean: 0.4, paints: e ? ['#F3A94C', '#C8692E', '#FFD27C'] : [hi, far, '#D9C07C'], shade: null });
+    if (o.straw) for (let x = a; x < b; x += 0.34 + 0.5 * r()) tuft(l, r, x, top(x) + 0.05, { n: 4, h: o.straw * (0.5 + 0.8 * r()), w: 0.03 * (0.6 + p), lean: 0.4, paints: e ? ['#F3A94C', '#C8692E', '#FFD27C'] : [hi, far, '#D9C07C'], shade: null });
   }
   return l;
 }
@@ -97,15 +98,15 @@ function clouds(par: number): LayerBuilder {
 const scene = (): Scene => ({
   sky: { top: hex('#6A6F7E'), mid: hex('#A3A6AE'), low: hex('#E4DCC6'), band: hex('#8B8D98'), sun: hex('#FFF1C8'), horizon: 0.72, sunAt: [0.1, 0.16, 0.4, 0.14], cloud: [0.5, 0.6, 0.1, 0.5] },
   far: [
-    { paper: clouds(0.06), par: 0.06, thick: 0.02, soft: 1.8 }, { paper: evening(0.12), par: 0.12, thick: 0.01, soft: 2, free: 0.5 },
+    { paper: clouds(0.06), par: 0.06, thick: 0.02, soft: 1.8 }, { paper: evening(0.15), par: 0.15, thick: 0.01, soft: 2, free: 0.5 },
     { paper: field({ par: 0.16, floor: -1.9, amp: 0.25, hi: '#B9B7AE', lo: '#9A9896', far: '#8E909A', ev: ['#C96A4C', '#8E4650', '#7A3E58'], seed: 2, straw: 0, trees: true }), par: 0.16, thick: 0.03, haze: 0.1, soft: 1.7 },
     { paper: field({ par: 0.34, floor: -1.25, amp: 0.2, hi: '#D8C48C', lo: '#A79A80', far: '#9C907C', ev: ['#F2A04C', '#A8533E', '#8C4444'], seed: 5, straw: 0.16 }), par: 0.34, thick: 0.03, haze: 0.06, soft: 1.3 },
     { paper: field({ par: 0.6, floor: -0.72, amp: 0.14, hi: '#DDB964', lo: '#8F7350', far: '#8C6C44', ev: ['#FFB050', '#9C4A34', '#8A3E34'], seed: 9, straw: 0.42, posts: true }), par: 0.6, thick: 0.05, haze: 0.02, soft: 1 },
-    { paper: pits(), par: 0.995, thick: 0.07, tone: [0.2, 0.8] },
+    { paper: pits(), par: 1, thick: 0.07, tone: [0.2, 0.8] },
   ],
   ground: { paper: path(), par: 1, thick: 0.09, push: true },
   near: [{ paper: plants(), par: 1, thick: 0.06, push: true }],
-  front: [-1, 1].map((k) => bank({ x0: k < 0 ? -18 : C * 1.35 - 16, x1: k < 0 ? 34 : C * 1.35 + 16, seed: rng(k < 0 ? 12 : 61), sill: -9.5, earth: k < 0 ? ['#5E4A48', '#2C242C'] : ['#6A3440', '#2C1A2C'], stone: k < 0 ? ['#857A78', '#3E3842'] : ['#8E5050', '#3A2236'], plant: (l, x, y, s) => tuft(l, rng(Math.round(x * 10)), x, y, { n: 11, h: 1.7 * s, w: 0.085, lean: 0.35, paints: k < 0 ? ['#9A7440', '#6E5238', '#B58C4A'] : ['#B5602E', '#7A3A30', '#D9823C'], shade: null }) })),
+  front: [-1, 1].map((k) => bank({ x0: k < 0 ? -18 : C * 1.35 - 16, x1: k < 0 ? 46 : C * 1.35 + 16, seed: rng(k < 0 ? 12 : 64), sill: -9.5, earth: k < 0 ? ['#5E4A48', '#2C242C'] : ['#6A3440', '#2C1A2C'], stone: k < 0 ? ['#857A78', '#3E3842'] : ['#8E5050', '#3A2236'], plant: (l, x, y, s) => tuft(l, rng(Math.round(x * 10)), x, y, { n: 11, h: 1.7 * s, w: 0.085, lean: 0.35, paints: k < 0 ? ['#9A7440', '#6E5238', '#B58C4A'] : ['#B5602E', '#7A3A30', '#D9823C'], shade: null }) })),
   air: hex('#D8CFBC'), shade: hex('#2A2230'), sun: [-2, -1.6, 0.7], cast: [-0.9, 0.22, 0.3],
   light: { x: -0.5, y: -0.86, color: [1.02, 0.98, 0.92] }, grade: { warm: [1.05, 1.0, 0.93], cool: [0.97, 0.98, 1.03], sun: [0.42, 0.55] },
   night: { dark: [0.66, 0.66, 0.72], dusk: [0.84, 0.84, 0.86], deep: 0.8, calm: 0.85, sky: 1.3, hue: 0.12 }, wind: 1.1,
@@ -114,51 +115,63 @@ const scene = (): Scene => ({
 /** Straw that does what it is told: every stalk two pieces, so that it bends. */
 const straw = (seed: number): PuppetDef => { const r = rng(seed), n = 9; return { free: 0.3, parts: Array.from({ length: n }, (_, i) => { const x = (i - (n - 1) / 2) * 0.13 + 0.1 * (r() - 0.5), h = 1.1 + 1.0 * r(), w = 0.045 + 0.02 * r(), c = STRAW[i % 4]!, head = i % 3 === 0; return [{ name: `a${i}`, at: [x, 0.1] as [number, number], draw: (l: LayerBuilder) => l.strip([[0, 0.05], [0, -h * 0.52]], () => w, { paint: c, shade: null, step: 0.2 }) },
   { name: `b${i}`, on: `a${i}`, at: [0, -h * 0.5] as [number, number], draw: (l: LayerBuilder) => { l.strip([[0, 0.02], [0.02, -h * 0.25], [0, -h * 0.5]], (t) => w * (1.05 - t), { paint: c, shade: null, step: 0.15 }); if (head) for (let k = 0; k < 6; k++) l.strip([[0, -h * 0.5 + k * 0.08], [(k % 2 ? 1 : -1) * 0.07, -h * 0.5 + k * 0.08 - 0.12]], (t) => 0.03 * Math.sin(Math.PI * (0.1 + 0.85 * t)), { paint: '#A8773A', shade: null, step: 0.05 }); } }]; }).flat() }; };
-/** Breath one can see: long rags of warm damp, each on its own joint. */
-const breath: PuppetDef = { free: 0.25, parts: Array.from({ length: 7 }, (_, i) => ({ name: `p${i}`, at: [0, 0] as [number, number], draw: (l: LayerBuilder) => { const w = 2.4 + 0.5 * (i % 3), h = 0.5 + 0.14 * (i % 2); l.sheet([[-w, 0.1], [-w * 0.5, -h], [w * 0.1, -h * 0.55], [w * 0.6, -h * 0.9], [w, -0.05], [w * 0.5, h * 0.6], [-w * 0.1, h * 0.35], [-w * 0.6, h * 0.8]], { paint: i % 2 ? '#F0D6B8' : '#D8B79C', mat: Mat.mist, shade: null, step: 0.3, depth: 1.1, fill: 0.5, line: 0 }); } })) };
-/** One rabbit's tracks: two long feet in front, two small ones behind, again and again. */
-const track: PuppetDef = { free: 0.55, colour: true, parts: Array.from({ length: 9 }, (_, i) => ({ name: `p${i}`, at: [0, 0] as [number, number], draw: (l: LayerBuilder) => { for (const [x, y, w, h] of [[0.12, -0.09, 0.2, 0.06], [0.16, 0.08, 0.2, 0.06], [-0.24, -0.03, 0.08, 0.055], [-0.42, 0.05, 0.08, 0.055]] as const) { const p: Pt[] = [[x - w, y], [x, y], [x + w, y]], q = (t: number) => h * Math.sin(Math.PI * clamp(0.12 + 0.76 * t, 0, 1)) ** 0.6; l.strip(p.map(([a, b]): Pt => [a, b + 0.035]), q, { paint: '#F0C88A', mat: Mat.ink, shade: null, step: 0.05 }); l.strip(p, q, { paint: '#3B1E20', mat: Mat.ink, shade: null, step: 0.05 }); } } })) };
+/** Breath one can see: warm damp that rolls, each billow on its own joint. */
+const BILLOWS = 9;
+const breath: PuppetDef = { free: 0.3, parts: Array.from({ length: BILLOWS }, (_, i) => ({ name: `p${i}`, at: [0, 0] as [number, number], draw: (l: LayerBuilder) => { const r = rng(70 + i); for (const k of [1, 0.74, 0.5]) { const P: Pt[] = Array.from({ length: 11 }, (_, j): Pt => { const a = (j / 11) * 6.2832, d = k * (0.85 + 0.35 * r()); return [Math.cos(a) * 2.1 * d, Math.sin(a) * 1.35 * d]; }); l.sheet(P, { paint: wash(i % 2 ? '#FBE3C2' : '#E9C6A2', i % 2 ? '#C39A7C' : '#A97C66', -1.2 * k, 1.1 * k), mat: Mat.mist, shade: null, step: 0.25, depth: 0.55, fill: 0.5, line: 0 }); } } })) };
+/** One rabbit's tracks, in the earth it has trodden light: two long feet in front, two small ones behind, again and again. */
+const PRINTS = 10;
+const track: PuppetDef = { free: 0.5, colour: true, parts: Array.from({ length: PRINTS }, (_, i) => ({ name: `p${i}`, at: [0, 0] as [number, number], draw: (l: LayerBuilder) => { l.strip([[-0.9, 0], [0, 0], [0.9, 0]], (t) => 0.15 * Math.sin(Math.PI * clamp(0.03 + 0.94 * t, 0, 1)) ** 0.3, { paint: '#CB8C54', mat: Mat.sheet, line: 0, shade: null, step: 0.12 }); for (const [x, y, w, h] of [[0.2, -0.085, 0.19, 0.062], [0.26, 0.075, 0.19, 0.062], [-0.17, -0.02, 0.07, 0.055], [-0.36, 0.03, 0.07, 0.055]] as const) { const p: Pt[] = [[x - w, y], [x, y], [x + w, y]], q = (t: number) => h * Math.sin(Math.PI * clamp(0.14 + 0.72 * t, 0, 1)) ** 0.5; l.strip(p.map(([a, b]): Pt => [a, b + 0.026]), q, { paint: '#DF9C62', mat: Mat.ink, shade: null, step: 0.05 }); l.strip(p, q, { paint: '#33161A', mat: Mat.ink, shade: null, step: 0.05 }); } } })) };
 
-const LEAN = [[0.6, 0, 1], [2.9, 0, 1.15], [4.3, 0, 0.9], [7.3, -1, 0.9], [9.8, -3.9, 1.0], [12.9, -4.7, 1.2], [16.6, -4.3, 1]] as const;
+/** All that is seen of Muld here. */
+const EARS: PuppetDef = { ...MULD, parts: MULD.parts.map((p) => (/oere|hoved|snude/.test(p.name) ? p : { ...p, draw: undefined })) };
+const LEAN = [[B - 10.4, 0, 0.9], [B - 8.6, 0, 1.1], [B - 6.1, 0, 0.9], [B - 4.7, 0.25, 1.1], [B - 2.2, -3.9, 1.0], [B + 0.9, -4.7, 1.2], [B + 4.6, -4.3, 1]] as const;
 /** What the wind from the hole does, 1: out of it, towards her; -1: into it. */
 const gust = (s: Show) => s.puls(0.9, 1.3, 2.9, 3.4) - s.puls(3.5, 3.9, 4.7, 5.5);
-const KX = [-7.0, -5.6, -4.2, -2.9] as const;
+const KX = [-7.3, -5.65, -4.0, -2.35] as const;
 const set: SetDef = {
   id: '2a', ground, scene,
-  cast: { ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`spor${i}`, { def: track, order: -4 }])), ...Object.fromEntries(LEAN.map((q, i) => [`straa${i}`, { def: straw(40 + i), order: q[1] ? 2 : 3, plane: q[1] ? 'bag' as const : 'plan' as const }])), aande: { def: breath, order: 6 },
-    ...Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`kanin${i}`, { def: KANIN, order: i === 5 ? 0 : 2 }])), muld: { def: MULD, plane: 'bag', order: 0 }, stoevle: { def: STOEVLE, order: 4 } },
+  cast: { ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`spor${i}`, { def: track, order: -4 }])), ...Object.fromEntries(LEAN.map((q, i) => [`straa${i}`, { def: straw(40 + i), order: q[1] ? 2 : -3, plane: q[1] ? 'bag' as const : 'plan' as const }])), aande: { def: breath, order: -2 },
+    ...Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`kanin${i}`, { def: KANIN, order: i === 5 ? 0 : 2 }])), muld: { def: EARS, plane: 'bag', order: 0 }, stoevle: { def: STOEVLE, order: 4 } },
   weather: [{ kind: 'stoev', rate: 0.14, wind: 0.5, colors: ['#E8DDC4'] }],
   sound: [{ bed: 'mark' }], step: 'straa', music: 'ro', // step 'straa': boots in dry straw
   stations: [
-    { side: 1, x: A, sif: { x: -5.0 }, nat: { x: -7.4 }, dur: 5.2, farve: 0.5, play: (s) => {
-      if (s.t > 0.2) s.pose('loeft'); if (s.t > 4.4) s.pose('raek');
-      for (let i = 0; i < 5; i++) { const q = s.p(`spor${i}`), t0 = 0.9 + i * 0.5; q.x = 0; q.y = 0; q.alpha = s.t < 0 ? 0 : 1; for (let k = 0; k < 9; k++) { const u = k / 8, x = -3.1 + i * 0.28 + (10.1 - i * 0.2) * u, j = q.joint(`p${k}`); j.x = x + 0.12 * Math.sin(i * 7 + k * 3); j.y = lerp(0.24 + i * 0.3, 0.34 + i * 0.2, u) + level(x) + 0.04 * Math.sin(k * 5 + i); j.sx = j.sy = lerp(0.82 + 0.09 * i, 0.7, u); j.r = 0.1 * u; j.a = s.k(t0 + k * 0.12, t0 + 0.14 + k * 0.12); } for (const k of [0, 3, 6]) s.lyd(t0 + k * 0.12, 'pote', 0.5); }
-      s.lantern = { k: 1, r: 1 + 0.25 * s.k(0.3, 1) }; s.lamp(lerp(-2.5, 7, s.k(0.9, 4.2)), 0.2, 4.2, 0.85 * s.k(0.6, 1.1), [1, 0.82, 0.5]);
+    // The camera stands well to the right of the station: so the colour stops short of the hole, and it stays grey.
+    { side: 1, x: A, sif: { x: PAN - 5.2 }, nat: { x: PAN - 7.3 }, dur: 5.4, farve: 0.5, play: (s) => {
+      if (s.t > 0.2) s.pose('loeft'); if (s.t > 4.6) s.pose('raek'); s.cam.x = PAN;
+      s.cam.y = 1.35;
+      // Five rabbits, five tracks: each has its own lane, they close in on each other, and each goes over the edge at its own place.
+      for (let i = 0; i < 5; i++) {
+        const q = s.p(`spor${i}`), t0 = 0.8 + i * 0.6, x0 = PAN - 3.3 - 0.35 * i, x1 = B - 5.4 + i * 1.05, y0 = 0.38 + i * 0.52; q.x = q.y = 0; q.alpha = s.t < 0 ? 0 : 1;
+        const at = (u: number): [number, number] => { const x = lerp(x0, x1, u), k = smooth(0.5, 1, u); return [x, lerp(y0 + level(x), lip(x) + 0.16, k) + 0.04 * Math.sin(u * 9 + i * 2)]; };
+        for (let k = 0; k < PRINTS; k++) { const u = k / (PRINTS - 1), [x, y] = at(u), [xn, yn] = at(u + 0.02), j = q.joint(`p${k}`), on = s.k(t0 + k * 0.065, t0 + 0.14 + k * 0.065, 'ud'); j.x = x; j.y = y; j.sx = j.sy = lerp(1.12, 0.9, u) * (1.4 - 0.4 * on); j.r = Math.atan2(yn - y, xn - x); j.a = on; }
+        for (const k of [0, 3, 6]) s.lyd(t0 + k * 0.07, 'pote', 0.5);
+      }
+      s.lantern = { k: 1, r: 1 + 0.25 * s.k(0.3, 1) }; s.lamp(PAN + lerp(-2.5, 5.5, s.k(0.9, 4.2)), 0.6, 4.4, 0.85 * s.k(0.6, 1.1), [1, 0.82, 0.5]);
     } },
-    { side: 2, x: B, sif: { x: B - 5.3, pose: 'raek' }, nat: { x: B - 7.3, flip: -1 }, dur: 6, play: (s) => {
-      const g = gust(s), out = s.k(0.9, 3.4), back = s.k(3.5, 4.9);
+    { side: 2, x: B, sif: { x: B - 5.3, pose: 'raek' }, nat: { x: B - 7.0, flip: -1 }, dur: 6, play: (s) => {
+      const g = gust(s), out = s.k(0.85, 2.9, 'ud'), back = s.k(3.5, 4.9);
       LEAN.forEach(([x, y, z], i) => { const q = s.p(`straa${i}`), late = clamp(g, -1, 1); q.x = x; q.y = (y || lip(x)) + 0.02; q.size = z; for (let k = 0; k < 9; k++) { const f = 0.13 * Math.sin(s.now * (11 + k) + k * 2) * Math.abs(late) + 0.05 * Math.sin(s.now * 1.3 + k + i), rest = (k - 4) * 0.09 + 0.12; q.joint(`a${k}`).r = lerp(rest, -Math.sign(late) * 0.85 + rest * 0.3, Math.abs(late)) + f; q.joint(`b${k}`).r = lerp(rest * 0.6, -Math.sign(late) * 0.5, Math.abs(late)) + f; } });
       const a = s.p('aande'); a.x = a.y = 0; a.shown = s.t > 0.8 && s.t < 5.6;
-      for (let i = 0; i < 7; i++) { const j = a.joint(`p${i}`), lag = i * 0.16, u = clamp(out * 1.5 - lag, 0, 1), v = clamp(back * 1.5 - (6 - i) * 0.1, 0, 1), x0 = B + 1.6, x1 = B - 12.5 + i * 1.1; j.x = lerp(lerp(x0, x1, u), B + 2, v); j.y = lerp(lerp(0.6, -3.6 + i * 0.62 + 0.5 * Math.sin(u * 6 + i), Math.sin(u * 1.57)), 0.8, v * v); j.sx = lerp(0.5, 1.4, u) * (1 - 0.6 * v); j.sy = lerp(0.8, 1.7, u) * (1 - 0.5 * v); j.a = 0.72 * smooth(0, 0.12, u) * (1 - 0.35 * u) * (1 - smooth(0.75, 1, v)); }
+      for (let i = 0; i < BILLOWS; i++) { const j = a.joint(`p${i}`), lag = i * 0.11, u = clamp(out * 1.7 - lag, 0, 1), v = clamp(back * 1.6 - (BILLOWS - 1 - i) * 0.07, 0, 1), x1 = B - 12 + i * 1.35; j.x = lerp(lerp(B + 2.2, x1, u), B + 2.4, v); j.y = lerp(lerp(0.4, -2.3 + 1.5 * Math.sin(i * 2.4) - 0.9 * u, Math.sin(u * 1.57)), 0.6, v * v); j.r = (i % 2 ? 1 : -1) * 1.4 * u - 1.6 * v; j.sx = j.sy = lerp(0.7, 1.75 + 0.3 * (i % 3), Math.sqrt(u)) * (1 - 0.65 * v); j.a = smooth(0, 0.1, u) * (1 - 0.4 * u) * (1 - smooth(0.7, 1, v)); }
       // Her scarf, and every hair on the cat.
       if (Math.abs(g) > 0.02) s.after.push(() => { const k = Math.abs(g), f = (n: number) => 0.2 * Math.sin(s.now * 17 - n * 1.3), to = g > 0 ? 0.08 : -3.0, j = s.sif.joint('toerk1'); j.r = lerp(j.r, to - s.sif.joint('krop').r + f(0) * 0.5, k); s.sif.joint('toerk2').r = lerp(s.sif.joint('toerk2').r, f(1), k); s.sif.joint('toerk3').r = lerp(s.sif.joint('toerk3').r, f(2), k); });
       if (s.t > 0.9 && s.t < 5) s.pose(g > 0.3 ? 'bange' : 'raek'); if (s.t > 1) s.kat('hvaes');
       s.cam.x = -0.12 * g; s.lantern = { k: 1 - 0.45 * Math.max(0, g) * (0.6 + 0.4 * Math.sin(s.now * 23)), r: 1 };
       s.lyd(0.9, 'pust', 1); s.lyd(3.5, 'suk', 0.9); s.ryst(0.95, 0.06, 1.8);
-      for (let i = 0; i < 5; i++) s.burst({ kind: 'stoev', at: 0.95 + i * 0.22, x: B + 1 - i * 2.2, y: -0.9 - 0.3 * i, n: 16, force: 3.6, up: 0.3, life: 1.8, size: 0.4, seed: i + 1, colors: ['#D9B48C', '#B98E6C'] });
+      for (let i = 0; i < 5; i++) s.burst({ kind: 'stoev', at: 0.95 + i * 0.22, x: B + 1 - i * 2.2, y: -0.9 - 0.3 * i, n: 26, force: 4.2, up: 0.3, life: 1.9, size: 0.17, seed: i + 1, colors: ['#D9B48C', '#B98E6C'] });
       s.burst({ kind: 'blad', at: 1.0, x: B - 3, y: -1, n: 16, force: 7, up: 0.7, life: 2.4, size: 0.1, colors: STRAW });
     } },
-    { side: 11, x: C, sif: { x: C - 0.6 }, nat: { x: C + 1.7, pose: 'sid' }, dur: 6.4, farve: 0.1, play: (s) => {
+    { side: 11, x: C, sif: { x: C + 0.3 }, nat: { x: C + 2.6, pose: 'sid' }, dur: 6.4, farve: 0.1, play: (s) => {
       s.sko = [0, 1];
       for (let i = 0; i < 4; i++) { const k = s.p(`kanin${i + 1}`), at = 0.5 + i * 0.32, up = s.puls(at, at + 0.15, at + 0.5, at + 0.75); k.x = C + KX[i]!; k.y = level(k.x) + 0.02; k.flip = i === 1 ? -1 : 1; k.size = 0.95 + 0.05 * (i % 2); moveKanin(k, { pose: up > 0.5 || s.t > 4.6 && i === 3 ? 'lyt' : 'sid', now: s.now }); s.lyd(at, 'pote', 0.4); }
       // Number five: out of the straw and up on the cat.
-      const f = s.p('kanin5'), h = s.k(1.95, 2.55, 'lige'), cat = C + 1.7, y0 = level(cat); f.shown = s.t > 1.9; f.size = 0.82; f.flip = -1; f.x = lerp(C + 3.6, cat - 0.08, h); f.y = y0 - 1.3 * h - 1.5 * Math.sin(Math.PI * h); f.shadow = 0; f.order = 0;
-      moveKanin(f, h < 1 ? { pose: 'hop', now: s.now, fase: 0.5 + 2.1 * h } : { pose: s.t > 4.4 ? 'lyt' : 'sid', now: s.now }); if (s.t > 1.7) s.kat('staa'); if (s.t > 3) s.nat.y = s.nat.mem.ground! + 0.0; s.lyd(2.5, 'pote', 1);
+      const f = s.p('kanin5'), h = s.k(1.95, 2.55, 'lige'), cat = C + 2.6, y0 = level(cat); f.shown = s.t > 1.9; f.size = 0.82; f.flip = -1; f.x = lerp(C + 4.6, cat - 0.08, h); f.y = y0 - 1.3 * h - 1.5 * Math.sin(Math.PI * h); f.shadow = 0; f.order = 0;
+      moveKanin(f, h < 1 ? { pose: 'hop', now: s.now, fase: 0.5 + 2.1 * h } : { pose: s.t > 4.4 ? 'lyt' : 'sid', now: s.now }); if (s.t > 1.7) s.kat('staa'); s.lyd(2.5, 'pote', 1);
       // Two ears come up in the hole, and a boot.
-      const m = s.p('muld'), up = s.puls(2.9, 3.35, 4.5, 5.7), fly = s.k(3.45, 4.55, 'lige'), b = s.p('stoevle'); m.flip = -1; m.size = 0.82; m.x = C + 12.2; m.y = 12.6 - 3.9 * up; m.shown = up > 0; moveMuld(m, s.now, muld({ hals: 0.1, hoved: -0.1, oereF: -1.9 + 0.3 * s.k(4.3, 4.9), oereB: -1.3 - 0.3 * s.k(4.3, 4.9), aaben: 0.95, F: haand(-2, { y: 2 }), B: haand(-1, { y: 2 }) }));
+      const m = s.p('muld'), up = s.puls(2.9, 3.35, 4.5, 5.7), fly = s.k(3.45, 4.55, 'lige'), b = s.p('stoevle'); m.flip = -1; m.size = 0.82; m.x = C + 10.1; m.y = 12.0 - 4.9 * up; m.shown = up > 0; moveMuld(m, s.now, muld({ hals: 0.1, hoved: -0.1, oereF: -2.05 + 0.35 * s.k(4.3, 4.9), oereB: -1.15 - 0.3 * s.k(4.3, 4.9), aaben: 0.95, F: haand(-2, { y: 2 }), B: haand(-1, { y: 2 }) }));
       b.shown = s.t > 3.45; b.order = 4; if (s.t > 2.9) s.pose('op');
-      s.after.push(() => { const a = s.k(3.2, 4.3), p = s.sif; p.joint('armB').r = lerp(p.joint('armB').r, -1.75, a); p.joint('underB').r = lerp(p.joint('underB').r, -0.55, a); p.solve(); const q = p.point('haandB', 0.05, 0.12), x0 = C + 8.2, y0 = 1.8; b.x = lerp(x0, q.x + 0.12, fly); b.y = lerp(y0, q.y + 0.78, fly) - 8.6 * 4 * fly * (1 - fly) * 0.95; b.r = lerp(-9.6, 0.12, fly) + (fly < 1 ? 0 : 0.05 * Math.sin(s.now * 2)); });
-      s.lyd(3.4, 'svip', 0.8); s.lyd(4.5, 'bump', 0.7); s.ryst(4.5, 0.04, 0.2); s.burst({ kind: 'stoev', at: 3.4, x: C + 8.2, y: 0.6, n: 16, force: 3, size: 0.25, colors: ['#FFC98A'] });
+      s.after.push(() => { const a = s.k(3.2, 4.3), p = s.sif; p.joint('armB').r = lerp(p.joint('armB').r, -1.75, a); p.joint('underB').r = lerp(p.joint('underB').r, -0.55, a); p.solve(); const q = p.point('haandB', 0.05, 0.12), x0 = C + 7, y0 = 1.8; b.x = lerp(x0, q.x + 0.12, fly); b.y = lerp(y0, q.y + 0.78, fly) - 8.6 * 4 * fly * (1 - fly) * 0.95; b.r = lerp(-9.6, 0.12, fly) + (fly < 1 ? 0 : 0.05 * Math.sin(s.now * 2)); });
+      s.lyd(3.4, 'svip', 0.8); s.lyd(4.5, 'bump', 0.7); s.ryst(4.5, 0.04, 0.2); s.burst({ kind: 'stoev', at: 3.4, x: C + 7, y: 0.6, n: 16, force: 3, size: 0.25, colors: ['#FFC98A'] });
       s.lamp(C - 6, -4.5, 15, 0.5, [1, 0.62, 0.34]); s.lantern = { k: 0.9, r: 0.8 };
     } },
   ],

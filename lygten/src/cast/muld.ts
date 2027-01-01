@@ -1,7 +1,7 @@
 // Muld: as big as a heap of earth, blind, walks on its long hands. Where the eyes should be, skin has grown. The ears do the looking.
 // Feet of the figure: the floor is y = 0, it looks right, its shoulders are at 1,-6. Hands are put where they are told to be, and arms and fingers follow.
 import { clamp, lerp } from '../core/math';
-import { hex, type RGB } from '../core/palette';
+import { hex, INK, type RGB } from '../core/palette';
 import { rng } from '../core/rng';
 import { Mat, mix3, type LayerBuilder, type Paint } from '../paper/builder';
 import { outline, type Pt } from '../paper/geom';
@@ -52,7 +52,7 @@ const bone = (len: number, a: number, m: number, b: number, far: number, seed: n
   const r = rng(seed + 5); for (let i = 0; i < (over ? 26 : 14); i++) { const x = -0.3 + len * 0.62 * r() ** 1.4, y = (r() * 1.5 - 0.7) * (over && x < 1 ? 0.9 : m * 0.8); hair(l, x, y, 0.5 + 0.7 * r(), 0.35 + 0.4 * r(), 0.035, r() < 0.45 && y < 0.2 && !far ? '#CFA083' : '#35242F'); }
   if (!far) l.strip([[len * 0.3, -m * 0.55], [len * 0.55, -m * 0.5], [len * 0.95, -b * 0.5]], (t) => 0.085 * Math.sin(Math.PI * clamp(0.05 + 0.9 * t, 0, 1)), { paint: PALE, mat: Mat.sheet, line: 0, shade: null, step: 0.2 });
 };
-const SKIN = hex('#EBC0A4'), SKIN1 = hex('#B77F72'), SKIN2 = hex('#5E3C48');
+const SKIN = hex('#D3A284'), SKIN1 = hex('#95644F'), SKIN2 = hex('#452E38');
 /** Bare skin, as on a thing that has never seen the sun. */
 const bare = (k: number): RGB => (k < 0.5 ? mix3(SKIN, SKIN1, clamp(k * 2, 0, 1)) : mix3(SKIN1, SKIN2, clamp(k * 2 - 1, 0, 1)));
 const palm = (far: number) => (l: LayerBuilder) => {
@@ -61,12 +61,18 @@ const palm = (far: number) => (l: LayerBuilder) => {
   for (const [x, y] of KN.slice(0, 3)) l.strip([[x - 0.3, y - 0.14], [x, y - 0.19], [x + 0.2, y - 0.1]], (t) => 0.05 * Math.sin(Math.PI * clamp(0.05 + 0.9 * t, 0, 1)), { paint: '#F6D3B8', mat: Mat.sheet, line: 0, shade: null, step: 0.1 });
 };
 const SEG = [2.0, 1.8, 1.25] as const, KN: [number, number][] = [[1.9, -0.34], [2.06, -0.12], [2.04, 0.12], [1.84, 0.32], [0.62, 0.42]], SIZE = [1, 1.1, 1.04, 0.9, 0.74];
-/** One bone of a finger: knobbly joints, and at the tip a broad, blunt claw for digging. */
+/** One bone of a finger, grown by g: knobbly at both ends. */
+const phalanx = (k: 0 | 1 | 2, s: number, g: number): Pt[] => { const L = SEG[k] * s, a = [0.25, 0.225, 0.19][k]! + g, b = [0.215, 0.18, 0.1][k]! + g; return [[-a * 0.9, 0], [-a * 0.3, -a * 1.05], [L * 0.3, -a * 0.72], [L * 0.75, -b * 0.85], [L + b * (k === 2 ? -1.6 : 0.6), -b * 0.85], [L + b * (k === 2 ? -0.9 : 0.98), 0], [L + b * (k === 2 ? -1.6 : 0.6), b * 0.9], [L * 0.6, b * 0.9], [L * 0.25, a * 0.8], [-a * 0.3, a * 1.05]]; };
+/** The ink around it lies under the whole finger, so that the skin runs over the joints unbroken: fingers, not sticks. */
+const edge = (k: 0 | 1 | 2, s: number) => (l: LayerBuilder) => l.sheet(phalanx(k, s, 0.05), { paint: INK, mat: Mat.ink, shade: null, step: 0.1, depth: 0.1, line: 0 });
+/** At the tip a broad, blunt claw for digging. */
 const digit = (k: 0 | 1 | 2, s: number, far: number) => (l: LayerBuilder) => {
   const L = SEG[k] * s, a = [0.25, 0.225, 0.19][k]!, b = [0.215, 0.18, 0.1][k]!;
   if (k === 2) cut(l, [[L * 0.5, -0.12], [L * 0.8, -0.15], [L * 1.12, 0.02, 1], [L * 0.9, 0.1], [L * 0.5, 0.12]], { paint: (x) => mix3(hex('#6E5A58'), hex('#2E2430'), clamp((x / L - 0.5) * 1.3 + far, 0, 1)), step: 0.05, shade: null }, 0.04);
-  cut(l, [[-a * 0.9, 0], [-a * 0.3, -a * 1.05], [L * 0.3, -a * 0.72], [L * 0.75, -b * 0.85], [L + b * (k === 2 ? -1.6 : 0.6), -b * 0.8], [L + b * (k === 2 ? -0.9 : 0.95), 0], [L + b * (k === 2 ? -1.6 : 0.6), b * 0.9], [L * 0.6, b * 0.9], [L * 0.25, a * 0.8], [-a * 0.3, a * 1.05]], { paint: (_x, y) => bare(0.34 + far + (y / a) * 0.36 - 0.06 * k), fill: 0.16, step: 0.09, shade: null }, 0.045);
-  for (const x of [-0.05, 0.06]) crease(l, [[x, -a * 0.7], [x + 0.05, 0], [x, a * 0.5]], 0.015, HAIR);
+  l.sheet(phalanx(k, s, 0), { paint: (x, y) => bare(0.36 + far + (y / a) * 0.4 - 0.05 * k - 0.1 * Math.exp(-((x / 0.3) ** 2)) + 0.07 * Math.sin(x * 9 + k)), fill: 0.16, step: 0.09, depth: 0.24, shade: null, line: 0 });
+  // Loose skin over the knuckle, a sinew down the back of the bone.
+  for (const x of k ? [-0.13, -0.02, 0.1] : [0.16]) crease(l, [[x + 0.03, -a * 0.85], [x + 0.06, -a * 0.3], [x + 0.02, a * 0.15]], 0.016, HAIR);
+  if (k < 2) crease(l, [[L * 0.25, -a * 0.2], [L * 0.55, -a * 0.12], [L * 0.85, -b * 0.25]], 0.014, '#6B4540');
 };
 /** An ear as long as a girl is tall: thin skin, ribs and veins. It runs to the right from its root; sy says how far it is opened towards us. */
 const ear = (far: number) => (l: LayerBuilder) => {
@@ -82,14 +88,14 @@ const ear = (far: number) => (l: LayerBuilder) => {
 function head(l: LayerBuilder) {
   cut(l, shag([[-1.3, 0.3], [-1.3, -1.1], [-0.3, -2.0], [1.0, -1.9], [1.3, -0.4], [1.0, 1.2], [0.3, 1.9], [-0.9, 1.3]], 0.3, 0.42, 9, () => 1), { paint: (x, y) => tone(0.36 + 0.24 * y + 0.05 * Math.sin(x * 7 + y * 3)), fill: 0.35, depth: 1.1, step: 0.14 }, W);
   const g = (x: number, y: number, a: number, b: number, s: number, t = s) => Math.exp(-(((x - a) / s) ** 2) - ((y - b) / t) ** 2);
-  cut(l, [[-0.1, 0.1], [0.05, -1.05], [0.8, -1.72], [1.9, -1.6], [2.9, -1.12], [3.75, -0.82], [4.12, -0.6], [4.28, 0.05], [4.15, 0.72], [3.75, 1.06], [2.7, 1.28], [1.4, 1.5], [0.35, 1.15]], { paint: (x, y) => { const q = bare(0.34 + 0.27 * y + 0.34 * g(x, y, 1.75, -0.42, 0.95, 0.55) - 0.5 * g(x, y, 1.72, -0.66, 0.36, 0.28) - 0.25 * g(x, y, 2.2, -1.25, 1.4, 0.2) + 0.25 * clamp(0.7 - x, 0, 1)); return mix3(q, ROSE, 0.4 * clamp((x - 3.2) / 1, 0, 1)); }, fill: 0.2, depth: 0.55, step: 0.12, shade: { dx: 0.05, dy: 0.1, soft: 0.25, alpha: 0.35 } }, W);
-  // The bump, and the skin drawn tight around it.
-  for (const p of [[[1.2, -0.5], [1.4, -0.28], [1.75, -0.2], [2.1, -0.3]], [[1.3, -0.95], [1.65, -1.08], [2.05, -0.98]], [[1.05, -0.62], [0.72, -0.72], [0.45, -0.62]], [[1.05, -0.42], [0.7, -0.38], [0.42, -0.2]], [[2.3, -0.6], [2.62, -0.62], [2.95, -0.5]], [[2.25, -0.36], [2.55, -0.24], [2.8, -0.04]], [[1.6, -0.06], [1.55, 0.16], [1.42, 0.36]], [[1.95, -0.1], [2.02, 0.14], [1.98, 0.34]]] as Pt[][]) crease(l, p, 0.02, '#8A5A58');
-  // The mouth goes all the way back under the ear. Small blunt teeth, close together.
-  l.sheet([[3.98, 0.52, 1], [3.3, 0.66], [2.4, 0.7], [1.5, 0.56], [0.9, 0.28], [0.62, 0.0, 1], [0.95, 0.44], [1.5, 0.8], [2.4, 0.98], [3.3, 0.9], [3.92, 0.72, 1]], { paint: '#2A121E', shade: null, step: 0.1, depth: 0.1, line: 0 });
-  for (let i = 0; i < 15; i++) { const x = 1.35 + i * 0.175, y = 0.52 + 0.19 * Math.sin((x - 0.9) * 0.9) - (x > 3 ? 0.07 * (x - 3) : 0); l.sheet([[x, y, 1], [x + 0.15, y + 0.01, 1], [x + 0.135, y + 0.12 + 0.03 * Math.sin(i * 5)], [x + 0.02, y + 0.12 + 0.03 * Math.sin(i * 3)]], { paint: '#D9C6A4', shade: null, step: 0.05, depth: 0.05, line: 0 }); }
-  crease(l, [[3.98, 0.52], [3.3, 0.64], [2.4, 0.68], [1.5, 0.54], [0.9, 0.26], [0.6, -0.04]], 0.03, '#3E1F2A'); crease(l, [[3.92, 0.74], [3.3, 0.93], [2.4, 1.01], [1.5, 0.83], [0.92, 0.46]], 0.022, '#6E4048');
-  for (const p of [[[0.52, -0.14], [0.42, 0.06], [0.52, 0.3]], [[1.9, 1.16], [2.6, 1.18], [3.2, 1.08]], [[3.1, -0.9], [3.2, -0.55], [3.12, -0.2]], [[3.42, -0.8], [3.5, -0.5], [3.42, -0.22]]] as Pt[][]) crease(l, p, 0.018, '#8A5A58');
+  cut(l, [[-0.1, 0.1], [0.05, -1.05], [0.8, -1.72], [1.9, -1.6], [2.9, -1.12], [3.75, -0.82], [4.12, -0.6], [4.28, 0.05], [4.15, 0.72], [3.75, 1.06], [2.7, 1.28], [1.4, 1.5], [0.35, 1.15]], { paint: (x, y) => { const q = bare(0.34 + 0.27 * y + 0.52 * g(x, y, 1.72, -0.58, 0.8, 0.52) - 0.72 * g(x, y, 1.68, -0.66, 0.36, 0.3) - 0.25 * g(x, y, 2.2, -1.25, 1.4, 0.2) + 0.25 * clamp(0.7 - x, 0, 1)); return mix3(q, ROSE, 0.4 * clamp((x - 3.2) / 1, 0, 1)); }, fill: 0.2, depth: 0.55, step: 0.12, shade: { dx: 0.05, dy: 0.1, soft: 0.25, alpha: 0.35 } }, W);
+  // The skin is drawn tight over the bump, and puckers above and below it.
+  for (const [x, y, d, h] of [[1.16, -0.98, -0.16, 0.42], [1.42, -1.1, -0.06, 0.5], [1.72, -1.14, 0.02, 0.52], [2.02, -1.06, 0.1, 0.44], [2.28, -0.9, 0.2, 0.34], [1.1, -0.24, -0.2, -0.4], [1.36, -0.12, -0.1, -0.5], [1.68, -0.08, 0.0, -0.54], [2.0, -0.12, 0.1, -0.46], [2.26, -0.26, 0.2, -0.34]] as const) crease(l, [[x, y], [x + d * 0.6, y - h * 0.5], [x + d, y - h]], 0.021, '#83525A');
+  // The mouth goes all the way back, and down. Blunt teeth, set far apart.
+  l.sheet([[4.0, 0.44, 1], [3.3, 0.52], [2.4, 0.6], [1.5, 0.74], [0.9, 0.96], [0.56, 1.24, 1], [1.0, 1.14], [1.6, 0.98], [2.4, 0.9], [3.3, 0.8], [3.94, 0.64, 1]], { paint: '#2A121E', shade: null, step: 0.1, depth: 0.1, line: 0 });
+  for (let i = 0; i < 10; i++) { const x = 1.5 + i * 0.25 + 0.05 * Math.sin(i * 4), y = 0.74 - 0.13 * (x - 1.5) + 0.02 * (x - 1.5) ** 2, h = 0.15 + 0.07 * Math.sin(i * 7); l.sheet([[x, y, 1], [x + 0.13, y - 0.01, 1], [x + 0.1, y + h], [x + 0.04, y + h]], { paint: '#D3BE9C', shade: null, step: 0.05, depth: 0.05, line: 0 }); }
+  crease(l, [[4.0, 0.44], [3.3, 0.51], [2.4, 0.58], [1.5, 0.72], [0.9, 0.94], [0.5, 1.28]], 0.032, '#3E1F2A'); crease(l, [[3.94, 0.66], [3.3, 0.83], [2.4, 0.93], [1.6, 1.01], [1.0, 1.17]], 0.022, '#6E4048');
+  for (const p of [[[0.3, 0.86], [0.38, 1.1], [0.34, 1.32]], [[2.1, 1.16], [2.7, 1.1], [3.3, 1.0]], [[3.1, -0.9], [3.2, -0.55], [3.12, -0.2]], [[3.42, -0.8], [3.5, -0.5], [3.42, -0.22]], [[2.86, -0.96], [2.9, -0.7], [2.84, -0.5]]] as Pt[][]) crease(l, p, 0.018, '#8A5A58');
 }
 /** The flat end of its face: wet, two slits that open and close. */
 function snout(l: LayerBuilder) {
@@ -110,7 +116,7 @@ const arm = (s: 'F' | 'B', far: number): PartDef[] => [
   ...KN.slice(0, 4).flatMap((_, i) => finger(s, i, far)), { name: 'haand' + s, on: 'under' + s, at: [UNDER, 0], draw: palm(far) }, ...finger(s, 4, far),
   { name: 'under' + s, on: 'over' + s, at: [OVER, 0], draw: bone(UNDER, 0.52, 0.54, 0.32, far, 12) },
 ];
-const finger = (s: string, i: number, far: number): PartDef[] => [2, 1, 0].map((k) => ({ name: `${'abc'[k]}${i}${s}`, on: k ? `${'abc'[k - 1]}${i}${s}` : 'haand' + s, at: k ? [SEG[k - 1]! * SIZE[i]!, 0] : KN[i]!, draw: digit(k as 0 | 1 | 2, SIZE[i]!, far) }));
+const finger = (s: string, i: number, far: number): PartDef[] => [...[2, 1, 0].map((k): PartDef => ({ name: `${'abc'[k]}${i}${s}_`, on: `${'abc'[k]}${i}${s}`, at: [0, 0], draw: edge(k as 0 | 1 | 2, SIZE[i]!) })), ...[2, 1, 0].map((k): PartDef => ({ name: `${'abc'[k]}${i}${s}`, on: k ? `${'abc'[k - 1]}${i}${s}` : 'haand' + s, at: k ? [SEG[k - 1]! * SIZE[i]!, 0] : KN[i]!, draw: digit(k as 0 | 1 | 2, SIZE[i]!, far) }))];
 export const MULD: PuppetDef = {
   free: 0.16,
   parts: [
@@ -122,12 +128,12 @@ export const MULD: PuppetDef = {
 };
 
 /** A hand: where its wrist is, how it is turned (0: points right, positive: down). greb 0: the tips stand on the floor at `tip` (x, from the wrist); 1: the fingers are bent by `krum` at each joint and spread by `spred`. bue: which way the elbow goes. */
-export type Haand = { x: number; y: number; r: number; tip: number[]; greb: number; krum: [number, number, number]; spred: number; bue: number; gulv: number };
+export type Haand = { x: number; y: number; r: number; tip: number[]; greb: number; krum: [number, number, number]; spred: number; bue: number; gulv: number; /** 0..1: one finger points, the others curl away. */ peg: number };
 /** krop/ned/laen: how the body is moved and leans. hals, hoved: which way neck and head point (absolute). oereF/B: the ears from the head, -1.57 straight up, 3 flat back; aaben: how far they open to us. */
 export type Muld = { x: number; ned: number; laen: number; hals: number; hoved: number; oereF: number; oereB: number; aaben: number; rumle: number; F: Haand; B: Haand };
-export const haand = (x: number, o: Partial<Haand> = {}): Haand => ({ x, y: -2.5, r: 0.62, tip: [4.6, 3.7, 2.7, 1.7, -0.9], greb: 0, krum: [0.1, 0.3, 0.3], spred: 0.16, bue: -1, gulv: 0, ...o });
+export const haand = (x: number, o: Partial<Haand> = {}): Haand => ({ x, y: -2.5, r: 0.62, tip: [4.6, 3.7, 2.7, 1.7, -0.9], greb: 0, krum: [0.1, 0.3, 0.3], spred: 0.16, bue: -1, gulv: 0, peg: 0, ...o });
 export const muld = (o: Partial<Muld> = {}): Muld => ({ x: 0, ned: 0, laen: 0, hals: 0.55, hoved: 0.35, oereF: -2.5, oereB: -2.2, aaben: 0.8, rumle: 0, F: haand(1.2), B: haand(4.2), ...o });
-const mixH = (a: Haand, b: Haand, k: number): Haand => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), r: lerp(a.r, b.r, k), tip: a.tip.map((v, i) => lerp(v, b.tip[i]!, k)), greb: lerp(a.greb, b.greb, k), krum: [0, 1, 2].map((i) => lerp(a.krum[i]!, b.krum[i]!, k)) as [number, number, number], spred: lerp(a.spred, b.spred, k), bue: k < 0.5 ? a.bue : b.bue, gulv: lerp(a.gulv, b.gulv, k) });
+const mixH = (a: Haand, b: Haand, k: number): Haand => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), r: lerp(a.r, b.r, k), tip: a.tip.map((v, i) => lerp(v, b.tip[i]!, k)), greb: lerp(a.greb, b.greb, k), krum: [0, 1, 2].map((i) => lerp(a.krum[i]!, b.krum[i]!, k)) as [number, number, number], spred: lerp(a.spred, b.spred, k), bue: k < 0.5 ? a.bue : b.bue, gulv: lerp(a.gulv, b.gulv, k), peg: lerp(a.peg, b.peg, k) });
 export function mixMuld(a: Muld, b: Muld, k: number): Muld { if (k <= 0) return a; if (k >= 1) return b; const o = { ...a, F: mixH(a.F, b.F, k), B: mixH(a.B, b.B, k) }; for (const n of ['x', 'ned', 'laen', 'hals', 'hoved', 'oereF', 'oereB', 'aaben', 'rumle'] as const) o[n] = lerp(a[n], b[n], k); return o; }
 /** Two bones from a to t: the angles they point in. */
 function ik(ax: number, ay: number, tx: number, ty: number, l1: number, l2: number, side: number): [number, number] {
@@ -153,8 +159,13 @@ export function moveMuld(p: Puppet, now: number, m: Muld) {
     const wx = sx + Math.cos(a1) * OVER + Math.cos(a2) * UNDER, wy = sy + Math.sin(a1) * OVER + Math.sin(a2) * UNDER, hc = Math.cos(h.r), hs = Math.sin(h.r);
     for (let i = 0; i < 5; i++) {
       const k = KN[i]!, z = SIZE[i]!, kx = wx + k[0] * hc - k[1] * hs, ky = wy + k[0] * hs + k[1] * hc, tx = h.x + h.tip[i]!, dir = tx >= kx ? 1 : -1, l3 = SEG[2] * z * 1.1, a3 = Math.PI / 2 - dir * 0.28, [f1, f2] = ik(kx, ky, tx - Math.cos(a3) * l3, h.gulv - Math.sin(a3) * l3, SEG[0] * z, SEG[1] * z, dir);
-      const free = h.r + h.spred * (i < 4 ? i - 1.5 : 4) + 0.02 * Math.sin(now * 1.7 + i), q1 = free + h.krum[0], q2 = q1 + h.krum[1], q3 = q2 + h.krum[2], g = h.greb, r1 = near(f1, q1, g), r2 = near(f2, q2, g), r3 = near(a3, q3, g);
+      const free = h.r + h.spred * (i < 4 ? i - 1.5 : 4) + 0.02 * Math.sin(now * 1.7 + i), kr = i === 0 ? 0 : h.peg, q1 = free + h.krum[0] + 0.3 * kr, q2 = q1 + h.krum[1] + 0.95 * kr, q3 = q2 + h.krum[2] + 0.85 * kr, g = h.greb, r1 = near(f1, q1, g), r2 = near(f2, q2, g), r3 = near(a3, q3, g);
       j(`a${i}${n}`).r = r1 - h.r; j(`b${i}${n}`).r = r2 - r1; j(`c${i}${n}`).r = r3 - r2;
     }
   }
+}
+/** Its walk, hand over hand. X: where it has come to (for what looks right; its hands stay where they have been put). Returns the state with both hands set. */
+export function gaaMuld(X: number, m: Muld, stride = 7.5): Muld {
+  const hand = (o: number, h: Haand): Haand => { const u = X / stride + o, c = Math.floor(u), f = u - c, k = clamp((f - 0.52) / 0.48, 0, 1), e = k * k * (3 - 2 * k), up = Math.sin(Math.PI * k), wx = (c - o + 0.5 + e) * stride; return { ...h, x: wx - X + 1.3, y: h.y - 2.1 * up, r: h.r - 0.5 * up, greb: 0.85 * up, tip: h.tip }; };
+  return { ...m, F: hand(0, m.F), B: hand(0.5, m.B), ned: m.ned + 0.22 * Math.sin((X / stride) * Math.PI * 4), laen: m.laen + 0.03 * Math.sin((X / stride) * Math.PI * 4 + 1), hals: m.hals + 0.07 * Math.sin((X / stride) * Math.PI * 4 + 2) };
 }

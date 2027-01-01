@@ -18,13 +18,13 @@ const FAR: Record<Bed, readonly Shot[]> = {
 /** The closest wall wins. */
 const ENCLOSED: readonly Room[] = ['stue', 'klippe', 'hal', 'stammer', 'ude'];
 /** While she reads: the place is still there, but behind a door. */
-const READ = { gain: dbGain(-15), hz: 900 }, OPEN_HZ = 11500, OUTSIDE_HZ = 850;
+const READ = { gain: dbGain(-13), hz: 1500 }, OPEN_HZ = 6500, OUTSIDE_HZ = 850;
 
 /** What a name means when it is not one of ours. Danish words an illustrator might reach for. */
 const ALIKE: Record<string, string> = {
-  trin: 'skridt', fod: 'skridt', stoevle: 'skridt', dør: 'knirk', doer: 'knirk', trae: 'knirk', trin_knirk: 'knirk', smaek: 'brag', torden: 'brag', lyn: 'brag', bank: 'bump', banke: 'bump', fald: 'bump', land: 'bump', slag: 'bump', rumle: 'brum', rumlen: 'brum', mave: 'brum', rystelse: 'ryst', jord: 'ryst',
-  vind: 'sus', blaes: 'sus', stoev: 'sus', fart: 'sus', blafre: 'vinge', flyv: 'vinge', fugl: 'vinge', fjer: 'vinge', aande: 'suk', aandedraet: 'suk', snorke: 'suk', gab: 'suk', boble: 'svup', bobler: 'svup', slim: 'svup', vand: 'plask', boelge: 'plask', regn: 'dryp', krystal: 'klang', lys: 'klang', gloed: 'klang', farve: 'klang', ring: 'klang', sten: 'bump',
-  flamme: 'taend', ild: 'taend', glimt: 'pling', rude: 'glasbrud', splint: 'glasbrud', ur: 'tik', tak: 'tik', mjau: 'miav', kat: 'miav', hvaes: 'knurre', broel: 'knurre', hvisken: 'stemme', raab: 'ekko', kald: 'stemme', rod: 'kravl', gren: 'svip', pisk: 'svip', blad: 'kravl', straa: 'kravl', slik: 'svup', hale: 'svip',
+  trin: 'skridt', fod: 'skridt', stoevle: 'skridt', doer: 'knirk', trae: 'knirk', smaek: 'brag', torden: 'brag', lyn: 'brag', bank: 'bump', banke: 'bump', fald: 'bump', land: 'bump', slag: 'bump', rumle: 'brum', rumlen: 'brum', mave: 'brum', rystelse: 'ryst', klokke: 'klang',
+  blaes: 'vind', storm: 'vind', stoev: 'sus', fart: 'sus', blafre: 'vinge', flyv: 'vinge', fugl: 'vinge', fjer: 'vinge', aande: 'suk', aandedraet: 'suk', snorke: 'suk', gab: 'suk', boble: 'svup', bobler: 'svup', slim: 'svup', vand: 'plask', boelge: 'plask', regn: 'dryp', krystal: 'klang', lys: 'klang', gloed: 'klang', farve: 'klang', ring: 'klang', sten: 'bump',
+  flamme: 'taend', ild: 'taend', glimt: 'pling', rude: 'glasbrud', splint: 'glasbrud', ur: 'tik', tak: 'tik', mjau: 'mjav', miav: 'mjav', miau: 'mjav', kat: 'mjav', broel: 'knurre', hvisken: 'stemme', raab: 'ekko', kald: 'stemme', rod: 'kravl', gren: 'svip', pisk: 'svip', blad: 'kravl', straa: 'kravl', slik: 'svup', hale: 'svip',
 };
 const soft = (s: string) => s.toLowerCase().replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').trim();
 /** Edits between two words. */
@@ -38,10 +38,10 @@ const known = new Map<string, string>();
 function nearest<T extends string>(kind: string, name: string, all: readonly T[]): T {
   const key = `${kind}/${name}`, had = known.get(key);
   if (had) return had as T;
-  const s = soft(name), list = all.filter((n) => !n.includes('/')), hit = list.find((n) => n === s) ?? list.find((n) => n === ALIKE[s])
+  const s = soft(name), list = all.filter((n) => !n.includes('/')), hit = list.find((n) => n === s) ?? list.find((n) => n === ALIKE[s]) ?? list.find((n) => s.split(/[^a-z]+/).some((w) => n === ALIKE[Object.keys(ALIKE).find((k) => k.length > 2 && w.startsWith(k)) ?? '']))
     ?? list.find((n) => n.length > 2 && (s.includes(n) || n.includes(s))) ?? list.reduce((a, b) => (apart(s, b) < apart(s, a) ? b : a));
   known.set(key, hit);
-  if (import.meta.env?.DEV && hit !== name) console.warn(`lyd: ${kind} "${name}" findes ikke, bruger "${hit}"`);
+  if (import.meta.env?.DEV && hit !== s) console.warn(`lyd: ${kind} "${name}" findes ikke, bruger "${hit}"`);
   return hit;
 }
 /** A new number in 0..n-1, never the previous one. */
@@ -74,7 +74,7 @@ export class Engine {
   readonly mixer: Mixer;
   private score: Music; private places: Place[] = []; private want: { bed: Bed; level: number }[] = []; private room: Room = 'ude'; private inside = false;
   private r = rng(0x5eed); private lastTake = new Map<string, number>(); private lastAt = new Map<string, number>();
-  private reading = false; private ducked = 0; private tau = 0.55; private farAt = Infinity; private farLast = '';
+  private reading = false; private ducked = 0; private tau = 0.55; private farAt = Infinity; private farLast = ''; private busy = 0;
 
   constructor(readonly ctx: BaseAudioContext, readonly bank: Bank) { this.mixer = new Mixer(ctx); this.score = new Music(ctx, bank, this.mixer.music); }
 
@@ -103,11 +103,12 @@ export class Engine {
       const w = this.want.find((x) => x.bed === p.bed), top = this.inside && !BEDS[p.bed].inside ? OUTSIDE_HZ : OPEN_HZ;
       return p.tick(w ? w.level * open : 0, this.reading ? Math.min(READ.hz, top) : top, now, this.tau);
     });
+    m.back.to(now < this.busy ? 0.66 : 1, now, now < this.busy ? 0.1 : 0.7);
     this.score.tick(now);
     this.far(now);
   }
 
-  cue(name: string, gain = 1, pan = 0) { this.shot(nearest('lyd', name, SHOT_NAMES), gain, pan); }
+  cue(name: string, gain = 1, pan = 0) { this.busy = this.ctx.currentTime + 0.8; this.shot(nearest('lyd', name, SHOT_NAMES), gain, pan); }
   ui(name: 'tryk' | 'blad' | 'bog' | 'ord' | 'taend') { this.shot(`ui/${name}`, 1, 0); }
   step(who: 'sif' | 'nat', kind: string) {
     const k: Ground = who === 'nat' ? 'pote' : nearest('step', kind, Object.keys(STEPS) as Ground[]), r = this.r;

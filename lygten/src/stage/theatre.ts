@@ -33,6 +33,8 @@ export class Theatre {
   at = 0; t = -1; private walk: Walk | null = null;
   /** 0..1: how far this landscape has been drawn for the first time. */
   private opening = 1; private closing = 0;
+  /** How far right the colour got at each station, and where the camera had gone when she walked on. */
+  private edge: number[] = []; private left = { x: 0, y: 0, zoom: 1 }; private cam = { x: 0, y: 0, zoom: 1 };
   private now = 0; private snap = true; private last = { sif: 0, nat: 0, t: -1 };
   page: [number, number, number] = [0.957, 0.933, 0.875]; dim = 0; dpr = 1;
   view: View = { x: 0, y: 0, w: 100, h: 100, bleed: [0, 0, 0, 0] };
@@ -53,12 +55,13 @@ export class Theatre {
   open(def: SetDef, baked: BakedSet, station = 0, done = false, draw = true) {
     this.close();
     this.def = def; this.world = new World(this.gl, this.kit, def, baked, [this.sif, this.nat]);
-    this.at = station; this.t = done ? def.stations[station]!.dur : -1; this.walk = null; this.opening = draw ? 0 : 1; this.closing = 0; this.snap = true;
+    this.edge = []; this.at = station; this.t = done ? def.stations[station]!.dur : -1; this.walk = null; this.opening = draw ? 0 : 1; this.closing = 0; this.snap = true;
   }
   close() { this.world?.dispose(); this.world = null; this.def = null; }
   get station(): Station | null { return this.def?.stations[this.at] ?? null; }
   get stations(): readonly Station[] { return this.def?.stations ?? []; }
   get walking() { return !!this.walk || this.opening < 1 || this.closing > 0; }
+  get progress() { return this.walk ? this.walk.t : 1; }
   get happening() { const s = this.station; return !!s && this.t >= 0 && this.t < s.dur; }
   get done() { const s = this.station; return !!s && this.t >= s.dur; }
   /** What was read comes true. */
@@ -77,7 +80,7 @@ export class Theatre {
   go(i: number, done = false) {
     const d = this.def; if (!d || !d.stations[i]) return;
     const a = d.stations[this.at]!, b = d.stations[i]!;
-    if (i === this.at + 1) { if (this.t < a.dur) this.t = a.dur; const far = Math.abs(b.x - a.x); this.walk = { from: this.at, to: i, t: 0, dur: clamp(far / 8.5, 1.5, 3.4) }; this.at = i; this.t = -1; }
+    if (i === this.at + 1) { this.left = { ...this.cam }; if (this.t < a.dur) this.t = a.dur; const far = Math.abs(b.x - a.x); this.walk = { from: this.at, to: i, t: 0, dur: clamp(far / 8.5, 1.5, 3.4) }; this.at = i; this.t = -1; }
     else { this.at = i; this.walk = null; this.snap = true; this.t = -1; }
     if (done) { this.t = b.dur; }
   }
@@ -138,20 +141,22 @@ export class Theatre {
     sif.joint('lygte').a *= show.lantern.r > 0 ? 1 : 0;
     if (lit > 0.01) w.night.put({ x: at.x, y: at.y, r: reach.r * show.lantern.r * flame * (0.5 + 0.5 * lit), k: reach.k * lit, c: LAMP });
     for (const l of [...show.lamps, ...(d.lamps ?? [])].filter((l) => Math.abs(l.x - f.camX) < 24).sort((a, b) => Math.abs(a.x - f.camX) - Math.abs(b.x - f.camX))) w.night.put(l);
-    for (const b of show.bursts) w.bits.burst(b, this.t);
+    for (const b of show.bursts) w.bits.burst(b, this.t + this.after);
     for (const x of d.weather ?? []) w.bits.weather(x, f, this.now);
     for (const c of show.cues) if (this.t >= c.at && this.last.t < c.at && this.t - c.at < 0.4 && !walk) this.onCue(c.name, c.gain, 0);
     this.last.t = this.t;
     // Camera.
+    const c = this.cam = walk ? { x: lerp(this.left.x, show.cam.x, k), y: lerp(this.left.y, show.cam.y, k), zoom: lerp(this.left.zoom, show.cam.zoom, k) } : show.cam;
     const a = prev ?? cur, zoom = lerp(a.zoom ?? 1, cur.zoom ?? 1, k), quake = f.reducedMotion ? 0 : show.quake;
-    f.camX = lerp(a.x, cur.x, k) + quake * Math.sin(this.now * 61) + show.cam.x; f.camY = lerp(a.y ?? 0, cur.y ?? 0, k) + CAM_Y + quake * 0.7 * Math.sin(this.now * 47 + 1) + show.cam.y; this.zoom = zoom * show.cam.zoom;
+    f.camX = lerp(a.x, cur.x, k) + quake * Math.sin(this.now * 61) + c.x; f.camY = lerp(a.y ?? 0, cur.y ?? 0, k) + CAM_Y + quake * 0.7 * Math.sin(this.now * 47 + 1) + c.y; this.zoom = zoom * c.zoom;
     // Colour behind her, pencil where she stands, bare paper ahead.
+    const half = this.view.w > 0 ? Math.min(WIDEST, Math.max(WIDE, (TALL * this.view.w) / this.view.h)) / 2 / this.zoom : 0, edge = (i: number, x = 0) => (this.edge[i] = Math.max(this.edge[i] ?? 0, d.stations[i]!.x + Math.max(STOP, half + x + 0.8)));
     const first = this.at === 0 || !d.stations[this.at - 1], start = cur.farve ?? 0, run = this.t - start, from = cur.fra ?? { x: at.x, y: at.y };
-    f.doneX = first ? -1e6 : d.stations[this.at - 1]!.x + STOP; f.stopX = d.stations[this.at + 1] ? cur.x + STOP : 1e6; f.revealX = from.x; f.revealY = from.y; f.revealR = this.t < 0 || run < 0 ? 0 : 2 + 3.4 * run + 4.2 * run * run; if (this.t < 0 || run < 0) f.revealR = 0.0;
+    f.doneX = first ? -1e6 : 0; if (!first) { const e = edge(this.at - 1, -9); f.doneX = lerp(e, Math.min(e, cur.x - 7.5), k); } f.stopX = d.stations[this.at + 1] ? edge(this.at, walk ? -9 : c.x) : 1e6; f.revealX = from.x; f.revealY = from.y; f.revealR = this.t < 0 || run < 0 ? 0 : 2 + 3.4 * run + 4.2 * run * run; if (this.t < 0 || run < 0) f.revealR = 0.0;
     if (this.t >= cur.dur && this.snap && !this.after) f.revealR = 200;
     if (this.t >= cur.dur) this.after += dt; else this.after = 0;
     if (this.after > 0) { const q = run + this.after; f.revealR = Math.max(f.revealR, 2 + 3.4 * q + 4.2 * q * q); }
-    const ahead = cur.x + (d.stations[this.at + 1] ? DRAWN : 40); f.drawnX = walk ? lerp(d.stations[walk.from]!.x + DRAWN, ahead, easeOut(clamp(walk.t * 1.15, 0, 1))) : ahead;
+    const ahead = d.stations[this.at + 1] ? Math.max(cur.x + DRAWN, this.edge[this.at]! + 3) : cur.x + 40; f.drawnX = walk ? lerp(Math.max(d.stations[walk.from]!.x + DRAWN, this.edge[walk.from]! + 3), ahead, easeOut(clamp(walk.t * 1.15, 0, 1))) : ahead;
     if (this.opening < 1) f.drawnX = lerp(cur.x - 20, ahead, easeInOut(this.opening));
     this.life = clamp((f.revealR - 5) / 14, 0, 1); this.snap = false;
   }

@@ -3,7 +3,7 @@
   python lav.py job fil.json                        # {"navn": "tekst", ...} -> raa/<navn>.wav
 Flere forsøg regnes i ét hug (T3 i batch, S3Gen med alle forsøg efter hinanden adskilt af stilhed). Det er ca. fem gange hurtigere på CPU.
 """
-import hashlib, json, os, random, sys, time
+import hashlib, json, os, random, re, sys, time
 os.environ.update(HF_HUB_OFFLINE="1", TQDM_DISABLE="1", TOKENIZERS_PARALLELISM="false")
 import numpy as np, soundfile as sf, torch, torch.nn.functional as F
 from huggingface_hub import snapshot_download
@@ -16,8 +16,15 @@ from transformers.generation.logits_process import MinPLogitsWarper, RepetitionP
 REV = "7ce205cea6b3b36d9f60f18abb88ff21fa04ea0d"
 FILER = ["t3_mtl23ls_v2.safetensors", "s3gen.pt", "ve.pt", "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "audio_samples/00_*", "LICENSE", "README.md"]
 TEMP, TOP_P, MIN_P, GENT, CFG = 0.6, 0.95, 0.05, 2.0, float(os.environ.get("CFG", "0.3"))  # modelkortets rolige indstillinger
-STILLE, MELLEM = 4299, 8  # S3Gens stilhedstoken; antal mellem to forsøg
-RK = int(os.environ.get("BATCH", "12"))
+STILLE, MELLEM = 4299, 6  # S3Gens stilhedstoken; antal mellem to forsøg
+TYST = {2031, 4218, 4299, 2112, 3975}
+RK = int(os.environ.get("BATCH", "12")); RK_LYD = 6
+
+def straek(tekst, d):
+    """Nic taler 4-5 ord/s. Her findes strækningen, der giver roligt fortælletempo: ca. 2,8 ord/s (3,8 stavelser/s) plus pauser ved tegn."""
+    w = tekst.split(); st = len(re.findall(r"[aeiouyæøåé]+", tekst.lower()))
+    if len(w) == 1: return 1.3
+    return float(np.clip((.5 * len(w) / 2.8 + .5 * st / 3.8 + .35 * len(re.findall(r"[,.?!] ", tekst))) / max(d, .2), 1.15, 1.5))
 
 class Nic:
     def __init__(s):
@@ -51,26 +58,39 @@ class Nic:
         return [r[1:][r[1:] < 6561] for r in ud]
 
     @torch.inference_mode()
-    def lyd(s, toks):
-        st = torch.full((MELLEM,), STILLE); dele, pl, p = [st], [], MELLEM
-        for t in toks: dele += [t, st]; pl.append((p, p + len(t))); p += len(t) + MELLEM
-        with torch.autocast("cpu", dtype=torch.bfloat16): mel = s.m.s3gen.flow_inference(torch.cat(dele)[None], ref_dict=s.m.conds.gen, finalize=True)
-        x = s.m.s3gen.hift_inference(mel.float(), None)[0][0].numpy()
-        return [s.m.watermarker.apply_watermark(x[(a - 3) * 960:(b + 4) * 960].copy(), sample_rate=24000) for a, b in pl]
+    def lyd(s, par):
+        """S3Gen på [(tekst, tokens)]. Talen strækkes, FØR mel-billedet tegnes: modellen tegner selv de lange vokaler, så det ikke lyder strakt."""
+        fl, g = s.m.s3gen.flow, s.m.conds.gen; st = torch.full((MELLEM,), STILLE); dele, maal = [g["prompt_token"][0], st], []
+        for x, t in par:
+            i = 1  # klikket og stilheden forrest væk
+            while i < len(t) - 2 and int(t[i]) in TYST: i += 1
+            dele += [t[i:], st]; maal.append((len(t) - i, straek(x, (len(t) - i - 11) * .04)))
+        tok = torch.cat(dele)[None]; n0 = g["prompt_feat"].shape[1]
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            h, _ = fl.encoder(fl.input_embedding(tok.long()), torch.tensor([tok.shape[1]])); h = fl.encoder_proj(h).float().transpose(1, 2)
+            ud, pl, p, q = [h[:, :, :n0 + 2 * MELLEM]], [], n0 + 2 * MELLEM, 2 * MELLEM
+            for n, ro in maal:
+                k = round(2 * n * ro); ud += [F.interpolate(h[:, :, p:p + 2 * n], size=k, mode="linear", align_corners=False), h[:, :, p + 2 * n:p + 2 * (n + MELLEM)]]
+                pl.append((q, q + k)); p += 2 * (n + MELLEM); q += k + 2 * MELLEM
+            h = torch.cat(ud, 2); c = torch.zeros_like(h); c[:, :, :n0] = g["prompt_feat"].transpose(1, 2)
+            mel, _ = fl.decoder(mu=h, mask=torch.ones(1, 1, h.shape[2]), spks=fl.spk_embed_affine_layer(F.normalize(g["embedding"], dim=1)), cond=c, n_timesteps=10)
+        x = s.m.s3gen.hift_inference(mel[:, :, n0:].float(), None)[0][0].numpy()
+        return [s.m.watermarker.apply_watermark(x[(a - 4) * 480:(b + 8) * 480].copy(), sample_rate=24000) for a, b in pl]
 
 def main():
     if sys.argv[1] == "linjer":
         a, b = map(int, sys.argv[2].split("-")); pre = tuple(sys.argv[3].split(",")) if len(sys.argv) > 3 else ("",)
         job = [(f"{k}__{t}", x) for k, x in linjer().items() if k.startswith(pre) for t in range(a, b + 1)]
     else: job = list(json.load(open(sys.argv[2])).items())
+    d, m = map(int, os.environ.get("DEL", "0/1").split("/")); job = [j for i, j in enumerate(job) if i // RK % m == d]  # DEL=0/2 og 1/2: to processer deles om det
     job = [j for j in job if not (RAA / f"{j[0]}.wav").exists()]; print(len(job), "forsøg", flush=True)
     if not job: return
     if sys.argv[1] != "linjer": job.sort(key=lambda j: len(j[1]))
     nic, t00, i = Nic(), time.time(), 0
     while i < len(job):
         del_ = job[i:i + RK]; i += len(del_); fro = int(hashlib.sha1(repr(del_).encode()).hexdigest()[:8], 16); random.seed(fro); np.random.seed(fro); torch.manual_seed(fro)
-        t0 = time.time(); toks = nic.tokens([x for _, x in del_]); t1 = time.time(); ok = [(n, t) for (n, _), t in zip(del_, toks) if len(t) > 3]
-        for (n, _), x in zip(ok, nic.lyd([t for _, t in ok])):
+        t0 = time.time(); toks = nic.tokens([x for _, x in del_]); t1 = time.time(); ok = [(n, x, t) for (n, x), t in zip(del_, toks) if len(t) > 6]
+        for n, x in [(n, x) for j in range(0, len(ok), RK_LYD) for (n, _, _), x in zip(ok[j:j + RK_LYD], nic.lyd([o[1:] for o in ok[j:j + RK_LYD]]))]:
             tmp = ARB / f"_{os.getpid()}.wav"; sf.write(tmp, x, 24000); tmp.rename(RAA / f"{n}.wav")
         print(f"{i}/{len(job)} {del_[0][0]}  tokens {t1-t0:.0f}s lyd {time.time()-t1:.0f}s  {(time.time()-t00)/i:.1f}s/stk", flush=True)
 if __name__ == "__main__": main()

@@ -46,6 +46,8 @@ function atRate(b: AudioBuffer, rate: number): AudioBuffer {
 export class Mixer {
   /** Foley arrives at `near`; `send` is how the room hears it. */
   readonly near: GainNode; readonly send: GainNode; readonly bed: GainNode; readonly music: GainNode;
+  /** Place and music step back a little while something happens. */
+  readonly back: Fader;
   private master: GainNode; private masterFader: Fader; private hall: ConvolverNode; private shots = 0;
   /** Two rooms, so that one can die away while the next opens. */
   private rooms: { conv: ConvolverNode; gain: GainNode; fader: Fader; name: Room | null; until: number }[]; private at = 0;
@@ -57,8 +59,8 @@ export class Mixer {
     comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.18;
     comp.connect(gain(TRIM, clip));
     this.master = gain(1, comp); this.masterFader = new Fader(this.master.gain, 1);
-    this.near = gain(1, this.master); this.send = gain(1); this.bed = gain(1, this.master); this.music = gain(1, this.master);
-    this.hall = ctx.createConvolver(); this.hall.connect(gain(1, this.master)); this.music.connect(gain(0.55, this.hall));
+    this.near = gain(1, this.master); this.send = gain(1); const back = gain(1, this.master); this.back = new Fader(back.gain, 1); this.bed = gain(1, back); this.music = gain(1, back);
+    this.hall = ctx.createConvolver(); this.hall.connect(gain(1, back)); this.music.connect(gain(0.55, this.hall));
     this.rooms = [0, 1].map(() => { const conv = ctx.createConvolver(), g = gain(0, this.master); conv.connect(g); return { conv, gain: g, fader: new Fader(g.gain, 0), name: null, until: 0 }; });
   }
   get hallReady() { return this.hall.buffer !== null; }

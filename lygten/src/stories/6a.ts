@@ -183,8 +183,8 @@ const set: SetDef = {
     { side: 1, x: ST[0], sif: { x: -4.0 }, sifEnd: { x: -3.2, pose: 'op' }, nat: { x: -6.1 }, natEnd: { x: -5.4, pose: 'staa' }, dur: 6, play: (s) => {
       // The scarf first, in the wind, and the grey that comes creeping from its end.
       s.graa = 0.55 * s.k(2.4, 5.2, 'lige'); s.lyd(0.4, 'vind'); s.lyd(2.5, 'kravl', 0.5);
-      const w = s.puls(0.3, 1.2, 5.2, 6) * 0.75 + 0.25 * s.k(0.3, 1.2); s.after.push(() => { const q = s.now * 7; s.sif.joint('toerk1').r += w * (0.95 + 0.13 * Math.sin(q)); s.sif.joint('toerk2').r += w * (0.3 + 0.2 * Math.sin(q - 1.1)); s.sif.joint('toerk3').r += w * (-0.2 + 0.28 * Math.sin(q - 2.2)); });
-      s.cam = { x: -1.4 * s.puls(1.2, 2.6, 5, 6), y: 0.5 * s.puls(1.2, 2.6, 5, 6), zoom: 1 + 0.35 * s.puls(1.2, 2.6, 5, 6) };
+      const w = s.puls(0.3, 1.2, 5.2, 6) * 0.4 + 0.6 * s.k(0.3, 1.2); s.after.push(() => { const q = s.now * 7; s.sif.joint('toerk1').r += w * (0.95 + 0.13 * Math.sin(q)); s.sif.joint('toerk2').r += w * (0.3 + 0.2 * Math.sin(q - 1.1)); s.sif.joint('toerk3').r += w * (-0.2 + 0.28 * Math.sin(q - 2.2)); });
+      s.cam = { x: -0.9 * s.puls(1.2, 2.6, 5, 6), y: -0.6 * s.puls(1.2, 2.6, 5, 6), zoom: 1 + 0.2 * s.puls(1.2, 2.6, 5, 6) };
     } },
     { side: 2, x: ST[1], y: -1.5, sif: { x: 20.6 }, nat: { x: 18.7, pose: 'sid' }, dur: 6, play: (s) => {
       const f = s.p('fugl'), go = s.k(3.5, 5.4, 'lige'), y = top(PERCH) - 0.72; s.graa = 0.55; if (s.t > 0.3 && s.t < 4.6) s.pose('raek'); else if (s.t >= 4.6) s.pose('op');
@@ -196,11 +196,11 @@ const set: SetDef = {
     } },
     { side: 3, x: ST[2], y: -6, sif: { x: 41.6 }, sifEnd: { x: 42.3, pose: 'raek' }, nat: { x: 45.3 }, dur: 6.2, play: (s) => {
       const p = s.p('port'), q = s.p('straale'), on = s.k(0.9, 2.3), gone = s.k(2.9, 3.8); q.shown = false; p.x = GATE; p.y = STEP - 0.5; s.graa = 0.55; s.lantern = { k: 1 + 0.2 * on, r: 1 };
-      const gab = 0.05 + 0.055 * s.k(3.4, 5.4); p.joint('v').sx = 1 - gab; p.joint('h').sx = 1 - gab;
+      const gab = 0.05 + (0.055 + 0.007 * Math.sin(s.now * 1.1)) * s.k(3.4, 5.4); p.joint('v').sx = 1 - gab; p.joint('h').sx = 1 - gab;
       if (s.t > 0.5) s.pose('raek'); if (s.t > 2.9) s.kat('hvaes'); s.nat.x -= 0.5 * s.k(4.1, 4.5, 'ud');  s.lyd(0.9, 'sus', 0.5); s.lyd(3.4, 'knirk'); s.lyd(4.2, 'pust'); s.ryst(3.5, 0.05, 1.4);
-      s.after.push(() => { const a = s.sif.point('lygte', 0, 0.56), dx = GATE - a.x, dy = STEP - 3.9 - a.y, len = Math.hypot(dx, dy); q.x = a.x; q.y = a.y; q.r = Math.atan2(dy, dx); q.sx = Math.max(0.01, len * on); q.sy = 1.15; q.shown = on > 0; q.alpha = on * (1 - 0.9 * gone); });
+      s.after.push(() => { const a = s.sif.point('lygte', 0, 0.56), dx = GATE - a.x, dy = STEP - 3.9 - a.y, len = Math.hypot(dx, dy); q.x = a.x; q.y = a.y; q.r = Math.atan2(dy, dx); q.sx = Math.max(0.01, len * on); q.sy = 1.15; q.shown = on > 0; q.alpha = on * (1 - gone); });
       s.lamp(GATE, STEP - 3.9, 2.6, 0.8 * s.k(1.8, 2.4) * (1 - gone), [1, 0.8, 0.45]);
-      for (const [at, y, n] of [[4.2, -1.2, 26], [4.3, -3.4, 22], [4.45, -6, 16]] as const) s.burst({ kind: 'aske', at, x: GATE, y: STEP + y, n, force: 6.5, up: 0.1, life: 2.6, size: 0.2, seed: n, colors: ['#AEB6BC', '#7E8A93', '#D5DADB'] }); s.burst({ kind: 'stoev', at: 4.2, x: GATE, y: STEP - 2, n: 46, force: 9, up: 0.05, life: 3, size: 0.75, colors: ['#8C979E', '#B3BBBF'] });
+      for (const [at, y, n] of [[4.2, -1.2, 26], [4.3, -3.4, 22], [4.45, -6, 16]] as const) s.burst({ kind: 'aske', at, x: GATE, y: STEP + y, n, force: 7, up: 0.1, life: 1.75, size: 0.2, seed: n, colors: ['#AEB6BC', '#7E8A93', '#D5DADB'] }); s.burst({ kind: 'stoev', at: 4.2, x: GATE, y: STEP - 2, n: 46, force: 10, up: 0.05, life: 2, size: 0.75, colors: ['#8C979E', '#B3BBBF'] });
     } },
   ],
 };

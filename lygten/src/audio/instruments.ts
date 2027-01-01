@@ -72,13 +72,13 @@ export function felt(r: Rng, midi: number): Clip {
 
 /** Resonances of a cello-sized body: [Hz, q, level]. */
 const BODY = [[104, 4, 0.35], [196, 5, 0.5], [290, 5, 0.42], [445, 4, 0.5], [720, 3, 0.36], [1180, 2.6, 0.26], [2150, 2.4, 0.16]] as const;
-const BOW_S = 6;
+const BOW_S = 5;
 
 /**
  * Bowed ensemble as a seamless loop. Every player has their own pitch, vibrato, bow pressure and chair,
- * all periodic in the loop. breath 0: full strings. breath 1: flautando, mostly fundamental and rosin.
+ * all periodic in the loop. breath 0: full strings. breath 1: flautando, mostly fundamental and rosin. One player alone sits in the middle, and is mono.
  */
-export function bowed(r: Rng, midi: number, breath: number, players = breath > 0.5 ? 4 : 6): Clip {
+export function bowed(r: Rng, midi: number, breath: number, players = breath > 0.5 ? 3 : 4): Clip {
   const sr = SR_LOW, n = BOW_S * sr, f = midiHz(midi), L = new Float32Array(n), R = new Float32Array(n);
   for (let p = 0; p < players; p++) {
     const spread = breath > 0.5 ? 4 : 6.5, cents = ((p + 0.5) / players - 0.5) * 2 * spread + between(r, -1, 1);
@@ -106,12 +106,13 @@ export function bowed(r: Rng, midi: number, breath: number, players = breath > 0
       L[i]! += s * gl; R[i]! += s * gr;
     }
   }
-  for (const b of [L, R]) {
+  const ch = players === 1 ? [L] : [L, R];
+  for (const b of ch) {
     const fs = BODY.map(([bf, q]) => new Svf(sr, bf * between(r, 0.98, 1.02), q)), hp = new Svf(sr, Math.max(45, f * 0.7), 0.7), wood = 1 - breath * 0.6;
     wrap(b, (x) => { let y = x * 0.42; for (let k = 0; k < fs.length; k++) y += fs[k]!.run(x).bp * BODY[k]![2] * wood; return hp.run(y).hp; });
   }
-  rms([L, R], 0.14);
-  return { sr, ch: [L, R], loop: true };
+  rms(ch, 0.14);
+  return { sr, ch, loop: true };
 }
 
 
@@ -143,18 +144,18 @@ function kor(r: Rng, midi: number): Clip {
 }
 /** Something long and slow under the keel: the note sinks as it lets go. Most of what one hears is two and three times above it. */
 function horn(r: Rng, midi: number): Clip {
-  const f = midiHz(midi), dur = 5.2, out = seconds(dur), lp = new Svf(SR, 420, 0.8), air = new Svf(SR, f * 3, 3), sway = between(r, 0.28, 0.4);
+  const f = midiHz(midi), dur = 5.2, sr = SR_LOW, out = seconds(dur, sr), lp = new Svf(sr, 420, 0.8), air = new Svf(sr, f * 3, 3), sway = between(r, 0.28, 0.4);
   for (let i = 0, ph = 0; i < out.length; i++) {
-    const t = i / SR, u = t / dur, env = Math.min(1, t / 0.9) ** 1.5 * Math.cos(Math.PI * 0.5 * Math.max(0, (u - 0.35) / 0.65)) ** 1.6;
-    ph += (6.2831853 * f * (1 - 0.055 * Math.exp(-t * 2.4) - 0.07 * Math.max(0, u - 0.55) ** 1.5 + 0.004 * Math.sin(6.283 * sway * t))) / SR;
+    const t = i / sr, u = t / dur, env = Math.min(1, t / 0.9) ** 1.5 * Math.cos(Math.PI * 0.5 * Math.max(0, (u - 0.35) / 0.65)) ** 1.6;
+    ph += (6.2831853 * f * (1 - 0.055 * Math.exp(-t * 2.4) - 0.07 * Math.max(0, u - 0.55) ** 1.5 + 0.004 * Math.sin(6.283 * sway * t))) / sr;
     let y = 0.5 * Math.sin(ph) + 0.8 * Math.sin(2 * ph + 0.4) + 0.62 * Math.sin(3 * ph + 1) + 0.4 * Math.sin(4 * ph + 2) + 0.22 * Math.sin(5 * ph) + 0.16 * Math.sin(7 * ph + 1);
     y *= 0.85 + 0.15 * Math.sin(6.283 * 3.1 * t);
     if ((i & 63) === 0) lp.tune(300 + 900 * env, 0.8);
     out[i] = (lp.run(y).lp + air.run(white(r)).bp * 0.5) * env;
   }
-  clean(out, SR, 45, 0.01, 0.4);
+  clean(out, sr, 45, 0.01, 0.4);
   rms([out], 0.12);
-  return mono(out);
+  return mono(out, sr);
 }
 /** Old pipes that leak: a chord of whistles with a bellows behind them. Seamless. */
 function orgel(r: Rng, midi: number): Clip {
@@ -177,7 +178,7 @@ export function playInstrument(inst: Instrument, r: Rng, midi: number): Clip {
     case 'kalimba': return halve(kalimba(r, midi));
     case 'log': return halve(log(r, midi));
     case 'felt': return halve(felt(r, midi));
-    case 'horn': return halve(horn(r, midi));
+    case 'horn': return horn(r, midi);
     case 'kor': return kor(r, midi);
     case 'orgel': return orgel(r, midi);
     case 'cello': return bowed(r, midi, 0.3, 1);
