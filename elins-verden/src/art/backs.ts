@@ -3,6 +3,7 @@ import type { PlaceId } from '../store';
 import { TAU, alpha, dark, light, seeded } from '../engine/util';
 import { box, circle, clay, fill, gloss, line, oval, path, poly, shadow } from './kit';
 import { bunting, shelf } from './places';
+import { brik } from './motiv-hjaelp';
 import { arch, at, bell, blobs, bricks, crown, crystal, fern, glow, land, lin, lump, mound, puff, rock, roseBush, softTree, sprinkle, star, toadstool, tufts, wash, woods } from './envs';
 
 type Back = (g: G, w: number, h: number) => void;
@@ -33,7 +34,18 @@ const planks = (g: G, w: number, h: number, c: string, ph: number) => { g.fillSt
 
 const BACK: Record<PlaceId, Back> = {
   // Puslebordet
-  pusle(g, w, h) { wash(g, w, 0, h, '#d8f0ee', '#fff1d8'); },
+  pusle(g, w, h) {
+    const f = h * 0.7; wash(g, w, 0, f, '#bfe5e6', '#e3f4ec'); g.save(); g.globalAlpha = 0.34; for (let y = 0; y < 7; y++) for (let x = 0; x * 92 < w + 60; x++) { const a = (x + y) % 2; g.save(); g.translate(x * 92 + 20, y * 92 + 40); g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.stroke(brik(46, a ? [1, 1, 1, 1] : [-1, -1, -1, -1])); g.restore(); } g.restore(); calm(g, w, h, '#fbfffa', 0.95);
+    // Loftsbjælke med lampe over bordet
+    clay(g, box(-10, -8, w + 20, 32, 8), '#c98a55', -8, 24, 5); const lx = w * 0.55; line(g, '#8a5a3b', 5, (q) => { q.moveTo(lx, 20); q.lineTo(lx, 44); }); clay(g, path((p) => { p.moveTo(lx - 26, 42); p.lineTo(lx + 26, 42); p.quadraticCurveTo(lx + 78, 56, lx + 92, 92); p.quadraticCurveTo(lx, 104, lx - 92, 92); p.quadraticCurveTo(lx - 78, 56, lx - 26, 42); }), '#ff9a6a', 42, 98, 5); glow(g, lx, 100, 300, '#fff3c0', 0.6); fill(g, oval(lx, 94, 80, 7), '#fff6d0');
+    // Vindue og hylder med æsker, hver med en brik på låget
+    clay(g, box(18, 186, 158, 146, 14), '#fffaf0', 186, 332, 5); g.save(); g.clip(box(31, 199, 132, 120, 8)); wash(g, 200, 199, 320, '#9fdcf7', '#e6f7ee'); at(g, 112, 238, 0.4, () => puff(g, 0, 0, 1)); land(g, 200, 330, 290, 6, 2, 0, '#a3dd8b'); crown(g, 62, 288, 26, 24, '#6cc474', 3, 2); g.restore(); line(g, '#fffaf0', 7, (q) => { q.moveTo(97, 199); q.lineTo(97, 319); }); clay(g, box(8, 326, 178, 15, 7), '#d9a066', 326, 341, 3);
+    const aeske = (x: number, y: number, ww: number, hh: number, c: string, s: number[]) => { clay(g, box(x, y - hh, ww, hh, 6), c, y - hh, y, 4); clay(g, box(x - 3, y - hh - 3, ww + 6, hh * 0.34, 5), light(c, 0.24), y - hh - 3, y - hh * 0.66, 2); g.save(); g.translate(x + ww / 2, y - hh * 0.3); fill(g, brik(hh * 0.16, s), '#fffaf0'); g.restore(); };
+    for (const [y, L] of [[h * 0.36, [[w - 104, 92, 44, '#ff7f8f'], [w - 96, 78, 38, '#ffcb3a']]], [h * 0.53, [[w - 108, 98, 46, '#9b8bea'], [w - 92, 74, 34, '#7ecb74']]]] as [number, [number, number, number, string][]][]) { shelf(g, w - 126, y, 150, '#d9a066'); let yy = y + 1; L.forEach(([x, ww, hh, c], i) => { aeske(x, yy, ww, hh, c, i ? [1, -1, 1, -1] : [-1, 1, -1, 1]); yy -= hh + 3; }); }
+    // Det store bord, set lidt fra oven, med løse brikker i kanten
+    clay(g, box(-20, f - 16, w + 40, 30, 10), '#f2c48b', f - 16, f + 14, 5); wash(g, w, f + 10, h, '#eebb80', '#d99c62'); g.save(); g.beginPath(); g.rect(0, f + 10, w, h); g.clip(); for (let i = 1; i < 5; i++) { const y = f + 10 + (h - f) * (i / 4.6) ** 1.25; line(g, 'rgba(130,75,35,.2)', 3, (q) => { q.moveTo(0, y); q.lineTo(w, y); }); } const r = seeded(9); for (let i = 0; i < 16; i++) { const x = r() * w, y = f + 24 + r() * (h - f - 30); line(g, 'rgba(130,75,35,.14)', 2.5, (q) => { q.moveTo(x, y); q.quadraticCurveTo(x + 40, y - 5, x + 96, y + 2); }); } glow(g, lx, h * 0.86, w * 0.4, '#fff0cc', 0.6, 0.36); g.restore();
+    for (const [x, y, k, c, a, s] of [[w - 46, h - 42, 21, '#ff6f7f', 0.3, [1, -1, 1, 1]], [w - 112, h - 26, 17, '#4fb4f0', -0.5, [-1, 1, 0, 1]], [w - 30, h - 104, 16, '#ffcb3a', 0.9, [1, 1, -1, 0]], [w * 0.27, h - 22, 16, '#6cc46f', 0.2, [1, -1, -1, 1]], [w * 0.62, h - 16, 14, '#b48aec', -0.3, [0, 1, 1, -1]]] as const) { g.save(); g.translate(x + 3, y + 7); g.rotate(a); fill(g, brik(k, s), 'rgba(90,50,30,.22)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a); clay(g, brik(k, s), c, -k * 1.5, k * 1.5, 3); g.restore(); }
+  },
   // Isslottets sal
   rim(g, w, h) {
     wash(g, w, 0, h, '#b9d8fb', '#dceeff', '#f1e9ff'); g.save(); g.globalAlpha = 0.5; for (let i = 0; i < 7; i++) { const x = (w * (i + 0.5)) / 7; fill(g, poly(x - 46, h * 0.8, x - 46, 190, x, 96, x + 46, 190, x + 46, h * 0.8), i % 2 ? 'rgba(255,255,255,.34)' : 'rgba(198,190,246,.2)'); } g.restore(); calm(g, w, h, '#ffffff', 0.85);

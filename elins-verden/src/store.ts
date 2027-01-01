@@ -179,6 +179,6 @@ export interface Sound { pcm: ArrayBuffer; rate: number }
 export interface Rap { beat: number; lines: string[]; voice: Sound | null; fx: string; fav?: boolean }
 /** En film: replik-lyd og bevægelserne (tid i sekunder). */
 export interface Film { env: Env; time: Room['time']; weather: Room['weather']; start: Placed[]; moves: { t: number; i: number; x: number; y: number; s: number; flip: boolean; tap?: boolean; add?: string; gone?: boolean }[]; dur: number; voice: Sound | null; fav?: boolean }
-export const drawings = shelf<Drawing>('tegn', 60, (k) => Object.values(store.rooms).some((r) => r!.items.some((i) => i.ref === 'tegn:' + k)));
+export const drawings = shelf<Drawing>('tegn', 60, (k) => Object.values(store.rooms).some((r) => r!.items.some((i) => i.ref === 'tegn:' + k)) || store.made.some((m) => m.k === 'puslespil' && m.motiv === 'tegn:' + k));
 export const raps = shelf<Rap>('rap', 16);
 export const films = shelf<Film>('film', 10);
