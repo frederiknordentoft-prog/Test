@@ -5,6 +5,7 @@ import { rng } from '../src/core/rng';
 import { PAGES } from '../src/pages';
 import { COYOTE, INK_TIME, createBody, stepBody, type Body, type BodyEventKind, type BodyMode } from '../src/sim/body';
 import { playPage } from '../src/sim/bot';
+import { lightsOf } from '../src/sim/light';
 import { profileAt, VOID, type PageDef, type Profile } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
 import { livePage } from '../src/sim/things';
@@ -286,7 +287,7 @@ describe('company', () => {
 });
 
 describe('what is reached is kept', () => {
-  const PAST = (['chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper'] as const).map((id) => PAGES[id]), one = archetype('small'), other = archetype('blob');
+  const PAST = (['chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand'] as const).map((id) => PAGES[id]), one = archetype('small'), other = archetype('blob');
   /** Solved, and standing at x. */
   const solved = (p: PageDef, x: number) => { const r = new PageRun(p, one.rig, one.a, { restored: true, at: 9 }); r.body.x = x; r.body.y = r.body.ground = profileAt(p.ground, x); return r; };
   test('whoever is drawn on a solved page lands on the side that was reached', () => {
@@ -317,6 +318,40 @@ describe('what is reached is kept', () => {
     r.others = [createBody(c.rig, c.a, 17, 0)];
     r.replace(other.rig, other.a);
     expect(Math.abs(r.body.x - 17)).toBeGreaterThan(3);
+  });
+});
+
+describe('light', () => {
+  const lamp = (w: number, glow: number) => { const c = make({ how: 'legs', w, h: 4, body: 12, leg: 2, contacts: [-1, 1] }); return { ...c, a: { ...c.a, lightRadius: 2 + 1.5 * Math.sqrt(glow) } }; };
+  test('only what has glow in it shines, and nobody does as ink; the glow-worms come last', () => {
+    const { page: p } = new PageRun(PAGES.dark, archetype('blob').rig, archetype('blob').a), bodies = [lamp(3, 0), lamp(3, 1), lamp(3, 4)].map((c, i) => createBody(c.rig, c.a, 5 * i, 0));
+    expect(lightsOf(p, bodies).map((l) => l.r)).toEqual([3.5, 5, PAGES.dark.swarm!.reach]);
+    bodies[2]!.mode = 'ink';
+    const out = lightsOf(p, bodies), again = lightsOf(p, bodies, out);
+    expect(again).toBe(out);
+    expect(out.length).toBe(2);
+    expect([out[1]!.x, out[1]!.y]).toEqual([p.things!.swarm.x, p.things!.swarm.y]);
+  });
+  test('the light hangs low enough to fall on what it walks on', () => {
+    for (const g of [0.5, 1, 4, 20]) { const c = lamp(3, g), b = createBody(c.rig, c.a, 0, 0), l = lightsOf(PAGES.deep, [b])[0]!; expect(Math.sqrt(l.r ** 2 - l.y ** 2)).toBeGreaterThan(0.8 * l.r); }
+  });
+});
+
+describe('the hand takes a piece', () => {
+  test('another body goes on in the same place, at the same speed', () => {
+    const c = archetype('bird'), d = archetype('small'), r = new PageRun(PAGES.hand, c.rig, c.a);
+    for (let i = 0; i < 100; i++) r.step(go(1, i === 80));
+    const { x, y, vx, vy, mode, clock } = r.body;
+    r.shed(d.rig, d.a);
+    expect(r.body).toMatchObject({ x, y, vx, vy, mode, clock });
+    expect(r.body.a).toBe(d.a); expect(r.body.contactX.length).toBe(d.rig.contacts.length);
+    for (let i = 0; i < 300; i++) r.step(go(1));
+    expect(r.body.x).toBeGreaterThan(x + 8);
+  });
+  test('it goes on slowly while somebody draws', () => {
+    const c = archetype('small'), far = (slow: boolean) => { const r = new PageRun(PAGES.hand, c.rig, c.a); for (let i = 0; i < 2000 && r.body.x < 30; i++) r.step(go()); const from = r.page.things!.handX; for (let i = 0; i < 60; i++) { if (slow) r.wait(); else r.step(go(0)); } return r.page.things!.handX - from; };
+    expect(far(true)).toBeGreaterThan(0);
+    expect(far(true)).toBeLessThan(0.4 * far(false));
   });
 });
 

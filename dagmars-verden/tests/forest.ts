@@ -19,6 +19,8 @@ export type Forest = {
   also: InkUse[];
   /** Sensible answers, and the attempts nine of ten players need at most. */
   comfort: [string, InkUse, number][];
+  /** Where the table goes, and uses that are an answer already and may open the page to everybody. */
+  dir?: 'forest' | 'night'; answers?: InkUse[];
 };
 
 const bodies = new Map<string, Living>();
@@ -40,10 +42,10 @@ export function play(page: PageId, name: string, ink: InkUse = 'ink'): Cell {
 }
 export const kind = (name: string): Kind => kindOf(body(name));
 
-const NAMES: Record<InkUse, string> = { ink: 'blæk', feather: 'fjerkridt', graphite: 'grafit', amber: 'rav', 'feather wings': 'fjer i vinger', 'amber feet': 'rav på fødder' };
+const NAMES: Record<InkUse, string> = { ink: 'blæk', feather: 'fjerkridt', graphite: 'grafit', amber: 'rav', 'feather wings': 'fjer i vinger', 'amber feet': 'rav på fødder', glow: 'glød', 'glow part': 'blæk, lidt glød', 'glow part, graphite': 'grafit, lidt glød', 'much glow, graphite': 'grafit, meget glød' };
 /** What every page of the forest must keep: enough ways through, none that opens everything, and nobody left hanging. */
-export function forest({ page, unlocked, also, comfort }: Forest): void {
-  const inks = [...unlocked, ...also], solvers = (ink: InkUse, names: readonly string[]) => names.filter((n) => play(page, n, ink).solved);
+export function forest({ page, unlocked, also, comfort, dir = 'forest', answers = [] }: Forest): void {
+  const inks = [...unlocked, ...also, ...answers], solvers = (ink: InkUse, names: readonly string[]) => names.filter((n) => play(page, n, ink).solved);
 
   test('the table', () => {
     const cell = (c: Cell) => (c.solved ? `**${c.tag}** ${c.seconds.toFixed(0)} s${c.attempts ? `, ${c.attempts}. forsøg` : ''}` : '–');
@@ -53,20 +55,20 @@ export function forest({ page, unlocked, also, comfort }: Forest): void {
       `| **i alt** | | ${inks.map((i) => `${solvers(i, names).length}/${names.length}`).join(' | ')} |`,
     ];
     const md = [`# Side ${PAGE_ORDER.indexOf(page) + 1}: hvem kan komme igennem`, '', `Skrevet af \`npm run test:solutions\`. Højst 100 s og ${TRIES} forsøg; – betyder ikke igennem. De første ${unlocked.length} blæk er låst op, når siden mødes.`, '', '## De tolv', '', ...table(CAST), '', '## Alle golden-tegninger', '', ...table(GOLDEN), ''];
-    mkdirSync(new URL('./forest/', import.meta.url), { recursive: true });
-    writeFileSync(new URL(`./forest/${page}.md`, import.meta.url), md.join('\n'));
+    mkdirSync(new URL(`./${dir}/`, import.meta.url), { recursive: true });
+    writeFileSync(new URL(`./${dir}/${page}.md`, import.meta.url), md.join('\n'));
   });
   test('at least three kinds of body get through in the inks there are', () => {
-    const kinds = new Set(unlocked.flatMap((i) => solvers(i, GOLDEN).map(kind)));
+    const kinds = new Set([...unlocked, ...answers].flatMap((i) => solvers(i, GOLDEN).map(kind)));
     expect(kinds.size, [...kinds].join(', ')).toBeGreaterThanOrEqual(3);
   });
-  test.each(inks)('no more than 10 of 12 get through in %s', (ink) => {
+  test.each([...unlocked, ...also])('no more than 10 of 12 get through in %s', (ink) => {
     expect(solvers(ink, CAST).length).toBeLessThanOrEqual(10);
     // The heaviest of them may not be the answer to one page after the other.
-    expect(solvers(ink, GOLDEN).length).toBeLessThanOrEqual(GOLDEN.length * (ink === 'graphite' ? 0.6 : 10 / 12));
+    expect(solvers(ink, GOLDEN).length).toBeLessThanOrEqual(GOLDEN.length * (ink === 'graphite' && dir === 'forest' ? 0.6 : 10 / 12));
   });
   test('whoever fails keeps failing visibly', () => {
-    for (const i of inks) for (const n of GOLDEN) { const c = play(page, n, i); if (!c.solved) expect(c.attempts, `${n} in ${i}, last at ${c.x.toFixed(1)}`).toBeGreaterThanOrEqual(3); }
+    for (const i of inks) for (const n of GOLDEN) { const c = play(page, n, i); if (!c.solved) expect(c.attempts, `${n} in ${i}, last at ${c.x.toFixed(1)}`).toBeGreaterThanOrEqual(dir === 'night' ? 2 : 3); }
   });
   test('whoever restores the page can also leave it', () => {
     for (const i of inks) for (const n of GOLDEN) { const c = play(page, n, i); if (c.solved) expect(c.exited, `${n} in ${i}`).toBe(true); }

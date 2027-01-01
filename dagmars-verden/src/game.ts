@@ -20,14 +20,13 @@ import { adopt, beside, company, doorstep, hasGrown, lines, mend, newBook, solve
 import { InkRenderer } from './ink/renderer';
 import { Sheet } from './ink/sheet';
 import { rigAsync } from './rig/client';
-import { Stage } from './stage';
+import { LIVING_PPT, Stage } from './stage';
 import { Props } from './ui/props';
 import { Post, prepareWorld, warmWorld } from './world';
 
 type Hand = Pick<BookScene, 'down' | 'move' | 'up'>;
 /** Before the first sheet unfolds by itself: long enough to see the beach. If it was put away undrawn, it comes back after a while. */
 const FIRST_LOOK = 1.6, LOOK_AGAIN = 6;
-const LIVING_PPT = 74;
 
 export class Game {
   readonly gl: GL; readonly f: Frame = makeFrame(); readonly audio: AudioApi;
@@ -205,6 +204,8 @@ export class Game {
     this.audio.ambience({ wind: 0, sea: 0 }); this.audio.duck(0);
     this.letGo();
     this.mode = 'table';
+    // Out of the hand's reach: the next time everybody is whole, and at the last safe place.
+    if (this.stage.hunted) this.preparing = this.load(this.book!);
   }
 
   // ---- pages ----

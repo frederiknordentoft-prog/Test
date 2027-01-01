@@ -1,6 +1,6 @@
 import { rng, type Rng } from '../src/core/rng';
 import type { Abilities, Rig, Tern } from '../src/core/types';
-import { canGlide, sinkSpeed } from '../src/sim/body';
+import { canGlide, floorAt, sinkSpeed } from '../src/sim/body';
 import { Gestures, type OnScreen } from '../src/sim/gesture';
 import { profileAt, type PageDef } from '../src/sim/page';
 import { PageRun } from '../src/sim/run';
@@ -10,7 +10,7 @@ import { climbTop, isVoid } from '../src/sim/terrain';
 const REACTION = 0.2, JITTER = 0.055;
 const SCREEN_W = 1180, FLOOR_Y = 600, K = SCREEN_W / 32;
 const TICK = 1 / 60;
-type Seen = { x: Tern; y: Tern; vx: number; vy: number; air: boolean; blocked: number; /** The trunk goes down under it; the big eye trembles. */ sinks: boolean; stir: number };
+type Seen = { x: Tern; y: Tern; vx: number; vy: number; air: boolean; blocked: number; /** The trunk goes down under it; the big eye trembles. */ sinks: boolean; stir: number; /** It sways in the wind. */ sways: boolean };
 /** So near the creature the finger only makes it tiptoe, squares. */
 const NEAR = 2.1;
 export type HumanResult = { solved: boolean; seconds: number; attempts: number; run: PageRun };
@@ -18,7 +18,8 @@ export type HumanResult = { solved: boolean; seconds: number; attempts: number; 
 /**
  * A child's finger on the glass: sees everything 200 ms late, points roughly, flicks unevenly, and goes through the real
  * gesture code. Knows only what is on screen: where the ground ends, that wings are for flapping, that the red thing matters,
- * that a trunk going down is worth waiting on, that a branch is a place to rest, and that an eye that stirs wants quiet.
+ * that a trunk going down is worth waiting on, that a branch is a place to rest, that an eye that stirs wants quiet,
+ * that a stone it cannot see is not there, and, once it has been blown off a thread, that one holds still in a gust.
  */
 class Human {
   private readonly r: Rng;
@@ -46,7 +47,7 @@ class Human {
 
   step(): void {
     const b = this.run.body, now = this.time * 1000, things = this.run.page.things!;
-    this.memory.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, air: b.mode === 'air', blocked: b.blocked, sinks: things.tilt > 0.28 && !things.hooked && b.x < this.run.page.lever!.pivot, stir: things.stir });
+    this.memory.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, air: b.mode === 'air', blocked: b.blocked, sinks: things.tilt > 0.28 && !things.hooked && b.x < this.run.page.lever!.pivot, stir: things.stir, sways: b.wobble > 0.25 });
     const seen = this.memory[Math.max(0, this.memory.length - 1 - Math.round(REACTION / TICK))]!;
     this.at.x = SCREEN_W * 0.38; this.at.y = FLOOR_Y; this.at.airborne = b.mode === 'air';
     if (b.mode === 'ink' || b.mode === 'topple' || b.hurled >= 0) this.startOver(now); else this.think(seen, now);
@@ -58,7 +59,7 @@ class Human {
 
   private startOver(now: number): void {
     if (this.down) { this.hands.up(1, now); this.down = false; }
-    this.planned = -1; this.flick = -1; this.memory.length = 0; this.stuck = 0; if (this.run.page.sleeper) this.quiet = true;
+    this.planned = -1; this.flick = -1; this.memory.length = 0; this.stuck = 0; if (this.run.page.sleeper || this.run.page.web && this.run.body.inkFrom.x > 18) this.quiet = true;
     this.rest = 0.35 + 0.4 * this.r();
     // Next time a little earlier or later than last time.
     this.care = 0.15 + 0.9 * this.r();
@@ -69,13 +70,26 @@ class Human {
     this.wobbleX += (this.gauss() * 30 - this.wobbleX) * 0.05; this.wobbleY += (this.gauss() * 16 - this.wobbleY) * 0.05;
     if (seen.sinks) { if (this.down) { this.hands.up(1, now); this.down = false; } return; }
     this.quiet ||= seen.stir > 0.4;
+    if (this.waits(seen)) { if (this.down) { this.hands.up(1, now); this.down = false; } return; }
     this.point(seen, now);
     if (this.flick < 0) this.decide(seen);
   }
 
+  /** The stones it sees from here: where they begin and end, and the shore behind them. */
+  private ahead(x: Tern): { x0: Tern; x1: Tern } | undefined {
+    const { page } = this.run, far = page.ground.find((v) => v[0] > page.obstacle.rect.x0 + 1 && !isVoid(v[1]))![0];
+    return [...page.shades!.map((s, i) => ({ ...s, lit: !isVoid(page.ledges[i]!.y) })), { x0: far, x1: far + 9, lit: true }].find((s) => s.x0 > x)?.lit ? [...page.shades!, { x0: far, x1: far + 3 }].find((s) => s.x0 > x) : undefined;
+  }
+  private waits(seen: Seen): boolean {
+    const { body: b, page } = this.run;
+    if (page.web) return this.quiet && !seen.air && (seen.sways || b.wind.fx < -8.5) && seen.x > page.web.x0 - 2 && seen.x < page.web.x1;
+    if (!page.shades || seen.air || seen.x < 12 || seen.x > page.obstacle.rect.x1) return false;
+    return !this.ahead(seen.x) && isVoid(floorAt(page, seen.x + b.shape.frontX + 0.5));
+  }
+
   /** Points about eight squares ahead, or at the well once it is near. */
   private point(seen: Seen, now: number): void {
-    const goal = this.run.page.goal.x - seen.x, branch = this.branch(), ahead = !this.run.restored && Math.abs(goal) < 8 ? goal : branch !== undefined ? branch * 3 : (this.tiptoes(seen) ? NEAR : 8);
+    const stone = this.run.page.shades && seen.x > 12 && seen.x < this.run.page.obstacle.rect.x1 ? this.ahead(seen.x) : undefined, goal = this.run.page.goal.x - seen.x, branch = this.branch(), ahead = stone ? Math.min(8, (stone.x0 + stone.x1) / 2 - seen.x) : !this.run.restored && Math.abs(goal) < 8 ? goal : branch !== undefined ? branch * 3 : (this.tiptoes(seen) ? NEAR : 8);
     this.fx = SCREEN_W * 0.38 + ahead * K * 0.95 + this.wobbleX;
     this.fy = FLOOR_Y - 60 + this.wobbleY;
     if (this.flick >= 0) {
@@ -135,14 +149,14 @@ class Human {
     const b = this.run.body, g = this.run.page.ground;
     for (let d = 0; d < 8; d += 0.1) {
       const x = seen.x + d;
-      if (isVoid(profileAt(g, x))) return b.shape.span >= 7 ? 99 : d;
+      if (isVoid(floorAt(this.run.page, x))) return b.shape.span >= (this.run.page.shades ? 2.3 : 7) ? 99 : d;
       if (b.ground - climbTop(g, x + b.shape.frontX, 1, b.shape.maxSlope) > b.shape.step && profileAt(g, x + b.shape.frontX) < b.ground - 0.5) return d;
     }
     return 99;
   }
 
   private landingSoon(seen: Seen): boolean {
-    const g = profileAt(this.run.page.ground, seen.x + seen.vx * 0.4);
+    const g = floorAt(this.run.page, seen.x + seen.vx * 0.4);
     return !isVoid(g) && g - seen.y < 1.2;
   }
 }

@@ -1,6 +1,7 @@
 import type { Abilities, Rig, SimInput, Tern } from '../core/types';
 import { clamp, damp, easeInOut, lerp } from '../core/math';
-import { profileAt, type PageDef } from './page';
+import { gustAt, profileAt, VOID, type PageDef } from './page';
+import { shines } from './light';
 import { shapeOf, type Shape } from './shape';
 import { breathAt, ceilingOver, climbTop, faceAt, gapAt, isVoid, onLooseTrunk, onToppleGround, resinAt, SHEER, slopeAt, wallBetween, wallUnder, waterAt, windAt, type Gap, type Wind } from './terrain';
 
@@ -27,6 +28,8 @@ export const WATER = 0.95;
 const FOOTHOLD = 5.5, WHEEL_HOLD = 0.3;
 /** Whoever fights the current this long without getting on is carried back. */
 const TIRED = 1.1;
+/** In still water everybody gets along somehow, tern/s. */
+const WRIGGLE = 1.3;
 /** One stroke upwards, tern/s, and seconds until the next; seconds between two strokes of paddling feet. */
 const STROKE = 5, STROKE_REST = 0.4, PADDLE_BEAT = 0.55;
 /** A branch, or a trunk that lies loose, swallows half the jump. */
@@ -138,10 +141,11 @@ export const sinkSpeed = (a: Abilities) => 1 + 2 * (a.wingLoading ?? 9);
 export function stepBody(b: Body, input: SimInput, page: PageDef, dt = 1 / 60): void {
   b.px = b.x; b.py = b.y; b.ppitch = b.pitch; b.eventCount = 0; b.clock += dt;
   if (b.mode === 'ink') return stepInk(b, dt);
-  if (b.mode === 'topple') return stepTopple(b, dt);
+  if (b.mode === 'topple') return stepTopple(b, dt, page.web !== undefined);
   // Low on the body, so a tall one is not in the gale before its feet can reach the top.
   windAt(page, b.x, b.y - Math.min(1, b.shape.height / 2), b.clock, b.wind);
   if (page.sleeper) b.wind.fx += breathAt(page, b.x, b.y - b.shape.height / 2) * Math.min(4, (lightness(b.a) / 2.5) ** 2);
+  if (page.moths) b.wind.fx += mothsAt(b, page);
   if (b.hurled >= 0) return stepHurled(b, page, dt);
   if (Math.abs(input.move) > 0.05) b.facing = input.move > 0 ? 1 : -1;
   b.buffer = input.jump ? JUMP_BUFFER : Math.max(0, b.buffer - dt);
@@ -155,6 +159,9 @@ export function stepBody(b: Body, input: SimInput, page: PageDef, dt = 1 / 60): 
   else stepAir(b, input, page, dt);
   b.x = clamp(b.x, 0.5, page.width - 0.5);
   if (page.lever) scramble(b, input.move, page, dt);
+  if (page.shy) nudge(b, page, dt);
+  // A ball has no feet to stand against them with.
+  if (page.moths && b.mode === 'ground' && b.rig.locomotion === 'roll') b.vx += 3 * drift(b) * dt;
   soak(b, page);
   rememberSafePlace(b, page);
   const wanted = b.mode === 'air' ? airPitch(b) : b.mode === 'swim' ? clamp(0.12 * b.vy, -0.35, 0.35) * b.facing : clamp(Math.atan(b.slope) * (b.rig.locomotion === 'legs' ? 0.75 : 1), -1.1, 1.1);
@@ -208,11 +215,11 @@ function stepGround(b: Body, input: SimInput, page: PageDef, dt: number): void {
   if (b.wet > 0.35 && b.a.density >= WATER) wade(b, input.move, page, dt);
   else if (how === 'roll') driveRoll(b, input.move, dt);
   else if (how === 'hop') { if (driveHop(b, input.move, dt)) return; }
-  else driveWalk(b, input.move, dt);
+  else driveWalk(b, input.move, dt, onThread(page, b.x));
   const before = b.x;
   moveX(b, page, b.x + b.vx * dt, b.shape.step);
   if (how === 'roll') b.roll += (b.x - before) / b.shape.radius;
-  if (b.wet > 0.2 && afloat(b, input.move)) { b.y = Math.min(b.y, profileAt(page.ground, b.x)); return; }
+  if (b.wet > 0.2 && afloat(b, input.move, page)) { b.y = Math.min(b.y, profileAt(page.ground, b.x)); return; }
   if (!stand(b, page, Math.abs(b.x - before))) return;
   if (slips(b, page)) { b.mode = 'slide'; b.vx = 0; emit(b, 'slip'); return; }
   balance(b, page, dt);
@@ -222,12 +229,13 @@ function stepGround(b: Body, input: SimInput, page: PageDef, dt: number): void {
 
 const drift = (b: Body) => b.wind.fx * b.a.windFactor * DRIFT;
 
-function driveWalk(b: Body, move: number, dt: number): void {
+/** holds: it has the thread in its toes, and only whoever walks is pushed. */
+function driveWalk(b: Body, move: number, dt: number, holds = false): void {
   const uphill = Math.max(0, -b.slope * Math.sign(move));
   // A long body heaving itself over an edge takes its time.
   const heave = 1 - 0.55 * clamp(Math.abs(b.settle), 0, 1);
   const pace = b.rig.locomotion === 'slither' ? 1 / Math.sqrt(1 + b.slope * b.slope) : 1 / (1 + 0.5 * uphill);
-  const target = move * b.a.walkSpeed * pace * heave + drift(b) * 0.5;
+  const target = move * b.a.walkSpeed * pace * heave + (holds && move === 0 ? 0 : drift(b) * 0.5);
   const rate = move === 0 ? 15 : target * b.vx < 0 ? 18 : 10;
   b.vx = damp(b.vx, target, rate * clamp((20 / b.a.mass) ** 0.2, 0.65, 1.2), dt);
   if (move === 0 && Math.abs(b.vx) < 0.05) b.vx = 0;
@@ -264,13 +272,14 @@ function stand(b: Body, page: PageDef, moved: Tern): boolean {
   }
   if (support.bridge && !b.bridging) emit(b, 'bridge');
   b.bridging = support.bridge;
+  if (page.shades) b.ledge = stoneAt(page, b.x);
   b.ground = support.y; b.slope = support.slope; b.firm = firmness(b, page);
   const pop = old - b.ground;
   if (Math.abs(pop) > moved * (b.shape.maxSlope + 0.3) + 0.02) b.settle = clamp(b.settle + pop, -4, 4);
   return true;
 }
 
-const firmness = (b: Body, page: PageDef) => (b.ledge >= 0 || onLooseTrunk(page, b.x) ? GIVE : 1);
+const firmness = (b: Body, page: PageDef) => (b.ledge >= 0 || onLooseTrunk(page, b.x) || onThread(page, b.x) ? GIVE : 1);
 
 function slips(b: Body, page: PageDef): boolean {
   return b.ledge < 0 && !b.bridging && Math.abs(profileAt(page.ground, b.x) - b.ground) < 0.3 && tooSteep(b, page, b.x);
@@ -285,6 +294,8 @@ function tooSteep(b: Body, page: PageDef, x: Tern): boolean {
 
 /** Narrow ground: tall bodies on a small stance wobble, more so in a hurry. */
 function balance(b: Body, page: PageDef, dt: number): void {
+  if (onThread(page, b.x)) { sway(b, page, dt); return; }
+  if (page.moths && dazzled(b, page, dt)) return;
   const excess = b.shape.tall - 1;
   if (excess <= 0 || !onToppleGround(page, b.x, b.ground)) { b.wobble = Math.max(0, b.wobble - 1.6 * dt); return; }
   if (b.wobble === 0) emit(b, 'wobble');
@@ -295,6 +306,65 @@ function balance(b: Body, page: PageDef, dt: number): void {
   emit(b, 'topple');
 }
 
+const onThread = (page: PageDef, x: Tern) => page.web !== undefined && x > page.web.x0 && x < page.web.x1;
+/** Between two gusts it is still. */
+export const gustOver = (page: PageDef, clock: number): number => { const z = page.zones.find((q) => q.kind === 'wind'); return z ? clamp((gustAt(z, clock) - 0.4) / 0.6, 0, 1) ** 2 : 0; };
+/** What the wind can take hold of: the broad for their weight, the tall on narrow feet. Whoever stands still holds on. */
+export const exposure = (b: Body): number => b.a.windFactor * (0.35 + b.shape.tall) * (Math.abs(b.vx) < 0.3 * b.a.walkSpeed ? STEADY : 1);
+export const HOLDS = 2.3;
+const STEADY = 0.6, TAKES = 0.9;
+/** Out on the thread: everybody sways a little, and whoever offers the gust too much is taken. */
+function sway(b: Body, page: PageDef, dt: number): void {
+  const push = page.things?.calm ? 0 : gustOver(page, b.clock) * exposure(b), was = b.wobble;
+  b.wobble = push > HOLDS ? b.wobble + (push - HOLDS) * TAKES * dt : damp(b.wobble, push < 0.3 ? 0 : (0.5 * push) / HOLDS, 2.5, dt);
+  if (b.wobble >= 0.3 && was < 0.3) emit(b, 'wobble');
+  if (b.wobble < 1) return;
+  b.wobble = 1; b.mode = 'topple'; b.t = 0; b.vx = b.wind.fx < 0 ? -3 : 3; b.vy = -2;
+  emit(b, 'blown', Math.sign(b.vx));
+}
+
+// ---------------------------------------------------------------- the night
+
+/** What a whole swarm of moths does to somebody of windFactor 1, tern/s^2: mostly back where it came from, in flutters. */
+const SHOVES = 50;
+/** The brighter, the more; on the ground too they come at it from all sides. */
+function mothsAt(b: Body, page: PageDef): number {
+  const m = page.moths!, t = page.things, more = b.a.lightRadius - m.over;
+  if (!t || t.moths === 0 || more <= 0 || !shines(b) || b.x < m.rect.x0 || b.x > m.rect.x1) return 0;
+  return SHOVES * t.moths * (0.6 + 0.25 * more) * (b.mode === 'ground' ? 1.8 : 1) * (0.5 * Math.sin(t.clock * 2.3) + 0.35 * Math.sin(t.clock * 7.1) - 0.5);
+}
+
+/** Squares of light over what they bear that bring somebody down where it stands, and how fast. */
+const DAZZLING = 1.8, BRINGS = 0.16;
+/** So many of them in its face, out on the stones, that it loses its footing. True while they are at it. */
+function dazzled(b: Body, page: PageDef, dt: number): boolean {
+  const t = page.things, more = b.a.lightRadius - page.moths!.over, was = b.wobble;
+  if (!t || t.moths < 0.6 || more < DAZZLING || !isVoid(profileAt(page.ground, b.x))) return false;
+  b.wobble += t.moths * Math.min(5, more) * BRINGS * dt;
+  if (was < 0.3 && b.wobble >= 0.3) emit(b, 'wobble');
+  if (b.wobble < 1) return true;
+  b.wobble = 1; b.mode = 'topple'; b.t = 0; b.vx = 0;
+  emit(b, 'topple');
+  return true;
+}
+
+/** How far the shy one gives, and how hard it pushes back. */
+const YIELDS = 1.3, PUSHES = 9, LEANS = 3;
+/** After so many seconds of that it breathes out, and there one goes, tern/s. */
+const SIGHS = 1.6, AWAY = 9;
+/** Shut, it is a soft wall on either side; open, nothing. */
+function nudge(b: Body, page: PageDef, dt: number): void {
+  const { rect } = page.shy!, t = page.things;
+  if (!t || t.open >= 0.5 || b.y < rect.y0) return;
+  const side = b.x < (rect.x0 + rect.x1) / 2 ? 1 : -1, s = b.shape, reach = Math.min(LEANS, Math.max(side === b.facing ? s.frontX : s.backX, 0.6 * (side === b.facing ? s.noseX : s.tailX))), edge = side > 0 ? rect.x0 : rect.x1;
+  const deep = (b.x + side * reach - edge) * side;
+  if (deep <= 0) return;
+  if (deep > 0.5) b.blocked = side;
+  b.vx -= side * Math.min(1.5, deep) * PUSHES * 4 * dt;
+  if (b.strain > SIGHS) { b.strain = 0; b.vx = -side * AWAY; emit(b, 'wall', 3); return; }
+  if (deep > YIELDS) { b.x -= side * Math.min(deep - YIELDS, 6 * dt); b.vx = side * Math.min(0, b.vx * side); }
+}
+
 // ---------------------------------------------------------------- water
 
 /** On foot in the current: what stands fast walks on, what hardly weighs anything down there is carried along. */
@@ -302,23 +372,24 @@ function wade(b: Body, move: number, page: PageDef, dt: number): void {
   const w = waterAt(page, b.x);
   if (!w) return;
   const deep = clamp(b.y - w.rect.y0, 0.1, b.shape.height), wheel = b.rig.locomotion === 'roll' ? WHEEL_HOLD : 1;
-  const hold = clamp((wheel * b.a.mass * (1 - (WATER * b.wet) / b.a.density)) / (FOOTHOLD * Math.abs(w.current) * deep), 0, 1);
+  const hold = w.current === 0 ? 1 : clamp((wheel * b.a.mass * (1 - (WATER * b.wet) / b.a.density)) / (FOOTHOLD * Math.abs(w.current) * deep), 0, 1);
   const pace = (move * Math.min(6, b.a.walkSpeed) * (1 - 0.4 * b.wet)) / (1 + 0.5 * Math.max(0, -b.slope * Math.sign(move)));
   b.vx = damp(b.vx, pace * hold + w.current * (1 - hold) * Math.min(1, deep), 7, dt);
   b.strain = move !== 0 && b.vx * Math.sign(move) < 0.3 ? b.strain + dt : Math.max(0, b.strain - 2 * dt);
 }
 
 /** Does the water lift it off the ground? What floats, a snake on its way, and whoever the current has worn out. */
-function afloat(b: Body, move: number): boolean {
+function afloat(b: Body, move: number, page: PageDef): boolean {
   const { density } = b.a;
-  if (b.strain > TIRED) { swim(b); b.swept = true; b.strain = 0; b.vy = -2; emit(b, 'slip'); return true; }
-  if (b.wet < density / WATER && !(snakesAlong(b, move) && b.wet > SNAKE_SWIMS)) return false;
+  if (b.strain > TIRED && waterAt(page, b.x)?.current) { swim(b); b.swept = true; b.strain = 0; b.vy = -2; emit(b, 'slip'); return true; }
+  if (b.wet < density / WATER && !(snakesAlong(b, move, page) && b.wet > SNAKE_SWIMS)) return false;
   swim(b);
   return true;
 }
 /** Share of it that must be wet. */
 const SNAKE_SWIMS = 0.36;
-const snakesAlong = (b: Body, move: number) => b.rig.locomotion === 'slither' && b.a.density < 1.2 && Math.abs(move) > 0.05;
+/** In still water what sinks goes along the bottom, snake or not. */
+const snakesAlong = (b: Body, move: number, page: PageDef) => b.rig.locomotion === 'slither' && b.a.density < 1.2 && Math.abs(move) > 0.05 && waterAt(page, b.x)?.current !== 0;
 
 function swim(b: Body): void {
   b.mode = 'swim'; b.gliding = false; b.bridging = false; b.hopping = false; b.blown = false; b.ledge = -1; b.settle = 0; b.airTime = 0; b.groundTime = 0; b.hopWait = 0;
@@ -328,18 +399,20 @@ function swim(b: Body): void {
 function stepSwim(b: Body, input: SimInput, page: PageDef, dt: number): void {
   const w = waterAt(page, b.x), { move } = input, { density } = b.a;
   if (!w || b.wet === 0) { launch(b, -b.vy); b.swept = false; return stepAir(b, input, page, dt); }
-  const snake = snakesAlong(b, move), rho = b.swept ? 0.9 : snake ? Math.min(density, 0.8) : density;
+  const snake = snakesAlong(b, move, page), rho = b.swept ? 0.9 : snake ? Math.min(density, 0.8) : density;
   // Under the surface it paddles in vain.
-  const power = b.swept ? 0 : b.shape.paddle * (rho < WATER ? 1 : 0.4);
+  const oars = b.shape.paddle * (rho < WATER ? 1 : 0.4), power = b.swept ? 0 : w.current === 0 ? Math.max(WRIGGLE, oars) : oars;
   b.vx = damp(b.vx, move * power + w.current * (b.swept ? 1.2 : 1), 2.6 * Math.min(1, WATER / rho), dt);
   b.vy = clamp(damp(b.vy + GRAVITY * (1 - (WATER * b.wet) / rho) * dt, 0, 1.2 + 2.8 * b.wet, dt), -12, 12);
   if (move !== 0 && power > 0 && (b.hopWait += dt) > PADDLE_BEAT) { b.hopWait = 0; emit(b, 'stroke'); }
   if (!b.swept) b.out = Math.max(b.out, b.x - w.rect.x0);
   // Paddling as hard as it can and not getting on.
   b.strain = !b.swept && move !== 0 && b.vx * Math.sign(move) < 0.4 ? b.strain + dt : Math.max(0, b.strain - dt);
-  if (b.strain > TIRED) { b.strain = 0; b.swept = true; emit(b, 'slip'); }
+  // Still water only gives it back what it pushed with.
+  if (b.strain > TIRED) { b.strain = 0; b.swept = w.current !== 0; if (!b.swept) b.vx = -2.5 * Math.sign(move); emit(b, 'slip'); }
   moveX(b, page, b.x + b.vx * dt, b.shape.catchUp);
   b.y += b.vy * dt;
+  if (page.ceilings.length) keepUnderCeiling(b, page);
   if (!findSupport(b, page, b.y, b.shape.step + 0.3, 0.02) || b.y < support.y - 1e-3) { b.y = Math.min(b.y, profileAt(page.ground, b.x)); return; }
   const deep = support.y - w.rect.y0, floats = rho < WATER && deep > (snake ? 0.8 * SNAKE_SWIMS : rho / WATER - 0.04) * b.shape.height;
   if (floats && !b.swept || b.swept && deep > Math.max(0.25, 0.08 * b.shape.height)) { b.y = support.y; b.vy = Math.min(0, b.vy); return; }
@@ -450,9 +523,17 @@ const support = { y: 0, slope: 0, bridge: false };
 const gap: Gap = { x0: 0, x1: 0, y0: 0, y1: 0 };
 const ptX = new Float64Array(96), ptY = new Float64Array(96);
 
+/** The lit stone at x, or -1. */
+function stoneAt(page: PageDef, x: Tern): number {
+  for (let i = page.shades ? page.shades.length - 1 : -1; i >= 0; i--) { const l = page.ledges[i]!; if (x >= l.x0 && x <= l.x1 && l.y < VOID) return i; }
+  return -1;
+}
+/** The ground, and the stones that are there: under those is nothing, so one can lie across two of them. */
+export function floorAt(page: PageDef, x: Tern): Tern { const i = stoneAt(page, x); return i < 0 ? profileAt(page.ground, x) : page.ledges[i]!.y; }
+
 function surface(b: Body, page: PageDef, x: Tern): Tern {
-  const g = profileAt(page.ground, x);
-  if (b.ledge < 0) return g;
+  const g = floorAt(page, x);
+  if (b.ledge < 0 || page.shades) return g;
   const l = page.ledges[b.ledge]!;
   return x >= l.x0 && x <= l.x1 && l.y < g ? l.y : g;
 }
@@ -593,7 +674,7 @@ function stepAir(b: Body, input: SimInput, page: PageDef, dt: number): void {
   if (b.vy < 0 && !isVoid(g) && b.y > g) b.y = lerp(b.y, g, 0.3);
   if (page.ceilings.length) keepUnderCeiling(b, page);
   if (b.vy >= 0 && !grabEdge(b, input.move, page) && !skimSlope(b, page, dt)) land(b, page, y0);
-  if (b.mode === 'air' && !b.grab && b.y > b.safe.y + INK_DEPTH && isVoid(g)) { emit(b, 'fall'); toInk(b); }
+  if (b.mode === 'air' && !b.grab && b.y > b.safe.y + INK_DEPTH && (isVoid(g) || page.web && b.y > g + 2)) { emit(b, 'fall'); toInk(b); }
 }
 
 /** Vertical speed a glider settles at here. Negative rises. */
@@ -662,8 +743,8 @@ function land(b: Body, page: PageDef, y0: Tern): void {
 function grabEdge(b: Body, move: number, page: PageDef): boolean {
   if (b.blown) return false;
   const side = Math.abs(move) > 0.05 ? Math.sign(move) : Math.abs(b.vx) > 0.3 ? Math.sign(b.vx) : b.facing;
-  const here = profileAt(page.ground, b.x), front = side === b.facing ? b.shape.frontX : b.shape.backX;
-  const reach = wallBetween(page.ground, b.x, b.x + side * front) ? Math.max(b.shape.grip, front) : b.shape.grip, x = b.x + side * reach, g = profileAt(page.ground, x);
+  const here = floorAt(page, b.x), front = side === b.facing ? b.shape.frontX : b.shape.backX;
+  const reach = wallBetween(page.ground, b.x, b.x + side * front) ? Math.max(b.shape.grip, front) : b.shape.grip, x = b.x + side * reach, g = floorAt(page, x);
   if (isVoid(g) || here < g + b.shape.step || b.y < g || b.y > g + b.shape.catchUp || tooSteep(b, page, x)) return false;
   b.grabX = x; b.grabY = g; b.grab = side > 0 ? 1 : -1; b.vy = 0; b.gliding = false; b.hopping = false;
   emit(b, 'grab');
@@ -675,7 +756,7 @@ function heave(b: Body, input: SimInput, page: PageDef, dt: number): void {
   const side = b.grab;
   if (input.move * side < -0.05) { b.grab = 0; return; }
   b.vx = side * Math.max(HEAVE_IN, 1.6 * Math.abs(b.grabX - b.x));
-  const nx = b.x + b.vx * dt, g = profileAt(page.ground, nx), over = g < b.grabY + 0.5;
+  const nx = b.x + b.vx * dt, g = floorAt(page, nx), over = g < b.grabY + 0.5;
   b.y = Math.max(over ? Math.min(b.grabY, g) : b.grabY, b.y - HEAVE_UP * dt);
   if (isVoid(g) || b.y <= g + 0.02) b.x = nx;
   if (over && b.y <= g + 0.02) land(b, page, b.y);
@@ -704,14 +785,16 @@ function rememberSafePlace(b: Body, page: PageDef): void {
     if ((b.px < c.x) !== (b.x < c.x)) { b.safe.x = c.x; b.safe.y = c.y; }
 }
 
-function toInk(b: Body): void {
+export function toInk(b: Body): void {
   b.mode = 'ink'; b.t = 0; b.vx = 0; b.vy = 0; b.wobble = 0; b.gliding = false; b.bridging = false; b.blocked = 0; b.blown = false; b.hopping = false; b.grab = 0; b.swept = false; b.climbing = false; b.face = -1; b.wet = 0;
   b.inkFrom.x = b.x; b.inkFrom.y = b.y; b.inkTo.x = b.safe.x; b.inkTo.y = b.safe.y;
 }
 
-function stepTopple(b: Body, dt: number): void {
+/** falls: there is nothing beside the thread. */
+function stepTopple(b: Body, dt: number, falls = false): void {
   b.t = Math.min(1, b.t + dt / TOPPLE_TIME);
   b.pitch = b.facing * 1.45 * b.t * b.t;
+  if (falls) { b.vy += GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.pitch = Math.sign(b.vx) * 2.2 * b.t; }
   if (b.t === 1) toInk(b);
 }
 

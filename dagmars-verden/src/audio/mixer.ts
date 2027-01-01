@@ -22,6 +22,8 @@ const MAX_SHOTS = 26;
 const CEILING = 0.89;
 /** The Web Audio compressor adds 4.33 dB of make-up gain at these settings (measured); 2.4 of them are wanted, for about -18 LUFS in full colour. */
 const TRIM = 0.8;
+/** Hz of the low-pass in the air and at the bottom. */
+const OPEN = 20000, SUNK = 720;
 
 function ceilingCurve(): Float32Array<ArrayBuffer> {
   const n = 2049, c = new Float32Array(n), knee = 0.7;
@@ -47,7 +49,7 @@ export class Mixer {
   /** Music arrives here after its own faders; the reverb hears the same. */
   readonly music: GainNode;
   private room: ConvolverNode; private master: GainNode; private masterFader: Fader; private musicFader: Fader;
-  private shots = 0;
+  private shots = 0; private veils: Fader[] = []; private depth: Fader;
 
   constructor(readonly ctx: BaseAudioContext) {
     const gain = (v: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -58,10 +60,16 @@ export class Mixer {
     this.master = gain(1, comp);
     this.room = ctx.createConvolver();
     this.room.connect(gain(1, this.master));
-    this.near = gain(1.5, this.master); this.far = gain(1.3, this.master); this.weather = gain(0.3, this.master); this.music = gain(1, this.master);
-    this.near.connect(gain(0.06, this.room)); this.far.connect(gain(0.45, this.room)); this.music.connect(gain(0.42, this.room));
+    // Water closes over all but what is at hand. Wide open it is above hearing.
+    const veil = (v: number) => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.2; f.connect(this.master); this.veils.push(new Fader(f.frequency, OPEN)); return [gain(v, f), f] as const; };
+    const [far, farOut] = veil(1.3), [weather] = veil(0.3), [music, musicOut] = veil(1), sent = gain(0.42, this.room);
+    this.near = gain(1.5, this.master); this.far = far; this.weather = weather; this.music = music;
+    this.near.connect(gain(0.06, this.room)); farOut.connect(gain(0.45, this.room)); musicOut.connect(sent);
+    this.depth = new Fader(sent.gain, 0.42);
     this.masterFader = new Fader(this.master.gain, 1); this.musicFader = new Fader(this.music.gain, 1);
   }
+  /** 0 in the air .. 1 deep down, where there is also more room around the music. */
+  under(v: number, now: number) { for (const f of this.veils) f.to(OPEN * (SUNK / OPEN) ** v, now, 0.25); this.depth.to(0.42 + 0.34 * v, now, 0.5); }
   get roomReady() { return this.room.buffer !== null; }
   setRoom(impulse: AudioBuffer) { this.room.buffer = atRate(impulse, this.ctx.sampleRate); }
   setMaster(v: number, tau: number) { this.masterFader.to(v, this.ctx.currentTime, tau); }

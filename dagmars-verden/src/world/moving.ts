@@ -8,7 +8,7 @@ import type { Mover } from './scene';
  * pivot x, y and kind (0 lies still, 1 lever, 2 stretch, 3 afloat), then the slopes of the two arms at rest and now, or stretch and shift,
  * or the two banks and how far the water has run. air: for strips of air that do not follow the wind of the page: their own clock, and how clear they are.
  */
-export type Moved = { at: Float32Array; by: Float32Array; air?: Float32Array };
+export type Moved = { at: Float32Array; by: Float32Array; air?: Float32Array; /** For a shade: the middle of its top, how far it has come up in the paper, and how close light is. */ bleed?: Float32Array };
 export const STILL: Moved = { at: new Float32Array(3), by: Float32Array.of(1, 1, 0, 0) };
 /** Seconds are 1 / this: how quickly an eye opens, and how slowly it falls shut. */
 const OPENS = 14, SHUTS = 2.2;
@@ -31,10 +31,13 @@ export class Moving {
     this.moved = { at: l ? Float32Array.of(l.pivot, l.y, 1) : Float32Array.of(d.pivot.x, d.pivot.y, 2), by: Float32Array.of(1, 1, 0, 0) };
     const w = d.how === 'afloat' && page.zones.find((z) => z.kind === 'water');
     if (w) { this.moved.at[2] = 3; this.moved.by.set([w.rect.x0, w.rect.x1, 0, w.current]); }
+    if (d.how === 'shade') this.moved = { ...STILL, bleed: Float32Array.of(d.pivot.x, d.pivot.y, 0, 0) };
     if (d.how === 'sniff' || d.how === 'snort') this.moved = { ...STILL, air: new Float32Array(2) };
   }
-  update(dt: number, clock: number): void {
-    const { d, page, moved: { by, air } } = this, t: Things | undefined = page.things;
+  /** near: how close the nearest light is, for what only light brings out. */
+  update(dt: number, clock: number, near?: (x: number, y: number) => number): void {
+    const { d, page, moved: { by, air, bleed } } = this, t: Things | undefined = page.things;
+    if (bleed) { bleed[2] = t?.calm ? 1 : t?.lit[d.amount ?? 0] ?? 1; bleed[3] = near?.(bleed[0]!, bleed[1]!) ?? 0; return; }
     if (d.how === 'lever') {
       const l = page.lever;
       if (!l) return;

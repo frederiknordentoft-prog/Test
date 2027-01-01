@@ -1,7 +1,8 @@
 import type { Voice } from './api';
-import { catalog, renderSound } from './catalog';
+import { catalog, chapterAt, chaptersOf, renderSound, type Chapter } from './catalog';
 import type { Clip } from './dsp';
-import type { Rendered } from './synth.worker';
+import type { Place } from './score';
+import type { Order, Rendered } from './synth.worker';
 import { MOODS, renderVoice, VOICE_TAKES, type Mood } from './voice';
 
 const VOICES_KEPT = 14;
@@ -17,12 +18,13 @@ export class Bank {
   private buffers = new Map<string, AudioBuffer>();
   private voices: string[] = [];
   private worker: Worker | null = null;
+  private chapter: Chapter | null = null;
 
-  /** Render everything in a worker, before the first gesture. */
+  /** Render what is always needed in a worker, before the first gesture. The rest: see visit(). */
   static background(): Bank {
     const b = new Bank();
     b.worker = new Worker(new URL('./synth.worker.ts', import.meta.url), { type: 'module' });
-    b.worker.onmessage = (e: MessageEvent<Rendered>) => { b.buffers.set(e.data.id, toBuffer(e.data.clip)); };
+    b.worker.onmessage = (e: MessageEvent<Rendered>) => { if (b.here(e.data.id)) b.buffers.set(e.data.id, toBuffer(e.data.clip)); };
     return b;
   }
   /** Render everything now. For offline rendering in the lab. */
@@ -30,6 +32,15 @@ export class Bank {
     const b = new Bank();
     for (const id of catalog()) b.buffers.set(id, toBuffer(renderSound(id)));
     return b;
+  }
+  private here(id: string) { const c = chaptersOf(id); return !c || this.chapter !== null && c.includes(this.chapter); }
+  /** Fetch the sounds of the chapter this page is in, and let go of those of the others. What is playing plays on. */
+  visit(place: Place | null) {
+    const c = chapterAt(place);
+    if (!c || c === this.chapter || !this.worker) return;
+    this.chapter = c;
+    for (const id of this.buffers.keys()) if (!this.here(id)) this.buffers.delete(id);
+    this.worker.postMessage({ chapter: catalog().filter((id) => chaptersOf(id)?.includes(c) && !this.buffers.has(id)) } satisfies Order);
   }
   get(id: string): AudioBuffer | undefined { return this.buffers.get(id); }
 

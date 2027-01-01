@@ -1,15 +1,16 @@
 // Plays the score: looks a little ahead, decides at the last moment what is allowed to sound.
 import { clamp, lerp } from '../core/math';
+import type { AudioApi } from './api';
 import type { Bank } from './bank';
 import { noteId } from './catalog';
 import { nearestSample } from './instruments';
-import { barSeconds, beatSeconds, composeBar, cycleBars, flourish, type Layer, type Note, type Place } from './score';
+import { barSeconds, beatSeconds, composeBar, cycleBars, flourish, tonesAt, type Layer, type Note, type Place } from './score';
 import { Fader } from './mixer';
 
-export type MusicState = { place: Place | null; pulse: number; melody: number; warmth: number };
+export type MusicState = Parameters<AudioApi['music']>[0];
 const AHEAD = 0.28;
 const LAYERS: readonly Layer[] = ['room', 'pulse', 'melody', 'warmth'];
-const LEVEL = { kalimba: 0.62, felt: 0.72, bow: 0.5, air: 0.36, log: 0.62 } as const;
+const LEVEL = { kalimba: 0.62, felt: 0.72, bow: 0.5, air: 0.36, log: 0.62, glass: 0.42 } as const;
 const MAX_VOICES = 44;
 /** Seconds from the start of the reveal to its downbeat. */
 const LANDING = 2.75;
@@ -25,13 +26,21 @@ export class Music {
   private stage: Stage | null = null;
   private leaving: { stage: Stage; goneAt: number }[] = [];
   private want: MusicState = { place: null, pulse: 0, melody: 0, warmth: 0 };
-  private ducked = 0; private resting = false; private voices = 0; private visits = 0; private notes = 0;
+  private ducked = 0; private held = 0; private resting = false; private voices = 0; private visits = 0; private notes = 0;
 
   constructor(private ctx: BaseAudioContext, private bank: Bank, private to: AudioNode, private seed: number) {}
 
-  set(m: MusicState) { this.want.place = m.place; this.want.pulse = m.pulse; this.want.melody = m.melody; this.want.warmth = m.warmth; }
+  set(m: MusicState) { this.want.place = m.place; this.want.pulse = m.pulse; this.want.melody = m.melody; this.want.warmth = m.warmth; this.want.drive = m.drive; this.want.whole = m.whole; }
   duck(v: number) { this.ducked = clamp(v, 0, 1); }
 
+  /** 0..1: the music holds its breath, without losing its place. */
+  hold(v: number) { this.held = v; }
+  /** A note of the chord that is sounding, `at` of the way from lo to hi. */
+  key(at: number, lo: number, hi: number, now: number): number {
+    const s = this.stage, tones = s ? tonesAt(s.place, Math.max(0, s.bar - Math.ceil((s.barAt - now) / barSeconds(s.place)))) : [50, 57, 64], all: number[] = [];
+    for (let m = lo; m <= hi; m++) if (tones.some((t) => (m - t) % 12 === 0)) all.push(m);
+    return all[Math.round(at * (all.length - 1))]!;
+  }
   /** Where in the beat t falls, 0..1, and how long a beat is. */
   beat(t: number): { at: number; len: number } {
     const s = this.stage, len = s ? beatSeconds(s.place) : 0.5, k = s ? (t - s.barAt) / len : 0;
@@ -50,7 +59,7 @@ export class Music {
     if (this.stage?.place !== (this.want.place ?? undefined)) this.move(now);
     const s = this.stage;
     if (!s) return;
-    s.fade.to((1 - this.ducked) ** 2, now, this.ducked > 0.5 ? 0.35 : 0.8);
+    s.fade.to((1 - this.ducked) ** 2 * (1 - 0.88 * this.held), now, this.held > 0.5 ? 0.12 : this.ducked > 0.5 ? 0.35 : 0.8);
     this.mix(s, now);
     // Fully ducked: stop writing. Afterwards the music does not fade back in; it answers, from the top.
     if (this.ducked > 0.97) { this.resting = true; s.due.length = 0; return; }
@@ -87,8 +96,8 @@ export class Music {
   /** True when the note is dealt with. */
   private settle(s: Stage, d: Due, now: number): boolean {
     if (d.at > now + AHEAD) return false;
-    const { note } = d, w = this.want, level = note.layer === 'warmth' ? w.warmth : note.layer === 'pulse' ? w.pulse : w.warmth;
-    if (level >= note.from && level < note.to && this.level(note.layer) > 0.01) {
+    const { note } = d, w = this.want, level = note.layer === 'pulse' ? w.drive ?? w.pulse : w.warmth;
+    if (level >= note.from && level < note.to && (w.whole ?? 1) >= (note.need ?? 0) && this.level(note.layer) > 0.01) {
       this.play(note, Math.max(now, d.at), d.end, s.layers[note.layer].node);
       return true;
     }
@@ -98,12 +107,12 @@ export class Music {
 
   private level(l: Layer) {
     const w = this.want;
-    return l === 'room' ? 1 : l === 'melody' ? w.melody : l === 'pulse' ? (w.pulse > 0.01 ? 0.45 + 0.55 * w.pulse : 0) : clamp(w.warmth, 0, 1) ** 0.6;
+    return l === 'room' ? 1 : l === 'melody' ? w.melody : l === 'pulse' ? (w.drive !== undefined ? 0.4 + 0.6 * clamp(w.drive, 0, 1) : w.pulse > 0.01 ? 0.45 + 0.55 * w.pulse : 0) : clamp(w.warmth, 0, 1) ** 0.6;
   }
   private mix(s: Stage, now: number) {
     for (const l of LAYERS) s.layers[l].fader.to(this.level(l), now, 0.7);
-    // The faded world is heard through paper.
-    s.colour.to((s.place === 'table' ? 3600 : 2300) * 7 ** clamp(this.want.warmth, 0, 1), now, 0.8);
+    // The faded world is heard through paper. Danger tears a hole in it.
+    s.colour.to(Math.min(18000, (s.place === 'table' ? 3600 : 2300) * (1 + (this.want.drive ?? 0)) * 7 ** clamp(this.want.warmth, 0, 1)), now, 0.8);
   }
 
   private move(now: number) {

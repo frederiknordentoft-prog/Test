@@ -15,10 +15,10 @@ export function make(s: Spec): Creature {
   const loading = wing > 0.8 ? mass / wing : null, flaps = loading !== null && loading < 1.2 ? 3 : 0;
   const speed = { legs: (3 + 1.1 * Math.sqrt(leg)) * massFactor * size, hop: (3 + 1.1 * Math.sqrt(leg)) * massFactor * size, roll: 8.5, slither: 4.5 }[s.how];
   const jump = s.how === 'hop' && !leg ? 1.6 * massFactor : Math.min((1 + 0.85 * leg) * massFactor, 1.3 * tallest);
-  const wings: Limb[] = loading === null ? [] : [{ kind: 'wing', bones: [], length: Math.sqrt(wing), area: wing, tipInk: 'ink', confidence: 1, root: { x: 8, y: 5 }, tip: { x: 5, y: 3 } }];
+  const wings: Limb[] = loading === null ? [] : [{ kind: 'wing', bones: [1], length: Math.sqrt(wing), area: wing, tipInk: 'ink', confidence: 1, root: { x: 8, y: 5 }, tip: { x: 5, y: 3 } }];
   return {
     rig: {
-      bones: [], limbs: wings, eyes: [], facing: 1, locomotion: s.how, fallback: false,
+      bones: [0, 1].map((id) => ({ id, parent: id - 1, x: 8, y: 5, len: id, angle: 0 })), limbs: wings, eyes: [], facing: 1, locomotion: s.how, fallback: false,
       mesh: { pos: new Float32Array(), uv: new Float32Array(), idx: new Uint16Array(), boneIdx: new Uint8Array(), boneW: new Float32Array() },
       bounds: { w: s.w, h: s.h }, min: { x: 8 - s.w / 2, y: 11 - s.h }, origin: { x: 8, y: 11 },
       torso: { x: 8, y: 11 - s.h / 2, r: Math.sqrt(s.body / Math.PI) }, contacts: s.contacts, area: s.body + wing,

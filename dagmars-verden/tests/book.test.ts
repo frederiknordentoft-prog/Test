@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { albatross } from '../src/book/animals/albatross';
+import { anglerfish } from '../src/book/animals/anglerfish';
 import { elephant } from '../src/book/animals/elephant';
 import { gecko } from '../src/book/animals/gecko';
 import { giraffe } from '../src/book/animals/giraffe';
 import { kangaroo } from '../src/book/animals/kangaroo';
+import { lizard } from '../src/book/animals/lizard';
 import { octopus } from '../src/book/animals/octopus';
 import { otter } from '../src/book/animals/otter';
 import { owl } from '../src/book/animals/owl';
+import { strider } from '../src/book/animals/strider';
+import { whale } from '../src/book/animals/whale';
 import { distFor, Lens, PAGE_H, PAGE_W, spreadView } from '../src/book/space';
 import { bookTitle, cleanName, genitive, isWriting, layoutTitle } from '../src/book/title';
 import type { Stroke } from '../src/core/types';
@@ -52,7 +56,7 @@ describe('lens', () => {
 });
 
 describe('animals', () => {
-  it.each([['giraffe', giraffe], ['kangaroo', kangaroo], ['octopus', octopus], ['albatross', albatross], ['otter', otter], ['elephant', elephant], ['gecko', gecko], ['owl', owl]] as const)('%s is drawn the same way every time, with no broken points', (_, draw) => {
+  it.each([['giraffe', giraffe], ['kangaroo', kangaroo], ['octopus', octopus], ['albatross', albatross], ['otter', otter], ['elephant', elephant], ['gecko', gecko], ['owl', owl], ['anglerfish', anglerfish], ['whale', whale], ['strider', strider], ['lizard', lizard]] as const)('%s is drawn the same way every time, with no broken points', (_, draw) => {
     const a = draw();
     expect(draw()).toEqual(a);
     expect(a.lines.length).toBeGreaterThan(40); expect(a.washes.length).toBeGreaterThan(0);

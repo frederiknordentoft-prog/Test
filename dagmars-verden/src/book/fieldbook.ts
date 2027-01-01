@@ -9,13 +9,17 @@ import type { PageId, SolutionTag, Stroke } from '../core/types';
 import { COPY_FS, PAPER_GLSL } from '../ink/paper';
 import type { InkRenderer } from '../ink/renderer';
 import { albatross } from './animals/albatross';
+import { anglerfish } from './animals/anglerfish';
 import { elephant } from './animals/elephant';
 import { gecko } from './animals/gecko';
 import { giraffe } from './animals/giraffe';
 import { kangaroo } from './animals/kangaroo';
+import { lizard } from './animals/lizard';
 import { octopus } from './animals/octopus';
 import { otter } from './animals/otter';
 import { owl } from './animals/owl';
+import { strider } from './animals/strider';
+import { whale } from './animals/whale';
 import { Painter, TINT } from './glaze';
 import { FACTS, TAG_WORD, type Entry } from './notes';
 import type { XY } from './pencil';
@@ -42,9 +46,8 @@ const ANIMAL: Record<PageId, { draw: () => Drawn; x: number; w: number; h: numbe
   crevice: { draw: octopus, x: 2, w: 43, h: 42, ground: 39.6, tint: TINT.sand }, gale: { draw: albatross, x: -1, w: 54, h: 42, ground: 40.6, tint: TINT.dusk },
   pond: { draw: otter, x: 1.5, w: 45, h: 32, ground: 32.0, tint: TINT.fir }, lever: { draw: elephant, x: 1.5, w: 45, h: 42, ground: 42.2, tint: TINT.russet },
   trunk: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.moss }, sleeper: { draw: owl, x: 4, w: 48, h: 41, ground: 40.6, tint: TINT.slate },
-  // PLACEHOLDER: anglerfish, sperm whale, water strider, lizard.
-  dark: { draw: octopus, x: 2, w: 43, h: 42, ground: 39.6, tint: TINT.slate }, deep: { draw: otter, x: 1.5, w: 45, h: 32, ground: 32.0, tint: TINT.sea },
-  thread: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.fir }, hand: { draw: gecko, x: 8, w: 32, h: 47, ground: 45.0, tint: TINT.coral },
+  dark: { draw: anglerfish, x: 1, w: 53, h: 43, ground: 43.0, tint: TINT.glow }, deep: { draw: whale, x: 5, w: 46, h: 52, ground: 51.0, tint: TINT.sea },
+  thread: { draw: strider, x: 2.5, w: 51, h: 46, ground: 46.0, tint: TINT.slate }, hand: { draw: lizard, x: 3, w: 46, h: 35, ground: 41.0, tint: TINT.rose },
 };
 /** Of the room it could have had. It is not what the page is about. */
 const MODEST = 0.74, LEFT_MIDDLE = 300;

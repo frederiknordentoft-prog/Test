@@ -1,13 +1,13 @@
-// The band: thumb piano, hollow log, felt piano, a small string section, and strings played with almost no bow.
+// The band: thumb piano, hollow log, felt piano, a small string section, strings played with almost no bow, and for the night a glass rim.
 import { clamp } from '../core/math';
 import type { Rng } from '../core/rng';
-import { bell, between, clean, friction, midiHz, mono, ring, seconds, strike, Svf, SR, SR_LOW, white, type Clip } from './dsp';
+import { bell, between, clean, friction, halve, midiHz, mono, ring, seconds, strike, Svf, SR, SR_LOW, white, type Clip } from './dsp';
 import { rms, tide, wrap } from './textures';
 
-export type Instrument = 'kalimba' | 'felt' | 'bow' | 'air' | 'log';
+export type Instrument = 'kalimba' | 'felt' | 'bow' | 'air' | 'log' | 'glass';
 /** Which pitches are sampled. Neighbours are reached by playing them slightly faster or slower. */
 export const RANGE: Record<Instrument, { lo: number; hi: number; step: number }> = {
-  kalimba: { lo: 47, hi: 92, step: 3 }, felt: { lo: 38, hi: 86, step: 3 }, bow: { lo: 38, hi: 78, step: 4 }, air: { lo: 54, hi: 90, step: 4 }, log: { lo: 43, hi: 82, step: 3 },
+  kalimba: { lo: 47, hi: 92, step: 3 }, felt: { lo: 38, hi: 86, step: 3 }, bow: { lo: 38, hi: 78, step: 4 }, air: { lo: 54, hi: 90, step: 4 }, log: { lo: 43, hi: 82, step: 3 }, glass: { lo: 62, hi: 94, step: 4 },
 };
 export function nearestSample(inst: Instrument, midi: number): number {
   const { lo, hi, step } = RANGE[inst];
@@ -55,6 +55,16 @@ export function log(r: Rng, midi: number): Clip {
   // Air moving in the hollow, tuned by it.
   friction(out, r, { dur: 0.3, env: bell(0.12, 2), f: () => f * 1.02, q: 7, grit: 0.3, gritHz: 30, gain: 0.12 });
   return struck(clean(out, SR, 45, 0.0006, 0.3));
+}
+
+/** The night's own voice: a glass rim just touched. It swells, and is gone before one is sure. */
+export function glass(r: Rng, midi: number): Clip {
+  const f = midiHz(midi), t60 = clamp(3.6 * (500 / f) ** 0.5, 1.6, 3.8), out = seconds(t60 * 0.8 + 0.2), beat = between(r, 0.5, 1.1);
+  ring(out, { f: f - beat / 2, t60, gain: 0.5, hit: 0.012 }); ring(out, { f: f + beat / 2, t60: t60 * 0.85, gain: 0.4, hit: 0.016, phase: 0.7 });
+  ring(out, { f: 2.005 * f, t60: t60 * 0.45, gain: 0.13, hit: 0.01 }); ring(out, { f: 2.74 * f, t60: t60 * 0.3, gain: 0.09, hit: 0.006 });
+  if (f * 5.3 < 9000) ring(out, { f: 5.3 * f, t60: t60 * 0.1, gain: 0.05, hit: 0.004 });
+  friction(out, r, { dur: 0.16, env: bell(0.3, 1.5), f: () => f * 2, q: 3, grit: 0.4, gritHz: 40, gain: 0.06 });
+  return struck(clean(out, SR, 60, 0.001, 0.6));
 }
 
 /** An old upright with a strip of felt between hammer and string. */
@@ -120,5 +130,6 @@ export function bowed(r: Rng, midi: number, breath: number): Clip {
 }
 
 export function playInstrument(inst: Instrument, r: Rng, midi: number): Clip {
-  return inst === 'kalimba' ? kalimba(r, midi) : inst === 'log' ? log(r, midi) : inst === 'felt' ? felt(r, midi) : bowed(r, midi, inst === 'air' ? 1 : 0);
+  // Only the thumb piano has anything to say above 9 kHz.
+  return inst === 'kalimba' ? kalimba(r, midi) : inst === 'log' ? halve(log(r, midi)) : inst === 'felt' ? halve(felt(r, midi)) : inst === 'glass' ? halve(glass(r, midi)) : bowed(r, midi, inst === 'air' ? 1 : 0);
 }

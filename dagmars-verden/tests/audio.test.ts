@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Rig } from '../src/core/types';
-import { catalog, noteId, renderSound } from '../src/audio/catalog';
+import { catalog, chapterAt, chaptersOf, noteId, renderSound, type Chapter } from '../src/audio/catalog';
 import type { Clip } from '../src/audio/dsp';
+import type { Ambience } from '../src/audio/api';
 import type { Bank } from '../src/audio/bank';
 import { Engine, nextTake } from '../src/audio/engine';
 import { nearestSample, RANGE, type Instrument } from '../src/audio/instruments';
@@ -11,7 +12,7 @@ import { rng } from '../src/core/rng';
 import { PAGES } from '../src/pages';
 import { SAMPLE_VOICES } from '../src/lab/audio-samples';
 
-const PLACES = Object.keys(SCORES) as Place[];
+const PLACES = Object.keys(SCORES) as Place[], LATER = ['pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand'] as const;
 const cycle = (p: Place, k: number, seed = 1): Note[] => Array.from({ length: cycleBars(p) }, (_, i) => composeBar(p, k * cycleBars(p) + i, seed)).flat();
 const stats = (c: Clip) => {
   let peak = 0, sum = 0, n = 0, bad = 0;
@@ -19,11 +20,14 @@ const stats = (c: Clip) => {
   return { peak, dc: Math.abs(sum / n), bad, first: Math.abs(c.ch[0]![0]!), last: Math.abs(c.ch[0]!.at(-1)!) };
 };
 
+const mb = (c: Clip) => c.ch.reduce((a, x) => a + x.length * 4, 0) / 1e6, weight = new Map<string, number>();
+
 describe('every rendered sound', () => {
   const ids = catalog().filter((id) => !id.startsWith('note/') || /\/(50|54|62|66|74)$/.test(id));
   it('is finite, has no DC, and starts and ends in silence or loops', () => {
     for (const id of ids) {
       const c = renderSound(id), s = stats(c);
+      weight.set(id, mb(c));
       expect(s.bad, id).toBe(0);
       expect(s.dc, id).toBeLessThan(0.004);
       if (c.loop) continue;
@@ -68,17 +72,33 @@ describe('score', () => {
     expect(new Set(said).size).toBe(PLACES.length);
     expect(barSeconds('sleeper')).toBeCloseTo(PAGES.sleeper.sleeper!.breath, 6);
   });
-  it('holds nothing in the forest that rubs by a semitone: not a chord in itself, not the end of a phrase against it', () => {
-    for (const p of ['pond', 'lever', 'trunk', 'sleeper'] as const) for (const c of SCORES[p].chords) {
+  it('holds nothing in the forest or the night that rubs by a semitone: not a chord in itself, not the end of a phrase against it', () => {
+    for (const p of LATER) for (const c of SCORES[p].chords) {
       const held = [...c.hollow.map((m) => m + (m < 54 ? 12 : 0)), c.bass, ...c.inner, c.top].sort((a, b) => a - b);
       expect(held.some((m, i) => m - held[i - 1]! === 1), `${p} ${held.join(' ')}`).toBe(false);
     }
-    for (const p of ['pond', 'lever', 'trunk', 'sleeper'] as const) for (const ph of SCORES[p].phrases) {
-      const s = SCORES[p], [deg, beat] = ph.notes.at(-1)!, chord = s.chords[Math.floor((ph.bar + Math.floor(beat / s.beats)) / s.barsPerChord) % s.chords.length]!;
-      const rub = (m: number, over: readonly number[]) => over.some((c) => (m - c + 120) % 12 === 1);
-      expect(rub(degree(s, deg), [...chord.hollow, chord.bass, ...chord.inner]), `${p} ${ph.bar} warm`).toBe(false);
-      expect(rub(degree(s, ph.hollowEnd ?? deg), chord.hollow), `${p} ${ph.bar} faded`).toBe(false);
+    for (const p of LATER) for (const ph of SCORES[p].phrases) {
+      const s = SCORES[p], scale = ph.scale ?? s.scale, [deg, beat] = ph.notes.at(-1)!, chord = s.chords[Math.floor((ph.bar + Math.floor(beat / s.beats)) / s.barsPerChord) % s.chords.length]!;
+      const rub = (d: number, over: readonly number[]) => over.some((c) => (degree({ root: s.root, scale }, d) - c + 120) % 12 === 1);
+      if (ph.only !== 'faded') expect(rub(deg, [...chord.hollow, chord.bass, ...chord.inner]), `${p} ${ph.bar} warm`).toBe(false);
+      if (ph.only !== 'warm') expect(rub(ph.hollowEnd ?? deg, chord.hollow), `${p} ${ph.bar} faded`).toBe(false);
     }
+    // What hums under the flight is in the chord above it, faded and warm.
+    SCORES.hand.chased!.forEach((hum, i) => { const c = SCORES.hand.chords[i]!, all = [...c.hollow, c.bass, ...c.inner, c.top]; for (const [m] of hum) expect(all.some((x) => [1, 11].includes((m - x + 120) % 12)), `${i} ${m}`).toBe(false); });
+  });
+  it('states the same motif on every page of the night, and only in pieces while the hand is out', () => {
+    for (const p of ['dark', 'deep', 'thread'] as const) expect(SCORES[p].phrases.find((f) => f.bar === 0)!.notes.map((n) => n[0]), p).toEqual([...MOTIF]);
+    const tune = (w: number) => composeBar('hand', 0, 1).filter((n) => n.layer === 'melody' && n.from <= w && w < n.to).map((n) => n.midi);
+    expect(tune(1)).toEqual([57, 62, 64, 68, 66]);
+    for (const ph of SCORES.hand.phrases.filter((f) => f.only === 'faded')) expect(ph.notes.map((n) => n[0])).not.toEqual([...MOTIF]);
+  });
+  it('runs harder the closer the hand is, and loses notes with the limbs, but never the first beat', () => {
+    const bars = Array.from({ length: 16 }, (_, i) => composeBar('hand', i, 1)).flat();
+    const sounding = (drive: number, whole: number) => bars.filter((n) => (n.layer === 'pulse' ? drive : 0) >= n.from && n.from < HOME + 1 && n.layer !== 'warmth' && whole >= (n.need ?? 0));
+    const count = (d: number, w: number) => sounding(d, w).length;
+    expect(count(0.5, 1)).toBeGreaterThan(count(0, 1) * 1.5); expect(count(1, 1)).toBeGreaterThan(count(0.5, 1) * 1.25);
+    expect(count(1, 0.5)).toBeLessThan(count(1, 1) * 0.75); expect(count(1, 0)).toBeLessThan(count(1, 0.5) * 0.7);
+    expect(sounding(1, 0).filter((n) => n.inst === 'felt' && n.layer === 'pulse').length).toBe(16);
   });
   it('has no strings, no bass and no thirds before the colour is back', () => {
     for (const p of PLACES) for (const n of cycle(p, 0).filter((x) => x.from === 0)) {
@@ -113,7 +133,17 @@ describe('score', () => {
   });
 });
 
-describe('the forest', () => {
+describe('what is in memory', () => {
+  it('is at most 110 MB in any chapter', () => {
+    const all = catalog().map((id) => [chaptersOf(id), weight.get(id) ?? mb(renderSound(id))] as const), sum = (c: Chapter) => all.reduce((a, [of, mb]) => a + (!of || of.includes(c) ? mb : 0), 0);
+    for (const c of ['sea', 'forest', 'night'] as const) expect(sum(c), c).toBeLessThan(110);
+  }, 60000);
+  it('has every note a place asks for', () => {
+    for (const p of PLACES) for (const n of [...cycle(p, 0), ...cycle(p, 1), ...flourish(p, 1)]) { const of = chaptersOf(noteId(n.inst, n.midi)); expect(!of || of.includes(chapterAt(p)!), `${p} ${n.inst}`).toBe(true); }
+  });
+});
+
+describe('the forest and the night', () => {
   /** An engine on a clock of our own, that writes down what it plays instead of playing it. */
   function deaf(run: (e: Engine, t: number) => void, seconds: number) {
     const param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
@@ -143,6 +173,29 @@ describe('the forest', () => {
     expect(heard.some((h) => h.id.includes('groan'))).toBe(true); expect(heard.some((h) => h.id.includes('tick'))).toBe(true);
     for (const h of heard) { expect(h.at).toBeGreaterThan(1); expect(h.at).toBeLessThanOrEqual(3.1); }
     expect(deaf((e) => e.groan(1), 3).heard).toEqual([]);
+  });
+  it('has far calls of its own in the night fields and under water, and is silent while the hand is content', () => {
+    const kinds = (a: Partial<Ambience>) => new Set(deaf((e) => e.ambience({ wind: 0, sea: 0, ...a }), 900).heard.map((h) => h.id.split('/')[1]));
+    expect(kinds({ crickets: 0.3 })).toEqual(new Set(['owl', 'drip', 'twig'])); expect(kinds({ deepwater: 0.6 })).toEqual(new Set(['bubbles', 'settle', 'drip']));
+  });
+  it('lets the thread speak while the strain grows, more often the nearer it is to giving way, and not at all when nobody is on it', () => {
+    const held = (s: number) => deaf((e, t) => e.thread(t < 1 ? 0 : s), 21).heard;
+    expect(held(0)).toEqual([]);
+    expect(held(0.95).length).toBeGreaterThan(held(0.5).length + 8); expect(held(0.95).length).toBeLessThan(60);
+    expect(deaf((e, t) => e.thread(t / 4), 4).heard.length).toBeGreaterThan(2);
+  });
+  it('tunes what has a pitch to the chord that is sounding', () => {
+    for (const place of ['dark', 'thread', null] as const) {
+      const rates: number[] = [];
+      deaf((e, t) => {
+        if (!t) { const shot = e.mixer.shot.bind(e.mixer); e.mixer.shot = (b, bus, o, p) => { rates.push(o.rate); shot(b, bus, o, p); }; }
+        e.music({ place, pulse: 0, melody: 0, warmth: 0 });
+        if (t >= 1 && Math.round(t * 60) % 20 === 0) e.play('pluck', { at: (t / 20) % 1 });
+      }, 20);
+      const hollow = place ? SCORES[place].chords.flatMap((c) => c.hollow.map((m) => m % 12)) : [2, 9, 4];
+      expect(rates.length).toBeGreaterThan(40); expect(new Set(rates.map((x) => x.toFixed(3))).size).toBeGreaterThan(3);
+      for (const x of rates) { const m = 81 + 12 * Math.log2(x); expect(Math.abs(m - Math.round(m))).toBeLessThan(1e-6); expect(hollow).toContain(((Math.round(m) % 12) + 12) % 12); }
+    }
   });
   it('rocks the lullaby in time with the breath, whatever they started at', () => {
     const { music } = deaf((e, t) => { e.ambience({ wind: 0, sea: 0, breath: Math.sin(((t + 2.3) * 2 * Math.PI) / 6.4) }); e.music({ place: 'sleeper', pulse: 1, melody: 1, warmth: 0 }); }, 90);

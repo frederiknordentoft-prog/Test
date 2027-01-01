@@ -45,6 +45,9 @@ export class Mind {
   startle(): void { this.blinkT = 1; this.blinkIn = 1.4; this.wide = 1; this.lid = 0; this.habit = 'none'; this.wait = 1.6; }
   blink(times = 1): void { this.blinkT = 0; this.blinks = times; this.blinkIn = Math.max(this.blinkIn, 1.6); }
 
+  /** The same mind in another body. */
+  takeOver(from: Mind): void { const { p, blind, body } = this; Object.assign(this, from); this.p = p; this.blind = blind; this.body = body; }
+
   /** Whatever is on it has to go. */
   shake(): void { this.begin('shake', 1); this.t = -0.12; }
 

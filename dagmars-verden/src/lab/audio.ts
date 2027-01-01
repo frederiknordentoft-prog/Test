@@ -38,6 +38,25 @@ export const SCENES: Record<string, Scene> = {
   shore: visit('shore', 34, 80, 0.25, 0.6), chasm: visit('chasm', 31, 66, 0.5, 0.15), crevice: visit('crevice', 37, 78, 0.12, 0.05), gale: visit('gale', 24, 60, 0.85, 0.1), table: visit('table', 1e3, 42, 0, 0),
   pond: visit('pond', 42, 92, 0.06, 0, () => ({ leaves: 0.3, water: 0.6 })), lever: visit('lever', 30, 72, 0.12, 0, () => ({ leaves: 0.45 })), trunk: visit('trunk', 28, 62, 0.25, 0, () => ({ leaves: 0.6 })),
   sleeper: visit('sleeper', 40, 100, 0.04, 0, (t) => ({ leaves: 0.22, breath: 0.8 * breath(t) })),
+  // Four stones one after another, the glow-worms passing, moths when it shines too much.
+  dark: (() => { const v = visit('dark', 62, 112, 0.05, 0, (t) => ({ crickets: 0.35, high: 0.12, swarm: 0.9 * Math.sin(Math.PI * ramp(t, 8, 30)), moths: t < 62 ? 0.8 * Math.sin(Math.PI * ramp(t, 34, 52)) : 0 }));
+    return { ...v, cues: [...v.cues, ...[10, 13, 17, 21, 25].flatMap((t, i): Cue[] => [[t, (e) => e.play('stoneLit', { at: i / 4 })], [t + 2.4, (e) => e.footstep('lit', 6)], [t + 5, (e) => e.play('stoneGone', { at: i / 4 })]]), ...[40, 42, 43.1, 45].map((t): Cue => [t, (e) => e.play('mothBrush')])] }; })(),
+  deep: visit('deep', 66, 120, 0.02, 0, (t) => ({ under: ramp(t, 4, 7) * (1 - ramp(t, 58, 62)), deepwater: 0.7 * ramp(t, 4, 7) * (1 - ramp(t, 58, 62)), water: 0.3 * (1 - ramp(t, 4, 7)) })),
+  thread: visit('thread', 40, 84, 0.1, 0, () => ({ high: 0.6, crickets: 0.08 })),
+  // It wakes, comes closer, gets a piece, is content, comes again; then the edge it cannot cross, the well and the dawn.
+  hand: { dur: 84, every: (e, t) => {
+    const near = ramp(t, 6, 22) * (t > 22 && t < 25 ? 0 : 1) * (1 - ramp(t, 44, 47)), whole = t < 22 ? 1 : t < 34 ? 0.66 : t < 50 ? 0.33 : 1;
+    e.ambience({ wind: 0.1, sea: 0, high: 0.2, rub: t > 22 && t < 25 ? 0 : 0.9 * near, hush: t > 22 && t < 25 ? 1 : 0, crickets: t > 50 ? 0.2 : 0 });
+    e.music({ place: 'hand', pulse: 0.6, melody: 1, warmth: ramp(t, 54, 58), drive: t < 48 ? near : undefined, whole });
+  }, cues: [[6, (e) => e.play('handSet')], ...[10, 13, 15.5, 18, 20, 27, 29.5, 31.5, 36, 39].map((t): Cue => [t, (e) => e.play('handSet', { gain: 0.7, pan: -0.5 })]), [22, (e) => e.play('rubOut', { pan: -0.3 })], [34, (e) => e.play('rubOut', { pan: -0.3 })], [50, (e) => e.play('linesBack')], [53.5, (e) => e.play('wellTouch')], [54, (e) => e.play('reveal')]] },
+  night: { dur: 18, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, crickets: 0.8 }) }, deepwater: { dur: 14, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, deepwater: 0.8 }) }, high: { dur: 15, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, high: 0.8 }) },
+  swarm: { dur: 10, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, swarm: 0.8 }) }, moths: { dur: 9, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, moths: 0.8 }) }, rub: { dur: 9, cues: [], every: (e, t) => e.ambience({ wind: 0, sea: 0, rub: 0.5 - 0.5 * Math.cos(t * 1.4) }) },
+  // Out over the thread until it gives.
+  silk: { dur: 16, cues: [[10, (e) => e.play('threadSnap')], [13, (e) => e.play('threadMend')]], every: (() => { let next = 0; return (e: Engine, t: number) => {
+    if (t < 0.1) next = 0;
+    e.ambience({ wind: 0, sea: 0, high: 0.4 }); e.music({ place: 'thread', pulse: 0, melody: 0, warmth: 0 }); e.thread(t < 10 ? t / 10 : 0);
+    if (t < 9.8 && t > next) { next = t + 0.45; e.play('pluck', { at: t / 10 }); e.footstep('thread', 4); }
+  }; })() },
   room: only('shore', { pulse: 0, melody: 0, warmth: 0 }), melody: only('shore', { pulse: 0, melody: 1, warmth: 0 }), pulse: only('shore', { pulse: 0.9, melody: 0, warmth: 0 }), warm: only('shore', { pulse: 0, melody: 0, warmth: 1 }),
   wind: { dur: 20, cues: [], every: (e) => e.ambience({ wind: 0.8, sea: 0 }) }, sea: { dur: 28, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0.8 }) },
   leaves: { dur: 18, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, leaves: 0.8 }) }, water: { dur: 24, cues: [], every: (e) => e.ambience({ wind: 0, sea: 0, water: 0.8 }) },
@@ -55,7 +74,7 @@ export const SCENES: Record<string, Scene> = {
     cues: [[0.4, (e) => e.penStart('ink')], [1.8, (e) => e.penStop()], [2.15, (e) => e.play('breath')], [2.6, (e) => e.play('blink')], [2.9, (e) => e.play('peel')], [3.3, (e) => e.play('shake')],
       ...[3.32, 3.42, 3.53, 3.62].map((t): Cue => [t, (e) => e.footstep('paper', 9)]), [3.8, (e) => e.speak(V.giraffe, 'wake')], ...[5.6, 6, 6.4, 6.8].map((t): Cue => [t, (e) => e.footstep('sand', 9)]), [8, (e) => e.speak(V.giraffe, 'curious')]] },
   // Everything at once, louder than the game should ever be: the ceiling must hold.
-  crowd: { dur: 8, every: (e, t) => { e.ambience({ wind: 1, sea: 1, leaves: 1, water: 1, breath: 1 }); e.music({ place: 'gale', pulse: 1, melody: 1, warmth: 1 }); e.footstep('rock', 60); e.penMove(30, 1); if (t > 3) (Object.keys(SHOTS) as OneShot[]).forEach((s) => e.play(s, { gain: 2 })); }, cues: [[0.1, (e) => e.penStart('graphite')]] },
+  crowd: { dur: 8, every: (e, t) => { e.ambience({ wind: 1, sea: 1, leaves: 1, water: 1, breath: 1, crickets: 1, deepwater: 1, high: 1, swarm: 1, moths: 1, rub: 1 }); e.music({ place: 'hand', pulse: 1, melody: 1, warmth: 1, drive: 1 }); e.footstep('rock', 60); e.penMove(30, 1); if (t > 3) (Object.keys(SHOTS) as OneShot[]).forEach((s) => e.play(s, { gain: 2 })); }, cues: [[0.1, (e) => e.penStart('graphite')]] },
 };
 
 const RATE = 48000;
@@ -111,7 +130,7 @@ export default (canvas: HTMLCanvasElement) => {
 
   const m = { place: null as Place | null, pulse: 0.6, melody: 1, warmth: 0 }, w: Ambience = { wind: 0, sea: 0 };
   const places = group(root, 'Musik');
-  for (const p of ['table', 'shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', null] as const) button(places, p ?? 'stille', () => { m.place = p; a.music(m); });
+  for (const p of ['table', 'shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand', null] as const) button(places, p ?? 'stille', () => { m.place = p; a.music(m); });
   const slide = (label: string, v: number, set: (v: number) => void) => {
     const l = document.createElement('label'), i = document.createElement('input');
     i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.01'; i.value = String(v); i.oninput = () => set(Number(i.value));
@@ -120,6 +139,11 @@ export default (canvas: HTMLCanvasElement) => {
   slide('puls', m.pulse, (v) => { m.pulse = v; a.music(m); }); slide('melodi', m.melody, (v) => { m.melody = v; a.music(m); }); slide('varme', 0, (v) => { m.warmth = v; a.music(m); });
   slide('dæmp', 0, (v) => a.duck(v)); slide('vind', 0, (v) => { w.wind = v; a.ambience(w); }); slide('hav', 0, (v) => { w.sea = v; a.ambience(w); });
   slide('løv', 0, (v) => { w.leaves = v; a.ambience(w); }); slide('vand', 0, (v) => { w.water = v; a.ambience(w); }); slide('stamme', 0, (v) => a.groan(v));
+  for (const k of ['crickets', 'deepwater', 'high', 'swarm', 'moths', 'rub', 'under', 'hush'] as const) slide(k, 0, (v) => { w[k] = v; a.ambience(w); });
+  const flight = { drive: 0, whole: 1 };
+  slide('hånd', 0, (v) => { flight.drive = v; a.music(Object.assign(m, flight)); }); slide('hel', 1, (v) => { flight.whole = v; a.music(Object.assign(m, flight)); });
+  let strain = 0;
+  slide('tråd', 0, (v) => { strain = v; }); setInterval(() => a.thread(strain), 50);
   let near = 0; const t0 = performance.now();
   slide('åndedræt', 0, (v) => { near = v; });
   setInterval(() => { if (near || w.breath) { w.breath = near * breath((performance.now() - t0) / 1000); a.ambience(w); } }, 50);
@@ -140,7 +164,7 @@ export default (canvas: HTMLCanvasElement) => {
   paper.append(pad);
 
   const shots = group(root, 'Lyde'), steps = group(root, 'Fodtrin'), voices = group(root, 'Stemmer');
-  for (const s of Object.keys(SHOTS) as OneShot[]) button(shots, s, () => a.play(s));
+  for (const s of Object.keys(SHOTS) as OneShot[]) button(shots, s, () => a.play(s, { at: Math.random() }));
   for (const s of Object.keys(STEPS) as Surface[]) for (const mass of [2, 12, 50]) button(steps, `${s} ${mass}`, () => a.footstep(s, mass));
   for (const [n, v] of Object.entries(SAMPLE_VOICES)) for (const mood of MOODS) button(voices, `${n} ${mood}`, () => a.speak(v, mood));
   Object.assign(window, { audioLab: { scene, names: Object.keys(SCENES) }, __ready: true });

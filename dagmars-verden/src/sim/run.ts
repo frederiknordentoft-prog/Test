@@ -1,9 +1,11 @@
 import type { Abilities, Rig, SimInput, SolutionTag, Tern } from '../core/types';
 import { clamp } from '../core/math';
 import { createBody, emit, stepBody, type Body } from './body';
+import { lampOf, shines } from './light';
 import { profileAt, type PageDef } from './page';
-import { ceilingOver, climbTop, waterAt } from './terrain';
-import { leverShare, livePage, stepThings } from './things';
+import { shapeOf } from './shape';
+import { ceilingOver, climbTop, isVoid, wallBetween, waterAt } from './terrain';
+import { inShy, leverShare, livePage, reachesShy, stepThings } from './things';
 
 /** 'look': the creature looks at what matters. 'measure': a pencil line shows the measure too. */
 export type Hint = 'none' | 'look' | 'measure';
@@ -20,6 +22,8 @@ export type RunOptions = {
 const LOOK_ATTEMPTS = 3, LOOK_SECONDS = 90, MEASURE_ATTEMPTS = 5;
 /** Bumping into the same wall again within this many seconds is still the same attempt. */
 const SAME_BUMP = 4;
+/** How fast the hand goes on while the sheet is open. */
+const SHEET_PACE = 0.15;
 
 /** One page being played. Survives redrawing: `replace` puts a new creature at the last safe place, and one that was only changed where it stood once the page is solved. */
 export class PageRun {
@@ -35,10 +39,12 @@ export class PageRun {
   private lastBump = -SAME_BUMP;
   private trying = false;
   private crossing = false;
+  /** The thread broke under it, and it has not come down yet: that is one attempt, whatever follows. */
+  private broke = false;
   private maxHeightOver: Tern = 0;
   private usedWings = false;
   private bridged = false;
-  private jumped = false; private swam = false; private waded = false; private climbed = false;
+  private jumped = false; private swam = false; private waded = false; private climbed = false; private lent = false; private lost = 0;
   /** Pressed the trunk down without help. */
   strong: Body | null = null; /** The trunk was already up when it set out for the well again. */ private ramp = false;
   readonly page: PageDef;
@@ -76,6 +82,17 @@ export class PageRun {
   /** Lead somebody else, from where they stand. */
   take(b: Body): void { this.body = b; this.trying = false; this.crossing = false; this.clearTrace(); }
 
+  /** The hand has got a piece of the one who is led: another body goes on in its place, in full run. */
+  shed(rig: Rig, a: Abilities): void {
+    const was = this.body, { ground } = this.page, old = was.rig.origin;
+    // What is left stays where it was seen, though its middle is elsewhere now and its feet are shorter: from there it sinks down.
+    let x = was.x + (rig.origin.x - old.x) * was.facing * was.rig.facing, up = rig.origin.y - old.y;
+    if (was.mode === 'ink') { x = was.x; up = 0; } else if (x < 0.5 || isVoid(profileAt(ground, x)) || wallBetween(ground, was.x, x)) x = was.x;
+    const g = was.mode === 'ground' && !was.bridging ? profileAt(ground, x) : was.ground, y = was.y + up, at = Float32Array.from(rig.contacts, (c) => x + c * rig.facing * was.facing);
+    this.body = { ...was, rig, a, x, y, px: was.px + x - was.x, py: was.py + up, ground: g, settle: was.mode === 'ground' ? y - g : 0, shape: shapeOf(rig, a), contactX: at, contactY: new Float32Array(at.length).fill(g), contactOn: new Uint8Array(at.length).fill(1), flapsLeft: Math.min(was.flapsLeft, a.flaps), events: was.events.map((e) => ({ ...e })) };
+    if (this.strong === was) this.strong = this.body;
+  }
+
   step(input: SimInput, dt = 1 / 60): void {
     const b = this.body;
     stepBody(b, input, this.page, dt);
@@ -93,8 +110,10 @@ export class PageRun {
   wait(dt = 1 / 60): void {
     const b = this.body;
     b.px = b.x; b.py = b.y; b.ppitch = b.pitch; b.eventCount = 0;
-    // The sleeper hears and draws in only those who are there.
-    this.moveThings(dt, this.page.sleeper !== undefined);
+    const t = this.page.things!, { moths, strain } = t;
+    // The sleeper hears and draws in only those who are there, and the hand is patient.
+    this.moveThings(this.page.chase ? SHEET_PACE * dt : dt, this.page.sleeper !== undefined);
+    t.moths = Math.min(t.moths, moths); t.strain = Math.min(t.strain, strain);
   }
 
   private moveThings(dt: number, away = false): void {
@@ -131,7 +150,7 @@ export class PageRun {
   private solved(): SolutionTag {
     return this.page.tag({
       maxHeightOver: this.maxHeightOver, usedWings: this.usedWings, bridged: this.bridged, jumped: this.jumped, crawled: this.body.rig.locomotion === 'slither',
-      mass: this.body.a.mass, height: this.body.shape.height, swam: this.swam, waded: this.waded, helped: this.page.things!.hooked && !this.ramp && this.strong !== this.body, shone: false, lent: false, lost: 0, climbed: this.climbed || this.page.lever !== undefined && !this.page.things!.hooked,
+      mass: this.body.a.mass, height: this.body.shape.height, swam: this.swam, waded: this.waded, helped: this.page.things!.hooked && !this.ramp && this.strong !== this.body, shone: shines(this.body), lent: this.lent, lost: this.lost, climbed: this.climbed || this.page.lever !== undefined && !this.page.things!.hooked,
     });
   }
 
@@ -151,12 +170,16 @@ export class PageRun {
     this.bridged ||= b.bridging;
     this.jumped ||= b.airTime > 0.15;
     this.climbed ||= b.climbing && b.up > 1;
+    const { shy } = this.page;
+    const gives = (q: Body) => shines(q) && reachesShy(shy!, lampOf(q, { x: 0, y: 0, r: 0 }));
+    this.lent ||= shy !== undefined && inShy(shy, b) && !gives(b) && this.others.some(gives);
     const w = b.wet > 0 ? waterAt(this.page, b.x) : null;
     // What counts is how it got through the middle, not wet feet by the bank.
     if (w && b.x > w.rect.x0 + 8 && b.x < w.rect.x1 - 8) { this.swam = true; this.waded ||= b.mode === 'ground'; }
     for (let i = 0; i < b.eventCount; i++) {
       const k = b.events[i]!.kind;
       if (k === 'flap' || k === 'glide') this.usedWings = true;
+      if (k === 'rubbed') this.lost++;
     }
   }
 
@@ -167,13 +190,16 @@ export class PageRun {
   /** An attempt is a fall, a bump into something, a jump that came down in front of it, a slide back down, being blown off, or going in and coming back out on the same side. */
   private countAttempts(): void {
     const b = this.body;
-    if (b.mode === 'ink') { if (b.t === 0) this.fail(); return; }
+    if (b.mode === 'ink') { if (b.t === 0) { if (this.broke) this.attempts--; this.fail(); this.broke = false; } return; }
+    if (b.mode === 'ground') this.broke = false;
     if (b.hurled >= 0) this.trying = false;
     else if (this.between()) this.trying = true;
     else if (this.trying && b.x < this.page.obstacle.rect.x0 - 1 && !this.onBranches(b)) this.fail();
     for (let i = 0; i < b.eventCount; i++) {
       const k = b.events[i]!.kind;
-      if (k !== 'wall' && k !== 'ceiling' && k !== 'slip' && k !== 'blown' && k !== 'woke' && !(k === 'land' && (b.blocked || this.missed(b)))) continue;
+      if (k === 'snap') { this.attempts++; this.broke = true; }
+      // Blown off the thread or off a stone it falls, and that is counted.
+      if (k !== 'wall' && k !== 'ceiling' && k !== 'slip' && !(k === 'blown' && !this.page.web && !this.page.moths) && k !== 'woke' && !(k === 'land' && (b.blocked || this.missed(b)))) continue;
       if (b.clock - this.lastBump < SAME_BUMP) continue;
       this.lastBump = b.clock;
       this.attempts++;
@@ -196,7 +222,7 @@ export class PageRun {
     this.clearTrace();
   }
 
-  private clearTrace(): void { this.maxHeightOver = 0; this.usedWings = false; this.bridged = false; this.jumped = false; this.swam = this.waded = this.climbed = false; }
+  private clearTrace(): void { this.maxHeightOver = 0; this.usedWings = false; this.bridged = false; this.jumped = false; this.swam = this.waded = this.climbed = this.lent = false; this.lost = 0; }
 
   /** The last safe place it passed, as an index. */
   checkpoint(): number {

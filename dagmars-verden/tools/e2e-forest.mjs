@@ -1,7 +1,7 @@
 // The second chapter with real touches: an old finished book goes on, several creatures work together, and all the tools have room.
 // node tools/e2e-forest.mjs [dev]. Ends with PASS or FAIL. Runs after e2e.mjs, never beside it.
 import { tmpdir } from 'node:os';
-import { start } from './player.mjs';
+import { PAGES, start } from './player.mjs';
 
 const t0 = Date.now(), g = await start({ mode: process.argv[2] ?? 'dist' }), { page } = g;
 let failed = 0;
@@ -20,10 +20,10 @@ const tools = () => page.evaluate(() => { const { rect: r, items, size } = windo
 const roomy = (all, w, h) => all.every((a) => a.x > a.r - 12 && a.x < w - a.r && a.y > 0 && a.y < h - a.r) && all.every((a, i) => all.slice(i + 1).every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 1.5 * a.r));
 
 try {
-  await g.seed({ page: 'shore', hero: 'cat', old: true });
+  await g.seed({ page: 'shore', hero: 'cat', old: 4 });
   const book = await page.evaluate(() => { const { finished, inks, pages } = window.__game.book; return { finished, inks, pages: pages.length }; }), at = await g.state();
   check(at.page === 'gale' && at.x > 55, 'a book that ended after four pages opens where it now goes on', at);
-  check(!book.finished && book.pages === 8 && book.inks.includes('graphite'), 'it is not finished any more, and has the graphite the pond asks for', book);
+  check(!book.finished && book.pages === 12 && book.inks.includes('graphite'), 'it is not finished any more, and has the graphite the pond asks for', book);
   await g.press(1100, 400); await g.until(() => window.__game.mode === 'field' || window.__game.stage?.page.id === 'pond', 30); await g.lift();
   if ((await g.state()).mode === 'field') { await g.run(9); await g.tap(600, 400); }
   await g.until(() => window.__game.mode === 'page' && window.__game.stage.page.id === 'pond', 30); await g.run(0.5);
@@ -51,11 +51,10 @@ try {
   check(place.hero === d.hero && place.others.length === 2, 'stored: who is led, and who is with it', place);
   await g.shot(`${tmpdir()}/dagmar-e2e-flock.png`);
 
-  const all = ['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper'];
-  await g.seed({ page: 'shore', hero: 'cat', done: all });
+  await g.seed({ page: 'shore', hero: 'cat', done: PAGES.slice(0, 8) });
   await g.tap(75, 755); await g.run(8);
   const pad = await tools();
-  check(pad.length === 15 && roomy(pad, 1180, 820), 'four inks, eight pans, rubber, arrow and ball have room beside the sheet', pad);
+  check(pad.length === 16 && roomy(pad, 1180, 820), 'five inks, eight pans, rubber, arrow and ball have room beside the sheet', pad);
   const [night, ball2] = ['night', 'blank'].map((id) => pad.find((i) => i.id === id));
   await g.tap(night.x, night.y); check(await page.evaluate(() => window.__game.sheet.tool.pigment) === 'night', 'the eighth pan can be picked');
   await g.tap(ball2.x, ball2.y); await g.run(0.6); check(await page.evaluate(() => window.__game.sheet.drawing.length) === 0, 'and the ball still clears the sheet');

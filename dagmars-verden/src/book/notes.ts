@@ -33,10 +33,12 @@ type Facts = {
   /** Centre of mass outside the middle of the feet, in parts of the height. - is left. */
   lean: number; legLen: number; stance: number;
 };
-type Kind = 'size' | 'weight' | 'stance' | 'legs' | 'eyes' | 'wings' | 'tail' | 'way' | 'speed' | 'step' | 'leap' | 'wind' | 'head' | 'ink' | 'depth';
+type Kind = 'size' | 'weight' | 'stance' | 'legs' | 'eyes' | 'wings' | 'tail' | 'way' | 'speed' | 'step' | 'leap' | 'wind' | 'head' | 'ink' | 'depth' | 'light';
 type Template = { kind: Kind; when: (f: Facts) => boolean; say: (f: Facts) => string; /** Default 1. Rare traits are worth more. */ weight?: number };
 
 const gait = (f: Facts, w: Rig['locomotion']) => f.e.rig.locomotion === w;
+/** Eyes alone see two squares; the rest is glow. */
+const shines = (f: Facts) => f.e.abilities.lightRadius > 2;
 export const TEMPLATES: Template[] = [
   { kind: 'legs', when: (f) => f.legs.length > 0, say: (f) => `Benlængde ${terns(f.legLen)}.`, weight: 2 },
   { kind: 'legs', when: (f) => f.legs.length > 1 && spread(f.legs) > 0.35, say: () => 'Benene er ikke enige om længden.', weight: 2 },
@@ -72,6 +74,8 @@ export const TEMPLATES: Template[] = [
   { kind: 'step', when: (f) => f.e.abilities.footPressure < 1, say: () => 'Sætter næsten ingen spor.', weight: 2 },
   { kind: 'step', when: (f) => f.e.abilities.noise > 0.7, say: () => 'Høres, før det ses.', weight: 2 },
   { kind: 'step', when: (f) => f.e.abilities.noise < 0.15, say: () => 'Høres ikke.' },
+  { kind: 'step', when: (f) => f.e.abilities.footPressure < 0.5, say: () => 'Træder, som om gulvet er tyndt.', weight: 3 },
+  { kind: 'step', when: (f) => f.legs.length >= 6 && f.e.abilities.footPressure < 2, say: () => 'Vægten er delt ud på mange fødder.', weight: 3 },
   { kind: 'leap', when: (f) => f.e.abilities.jumpHeight >= 2, say: (f) => `Springer ${terns(f.e.abilities.jumpHeight)} op.` },
   { kind: 'leap', when: (f) => f.e.abilities.jumpHeight < 1.2, say: () => 'Springer nødigt.', weight: 2 },
   { kind: 'wind', when: (f) => f.e.abilities.windFactor > 1.2, say: () => 'Holdes inde i blæsevejr.', weight: 2 },
@@ -80,6 +84,11 @@ export const TEMPLATES: Template[] = [
   { kind: 'ink', when: (f) => share(f, 'graphite') > 0.1 && share(f, 'graphite') <= 0.5, say: () => 'Lidt grafit i kroppen. Det kan mærkes.', weight: 3 },
   { kind: 'ink', when: (f) => share(f, 'amber') > 0.5, say: () => 'Mest rav. Klistrer en smule.', weight: 3 },
   { kind: 'step', when: (f) => f.e.abilities.climbs && share(f, 'amber') <= 0.5, say: () => 'Hænger ved.', weight: 3 },
+  { kind: 'light', when: shines, say: (f) => `Lyser ${terns(f.e.abilities.lightRadius)} frem.`, weight: 3 },
+  { kind: 'light', when: (f) => shines(f) && f.e.abilities.lightRadius < 4, say: () => 'Lyser lidt. Nok til at læse ved.', weight: 4 },
+  { kind: 'light', when: (f) => f.e.abilities.lightRadius >= 4, say: () => 'Lyser op. Egner sig ikke til gemmeleg.', weight: 4 },
+  { kind: 'ink', when: (f) => share(f, 'glow') > 0.5, say: () => 'Tændt. Kontakten er ikke fundet.', weight: 3 },
+  { kind: 'ink', when: (f) => share(f, 'glow') > 0 && share(f, 'graphite') > 0.1, say: () => 'Lys og grafit. Det ene synker med det andet.', weight: 3 },
   { kind: 'depth', when: (f) => f.e.abilities.density > 1.6, say: () => 'Synker som en sten.', weight: 3 },
   { kind: 'depth', when: (f) => f.e.abilities.density < 0.6, say: () => 'Ligger højt i vandet.', weight: 2 },
   { kind: 'depth', when: (f) => f.e.abilities.density >= 0.6 && f.e.abilities.density < 0.95, say: () => 'Flyder, men kun lige.', weight: 2 },

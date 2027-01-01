@@ -54,6 +54,7 @@ export class Soft {
       if (l.kind === 'head') { this.heads.push(parts); this.faces.add(parts[parts.length - 1]!); }
       if (l.kind === 'tail') this.tails.push(parts);
       if (l.kind === 'horn') this.horns.push(...parts);
+      if (l.kind === 'arm') for (const p of parts) this.hands.add(p);
       if (l.kind === 'arm') this.arms.push({ parts, side, trunk: isTrunk(l, limbs, rig), held: 0 });
       if (l.kind !== 'wing') continue;
       area += l.area;
@@ -85,11 +86,11 @@ export class Soft {
     }
   }
 
-  /** Water or breath draws everything loose towards this direction (body space), by k. Call after the aims are set. */
-  stream(angle: number, k: number, time: number): void {
+  /** Water or breath draws everything loose towards this direction (body space), by k. Call after the aims are set. arms: whether they too let themselves be drawn. */
+  stream(angle: number, k: number, time: number, arms = true): void {
     if (k < 0.01) return;
     for (const p of this.parts) {
-      if (p.feel === FEEL.wing) continue;
+      if (p.feel === FEEL.wing || !arms && this.hands.has(p)) continue;
       const a = this.pose.joints[p.bone]!.angle + this.pose.turn[0]!;
       p.aim = lerp(p.aim, clamp(wrap(angle - a), -1, 1) * p.feel.limit + 0.13 * Math.sin(2.3 * time + 1.7 * p.bone), k * (this.faces.has(p) ? 0.25 : 1));
     }
@@ -102,7 +103,7 @@ export class Soft {
   step(dt: number, m: Motion, gust: number, time: number): void {
     for (const p of this.parts) {
       const j = this.pose.joints[p.bone]!, f = p.feel, w = 6.2831853 * f.freq, x = m.x + this.pose.x[p.bone]!, y = m.y + this.pose.y[p.bone]!;
-      const vx = clamp((x - p.px) / dt, -30, 30), vy = clamp((y - p.py) / dt, -30, 30);
+      const kept = Number.isNaN(p.px), vx = kept ? p.vx : clamp((x - p.px) / dt, -30, 30), vy = kept ? p.vy : clamp((y - p.py) / dt, -30, 30);
       if (!p.fresh && !m.cut) { p.ax = damp(p.ax, clamp((vx - p.vx) / dt, -90, 90), 22, dt); p.ay = damp(p.ay, clamp((vy - p.vy) / dt, -90, 90), 22, dt); }
       p.px = x; p.py = y; p.vx = vx; p.vy = vy; p.fresh = false;
       const a = j.angle + this.pose.turn[p.bone]!, dx = Math.cos(a), dy = Math.sin(a), len = Math.max(0.5, j.len);
@@ -122,8 +123,19 @@ export class Soft {
     }
   }
 
+  /** The same tail, ears and arms on a body that has been put together anew: they swing on as they did. */
+  takeOver(from: Soft): void {
+    const { joints, rig } = this.pose, { joints: old, rig: was } = from.pose;
+    for (const p of this.parts) for (const o of from.parts) {
+      const a = joints[p.bone]!, b = old[o.bone]!;
+      if (Math.hypot((a.x - b.x) * rig.facing + rig.origin.x - was.origin.x, a.y + rig.origin.y - b.y - was.origin.y) > 0.3 || Math.abs(wrap(a.angle - b.angle)) > 0.4) continue;
+      p.q = o.q; p.v = o.v; p.aim = o.aim; p.along = o.along; p.want = o.want; p.vx = o.vx; p.vy = o.vy; p.ax = o.ax; p.ay = o.ay; p.px = p.py = NaN; p.fresh = false;
+    }
+    this.beat = from.beat; this.open = from.open; this.flutter = from.flutter; this.face = from.face;
+  }
+
   /** 0..1: it turns its face to whoever holds the paper, and the head comes a little nearer. */
-  face = 0; private faces = new Set<Part>();
+  face = 0; private faces = new Set<Part>(); private hands = new Set<Part>();
   /** Hangs bone i on its parent, if it is one of ours. k: 0 = exactly as drawn. */
   hang(i: number, k: number): void {
     const { pose } = this, p = this.parts[this.slot[i]!], l = this.loose[-1 - this.slot[i]!];

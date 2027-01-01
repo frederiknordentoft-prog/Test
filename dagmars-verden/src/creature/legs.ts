@@ -30,6 +30,8 @@ export type Stance = {
   soft: number;
   /** Climbs on something sticky. A tall body holds itself upright there, its feet this far below its hips, in parts of the leg. */
   sticky: boolean; hang: number;
+  /** There is only a little ground here: the feet come together on it. 0..1 runs for its life: hind legs together, then the front ones. */
+  huddle: boolean; gallop: number;
 };
 export type Footfall = { x: Tern; y: Tern; /** 0..1 */ strength: number };
 
@@ -51,7 +53,7 @@ export type Foot = {
   mid: Tern;
   /** Width of the leg against its length, 0..1: a fat leg shortens where a thin one bends. */
   fat: number;
-  phase: number; was: number; state: number;
+  phase: number; /** And in a gallop. */ rush: number; was: number; state: number;
   /** World position while planted or swinging. */
   x: Tern; y: Tern; fromX: Tern; fromY: Tern; u: number; time: number; hold: number;
   /** Body-space position while free. */
@@ -90,13 +92,13 @@ export class Legs {
       const l1 = upper === lower ? chord / 2 : Math.max(0.02, a.len), l2 = upper === lower ? chord / 2 : Math.max(0.02, k.len);
       return {
         upper, lower, hip: { x: a.x, y: a.y }, home, l1, l2, len: Math.max(chord, 0.1), chord, bend: (Math.abs(off) > 0.09 * chord ? Math.sign(off) : 0) as 1 | -1,
-        sole: Math.min(PRESS, -home.y), pad: clamp(0.55 * (l.area / Math.max(0.3, l.length)) + 0.12, 0.24, 0.65), room: 9, peg: Math.max(0, -home.y - SOLE - 0.2 * chord), mid: home.x, fat: clamp((2.2 * l.area) / (chord * chord) - 0.25, 0, 1), phase: 0, was: 0, state: FREE, x: 0, y: 0, fromX: 0, fromY: 0, u: 0, time: 0.2, hold: 0, bx: home.x, by: home.y, sx: home.x, sy: home.y, tilt: 0, slope: 0, floor: 0, tx: 0, ty: 0, thread: 0,
+        sole: Math.min(PRESS, -home.y), pad: clamp(0.55 * (l.area / Math.max(0.3, l.length)) + 0.12, 0.24, 0.65), room: 9, peg: Math.max(0, -home.y - SOLE - 0.2 * chord), mid: home.x, fat: clamp((2.2 * l.area) / (chord * chord) - 0.25, 0, 1), phase: 0, rush: 0, was: 0, state: FREE, x: 0, y: 0, fromX: 0, fromY: 0, u: 0, time: 0.2, hold: 0, bx: home.x, by: home.y, sx: home.x, sy: home.y, tilt: 0, slope: 0, floor: 0, tx: 0, ty: 0, thread: 0,
       };
     }).sort((a, b) => a.home.x - b.home.x);
     const n = this.feet.length;
     this.feet.forEach((f, i) => {
       f.phase = n <= 1 ? 0 : n === 2 ? i * 0.5 : n === 4 ? (i === 0 || i === 3 ? 0 : 0.5) + (i > 1 ? 0.07 : 0) : n === 3 ? i / 3 : (i * 0.38) % 1;
-      f.was = f.phase;
+      f.rush = n === 4 ? [0, 0.14, 0.48, 0.34][i]! : f.phase; f.was = f.phase;
       // Straight legs: knees go forward, but the hind legs of a four-legged body fold the other way.
       f.bend ||= n >= 4 && i < n / 2 ? -1 : 1;
     });
@@ -107,6 +109,17 @@ export class Legs {
     this.length = this.feet.reduce((m, f) => Math.max(m, f.len), 0);
     this.reach = Math.min(this.length * (n >= 5 ? 0.42 : 0.95) * (1 - 0.4 * (this.feet[0]?.fat ?? 0)), 2 * this.feet.reduce((m, f) => Math.min(m, f.room), 9));
     this.falls = Array.from({ length: 16 }, () => ({ x: 0, y: 0, strength: 0 }));
+  }
+
+  /** Goes on in the stride of the body this one came out of: what stood there still does, and keeps its turn, also where one is missing now. dx, dy: how far the middle of the body has moved. */
+  takeOver(from: Legs, dx: Tern, dy: Tern, dir: number): void {
+    const { rig } = this.pose, { rig: was } = from.pose;
+    this.cycle = from.cycle; this.dip = from.dip; this.tip = from.tip; this.stride = from.stride; this.duty = from.duty;
+    for (const f of this.feet) for (const o of from.feet) {
+      if (Math.hypot((f.home.x * rig.facing + rig.origin.x) - (o.home.x * was.facing + was.origin.x), f.home.y + rig.origin.y - o.home.y - was.origin.y) > 0.35) continue;
+      f.phase = o.phase; f.rush = o.rush; f.was = o.was; f.state = o.state; f.x = o.x; f.y = o.y; f.fromX = o.fromX; f.fromY = o.fromY; f.u = o.u; f.time = o.time; f.hold = o.hold;
+      f.bx = o.bx - dx * dir; f.by = o.by - dy; f.slope = o.slope; f.tilt = o.tilt; f.floor = o.floor;
+    }
   }
 
   /** The body has been turned over like a sheet of paper: the feet went with it. */
@@ -146,7 +159,7 @@ export class Legs {
       if (s.hook) { this.haul(f, i, dt, s); continue; }
       if (s.skid) { this.skid(f, i, dt, s); continue; }
       if (!s.grounded || i >= this.allowed || i === this.idleFoot) { this.fly(f, i, dt, s); continue; }
-      const p = (this.cycle + f.phase) % 1, lead = s.speed * this.duty * (this.stride / Math.max(pace, 0.3)) * 0.5 * walking;
+      const p = (this.cycle + lerp(f.phase, f.rush, s.gallop)) % 1, lead = s.speed * this.duty * (this.stride / Math.max(pace, 0.3)) * 0.5 * walking;
       const due = pace > 0.3 && p >= this.duty && f.was < this.duty;
       f.was = p;
       if (f.state === FREE) this.land(f, s, lead);
@@ -183,13 +196,13 @@ export class Legs {
   /** World x near `to` where the leg has room to stand: before a wall it puts the foot down in front of it. */
   private footing(f: Foot, s: Stance, to: Tern): Tern {
     const hip = s.y + this.pose.mapY(this.parent(f), f.hip.x, f.hip.y) + f.sole + lerp(0.5, 0.78, f.fat) * f.chord;
-    for (let k = 0; k < 6 && s.ground(to) < hip; k++) to = lerp(to, s.x, 0.22);
+    for (let k = 0; k < 6 && (s.ground(to) < hip || s.huddle && isVoid(s.ground(to))); k++) to = lerp(to, s.x, 0.22);
     return to;
   }
   private neighbourUp(i: number): boolean { return this.feet[i - 1]?.state === SWING || this.feet[i + 1]?.state === SWING; }
   private tooFar(f: Foot, s: Stance): boolean {
     const hx = this.pose.mapX(this.parent(f), f.hip.x, f.hip.y), hy = this.pose.mapY(this.parent(f), f.hip.x, f.hip.y);
-    if (Math.abs((f.x - s.x) * s.dir - f.mid) > 0.62 * this.reach + 0.3) return true;
+    if (Math.abs((f.x - s.x) * s.dir - (s.huddle ? (this.footing(f, s, s.x + s.dir * f.mid) - s.x) * s.dir : f.mid)) > 0.62 * this.reach + 0.3) return true;
     return Math.hypot((f.x - s.x) * s.dir - hx, f.y - s.y - hy) > STRETCH * Math.max(f.chord, 0.94 * (f.l1 + f.l2));
   }
   private parent(f: Foot): number { return this.pose.joints[f.upper]!.parent; }

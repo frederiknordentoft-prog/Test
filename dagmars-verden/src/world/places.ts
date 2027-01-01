@@ -1,6 +1,7 @@
 import type { PageId } from '../core/types';
 import type { PageDef } from '../sim/page';
 import type { Baked } from './builder';
+import { sculpt, type Cut } from './hand';
 import { chasm } from './pages/chasm';
 import { crevice } from './pages/crevice';
 import { gale } from './pages/gale';
@@ -22,10 +23,10 @@ export const PLACES: Record<PageId, Place> = { shore, chasm, crevice, gale, pond
 /** A layer whose paper has been cut: plain numbers, ready for the graphics card. */
 export type Sheets = Omit<LayerDef, 'paper'> & { baked: Baked };
 export type MoverSheets = Omit<Mover, 'paper'> & Sheets;
-export type Composed = Omit<Scene, 'far' | 'ground' | 'near' | 'over' | 'front' | 'movers'> & { far: Sheets[]; ground: Sheets; near: Sheets[]; over: Sheets; front: Sheets[]; movers: MoverSheets[] };
+export type Composed = Omit<Scene, 'far' | 'ground' | 'near' | 'over' | 'front' | 'movers'> & { far: Sheets[]; ground: Sheets; near: Sheets[]; over: Sheets; front: Sheets[]; movers: MoverSheets[]; /** Viskeren's hand, where it comes. */ hand?: Cut };
 
 /** Cut all the paper of a page. The heavy part of opening one, and free of anything a worker does not have. */
 export function compose(page: PageDef): Composed {
   const s = PLACES[page.id].build(page), cut = <T extends LayerDef>({ paper, ...d }: T) => ({ ...d, baked: paper.bake() });
-  return { ...s, far: s.far.map(cut), ground: cut(s.ground), near: s.near.map(cut), over: cut(s.over), front: s.front.map(cut), movers: (s.movers ?? []).map(cut) };
+  return { ...s, far: s.far.map(cut), ground: cut(s.ground), near: s.near.map(cut), over: cut(s.over), front: s.front.map(cut), movers: (s.movers ?? []).map(cut), hand: page.chase && sculpt() };
 }

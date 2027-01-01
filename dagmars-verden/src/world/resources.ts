@@ -1,12 +1,16 @@
 import { drawFull, FULL_VS, Mesh, Program, Target, type GL } from '../core/gl';
 import { smooth } from '../core/math';
+import type { RGB } from '../core/palette';
 import { rng } from '../core/rng';
 import { ATTRIBS } from './builder';
 import { outline, type Pt } from './geom';
 import { RESIN_FS, RESIN_VS, WATER_FS, WATER_VS } from './lake';
+import { FLY_FS, FLY_VS } from './moths';
 import type { Sky } from './scene';
 import * as S from './shader';
+import { SHY_FS, SHY_VS } from './shy';
 import { bakeTextures } from './textures';
+import { SILK_FS, SILK_VS } from './web';
 
 export type Kit = ReturnType<typeof makeKit>;
 let kit: { gl: GL; made: Kit } | null = null;
@@ -27,6 +31,9 @@ function makeKit(gl: GL) {
     grid: new Program(gl, FULL_VS, S.GRID_FS),
     water: new Program(gl, WATER_VS, WATER_FS, ['aAt']),
     resin: new Program(gl, RESIN_VS, RESIN_FS, ['aAt']),
+    fly: new Program(gl, FLY_VS, FLY_FS, ['aFly', 'aLook']),
+    silk: new Program(gl, SILK_VS, SILK_FS, ['aAt', 'aOf']),
+    shy: new Program(gl, SHY_VS, SHY_FS, ['aArm', 'aBow']),
     birdMesh: birdMesh(gl), motes: motes(gl),
   };
 }
@@ -72,11 +79,12 @@ function birdMesh(gl: GL): Mesh {
 const DUST = 60;
 function motes(gl: GL): Mesh { const r = rng(90); return new Mesh(gl, [4], Float32Array.from({ length: DUST * 4 }, () => r())); }
 
+const BARE: RGB = [0.985, 0.965, 0.915];
 export function bakeSky(gl: GL, k: Kit, s: Sky): Target {
   const t = new Target(gl, 1024, 768, { mips: false });
   t.bind();
   gl.disable(gl.BLEND);
-  k.skyBake.use().set('uWash', k.wash).set('uTop', s.top).set('uMid', s.mid).set('uLow', s.low).set('uBand', s.band).set('uSunC', s.sun).set('uSunAt', s.sunAt).set('uCloud', s.cloud).set('uHor', s.horizon);
+  k.skyBake.use().set('uWash', k.wash).set('uTop', s.top).set('uMid', s.mid).set('uLow', s.low).set('uBand', s.band).set('uSunC', s.sun).set('uSunAt', s.sunAt).set('uCloud', s.cloud).set('uHor', s.horizon).set('uBare', s.bare ?? BARE);
   drawFull(gl);
   gl.enable(gl.BLEND);
   return t;

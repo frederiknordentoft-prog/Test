@@ -4,8 +4,8 @@ import type { Rng } from '../core/rng';
 import type { OneShot, Surface } from './api';
 import { bell, between, bubble, clean, crackle, creak, friction, mono, ring, seconds, strike, Svf, SR, wander, white, type Clip } from './dsp';
 
-/** db: loudness of the loudest moment. far: heard in the room rather than at the hand. */
-export type Recipe = { takes: number; db: number; far?: boolean; make: (r: Rng) => Clip };
+/** db: loudness of the loudest moment. far: heard in the room rather than at the hand. low: nothing up high in it, kept at half rate. midi: its pitch, when it has one and takes it from the key of the page. */
+export type Recipe = { takes: number; db: number; far?: boolean; low?: boolean; midi?: number; make: (r: Rng) => Clip };
 
 const WOOD = [[196, 0.09, 1], [331, 0.07, 0.8], [588, 0.05, 0.45], [1010, 0.03, 0.22], [1720, 0.018, 0.1]] as const;
 const STICK = [[930, 0.045, 0.7], [1690, 0.032, 1], [2870, 0.02, 0.5], [4300, 0.012, 0.25]] as const;
@@ -58,6 +58,25 @@ function coo(out: Float32Array, r: Rng, t: number, dur: number, from: number, to
     out[n0 + i]! += (Math.sin(ph) + 0.12 * Math.sin(2 * ph + 0.5) + throat.run(white(r)).bp * 0.5) * bell(0.3, 0.8)(u) * gain;
   }
 }
+
+/** Thin glass touched with a wet finger tip: it swells before it rings. */
+function glassy(out: Float32Array, r: Rng, t: number, f: number, t60: number, gain: number, hit = 0.02) {
+  const beat = between(r, 0.4, 1.1);
+  ring(out, { t, f: f - beat / 2, t60, gain: gain * 0.5, hit });
+  ring(out, { t, f: f + beat / 2, t60: t60 * 0.8, gain: gain * 0.4, hit, phase: 0.7 });
+  ring(out, { t, f: f * 2.006, t60: t60 * 0.5, gain: gain * 0.14, hit });
+  ring(out, { t, f: f * 2.74 * between(r, 0.99, 1.01), t60: t60 * 0.35, gain: gain * 0.1, hit: hit * 0.5 });
+  ring(out, { t, f: f * 5.3 * between(r, 0.99, 1.01), t60: t60 * 0.14, gain: gain * 0.05, hit: hit * 0.3 });
+}
+/** Silk under tension: almost only its own note. */
+function silk(out: Float32Array, r: Rng, t: number, f: number, t60: number, gain: number) {
+  const place = between(r, 0.7, 1.15);
+  for (let n = 1; n <= 7; n++) ring(out, { t, f: n * f * (1 + 0.0006 * n * n), t60: (t60 * between(r, 0.85, 1.1)) / (1 + 0.5 * (n - 1)), gain: (gain * 0.5 * Math.abs(Math.sin(n * place))) / n ** 0.9, hit: 0.0014, bend: 1.012, bendT: 0.05, phase: n });
+  friction(out, r, { t, dur: 0.03, env: bell(0.2, 2), f: () => 3200, grit: 0.3, gain: gain * 0.16 });
+}
+/** A pencil line, drawn or taken away, there and back. */
+const scribble = (out: Float32Array, r: Rng, t: number, dur: number, f: number, gain: number) =>
+  friction(out, r, { t, dur, env: bell(0.45, 0.9), f: (u) => f * (0.75 + 0.5 * Math.sin(Math.PI * u)), q: 1.1, grit: 0.85, gritHz: 150, gain });
 
 const shot = (dur: number, fn: (out: Float32Array, r: Rng) => void, fadeOut = 0.04) => (r: Rng): Clip => {
   const out = seconds(dur); fn(out, r); return mono(clean(out, SR, 45, 0.001, fadeOut));
@@ -250,7 +269,7 @@ export const SHOTS: Record<OneShot, Recipe> = {
     for (let i = 0, t = 0.14; i < 3; i++, t += between(r, 0.05, 0.13)) bubble(o, { t, f: between(r, 260, 620), rise: between(r, 1.3, 1.8), t60: between(r, 0.04, 0.09), gain: between(r, 0.08, 0.26) });
   }, 0.15) },
   // Fibres sliding on fibres deep inside a trunk. The engine plays it higher the further it is bent.
-  groan: { takes: 5, db: -29, make: shot(1.35, (o, r) => {
+  groan: { takes: 5, db: -29, low: true, make: shot(1.35, (o, r) => {
     const slow = between(r, 15, 21), lift = between(r, 1.3, 1.9), peak = between(r, 0.3, 0.65);
     creak(o, r, { dur: 1.2, env: bell(peak, 1.2), rate: (u) => slow * (1 + lift * bell(peak)(u)), body: TRUNK, gain: 1.3 });
     creak(o, r, { t: between(r, 0.1, 0.35), dur: 0.6, env: bell(0.4), rate: (u) => slow * lerp(3, 4.4, u), body: [[330, 12, 0.6], [690, 14, 0.5]], gain: 0.5 });
@@ -293,7 +312,7 @@ export const SHOTS: Record<OneShot, Recipe> = {
   }, 0.1) },
 
   // Far off between the trunks. Low and round, five soft notes that lean on the second, two or three times over.
-  pigeon: { takes: 3, db: -39, far: true, make: shot(8.2, (o, r) => {
+  pigeon: { takes: 3, db: -39, far: true, low: true, make: shot(8.2, (o, r) => {
     const f = between(r, 372, 418), times = r() < 0.5 ? 2 : 3;
     for (let k = 0, t = 0.05; k < times; k++) {
       for (const [d, a, b, g, gap] of [[0.2, 0.95, 1, 0.5, 0.07], [0.56, 1.07, 1, 1, 0.12], [0.46, 1, 0.95, 0.8, 0.2], [0.24, 0.97, 0.99, 0.6, 0.06], [0.32, 1, 0.93, 0.62, 0.42]] as const) {
@@ -318,6 +337,101 @@ export const SHOTS: Record<OneShot, Recipe> = {
     const f = between(r, 0.85, 1.2), n = 9 + Math.floor(r() * 6);
     for (let i = 0, t = 0.005; i < n; i++, t += lerp(0.062, 0.045, i / n)) strike(o, r, [[520 * f, 0.05, 1], [1090 * f, 0.03, 0.7], [2100 * f, 0.012, 0.25]], { t, gain: 0.5 * Math.sin((Math.PI * (i + 1.2)) / (n + 1.4)), loose: 0.02 });
   }, 0.1) },
+  // ---- The night. ----
+  // A stone of light: ink running out into a surface, and the surface found.
+  stoneLit: { takes: 3, db: -34, midi: 81, make: shot(1.6, (o, r) => {
+    glassy(o, r, 0.03, 880, 1.5, 0.5, 0.03);
+    friction(o, r, { dur: 0.4, env: bell(0.5), f: (u) => lerp(900, 3000, u), q: 1, grit: 0.7, gritHz: 40, gain: 0.07 });
+    for (let i = 0; i < 3; i++) bubble(o, { t: between(r, 0.01, 0.2), f: between(r, 900, 1900), rise: 1.5, t60: 0.035, gain: between(r, 0.03, 0.07) });
+  }, 0.3) },
+  // And lost: the note sinks as it goes, and the ink runs back.
+  stoneGone: { takes: 3, db: -38, midi: 81, make: shot(1, (o, r) => {
+    ring(o, { f: 872, t60: 0.75, gain: 0.4, hit: 0.03, bend: 1.03, bendT: 0.16 }); ring(o, { f: 1750, t60: 0.3, gain: 0.06, hit: 0.02, bend: 1.03, bendT: 0.16 });
+    friction(o, r, { t: 0.02, dur: 0.7, env: bell(0.2, 1.5), f: (u) => lerp(2300, 600, u ** 0.6), q: 1, grit: 0.8, gritHz: 30, gain: 0.11 });
+    drops(o, r, 0.1, 0.6, 6, -1, 0.05);
+  }, 0.2) },
+  pluck: { takes: 4, db: -34, midi: 81, make: shot(1.5, (o, r) => { silk(o, r, 0.002, 880, 1.35, 0.6); }, 0.3) },
+  // Fibres of silk sliding on each other. The engine plays it higher the nearer it is to giving way.
+  threadCreak: { takes: 6, db: -38, make: shot(0.75, (o, r) => {
+    const slow = between(r, 26, 38), peak = between(r, 0.35, 0.7);
+    creak(o, r, { dur: between(r, 0.4, 0.68), env: bell(peak, 1.2), rate: (u) => slow * (1 + 1.3 * bell(peak)(u)), body: [[720, 10, 0.5], [1420, 13, 0.9], [2650, 12, 0.5]], gain: 1 });
+    crackle(o, r, { dur: 0.55, rate: (u) => 30 * bell(peak)(u), lo: 1500, hi: 4200, ring: 0.005, gain: 0.3 });
+  }, 0.1) },
+  // One dry tick, the tension runs out both ways, and the ends float down.
+  threadSnap: { takes: 2, db: -27, make: shot(1.7, (o, r) => {
+    strike(o, r, [[1310, 0.05, 0.8], [2480, 0.03, 1], [4100, 0.014, 0.5]], { t: 0.003, gain: 0.5, hit: 0.0003 });
+    ring(o, { t: 0.004, f: 392, t60: 0.32, gain: 0.26, hit: 0.001, bend: 1.3, bendT: 0.02 }); ring(o, { t: 0.02, f: 294, t60: 0.28, gain: 0.16, hit: 0.002, bend: 1.25, bendT: 0.03 });
+    friction(o, r, { t: 0.01, dur: 0.5, env: bell(0.08, 1.8), f: (u) => lerp(4200, 700, u ** 0.5), q: 1.3, grit: 0.5, gritHz: 40, gain: 0.28 });
+    friction(o, r, { t: 0.3, dur: 1.2, env: bell(0.3, 1.2), f: (u) => lerp(1700, 1100, u), q: 0.8, grit: 0.9, gritHz: 22, gain: 0.07 });
+  }, 0.4) },
+  threadMend: { takes: 2, db: -34, midi: 81, make: shot(2.1, (o, r) => {
+    friction(o, r, { dur: 1, env: bell(0.75), f: (u) => lerp(1200, 3600, u), q: 1.4, grit: 0.8, gritHz: 26, gain: 0.1 });
+    [[0.35, 440, 0.24], [0.62, 659.3, 0.28], [0.95, 880, 0.5]].forEach(([t, f, g]) => silk(o, r, t!, f!, 1, g!));
+  }, 0.4) },
+  // A curtain of soft wet arms gathering itself up: many small mouths letting go, and water let past.
+  shyOpen: { takes: 2, db: -30, low: true, make: shot(2.6, (o, r) => {
+    friction(o, r, { dur: 2.3, env: bell(0.4, 1.2), f: (u) => lerp(260, 620, u), q: 1.1, grit: 0.7, gritHz: 11, gain: 0.55 });
+    for (let t = 0.05; t < 1.9; t += between(r, 0.05, 0.16)) bubble(o, { t, f: between(r, 230, 420) * (1 + 0.5 * t), rise: between(r, 1.15, 1.5), t60: between(r, 0.05, 0.11), gain: between(r, 0.05, 0.2) * bell(0.35)(0.04 + t / 2) });
+    creak(o, r, { t: 0.1, dur: 1.7, env: bell(0.4), rate: (u) => 12 + 14 * bell(0.5)(u), body: [[210, 5, 1], [470, 6, 0.5]], gain: 0.35 });
+  }, 0.5) },
+  shyClose: { takes: 2, db: -31, low: true, make: shot(1.9, (o, r) => {
+    friction(o, r, { dur: 1.6, env: bell(0.3, 1.3), f: (u) => lerp(640, 230, u), q: 1, grit: 0.6, gritHz: 12, gain: 0.6 });
+    for (let t = 0.05; t < 1.2; t += between(r, 0.06, 0.17)) bubble(o, { t, f: between(r, 300, 520) * (1 - 0.35 * t), rise: between(r, 0.72, 0.9), t60: between(r, 0.05, 0.1), gain: between(r, 0.05, 0.16) });
+    ring(o, { t: 0.95, f: 128, t60: 0.3, hit: 0.03, bend: 1.3, bendT: 0.06, gain: 0.35 });
+  }, 0.4) },
+  // Small ones first, and the big one that held them back.
+  bubbles: { takes: 5, db: -35, low: true, make: shot(1.5, (o, r) => {
+    for (let i = 0, t = 0.01, n = 4 + Math.floor(r() * 6); i < n && t < 1.15; i++, t += between(r, 0.05, 0.19)) bubble(o, { t, f: between(r, 260, 760) * (1 + 0.3 * t), rise: between(r, 1.25, 1.7), t60: between(r, 0.05, 0.13), gain: between(r, 0.1, 0.5) * (1 - 0.5 * t) });
+    friction(o, r, { dur: 1.1, env: bell(0.3, 1.4), f: () => 380, q: 1, grit: 0.7, gritHz: 16, gain: 0.07 });
+  }, 0.3) },
+  mothBrush: { takes: 5, db: -36, make: shot(0.5, (o, r) => {
+    flutter(o, r, 0.01, between(r, 0.26, 0.4), between(r, 24, 31), 0.45);
+    friction(o, r, { dur: 0.36, env: bell(0.4), f: () => between(r, 1500, 1700), q: 0.6, grit: 0.9, gritHz: 27, gain: 0.25 });
+  }, 0.1) },
+  // Finger tips as wide as a table, put down one after another on a sheet that gives.
+  handSet: { takes: 4, db: -25, low: true, make: shot(1.3, (o, r) => {
+    for (let i = 0, t = 0.004; i < 4; i++, t += between(r, 0.035, 0.085)) thud(o, r, t, between(r, 92, 128), between(r, 0.4, 0.75) * (i ? 0.75 : 1));
+    friction(o, r, { t: 0.01, dur: 0.75, env: bell(0.12, 1.8), f: (u) => lerp(900, 380, u), q: 0.5, grit: 0.75, gritHz: 24, gain: 0.55 });
+    crackle(o, r, { t: 0.02, dur: 0.9, rate: (u) => 110 * (1 - u) ** 2, lo: 500, hi: 2600, ring: 0.008, gain: 0.45 });
+    air(o, r, 0, 0.3, 110, 300, 0.5, 0.2);
+  }, 0.3) },
+  // A line is taken off the paper: five rubs, each with less left to take, and the crumbs are brushed aside.
+  rubOut: { takes: 3, db: -27, make: shot(1.9, (o, r) => {
+    let t = 0.01;
+    for (let i = 0; i < 5; i++) {
+      const d = between(r, 0.13, 0.17) + 0.012 * i, g = 1 - 0.13 * i;
+      friction(o, r, { t, dur: d, env: bell(0.5, 0.8), f: (u) => (i % 2 ? 1 : 1.18) * (430 + 260 * Math.sin(Math.PI * u)), q: 1.4, grit: 0.45, gritHz: 90, gain: 0.8 * g });
+      scribble(o, r, t, d, 2100 - 230 * i, 0.26 * g * g);
+      t += d * 0.95;
+    }
+    crackle(o, r, { t: 0.1, dur: 1, rate: (u) => 90 * bell(0.45)(u), lo: 500, hi: 1900, ring: 0.007, gain: 0.5, pow: 1.8 });
+    friction(o, r, { t: t + 0.18, dur: 0.5, env: bell(0.35, 1.4), f: (u) => lerp(1500, 2300, u), q: 0.7, grit: 0.8, gritHz: 60, gain: 0.14 });
+  }, 0.25) },
+  // Every line finds its way home: pencil strokes from all sides, longer and calmer, and a last one that closes.
+  linesBack: { takes: 1, db: -28, far: true, make: shot(3.4, (o, r) => {
+    for (let i = 0; i < 17; i++) { const u = i / 17; scribble(o, r, 2.3 * u ** 1.15 + between(r, 0, 0.05), between(r, 0.1, 0.2) + 0.22 * u, between(r, 1300, 2700), between(r, 0.1, 0.28) * (0.5 + 0.6 * Math.sin(Math.PI * (0.15 + 0.7 * u)))); }
+    friction(o, r, { dur: 2.9, env: (u) => bell(0.8)(u) * u, f: (u) => lerp(300, 1100, u), q: 0.9, grit: 0.6, gritHz: 14, gain: 0.16 });
+    drops(o, r, 0.1, 2.5, 30, 1, 0.14);
+    scribble(o, r, 2.62, 0.46, 1500, 0.34);
+    thud(o, r, 2.98, 150, 0.14);
+  }, 0.4) },
+  // Nobody has seen it yet.
+  owl: { takes: 3, db: -41, far: true, low: true, make: shot(5.6, (o, r) => {
+    const f = between(r, 318, 356);
+    coo(o, r, 0.05, 0.85, f * 1.05, f, 0.9);
+    if (r() < 0.7) { let t = between(r, 2.1, 2.7); for (const d of [0.16, 0.2, 0.9]) { coo(o, r, t, d, f * 1.04, f * (d > 0.5 ? 0.97 : 1), d > 0.5 ? 0.85 : 0.5); t += d + between(r, 0.07, 0.14); } }
+  }, 0.4) },
+  drip: { takes: 5, db: -41, far: true, make: shot(0.8, (o, r) => {
+    const f = between(r, 780, 1500);
+    bubble(o, { t: 0.004, f, rise: 1.25, t60: 0.1, gain: 0.5 }); ring(o, { t: 0.004, f: f * 2.4, t60: 0.02, gain: 0.1, hit: 0.0004 });
+    if (r() < 0.5) bubble(o, { t: between(r, 0.14, 0.34), f: f * between(r, 1.15, 1.5), rise: 1.3, t60: 0.06, gain: 0.16 });
+  }, 0.2) },
+  // Something the size of a hill makes itself comfortable, far below.
+  settle: { takes: 3, db: -39, far: true, low: true, make: shot(3, (o, r) => {
+    const k = between(r, 0.88, 1.15);
+    creak(o, r, { dur: 2.5, env: bell(0.35, 1.3), rate: (u) => 9 + 8 * bell(0.4)(u), body: [[132 * k, 8, 1], [214 * k, 10, 0.8], [361 * k, 11, 0.4]], gain: 1 });
+    friction(o, r, { t: 0.1, dur: 2.6, env: bell(0.4, 1.3), f: (u) => lerp(210, 150, u), q: 1.4, grit: 0.5, gritHz: 7, gain: 0.5 });
+  }, 0.6) },
 };
 
 /** Footsteps: the ground answers (one clip), and the weight answers (thump, mixed in by mass). */
@@ -382,6 +496,20 @@ export const STEPS: Record<Surface, Recipe> = {
     ring(o, { t: t + 0.05, f: between(r, 140, 170), t60: 0.08, hit: 0.004, gain: 0.35 });
     friction(o, r, { t: t + 0.045, dur: 0.14, env: bell(0.15, 2), f: () => 620, q: 0.7, grit: 0.4, gain: 0.35 });
   }, 0.08) },
+  // Deeper down there is only the weight, and the cloud it raises.
+  deep: { takes: STEP_TAKES, db: -36, low: true, make: shot(0.6, (o, r) => {
+    thud(o, r, 0.01, between(r, 84, 98), 0.5);
+    friction(o, r, { dur: 0.5, env: bell(0.25, 1.5), f: (u) => lerp(330, 170, u), q: 0.9, grit: 0.35, gritHz: 14, gain: 0.8 });
+    if (r() < 0.4) bubble(o, { t: between(r, 0.12, 0.25), f: between(r, 240, 400), rise: 1.4, t60: 0.08, gain: 0.12 });
+  }, 0.2) },
+  // Light carries one the way thin ice does.
+  lit: { takes: STEP_TAKES, db: -34, make: step(0.34, (o, r) => {
+    strike(o, r, [[1180, 0.13, 0.5], [2390, 0.07, 0.4], [3960, 0.03, 0.2], [310, 0.05, 0.6]], { t: 0.002, gain: 0.32, hit: 0.0025, loose: 0.05 });
+    bubble(o, { t: between(r, 0.02, 0.05), f: between(r, 700, 1100), rise: 1.3, t60: 0.03, gain: 0.1 });
+  }) },
+  thread: { takes: STEP_TAKES, db: -38, make: step(0.16, (o, r) => {
+    strike(o, r, [[640, 0.03, 0.6], [1510, 0.02, 0.6], [2900, 0.01, 0.3]], { t: 0.002, gain: 0.3, hit: 0.001, loose: 0.12 });
+  }) },
 };
 export const THUMP: Recipe = { takes: STEP_TAKES, db: -27, make: shot(0.3, (o, r) => {
   thud(o, r, 0.002, between(r, 86, 104), 0.8);

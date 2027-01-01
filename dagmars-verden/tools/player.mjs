@@ -4,6 +4,8 @@ import { serve, launch, newPage } from './browser.mjs';
 
 export const golden = (n) => JSON.parse(readFileSync(new URL(`../fixtures/golden/${n}.json`, import.meta.url), 'utf8'));
 
+export const PAGES = ['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand'];
+
 export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = '', page: reuse } = {}) {
   const s = reuse ? null : await serve(mode), b = reuse ? null : await launch(), p = reuse ?? await newPage(b, { w, h, dpr });
   // The game's own loop never starts: software WebGL would spend all the time on pictures nobody looks at.
@@ -50,8 +52,8 @@ export async function start({ w = 1180, h = 820, dpr = 1, mode = 'dev', query = 
     },
     /** Start inside a saved book: page, golden drawing of the one who is there, and which pages have their colour. */
     async seed({ page = 'shore', hero = 'cat', done = [], others = [], map = (q) => q, ink = null, old = false } = {}) {
-      // done: 'before' means every page before this one. ink: the material the one who is there is drawn in. old: a finished book from when there were four pages.
-      const order = ['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper'].slice(0, old ? 4 : 8), pig = ['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night'];
+      // done: 'before' means every page before this one. ink: the material the one who is there is drawn in. old: a finished book from when there were only so many pages.
+      const order = PAGES.slice(0, old || PAGES.length), pig = ['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night', 'moon', 'abyss', 'dew', 'dawn'];
       if (done === 'before') done = order.slice(0, order.indexOf(page));
       if (old) done = order;
       const at = (i) => new Date(1.7e12 + i * 1000).toISOString();

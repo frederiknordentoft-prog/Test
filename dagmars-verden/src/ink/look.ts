@@ -92,10 +92,11 @@ const PEN = {
   float gl=smoothstep(0.55,0.95,up)*smoothstep(0.012,0.032,sd)*smoothstep(0.085,0.045,sd)*smoothstep(0.30,0.55,grain(p*0.9+1.0).b); c=mix(c,vec3(1.0,0.965,0.86),0.9*gl); a=max(a,cover*gl);
   float bubble=smoothstep(0.74,0.80,g2.b)*core; c=mix(c,vec3(1.0,0.80,0.42),0.45*bubble);`,
   glow: `
-  float sd=f.r+(g.a-0.5)*0.03, cover=smoothstep(-aa,aa,sd), core=smoothstep(0.0,0.10,sd);
-  float halo=exp(-max(-f.r,0.0)*13.0)*0.55*smoothstep(-0.29,-0.12,f.r);
-  c=mix(vec3(0.16,0.62,0.55),vec3(0.80,1.0,0.94),core*(0.75+0.25*g.b)+0.2*f.b);
-  c=mix(vec3(0.36,0.88,0.75),c,cover); a=max(cover*0.97,halo*(0.75+0.4*g.r));`,
+  // On paper nothing can be lighter than the paper: a white heart, colour only where it ends, and a wide fall-off that the eye takes for light.
+  float sd=f.r+(g.a-0.5)*0.03, cover=smoothstep(-aa,aa,sd), core=smoothstep(0.0,0.065,sd);
+  float halo=(0.62*exp(-max(-f.r,0.0)*17.0)+0.34*exp(-max(-f.r,0.0)*6.5))*smoothstep(-0.29,-0.10,f.r);
+  c=mix(vec3(0.10,0.66,0.57),vec3(0.90,1.0,0.97),core*(0.85+0.15*g.b)+0.15*f.b);
+  c=mix(vec3(0.27,0.87,0.73),c,cover); a=max(cover*0.97,halo*(0.82+0.3*g.r));`,
 };
 const WEIGHT = { ink: 'vec4(0)', feather: 'vec4(1,0,0,0)', graphite: 'vec4(0,1,0,0)', amber: 'vec4(0,0,1,0)', glow: 'vec4(0,0,0,1)' };
 

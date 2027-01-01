@@ -6,6 +6,7 @@ import { rng } from '../core/rng';
 import { profileAt, type PageDef, type Profile, type Zone } from '../sim/page';
 import { Puffs } from './puffs';
 import type { Kit } from './resources';
+import { NIGHT_GLSL } from './dark';
 import type { Resin, Water } from './scene';
 import { FRONT_GLSL, RUN_GLSL } from './shader';
 
@@ -14,7 +15,7 @@ type WaterZone = Extract<Zone, { kind: 'water' }>; type ResinZone = Extract<Zone
 const ROOM = 0.6;
 const RINGS = 8, RING_S = 2.6;
 
-const PAINT = FRAME_GLSL + FRONT_GLSL + 'uniform sampler2D uPaper,uWash;\n' + RUN_GLSL;
+const PAINT = FRAME_GLSL + FRONT_GLSL + 'uniform sampler2D uPaper,uWash;\n' + RUN_GLSL + NIGHT_GLSL;
 /** aAt: x, height of the ground there, and 0 at the surface .. 1 at the bottom. uPart: 0 the water behind, 1 the far half of the rings, 2 everything in front. */
 export const WATER_VS = FRAME_GLSL + `in vec3 aAt; uniform float uPart,uZ; uniform vec4 uPool; out vec2 vP; out float vG;
 void main(){ float top=uPool.x-(uPart>.5?${ROOM}:0.), low=uPart==1.?uPool.x:max(aAt.y+(uPart>1.?0.:.35),uPool.x); vG=aAt.y; vP=vec2(aAt.x,mix(top,low,aAt.z)); gl_Position=project(vP,1.); gl_Position.z=uZ; }`;
@@ -30,7 +31,7 @@ void main(){
     d+=.07*R.z*life*sin((abs(x)-r)*5.)*exp(-pow((abs(x)-r)/.6,2.)); }
   bool run=runs(); float f=uReveal.z<0.?-99.:99.; if(run) f=front(vP,1.,1.);
   float m=run?smoothstep(0.,.05,f):step(0.,f);
-  if(uPart==1.){ float a=clamp(ring*1.4,0.,1.)*.8; o=vec4(mix(vec3(.93),uGlint,m)*a,a); return; }
+  if(uPart==1.){ float a=clamp(ring*1.4,0.,1.)*.8; o=vec4(inNight(mix(vec3(.93),uGlint,m),vP,1.,m)*a,a); return; }
   float k=clamp(d/uPool.y,0.,1.), under=smoothstep(-.02,.02,d);
   // Strokes laid level, and drawn along by the current.
   vec4 g=texture(uPaper,vP*.125), w=texture(uWash,vP*.045); float slow=uTime*uPool.z, drag=texture(uWash,vec2(vP.x-slow*.35,vP.y*3.6)*vec2(.021,.055)).b-.5, light=beams(vP);
@@ -42,7 +43,7 @@ void main(){
     // Under its own skin the water is a mirror: a paler band that hangs from the surface.
     col=mix(col,uTop*1.22,.42*exp(-d*3.2)*(.55+.9*(drag+.5)));
     vec3 grey=lead(tone), c=run&&f>-3.&&f<14.?soak(grey,col,f,m,w,g):mix(grey,col,m);
-    o=vec4(c*(1.+(g.r-.5)*.2),1.); return; }
+    o=vec4(inNight(c*(1.+(g.r-.5)*.2),vP,1.,m),1.); return; }
   // In front: a thin wash that thickens with depth, and light that wanders over the bottom.
   float a=uPool.w*under*(.30+.70*smoothstep(0.,.9,k))*(1.+.35*drag), bed=vG-vP.y; vec3 c=mix(lead(mix(.30,.10,k)),mix(uTop,uDeep,.30+.55*k),m)*a;
   float web=1.-abs(textureLod(uWash,vP*vec2(.11,.20)+vec2(uTime*.011,uTime*.006),1.).g+textureLod(uWash,vP*vec2(.13,.17)+vec2(.4-uTime*.009,uTime*.008),1.).g-1.)*9.;
@@ -54,7 +55,7 @@ void main(){
   float shine=clamp(max(max(cut*.92,low*.55),star)+clamp(ring*1.4,0.,1.)*.62*smoothstep(-.03,.03,d),0.,1.);
   float shade=.34*under*exp(-pow((d-.10)/.09,2.)); c*=1.-shade; a+=shade*(1.-a);
   c=mix(c,mix(vec3(.95),uGlint,m),shine); a=mix(a,1.,shine);
-  o=vec4(c,a)*(1.-smoothstep(-.06,.03,-bed)); }`;
+  o=vec4(inNight(c,vP,1.,m),a)*(1.-smoothstep(-.06,.03,-bed)); }`;
 
 /** aAt: along the face, across it, and where that is in the world. Across: 0 is the line that is climbed, positive is into the wood. */
 export const RESIN_VS = FRAME_GLSL + `in vec4 aAt; uniform float uZ; out vec2 vA; out vec2 vP; void main(){ vA=aAt.xy; vP=aAt.zw; gl_Position=project(vP,1.); gl_Position.z=uZ; }`;

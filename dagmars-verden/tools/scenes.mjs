@@ -24,6 +24,10 @@ const scenes = {
   async lever() { await g.seed({ page: 'lever', hero: 'cat', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 20); await shot('trunk'); },
   async trunk() { await g.seed({ page: 'trunk', hero: 'cat', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 26); await shot('foot'); },
   async sleeper() { await g.seed({ page: 'sleeper', hero: 'cat', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 28); await shot('back'); },
+  async dark() { await g.seed({ page: 'dark', hero: 'cat', ink: 'glow', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 15.5); await g.run(0.6); await shot('stones'); },
+  async deep() { await g.seed({ page: 'deep', hero: 'cat', ink: 'graphite', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 15.5); await shot('bank'); await g.hold(1, () => window.__game.stage.run.body.x > 30); await shot('shut'); },
+  async thread() { await g.seed({ page: 'thread', hero: 'spider', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 24); await shot('thread'); },
+  async hand() { await g.seed({ page: 'hand', hero: 'cat', done: 'before' }); await shot('start'); await g.hold(1, () => window.__game.stage.run.body.x > 28); await shot('run'); await g.until(() => window.__game.stage.losing, 20, 0.05); await shot('touch'); await g.until(() => window.__game.stage.whole, 5, 0.05); await g.run(0.5); await shot('less'); await g.page.keyboard.press('KeyE'); await g.run(1.3); await shot('sheet'); },
   async portrait() { await g.seed({}); await g.page.setViewportSize({ width: 820, height: 1180 }); await g.page.waitForTimeout(300); await g.run(0.2); await shot('rotated'); },
 };
 try { await scenes[name](); } catch (e) { console.error(name, e.message); await shot('FAILED').catch(() => {}); process.exitCode = 1; }

@@ -3,18 +3,25 @@ import { setFrame } from '../core/frame';
 import { blendPremultiplied, drawFull, Mesh, type GL, type Program, type Target } from '../core/gl';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { gustAt, profileAt, VOID, type PageDef, type Zone } from '../sim/page';
+import type { Body } from '../sim/body';
 import { LAYOUT, type Range } from './builder';
+import { Night } from './dark';
 import { Flock } from './flock';
 import { PAGES } from '../pages/index';
+import { Hand } from './hand';
 import { Flow, Lake } from './lake';
 import { measureSheet, type Measure } from './measure';
 import type { Grade } from './post';
+import { Flyers } from './moths';
 import { draught, Moving, SNORT, STILL, type Moved } from './moving';
 import { Puffs } from './puffs';
 import { bakeSky, getKit, type Kit } from './resources';
 import { compose, PLACES, type Composed, type Sheets } from './places';
 import { takeWorld } from './prepare';
+import type { RGB } from '../core/palette';
 import type { Light } from './scene';
+import { Curtain } from './shy';
+import { Silk } from './web';
 import { Wisp } from './wisp';
 
 /** Whoever walks here: feet at x, y. */
@@ -23,12 +30,13 @@ export type Actor = { x: number; y: number; vx: number; w: number; h: number };
 /** The one low light of a page. `x`: inside the crevice the light changes with where you stand. */
 export function pageLight(page: PageDef, x = page.spawn.x): Light {
   const l = PLACES[page.id].light, roof = page.ceilings[0];
-  if (!roof) return l;
+  if (!roof || page.zones.some((z) => z.kind === 'water')) return l;
   const a = roof[0]![0], b = roof[roof.length - 1]![0], inside = smooth(a - 2.5, a + 2.5, x) * (1 - smooth(b - 4, b + 0.5, x)), dawn = smooth(b - 9, b - 1, x);
   const mix = (p: number, q: number) => p + (q - p) * inside;
   return { x: mix(l.x, 0.8), y: mix(l.y, -0.6), color: [mix(l.color[0], 0.72 + 0.4 * dawn), mix(l.color[1], 0.78 + 0.2 * dawn), mix(l.color[2], 0.92 - 0.1 * dawn)] };
 }
 
+const NOBODY: readonly Body[] = [], DRY = Float32Array.of(0, 0, 1, -1);
 const ACTORS = 4, FLAT = Float32Array.of(1, 0, 0), NOAIR = new Float32Array(4), FLAT_TONE = Float32Array.of(0, 1);
 type Layer = {
   mesh: Mesh; solid: Range[]; cast: Range[]; blend: Range[]; def: Sheets;
@@ -52,6 +60,7 @@ export class World {
   private far: Layer[]; private ground: Layer; private near: Layer[]; private over: Layer; private front: Layer[];
   private sky: Target;
   private movers: { layer: Layer; how: Moving; front: boolean }[] = []; private lake: Lake | null = null; private flow: Flow | null = null;
+  private night: Night; private flyers: Flyers | null = null; private silk: Silk | null = null; private curtain: Curtain | null = null; private hand: Hand | null = null;
   /** The last far layer that lies behind the back sheet of the water. */
   private sheet: number;
   /** Everything cut from paper. */
@@ -103,6 +112,11 @@ export class World {
       if (z.kind === 'resin' && s.resin) this.flow = new Flow(gl, this.kit, page, z, s.resin);
     }
     for (const m of this.movers) m.how.update(0, 0);
+    this.night = new Night(page, s.night);
+    if (s.night) this.flyers = new Flyers(gl, this.kit, page, this.night);
+    if (page.web) this.silk = new Silk(gl, this.kit, page);
+    if (page.shy) this.curtain = new Curtain(gl, this.kit, page);
+    if (page.chase) this.hand = new Hand(gl, this.kit, page, s.hand);
     this.puffs = new Puffs(gl, page.lever ? page.lever.y + page.lever.drop + 2 : NaN); this.tilt = page.things?.tilt ?? 0; this.flock = new Flock(s.birds); this.wisp = new Wisp(gl, s.wisp);
     for (let i = 0; i < ACTORS; i++) this.actors.push({ x: 0, y: 0, w: 1, h: 1, ground: 0, airborne: false });
     const o = page.obstacle.rect;
@@ -121,11 +135,15 @@ export class World {
 
   get stats() {
     const { all } = this;
-    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0) + (this.lake?.tris ?? 0) + (this.flow?.tris ?? 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
+    return { layers: all.length, tris: all.reduce((s, l) => s + l.mesh.count / 3, 0) + (this.lake?.tris ?? 0) + (this.flow?.tris ?? 0) + (this.flyers?.tris ?? 0) + (this.silk?.tris ?? 0) + (this.curtain?.tris ?? 0) + (this.hand?.tris ?? 0), bufferMB: all.reduce((s, l) => s + l.bytes, 0) / 1e6, draws: this.draws, drawnTris: this.drawnTris };
   }
   private draws = 0; private drawnTris = 0;
 
-  update(f: Frame, actors: readonly Actor[]) {
+  /** What the lamps throw at x, y: nothing by day, and nothing in the dark. */
+  lampAt(x: number, y: number, out: RGB): RGB { return this.night.at(x, y, out); }
+
+  /** bodies: whoever can shine here, the one who is led first. */
+  update(f: Frame, actors: readonly Actor[], bodies: readonly Body[] = NOBODY) {
     this.actorCount = Math.min(ACTORS, actors.length);
     this.actorData.fill(0);
     for (let i = 0; i < this.actorCount; i++) {
@@ -144,7 +162,11 @@ export class World {
     }
     this.stirred();
     this.puffs.update(f.dt); this.lake?.update(f.dt); this.flow?.update(f.dt);
-    for (const m of this.movers) m.how.update(f.dt, f.time);
+    this.night.update(f, bodies, actors[0]);
+    for (const m of this.movers) m.how.update(f.dt, f.time, this.lightNear);
+    this.flyers?.update(f); this.silk?.update(f);
+    if (this.curtain) { const { x, y } = this.curtain.at; this.curtain.near = this.lightNear(x, y); this.curtain.update(f); }
+    if (this.page.things) this.hand?.update(f, this.page.things);
     this.fadeWisp(f, actors);
     this.asks = damp(this.asks, f.revealR < 0 && actors[0] && actors[0].x > this.page.goal.x + 3 ? 1 : 0, 1.6, f.dt);
     this.flock.update(f, actors);
@@ -176,6 +198,8 @@ export class World {
   /** How loudly the well asks for whoever walked past it, 0..1. */
   private asks = 0;
 
+  private lightNear = (x: number, y: number) => this.night.near(x, y);
+
   private setSheets(p: Program, f: Frame): Program {
     const { scene: s, wind: z, stream, page } = this;
     stream[0] = f.time; stream[1] = z ? 0.35 + 0.65 * gustAt(z, Number.isNaN(this.gustClock) ? f.time : this.gustClock) : 1;
@@ -187,7 +211,7 @@ export class World {
   private setLayer(p: Program, l: Layer) {
     const d = l.def;
     p.set('uStream', l.moved.air ?? this.stream);
-    p.set('uLayer', l.offset).set('uSoft', d.soft ?? 1).set('uThick', d.thick).set('uAir', l.air).set('uPile', l.pile).set('uPush', d.push ? 1 : 0).set('uDuck', d.duck ? 1 : 0).set('uSill', d.sill ?? 0).set('uTone', l.tone).set('uMove', l.moved.at).set('uMoved', l.moved.by);
+    p.set('uLayer', l.offset).set('uSoft', d.soft ?? 1).set('uThick', d.thick).set('uAir', l.air).set('uPile', l.pile).set('uPush', d.push ? 1 : 0).set('uDuck', d.duck ? 1 : 0).set('uSill', d.sill ?? 0).set('uTone', l.tone).set('uMove', l.moved.at).set('uMoved', l.moved.by).set('uBleed', l.moved.bleed ?? DRY).set('uFree', d.free ?? 0);
   }
   /** Draw the stretches that are on screen. Those with little between them share a call: a few unseen triangles cost less. */
   private ranges(f: Frame, l: Layer, rs: readonly Range[]) {
@@ -210,6 +234,8 @@ export class World {
   drawBack(f: Frame, hidden: Float32Array | null = null) {
     const { gl, kit } = this;
     this.draws = this.drawnTris = 0;
+    // Programs are shared, so every picture begins with saying how dark it is here.
+    for (const p of [kit.solid, kit.blend, kit.sky, kit.wispBody, kit.trail, kit.bird, kit.puff, kit.water, kit.resin, kit.fly, kit.silk, kit.shy]) this.night.set(p.use());
     blendPremultiplied(gl);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
     if (hidden) { // Nothing gets in front of depth 0, so nothing there is shaded.
@@ -242,11 +268,12 @@ export class World {
     this.lake?.drawFarRings(f, this.z(this.slots.flow)); this.flow?.draw(f, this.z(this.slots.flow));
     for (const l of this.near) { this.setLayer(blend.use(), l); this.ranges(f, l, l.blend); }
     gl.disable(gl.DEPTH_TEST);
+    this.silk?.draw(f); this.curtain?.draw(f, false);
     this.drawBirds(f, false);
     gl.depthMask(true);
   }
-  /** Air that stands still is not there. */
-  private still = (l: Layer) => l.moved.air !== undefined && l.moved.air[1]! < 0.004;
+  /** Air that stands still is not there, nor is a stone far from all light. */
+  private still = ({ moved: { air, bleed } }: Layer) => air ? air[1]! < 0.004 : !!bleed && bleed[2]! < 0.004 && bleed[3]! < 0.004;
   private solid(p: Program, f: Frame, l: Layer) { if (l.solid.length) { this.setLayer(p, l); this.ranges(f, l, l.solid); } }
 
   private drawCast(f: Frame, blend: Program) {
@@ -269,7 +296,8 @@ export class World {
     const over = this.setSheets(kit.blend, f);
     this.setLayer(over, this.over); this.ranges(f, this.over, this.over.blend);
     if (this.puffs.active) { setFrame(kit.puff.use(), f).set('uSand', s.sand).set('uFalls', SOIL); this.puffs.mesh.draw(gl.POINTS); }
-    this.lake?.drawFront(f); this.flow?.drawFront(f);
+    this.curtain?.draw(f, true); this.lake?.drawFront(f); this.flow?.drawFront(f);
+    this.flyers?.draw(f); this.hand?.draw(f, this.night);
     if (f.quality > 0) {
       const blend = this.setSheets(kit.blend, f);
       for (const l of this.front) { this.setLayer(blend, l); this.ranges(f, l, l.blend); }
@@ -299,14 +327,14 @@ export class World {
       this.measure = { key: measure, mesh: new Mesh(this.gl, LAYOUT, b.verts, b.idx) };
     }
     const p = this.setSheets(this.kit.blend, f);
-    p.set('uLayer', FLAT).set('uSoft', 1.4).set('uThick', 0.05).set('uAir', NOAIR).set('uPile', this.topPile).set('uPush', 0).set('uDuck', 0).set('uSill', 0).set('uTone', FLAT_TONE).set('uAlpha', alpha).set('uMove', STILL.at);
+    p.set('uLayer', FLAT).set('uSoft', 1.4).set('uThick', 0.05).set('uAir', NOAIR).set('uPile', this.topPile).set('uPush', 0).set('uDuck', 0).set('uSill', 0).set('uTone', FLAT_TONE).set('uAlpha', alpha).set('uMove', STILL.at).set('uBleed', DRY).set('uFree', 0);
     this.measure.mesh.draw();
   }
 
   /** Textures and programs are shared between pages and stay. */
   dispose() {
     for (const l of this.all) l.mesh.dispose();
-    this.lake?.dispose(); this.flow?.dispose();
+    this.lake?.dispose(); this.flow?.dispose(); this.flyers?.dispose(); this.silk?.dispose(); this.curtain?.dispose(); this.hand?.dispose();
     this.measure?.mesh.dispose(); this.puffs.dispose(); this.wisp.dispose(); this.sky.dispose();
   }
 }

@@ -12,7 +12,7 @@ export const DROPS = 72;
 const SPLASH = 8, BEADS = DROPS - SPLASH, WAY = 28, STAIN = 16;
 
 /** One bead: the triangle of the skin it sits in, where on the sheet it was drawn, and its own ways. */
-type Bead = { a: number; b: number; c: number; u: number; v: number; sx: Tern; sy: Tern; pen: Tern; big: Tern; next: boolean; /** How far the stroke bends away from the straight line to the next bead, to its left on the sheet. */ arc: Tern; late: number; side: number };
+export type Bead = { a: number; b: number; c: number; u: number; v: number; sx: Tern; sy: Tern; pen: Tern; big: Tern; next: boolean; /** How far the stroke bends away from the straight line to the next bead, to its left on the sheet. */ arc: Tern; late: number; side: number };
 
 export class Liquid {
   /** x, y, radius, thickness of the thread to the next one. */
@@ -31,7 +31,7 @@ export class Liquid {
   private span: number;
 
   constructor(d: Drawing, rig: Rig) {
-    this.beads = string(d, rig); this.span = Math.max(1, rig.bounds.w, rig.bounds.h);
+    this.beads = beads(d, rig); this.span = Math.max(1, rig.bounds.w, rig.bounds.h);
     const r = rng(d.strokes.length * 31 + 5);
     for (let i = 0; i < SPLASH; i++) this.fly.set([Math.floor(r() * this.beads.length), (r() - 0.5) * 9, -3 - 6 * r(), 0.05 + 0.1 * r() * r(), r()], 5 * i);
   }
@@ -39,11 +39,14 @@ export class Liquid {
   /** A fall: t 0..1 from the moment the paper is soaked until it stands at `to`. verts: the skin, where it falls at first and at home once it is gone. */
   fall(t: number, verts: Float32Array, hand: number, a: { x: Tern; y: Tern }, b: { x: Tern; y: Tern }, ground: Ground): void {
     const { beads, from, drops, at } = this;
-    if (!this.falling) { this.falling = true; this.plan(a, b, ground, verts); }
-    const early = t < 0.14, sag = 26 * 0.75 * 0.75 * Math.max(0, t - 0.10) ** 2;
+    const early = t < 0.14, fresh = !this.falling;
+    if (fresh) { this.falling = true; this.plan(a, b, ground, verts); }
+    const sag = 26 * 0.75 * 0.75 * Math.max(0, t - 0.10) ** 2;
     this.there = smooth(0.03, 0.12, t) * (1 - smooth(0.965, 1, t));
     for (let i = 0; i < beads.length; i++) {
       const q = beads[i]!;
+      // Somebody else fell: what comes home comes from the same place.
+      if (fresh && !early) { from[2 * i] = a.x; from[2 * i + 1] = a.y; }
       if (early) { from[2 * i] = place(verts, q, 0); from[2 * i + 1] = place(verts, q, 1); }
       const u = clamp((t - 0.17 - 0.21 * q.late) / 0.50, 0, 1), home = smooth(0.62, 1, u), run = smooth(0, 0.42, u) * (1 - home), loose = smooth(0.10, 0.26, t) * (1 - smooth(0.74, 0.94, t));
       this.along(easeInOut(u));
@@ -153,15 +156,15 @@ export class Liquid {
   }
 }
 
-const place = (v: Float32Array, q: Bead, k: 0 | 1): number => v[q.a * STRIDE + k]! * (1 - q.u - q.v) + v[q.b * STRIDE + k]! * q.u + v[q.c * STRIDE + k]! * q.v;
+export const place = (v: Float32Array, q: Bead, k: 0 | 1): number => v[q.a * STRIDE + k]! * (1 - q.u - q.v) + v[q.b * STRIDE + k]! * q.u + v[q.c * STRIDE + k]! * q.v;
 
 /** Beads evenly along everything that was drawn, each with the share of the ink around it: some small, some fat. */
-function string(d: Drawing, rig: Rig): Bead[] {
-  const pens = d.strokes.filter((s) => s.tool === 'pen'), drawn = pens.length ? pens : d.strokes, most = Math.max(...drawn.map((s) => pathLength(s.pts))), strokes = drawn.filter((s) => pathLength(s.pts) > 0.04 * most), out: Bead[] = [], r = rng(d.strokes.length * 131 + 17);
-  const all = strokes.reduce((s, q) => s + pathLength(q.pts), 0), step = Math.max(0.22, all / (BEADS - Math.min(strokes.length, BEADS / 2)));
-  const pick = Math.max(1, strokes.length / (BEADS * 0.75));
-  for (let k = 0; k < strokes.length && out.length < BEADS; k += pick) {
-    const s = strokes[Math.floor(k)]!, len = pathLength(s.pts), n = Math.min(BEADS - out.length, Math.max(1, Math.round(len / step)));
+export function beads(d: Drawing, rig: Rig, most = BEADS): Bead[] {
+  const pens = d.strokes.filter((s) => s.tool === 'pen'), drawn = pens.length ? pens : d.strokes, longest = Math.max(...drawn.map((s) => pathLength(s.pts))), strokes = drawn.filter((s) => pathLength(s.pts) > 0.04 * longest), out: Bead[] = [], r = rng(d.strokes.length * 131 + 17);
+  const all = strokes.reduce((s, q) => s + pathLength(q.pts), 0), step = Math.max(0.22, all / (most - Math.min(strokes.length, most / 2)));
+  const pick = Math.max(1, strokes.length / (most * 0.75));
+  for (let k = 0; k < strokes.length && out.length < most; k += pick) {
+    const s = strokes[Math.floor(k)]!, len = pathLength(s.pts), n = Math.min(most - out.length, Math.max(1, Math.round(len / step)));
     let i = 1, gone = 0;
     for (let b = 0; b < n; b++) {
       const want = n === 1 ? len / 2 : (len * b) / (n - 1);

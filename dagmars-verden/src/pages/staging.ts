@@ -47,11 +47,14 @@ export const STAGING: Record<PageId, Staging> = {
   trunk: { shots: shots([6, 34, 0.12], [18, 36, 0.13], [30, 36, 0.24], [42, 36, 0.16]), haunts: haunts([12, 28, -9], [53, 60, -26], [18.5, 28, -14]), skies: [{ x0: 32, x1: 99, clear: 10, hidden: -11 }] },
   // As far back as it goes, and low: one must see that it is all one animal.
   sleeper: { shots: shots([4, 41, 0.36, 13], [10, 41, 0.36, 10], [17, 41, 0.28, 8], [34, 41, 0.4], [50, 38, 0.3], [58, 34, 0.15]), vista: { x: 38, foot: 0.2 }, haunts: haunts([7.4, 24, -2], [66, 72, -8]) },
-  // First guesses for the night.
-  dark: { shots: shots([6, 32, 0.15], [16, 36, 0.3], [30, 36, 0.32], [46, 34, 0.15]), haunts: haunts([12.5, 24, -3], [56, 64, -6]) },
-  deep: { shots: shots([6, 32, 0.15], [18, 36, 0.4], [30, 34, 0.3], [44, 34, 0.25], [58, 34, 0.15]), haunts: haunts([9.5, 20, 2], [65, 72, -6]) },
-  thread: { shots: shots([6, 32, 0.15], [16, 38, 0.3], [30, 38, 0.32], [46, 34, 0.15]), haunts: haunts([11.5, 24, -2], [58, 66, -8]) },
-  hand: { shots: shots([8, 36, 0.2], [60, 38, 0.24], [108, 34, 0.15]), haunts: haunts([114, 122, -6]) },
+  // Low and wide: as much nothing as the picture can hold, and always the next stones ahead.
+  dark: { shots: shots([6, 33, 0.16], [15, 38, 0.32, 6.5], [32, 38, 0.34, 6], [46, 35, 0.16]), haunts: haunts([11.6, 24, -3], [56.5, 64, -6]) },
+  // From the bank one sees how far down it goes and that there is a light at the bottom; down there the way under the rock, and then up.
+  deep: { shots: shots([6, 34, 0.24], [13, 41, 0.4, 9], [20, 40, 0.34, 7.5], [29, 36, 0.24, 5.5], [43, 36, 0.22, 5], [54, 36, 0.24], [65, 35, 0.16]), haunts: haunts([9.4, 20, 4], [71, 77, -6]) },
+  // Everything hangs in the upper half: below it there is only night.
+  thread: { shots: shots([6, 33, 0.16], [15, 40, 0.36, 7.5], [29, 40, 0.38, 6], [44, 38, 0.28], [52, 35, 0.16]), haunts: haunts([10.6, 24, -2], [58.5, 66, -8]) },
+  // Room ahead for whoever runs, and behind just enough for what comes.
+  hand: { shots: shots([8, 36, 0.17, 5], [18, 40, 0.19, 6.5], [124, 40, 0.19, 6.5], [135, 38, 0.18, 5], [142, 35, 0.15]), haunts: haunts([4.4, 0, -4], [146.5, 152, -6]) },
 };
 
 /** The picture from x, written into `out`. */

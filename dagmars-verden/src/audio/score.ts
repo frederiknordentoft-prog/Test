@@ -9,8 +9,8 @@ import type { Instrument } from './instruments';
 
 export type Place = PageId | 'table';
 export type Layer = 'room' | 'pulse' | 'melody' | 'warmth';
-/** beat/dur in beats from the bar line. The note sounds while warmth is in [from, to) and, for the pulse, when movement >= from. */
-export type Note = { beat: number; dur: number; midi: number; vel: number; inst: Instrument; layer: Layer; from: number; to: number; pan: number };
+/** beat/dur in beats from the bar line. The note sounds while warmth is in [from, to) and, for the pulse, when movement (or danger) >= from. need: and only while at least this much of the creature is left. */
+export type Note = { beat: number; dur: number; midi: number; vel: number; inst: Instrument; layer: Layer; from: number; to: number; pan: number; need?: number };
 
 type Chord = {
   /** Fifths, fourths, ninths: true of the place both faded and warm. */
@@ -31,12 +31,16 @@ type Phrase = {
   oct: number; inst: Instrument; vel: number;
   /** Chance that it is played at all: what is left out matters as much. */
   chance: number;
+  /** Only before, or only after the colour is back; and in a scale of its own. */
+  only?: 'faded' | 'warm'; scale?: readonly number[];
 };
 export type PlaceScore = {
   bpm: number; beats: number; barsPerChord: number; root: number; scale: readonly number[];
   chords: readonly Chord[]; phrases: readonly Phrase[];
   /** Pulse: [beat, index into the hollow chord (+3 = octave up), velocity, movement needed]. */
   pulse: readonly (readonly [number, number, number, number])[]; pulseInst: Instrument;
+  /** The pulse runs on and does not breathe; notes are lost with the limbs; and this hums under it from that much danger on. */
+  chased?: readonly (readonly [midi: number, from: number])[][];
   /** Bars of rest in the pulse and room, so that the place can be heard. */
   hush: number;
 };
@@ -44,6 +48,8 @@ export type PlaceScore = {
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11], DORIAN = [0, 2, 3, 5, 7, 9, 10], PHRYGIAN = [0, 1, 3, 5, 7, 8, 10], MIXOLYDIAN = [0, 2, 4, 5, 7, 9, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11];
 // The forest: natural minor, the raised-fourth minor of Nordic fiddles, the overtone scale, and a major with a minor sixth.
 const AEOLIAN = [0, 2, 3, 5, 7, 8, 10], FIDDLE = [0, 2, 3, 6, 7, 9, 10], OVERTONE = [0, 2, 4, 6, 7, 9, 10], TENDER = [0, 2, 4, 5, 7, 8, 11];
+// The night: a minor that brightens upwards, the lowered second of deep water, a major that darkens upwards, and the plain minor one runs in.
+const DUSK = [0, 2, 3, 5, 7, 9, 11], ABYSS = [0, 1, 3, 5, 7, 9, 10], SWAY = [0, 2, 4, 5, 7, 8, 10], FLIGHT = [0, 2, 3, 5, 7, 8, 11];
 export const MOTIF = [-3, 0, 1, 3, 2] as const;
 
 export const SCORES: Record<Place, PlaceScore> = {
@@ -186,14 +192,82 @@ export const SCORES: Record<Place, PlaceScore> = {
     ],
     pulse: [[0, 0, 0.44, 0], [3, 1, 0.3, 0]],
   },
-  // PLACEHOLDER until the night has its own music.
-  get dark() { return this.sleeper; }, get deep() { return this.pond; }, get thread() { return this.gale; }, get hand() { return this.chasm; },
+  // ---- The night. A glass rim instead of wood. ----
+  // C sharp, a minor that brightens as it climbs, in a slow three. Almost nothing: the motif is one note to a bar, each of them a light far off,
+  // and the stones answer in the same chord.
+  dark: {
+    bpm: 42, beats: 3, barsPerChord: 2, root: 61, scale: DUSK, hush: 0.45, pulseInst: 'glass',
+    chords: [
+      { hollow: [49, 56, 63], bass: 37, inner: [52, 58, 68], top: 68 }, { hollow: [54, 61, 68], bass: 42, inner: [58, 64, 70], top: 70 },
+      { hollow: [56, 63, 70], bass: 44, inner: [60, 66, 75], top: 72 }, { hollow: [51, 58, 63], bass: 39, inner: [54, 61, 66], top: 73 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0.5, 2], [0, 2.5, 2.5], [1, 5, 2.5], [3, 7.5, 2], [2, 9.5, 5]], hollowEnd: 1, oct: 1, inst: 'glass', vel: 0.66, chance: 1 },
+      { bar: 5, notes: [[8, 1, 4]], hollowEnd: null, oct: 0, inst: 'glass', vel: 0.34, chance: 0.6 },
+      { bar: 6, notes: [[4, 1.5, 1.5], [5, 3, 4]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.36, chance: 0.55 },
+    ],
+    pulse: [[0, 3, 0.3, 0.1], [1.5, 5, 0.2, 0.55]],
+  },
+  // E flat with the lowered second leaning on it: water overhead. Six seconds to a bar, the lowest hammers of the piano, and a hollow log for what drips.
+  deep: {
+    bpm: 40, beats: 4, barsPerChord: 2, root: 51, scale: ABYSS, hush: 0.1, pulseInst: 'log',
+    chords: [
+      { hollow: [51, 58, 63], bass: 39, inner: [54, 61, 70], top: 70 }, { hollow: [52, 59, 66], bass: 40, inner: [56, 61, 68], top: 71 },
+      { hollow: [44, 51, 58], bass: 44, inner: [48, 54, 63], top: 72 }, { hollow: [49, 56, 63], bass: 37, inner: [53, 58, 65], top: 75 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0, 1.5], [0, 1.5, 1], [1, 2.5, 2], [3, 4.5, 1], [2, 5.5, 5]], hollowEnd: 0, oct: 0, inst: 'felt', vel: 0.84, chance: 1 },
+      { bar: 3, notes: [[4, 1, 1], [1, 2, 4]], hollowEnd: null, oct: 1, inst: 'log', vel: 0.34, chance: 0.6 },
+      { bar: 5, notes: [[7, 0.5, 1.5], [4, 2, 4]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.5, chance: 0.6 },
+      { bar: 6, notes: [[4, 0.5, 1.5], [3, 2, 1], [-1, 3, 5]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.6, chance: 0.65 },
+    ],
+    // The weight, and far behind it two drops.
+    pulse: [[0, 0, 0.62, 0], [1.5, 1, 0.34, 0.5], [2.66, 4, 0.2, 0.1], [3, 5, 0.14, 0.1]],
+  },
+  // F sharp, a major that darkens upwards, in nine: five and four, out and back, like something hung up at both ends. All of it high and thin.
+  thread: {
+    bpm: 152, beats: 9, barsPerChord: 2, root: 66, scale: SWAY, hush: 0.5, pulseInst: 'glass',
+    chords: [
+      { hollow: [54, 61, 68], bass: 42, inner: [58, 64, 70], top: 70 }, { hollow: [47, 54, 59], bass: 47, inner: [50, 62, 66], top: 71 },
+      { hollow: [52, 59, 66], bass: 40, inner: [56, 62, 68], top: 73 }, { hollow: [49, 56, 61], bass: 37, inner: [52, 59, 64], top: 76 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0, 2], [0, 2, 3], [1, 5, 4], [3, 9, 3], [2, 12, 6]], hollowEnd: 1, oct: 1, inst: 'glass', vel: 0.6, chance: 1 },
+      { bar: 2, notes: [[4, 9, 2], [3, 11, 7]], hollowEnd: null, oct: 1, inst: 'glass', vel: 0.34, chance: 0.5 },
+      { bar: 4, notes: [[-3, 0, 2], [0, 2, 3], [1, 5, 4], [6, 9, 3], [4, 12, 6]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.5, chance: 0.75 },
+      { bar: 7, notes: [[1, 0, 2], [0, 2, 1], [-3, 3, 6]], hollowEnd: null, oct: 1, inst: 'glass', vel: 0.36, chance: 0.55 },
+    ],
+    pulse: [[0, 3, 0.42, 0], [2.5, 4, 0.28, 0.1], [5, 5, 0.36, 0], [7.25, 4, 0.22, 0.35], [6, 3, 0.18, 0.7]],
+  },
+  // D, where the book began, but in minor and running: a five, a six that has already lost a beat. Before the colour there are only pieces of the motif.
+  // Then the run lets go, the shore's own scale comes back with the light, and the whole tune is played once more, slowly.
+  hand: {
+    bpm: 148, beats: 5, barsPerChord: 2, root: 62, scale: LYDIAN, hush: 0.6, pulseInst: 'felt',
+    chords: [
+      { hollow: [50, 57, 62], bass: 38, inner: [54, 59, 66], top: 69 }, { hollow: [43, 50, 57], bass: 43, inner: [47, 59, 64], top: 71 },
+      { hollow: [52, 59, 64], bass: 40, inner: [55, 62, 71], top: 73 }, { hollow: [45, 52, 57], bass: 45, inner: [49, 59, 61], top: 76 },
+    ],
+    phrases: [
+      { bar: 0, notes: [[-3, 0, 0.5], [0, 0.5, 0.5], [1, 1, 2.5]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.78, chance: 1, only: 'faded', scale: FLIGHT },
+      { bar: 2, notes: [[-3, 0, 0.5], [0, 0.5, 0.5], [1, 1, 1], [3, 2, 3]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.8, chance: 0.9, only: 'faded', scale: FLIGHT },
+      { bar: 4, notes: [[1, 0.5, 0.5], [3, 1, 0.5], [4, 1.5, 0.5], [5, 2, 0.5], [4, 2.5, 0.5], [1, 3, 2]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.7, chance: 0.85, only: 'faded', scale: FLIGHT },
+      { bar: 6, notes: [[3, 0, 0.5], [2, 0.5, 2], [1, 3, 0.5], [-3, 3.5, 2]], hollowEnd: null, oct: 1, inst: 'felt', vel: 0.62, chance: 0.9, only: 'faded', scale: FLIGHT },
+      { bar: 0, notes: [[-3, 0, 2], [0, 2, 1], [1, 3, 2.5], [3, 5.5, 2], [2, 7.5, 8]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.8, chance: 1, only: 'warm' },
+      { bar: 4, notes: [[4, 0, 2], [3, 2, 1], [1, 3, 7]], hollowEnd: null, oct: 1, inst: 'glass', vel: 0.44, chance: 0.9, only: 'warm' },
+      { bar: 6, notes: [[1, 0, 2], [2, 2, 1], [4, 3, 7]], hollowEnd: null, oct: 0, inst: 'felt', vel: 0.56, chance: 0.9, only: 'warm' },
+    ],
+    // Two steps when it is calm; with the hand close behind, every half beat is a foot.
+    pulse: [[0, 0, 0.62, 0], [3, 1, 0.42, 0], [1.5, 1, 0.44, 0.12], [2, 0, 0.5, 0.2], [4, 2, 0.46, 0.3], [1, 2, 0.36, 0.42], [3.5, 0, 0.42, 0.5], [0.5, 1, 0.34, 0.6], [4.5, 3, 0.46, 0.7], [2.5, 2, 0.38, 0.8]],
+    chased: [[[38, 0.1], [45, 0.3], [62, 0.55], [69, 0.85]], [[43, 0.1], [50, 0.3], [62, 0.55], [69, 0.85]], [[40, 0.1], [47, 0.3], [64, 0.55], [71, 0.85]], [[45, 0.1], [52, 0.3], [64, 0.55], [73, 0.85]]],
+  },
 };
 
 export const beatSeconds = (p: Place) => 60 / SCORES[p].bpm;
 export const barSeconds = (p: Place) => beatSeconds(p) * SCORES[p].beats;
+/** What the place holds without thirds while this bar sounds. */
+export const tonesAt = (p: Place, bar: number) => { const s = SCORES[p]; return s.chords[Math.floor((bar % cycleBars(p)) / s.barsPerChord)]!.hollow; };
 export const cycleBars = (p: Place) => SCORES[p].chords.length * SCORES[p].barsPerChord;
-export function degree(s: PlaceScore, d: number): number {
+export function degree(s: { root: number; scale: readonly number[] }, d: number): number {
   const n = s.scale.length, o = Math.floor(d / n);
   return s.root + 12 * o + s.scale[d - o * n]!;
 }
@@ -206,6 +280,7 @@ export function composeBar(place: Place, bar: number, seed: number): Note[] {
   if (inCycle % s.barsPerChord === 0) {
     room(out, s, chord, cycle === 0 && inCycle === 0 ? 1 : r(), r);
     warmth(out, s, chord, cycle, inCycle === 0, r);
+    s.chased?.[inCycle / s.barsPerChord]!.forEach(([midi, from], i) => out.push({ beat: 0, dur: s.beats * s.barsPerChord, midi, vel: i < 2 ? 0.72 : 0.4, inst: i < 3 ? 'bow' : 'air', layer: 'pulse', from, to: 2, pan: i % 2 ? 0.3 : -0.3, need: 0.2 * i }));
   }
   pulse(out, s, chord, bar, r);
   for (const p of s.phrases) if (p.bar === inCycle && (cycle === 0 && p.bar === 0 || r() < p.chance)) phrase(out, s, p, cycle, r);
@@ -223,23 +298,23 @@ function pulse(out: Note[], s: PlaceScore, c: Chord, bar: number, r: Rng) {
   for (const [beat, i, vel, from] of s.pulse) {
     const drop = r(), touch = r(), late = r();
     // The first beat holds the floor; the rest come and go.
-    if (beat > 0 && drop < 0.22) continue;
-    if (bar % 8 === 7 && beat > s.beats / 2) continue;
-    out.push({ beat: beat + late * 0.03, dur: 1, midi: tone(c, i), vel: vel * (0.82 + 0.36 * touch), inst: s.pulseInst, layer: 'pulse', from, to: 2, pan: (i % 3) * 0.22 - 0.25 });
+    if (!s.chased && beat > 0 && drop < 0.22) continue;
+    if (!s.chased && bar % 8 === 7 && beat > s.beats / 2) continue;
+    out.push({ beat: beat + late * 0.03, dur: 1, midi: tone(c, i), vel: vel * (0.82 + 0.36 * touch), inst: s.pulseInst, layer: 'pulse', from, to: 2, pan: (i % 3) * 0.22 - 0.25, ...(s.chased && beat > 0 && { need: 0.9 * drop }) });
   }
 }
 
 function phrase(out: Note[], s: PlaceScore, p: Phrase, cycle: number, r: Rng) {
   // Every other time round, the answer may come from another place in the room.
-  const inst = cycle % 2 && r() < 0.5 ? (p.inst !== 'felt' ? 'felt' : s.pulseInst === 'log' ? 'log' : 'kalimba') : p.inst, lift = cycle > 0 && p.bar > 0 && r() < 0.2 ? 1 : 0;
+  const inst = cycle % 2 && r() < 0.5 && !s.chased ? (p.inst !== 'felt' ? 'felt' : s.pulseInst === 'felt' ? 'kalimba' : s.pulseInst) : p.inst, lift = cycle > 0 && p.bar > 0 && r() < 0.2 ? 1 : 0;
   p.notes.forEach(([deg, beat, dur], i) => {
-    const last = i === p.notes.length - 1, vel = p.vel * (last ? 0.86 : 0.88 + 0.14 * r()), at = beat + (i ? r() * 0.05 : 0), base = { beat: at, dur, vel, inst, layer: 'melody' as const, pan: 0.08 };
-    const midi = degree(s, deg) + 12 * (p.oct + lift);
+    const last = i === p.notes.length - 1, vel = p.vel * (last ? 0.86 : 0.88 + 0.14 * r()), at = beat + (i ? r() * 0.05 : 0), base = { beat: at, dur, vel, inst, layer: 'melody' as const, pan: 0.08, ...(p.only === 'faded' && i > 0 && { need: 0.95 * r() }) };
+    const midi = degree({ root: s.root, scale: p.scale ?? s.scale }, deg) + 12 * (p.oct + lift), from = p.only === 'warm' ? HOME : 0, to = p.only === 'faded' ? HOME : 2;
     if (last && p.hollowEnd !== null) {
       out.push({ ...base, midi: degree(s, p.hollowEnd) + 12 * (p.oct + lift), from: 0, to: HOME }, { ...base, midi, from: HOME, to: 2 });
       // Home at last: the octave below rings with it.
       if (p.bar === 0) out.push({ ...base, midi: midi - 12, vel: vel * 0.55, from: HOME, to: 2, pan: -0.1 });
-    } else out.push({ ...base, midi, from: 0, to: 2 });
+    } else out.push({ ...base, midi, from, to });
   });
 }
 

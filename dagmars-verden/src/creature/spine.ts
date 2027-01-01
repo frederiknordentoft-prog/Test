@@ -30,6 +30,8 @@ export class Spine {
   private tall: boolean; private calm = new Float32Array(N);
   /** What the drawn wave leaves when it lies down. */
   private ripple = new Float32Array(N);
+  /** 0..1: it winds round a thread instead of lying on it. */
+  winds = 0;
   private floor = new Float32Array(N); /** 1 on ground, less over a hole: there it holds itself straight. */ private firm = new Float32Array(N); private raw = new Float32Array(N); private c = new Float32Array(N).fill(1); private s = new Float32Array(N);
   private wave: number; private size: Tern; private thick: boolean; /** Too thick to bend sharply without creasing. */ private soft: boolean;
   private go = 0; private grip = 1; private travelled = 0; private lastY = 0; private nod = 0; private swum = 0; /** How high it carries its front end, tern. */ private head = 0;
@@ -74,7 +76,13 @@ export class Spine {
   /** Back from a bent frame to the heights of the world, y being that of the body. */
   leave(face: Face, dir: number, y: Tern): void { for (let i = 0; i < N; i++) this.y[i]! += y + face.drop(dir * this.x[i]!); this.lastY += y; }
 
-  step(dt: number, st: Stance, time: number, mind: Mind, curious: number, face: Face | null): void {
+  /** Goes on from the line another snake lay along, or sinks down to the ground from where it stood. */
+  takeOver(from: Spine | null): void {
+    if (!from) { this.grip = 0; return; }
+    this.go = from.go; this.grip = from.grip; this.travelled = from.travelled; this.nod = from.nod; this.head = from.head; this.winds = from.winds;
+  }
+
+  step(dt: number, st: Stance, time: number, mind: Mind, curious: number, face: Face | null, rope = 0): void {
     const { rest, half, ripple, floor, y, dx } = this, pace = Math.abs(st.speed), breath = 0.09 * Math.min(1, this.span / 6);
     this.go = damp(this.go, st.grounded ? smooth(0.1, 1.6, pace) : 0, 7, dt);
     this.grip = damp(this.grip, st.grounded ? 1 : face ? 0.6 : 0, st.grounded ? 26 : 10, dt);
@@ -85,7 +93,8 @@ export class Spine {
     this.head = damp(this.head, size * clamp(lift, 0.05, 1.3), 6, dt);
     // Thin bodies push themselves off the ground and slip a little; fat ones send a hump forward from the tail.
     this.travelled += st.speed * dt * (this.thick ? -0.55 : 1.22);
-    const { go, grip } = this, fall = st.y - this.lastY, reach = 1 + 0.5 * (st.sticky ? go : 0), deep = st.swim * (this.thick ? 0.05 : 0.085) * this.span * (0.45 + 0.55 * st.stroke) * (1 - 0.6 * st.sink);
+    this.winds = this.tall || this.thick ? 0 : rope;
+    const { go, grip, winds } = this, around = (2 * Math.PI) / clamp(0.34 * this.span, 1.9, 4), fall = st.y - this.lastY, reach = 1 + 0.5 * (st.sticky ? go : 0), deep = st.swim * (this.thick ? 0.05 : 0.085) * this.span * (0.45 + 0.55 * st.stroke) * (1 - 0.6 * st.sink);
     this.lastY = st.y; this.swum += dt * (3.5 + 5 * st.stroke) * (1 - 0.7 * st.sink);
     for (let i = 0; i < N; i++) this.x[i] = lerp(this.x0 + i * dx, this.flat[i]!, grip);
     this.lie(st);
@@ -96,10 +105,12 @@ export class Spine {
       const droop = 0.2 * this.span * (u - 0.5) ** 2 * 4 * clamp(st.vy * 0.12, -1, 1) * (1 - st.swim), air = (this.thick ? 0.03 : 0.06) * this.span * Math.sin(this.wave * x - time * 9) * (1 - st.swim);
       // In water the wave runs from the head to the tail and grows on the way; the head is carried over it. Whoever sinks hangs like a rope from its middle.
       const swim = (1 - grip) * (air + deep * (1.15 - 0.95 * u) * Math.sin(0.8 * this.wave * x + this.swum) - st.swim * (1 - st.sink) * 1.1 * size * front) - st.sink * 0.16 * this.span * (2 * u - 1) ** 2;
-      const to = lerp(st.y + rest[i]! - droop + swim, floor[i]! - half[i]! - over, grip), was = y[i]!;
+      // Over and under the thread it stands on: the turns stay where they are while it slides through them.
+      const wound = winds ? lerp(floor[i]! - half[i]! - over, floor[i]! - rear + (half[i]! + 0.2) * Math.sin(around * (x + this.travelled * 0.9)) * (1 - front), winds) : floor[i]! - half[i]! - over;
+      const to = lerp(st.y + rest[i]! - droop + swim, wound, grip), was = y[i]!;
       y[i] = Number.isNaN(was) ? to : damp(was + fall * (1 - grip), to, 26, dt);
       if (face) y[i] = Math.max(y[i]!, floor[i]! - Math.max(half[i]!, face.room(st.dir * this.x[i]!) - half[i]!));
-      if (face || grip > 0.9 || st.swim > 0.5) y[i] = Math.min(y[i]!, floor[i]! - half[i]!);
+      if (face || grip > 0.9 && !winds || st.swim > 0.5) y[i] = Math.min(y[i]!, floor[i]! - half[i]!);
     }
     if (this.tall) { for (let i = 0; i < N; i++) this.calm[i] = y[i]! - rest[i]!; for (let k = 0; k < 6; k++) soften(this.calm, 2); return; }
     for (let i = 0; i < N; i++) this.s[i] = Math.atan(clamp((y[Math.min(N - 1, i + 1)]! - y[Math.max(0, i - 1)]!) / (this.x[Math.min(N - 1, i + 1)]! - this.x[Math.max(0, i - 1)]!), -3, 3)) - this.restTurn[i]!;
@@ -138,7 +149,7 @@ export class Spine {
     const c = lerp(1, lerp(this.c[i]!, this.c[i + 1]!, f), k), s = k * lerp(this.s[i]!, this.s[i + 1]!, f);
     // The rim of the paper at a steep end is pressed flat instead of going into the ground. In the air there is no ground.
     const lies = k * this.grip;
-    out[0] = x - d * s; out[1] = Math.min(lerp(r, y, k) + d * c, lerp(this.floor[i]!, this.floor[i + 1]!, f) - base + RIM + (6 * (1 - lies)) / Math.max(0.01, lies)); out[2] = c; out[3] = s;
+    out[0] = x - d * s; out[1] = Math.min(lerp(r, y, k) + d * c, lerp(this.floor[i]!, this.floor[i + 1]!, f) - base + RIM + (6 * (1 - lies)) / Math.max(0.01, lies) + 2 * this.winds); out[2] = c; out[3] = s;
   }
 
   /** Height of the underside at sample i, world. */

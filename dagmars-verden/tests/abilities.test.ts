@@ -70,6 +70,12 @@ describe('ink is material', () => {
     const d = walker(2), feet = { ...d, strokes: d.strokes.map((s, i) => (i ? { ...s, ink: 'amber' as const } : s)) }, back = { ...d, strokes: d.strokes.map((s, i) => (i ? s : { ...s, ink: 'amber' as const })) };
     expect(read(feet).a.climbs).toBe(true); expect(read(back).a.climbs).toBe(false);
   });
+  it('a little glow shines a little, more shines further, and glow in the wings counts', () => {
+    const d = golden('loose-wings'), glow = (pick: (i: number) => boolean) => read({ ...d, strokes: d.strokes.map((s, i) => (pick(i) ? { ...s, ink: 'glow' as const } : s)) }).a.lightRadius;
+    expect(glow(() => false)).toBe(2);
+    const wing = glow((i) => i === 1), wings = glow((i) => i === 1 || i === 2), all = glow(() => true);
+    expect(wing).toBeGreaterThan(2.5); expect(wings).toBeGreaterThan(wing); expect(all).toBeGreaterThan(wings);
+  });
 });
 
 describe('the drawings of a child', () => {

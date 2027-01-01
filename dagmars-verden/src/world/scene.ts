@@ -18,6 +18,8 @@ export type LayerDef = {
   sill?: number;
   /** While the page is faded: how light its darkest and its lightest paint is. By default the further away, the paler. */
   tone?: [number, number];
+  /** At night: how much of the dark never gets to it, 0..1. The moon, and mist that it shines on. */
+  free?: number;
 };
 export type Sky = {
   top: RGB; mid: RGB; low: RGB; band: RGB; sun: RGB;
@@ -27,6 +29,19 @@ export type Sky = {
   sunAt: [number, number, number, number];
   /** Share of bare paper, streakiness (small = long streaks), offset, darkness of undersides. */
   cloud: [number, number, number, number];
+  /** What paper looks like where no wash was laid, and what it was laid on. White by day. */
+  bare?: RGB;
+};
+/** A page at night: whatever is drawn is multiplied by what light there is. Paint it as under a bright moon, never black. */
+export type NightSky = {
+  /** What is left of white paper where no light falls. */
+  dark: RGB;
+  /** How much of that dark there is on the faded page, and once it has its colour back, 0..1. */
+  deep: number; calm?: number;
+  /** How much colour the faded sky has kept, 0..1: 0.25 if nothing is said. What is spared the dark keeps its share of it. */
+  hue?: number;
+  /** Below this height it gets darker still, by so much per tern. */
+  from?: number; perTern?: number;
 };
 export type Wisp = {
   /** Feet, and size of one unit of the figure, which stands about nine high. */
@@ -46,9 +61,10 @@ export type Bird = { x: number; y: number; size: number; /** Flying path radius,
  * 'nose': the same, but with what goes through the nose of the sleeper, the snort included.
  * 'sniff', 'snort': a layer of `stream`s that run by the breath, in (amount 1) or out (-1), or once, when it has been woken.
  * 'afloat': carried by the current from one bank to the other. Every piece says with `follow` where its middle is.
+ * 'shade': a stone that is only there while light falls on it: number `amount` of page.shades, pivot in the middle of its top. Its paper must be unsortable, LayerBuilder(line, false).
  * 'lid': an eyelid, shut at rest, drawn back towards pivot when things.awake >= 0, and trembling a little with things.stir.
  */
-export type Mover = LayerDef & { how: 'lever' | 'breath' | 'nose' | 'sniff' | 'snort' | 'afloat' | 'lid'; pivot: { x: number; y: number }; amount?: number; /** Drawn over whoever walks there. */ front?: boolean };
+export type Mover = LayerDef & { how: 'lever' | 'breath' | 'nose' | 'sniff' | 'snort' | 'afloat' | 'lid' | 'shade'; pivot: { x: number; y: number }; amount?: number; /** Drawn over whoever walks there. */ front?: boolean };
 /** How the water of a 'water' zone looks. The world draws it: a back sheet behind whoever is in it, a thin veil and the bright surface line in front. */
 export type Water = { surface: RGB; deep: RGB; glint: RGB; /** How much the veil hides at the bottom, 0..1. */ veil: number; /** So many of the last far layers stand in the water, in front of its back sheet. */ inside?: number };
 /** Resin running down a 'resin' zone, and the drops that let go. */
@@ -71,4 +87,5 @@ export type Scene = {
   sand: RGB; dust: [number, number];
   /** Which way the wind blows; to the right when missing. */
   wind?: 1 | -1;
+  night?: NightSky;
 };

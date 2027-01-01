@@ -15,6 +15,8 @@ export type SheetRect = { x: number; y: number; ppt: number };
 export type SheetOpen = { strokes: readonly Stroke[]; inks: readonly InkId[]; pigments: readonly PigmentId[]; rect: SheetRect;
   /** Unlocked since the sheet was last opened: these come in late, by themselves, with a sound and a glint. */
   fresh?: readonly (InkId | PigmentId)[];
+  /** Lines that were here once: a trace of lead, to draw after. */
+  trace?: readonly Stroke[];
 };
 export type Tool = { kind: 'pen'; ink: InkId } | { kind: 'wash'; pigment: PigmentId } | { kind: 'eraser' };
 
@@ -23,8 +25,8 @@ const REST_S = 1.2, CURL = 2.55, ROLL = 2.75;
 const ERASER_R = 0.42, PALM_MS = 10_000, TOUCH = 40;
 /** Beside a sheet lower than this, css px, the tools are smaller and lie in two rows. */
 const FULL_H = 420, LEAST = 0.62;
-/** How far a tool slides, css px. The pans stand in a tin below the sheet, as close as eight of them need. News waits this long, and glints this often. */
-const TRAVEL = 78, PAN_STEP = 84, PAN_LEAST = 48, TRAY_H = 60, NEWS_S = 0.7, GLINT_S = 2.6;
+/** How far a tool slides, css px. The pans stand in a tin below the sheet, as close as twelve of them need, and get smaller when they are closer than they are wide. News waits this long, and glints this often. */
+const TRAVEL = 78, PAN_STEP = 84, PAN_LEAST = 40, PAN_W = 66, TRAY_H = 60, NEWS_S = 0.7, GLINT_S = 2.6;
 const PAPER_CLIP: Bounds = { x0: 0, y0: 0, x1: SHEET_W, y1: SHEET_H };
 
 /** One thing beside the sheet. x, y: css px from the sheet's top-left. nx, ny: which way is out from under the paper. */
@@ -48,7 +50,7 @@ export class Sheet {
   private inks: readonly InkId[] = ['ink']; private pigments: readonly PigmentId[] = [];
   private fresh: readonly ToolId[] = [];
   private items: Item[] = []; private ids: ToolId[] = [];
-  private strokes: Stroke[] = []; private history: Stroke[][] = [];
+  private trace: readonly Stroke[] = []; private strokes: Stroke[] = []; private history: Stroke[][] = [];
   /** Finished but still wet: drawn live until they have dried into the layer. */
   private wet: { stroke: Stroke; at: number }[] = [];
   private layer: Target | null = null; private spare: Target | null = null;
@@ -80,6 +82,7 @@ export class Sheet {
   open(o: SheetOpen) {
     this.strokes = o.strokes.slice(); this.history = []; this.wet = []; this.touches.clear();
     this.inks = o.inks; this.pigments = o.pigments; this.fresh = o.fresh ?? [];
+    this.trace = (o.trace ?? []).filter((s) => s.tool === 'pen').map((s) => ({ ...s, ink: 'graphite', pts: s.pts.map((p) => ({ ...p, p: 0.35 * p.p })) }));
     const { tool } = this;
     if ((tool.kind === 'pen' && !o.inks.includes(tool.ink)) || (tool.kind === 'wash' && !o.pigments.includes(tool.pigment)) || tool.kind === 'eraser')
       this.tool = { kind: 'pen', ink: o.inks[0] ?? 'ink' };
@@ -93,7 +96,7 @@ export class Sheet {
   }
 
   /** Size of the tools, and the distance from pan to pan, css px. */
-  private size = 1; private panStep = PAN_STEP;
+  private size = 1; private panStep = PAN_STEP; private panSize = 1;
   /** New position or size, also while open (rotation, split view). */
   place(rect: SheetRect) {
     this.rect = rect; this.stillGood = false;
@@ -104,11 +107,12 @@ export class Sheet {
       const was = old.find((i) => i.id === id), fresh = was ? was.fresh : this.fresh.includes(id);
       this.items.push({ id, x, y, nx, ny, angle, fresh, landed: was?.landed ?? !fresh, delay: fresh ? NEWS_S + 0.45 * news++ : this.items.length * 0.03, lift: was?.lift ?? { x: 0, v: 0 }, out: was?.out ?? { x: 0, v: 0 }, nudge: 0 });
     };
-    const k = this.size = clamp(h / FULL_H, LEAST, 1), step = Math.min(108, (h - 60) / this.inks.length), pans = this.pigments.length;
-    this.inks.forEach((id, i) => add(id, k < 1 && i % 2 ? -62 : -20, 64 * k + step * i, -1, 0, [-0.05, 0.08, -0.04, 0.1, 0.03][i % 5]!));
+    const k = this.size = clamp(h / FULL_H, LEAST, 1), step = k < 1 ? (h - 56) / 4 : Math.min(108, (h - 60) / this.inks.length), pans = this.pigments.length;
+    this.inks.forEach((id, i) => add(id, k < 1 && i % 2 ? -64 : -20, (k < 1 ? 24 : 64) + step * i, -1, 0, [-0.05, 0.08, -0.04, 0.1, 0.03][i % 5]!));
     this.panStep = clamp((w - 34) / pans, PAN_LEAST, PAN_STEP * k);
+    const q = this.panSize = Math.min(k, this.panStep / PAN_W);
     const tin = this.panStep * (pans - 1), x0 = Math.max(k < 1 ? -14 : 34, Math.min(w * 0.08 + 42 * k, (w - tin) / 2));
-    this.pigments.forEach((id, i) => add(id, x0 + this.panStep * i, h + 46 * k, 0, 1, [0.03, -0.04, 0.05, -0.02][i % 4]!));
+    this.pigments.forEach((id, i) => add(id, x0 + this.panStep * i, h + 46 * q, 0, 1, [0.03, -0.04, 0.05, -0.02][i % 4]!));
     const down = Math.min(103, h * 0.3), high = h * (k < 1 ? 0.15 : 0.24);
     add('eraser', w + 27, high, 1, 0, 0.5);
     add('undo', w + 37, high + down, 1, 0, 0.05);
@@ -296,7 +300,7 @@ export class Sheet {
     this.settle();
     if (this.layer) this.refresh(this.layerPpt, performance.now()); // The old sheet takes its wet lines along.
     this.remember();
-    this.strokes = [];
+    this.strokes = []; this.trace = [];
     [this.layer, this.spare] = [this.spare, this.layer];
     this.flip = 0;
     this.stale = PAPER_CLIP;
@@ -479,7 +483,9 @@ export class Sheet {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.disable(gl.SCISSOR_TEST);
     const wet = new Set(this.wet.map((s) => s.stroke));
-    this.ink.draw(this.strokes.filter((s) => !wet.has(s)), v, { clip: { x0: x0 / v.ppt, y0: y0 / v.ppt, x1: x1 / v.ppt, y1: y1 / v.ppt } });
+    const clip = { x0: x0 / v.ppt, y0: y0 / v.ppt, x1: x1 / v.ppt, y1: y1 / v.ppt };
+    if (this.trace.length) this.ink.draw(this.trace, v, { clip, faint: 0.3 });
+    this.ink.draw(this.strokes.filter((s) => !wet.has(s)), v, { clip });
   }
 
   /** Everything wet goes into the texture on the next frame. */
@@ -515,7 +521,7 @@ export class Sheet {
 
   /** The pans stand in a tin that slides out with the first of them. */
   private drawTray(f: Frame) {
-    const n = this.pigments.length, k = this.size;
+    const n = this.pigments.length, k = this.panSize;
     if (!n) return;
     let out = 0, x = 0, y = 0;
     for (const i of this.items) if (i.ny > 0) { out = Math.max(out, i.out.x); x += i.x / n; y = i.y; }
@@ -534,7 +540,7 @@ export class Sheet {
       angle = 3.0 + 0.10 * Math.sin((inPlay.x + inPlay.y) * 6); up = 0.35;
     }
     const o = this.itemLook, since = i.fresh ? (this.t - i.delay) % GLINT_S : 0;
-    o.size = this.size; o.alpha = clamp(out * 4, 0, 1); o.glint = i.fresh && this.t - i.delay < 5 * GLINT_S ? clamp((since - 0.5) / 0.7, 0, 1) : 0; o.warm = i.fresh ? 0.55 * smooth(0.5, 1, out) * (0.75 + 0.25 * Math.sin(this.time * 2.1)) : 0; o.dim = lerp(0.84, 1, clamp(lift * 1.5, 0, 1));
+    o.size = i.ny ? this.panSize : this.size; o.alpha = clamp(out * 4, 0, 1); o.glint = i.fresh && this.t - i.delay < 5 * GLINT_S ? clamp((since - 0.5) / 0.7, 0, 1) : 0; o.warm = i.fresh ? 0.55 * smooth(0.5, 1, out) * (0.75 + 0.25 * Math.sin(this.time * 2.1)) : 0; o.dim = lerp(0.84, 1, clamp(lift * 1.5, 0, 1));
     if (i.id === 'undo' || i.id === 'blank') o.dim = 1;
     this.sprites.draw(i.id, x * d, y * d, angle, up, f.resX, f.resY, o);
   }

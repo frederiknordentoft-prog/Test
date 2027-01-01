@@ -22,6 +22,8 @@ export type DrawOpts = {
   order?: 'over' | 'under';
   /** Line width times this: writing that is shown much smaller or larger than it was written keeps its weight. */
   swell?: number;
+  /** 0..1: only a trace of it, on a target that is still empty. */
+  faint?: number;
 };
 export type Baked = {
   /** Premultiplied colour and the material map: coverage of feather, graphite, amber, glow in RGBA. */
@@ -227,7 +229,8 @@ export class InkRenderer {
       gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR); run(1);
       gl.blendFunc(gl.ONE, gl.ONE); run(2);
     } else {
-      if (opts.order === 'under') gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+      if (opts.faint !== undefined) { gl.blendColor(0, 0, 0, opts.faint); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE); }
+      else if (opts.order === 'under') gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
       else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       run(0);
     }

@@ -170,6 +170,99 @@ const nose = (r: Rng, out: boolean): Clip => {
 export const breathIn = (r: Rng) => nose(r, false);
 export const breathOut = (r: Rng) => nose(r, true);
 // Layers built from the same noise would cancel where they meet, hence the shifted copies above.
+
+/** A night field with few in it: one answers another across the dark, and then nobody does. */
+export function crickets(r: Rng): Clip {
+  const s = 17, n = s * SR_LOW, long = new Float32Array(n + 2 * SR_LOW), b = noise(r, s, SR_LOW), bed = new Svf(SR_LOW, 620, 0.5), slow = tide(r, 4);
+  wrap(b, (x, i) => bed.run(x).bp * (0.5 + 0.5 * slow(i / n)));
+  rms([b], 0.016);
+  const who = [[3920, 0.5, 31], [4310, 0.22, 27], [3650, 0.12, 36]] as const;
+  for (let t = 0.6, k = 0; t < s - 0.5; k++) {
+    const [f, g, hz] = who[k % 2 ? 1 + Math.floor(r() * 2) : 0]!, calls = 1 + Math.floor(r() * 3);
+    for (let c = 0; c < calls; c++, t += between(r, 0.42, 0.6)) for (let i = 0, m = 3 + Math.floor(r() * 2); i < m; i++)
+      for (const [h, a] of [[1, 1], [1.004, 0.6]] as const) ring(long, { t: t + i / hz, f: f * h * between(r, 0.998, 1.002), t60: 0.045, hit: 0.006, gain: g * a * (0.5 + 0.5 * (i / m)), sr: SR_LOW });
+    t += between(r, 1.1, 3.4);
+  }
+  const d = fold(long, n);
+  for (let i = 0; i < n; i++) b[i]! += d[i]! * 0.34;
+  return { sr: SR_LOW, ch: [b], loop: true };
+}
+/** Thirteen squares of water overhead: pressure that leans on the ears, and far off something let go of its air. */
+export function deepwater(r: Rng): Clip {
+  const s = 13, n = s * SR_LOW, ch: Buf[] = [], lean = tide(r, 2);
+  const far = Array.from({ length: 5 }, (_, i) => ({ t: ((i + r() * 0.7) / 5) * s, f: between(r, 210, 340), side: between(r, 0.2, 0.8) }));
+  for (let c = 0; c < 2; c++) {
+    const low = new Svf(SR_LOW), body = new Svf(SR_LOW), hum = new Svf(SR_LOW, 196, 14), own = tide(r, 5), b = noise(r, s, SR_LOW), dry = b.slice(), long = new Float32Array(n + SR_LOW);
+    wrap(b, (x, i) => {
+      const u = i / n, g = 0.6 * lean(u) + 0.4 * own(u);
+      if ((i & 31) === 0) { low.tune(lerp(95, 190, g), 0.8); body.tune(lerp(240, 420, g), 1.6); }
+      return low.run(x).lp * 0.8 + body.run(dry[(i + 9001) % n]!).bp * 0.34 * (0.25 + g) + hum.run(dry[(i + 777) % n]!).bp * 0.45 * own(u);
+    });
+    rms([b], 0.1);
+    for (const l of far) for (let k = 0, t = l.t; k < 4; k++, t += between(r, 0.07, 0.16)) bubble24(long, t, l.f * (1 + 0.12 * k), 0.09 * (c ? l.side : 1 - l.side), 0.12);
+    const d = fold(long, n);
+    for (let i = 0; i < n; i++) b[i]! += d[i]!;
+    ch.push(b);
+  }
+  return loop(ch, SR_LOW, 0.1);
+}
+/** Wind with nothing to blow in but one thread: thin, and its whistle never quite a note. */
+export function high(r: Rng): Clip {
+  const s = 14, n = s * SR_LOW, gust = tide(r, 4), ch: Buf[] = [];
+  for (let c = 0; c < 2; c++) {
+    const own = tide(r, 7), tone = tide(r, 5), thin = new Svf(SR_LOW), edge = new Svf(SR_LOW, 5200, 0.5), sing = new Svf(SR_LOW), sing2 = new Svf(SR_LOW), low = new Svf(SR_LOW, 300, 0.6), b = noise(r, s, SR_LOW), dry = b.slice();
+    ch.push(wrap(b, (x, i) => {
+      const u = i / n, g = gust(u) * 0.7 + own(u) * 0.3;
+      if ((i & 31) === 0) { thin.tune(lerp(700, 1900, g), 0.8); const f = lerp(1080, 1420, tone(u)); sing.tune(f, 26); sing2.tune(f * 1.5, 30); }
+      const y = dry[(i + 777) % n]!;
+      return low.run(x).lp * 0.35 + thin.run(x).bp * (0.12 + 0.7 * g ** 1.4) + edge.run(dry[(i + 9001) % n]!).bp * 0.09 * g * g + (sing.run(y).bp + sing2.run(y).bp * 0.4) * 0.9 * g ** 2.5;
+    }));
+  }
+  return loop(ch, SR_LOW, 0.1);
+}
+/** Glow-worms, if light could be heard: a cloud of hardly anything, in the key of the dark page. */
+export function swarm(r: Rng): Clip {
+  const s = 9, n = s * SR_LOW, b = new Float32Array(n);
+  for (const m of [85, 92, 87, 97, 92, 99, 94, 104, 97, 99]) {
+    // Whole turns in the loop, for the note as for its flicker.
+    const k = Math.round(440 * 2 ** ((m - 69 + between(r, -0.08, 0.08)) / 12) * s), ph = r() * 6.283, come = tide(r, 5), flick = tide(r, 60), g = 2 ** (-(m - 85) / 9);
+    for (let i = 0, a = 0; i < n; i++) { const u = i / n; if ((i & 31) === 0) a = g * come(u) ** 2 * (0.25 + flick(u)); b[i]! += Math.sin(6.2831853 * ((k * i) % n) / n + ph) * a; }
+  }
+  const air = noise(r, s, SR_LOW), f = new Svf(SR_LOW, 5200, 1.2), breath = tide(r, 90);
+  wrap(air, (x, i) => f.run(x).bp * breath(i / n) ** 2);
+  rms([b], 0.1); rms([air], 0.03);
+  for (let i = 0; i < n; i++) b[i]! += air[i]!;
+  return loop([b], SR_LOW, 0.07);
+}
+/** Wings of dusty paper: each moth beats in bouts, at its own rate, and then sits. */
+export function moths(r: Rng): Clip {
+  const s = 8, n = s * SR_LOW, b = noise(r, s, SR_LOW), dry = b.slice(), paper = new Svf(SR_LOW, 1250, 0.7), dust = new Svf(SR_LOW, 3600, 0.7), body = new Svf(SR_LOW, 260, 0.9);
+  const wings = Array.from({ length: 5 }, () => ({ k: Math.round(between(r, 17, 29) * s), ph: r(), bout: tide(r, 9), tilt: tide(r, 3), g: between(r, 0.4, 1), lean: 0, on: 0 }));
+  wrap(b, (x, i) => {
+    const u = i / n;
+    let w = 0;
+    for (const m of wings) { if ((i & 31) === 0) { m.lean = m.ph + 0.4 * m.tilt(u); m.on = m.g * clamp((m.bout(u) - 0.5) * 4, 0, 1); } const p = (m.k * u + m.lean) % 1; w += m.on * (Math.min(1, p * 14) * Math.exp(-p * 7) * 1.3 + 0.5 * Math.min(1, ((p + 0.55) % 1) * 14) * Math.exp(-((p + 0.55) % 1) * 9)); }
+    return paper.run(x).bp * w + dust.run(dry[(i + 9001) % n]!).bp * 0.4 * w * w + body.run(dry[(i + 777) % n]!).bp * 0.5 * w;
+  });
+  return loop([b], SR_LOW, 0.06);
+}
+/** An eraser as big as a door, there and back over the sheet: a soft body, the grain under it, crumbs rolling along. */
+export function rub(r: Rng): Clip {
+  const s = 6, n = s * SR_LOW, b = noise(r, s, SR_LOW), dry = b.slice(), body = new Svf(SR_LOW), felt = new Svf(SR_LOW), grain = new Svf(SR_LOW, 1900, 0.6), low = new Svf(SR_LOW, 130, 0.8), sway = tide(r, 7), rough = tide(r, 150);
+  wrap(b, (x, i) => {
+    const u = i / n, p = (8 * u + 0.16 * sway(u)) % 1, back = p < 0.54, q = back ? p / 0.54 : (p - 0.54) / 0.46, v = Math.sin(Math.PI * q) ** 0.8;
+    if ((i & 31) === 0) { body.tune((back ? 290 : 350) * (0.8 + 0.4 * v), 1.3); felt.tune((back ? 700 : 860) * (0.8 + 0.35 * v), 1.1); }
+    const g = (0.1 + v) * (0.6 + 0.6 * rough(u));
+    return body.run(x).bp * 0.9 * g + felt.run(dry[(i + 4001) % n]!).bp * 0.45 * g + grain.run(dry[(i + 9001) % n]!).bp * 0.16 * g * v + low.run(dry[(i + 777) % n]!).lp * 0.7 * (0.3 + v);
+  });
+  rms([b], 0.1);
+  const long = new Float32Array(n + SR_LOW / 4);
+  for (let i = 0; i < 260; i++) ring(long, { t: r() * s, f: 420 * 4.5 ** r(), t60: between(r, 0.003, 0.012), gain: 0.16 * r() ** 2, sr: SR_LOW });
+  const c = fold(long, n);
+  for (let i = 0; i < n; i++) b[i]! += c[i]!;
+  // Louder than any weather: it is what one runs from.
+  return loop([b], SR_LOW, 0.26);
+}
 /** The room: a small wooden hall with paper on every wall. Bright echoes die first. */
 export function hall(r: Rng): Clip {
   const len = 3.1, n = Math.round(len * SR), ch: Buf[] = [];

@@ -23,12 +23,12 @@ describe('observations', () => {
   });
   it('has something to say about every ink, still in twelve words', () => {
     const say = (ink: InkId) => entries.map(({ drawing: d, rig: r }) => { const drawing = { ...d, strokes: d.strokes.map((s) => ({ ...s, ink })) }, rig = { ...r, limbs: r.limbs.map((l) => ({ ...l, tipInk: ink })) }; return observe({ drawing, rig, abilities: deriveAbilities(rig, drawing) }); });
-    for (const [ink, own] of [['graphite', /grafit|sten/], ['amber', /rav\.|Hænger ved/], ['feather', /kridt|højt i vandet/]] as const) {
+    for (const [ink, own] of [['graphite', /grafit|sten/], ['amber', /rav\.|Hænger ved/], ['feather', /kridt|højt i vandet/], ['glow', /[Ll]yse?r? |Tændt/]] as const) {
       const all = say(ink);
       for (const s of all) { expect(words(s), s).toBeLessThanOrEqual(12); expect(s).not.toMatch(/[!?%]|NaN|undefined/); }
       expect(all.filter((s) => own.test(s)).length, ink).toBeGreaterThan(all.length * 0.4);
     }
-    for (const s of say('ink')) expect(s).not.toMatch(/grafit|rav\.|kridt|som en sten|vandet|Hænger/);
+    for (const s of say('ink')) expect(s).not.toMatch(/[Ll]yser|Tændt|grafit|rav\.|kridt|som en sten|vandet|Hænger/);
   });
   it('is not the same note over and over', () => expect(new Set(entries.map(observe)).size).toBeGreaterThan(entries.length * 0.6));
   it('writes numbers the Danish way', () => { expect(terns(2.4)).toBe('2,5 tern'); expect(terns(5.1)).toBe('5 tern'); expect(terns(0)).toBe('0,5 tern'); });
@@ -45,5 +45,9 @@ describe('facts', () => {
     lever: 'Elefant: voksne elefanter kan ikke hoppe.',
     trunk: 'Gekko: millioner af bittesmå hår under tæerne.',
     sleeper: 'Ugle: fjerene gør flugten næsten lydløs.',
+    dark: 'Dybhavstudsefisk: lokker med lys fra bakterier.',
+    deep: 'Kaskelot: kan dykke mere end 1.000 meter.',
+    thread: 'Vandløber: fordeler vægten og står på vandet.',
+    hand: 'Firben: mange arter kan kaste halen og gro en ny.',
   }));
 });

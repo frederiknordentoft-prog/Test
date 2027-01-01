@@ -1,9 +1,10 @@
 // Brings a rig to life on top of the simulated body. The simulation decides where the creature is; this decides how that looks.
 import { clamp, damp, easeInOut, lerp, smooth, spring } from '../core/math';
-import type { Abilities, Personality, Rig, Tern } from '../core/types';
-import type { Body } from '../sim/body';
+import type { Abilities, Limb, Personality, Rig, Tern } from '../core/types';
+import { floorAt, type Body } from '../sim/body';
 import { profileAt, type PageDef } from '../sim/page';
 import { isVoid, SHEER, slopeAt, wallBetween, wallUnder } from '../sim/terrain';
+import { Dusk } from './dusk';
 import { Face } from './face';
 import { Legs, type Footfall, type Ground, type Stance } from './legs';
 import { Mind } from './mind';
@@ -16,6 +17,13 @@ const PATCHES = 12;
 const LEAP = 0.62;
 /** What a snake on a face has under it: there the ground itself is the measure. */
 const LEVEL: Ground = () => 0;
+/** So high over the ground a hind end begins to draw together that has no room below. */
+const ROUND = 1.5;
+/** Seconds a limb takes to go white and crumble, and the picture of one body to slide into that of the next. */
+const CRUMBLES = 0.26, MELTS = 0.24;
+/** What another body takes over as it is. */
+const CARRIED = ['mx', 'my', 'vel', 'swim', 'sink', 'work', 'soft_', 'still', 'awake', 'pull', 'felt', 'heed', 'soaked', 'drenched', 'dripped', 'time', 'dir', 'flip', 'flipFrom', 'vx', 'ax', 'exert', 'glide', 'push', 'pushY', 'taps', 'spin', 'effort', 'rollWas', 'stretch', 'slump', 'slipped', 'bare', 'ink'] as const;
+
 /** Threads of resin one body can draw at a time. */
 export const THREADS = 6;
 
@@ -37,6 +45,9 @@ export type Stage = {
   /** 0: still in the light of the reader's room. 1: out in the world, in its light. */
   abroad: number;
 };
+
+/** One limb that is going, or coming back. */
+export type Shed = { /** Per vertex: how much of it is that limb, and how far out on it, 0..1. */ share: Float32Array; out: Float32Array; t: number; seconds: number; /** 1 going, -1 coming back. */ way: 1 | -1 };
 
 export class Animator {
   /** Interleaved world-space vertices, STRIDE floats each: see skeleton.ts. */
@@ -60,6 +71,12 @@ export class Animator {
   dissolve = 0; readonly sheet = { x: 0, y: 0 };
   /** How much of the paper has soaked away, and how much of the drawn ink is still in its lines: the rest of it runs. */
   bare = 0; ink = 1;
+  /** What is rubbed out of it right now, or flows back; `fresh` until the view has seen it begin. */
+  shed: Shed | null = null; fresh = false; /** What the night does to it. */ readonly dusk = new Dusk();
+  /** How much of its tail end lost its legs: it drags on the ground, the head end or the hind end, radians and how far it sinks. */
+  private drag = { turn: 0, drop: 0, k: 0 }; private maimed = false;
+  /** What the picture still differs by from the body this one came out of, per vertex. */
+  private melt: Float32Array | null = null; private melts = -1;
   /** Strength of a landing that nobody has seen yet, 0..1.5: dust flies. And how many drops it shakes off: 1 dust or ink, 2 water. */
   thud = 0; spray = 0;
   /** +1 or -1: does the world show the drawing as drawn, or mirrored. */
@@ -81,8 +98,9 @@ export class Animator {
   private time: number; private dir: 1 | -1 = 1; private flip = 1; private flipFrom = 1;
   private squash = { x: 0, v: 0 }; private bend = { x: 0, v: 0 }; private lean = { x: 0, v: 0 }; private sway = { x: 0, v: 0 };
   private vx = 0; private ax = 0; private exert = 0; private glide = 0; /** 1 while it still pushes off, and from what height. */ private push = 0; private pushY = 0; private taps = 0; private spin = 0; private effort = 0; private rollWas = 0; private upright = 0; private stretch = 0; private slump = 0; private uprightFrom = 0; private uprightTo = 0;
+  private gazed = false;
   /** 0..1 how far a tail is carried up, clear of the ground. */
-  private tuck = 0; /** Height of the ground at the foot of the face it is on. */ private foot = Infinity;
+  private tuck = 0; /** Height of the ground at the foot of the face it is on. */ private foot = Infinity; /** And how far down past that its hind end would reach. */ private sunk = 0;
   /** A snake fills again lying down. */
   private filled = false;
   /** How much of the slope the body takes up. */ private tips = 1; private slipped = -9; /** 0..1 how far the feet hang below the edge it holds on to. */ private below = 0; private leap = 1; private readonly bounce: Footfall = { x: 0, y: 0, strength: 0 };
@@ -123,7 +141,7 @@ export class Animator {
     this.findSoles();
     this.sitDown();
     this.time = (p.seed % 1000) / 37;
-    this.s = { x: 0, y: 0, dir: 1, speed: 0, top: a.walkSpeed, grounded: true, vy: 0, airTime: 0, gliding: false, time: 0, ground: () => 0, hook: false, hookX: 0, hookY: 0, skid: false, swim: 0, stroke: 0, sink: 0, soft: 0, sticky: false, hang: 0 };
+    this.s = { x: 0, y: 0, dir: 1, speed: 0, top: a.walkSpeed, grounded: true, vy: 0, airTime: 0, gliding: false, time: 0, ground: () => 0, hook: false, hookX: 0, hookY: 0, skid: false, swim: 0, stroke: 0, sink: 0, soft: 0, sticky: false, hang: 0, huddle: false, gallop: 0 };
     if (rig.locomotion === 'roll') this.measureRound();
   }
 
@@ -179,12 +197,87 @@ export class Animator {
       // A stroke of the simulation is the moment the front leg pulls.
       else if (e.kind === 'stroke') { this.work = 1; const c = 2 * this.legs.cycle; this.legs.cycle += 0.25 * (Math.round(c) - c); if (!this.legs.feet.length) sq.v += 1.2; }
       else if (e.kind === 'woke') this.freeze();
+      else if (e.kind === 'rubbed') this.crumble(Math.round(e.value));
+      else if (e.kind === 'snap') { this.mind.startle(); this.soft.jolt(4); }
       else if (e.kind === 'return') { sq.x = -0.22; sq.v = 2; this.mind.lookAtYou(1.1); this.mind.blink(2); this.mind.shake(); this.soft.jolt(6); this.spray = 1; if (this.rig.locomotion !== 'roll') this.dir = b.facing; this.flip = 1; this.m.cut = true; }
     }
   }
   /** Nobody move. */
-  private freeze(): void { this.still = 0.65; this.mind.startle(); }
+  private freeze(seconds = 0.65): void { this.still = seconds; this.mind.startle(); }
   private fall(b: Body, strength: number): void { this.bounce.x = b.x; this.bounce.y = b.y; this.bounce.strength = strength; }
+
+  // ---- a limb less, a limb more ----
+
+  /** The hand has got this limb of rig.limbs: it goes white and crumbles at once. What flies off is gone after `seconds`. */
+  crumble(limb: number, seconds = 0.9): void {
+    const l = this.rig.limbs[limb];
+    if (!l || this.shed?.way === 1) return;
+    this.shed = this.part([l], 1, seconds); this.fresh = true;
+    this.mind.startle(); this.mind.blink(); this.soft.jolt(3); this.squash.v -= 1.6; this.lean.v -= 1.4;
+  }
+  /** Nothing of the limb is left to see. */
+  get crumbled(): boolean { return this.shed?.way === 1 && this.shed.t >= CRUMBLES; }
+  get flowing(): boolean { return this.shed?.way === -1; }
+
+  private part(limbs: readonly Limb[], way: 1 | -1, seconds: number): Shed {
+    const { boneIdx, boneW, pos } = this.rig.mesh, on = new Uint8Array(this.rig.bones.length), share = new Float32Array(this.count), out = new Float32Array(this.count);
+    for (const l of limbs) for (const b of l.bones) on[b] = 1;
+    for (const b of this.rig.bones) if (b.parent >= 0 && on[b.parent]) on[b.id] = 1;
+    for (let v = 0; v < this.count; v++) {
+      for (let k = 4 * v; k < 4 * v + 4; k++) if (on[boneIdx[k]!]) share[v]! += boneW[k]!;
+      if (share[v]) for (const l of limbs) out[v] = Math.max(out[v]!, 1 - Math.hypot(pos[2 * v]! - l.tip.x, pos[2 * v + 1]! - l.tip.y) / Math.max(0.3, l.length));
+    }
+    return { share, out, t: 0, seconds, way };
+  }
+
+  /** Call after bind(): this is what has become of `from`, and it goes on in the same stride, mood and picture. */
+  takeOver(from: Animator): void {
+    const b = this.body, o = from.body, one = <T extends object>(a: T, c: T) => Object.assign(a, c);
+    if (!b || !o) return;
+    const dx = b.x - o.x, dy = b.y - o.y;
+    one(this as Record<(typeof CARRIED)[number], unknown>, Object.fromEntries(CARRIED.map((k) => [k, from[k]])) as Record<(typeof CARRIED)[number], unknown>);
+    for (const k of ['squash', 'bend', 'lean', 'sway', 'look'] as const) one(this[k], from[k]);
+    one(this.dusk, from.dusk); this.mind.takeOver(from.mind);
+    this.wasX = from.wasX + dx; this.wasY = from.wasY + dy; this.feltX = b.x; this.feltY = NaN;
+    this.progress = from.progress; this.homeward = from.homeward; this.dissolve = from.dissolve;
+    this.m.cut = false; this.seenY = b.y; this.seenV = 0;
+    this.legs.takeOver(from.legs, dx, dy, this.dir); this.soft.takeOver(from.soft); this.spine?.takeOver(from.spine);
+    this.maimed = this.rig.limbs.length < from.rig.limbs.length || from.maimed && this.rig.limbs.length === from.rig.limbs.length;
+    if (this.maimed) { this.drag.k = from.drag.k; this.sag(); this.eye = this.nearest(from.verts[from.eye * STRIDE + 2]!, from.verts[from.eye * STRIDE + 3]!); }
+    if (b.mode === 'ink' || this.flip < 1) return;
+    // Every point begins where that spot of the drawing was seen last, and slides into its own place.
+    const { verts, count } = this, old = from.verts, melt = (this.melt = new Float32Array(2 * count)), s = this.hand = from.hand;
+    for (let v = 0; v < count; v++) {
+      const x = verts[v * STRIDE + 2]!, y = verts[v * STRIDE + 3]!;
+      let best = 0, near = Infinity;
+      for (let q = 0; q < old.length; q += STRIDE) { const d = (old[q + 2]! - x) ** 2 + (old[q + 3]! - y) ** 2; if (d < near) { near = d; best = q; } }
+      const ex = x - old[best + 2]!, ey = y - old[best + 3]!, ax = old[best + 4]!, ay = old[best + 5]!;
+      melt[2 * v] = old[best]! + ex * ax - ey * ay * s - b.x; melt[2 * v + 1] = old[best + 1]! + ex * ay + ey * ax * s - b.y;
+    }
+    this.melts = -1;
+  }
+  private nearest(x: Tern, y: Tern): number { const { verts } = this; let best = 0, near = Infinity; for (let v = 0; v < this.count; v++) { const d = (verts[v * STRIDE + 2]! - x) ** 2 + (verts[v * STRIDE + 3]! - y) ** 2; if (d < near) { near = d; best = v; } } return best; }
+  /** As takeOver, when this body has limbs that `from` had lost: they come running back as ink. */
+  flowBack(from: Animator, seconds = 1.6): void {
+    this.takeOver(from);
+    this.maimed = false;
+    if (this.body?.mode === 'ink') return;
+    const lost = this.rig.limbs.filter((l) => !from.rig.limbs.some((q) => Math.hypot(q.tip.x - l.tip.x, q.tip.y - l.tip.y) < 0.6));
+    if (lost.length) { this.shed = this.part(lost, -1, seconds); this.fresh = true; }
+  }
+
+  /** With all its legs at one end the other end drags: how far it has to turn and sink for that. */
+  private sag(): void {
+    const { legs: { feet }, restX, restY, drag, count } = this, root = this.pose.joints[0]!;
+    drag.turn = drag.drop = 0;
+    if (!feet.length) return;
+    const lo = feet[0]!, hi = feet[feet.length - 1]!, out = 0.12 * this.rig.bounds.w, side = lo.home.x > out ? 1 : hi.home.x < -out ? -1 : 0;
+    if (!side) return;
+    const hip = Math.max(0, side * ((side > 0 ? lo : hi).hip.x - root.x));
+    let turn = 0.5;
+    for (let v = 0; v < count; v++) { const far = side * (root.x - restX[v]!); if (far > 0.4 && this.flatness[v] === 0) turn = Math.min(turn, Math.max(0, -restY[v]! - 0.06) / (far + hip)); }
+    drag.turn = -side * turn; drag.drop = turn * hip;
+  }
 
   /** Something new to look at: the ears hear it first. */
   lookAt(x: Tern, y: Tern): void { if (!this.look.on || Math.abs(x - this.look.x) + Math.abs(y - this.look.y) > 4) this.heed = 1; this.look.x = x; this.look.y = y; this.look.on = true; }
@@ -200,12 +293,15 @@ export class Animator {
   get running(): boolean { return this.progress > 0; }
   progress = 0;
   get heading(): 1 | -1 { return this.dir; }
+  get place(): PageDef | null { return this.page; }
+  /** 0..1: it is a snake, and winds round the thread it is on. */
+  get winds(): number { return this.spine?.winds ?? 0; }
   get feet(): Legs['feet'] { return this.legs.feet; }
   /** What it follows, and the ground it feels under it. */
   get follows(): Body | null { return this.body; }
-  groundAt: Ground = (x) => this.onLedge(x, this.page && this.body ? this.feel(this.body, this.page.ground, x) : this.ground(x));
+  groundAt: Ground = (x) => this.page?.shades ? floorAt(this.page, x) : this.onLedge(x, this.page && this.body ? this.feel(this.body, this.page.ground, x) : this.ground(x));
   /** And the ground as it is, which light falls on. */
-  floorAt: Ground = (x) => this.onLedge(x, this.page ? profileAt(this.page.ground, x) : this.ground(x));
+  floorAt: Ground = (x) => this.page?.shades ? floorAt(this.page, x) : this.onLedge(x, this.page ? profileAt(this.page.ground, x) : this.ground(x));
   private onLedge(x: Tern, g: Tern): Tern {
     const b = this.body, l = b && b.ledge >= 0 ? this.page?.ledges[b.ledge] : undefined;
     return l && x > l.x0 - 0.1 && x < l.x1 + 0.1 && l.y < g ? l.y : g;
@@ -222,7 +318,7 @@ export class Animator {
     const b = this.body, { s, m, stage } = this;
     if (!b || dt <= 0) return;
     dt = Math.min(dt, 0.05); this.time += dt;
-    const x = lerp(b.px, b.x, alpha), y = this.pushOff(b, lerp(b.py, b.y, alpha), dt), pitch = lerp(b.ppitch, b.pitch, alpha);
+    const x = lerp(b.px, b.x, alpha), y = this.sinks(b, this.pushOff(b, lerp(b.py, b.y, alpha), dt), dt), pitch = lerp(b.ppitch, b.pitch, alpha);
     this.turnOver(b, dt);
     const { dir, face } = this, grounded = b.mode === 'ground' || b.mode === 'topple' && b.t < 0.45 || b.mode === 'slide';
     const climbs = this.a.climbs && !stage.on && grounded && b.ledge < 0;
@@ -239,7 +335,9 @@ export class Animator {
     s.hookX = b.grabX; s.hookY = b.grabY; s.skid = b.mode === 'slide' || face.k > 0.7 && vx * dir < -0.35;
     const busy = stage.on || !grounded || Math.abs(vx) > 0.2 || b.blocked !== 0, alarm = Math.max(b.wobble, b.mode === 'topple' ? 1 : 0, b.blown ? 1 : 0, b.mode === 'slide' ? 0.6 : 0, b.mode === 'air' && !b.grab ? smooth(8, 16, b.vy) : 0);
     this.exert = clamp(damp(this.exert, Math.abs(vx) / this.a.walkSpeed > 0.8 ? 0.8 : 0, 0.5, dt), 0, 1);
-    if (this.felt > 0.4) this.mind.lookAt(0.5, 2); else if (this.look.on) this.mind.lookAt((this.look.x - this.eyeX) * dir, this.look.y - this.eyeY); else if (this.felt > 0.05) this.mind.lookAway();
+    const { dusk } = this;
+    if (dusk.watches && !stage.on) this.mind.lookAt((dusk.x - this.eyeX) * dir, dusk.y - this.eyeY); else if (this.felt > 0.4) this.mind.lookAt(0.5, 2); else if (this.look.on) this.mind.lookAt((this.look.x - this.eyeX) * dir, this.look.y - this.eyeY); else if (this.felt > 0.05 || this.gazed) this.mind.lookAway();
+    this.gazed = dusk.watches;
     // What wakes something that big makes everything stop but the feet.
     const real = dt;
     if (this.still > 0) { this.still -= dt; dt *= 0.05; }
@@ -249,7 +347,7 @@ export class Animator {
     this.habits(dt);
     this.legs.allowed = stage.on ? stage.feet : 99;
     this.legs.step(real, s);
-    if (this.spine) { if (b.mode === 'ink' && b.t > 0.5) { if (!this.filled) m.cut = true; this.filled = s.grounded = true; s.x = b.inkTo.x; s.y = b.inkTo.y; } else this.filled = false; if (m.cut) this.spine.lift(); this.spine.step(real, s, this.time, this.mind, this.p.curious, bent ? face : null); }
+    if (this.spine) { if (b.mode === 'ink' && b.t > 0.5) { if (!this.filled) m.cut = true; this.filled = s.grounded = true; s.x = b.inkTo.x; s.y = b.inkTo.y; } else this.filled = false; if (m.cut) this.spine.lift(); this.spine.step(real, s, this.time, this.mind, this.p.curious, bent ? face : null, dusk.rope); }
     // Counted in steps along the frame, so that its turning is not felt as speed.
     const ex = x - this.wasX, ey = y - this.wasY; this.wasX = x; this.wasY = y;
     this.mx += (ex * face.c + ey * face.s) * dir; this.my += ey * face.c - ex * face.s;
@@ -296,7 +394,13 @@ export class Animator {
     // Its breath takes hold of the light ones: they lean the other way.
     if (bed && th && beside) flow += Math.sign(bed.nose.x - b.x) * th.breath * smooth(bed.reach, 0.3 * bed.reach, Math.abs(bed.nose.x - b.x)) * clamp(0.35 * a.windFactor, 0.1, 1);
     this.pull = damp(this.pull, clamp(flow * dir, -1, 1), 5, dt);
-    this.soft_ = damp(this.soft_, beside && grounded && pace < 0.7 ? smooth(0.7, 0.45, pace) * (0.4 + 0.6 * smooth(0.02, 0.15, pace)) : 0, 6, dt);
+    const { dusk } = this;
+    dusk.step(this.stage.on ? null : page, b, dir, pace, grounded, this.eyeX, this.eyeY, dt);
+    if (dusk.stop) this.freeze(0.38);
+    if (dusk.flinch) { this.squash.v -= 1.5; this.lean.v += Math.sin(this.time * 51) > 0 ? 1 : -1.3; this.soft.jolt(2.2); this.mind.blink(); }
+    this.drag.k = damp(this.drag.k, this.maimed && grounded ? 1 : 0, 7, dt);
+    s.huddle = page?.shades !== undefined; s.gallop = dusk.flee;
+    this.soft_ = damp(this.soft_, dusk.edge + dusk.under + dusk.rope > 0.02 ? Math.max(0.55 * dusk.edge, 0.45 * dusk.under, 0.3 * dusk.rope) : beside && grounded && pace < 0.7 ? smooth(0.7, 0.45, pace) * (0.4 + 0.6 * smooth(0.02, 0.15, pace)) : 0, 6, dt);
     if (th) { if (th.awake >= 0 && this.awake < 0 && this.still <= 0) this.freeze(); this.awake = th.awake; }
     // How fast the floor itself goes down, whoever walks on it.
     const g = grounded ? this.groundAt(this.feltX) : NaN, v = !Number.isNaN(this.feltY + g) && Math.abs(g - this.feltY) < 0.5 ? (g - this.feltY) / dt : 0, was = this.felt;
@@ -304,6 +408,19 @@ export class Animator {
     this.feltX = b.x; this.feltY = grounded ? this.groundAt(b.x) : NaN;
     if (this.soaked && grounded && b.wet < 0.05) { this.dripped = Math.abs(b.vx) < 0.2 ? this.dripped + dt : 0; if (this.dripped > 0.35) { this.soaked = false; this.drenched = true; this.mind.shake(); } }
     s.swim = this.swim; s.sink = this.sink; s.stroke = lerp(0.55, 1.15, this.work) * (1 - 0.7 * this.sink) * clamp(1.5 / Math.sqrt(0.5 + this.reach), 0.7, 1.7); s.soft = this.soft_; s.sticky = this.face.k > 0.6; s.hang = this.legs.feet.length > 0 ? this.face.k * (1 - this.tips) * Math.abs(this.face.s) : 0;
+  }
+
+  /** Whoever has just lost its legs falls on its belly, and whoever gets them back is lifted: the simulation is there at once. Height it is seen at, NaN when that is where it is. */
+  private seenY = NaN; private seenV = 0;
+  private sinks(b: Body, y: Tern, dt: number): Tern {
+    if (Number.isNaN(this.seenY)) return y;
+    if (b.mode === 'ground' && this.seenY < y - 0.02) {
+      this.seenV += 42 * dt; this.seenY += this.seenV * dt;
+      if (this.seenY < y) return this.seenY;
+      this.squash.v -= 0.5 * this.seenV; this.thud = Math.min(1, 0.06 * this.seenV); this.soft.drop(0.5 * this.seenV);
+    } else if (Math.abs(this.seenY - y) > 0.02 && b.mode !== 'ink') return (this.seenY = damp(this.seenY, y, 9, dt));
+    this.seenY = NaN;
+    return y;
   }
 
   /** For the eye a jump needs weight: the feet are gone from the simulation at once, but the body gathers for two pictures and then catches up. */
@@ -327,12 +444,12 @@ export class Animator {
   }
 
   private springs(b: Body, dt: number, dir: number, grounded: boolean): void {
-    const { rig, p, stage, s } = this, legs = rig.locomotion === 'legs', run = clamp((this.vel * dir) / this.a.walkSpeed, -1, 1.2), n = dt > 0.009 ? 2 : 1, h = dt / n;
+    const { rig, p, stage, s, dusk } = this, legs = rig.locomotion === 'legs', run = clamp((this.vel * dir) / this.a.walkSpeed, -1, 1.2), n = dt > 0.009 ? 2 : 1, h = dt / n;
     const slow = lerp(1.1, 0.8, p.heavy), tall = clamp(this.top / Math.max(0.6, rig.bounds.w), 0.1, 1.5);
     this.effort = damp(this.effort, b.blocked !== 0 && grounded ? 1 : 0, 9, dt);
     const crouch = b.hopWait > 0 ? -0.24 * Math.min(1, b.hopWait / 0.07) : 0, air = b.mode === 'air' ? (this.push > 0.5 ? -0.24 : clamp(0.016 * Math.abs(b.vy), 0, 0.2)) * (b.gliding ? 0.2 : 1) : 0;
     const flat = b.gliding ? -0.05 : 0, act = this.mind.habit, idle = 0.07 * (act === 'yawn' ? this.mind.amount : 0) + (legs ? 0 : 0.17 * this.stretch - 0.2 * this.slump);
-    const rest = stage.on ? 0 : crouch + air + flat + idle + (b.mode === 'slide' ? -0.12 : 0) - 0.1 * this.soft_ - 0.22 * this.face.k * (1 - s.hang) - 0.13 * smooth(0.2, 1.2, Math.abs(this.felt)) + 0.14 * this.below - this.effort * (0.12 + 0.05 * Math.sin(this.time * 7));
+    const rest = stage.on ? 0 : crouch + air + flat + idle + (b.mode === 'slide' ? -0.12 : 0) - 0.1 * this.soft_ - 0.22 * this.face.k * (1 - s.hang) - 0.13 * smooth(0.2, 1.2, Math.abs(this.felt)) + 0.14 * this.below - this.effort * (0.12 + 0.05 * Math.sin(this.time * 7)) - 0.09 * dusk.fuss - 0.07 * dusk.rope;
     // Long bodies go up front end first, tall ones throw themselves over the edge. On a slide everybody leans away from the drop.
     const special = s.hook ? (tall < 0.95 ? -0.45 : 0.24) * smooth(0, 0.6, this.below) : b.mode === 'slide' ? -0.12 * Math.sign(b.slope) * dir * Math.min(1, tall + 0.2) : 0;
     // Long bodies cannot put their nose down as far, and whoever glides rounds out over the ground.
@@ -340,7 +457,7 @@ export class Animator {
     const arc = b.mode !== 'air' || b.blown || b.grab ? 0 : b.gliding ? clamp(0.055 * b.vy - 0.06, -0.36, Math.min(0.26, 2 * nose) * high) - Math.max(0, b.pitch * dir) * (1 - 0.5 * high) + 0.07 * Math.sin(this.time * 2.7) : clamp(0.032 * b.vy, -0.36, Math.min(0.3, nose)) * (1.2 - 0.6 * tall);
     // In water a tall body lies down to swim, a long one carries its nose; against current and breath one leans.
     const swims = this.swim * (1 - this.sink), afloat = legs ? swims * (lerp(-0.13, 0.95, smooth(0.95, 1.5, tall)) * (0.3 + 0.7 * this.work) + 0.05 * Math.sin(2 * TAU * this.legs.cycle)) + this.sink * 0.2 * Math.sin(this.time * 0.9) : 0;
-    const leanTo = afloat || this.pull ? afloat - 0.34 * this.pull * clamp(tall, 0.35, 1) * (1 - this.swim) + (legs ? tall * 0.11 * run * (1 - this.swim) : 0) : special ? special : legs && arc ? arc : legs ? tall * (0.11 * run + clamp(0.0035 * this.ax * dir, -0.13, 0.13)) + 0.2 * this.effort + this.gesture() : 0;
+    const leanTo = dusk.rope > 0.01 ? dusk.sway * (legs ? 1 : 0.6) + 0.05 * run : afloat || this.pull ? afloat - 0.34 * this.pull * clamp(tall, 0.35, 1) * (1 - this.swim) + (legs ? tall * 0.11 * run * (1 - this.swim) : 0) : special ? special : legs && arc ? arc : legs ? tall * ((0.11 + 0.14 * dusk.flee) * run + clamp(0.0035 * this.ax * dir, -0.13, 0.13)) + 0.2 * this.effort + this.gesture() : 0;
     const bendTo = legs ? 0 : (rig.locomotion === 'roll' ? 0.3 : 1) * clamp(-0.011 * this.ax * dir - 0.02 * this.vel * dir, -0.34, 0.34) + (act === 'glance' || act === 'sniff' ? 0.5 * this.mind.head : 0) + 0.2 * this.effort;
     for (let i = 0; i < n; i++) {
       spring(this.squash, rest, (legs ? 3.4 : 2.9) * slow, legs ? 0.36 : 0.26, h);
@@ -392,8 +509,8 @@ export class Animator {
 
   /** Aims for arms, tail, ears, neck and wings. */
   private limbs(b: Body, dt: number, alarm: number): void {
-    const { soft, mind, legs, time, p, stage, s } = this, air = b.mode === 'air', water = this.swim, run = clamp(Math.abs(this.vel) / this.a.walkSpeed, 0, 1.2) * (air ? 0 : 1 - water), beat = TAU * legs.cycle;
-    const falling = air && !b.gliding ? smooth(3, 12, b.vy) : 0, rising = air && !b.gliding ? smooth(1, 9, -b.vy) : 0, raise = Math.max(0.55 * falling, 1.1 * smooth(0, 0.4, this.below), 0.75 * alarm, 0.4 * this.glide, air ? 0.25 + 0.6 * rising : 0, 0.9 * this.stretch, 0.5 * smooth(0.2, 1.5, Math.abs(this.felt))), act = mind.habit;
+    const { soft, mind, legs, time, p, stage, s, dusk } = this, { rope, fuss } = dusk, air = b.mode === 'air', water = this.swim, run = clamp(Math.abs(this.vel) / this.a.walkSpeed, 0, 1.2) * (air ? 0 : 1 - water), beat = TAU * legs.cycle;
+    const falling = air && !b.gliding ? smooth(3, 12, b.vy) : 0, rising = air && !b.gliding ? smooth(1, 9, -b.vy) : 0, raise = Math.max(0.55 * falling, 1.1 * smooth(0, 0.4, this.below), 0.75 * alarm, 0.4 * this.glide, air ? 0.25 + 0.6 * rising : 0, 0.9 * this.stretch, 0.5 * smooth(0.2, 1.5, Math.abs(this.felt)) * (1 - rope), 0.55 * rope, 0.7 * fuss), act = mind.habit;
     for (let k = 0; k < soft.arms.length; k++) {
       const arm = soft.arms[k]!, up = Math.cos(this.pose.joints[arm.parts[0]!.bone]!.angle) > 0 ? -1 : 1;
       // A trunk feels its way ahead. It carries nothing.
@@ -409,22 +526,22 @@ export class Animator {
         }
         continue;
       }
-      for (let i = 0; i < arm.parts.length; i++) arm.parts[i]!.aim = (i ? 0.4 : 1) * (run * ((i ? 0.75 : 0.36) * Math.sin(beat - 0.9 * i) - 0.3 * up) + up * raise + 0.35 * alarm * Math.sin(time * 15 + k * 2 + i) + 0.035 * Math.sin(time * 1.3 + k + i));
+      for (let i = 0; i < arm.parts.length; i++) arm.parts[i]!.aim = (i ? 0.4 : 1) * (run * ((i ? 0.75 : 0.36) * Math.sin(beat - 0.9 * i) - 0.3 * up) + up * raise + 0.35 * Math.max(alarm, fuss) * Math.sin(time * 15 + k * 2 + i) + (i ? 0.5 : 1) * 3.2 * dusk.sway * arm.side * up + 0.035 * Math.sin(time * 1.3 + k + i));
     }
     const wag = act === 'you' || act === 'glance' ? 0.2 * mind.amount * Math.sin(time * 9) : 0;
-    for (const t of soft.tails) for (let i = 0; i < t.length; i++) t[i]!.aim = (0.05 + 0.07 * p.curious) * Math.sin(time * lerp(1.1, 2.1, p.nervous) - i * 0.8) + run * 0.13 * Math.sin(2 * beat - i * 0.9) + wag * (i ? 0.7 : 1) + 0.1 * this.mind.calm * (i ? 0 : 1) + (0.42 * this.stretch - 0.12 * this.slump - 0.3 * rising + 0.3 * falling) * (i ? 0.6 : 1);
+    for (const t of soft.tails) for (let i = 0; i < t.length; i++) t[i]!.aim = (0.05 + 0.07 * p.curious) * Math.sin(time * lerp(1.1, 2.1, p.nervous) - i * 0.8) + run * 0.13 * Math.sin(2 * beat - i * 0.9) + wag * (i ? 0.7 : 1) + 0.1 * this.mind.calm * (i ? 0 : 1) + (0.42 * this.stretch - 0.12 * this.slump - 0.3 * rising + 0.3 * falling) * (i ? 0.6 : 1) + (rope ? -4.5 * dusk.sway : 0) * (i ? 0.7 : 1) + (fuss ? 0.45 * fuss * Math.sin(time * 8 - i) : 0);
     for (let i = 0; i < soft.horns.length; i++) { const tw = (time * 0.31 + i * 0.37) % 1; soft.horns[i]!.aim = 0.12 * mind.wide * (i % 2 ? 1 : -1) * 0.5 + (tw < 0.05 ? 0.16 * Math.sin(tw * 126) : 0) * (0.4 + p.nervous) + (act === 'sniff' ? 0.1 * mind.amount * Math.sin(time * 14 + i) : 0); }
-    for (const h of soft.heads) for (let i = 0; i < h.length; i++) h[i]!.aim = (mind.head + 0.05 * run * Math.sin(2 * beat + 1) - (i ? 0 : 0.7 * this.lean.x)) / h.length + (0.24 * rising - 0.1 * falling + 0.2 * this.slump - 0.16 * this.effort) / h.length;
+    for (const h of soft.heads) for (let i = 0; i < h.length; i++) h[i]!.aim = (mind.head + 0.05 * run * Math.sin(2 * beat + 1) - (i ? 0 : 0.7 * this.lean.x)) / h.length + (0.24 * rising - 0.1 * falling + 0.2 * this.slump - 0.16 * this.effort - 0.5 * dusk.back + 0.16 * rope) / h.length;
     if (this.heed > 0) for (const h of soft.horns) h.aim += 0.24 * smooth(0, 0.5, this.heed) * clamp(wrap(-1.5708 - this.pose.joints[h.bone]!.angle), -1, 1);
     this.wetLimbs(dt);
-    const spread = b.gliding ? 1 : air && !b.hopping ? (b.blown ? 0.7 : 0.75) : act === 'preen' ? 0.55 * mind.amount : 0.8 * alarm;
-    const work = b.gliding ? 1 : air && !b.hopping ? 0.35 : act === 'preen' ? 0.35 * mind.amount : 0.8 * alarm;
+    const spread = b.gliding ? 1 : air && !b.hopping ? (b.blown ? 0.7 : 0.75) : act === 'preen' ? 0.55 * mind.amount : Math.max(0.8 * alarm, 0.6 * rope, 0.5 * fuss);
+    const work = b.gliding ? 1 : air && !b.hopping ? 0.35 : act === 'preen' ? 0.35 * mind.amount : Math.max(0.8 * alarm, 0.16 * rope, 0.7 * fuss);
     soft.fly(dt, stage.on ? 0 : spread, b.gliding, work, time);
   }
 
   /** What hangs on it when it is wet, on a face or in a draught. */
   private wetLimbs(dt: number): void {
-    const { soft, legs, time, swim, sink, s } = this, paddle = swim * (1 - sink), turned = this.lean.x;
+    const { soft, legs, time, swim, sink, s, dusk } = this, paddle = swim * (1 - sink), turned = this.lean.x;
     soft.free = 1 + 1.4 * soft.held + 1.2 * paddle + 3.2 * s.hang;
     if (paddle > 0.01 || s.hang > 0.01) for (let k = 0; k < soft.arms.length; k++) {
       const { parts } = soft.arms[k]!, beat = TAU * (legs.feet.length ? legs.cycle : 0.6 * time) + k * Math.PI, up = s.hang > 0.01;
@@ -443,6 +560,9 @@ export class Animator {
     for (const h of soft.heads) for (const q of h) q.aim += (0.6 * this.soft_ - 0.2 * this.face.k) / h.length;
     if (sink > 0.01) soft.stream(-1.5708, 0.9 * sink, time);
     if (swim < 0.5) soft.stream(this.pull < 0 ? Math.PI : 0, 0.75 * smooth(0.05, 0.6, Math.abs(this.pull)), time);
+    // Deep down everything that is loose floats up; in a mad run it lies flat back.
+    if (dusk.under > 0.01) { soft.free += 0.8 * dusk.under; soft.stream(-1.5708, 0.72 * dusk.under, 0.55 * time); }
+    if (dusk.flee > 0.01) { soft.free += 0.5 * dusk.flee; soft.stream(Math.PI, 0.6 * dusk.flee, 3.2 * time, false); }
     if (this.still > 0) soft.stream(-1.5708, 0.5, 0);
     for (const { parts, held } of soft.arms) if (held) for (const q of parts) q.aim -= 1.3 * held;
   }
@@ -475,11 +595,20 @@ export class Animator {
     }
     const sq = how === 'legs' ? this.squash.x : 0, wob = b.wobble > 0 && b.mode === 'ground' ? 0.13 * b.wobble * Math.sin(time * 10.5) : 0;
     const bob = pace * L * lerp(0.035, 0.06, p.heavy) * (Math.cos(2 * beat + 0.4) + 0.4) + this.effort * 0.03 * Math.sin(time * 13);
-    const turn = k * (pitch * dir + this.lean.x + 0.03 * pace * Math.sin(beat) + wob + 0.06 * legs.tip - 0.09 * (mind.habit === 'yawn' ? mind.amount : 0) + wag) + stage.tilt;
-    const drop = k * (legs.feet.length ? -sq * (sq < 0 ? 1.35 : 0.5) * L + bob + legs.dip + 0.09 * mind.calm * p.lazy * L + L * (legs.feet.length >= 3 ? 0.12 * this.stretch + 0.17 * this.slump : 0.34 * this.slump - 0.06 * this.stretch) : 0) - (stage.on ? stage.hover : 0) + this.heave() - this.s.hang * this.off;
+    const { dusk: { flee, under }, drag } = this, lope = flee * (legs.feet.length >= 3 ? 1 : 0.35), limp = this.maimed ? this.limp() : 0;
+    const turn = k * (pitch * dir + this.lean.x + 0.03 * pace * Math.sin(beat) + lope * clamp(1.6 / Math.sqrt(rig.bounds.w), 0.3, 1) * 0.15 * Math.sin(beat - 0.9) + drag.k * drag.turn * (1 - 0.12 * pace * Math.cos(2 * beat)) + 0.10 * limp + wob + 0.06 * legs.tip - 0.09 * (mind.habit === 'yawn' ? mind.amount : 0) + wag) + stage.tilt;
+    const drop = k * (drag.k * drag.drop + 0.07 * L * Math.abs(limp) - 0.09 * L * lope * Math.max(0, Math.sin(beat + 0.7)) - 0.05 * L * under * (1 + Math.sin(time * 1.3)) + (legs.feet.length ? -sq * (sq < 0 ? 1.35 : 0.5) * L + bob + legs.dip + 0.09 * mind.calm * p.lazy * L + L * (legs.feet.length >= 3 ? 0.12 * this.stretch + 0.17 * this.slump : 0.34 * this.slump - 0.06 * this.stretch) : 0)) - (stage.on ? stage.hover : 0) + this.heave() - this.s.hang * this.off;
     const ox = k * (this.sway.x * L * 0.8 + shiver) + 0.35 * L * k * this.lean.x * 0.3 + k * this.effort * (0.10 + 0.05 * Math.sin(time * 7)), cp = Math.cos(k * pitch * dir), sp = Math.sin(k * pitch * dir);
     const flatter = 1 + 0.55 * k * sq;
     pose.set(0, j.x * cp - j.y * sp + ox, j.x * sp + j.y * cp + drop, turn, puff / flatter, puff * flatter);
+  }
+
+  /** It falls towards the corner where a leg is missing whenever the one that is left there is off the ground: nose down positive. */
+  private limp(): number {
+    const { feet } = this.legs, n = feet.length;
+    if (n !== 3) return n === 1 ? 0.5 * Math.sin(this.legs.cycle * TAU) : 0;
+    const lone = Math.abs(feet[1]!.home.x - feet[0]!.home.x) > Math.abs(feet[2]!.home.x - feet[1]!.home.x) ? 0 : 2, f = feet[lone]!;
+    return f.state === 1 ? (lone ? 1 : -1) * Math.sin(Math.PI * f.u) : 0;
   }
 
   /** Up and down with the water and with its own strokes. */
@@ -497,6 +626,8 @@ export class Animator {
     const size = stage.on ? stage.scale : 1, X = stage.on ? stage.x : ink ? (this.home ? b.inkTo.x : b.inkFrom.x) : x, Y = (stage.on ? stage.y : ink ? (this.home ? b.inkTo.y : b.inkFrom.y + 0.6 * (1 - (1 - Math.min(1, t / 0.2)) ** 2)) : y) - (turned > 0 ? 0.1 + 0.05 * top : 0) * turned - this.leapHeight;
     const spin = stage.on ? stage.turn : this.spin, cs = Math.cos(spin), sn = Math.sin(spin), mid = -0.45 * top, { on: tipped, c: tc, s: ts, k: lies } = this.face, { bent, foot } = this;
     const near = 1 / Math.max(0.3, rig.bounds.w), sheer = 0.09 * turned * (this.dir > 0 ? 1 : -1);
+    const { sunk } = this;
+    let deep = 0;
     for (let v = 0, o = 0; v < this.count; v++, o += STRIDE) {
       pose.skin(v, restX[v]!, restY[v]!, out);
       if (spine && spineShare[v]! > 0) this.along(v, spineShare[v]!, k, out);
@@ -516,11 +647,32 @@ export class Animator {
       let ux = ax * cs - ay * sn, uy = ax * sn + ay * cs;
       if (tipped && spine) { this.face.bend(wx, wy, bent); wx = bent[0]!; wy = bent[1]!; const q = ux * bent[2]! - uy * bent[3]!; uy = ux * bent[3]! + uy * bent[2]!; ux = q; }
       else if (tipped) { let q = wx * tc - wy * ts; wy = wx * ts + wy * tc; wx = q; q = ux * tc - uy * ts; uy = ux * ts + uy * tc; ux = q; }
-      // What still hangs lower than the ground it came from is pressed flat on it.
-      if (tipped && wx < 0 && !spine && this.flatness[v] === 0) { const h = foot - Y - wy; if (h < 0.3) wy += lies * (h - 0.3 * Math.exp((h - 0.3) / 0.3)); }
+      // What still hangs lower than the ground it came from is drawn together over it, all of it as much: pressed flat a tail would be as thin as a hair.
+      if (tipped && wx < 0 && !spine && this.flatness[v] === 0) { const h = foot - Y - wy; deep = Math.max(deep, -h); if (h < ROUND) wy += (lies * sunk * (h - ROUND)) / (ROUND + sunk); }
       verts[o] = X + wx; verts[o + 1] = Y + wy; verts[o + 4] = ux; verts[o + 5] = uy; verts[o + 6] = z;
     }
+    this.sunk = deep;
+    this.between(X, Y, dt);
     this.eyeX = verts[this.eye * STRIDE]!; this.eyeY = verts[this.eye * STRIDE + 1]!;
+  }
+
+  /** What is left of the picture before this one, and the limb that goes or comes: in place of the height over the paper, negative. */
+  private between(X: Tern, Y: Tern, dt: number): void {
+    const { verts, melt, shed } = this;
+    if (melt) {
+      const first = this.melts < 0, k = 1 - smooth(0, MELTS, this.melts = first ? 0 : this.melts + dt);
+      if (first) for (let v = 0; v < this.count; v++) { melt[2 * v]! += X - verts[v * STRIDE]!; melt[2 * v + 1]! += Y - verts[v * STRIDE + 1]!; }
+      for (let v = 0; v < this.count; v++) { verts[v * STRIDE]! += k * melt[2 * v]!; verts[v * STRIDE + 1]! += k * melt[2 * v + 1]!; }
+      if (k === 0) this.melt = null;
+    }
+    if (!shed) return;
+    shed.t += dt;
+    const k = shed.t / (shed.way > 0 ? CRUMBLES : shed.seconds);
+    if (shed.way < 0 && k >= 1) { this.shed = null; return; }
+    for (let v = 0; v < this.count; v++) {
+      const o = shed.out[v]!, gone = shed.way > 0 ? clamp(1.5 * k - 0.5 * (1 - o), 0, 1) : 1 - clamp((k - 0.25 - 0.4 * o) / 0.3, 0, 1);
+      if (shed.share[v]! > 0) verts[v * STRIDE + 6] = -shed.share[v]! * gone;
+    }
   }
 
   private along(v: number, share: number, k: number, out: Float32Array): void {
@@ -553,7 +705,7 @@ export class Animator {
   private contacts(x: Tern, y: Tern): void {
     const { legs, s, rig: { bounds, locomotion } } = this, n = legs.feet.length;
     this.patchCount = this.threadCount = 0;
-    if (this.progress > 0 || this.stage.on && this.stage.feet === 0) return;
+    if (this.progress > 0 || this.stage.on && this.stage.feet === 0 || this.dusk.rope > 0.5) return;
     for (let i = 0; i < n; i++) { const f = legs.feet[i]!; this.patch(x, legs.worldX(i, s), legs.worldY(i, s) + f.sole, f.pad, 1); }
     if (s.sticky) for (let i = 0; i < n; i++) this.thread(legs.feet[i]!, legs.worldX(i, s), legs.worldY(i, s) + legs.feet[i]!.sole);
     if (this.spine) for (const i of Spine.SPOTS) this.patch(x, x + this.spine.x[i]! * s.dir, this.spine.under(i) + (this.stage.on ? this.stage.y - y : 0), 0.065 * bounds.w, 0.8);

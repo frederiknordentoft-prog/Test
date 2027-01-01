@@ -20,7 +20,7 @@ function toBone(b: Bone, x: number, y: number): number {
 }
 
 /** How much material a line stands for: its own ink plus what it encloses. */
-function weight(s: Stroke): number {
+export function weight(s: Stroke): number {
   let len = 0, twice = 0, ink = 0;
   for (let i = 0; i < s.pts.length; i++) {
     const a = s.pts[i ? i - 1 : s.pts.length - 1]!, b = s.pts[i]!, l = Math.hypot(b.x - a.x, b.y - a.y);
@@ -59,13 +59,14 @@ export function deriveAbilities(rig: Rig, drawing: Drawing): Abilities {
   let density = 0;
   for (const k of Object.keys(share) as InkId[]) density += share[k]! * INK_DENSITY[k];
 
-  let drawn = 0, wingArea = 0, wingMass = 0;
+  let drawn = 0, wingArea = 0, wingMass = 0, glow = 0;
   for (const w of wings) {
-    if (!isFolded(w.confidence)) { drawn += w.area; wingMass += 0.35 * w.area * INK_DENSITY[w.tipInk]; }
+    if (!isFolded(w.confidence)) { drawn += w.area; if (w.tipInk === 'glow') glow += w.area; wingMass += 0.35 * w.area * INK_DENSITY[w.tipInk]; }
     wingArea += w.area * (isFolded(w.confidence) ? 2 : 1);
   }
   if (wings.length === 1) wingArea *= 2;
   const mass = Math.max(0.03, Math.max(0, rig.area - drawn) * density + wingMass);
+  glow += (share.glow ?? 0) * Math.max(0, rig.area - drawn);
   const leg = legs.length ? legs.reduce((s, l) => s + l.length, 0) / legs.length : 0;
 
   const size = Math.max(rig.bounds.w, rig.bounds.h), how = rig.locomotion;
@@ -82,7 +83,7 @@ export function deriveAbilities(rig: Rig, drawing: Drawing): Abilities {
     flapHeight: 0.45 * Math.sqrt(wingArea),
     footPressure: mass / Math.max(1, rig.contacts.length),
     windFactor: (rig.area / mass) * (how === 'slither' ? 0.35 : 1),
-    lightRadius: 2 + 1.5 * Math.sqrt((share.glow ?? 0) * rig.area),
+    lightRadius: 2 + 1.5 * Math.sqrt(glow),
     // What is heard is the weight on each foot: many light legs tread softly.
     noise: clamp((0.1 + 0.006 * mass + (0.035 * mass) / Math.max(1, rig.contacts.length)) * (how === 'slither' ? 0.5 : how === 'roll' ? 0.6 : 1), 0, 1),
   };

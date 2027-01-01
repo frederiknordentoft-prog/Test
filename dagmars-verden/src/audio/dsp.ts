@@ -148,3 +148,12 @@ export function level(c: Clip, db: number): Clip {
   }
   return c;
 }
+
+/** Every other sample, after taking away what would fold back. */
+export function halve(c: Clip): Clip {
+  return { ...c, sr: c.sr / 2, ch: c.ch.map((b) => {
+    const a = new Svf(c.sr, 9500, 0.54), z = new Svf(c.sr, 9500, 1.3), out = new Float32Array(b.length >> 1);
+    for (let i = 0; i < out.length * 2; i++) { const y = z.run(a.run(b[i]!).lp).lp; if (i % 2 === 0) out[i >> 1] = y; }
+    return out;
+  }) };
+}

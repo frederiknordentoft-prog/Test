@@ -1,7 +1,7 @@
 import type { Abilities, Rig, SimInput, Tern } from '../core/types';
 import { rng, type Rng } from '../core/rng';
-import { canGlide, sinkSpeed } from './body';
-import { profileAt, type PageDef } from './page';
+import { canGlide, exposure, gustOver, HOLDS, sinkSpeed } from './body';
+import { profileAt, VOID, type PageDef, type Web } from './page';
 import { landingBefore, PageRun } from './run';
 import { climbTop, isVoid } from './terrain';
 
@@ -44,6 +44,8 @@ export class Bot {
     if (b.climbing) { i.move = 1; this.stuck = 0; return i; }
     if (b.mode === 'swim') { this.swim(); return i; }
     if (page.lever && b.x < page.lever.pivot && !page.things!.hooked && page.things!.pressed === 1) { i.move = 0; this.stuck = 0; this.backTo = null; return i; }
+    if (page.shades && b.x > page.shades[0]!.x0 - 8 && b.x < this.far(page)) { this.cross(page); return i; }
+    if (page.web && b.mode === 'ground' && b.x < page.web.x1) { this.balance(page, page.web); return i; }
     if (page.sleeper && this.tries % 2 && b.x > page.sleeper.body.x0 - 4) i.move = 0.4;
     if (page.sleeper && canGlide(b.a) && b.mode === 'ground' && b.x > this.edge - 0.3 && b.x < page.sleeper.body.x1 - 2) this.press(0.3);
     if (page.ledges.length && canGlide(b.a) && !b.a.climbs && b.x > page.ledges[1]!.x0 - 3 && b.y > page.obstacle.rect.y0 + 1) { this.flyUp(page); return i; }
@@ -81,6 +83,37 @@ export class Bot {
     const foot = Math.min(b.ground, profileAt(g, b.x + b.shape.frontX));
     if (foot - climbTop(g, x, 1, b.shape.maxSlope) > b.shape.step) return true;
     return wings && b.wind.fy !== 0 && sinkSpeed(b.a) + (b.wind.fy / 7) * b.a.windFactor < 0;
+  }
+
+  /** Where the ground begins again after the stones. */
+  private far(page: PageDef): Tern { return page.ground.find((v) => v[0] > page.shades![0]!.x0 && !isVoid(v[1]))![0]; }
+
+  /** From one thing that is there to the next. What is not lit it waits for. */
+  private cross(page: PageDef): void {
+    const b = this.run.body, i = this.input, far = this.far(page), here = page.ledges[b.ledge], s = b.shape;
+    const spots = [...page.shades!.map((q, n) => ({ x0: q.x0, x1: q.x1, lit: page.ledges[n]!.y < VOID })), { x0: far, x1: Infinity, lit: true }], next = spots.find((q) => q.x0 > (here ? here.x1 : b.mode === 'ground' ? page.shades![0]!.x0 - 1 : b.x))!;
+    this.stuck = 0;
+    if (b.mode !== 'ground' && !b.hopping) {
+      // Down on the middle of whatever is nearest ahead.
+      const on = spots.find((q) => q.lit && q.x1 > b.x + 0.4) ?? next, aim = on.x1 === Infinity ? on.x0 + 1 : (on.x0 + on.x1) / 2;
+      i.move = Math.max(-1, Math.min(1, (aim - b.x) * 1.2)); i.hold = true;
+      if (b.flapsLeft > 0 && b.vy > 0 && b.airTime > 0.15 && on.x0 > b.x + 0.5) this.press(0.12);
+      return;
+    }
+    const edge = here ? here.x1 : next.x0 === far ? b.x : page.ground.findLast((v) => v[0] <= b.x + 9 && v[0] < next.x0 && !isVoid(v[1]))![0], steps = s.span > next.x0 - edge + 0.6 && b.rig.locomotion !== 'roll';
+    // Lying over the gap between two of them.
+    if (!here && b.x > page.shades![0]!.x0) { i.move = spots.find((q) => q.x0 > b.x)!.lit ? 1 : -1; return; }
+    if (!next.lit || !here && page.swarm && !page.things!.calm && page.things!.swarm.x > b.x + s.frontX + 4 && b.a.lightRadius <= 2.05) { const wait = steps ? edge - s.frontX - 0.2 : edge - 0.6; i.move = Math.max(-0.6, Math.min(0.6, 2 * (Math.max(here?.x0 ?? 0, wait) - b.x))); if (Math.abs(i.move) < 0.15) i.move = 0; return; }
+    if (!steps && b.x > edge - 0.3 - 0.35 * this.now.early) this.press(0.3);
+  }
+
+  /** Over the thread between two gusts, and not before the wind has dropped. */
+  private balance(page: PageDef, w: Web): void {
+    const b = this.run.body, i = this.input, out = b.x > w.x0, taken = gustOver(page, b.clock) * b.a.windFactor * (0.35 + b.shape.tall) > 0.8 * HOLDS, rises = gustOver(page, b.clock + 0.3) > gustOver(page, b.clock);
+    this.stuck = 0;
+    if (!out && b.x > w.x0 - 1.5 && exposure(b) > HOLDS && (rises || taken)) i.move = 0;
+    // Standing still it would only break.
+    if (out && taken && 1.3 * b.a.footPressure < w.holds) i.move = 0;
   }
 
   /** Straight on, with a stroke now and then in every second try. */

@@ -13,17 +13,20 @@ describe('the pages of a book', () => {
     expect(beside('shore', 1)).toBe('chasm');
     expect(beside('gale', -1)).toBe('crevice');
     expect(beside('gale', 1)).toBe('pond');
-    expect(beside('sleeper', 1)).toBeNull();
+    expect(beside('sleeper', 1)).toBe('dark');
+    expect(beside('hand', 1)).toBeNull();
   });
 
   test('every page gives its colour, some give an ink for the next, the last ends the book', () => {
     const b = book(), inks: string[][] = [];
     for (const p of b.pages) { expect(b.finished).toBe(false); solve(b, p.pageId, 'over'); inks.push([...b.inks]); }
-    expect(b.pigments).toEqual(['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night']);
+    expect(b.pigments).toEqual(['coral', 'sea', 'ochre', 'dusk', 'fir', 'russet', 'leaf', 'night', 'moon', 'abyss', 'dew', 'dawn']);
     expect(inks[1]).toEqual(['ink']);
     expect(inks[2]).toEqual(['ink', 'feather']);
     expect(inks[3]).toEqual(['ink', 'feather', 'graphite']);
     expect(inks[5]).toEqual(['ink', 'feather', 'graphite', 'amber']);
+    expect(inks[7]).toEqual(['ink', 'feather', 'graphite', 'amber', 'glow']);
+    expect(inks[11]).toEqual(inks[7]);
     expect(b.finished).toBe(true);
   });
 
@@ -50,15 +53,28 @@ describe('a book from outside', () => {
     mend(old);
     expect(old.finished).toBe(false);
     expect(old.inks).toEqual(['ink', 'feather', 'graphite']);
-    expect(old.pages).toHaveLength(8);
+    expect(old.pages).toHaveLength(12);
     expect(old.pages[3]).toEqual(b.pages[3]);
     expect(doorstep(old)).toBe('gale');
     expect(hasGrown(old)).toBe(false);
   });
 
+  test('one that ended after eight pages opens by the night, and brings the light for it', () => {
+    const b = book();
+    for (const p of b.pages.slice(0, 8)) solve(b, p.pageId, 'over');
+    const old = { ...stored(b), pages: stored(b.pages.slice(0, 8)), inks: ['ink', 'feather', 'graphite', 'amber'], finished: true } as Book;
+    expect(hasGrown(old)).toBe(true);
+    mend(old);
+    expect(old.finished).toBe(false);
+    expect(old.inks).toEqual(['ink', 'feather', 'graphite', 'amber', 'glow']);
+    expect(old.pigments).toHaveLength(8);
+    expect(doorstep(old)).toBe('sleeper');
+    expect(beside(doorstep(old), 1)).toBe('dark');
+  });
+
   test('a torn one can still be played', () => {
     const b = mend({ id: 'x', pages: [{ pageId: 'crevice', restored: true }, { pageId: 'nowhere', restored: true }, null] } as unknown as Book);
-    expect(b.pages.map((p) => p.pageId)).toEqual(['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper']);
+    expect(b.pages.map((p) => p.pageId)).toEqual(['shore', 'chasm', 'crevice', 'gale', 'pond', 'lever', 'trunk', 'sleeper', 'dark', 'deep', 'thread', 'hand']);
     expect(b.inks).toEqual(['ink', 'feather']);
     expect(b.pigments).toEqual(['ochre']);
     expect(b.pages[0]).toEqual({ pageId: 'shore', restored: false, found: [], attempts: 0 });
@@ -80,7 +96,7 @@ describe('who is where', () => {
     expect(ids(company(all, 'lever', 'c', { page: 'lever', hero: 'c', others: ['a', 'b'] }))).toEqual(['a', 'b']);
     expect(ids(company(all, 'lever', 'd', { page: 'pond', hero: 'd', others: ['a'] }))).toEqual(['b', 'c']);
   });
-  test('they work together from the sixth page on', () => { expect((['gale', 'pond', 'lever', 'sleeper'] as const).map(flocks)).toEqual([false, false, true, true]); });
+  test('they work together from the sixth page on', () => { expect((['gale', 'pond', 'lever', 'sleeper', 'dark', 'hand'] as const).map(flocks)).toEqual([false, false, true, true, true, true]); });
 });
 
 describe('who is who', () => {

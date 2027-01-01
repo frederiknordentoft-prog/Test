@@ -3,20 +3,23 @@
 // &page=chasm&x=21&act=leap   on the profile of a real page: runs from x and jumps at &jump=25.4. &from=grab|jump|land|slip: times count from that event.
 // act=dissolve: runs back to a sheet up on the left and is whole again after 0.6 s. act=touch: a finger touches it at t = 1.
 // act=swim|drift|wade|climb|slip (lets go after 3 s)|tiptoe|wake|breath|press: the new places of the forest, each on its own page.
+// act=worms|stones|moths|stroll|shy|rope|creak|stand|flee|lose: the night. lose: the hand takes a limb every 0.9 s from t = 0.6, and at the end all of it flows back. &bg=night
 // &bg=wood|mist: the forest with and without its colour, in the light of the page.
 // A name may carry another ink: cat:feather   &restored=chasm: the colour of that page is back
 import type { AudioApi } from '../audio/api';
 import { makeFrame, setFrame, FRAME_GLSL, type Frame } from '../core/frame';
 import { createGL, drawFull, FULL_VS, Program, Target } from '../core/gl';
-import type { Drawing, InkId, SimInput } from '../core/types';
+import type { Drawing, InkId, Limb, SimInput } from '../core/types';
 import { createCreature, type Creature } from '../creature';
 import { deriveAbilities } from '../creature/abilities';
 import { derivePersonality } from '../creature/personality';
 import { InkRenderer } from '../ink/renderer';
 import { buildRig } from '../rig/build';
-import { createBody, stepBody, type Body } from '../sim/body';
+import { lookingAs, nextLoss, withoutLimb } from '../rig/lose';
+import { createBody, emit, stepBody, type Body } from '../sim/body';
 import { PAGES } from '../pages/index';
-import { profileAt, VOID, type PageDef } from '../sim/page';
+import { profileAt, VOID, type PageDef, type Things } from '../sim/page';
+import { PageRun } from '../sim/run';
 import { livePage, stepThings } from '../sim/things';
 import { pageLight } from '../world';
 
@@ -31,10 +34,15 @@ export function flatPage(slope = 0, hole = false): PageDef {
     obstacle: { rect: { x0: 0, y0: 0, x1: 1, y1: 1 }, measure: null }, checkpoints: [{ x: 96, y: 0 }], tag: () => 'over',
   };
 }
+const near = (t: Things, b: Body) => { t.handX = b.x - 7; t.handY = b.y - 2; t.after = 1; t.content = 0; };
 /** The new places of the forest: which page, where it starts, how high over the ground, and what the finger does. */
-const ACTS: Record<string, { page: PageDef['id']; x: number; up?: number; move: number }> = {
+const ACTS: Record<string, { page: PageDef['id']; x: number; up?: number; move: number; /** Said to be so, whatever the page thinks. */ set?: (t: Things, b: Body) => void }> = {
   swim: { page: 'pond', x: 31, up: 6, move: 1 }, drift: { page: 'pond', x: 34, up: 7, move: 0 }, wade: { page: 'pond', x: 28, move: 1 }, climb: { page: 'trunk', x: 25, move: 1 }, slip: { page: 'trunk', x: 25, move: 1 },
   tiptoe: { page: 'sleeper', x: 18, move: 0.4 }, wake: { page: 'sleeper', x: 24, move: 1 }, breath: { page: 'sleeper', x: 17, move: 0 }, press: { page: 'lever', x: 18, move: 1 },
+  worms: { page: 'dark', x: 14.5, move: 0 }, stones: { page: 'dark', x: 20, up: 0.5, move: 1, set: (t) => { t.lit.fill(1); } }, moths: { page: 'dark', x: 24, up: 1.4, move: 0, set: (t, b) => { t.lit.fill(1); t.moths = 1; t.mothX = b.x; t.mothY = b.y - 3; } },
+  stroll: { page: 'deep', x: 24, move: 1 }, shy: { page: 'deep', x: 31, move: 0 },
+  rope: { page: 'thread', x: 24, move: 1 }, creak: { page: 'thread', x: 27, move: 0.5, set: (t) => { t.strain = Math.min(0.95, t.clock); } }, stand: { page: 'thread', x: 27, move: 0 },
+  flee: { page: 'hand', x: 24, move: 1, set: near }, lose: { page: 'hand', x: 24, move: 1, set: near },
 };
 const input: SimInput = { move: 0, jump: false, hold: false };
 /** What the finger does at time t. */
@@ -59,13 +67,14 @@ export function groundOf(f: Frame, ground: (x: number) => number): Float32Array 
   return heights;
 }
 
-type Actor = { name: string; c: Creature; b: Body; /** One of its own: what it does there moves the ground. */ page: PageDef; t: number; /** When the clock of the pictures starts. */ zero: number; jumped: boolean };
+type Actor = { /** What is left of it, when the hand has been there. */ whole?: { c: Creature; d: Drawing }; d: Drawing; gone: number; takes: number; name: string; c: Creature; b: Body; /** One of its own: what it does there moves the ground. */ page: PageDef; t: number; /** When the clock of the pictures starts. */ zero: number; jumped: boolean };
 
 export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
-  const num = (k: string, d: number) => Number(q.get(k) ?? d), f = makeFrame(), act = q.get('act') ?? 'stand', dark = q.get('bg') === 'dark';
+  const num = (k: string, d: number) => Number(q.get(k) ?? d), f = makeFrame(), act = q.get('act') ?? 'stand', dark = q.get('bg') === 'dark' || q.get('bg') === 'night';
   f.dpr = devicePixelRatio; canvas.width = innerWidth * f.dpr; canvas.height = innerHeight * f.dpr;
   const gl = createGL(canvas), ink = new InkRenderer(gl), colours = q.get('restored') as PageDef['id'] | null, place = q.get('page') as PageDef['id'] | null, special = ACTS[act], page = special ? PAGES[special.page] : place ? PAGES[place] : flatPage(num('slope', 0), act === 'ink'), start = num('x', special ? special.x : act === 'ink' ? 97 : 90), ground = (x: number) => profileAt(page.ground, x);
   const names = q.get('only')?.split(',') ?? NAMES, times = q.get('at')?.split(',').map(Number) ?? null;
+  const took = new WeakMap<object, Limb>();
   const actors: Actor[] = names.map((name) => {
     const [base, tint] = name.split(':') as [string, InkId?], d = tint ? { ...golden(base), strokes: golden(base).strokes.map((s) => ({ ...s, ink: tint })) } : golden(base);
     const rig = buildRig(d), a = deriveAbilities(rig, d), c = createCreature(gl, ink, silent, d, rig, a, derivePersonality(rig, a, d));
@@ -74,12 +83,31 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     c.animator.bind(b, (x) => profileAt(own.ground, x), own);
     if (colours) c.view.page = colours;
     if (q.get('look') === 'you') c.animator.mind.lookAtYou(99);
-    return { name, c, b, page: own, t: 0, zero: 0, jumped: false };
+    return { name, d, gone: 0, takes: -1, c, b, page: own, t: 0, zero: 0, jumped: false };
   });
+  /** The hand gets one more, or all of it comes back. */
+  const lose = (a: Actor) => {
+    const n = (a.t - 0.6) / 0.9, { rig } = a.c.animator, side = a.b.facing * rig.facing > 0 ? -1 : 1, limb = nextLoss(rig, side);
+    if (n > a.gone && limb >= 0) { a.gone++; a.takes = limb; }
+    const over = limb < 0 && a.whole && n > a.gone + 1;
+    if (!over && !a.c.animator.crumbled) return;
+    const shed = a.c.animator.shed!, old = a.c, run = new PageRun(a.page, rig, a.b.a);
+    const d = over ? a.whole!.d : withoutLimb(a.d, rig, rig.limbs.findIndex((l) => l === took.get(shed))), next = over ? a.whole!.c.animator.rig : lookingAs(buildRig(d), rig), ab = deriveAbilities(next, d);
+    a.whole ??= { c: a.c, d: a.d };
+    a.c = over ? a.whole.c : createCreature(gl, ink, silent, d, next, ab, old.animator.p);
+    run.body = a.b; run.shed(next, ab); a.b = run.body; a.d = d;
+    a.c.animator.bind(a.b, (x) => profileAt(a.page.ground, x), a.page);
+    if (over) a.c.animator.flowBack(old.animator); else a.c.animator.takeOver(old.animator);
+    a.c.view.takeOver(old.view); if (old !== a.whole.c) old.dispose();
+    if (over) delete a.whole;
+  };
   const tick = (a: Actor) => {
+    if (act === 'lose') lose(a);
     const { animator } = a.c;
-    stepThings(a.page, [a.b], 1 / 60); stepBody(a.b, script(act, a.t, num('speed', 1), a, num('jump', 1e9)), a.page);
+    stepThings(a.page, [a.b], 1 / 60); special?.set?.(a.page.things!, a.b); if (a.page.shades && special?.set) a.page.shades.forEach((s, i) => { a.page.ledges[i]!.y = s.y; }); stepBody(a.b, script(act, a.t, num('speed', 1), a, num('jump', 1e9)), a.page);
+    if (a.takes >= 0) { emit(a.b, 'rubbed', a.takes); a.takes = -1; }
     animator.tick(); a.t += 1 / 60;
+    if (animator.shed?.way === 1 && !took.has(animator.shed)) took.set(animator.shed, animator.rig.limbs[Math.round(a.b.events.find((e) => e.kind === 'rubbed')!.value)]!);
     if (act === 'dissolve') { animator.sheet.x = start - 9; animator.sheet.y = -7; animator.dissolve = Math.max(0, Math.min(1, a.t < 1.6 ? (a.t - 1) / 0.35 : 1 - (a.t - 1.6) / 0.35)); }
     if (act === 'touch' && Math.abs(a.t - 1) < 0.005) animator.touched();
     animator.update(1 / 60, 1);
@@ -91,7 +119,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const w = Math.floor(canvas.width / cols), h = Math.floor(canvas.height / rows), scene = new Target(gl, canvas.width, canvas.height, { msaa: 4 });
   const back = new Program(gl, FULL_VS, BACK), copy = new Program(gl, FULL_VS, 'in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o=texture(uT,vec2(vUv.x,1.-vUv.y)); }');
   if (colours) f.revealR = 1e6;
-  if (dark) { f.lightColor = [0.80, 0.90, 1.05]; f.lightX = 0.6; f.lightY = -0.8; }
+  if (q.get('bg') === 'night') { const l = pageLight(page, start); f.lightX = l.x; f.lightY = l.y; f.lightColor = l.color; } else if (dark) { f.lightColor = [0.80, 0.90, 1.05]; f.lightX = 0.6; f.lightY = -0.8; }
   const wood = q.get('bg') === 'wood' ? 2 : q.get('bg') === 'mist' ? 3 : 0, water = page.zones.find((z) => z.kind === 'water')?.rect.y0 ?? 1e3;
   if (wood) { const l = pageLight(special ? page : PAGES[place ?? colours ?? 'pond'], start); f.lightX = l.x; f.lightY = l.y; f.lightColor = l.color; }
   f.resX = w; f.resY = h;
