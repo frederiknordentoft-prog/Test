@@ -143,9 +143,9 @@ function ik(ax: number, ay: number, tx: number, ty: number, l1: number, l2: numb
 const near = (a: number, b: number, k: number) => a + k * (((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
 /** A pure function of what it is told (and of now, to breathe). Everything in the figure's own measure: looking right, before flip and size. */
 export function moveMuld(p: Puppet, now: number, m: Muld) {
-  const j = (n: string) => p.joint(n), br = Math.sin(now * 1.15), ru = m.rumle * Math.sin(now * 31), bx = m.x, by = m.ned + 0.07 * br;
+  const j = (n: string) => p.joint(n), br = Math.sin(now * 1.15), ru = m.rumle * Math.sin(now * 16), bx = m.x, by = m.ned + 0.07 * br;
   j('krop').x = bx; j('krop').y = by; j('krop').r = m.laen; j('krop').sx = 1 + 0.008 * br; j('krop').sy = 1 + 0.014 * br;
-  j('mave').sx = 1 + 0.03 * br + 0.07 * m.rumle + 0.05 * ru; j('mave').sy = 1 + 0.03 * br + 0.06 * m.rumle * Math.sin(now * 23 + 1); j('mave').y = 0.05 * ru;
+  j('mave').sx = 1 + 0.03 * br + 0.07 * m.rumle + 0.05 * ru; j('mave').sy = 1 + 0.03 * br + 0.06 * m.rumle * Math.sin(now * 13 + 1); j('mave').y = 0.05 * ru;
   j('benB').r = -0.15 - m.laen + 0.04 * br; j('benF').r = 0.1 - m.laen - 0.04 * br;
   j('hals').r = m.hals - m.laen + 0.02 * br; j('hoved').r = m.hoved - m.hals + 0.02 * Math.sin(now * 0.8);
   j('snude').sy = 1 + 0.05 * Math.sin(now * 2.3) ** 3; j('snude').sx = 1 + 0.06 * Math.sin(now * 2.3) ** 3;

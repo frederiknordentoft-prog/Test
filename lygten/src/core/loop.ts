@@ -1,31 +1,21 @@
-/** Fixed 60 Hz simulation, interpolated rendering. */
-export const STEP = 1 / 60;
-
+/** The clock advances in parts this small, so that a screen stamping its pictures 16 or 17 ms apart still gets even steps. Goes up in 60, 80 and 120 pictures a second. */
+const GRAIN = 1 / 240;
 const PROBE_FRAMES = 6;
-const probe = { left: 0, quickest: Infinity, done: (_period: number) => {} };
-/**
- * How often does the display ask for a picture when there is nothing to do? Holds the game for six frames.
- * Low power mode shows itself this way: 30 pictures a second, however little is drawn. Seconds to `done`.
- */
-export function probeDisplay(done: (period: number) => void) { probe.left = PROBE_FRAMES; probe.quickest = Infinity; probe.done = done; }
 
-export function startLoop(step: () => void, render: (alpha: number, dt: number) => void) {
-  let last = performance.now(), acc = 0, raf = 0, running = true;
+/**
+ * One step for every picture, as long as the picture is shown: with a fixed step a screen that is a little early gets the same picture twice, and then two steps at once.
+ * late: the picture came much later than this screen is able to show them (low power mode shows 30 a second, and is not late).
+ */
+export function startLoop(step: (dt: number) => void, render: (late: boolean) => void) {
+  let last = performance.now(), acc = 0, raf = 0, running = true, probe = PROBE_FRAMES, period = Infinity;
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // The first frame can be stamped before the loop began.
     last = now;
-    if (probe.left > 0) {
-      // The first gaps still belong to pictures already on their way.
-      if (--probe.left < PROBE_FRAMES - 2) probe.quickest = Math.min(probe.quickest, dt);
-      if (probe.left === 0) probe.done(probe.quickest);
-      return;
-    }
-    acc += dt;
-    let n = 0;
-    while (acc >= STEP && n++ < 6) { step(); acc -= STEP; }
-    if (n > 6) acc = 0;
-    render(acc / STEP, dt);
+    // The first gaps still belong to pictures already on their way; the next are as quick as this screen gets.
+    if (probe > 0) { if (--probe < PROBE_FRAMES - 2) period = Math.min(period, dt); return; }
+    acc += dt; const n = Math.round(acc / GRAIN); if (n < 1) return;
+    acc -= n * GRAIN; step(n * GRAIN); render(dt > Math.max(1 / 40, period * 1.5));
   };
   raf = requestAnimationFrame(tick);
   document.addEventListener('visibilitychange', () => {

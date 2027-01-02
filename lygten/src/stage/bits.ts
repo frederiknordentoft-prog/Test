@@ -45,8 +45,9 @@ export class Bits {
       this.put(x, y, s0 * (b.kind === 'stoev' ? 1 + 2.2 * k : 1), (1 - k) ** 0.7, b.kind, b.kind === 'regn' ? 0 : spin + q * (b.kind === 'blad' ? 3 : 1), c, b.kind === 'blad' ? Math.sin(q * 5 + sway) : 1);
     }
   }
-  weather(w: Weather, f: Frame, clock: number) {
-    const n = Math.round(w.rate * 240), W = f.resX / f.ppt + 4, H = f.resY / f.ppt + 3, r = rng(4242), wind = w.wind ?? 0, col = w.colors ?? COLORS[w.kind];
+  weather(w: Weather, f: Frame, clock: number, zoom: number) {
+    const n = Math.round(w.rate * 240), near = f.ppt / zoom * 0.8, W = f.resX / near + 2, H = f.resY / near + 2, // The same room however close the camera goes: otherwise every flake would jump when it moves.
+       r = rng(4242), wind = w.wind ?? 0, col = w.colors ?? COLORS[w.kind];
     for (let i = 0; i < n; i++) {
       const u = r(), v = r(), z = r(), ph = r() * 6.28, c = col[Math.floor(r() * col.length)]!;
       const fall = w.kind === 'regn' ? 17 + 6 * z : w.kind === 'sne' ? 0.9 + 1.1 * z : w.kind === 'blad' ? 0.8 + 0.7 * z : w.kind === 'aske' ? 0.35 + 0.4 * z : w.kind === 'boble' ? -0.9 - z : -0.05;

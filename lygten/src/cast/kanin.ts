@@ -55,11 +55,11 @@ export function moveKanin(p: Puppet, s: { pose: KaninPose; now: number; graa?: n
     set('fod', back, bx, by); set('fodB', back * 0.9, bx - 0.05, by - 0.03); set('pote', lerp(0, c > 0 ? -1.15 : 0.35, up), 0.08, 0); set('poteB', lerp(0, c > 0 ? -1.35 : 0.1, up), 0.06, 0);
     set('nakke', 0.3 * c * up, 0.02, 0.06); set('oere', -1.05 * up - 0.45 - 0.25 * c, 0, 0); set('oereB', -0.9 * up - 0.35 - 0.25 * c, 0, 0); set('hale', -0.3 * up); return;
   }
-  const sit = s.pose === 'sid' ? 1 : 0, hark = s.pose === 'lyt' ? 1 : 0, fear = s.pose === 'ryst' ? 1 : 0, br = Math.sin(t * 2.6), jit = fear * 0.016 * Math.sin(t * 47);
+  const sit = s.pose === 'sid' ? 1 : 0, hark = s.pose === 'lyt' ? 1 : 0, fear = s.pose === 'ryst' ? 1 : 0, br = Math.sin(t * 2.6), jit = fear * 0.014 * Math.sin(t * 17);
   set('krop', -0.24 * sit - 0.62 * hark + 0.03 * fear, 0.02 * hark + jit, -0.02 * sit - 0.1 * hark + 0.06 * fear + 0.006 * br); j('bug').sy = 1 + 0.012 * br - 0.02 * fear; j('bug').sx = 1;
   set('laar', 0.24 * sit + 0.5 * hark, 0, 0); set('fod', 0, 0.02, 0); set('fodB', 0, 0.06, 0);
   const pr = 0.24 * sit + 0.62 * hark - 0.1 * fear; set('pote', pr + 0.1 * hark, 0.02, 0.02 * sit - 0.06 * fear); set('poteB', pr - 0.1, 0, -0.01 - 0.06 * fear); if (hark) { j('pote').r = -0.3 + 0.04 * br; j('poteB').r = -0.5; }
   set('nakke', 0.2 * sit + 0.5 * hark + 0.1 * fear + nose, -0.04 * fear, 0.14 * fear + 0.02 * sit);
-  const flick = Math.max(0, Math.sin(t * 1.3)) ** 30 * 0.5; set('oere', -0.42 * sit + 0.06 * hark - 1.5 * fear - flick, 0, 0.02 * fear); set('oereB', -0.2 * sit + 0.28 * hark - 1.3 * fear + jit * 3, 0, 0); set('hale', jit * 4);
+  const flick = Math.max(0, Math.sin(t * 1.3)) ** 30 * 0.5; set('oere', -0.42 * sit + 0.06 * hark - 1.5 * fear - flick, 0, 0.02 * fear); set('oereB', -0.2 * sit + 0.28 * hark - 1.3 * fear + jit * 2, 0, 0); set('hale', jit * 3);
   j('oeje').sx = j('oeje').sy = (1 + 0.16 * fear) * (fear ? 1 : j('oeje').sy);
 }

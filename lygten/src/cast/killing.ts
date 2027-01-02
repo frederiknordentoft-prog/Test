@@ -61,7 +61,7 @@ export function moveKilling(p: Puppet, s: { pose: 'staa' | 'gaa' | 'sid' | 'hop'
   const swing = (o: number) => 0.62 * G * Math.sin(f + o);
   j('ben2').r = swing(0) - 0.9 * S + 1.05 * H; j('ben1').r = swing(Math.PI) - 0.9 * S + 0.85 * H; j('ben4').r = swing(Math.PI * 0.8) + 0.04 * S - 1.05 * H - 0.25 * B; j('ben3').r = swing(Math.PI * 1.8) - 0.1 * S - 0.85 * H - 0.25 * B;
   for (const b of ['ben1', 'ben2']) { j(b).y = 0.19 * S; j(b).sy = 1 - 0.22 * S + 0.12 * H; } for (const b of ['ben3', 'ben4']) { j(b).y = -0.11 * S; j(b).x = -0.1 * S; j(b).sy = 1 + 0.25 * S + 0.12 * H; }
-  j('hoved').r = 0.56 * S + 0.07 * Math.sin(t * 0.9 + own) * (1 - G) - 0.12 * H + 0.3 * B + 0.1 * B * Math.sin(t * 15); j('hoved').y = 0.02 * G * Math.sin(f * 2); j('hoved').x = -0.05 * S + 0.08 * B;
+  j('hoved').r = 0.56 * S + 0.07 * Math.sin(t * 0.9 + own) * (1 - G) - 0.12 * H + 0.3 * B + 0.1 * B * Math.sin(t * 15); j('hoved').y = 0.02 * G * Math.sin(f); j('hoved').x = -0.05 * S + 0.08 * B;
   // Straight up when it goes, along the floor when it sits, out behind when it leaps.
   const up = Math.PI + 1.15 * (1 - S) * (1 - H) + 0.62 * S - 0.1 * H, bow = (0.1 + 0.05 * Math.sin(t * 1.9 + own)) * (1 - S) + 0.05 * S + 0.02 * H;
   curl(p, 'hale', 7, (q) => (q === 0 ? up + 0.1 * Math.sin(t * 1.6 + own) : bow + 0.07 * Math.sin(t * 1.9 - q * 3 + own)));

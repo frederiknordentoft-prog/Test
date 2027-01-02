@@ -1,7 +1,7 @@
 // The camera, the walk from station to station, the colour that runs out into the pencil, and the paper ahead that is not drawn yet.
 import { makeFrame, type Frame } from '../core/frame';
 import { createGL, Target, type GL } from '../core/gl';
-import { clamp, easeInOut, easeOut, lerp, smooth } from '../core/math';
+import { clamp, easeInOut, easeOut, lerp, smooth, stroll } from '../core/math';
 import { LAMP } from '../core/palette';
 import { profileAt } from '../paper/ground';
 import { makeKit, type Kit } from '../paper/kit';
@@ -22,6 +22,10 @@ const STOP = 13.2;
 /** Right of a station the paper is bare from here on. */
 const DRAWN = 19;
 export type View = { /** The picture, in css px. */ x: number; y: number; w: number; h: number; bleed: [number, number, number, number] };
+/** She jogs, tern/s; her steps are made for it. */
+const PACE = 8;
+/** Coming in from the side: quick at first, then she stops. */
+const arrive = (t: number) => 1 - (1 - t) ** 2;
 type Walk = { from: number; to: number; t: number; dur: number };
 
 export class Theatre {
@@ -80,7 +84,7 @@ export class Theatre {
   go(i: number, done = false) {
     const d = this.def; if (!d || !d.stations[i]) return;
     const a = d.stations[this.at]!, b = d.stations[i]!;
-    if (i === this.at + 1) { this.left = { ...this.cam }; if (this.t < a.dur) this.t = a.dur; const far = Math.abs(b.x - a.x); this.walk = { from: this.at, to: i, t: 0, dur: clamp(far / 8.5, 1.5, 3.4) }; this.at = i; this.t = -1; }
+    if (i === this.at + 1) { this.left = { ...this.cam }; if (this.t < a.dur) this.t = a.dur; const far = Math.abs(b.x - a.x); this.walk = { from: this.at, to: i, t: 0, dur: clamp(far / (PACE * 0.78), 1.5, 4.6) }; this.at = i; this.t = -1; }
     else { this.at = i; this.walk = null; this.snap = true; this.t = -1; }
     if (done) { this.t = b.dur; }
   }
@@ -96,13 +100,13 @@ export class Theatre {
     if (this.opening < 1) this.opening = Math.min(1, this.opening + dt / 2.1);
     else if (this.walk) { this.walk.t += dt / this.walk.dur; if (this.walk.t >= 1) this.walk = null; }
     else if (this.t >= 0 && this.t < s.dur) this.t = Math.min(s.dur, this.t + dt);
-    if (this.closing > 0) { this.closing += dt / 1.1; if (this.closing >= 1) { this.closing = 1; const f = this.onLeft; this.onLeft = () => {}; f(); } }
+    if (this.closing > 0) { this.closing += dt / 1.2; if (this.closing >= 1) { this.closing = 1; const f = this.onLeft; this.onLeft = () => {}; f(); } }
     this.pose(dt);
   }
 
   /** Everything in the picture, from the clock alone. */
   private pose(dt: number) {
-    const d = this.def!, w = this.world!, { f } = this, cur = d.stations[this.at]!, walk = this.walk, k = walk ? easeInOut(clamp(walk.t, 0, 1)) : 1;
+    const d = this.def!, w = this.world!, { f } = this, cur = d.stations[this.at]!, walk = this.walk, k = walk ? stroll(clamp(walk.t, 0, 1)) : 1;
     for (const p of w.puppets.values()) { p.reset(); p.def.idle?.(p, this.now); }
     w.night.clear(); w.bits.clear();
     const { sif, nat } = this, sp = cur.sif, prev = walk ? d.stations[walk.from]! : null;
@@ -119,10 +123,10 @@ export class Theatre {
       let x = this.t >= 0 && end ? lerp(now.x, end.x, along) : now.x, lift = lerp(now.y ?? 0, q.y ?? 0, along);
       p.flip = (along > 0.02 ? q.flip : now.flip) ?? now.flip ?? 1;
       if (this.t >= 0 && end && along < 0.98 && Math.abs(end.x - now.x) > 0.3) p.flip = end.x > now.x ? 1 : -1;
-      if (walk && was) { const t = easeInOut(clamp(walk.t * 1.06 - (p === nat ? 0.06 : 0), 0, 1)); x = lerp(was.x, now.x, t); lift = lerp(was.y ?? 0, now.y ?? 0, t); if (t < 0.985) p.flip = now.x > was.x ? 1 : -1; }
-      else if (walk) { x = lerp(now.x - 9, now.x, easeOut(clamp(walk.t, 0, 1))); p.flip = 1; }
-      if (this.opening < 1) { x = lerp(now.x - 11, now.x, easeOut(clamp(this.opening * 1.1, 0, 1))); p.flip = 1; }
-      if (this.closing > 0) { x += 13 * this.closing ** 1.4; p.flip = 1; }
+      if (walk && was) { const t = stroll(clamp(walk.t * 1.06 - (p === nat ? 0.06 : 0), 0, 1)); x = lerp(was.x, now.x, t); lift = lerp(was.y ?? 0, now.y ?? 0, t); if (t < 0.985) p.flip = now.x > was.x ? 1 : -1; }
+      else if (walk) { x = lerp(now.x - 9, now.x, arrive(clamp(walk.t, 0, 1))); p.flip = 1; }
+      if (this.opening < 1) { x = lerp(now.x - 9, now.x, arrive(clamp(this.opening * 1.1, 0, 1))); p.flip = 1; }
+      if (this.closing > 0) { x += 8 * this.closing ** 1.5; p.flip = 1; }
       p.x = x; p.y = this.ground(x) + lift; p.mem.ground = this.ground(x);
     };
     place(sif, sp, cur.sifEnd, prev && (prev.sifEnd ?? prev.sif)); place(nat, cur.nat, cur.natEnd, prev && (prev.natEnd ?? prev.nat));
@@ -133,7 +137,7 @@ export class Theatre {
     const vs = this.snap ? 0 : clamp((sif.x - this.last.sif) / Math.max(dt, 1e-3), -14, 14), vn = this.snap ? 0 : clamp((nat.x - this.last.nat) / Math.max(dt, 1e-3), -14, 14);
     moveSif(sif, { pose: say.pose, now: this.now, dt, speed: vs * sif.flip, snap: this.snap, lit: show.lantern.k, sko: show.sko, hals: show.hals, graa: show.graa }); moveNat(nat, { pose: say.cat, now: this.now, dt, speed: vn * nat.flip, snap: this.snap });
     sif.solve(); nat.solve(); for (const g of show.after) g();
-    if (!this.snap) { this.pace('sif', sif, 1.27, d.step ?? 'grus'); this.pace('nat', nat, 0.9, 'pote'); }
+    if (!this.snap) { this.pace('sif', sif, d.step ?? 'grus'); this.pace('nat', nat, 'pote'); }
     this.last.sif = sif.x; this.last.nat = nat.x;
     sif.solve(); w.walkers([{ x: sif.x, y: sif.y, vx: vs, w: 0.5 }, { x: nat.x, y: nat.y, vx: vn, w: 0.5 }]);
     // Light. The lantern burns a little unevenly.
@@ -142,13 +146,13 @@ export class Theatre {
     if (lit > 0.01) w.night.put({ x: at.x, y: at.y, r: reach.r * show.lantern.r * flame * (0.5 + 0.5 * lit), k: reach.k * lit, c: LAMP });
     for (const l of [...show.lamps, ...(d.lamps ?? [])].filter((l) => Math.abs(l.x - f.camX) < 24).sort((a, b) => Math.abs(a.x - f.camX) - Math.abs(b.x - f.camX))) w.night.put(l);
     for (const b of show.bursts) w.bits.burst(b, this.t + this.after);
-    for (const x of d.weather ?? []) w.bits.weather(x, f, this.now);
     for (const c of show.cues) if (this.t >= c.at && this.last.t < c.at && this.t - c.at < 0.4 && !walk) this.onCue(c.name, c.gain, 0);
     this.last.t = this.t;
     // Camera.
     const c = this.cam = walk ? { x: lerp(this.left.x, show.cam.x, k), y: lerp(this.left.y, show.cam.y, k), zoom: lerp(this.left.zoom, show.cam.zoom, k) } : show.cam;
     const a = prev ?? cur, zoom = lerp(a.zoom ?? 1, cur.zoom ?? 1, k), quake = f.reducedMotion ? 0 : show.quake;
-    f.camX = lerp(a.x, cur.x, k) + quake * Math.sin(this.now * 61) + c.x; f.camY = lerp(a.y ?? 0, cur.y ?? 0, k) + CAM_Y + quake * 0.7 * Math.sin(this.now * 47 + 1) + c.y; this.zoom = zoom * c.zoom;
+    f.camX = lerp(a.x, cur.x, k) + quake * 0.4 * Math.sin(this.now * 31) + c.x; this.camY = lerp(a.y ?? 0, cur.y ?? 0, k) + CAM_Y + quake * Math.sin(this.now * 38 + 1) + c.y; this.zoom = zoom * c.zoom; this.lens();
+    for (const x of d.weather ?? []) w.bits.weather(x, f, this.now, this.zoom);
     // Colour behind her, pencil where she stands, bare paper ahead.
     const half = this.view.w > 0 ? Math.min(WIDEST, Math.max(WIDE, (TALL * this.view.w) / this.view.h)) / 2 / this.zoom : 0, edge = (i: number, x = 0) => (this.edge[i] = Math.max(this.edge[i] ?? 0, d.stations[i]!.x + Math.max(STOP, half + x + 0.8)));
     const first = this.at === 0 || !d.stations[this.at - 1], start = cur.farve ?? 0, run = this.t - start, from = cur.fra ?? { x: at.x, y: at.y };
@@ -160,17 +164,21 @@ export class Theatre {
     if (this.opening < 1) f.drawnX = lerp(cur.x - 20, ahead, easeInOut(this.opening));
     this.life = clamp((f.revealR - 5) / 14, 0, 1); this.snap = false;
   }
-  private zoom = 1; private life = 0; private after = 0;
-  private pace(who: 'sif' | 'nat', p: Puppet, len: number, kind: string) { const n = Math.floor(p.x / len); if (n !== this.steps[who]) { this.steps[who] = n; if (p.shown) this.onStep(who, kind); } }
+  private zoom = 1; private camY = CAM_Y; private life = 0; private after = 0;
+  /** A sound each time a foot is put down. */
+  private pace(who: 'sif' | 'nat', p: Puppet, kind: string) { const n = Math.floor((p.mem.fase ?? 0) / Math.PI); if (n !== this.steps[who]) { this.steps[who] = n; if (p.shown) this.onStep(who, kind); } }
 
-  render() {
-    const { gl, f, view: v, dpr, world } = this;
-    const unit = Math.max(1, Math.min(this.canvas.width, this.canvas.height) / 820) , scale = f.quality === 2 ? 1 : f.quality === 1 ? 0.85 : 0.7;
-    const W = Math.max(16, Math.round(v.w * dpr * scale)), H = Math.max(16, Math.round(v.h * dpr * scale));
-    if (!this.target || this.target.w !== W || this.target.h !== H) { this.target?.dispose(); this.target = new Target(gl, W, H, { depth: true }); }
+  /** How much is seen, and how large. Painting twice from the same clock has to give the same picture, so nothing here builds on what was there. */
+  private lens(): [number, number] {
+    const { f, view: v, dpr } = this, scale = f.quality === 2 ? 1 : f.quality === 1 ? 0.85 : 0.7, W = Math.max(16, Math.round(v.w * dpr * scale)), H = Math.max(16, Math.round(v.h * dpr * scale));
     f.resX = W; f.resY = H; f.dpr = dpr; f.ppt = Math.max(Math.min(H / TALL, W / WIDE), W / WIDEST) * this.zoom;
     // In a tall picture the ground keeps its place from below.
-    if (world) { const extra = H / f.ppt - TALL / this.zoom; f.camY -= extra * 0.22; }
+    f.camY = this.camY - (H / f.ppt - TALL / this.zoom) * 0.22; return [W, H];
+  }
+  render() {
+    const { gl, f, view: v, dpr, world } = this;
+    const unit = Math.max(1, Math.min(this.canvas.width, this.canvas.height) / 820), [W, H] = this.lens();
+    if (!this.target || this.target.w !== W || this.target.h !== H) { this.target?.dispose(); this.target = new Target(gl, W, H, { depth: true }); }
     this.target.bind([1, 1, 1, 1]);
     if (world) world.draw(f, this.blob);
     const box: PageBox = { x: v.x * dpr, y: v.y * dpr, w: v.w * dpr, h: v.h * dpr, bleed: v.bleed };

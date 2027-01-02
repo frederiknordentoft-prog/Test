@@ -160,7 +160,6 @@ const POSES: Record<Pose, Angles> = {
   baer: A({ krop: -0.05, hoved: 0.1, arm: -0.6, under: -1.25, armB: -0.7, underB: -1.3 }),
   kast: A({ krop: 0.3, hoved: -0.1, arm: -2.0, under: -0.1, armB: 0.9, underB: -0.5, laarF: 0.5, laarB: -0.5, benB: 0.4, bryn: 0.1 }),
 };
-const STRIDE = 1.9;
 /** One step of walking: phase from how far she has come, so that the feet stay where they are put. k 0..1: how much of a walk it is; run: how much of a run. */
 function gait(a: Angles, phase: number, k: number, run: number): Angles {
   const s = Math.sin(phase), c = Math.cos(phase), A1 = lerp(0.5, 0.82, run), knee = lerp(0.62, 1.35, run), o = { ...a };
@@ -174,7 +173,9 @@ const keys = Object.keys(A({})) as (keyof Angles)[];
 export type SifState = { pose: Pose; now: number; dt: number; /** Tern per second, signed by where she looks. */ speed: number; snap?: boolean; /** Her lantern is lit. */ lit: number; /** On her feet, front and back one: 0 boot, 1 red sock with a hole, 2 striped sock. */ sko?: [number, number]; /** Boots around her neck, 0..2. */ hals?: number; /** How much of her scarf has lost its colour, from the end, 0..1. */ graa?: number };
 /** Turn all joints; what is asked for is approached, so that one pose flows into the next. */
 export function moveSif(p: Puppet, s: SifState) {
-  const v = Math.abs(s.speed), walk = Math.min(1, v / 1.2), run = Math.min(1, Math.max(0, (v - 4.5) / 4)), phase = (p.x * p.flip) / STRIDE * Math.PI * 1.5, m = p.mem;
+  const v = Math.abs(s.speed), walk = Math.min(1, v / 1.2), run = Math.min(1, Math.max(0, (v - 4.5) / 4)), m = p.mem;
+  // Half a turn is one step: 1.8 tern when she walks, 3.3 when she runs, which is how far her legs reach. Added up, so that a change of pace never throws it about.
+  m.fase = (m.fase ?? 0) + s.speed * s.dt * lerp(1.75, 0.95, run); const phase = m.fase;
   const to = gait(POSES[s.pose === 'gaa' || s.pose === 'loeb' ? 'staa' : s.pose], phase, walk, run), rate = s.snap ? 1 : 1 - Math.exp(-(walk > 0.3 ? 24 : 9) * s.dt), g: Record<string, number> = {};
   for (const k of keys) g[k] = m[k] = s.snap || m[k] === undefined ? to[k] : lerp(m[k]!, to[k], rate);
   const q = g as unknown as Angles, j = (n: string): Joint => p.joint(n), breath = Math.sin(s.now * 1.9) * (1 - walk);
@@ -185,7 +186,7 @@ export function moveSif(p: Puppet, s: SifState) {
   j('arm').r = q.arm - 0.02 * breath; j('under').r = q.under; j('armB').r = q.armB; j('underB').r = q.underB;
   j('laarF').r = q.laarF; j('benF').r = q.benF; j('laarB').r = q.laarB; j('benB').r = q.benB;
   // The lantern hangs straight down whatever the arm does, and swings a little after it.
-  const swing = 0.09 * Math.sin(s.now * 2.3) + walk * 0.22 * Math.sin(phase * 2 + 0.6) + 0.02 * p.mem.v!;
+  const swing = 0.09 * Math.sin(s.now * 2.3) + walk * 0.15 * Math.sin(phase + 0.6) + 0.02 * p.mem.v!;
   j('lygte').r = -(j('krop').r + q.arm + q.under) - p.r * p.flip + swing; p.mem.swing = swing;
   const blink = (s.now % 4.1) > 3.96 || (s.now % 7.3) > 7.19 ? 0.1 : 1; j('oejne').sy = q.oejne * blink; j('oejne').sx = 0.9 + 0.1 * q.oejne;
   j('bryn').y = q.bryn; j('mund').a = 1 - Math.min(1, q.mund); j('mundO').a = Math.min(1, q.mund);
@@ -194,6 +195,7 @@ export function moveSif(p: Puppet, s: SifState) {
   const grey = (s.graa ?? 0) * 3; j('graa3').a = Math.min(1, grey); j('graa2').a = Math.min(1, Math.max(0, grey - 1)); j('graa1').a = Math.min(1, Math.max(0, grey - 2));
   j('lys').a = Math.min(1, s.lit);
   // The scarf: hangs when she stands, streams out behind when she runs.
-  const flow = Math.min(1, Math.abs(p.mem.v!) / 6), hang = lerp(-1.02, -0.08, flow), w = s.now * lerp(1.5, 9, flow), amp = lerp(0.05, 0.16, flow);
+  const flow = Math.min(1, Math.abs(p.mem.v!) / 6), hang = lerp(-1.02, -0.08, flow), amp = lerp(0.05, 0.16, flow);
+  m.svaj = ((m.svaj ?? 0) + s.dt * lerp(1.5, 7.5, flow)) % (Math.PI * 2); const w = m.svaj;
   j('toerk1').r = hang - q.krop + amp * Math.sin(w); j('toerk2').r = lerp(-0.34, 0.02, flow) + amp * 1.5 * Math.sin(w - 1.1); j('toerk3').r = lerp(0.24, -0.02, flow) + amp * 1.9 * Math.sin(w - 2.2);
 }

@@ -1,0 +1,26 @@
+// How fast does everything really move? Every landscape, long after the app was opened, at the uneven pace of a real screen.
+// node tools/uro-maal.mjs [1a,2b] : per landscape the walks (tern/s), jumps of the camera, and every joint that trembles (turns back more than 14 times a second), every figure that goes faster than 13 tern/s, and every joint that snaps from one picture to the next.
+import { serve, launch, newPage } from './browser.mjs';
+const only = process.argv[2]?.split(','), s = await serve(process.env.DIST ? 'dist' : 'dev'), b = await launch(), ALL = ['1a', '1b', '2a', '2b', '2c', '3a', '3b', '4a', '4b', '5a', '5b', '5c', '6a', '6b'].filter((x) => !only || only.includes(x));
+try {
+  await Promise.all([0, 1, 2].map(async (w) => {
+    const p = await newPage(b, { w: 390, h: 844 }); await p.goto(s.url + '/'); await p.waitForFunction(() => window.lygten?.th.world, null, { timeout: 30000 }); await p.evaluate(() => { const t = window.lygten.th; t.draw = t.render; t.render = () => {}; });
+    for (const id of ALL.filter((_, i) => i % 3 === w)) console.log(await p.evaluate(async (id) => {
+      const q = window.lygten, th = q.th, book = Object.values(q.books).find((k) => k.nr === +id[0]), first = book.sider.findIndex((x) => x.sted[0] === id[1]); await q.begin(book, first); while (q.reader.busy || !th.world) { th.update(1 / 30); await new Promise((r) => setTimeout(r, 2)); }
+      const keep = th.update.bind(th); th.update = () => {}; // the app's own loop rests; from here on the clock is ours
+      th.now = 900 + Math.random(); th.view = { x: 0, y: 0, w: 390, h: 420, bleed: [0, 0, 0, 0] };
+      const out = [id], tr = new Map(), walks = []; let cam = null, hop = 0, hopAt = '';
+      const was = new Map(), fast = new Map(), snap = new Map(), when = () => (th.t >= 0 ? `t=${th.t.toFixed(2)}` : th.walk ? `gang ${th.walk.t.toFixed(2)}` : 'venter'); const look = (where, dt) => { const all = [['sif', th.sif], ['nat', th.nat], ...[...th.world.puppets].filter(([n]) => n !== 'sif' && n !== 'nat')]; for (const [n, u] of all) { const seen = u.shown && u.alpha > 0.05 && Math.abs(u.x - th.f.camX) < 11, o = was.get(n); if (seen && o) { const v = Math.hypot(u.x - o[0], u.y - o[1]) / dt, k = `${n} side ${where}`; if (v > 13 && v > (fast.get(k)?.[0] ?? 0)) fast.set(k, [v, `${v.toFixed(0)} tern/s, ${(v * dt).toFixed(2)} tern på ét billede ved ${when()}`]); } if (seen) was.set(n, [u.x, u.y]); else was.delete(n); if (!seen) continue; for (const pt of u.def.parts) { const j = u.joint(pt.name); for (const f of ['r', 'x', 'y']) { const key = `${n}.${pt.name}.${f}`, m = tr.get(key) ?? { v: j[f], d: 0, rev: [], top: 0, far: 0, turn: j[f] }; const d = j[f] - m.v; if (o && Math.abs(d) > (f === 'r' ? 0.5 : 0.3) && Math.abs(Math.sin(d / 2)) > 0.15 && j.a > 0.05) { const k = `${n}.${pt.name}.${f} side ${where}`; if (Math.abs(d) > (snap.get(k)?.[0] ?? 0)) snap.set(k, [Math.abs(d), `${d.toFixed(2)} på ét billede ved ${when()}`]); } if (Math.abs(d) > 1e-4) { if (m.d && Math.sign(d) !== Math.sign(m.d)) { const amp = Math.abs(m.v - m.turn); m.turn = m.v; if (amp > (f === 'r' ? 0.03 : 0.02)) m.rev.push([th.now, amp, where]); } m.d = d; } m.v = j[f]; tr.set(key, m); } } } };
+      const step = (where) => { const r = Math.random(), dt = r < 0.1 ? 1 / 120 : r < 0.2 ? 1 / 40 : 1 / 60; keep(dt); look(where, dt); const c = [th.f.camX, th.f.camY]; if (cam && !th.walk) { const d = Math.hypot(c[0] - cam[0], c[1] - cam[1]); if (d > hop) { hop = d; hopAt = `${where} ${when()}`; } } cam = c; return dt; };
+      const N = th.stations.length; for (let i = 0; i < N; i++) {
+        const side = th.stations[i].side;
+        if (i) { const a = th.sif.x; let t = 0, top = 0, px = a; th.go(i); while (th.walking && t < 9) { const dt = step(side + ' gang'); t += dt; top = Math.max(top, Math.abs(th.sif.x - px) / dt); px = th.sif.x; } walks.push(`${side}: ${(th.sif.x - a).toFixed(0)} tern ${t.toFixed(1)} s top ${top.toFixed(1)}`); }
+        for (let t = 0; t < 1; ) t += step(side + ' venter'); th.happen(); for (let t = 0; t < th.stations[i].dur + 0.7; ) t += step(side);
+      }
+      th.update = keep; out.push('  gang   ' + walks.join(' | ')); out.push(`  kamera største ryk ${hop.toFixed(3)} tern (side ${hopAt})`);
+      const bad = []; for (const [k, m] of tr) { let most = 0, at = '', amp = 0; for (let i = 0; i < m.rev.length; i++) { let n = 0, A = 0; for (let j = i; j < m.rev.length && m.rev[j][0] - m.rev[i][0] < 0.5; j++) { n++; A += m.rev[j][1]; } if (n > most) { most = n; at = m.rev[i][2]; amp = A / n; } } if (most * 2 > 14) bad.push([most * 2, `${k} ${most * 2}/s ±${(amp / 2).toFixed(2)} (side ${at})`]); }
+      bad.sort((a, b) => b[0] - a[0]); out.push('  dirrer ' + (bad.length ? `${bad.length}: ` + bad.slice(0, 14).map((x) => x[1]).join(' | ') : 'intet')); out.push('  farer   ' + ([...fast].sort((a, b) => b[1][0] - a[1][0]).slice(0, 30).map(([k, v]) => `\n    ${k}: ${v[1]}`).join('') || 'intet')); out.push('  knæk    ' + ([...snap].sort((a, b) => b[1][0] - a[1][0]).slice(0, 30).map(([k, v]) => `\n    ${k}: ${v[1]}`).join('') || 'intet')); return out.join('\n');
+    }, id));
+    if (p.errors.length) console.log(p.errors);
+  }));
+} finally { await b.close(); await s.close(); }

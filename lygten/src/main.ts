@@ -1,5 +1,5 @@
 import './ui/style.css';
-import { startLoop, STEP } from './core/loop';
+import { startLoop } from './core/loop';
 import { viewSize, watchScreen } from './core/screen';
 import type { Quality } from './core/types';
 import { prepare } from './stage/prepare';
@@ -54,8 +54,8 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTime
 
 // Slower machines paint fewer points; nothing else changes.
 let slow = 0, quick = 0;
-startLoop(() => { th.update(STEP); reader?.tick(); }, (_a, dt) => {
-  th.render(); if (dt > 1 / 40) slow++; else quick++;
+startLoop((dt) => { th.update(dt); reader?.tick(); }, (late) => {
+  th.render(); if (late) slow++; else quick++;
   if (slow + quick >= 120) { if (slow > 50 && th.f.quality > 0 && !document.hidden) th.f.quality = (th.f.quality - 1) as Quality; slow = quick = 0; }
 });
 settle(); void document.fonts.ready.then(size); void goHome();

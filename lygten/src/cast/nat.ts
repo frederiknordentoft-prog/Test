@@ -36,13 +36,13 @@ return {
 }
 export const NAT = natDef();
 export function moveNat(p: Puppet, s: { pose: CatPose; now: number; dt: number; speed: number; snap?: boolean }) {
-  const v = Math.abs(s.speed), walk = Math.min(1, v / 1.2), phase = (p.x * p.flip) / 1.25 * Math.PI * 1.5, m = p.mem, j = (n: string) => p.joint(n);
+  const v = Math.abs(s.speed), walk = Math.min(1, v / 1.2), run = Math.min(1, Math.max(0, (v - 3) / 4)), m = p.mem, phase = (m.fase = (m.fase ?? 0) + s.speed * s.dt * lerp(3.1, 1.7, run)), j = (n: string) => p.joint(n);
   const sit = s.pose === 'sid' ? 1 : 0, lie = s.pose === 'lig' ? 1 : 0, arch = s.pose === 'hvaes' ? 1 : 0, low = s.pose === 'snig' ? 1 : 0, rate = s.snap ? 1 : 1 - Math.exp(-9 * s.dt);
   const g = (k: string, to: number) => (m[k] = s.snap || m[k] === undefined ? to : lerp(m[k]!, to, rate));
   const S = g('S', sit * (1 - walk)), L = g('L', lie * (1 - walk)), H = g('H', arch), D = g('D', low), U = g('U', s.pose === 'hop' ? 1 : 0), C = g('C', s.pose === 'baaret' ? 1 : 0), t = s.now;
   j('krop').r = -0.72 * S - 0.25 * U; j('krop').y = 0.06 * S + 0.52 * L + 0.24 * D - 0.1 * H - walk * 0.04 * Math.abs(Math.sin(phase)) + 0.012 * Math.sin(t * 1.7); j('krop').x = 0.08 * S;
   j('bug').sy = 1 + 0.22 * H; j('bug').sx = 1 - 0.1 * H;
-  const swing = (o: number) => 0.55 * walk * Math.sin(phase + o);
+  const swing = (o: number) => lerp(0.55, 0.75, run) * walk * Math.sin(phase + o);
   j('ben2').r = swing(0) + 1.35 * L - 0.95 * S - 0.18 * H + 0.9 * U; j('ben1').r = swing(Math.PI) + 1.4 * L - 0.95 * S + 0.1 * H + 0.9 * U; j('ben4').r = swing(Math.PI * 0.8) - 1.35 * L + 0.04 * S + 0.16 * H - 0.9 * U; j('ben3').r = swing(Math.PI * 1.8) - 1.3 * L - 0.1 * S - 0.1 * H - 0.9 * U;
   for (const b of ['ben1', 'ben2']) { j(b).y = 0.5 * L + 0.34 * S; j(b).sy = 1 - 0.2 * D - 0.3 * S; } for (const b of ['ben3', 'ben4']) { j(b).y = 0.5 * L - 0.3 * S; j(b).sy = 1 - 0.3 * D + 0.34 * S; j(b).x = -0.16 * S; }
   if (C > 0.01) for (const b of ['ben1', 'ben2', 'ben3', 'ben4']) { j(b).r = lerp(j(b).r, 0.15 * Math.sin(t * 2 + b.charCodeAt(3)), C); j(b).sy = lerp(j(b).sy, 0.72, C); }

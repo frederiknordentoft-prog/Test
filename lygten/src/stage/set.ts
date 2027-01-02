@@ -86,8 +86,8 @@ export class Show {
   p(name: string): Puppet { const q = this.all.get(name); if (!q) throw new Error(`der er ingen ${name} i landskabet`); return q; }
   lamp(x: number, y: number, r: number, k: number, c: RGB) { if (k > 0) this.lamps.push({ x, y, r, k, c }); }
   burst(b: Burst) { if (this.live) this.bursts.push(b); }
-  /** The picture shakes at `at`, for about `len` seconds. */
-  ryst(at: number, amp = 0.15, len = 0.5) { if (this.live) this.quake += amp * Math.max(0, 1 - (this.t - at) / len) * (this.t >= at ? 1 : 0); }
+  /** Something heavy falls at `at`: the picture gives a little and comes to rest, within `len` seconds and never more than 0.7. Longer, and it looks like a fault. */
+  ryst(at: number, amp = 0.15, len = 0.5) { const q = (this.t - at) / Math.min(len, 0.7); if (this.live && q >= 0 && q < 1) this.quake += Math.min(amp, 0.2) * (1 - q) ** 2 * Math.min(1, q * 8); }
   /** A sound at that moment. */
   lyd(at: number, name: string, gain = 1) { if (this.live) this.cues.push({ at, name, gain }); }
 }
