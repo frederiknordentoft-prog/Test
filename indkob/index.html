@@ -1,4 +1,6 @@
 <title>Indkøb &amp; Husk</title>
+<meta name="claude:search" content="En fælles indkøbsliste, huskeliste og gaveønskeliste for en familie, der synkroniserer live mellem telefoner. Man skriver ting ind, krydser af, rydder kurven, sætter frister og sorterer varer efter butikkens afdelinger. Store faner øverst, og hver liste har sin egen farve. Ligner en delt indkøbs- eller to-do-app.">
+
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Inter:wght@400;600&display=swap">
 <script async src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
@@ -104,8 +106,7 @@ input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: none; accen
   </nav>
   <p id="live" role="status"></p>
   <form id="add" autocomplete="off">
-    <input id="text" type="text" list="hist" enterkeyhint="send" aria-label="Ny ting">
-    <datalist id="hist"></datalist>
+    <input id="text" type="text" enterkeyhint="send" aria-label="Ny ting">
     <button id="addbtn" aria-label="Tilføj">+</button>
     <label id="due-row" hidden>Frist (valgfri) <input id="due" type="date"></label>
   </form>
@@ -142,7 +143,7 @@ function row(i) {
   const cb = label.appendChild(document.createElement("input")), t = performance.now() - glows.get(i.id);
   cb.type = "checkbox"; cb.checked = i.done; cb.dataset.id = i.id; cb.disabled = !col;
   // A web address in the text shows as the shop's name, e.g. "lego.com ↗".
-  i.text.split(/(https?:\/\/\S+)/i).forEach((s, k) => s && label.append(k % 2
+  String(i.text ?? "").split(/(https?:\/\/\S+)/i).forEach((s, k) => s && label.append(k % 2
     ? Object.assign(document.createElement("a"), { href: s, target: "_blank", rel: "noopener", textContent: s.split("/")[2].replace(/^www\./, "") + " ↗" }) : s));
   if (i.due) label.appendChild(Object.assign(document.createElement("small"), { textContent: when(i.due), className: !i.done && i.due < today() ? "late" : "" }));
   if (t < 3000) { li.className = "glow"; label.style.animationDelay = -t + "ms" } // rows are rebuilt on every change; resume the fade
@@ -160,8 +161,9 @@ const haptic = () => navigator.vibrate ? navigator.vibrate(12) : $("#haptic").cl
 document.addEventListener("click", e => e.target.closest("button, input[data-id]") && haptic());
 function animate(before) {
   if (still()) return;
+  const now = tops(); // one layout pass, not one per row
   for (const c of document.querySelectorAll("input[data-id]")) {
-    const id = c.dataset.id, li = c.closest("li"), dy = before.get(id) - c.getBoundingClientRect().top;
+    const id = c.dataset.id, li = c.closest("li"), dy = before.get(id) - now.get(id);
     if (!before.has(id)) { if (fresh.has(id)) li.classList.add("flip") }
     else if (dy && fresh.has(id)) {
       li.classList.add("lift");
@@ -188,7 +190,6 @@ function render() {
   const open = mine.filter(i => !i.done), done = mine.filter(i => i.done && !i.cleared);
   $("#open").replaceChildren(...open.map(row));
   $("#done").replaceChildren(...done.map(row));
-  $("#hist").replaceChildren(...[...new Set(mine.filter(i => i.done).map(i => i.text))].map(t => new Option(t)));
   $("#empty").textContent = loaded && !open.length ? LISTS[list].empty : "";
   $("#done-row").hidden = !done.length;
   $("#clear").hidden = $("#undo-btn").hidden = !col;
@@ -201,12 +202,14 @@ function render() {
   animate(before);
 }
 
-// Nothing is ever deleted, so a rejected write means no write access. `text` goes back in the field if it was not saved.
-async function write(p, text) {
+// Only a refused create means no write access. An update can also be refused because the row's create has not reached
+// the store yet (ticked right after adding it): that is just a failed change. `text` goes back in the field if not saved.
+async function write(p, text, create) {
   try { await p; if (col) say("") }
   catch (e) {
-    if (e?.code === "invalid_argument") { col = null; render(); return say("Du kan se listen, men ikke ændre den. Bed om at blive inviteret som Editor.") }
+    if (create && e?.code === "invalid_argument") { col = null; render(); return say("Du kan se listen, men ikke ændre den. Bed om at blive inviteret som Editor.") }
     if (text) $("#text").value ||= text;
+    render(); // a refused tick goes back to what the store holds
     say(e?.code === "quota_exceeded" ? "Listen er fuld. Nye ting kan ikke gemmes." : "Ændringen blev ikke gemt. Prøv igen.");
   }
 }
@@ -224,7 +227,7 @@ $("#add").onsubmit = e => {
   $("#text").value = $("#due").value = ""; $("#text").focus();
   texts.forEach((text, k) => {
     const same = items.filter(i => i.list === list && i.text?.toLowerCase() === text.toLowerCase()).sort((a, b) => a.done - b.done)[0];
-    if (!same) return write(col.add({ text, list, done: false, created: Date.now() - k, ...extra }), text);
+    if (!same) return write(col.add({ text, list, done: false, created: Date.now() - k, ...extra }), text, true);
     if (same.done && (same.cleared || !LISTS[list].gift)) return write(col.doc(same.id).update({ done: false, cleared: false, created: Date.now() - k, ...extra }), text);
     if (extra.due) write(col.doc(same.id).update(extra), text);
     glows.set(same.id, performance.now()); render();
@@ -240,7 +243,7 @@ $("#text").onpaste = e => {
   e.target.setRangeText(t.split(/\r?\n/).map(l => l.replace(/^\s*[-•*–]\s*/, "").trim()).filter(Boolean).join(", "), e.target.selectionStart, e.target.selectionEnd, "end");
 };
 
-// Long-press a row to fix a typo; Enter or leaving the field saves. This also fixes the name in the suggestions.
+// Long-press a row to fix a typo; Enter or leaving the field saves.
 // The field is laid over the row, so the finger's own pointerup still arrives and can focus it (the iPhone keyboard opens only inside a gesture).
 let press;
 $(".app").addEventListener("pointerdown", e => {
@@ -250,7 +253,7 @@ $(".app").addEventListener("pointerdown", e => {
 for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => clearTimeout(press));
 function edit(id) {
   const li = $(`[data-id="${id}"]`)?.closest("li"), old = items.find(i => i.id === id)?.text ?? "";
-  if (!li) return;
+  if (!li || document.activeElement?.id === "text" && $("#text").value) return; // a thumb resting on a row must not take the keyboard mid-typing
   const f = Object.assign(document.createElement("input"), { id: "edit", value: old, enterKeyHint: "done" });
   li.append(f); f.focus(); haptic();
   addEventListener("pointerup", () => f.focus(), { once: true });
@@ -279,11 +282,12 @@ async function showShoppers() {
   $("#live").textContent = ids.length ? `${ids.map(id => ps[id]?.name || "Den anden").join(" og ")} handler lige nu` : "";
 }
 $("#open").onchange = $("#done").onchange = e => {
+  if (!e.target.dataset.id) return; // the long-press edit field sits in the row and its change event bubbles here too
   if (list === "shop" && e.target.checked) goShopping();
   write(col.doc(e.target.dataset.id).update({ done: e.target.checked, cleared: false }));
 };
 
-// Ryd hides the basket instead of deleting it: cleared items feed the suggestions, and Fortryd brings them back.
+// Ryd hides the basket instead of deleting it: typing a cleared name brings it back, and so does Fortryd.
 let undoIds = [], undoTimer;
 $("#clear").onclick = () => {
   shake($(".app"), "Y", 6);
@@ -330,14 +334,14 @@ render();
 (async () => {
   const db = await window.claude?.use?.("db");
   if (!db) return say("Listen deles kun, når den åbnes på claude.ai.");
-  col = db.collection("items");
-  let slow = setTimeout(() => say("Kan ikke nå listen lige nu. Prøver igen …"), 10000);
-  col.onSnapshot(snap => {
+  col = db.collection("items"); render(); // the field works before the first read: adds are creates with fresh ids
+  let slow = setTimeout(() => say("Kan ikke nå listen lige nu. Prøver igen …"), 10000), frame = 0;
+  const listen = () => col.onSnapshot(snap => {
     if (slow && !snap.metadata.fromCache) { clearTimeout(slow); slow = 0; say("") }
     const next = snap.docs.map(d => ({ id: d.id, ...d.data() })), sig = JSON.stringify(next);
     if (loaded && sig === last) return; // the confirmation of our own write: same data, let the animations finish
     if (loaded) {
-      fresh = new Set(snap.docChanges().map(c => c.doc.id));
+      for (const c of snap.docChanges()) fresh.add(c.doc.id);
       const was = new Map(items.map(i => [i.id, i.done])), left = l => l.filter(i => i.list === "shop" && !i.done).length;
       for (const i of next) if (was.get(i.id) === !i.done) glows.set(i.id, performance.now());
       // Confetti when the last thing on Indkøb goes in the basket.
@@ -345,10 +349,14 @@ render();
         colors: ["#17784F", "#4BBF88", "#3B54C6", "#93A6FF", "#F2C94C"] });
     }
     items = next; last = sig; loaded = true;
-    render(); fresh.clear();
-  }, () => {
-    clearTimeout(slow); col = null; render();
-    say("Forbindelsen til listen er afbrudt. Genindlæs siden.");
+    cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { render(); fresh.clear() }); // a burst of writes (Sortér, Ryd) draws once
+  }, e => {
+    clearTimeout(slow);
+    // "unavailable": the host stopped answering (phone locked, app in the background) and only a fresh listener
+    // recovers, so listen again and keep the field usable. The other codes end live updates for this visit.
+    if (["revoked", "not_granted", "capability_disabled", "capability_removed"].includes(e?.code)) return say("Forbindelsen til listen er afbrudt. Genindlæs siden.");
+    setTimeout(listen, 1000 + Math.random() * 2000);
   });
+  listen();
 })();
 </script>
