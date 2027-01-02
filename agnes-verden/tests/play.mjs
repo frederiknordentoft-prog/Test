@@ -57,6 +57,23 @@ test('hemmeligheder', async () => { // alle kan findes i bogen, og de har billed
   await s.check(); await s.ctx.close(); return `${n} hemmeligheder, bogen åbner`;
 });
 
+// Hver hemmelighed i verdenen findes med rigtige tryk: hvilke ting skal der trykkes på, og i hvilken rækkefølge?
+const FIND = { pindsvin: ['aebletrae', 'aeble', 'pindsvin'], ekko: ['hule'], fe: ['svamp'], melodi: ['blomst'], gynge: ['gynge'], boenne: ['boenne'], krone: ['and'], guldfisk: ['fiskestang'], froekor: ['froe'], flaskepost: ['flaske', 'kort', 'kryds'], regnbue: ['skat'], faar: ['faar'], moelle: ['moelle'], drage: ['drage'], vaek: ['vaek'], stille: ['stille'], kildre: ['agnes'], snemand: ['sky'], nat: ['sol'], ugle: ['ugle'], stjerneskud: ['stjerneskud'], ufo: ['ufo'] };
+for (const [n, l] of Object.entries(FIND).reduce((a, [id]) => { const k = ['snemand', 'nat', 'ugle', 'stjerneskud', 'ufo'].includes(id) ? 2 : Object.keys(FIND).indexOf(id) < 10 ? 0 : 1; a[k][1].push(id); return a; }, [['a', []], ['b', []], ['c', []]])) test('fund-' + n, async () => {
+  const s = await open('?test&speed=3&hub', { ls: { ver: 2, flowers: 9 } }); await sleep(900); const tid = [];
+  for (const id of l) {
+    const t0 = Date.now(); for (let i = 0; ; i++) {
+      if (await s.A((id) => __agnes.store.hem.includes('hub.' + id), id)) break; assert(Date.now() - t0 < 100e3, `${id} blev ikke fundet`);
+      const q = await s.A(({ tags, id, i }) => {
+        const c = __agnes.scene, l = c.nodes.filter((n) => !n.dead && n.enabled && (n.onDown || n.onTap) && tags.includes(n.tag.replace('liv:', ''))).sort((a, b) => a.x - b.x); if (!l.length) return null; const k = c.nodes.find((n) => n.tag === 'kort') ?? l.find((n) => n.tag === 'liv:kryds'), n = k ?? l[id === 'faar' ? 0 : i % l.length]; // fårene springer fra venstre mod højre
+        if (n.x < c.camX + 50 || n.x > c.camX + c.w - 50) { c.cam = c.goal = Math.max(0, Math.min(c.worldW - c.w, Math.floor(n.x / c.w) * c.w)); return null; } return { ...__agnes.toScreen(n.x, n.y + n.hitY * n.scale) };
+      }, { tags: FIND[id], id, i }); if (q) await s.tap(q); await sleep(q ? (id === 'kildre' ? 60 : 170) : 250);
+    }
+    tid.push(`${id} ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+  await s.check(); await s.ctx.close(); return tid.join(', ');
+});
+
 for (const n of ['koekken', 'mal']) test(n, () => new Promise((ok, no) => execFile('node', [`tests/${n}.mjs`], { env: process.env, timeout: 900e3 }, (e, ud) => { const l = ud.trim().split('\n'), galt = l.filter((x) => x.startsWith('✗')); if (e || galt.length) no(new Error(galt.join(' | ') || String(e?.message ?? e))); else ok(`${l.filter((x) => x.startsWith('✓')).length} dele bestået`); }))); // de frie steder har egne prøver
 
 test('forfra', async () => { // titel → hub → hvert sted og hjem igen; sangen stopper og starter

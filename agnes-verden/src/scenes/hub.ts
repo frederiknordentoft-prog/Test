@@ -12,15 +12,15 @@ import { gear } from '../parent';
 import { memory, nav } from '../nav';
 import { flok, Liv, tomt } from '../liv';
 import { fund, HEM } from '../hemmeligheder';
-import { BRED, FJERN, SOE, TOP, bede, dis, dyb, fjernt, iSoe, kant, land, type Kasse } from '../hub/land';
+import { BRED, FJERN, PR_BED, SOE, TOP, bede, dis, dyb, fjernt, iSoe, kant, land, type Kasse } from '../hub/land';
 import { idag } from '../hub/tid';
 import { Stempel, Z, gem, gemt, gloed, husk, mere } from '../hub/faelles';
 import { himmel } from '../hub/himmel';
 import { skov } from '../hub/skov';
 import { eng } from '../hub/eng';
-import { KRYDS, soe } from '../hub/soe';
+import { soe } from '../hub/soe';
 import { bakke } from '../hub/bakke';
-import { PYTTER, dage } from '../hub/dage';
+import { dage } from '../hub/dage';
 import { bogknap, krone, vinger } from '../hub/kunst';
 
 const COL: Color[] = ['pink', 'red', 'yellow', 'purple', 'orange', 'blue'];
@@ -35,11 +35,9 @@ type Pt = { x: number; y: number };
 const SMAL: Partial<Record<GameId, number>> = { kage: 0.85, farver: 0.8, toj: 0.92 };
 
 /** Her står Agnes, når hun løber med verdenen: på den åbne eng mellem to spil, først midt på hver skærm og så mellem skærmene. */
-const STAA: [number, number][] = [[0.56, 0.865], AGNES_SPOT, [2.46, 0.865], [3.46, 0.865], [4.441, 0.865], [1.01, 0.865], [2.01, 0.865], [3, 0.865], [3.99, 0.865]];
+const STAA: [number, number][] = [[0.555, 0.865], AGNES_SPOT, [2.475, 0.865], [3.48, 0.865], [4.463, 0.865], [1.01, 0.865], [2.01, 0.865], [3, 0.865], [3.99, 0.865]];
 /** Står så tæt, at hun ville dække for naboen. Dem og søen ser hun til fra sin egen plads. */
-const KLYNGE = ['blomst', 'svamp'];
-/** Her kommer der krydser fra skattekortet og vandpytter, så der gror ikke blomster. */
-const FLADT = [...KRYDS, ...PYTTER];
+const KLYNGE = ['blomst', 'svamp', 'faar'];
 /** Flyver eller ligger fladt, så de er ikke i vejen for nogen. */
 const LUFTIG = ['sommerfugl', 'hund', 'soe', 'pyt'];
 export class Hub extends Scene {
@@ -152,7 +150,7 @@ export class Hub extends Scene {
   private ledig(x: number, y: number) { const k = dyb(y / this.h), K = this.kasser(); for (let d = 0; d < this.w; d += 6) for (const s of [1, -1]) if (this.frit(x + s * d, y, 62 * k, 185 * k, K)) return x + s * d; return x; }
   /** En tom plads til noget nyt i nærheden af x: helst forrest, ellers bagved. Agnes' egne pladser er ikke tomme. */
   tomPlads(x: number): [number, number] {
-    const { w, h } = this, K = this.kasser(); for (const [u, v] of STAA) K.push([u * w - 60, v * h - 190, u * w + 60, v * h]);
+    const { w, h } = this, K = this.kasser(); for (const [u, v] of STAA) K.push([u * w - 60, v * h - 190, u * w + 60, v * h]); for (const { x, y } of this.beds) K.push([x - 19, y - 42, x + 19, y]);
     for (const v of [0.865, 0.56]) for (let d = 0; d < w * 0.6; d += 16) for (const q of [x + d, x - d]) if (this.frit(q, v * h, 62 * dyb(v), 170 * dyb(v), K)) return [q / w, v];
     return [Math.round(x / w - 0.5) + 0.64, 0.6];
   }
@@ -166,15 +164,18 @@ export class Hub extends Scene {
     r.push({ x, y }); let d = 0, p: Pt = n; for (const q of r) { d += dist(p.x, p.y, q.x, q.y); p = q; }
     this.rute = r; this.fart = Math.max(330, d / sek); this.efter = efter; this.side = r[0].x < n.x ? -1 : 1;
   }
+  /** Hun ser på noget fra sin egen plads og bliver glad. */
+  private se(p: Pt) { const [x, y] = this.hvil(); this.gaa(x, y, () => { this.a.lookAt(p.x - this.an.x, p.y - this.an.y); this.a.react('cheer', 1.3); }, 0.7); }
   /** Hen til en ting, og så en reaktion, når hun er der. */
   hen(n: Node) {
-    const e = this.an, { w, h } = this; if (KLYNGE.includes(n.tag.slice(4)) || iSoe(n.x / w, n.y / h, 1.3)) { const [x, y] = this.hvil(); this.gaa(x, y, () => { this.a.lookAt(n.x - e.x, n.y - e.y); this.a.react('cheer', 1.3); }, 0.7); return; }
+    const e = this.an, { w, h } = this; if (KLYNGE.includes(n.tag.slice(4)) || iSoe(n.x / w, n.y / h, 1.3)) { this.se(n); return; }
     const y = clamp(n.y + 8, h * 0.46, h * 0.97), b = (n.hitW * n.scale) / 2 + 60 * dyb(y / h), x = [-1, 1].map((s) => [this.ledig(n.x + s * b, y), n.x + s * b]).sort((p, q) => Math.abs(p[0] - p[1]) - Math.abs(q[0] - q[1]) || Math.abs(p[0] - e.x) - Math.abs(q[0] - e.x))[0][0];
+    if (!this.frit(x, y, 62 * dyb(y / h), 185 * dyb(y / h))) { this.se(n); return; } // ingen plads ved siden af
     this.gaa(x, y, () => { this.a.lookAt((n.x - e.x) * 2, -20); this.a.react(pick(['cheer', 'wave', 'point', 'cheer'] as const), 1.3); if (Math.random() < 0.14 && !speaking) void say(pick(['hub.ih', 'hub.se', 'hub.sjovt'] as const)); });
   }
   /** Agnes er med i legen: styr får et kald pr. billede, til slut kommer hun ned på jorden igen. */
   private medTryk: (() => void) | null = null;
-  med(styr: (dt: number) => boolean, slut?: () => void, tryk: (() => void) | null = null) { this.medTryk = tryk; this.rute = []; this.efter = null; this.optagetAf = (dt) => { if (styr(dt)) { this.optagetAf = null; this.an.rot = 0; slut?.(); } }; }
+  med(styr: (dt: number) => boolean, slut?: () => void, tryk: (() => void) | null = null) { this.medTryk = tryk; this.rute = []; this.efter = null; this.optagetAf = (dt) => { if (styr(dt)) { this.optagetAf = null; this.an.rot = 0; slut?.(); void this.wait(1.4).then(() => { if (!this.rute.length && !this.optagetAf) this.hjem(); }); } }; } // og hjem igen, så hun ikke bliver stående oven i tingen
   private slip() { this.optagetAf = null; if (this.an) this.an.rot = 0; }
   private skridt(dt: number) {
     const n = this.an, h = this.h; if (this.optagetAf) { this.optagetAf(dt); return; } if (this.leaving) return;
@@ -187,24 +188,23 @@ export class Hub extends Scene {
 
   // ---- Blomster: én for hvert spil. De gror der, hvor hun er, og bliver stående ----
   private have() {
-    const { w, h } = this, kasser = this.kasser().map(([a, b, c, d], i): Kasse => (i < GAMES.length ? [a - 24, b - 90, c + 24, d + 24] : [a, b, c, d])); for (const [u, v] of [...STAA, ...FLADT]) kasser.push([u * w - 40, v * h - 190, u * w + 40, v * h + 20]);
-    this.beds = bede(w, h, kasser); const midt = this.camX + w / 2;
-    // Hele totter ad gangen. Den nyeste kommer der, hvor hun er
-    const N = Math.min(store.flowers, this.beds.length), b = (this.bed = gemt<number[]>('totter', []).filter((i, k, l) => i < this.beds.length && l.indexOf(i) === k).slice(0, N));
-    while (b.length < N) { const fri = this.beds.map((_, i) => i).filter((i) => !b.includes(i)), ny = b.length === N - 1, tom = (i: number) => +![0, 1, 2].some((j) => b.includes(i - (i % 3) + j)), pris = (i: number) => (ny ? Math.abs(this.beds[i].x - midt) : (Math.floor(i / 3) * 7) % 31) + tom(i) * (ny ? 200 : 40); fri.sort((i, j) => pris(i) - pris(j)); b.push(fri[0]); }
-    gem('totter', b); save();
+    const { w, h } = this; this.beds = bede(w, h); const midt = this.camX + w / 2;
+    // De første bliver små totter i alle bedene, før bedene vokser. Den nyeste kommer der, hvor hun er
+    const N = Math.min(store.flowers, this.beds.length), b = (this.bed = gemt<number[]>('bed', []).filter((i, k, l) => i < this.beds.length && l.indexOf(i) === k).slice(0, N));
+    while (b.length < N) { const pris = (i: number) => { const s = i % PR_BED, n = Math.floor(i / PR_BED); return b.length === N - 1 ? Math.abs(this.beds[i - s].x - midt) + s : Math.floor(s / 3) * 1000 + n * 10 + s; }; b.push(this.beds.map((_, i) => i).filter((i) => !b.includes(i)).sort((i, j) => pris(i) - pris(j))[0]); }
+    gem('bed', b); save();
     const n = this.add((g) => {
       g.translate(-this.camX, 0);
       b.forEach((i, k) => {
         const p = this.beds[i], hop = this.sving.get(i) ?? 0, s = (k === N - 1 ? this.grow : 1) * 0.6 * dyb(p.y / h) * (1 + hop * 0.35); if (s <= 0 || !this.seen(p.x, 40)) return;
-        g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(this.t * 1.4 + i) * 0.06 + Math.sin(this.t * 22) * 0.2 * hop); g.scale(s, s); g.translate(0, -30); sprite(g, 'hub.fl' + (i % 6) + (i % 3), 76, 84, (q) => { q.translate(0, 30); flower(q, i, PAL[COL[i % 6]], 1.12); }); g.restore();
+        g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(this.t * 1.4 + i) * 0.06 + Math.sin(this.t * 22) * 0.2 * hop); g.scale(s, s); g.translate(0, -30); const c = Math.floor(i / PR_BED) + i; sprite(g, 'hub.fl' + (c % 6) + (c % 3), 76, 84, (q) => { q.translate(0, 30); flower(q, c, PAL[COL[c % 6]], 1.12); }); g.restore();
       });
     }, { z: 0.75 }); n.update = (dt) => { n.x = this.camX; for (const [i, v] of this.sving) if (v - dt <= 0) this.sving.delete(i); else this.sving.set(i, v - dt); };
   }
   /** Et tryk ved siden af det hele: en blomst synger, stjerner på himlen glimter, og på jorden går Agnes derhen. */
   private tomt(x: number, y: number) {
     const { h } = this, afst = (k: number) => Math.hypot(this.beds[k].x - x, this.beds[k].y - 24 - y), i = this.bed.filter((k) => afst(k) < 46).sort((p, q) => afst(p) - afst(q))[0] as number | undefined;
-    if (i !== undefined) { this.sving.set(i, 1); sfx.count(1 + (i % 5)); fx.sparkle(this.beds[i].x, this.beds[i].y - 46, PAL[COL[i % 6]], 9, 200); if (Math.random() < 0.35) flok(this, this.beds[i].x, this.beds[i].y - 40, pick(['bi', 'sommerfugl', 'mariehoene'] as const), 1, 5); this.gaa(this.ledig(this.beds[i].x + 60, this.beds[i].y), this.beds[i].y); return; }
+    if (i !== undefined) { this.sving.set(i, 1); sfx.count(1 + (i % 5)); fx.sparkle(this.beds[i].x, this.beds[i].y - 46, PAL[COL[i % 6]], 9, 200); if (Math.random() < 0.35) flok(this, this.beds[i].x, this.beds[i].y - 40, pick(['bi', 'sommerfugl', 'mariehoene'] as const), 1, 5); this.se(this.beds[i]); return; }
     if (y < h * (kant(x / this.w) - 0.01)) { this.paaHimmel(x, y); this.a.lookAt(x - this.an.x, y - this.an.y + 160); return; }
     tomt(this, x, y, h * 0.4); if (!iSoe(x / this.w, y / h, 1)) this.gaa(this.ledig(x, y + 10), y + 10, () => this.a.react('cheer', 0.9));
   }

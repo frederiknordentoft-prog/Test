@@ -18,7 +18,9 @@ const plask = (h: Hub, x: number, y: number, n = 8) => { sfx.splash(); ringe(h, 
 
 /** Søen er sin egen gruppe: øen, båden, anden, frøkoret, fiskestangen og flaskeposten. */
 export function soe(h: Hub) {
-  vandet(h); oeen(h); baaden(h); anden(h); froekor(h); flaskepost(h); fiskebroen(h); if (store.flowers >= 12) svanen(h); if (har('hub.ubaad')) ubaaden(h);
+  vandet(h); oeen(h); baaden(h); anden(h); froekor(h); flaskepost(h); fiskebroen(h); 
+  // Svanen og ubåden deles om pladsen ved øen og skiftes fra dag til dag. Den, hun lige har fået, kommer først
+  const s = store.flowers, ubaad = har('hub.ubaad') && (s < 12 || store.ting.at(-1) === 'hub.ubaad' || (s > 12 && h.dag.nr % 2 > 0)); if (ubaad) ubaaden(h); else if (s >= 12) svanen(h);
 }
 function vandet(h: Hub) {
   const { w, h: H } = h, p = soepath(w, H, 0.985), n: Liv = liv(h, 'soe', (g) => {
@@ -45,14 +47,14 @@ function oeen(h: Hub) {
   ]); let faldne = 0; mere(n, (dt) => { abe -= dt; });
 }
 
-// ---- Båden sejler rundt om øen ----
+// ---- Båden sejler frem og tilbage foran øen ----
 function baaden(h: Hub) {
   let hop = 0, dyk = 0, fart = 1, v = 2.4, pas = 0; const G = ['kanin', 'hund', 'pingvin', 'raev'] as const, n: Liv = ting(h, 'baad', { u: 3.3, v: 0.5, k: 0.86, w: 150, h: 170, hy: -64 }, (g, l) => {
-    const d = Math.cos(v) > 0 ? -1 : 1; g.scale(d, 1); g.rotate(Math.sin(l.t * 1.8) * 0.05 + (hop > 0 ? -0.3 * Math.sin(hop * Math.PI) : 0)); if (dyk > 0) g.translate(0, Math.sin(clamp(dyk / 1.6) * Math.PI) * 60);
+    g.scale(clamp(-Math.sin(v) * 9, -1, 1) || 0.01, 1); g.rotate(Math.sin(l.t * 1.8) * 0.05 + (hop > 0 ? -0.3 * Math.sin(hop * Math.PI) : 0)); if (dyk > 0) g.translate(0, Math.sin(clamp(dyk / 1.6) * Math.PI) * 60);
     g.beginPath(); g.rect(-200, -260, 400, 264); g.clip(); line(g, '#a8744e', 7, (q) => { q.moveTo(4, -20); q.lineTo(4, -142); }); clay(g, path((p) => { const b = Math.sin(l.t * 1.4) * 5; p.moveTo(12, -136); p.quadraticCurveTo(76 + b, -88, 66 + b, -36); p.lineTo(12, -34); p.closePath(); }), '#ff6f78', -136, -34, 4); clay(g, poly(-4, -122, -46, -36, -4, -36), '#fffaf0', -122, -36, 3); g.save(); g.translate(40, -88); starPath(g, 12); g.fillStyle = '#fffaf0'; g.fill(); g.restore(); fill(g, poly(4, -154, 4, -136, 26, -145), PAL.yellow);
     g.save(); g.translate(-32, -14); g.scale(0.33, 0.33); dyret(g, 'hub.baad' + pas, G[pas], { t: l.t, happy: l.glad > 0, open: l.glad }, 0.4); g.restore(); still(g, 'baad', 180, 40, 30, (q) => { clay(q, path((p) => { p.moveTo(-76, -28); p.lineTo(76, -28); p.quadraticCurveTo(66, 16, 40, 16); p.lineTo(-44, 16); p.quadraticCurveTo(-66, 14, -76, -28); }), '#3f9cf0', -28, 16, 5); clay(q, box(-80, -34, 160, 11, 5), '#fffaf0', -34, -23, 2); for (const x of [-26, 6, 38]) { fill(q, circle(x, -8, 7), '#fffaf0'); fill(q, circle(x, -8, 4), '#8fd6f5'); } });
   }, [() => { sfx.toot(); fart = 6; void h.wait(2).then(() => { fart = 1; }); }, () => { pas = (pas + 1) % 4; sfx.pop(); plask(h, n.x, n.y, 5); }, () => { hop = 1; sfx.boing(); void h.wait(0.9).then(() => plask(h, n.x, n.y, 12)); }, () => { dyk = 1.6; plask(h, n.x, n.y, 12); void h.wait(1.4).then(() => sfx.pop()); }]);
-  mere(n, (dt) => { v += dt * 0.09 * fart; hop -= dt * 1.1; dyk -= dt; const Y = SOE.v - 0.005 + Math.sin(v) * 0.045; n.x = (SOE.u + Math.cos(v) * 0.24) * h.w; n.y = Y * h.h - (hop > 0 ? Math.sin(hop * Math.PI) * 60 : 0); n.z = Z(Y * h.h, h.h); n.scale = 0.86 * dyb(Y); if (fart > 2 && Math.random() < 0.5) fx.emit({ x: n.x, y: n.y + 6, vx: rand(60, -60), vy: rand(-20, -80), g: 300, life: 0.5, kind: 'drop', size: 10, color: '#ffffff' }); });
+  mere(n, (dt) => { v += dt * 0.09 * fart; hop -= dt * 1.1; dyk -= dt; const Y = SOE.v - 0.008; n.x = (3.355 + Math.cos(v) * 0.045) * h.w; n.y = Y * h.h - (hop > 0 ? Math.sin(hop * Math.PI) * 60 : 0); n.z = Z(Y * h.h, h.h); n.scale = 0.86 * dyb(Y); if (fart > 2 && Math.random() < 0.5) fx.emit({ x: n.x, y: n.y + 6, vx: rand(60, -60), vy: rand(-20, -80), g: 300, life: 0.5, kind: 'drop', size: 10, color: '#ffffff' }); });
 }
 
 // ---- Anden, der gerne vil være dronning ----
@@ -68,8 +70,8 @@ function anden(h: Hub) {
   mere(n, (dt) => { hop -= dt; dyk -= dt; if (dyk <= 0) n.x = (3.715 + Math.sin(h.t * 0.35) * 0.01) * h.w; n.y = 0.566 * h.h + Math.sin(h.t * 2) * 1.5; });
 }
 function svanen(h: Hub) {
-  let glad = 0, flyv = 0; const n: Liv = ting(h, 'svane', { u: 3.35, v: 0.458, k: 0.56, w: 190, h: 200, hy: -86 }, (g, l) => { g.scale(Math.cos(h.t * 0.25) > 0 ? 1 : -1, 1); if (flyv <= 0) { g.beginPath(); g.rect(-160, -330, 320, 330 - 12); g.clip(); } dyret(g, 'hub.svane', 'svane', { t: l.t, happy: glad > 0, open: glad > 0 ? 0.5 : 0, water: flyv <= 0, air: flyv > 0 }, 0.62); }, [() => { glad = 1.6; tone(520, { to: 760, dur: 0.3, vol: 0.14, type: 'triangle' }); fx.hearts(n.x, n.y - 100, 5); }, () => { if (flyv > 0) return; flyv = 1; glad = 3; sfx.whoosh(); const y = n.y; void h.tween(n, { y: y - 110 }, 1, ease.out).then(() => h.tween(n, { y }, 1.1, ease.in)).then(() => { flyv = 0; plask(h, n.x, y, 12); }); }, () => { glad = 1.2; flok(h, n.x, n.y - 70, 'blad', 6, 40); sfx.coo(); }]);
-  mere(n, (dt) => { glad -= dt; n.x = (3.36 + Math.sin(h.t * 0.25) * 0.035) * h.w; });
+  let glad = 0, flyv = 0; const n: Liv = ting(h, 'svane', { u: 3.625, v: 0.49, k: 0.56, w: 190, h: 200, hy: -86 }, (g, l) => { g.scale(Math.cos(h.t * 0.25) > 0 ? 1 : -1, 1); if (flyv <= 0) { g.beginPath(); g.rect(-160, -330, 320, 330 - 12); g.clip(); } dyret(g, 'hub.svane', 'svane', { t: l.t, happy: glad > 0, open: glad > 0 ? 0.5 : 0, water: flyv <= 0, air: flyv > 0 }, 0.62); }, [() => { glad = 1.6; tone(520, { to: 760, dur: 0.3, vol: 0.14, type: 'triangle' }); fx.hearts(n.x, n.y - 100, 5); }, () => { if (flyv > 0) return; flyv = 1; glad = 3; sfx.whoosh(); const y = n.y; void h.tween(n, { y: y - 110 }, 1, ease.out).then(() => h.tween(n, { y }, 1.1, ease.in)).then(() => { flyv = 0; plask(h, n.x, y, 12); }); }, () => { glad = 1.2; flok(h, n.x, n.y - 70, 'blad', 6, 40); sfx.coo(); }]);
+  mere(n, (dt) => { glad -= dt; n.x = (3.63 + Math.sin(h.t * 0.25) * 0.01) * h.w; });
 }
 
 // ---- Frøkoret: fire frøer med hver sin tone. Alle på én gang giver koncert ----
@@ -87,7 +89,7 @@ function froekor(h: Hub) {
 }
 
 // ---- Flaskeposten: et kort, der fører til et kryds et sted i verdenen ----
-export const KRYDS: [number, number][] = [[0.56, 0.965], [1.01, 0.95], [2.5, 0.965], [3, 0.95], [4.49, 0.965]];
+const KRYDS: [number, number][] = [[2.045, 0.95], [3.95, 0.95], [4.93, 0.95]];
 function flaskepost(h: Hub) {
   const [ku, kv] = KRYDS[h.dag.nr % KRYDS.length]; let aaben = 0; const n: Liv = ting(h, 'flaske', { u: 3.785, v: 0.495, k: 0.84, w: 100, h: 90, hy: -16 }, (g, l) => { line(g, 'rgba(255,255,255,.7)', 4, (q) => q.ellipse(0, 8, 40 + Math.sin(l.t * 2) * 4, 8, 0, 0, TAU)); g.rotate(-0.5 + Math.sin(l.t * 1.6) * 0.12); still(g, 'flaske', 100, 30, 26, (q) => { clay(q, box(-34, -15, 52, 30, 12), '#8fe0c0', -15, 15, 4); clay(q, box(14, -8, 22, 16, 5), '#8fe0c0', -8, 8, 2); clay(q, box(32, -8, 11, 16, 4), '#c98a55', -8, 8, 2); fill(q, box(-24, -8, 34, 16, 4), '#fff3d6'); line(q, '#ff6258', 3, (p) => { p.moveTo(-10, -4); p.lineTo(-2, 4); p.moveTo(-2, -4); p.lineTo(-10, 4); }); gloss(q, -20, -9, 12, 3, 0, 0.6); }); }, [() => aabn(), () => aabn(), () => aabn()]);
   n.bag = false; mere(n, () => { n.y = 0.495 * h.h + Math.sin(h.t * 1.5) * 3; n.x = (3.785 + Math.sin(h.t * 0.2) * 0.008) * h.w; });

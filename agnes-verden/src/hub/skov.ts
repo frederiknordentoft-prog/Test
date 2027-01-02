@@ -16,10 +16,10 @@ import type { Dag } from './tid';
 /** Skoven i tre grupper: trætophuset med uglen, hulen med dagens ting foran, æbletræet med pindsvinet. Svampene har hjørnet for sig. */
 export function skov(h: Hub) {
   const L = (i: number, gran = false) => loev({ aar: h.dag.aarstid, sne: h.dag.sne }, i, gran);
-  traehus(h, L(0)); uglen(h); hulen(h); [bikuben, baalet, busken][h.dag.nr % 3](h); aebletraeet(h, L(1)); svampene(h);
+  traehus(h, L(0)); uglen(h); hulen(h); if (h.dag.fest !== 'halloween') [bikuben, baalet, busken][h.dag.nr % 3](h); aebletraeet(h, L(1)); svampene(h);
 }
-/** Hvor dagens ting ved hulen står. */
-const HER = { u: 0.57, v: 0.555 };
+/** Hvor dagens ting ved hulen står. Til halloween er det et græskar. */
+export const HER = { u: 0.57, v: 0.555 };
 function busken(h: Hub) { const k = 0.8 * dyb(HER.v), b = busk(h, HER.u * h.w, HER.v * h.h, k, { c: loev({ aar: h.dag.aarstid, sne: h.dag.sne }), z: Z(HER.v * h.h, h.h), baer: '#ff6258', dyr: ['raev', 'kanin', 'killing', 'pindsvin'] }); b.hitH = FINGER / k; snehat(h, b, BUSK); }
 /** Om vinteren ligger der sne på træer og buske. */
 export function snehat(h: { dag: Dag }, n: Node, l: [number, number, number][]) { if (h.dag.sne < 1) return; const f = n.draw; n.draw = (g, q) => { g.save(); f(g, q); g.restore(); for (const [x, y, r] of l) hue(g, x, y, r); }; }
@@ -150,7 +150,7 @@ export const aeble = (g: G) => { clay(g, circle(0, 0, 17), PAL.red, -17, 17, 3);
 
 // ---- Tre svampe: hop på dem alle tre hurtigt, så kommer feen ----
 function svampene(h: Hub) {
-  const slaaet = [-9, -9, -9]; ([[0.055, 0.835, 0.64, PAL.red], [0.096, 0.955, 0.62, PAL.orange], [0.146, 0.835, 0.58, PAL.purple]] as const).forEach(([u, v, k, c], i) => {
+  const slaaet = [-9, -9, -9]; ([[0.055, 0.835, 0.64, PAL.red], [0.096, 0.955, 0.62, PAL.orange], [0.142, 0.835, 0.58, PAL.purple]] as const).forEach(([u, v, k, c], i) => {
     const n: Liv = ting(h, 'svamp', { u, v, k, w: 98, h: 120, hy: -50 }, (g, l) => { still(g, 'svamp' + i, 140, 120, 14, (q) => { shadow(q, 0, 2, 46, 0.22); clay(q, box(-17, -52, 34, 54, 11), '#fff6e6', -52, 2, 3); clay(q, path((p) => { p.moveTo(-58, -42); p.bezierCurveTo(-52, -118, 52, -118, 58, -42); p.quadraticCurveTo(0, -26, -58, -42); }), c, -100, -34, 6); for (const [a, b, r] of [[-26, -64, 9], [5, -82, 10], [30, -58, 8]]) fill(q, circle(a, b, r), 'rgba(255,250,240,.92)'); if (h.dag.sne === 1) hue(q, 0, -84, 34); }); eyes(g, 0, -26, 16, 3.4, { happy: l.glad > 0.2, blink: (l.t + i) % 4 < 0.14 ? 1 : 0 }); mouth(g, 0, -17, 9, l.glad * 0.8); }, [() => hop(0), () => hop(1), () => hop(2)]);
     const hop = (m: number) => {
       n.poke(15); sfx.boing(); sfx.count(1 + i * 2); slaaet[i] = h.t; if (m === 0) fx.puff(n.x, n.y - 90 * n.scale, '#fff0c8', 6); else if (m === 1) springer(h, n.x, n.y - 80 * n.scale); else flok(h, n.x, n.y - 80, 'node', 2, 14);

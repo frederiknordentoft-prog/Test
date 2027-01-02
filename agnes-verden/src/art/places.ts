@@ -34,13 +34,13 @@ export function tree(g: G, x: number, y: number, s: number, c: string, pine = fa
 
 /** Steder i verdenen: skærmbredder fra venstre (verdenen er fem skærme bred) og brøk af højden. To på hver skærm, forrest og med fri eng omkring. */
 export const SPOTS: Record<GameId, [number, number]> = {
-  bjorne: [0.33, 0.865], puslespil: [0.79, 0.865], mal: [1.22, 0.865], koekken: [1.765, 0.87], toj: [2.25, 0.865],
+  bjorne: [0.325, 0.865], puslespil: [0.81, 0.865], mal: [1.22, 0.865], koekken: [1.765, 0.87], toj: [2.25, 0.865],
   musik: [2.75, 0.865], farver: [3.25, 0.865], kage: [3.75, 0.865], gaard: [4.23, 0.865], tog: [4.74, 0.865],
 };
 /** Hvor meget større end deres tegning stederne står, og pladsens halve bredde, før den skaleres med. */
 export const STED_K = (id: GameId) => (id === 'koekken' ? 1.32 : 1.17), PLADS = 104;
 /** Her står Agnes, når hun er hjemme. */
-export const AGNES_SPOT: [number, number] = [1.43, 0.865];
+export const AGNES_SPOT: [number, number] = [1.46, 0.865];
 
 /** Pladsen under et spil: en lys, rund skive med guldkant, der er hævet over engen. Alle spil har den, og intet andet i verdenen ligner den. */
 export function plads(g: G) {

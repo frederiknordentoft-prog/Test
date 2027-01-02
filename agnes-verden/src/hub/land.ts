@@ -25,10 +25,8 @@ const SOEKANT: [number, number][] = ([[-1, -0.1], [-0.84, -0.67], [-0.45, -0.93]
 export const iSoe = (u: number, v: number, luft = 1.08) => ((u - SOE.u) / SOE.a) ** 2 + ((v - SOE.v) / SOE.b) ** 2 < luft * luft;
 /** Stien går fra det første spil til det sidste. */
 const STI: [number, number][] = [[0.33, 0.865], [0.56, 0.89], [0.79, 0.865], [1.01, 0.845], [1.22, 0.865], [1.49, 0.89], [1.765, 0.87], [2.01, 0.85], [2.25, 0.865], [2.5, 0.89], [2.75, 0.865], [3, 0.845], [3.25, 0.865], [3.5, 0.89], [3.75, 0.865], [3.99, 0.85], [4.23, 0.865], [4.49, 0.89], [4.74, 0.865]];
-/** Ligger et punkt på stien? Bruges, så blomster ikke gror på den. */
+/** Ligger et punkt på stien? Der vokser ikke græs på den. */
 const paaSti = (u: number, v: number, m = 0.045) => STI.some(([a, b], i) => { const n = STI[i + 1]; if (!n || u < a || u > n[0]) return false; return Math.abs(v - b - ((n[1] - b) * (u - a)) / (n[0] - a)) < m; });
-/** Stille småtræer i baggrunden, der skiller skærmene ad. De gør ingenting, så de er dæmpede og uden ansigt. */
-const LUND: [number, number, number, boolean][] = [[0.94, 0.452, 0.86, true], [0.985, 0.437, 0.7, false], [1.035, 0.447, 0.8, true], [1.945, 0.44, 0.72, false], [1.99, 0.455, 0.9, false], [2.04, 0.44, 0.66, true], [2.96, 0.442, 0.74, true], [3.005, 0.457, 0.88, false], [3.05, 0.44, 0.64, false], [3.965, 0.44, 0.72, true], [4.01, 0.455, 0.84, true], [4.05, 0.438, 0.66, false]];
 
 const FARVE: Record<Aarstid, { g: [string, string, string]; skov: string; bakke: string; loev: string; gran: string }> = {
   foraar: { g: ['#bdeaa6', '#98db85', '#7bc96e'], skov: '#5eb471', bakke: '#d3ea96', loev: '#6cc46a', gran: '#3f9e63' },
@@ -83,10 +81,8 @@ export function land(g: G, w: number, h: number, o: Udseende) {
   // Kornmarken på bakken
   if (!sne) { g.globalAlpha = 0.6; const p = path((q) => kurve(q, [[4.6, 0.4], [4.72, 0.345], [4.95, 0.35], [5.06, 0.4], [5.05, 0.47], [4.84, 0.49], [4.66, 0.46]].map(([a, b]) => [X(a), Y(b)] as [number, number]), true)); fill(g, p, o.aar === 'foraar' ? '#cbe57f' : '#f3d98f'); g.save(); g.clip(p); for (let i = -6; i < 30; i++) line(g, o.aar === 'foraar' ? 'rgba(120,180,80,.25)' : 'rgba(214,160,60,.25)', 5, (q) => { q.moveTo(X(4.52 + i * 0.022), Y(0.55)); q.quadraticCurveTo(X(4.56 + i * 0.022), Y(0.44), X(4.64 + i * 0.022), Y(0.32)); }); g.restore(); g.globalAlpha = 1; }
   g.restore();
-  // Skovbrynet og lundene falder næsten i ét med engen
-  const roligt = (i: number, gran: boolean) => mix(loev(o, i, gran), C[1], gran ? 0.42 : 0.5);
-  for (const [i, u] of [0.262, 0.535, 0.59, 0.655, 0.725].entries()) { const v = kant(u) + 0.02 + (i % 2) * 0.014; tree(g, X(u), Y(v), 0.62 + r() * 0.2, roligt(i, true), true, sne > 0); }
-  for (const [i, [u, v, k, gran]] of LUND.entries()) tree(g, X(u), Y(v), k, roligt(i, gran), gran, sne > 0);
+  // Skovbrynet falder næsten i ét med engen: det gør ingenting, så det må ikke kalde
+  for (const [i, u] of [0.255, 0.535, 0.6, 0.67].entries()) tree(g, X(u), Y(kant(u) + 0.014 + (i % 2) * 0.014), 0.62 + r() * 0.2, mix(loev(o, i, true), C[0], 0.58), true, sne > 0);
   sti(g, w, h, sne, C[2]); vand(g, w, h, sne);
   // Nogle få totter, så engen ikke er helt glat
   for (let i = 0; i < 110; i++) {
@@ -106,14 +102,11 @@ function vand(g: G, w: number, h: number, sne: number) {
   g.restore();
 }
 
-/** Blomsterbede: små totter på tre med god plads imellem. optaget er kasser [x0, y0, x1, y1], hvor der står noget. */
-export function bede(w: number, h: number, optaget: Kasse[]) {
-  const r = seeded(21), t: { x: number; y: number }[] = [];
-  for (let i = 0; i < 9000 && t.length < 30; i++) {
-    const u = 0.03 + r() * (BRED - 0.06), v = 0.6 + r() * 0.37, x = u * w, y = v * h;
-    if (Math.abs(u - Math.round(u)) < 0.045 || paaSti(u, v, 0.055) || t.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.3) < 120) || optaget.some(([a, b, c, d]) => x > a - 62 && x < c + 62 && y > b - 12 && y - 44 < d + 12)) continue;
-    t.push({ x, y });
-  }
-  return t.flatMap(({ x, y }) => [{ x: x - 20, y: y - 9 }, { x: x + 20, y: y - 6 }, { x, y: y + 8 }]);
-}
+/** Blomsterbede, hvor der er åben eng: under Agnes' plads på hver skærm og i kanterne. Hvert bed bliver større, jo flere blomster hun får. */
+const BEDE: [number, number][] = [[1.475, 0.965], [0.57, 0.965], [2.5, 0.965], [3.5, 0.965], [4.485, 0.965], [0.085, 0.645], [1.045, 0.68], [2.045, 0.68], [3.045, 0.68], [4.045, 0.68], [4.925, 0.68]];
+/** Pladserne i et bed: først en lille tot på tre, så bredden ud til siderne. */
+const I_BED: [number, number][] = [[0, 8], [-21, -6], [21, -6], [-42, 8], [42, 8], [0, -20], [-42, -20], [42, -20], [-63, -6], [63, -6]];
+export const PR_BED = I_BED.length;
+export const bede = (w: number, h: number) => BEDE.flatMap(([u, v]) => I_BED.map(([x, y]) => ({ x: u * w + x, y: v * h + y })));
+/** Kassen om noget, der står på jorden: [x0, y0, x1, y1]. */
 export type Kasse = [number, number, number, number];
