@@ -4,7 +4,7 @@ import { S, save, today } from './core/store.js';
 import { turn } from './core/engine.js';
 import * as snd from './core/sound.js';
 
-export const TOYS = ['bobler', 'slim', 'kugler', 'sand', 'perler', 'domino', 'blaek'];
+export const TOYS = ['kemi', 'bobler', 'slim', 'kugler', 'sand', 'perler', 'domino', 'blaek'];
 const load = (id) => import(`./toys/${id}.js`).then((m) => m.default);
 export const warm = () => { load(turn(TOYS, S)).catch(() => {}); };
 

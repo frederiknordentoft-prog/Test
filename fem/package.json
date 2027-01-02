@@ -6,5 +6,5 @@
     "test": "node --test tests/*.test.mjs && node tools/check-data.mjs",
     "build": "node tools/build.mjs"
   },
-  "version": "1.5"
+  "version": "1.6"
 }

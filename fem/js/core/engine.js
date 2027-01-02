@@ -62,11 +62,12 @@ export function adjust(mode, S) {
   return step;
 }
 
-/** Whose turn it is among the toys: all of them once before any comes again, new ones first, never the same twice in a row. */
+/** Whose turn it is among the toys: a shuffled pack, so chance decides, but all come before any comes again and never the same twice in a row. */
 export function turn(ids, S, rnd = Math.random) {
   S.bag = S.bag.filter((id, i, a) => ids.includes(id) && a.indexOf(id) === i);
   if (!S.bag.length) { S.bag = shuffle(ids, rnd); if (S.bag[0] === S.last) S.bag.push(S.bag.shift()); }
-  const fresh = ids.filter((id) => !(id in S.toys)); S.bag = [...fresh, ...S.bag.filter((id) => !fresh.includes(id))];
+  // A toy that came with a new version goes into the pack she is halfway through.
+  for (const id of ids) if (!(id in S.toys) && !S.bag.includes(id)) S.bag.splice(Math.floor(rnd() * (S.bag.length + 1)), 0, id);
   return S.bag[0];
 }
 

@@ -36,9 +36,15 @@ test('tiles can always build the word, and the extra ones are no use', () => {
 });
 test('differing letters', () => { assert.deepEqual(differing('ben', 'bus'), [false, true, true]); assert.deepEqual(differing('fjernsyn', 'fjer'), [false, false, false, false]); assert.equal(distance('hus', 'mus'), 1); });
 test('top level holds', () => { const S = fresh(8); S.hist.ord = Array(16).fill(1); assert.equal(adjust('ord', S), 0); assert.equal(S.level.ord, TOP.ord); });
-test('the toys take turns', () => {
-  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'], S = { bag: [], last: '', toys: { c: 1, d: 1, e: 1, f: null, x: 1 } }, r = rng(5), seen = [];
-  for (let i = 0; i < 700; i++) { const id = turn(ids, S, r); assert.equal(turn(ids, S, r), id); S.bag = S.bag.filter((x) => x !== id); S.last = id; S.toys[id] = null; seen.push(id); }
-  assert.deepEqual(seen.slice(0, 3), ['a', 'b', 'g']); for (let i = 1; i < 700; i++) assert.notEqual(seen[i], seen[i - 1]);
-  for (let i = 0; i < 700; i += 7) assert.equal(new Set(seen.slice(i, i + 7)).size, 7);
+test('the toys come by chance, all before any comes again', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], first = {}, draw = (S, r) => { const id = turn(ids, S, r); assert.equal(turn(ids, S, r), id); S.bag = S.bag.filter((x) => x !== id); S.last = id; S.toys[id] ??= null; return id; };
+  for (let k = 1; k <= 400; k++) { const S = { bag: [], last: '', toys: {} }, r = rng(k), seen = Array.from({ length: 40 }, () => draw(S, r)); first[seen[0]] = (first[seen[0]] || 0) + 1; for (let i = 1; i < 40; i++) assert.notEqual(seen[i], seen[i - 1]); for (let i = 0; i < 40; i += 8) assert.equal(new Set(seen.slice(i, i + 8)).size, 8); }
+  for (const id of ids) assert.ok(first[id] > 25, `${id} first ${first[id]} of 400`);
+  // One that came with an update is mixed into the rest of the pack.
+  const at = new Set(); for (let k = 1; k <= 60; k++) { const S = { bag: ['b', 'c', 'x'], last: 'd', toys: { b: 1, c: 1, d: 1, e: 1, f: 1, g: 1, h: 1 } }, r = rng(k); at.add([draw(S, r), draw(S, r), draw(S, r)].indexOf('a')); } assert.deepEqual([...at].sort(), [0, 1, 2]);
+});
+test('progress can be carried over as text', async () => {
+  const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };
+  const st = await import('../js/core/store.js'); st.load(); st.S.got.push('sol'); st.S.level.ord = 4; st.S.toys.sand = { v: 1 }; const text = st.pack(); st.reset(); assert.equal(st.S.got.length, 0);
+  for (const bad of ['', 'hej', '{}', '{"v":1}', 'null', '[1]']) assert.equal(st.unpack(bad), false); assert.ok(st.unpack(` ${text}\n`)); assert.deepEqual(st.S.got, ['sol']); assert.equal(st.S.level.ord, 4); assert.deepEqual(st.S.toys, {}); assert.match(box['fem.v1'], /sol/);
 });

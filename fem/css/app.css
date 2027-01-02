@@ -141,6 +141,7 @@ h2 { font-size: clamp(28px, 4vw, 46px); font-weight: 700; letter-spacing: -.035e
 .opt { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 13px 0; border-top: 1px solid rgb(43 22 34 / .16); } .opt b { display: block; font-weight: 600; } .opt small { font-size: 14px; opacity: .75; display: block; line-height: 1.35; }
 .seg { flex: none; display: flex; background: rgb(43 22 34 / .09); border-radius: 14px; padding: 4px; } .seg button { min-height: 44px; padding: 0 14px; border-radius: 11px; font-size: 16px; } .seg [aria-pressed=true] { background: var(--ink); color: var(--cream); }
 .stepper { flex: none; display: flex; align-items: center; gap: 6px; } .stepper button { width: 46px; height: 46px; border-radius: 50%; background: rgb(43 22 34 / .09); font-size: 24px; } .stepper output { width: 74px; text-align: center; font-weight: 600; }
+.grown textarea { width: 100%; margin-top: 10px; padding: 12px 16px; border-radius: 14px; font: 14px Lexend; background: rgb(43 22 34 / .09); color: var(--ink); border: 0; -webkit-user-select: auto; user-select: auto; } .voice.wide { max-width: none; flex-wrap: wrap; }
 .plain, select, .grown input { min-height: 46px; padding: 0 18px; border-radius: 14px; font: 500 16px Lexend; background: rgb(43 22 34 / .09); color: var(--ink); border: 0; -webkit-user-select: auto; user-select: auto; } .voice { display: flex; gap: 8px; max-width: 62%; } .hard { font-size: 19px !important; font-weight: 500; }
 
 @media (orientation: portrait) {
@@ -154,3 +155,4 @@ h2 { font-size: clamp(28px, 4vw, 46px); font-weight: 700; letter-spacing: -.035e
 @media (prefers-reduced-motion: reduce) { .ending, .piece.hint { animation: none; } * { transition-duration: .01s !important; } }
 @media (max-width: 480px) { .beads { gap: 8px; } .beads i { width: 21px; height: 21px; } .beads::before { left: -12px; right: -12px; } .done, .done.wide { width: 29vw; font-size: 15px; } .dones { gap: 14px 1.2vw; } .done .pic { width: 64%; } .mini { width: 58%; } .done.wide { font-size: 13px; gap: 6px; } .go { height: 68px; } }
 @media (max-height: 560px) { .dones { flex-wrap: nowrap; } .done, .done.wide { width: 11.5vw; font-size: 13px; } .summary h2 { font-size: 22px; margin-top: -46px; } .pearl { --r: 18px; } .go { height: 52px; font-size: 20px; margin-bottom: calc(14px + var(--sb)); } .tally { min-height: 0; margin: 0; } }
+@media (max-width: 900px) { .home .beads { display: none; } }
