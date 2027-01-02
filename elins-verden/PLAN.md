@@ -23,7 +23,7 @@ Eventyrlandet (10 steder, 30 spil) ──► vælg 1 af 3 gaver ──► ny fig
 | Gode læringsapps er aktive, uforstyrrede, meningsfulde og sociale (Hirsh-Pasek 2015) | Ingen pynt, der forstyrrer en opgave. Rap og film er lavet til at vise frem |
 
 ## Eventyrlandet
-**Kortet:** kun steder, man kan gå ind i, står på en lys skive med guldkant. Alt andet er pynt: småt, dæmpet og aldrig helt op ad et sted.
+**Kortet:** tæt og fyldt, så der er noget at gå på opdagelse i. Et ryddet kort med guldkant under stederne (version 2.3) blev prøvet og valgt fra, fordi Elin bedre kunne lide det fyldte.
 
 Hvert sted har tre spil. Dryp siger, hvad de hedder, og Elin vælger på et kort, der viser selve legen. En stjerne betyder "ikke prøvet endnu".
 

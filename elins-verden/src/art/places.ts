@@ -1,5 +1,5 @@
 import type { G } from '../engine/scene';
-import { TAU, alpha, dark, light, mix, seeded } from '../engine/util';
+import { TAU, dark, light, mix, seeded } from '../engine/util';
 import type { Env, PlaceId } from '../store';
 import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, quality, shadow, sprite } from './kit';
 
@@ -31,40 +31,37 @@ const GREEN: Record<Part, Land> = {
 };
 /** Legelandet er et stort, syet legetæppe, så det tydeligt er et andet sted. */
 const QUILT: Record<Part, Land> = {
-  dag: { far: '#e3cdf7', mid: '#d3bdf4', near: '#f2b2cd', sand: '#fff3dc', tree: '#ff9cc0', tree2: '#7fd3cf' },
-  aften: { far: '#dcbce0', mid: '#cfa8d6', near: '#d996b6', sand: '#ffe6c8', tree: '#f08fae', tree2: '#7dbcb8' },
+  dag: { far: '#e3cdf7', mid: '#d3bdf4', near: '#f9c6da', sand: '#fff3dc', tree: '#ff9cc0', tree2: '#7fd3cf' },
+  aften: { far: '#dcbce0', mid: '#cfa8d6', near: '#efbcd0', sand: '#ffe6c8', tree: '#f08fae', tree2: '#7dbcb8' },
   nat: { far: '#6d63a8', mid: '#675a9f', near: '#7a5f9c', sand: '#b9b0d0', tree: '#9a6fae', tree2: '#5a8fae' },
 };
-/** Hvor stederne ligger: x i skærmbredder (0–2), y i skærmhøjder, og størrelsen, så alle vejer lige meget for øjet. */
-export const SPOTS: Record<Exclude<PlaceId, 'leg'> | Env, [number, number, number]> = {
-  rim: [0.104, 0.365, 0.72], lyd: [0.315, 0.365, 0.77], vej: [0.526, 0.365, 0.77], helt: [0.737, 0.365, 0.72], venner: [0.104, 0.645, 0.7], skriv: [0.682, 0.645, 0.73], killing: [0.104, 0.935, 0.74], tal: [0.315, 0.935, 0.75], perler: [0.526, 0.935, 0.74], pusle: [0.737, 0.935, 0.67],
-  is: [1.263, 0.365, 0.73], slot: [1.474, 0.365, 0.73], skov: [1.685, 0.365, 0.73], by: [1.896, 0.365, 0.73], pony: [1.318, 0.645, 0.77], gaard: [1.896, 0.645, 0.73], papir: [1.455, 0.935, 0.76], rap: [1.675, 0.935, 0.7], bog: [1.896, 0.935, 0.68],
+/** Hvor stederne ligger: x i skærmbredder (0–2), y i skærmhøjder. */
+export const SPOTS: Record<Exclude<PlaceId, 'leg'> | Env, [number, number]> = {
+  rim: [0.115, 0.43], lyd: [0.322, 0.405], vej: [0.532, 0.42], helt: [0.737, 0.405], venner: [0.11, 0.695], skriv: [0.7, 0.69], killing: [0.113, 0.945], tal: [0.325, 0.95], perler: [0.535, 0.94], pusle: [0.745, 0.95],
+  is: [1.29, 0.415], slot: [1.49, 0.4], skov: [1.69, 0.415], by: [1.89, 0.405], pony: [1.305, 0.69], gaard: [1.885, 0.69], papir: [1.415, 0.945], rap: [1.645, 0.95], bog: [1.87, 0.945],
 };
-/** Hvor Elin står i hver halvdel, med Dryp ved sin side: midt på den åbne eng. */
-export const HOME: [number, number][] = [[0.442, 0.68], [1.652, 0.68]];
+/** Hvor Elin står i hver halvdel. */
+export const HOME: [number, number][] = [[0.42, 0.7], [1.595, 0.7]];
 /** Regnbuebroen: halv bredde, fodens højde og buens højde. x regnes fra midten af verdenen. */
-export const BRIDGE = { r: 190, y: 0.665, up: 0.15 };
+export const BRIDGE = { r: 218, y: 0.665, up: 0.15 };
 export const bridgeY = (dx: number, h: number) => h * (BRIDGE.y - BRIDGE.up * (1 - Math.min(1, Math.abs(dx) / BRIDGE.r) ** 2));
 /** Himlen følger kun lidt med, når verdenen rulles. Det giver dybde. */
 export const DEPTH = 0.3;
-/** Højt oppe, så den bageste række steder står foran rolig eng og ikke foran bjerge og himmel. */
-const HORIZON = 0.205;
 
 const wave = (w: number, h: number, y: number, amp: number, n: number, ph: number) => path((q) => { q.moveTo(0, h); for (let x = 0; x <= w + 16; x += 16) q.lineTo(x, y + Math.sin((x / w) * Math.PI * n + ph) * amp + Math.sin((x / w) * Math.PI * n * 2.7 + ph) * amp * 0.25); q.lineTo(w, h); q.closePath(); });
 function paintHill(g: G, p: Path2D, y0: number, y1: number, c: string) { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, light(c, 0.2)); gr.addColorStop(0.5, c); gr.addColorStop(1, dark(c, 0.07)); g.fillStyle = gr; g.fill(p); }
 
-export const SKY = 0.3;
-/** Himmel og fjerne bjerge i dis. w er 1,3 skærm; bunden dækkes af landskabet. */
+/** Himmel og fjerne bjerge. w er 1,3 skærm; bunden dækkes af landskabet. */
 export function hubSky(g: G, w: number, h: number, part: Part) {
-  grad(g, w, h * SKY, ...sky[part]); const r = seeded(7);
+  grad(g, w, h * 0.46, ...sky[part]); const r = seeded(7);
   if (part === 'nat') for (let i = 0; i < 130; i++) { g.globalAlpha = 0.35 + r() * 0.6; fill(g, circle(r() * w, r() * h * 0.3, 0.9 + r() * 2.2), '#fff8dc'); } g.globalAlpha = 1;
   const rock = part === 'nat' ? '#5a5aa6' : part === 'aften' ? '#c49bc4' : '#b3cdec';
-  for (const [n, y, s, k] of [[6, 0.25, 0.13, 0.5], [5, 0.26, 0.1, 0.3]] as const) for (let i = 0; i < n; i++) {
+  for (const [n, y, s, k] of [[9, 0.335, 0.2, 0.28], [7, 0.35, 0.16, 0]] as const) for (let i = 0; i < n; i++) {
     const x = (i + 0.2 + r() * 0.6) * (w / n), mh = h * s * (0.6 + r() * 0.5), mw = mh * (1.5 + r() * 0.5), c = mix(rock, sky[part][2], k + 0.12), yy = h * y;
     const m = path((p) => { p.moveTo(x - mw, yy + 40); p.quadraticCurveTo(x - mw * 0.3, yy - mh * 0.62, x - mw * 0.08, yy - mh * 0.96); p.quadraticCurveTo(x, yy - mh * 1.06, x + mw * 0.09, yy - mh * 0.95); p.quadraticCurveTo(x + mw * 0.34, yy - mh * 0.58, x + mw, yy + 40); p.closePath(); });
     paintHill(g, m, yy - mh, yy + 40, c); g.save(); g.clip(m);
     fill(g, path((p) => { p.moveTo(x, yy - mh * 1.1); p.lineTo(x + mw, yy + 40); p.lineTo(x + mw * 0.12, yy + 40); p.quadraticCurveTo(x + mw * 0.16, yy - mh * 0.4, x, yy - mh * 1.1); }), 'rgba(70,60,140,.07)');
-    fill(g, path((p) => { p.moveTo(x - mw, yy - mh * 1.2); p.lineTo(x + mw, yy - mh * 1.2); p.lineTo(x + mw * 0.3, yy - mh * 0.66); p.quadraticCurveTo(x + mw * 0.15, yy - mh * 0.5, x + mw * 0.07, yy - mh * 0.68); p.quadraticCurveTo(x - mw * 0.02, yy - mh * 0.46, x - mw * 0.09, yy - mh * 0.66); p.quadraticCurveTo(x - mw * 0.17, yy - mh * 0.54, x - mw * 0.3, yy - mh * 0.64); p.closePath(); }), part === 'nat' ? 'rgba(214,214,255,.3)' : 'rgba(255,255,255,.5)'); g.restore();
+    fill(g, path((p) => { p.moveTo(x - mw, yy - mh * 1.2); p.lineTo(x + mw, yy - mh * 1.2); p.lineTo(x + mw * 0.3, yy - mh * 0.66); p.quadraticCurveTo(x + mw * 0.15, yy - mh * 0.5, x + mw * 0.07, yy - mh * 0.68); p.quadraticCurveTo(x - mw * 0.02, yy - mh * 0.46, x - mw * 0.09, yy - mh * 0.66); p.quadraticCurveTo(x - mw * 0.17, yy - mh * 0.54, x - mw * 0.3, yy - mh * 0.64); p.closePath(); }), part === 'nat' ? 'rgba(214,214,255,.6)' : 'rgba(255,255,255,.82)'); g.restore();
   }
 }
 
@@ -73,23 +70,18 @@ export function hubBack(g: G, w: number, h: number, part: Part) {
   const s = w / 2, m = s;   // én skærm; midten
   land(g, w, h, GREEN[part], part, false);
   // Legetæppet lægger sig over engen med en syet kant
-  const edge = (q: Path2D, d: number) => { q.moveTo(m + s * 0.16 + d, h * 0.15); const n = 9; for (let i = 0; i < n; i++) { const y0 = h * (0.19 + (i * 0.83) / n), y1 = h * (0.19 + ((i + 1) * 0.83) / n), x = (y: number) => m + s * (0.165 + 0.13 * Math.max(0, y / h - 0.3) ** 0.8) + d; q.quadraticCurveTo(x((y0 + y1) / 2) - 26, (y0 + y1) / 2, x(y1), y1); } };
-  const cloth = path((q) => { edge(q, 0); q.lineTo(w + 9, h * 1.05); q.lineTo(w + 9, h * 0.15); q.closePath(); });
-  g.save(); g.shadowColor = 'rgba(46,31,71,.25)'; g.shadowBlur = 12; g.shadowOffsetX = -4; g.clip(wave(w, h, h * HORIZON, 14, 5.4, 2.4)); fill(g, cloth, QUILT[part].near); g.restore();
+  const edge = (q: Path2D, d: number) => { q.moveTo(m + s * 0.16 + d, h * 0.2); const n = 9; for (let i = 0; i < n; i++) { const y0 = h * (0.26 + (i * 0.76) / n), y1 = h * (0.26 + ((i + 1) * 0.76) / n), x = (y: number) => m + s * (0.165 + 0.13 * Math.max(0, y / h - 0.3) ** 0.8) + d; q.quadraticCurveTo(x((y0 + y1) / 2) - 26, (y0 + y1) / 2, x(y1), y1); } };
+  const cloth = path((q) => { edge(q, 0); q.lineTo(w + 9, h * 1.05); q.lineTo(w + 9, h * 0.2); q.closePath(); });
+  g.save(); g.shadowColor = 'rgba(46,31,71,.25)'; g.shadowBlur = 12; g.shadowOffsetX = -4; g.clip(wave(w, h, h * 0.285, 20, 5.4, 2.4)); fill(g, cloth, QUILT[part].near); g.restore();
   g.save(); g.clip(cloth); land(g, w, h, QUILT[part], part, true); g.restore();
-  g.save(); g.clip(wave(w, h, h * (HORIZON + 0.015), 14, 5.4, 2.4)); g.setLineDash([15, 12]); const e = new Path2D(); edge(e, 17); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; g.lineCap = 'round'; g.stroke(e); g.restore();
-  hubPaths(g, s, h, part); g.save(); g.translate(m, 0); g.scale(BRIDGE.r / 218, 1); mountain(g, 0, h, part); lake(g, 0, h, part); g.restore(); bridge(g, m, h);
+  g.save(); g.clip(wave(w, h, h * 0.3, 20, 5.4, 2.4)); g.setLineDash([15, 12]); const e = new Path2D(); edge(e, 17); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; g.lineCap = 'round'; g.stroke(e); g.restore();
+  mountain(g, m, h, part); hubPaths(g, s, h, part); lake(g, m, h, part); bridge(g, m, h);
   const L = GREEN[part], Q = QUILT[part];
   for (const [x, y, k, pine] of TREES) { const q = x > 1 ? Q : L; if (x > 1) lolly(g, x * s, y * h, k, pine ? q.tree2 : q.tree); else tree(g, x * s, y * h, k, pine ? q.tree2 : q.tree, pine); }
-  for (const [x, y] of Object.values(SPOTS)) plads(g, x * s, y * h, part);
-}
-/** Pladsen: en lys, rund skive med guldkant, der er hævet over engen. Alle steder har den, og intet andet på kortet ligner den. */
-function plads(g: G, x: number, y: number, part: Part) {
-  const night = part === 'nat', top = night ? '#e4def6' : '#fffaf0', side = night ? '#d9a851' : part === 'aften' ? '#f0ad4e' : '#f6bb4a', R = 94;
-  g.save(); g.translate(x, y - 4); shadow(g, 0, 24, R + 14, 0.36); clay(g, path((p) => { p.ellipse(0, 15, R, 25, 0, 0, Math.PI); p.ellipse(0, 0, R, 25, 0, Math.PI, TAU); p.closePath(); }), side, -25, 40, 4); fill(g, oval(0, 0, R, 25), top); g.restore();
 }
 /** Træer, der kan rystes: x i skærme, y i højder, størrelse, gran (i Legelandet: slikpind i anden farve). */
-export const TREES: [number, number, number, boolean][] = [[0.9, 0.3, 0.5, true], [1.13, 0.3, 0.5, false]];
+export const TREES: [number, number, number, boolean][] = [[0.215, 0.375, 0.62, true], [0.428, 0.37, 0.58, false], [0.633, 0.375, 0.62, true], [0.012, 0.56, 0.85, true], [0.012, 0.9, 1, false], [0.835, 0.5, 0.7, false],
+  [1.39, 0.365, 0.62, false], [1.59, 0.365, 0.62, true], [1.79, 0.37, 0.62, false], [1.985, 0.55, 0.85, true], [1.985, 0.86, 0.9, false]];
 function lolly(g: G, x: number, y: number, s: number, c: string) {
   g.save(); g.translate(x, y); g.scale(s, s); shadow(g, 0, 0, 44, 0.18); clay(g, box(-5, -62, 10, 64, 5), '#fffaf0', -62, 2, 2);
   const p = circle(0, -86, 38); clay(g, p, c, -124, -48, 5); g.save(); g.clip(p); line(g, 'rgba(255,255,255,.7)', 7, (q) => { for (let a = 0; a < 13; a += 0.25) q.lineTo(Math.cos(a) * a * 2.9, -86 + Math.sin(a) * a * 2.9); }); g.restore(); gloss(g, -15, -104, 9, 5, -0.6, 0.6);
@@ -97,28 +89,34 @@ function lolly(g: G, x: number, y: number, s: number, c: string) {
 }
 function land(g: G, w: number, h: number, L: Land, part: Part, quilt: boolean) {
   const r = seeded(quilt ? 12 : 9), s = w / 2;
-  const A = wave(w, h, h * HORIZON, 14, 5.4, 2.4), B = wave(w, h, h * (HORIZON + 0.05), 9, 4.2, 0.4);
-  paintHill(g, A, h * HORIZON, h * 0.34, L.far);
-  if (!quilt) for (let i = 0; i < 16; i++) { const x = (i + 0.2 + r() * 0.7) * (w / 16); tree(g, x, h * (HORIZON + 0.014 + r() * 0.01), 0.2 + r() * 0.1, mix(L.far, L.tree2, 0.3), i % 3 !== 1); }
-  else for (let i = 0; i < 8; i++) { const x = s * 1.2 + (i + 0.2 + r() * 0.6) * (s * 0.8 / 8); lolly(g, x, h * (HORIZON + 0.014 + r() * 0.01), 0.17 + r() * 0.08, mix(L.far, i % 2 ? L.tree : L.tree2, 0.35)); }
-  paintHill(g, B, h * (HORIZON + 0.04), h * 1.05, L.near);
+  const A = wave(w, h, h * 0.285, 20, 5.4, 2.4), B = wave(w, h, h * 0.335, 11, 4.2, 0.4);
+  paintHill(g, A, h * 0.26, h * 0.42, L.far);
+  if (!quilt) for (let i = 0; i < 30; i++) { const x = (i + 0.3 + r() * 0.5) * (w / 30); tree(g, x, h * (0.3 + r() * 0.02), 0.34 + r() * 0.16, mix(L.far, L.tree2, 0.55 + r() * 0.25), i % 3 !== 1); }
+  else for (let i = 0; i < 16; i++) { const x = s * 1.2 + (i + 0.3 + r() * 0.4) * (s * 0.8 / 16); lolly(g, x, h * (0.302 + r() * 0.014), 0.26 + r() * 0.12, mix(L.far, i % 2 ? L.tree : L.tree2, 0.62)); }
+  paintHill(g, B, h * 0.32, h * 1.05, L.near);
   if (quilt) {
-    // Store lapper, kun lige til at ane, så stederne har ro omkring sig
-    const cs = part === 'nat' ? ['#6c5a9c', '#5f6aa6', '#84639a'] : ['#ffd9a8', '#d9c8fa', '#ffb9d2']; g.save(); g.clip(B); g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.2)'; g.setLineDash([11, 12]);
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const x = s * (1.02 + i * 0.25 + (j % 2) * 0.1), y = h * (HORIZON + j * 0.27); fill(g, box(x + 3, y + 3, s * 0.25 - 6, h * 0.27 - 6, 30), mix(L.near, cs[(i + j * 2) % 3], 0.22)); g.stroke(box(x + 13, y + 13, s * 0.25 - 26, h * 0.27 - 26, 22)); }
+    // Lapper med sting og prikker
+    const cs = part === 'nat' ? ['#6c5a9c', '#5f6aa6', '#84639a'] : ['#ffd9a8', '#c9e8f7', '#d9c8fa', '#cdeed2', '#ffb9d2'];
+    g.save(); g.clip(B);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) {
+      const x = s * (1.1 + i * 0.165) + (j % 2) * s * 0.08, y = h * (0.34 + j * 0.175), W2 = s * 0.165, H2 = h * 0.175; if ((i + j * 2) % 3 === 0) continue;
+      const p = box(x + 3, y + 3, W2 - 6, H2 - 6, 26); g.globalAlpha = part === 'nat' ? 0.6 : 0.92; fill(g, p, cs[(i * 2 + j * 3) % cs.length]); g.globalAlpha = 0.7;
+      g.setLineDash([11, 10]); g.strokeStyle = '#ffffff'; g.lineWidth = 3.5; g.lineCap = 'round'; g.stroke(box(x + 12, y + 12, W2 - 24, H2 - 24, 18)); g.setLineDash([]);
+      if ((i + j) % 2) { g.globalAlpha = 0.4; for (let k = 0; k < 9; k++) fill(g, circle(x + 34 + (k % 3) * (W2 - 68) / 2, y + 34 + Math.floor(k / 3) * (H2 - 68) / 2, 6), '#ffffff'); }
+    }
     g.restore(); g.globalAlpha = 1;
-  } else for (let i = 0; i < 40; i++) { const x = r() * w * 0.66, y = h * (0.3 + r() * 0.68); g.globalAlpha = 0.22; line(g, dark(L.near, 0.16), 3, (q) => { q.moveTo(x - 6, y - 8); q.quadraticCurveTo(x - 2, y - 3, x, y); q.quadraticCurveTo(x + 1, y - 6, x + 6, y - 9); }); }
+  } else for (let i = 0; i < 90; i++) { const x = r() * w * 0.66, y = h * (0.4 + r() * 0.58); g.globalAlpha = 0.42; line(g, dark(L.near, 0.16), 3, (q) => { q.moveTo(x - 6, y - 8); q.quadraticCurveTo(x - 2, y - 3, x, y); q.quadraticCurveTo(x + 1, y - 6, x + 6, y - 9); }); }
   g.globalAlpha = 1;
 }
 /** Bjerget i midten, som vandfaldet kommer fra. */
 function mountain(g: G, x: number, h: number, part: Part) {
   const c = part === 'nat' ? '#6a66ae' : part === 'aften' ? '#b993bd' : '#a9b8e2', top = h * 0.14, y = h * 0.42;
   const p = path((q) => { q.moveTo(x - 205, y); q.bezierCurveTo(x - 150, y - 40, x - 130, top + 66, x - 74, top + 22); q.quadraticCurveTo(x - 44, top - 8, x - 26, top + 14); q.quadraticCurveTo(x, top + 34, x + 28, top + 8); q.quadraticCurveTo(x + 52, top - 14, x + 84, top + 34); q.bezierCurveTo(x + 136, top + 84, x + 150, y - 40, x + 205, y); q.quadraticCurveTo(x, y + 34, x - 205, y); });
-  clay(g, p, c, top, y, 7); g.save(); g.clip(p);
+  shadow(g, x, y, 235, 0.2); clay(g, p, c, top, y, 7); g.save(); g.clip(p);
   fill(g, path((q) => { q.moveTo(x - 220, top - 40); q.lineTo(x + 220, top - 40); q.lineTo(x + 104, top + 56); q.quadraticCurveTo(x + 84, top + 84, x + 66, top + 58); q.quadraticCurveTo(x + 48, top + 88, x + 30, top + 60); q.quadraticCurveTo(x + 14, top + 44, x, top + 62); q.quadraticCurveTo(x - 14, top + 76, x - 30, top + 58); q.quadraticCurveTo(x - 48, top + 90, x - 66, top + 62); q.quadraticCurveTo(x - 84, top + 80, x - 104, top + 60); q.closePath(); }), part === 'nat' ? '#cfd0f4' : '#ffffff');
   for (const [a, b, r] of [[-120, 150, 16], [-92, 118, 11], [112, 160, 18], [92, 120, 10], [-150, 190, 13], [148, 196, 12]]) fill(g, box(x + a - r, top + b, r * 2, r * 0.9, 6), 'rgba(255,255,255,.2)');
-  const L = GREEN[part], mist = g.createLinearGradient(0, y - 90, 0, y + 12); mist.addColorStop(0, alpha(L.near, 0)); mist.addColorStop(1, L.near); g.fillStyle = mist; g.fillRect(x - 210, y - 90, 420, 120); g.restore(); // foden går i ét med engen
-  for (const [dx, dy, r] of [[-150, 2, 18], [-122, 0, 24], [-96, 6, 17], [150, 2, 18], [122, 0, 24], [96, 6, 17]]) clay(g, circle(x + dx, y + dy + 6, r), dx % 4 ? L.tree : light(L.tree, 0.1), y + dy + 6 - r, y + dy + 6 + r, 4);
+  g.restore();
+  const L = GREEN[part]; for (const [dx, dy, r] of [[-196, 0, 22], [-168, -6, 28], [-136, 2, 24], [-106, 6, 19], [192, 0, 20], [166, -6, 27], [134, 2, 24], [106, 6, 18]]) clay(g, circle(x + dx, y + dy + 6, r), dx % 4 ? L.tree : light(L.tree, 0.1), y + dy + 6 - r, y + dy + 6 + r, 4);
 }
 export const FALL = 0.235;
 const water = (part: Part) => (part === 'nat' ? ['#6f8cd6', '#3c569e'] : part === 'aften' ? ['#c8b7ea', '#7f8fd6'] : ['#a9e6fa', '#54b9ea']);
@@ -145,12 +143,18 @@ function bridge(g: G, x: number, h: number) {
   st(-20, 11, '#fff3dc'); st(-24, 3, 'rgba(255,255,255,.9)'); st(33, 3, 'rgba(46,31,71,.18)');
   for (const s of [-1, 1]) for (const k of [0, 1]) { const px = x + s * (r + 10 - k * 4), py = h * BRIDGE.y + 6; if (k) continue; shadow(g, px, py + 6, 30, 0.25); clay(g, box(px - 13, py - 74, 26, 80, 9), '#fffaf0', py - 74, py + 6, 4); clay(g, circle(px, py - 80, 15), '#ffcb3a', py - 95, py - 65, 3); gloss(g, px - 5, py - 86, 4, 3); }
 }
-/** Én dæmpet sti fra Elins plads til broen. Stederne har deres egne pladser og behøver ingen. */
 function hubPaths(g: G, s: number, h: number, part: Part) {
-  for (const q of [0, 1]) {
-    const L = (q ? QUILT : GREEN)[part], x = HOME[q][0] * s - 50, y = HOME[q][1] * h, foot = s + (q ? 1 : -1) * (BRIDGE.r + 6), fy = h * BRIDGE.y + 4, c = mix(L.near, L.sand, 0.5);
-    line(g, c, 25, (p) => { p.moveTo(x, y); p.bezierCurveTo(x + (foot - x) * 0.35, h * 0.755, foot + (x - foot) * 0.3, h * 0.765, foot, fy); }); fill(g, oval(x, y, 130, 30), c);
+  const pads: [number, number, number][] = Object.values(SPOTS).map(([x, y]) => [x * s, y * h, x > 1 ? 1 : 0]);
+  const foot = [s - BRIDGE.r - 6, s + BRIDGE.r + 6], fy = h * BRIDGE.y + 4;
+  for (const [ww, d] of [[50, 1], [40, 0]] as const) {
+    for (const [x, y, q] of pads) { const L = (q ? QUILT : GREEN)[part], cx = HOME[q][0] * s, cy = HOME[q][1] * h; line(g, d ? dark(L.sand, 0.1) : L.sand, ww, (c) => { c.moveTo(cx, cy); c.bezierCurveTo(cx + (x - cx) * 0.35, cy + (y - cy) * 0.05, cx + (x - cx) * 0.75, cy + (y - cy) * 1.02, x, y - 6); }); }
+    for (const q of [0, 1]) { const L = (q ? QUILT : GREEN)[part], cx = HOME[q][0] * s, cy = HOME[q][1] * h; line(g, d ? dark(L.sand, 0.1) : L.sand, ww + 8, (c) => { c.moveTo(cx, cy); c.bezierCurveTo(cx + (foot[q] - cx) * 0.4, cy + h * 0.09, cx + (foot[q] - cx) * 0.7, cy + h * 0.09, foot[q], fy); }); }
   }
+  for (const q of [0, 1]) { const L = (q ? QUILT : GREEN)[part], cx = HOME[q][0] * s, cy = HOME[q][1] * h; fill(g, oval(cx, cy, 104, 40), dark(L.sand, 0.1)); fill(g, oval(cx, cy - 4, 98, 36), light(L.sand, 0.25)); }
+  const rim = ['#ff8fba', '#6cc4ef', '#ffcb3a', '#8bd48f', '#b79bf0'];
+  pads.forEach(([x, y, q], i) => { const L = (q ? QUILT : GREEN)[part]; fill(g, oval(x, y + 1, 121, 36), q ? mix(rim[i % 5], part === 'nat' ? '#4a4796' : '#fffaf0', part === 'nat' ? 0.45 : 0.15) : dark(L.sand, 0.1)); fill(g, oval(x, y - 3, 114, 31), light(L.sand, 0.22)); });
+  // Sne omkring isslottet
+  const [rx, ry] = SPOTS.rim, white = part === 'nat' ? '#c4c9f0' : '#ffffff'; for (const [dx, dy, a, b] of [[0, -3, 124, 34], [-92, -12, 46, 18], [96, -10, 48, 17], [54, 14, 52, 16], [-50, 14, 56, 16]]) fill(g, oval(rx * s + dx, ry * h + dy, a, b), white);
 }
 /** Tegner en hel baggrund én gang i skærmens opløsning. */
 export function sprite2(g: G, k: string, w: number, h: number, f: (q: G) => void) { g.save(); g.translate(w / 2, h / 2); sprite(g, k, w, h, (q) => { q.translate(-w / 2, -h / 2); f(q); }); g.restore(); }
