@@ -40,7 +40,12 @@
 | Natten er næsten grå, til farven kommer | Blå til lidt lysere blå var ingen belønning |
 | Lyde hentes pr. kapitel | Alt på én gang fyldte 108 MB i hukommelsen |
 | Finalen og den frie side er samme side | Landet, der farves, er det, man bagefter bor i. Der er ingen menu og intet at vælge |
-| Er siden lukket, før ansigtet er tegnet, begynder den forfra; kladden er gemt | De få minutter hænger sammen. Halvvejs inde i dem giver de ingen mening |
+| Er siden lukket, før ansigtet er begyndt, begynder den forfra. Er der tegnet på det, åbner den oppe på hånden | Kladden så tabt ud, når hele vejen skulle gås igen for at se den |
+| Opvågningen kommer igen, til den er set til ende | En tablet, der smider spillet ud af hukommelsen, må ikke tage bogens bedste øjeblik |
+| De ni første kommer én ad gangen, og ingen overhaler | Ellers var det, hele bogen sparer op til, en klump på to sekunder |
+| Trappen venter ikke på dem, der kun kommer for at se på | Med 80 stod alt ellers stille i syv sekunder |
+| Hånden løfter ikke, mens arket er åbent, og sænkes igen, hvis ingen står på den | Ellers sad man fast for altid |
+| Melodien spilles til ende, også når bogen lukker imens | Det er første gang, den kommer hjem |
 | Ansigtet er gemt, før øjnene åbner | Intet af det, der sker bagefter, kan gå tabt |
 | Højst 40 kommer tæt på, resten står mindre og længere inde | Flere kan hverken ses eller tegnes i tide |
 | Få væsner giver en lav trappe, og hånden rækker længere ned | Ingen skal mangle noget, fordi de har tegnet lidt |

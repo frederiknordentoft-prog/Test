@@ -12,7 +12,6 @@ import type { InkRenderer } from '../ink/renderer';
 import { penStyle, StrokeBuilder } from '../ink/strokes';
 import { NameField } from './field';
 import { fetchBook, packBook, sendFile } from './files';
-import { dateLine } from './group';
 import { CLOSED, PASTED, THICK, type BookLook, type Opening } from './model';
 import { NOTE_H, NOTE_W, noteHit, Paper, SCRAP, sliderValue, SLIP_H, SLIP_W, writeNote, writeScrap, writeSlip, writeWord, type NoteHit, type PlacedPaper } from './note';
 import { Easel, Portrait } from './portrait';
@@ -35,9 +34,11 @@ const HOLD_S = 2, PALM_MS = 10_000;
 /** The book is turned over: how long that takes, when in that time it falls flat, and how long it lies still before. */
 const TURN_S = 1.9, FALLEN = 0.8, STILL_S = 0.5;
 
-type Shot = { y: number; vh: number; pitch: number };
+type Shot = { x: number; y: number; vh: number; pitch: number };
 const SHOT = {
-  alone: { y: -2.4, vh: 34.5, pitch: 0.70 }, many: { y: -5.6, vh: 41, pitch: 0.78 }, naming: { y: 1.5, vh: 29.2, pitch: 0.12 }, back: { y: 0.9, vh: 25.4, pitch: 0.10 },
+  alone: { x: 0, y: -2.4, vh: 34.5, pitch: 0.70 }, many: { x: 0, y: -5.6, vh: 41, pitch: 0.78 }, naming: { x: 0, y: 1.5, vh: 29.2, pitch: 0.12 }, back: { x: 0, y: 0.9, vh: 25.4, pitch: 0.10 },
+  /** Once the date is written: closer, with room beside it for the slip. */
+  done: { x: 1.8, y: 1.15, vh: 22.2, pitch: 0.06 },
 } satisfies Record<string, Shot>;
 
 type Slot = { book: Book | null; plate: TitlePlate | null; look: BookLook; pose: Pose; from: Pose; to: Pose; t: number };
@@ -170,7 +171,7 @@ export class BookScene {
   private turnOver(drawings: readonly Drawing[], live: boolean) {
     const b = this.back, s = this.now!, book = s.book!;
     b.picture?.dispose();
-    b.picture = new Portrait((this.easel ??= new Easel(this.gl, this.ink, this.type)), drawings, book.face, bookTitle(book.name), dateLine(book.ended));
+    b.picture = new Portrait((this.easel ??= new Easel(this.gl, this.ink, this.type)), drawings, book);
     s.look.back = b.picture.picture.tex;
     Object.assign(b, { u: 0, way: 1, still: live ? STILL_S : 0, live, file: null, asked: false, ended: null, pen: 0 });
     this.mode = 'turning'; this.note.want = 0;
@@ -188,8 +189,9 @@ export class BookScene {
     for (const go of this.frames.splice(0)) go();
     if (!p) return;
     if (this.mode === 'turning') {
-      if (b.way > 0 && b.live) p.prepare(); else if (b.way > 0) p.hurry(1);
-      if ((b.still -= dt) > 0) return;
+      if (b.way > 0 && !b.live) p.hurry(1);
+      // An outline is heavy work: only while nothing moves.
+      if ((b.still -= dt) > 0) { p.prepare(); return; }
       if (b.way > 0 && b.u === 0) this.audio.play('bookTurn');
       b.u = clamp(b.u + b.way * dt / TURN_S, 0, 1);
       if (b.u === 1 && b.way > 0) this.mode = 'back';
@@ -198,7 +200,7 @@ export class BookScene {
       return;
     }
     if (!p.finished) {
-      if (b.live) { b.pen = Math.min(1, b.pen + dt / 0.7); if (b.pen === 1) p.play(dt); } else p.hurry(2);
+      if (b.live) { b.pen = Math.min(1, b.pen + dt / 0.7); if (b.pen === 1) p.play(dt); else p.prepare(); } else p.hurry(2);
       this.view.revision++;
       if (b.live && p.pen.down !== b.drawing) { b.drawing = p.pen.down; if (b.drawing) this.audio.penStart(p.pen.ink, false); else this.audio.penStop(); }
       if (b.drawing) this.audio.penMove(11, 0.3);
@@ -232,8 +234,8 @@ export class BookScene {
     if (this.mode === 'opening') { this.t = Math.min(1, this.t + dt / OPEN_S); if (this.t === 1) { this.mode = 'open'; this.onOpened(this.now!.book!); } }
     else if (this.mode === 'closing') { this.t = Math.max(0, this.t - dt / CLOSE_S); if (this.t === 0) { this.mode = 'table'; this.shot = { ...this.from }; const all = this.back.ended; this.onClosed(); if (all && this.now?.book) this.turnOver(all, true); } }
     else {
-      const to = this.mode === 'table' || this.mode === 'turning' && (this.back.way < 0 || this.back.u < 0.5) ? this.home() : this.mode === 'naming' || this.mode === 'sinking' ? SHOT.naming : SHOT.back, k = this.settings.reducedMotion ? 2.2 : 3.4;
-      for (const key of ['y', 'vh', 'pitch'] as const) this.shot[key] = damp(this.shot[key], to[key], k, dt);
+      const to = this.mode === 'table' || this.mode === 'turning' && (this.back.way < 0 || this.back.u < 0.5) ? this.home() : this.mode === 'naming' || this.mode === 'sinking' ? SHOT.naming : this.back.picture?.finished && this.back.pen === 0 ? SHOT.done : SHOT.back, k = this.settings.reducedMotion ? 2.2 : 3.4;
+      for (const key of ['x', 'y', 'vh', 'pitch'] as const) this.shot[key] = damp(this.shot[key], to[key], k, dt);
       if (this.mode === 'naming') this.updateNaming(); else if (this.mode === 'sinking') this.updateSinking(dt);
     }
     this.tabIn = damp(this.tabIn, this.mode === 'table' && this.now?.book?.ended && this.now.t === 1 ? 1 : 0, this.mode === 'table' ? 5 : 11, dt);
@@ -499,12 +501,12 @@ export class BookScene {
 
   private aim(u: number, aspect: number, going: boolean) {
     const c = this.camera, from = going ? this.from : this.shot, full = spreadView(aspect), k = easeInOut(seg(u, 0.06, 1));
-    c.x = 0; c.y = lerp(from.y, 0, k); c.z = lerp(0, 1.67, k); c.pitch = lerp(from.pitch, 0, easeInOut(seg(u, 0, 0.9))); c.shiftY = 0;
+    c.x = lerp(from.x, 0, k); c.y = lerp(from.y, 0, k); c.z = lerp(0, 1.67, k); c.pitch = lerp(from.pitch, 0, easeInOut(seg(u, 0, 0.9))); c.shiftY = 0;
     const vh = lerp(from.vh, full.h, k);
     c.roll = this.portrait ? Math.PI / 2 : 0;
     c.dist = this.portrait ? distFor(30) / aspect : distFor(aspect < 1.3 ? vh * 1.3 / aspect : vh);
     if (u > 0 && !this.portrait) c.dist = distFor(vh);
-    if (this.portrait) { c.y = -1; c.pitch = 0.42; }
+    if (this.portrait) { c.x = 0; c.y = -1; c.pitch = 0.42; }
     this.lens.aim(c, aspect);
   }
   private pushed: PenPose = { ...PEN_BY };
@@ -530,7 +532,7 @@ export class BookScene {
     const v = this.view, n = this.note;
     v.under = null; v.over.length = 0;
     if (this.tabIn > 0.01) this.slideIn((this.tab ??= this.word('Bagsiden', 5.4, 2.9, 5.1)), this.tabIn, 15.4, 8.4, 0.09);
-    if (this.sendIn > 0.01) this.slideIn((this.send ??= this.word('Gem billedet', 6.3, 2.9, 8.3)), this.sendIn, 12.8, 11.0, -0.06);
+    if (this.sendIn > 0.01) this.slideIn((this.send ??= this.word('Gem billedet', 6.3, 2.9, 8.3)), this.sendIn, 12.8, 10.35, -0.06);
     if (n.t > 0 && n.paper) {
       const place = (this.notePlace ??= { paper: n.paper, model: mat4(), seed: 2.4, curl: 0.35, corner: 0.8, held: 0, squared: 0, found: false, drop: { model: mat4(), soft: 1, dark: 0 } });
       const out = easeOut(seg(n.t, 0, 0.42)), up = easeInOut(seg(n.t, 0.36, 1)), o = this.now!.pose, cam = this.camera;

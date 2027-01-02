@@ -20,6 +20,7 @@ import { adopt, beside, company, doorstep, hasGrown, lines, mend, newBook, solve
 import { InkRenderer } from './ink/renderer';
 import { Sheet } from './ink/sheet';
 import { rigAsync } from './rig/client';
+import { ACT } from './sim/page';
 import { LIVING_PPT, Stage } from './stage';
 import { Props } from './ui/props';
 import { Post, prepareWorld, warmWorld } from './world';
@@ -28,6 +29,8 @@ import type { Weather } from './world/weather';
 type Hand = Pick<BookScene, 'down' | 'move' | 'up'>;
 /** Before the first sheet unfolds by itself: long enough to see the beach. If it was put away undrawn, it comes back after a while. */
 const FIRST_LOOK = 1.6, LOOK_AGAIN = 6;
+/** Viskeren has a face, and nobody has seen all of it wake: the book has not ended yet. */
+const unseen = (b: Book): boolean => b.face !== undefined && !b.ended;
 
 export class Game {
   readonly gl: GL; readonly f: Frame = makeFrame(); readonly audio: AudioApi;
@@ -175,7 +178,8 @@ export class Game {
     this.drawings = usable(drawings); this.read = read ?? {}; this.shown = shown ?? []; this.drawnOn.clear();
     this.sketch = lines(sketch); this.sky = sky;
     this.place = place ?? { page: 'shore', hero: null };
-    const more = this.grown.has(b.id), page = more ? doorstep(b) : (b.pages.find((p) => p.pageId === place?.page) ?? b.pages.find((p) => !p.restored) ?? b.pages[0]!).pageId;
+    // A finished book from a file opens where everybody lives.
+    const more = this.grown.has(b.id), page = unseen(b) ? 'white' : more ? doorstep(b) : (b.pages.find((p) => p.pageId === place?.page) ?? b.pages.find((p) => !p.restored) ?? b.pages.at(-1)!).pageId;
     const hero = this.drawings.find((d) => d.id === place?.hero) ?? this.drawings.at(-1), who = hero ? await raise(this.kit, hero, LIVING_PPT) : null;
     if (mine !== this.ticket) { who?.dispose(); return; }
     await this.buildStage(page, who, more ? 1 : -1, mine);
@@ -202,7 +206,7 @@ export class Game {
   }
   private closeBook() {
     if (!this.stage) return;
-    const { scene } = this, b = this.book!, ends = b.face !== undefined && !b.ended;
+    const { scene } = this, b = this.book!, ends = unseen(b);
     if (ends) { b.ended = new Date().toISOString(); this.keep(); }
     scene.show(this.books, this.settings, b.id);
     const { tex } = this.photograph();
@@ -219,12 +223,12 @@ export class Game {
   // ---- pages ----
 
   private async buildStage(id: PageId, hero: Being | null, from: -1 | 1, mine = ++this.ticket) {
-    const b = this.book!, st = this.state(id);
+    const b = this.book!, st = this.state(id), before = id !== 'white' ? undefined : unseen(b) ? ACT.WAKE : !b.face && this.sketch.length && hero ? ACT.FACE : undefined;
     this.loading = true;
     const was = this.place.page === id ? this.place : null, up = was?.hooked;
     const [draft, others] = await Promise.all([
       save.get<Draft>(`draft:${b.id}`),
-      Promise.all(company(this.drawings, id, hero?.drawing.id, this.place).map((d) => raise(this.kit, d, LIVING_PPT))),
+      Promise.all((id === 'white' ? [] : company(this.drawings, id, hero?.drawing.id, this.place)).map((d) => raise(this.kit, d, LIVING_PPT))),
       prepareWorld(id),
     ]);
     // The leaf after this one is cut while this one is played.
@@ -247,10 +251,10 @@ export class Game {
       over: () => { if (this.mode === 'page') this.closeBook(); },
       weather: (w) => { this.sky = w; void save.set(`sky:${b.id}`, w); },
     }, {
-      restored: st.restored, attempts: st.attempts, hero, from, at: was?.at, hooked: up !== undefined || st.found.some((t) => t === 'heavy' || t === 'together'), strong: up !== undefined && up === hero?.drawing.id, dwellers: others, bookId: b.id, reducedMotion: this.f.reducedMotion, firstWake: !this.wokenBefore,
+      restored: st.restored && !before, attempts: st.attempts, hero, from, at: was?.at, hooked: up !== undefined || st.found.some((t) => t === 'heavy' || t === 'together'), strong: up !== undefined && up === hero?.drawing.id, dwellers: others, bookId: b.id, reducedMotion: this.f.reducedMotion, firstWake: !this.wokenBefore,
       draft: kept.length ? adopt(kept, hero?.drawing.strokes ?? []) : null,
-      drafts: Object.fromEntries(others.flatMap(({ drawing: d }) => { const s = lines(saved?.others?.[d.id]); return s.length ? [[d.id, adopt(s, d.strokes)]] : []; })),
-      finale: { everybody: this.drawings.filter((d) => d.id !== hero?.drawing.id), face: b.face ?? null, sketch: this.sketch.length ? this.sketch : null, weather: this.sky },
+      drafts: Object.fromEntries((id === 'white' ? this.drawings : others.map((o) => o.drawing)).flatMap((d) => { const s = lines(saved?.others?.[d.id]); return s.length ? [[d.id, adopt(s, d.strokes)]] : []; })),
+      finale: { everybody: this.drawings.filter((d) => d.id !== hero?.drawing.id), face: b.face ?? null, sketch: this.sketch.length ? this.sketch : null, weather: this.sky, before },
     });
     this.place = { ...was, page: id, hero: hero?.drawing.id ?? null, others: was?.others ?? [] };
     this.keepPlace({});

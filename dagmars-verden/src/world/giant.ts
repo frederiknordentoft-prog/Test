@@ -128,7 +128,7 @@ void main(){ vL=aAt; vec3 p=uMid+uTurn*aAt*uGrow; vN=uTurn*aOut; vP=vec2(p.x,-p.
 const HEAD_FS = FRAME_GLSL + PENCIL_GLSL + PAPER_GLSL + `
 in vec3 vL; in vec3 vN; in vec2 vP; out vec4 o; uniform sampler2D uPaper,uWash;
 uniform sampler2D uInk,uMat,uEyeInk,uEyeMat; uniform float uFace,uCard; uniform vec4 uRect; uniform vec2 uLod; // where the eyes were baked, and squares to texels
-uniform int uMany; uniform vec4 uEye[${EYES}]; uniform vec4 uPupil[${EYES}]; /* .w: 0 all of it is dark, 1 a ring around the dark, 2 a ring around a smaller one, which needs no spark */ uniform float uLid[${EYES}]; uniform vec3 uLash;
+uniform int uMany; uniform vec4 uEye[${EYES}]; uniform vec4 uPupil[${EYES}]; /* .w: 0 all of it is dark, 1 a ring around the dark, 2 a ring around a smaller one and -1 a cross or an arc, which need no spark */ uniform float uLid[${EYES}]; uniform vec3 uLash;
 uniform vec2 uGaze; uniform vec4 uMouth; uniform vec2 uBreath; uniform vec4 uWhole; // middle and height of a face without eyes, and how far it is open
 uniform float uBrow; // how far what is above the eyes is lifted
 uniform vec2 uWet; // how wet the ink is, and how far a gleam has run over it
@@ -148,17 +148,19 @@ void main(){ vec3 n=normalize(vN); float px=1./uPpt, nz=clamp(n.z,0.,1.), card=u
     vec3 haze=textureLod(uInk,onSheet(r),5.5).rgb*on; haze=max(haze.r,max(haze.g,haze.b))-haze; c*=1.-uLife*.8*haze*(1.-card);
     c*=mix(vec3(1.),vec3(1.,.90,.83),uLife*.55*(1.-card)*on*exp(-pow((abs(s.x-8.)-2.7)/1.5,2.)-pow((s.y-7.6)/1.6,2.)));
     float glint=0., lash=0.; vec4 eye=vec4(0.), em=eye;
-    for(int i=0;i<uMany;i++){ vec4 E=uEye[i], P=uPupil[i]; float R=min(E.z,E.w), ring=P.w; vec2 go=vec2(uGaze.x,-uGaze.y)*R*(ring>.5?.36*clamp((1.-P.z/R)*1.5,.25,1.):.34);
+    // Beyond the outline of the head there is paper behind what was drawn, cut out with it.
+    float cut=card<.5?0.:textureLod(uInk,onSheet(r),5.).a*9.;
+    for(int i=0;i<uMany;i++){ vec4 E=uEye[i], P=uPupil[i]; float R=min(E.z,E.w), ring=P.w; if(card>.5) cut=max(cut,1.+(1.-length((s-E.xy)/(E.zw+.3)))*R*3.); vec2 go=vec2(uGaze.x,-uGaze.y)*R*(ring>.5?.36*clamp((1.-P.z/R)*1.5,.25,1.):.34);
       vec2 d=s-E.xy; if(abs(d.x)>E.z+abs(go.x)+.2||abs(d.y)>E.w*1.3+abs(go.y)+.3) continue;
       vec2 from=s-go*(ring>.5?1.-smoothstep(.45,.98,length(d/E.zw)):1.), box=abs(from-E.xy)-E.zw-.06;
-      vec2 at=ring>.5?vec2(0.):go; float u=(d.x-at.x)/E.z, v=-(d.y-at.y)/E.w, arc=pow(max(0.,1.-pow(abs(u),2.4)),1./2.4), lid=uLid[i], y=mix(arc*1.35+.45,-arc*(ring>.5?.74:.38),lid)-1.3*lid*(1.-lid), dv=(v-y)*E.w;
+      vec2 at=ring>.5?vec2(0.):go; float u=(d.x-at.x)/E.z, v=-(d.y-at.y)/E.w, arc=pow(max(0.,1.-pow(abs(u),2.4)),1./2.4), lid=uLid[i], shut=smoothstep(.9,1.,lid), y=mix(mix(.45,-.75,min(1.,lid*1.5))+arc*mix(1.35,.75,lid),-arc*(ring>.5?.74:.38),shut), dv=(v-y)*E.w;
       float seen=(1.-smoothstep(-px,px,dv))*(1.-smoothstep(0.,.02,max(box.x,box.y)))*on;
       vec4 e=textureLod(uEyeInk,onEyes(from),lod)*seen; eye=eye*(1.-e.a)+e; em=em*(1.-e.a)+textureLod(uEyeMat,onEyes(from),lod)*seen; light=max(light,textureLod(uEyeInk,onEyes(from+vec2(.05,-.08)),lod).a*seen);
-      float th=.055+.06*min(R,1.2); lash=max(lash,(1.-smoothstep(th-px*.5,th+px,abs(dv)))*smoothstep(1.05,.90,abs(u))*smoothstep(.10,.45,lid)*on);
+      float th=.055+.06*min(R,1.2); lash=max(lash,(1.-smoothstep(th-px*.5,th+px,abs(dv)))*smoothstep(1.05,.90,abs(u))*smoothstep(.24,.42,lid)*on);
       // An eye that lives is wet: a spark where the light comes from, and a small one across from it.
       vec2 pc=P.xy+go, to=vec2(.30,-.36)*P.z; float gr=max(P.z*.24,1.3*px), q=(1.-smoothstep(gr-px,gr+px,length(s-pc-to)))+.55*(1.-smoothstep(gr*.5-px,gr*.5+px,length(s-pc+to*1.1)));
-      if(ring<1.5) glint=max(glint,q*seen*smoothstep(.35,.8,e.a*(1.-dot(e.rgb/max(e.a,.01),vec3(.3,.55,.15))))); }
-    ink=ink*(1.-eye.a)+eye; mt=mt*(1.-eye.a)+em; if(card>.5) a=ink.a;
+      if(abs(ring-.5)<1.) glint=max(glint,q*seen*smoothstep(.35,.8,e.a*(1.-dot(e.rgb/max(e.a,.01),vec3(.3,.55,.15))))); }
+    ink=ink*(1.-eye.a)+eye; mt=mt*(1.-eye.a)+em; if(card>.5){ cut+=.4*(w.b-.5); float rim=smoothstep(.85,1.05,cut); a=ink.a+rim*(1.-ink.a); c=bare(0.,g,w)*(1.-.12*smoothstep(1.5,1.,cut))*rim; }
     vec3 k=ink.rgb*mix(1.,.86+.16*smoothstep(-.5,.8,lit),1.-card);
     c=c*(1.-ink.a)+k;
     float hatch=texture(uPaper,vec2(dot(s,vec2(.8,.6))*.12,dot(s,vec2(-.6,.8))*.7)).a, edge=smoothstep(.10,.55,ink.a-light);
@@ -199,10 +201,10 @@ function shade(gl: GL, x: number, y: (x: number) => number): Mesh {
 
 // ---------------------------------------------------------------- all of it
 
-/** When its eyes open for the first time: seconds, and how far they are shut. They close as if to wake, try once, and then see. */
-const OPENING = [[0, 0], [0.62, 0], [1, 1], [1.55, 1], [1.85, 0.62], [2.02, 0.9], [2.5, 0], [2.98, 0], [3.08, 1], [3.16, 1], [3.32, 0]] as const;
-/** From then on it looks down at the small one. */
-const DOWN = 3.45, BLINK = 0.26;
+/** When its eyes open for the first time: seconds, and how far they are shut. They close as if to wake, try once, and then see: whoever drew them is looked at for a second and a half before the first blink. */
+const OPENING = [[0, 0], [0.62, 0], [1, 1], [1.55, 1], [1.85, 0.45], [1.99, 1], [2.07, 1], [2.17, 0.7], [2.5, 0], [4, 0], [4.1, 1], [4.17, 1], [4.33, 0]] as const;
+/** Seconds until it turns to whoever came, when the picture has come to rest; and from when it looks down at the small one. */
+const NOTES = 1.5, DOWN = 4.5, BLINK = 0.26;
 const PPT = 72, EYE_PPT = 96;
 type Skin = { face: Face; rest: Baked; eyes: Baked | null; at: Float32Array; pupils: Float32Array; mouth: Float32Array; lash: Float32Array };
 
@@ -242,7 +244,7 @@ export class GiantView {
     if (!strokes?.length) return;
     const face = readFace(strokes), { eyes, mouth } = face, own = new Set(eyes.flatMap((e) => e.of));
     const at = new Float32Array(EYES * 4), pupils = new Float32Array(EYES * 4);
-    eyes.forEach((e, i) => { at.set([e.x, e.y, e.rx, e.ry], i * 4); pupils.set([e.pupil.x, e.pupil.y, e.pupil.r, e.hollow ? (e.pupil.full ? 1 : 2) : 0], i * 4); });
+    eyes.forEach((e, i) => { at.set([e.x, e.y, e.rx, e.ry], i * 4); pupils.set([e.pupil.x, e.pupil.y, e.pupil.r, e.hollow ? (e.pupil.full ? 1 : 2) : e.pupil.full ? 0 : -1], i * 4); });
     const x0 = Math.min(...eyes.map((e) => e.x - e.rx)) - 0.3, y0 = Math.min(...eyes.map((e) => e.y - e.ry)) - 0.3, rect = { x: x0, y: y0, w: Math.max(...eyes.map((e) => e.x + e.rx)) + 0.3 - x0, h: Math.max(...eyes.map((e) => e.y + e.ry)) + 0.3 - y0 };
     const line = strokes[eyes[0]?.of[0] ?? 0]!, dark = line.ink === 'feather' ? 'graphite' : line.ink;
     this.skin = {
@@ -269,21 +271,21 @@ export class GiantView {
 
   /** Who stands on the palm is carried by sim: page.things.palm. */
   update(f: Frame): void {
-    const t = this.page.things, act = t?.act ?? ACT.FREE, g = this.page.giant!, dt = Math.min(f.dt, 0.05), calm = f.reducedMotion, now = (from: number, to: number, rate: number) => (this.fresh ? to : damp(from, to, rate, dt));
+    const t = this.page.things, act = t?.act === ACT.SEEN && t.actT < NOTES ? ACT.WAIT : t?.act ?? ACT.FREE, g = this.page.giant!, dt = Math.min(f.dt, 0.05), calm = f.reducedMotion, now = (from: number, to: number, rate: number) => (this.fresh ? to : damp(from, to, rate, dt));
     this.time += calm ? 0 : dt;
-    const w = (this.awake = this.awake >= 0 ? this.awake + f.dt : -1), waking = w >= 0 && w < 8, drawing = this.posing || act === ACT.FACE || this.skin !== null && w < 0 || waking && w < 2.6;
+    const w = (this.awake = this.awake >= 0 ? this.awake + f.dt : -1), waking = w >= 0 && w < 8, drawing = this.posing || act === ACT.FACE || this.skin !== null && w < 0 || waking && w < DOWN;
     this.still = now(this.still, drawing ? 1 : 0, drawing ? 3 : 1); if (drawing && this.still > 0.995) this.still = 1;
-    this.aside = now(this.aside, act === ACT.FREE ? 1 : 0, 0.7); this.cup = now(this.cup, t ? clamp(t.lift * 2.5, 0, 1) : 0, 2.5); this.life = w < 0 ? 0 : w > 90 ? 1 : Math.max(this.life, smooth(1.4, 5, w));
+    this.aside = now(this.aside, act === ACT.FREE ? 1 : 0, 0.7); this.cup = now(this.cup, t ? (t.lifts > 0 ? 1 : clamp(t.lift * 2.5, 0, 1)) : 0, 2.5); this.life = w < 0 ? 0 : w > 90 ? 1 : Math.max(this.life, smooth(1.4, 5, w));
     // Where the face turns: to whoever it was told, and while it wakes first to the one who drew it, then to the small one on its hand.
     const px = t && Math.abs(t.palm.x - this.gx) < 24 ? t.palm.x - this.gx : g.stair.x1 + 3 - this.gx, py = t && Math.abs(t.palm.x - this.gx) < 24 ? -t.palm.y - this.gy : g.stair.top;
     this.palm = [px, py, 6.5];
     const you = drawing || waking && w < DOWN, small = act === ACT.LIFT || waking && w >= DOWN && act < ACT.FREE, tx = small ? px : this.tx - this.gx, ty = small ? py + 1 : -this.ty - this.gy, [hx, hy] = this.mid;
     let yaw = 0, pitch = 0;
-    if (act === ACT.WAIT) { yaw = -0.35; pitch = -0.62; } else if (!you && Number.isFinite(tx)) { yaw = clamp(Math.atan2(tx - hx, 13), -0.74, 0.74); pitch = clamp(Math.atan2(ty - hy, Math.hypot(13, tx - hx)), -0.6, 0.35); }
+    if (act === ACT.WAIT) { yaw = 0.12; pitch = -0.62; } else if (!you && Number.isFinite(tx)) { yaw = clamp(Math.atan2(tx - hx, 13), -0.74, 0.74); pitch = clamp(Math.atan2(ty - hy, Math.hypot(13, tx - hx)), -0.6, 0.35); }
     // The head is heavy: it takes its time, and the eyes are there long before it.
-    const bow = act === ACT.WAIT ? 1 : drawing ? 0 : small ? 0.3 : act < ACT.LIFT ? 0.28 : 0, share = you || act === ACT.WAIT ? 1 : 0.8;
+    const bow = act === ACT.WAIT ? 1 : drawing ? 0 : small ? 0.3 : act === ACT.SEEN ? 0 : act < ACT.LIFT ? 0.28 : 0, share = you || act <= ACT.SEEN ? 1 : 0.8;
     if (this.fresh) { this.yaw.x = yaw * share; this.pitch.x = pitch * share; this.bow.x = bow; }
-    for (let k = 0; k < 2; k++) { const q = drawing ? 0.42 : 0.24; spring(this.yaw, yaw * share, q, 1, dt / 2); spring(this.pitch, pitch * share, q, 1, dt / 2); spring(this.bow, bow, 0.2, 1, dt / 2); }
+    for (let k = 0; k < 2; k++) { const q = drawing ? 0.42 : act === ACT.SEEN ? 0.34 : 0.24; spring(this.yaw, yaw * share, q, 1, dt / 2); spring(this.pitch, pitch * share, q, 1, dt / 2); spring(this.bow, bow, act === ACT.SEEN ? 0.3 : 0.2, 1, dt / 2); }
     this.look(dt, yaw, pitch, w);
     // One breath in and out takes it six seconds. The one it wakes with is deep.
     const deep = w >= 0 && w < 6 ? Math.sin(Math.PI * smooth(0.5, 3.1, w)) * 2.6 : 0; this.breath = Math.sin(this.time * 1.05) * (1 - 0.6 * this.still) + deep;
@@ -296,10 +298,10 @@ export class GiantView {
     const { gaze, lids } = this;
     if (w > DOWN + 1.5 && (this.glance -= dt) < 0) { const away = this.r() < 0.35; this.glance = away ? 0.9 + this.r() : 2 + 3.5 * this.r(); this.gx1 = away ? 0.5 * (this.r() - 0.5) : 0; this.gy1 = away ? 0.24 * (this.r() - 0.5) : 0; }
     gaze[0] = damp(gaze[0]!, clamp((yaw + this.gx1 - this.yaw.x) * 2.2 + yaw * 0.35, -1, 1), 11, dt); gaze[1] = damp(gaze[1]!, clamp((pitch + this.gy1 - this.pitch.x) * 2.2 + pitch * 0.5, -1, 1), 11, dt);
-    // Brows: down while it tries, up when it sees.
-    this.brow = w < 0 ? 0 : w < 8 ? 0.34 * smooth(2.1, 2.6, w) * (1 - 0.75 * smooth(3.4, 5, w)) - 0.07 * smooth(0.7, 1.2, w) * (1 - smooth(1.9, 2.3, w)) : damp(this.brow, 0.09 + 0.25 * Math.max(0, gaze[1]!) - 0.1 * lids[0]!, 6, dt);
+    // Brows: up with the lids when it tries, and higher when it sees.
+    this.brow = w < 0 ? 0 : w < 8 ? 0.34 * smooth(2.1, 2.6, w) * (1 - 0.75 * smooth(4.5, 6, w)) + 0.16 * smooth(1.5, 1.85, w) * (1 - smooth(1.9, 2.15, w)) : damp(this.brow, 0.09 + 0.25 * Math.max(0, gaze[1]!) - 0.1 * lids[0]!, 6, dt);
     if (w < 0) { lids.fill(0); gaze.fill(0); return; }
-    if (w < 4) { const i = OPENING.findIndex(([t]) => t > w), [t0, a] = OPENING[i < 0 ? OPENING.length - 1 : i - 1]!, [t1, b] = OPENING[i < 0 ? OPENING.length - 1 : i]!; lids.fill(lerp(a, b, smooth(t0, t1, w))); this.blink = 2.4; return; }
+    if (w < 4.4) { const i = OPENING.findIndex(([t]) => t > w), [t0, a] = OPENING[i < 0 ? OPENING.length - 1 : i - 1]!, [t1, b] = OPENING[i < 0 ? OPENING.length - 1 : i]!; lids.fill(lerp(a, b, smooth(t0, t1, w))); this.blink = 2.4; return; }
     // One lid is a little slower than the other.
     if ((this.blink -= dt) < -BLINK - 0.1) this.blink = this.r() < 0.2 ? 0.12 : 2.6 + 4.2 * this.r();
     for (let i = 0; i < EYES; i++) { const u = clamp((-this.blink - 0.035 * (i % 3)) / BLINK, 0, 1); lids[i] = Math.min(1, Math.sin(Math.PI * u) * 1.25); }
@@ -416,7 +418,8 @@ export class GiantView {
     p.set('uTurn', mat).set('uMid', mid3).set('uGrow', 1 + 0.004 * this.breath * (1 - this.still)).set('uFace', s ? 1 : 0).set('uCard', 0);
     const none = kit.paper;
     if (s) {
-      const open = s.eyes ? 1 : 1 - 0.93 * this.lids[0]!, { box } = s.face;
+      // One scribble blinks as a whole; a real face without eyes must not look rubbed out again.
+      const open = s.eyes ? 1 : 1 - (s.face.marks > 1 ? 0.18 : 0.93) * this.lids[0]!, { box } = s.face;
       this.whole.set([0, (box.y0 + box.y1) / 2, 1, open]); this.breaths[0] = -0.02 * this.breath * this.life; this.breaths[1] = 0.075 * this.breath * this.life;
       p.set('uInk', s.rest.color.tex).set('uMat', s.rest.material.tex).set('uEyeInk', (s.eyes ?? s.rest).color.tex).set('uEyeMat', (s.eyes ?? s.rest).material.tex).set('uRect', rectOf(s.eyes ?? s.rest)).set('uLod', this.lod)
         .set('uMany', s.face.eyes.length).set('uEye', s.at).set('uPupil', s.pupils).set('uLid', this.lids).set('uLash', s.lash).set('uGaze', this.gaze).set('uMouth', s.mouth).set('uBreath', this.breaths).set('uWhole', this.whole).set('uWet', this.wet).set('uBrow', this.brow);

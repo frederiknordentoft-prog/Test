@@ -12,7 +12,7 @@ export function host(run: PageRun, guests: number): void {
   t.guests = guests;
   if (t.act === ACT.COME) t.there = Math.min(guests, Math.max(0, Math.floor((t.actT - 2) / 0.35)));
   if (t.act === ACT.FACE && t.actT > 2) goTo(t, ACT.WAKE);
-  if (t.act === ACT.WAKE && t.actT > 3.2) { goTo(t, ACT.COLOUR); run.end(); }
+  if (t.act === ACT.WAKE && t.actT > 5.5) { goTo(t, ACT.COLOUR); run.end(); }
 }
 /** Until the one who is led may go where it likes again. */
 export function settle(run: PageRun, guests: number): void {

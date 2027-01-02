@@ -55,7 +55,7 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   const draw = () => {
     for (let i = 0; i < 257; i++) heights[i] = profileAt(page.ground, f.camX + ((i / 256 - 0.5) * f.resX) / f.ppt);
     scene.bind([1, 1, 1, 1]); setFrame(back.use(), f).set('uGround', heights).set('uNight', night).set('uHand', [t.palm.x, t.palm.y, 0]); drawFull(gl);
-    const c = performance.now(); crowd.drawBack(f, night); let spent = performance.now() - c;
+    const c = performance.now(); crowd.night = night; crowd.drawBack(f, night); let spent = performance.now() - c;
     hero.view.dark = night; hero.view.draw(f, hero.animator);
     const d = performance.now(); crowd.drawFront(f, night); spent += performance.now() - d;
     scene.resolve(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); copy.use().set('uT', scene.tex); drawFull(gl);

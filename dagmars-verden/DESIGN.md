@@ -29,8 +29,9 @@ Falmet verden = gråt papir med blyantsstreg. Restaureret = akvarel i fuld farve
 - **Natten (side 9–12):** lys er en ting i reglerne (`sim/light.ts`), og billedet bruger samme lys (`world/dark.ts`). Sten findes kun, når de er belyst; tråden er sidens grund, som giver sig; den sky i passagen er en blød væg.
 - **Hånden (side 12):** `sim/chase.ts` styrer jagten. `rig/lose.ts` klipper et lems streger ud, resten rigges i workeren og overtager kroppen midt i løbet. Tegningen i bogen røres aldrig.
 - **Finalen (side 13, `white`):** én side, som først er slutningen og bagefter den frie side. `things.act` (`ACT` i `sim/page.ts`) går gennem ni trin; reglerne står i `sim/finale.ts`, billedet, lyden og kameraet i `finale.ts`. `crowd.ts` fører alle, der nogensinde er tegnet, `creature/heap.ts` lægger dem til en trappe, og trappens trin er sidens grund. `world/giant.ts` er Viskeren, `rig/face.ts` finder øjnene i det, der blev tegnet.
+- **Finalens tider:** 5 sek. stilhed. De ni første kommer én ad gangen i den rækkefølge, de blev tegnet, resten tættere og tættere (12 tager ca. 17 sek., 80 ca. 30). Hånden løfter på ca. 3,5 sek. Øjnene er åbne efter 2,5 sek., og billedet står stille til 4,3; farven kommer efter 5,5. Landet bliver stående, til man rører ved det efter 10,5 sek., når melodien er spillet til ende, ellers i 20.
 - **Den frie side:** `world/weather.ts` har timen og vejret, `world/light.ts` farverne for hver time, `world/sky.ts` sol, måne, skyer, regn og sne. Før side 1 ligger side 13, og efter side 13 ligger side 1.
-- **Bogens bagside:** `book/group.ts` stiller alle op, `book/portrait.ts` tegner dem og laver billedet, der kan gemmes.
+- **Bogens bagside:** `book/group.ts` stiller alle op, `book/portrait.ts` tegner dem med sidens farve under hver, skriver navnet fra omslaget med samme hånd og laver billedet, der kan gemmes.
 - **Gemt om finalen:** `Book.face` er ansigtets streger, `Book.ended` dagen. I `kv` ligger kladden til ansigtet under `face:<bog>` og vejret under `sky:<bog>`.
 - **Flokken:** fra side 6 skifter man væsen ved at trykke på det.
 

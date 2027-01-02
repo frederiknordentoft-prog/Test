@@ -42,6 +42,23 @@ describe('the face Viskeren gets', () => {
     sees([ring(8, 4, 1.4), blot(8, 4, 0.5), smile()], [[8, 4]]);
     sees([ring(5, 5, 0.9), ring(8, 4, 0.9), ring(11, 5, 0.9), smile()], [[5, 5], [8, 4], [11, 5]]);
   });
+  it('finds one giant eye over a small smile, and square ones', () => {
+    for (const [r, w] of [[1.4, 1.8], [1.8, 1.5], [2.6, 1]] as const) { const f = sees([ring(8, 5, r), blot(8, 5, 0.5), ring(8, 8.6, w, 0.8, 0.3, 2.8)], [[8, 5]]); expect(f.eyes[0]!.rx).toBeGreaterThan(r); expect(f.eyes[0]!.of).toEqual([0, 1]); expect(f.mouth).not.toBeNull(); }
+    const box = (x: number) => line([[x - 1, 4], [x + 1, 4], [x + 1, 6], [x - 1, 6], [x - 1, 4]]);
+    expect(sees([box(6), blot(6, 5, 0.3), box(10), blot(10, 5, 0.3), smile()], [[6, 5], [10, 5]]).eyes.every((e) => e.hollow && e.rx > 1)).toBe(true);
+    // A small head with two eyes in it is still a head.
+    sees([ring(8, 6, 2.6), dot(7.2, 5.4), dot(8.8, 5.4), line([[7.4, 7], [8.6, 7]])], [[7, 5], [9, 5]]);
+  });
+  it('takes two crosses or two arcs for eyes', () => {
+    const cross = (x: number) => [line([[x - 0.6, 4.4], [x + 0.6, 5.6]]), line([[x + 0.6, 4.4], [x - 0.6, 5.6]])];
+    expect(sees([...cross(6), ...cross(10), smile()], [[6, 5], [10, 5]]).eyes.map((e) => e.of)).toEqual([[0, 1], [2, 3]]);
+    sees([ring(6, 5, 0.8, 0.5, 0.1, 3), ring(10, 5, 0.8, 0.5, 0.1, 3), smile()], [[6, 5], [10, 5]]);
+    sees([ring(8, 6, 4.4, 5.4), ...cross(6), ...cross(10), line([[8, 5.5], [7.7, 7]]), smile()], [[6, 5], [10, 5]]);
+    const arc = (x: number, y: number) => ring(x, y, 0.8, 0.4, 3.3, 6.1);
+    expect(sees([arc(6, 3), arc(10, 3), arc(6, 5), arc(10, 5), smile()], [[6, 5], [10, 5]]).eyes.map((e) => e.of)).toEqual([[2], [3]]);
+    // A nose over a smile is a nose.
+    expect(readFace([line([[8, 4], [7.6, 6.4], [8.4, 6.6]]), smile()]).eyes).toEqual([]);
+  });
   it('takes the colour of an eye along with it, but not the colour of a cheek', () => {
     const iris = line([[5.6, 4.8], [6.4, 5.2], [5.7, 5.3]], 'wash'), cheek = line([[3, 8], [5, 8]], 'wash');
     expect(sees([iris, cheek, ring(6, 5, 1), ring(10, 5, 1)], [[6, 5], [10, 5]]).eyes.find((e) => e.x < 8)!.of).toEqual([0, 2]);

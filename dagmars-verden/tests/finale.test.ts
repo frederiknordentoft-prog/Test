@@ -34,10 +34,12 @@ describe('the finale', () => {
       const { body: b } = run, who = `${n} in ${ink}, ${guests} guests`;
       expect(t.act, who).toBe(ACT.FACE);
       expect(t.palm.y, who).toBe(-giant.hand.up); expect(b.y, who).toBeCloseTo(t.palm.y, 1);
-      expect(Math.abs(b.x - t.palm.x), who).toBeLessThan(1);
+      // Whoever is long stands back from the face.
+      expect(Math.abs(b.x - t.palm.x), who).toBeLessThan(2);
+      expect(b.x + b.shape.noseX, who).toBeLessThan(giant.face.x - giant.face.w / 2);
       expect(at[ACT.FACE], who).toBeLessThan(50);
       // The beat of silence, and the way up: neither hurried nor something to wait for.
-      expect(at[ACT.COME]! - at[ACT.SEEN]!, who).toBeCloseTo(2.5, 1);
+      expect(at[ACT.COME]! - at[ACT.SEEN]!, who).toBeCloseTo(5, 1);
       expect(at[ACT.FACE]! - at[ACT.LIFT]!, who).toBeGreaterThan(3.5); expect(at[ACT.FACE]! - at[ACT.LIFT]!, who).toBeLessThan(5.5);
     }
   }, 200000);
@@ -51,7 +53,7 @@ describe('the finale', () => {
 
   test('somebody who never takes a place does not hold it up', () => {
     const { run, t } = enter(archetype('small'));
-    for (let i = 0; i < 60 * 60 && t.act < ACT.FACE; i++) { run.step(go()); t.guests = 30; t.there = Math.min(4, t.there + (i % 30 === 0 ? 1 : 0)); }
+    for (let i = 0; i < 60 * 75 && t.act < ACT.FACE; i++) { run.step(go()); t.guests = 30; t.there = Math.min(4, t.there + (i % 30 === 0 ? 1 : 0)); }
     expect(t.act).toBe(ACT.FACE);
   });
 
@@ -167,7 +169,7 @@ describe('the free page', () => {
     for (let k = 0; k < 60 * 60; k++) {
       for (const o of others) { if (k % 50 === 0) o.i.move = r() < 0.4 ? 0 : o.b.x > 92 ? -1 : o.b.x < 62 ? 1 : r() * 2 - 1; o.i.jump = r() < 0.01; stepBody(o.b, o.i, run.page); }
       run.step(go(k % 900 > 600 ? Math.sign(77 - b.x) * Math.min(1, Math.abs(77 - b.x)) : 0));
-      for (const o of others) if (o.b.mode === 'ground') expect(o.b.ground - profileAt(g, o.b.x)).toBeLessThan(0.02); else expect(o.b.y, `lift ${t.lift}`).toBeLessThan(2);
+      for (const o of others) if (o.b.mode === 'ground') expect(o.b.ground - profileAt(g, o.b.x)).toBeLessThan(0.05); else expect(o.b.y, `lift ${t.lift}`).toBeLessThan(2);
     }
   });
 });

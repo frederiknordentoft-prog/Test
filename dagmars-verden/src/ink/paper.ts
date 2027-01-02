@@ -105,7 +105,7 @@ const NONE = [0, 0, 0, 0];
 
 export class PaperMesh {
   private mesh: Mesh; private prog: Program; private blur: Program; private cast: Program;
-  private shade: [Target, Target] | null = null; private copier: Program; private melter: Program | null = null;
+  private shade: [Target, Target] | null = null; private copier: Program; private melter: Program;
   /** The caller draws through a scissor: it must not cut into what is made on the side. */
   clipped = false;
   constructor(private gl: GL, private grain: Tex) {
@@ -113,6 +113,7 @@ export class PaperMesh {
     this.blur = new Program(gl, FULL_VS, BLUR_FS);
     this.cast = new Program(gl, FULL_VS, CAST_FS);
     this.copier = new Program(gl, FULL_VS, COPY_FS);
+    this.melter = new Program(gl, FULL_VS, MELT_FS);
     const { verts, idx } = grid();
     this.mesh = new Mesh(gl, [2, 2], verts, idx);
   }
@@ -130,7 +131,7 @@ export class PaperMesh {
   /** The same picture, u of its way into what lies under the sheet. */
   melt(t: Tex, at: Placement, u: number) {
     const w = SHEET_W * at.ppt / 2, h = SHEET_H * at.ppt / 2;
-    (this.melter ??= new Program(this.gl, FULL_VS, MELT_FS)).use().set('uT', t).set('uGrain', this.grain).set('uRes', [at.resX, at.resY]).set('uS', [(at.x + w) / at.resX, (at.y + h) / at.resY, w / at.resX, h / at.resY]).set('uU', u);
+    this.melter.use().set('uT', t).set('uGrain', this.grain).set('uRes', [at.resX, at.resY]).set('uS', [(at.x + w) / at.resX, (at.y + h) / at.resY, w / at.resX, h / at.resY]).set('uU', u);
     drawFull(this.gl);
   }
 

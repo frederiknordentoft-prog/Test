@@ -58,7 +58,7 @@ export default (canvas: HTMLCanvasElement, q: URLSearchParams) => {
     v.setFace(strokes, ink, !wakes); if (s.look) v.lookAt(...s.look);
     f.dt = 1 / 60; f.time = 0;
     for (let i = 0; i < run * 60; i++) { v.update(f); f.time += f.dt; }
-    if (wakes) { t.act = ACT.WAKE; v.wake(); for (let i = 0; i < s.wake! * 60; i++) { if (v.awake > 3.2) t.act = ACT.COLOUR; v.update(f); f.time += f.dt; } }
+    if (wakes) { t.act = ACT.WAKE; v.wake(); for (let i = 0; i < s.wake! * 60; i++) { if (v.awake > 5.5) t.act = ACT.COLOUR; v.update(f); f.time += f.dt; } }
     const inner = v as unknown as { lids: Float32Array }; if (s.lid !== undefined) inner.lids.fill(s.lid ? 1 : 0); else if (!wakes) inner.lids.fill(0);
     return { v, t };
   };

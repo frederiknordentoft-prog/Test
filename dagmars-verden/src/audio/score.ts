@@ -367,13 +367,13 @@ export type Part = 'wait' | 'hush' | 'come' | 'rise' | 'wake' | 'home' | 'free';
 export const partBeat = (p: Part) => p === 'come' ? 0.6 : p === 'home' || p === 'free' ? 60 / SCORES.white.bpm : 1;
 /** How much of full strength one is, of forty. */
 const COUNT = 40, nth = (n: number) => (n - 0.5) / COUNT;
-/** Bars in which everybody plays. */
-export const TUTTI = 4;
+/** Bars in which everybody plays. Its last note, the one that gets home, is heard on the first beat of the last of them. */
+export const TUTTI = 3;
 /** The bar of a free day that bar n at home is. */
 const dayOf = (bar: number) => bar - TUTTI + 2;
 const TUNE = [[-3, 0, 1], [0, 1, 0.5], [1, 1.5, 1.5], [3, 3, 1], [2, 4, 4]] as const;
 export function partTones(part: Part, bar: number): readonly number[] {
-  return part === 'come' ? walkTo(bar).hollow : part === 'free' ? tonesAt('white', bar) : part === 'home' && bar >= TUTTI ? tonesAt('white', dayOf(bar)) : part === 'home' && bar === 2 ? SCORES.white.chords[2]!.hollow : SCORES.white.chords[0]!.hollow;
+  return part === 'come' ? walkTo(bar).hollow : part === 'free' ? tonesAt('white', bar) : part === 'home' && bar >= TUTTI ? tonesAt('white', dayOf(bar)) : SCORES.white.chords[0]!.hollow;
 }
 /** The chords of the shore, where the first of them was drawn. */
 const walkTo = (bar: number) => SCORES.shore.chords[Math.floor(bar / 2) % 4]!;
@@ -420,20 +420,19 @@ const wake = (bar: number): Note[] => bar ? [] : ([[57, 0.35], [62, 0.95], [64, 
 
 /** The whole tune from beginning to end, for the first time and by everybody; and then down to where it came from. */
 function tutti(bar: number, r: Rng): Note[] {
-  const out: Note[] = [], s = SCORES.shore, c = SCORES.white.chords[bar === 2 ? 2 : 0]!;
+  const out: Note[] = [], s = SCORES.shore, [home, , away] = SCORES.white.chords, last = bar === TUTTI - 1;
+  // One step away from home, and back. When that is, for how long, and what shines over it.
+  const [c, at, len, top] = bar === 0 ? [home!, 0, 6, 78] : last ? [home!, 0, 4, 86] : [away!, 2, 2, 83];
   const add = (inst: Instrument, beat: number, dur: number, midi: number, vel: number, pan = 0) => out.push({ beat: beat + 0.025 * r(), dur, midi, vel, inst, layer: 'room', from: 0, to: 2, pan });
-  const line = bar === 0 ? TUNE : bar === 2 ? [[4, 0.5, 1.5], [2, 2, 1], [1, 3, 1], [0, 4, 4]] as const : [];
+  const line = bar === 0 ? TUNE : bar === 1 ? [[4, 1, 1], [2, 2, 1], [1, 3, 1], [0, 4, 4]] as const : [];
   for (const [d, b, l] of line) {
     const m = degree(s, d);
     add('felt', b, l, m, 0.84, 0.05); add('felt', b, l, m - 12, 0.5, -0.1); add('kalimba', b, l, m + 12, 0.5, 0.4); add('glass', b, l, m + 12, 0.56, -0.4); add('log', b, l, m, 0.5, -0.25); add('bow', b, l, m, 0.66, -0.3);
   }
-  if (bar !== 1) {
-    const len = bar ? 4 : 8;
-    add('bow', 0, len, c.bass, 0.84, 0.2); add('bow', 0, len, c.bass + 12, 0.44, 0.1);
-    c.inner.forEach((m, i) => add('bow', 0.3 * i, len, m, 0.5, 0.3 * i - 0.3)); c.hollow.forEach((m, i) => add('air', 0, len, m + 12, 0.5, 0.3 - 0.3 * i));
-    add('air', len / 2, len / 2, bar === 0 ? 78 : bar === 2 ? 83 : 86, 0.5, 0.2);
-  }
-  for (let k = 0; k < 8; k++) add('kalimba', k / 2, 1, tone(c, [0, 2, 4, 5, 4, 3, 2, 1][k]!) + 12, k % 4 ? 0.22 : 0.32, 0.45 - 0.1 * k);
+  add('bow', at, len, c.bass, 0.84, 0.2); add('bow', at, len, c.bass + 12, 0.44, 0.1);
+  c.inner.forEach((m, i) => add('bow', at + 0.3 * i, len, m, 0.5, 0.3 * i - 0.3)); c.hollow.forEach((m, i) => add('air', at, len, m + 12, 0.5, 0.3 - 0.3 * i));
+  add('air', at + len / 2, len / 2, top, 0.5, 0.2);
+  for (let k = 0; k < 8; k++) add('kalimba', k / 2, 1, tone(k / 2 < at ? home! : c, [0, 2, 4, 5, 4, 3, 2, 1][k]!) + 12, k % 4 ? 0.22 : 0.32, 0.45 - 0.1 * k);
   add('log', 0, 1, 50, 0.6, -0.2); add('log', 2.5, 1, 57, 0.34, -0.2);
   return out;
 }

@@ -31,6 +31,10 @@ export class Dusk {
   step(page: PageDef | null, b: Body, dir: number, pace: number, grounded: boolean, eyeX: Tern, eyeY: Tern, dt: number): void {
     const t = page?.things;
     this.flinch = this.stop = this.watches = false;
+    // Where one may go along the bottom: page 10 and the last.
+    const water = b.wet > 0.95 && page && (page.shy || page.giant) ? waterAt(page, b.x) : null;
+    this.under = damp(this.under, water && water.current === 0 && grounded ? smooth(0, 1.2, b.y - b.shape.height - water.rect.y0) : 0, 2.5, dt);
+    if (water && (this.air -= dt) < 0) { this.air = 2.4 + 3.2 * this.chance(); this.bubbles = 2 + Math.floor(3 * this.chance()); }
     if (!page || !t || !(page.shades || page.shy || page.web || page.chase)) return;
     const { web, chase, shades, shy, moths } = page, glows = shines(b);
     let back = 0;
@@ -40,10 +44,7 @@ export class Dusk {
     this.flee = damp(this.flee, wild && pace > 0.5 ? smooth(0.5, 0.85, pace) : 0, 3, dt);
     this.near = damp(this.near, wild ? t.after * (1 - smooth(1.5, 11, gap)) : 0, 4, dt);
     this.fuss = damp(this.fuss, moths && glows && b.a.lightRadius > moths.over && !t.calm ? t.moths : 0, 4, dt);
-    const water = b.wet > 0.95 ? waterAt(page, b.x) : null;
-    this.under = damp(this.under, water && water.current === 0 && grounded ? smooth(0, 1.2, b.y - b.shape.height - water.rect.y0) : 0, 2.5, dt);
     this.edge = damp(this.edge, shades && !t.calm && grounded && isVoid(floorAt(page, b.x + dir * (Math.max(b.shape.grip, 0.5 * b.shape.frontX) + 0.7))) ? 1 : 0, 6, dt);
-    if (water && (this.air -= dt) < 0) { this.air = 2.4 + 3.2 * this.chance(); this.bubbles = 2 + Math.floor(3 * this.chance()); }
 
     // One thing at a time, and the nearest danger first. Between two looks it minds its own way.
     if (this.rope > 0.5) { if (t.strain > 0.6 || this.look(2.9, 0.4, dt)) this.see(b.x + dir * (1 + 0.5 * b.shape.frontX), b.y + 0.4); }

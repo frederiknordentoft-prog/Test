@@ -30,7 +30,7 @@ const cloud = (u: number, v: number, w: number, h: number, from: number): Cloud 
 const WIDE = 0.78, TOP = 0.17;
 /** Css px that a finger may be off. */
 const REACH = 48;
-/** Seconds between two times a cloud stirs by itself: until somebody has touched one, and afterwards. */
+/** Seconds between two times something up there stirs by itself: until both a cloud and the sun have been touched once, and afterwards. */
 const NODS = [9, 50] as const;
 
 /** Owned by the World of a page with a giant. Nothing here is part of the rules, except that `now.wind` is heard. */
@@ -50,7 +50,10 @@ export class Heavens {
     cloud(0.50, 0.30, 11, 2.3, 0.28), cloud(0.84, 0.42, 9, 1.5, 0.45), cloud(0.20, 0.40, 10, 1.7, 0.38), cloud(0.67, 0.15, 15, 3.2, 0.52), cloud(0.03, 0.14, 15, 3.0, 0.62), cloud(0.37, 0.09, 16, 3.4, 0.72),
     cloud(0.95, 0.27, 12, 2.6, 0.35), cloud(0.29, 0.22, 8.5, 2.5, -1), cloud(0.74, 0.31, 7.5, 2.1, -1),
   ];
-  private want: Weather; private kind = 0; private led: 'sun' | 'moon' | null = null; private next = 5; private static known = false;
+  /** What the sky is on its way to: this is what to save. */
+  readonly want: Weather; private kind = 0; private led: 'sun' | 'moon' | null = null; private next = 5; private static known = false; private static moved = false;
+  /** Seconds since the sun or the moon tugged at its way by itself; and whose turn it is. */
+  private tug = 9; private turn = false;
   /** Where the horizon is in the picture, 0 top .. 1 bottom: set by whoever knows the land. */
   skyline = 0.7;
   constructor(was: Weather = MORNING) { this.now = { ...was }; this.want = { ...was }; this.set(was); }
@@ -83,6 +86,7 @@ export class Heavens {
   /** The sun follows the finger along its way. Lifted, it stays there. */
   lead(f: Frame, x: number, y: number): void {
     const { want, sun, moon } = this, w = f.resX / f.dpr / 2, h = f.resY / f.dpr / 2, u = x / w - 1;
+    Heavens.moved = true; this.tug = 9;
     this.led ??= Math.hypot(x - w - sun.x * w, y - h - sun.y * h) < Math.hypot(x - w - moon.x * w, y - h - moon.y * h) ? 'sun' : 'moon';
     const { from, hours } = this.led === 'sun' ? SUN : MOON;
     want.hour = (from + clamp((u / WIDE + 1) / 2, -0.07, 1.07) * hours) % 24;
@@ -95,7 +99,7 @@ export class Heavens {
   }
   /** The next weather. */
   stir(): void {
-    this.kind = (this.kind + 1) % KINDS.length; Object.assign(this.want, AIRS[this.weather]); Heavens.known = true; this.next = NODS[1];
+    this.kind = (this.kind + 1) % KINDS.length; Object.assign(this.want, AIRS[this.weather]); Heavens.known = true; this.next = NODS[Heavens.moved ? 1 : 0];
     for (const c of this.clouds) if (c.pressed) { c.nod = 0; c.pressed = false; }
   }
   /** 0 by day .. 1 in the middle of the night. */
@@ -114,12 +118,15 @@ export class Heavens {
     const off = ((want.hour - now.hour + 36) % 24) - 12;
     now.hour = (now.hour + off * (1 - Math.exp(-5 * dt)) + 24) % 24;
     for (const p of PARTS) { const d = want[p] - now[p]; now[p] += clamp(d, -0.45 * dt, 0.45 * dt) * 0.6 + d * (1 - Math.exp(-0.9 * dt)) * 0.4; }
+    this.tug += dt;
     this.wet = damp(this.wet, Math.max(now.rain, 0.3 * (this.lies > 0.02 && now.snow < 0.1 ? 1 : 0)), now.rain > this.wet ? 0.4 : 0.07, dt);
     this.lies = damp(this.lies, now.snow > 0.3 ? 1 : 0, now.snow > 0.3 ? 0.14 * now.snow : 0.05 + 0.25 * now.rain, dt);
     if (f.revealR >= 0 && (this.next -= dt) < 0) {
       const seen = clouds.filter((c) => c.k > 0.7 && Math.abs(c.x) < 0.8);
-      if (seen.length) seen[Math.floor(f.time) % seen.length]!.nod = 0;
-      this.next = NODS[Heavens.known ? 1 : 0];
+      // One after the other they show that they can be touched, and whoever has been is done.
+      this.turn = !Heavens.moved && (Heavens.known || !this.turn);
+      if (this.turn) this.tug = 0; else if (seen.length) seen[Math.floor(f.time) % seen.length]!.nod = 0;
+      this.next = NODS[Heavens.known && Heavens.moved ? 1 : 0];
     }
     const wind = (0.0016 + 0.02 * now.wind * now.wind) * (f.reducedMotion ? 0.3 : 1);
     for (const c of clouds) {
@@ -135,8 +142,8 @@ export class Heavens {
   private readonly beam: Light = { x: 0, y: -1, color: [1, 1, 1] };
 
   private place(): void {
-    const { now: { hour }, sun, moon, skyline } = this, low = clamp(skyline, 0.45, 0.9) + 0.03;
-    for (const [b, way] of [[sun, sunWay(hour)], [moon, moonWay(hour)]] as const) { const up = height(way); b.x = (clamp(way, -0.5, 1.5) * 2 - 1) * WIDE; b.y = (low + (TOP - low) * up) * 2 - 1; b.lit = shines(way); }
+    const { now: { hour }, sun, moon, skyline, tug } = this, pull = tug < 2.4 ? 0.035 * Math.sin(tug * 5.2) * Math.exp(-tug * 1.3) : 0, low = clamp(skyline, 0.45, 0.9) + 0.03;
+    for (const [b, way] of [[sun, sunWay(hour) + pull], [moon, moonWay(hour) + pull]] as const) { const up = height(way); b.x = (clamp(way, -0.5, 1.5) * 2 - 1) * WIDE; b.y = (low + (TOP - low) * up) * 2 - 1; b.lit = shines(way); }
   }
   private colours(): void {
     const { now, tone: t } = this, { cloud, rain, snow } = now, over = smooth(0.35, 0.95, cloud);

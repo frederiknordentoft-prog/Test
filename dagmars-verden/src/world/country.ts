@@ -13,6 +13,8 @@ import { dew, orb, strand } from './silk';
 export const BLUE: Tones = { light: '#FBF5E6', mid: '#E6E6DE', shade: '#A9BECB', deep: '#C6D2CC', flint: '#8A99A3' };
 const SLATE: Tones = { light: '#CDD3C8', mid: '#A6B5B2', shade: '#6F8993', deep: '#8A9EA2', flint: '#55707C' };
 const WARM: Tones = { light: '#FCEACB', mid: '#F0D8B4', shade: '#B3ABB9', deep: '#DCC8A6', flint: '#A0949E' };
+/** Against a morning sky: a shade darker than that is where it is palest. */
+const SAND: Tones = { ...WARM, light: '#F3DAB0', mid: '#E6CA9F' };
 const HORN: Tones = { light: '#D9CDD2', mid: '#A59EB2', shade: '#6C6A88', deep: '#918BA6', flint: '#555272' };
 const GRASS = ['#8FAA78', '#AFC088', '#78966E'];
 const SOFT: Shade = { dx: 0.1, dy: 0.06, soft: 0.7, alpha: 0.3 };
@@ -92,7 +94,7 @@ export function windy(l: LayerBuilder, r: Rng, x: number, y: number, w: number, 
   const slope = on(down);
   l.sheet([[down[0]![0], y + 2, 1], ...down, [down.at(-1)![0], y + 2, 1]], { paint: (_u, v) => mix3(hex('#DAD19C'), hex('#9DB580'), clamp((v - y + h) / h, 0, 1) ** 1.3), shade: SOFT, step: 0.4, fill: 1.3, line: 0.5, hatch: Hatch.slope, follow: slope });
   slopeStrokes(l, r, slope, cut - 2, x + w * 1.6, 26, h * 0.5, ['#DDD9A0', '#86A274', '#B5C088'], 0.8);
-  chalk(l, r, { x0: x, x1: cut, top: at, foot: y + 1, fold: 2.3, wander: 0.26, tones: WARM, beds: [y - h * 0.7, y - h * 0.4, y - h * 0.2], crack: 0.6, left: [[x, at(x), 1], [x - 0.4, y + 1, 1]], right: broken(r, cut, at(cut), y + 1, 1, 0.1), shade: SOFT });
+  chalk(l, r, { x0: x, x1: cut, top: at, foot: y + 1, fold: 2.3, wander: 0.26, tones: SAND, beds: [y - h * 0.7, y - h * 0.4, y - h * 0.2], crack: 0.6, left: [[x, at(x), 1], [x - 0.4, y + 1, 1]], right: broken(r, cut, at(cut), y + 1, 1, 0.1), shade: SOFT });
   for (const [p, q] of [[0.185, 0.328], [0.334, 0.9]] as const) { turf(l, r, x + p * w, x + q * w, (u) => at(Math.min(u, cut + 0.4)) - 0.12, 0.34, wash('#CFC98A', '#A0A878', y - h, y - h * 0.4), 0.6); blades(l, r, x + p * w, x + q * w, (u) => at(u) - 0.1, { gap: 0.17, h: 0.7, w: 0.05, paints: ['#B9B27C', '#D3C48A', '#93A07C'], lean: -0.9 }); }
   thorn(l, r, x + w * 0.66, at(x + w * 0.66) - 0.1, 1.5, '#AFB078', '#8A9470', '#7F6F68', -1);
 }
@@ -124,11 +126,11 @@ export function tree(l: LayerBuilder, r: Rng, x: number, y: number, h: number, w
 export function elder(l: LayerBuilder, r: Rng, x: number, y: number, h: number) {
   const GIANT: Wood = { light: '#F3DFB6', mid: '#CBA67C', shade: '#80695C', deep: '#44343A' }, sun = { x: -0.62, y: -0.78 }, w = h * 0.055, LEAF = ['#C9CE78', '#86A656', '#4A7448'] as const;
   const bough = (pts: Pt[], a: number, b: number) => limb(l, r, { pts, w: [a, b], tones: GIANT, sun, line: 0.5, shade: { dx: 0.06, dy: 0.14, soft: 0.3, alpha: 0.28 } });
-  crown(l, r, x - 0.06 * h, y - h * 0.9, h * 0.2, h * 0.1, h * 0.044, LEAF, sun, { n: 3, line: 0.3 });
+  crown(l, r, x - 0.06 * h, y - h * 0.9, h * 0.2, h * 0.1, h * 0.022, LEAF, sun, { n: 6, line: 0.3, shade: null });
   bough([[x + w * 0.3, y - h * 0.5], [x + h * 0.12, y - h * 0.62], [x + h * 0.25, y - h * 0.66], [x + h * 0.34, y - h * 0.72]], w * 0.42, 0.08);
   bough([[x - w * 0.2, y - h * 0.58], [x - h * 0.12, y - h * 0.68], [x - h * 0.24, y - h * 0.7]], w * 0.36, 0.07);
   column(l, r, { x, w, foot: y + 0.5, top: y - h * 0.9, tones: GIANT, sun: -0.62, flare: 1.3, lean: 0.03 * h, flutes: 3, knots: [{ x: x + 0.1 * w, y: y - h * 0.3, s: 0.3 }], line: 0.7, shade: SOFT });
-  for (const [u, v, a, b, n] of [[0.33, 0.76, 0.14, 0.075, 4], [-0.25, 0.75, 0.15, 0.08, 4], [0.12, 0.87, 0.18, 0.085, 5], [0, 0.98, 0.14, 0.075, 5]] as const) crown(l, r, x + u * h, y - v * h, a * h, b * h, h * 0.036, LEAF, sun, { n, line: 0.35 });
+  for (const [u, v, a, b, n] of [[0.33, 0.76, 0.14, 0.075, 6], [-0.25, 0.75, 0.15, 0.08, 6], [0.12, 0.87, 0.18, 0.085, 7], [0, 0.98, 0.14, 0.075, 7]] as const) crown(l, r, x + u * h, y - v * h, a * h, b * h, h * 0.018, LEAF, sun, { n, line: 0.35, shade: null });
   for (const [u, v] of [[0.05, 0.22], [-0.3, 0.4]] as const) l.sheet([[x + u * w, y - v * h], [x + u * w + 0.16, y - v * h + 0.55], [x + u * w, y - v * h + 0.9], [x + u * w - 0.14, y - v * h + 0.5]], { paint: wash('#A8702F', '#E0A64E', y - v * h, y - v * h + 0.9), shade: null, step: 0.12, depth: 0.1, line: 0.4 });
 }
 

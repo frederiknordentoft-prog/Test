@@ -81,7 +81,8 @@ export class Music {
   tick(now: number) {
     this.leaving = this.leaving.filter((l) => { if (now < l.goneAt) return true; l.stage.out.disconnect(); return false; });
     const part = this.part();
-    if (this.stage?.place !== (this.want.place ?? undefined)) this.move(now);
+    // The book may close over the end of the tune. It is played to its last note all the same: nobody has heard that one before.
+    if (this.stage?.place !== (this.want.place ?? undefined)) { if (!(this.want.place === 'table' && this.closing(now))) this.move(now); }
     // The colour has run out and the piece is played to its end: it goes on into the day by itself.
     else if (this.stage && this.stage.part !== part && !(this.stage.part === 'home' && part === 'free')) this.move(now);
     const s = this.stage;
@@ -128,6 +129,8 @@ export class Music {
   /** From the first bar of the next full-voiced time round. */
   private restart(s: Stage, at: number) { if (s.part === 'home') s.part = 'free'; const n = 2 * cycleBars(s.place); s.bar = Math.ceil(s.bar / n) * n; s.barAt = at; }
 
+  private closing(now: number) { const s = this.stage; return s?.part === 'home' && (s.bar < TUTTI || s.barAt > now + AHEAD); }
+
   /** True when the note is dealt with. */
   private settle(s: Stage, d: Due, now: number): boolean {
     if (d.at > now + AHEAD) return false;
@@ -143,7 +146,7 @@ export class Music {
 
   private level(l: Layer) {
     const w = this.want;
-    return l === 'room' ? (this.stage?.part === 'home' && this.stage.bar <= TUTTI ? 0.8 : 1) : l === 'crowd' ? 0.56 + 0.28 * (w.crowd ?? 0) ** 0.6 : l === 'melody' ? w.melody : l === 'pulse' ? (w.drive !== undefined ? 0.4 + 0.6 * clamp(w.drive, 0, 1) : w.pulse > 0.01 ? 0.45 + 0.55 * w.pulse : 0) : clamp(w.warmth, 0, 1) ** 0.6;
+    return l === 'room' ? (this.stage?.part === 'home' && this.stage.bar <= TUTTI ? 0.8 : 1) : l === 'crowd' ? 0.56 + 0.77 * (w.crowd ?? 0) ** 0.8 : l === 'melody' ? w.melody : l === 'pulse' ? (w.drive !== undefined ? 0.4 + 0.6 * clamp(w.drive, 0, 1) : w.pulse > 0.01 ? 0.45 + 0.55 * w.pulse : 0) : clamp(w.warmth, 0, 1) ** 0.6;
   }
   private mix(s: Stage, now: number) {
     for (const l of LAYERS) s.layers[l].fader.to(this.level(l), now, 0.7);

@@ -192,7 +192,7 @@ ${eye ? `
     float arc=pow(max(0.,1.-pow(abs(u),sq)),1./sq), y=mix(arc,-arc*.42,uEye.w), th=.050+.10*r; vec2 en=abs(e/rim); float inside=1.-smoothstep(1.-px*1.5/er,1.,pow(pow(en.x,sq)+pow(en.y,sq),1./sq));
     float w=.15; vec3 around=paper*w; for(int i=0;i<4;i++){ float a=float(i)*1.5708+.785; vec4 s=textureLod(uInk,inkUv(uEye.xy+vec2(cos(a),sin(a))*r*(ring>.5?1.35:1.7)),2.); float k=pow(1.02-s.a*(1.-dot(s.rgb,vec3(.33))),6.)+1e-3; around+=k*(paper*(1.-s.a)+s.rgb); w+=k; }
     vec3 lid=around/w; float dv=(v-y)*er, lidA=smoothstep(-px,px,dv)*inside; lid*=.965-.07*smoothstep(.0,.9,v)*uEye.w;
-    float line=(1.-smoothstep(th*.5-px*.5,th*.5+px,abs(dv)))*smoothstep(1.04,.90,abs(u))*smoothstep(.02,.35,uEye.w); c=mix(c,lid,lidA); c=mix(c,vec3(.075,.095,.15),line*.95); }
+    float line=(1.-smoothstep(th*.5-px*.5,th*.5+px,abs(dv)))*smoothstep(1.04,.90,abs(u))*smoothstep(.02,.35,uEye.w); c=mix(c,lid,lidA); c=mix(c,vec3(.075,.095,.15),line*.95); spark*=(1.-lidA)*(1.-line); }
 ` : ''}
   c*=mix(vec3(1.),lit,uFlat);
   vec3 glow=mix(mix(vec3(1.,.985,.94)*uLightColor*1.04,beam*.97,uCold),vec3(1.02,.985,.92)*mix(vec3(1.),tone,.45),wash);

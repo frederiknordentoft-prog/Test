@@ -190,8 +190,8 @@ export class Engine {
     }
     if (herd.callAt > now + SOON || !herd.voices.length) return;
     // In the order they were drawn, and then whoever likes.
-    const kept = Math.min(CALLS, herd.voices.length), i = herd.call < kept ? herd.call : nextTake(r, kept, herd.last), v = herd.voices[i]!, at = herd.callAt;
-    herd.call++; herd.last = i; herd.callAt += Math.max(len, between(r, 1, 1.9) * clamp(14 / herd.voices.length, 0.5, 1.4));
+    const kept = Math.min(CALLS, herd.voices.length), i = herd.call < kept ? herd.call : nextTake(r, kept, herd.last), v = herd.voices[i]!, at = Math.max(herd.callAt, now);
+    herd.call++; herd.last = i; herd.callAt = at + Math.max(len, between(r, 1, 1.9) * clamp(14 / herd.voices.length, 0.5, 1.4));
     this.call(v, at, lerp(-0.8, herd.pan, together) + between(r, -0.3, 0.3));
   }
   /** 0..1: how far they have found each other's pace. A few do it sooner. */

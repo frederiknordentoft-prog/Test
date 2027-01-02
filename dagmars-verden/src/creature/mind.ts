@@ -50,6 +50,8 @@ export class Mind {
   /** The same mind in another body. */
   takeOver(from: Mind): void { const { p, blind, body } = this; Object.assign(this, from); this.p = p; this.blind = blind; this.body = body; }
 
+  /** Something makes it do that now. */
+  feel(h: Habit, seconds: number): void { if (this.habit !== h && this.sleep < 0.3) this.begin(h, seconds); }
   /** Whatever is on it has to go. */
   shake(): void { this.begin('shake', 1); this.t = -0.12; }
 

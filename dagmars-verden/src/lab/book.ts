@@ -4,13 +4,14 @@ import type { XY } from '../book/pencil';
 import { Typesetter } from '../book/text';
 import { makeFrame } from '../core/frame';
 import { bindScreen, createGL, drawFull, FULL_VS, Program, Target } from '../core/gl';
+import { PAGE_ORDER } from '../core/palette';
 import { attachPointers } from '../core/pointer';
 import type { Book, Drawing, Stroke } from '../core/types';
 import { InkRenderer } from '../ink/renderer';
 import { penStyle, washStyle } from '../ink/strokes';
 import { hand } from './ink';
 
-// /lab.html?lab=book&state=first|table|many|naming|sinking|opening|note|turning|back|ended|portrait&who=cat,ball | n=25&face=1&t=0..1 (back: seconds)&time=&play=1&books=3&name=Dagmar&at=4.2,9.4,1.45 (x, baseline, size) or &scribble=x0,y0,x1,y1
+// /lab.html?lab=book&state=first|table|many|naming|sinking|opening|note|turning|back|ended|portrait&who=cat,ball | n=25&face=1&t=0..1 (back: seconds)&time=&play=1&books=3&name=Dagmar&at=4.2,9.4,1.45 (x, baseline, size) or &scribble=x0,y0,x1,y1 or, on the back, &typed=Dagmar
 const silent = new Proxy({}, { get: () => () => {} }) as AudioApi;
 
 /** Someone's careful handwriting, one square per x-height. */
@@ -47,7 +48,7 @@ const golden = import.meta.glob<{ default: Drawing }>('../../fixtures/golden/*.j
 /** So many golden drawings, or those with these names, oldest first. */
 async function crowd(q: URLSearchParams): Promise<Drawing[]> {
   const names = Object.keys(golden).filter((n) => !n.includes('expected')), who = q.get('who')?.split(',').map((n) => `../../fixtures/golden/${n}.json`) ?? Array.from({ length: Number(q.get('n') ?? 25) }, (_, i) => names[(i * 17 + 5) % names.length]!);
-  return Promise.all(who.map(async (n, i) => ({ ...(await golden[n]!()).default, id: `${i}` })));
+  return Promise.all(who.map(async (n, i) => ({ ...(await golden[n]!()).default, id: `${i}`, pageId: PAGE_ORDER[i % 12]! })));
 }
 
 /** A face somebody might give Viskeren, inside the oval on the sheet. */
@@ -100,7 +101,7 @@ export default async (canvas: HTMLCanvasElement, q: URLSearchParams) => {
   if (state === 'opening') { s.open(); run(num('t', 0.5) * 2.9); }
   if (state === 'turning' || state === 'back' || state === 'ended') {
     const all = await crowd(q), b = s as unknown as { now: { book: Book }; back: { live: boolean } };
-    Object.assign(b.now.book, { ended: '2027-01-01T10:00:00Z', ...(q.has('face') ? { face: FACE } : {}) });
+    Object.assign(b.now.book, { ended: '2027-01-01T10:00:00Z', ...(q.has('face') ? { face: FACE } : {}), ...(q.has('typed') ? { name: q.get('typed'), coverStrokes: [] } : q.has('at') || q.has('scribble') ? { coverStrokes: by(q) } : {}) });
     s.everybody = async () => all;
     s.show([b.now.book, ...names.slice(1).map((n, i) => book(n, i + 1, 1.9))], settings, b.now.book.id);
     const t0 = performance.now();

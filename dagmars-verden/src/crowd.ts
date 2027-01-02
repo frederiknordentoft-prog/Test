@@ -10,22 +10,34 @@ import { Wander } from './creature';
 import { heap, type Spot } from './creature/heap';
 import { rigAsync } from './rig/client';
 import { canGlide, createBody, emit, stepBody, type Body } from './sim/body';
-import { stairFoot, stairOf } from './sim/finale';
+import { stairFoot, stairOf, steep } from './sim/finale';
 import { lampOf, shines, type Light } from './sim/light';
 import { ACT, profileAt, type PageDef, type Profile, type Zone } from './sim/page';
 
 /** So many come close; the rest stay small and further back. */
 const NEAR = 40;
-/** Size of those who live here: near the path, and further in. */
-const HOME = 0.88, AFAR = 0.56;
+/** Size of those who live here: by the path, on the meadow behind it, and further in. */
+const HOME = 0.88, MEADOW = 0.68, AFAR = 0.5;
 /** Rigs under way at a time, seconds after which nobody waits for one any more, and pictures between two who are painted. */
 const ASKED = 2, LOST_S = 7, REST = 3;
 /** Texture pixels per tern of somebody as big as drawn, and bytes for everybody. */
 const FINE = 74, ROOM = 44e6;
-/** Seconds the arrival takes: a few, and very many. What the last one needs of that. */
-const FEW_S = 7.5, MANY_S = 16, LAST_S = 5;
+/** So many come one by one, in the order they were drawn. Seconds before the first is seen, between two of those, and from the edge to the stair: for them, and for whoever comes in the throng. */
+const SOLO = 9, HEARD = 1.6, GAP = 1, WALKS = 4.4, RUNS = 3;
 /** A body that lies in a heap is this high, in parts of its height, and its legs are folded by so much. */
 const LYING = 0.68, FOLD = 0.6;
+/** Where they stand while the colour runs out, to each side of Viskeren. All of it is in the picture, and dry. */
+const GROUP = [45, 73, 93, 102.5] as const;
+/** Level meadow with more of it behind the path: there is room for twice as many, and whoever is far away lives nowhere else. */
+const MEADOWS: readonly (readonly [Tern, Tern])[] = [[51, 71.5], [94, 102], [131, 149]];
+/** Everybody else has a stretch of path, and the dune, where nobody can step back, holds the fewest: where it ends, and how many live on a tern of it. */
+const PATHS: readonly (readonly [Tern, Tern, number])[] = [[4, 19, 1], [19, 51, 0.6], ...MEADOWS.map(([a, b]) => [a, b, 1.8] as const), [149, 164, 1]];
+/** u 0..1 along all of them. */
+function along(ways: readonly (readonly [Tern, Tern, number?])[], u: number): Tern {
+  let left = u * ways.reduce((n, [a, b, k = 1]) => n + (b - a) * k, 0);
+  for (const [a, b, k = 1] of ways) { if (left <= (b - a) * k) return a + left / k; left -= (b - a) * k; }
+  return ways.at(-1)![1];
+}
 /** Everybody's own page begins here: nobody gets to the end of it. */
 const MIDDLE = 500;
 
@@ -41,7 +53,7 @@ type Guest = {
   spot: Spot; bed: { w: Tern; h: Tern }; /** Where it runs to, when it sets out, and how fast, parts of its own pace. */ goal: Tern; at: number; pace: number; manner: Manner; halt: number; halted: boolean;
   /** The leap it is in. */ hop: { x0: Tern; y0: Tern; x1: Tern; y1: Tern; t: number; d: number; high: Tern; last: boolean }; rest: number;
   duck: { x: number; v: number }; trod: boolean; tilt: number; lying: number;
-  home: Tern; awake: number; sail: number; sleepy: number;
+  /** Who came just before it. */ after: Guest | null; home: Tern; /** Where it lives: dy and size there. */ deep: Tern; small: number; /** Seconds until a hop, and until it is awake. */ cheer: number; nap: number; awake: number; sail: number; sleepy: number;
   /** Seconds since its last pose, where that was, whether it is in the picture, and how large. */ since: number; px: Tern; py: Tern; seen: boolean; z: number;
   /** As others see it, in the squares of the world. */ shown: Body; lights: Light[]; puppet: SimInput;
 };
@@ -50,20 +62,20 @@ const box = (d: Drawing) => { let x0 = 99, x1 = -99, y0 = 99, y1 = -99; for (con
 
 export class Crowd {
   private readonly all: Guest[]; private readonly base: Profile; private readonly df = makeFrame();
-  private f: Frame | null = null; private clock = 0; private coming = -1; private painted = 0; private dead = false; private night = 0; private wet = 0;
+  private f: Frame | null = null; private clock = 0; private coming = -1; private painted = 0; private dead = false; private wet = 0;
   private sway = { x: 0, v: 0 }; private readonly order: Guest[]; private readonly row: [Guest[], Guest[]] = [[], []];
-  /** How hard it rains, 0..1: set from outside. */
-  rain = 0;
+  /** The weather and how dark it is, 0..1 each: set from outside. */
+  rain = 0; snow = 0; wind = 0; night = 0;
   /** Those close enough to shine and to be talked to. */
   readonly bodies: Body[] = [];
 
   /** drawings: oldest first, without the one who is led. settled: the page has its colour, and they have lived here for long. */
   constructor(private k: Kit, private page: PageDef, drawings: readonly Drawing[], private settled: boolean) {
     this.base = page.ground.map(([x, y]) => [x, y]);
-    // The newest come close, and the last one drawn on every page: most likely it is the one who got through.
+    // The newest come close, the very first, and the last one drawn on every page: most likely it is the one who got through.
     const close = new Set(drawings.slice(-NEAR));
     if (drawings.length > NEAR) {
-      const last = [...new Map(drawings.map((d) => [d.pageId, d])).values()].filter((d) => !close.has(d));
+      const last = [...new Set([...drawings.slice(0, SOLO), ...new Map(drawings.map((d) => [d.pageId, d])).values()])].filter((d) => !close.has(d));
       for (const d of last) { close.add(d); close.delete([...close].find((q) => !last.includes(q))!); }
     }
     this.all = drawings.map((d, i) => this.guest(d, i, close.has(d)));
@@ -77,7 +89,7 @@ export class Crowd {
     return {
       i, drawing, r, near, way: OFF, who: null, body: nobody, page: { ...this.page, things: undefined, ground: [], zones: [], ledges: [], width: 2 * MIDDLE }, mind: null as unknown as Wander, lost: false, asked: -1,
       k: near ? HOME : AFAR, ox: 0, oy: 0, dy: 0, wx: 0, wy: 0, to: near ? HOME : AFAR, spot: { x: 0, up: 0, size: 1, row: 1 }, bed: box(drawing), goal: 0, at: 0, pace: 1, manner: 'runs', halt: 0, halted: false,
-      hop: { x0: 0, y0: 0, x1: 0, y1: 0, t: 0, d: 1, high: 0, last: false }, rest: 0, duck: { x: 0, v: 0 }, trod: false, tilt: 0, lying: 0, home: 0, awake: 0, sail: 8 + 20 * r(), sleepy: r(),
+      hop: { x0: 0, y0: 0, x1: 0, y1: 0, t: 0, d: 1, high: 0, last: false }, rest: 0, duck: { x: 0, v: 0 }, trod: false, tilt: 0, lying: 0, after: null, home: 0, deep: 0, small: HOME, cheer: 0, nap: 0, awake: 0, sail: 8 + 20 * r(), sleepy: r(),
       since: r() * 0.05, px: 0, py: 0, seen: false, z: 0, shown: nobody, lights: [], puppet: { move: 0, jump: false, hold: false },
     };
   }
@@ -114,7 +126,7 @@ export class Crowd {
       g.who.view.page = g.drawing.pageId; g.who.view.plain = !g.near;
       g.body = createBody(rig, g.who.abilities, MIDDLE, 0); g.shown = Object.create(g.body) as Body;
       g.mind = new Wander(g.who.animator.p, 0, 1);
-      if (this.settled) this.appear(g, g.home, true); else if (this.coming >= 0 && g.way !== OFF) g.way = OFF;
+      if (this.settled) this.turnUp(g); else if (this.lying) this.tuck(g);
       this.painted = REST;
       return;
     }
@@ -182,25 +194,39 @@ export class Crowd {
     const { page, all } = this, giant = page.giant!, n = all.length, near = all.filter((g) => g.near);
     this.coming = 0;
     if (!n) return;
-    const spots = heap(near.map(({ bed }) => ({ w: bed.w, h: LYING * bed.h })), stairOf(giant, n), rng(hash(all[0]!.drawing.id))), last = lerp(FEW_S, MANY_S, smooth(3, 45, n)) - LAST_S;
+    const spots = heap(near.map(({ bed }) => ({ w: bed.w, h: LYING * bed.h })), stairOf(giant, n), rng(hash(all[0]!.drawing.id)), steep(giant, stairOf(giant, n))), solo = Math.min(n - 1, SOLO), rest = n - 1 - solo;
     near.forEach((g, i) => { g.spot = spots[i]!; });
     all.forEach((g, i) => {
-      const u = n > 1 ? i / (n - 1) : 0, { r } = g;
-      // The first is alone for a while. Then they come quicker and quicker, until they all come at once.
-      g.at = i ? Math.max(1.5, last * u ** 0.66 + (i < n - 1 ? 0.3 * (r() - 0.5) : 0)) : 0.1;
-      g.manner = i === 0 ? 'stops' : i >= n - 2 && g.near ? 'greets' : i % 9 === 4 ? 'peeps' : i % 6 === 2 ? 'stops' : 'runs';
+      const { r } = g;
+      // First one hears them. Then each has a moment alone in all the white. After those they come quicker and quicker, until they all come at once.
+      g.at = HEARD + GAP * Math.min(i, solo) + (i ? 0.5 : 0) + (i > solo ? 12 * (1 - Math.exp(-rest / 25)) * (1 - (1 - (i - solo) / rest) ** 2) : 0);
+      g.after = i && i <= solo ? all[i - 1]! : null;
+      g.manner = i === 0 ? 'stops' : i >= n - 2 && g.near ? 'greets' : i < SOLO ? (['runs', 'stops', 'runs', 'greets', 'peeps', 'runs', 'stops', 'greets'] as const)[i - 1]! : i % 9 === 4 ? 'peeps' : i % 6 === 2 ? 'stops' : 'runs';
       g.halted = g.manner === 'runs'; g.halt = 0;
       // Three depths. Whoever would hide the one who is led walks behind it.
       const lane = g.near ? (i % 3 === 1 && g.bed.h < 4.5 ? 2 : i % 2) : 0;
-      g.dy = g.near ? [-0.35, -0.12, 0.45][lane]! : -0.7 - 1.5 * r();
+      g.dy = g.near ? [-1.3, -0.3, 0.55][lane]! : -1.2 - 1.4 * r();
       g.z = g.near ? lane : -1;
-      g.to = g.k = g.near ? Math.min(0.9, g.spot.size * 1.3) * (lane === 2 ? 1.06 : 1) : 0.3 + 0.1 * r();
+      g.to = g.k = g.near ? Math.min(0.9, g.spot.size * 1.3) * [0.9, 1, 1.06][lane]! : 0.3 + 0.1 * r();
       g.goal = g.near ? giant.stair.x1 + g.spot.x : lerp(37, 73, r());
+      // Whoever was led until now is here already, and comes along from where it stands.
+      if (g.way === WATCH) { if (g.seen) { this.put(g, g.wx, this.floor(g.wx) + g.dy, g.k); g.way = WALK; } else g.way = OFF; }
     });
+  }
+  /** They lie there already: the book was closed while the stair stood. */
+  private lying = false;
+  heaped(): void { this.come(); this.lying = true; }
+  private tuck(g: Guest): void {
+    const { spot } = g, x = g.goal;
+    this.appear(g, x);
+    if (g.near) { this.raise(g); g.k = g.to; this.put(g, x, this.floor(x) - spot.up, g.k); this.lie(g); g.lying = 1; } else this.watch(g);
+    g.who!.animator.dissolve = 1;
   }
 
   /** Where they come from: out of the left edge of the picture, or from behind the dune. */
   private edge(g: Guest): Tern { const { f } = this, half = f ? f.resX / f.ppt / 2 : 20; return Math.max(8, (f ? f.camX : this.page.giant!.notice) - half - 0.55 * g.k * g.bed.w); }
+  /** Whoever came just before it is well inside the picture. */
+  private alone(g: Guest): boolean { const o = g.after; return !o || o.lost || o.way > WALK || o.way === WALK && o.wx - 0.5 * o.k * o.bed.w > this.edge(g) + 0.55 * g.k * g.bed.w + 1; }
 
   private walk(g: Guest, hero: Body | null, dt: number): void {
     const { body: b, puppet: p } = g, a = g.who!.animator, hx = hero ? hero.x : this.page.giant!.notice, foot = g.near ? Math.max(g.goal - 3.2, Math.min(g.goal - 0.4, stairFoot(this.page.giant!, this.page.things!.stair) - 0.8)) : g.goal;
@@ -213,10 +239,13 @@ export class Crowd {
       if (g.manner === 'stops' && g.halt < 0.5 && g.i === 0) a.mind.lookAtYou(0.4);
       if (g.manner === 'peeps' && g.halt < 0.42) p.move = -0.5;
     } else {
-      const left = (foot - g.wx) / g.k, late = Math.max(0.5, g.at + (g.near ? 2.9 : 4.2) + (g.halted && g.manner !== 'runs' ? 0.9 : 0) - this.coming);
+      const left = (foot - g.wx) / g.k, late = Math.max(0.5, g.at + (g.at > HEARD + GAP * SOLO + 0.5 ? (g.near ? RUNS : RUNS + 1.3) : WALKS) + (g.halted && g.manner !== 'runs' ? 0.9 : 0) - this.coming);
       // As fast as it takes to be there in time, each in its own way, but nobody slower than at a trot.
       const pace = clamp(left / late / b.a.walkSpeed, 0.9, b.rig.locomotion === 'roll' ? 1.5 : 3.7);
       g.pace = damp(g.pace, pace, 3, dt); p.move = Math.sign(left) * g.pace;
+      // Nobody overtakes one of the first: it waits behind whoever has stopped.
+      const o = g.after;
+      if (o && o.way === WALK && o.wx > g.wx) { const most = Math.max(0, o.k * o.body.vx + 2.5 * (o.wx - g.wx - 0.5 * (o.k * o.bed.w + g.k * g.bed.w) - 0.8)) / g.k; p.move = Math.min(p.move, most / b.a.walkSpeed); b.vx = Math.min(b.vx, most + 0.3); }
       if (g.manner === 'peeps' && !g.halted && g.wx > this.edge(g) + 0.55 * g.k * g.bed.w) { g.halted = true; g.halt = 1.1; a.mind.blink(); }
       if ((g.manner === 'stops' || g.manner === 'greets') && !g.halted && g.wx > hx - (g.manner === 'greets' ? 2.2 : 4.5) - (hero?.shape.tailX ?? 2)) { g.halted = true; g.halt = g.i === 0 ? 1.5 : 0.8; g.rest = 0.12; b.vx *= 0.3; this.say(g, 'curious'); }
       // The light-footed cannot keep still even while they run.
@@ -240,11 +269,12 @@ export class Crowd {
   /** The next leap towards its place. */
   private climb(g: Guest): void {
     const { hop: h, spot } = g, x1 = this.page.giant!.stair.x1 + spot.x, y1 = this.floor(x1) - spot.up, far = x1 - g.wx, n = Math.max(1, Math.ceil(Math.max(Math.abs(far) / 2.6, (g.wy - y1) / 2.2)));
-    if (g.way !== CLIMB) { g.way = CLIMB; g.to = spot.size; g.z = spot.row === 2 ? 4 : spot.row === 0 ? 1.1 : 1.5; g.who!.view.piled = true; }
+    if (g.way !== CLIMB) { g.way = CLIMB; this.raise(g); }
     h.x0 = g.wx; h.y0 = g.wy; h.last = n === 1; h.x1 = g.wx + far / n; h.y1 = h.last ? y1 : Math.min(this.top(h.x1), this.floor(h.x1));
     h.t = 0; h.high = 0.7 + 0.35 * g.r() + 0.25 * Math.max(0, h.y0 - h.y1); h.d = 0.26 + 0.06 * Math.hypot(h.x1 - h.x0, h.y1 - h.y0);
     this.leap(g);
   }
+  private raise(g: Guest): void { g.to = g.spot.size; g.z = g.spot.row === 2 ? 4 : g.spot.row === 0 ? 1.1 : 1.5; g.who!.view.piled = true; }
   private leap(g: Guest): void {
     const { body: b, hop: h } = g;
     b.mode = 'air'; b.airTime = b.groundTime = 0; b.hopping = false; if (Math.abs(h.x1 - h.x0) > 0.3) b.facing = h.x1 > h.x0 ? 1 : -1;
@@ -324,37 +354,49 @@ export class Crowd {
     else a.lookAt(face.x, face.y);
   }
 
-  /** The stair is no longer needed: everybody goes to where they like to live. */
+  /** The stair is no longer needed: they come down, a few steps to each side, and turn round to look up at the face. Nobody leaves the picture, and nobody goes near the water. */
   spread(): void {
     this.settled = true;
     this.settle();
-    for (const g of this.all) {
+    const { all } = this, n = all.length, rows = n > 16 ? 3 : 2;
+    [...all].sort((a, b) => (a.way === OFF ? a.home : a.wx) - (b.way === OFF ? b.home : b.wx)).forEach((g, i) => {
+      const x = ((i + 0.3 + 0.4 * g.r()) / n) * (GROUP[1] - GROUP[0] + GROUP[3] - GROUP[2]) + GROUP[0];
+      g.goal = x < GROUP[1] ? x : x - GROUP[1] + GROUP[2];
+      // In rows, as for a picture, the many far up the meadow.
+      const row = g.near ? i % rows : rows;
+      g.z = 1 - 0.3 * row; g.small = [HOME, 0.74, 0.6, 0.46][row]!; g.deep = [0, -1.1 - 0.5 * g.r(), -2.8 - 0.6 * g.r(), -4.3 - 1.4 * g.r()][row]!;
       // From the top, or those below would pull the stair away under the others.
       g.at = this.clock + (g.way === PILE ? 1.4 - 0.15 * g.spot.up + 0.5 * g.r() : 0.8 * g.r());
-      if (g.who && g.way === OFF) this.moveIn(g, true);
-    }
-  }
-  /** Who lives where: swimmers in the tarn, gliders on the hill, whoever climbs by the trunk, and everybody else spread over the land. */
-  private settle(): void {
-    const { giant, width, tree, zones } = this.page, water = zones.find((z) => z.kind === 'water')?.rect, wind = zones.find((z) => z.kind === 'wind')?.rect, n = this.all.length;
-    // Nobody under its hand, and nobody in the water who cannot float.
-    const free: [Tern, Tern][] = [[4, giant!.stair.x1 - 2], [giant!.x + 10, water ? water.x0 - 2 : width - 8]];
-    if (water) free.push([water.x1 + 2, width - 8]);
-    const long = free.reduce((s, [a, b]) => s + b - a, 0), rank = this.all.map((_, i) => i).sort((a, b) => (a * 0.618034) % 1 - (b * 0.618034) % 1);
-    this.all.forEach((g, i) => {
-      // Evenly, and whoever was drawn one after the other lives far apart.
-      let x = ((rank.indexOf(i) + 0.2 + 0.6 * g.r()) / n) * long;
-      for (const [a, b] of free) { if (x <= b - a) { x += a; break; } x -= b - a; }
-      const inks = g.drawing.strokes.filter((s) => s.tool === 'pen'), of = (ink: string) => inks.filter((s) => s.ink === ink).length > 0.6 * inks.length;
-      if (water && of('feather') && i % 2 === 0) x = lerp(water.x0 + 3, water.x1 - 3, g.r()); else if (wind && of('feather')) x = lerp(wind.x0 - 6, wind.x0 + 1, g.r()); else if (tree && inks.some((s) => s.ink === 'amber')) x = tree.x - 2 - 5 * g.r();
-      g.home = x; g.z = g.near ? (i % 3 === 0 && g.bed.h < 3 ? 4 : 1) : 0;
-      if (n > 0 && this.settled) { g.to = g.near ? HOME : AFAR; g.dy = g.near ? (g.z > 1 ? 0.3 : 0) : -0.1; }
+      if (g.who && g.way === OFF) this.turnUp(g);
     });
   }
-  private moveIn(g: Guest, now = false): void { g.k = g.to = g.near ? HOME : AFAR; g.dy = g.z > 1 ? 0.3 : 0; if (now) this.appear(g, g.home, true); }
+  /** Too late for the stair, out of the ground. */
+  private turnUp(g: Guest): void { const free = this.page.things!.act === ACT.FREE; g.to = g.small; g.dy = g.deep; this.appear(g, free ? g.home : g.goal, true); if (!free) g.way = LEAVE; }
+  /** Nobody is looking: everybody is where they like to live. */
+  goHome(): void { this.settle(); for (const g of this.all) { g.nap = 0; this.moveIn(g, g.who !== null); if (g.who) g.who.animator.dissolve = 0; } }
+  /** Who lives where: swimmers in the tarn, gliders on the hill, whoever climbs by the trunk, and everybody else spread over the land. */
+  private settle(): void {
+    const { tree, zones } = this.page, water = zones.find((z) => z.kind === 'water')?.rect, wind = zones.find((z) => z.kind === 'wind')?.rect;
+    // Whoever was drawn one after the other lives far apart.
+    const ranks = [true, false].map((near) => this.all.filter((g) => g.near === near).sort((a, b) => (a.i * 0.618034) % 1 - (b.i * 0.618034) % 1));
+    this.all.forEach((g, i) => {
+      const all = ranks[g.near ? 0 : 1]!, rank = all.indexOf(g);
+      // Nobody under its hand, and nobody in the water who cannot float.
+      let x = along(g.near ? PATHS : MEADOWS, (rank + 0.2 + 0.6 * g.r()) / all.length);
+      const inks = g.drawing.strokes.filter((s) => s.tool === 'pen'), of = (ink: string) => inks.filter((s) => s.ink === ink).length > 0.6 * inks.length;
+      if (water && of('feather') && i % 2 === 0) x = lerp(water.x0 + 3, water.x1 - 3, g.r()); else if (wind && of('feather')) x = lerp(wind.x0 - 6, wind.x0 + 1, g.r()); else if (tree && inks.some((s) => s.ink === 'amber')) x = tree.x - 2 - 5 * g.r();
+      // Every second one that lives there stands further in, and whoever is small in front.
+      const back = MEADOWS.some(([a, b]) => x > a && x < b) && (!g.near || rank % 2 === 1), front = g.near && !back && i % 3 === 0 && g.bed.h < 3, u = g.r();
+      // The small ones far up the meadow, where there is one: by the trunk the forest stands close.
+      const up = g.near ? 0.8 + 1.2 * u : x < 110 ? 2.3 + 2.2 * u : 1.3 + 1.2 * u;
+      g.home = x; g.z = back ? (g.near ? 0.5 : 0) - 0.5 * u : front ? 4 : g.near ? 1 : 0;
+      g.small = back ? (g.near ? MEADOW : AFAR) * (1.1 - 0.2 * u) : g.near ? HOME : AFAR; g.deep = back ? -up : front ? 0.3 : g.near ? 0 : -0.1;
+    });
+  }
+  private moveIn(g: Guest, now = false): void { g.k = g.to = g.small; g.dy = g.deep; if (now) this.appear(g, g.home, true); }
   private range(g: Guest): void { const own = (x: Tern) => (x - g.ox) / g.k, far = 2 + 3 * g.r(); g.mind = new Wander(g.who!.animator.p, own(Math.max(2, g.home - far)), own(Math.min(this.page.width - 4, g.home + far))); }
 
-  /** Down from the heap and home. Nobody watches whoever has left the picture. */
+  /** Down from the heap, and a few steps to where it stands to look. */
   private leave(g: Guest, dt: number): void {
     const { body: b, puppet: p } = g, v = g.who!.view;
     p.jump = p.hold = false;
@@ -362,9 +404,9 @@ export class Crowd {
       if (g.way === PILE) {
         if (this.clock < g.at) return;
         // Over the nearest side, in one leap or two.
-        const h = g.hop, s = this.page.giant!.stair, to = g.home > s.x1 && g.wx > s.x1 - 3 ? s.x1 + 2.5 + 2 * g.r() : Math.max(g.wx - 4.5, 40);
-        g.way = LEAVE; g.dy = 0; g.to = g.near ? HOME : AFAR; g.who!.animator.tumble = 0;
-        Object.assign(h, { x0: g.wx, y0: g.wy, x1: to, y1: this.floor(to), t: 0, d: 0.42 + 0.05 * (this.floor(to) - g.wy), high: 0.8 + g.r(), last: true });
+        const h = g.hop, s = this.page.giant!.stair, to = g.goal > s.x1 ? s.x1 + 2.5 + 2 * g.r() : Math.max(Math.min(g.wx - 3, g.goal), 40);
+        g.way = LEAVE; g.dy = g.deep; g.to = g.small; g.who!.animator.tumble = 0;
+        Object.assign(h, { x0: g.wx, y0: g.wy, x1: to, y1: this.floor(to) + g.dy, t: 0, d: 0.42 + 0.05 * (this.floor(to) - g.wy), high: 0.8 + g.r(), last: true });
         this.leap(g); return;
       }
       if (!this.fly(g, dt)) return;
@@ -372,30 +414,54 @@ export class Crowd {
       return;
     }
     if (this.clock < g.at) return;
-    g.way = LEAVE;
-    const left = (g.home - g.wx) / g.k;
-    if (Math.abs(left) < 0.8 || !g.seen && Math.abs(g.wx - (this.f?.camX ?? 0)) > 30) { g.way = LIVE; if (Math.abs(left) > 0.8) { this.appear(g, g.home, true); g.who!.animator.dissolve = 0; } else { this.put(g, g.wx, g.wy, g.k); this.range(g); } return; }
-    p.move = damp(p.move, Math.sign(left) * lerp(1, 1.7, g.sleepy), 5, dt);
-    if (b.mode === 'ground' && g.r() < 0.5 * dt) p.jump = true;
+    if (g.way !== LEAVE) { g.way = LEAVE; if (g.dy !== g.deep) { g.dy = g.deep; g.to = g.small; this.put(g, g.wx, this.floor(g.wx) + g.dy, g.k); } }
+    const left = (g.goal - g.wx) / g.k, { face } = this.page.giant!;
+    if (Math.abs(left) < (g.nap ? 3 : 0.8)) {
+      // There it stands, turned to the face, also what would roll on.
+      g.nap = 1; p.move = damp(p.move, 0, 8, dt); b.vx = damp(b.vx, 0, 5, dt); this.face(g, face.x);
+      if (this.clock % 7 < 5.4 - 2 * g.sleepy) g.who!.animator.lookAt(face.x, face.y); else g.who!.animator.lookAway();
+    } else { g.nap = 0; p.move = damp(p.move, Math.sign(left) * Math.min(lerp(1, 1.6, g.sleepy), 0.2 + 0.3 * Math.abs(left)), 5, dt); g.who!.animator.lookAt(face.x, face.y); }
+    if (b.mode === 'ground' && g.r() < (g.nap ? 0.06 : 0.5) * dt) p.jump = true;
     stepBody(b, p, g.page, dt); this.read(g);
   }
 
   // ---- they live ----
 
   private live(g: Guest, hero: Body | null, dt: number): void {
-    const { body: b, puppet: p } = g, a = g.who!.animator, { face } = this.page.giant!, off = hero ? Math.abs(hero.x - g.wx) : 99, near = off < 8;
-    const sleeps = this.night > 0.55 && g.sleepy < 0.75 && off > 3.5 && b.mode === 'ground' && this.rain < 0.2;
+    const { body: b, puppet: p, r } = g, a = g.who!.animator, { face } = this.page.giant!, { lift } = this.page.things!, off = hero ? Math.abs(hero.x - g.wx) : 99, near = off < 8 || lift > 0.1 && off < 20;
+    const tired = this.night > 0.55 && g.sleepy < 0.75 && off > 3.5 && b.mode === 'ground' && this.rain < 0.2;
+    // In the morning they wake one after the other.
+    if (tired) g.nap = 0.2 + 7 * g.sleepy; else if (g.nap > 0 && (g.nap = off < 3.5 ? 0 : g.nap - dt) <= 0 && a.mind.sleep > 0.5) { a.mind.sleep = 0.29; a.mind.feel(r() < 0.5 ? 'yawn' : 'stretch', 2.6); }
+    const sleeps = tired || g.nap > 0 && a.mind.sleep > 0.5;
     a.mind.sleep = damp(a.mind.sleep, sleeps ? 1 : 0, sleeps ? 0.5 : 3, dt); if (!sleeps && a.mind.sleep < 0.01) a.mind.sleep = 0;
     let input = g.mind.step(b, dt);
+    // Snow is to be looked at and to hop in, and a gale takes them along for a few steps.
+    const room = hero ? 0.35 * (g.k * g.bed.w + hero.rig.bounds.w) : 0, beside = hero !== null && hero.mode === 'ground' && Math.abs(hero.vx) < 0.5 && b.mode === 'ground' && g.dy > -0.7;
+    const gust = this.wind > 0.6 && (this.clock + 5 * g.sleepy) % 11 < 1.3;
     if (sleeps) { p.move = 0; p.jump = p.hold = false; input = p; }
     else if (canGlide(b.a) && this.page.zones.some((z) => z.kind === 'wind' && g.home > z.rect.x0 - 8 && g.home < z.rect.x0 + 3)) input = this.sails(g, input, dt);
+    // Whoever stands right by the one who is led makes room, and does not come back.
+    else if (beside && off < room) { p.move = (g.wx < hero.x ? -0.5 : 0.5) * (g.wx < 5 || g.wx > this.page.width - 7 ? -1 : 1); p.jump = p.hold = false; input = p; }
+    else if (beside && off < room + 1.5 && input.move * (hero!.x - g.wx) > 0) input.move = 0;
+    else if (gust && b.mode === 'ground') { p.move = g.wx < Math.min(g.home + 5, this.page.width - 7) ? 0.9 : 0; p.jump = p.hold = false; input = p; }
+    if (g.cheer > 0 && (g.cheer -= dt) <= 0 && !sleeps) input.jump = true;
     if (input.move !== 0 || b.mode !== 'ground' || Math.abs(b.vx) > 0.01 || input.jump || b.wet > 0 || b.settle !== 0 || Math.abs(b.pitch - b.ppitch) > 1e-4) stepBody(b, input, g.page, dt);
     else { b.eventCount = 0; b.px = b.x; b.py = b.y; b.clock += dt; }
     this.read(g);
-    if (this.rain > 0.3) { if ((g.awake -= dt) < 0) { g.awake = 5 + 8 * g.r(); a.dry(); } } else if (this.wet > 0.3 && g.awake < 99) { g.awake = 99; a.dry(); }
+    if (this.rain > 0.3) { if ((g.awake -= dt) < 0) { g.awake = 5 + 8 * r(); a.dry(); } } else if (this.wet > 0.3 && g.awake < 99) { g.awake = 99; a.dry(); }
+    else if (this.snow > 0.3 && !sleeps && (g.awake = Math.min(g.awake, 9) - dt) < 0) { g.awake = 4 + 7 * r(); if (r() < 0.6) a.mind.feel('shiver', 0.8); else g.cheer = 0.1; }
     const turn = (this.clock * 0.06 + 5 * g.sleepy) % 1;
-    if (hero && near && turn < 0.8) a.lookAt(hero.x, hero.y - 0.7 * hero.shape.height); else if (turn < 0.2 && Math.abs(face.x - g.wx) < 40) a.lookAt(face.x, face.y);
+    if (hero && near && (turn < 0.8 || lift > 0.1)) a.lookAt(hero.x, hero.y - 0.7 * hero.shape.height); else if (this.snow > 0.3 && turn < 0.5) a.lookAt(g.wx + 3, g.wy - 14); else if (turn < 0.2 && Math.abs(face.x - g.wx) < 40) a.lookAt(face.x, face.y);
     else if (turn < 0.5) { const o = this.all[(g.i * 7 + Math.floor(this.clock / 9)) % this.all.length]!; if (o !== g && Math.abs(o.wx - g.wx) < 9) a.lookAt(o.wx, o.wy - 1); else a.lookAway(); } else a.lookAway();
+  }
+  private up = false;
+  /** Somebody is set down after having been all the way up: the nearest are glad. */
+  private greet(hero: Body): void {
+    const { lift, act } = this.page.things!;
+    if (act !== ACT.FREE || lift > 0.95) { this.up = act === ACT.FREE; return; }
+    if (!this.up || lift > 0.02) return;
+    this.up = false;
+    this.all.filter((g) => g.way === LIVE && Math.abs(g.wx - hero.x) < 20).sort((a, b) => Math.abs(a.wx - hero.x) - Math.abs(b.wx - hero.x)).slice(0, 5).forEach((g, i) => { g.cheer = 0.25 + 0.18 * i; });
   }
   /** From the top of the hill out on the wind, now and then. */
   private sails(g: Guest, input: SimInput, dt: number): SimInput {
@@ -408,11 +474,15 @@ export class Crowd {
 
   // ---- one tick, one picture ----
 
+  private sorted = 0;
   /** 60 times a second. hero: whoever is led. */
   step(hero: Body | null): void {
     const dt = 1 / 60, t = this.page.things!;
     this.clock += dt;
+    // Those around whoever is led are seen first.
+    if (this.settled && hero && this.clock > this.sorted) { this.sorted = this.clock + 3; this.order.sort((a, b) => Math.abs(a.home - hero.x) - Math.abs(b.home - hero.x)); }
     this.load(dt);
+    if (hero && this.settled) this.greet(hero);
     if (this.coming >= 0) this.coming += dt;
     spring(this.sway, 0, 0.9, 0.12, dt); this.sway.x = clamp(this.sway.x, -1.6, 1.6);
     let there = 0;
@@ -420,13 +490,16 @@ export class Crowd {
       if (g.lost && !g.who) { there++; continue; }
       if (!g.who) continue;
       if (this.settled && g.way !== LIVE) this.leave(g, dt);
-      else if (g.way === OFF) { if (this.coming < g.at || this.coming < 0 || !this.f) continue; this.appear(g, this.edge(g)); g.pace = g.i ? 2 : 1; g.body.vx = g.pace * g.body.a.walkSpeed; }
+      else if (g.way === OFF) { if (this.coming < g.at || this.coming < 0 || !this.f || !this.alone(g)) continue; this.appear(g, this.edge(g)); g.pace = g.after || !g.i ? 1.2 : 2; g.body.vx = g.pace * g.body.a.walkSpeed; }
       else if (g.way === WALK) this.walk(g, hero, dt);
       else if (g.way === CLIMB) { if (g.rest > 0) { g.rest -= dt; g.body.eventCount = 0; g.body.px = g.body.x; g.body.py = g.body.y; if (g.rest <= 0) this.climb(g); } else if (this.fly(g, dt)) { if (g.hop.last) this.lie(g); else { this.stamp(g.wx, g.wy, 0.8, g); g.rest = 0.05; } } }
       else if (g.way === PILE) this.rests(g, hero, dt);
       else if (g.way === WATCH) { g.body.eventCount = 0; g.puppet.move = 0; g.puppet.jump = g.body.mode === 'ground' && g.r() < 0.25 * dt; this.face(g, t.act === ACT.COME ? 66 : this.page.giant!.face.x); const { body: b } = g, { x } = b; stepBody(b, g.puppet, g.page, dt); /* Joy, but on the spot. */ b.x = b.px = x; b.vx = 0; this.read(g); }
       else if (g.seen || Math.abs(g.wx - (hero?.x ?? 0)) < 24) { this.grow(g, dt); this.live(g, hero, dt); } else continue;
-      if (g.way === PILE || g.way === WATCH) { there++; this.gaze(g, hero, dt); }
+      // Whoever waits there before they come has not come yet.
+      if (g.way === PILE || g.way === WATCH) { if (this.coming >= 0) there++; this.gaze(g, hero, dt); }
+      // The stair does not wait for those who only come to look.
+      else if (g.way === WALK && !g.near) there++;
       g.who.animator.tick();
     }
     this.wet = this.rain > 0.3 ? 1 : Math.max(0, this.wet - dt / 3);
@@ -464,8 +537,9 @@ export class Crowd {
       a.sheet.x = g.body.x; a.sheet.y = g.body.y + 2;
       g.since += f.dt; n++;
       // Whoever lies still or is small moves in every second or third picture, never all in the same one.
-      const large = (f.ppt / f.dpr) * g.k * Math.max(g.bed.w, g.bed.h), every = a.dissolve > 0 || g.body.mode === 'air' && g.near ? 1 : large > 110 ? 1 : large > 45 || g.near && g.way === WALK ? 2 : 3;
-      if (every === 1 || (this.pictures + g.i) % every === 0 || g.since > 0.09) this.pose(g, g.since, alpha);
+      const { quality: q } = f, large = (f.ppt / f.dpr) * g.k * Math.max(g.bed.w, g.bed.h), every = a.dissolve > 0 || g.body.mode === 'air' && g.near ? 1 : large > 110 ? 1 : large > 45 || g.near && g.way === WALK ? 2 : 3, rest = every > 1 && q < 2 ? every + 1 : every;
+      g.who.view.plain = !g.near || q === 0 && g.way === PILE;
+      if (rest === 1 || (this.pictures + g.i) % rest === 0 || g.since > (q < 2 ? 0.14 : 0.09)) this.pose(g, g.since, alpha);
     }
     this.pictures++;
     this.posed = n;
@@ -500,14 +574,14 @@ export class Crowd {
     return g.lights;
   }
   /** Behind and in front of whoever is led. night 0..1. */
-  drawBack(f: Frame, night: number): void { this.night = night; this.draw(f, 0, night); }
+  drawBack(f: Frame, night: number): void { this.draw(f, 0, night); }
   drawFront(f: Frame, night: number): void { this.draw(f, 1, night); }
 
   // ---- one of them is led ----
 
-  /** Whoever stands under that point of the world, if one may lead it. */
-  at(x: number, y: number): Being | null {
-    let best: Being | null = null, off = 1;
+  /** Whoever stands under that point of the world, if one may lead it. off: how near somebody else is already, see Stage.hits. */
+  at(x: number, y: number, off = 1): Being | null {
+    let best: Being | null = null;
     const m = this.f ? (22 * this.f.dpr) / this.f.ppt : 0.5;
     for (const g of this.all) {
       if (!g.who || g.way < LEAVE || g.who.view.piled || g.who.animator.dissolve > 0.3) continue;
@@ -530,7 +604,7 @@ export class Crowd {
   }
   give(who: Being, body: Body): void {
     const g = this.guest(who.drawing, this.all.reduce((m, q) => Math.max(m, q.i), -1) + 1, true);
-    g.who = who; g.asked = 0; g.body = body; g.shown = Object.create(body) as Body; g.way = this.settled ? LIVE : WATCH; g.home = clamp(body.x, 4, this.page.width - 6); g.z = 1;
+    g.who = who; g.asked = 0; g.body = body; g.shown = Object.create(body) as Body; g.way = this.settled ? LIVE : WATCH; g.home = clamp(body.x, 4, this.page.width - 6); g.z = 1; g.small = HOME;
     g.to = HOME;
     const { x, y } = body;
     // What it stood on is no ledge to them: it comes down.

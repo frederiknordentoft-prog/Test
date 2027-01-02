@@ -316,7 +316,7 @@ export class CreatureView {
     this.night = out * (this.dark ?? (NIGHTLY[page?.id ?? 'shore'] ?? 0) * lerp(1, STAYS, Math.max(0, this.wash)));
     // Brighter in motion, and by day only a shimmer.
     this.burns = damp(this.burns, lerp(0.34, 0.95, this.night) + (b ? 0.22 * Math.min(1, Math.abs(b.vx) / b.a.walkSpeed) : 0), 3, this.passed);
-    this.surface_ = page?.shy ? waterAt(page, b?.x ?? 0)?.rect.y0 ?? 1e9 : 1e9;
+    this.surface_ = page?.shy || page?.giant ? waterAt(page, b?.x ?? 0)?.rect.y0 ?? 1e9 : 1e9;
     l.fill(0);
     if (!b || this.night === 0) return;
     const t = page?.things, worms = page?.swarm;

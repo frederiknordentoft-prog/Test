@@ -258,6 +258,18 @@ describe('the last page', () => {
     // It goes straight on into the day.
     const gaps = notes.filter((n) => n.t > 6).map((n) => n.t).sort((a, b) => a - b); for (let i = 1; i < gaps.length; i++) expect(gaps[i]! - gaps[i - 1]!).toBeLessThan(4.2);
   });
+  it('gets home ten seconds after the first colour, and even if the book is closed over it; then the table has the room', () => {
+    for (const shut of [99, 7.5, 12.7]) {
+      const { notes } = played((t) => (t < shut ? { act: t < 1 ? ACT.WAKE : ACT.COLOUR, warmth: Math.min(1, t / 5) } : { place: 'table', act: undefined }), 30), felt = notes.filter((n) => n.inst === 'felt' && n.midi >= 62 && n.t > 3.5 && n.t < 11.8).map((n) => n.midi % 12);
+      expect(felt.join(), `shut at ${shut}`).toContain('4,8,6,9,6,4,2');
+      expect(notes.some((n) => n.inst === 'felt' && n.midi === 62 && n.t > 11 && n.t < 11.7)).toBe(true);
+      if (shut < 99) { const late = notes.filter((n) => n.t > 12 && n.inst === 'felt').map((n) => n.t); expect(Math.min(...late)).toBeGreaterThan(14); expect(late.length).toBeGreaterThan(3); }
+    }
+  });
+  it('lets nobody walk or call while the book is held upright, and nobody catches up afterwards', () => {
+    const { heard } = played(() => ({ act: ACT.COME, crowd: 0.1 }), 60, (e, t) => e.crowd({ coming: t > 10 && t < 45 ? 0 : 20, there: 4, voices })), within = (a: number, b: number, id: string) => heard.filter((h) => h.at > a && h.at < b && h.id.includes(id)).length;
+    expect(within(10.5, 45, '')).toBe(0); expect(within(45, 48, 'happy')).toBeLessThan(7); expect(within(45, 48, 'step')).toBeGreaterThan(3);
+  });
   it('is heard on waking even if the sheet has not gone yet', () => {
     expect(played((t) => ({ act: t < 1 ? ACT.FACE : ACT.WAKE }), 4, (e) => e.duck(1)).notes.length).toBe(4);
   });

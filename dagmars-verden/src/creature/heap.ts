@@ -5,13 +5,13 @@ import type { Tern } from '../core/types';
 
 /** x and height of what it lies on, both from the foot of the heap: the end of the stair is x 0, and its foot has a negative x. size: times as big as drawn. row 0 behind everybody, 1 in the heap, 2 in front of whoever walks over it. */
 export type Spot = { x: Tern; up: Tern; size: number; row: 0 | 1 | 2 };
-const CELL = 0.25, /** dx for one tern up. */ SLOPE = 2;
+const CELL = 0.25;
 /** So much of a body lies over the line: a head, two ears. Where they are few, more: they are not to make themselves small. */
 const OVER = 0.3, FEW_OVER = 0.62;
 
-/** sizes: width and height of each, lying down, as drawn. high: how high the stair gets. */
-export function heap(sizes: readonly { w: Tern; h: Tern }[], high: Tern, r: Rng): Spot[] {
-  const foot = -SLOPE * high, line = (x: Tern) => clamp(x > 0.6 ? high - 2 * (x - 0.6) : (x - foot) / SLOPE, 0, high), n = Math.ceil((4 - foot) / CELL), from = foot - 2, pile = new Float32Array(n);
+/** sizes: width and height of each, lying down, as drawn. high: how high the stair gets, steep: terns up for one along. */
+export function heap(sizes: readonly { w: Tern; h: Tern }[], high: Tern, r: Rng, steep = 0.5): Spot[] {
+  const foot = -high / steep, line = (x: Tern) => clamp(x > 0.6 ? high - 2 * (x - 0.6) : (x - foot) * steep, 0, high), n = Math.ceil((4 - foot) / CELL), from = foot - 2, pile = new Float32Array(n);
   const few = 1 - smooth(3, 14, sizes.length), over = lerp(OVER, FEW_OVER, few);
   // The same chances for every try, so that only the size decides.
   const chance = sizes.map(() => r()), at = (x: Tern) => clamp(Math.round((x - from) / CELL), 0, n - 1);

@@ -312,7 +312,9 @@ export class Animator {
   floorAt: Ground = (x) => this.page?.shades ? floorAt(this.page, x) : this.onLedge(x, this.page ? profileAt(this.page.ground, x) : this.ground(x));
   private onLedge(x: Tern, g: Tern): Tern {
     const b = this.body, l = b && b.ledge >= 0 ? this.page?.ledges[b.ledge] : undefined;
-    return l && x > l.x0 - 0.1 && x < l.x1 + 0.1 && l.y < g ? l.y : g;
+    // Around the palm there are fingers and a wrist: no leg hangs down past them.
+    const past = l && this.page!.giant && l === this.page!.ledges.at(-1) ? 3 : 0.1;
+    return l && x > l.x0 - past && x < l.x1 + past && l.y < g ? l.y : g;
   }
   /** The floor as a body feels it. Whoever climbs feels a wall all the way up; on one it cannot get over, the head slides off well below the rim. */
   private feel(b: Body, p: PageDef['ground'], x: Tern): Tern {

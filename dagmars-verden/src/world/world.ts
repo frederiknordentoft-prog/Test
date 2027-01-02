@@ -254,12 +254,14 @@ export class World {
   }
   /** Draw the stretches that are on screen. Those with little between them share a call: a few unseen triangles cost less. */
   private ranges(f: Frame, l: Layer, rs: readonly Range[]) {
-    const par = l.offset[0], half = f.resX / f.ppt / 2 + 1.6, mid = l.offset[1] + f.camX * par;
+    const par = l.offset[0], half = f.resX / f.ppt / 2 + 1.6, mid = l.offset[1] + f.camX * par, ax = this.anchor[0]!;
     // Heights only count for what stays where it was laid: not for the frame near the eye, long shadows, or what is lifted.
     const free = l.def.sill || l.def.duck || rs === l.cast || l.moved.at[2] === 1, tall = free ? 1e9 : f.resY / f.ppt / 2 + 1.6, high = l.offset[2] + f.camY * par;
     let first = -1, end = -1;
     for (const r of rs) {
-      if (l.moved.at[2] !== 3 && (r.x1 < mid - half || r.x0 > mid + half || r.y1 < high - tall || r.y0 > high + tall)) continue;
+      // Where the middle of the picture is for the nearest and for the farthest of it.
+      const own = r.p0 <= r.p1, m = own ? lerp(ax, f.camX, r.p0) : mid, n = own ? lerp(ax, f.camX, r.p1) : mid;
+      if (l.moved.at[2] !== 3 && (r.x1 < Math.min(m, n) - half || r.x0 > Math.max(m, n) + half || r.y1 < high - tall || r.y0 > high + tall)) continue;
       if (first >= 0 && r.first - end < 1200) { end = r.first + r.count; continue; }
       if (first >= 0) this.call(l, first, end);
       first = r.first; end = r.first + r.count;

@@ -42,7 +42,7 @@ const V = SAMPLE_VOICES;
 const many = (n: number) => Array.from({ length: n }, (_, i) => { const u = (i * 0.618) % 1, v = Object.values(V)[i % 4]!; return { ...v, pitch: 90 * 7 ** u, formant: 0.7 + u, seed: 100 + i }; });
 /** The last page from the silence to the free day, with n who come. Times as in sim/finale.ts; the face is drawn in six seconds. */
 const finale = (n: number): Scene => {
-  const voices = many(n), come = 9, climb = come + Math.min(20, 5 + 0.45 * n), lift = climb + 10, face = lift + 3.6, wake = face + 8, colour = wake + 3.2, free = colour + 9;
+  const voices = many(n), come = 11.5, climb = come + Math.min(20, 5 + 0.45 * n), lift = climb + 10, face = lift + 3.6, wake = face + 8, colour = wake + 5.5, free = colour + 12;
   const acts = [0, 6.5, come, climb, lift, face, wake, colour, free], sky = { ...MORNING };
   return { dur: free + 26, every: (e, t) => {
     const act = acts.reduce((a, s, i) => (t >= s ? i : a), 0), there = Math.round(n * ramp(t, come + 3.5, climb) ** 0.8), warmth = ramp(t, colour, colour + 4);
@@ -50,7 +50,7 @@ const finale = (n: number): Scene => {
     e.ambience(whiteAir(60, sky, 0, warmth)); e.duck(t > face + 0.4 && t < wake ? 1 : 0);
     if (act >= ACT.WAIT) e.crowd({ coming: act === ACT.COME ? n - there : 0, there, voices, pan: -0.3 });
   }, cues: [...[0.5, 1.05, 1.6, 2.15, 2.7, 3.25, 3.8, 4.35, 4.9, 5.45].map((t): Cue => [t, (e) => e.footstep('blank', 9)]), ...Array.from({ length: 14 }, (_, i): Cue => [climb + 1 + 0.6 * i, (e) => e.footstep('paper', 9)]),
-    [6.6, (e) => e.play('giantTurn')], [8, (e) => e.play('giantBreath', { gain: 0.8 })], [lift, (e) => e.play('palmUp')], [face + 0.3, (e) => e.play('sheetOpen', { rate: 0.62 })], [wake, (e) => e.play('gleam')], [wake + 0.5, (e) => e.play('giantBreath')], [wake + 1.9, (e) => e.play('giantBlink')], [colour, (e) => e.play('reveal')]] };
+    [8.1, (e) => e.play('giantTurn')], [9.8, (e) => e.play('giantBreath', { gain: 0.8 })], [lift, (e) => e.play('palmUp')], [face + 0.3, (e) => e.play('sheetOpen', { rate: 0.62 })], [wake, (e) => e.play('gleam')], [wake + 0.5, (e) => e.play('giantBreath')], [wake + 1.9, (e) => e.play('giantBlink')], [colour, (e) => e.play('reveal')]] };
 };
 /** A free day by another light. */
 const day = (w: Partial<Weather>, x = 60): Scene => ({ dur: 62, cues: [], every: (e) => { const sky = { ...MORNING, hour: 11, ...w }; e.ambience(whiteAir(x, sky, nightOf(sky.hour), 1)); e.music({ place: 'white', pulse: 0.5, melody: 1, warmth: 1, act: ACT.FREE, sky }); } });

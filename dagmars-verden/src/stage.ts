@@ -142,8 +142,9 @@ export class Stage {
     this.page = livePage(PAGES[id], o.restored, o.hooked); this.hooked = this.page.things!.hooked;
     this.world = new World(k.gl, this.page, o.finale.weather);
     // Viskeren has been found, and sits by its path.
-    if (o.finale.face) { this.world.wispProgress = 1; this.world.wispX = 1e4; }
+    if (o.finale.face && !o.finale.before) { this.world.wispProgress = 1; this.world.wispX = 1e4; }
     this.finale = this.page.giant ? new Finale(k, this.page, this.world, host, { ...o.finale, restored: o.restored }) : null;
+    if (this.finale) Object.assign(this.finale.sheets, o.drafts);
     this.draftKept = o.draft; this.attempts = o.attempts;
     if (o.hero) this.arrive(o.hero, o.from);
     const room = this.flock ? Math.min(FLOCK - 1, this.haunts.length) : this.haunts.length;
@@ -164,7 +165,8 @@ export class Stage {
     this.hero = who;
     this.run = new PageRun(this.page, who.rig, who.abilities, { restored: this.o.restored, attempts: this.attempts, at: this.o.at, strong: this.o.strong });
     this.at = this.run.checkpoint();
-    if (from > 0) { const x = this.page.exitX - 3; this.run.body = createBody(who.rig, who.abilities, x, this.floor(x)); this.run.body.facing = -1; }
+    const at = this.o.finale.before && this.finale ? this.page.things!.palm.x : from > 0 ? this.page.exitX - 3 : null;
+    if (at !== null) { this.run.body = createBody(who.rig, who.abilities, at, this.floor(at)); this.run.body.facing = from > 0 ? -1 : 1; }
     else this.run.body.facing = 1;
     this.bind(who, this.run.body);
   }
@@ -394,6 +396,7 @@ export class Stage {
     if (this.sheet.isOpen && !this.waking && !this.shut) { this.sheet.down(p); return; }
     if (this.wake && !this.o.firstWake) this.wake.skip();
     if (this.lost) { this.openSheet(); return; }
+    if (this.finale) this.finale.tapped = true;
     // Also while it wakes up: a finger that is already pointing the way counts as soon as it stands.
     if (this.pick) this.point();
     const go = this.finger ? null : this.meant(p);
@@ -405,8 +408,8 @@ export class Stage {
   private meant(p: Ptr): (() => void) | 'sun' | null {
     const { finale, run } = this;
     if (!finale) { const d = this.otherAt(p); return d && (() => this.lead(d)); }
-    if (this.waking || this.wake || run && this.hits(run.body, p, 1) < 1) return null;
-    const on = finale.touch(this.f, p);
+    if (this.waking || this.wake) return null;
+    const on = finale.touch(this.f, p, run ? this.hits(run.body, p, 1) : 1);
     return on === 'face' ? () => this.openFace() : on === 'cloud' ? () => finale.stir() : on === 'sun' || !on ? on : () => this.leadGuest(on);
   }
   /** It did not mean the creature, but the way there. */
@@ -501,6 +504,8 @@ export class Stage {
     let b = run.body;
     const free = !this.sheet.isOpen && !this.wake && !this.leftOnce && !finale?.holds;
     const input = this.wake ? this.wake.input : free ? this.pilot?.(run) ?? this.input(performance.now()) : STILL;
+    // The hand does not go up before the pen is put away.
+    if (finale && (this.sheet.isOpen || this.waking)) this.page.things!.waits = Math.min(0, this.page.things!.waits);
     // While it lies on the paper nothing happens to it out here. The hand does not wait for the pen, but it takes its time.
     if (this.sheet.isOpen && !this.shut && !this.wake && (this.onPaper || hunted) || hunted && (off || this.wake && !input.move && !this.wake.done)) run.wait(); else run.step(input);
     if (off) return;
@@ -601,7 +606,11 @@ export class Stage {
   /** What moves by itself is heard, and shakes the ground a little. */
   private hear(f: Frame) {
     const { audio } = this.k, { lever, sleeper, things: t, id } = this.page, b = this.run?.body, x = b ? b.x : f.camX, y = b ? b.y : 0, air = AIR[id], a = this.air;
-    if (this.finale) { this.finale.hear(f, x); audio.ambience(this.finale.air(x, this.warmth(f))); return; }
+    if (this.finale) {
+      const under = b ? smooth(0.6, 1, b.wet) : 0;
+      if (b && under > 0.9 && b.mode === 'ground' && f.time % 4.3 < f.dt) audio.play('bubbles', { pan: this.pan(b.x), gain: 0.6 });
+      this.finale.hear(f, x); audio.ambience(this.finale.air(x, this.warmth(f), under)); return;
+    }
     Object.assign(a, NO_AIR, air);
     a.wind = air.wind * (air.leaves || b && b.wind.fy + b.wind.fx !== 0 ? 1 : 0.7); a.sea = air.sea * (1 - 0.6 * smooth(8, 50, f.camX)); a.water = 0;
     if (this.water) { const { x0, x1 } = this.water; a.water = (air.water ?? 0) * (1 - 0.8 * smooth(2, 20, Math.max(x0 - x, x - x1))); }
@@ -986,7 +995,7 @@ export class Stage {
   }
   private readonly hidden = new Float32Array(4);
   /** Nobody steps the page now: a breath must not hang in the air. */
-  hush() { if (this.finale) { this.k.audio.ambience(this.finale.air(0, 0)); return; } Object.assign(this.air, { breath: 0, rub: 0, hush: 0 }); this.k.audio.ambience(this.air); if (this.page.web) this.k.audio.thread(0); }
+  hush() { if (this.finale) { this.finale.hush(); return; } Object.assign(this.air, { breath: 0, rub: 0, hush: 0 }); this.k.audio.ambience(this.air); if (this.page.web) this.k.audio.thread(0); }
   /** Give the big textures back while something else covers the page. The next draw() makes them again. */
   rest() { this.hush(); this.scene?.dispose(); this.scene = null; }
 

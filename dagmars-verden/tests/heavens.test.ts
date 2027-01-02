@@ -44,5 +44,11 @@ describe('the sky one can reach', () => {
     }
     expect(seen).toEqual([...KINDS.slice(1), 'clear']);
   });
+  it('lets the sun tug at its way in turn with the clouds, until it has been led', () => {
+    const f = frame(), h = new Heavens(), x = () => { let a = 1, b = -1; for (let i = 0; i < 18 * 60; i++) { h.update(f); a = Math.min(a, h.sun.x); b = Math.max(b, h.sun.x); } return b - a; };
+    const all = Heavens as unknown as { known: boolean; moved: boolean }; all.known = all.moved = false;
+    expect(x()).toBeGreaterThan(0.02); expect(h.now.hour).toBe(MORNING.hour);
+    h.lead(f, ...at(h.sun)); h.let(); run(h, f, 2); expect(x()).toBeLessThan(1e-4);
+  });
   it('comes back as it was left', () => { const h = new Heavens({ hour: 22, cloud: 0.85, rain: 0, snow: 0.85, wind: 0.14 }); expect(h.weather).toBe('snow'); expect(h.lies).toBeGreaterThan(0.5); expect(h.night).toBe(1); });
 });

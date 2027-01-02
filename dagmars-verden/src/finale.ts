@@ -7,7 +7,7 @@ import { clamp, damp, lerp, smooth } from './core/math';
 import type { Ptr } from './core/pointer';
 import type { Drawing, Stroke } from './core/types';
 import { Crowd } from './crowd';
-import { goTo } from './sim/finale';
+import { goTo, setBefore } from './sim/finale';
 import type { Body } from './sim/body';
 import { ACT, profileAt, type Giant, type PageDef, type Things } from './sim/page';
 import type { World } from './world';
@@ -22,14 +22,12 @@ export type FinaleHost = {
   over(): void;
   weather(w: Weather): void;
 };
-export type FinaleOptions = { restored: boolean; everybody: readonly Drawing[]; face: Stroke[] | null; sketch: Stroke[] | null; weather?: Weather };
+export type FinaleOptions = { restored: boolean; everybody: readonly Drawing[]; face: Stroke[] | null; sketch: Stroke[] | null; weather?: Weather; /** The book was closed up on the hand: before the face was drawn, or before anybody had seen it wake. */ before?: typeof ACT.FACE | typeof ACT.WAKE };
 
-/** All of the land: terns across, where its middle is, seconds out to it, and until a touch closes the book sooner. */
-const LAND = { view: 95, x: 86, foot: 0.17, out: 4.2, still: 6.5 } as const;
-/** Seconds before its face until the sheet unfolds, the picture stays that near once it lives, and its first look at whoever holds the book. */
-const UNFOLDS = 1.5, NEAR = 1.9, AT_YOU = 2.1, WOKEN = 3.2;
-/** Seconds after the last touch of the sky until it is saved, when the weather has come. */
-const SKY_S = 6;
+/** All of the land: terns across, where its middle is, seconds out to it, and until a touch closes the book: then the tune has come home. */
+const LAND = { view: 95, x: 86, foot: 0.17, out: 4.2, still: 10.5 } as const;
+/** Seconds before its face until the sheet unfolds. Since it began to live: until the picture draws back, until it has looked long enough at whoever holds the book, and until the colour comes, when it has met the small one. See OPENING in world/giant.ts. */
+const UNFOLDS = 1.5, NEAR = 4.3, AT_YOU = 4.5, WOKEN = 5.5;
 /** What one walks on there, from the shore to the crags. */
 const LAND_UNDER: readonly [x: number, Surface][] = [[46, 'sand'], [104, 'grass'], [128, 'mud'], [149, 'moss'], [1e9, 'rock']];
 
@@ -37,18 +35,23 @@ export class Finale {
   readonly crowd: Crowd; readonly t: Things; private readonly g: Giant;
   /** The sheet over its face is open, or the picture is still on its way from there. */
   facing = false;
+  /** Something has touched the glass since the last picture, however briefly. */
+  tapped = false;
   /** Lines on the sheets of those who were led and left. */
   readonly sheets: Record<string, Stroke[]> = {};
   private face: Stroke[] | null; private sketch: Stroke[] | null;
   private was: number; private unfolded = false; private due = false;
-  private k = 1; private readonly look: Look = { x: 0, y: 0, view: 40 }; private skyIn = -1;
+  private k = 1; private readonly look: Look = { x: 0, y: 0, view: 40 };
 
   constructor(private kit: Kit, private page: PageDef, private world: World, private host: FinaleHost, o: FinaleOptions) {
+    if (o.before) setBefore(page.things!, o.before);
     this.t = page.things!; this.g = page.giant!; this.was = this.t.act;
     this.crowd = new Crowd(kit, page, o.everybody, o.restored);
     this.face = o.face; this.sketch = o.sketch;
     if (o.restored) this.k = 0;
-    if (o.face) this.giant.setFace(o.face, kit.ink, true);
+    if (o.before) this.crowd.heaped();
+    this.due = o.before === ACT.WAKE;
+    if (o.face) this.giant.setFace(o.face, kit.ink, !this.due);
   }
   private get giant() { return this.world.giant!; }
   private get heavens() { return this.world.heavens!; }
@@ -79,16 +82,18 @@ export class Finale {
 
   // ---- hands ----
 
-  /** What a touch there is meant for, before it shows the way; null when it is for nobody. */
-  touch(f: Frame, p: Ptr): 'face' | 'sun' | 'cloud' | Being | null {
-    if (this.blank) return 'face';
+  /** What a touch there is meant for, before it shows the way; null when it is for nobody. off: how near whoever is led is, under 1 it is touched. */
+  touch(f: Frame, p: Ptr, off: number): 'face' | 'sun' | 'cloud' | Being | null {
+    if (this.blank) return off < 1 ? null : 'face';
     if (!this.free) return null;
     const { x, y } = screenToWorld(f, p.x, p.y);
-    return this.giant.hit(x, y) === 'face' ? 'face' : this.crowd.at(x, y) ?? this.heavens.hit(f, p.x, p.y);
+    return off < 1 ? this.crowd.at(x, y, off) : this.giant.hit(x, y) === 'face' ? 'face' : this.crowd.at(x, y) ?? this.heavens.hit(f, p.x, p.y);
   }
-  lead(f: Frame, p: Ptr) { this.heavens.lead(f, p.x, p.y); this.kit.audio.sun(clamp((p.x * f.dpr) / f.resX, 0, 1)); this.skyIn = SKY_S; }
-  release() { this.heavens.let(); }
-  stir() { this.heavens.stir(); this.kit.audio.play('cloudTouch'); this.skyIn = SKY_S; }
+  lead(f: Frame, p: Ptr) { this.heavens.lead(f, p.x, p.y); this.kit.audio.sun(clamp((p.x * f.dpr) / f.resX, 0, 1)); }
+  release() { this.heavens.let(); this.keepSky(); }
+  stir() { this.heavens.stir(); this.kit.audio.play('cloudTouch'); this.keepSky(); }
+  /** What is on its way there, not what is seen now: the book may be closed in a moment. */
+  private keepSky() { this.host.weather({ ...this.heavens.want }); }
   leave(who: Being, body: Body) { this.crowd.give(who, body); }
   choose(who: Being): Body | null {
     const body = this.crowd.take(who);
@@ -107,17 +112,18 @@ export class Finale {
     this.was = act;
     if (act !== was) {
       if (act === ACT.COME) this.crowd.come();
-      if (act === ACT.FREE && was === ACT.COLOUR) this.host.over();
+      // With the book shut nobody sees them go.
+      if (act === ACT.FREE && was === ACT.COLOUR) { this.host.over(); this.crowd.goHome(); }
     }
     if (act === ACT.FACE && !this.unfolded && t.actT > UNFOLDS && !this.due) { this.unfolded = true; now = 'unfold'; }
     if (this.due && closed) { this.due = false; giant.wake(); }
     if (t.act === ACT.WAKE && giant.awake > WOKEN) { goTo(t, ACT.COLOUR); this.was = ACT.COLOUR; this.crowd.spread(); now = 'colour'; }
-    if (act === ACT.COLOUR && t.actT > LAND.still && pressed) goTo(t, ACT.FREE);
+    if (act === ACT.COLOUR && t.actT > LAND.still && (pressed || this.tapped)) goTo(t, ACT.FREE);
+    this.tapped = false;
     // It looks at whoever holds the book, and then at the small one.
     if (act < ACT.WAKE || act === ACT.WAKE && giant.awake > AT_YOU || act > ACT.WAKE && !this.waking) { if (hero && act > ACT.WAIT) giant.lookAt(hero.x, hero.y - hero.shape.height / 2); } else giant.lookAt();
-    if (this.skyIn >= 0 && (this.skyIn -= f.dt) < 0) this.host.weather({ ...this.heavens.now });
     giant.posing = this.facing && (!closed || this.due);
-    this.f = f; this.crowd.rain = this.heavens.now.rain;
+    this.f = f; { const { rain, snow, wind } = this.heavens.now; Object.assign(this.crowd, { rain, snow, wind, night: this.night }); }
     this.crowd.update(f, alpha);
     return now;
   }
@@ -130,19 +136,23 @@ export class Finale {
   private readonly heard = { act: 0, actT: 0, lifts: 0, awake: 99 };
   private pan(x: number) { return this.f ? clamp(((x - this.f.camX) * this.f.ppt) / this.f.resX, -0.8, 0.8) : 0; }
   get score() { const { t } = this; return { act: t.act, crowd: clamp(t.there / 40, 0, 1), sky: this.heavens.now }; }
-  air(x: number, warmth: number) { return whiteAir(x, this.heavens.now, this.night, warmth); }
+  /** under 0..1: how deep in the tarn. */
+  air(x: number, warmth: number, under = 0) { return { ...whiteAir(x, this.heavens.now, this.night, warmth), under, deepwater: 0.7 * under }; }
+  /** Nobody steps the page now: no feet, and nobody calls. Those who have come have come. */
+  hush() { this.kit.audio.crowd({ coming: 0, there: this.t.act === ACT.COME ? this.t.there : 0 }); this.kit.audio.ambience(this.air(0, 0)); }
   hear(f: Frame, x: number): void {
     const { heard: h, t, giant: { awake }, crowd } = this, { audio } = this.kit, pan = this.pan(this.g.x), same = h.act === t.act;
     const turned = (at: number) => t.act === ACT.SEEN && t.actT >= at && (!same || h.actT < at), woken = (at: number) => awake >= at && h.awake < at;
-    if (turned(0.2)) audio.play('giantTurn', { pan });
-    if (turned(1.9)) audio.play('giantBreath', { pan, gain: 0.8 });
+    if (turned(1.6)) audio.play('giantTurn', { pan });
+    if (turned(3.3)) audio.play('giantBreath', { pan, gain: 0.8 });
     if (t.lifts !== h.lifts && t.lifts) audio.play(t.lifts > 0 ? 'palmUp' : 'palmDown', { pan: this.pan(t.palm.x) });
     if (t.act === ACT.FREE && h.lifts > 0 && t.lifts === 0) audio.play('giantHum', { pan });
     if (awake < 90) {
       if (woken(0)) audio.play('gleam');
       if (woken(0.5)) audio.play('giantBreath');
       if (woken(1.8)) audio.play('giantBlink');
-      if (t.act === ACT.FREE && woken(2.9)) audio.play('giantHum');
+      if (woken(4.05)) audio.play('giantBlink', { pan, gain: 0.6 });
+      if (t.act === ACT.FREE && woken(AT_YOU + 0.3)) audio.play('giantHum');
     }
     if (this.voices.length < crowd.size && f.time % 0.5 < f.dt) this.voices = crowd.voices;
     audio.crowd({ coming: t.act === ACT.COME ? t.guests - t.there : 0, there: t.act === ACT.COME ? t.there : 0, voices: this.voices, pan: clamp((Math.min(x, this.g.stair.x0) - f.camX) / 30, -1, 1) });
@@ -181,10 +191,12 @@ export class Finale {
       // Much white and somebody small in it. From the top of the dune one sees who sits by the path, and the nearer, the larger.
       const u = smooth(23, 36, x), x0 = x - 9, x1 = far + 4, view = lerp(54, Math.max(54, x1 - x0), u);
       look.view = view; look.x = lerp(x + 13, (x0 + x1) / 2, u); look.y = this.above(look.x, view, lerp(0.2, 0.15, u), tall);
-    } else if (act === ACT.SEEN) box(look, x - 9, far + 4, high - 2, y + 5, tall);
-    // First one only hears them. Then there is room for everybody.
-    else if (act === ACT.COME) { const u = smooth(0.8, 4, actT); box(look, lerp(x - 9, Math.min(x - 9, g.stair.x0 - 32), u), far + 4, high - 2, 5, tall); }
-    else if (act === ACT.CLIMB) box(look, Math.min(x - 8, g.stair.x0 - 2), far + 2, high, Math.max(y + 4, -t.stair / 2), tall);
+    }
+    // It is seen: the picture comes to rest where it was going, and then something else moves.
+    else if (act === ACT.SEEN) { /* As it was. */ }
+    // While one only hears them, room is made behind whoever is led: each is to be seen there. The more they are, the further back.
+    else if (act === ACT.COME) { const u = smooth(0.1, 2, actT), many = smooth(6, 25, t.guests), x0 = x - 9, x1 = far + 4; box(look, lerp(x0, Math.min(x - 17, lerp(99, g.stair.x0 - 32, many)), u), lerp(x1, lerp(far - 1, x1, many), u), high - 2, 5, tall); }
+    else if (act === ACT.CLIMB) box(look, Math.min(x - 8, g.stair.x0 - 2), far + 2, high, Math.max(y + 4, 1.2), tall);
     else if (act < ACT.COLOUR) box(look, Math.min(x, t.palm.x) - 6, far, high, y + 2.5, tall);
     else {
       box(look, Math.min(x, t.palm.x) - 6, far, high, y + 2.5, tall);
@@ -197,7 +209,7 @@ export class Finale {
     const { k } = this;
     out.x = lerp(out.x, look.x, k); out.y = lerp(out.y, look.y, k); out.view = lerp(out.view, look.view, k);
     // From rest it sets off gently.
-    return act === ACT.COLOUR ? 6 : k > 0.5 ? act === ACT.CLIMB || act === ACT.LIFT ? lerp(0.2, 1.5, smooth(0, 0.9, actT)) : 1.5 : 0;
+    return act === ACT.COLOUR ? 6 : act === ACT.SEEN ? 2.5 : k > 0.5 ? act === ACT.CLIMB || act === ACT.LIFT ? lerp(0.2, 1.5, smooth(0, 0.9, actT)) : 1.5 : 0;
   }
   private land(out: Look, tall: number) { out.view = LAND.view; out.x = LAND.x; out.y = this.above(LAND.x, LAND.view, LAND.foot, tall); }
   private above(x: number, view: number, foot: number, tall: number) { return profileAt(this.page.ground, clamp(x, 0, this.page.width)) - (0.5 - foot) * view * tall; }

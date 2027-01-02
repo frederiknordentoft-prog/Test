@@ -5,7 +5,7 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 ## Afprøvet på pc
 | Hvad | Resultat |
 |---|---|
-| Enhedstests | 590 af 590 |
+| Enhedstests | 604 af 604 |
 | Tegning → væsen | 47 golden-tegninger: alle kan bevæge sig, mindst 95 % læses som ment. Samme tegning giver samme væsen, bit for bit |
 | Løsninger | Side 2–4 løses hver af mindst 3 kropstyper i almindeligt blæk; intet blæk lukker mere end 10 af 12 igennem. Se `tests/solutions-matrix.md` |
 | Løsninger, skoven | Mindst 3 kropstyper på hver side; intet blæk lukker mere end 10 af 12 igennem, og grafit højst 60 % på side 5 og 6. Se `tests/forest/` |
@@ -14,8 +14,8 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 | Gamle bøger | En bog med fire løste sider åbner ved kanten til skoven, en med otte ved natten, med alle væsner og det nye blæk |
 | Spil igennem | Bygget udgave i Chromium: tom bog → navn → tegning → farve → genstart → feltbog → side 2. Ingen fejl |
 | Side 1–12 | Hver løst i det rigtige spil af en bot |
-| Finalen | Spillet i det rigtige spil med 0, 3, 25 og 80 tidligere væsner: `tools/e2e-finale.mjs` (`come` og `free` i `npm run test:e2e`, `many` i hånden, ca. to minutter) |
-| Finalen afbrudt | Genindlæst i hvert trin. Før ansigtet vågner, begynder siden forfra med kladden gemt. Derefter åbner den frie side |
+| Finalen | Spillet i det rigtige spil med 0, 1, 3, 12, 25 og 80 tidligere væsner, til bagsiden og ind på den frie side: `tools/e2e-finale.mjs` (`many` kun i hånden, ca. to minutter) |
+| Finalen afbrudt | Lukket, før der er tegnet på ansigtet: siden begynder forfra. Lukket midt i tegningen: den åbner oppe på hånden med arket og stregerne. Lukket, før opvågningen er set til ende: den vågner igen, og så slutter bogen |
 | Side 1–12 efter finalen | 24 billeder, før og efter farven, er punkt for punkt ens med udgaven før finalen |
 | Kold start | `npm run test:launch`: telefon og tablet, stående og liggende, uden testkroge: bordet er oplyst, og stående beder spillet om at blive vendt |
 | Uden net | Ét besøg gemmer alle filer; derefter tegning, opvågning og gang uden net. Ny version først ved næste start |
@@ -29,7 +29,7 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 - Installation, lydstart og kanter i den installerede app.
 - **Ingen har hørt lyden.** Den er kun målt (niveau, spektrum, klip). Den er syntetisk; optagelser ville være bedre.
 - Skoven, natten og finalen er kun spillet af botter og på billeder.
-- **Skoven er tungere:** 420–475.000 trekanter pr. side mod 160–280.000 i kapitel 1. Hakker spillet, er det først her. Natten ligger på 160–190.000. Side 13 har 352.000, hvoraf 202.000 tegnes, når hele landet ses med 80 væsner. Målet var 180.000.
+- **Skoven er tungere:** 420–475.000 trekanter pr. side mod 160–280.000 i kapitel 1. Hakker spillet, er det først her. Natten ligger på 160–190.000. Side 13 tegner ca. 290.000, når hele landet ses med 80 væsner, heraf godt 200.000 til selve landet.
 - Lydene fylder 71, 91 og 102 MB i hukommelsen i kapitel 1, 2 og 3, og 105–110 MB på side 13.
 
 ## Kendte svagheder
@@ -44,10 +44,12 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 - Side 11 kan en slange løse i alle blæk.
 - Bolde og klatter har ingen lemmer at miste på side 12. De får kun et gnid.
 - Et væsen, der begynder at klatre, har et øjeblik en meget tynd halerod.
-- Genindlæses spillet, mens Viskeren vågner eller farven løber, ses de ikke igen. Bogen slutter, næste gang den lukkes.
-- Med 80 væsner er nogle stadig på vej, når trappen kan bruges.
-- På den frie side står væsnerne tæt og dækker hinanden. De, der ikke kan svømme, går på bunden af tjernet.
-- Et halvt lukket øje ser et øjeblik søvnigt ud.
+- Med over 40 væsner er de små i baggrunden stadig på vej, når trappen kan bruges.
+- Med 80 væsner står de tæt på den frie side, mest på engen før Viskeren. Alle kan rammes med en finger.
+- De 80 tager ca. 9 ms script pr. billede på en delt servercore, når alle kommer på én gang. Det er sidens tungeste øjeblik.
+- Blyanten kan dække et lille væsen nederst til venstre.
+- Om morgenen står solen bag Viskerens hoved lige til højre for det. Et tryk der åbner ansigtet.
+- Det gemte billede fylder 10–12 MB.
 - På en telefon er teksten på bagsiden lille.
 
 ## Karakterer

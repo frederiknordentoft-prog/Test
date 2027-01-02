@@ -4,6 +4,7 @@ import { strokeWidth } from '../ink/strokes';
 import { HEAD } from './animals/viskeren';
 import { lerp } from '../core/math';
 import { rng } from '../core/rng';
+import { layoutTitle } from './title';
 
 export type Box = { x0: Tern; y0: Tern; x1: Tern; y1: Tern };
 /** k: picture tern to one of its own. x, y: where the corner of its own sheet lies. row: 0 is in front. */
@@ -110,6 +111,20 @@ export function seen(a: Omit<Stood, 'i'>, before: readonly Omit<Stood, 'i'>[]): 
     free++; if (j < 3) head++;
   }
   return free >= 18 && head >= 13;
+}
+
+/** Seconds the pen takes for each of so many. Quicker, the more there are: a crowd is never more than some twenty seconds. */
+export const paceOf = (n: number) => Math.min(2.6 / n ** 0.55, 16 / n);
+
+/** A name written by hand, as it stands on the cover, on one line with what follows it in type. wide: how wide that is at size 1. k, x, y: how the strokes are laid, y from the line. rest: the type. */
+export function signature(strokes: readonly Stroke[], wide: number): { k: number; x: Tern; y: Tern; rest: { x: Tern; w: Tern; size: Tern } } {
+  const l = layoutTitle(strokes), b = extent(strokes), base = (l.end.y - l.dy) / l.k, name = (b.x1 - b.x0) * l.k, room = SHEET.w - 1;
+  // Neither into the feet of those above nor into the date.
+  let q = Math.min(1.22 / l.end.size, 1.35 / Math.max(0.1, (base - b.y0) * l.k), 0.42 / Math.max(0.1, (b.y1 - base) * l.k)), size = Math.max(0.9, l.end.size * q);
+  const over = Math.max(1, (name * q + 0.06 + wide * size) / room);
+  q /= over; size /= over;
+  const k = l.k * q, w = wide * size, x = (SHEET.w - name * q - 0.06 - w) / 2;
+  return { k, x: x - b.x0 * k, y: -base * k, rest: { x: x + name * q + 0.06, w, size } };
 }
 
 const MONTHS = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];

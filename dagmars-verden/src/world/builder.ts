@@ -50,8 +50,8 @@ export type Skin = {
   /** Throws a long shadow on the sand, from this ground height. */
   cast?: number;
 };
-/** A stretch of the index buffer and the box it covers. */
-type Box = { x0: number; x1: number; y0: number; y1: number };
+/** A stretch of the index buffer and the box it covers. p0 to p1: how deep that lies, where it has depths of its own. */
+type Box = { x0: number; x1: number; y0: number; y1: number; p0: number; p1: number };
 export type Range = Box & { first: number; count: number };
 type Bucket = Box & { idx: number[]; at: number };
 const grow = (b: Box, x: number, y: number) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); };
@@ -91,14 +91,15 @@ export class LayerBuilder {
   private put(b: Bucket, i: number, j: number, k: number) {
     const v = this.verts;
     b.idx.push(i, j, k);
+    for (const n of [i, j, k]) grow(b, v[n * STRIDE]!, v[n * STRIDE + 1]!);
     // What runs into the depth is never where the layer thinks it is.
-    if (this.par === null) for (const n of [i, j, k]) grow(b, v[n * STRIDE]!, v[n * STRIDE + 1]!);
-    else { b.x0 = b.y0 = -1e9; b.x1 = b.y1 = 1e9; }
+    if (this.par !== null) { b.y0 = -1e9; b.y1 = 1e9; for (const n of [i, j, k]) { const p = this.own(n); b.p0 = Math.min(b.p0, p); b.p1 = Math.max(b.p1, p); } }
   }
-  private cell = (i: number, j: number, k: number) => this.par !== null ? 0 : Math.floor((this.verts[i * STRIDE]! + this.verts[j * STRIDE]! + this.verts[k * STRIDE]!) / (3 * CHUNK));
+  private own(n: number) { const w = this.verts[n * STRIDE + 11]!; return (w - Math.floor(w * 2) / 2) / DEPTH_CODE; }
+  private cell = (i: number, j: number, k: number) => this.par !== null ? -1 - Math.floor(8 * this.own(i)) : Math.floor((this.verts[i * STRIDE]! + this.verts[j * STRIDE]! + this.verts[k * STRIDE]!) / (3 * CHUNK));
   private bucket(m: Map<number, Bucket>, at: number) {
     let b = m.get(at);
-    if (!b) m.set(at, (b = { idx: [], x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, at }));
+    if (!b) m.set(at, (b = { idx: [], x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, p0: 1, p1: 0, at }));
     return b;
   }
   /** Triangles of one part of one shape: they never overlap each other, so they may be regrouped by place. */
@@ -110,7 +111,7 @@ export class LayerBuilder {
     }
     for (const at of [...local.keys()].sort((a, b) => a - b)) {
       const b = local.get(at)!, last = this.runs[this.runs.length - 1];
-      if (last?.at === at) { for (const i of b.idx) last.idx.push(i); grow(last, b.x0, b.y0); grow(last, b.x1, b.y1); }
+      if (last?.at === at) { for (const i of b.idx) last.idx.push(i); grow(last, b.x0, b.y0); grow(last, b.x1, b.y1); last.p0 = Math.min(last.p0, b.p0); last.p1 = Math.max(last.p1, b.p1); }
       else this.runs.push(b);
     }
   }
@@ -209,7 +210,7 @@ export class LayerBuilder {
     const byPlace = (m: Map<number, Bucket>) => [...m.values()].sort((a, b) => a.at - b.at), parts = [byPlace(this.solid), byPlace(this.casts), this.runs];
     const total = parts.reduce((s, p) => s + p.reduce((n, b) => n + b.idx.length, 0), 0), idx = this.size / STRIDE < 65536 ? new Uint16Array(total) : new Uint32Array(total);
     let at = 0;
-    const [solid, cast, blend] = parts.map((p) => p.map((b): Range => { const first = at; idx.set(b.idx, at); at += b.idx.length; return { first, count: b.idx.length, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 }; })) as [Range[], Range[], Range[]];
+    const [solid, cast, blend] = parts.map((p) => p.map((b): Range => { const first = at; idx.set(b.idx, at); at += b.idx.length; return { first, count: b.idx.length, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, p0: b.p0, p1: b.p1 }; })) as [Range[], Range[], Range[]];
     return { verts: this.verts.slice(0, this.size), idx, solid, cast, blend, orders: this.order + 1 };
   }
 }
