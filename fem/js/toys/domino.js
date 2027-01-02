@@ -575,7 +575,7 @@ function create(host, ctx) {
   /** Hold the frame rate on old tablets by giving up a little sharpness. Where that does not help (Low Power Mode is 30 fps), take it back and stop. */
   function adapt(avg) {
     if (avg < 0.0215) { before = 0; sharp = quality; return; }
-    if (before && avg > before * 0.88) { fixed = true; quality = sharp; } else if (quality > 0.6) { before = avg; quality *= 0.82; } else return;
+    if (quality > 0.6) { before = before || avg; quality *= 0.82; } else if (before && avg > before * 0.88) { fixed = true; quality = sharp; } else return;   // all the way down before it is judged: a screen counts in whole frames
     sharpness();
   }
 

@@ -786,7 +786,7 @@ function create(host, ctx) {
   let sharp = 2, before = 0, fixed = false;
   function adapt(avg) {
     if (avg < 24) { before = 0; sharp = cap; return; }
-    if (before && avg > before * 0.88) { fixed = true; cap = sharp; } else if (dpr > 1.3) { before = avg; cap = Math.max(1.25, dpr - 0.4); } else return;
+    if (dpr > 1.3) { before = before || avg; cap = Math.max(1.25, dpr - 0.4); } else if (before && avg > before * 0.88) { fixed = true; cap = sharp; } else return;   // all the way down before it is judged: a screen counts in whole frames
     size();
   }
   function tick(dt) {

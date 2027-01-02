@@ -922,7 +922,7 @@ function create(host, ctx) {
   // An old iPad gets fewer pixels rather than fewer frames. Where that does not help (Low Power Mode is 30 fps), take it back and stop.
   function adapt(avg) {
     if (avg < 24) { before = 0; sharp = cap; return; }
-    if (before && avg > before * 0.88) { fixed = true; cap = sharp; } else if (dpr > 1.3) { before = avg; cap = Math.max(1.25, dpr - 0.3); } else return;
+    if (dpr > 1.3) { before = before || avg; cap = Math.max(1.25, dpr - 0.3); } else if (before && avg > before * 0.88) { fixed = true; cap = sharp; } else return;   // all the way down before it is judged: a screen counts in whole frames
     fitCanvas();
   }
   function fitCanvas() { dpr = Math.min(cap, self.devicePixelRatio || 1); const w = Math.round(W * dpr), h = Math.round(H * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } baked = false; }
