@@ -1,6 +1,6 @@
 // Front page, her shelf of words, and the page for grown-ups.
 import { h, picture, press, button, beads, enter, ICON, calm, SPRING, OUT, BEADS, FULL } from './core/ui.js';
-import { S, save, reset, today } from './core/store.js';
+import { S, save, reset, today, pack, unpack } from './core/store.js';
 import { TOP, SET } from './core/engine.js';
 import { danish, speak, canSpeak } from './core/voice.js';
 import { renderScene } from './core/scene.js';
@@ -29,7 +29,7 @@ export function home(go) {
   let t; gear.addEventListener('pointerdown', () => { gear.classList.add('hold'); t = setTimeout(() => gear.isConnected && go('voksen'), 1300); });
   for (const e of ['pointerup', 'pointercancel']) gear.addEventListener(e, () => { clearTimeout(t); gear.classList.remove('hold'); });
   gear.addEventListener('keydown', (e) => { if (e.key === 'Enter') go('voksen'); });
-  const el = h('section', { class: 'screen home' }, h('header', { class: 'bar' }, h('h1', { class: 'logo' }, 'fem'), thread.el, gear), h('div', { class: 'panels' }, panels), shelf);
+  const el = h('section', { class: 'screen home' }, h('header', { class: 'bar' }, h('h1', { class: 'logo' }, 'læs og leg'), thread.el, gear), h('div', { class: 'panels' }, panels), shelf);
   requestAnimationFrame(() => { enter(panels.map((p) => p.querySelector('.art')), { step: 90, y: 50, duration: 700 }); enter(shelf.querySelectorAll('img'), { step: 25, delay: 300, y: 20 }); });
   return el;
 }
@@ -82,6 +82,12 @@ export function grownups(out, again) {
   const name = h('input', { id: 'name', type: 'text', maxlength: '20', value: S.set.name, autocomplete: 'off', placeholder: 'Navn' }); name.addEventListener('input', () => { S.set.name = name.value.trim(); save(); });
   const wipe = h('button', { class: 'plain', type: 'button' }, 'Nulstil alt'); let sure = false;
   wipe.addEventListener('click', () => { if (!sure) { sure = true; wipe.textContent = 'Tryk igen for at slette alle fremskridt'; setTimeout(() => { sure = false; wipe.textContent = 'Nulstil alt'; }, 4000); } else { reset(); again(); } });
+  // Taking the icon off the home screen also takes her progress with it, so it can be carried over as text.
+  const out1 = h('button', { class: 'plain', type: 'button' }, 'Kopiér fremskridt'), in1 = h('button', { class: 'plain', type: 'button' }, 'Sæt ind'), box = h('textarea', { 'aria-label': 'Fremskridt som tekst', rows: '3', hidden: true });
+  const tell = (b, t) => { const was = b.dataset.t ||= b.textContent; b.textContent = t; setTimeout(() => { b.textContent = was; }, 3000); };
+  const take = (t) => { if (unpack(t)) { snd.setVolume(S.set.volume); again(); } else { box.hidden = false; box.value = ''; box.placeholder = 'Sæt teksten ind her'; tell(in1, 'Ikke fundet'); } };
+  out1.addEventListener('click', () => navigator.clipboard.writeText(pack()).then(() => tell(out1, 'Kopieret'), () => { box.hidden = false; box.value = pack(); box.select(); tell(out1, 'Kopiér selv teksten'); }));
+  in1.addEventListener('click', () => { if (!box.hidden && box.value.trim()) take(box.value); else navigator.clipboard.readText().then(take, () => take('')); });
   return h('section', { class: 'screen grown' }, h('header', { class: 'bar' }, button('icon', ICON.back, out, { aria: 'Forside' }), h('h2', {}, 'For voksne')), h('div', { class: 'scroll' }, h('div', { class: 'cols' },
     h('div', {},
       h('h3', {}, 'De sidste syv dage'),
@@ -98,5 +104,6 @@ export function grownups(out, again) {
       voices.length ? [h('div', { class: 'opt' }, h('div', {}, h('b', {}, 'Stemme')), h('div', { class: 'voice' }, sel, h('button', { class: 'plain', type: 'button', onclick: () => speak('En ræv sover under træet.') }, 'Prøv'))), pick('Tempo', S.set.rate, [[0.7, 'Langsom'], [0.85, 'Rolig'], [1, 'Normal']], (v) => { S.set.rate = v; speak('En ræv sover under træet.'); }),
         h('p', {}, 'En bedre dansk stemme kan hentes gratis på iPad: Indstillinger, Tilgængelighed, Oplæst indhold, Stemmer, Dansk.')] : h('p', { class: 'warn' }, 'Enheden har ingen dansk stemme. Spillet virker uden, men ordene bliver ikke læst op.'),
       h('div', { class: 'opt' }, h('div', {}, h('b', {}, 'Navn'), h('small', {}, 'Vises på forsiden. Bliver på denne iPad.')), name),
+      h('h3', {}, 'Flyt fremskridt'), h('p', {}, 'Til en anden iPad, eller hvis ikonet på hjemmeskærmen skal lægges på igen. Slettes ikonet, slettes ordene også. Kopiér derfor først, og gem teksten i fx Noter. Åbn så det nye, og tryk Sæt ind.'), h('div', { class: 'voice wide' }, out1, in1), box,
       h('h3', {}, 'Om'), h('p', {}, 'Alt gemmes kun på denne iPad. Ingen konto, ingen reklamer, ingen data ud af huset. Billeder: Fluent Emoji, Microsoft (MIT). Skrift: Lexend (OFL).'), wipe))));
 }

@@ -667,7 +667,7 @@ function create(host, ctx) {
   // A tired iPad gets fewer pixels, not fewer frames. Where that does not help (Low Power Mode is 30 fps), take it back and stop.
   function adapt(avg) {
     if (avg < 22) { before = 0; sharp = quality; return; }
-    if (before && avg > before * 0.88) { fixed = true; quality = sharp; } else if (dpr > 1.25) { before = avg; quality = Math.max(1.25, dpr * clamp(Math.sqrt(17 / avg), 0.7, 0.87)); } else return;
+    if (dpr > 1.25) { before = before || avg; quality = Math.max(1.25, dpr * clamp(Math.sqrt(17 / avg), 0.7, 0.87)); } else if (before && avg > before * 0.88) { fixed = true; quality = sharp; } else return;   // all the way down before it is judged: a screen counts in whole frames
     able = quality; resize();
   }
   function run() { if (raf || dead) return; last = performance.now(); raf = requestAnimationFrame(frame); }

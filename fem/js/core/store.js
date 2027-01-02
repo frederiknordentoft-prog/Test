@@ -22,8 +22,8 @@ function merge(base, data) {
 }
 
 export let S = fresh();
-export function load() {
-  try { S = merge(fresh(), JSON.parse(localStorage.getItem(KEY))); } catch { S = fresh(); }
+export function load(from = localStorage.getItem(KEY)) {
+  try { S = merge(fresh(), JSON.parse(from)); } catch { S = fresh(); }
   for (const m of ['ord', 'byg', 'saet']) S.level[m] = Math.min(m === 'saet' ? 6 : 8, Math.max(1, Math.round(S.level[m]) || 1));
   const good = (o) => Array.isArray(o?.keys) && o.keys.length === SET && Array.isArray(o.res) && o.res.length < SET;
   for (const m of ['ord', 'byg', 'saet']) if (!good(S.open[m])) S.open[m] = null;
@@ -31,6 +31,13 @@ export function load() {
   return S;
 }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+/** Her progress as text, to carry over to another iPad or a new icon. What lies in the toys stays behind: it is big. */
+export const pack = () => JSON.stringify({ ...S, toys: {}, bag: [], owed: null, toy: '' });
+export function unpack(text) {
+  let d; try { d = JSON.parse(text.trim()); } catch { return false; }
+  if (d?.v !== 1 || !Array.isArray(d.got) || typeof d.rec?.ord !== 'object') return false;
+  load(JSON.stringify(d)); save(); return true;
+}
 export function reset() { S = fresh(); save(); }
 
 export function today() {

@@ -4,7 +4,7 @@ import { pickSet, record, adjust, carry, SET } from './core/engine.js';
 import { prime, hush } from './core/voice.js';
 import * as snd from './core/sound.js';
 import { home, summary, shelf, grownups } from './screens.js';
-import { play, warm } from './play.js';
+import { play, warm, TOYS } from './play.js';
 import ord from './modules/ord.js';
 import byg from './modules/byg.js';
 import saet from './modules/saet.js';
@@ -98,4 +98,6 @@ for (const e of ['gesturestart', 'contextmenu', 'dblclick']) addEventListener(e,
 addEventListener('touchmove', (e) => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
 addEventListener('pagehide', save);
 navigator.storage?.persist?.().catch(() => {});
+// ?leg=kemi opens one toy straight away, for showing it.
+const show = new URLSearchParams(location.search).get('leg'); if (TOYS.includes(show)) { S.owed ||= Array(SET).fill(1); S.toy = show; history.replaceState(null, '', './'); }
 if (S.owed) { const t = token; play(app, S.owed, t).catch(console.error).then(() => { S.owed = null; save(); if (t.alive) front(); }); } else front();
