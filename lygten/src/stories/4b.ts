@@ -1,7 +1,7 @@
 // Story 4, the loft: old clocks that have all stopped, a small mirror by the door, and a big one. What stands in the big one does not stand in the room.
 // The mirror is a hole in the paper: glass, the room inside it and everybody in there lie under the wall and its frame ('plan', orders -60 .. -30).
 // She comes back to the same place again and again, and there the colour has already been; so the Grey creeps out again over the loft while one reads ('graa', a copy without colours).
-import { clamp, lerp, smooth } from '../core/math';
+import { clamp, lerp, smooth, stroll } from '../core/math';
 import { blend, hex, type RGB } from '../core/palette';
 import { rng, type Rng } from '../core/rng';
 import { greyed, killingDef, moveKilling, setGrey, withGrey } from '../cast/killing';
@@ -270,7 +270,7 @@ const inSeven = (s: Show, dust: number, open = 1, awake = 1, katte = 3) => { gla
 const inEight = (s: Show, dust: number, q = 1) => { const x0 = lerp(-1.9, 0.35, smooth(0, 0.72, q)); glassAt(s, { dust, sif: { d: lerp(-0.07, 0.1, q), x0, over: x0 < 0.24 }, spor: 8, skab: { d: 0.13, x0: 0.35, aaben: 1, vaagen: 1, blik: [lerp(-0.9, 0, q), 0.6], katte: 3 } }); arms(s, [-2.95, -4.35], [2.95, -4.3], { vrid: [2.45, 2.45], krum: 0.16, spred: 0.85 }); };
 /** Its hands come from both sides and shut. When it has seen itself (hit) it stays like that. */
 const grip = (s: Show, dust: number, grab = 1, hit = 1, x0 = -1.8, katte = 3) => { glassAt(s, { dust, sif: { d: 0, x0 }, spor: 8, skab: { d: 0, x0: 1.3, aaben: 1, vaagen: 1, katte, blik: [-0.9, 0.7], skraek: hit } }); s.p('skab').r = -0.05 * grab;
-  const shake = s.t > 0.95 && hit <= 0 ? 0.05 * Math.sin(s.now * 31) : 0; arms(s, [lerp(8.1, 8.15, grab), lerp(-6.3, -3.8, grab)], [lerp(11.95, 10.25, grab) + 0.15 * hit, lerp(-4.3, -3.0, grab)], { world: true, vrid: [lerp(2.05, 1.85, grab), lerp(2.45, 2.7, grab)], krum: 0.12 + 0.56 * grab - 0.2 * hit + shake, spred: 0.85 - 0.45 * grab }); };
+  const shake = 0.05 * Math.sin(s.now * 15) * s.k(0.95, 1.2) * (1 - hit); arms(s, [lerp(8.1, 8.15, grab), lerp(-6.3, -3.8, grab)], [lerp(11.95, 10.25, grab) + 0.15 * hit, lerp(-4.3, -3.0, grab)], { world: true, vrid: [lerp(2.05, 1.85, grab), lerp(2.45, 2.7, grab)], krum: 0.12 + 0.56 * grab - 0.2 * hit + shake, spred: 0.85 - 0.45 * grab }); };
 /** Its arms. reach: where the wrists are, left and right, in tern from its middle at full size; y from its feet. */
 function arms(s: Show, v: [number, number], h: [number, number], o: { vrid?: [number, number]; krum?: number; spred?: number; knaek?: 1 | -1; world?: boolean; front?: boolean } = {}) {
   const k = s.p('skab'), z = k.size; (['V', 'H'] as const).forEach((n, i) => { const q = s.p(`arm${n}`), d = i ? 1 : -1, [a, b] = i ? h : v; q.shown = k.shown; q.order = o.front === false ? -47 : -41; moveArm(q, { x: k.x + d * 1.62 * z, y: k.y - 5.75 * z, tx: o.world ? a : k.x + a * z, ty: o.world ? b : k.y + b * z, size: z, side: d as 1 | -1, vrid: o.vrid?.[i] ?? 1.45, krum: o.krum ?? 0.12, spred: o.spred ?? 0.35, knaek: o.knaek ?? 1 }); });
@@ -281,12 +281,24 @@ const kid = ['roed', 'hvid', 'stribet'] as const, KID = 1.14;
 function hide(s: Show, seen = true) { s.lamps = []; for (const n of ['rum', 'kradse', 'mulm', 'glas', 'skab', 'armV', 'armH', 'vaeg', 'bunke', 'lille']) s.p(n).colour = seen; for (const n of [...kid, 'klaede', 'moerke', 'aande', 'taare', 'taare2']) s.p(n).shown = false; s.after.push(() => { s.sif.joint('mund').sy = -1; }); s.p('bunke').x = M; s.p('bunke').y = 0.05; }
 /** The small mirror on its hook, or in her far hand: up 0 by her side with its back to us .. 1 held out in front of her. */
 function small(s: Show, where: 'krog' | 'haand', up = 0) {
-  const q = s.p('lille'); if (where === 'haand') q.colour = true; if (where === 'haand') q.joint('graat').a = 0; for (const n of ['moerk', 'oeje', 'skab1', 'skab2', 'skab3', 'glimt']) q.joint(n).a = 0; q.joint('bag').a = 0;
+  const q = s.p('lille'); if (where === 'haand') q.colour = true; if (where === 'haand') q.joint('graat').a = 0; for (const n of ['moerk', 'oeje', 'skab1', 'skab2', 'skab3', 'glimt']) q.joint(n).a = 0; q.joint('bag').a = 0; q.size = 1.25;
   if (where === 'krog') { q.x = LILLE[0]; q.y = LILLE[1]; q.order = -12; return; }
   q.order = up > 0.05 ? 3 : 0; q.joint('bag').a = up > 0.5 ? 0 : 1;
-  s.after.push(() => { const f = s.sif; f.joint('armB').r = lerp(0.1, -1.95, up); f.joint('underB').r = lerp(-0.2, -0.25, up); f.solve(); const h = f.point('haandB', 0, 0.16); q.x = h.x + f.flip * 0.1; q.y = h.y + lerp(0.62, -0.72, up); q.r = f.flip * lerp(0.1, 0.06, up); q.sx = 1 - 0.55 * Math.sin(Math.PI * up); });
+  s.after.push(() => { const f = s.sif; f.joint('armB').r = lerp(0.1, -1.95, up); f.joint('underB').r = lerp(-0.2, -0.25, up); f.solve(); const h = f.point('haandB', 0, 0.16); q.x = h.x + f.flip * 0.1; q.y = h.y + lerp(0.62, -0.72, up); q.r = f.flip * lerp(0.1, 0.06, up); q.sx = 1 - 0.9 * Math.sin(Math.PI * up); });
 }
-const wash = (s: Show, a: number, b: number) => { const k = s.puls(a, a + 0.4, b, b + 0.4); s.after.push(() => { const n = s.nat, w = Math.sin(s.now * 9); n.joint('ben4').r += -2.05 * k; n.joint('ben4').sy = lerp(n.joint('ben4').sy, 0.72, k); n.joint('hoved').r += k * (0.34 + 0.12 * w); n.joint('hoved').y += 0.12 * k; n.joint('oejne').sy *= 1 - 0.8 * k; }); };
+/** The same mirror in the hand of her image, seen from the other side. Comes after `grip`. */
+function twin(s: Show, up = 1) {
+  const q = s.p('lille'), t = s.p('lille2'); t.shown = true; t.order = -40; for (const n of ['graat', 'oeje', 'skab1', 'skab2', 'skab3', 'glimt', 'moerk']) t.joint(n).a = 0; t.joint('bag').a = up > 0.5 ? 1 : 0;
+  s.after.push(() => { const m = s.p('spejlsif'), h = m.point('haandB', 0, 0.16); t.size = m.size * q.size; t.x = h.x + m.flip * 0.1; t.y = h.y + m.size * lerp(0.62, -0.72, up); t.r = m.flip * 0.1; t.sx = q.sx; });
+}
+/** A kitten goes from one pose into the next: each with how far it has come into it, 0..1, one after the other. */
+function flow(q: Puppet, o: Omit<Parameters<typeof moveKilling>[1], 'pose'>, ...to: [Parameters<typeof moveKilling>[1]['pose'], number][]) {
+  let i = to.length - 1; while (i && to[i]![1] <= 0) i--; const [pose, k] = to[i]!;
+  if (k >= 1 || !i) { moveKilling(q, { ...o, pose }); return; }
+  moveKilling(q, { ...o, pose: to[i - 1]![0] }); const was = Object.values(q.j).map((j) => ({ ...j })); moveKilling(q, { ...o, pose }); Object.values(q.j).forEach((j, n) => { for (const f of ['r', 'x', 'y', 'sx', 'sy'] as const) j[f] = lerp(was[n]![f], j[f], k); });
+}
+/** near: it does not begin before it has sat down. */
+const wash = (s: Show, a: number, b: number, near = 1) => { const k = near * s.puls(a, a + 0.4, b, b + 0.4); s.after.push(() => { const n = s.nat, w = Math.sin(s.now * 9); n.joint('ben4').r += -2.05 * k; n.joint('ben4').sy = lerp(n.joint('ben4').sy, 0.72, k); n.joint('hoved').r += k * (0.34 + 0.12 * w); n.joint('hoved').y += 0.12 * k; n.joint('oejne').sy *= 1 - 0.8 * k; }); };
 const SX = M - 5.0, LAST = [M + 2.85, M + 1.45, M - 0.05] as const, ROWK = [0.55, 0.95, 0.75] as const;
 
 const scene = (): Scene => {
@@ -316,32 +328,32 @@ const set: SetDef = {
   weather: [{ kind: 'stoev', rate: 0.22, wind: 0.06, colors: ['#DCE6FF', '#F0DCC0'] }], sound: [{ bed: 'hus' }], step: 'trae', music: 'skab',
   stations: [
     // 4: the light goes from clock to clock, and at the far end something under a cloth.
-    { side: 4, x: 2.2, zoom: 1.05, y: -1.25, sif: { x: -3.9 }, sifEnd: { x: 0.9, pose: 'loeft' }, nat: { x: -5.0 }, natEnd: { x: -1.0, pose: 'sid' }, dur: 6.4, play: (s) => {
-      hide(s, false); grey(s, 0, 0, true); small(s, 'krog'); glassAt(s, { dust: 0.6 - 0.35 * s.k(4.6, 5.6), skab: null }); if (s.t > 0.5) s.pose('loeft'); s.cam = { x: 4.2 * s.k(1.9, 4.1), y: 0, zoom: 1 };
-      const k = s.k(0.9, 3.9); s.lamp(lerp(-2, M - 1, k), lerp(-4.5, -4.6, k), 4.8, lerp(0.45, 0.95, k) * s.puls(0.6, 1.1, 5.4, 6.4) + 0.4 * s.k(5.4, 6.4), [1, 0.82, 0.5]); s.p('lille').joint('glimt').a = 0.8 * s.puls(1.0, 1.25, 1.5, 2.0); s.lyd(1.0, 'glas', 0.4);
-      const q = s.p('klaede'); q.shown = s.t < 5; q.x = M; for (let i = 0; i < FOLDS; i++) { const a = 3.45 + i * 0.036, f = s.k(a, a + 0.85, 'lige') ** 2.1, j = q.joint(`fold${i}`); j.sy = 1 - 0.955 * f; j.sx = 1 + 0.25 * f; j.x = 0.55 * f * (i / FOLDS) - 0.1 * f; j.r = -0.1 * Math.sin(Math.PI * Math.min(1, f * 1.6)) * (1 - f); } q.alpha = 1 - s.k(4.7, 4.95); s.p('bunke').alpha = s.k(4.35, 4.7); s.lyd(3.5, 'sus'); s.burst({ kind: 'stoev', at: 4.3, x: M - 1, y: -0.2, n: 30, force: 3, life: 2.2, size: 0.26, colors: ['#CDBFC6'] });
-      const g = s.p('glas'); g.joint('stribe').a = 0.16 + 0.6 * s.puls(4.5, 4.8, 5.1, 5.7); g.joint('stribe').x = lerp(-3, 2.6, s.k(4.4, 5.7)); tremble(s, 5.1, 0.2, -3.4); s.lyd(5.1, 'mjav', 0.6); // a cat's miaow, small, behind glass
+    { side: 4, x: 2.2, zoom: 1.05, y: -1.25, sif: { x: -3.9 }, sifEnd: { x: 0.9, pose: 'loeft' }, nat: { x: -5.0 }, natEnd: { x: -1.0, pose: 'sid' }, dur: 7, play: (s) => {
+      hide(s, false); grey(s, 0, 0, true); small(s, 'krog'); glassAt(s, { dust: 0.6 - 0.35 * s.k(5.1, 6.1), skab: null }); if (s.t > 0.5) s.pose('loeft'); s.cam = { x: 4.2 * s.k(1.9, 4.1), y: 0, zoom: 1 };
+      const k = s.k(0.9, 3.9); s.lamp(lerp(-2, M - 1, k), lerp(-4.5, -4.6, k), 4.8, lerp(0.45, 0.95, k) * s.puls(0.6, 1.1, 5.9, 7) + 0.4 * s.k(5.9, 7), [1, 0.82, 0.5]); s.p('lille').joint('glimt').a = 0.8 * s.puls(1.0, 1.25, 1.5, 2.0); s.lyd(1.0, 'glas', 0.4);
+      const q = s.p('klaede'); q.shown = s.t < 5.4; q.x = M; for (let i = 0; i < FOLDS; i++) { const a = 3.4 + i * 0.045, f = s.k(a, a + 1.2, 'lige') ** 1.8, j = q.joint(`fold${i}`); j.sy = 1 - 0.955 * f; j.sx = 1 + 0.25 * f; j.x = 0.55 * f * (i / FOLDS) - 0.1 * f; j.r = -0.1 * Math.sin(Math.PI * Math.min(1, f * 1.6)) * (1 - f); } q.alpha = 1 - s.k(5.0, 5.35); s.p('bunke').alpha = s.k(4.6, 5.0); s.lyd(3.5, 'sus'); s.burst({ kind: 'stoev', at: 4.65, x: M - 1, y: -0.2, n: 30, force: 3, life: 2.2, size: 0.26, colors: ['#CDBFC6'] });
+      const g = s.p('glas'); g.joint('stribe').a = 0.16 + 0.6 * s.puls(5.0, 5.3, 5.6, 6.2); g.joint('stribe').x = lerp(-3, 2.6, s.k(4.9, 6.2)); tremble(s, 5.5, 0.2, -3.4, 1); s.lyd(5.5, 'mjav', 0.6); // a cat's miaow, small, behind glass
     } },
     // 5: in the glass there is a wardrobe by the door. In the room there is none: she turns, and the picture turns with her.
-    { side: 5, x: 8.6, zoom: 1.3, y: -0.3, sif: { x: 3.5 }, sifEnd: { x: SX }, nat: { x: 2.2 }, natEnd: { x: 4.2 }, dur: 7, play: (s) => {
+    { side: 5, x: 8.6, zoom: 1.3, y: -0.3, sif: { x: 3.5 }, sifEnd: { x: SX }, nat: { x: 2.2 }, natEnd: { x: 4.2 }, dur: 8.3, play: (s) => {
       hide(s); grey(s, SX, 0.1); small(s, 'krog'); const near = s.k(0.2, 2), x = lerp(3.5, SX, near); if (s.t >= 0) { s.sif.x = x; s.sif.flip = s.t > 4.3 ? -1 : 1; }
       glassAt(s, { dust: s.t < 0 ? lerp(0.25, 0.97, came(s, 0.9, 3.5)) : 0.97 * (1 - s.k(0.9, 2.1)), sif: { d: 0.3 * (1 - near) }, skab: { d: 0.95, x0: 1.7, fod: 0 } }); s.p('skab').alpha = s.k(2.3, 3.1); s.p('spejlsif').alpha = smooth(0, 0.3, came(s, 0.9, 3.5)); s.p('mulm').alpha = 0.12 * s.k(2.3, 3.1);
-      const p = deep(0.95, 1.7), look = s.puls(2.3, 3.3, 4.25, 5.3), turn = s.k(4.35, 5.5); s.lamp(lerp(M - 1, p.x, s.k(2.2, 3.2)), p.y - 1.3, 2.2, 0.62 * s.k(2.2, 3.2), [1, 0.82, 0.6]); s.lyd(3.1, 'dunk', 0.5); if (s.t > 2.2 && s.t < 4.3) s.pose('raek'); if (s.t >= 4.3) s.pose('loeft'); s.lyd(4.3, 'svup', 0.3);
-      s.cam = { x: 2.6 * look - 6 * turn, y: -0.25 * look - 0.1 * turn, zoom: 1 + 0.5 * look - 0.1 * turn }; s.lamp(lerp(5, -2.6, s.k(4.4, 5.5)), -1.2, 5.6, 0.95 * s.k(4.4, 5.4), [1, 0.82, 0.5]);
+      const p = deep(0.95, 1.7), turn = smooth(4.4, 6.6, s.t), look = s.k(2.3, 3.3) * (1 - turn); s.lamp(lerp(M - 1, p.x, s.k(2.2, 3.2)), p.y - 1.3, 2.2, 0.62 * s.k(2.2, 3.2), [1, 0.82, 0.6]); s.lyd(3.1, 'dunk', 0.5); if (s.t > 2.2 && s.t < 4.3) s.pose('raek'); if (s.t >= 4.3) s.pose('loeft'); s.lyd(4.3, 'svup', 0.3);
+      s.cam = { x: 2.6 * look - 6 * turn, y: -0.25 * look - 0.1 * turn, zoom: 1 + 0.5 * look - 0.1 * turn }; s.lamp(lerp(5, -2.6, smooth(4.5, 6.5, s.t)), -1.2, 5.6, 0.95 * s.k(4.5, 5.9), [1, 0.82, 0.5]);
     } },
     // 6: it has moved. It stands quite still, and it has feet.
-    { side: 6, x: 9.4, zoom: 1.4, y: -0.25, sif: { x: SX - 0.1, flip: -1 }, nat: { x: 4.4, flip: -1 }, natEnd: { x: 4.3, flip: 1 }, dur: 7, play: (s) => {
+    { side: 6, x: 9.4, zoom: 1.4, y: -0.25, sif: { x: SX - 0.1, flip: -1 }, nat: { x: 4.4, flip: -1 }, natEnd: { x: 4.3, flip: 1 }, dur: 7.6, play: (s) => {
       hide(s); grey(s, SX, 0.7); small(s, 'krog'); if (s.t > 0.5) s.sif.flip = 1; if (s.t > 1) s.pose('raek');
       const w = came(s, SX, SX - 0.1); if (w < 0.5) glassAt(s, { dust: mist(w, 0, 0.97), sif: { d: 0 }, skab: { d: 0.95, x0: 1.7, fod: 0 } }); else inSix(s, s.t < 0 ? mist(w, 0, 0.97) : 0.97 * (1 - s.k(1.0, 2.0)));
-      const p = deep(0.2, 1.5), z = p.size, down = s.k(3.0, 4.2); s.lamp(p.x - 0.2, p.y - lerp(6, 0.5, down) * z, lerp(3.6, 2.7, down), (0.95 + 0.35 * down) * s.k(1.2, 2.2), [1, 0.84, 0.56]); s.lyd(1.9, 'dunk', 0.9); s.ryst(1.9, 0.05, 0.3);
-      const c = s.puls(2.9, 4.2, 5.9, 7); s.cam = { x: 3.2 * c, y: 1.75 * c, zoom: 1 + 1.1 * c }; s.lyd(4.0, 'knirk', 0.5);
+      const p = deep(0.2, 1.5), z = p.size, down = s.k(3.0, 4.3); s.lamp(p.x - 0.2, p.y - lerp(6, 0.5, down) * z, lerp(3.6, 2.7, down), (0.95 + 0.35 * down) * s.k(1.2, 2.2), [1, 0.84, 0.56]); s.lyd(1.9, 'dunk', 0.9); s.ryst(1.9, 0.05, 0.3);
+      const c = s.puls(2.8, 4.3, 6.1, 7.6); s.cam = { x: 3.2 * c, y: 1.75 * c, zoom: 1 + 1.1 * c }; s.lyd(4.0, 'knirk', 0.5);
     } },
     // 7: she looks away for as long as a cat needs to wash a paw.
     { side: 7, x: 9.6, zoom: 1.42, y: -0.25, sif: { x: SX + 0.05 }, nat: { x: M - 2.9, pose: 'sid', flip: -1, y: 0.3 }, dur: 6.6, play: (s) => {
-      hide(s); grey(s, SX, 0.1); small(s, 'krog'); wash(s, -2, 2.5); const w = came(s, SX - 0.1, SX + 0.05); if (w < 0.5) inSix(s, mist(w, 0, 0.42)); else inSeven(s, s.t < 0 ? mist(w, 0, 0.42) : 0.42 * (1 - s.k(0.1, 0.9)), s.k(1.1, 2.5), s.k(1.9, 2.7), 3 * s.k(3.3, 4.7, 'lige'));
-      const down = s.puls(0.25, 1.0, 2.55, 2.95), close = s.k(4.4, 6.4); s.cam = { x: -1.5 * down + 0.9 * close, y: 1.3 * down - 0.1 * close, zoom: 1 + 0.5 * down + 0.06 * close };
-      const look = s.puls(0.3, 0.7, 2.7, 2.95); s.after.unshift(() => { s.sif.joint('hoved').r += 0.5 * look; s.sif.joint('oejne').y += 0.02 * look; }); if (s.t > 2.95) { s.pose('bange'); stare(s, 1.35); } s.lyd(1.1, 'knirk'); s.lyd(2.95, 'brag', 0.35);
-      for (let i = 0; i < 3; i++) s.lyd(3.4 + i * 0.45, 'glas', 0.25); s.lyd(4.9, 'stemme'); tremble(s, 4.9, 1.1, -4.2); s.lamp(M + 1, -4.6, 5, 0.75 * s.k(1.6, 3), [0.95, 0.86, 0.66]);
+      hide(s); grey(s, SX, 0.1); small(s, 'krog'); wash(s, -2, 2.5, s.t < 0 ? smooth(0.88, 1, (s.nat.x - 4.3) / (M - 7.2)) : 1); const w = came(s, SX - 0.1, SX + 0.05); if (w < 0.5) inSix(s, mist(w, 0, 0.42)); else inSeven(s, s.t < 0 ? mist(w, 0, 0.42) : 0.42 * (1 - s.k(0.1, 0.9)), s.k(1.1, 2.5), s.k(1.9, 2.7), 3 * s.k(3.3, 4.7, 'lige'));
+      const down = s.puls(0.2, 1.1, 2.45, 3.2), close = s.k(4.4, 6.4); s.cam = { x: -1.5 * down + 0.9 * close, y: 1.3 * down - 0.1 * close, zoom: 1 + 0.5 * down + 0.06 * close };
+      const look = s.puls(0.3, 0.7, 2.7, 2.95); s.after.unshift(() => { s.sif.joint('hoved').r += 0.5 * look; s.sif.joint('oejne').y += 0.02 * look; }); if (s.t > 2.95) { s.pose('bange'); stare(s, 1 + 0.35 * s.k(2.95, 3.15)); } s.lyd(1.1, 'knirk'); s.lyd(2.95, 'brag', 0.35);
+      for (let i = 0; i < 3; i++) s.lyd(3.4 + i * 0.45, 'glas', 0.25); s.lyd(4.9, 'stemme'); tremble(s, 4.9, 1.1, -4.2, 1.2); s.lamp(M + 1, -4.6, 5, 0.75 * s.k(1.6, 3), [0.95, 0.86, 0.66]);
     } },
     // 8: backwards through the loft, with her eyes on the glass.
     { side: 8, x: 8.7, zoom: 1.22, y: -0.75, sif: { x: SX + 0.2, pose: 'raek' }, sifEnd: { x: 2.6, pose: 'raek', flip: 1 }, nat: { x: M - 2.9, flip: -1, y: 0.35 }, natEnd: { x: 4.9, flip: -1 }, dur: 7, play: (s) => {
@@ -354,56 +366,61 @@ const set: SetDef = {
       hide(s); grey(s, 0, 0); small(s, 'krog'); s.sif.flip = 1; const on = s.k(0.7, 1.8), shutEyes = s.k(4.0, 4.18), q = s.p('lille'), dark = s.k(4.05, 4.5), w = came(s, 2.6, -0.25), creeps = s.k(4.6, 6.4);
       if (w < 0.5) inEight(s, mist(w, 0, 0.12)); else { glassAt(s, { dust: mist(w, 0, 0.12), spor: 8, skab: { d: lerp(0.1, -0.05, creeps), x0: lerp(-2.0, -2.5, creeps), aaben: 1, vaagen: 1, blik: [-1, 0.4], katte: 0 } }); arms(s, [-2.9, -3.9], [2.9, -4.2], { vrid: [2.2, 2.3], krum: 0.2, spred: 0.85 }); } s.lamp(9.6, -5, 4, 0.5 * (1 - dark), [0.95, 0.86, 0.66]);
       q.r = 0.1 * Math.sin((s.t - 1.8) * 16) * (s.t > 1.8 ? Math.exp(-(s.t - 1.8) * 3.5) : 0); s.lyd(1.8, 'klang', 0.5); const c = s.k(2.1, 3.7); s.cam = { x: -1.9 * c, y: -0.35 * c, zoom: 1 + 0.42 * c };
-      s.after.push(() => { const f = s.sif; f.joint('armB').r = lerp(f.joint('armB').r, 1.95 - 0.35 * s.puls(0.9, 1.2, 1.3, 1.7), on); f.joint('underB').r = lerp(f.joint('underB').r, 0.12, on); f.joint('hoved').r += 0.03 * Math.sin(s.now * 23) * s.puls(2.6, 3, 3.9, 4); f.joint('oejne').sy = lerp(lerp(1.12, 1.3, s.k(1.5, 2.5)), 0.07, shutEyes); f.joint('bryn').y -= 0.07 * s.k(2.2, 3) * (1 - shutEyes);
-        f.solve(); for (const [n, x] of [['taare', -0.19], ['taare2', 0.2]] as const) { const d = s.p(n), h = f.point('oejne', x, 0.1); d.shown = s.t > 2.5; d.x = h.x; d.y = h.y + 0.42 * s.k(4.1, 6) ** 2; d.size = 1.7 * s.k(2.5, 3.9); } });
+      s.after.push(() => { const f = s.sif; f.joint('armB').r = lerp(f.joint('armB').r, 1.95 - 0.35 * s.puls(0.9, 1.2, 1.3, 1.7), on); f.joint('underB').r = lerp(f.joint('underB').r, 0.12, on); f.joint('hoved').r += 0.03 * Math.sin(s.now * 15) * s.puls(2.6, 3, 3.9, 4); f.joint('oejne').sy = lerp(lerp(1.12, 1.3, s.k(1.5, 2.5)), 0.07, shutEyes); f.joint('bryn').y -= 0.07 * s.k(2.2, 3) * (1 - shutEyes);
+        f.solve(); for (const [n, x] of [['taare', -0.19], ['taare2', 0.2]] as const) { const d = s.p(n), h = f.point('oejne', x, 0.1); d.shown = s.t > 2.5; d.x = h.x; d.y = h.y + 0.42 * s.k(4.1, 6) ** 2; d.size = 1.7 * s.k(2.5, 3.9) * (1 - s.k(5.4, 6.3)); } });
       const b = s.p('aande'), v = s.k(0.2, 2.4, 'lige'); b.shown = s.t > 0.2 && s.t < 2.6; b.x = lerp(-3.3, -0.7, v); b.y = -3.9 - 0.2 * Math.sin(v * 3); b.size = 0.8 + 0.5 * v; b.alpha = s.puls(0.3, 0.9, 1.7, 2.5); s.lyd(0.3, 'pust', 0.7);
       const m = s.p('moerke'); m.shown = dark > 0; m.x = -0.3; m.alpha = 0.86 * dark; if (dark > 0) { s.sif.plane = q.plane = 'foran'; q.order = -4; for (const n of ['taare', 'taare2', 'aande']) s.p(n).plane = 'foran'; } s.lantern = { k: 1 - 0.25 * dark, r: 1 - 0.45 * dark };
       const e = s.k(5.0, 5.35); q.joint('moerk').a = dark; q.joint('oeje').a = e > 0 ? 1 : 0; q.joint('oeje').sx = 1.15; q.joint('oeje').sy = 1.3 * Math.max(0.05, e); s.lyd(4.05, 'sus', 0.8); s.lyd(5.0, 'knirk', 0.6);
     } },
     // 10: hands, and then a mirror in the way.
     { side: 10, x: 9.6, zoom: 1.42, y: -0.25, sif: { x: SX, pose: 'bange' }, nat: { x: 4.2, pose: 'hvaes' }, dur: 7, play: (s) => {
-      hide(s); grey(s, SX, 0.1); const w = came(s, -0.25, SX), grab = s.k(0.3, 0.95, 'ud'), up = s.k(2.0, 2.45, 'slag'), hit = s.k(2.7, 2.9), q = s.p('lille'); small(s, 'haand', clamp(up, 0, 1)); q.size = 1 + 0.35 * up; if (s.t > 2) s.pose('staa'); if (s.t < 3) stare(s, s.t > 2 ? 1.1 : 1.35);
-      // Off its hook, and the dark goes with her.
-      if (w < 0.1) s.after.push(() => { const k = smooth(0, 0.1, w); q.x = lerp(LILLE[0], q.x, k); q.y = lerp(LILLE[1], q.y, k); q.joint('bag').a = smooth(0.05, 0.1, w); }); if (w < 0.3) { const m = s.p('moerke'); m.shown = true; m.x = 2; m.alpha = 0.86 * (1 - smooth(0, 0.3, w)); s.sif.plane = q.plane = 'foran'; q.order = -4; }
+      hide(s); grey(s, SX, 0.1); const w = came(s, -0.25, SX), grab = s.k(0.3, 0.95, 'ud'), up = smooth(1.95, 2.7, s.t), hit = s.k(2.7, 2.9), q = s.p('lille'), off = s.t < 0 ? smooth(0, 0.6, w) : 1, wake = s.t < 0 ? smooth(0, 0.3, w) : 1; small(s, 'haand', up); if (s.t > 2) s.pose('staa'); if (s.t < 3) stare(s, lerp(0.07, lerp(1.35, 1.1, s.k(2, 2.3)), wake)); s.lantern = { k: lerp(0.75, 1, wake), r: lerp(0.55, 1, wake) };
+      // Off its hook, turning its back to us on the way, as her arm comes down (it follows her hand all the way); and the dark goes with her.
+      if (off < 1) { const eye = off < 0.5 ? 1 : 0; q.joint('moerk').a = q.joint('oeje').a = eye; q.joint('bag').a = 1 - eye; q.joint('oeje').sx = 1.15; q.joint('oeje').sy = 1.3; s.after.push(() => { const f = s.sif, A = f.joint('armB'), B = f.joint('underB'), to = [A.r, B.r] as const; A.r = 1.95; B.r = 0.12; f.solve(); const h0 = f.point('haandB', 0, 0.16); A.r = lerp(1.95, to[0], off); B.r = lerp(0.12, to[1], off); f.solve(); const h = f.point('haandB', 0, 0.16); q.x = h.x + lerp(LILLE[0] + 0.25 + f.x - h0.x, f.flip * 0.1, off); q.y = h.y + lerp(LILLE[1] - h0.y, 0.62, off); q.r *= off; q.sx = 1 - 0.9 * Math.sin(Math.PI * off); }); }
+      if (w < 0.3) { const m = s.p('moerke'); m.shown = true; m.x = 2; m.alpha = 0.86 * (1 - smooth(0, 0.3, w)); s.sif.plane = q.plane = 'foran'; q.order = -4; }
       grip(s, s.t < 0 ? mist(0.5 + w / 2, 0, 0.25) : 0.25 * (1 - s.k(0, 0.5)), grab, hit);
       s.lyd(0.5, 'svip'); s.lyd(0.95, 'bump'); s.ryst(0.95, 0.14, 0.5); s.lyd(2.05, 'svup'); s.lyd(2.7, 'glas'); s.ryst(2.7, 0.06, 0.3); s.lyd(3.1, 'knirk', 0.9);
-      for (let i = 1; i <= 3; i++) q.joint(`skab${i}`).a = s.k(2.6 + i * 0.28, 2.8 + i * 0.28); q.joint('glimt').a = 0.9 * s.puls(2.45, 2.6, 2.75, 3.1); q.joint('moerk').a = s.k(2.4, 2.7);
-      const t2 = s.p('lille2'); t2.shown = true; t2.order = -40; for (const n of ['graat', 'oeje', 'skab1', 'skab2', 'skab3', 'glimt', 'moerk']) t2.joint(n).a = 0; t2.joint('bag').a = up > 0.5 ? 1 : 0; s.after.push(() => { const m = s.p('spejlsif'), h = m.point('haandB', 0, 0.16), a = clamp(up, 0, 1); t2.size = m.size * q.size; t2.x = h.x + m.flip * 0.1; t2.y = h.y + m.size * lerp(0.62, -0.72, a); t2.r = m.flip * 0.1; t2.sx = q.sx; });
-      if (up > 0) s.lamp(SX + 1.3, -3.9, 3.2, 0.4 * up, [1, 0.93, 0.8]); s.lamp(M + 1, -4.8, 5, 0.45 + 0.3 * up, [0.95, 0.86, 0.66]); tremble(s, 2.7, -1, -4); const c = s.puls(2.7, 3.4, 4.6, 5.4); s.cam = { x: -1.3 * c, y: -0.35 * c, zoom: 1 + 0.35 * c }; s.after.push(() => { if (s.t > 5.6 && s.t < 6.3) s.sif.joint('oejne').sy = 0.1; });
+      for (let i = 1; i <= 3; i++) q.joint(`skab${i}`).a = s.k(2.6 + i * 0.28, 2.8 + i * 0.28); q.joint('glimt').a = 0.9 * s.puls(2.45, 2.6, 2.75, 3.1); if (off >= 1) q.joint('moerk').a = s.k(2.3, 2.6);
+      twin(s, up);
+      if (up > 0) s.lamp(SX + 1.3, -3.9, 3.2, 0.4 * up, [1, 0.93, 0.8]); s.lamp(M + 1, -4.8, 5, 0.45 + 0.3 * up, [0.95, 0.86, 0.66]); tremble(s, 2.7, -1, -4); const c = s.puls(2.7, 3.4, 4.6, 5.4); s.cam = { x: -1.3 * c, y: -0.35 * c, zoom: 1 + 0.35 * c }; s.after.push(() => { const e = s.sif.joint('oejne'); e.sy = lerp(e.sy, 0.1, s.puls(5.6, 5.75, 6.15, 6.3)); });
     } },
     // 11: out through the glass, grey in there, and in their own colours when they land.
-    { side: 11, x: 10.2, zoom: 1.35, y: 0, sif: { x: SX - 0.4 }, nat: { x: M - 2.9, pose: 'sid', flip: -1, y: 0.5 }, dur: 8.4, play: (s) => {
+    { side: 11, x: 10.2, zoom: 1.35, y: 0, sif: { x: SX - 0.4 }, nat: { x: M - 2.9, pose: 'sid', flip: -1, y: 0.5 }, dur: 8.9, play: (s) => {
       hide(s); grey(s, SX, 0); const w = came(s, SX, SX - 0.4); if (s.t < 0) s.sif.flip = 1; stiff(s, 3 - s.k(0.6, 0.7) - s.k(2.0, 2.1) - s.k(3.4, 3.5), 0.2 * w * (1 - s.k(0, 0.5)), lerp(-1.8, -3.15, w));
-      const c = s.puls(4.7, 5.5, 7.4, 8.4); s.cam = { x: -1.05 * c, y: 1.62 * c, zoom: 1 + 0.9 * c };
-      kid.forEach((n, i) => { const q = s.p(n), t0 = 0.6 + i * 1.4, a = s.k(t0, t0 + 0.55, 'lige'), b = s.k(t0 + 0.55, t0 + 1.2, 'lige'), k = s.p('skab'), out = b > 0, end = LAST[i]!, fy = ROWK[i]!, sx = k.x + [0.5, 0.1, -0.5][i]! * k.size, mx = M + [1.8, 0.8, 0.1][i]!;
-        q.shown = a > 0; q.order = out ? 2 + i : -36; const x = out ? lerp(mx, end, b) : lerp(sx, mx, a), y = out ? lerp(-1.9, fy, b * b) - 1.7 * b * (1 - b) * 2 : lerp(k.y - 3.0, -1.9, a) - 1.3 * a * (1 - a) * 2; q.x = x; q.y = y; q.size = out ? KID : lerp(0.7, 1, a) * KID; q.flip = end > mx ? 1 : -1; q.r = q.flip * (out ? lerp(-0.1, 0.45, b) * (1 - s.k(t0 + 1.15, t0 + 1.25)) : lerp(-0.5, -0.1, a)); q.shadow = out ? 0.42 : 0; q.mem.ground = fy; const land = s.puls(t0 + 1.2, t0 + 1.28, t0 + 1.34, t0 + 1.55); q.sy = 1 - 0.16 * land; q.sx = 1 + 0.1 * land;
-        const g = 1 - s.k(t0 + 1.0, t0 + 1.9); tremble(s, t0 + 0.5, mx - M, -2.3, i === 2 || s.t < t0 + 1.9); s.burst({ kind: 'gnist', at: t0 + 0.55, x: mx, y: -2.2, n: 14, force: 3.4, life: 0.7, size: 0.07, seed: i + 3, colors: ['#CFE0FF', '#9FB8E8'] }); s.lyd(t0, 'hop', 0.5); s.lyd(t0 + 0.55, 'plask', 0.3); s.lyd(t0 + 1.2, 'pote'); s.lyd(t0 + 1.3, 'mjav', 0.4);
-        if (i < 2) { if (b >= 1) q.flip = -1; moveKilling(q, { pose: b >= 1 ? (s.t > t0 + 1.7 ? 'sid' : 'staa') : 'hop', now: s.now, graa: g }); return; }
-        const go = s.k(5.0, 5.6), bite = s.puls(5.6, 5.75, 6.5, 6.7), back = s.k(6.95, 7.4); if (b >= 1) { q.x = end - 0.42 * go + 0.3 * back; q.y = fy - 0.06 * go + 0.06 * back; q.flip = -1; } moveKilling(q, { pose: b < 1 ? 'hop' : back >= 1 ? 'sid' : (go > 0 && go < 1) || (back > 0 && back < 1) ? 'gaa' : 'staa', fase: q.x * 9, now: s.now, graa: g, bid: bite }); });
+      const c = s.puls(4.8, 5.8, 7.9, 8.9); s.cam = { x: -1.05 * c, y: 1.62 * c, zoom: 1 + 0.9 * c };
+      // t0 it leaps, in there; t1 it lands, out here, and only then it turns to us and sits down.
+      kid.forEach((n, i) => { const q = s.p(n), t0 = 0.6 + i * 1.4, t1 = t0 + 1.35, a = s.k(t0, t0 + 0.55, 'lige'), b = s.k(t0 + 0.55, t1, 'lige'), k = s.p('skab'), out = b > 0, end = LAST[i]!, fy = ROWK[i]!, sx = k.x + [0.5, 0.1, -0.5][i]! * k.size, mx = M + [1.8, 0.8, 0.1][i]!, face = end > mx ? 1 : -1, turn = face > 0 ? s.k(t1 + 0.3, t1 + 0.65, 'lige') : 0;
+        q.shown = a > 0; q.alpha = s.k(t0, t0 + 0.25); q.order = out ? 2 + i : -36; const x = out ? lerp(mx, end, b) : lerp(sx, mx, a), y = out ? lerp(-1.9, fy, b * b) - 1.7 * b * (1 - b) * 2 : lerp(k.y - 3.0, -1.9, a) - 1.3 * a * (1 - a) * 2; q.x = x; q.y = y; q.size = out ? KID : lerp(0.7, 1, a) * KID; q.flip = turn > 0.5 ? -1 : face; q.r = face * (out ? lerp(-0.1, 0.45, b) * (1 - s.k(t1 - 0.1, t1 + 0.2)) : lerp(-0.5, -0.1, a)); q.shadow = 0.42 * b; q.mem.ground = fy; const land = s.puls(t1, t1 + 0.1, t1 + 0.14, t1 + 0.4); q.sy = 1 - 0.16 * land; q.sx = (1 + 0.1 * land) * Math.max(0.12, Math.abs(Math.cos(Math.PI * turn)));
+        const o = { now: s.now, graa: 1 - s.k(t1 - 0.2, t1 + 0.7) }, down = s.k(t1 - 0.1, t1 + 0.15); tremble(s, t0 + 0.5, mx - M, -2.3, 0.95); s.burst({ kind: 'gnist', at: t0 + 0.55, x: mx, y: -2.2, n: 14, force: 3.4, life: 0.7, size: 0.07, seed: i + 3, colors: ['#CFE0FF', '#9FB8E8'] }); s.lyd(t0, 'hop', 0.5); s.lyd(t0 + 0.55, 'plask', 0.3); s.lyd(t1, 'pote'); s.lyd(t1 + 0.1, 'mjav', 0.4);
+        if (i < 2) { flow(q, o, ['hop', 1], ['staa', down], ['sid', s.k(t1 + 0.7, t1 + 1.1)]); return; }
+        const go = s.k(5.2, 5.8), back = s.k(7.4, 7.9); if (b >= 1) { q.x = end - 0.42 * go + 0.3 * back; q.y = fy - 0.06 * go + 0.06 * back; } flow(q, { ...o, fase: -q.x * 5, bid: s.puls(5.85, 6.05, 6.65, 6.85) }, ['hop', 1], ['staa', down], ['gaa', s.k(5.2, 5.35)], ['staa', s.k(5.7, 5.85)], ['gaa', s.k(7.4, 7.55)], ['sid', s.k(7.7, 8.1)]); });
       // It turns round, without any hurry.
-      const round = s.k(6.35, 6.75, 'lige'); if (s.t >= 0) { s.nat.flip = round > 0.5 ? 1 : -1; s.nat.sx = Math.max(0.12, Math.abs(Math.cos(Math.PI * round))); }
-      s.lyd(5.7, 'bid', 0.5); const lie = s.t < 0 ? 0 : s.puls(4.2, 5.0, 6.2, 6.45); s.after.push(() => { const n = s.nat, hurt = s.puls(5.7, 5.8, 6.05, 6.3); for (let i = 1; i <= 8; i++) for (const q of [n.joint(`hale${i}`), n.joint(`hale${i}_`)]) q.r = lerp(q.r, i === 1 ? 3.78 + 0.05 * hurt * Math.sin(s.now * 30) : i > 5 ? -0.1 : 0.07, lie); n.joint('oejne').sy = s.t > 6.5 ? 0.55 : 1 + 0.35 * hurt; });
+      const round = s.k(6.85, 7.45, 'lige'); if (s.t >= 0) { s.nat.flip = round > 0.5 ? 1 : -1; s.nat.sx = Math.max(0.12, Math.abs(Math.cos(Math.PI * round))); }
+      s.lyd(5.95, 'bid', 0.5); const lie = s.t < 0 ? 0 : s.puls(4.5, 5.3, 6.45, 6.8); s.after.push(() => { const n = s.nat, hurt = s.puls(5.95, 6.1, 6.35, 6.65); for (let i = 1; i <= 8; i++) for (const q of [n.joint(`hale${i}`), n.joint(`hale${i}_`)]) q.r = lerp(q.r, i === 1 ? 3.78 + 0.05 * hurt * Math.sin(s.now * 15) : i > 5 ? -0.1 : 0.07, lie); n.joint('oejne').sy = lerp(1 + 0.35 * hurt, 0.55, s.k(6.7, 7)); });
     } },
     // 12: two mirrors look at each other, and time goes on. Nat goes last.
-    { side: 12, x: 8.4, zoom: 1.25, y: -0.5, sif: { x: SX - 0.2 }, sifEnd: { x: -1.3, flip: -1 }, nat: { x: M - 2.5, pose: 'sid', y: 0.35 }, dur: 9.6, play: (s) => {
-      hide(s); const w = came(s, SX - 0.4, SX - 0.2); stiff(s, 0, 0.12 * w * (1 - s.k(0, 0.6)), -3.15, s.t < 1.1); grey(s, TRUNK.x, 1.3); const q = s.p('lille'), put = s.k(0.3, 1.1), walk = s.k(1.7, 6.0);
-      if (s.t >= 1.1) { small(s, 'krog'); q.colour = true; q.joint('graat').a = 0; q.x = TRUNK.x + 0.1; q.y = TRUNK.y - 0.98; q.r = 0.07; q.order = -12; shows(s); q.sx = 0.86; q.joint('glimt').a = 0.5 * s.puls(1.1, 1.3, 1.6, 2.2); } else { small(s, 'haand', 1 - 0.45 * put); shows(s); } s.lyd(1.1, 'bump', 0.4);
+    { side: 12, x: 8.4, zoom: 1.25, y: -0.5, sif: { x: SX - 0.2 }, sifEnd: { x: -1.3, flip: -1 }, nat: { x: M - 2.5, pose: 'sid', y: 0.35 }, dur: 10.6, play: (s) => {
+      hide(s); const w = came(s, SX - 0.4, SX - 0.2); stiff(s, 0, 0.12 * w * (1 - s.k(0, 0.6)), -3.15, false); grey(s, TRUNK.x, 1.3); const q = s.p('lille'), put = s.k(0.3, 1.1), free = s.k(1.1, 1.6), walk = smooth(1.7, 6.0, s.t);
+      // Out of her hand and on to the trunk; then the arm falls back to where it would have been.
+      let arm = 0, lower = 0; s.after.unshift(() => { arm = s.sif.joint('armB').r; lower = s.sif.joint('underB').r; }); small(s, 'haand', 1 - 0.45 * put); shows(s); if (put >= 1) q.order = -12; q.joint('glimt').a = 0.5 * s.puls(1.1, 1.3, 1.6, 2.2); s.lyd(1.1, 'bump', 0.4);
+      s.after.push(() => { q.x = lerp(q.x, TRUNK.x + 0.1, put); q.y = lerp(q.y, TRUNK.y - 0.98, put); q.r = lerp(q.r, 0.07, put); q.sx = lerp(1, 0.86, put); const a = s.sif.joint('armB'), b = s.sif.joint('underB'); a.r = lerp(a.r, arm, free); b.r = lerp(b.r, lower, free); });
       if (s.t >= 0) { s.sif.x = lerp(SX - 0.2, -1.3, walk); s.sif.flip = walk > 0.01 ? -1 : 1; }
-      PEND.forEach((_c, i) => { const a = s.k(2 + i * 0.4, 3.4 + i * 0.4), p = s.p(`pend${i}`); p.r = lerp(p.r, 0.13 * Math.sin(s.now * 3.14 + i * 1.3), a); }); for (let i = 0; i < 13; i++) s.lyd(2.2 + i * 0.55, 'tik', i % 2 ? 0.35 : 0.5); // tik and tak: every other one softer
+      PEND.forEach((_c, i) => { const a = s.k(2 + i * 0.4, 3.4 + i * 0.4), p = s.p(`pend${i}`); p.r = lerp(p.r, 0.13 * Math.sin(s.now * 3.14 + i * 1.3), a); }); for (let i = 0; i < 15; i++) s.lyd(2.2 + i * 0.55, 'tik', i % 2 ? 0.35 : 0.5); // tik and tak: every other one softer
       s.lamp(2.4, -4.6, 5.5, 0.45 * s.k(2, 4), [1, 0.84, 0.6]); s.lamp(8.4, -3.2, 4.6, 0.6 * s.k(1, 1.5), [1, 0.9, 0.7]); s.lamp(-7, -4.5, 4.6, 0.45 * s.k(3, 5), [1, 0.84, 0.6]); s.lantern = { k: 1 - 0.25 * s.k(4, 6), r: 1 };
-      kid.forEach((n, i) => { const k = s.p(n), a = LAST[i]! - (i === 2 ? 0.12 : 0), b = [-2.8, -3.9, -4.9][i]!, go = s.k(0.5 + 0.45 * (2 - i), 5.0 + 0.35 * (2 - i)); k.x = lerp(a, b, go); k.y = lerp(ROWK[i]!, [0.35, 0.1, 0.6][i]!, go); k.size = KID; k.mem.ground = k.y; k.flip = -1; k.shown = true; k.order = [3, 2, 4][i]!; moveKilling(k, { pose: go > 0.005 && go < 0.995 ? 'gaa' : go >= 0.995 && i ? 'staa' : 'sid', fase: k.x * 6, now: s.now }); });
-      const follow = s.k(1.8, 3.9) * (1 - s.k(4.4, 5.4)), cat = s.puls(4.4, 5.6, 7.3, 8.9), out = s.k(7.3, 9.3); const shutUp = s.puls(5.3, 6.1, 6.9, 7.8); s.cam = { x: -4.2 * follow + 1.2 * cat - 0.9 * shutUp - 3.8 * out, y: 0.25 * cat + 1.0 * shutUp - 0.1 * out, zoom: 1 + 0.18 * cat + 0.62 * shutUp - 0.06 * out };
-      const off = s.k(7.5, 9.6); if (s.t >= 0) { s.nat.x = lerp(M - 2.5, 3.2, off); s.nat.flip = off > 0.01 ? -1 : 1; } if (off > 0) s.kat('staa');
-      const shutE = s.puls(5.9, 6.4, 6.9, 7.3); s.after.push(() => { const n = s.nat; n.joint('oejne').sy = lerp(1, 0.08, shutE); if (off <= 0) n.joint('hoved').r -= 0.3; });
+      kid.forEach((n, i) => { const k = s.p(n), a = LAST[i]! - (i === 2 ? 0.12 : 0), b = [-2.8, -3.9, -4.9][i]!, t0 = 0.5 + 0.45 * (2 - i), go = stroll(s.k(t0, t0 + 4.5, 'lige')); k.x = lerp(a, b, go); k.y = lerp(ROWK[i]!, [0.35, 0.1, 0.6][i]!, go); k.size = KID; k.mem.ground = k.y; k.flip = -1; k.shown = true; k.order = [3, 2, 4][i]!; flow(k, { fase: -k.x * 2.5, now: s.now }, ['sid', 1], ['gaa', s.k(t0, t0 + 0.4)], [i ? 'staa' : 'sid', s.k(t0 + 4.2, t0 + 4.5)]); });
+      const back = smooth(4.6, 6.4, s.t), follow = s.k(1.8, 4.1) * (1 - back), cat = back * (1 - s.k(7.7, 9.4)), out = s.k(7.8, 10.0), shutUp = s.puls(5.9, 6.9, 7.5, 8.6); s.cam = { x: -4.2 * follow + 1.2 * cat - 0.9 * shutUp - 3.8 * out, y: 0.25 * cat + 1.0 * shutUp - 0.1 * out, zoom: 1 + 0.18 * cat + 0.62 * shutUp - 0.06 * out };
+      const off = smooth(7.9, 10.4, s.t); if (s.t >= 0) { s.nat.x = lerp(M - 2.5, 3.2, off); s.nat.flip = off > 0.01 ? -1 : 1; } if (off > 0) s.kat('staa');
+      const shutE = s.puls(6.5, 7.0, 7.5, 7.9); s.after.push(() => { const n = s.nat; n.joint('oejne').sy = lerp(1, 0.08, shutE); n.joint('hoved').r -= 0.3 * (1 - s.k(7.7, 8.2)); });
     } },
   ],
 };
 /** In the small mirror: Skab behind Skab behind Skab. */
-function shows(s: Show) { const q = s.p('lille'); q.size = 1.25; q.joint('moerk').a = 1; for (let i = 1; i <= 3; i++) q.joint(`skab${i}`).a = 1; }
+function shows(s: Show) { const q = s.p('lille'); q.joint('moerk').a = 1; for (let i = 1; i <= 3; i++) q.joint(`skab${i}`).a = 1; }
 /** What it is when it has caught sight of itself: open, staring, its hands shut on nothing. x0: where her image has gone. */
 function stiff(s: Show, katte: number, dust: number, x0: number, held = true) {
   if (held) { small(s, 'haand', 1); shows(s); }
-  grip(s, dust, 1, 1, x0, katte); if (!held) s.p('spejlsif').shown = false; s.lamp(M + 0.9, -4.6, 5, 0.75, [0.95, 0.86, 0.66]);
+  grip(s, dust, 1, 1, x0, katte); if (held) twin(s); else s.p('spejlsif').shown = false; s.lamp(M + 0.9, -4.6, 5, 0.75, [0.95, 0.86, 0.66]);
 }
-function tremble(s: Show, at: number, x: number, y: number, on = true) { if (!on || s.t < at) return; const g = s.p('glas'); for (let i = 0; i < 3; i++) { const q = s.t - at - i * 0.22, k = clamp(q / 1.5, 0, 1), j = g.joint(`ring${i}`); if (q > 0 && q < 1.5) { j.x = x; j.y = y; j.sx = j.sy = 0.2 + 2.6 * k; j.a = 0.55 * (1 - k); } } }
+/** len: how long each of the rings lives. */
+function tremble(s: Show, at: number, x: number, y: number, len = 1.5) { const g = s.p('glas'); for (let i = 0; i < 3; i++) { const q = s.t - at - i * 0.22, k = clamp(q / len, 0, 1), j = g.joint(`ring${i}`); if (q > 0 && q < len) { j.x = x; j.y = y; j.sx = j.sy = 0.2 + 2.6 * k; j.a = 0.55 * (1 - k) * Math.min(1, q * 6); } } }
 export default set;

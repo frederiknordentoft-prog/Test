@@ -14,7 +14,7 @@ import { peaks } from '../paper/reef';
 import { rock, type Greys } from '../paper/rock';
 import type { Scene } from '../paper/scene';
 import { cut, ink, type PuppetDef } from '../stage/puppet';
-import type { SetDef } from '../stage/set';
+import type { SetDef, Show } from '../stage/set';
 
 const ST = [0, 24, 48] as const, GATE = 52.3;
 const climb = (x: number) => -3 * smooth(6, 21, x) - 3 * smooth(37, 45.5, x), bump = (x: number) => (0.13 * Math.sin(x * 0.7) + 0.07 * Math.sin(x * 1.9 + 1)) * (1 - smooth(43, 46, x));
@@ -174,6 +174,8 @@ const scene = (): Scene => ({
   night: { dark: [0.52, 0.56, 0.62], dusk: [0.80, 0.81, 0.83], deep: 0.85, calm: 0.75, sky: 1.4, hue: 0.12 }, wind: 1.1,
 });
 
+/** The wind in her scarf. It is still there when she sets off, and lets go as her own pace takes over. */
+function flagr(s: Show, w: number) { s.after.push(() => { const q = s.now * 7; s.sif.joint('toerk1').r += w * (0.95 + 0.13 * Math.sin(q)); s.sif.joint('toerk2').r += w * (0.3 + 0.2 * Math.sin(q - 1.1)); s.sif.joint('toerk3').r += w * (-0.2 + 0.28 * Math.sin(q - 2.2)); }); }
 const set: SetDef = {
   id: '6a', ground, scene,
   cast: { fugl: { def: FUGL, order: 2 }, port: { def: gate, order: -8 }, straale: { def: ray, order: 0, plane: 'foran' } },
@@ -183,19 +185,21 @@ const set: SetDef = {
     { side: 1, x: ST[0], sif: { x: -4.0 }, sifEnd: { x: -3.2, pose: 'op' }, nat: { x: -6.1 }, natEnd: { x: -5.4, pose: 'staa' }, dur: 6, play: (s) => {
       // The scarf first, in the wind, and the grey that comes creeping from its end.
       s.graa = 0.55 * s.k(2.4, 5.2, 'lige'); s.lyd(0.4, 'vind'); s.lyd(2.5, 'kravl', 0.5);
-      const w = s.puls(0.3, 1.2, 5.2, 6) * 0.4 + 0.6 * s.k(0.3, 1.2); s.after.push(() => { const q = s.now * 7; s.sif.joint('toerk1').r += w * (0.95 + 0.13 * Math.sin(q)); s.sif.joint('toerk2').r += w * (0.3 + 0.2 * Math.sin(q - 1.1)); s.sif.joint('toerk3').r += w * (-0.2 + 0.28 * Math.sin(q - 2.2)); });
+      flagr(s, s.puls(0.3, 1.2, 5.2, 6) * 0.4 + 0.6 * s.k(0.3, 1.2));
       s.cam = { x: -0.9 * s.puls(1.2, 2.6, 5, 6), y: -0.6 * s.puls(1.2, 2.6, 5, 6), zoom: 1 + 0.2 * s.puls(1.2, 2.6, 5, 6) };
     } },
     { side: 2, x: ST[1], y: -1.5, sif: { x: 20.6 }, nat: { x: 18.7, pose: 'sid' }, dur: 6, play: (s) => {
-      const f = s.p('fugl'), go = s.k(3.5, 5.4, 'lige'), y = top(PERCH) - 0.72; s.graa = 0.55; if (s.t > 0.3 && s.t < 4.6) s.pose('raek'); else if (s.t >= 4.6) s.pose('op');
+      const f = s.p('fugl'), go = s.k(3.5, 5.9, 'lige') ** 1.3, y = top(PERCH) - 0.72; s.graa = 0.55; if (s.t < 0) flagr(s, 0.6 * (1 - smooth(-3.2, 2, s.sif.x))); if (s.t > 0.3 && s.t < 4.6) s.pose('raek'); else if (s.t >= 4.6) s.pose('op');
       s.lantern = { k: 1 + 0.15 * s.k(0.3, 1), r: 1 + 0.25 * s.k(0.3, 1) }; s.lyd(2.3, 'klang', 0.6); s.lyd(3.5, 'vinge');
       // Up from the stone, over her head, and down towards the valley behind her.
-      f.x = PERCH - 15 * go ** 1.5; f.y = y - 4.9 * Math.sin(Math.PI * Math.min(1, go * 0.92 + 0.0)) + 1.2 * go * go; f.flip = -1; f.size = 1.05 * (1 - 0.25 * go); f.shadow = 0; f.shown = go < 1;
-      moveFugl(f, { pose: go > 0 ? 'flyv' : 'sid', now: s.now, blaa: s.k(2.0, 3.2, 'lige'), liv: s.k(2.9, 3.1), flap: s.t * 17, ned: lerp(-0.5, 0.35, go) });
+      f.x = PERCH - 15 * go ** 1.2; f.y = y - 5.6 * Math.sin(Math.PI * 0.92 * go ** 0.85) + 1.2 * go * go; f.flip = -1; f.size = 1.05 * (1 - 0.25 * go); f.shadow = 0; f.shown = go < 1;
+      const sid = { pose: 'sid', now: s.now, blaa: s.k(2.0, 3.2, 'lige'), liv: s.k(2.9, 3.1) } as const, ud = s.k(3.5, 3.75); moveFugl(f, sid);
+      // It spreads its wings as it lifts; they are not simply there.
+      if (ud > 0) { const was = Object.entries(f.j).map(([n, j]) => [n, { ...j }] as const); moveFugl(f, { ...sid, pose: 'flyv', flap: (s.t - 3.5) * 16 - 1.5, ned: lerp(-0.5, 0.35, go) }); for (const [n, a] of was) { const j = f.joint(n); for (const q of ['r', 'x', 'y', 'sx', 'sy', 'a'] as const) j[q] = lerp(a[q], j[q], ud); } }
       s.lamp(PERCH, y - 0.5, 2.4, 0.5 * s.k(0.4, 1) * (1 - go), [1, 0.85, 0.5]); s.burst({ kind: 'sne', at: 3.5, x: PERCH, y: y, n: 12, force: 2 });
     } },
     { side: 3, x: ST[2], y: -6, sif: { x: 41.6 }, sifEnd: { x: 42.3, pose: 'raek' }, nat: { x: 45.3 }, dur: 6.2, play: (s) => {
-      const p = s.p('port'), q = s.p('straale'), on = s.k(0.9, 2.3), gone = s.k(2.9, 3.8); q.shown = false; p.x = GATE; p.y = STEP - 0.5; s.graa = 0.55; s.lantern = { k: 1 + 0.2 * on, r: 1 };
+      const p = s.p('port'), q = s.p('straale'), on = s.k(0.9, 2.3), gone = s.k(2.9, 3.8); q.shown = false; p.x = GATE; p.y = STEP - 0.5; s.graa = 0.55; const fra = 1 - smooth(20.6, 27, s.sif.x); s.lantern = { k: 1 + 0.2 * on + 0.15 * fra, r: 1 + 0.25 * fra };
       const gab = 0.05 + (0.055 + 0.007 * Math.sin(s.now * 1.1)) * s.k(3.4, 5.4); p.joint('v').sx = 1 - gab; p.joint('h').sx = 1 - gab;
       if (s.t > 0.5) s.pose('raek'); if (s.t > 2.9) s.kat('hvaes'); s.nat.x -= 0.5 * s.k(4.1, 4.5, 'ud');  s.lyd(0.9, 'sus', 0.5); s.lyd(3.4, 'knirk'); s.lyd(4.2, 'pust'); s.ryst(3.5, 0.05, 1.4);
       s.after.push(() => { const a = s.sif.point('lygte', 0, 0.56), dx = GATE - a.x, dy = STEP - 3.9 - a.y, len = Math.hypot(dx, dy); q.x = a.x; q.y = a.y; q.r = Math.atan2(dy, dx); q.sx = Math.max(0.01, len * on); q.sy = 1.15; q.shown = on > 0; q.alpha = on * (1 - gone); });

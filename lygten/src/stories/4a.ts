@@ -16,7 +16,8 @@ import { branches } from './skov';
 const IN = 19.6, HALL = 30, UP = 56, X0 = 48.1, SW = 1.15, SH = 0.82, N = 19, FLOOR = -0.72, GATE = 25.3;
 /** The tread x stands on. */
 const step = (x: number) => Math.floor((x - X0) / SW), high = (i: number) => (i < 0 ? 0 : -(Math.min(i, N - 1) + 1) * SH), mid = (i: number) => X0 + (i + 0.5) * SW;
-const ground: Profile = [[-30, 0], [X0 - 0.12, 0]]; for (let i = 0; i < N; i++) ground.push([X0 + i * SW + 0.12, high(i)], [X0 + (i + 1) * SW - 0.12, high(i)]); ground.push([X0 + N * SW + 30, high(N)]);
+/** A slope through the middle of every tread: she jogs up it evenly, where real steps would toss her up seven times a second. `climb` takes them one by one. */
+const ground: Profile = [[-30, 0], [mid(-1), 0], [mid(N - 1), high(N - 1)], [X0 + N * SW + 30, high(N)]];
 const S: Shade = { dx: 0.1, dy: 0.1, soft: 0.3, alpha: 0.4 }, NEAR: Shade = { dx: 0.05, dy: 0.08, soft: 0.14, alpha: 0.4 };
 const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0, 1], [x1, y0, 1], [x1, y1, 1], [x0, y1, 1]];
 const L = (l: LayerBuilder, pts: Pt[], w = 0.02, paint = '#33263C') => l.strip(pts, (t) => w * (0.7 + 0.3 * Math.sin(t * 9 + pts[0]![0] * 3)), { paint, mat: Mat.sheet, line: 0, shade: null, step: 0.2 });
@@ -215,8 +216,8 @@ const set: SetDef = {
     } },
     // 2: nobody has touched the door.
     { side: 2, x: HALL - 0.1, zoom: 1.2, y: 0.05, sif: { x: GATE + 0.2 }, sifEnd: { x: 32.0 }, nat: { x: GATE - 1.2, y: 0.55 }, natEnd: { x: 29.4, y: 0.55 }, dur: 7, play: (s) => {
-      s.lamps = []; s.p('mulm').shown = false; const q = s.p('doer'), shut = s.t < 0 ? 0 : s.k(3.7, 5.9, 'lige') ** 1.5, a = lerp(1.95, 0, shut), c = Math.cos(a), wide = clamp(1 - Math.max(c, 0), 0, 1) ; q.x = GATE - DW / 2; q.y = FLOOR; for (const [n, on] of [['blad', shut >= 1], ['aaben', shut < 1]] as const) { q.joint(n).a = on ? 1 : 0; q.joint(n).sx = Math.abs(c) < 0.03 ? 0.03 : c; }
-      const e = s.p('aften'), open = c > 0 ? wide : 1; e.x = GATE; e.y = FLOOR + 0.05; e.alpha = 0.34 * open; e.sx = Math.max(0.02, open); e.x = GATE + 1.5 * (1 - open); e.shown = open > 0.01 && s.t > -0.5; s.lamp(GATE, -3, 4.2, 0.5 * open, [0.62, 0.78, 1.2]);
+      s.lamps = []; s.p('mulm').shown = false; const q = s.p('doer'), shut = s.t < 0 ? 0 : s.k(3.7, 5.9, 'lige') ** 1.5, a = lerp(1.95, 0, shut), c = Math.cos(a), wide = clamp(1 - Math.max(c, 0), 0, 1) ; q.x = GATE - DW / 2; q.y = FLOOR; for (const [n, on] of [['blad', a < 0.5 ? 1 : 0], ['aaben', smooth(0, 0.5, a)]] as const) { q.joint(n).a = on; /* the one fades over the other, and it is flat when it shuts */ q.joint(n).sx = Math.abs(c) < 0.03 ? 0.03 : c; }
+      const e = s.p('aften'), open = c > 0 ? wide : 1; e.x = GATE; e.y = FLOOR + 0.05; e.alpha = 0.34 * open * s.k(0, 0.6); e.sx = Math.max(0.02, open); e.x = GATE + 1.5 * (1 - open); e.shown = open > 0.01 && s.t > -0.5; s.lamp(GATE, -3, 4.2, 0.5 * open, [0.62, 0.78, 1.2]);
       const sif = lerp(GATE + 0.2, 32, smooth(0, 1, s.k(0.3, 3.7, 'lige'))), nat = lerp(GATE - 1.2, 29.4, smooth(0, 1, s.k(0.7, 4.3, 'lige'))); if (s.t >= 0) { s.sif.x = sif; s.nat.x = nat; s.sif.flip = s.nat.flip = 1; } s.nat.order = 2; TREAD.forEach((at, i) => s.burst({ kind: 'stoev', at, x: PRINTS[i]! + 0.1, y: 0, n: 5, force: 1.5, life: 0.9, size: 0.1, seed: i + 2, colors: ['#DCCFC8', '#BBAAB0'] }));
       const p = s.p('spor'); PRINTS.forEach((x, i) => { p.joint(`s${i}`).a = s.t < 0 ? 0 : smooth(x - 0.1, x + 0.2, sif); }); PAWS.forEach((x, i) => { p.joint(`p${i}`).a = s.t < 0 ? 0 : smooth(x - 0.1, x + 0.2, nat); });
       s.lyd(3.8, 'knirk', 0.7); s.lyd(5.9, 'brag', 0.6); s.ryst(5.9, 0.07, 0.35); s.burst({ kind: 'stoev', at: 5.92, x: GATE + 0.6, y: -0.4, n: 24, force: 2.6, life: 2, size: 0.28, colors: ['#DAD4E0'] }); if (s.t > 5.95) { s.sif.flip = s.nat.flip = -1; s.pose('bange'); s.kat('hvaes'); }
@@ -225,8 +226,9 @@ const set: SetDef = {
     { side: 3, x: UP - 0.4, zoom: 1.22, y: -4.45, sif: { x: mid(6) }, sifEnd: { x: mid(8) }, nat: { x: 45.2, y: 1.8 }, dur: 7.4, play: (s) => {
       s.lamps = []; const climb = (t: number, a: number, n: number, each: number) => { const q = clamp(t / each, 0, n), i = Math.floor(q), f = smooth(0.15, 0.85, q - i); return { x: mid(a) + (i + f) * SW, y: lerp(high(a + i), high(Math.min(a + n, a + i + 1)), smooth(0.1, 0.6, q - i)) }; };
       if (s.t >= 0) { const p = climb(s.t - 0.2, 6, 2, 0.75); s.sif.x = p.x; s.sif.y = p.y; s.sif.flip = 1; s.sif.mem.ground = p.y; } s.lyd(1.5, 'knirk', 0.9); if (s.t > 1.6 && s.t < 5.9) s.pose('bange'); s.lyd(3.0, 'knirk', 0.7);
-      const n = climb(s.t - 4.2, 1, 4, 0.45), gone = s.k(4.8, 5.8), grow = s.k(1.9, 3.8), q = s.p('skygge'); q.shown = s.t > 1.9 && s.t < 6; q.x = lerp(50.6, 53.0, grow) - 1.6 * gone; q.y = lerp(1.2, -0.6, grow) + 0.2 * gone; q.size = lerp(0.42, 0.95, grow) * (1 - 0.7 * gone); q.sy = lerp(0.75, 1.07, grow); q.r = 0.05 * grow * (1 - gone); q.sx = 1 + 0.015 * Math.sin(s.now * 1.6); for (let i = 0; i < SKINS; i++) q.joint(`s${i}`).a = 0.13 * s.k(1.9, 2.7) * (1 - s.k(5.3, 5.9));
-      if (s.t >= 4.2) { s.nat.x = n.x; s.nat.y = n.y; s.nat.mem.ground = n.y; s.nat.flip = s.t > 6.1 ? -1 : 1; } for (let i = 0; i < 4; i++) s.lyd(4.4 + i * 0.45, 'pote', 0.6);
+      // Nat comes up out of the dark below while one looks at the shadow.
+      const n = climb(s.t - 3.3, -1, 6, 0.45), gone = smooth(4.8, 6.2, s.t), grow = smooth(1.9, 4.1, s.t), q = s.p('skygge'); q.shown = s.t > 1.9 && s.t < 6.2; q.x = lerp(50.6, 53.0, grow) - 1.6 * gone; q.y = lerp(1.2, -0.6, grow) + 0.2 * gone; q.size = lerp(0.42, 0.95, grow) * (1 - 0.7 * gone); q.sy = lerp(0.75, 1.07, grow); q.r = 0.05 * grow * (1 - gone); q.sx = 1 + 0.015 * Math.sin(s.now * 1.6); for (let i = 0; i < SKINS; i++) q.joint(`s${i}`).a = 0.13 * s.k(1.9, 2.7) * (1 - s.k(5.4, 6.2));
+      if (s.t >= 3.3) { s.nat.alpha = s.k(3.3, 4.3); s.nat.x = n.x; s.nat.y = n.y; s.nat.mem.ground = n.y; s.nat.flip = s.t > 6.1 ? -1 : 1; } for (let i = 0; i < 4; i++) s.lyd(4.4 + i * 0.45, 'pote', 0.6);
       const m = s.p('mulm'); m.x = 53.6 - 1.6 * s.k(3.9, 5.5); m.y = -3.5; for (let i = 0; i < 4; i++) m.joint(`m${i}`).a = 0.34 - 0.1 * s.k(4, 5.6); s.lamp(52.6, -5.2, 5, 0.5 * s.k(2, 3.4) + 0.2 * s.k(4.5, 5.5), [1, 0.78, 0.46]); if (s.t >= 5.0) s.sif.flip = -1;
     } },
   ],

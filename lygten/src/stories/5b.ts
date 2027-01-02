@@ -9,7 +9,7 @@ import type { Pt } from '../paper/geom';
 import type { Profile } from '../paper/ground';
 import type { Scene } from '../paper/scene';
 import { cut, ink, type Puppet, type PuppetDef } from '../stage/puppet';
-import type { SetDef } from '../stage/set';
+import type { SetDef, Show } from '../stage/set';
 
 const RUN = 1.6, RISE = 0.75, K = RISE / RUN, ST = [0, 24], UP = -24 * K, FAR = 0.8;
 const ground: Profile = []; for (let i = -16; i < 34; i++) ground.push([i * RUN - 0.5, -i * RISE], [i * RUN + 0.78, -i * RISE]);
@@ -112,6 +112,13 @@ const scene = (): Scene => ({
   grade: { warm: [1.03, 1.0, 0.95], cool: [0.94, 1.02, 1.02], sun: [0.5, 0.45] }, night: { dark: [0.28, 0.40, 0.48], dusk: [0.78, 0.81, 0.82], deep: 0.95, calm: 0.9, sky: 1.2, hue: 0.12 }, wind: 0.4,
 });
 const tilt = -Math.atan(K) * 0.94;
+/** Where they stand still, each on a step. */
+const STAA = [-1.5, 1.7, 24.4, 29.5];
+/** On the move they follow the slant of the stairs; five steps a second, one by one, shake the whole picture. Nat stands along it always. */
+const gang = (s: Show) => {
+  s.nat.r = tilt; s.nat.y = slope(s.nat.x) + 0.15; s.nat.mem.ground = s.nat.y;
+  const x = s.sif.x, at = STAA.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)); s.sif.y = lerp(groundAt(at), slope(x) - 0.05, smooth(0, 1.4, Math.abs(x - at))); s.sif.mem.ground = s.sif.y;
+};
 
 const set: SetDef = {
   id: '5b', ground, scene,
@@ -120,30 +127,32 @@ const set: SetDef = {
   sound: [{ bed: 'storm', level: 0.5 }, { bed: 'sal', level: 0.6 }], step: 'sten', music: 'dyb', lygte: { r: 7.5, k: 1.05 },
   stations: [
     { side: 6, x: ST[0]!, sif: { x: -1.5, pose: 'staa' }, nat: { x: 2.2 }, sifEnd: { x: 1.7, pose: 'bange' }, natEnd: { x: 5.2 }, dur: 6, play: (s) => {
-      const v = s.p('v0'), k = s.p('k0'), b = s.t >= 3.9 ? 1 : 0; v.x = k.x = WIN[0]; v.y = k.y = WIN[1]; v.joint('hel').a = 1 - b; v.joint('hul').a = b; k.shown = false; s.nat.r = tilt; const sk = s.p('skaar'); sk.x = WIN[0]; sk.y = WIN[1]; sk.shown = b > 0; if (b) moveSkaar(sk, s.t - 3.9);
+      const v = s.p('v0'), k = s.p('k0'), b = s.t >= 3.9 ? 1 : 0; v.x = k.x = WIN[0]; v.y = k.y = WIN[1]; v.joint('hel').a = 1 - b; v.joint('hul').a = b; k.shown = false; gang(s); const sk = s.p('skaar'); sk.x = WIN[0]; sk.y = WIN[1]; sk.shown = b > 0; if (b) moveSkaar(sk, s.t - 3.9);
       const q = s.p('slim'); q.x = 0; q.y = 0; for (let i = 0; i < STEPS; i++) q.joint(`t${i}`).a = s.k(0.5 + i * 0.2, 1.0 + i * 0.2) * 0.95;
       // The light runs ahead of her, up the steps.
       const g = s.k(0.3, 3.2); if (s.live && s.t >= 0) s.lamp(lerp(-3, 8, g), lerp(0.4, -4.6, g), 4.2, 0.85 * s.puls(0.2, 0.7, 3.2, 3.9), [1, 0.9, 0.6]);
-      if (Math.abs(s.sif.x) < 14) s.lamp(WIN[0], WIN[1], 4.2, s.t < 0 ? 0.25 : 0.55 - 0.15 * b + 0.7 * b * (1 - s.k(3.95, 4.9)), [0.55, 0.8, 0.95]);
-      if (s.live && s.t > 3.9) { s.sif.flip = -1; s.lantern.k = 1 - 0.45 * s.puls(3.9, 4.0, 4.5, 5.4); s.pose('bange'); const g = s.puls(3.9, 4.15, 5.2, 6), w = s.now * 11; s.after.push(() => { const q = (n: string, r: number) => { const j = s.sif.joint(n); j.r = lerp(j.r, r, g); }; q('toerk1', 0.1 + 0.16 * Math.sin(w)); q('toerk2', 0.06 + 0.22 * Math.sin(w - 1.1)); q('toerk3', 0.05 + 0.28 * Math.sin(w - 2.2)); }); } else if (s.t > 1.2) s.pose('snig');
+      if (Math.abs(s.sif.x) < 14) s.lamp(WIN[0], WIN[1], 4.2, 0.25 + 0.3 * s.k(0, 0.5) - 0.15 * s.k(3.9, 4.9) + 0.6 * s.puls(3.88, 4.0, 4.0, 4.9), [0.55, 0.8, 0.95]);
+      if (s.live && s.t > 3.9) { s.sif.flip = -1; s.lantern.k = 1 - 0.45 * s.puls(3.9, 4.0, 4.5, 5.4); s.pose('bange'); const g = s.puls(3.9, 4.2, 5.1, 6), w = s.now * 7; s.after.push(() => { const q = (n: string, r: number) => { const j = s.sif.joint(n); j.r = lerp(j.r, r, g); }; q('toerk1', 0.1 + 0.16 * Math.sin(w)); q('toerk2', 0.06 + 0.22 * Math.sin(w - 1.1)); q('toerk3', 0.05 + 0.28 * Math.sin(w - 2.2)); }); } else if (s.t > 1.2) s.pose('snig');
       s.lyd(0.6, 'dryp', 0.7); s.lyd(1.8, 'dryp', 0.7); s.lyd(3.88, 'glasbrud'); s.lyd(4.2, 'pust', 0.8); s.ryst(3.9, 0.12, 0.5);
       for (let i = 0; i < 7; i++) s.burst({ kind: 'regn', at: 3.92 + i * 0.28, x: WIN[0] + 0.9, y: WIN[1] - 0.3, n: 26, force: 9 - i, up: 0.05, life: 0.9, size: 0.42, seed: i + 3, colors: ['#DDEFEF', '#9CC4CC'] });
     } },
-    { side: 7, x: ST[1]!, y: UP, sif: { x: 24.4, pose: 'loeft' }, nat: { x: 30.2 }, natEnd: { x: 34.5 }, dur: 7, play: (s) => {
-      const v = s.p('v1'), k = s.p('k1'), a = s.p('arm'), wx = ST[1]! + WIN[0], wy = UP + WIN[1]; v.x = k.x = wx; v.y = k.y = wy; v.joint('hel').a = 0; s.nat.r = tilt; if (Math.abs(s.sif.x - 24) < 14) s.lamp(wx, wy, 4.2, s.t < 0 ? 0.25 : 0.4, [0.55, 0.8, 0.95]);
+    { side: 7, x: ST[1]!, y: UP, sif: { x: 24.4, pose: 'loeft' }, nat: { x: 30.2 }, sifEnd: { x: 29.5 }, natEnd: { x: 34.5 }, dur: 8.2, play: (s) => {
+      const v = s.p('v1'), k = s.p('k1'), a = s.p('arm'), wx = ST[1]! + WIN[0], wy = UP + WIN[1]; v.x = k.x = wx; v.y = k.y = wy; v.joint('hel').a = 0; gang(s); const near = smooth(14, 9, Math.abs(s.sif.x - 24)); if (near > 0) s.lamp(wx, wy, 4.2, near * (0.25 + 0.15 * s.k(0, 0.5)), [0.55, 0.8, 0.95]);
       // It lies rolled up outside, comes in over the sill and down, along the steps; snaps at the light; takes what it can get.
-      const sl = s.p('slim1'); sl.x = ST[1]!; sl.y = UP; for (let i = 0; i < STEPS; i++) sl.joint(`t${i}`).a = s.sif.x > 12 ? 0.95 : 0;
+      const sl = s.p('slim1'); sl.x = ST[1]!; sl.y = UP; for (let i = 0; i < STEPS; i++) sl.joint(`t${i}`).a = 0.95;
       const X = (dx: number, dy: number): Pt => [ST[1]! + dx, UP + dy], root = X(-6.15, -0.2);
-      // Over the sill it hangs in one long bow down to the steps, and follows them up.
-      const foot = 24.4, sill = [root, X(-5.55, -0.5), X(-4.8, -0.5), X(-4.1, -0.1), X(-3.35, 0.45)], W1 = along(a, [root, X(-5.7, -0.1)], -0.6), W2 = along(a, [...sill, X(-2.5, 0.68), X(-1.7, 0.4), X(-1.0, -0.15), X(-0.75, -0.9), X(-1.2, -1.4)], -0.5), W2b = along(a, [...sill, X(-2.5, 0.5), X(-1.7, -0.2), X(-1.5, -1.5), X(-2.1, -2.8), X(-2.2, -4.0), X(-1.4, -4.7)], 0.3), W3 = along(a, [...sill, X(-2.5, 0.2), X(-1.55, -1.1), X(-0.95, -3.2), X(-0.35, -5.2), X(0.55, -6.5), X(1.35, -6.5), X(1.6, -5.8)], 0.62), grip = [...sill, X(-2.5, 0.62), X(-1.6, 0.1), X(-0.8, -0.3), X(-0.15, -0.36), X(0.28, -0.6), X(0.14, -1.0), X(-0.3, -0.98), X(-0.5, -0.6), X(-0.05, -0.34), X(0.5, -0.5), X(0.78, -1.05), X(0.5, -1.55)] as Pt[], W4 = (a.size = 0.86, along(a, grip, -0.55)), W5 = along(a, [...sill, X(-2.45, 0.4), X(-1.75, -0.5), X(-1.5, -1.9), X(-1.9, -3.2), X(-2.8, -3.7), X(-3.4, -3.1)], -0.62); a.size = 1;
-      const in_ = s.k(0.5, 1.7), coil = s.k(1.75, 2.45), snap = s.k(2.5, 2.68, 'ud'), down = s.k(3.05, 3.4), back = s.k(4.6, 5.6); let w = between(W1, W2, in_, 0.5); if (coil > 0) w = between(w, W2b, coil, 0.3); if (snap > 0) w = between(w, W3, snap, 0.3); if (down > 0) w = between(w, W4, down, 0.3); if (back > 0) w = between(w, W5, back, 0.4);
-      a.shown = s.t > 0.2; a.size = lerp(0.22, 1, s.k(0.3, 1.5)) * (1 - 0.14 * down * (1 - back)); k.order = s.t > 3.1 ? 1.3 : 0.8; a.order = s.t > 3.1 ? 1.2 : 0.6; a.alpha = s.k(0.2, 0.4); lay(a, root[0], root[1], w, s.now, 0.045); a.solve(); const tip = a.point('a29', 0.2, 0);
-      const t = s.t, b = s.p('tabt'); b.shown = t >= 4.25; b.x = tip.x + 0.1; b.y = tip.y + 0.75; b.r = -0.25 + 0.35 * back * Math.sin(s.now * 1.6);
+      // Over the sill it hangs in one long bow down to the steps, and follows them up. From the snap on the tip is rolled one way, or it would whirl round on its way down.
+      const foot = 24.4, sill = [root, X(-5.55, -0.5), X(-4.8, -0.5), X(-4.1, -0.1), X(-3.35, 0.45)], W1 = along(a, [root, X(-5.7, -0.1)], -0.6), W2 = along(a, [...sill, X(-2.5, 0.68), X(-1.7, 0.4), X(-1.0, -0.15), X(-0.75, -0.9), X(-1.2, -1.4)], -0.5), W2b = along(a, [...sill, X(-2.5, 0.5), X(-1.7, -0.2), X(-1.5, -1.5), X(-2.1, -2.8), X(-2.2, -4.0), X(-1.4, -4.7)], 0.3), W3 = along(a, [...sill, X(-2.5, 0.2), X(-1.55, -1.1), X(-0.95, -3.2), X(-0.35, -5.2), X(0.55, -6.5), X(1.35, -6.5), X(1.6, -5.8)], 0.62), grip = [...sill, X(-2.5, 0.5), X(-1.75, -0.05), X(-1.2, -0.75), X(-0.6, -1.25), X(0.05, -1.25), X(0.45, -0.8), X(0.3, -0.3), X(-0.15, -0.22), X(-0.4, -0.55), X(-0.1, -0.85)] as Pt[], W4 = (a.size = 0.86, along(a, grip, 0.55)), W5 = along(a, [...sill, X(-2.45, 0.4), X(-1.95, -0.6), X(-2.05, -2.0), X(-1.6, -3.1), X(-0.8, -3.4), X(-0.25, -2.8)], 0.6); a.size = 1;
+      const in_ = s.k(0.5, 1.9), coil = s.k(1.95, 2.85, 'lige'), snap = s.k(2.95, 3.2, 'lige'), down = s.k(3.5, 4.0, 'lige'), back = s.k(5.5, 7.1, 'lige'); let w = between(W1, W2, in_, 0.5); if (coil > 0) w = between(w, W2b, coil, 0.3); if (snap > 0) w = between(w, W3, snap, 0.3); if (down > 0) w = between(w, W4, down, 0.3); if (back > 0) w = between(w, W5, back, 0.4);
+      a.shown = s.t > 0.2; a.size = lerp(0.22, 1, s.k(0.3, 1.5)) * (1 - 0.14 * down * (1 - back)); k.order = s.t > 3.55 ? 1.3 : 0.8; a.order = s.t > 3.55 ? 1.2 : 0.6; a.alpha = s.k(0.2, 0.4); lay(a, root[0], root[1], w, s.now, 0.045); a.solve(); const tip = a.point('a29', 0.2, 0);
+      const t = s.t, b = s.p('tabt'); b.shown = t >= 5.0; b.x = tip.x + 0.1; b.y = tip.y + 0.75; b.r = -0.25 + 0.35 * back * Math.sin(s.now * 1.6);
       if (s.live && t >= 0) {
-        const run = s.k(4.3, 6.2); s.sif.x = lerp(foot + 0.45, 29.6, run); s.sif.y = t < 4.3 ? UP : groundAt(s.sif.x); s.sif.flip = t > 0.9 && t < 2.1 ? -1 : 1; if (t > 6.3) s.sif.flip = -1; if (t >= 4.25) s.sko = [2, 0];
-        s.pose(t < 0.9 ? 'loeft' : t < 2.0 ? 'bange' : t < 2.6 ? 'loeft' : t < 3.05 ? 'snig' : t < 4.25 ? 'skub' : t < 6.2 ? 'staa' : 'op'); if (t > 2.9 && t < 4.3) { s.sif.x = foot + 0.35 * s.k(2.9, 3.3) + (t > 3.35 ? 0.05 * Math.sin(t * 38) + 0.1 * s.k(3.9, 4.25) : 0); s.sif.y = UP; }
+        // She is held by the boot, tugs at it three times (leaning, for the other foot stays where it is), and is off in her sock.
+        const run = s.k(5.05, 7.1); s.sif.x = foot + 0.35 * s.k(3.5, 3.9) + 0.1 * s.k(4.6, 5.0) + (29.5 - foot - 0.45) * run; gang(s); s.sif.flip = (t > 0.9 && t < 2.4) || t > 7.3 ? -1 : 1; if (t >= 5.0) s.sko = [2, 0];
+        s.sif.r = 0.07 * Math.sin((t - 4.0) * 9) * s.puls(4.0, 4.2, 4.7, 5.0);
+        s.pose(t < 0.9 ? 'loeft' : t < 2.3 ? 'bange' : t < 3.05 ? 'loeft' : t < 3.5 ? 'snig' : t < 5.0 ? 'skub' : t < 7.1 ? 'staa' : 'op');
       }
-      s.lyd(0.4, 'kravl'); s.lyd(1.3, 'plask', 0.5); s.lyd(2.5, 'svip'); s.lyd(2.68, 'bid', 0.6); s.lyd(3.3, 'svup', 0.6); s.lyd(4.25, 'svup'); s.lyd(4.5, 'skridt'); s.ryst(2.66, 0.12, 0.3); s.ryst(3.35, 0.06, 0.3);
+      s.lyd(0.4, 'kravl'); s.lyd(1.3, 'plask', 0.5); s.lyd(2.98, 'svip'); s.lyd(3.18, 'bid', 0.6); s.lyd(3.9, 'svup', 0.6); s.lyd(5.0, 'svup'); s.lyd(5.3, 'skridt'); s.ryst(3.18, 0.12, 0.3); s.ryst(3.95, 0.06, 0.3);
       s.burst({ kind: 'regn', at: 0.5, x: wx, y: wy, n: 24, force: 5, up: 0.5, life: 1, size: 0.28, colors: ['#CFE6E6', '#8FC8B8'] });
     } },
   ],

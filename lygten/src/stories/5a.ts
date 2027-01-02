@@ -1,5 +1,5 @@
 // Story 5, the shore: a storm at night. Storm blue, bottle green, foam, and one yellow beam that goes out.
-import { clamp, easeInOut, lerp, smooth } from '../core/math';
+import { clamp, easeInOut, lerp, smooth, stroll } from '../core/math';
 import { hex } from '../core/palette';
 import { rng, type Rng } from '../core/rng';
 import { along, arm, armDef, between, DYB, EYE, lay, moveDyb } from '../cast/dyb';
@@ -224,12 +224,16 @@ const scene = (): Scene => ({
 });
 
 /**
- * Where the camera is, read from where she walks: what belongs to the sea and the sky follows it more slowly than the shore, so that one lighthouse,
+ * Where the camera is, read from where they walk: what belongs to the sea and the sky follows it more slowly than the shore, so that one lighthouse,
  * one skerry and one Dyb keep her company all the way. w: 0..1, how far she has come from the station before.
  */
 export function kamera(s: Show, st: SetDef['stations'], i: number): { c: number; w: number } {
-  const b = st[i]!, a = st[i - 1]; if (!a || s.t >= 0 || !b.sif) return { c: b.x, w: 1 };
-  const x0 = (a.sifEnd ?? a.sif)!.x, t = clamp((s.sif.x - x0) / (b.sif.x - x0), 0, 1), p = (t < 0.5 ? Math.cbrt(t / 4) : 1 - Math.cbrt(2 * (1 - t)) / 2) / 1.06, w = t > 0.9995 ? 1 : easeInOut(p); return { c: lerp(a.x, b.x, w), w };
+  const b = st[i]!, a = st[i - 1]; if (!a || s.t >= 0 || !b.sif || !b.nat) return { c: b.x, w: 1 };
+  // Both as far off: they come in from the side, and the camera stands still.
+  if (Math.abs(s.sif.x - b.sif.x - s.nat.x + b.nat.x) < 1e-6) return { c: b.x, w: 1 };
+  // `stroll` backwards. Nat sets off last and arrives with the camera; before he does, Sif tells.
+  const way = (x: number, from: number, to: number) => { const k = clamp((x - from) / (to - from), 0, 1), q = Math.min(k, 1 - k) * 0.78, u = q < 0.11 ? Math.sqrt(0.44 * q) : q + 0.11; return k < 0.5 ? u : 1 - u; };
+  const n = way(s.nat.x, (a.natEnd ?? a.nat)!.x, b.nat.x), w = stroll(n > 0 ? (n + 0.06) / 1.06 : way(s.sif.x, (a.sifEnd ?? a.sif)!.x, b.sif.x) / 1.06); return { c: lerp(a.x, b.x, w), w };
 }
 /** [dx, y, size, first turn, turn of every joint, more towards the tip, swing] */
 type Arm = [number, number, number, number, number, number, number];
@@ -243,30 +247,32 @@ function hav(n: number, k: (a: number, b: number) => number): Hav {
   const stille: Arm[] = [[-4.6, S, 1.0, -1.5, 0.02, 0, 0.1], [-6.0, S, 0.9, -1.5, 0.02, 0, 0.1], [-2.6, S, 0.9, -1.5, 0.02, 0, 0.1], [-7.4, S, 0.9, -1.5, 0.02, 0, 0.1], [6.6, S, 1, -1.5, 0.02, 0, 0.1], [8.2, S, 0.9, -1.5, 0.02, 0, 0.1], [4.6, S, 0.9, -1.5, 0.02, 0, 0.1], [9.6, S, 0.9, -1.5, 0.02, 0, 0.1]];
   if (n === 3) { const u = k(2.4, 5.0); return { fyr: [20, -2.3, 0.7], dyb: [3.4, lerp(10.5, -0.5, u), 0.9, 0, 0, 0, u * (1 - 0.75 * k(5, 6.4))], sten: [1.6, -1.95, k(0.5, 2.4)], flod: 0.5 * k(0.3, 2.6), arm: stille }; }
   if (n === 4) {
-    const open = k(2.1, 3.2), look = k(4.2, 4.5), roll = (q: number) => Math.sin(Math.PI * q), q = k(3.0, 4.2), up = (i: number) => k(0.3 + i * 0.16, 1.9 + i * 0.16), L: Arm[] = [[-3.9, 0.6, 1.05, -1.75, 0.04, -0.22, 0.1], [-8.1, 0.7, 0.9, -1.62, -0.04, -0.1, 0.1], [-2.5, 0.9, 0.62, -1.45, -0.05, 0.16, 0.1], [-10.2, 0.9, 0.9, -1.3, -0.05, -0.12, 0.12], [7.5, 0.6, 1.05, -1.72, 0.0, -0.12, 0.1], [8.6, 0.8, 0.9, -1.3, -0.06, -0.14, 0.12], [7.4, 0.9, 0.7, -2.2, 0.02, 0.1, 0.1], [8.8, 0.9, 0.85, -2.1, 0.07, 0.12, 0.1]];
+    const open = k(2.7, 3.9), look = k(5.1, 5.5), roll = (q: number) => Math.sin(Math.PI * q), q = k(3.7, 5.1), up = (i: number) => k(0.3 + i * 0.17, 2.2 + i * 0.17), L: Arm[] = [[-3.9, 0.6, 1.05, -1.75, 0.04, -0.22, 0.1], [-8.1, 0.7, 0.9, -1.62, -0.04, -0.1, 0.1], [-2.5, 0.9, 0.62, -1.45, -0.05, 0.16, 0.1], [-10.2, 0.9, 0.9, -1.3, -0.05, -0.12, 0.12], [7.5, 0.6, 1.05, -1.72, 0.0, -0.12, 0.1], [8.6, 0.8, 0.9, -1.3, -0.06, -0.14, 0.12], [7.4, 0.9, 0.7, -2.2, 0.02, 0.1, 0.1], [8.8, 0.9, 0.85, -2.1, 0.07, 0.12, 0.1]];
     return { fyr: [24, -1.7, 0.8], dyb: [1.9, -0.4, 1.06, open, lerp(0.75 * roll(2 * q) + 0.1, -0.95, look), lerp(-0.8 * Math.sin(3 * Math.PI * q) * (1 - q), 0.62, look), 0.2], sten: [4.3, -1.75, 1], flod: 0.5, arm: stille.map((a, i) => a.map((v, j) => lerp(v, L[i]![j]!, up(i))) as Arm) };
   }
   const A: Arm[] = [[-2.6, 0.9, 1, -1.5, 0, 0, 0.08], [-10.2, 0.7, 0.9, -1.75, -0.02, -0.1, 0.12], [-3, S, 0.8, -1.5, 0, 0, 0.1], [-12.6, 0.9, 0.85, -1.5, 0.04, 0.1, 0.1], [-0.3, S, 0.9, -1.5, 0.02, 0, 0.1], [-1.2, S, 0.8, -1.5, 0, 0, 0.1], [-1.6, S, 0.5, -2.3, 0.1, 0.1, 0.1], [-11.4, 0.9, 0.7, -2.2, 0.0, 0.0, 0.1]];
   return { fyr: [30, -1.95, 0.8], dyb: [-6.2, -0.4, 1.1, 0.95, 0, 0, 0.1], sten: [-5.0, -1.6, 1], flod: 0.5, arm: A };
 }
 const mixN = <T extends number[]>(a: T, b: T, t: number) => a.map((v, i) => lerp(v, b[i]!, t)) as T;
+/** A breaker that runs in from the right against stone and falls over it, again and again. */
+const slag = (s: Show, name: string, x: number, y: number, size: number, every: number, from: number, order: number, k = 1) => { const p = s.p(name), q = clamp((((s.now + from) % every) / every) * 1.5, 0, 1); p.plane = 'bag'; p.order = order; p.x = x + 2.0 - 3.0 * easeInOut(q); p.y = y; p.size = size; p.sy = Math.max(0.02, k * Math.sin(Math.PI * q ** 1.15)); p.sx = 1.1 - 0.15 * q; p.shown = q < 1 && k > 0.02; };
 /** Set up everything that lies behind the shore. Every station says all of it; the one she is at, last. */
 function sea_(s: Show, n: number, se?: [number, number]): Hav & { c: number; w: number } {
-  const { c, w } = kamera(s, set.stations, n - 1), k = (a: number, b: number) => s.k(a, b); let h = hav(n, k);
+  const { c, w } = kamera(s, set.stations, n - 1), k = (a: number, b: number) => smooth(a, b, s.t); let h = hav(n, k); // what is as large as this moves evenly
   if (w < 1) { const a = hav(n - 1, () => 1); h = { fyr: mixN(a.fyr, h.fyr, w), dyb: mixN(a.dyb, h.dyb, w), sten: mixN(a.sten, h.sten, w), flod: lerp(a.flod, h.flod, w), arm: h.arm.map((q, i) => mixN(a.arm[i]!, q, w)) }; }
   const now = s.now, put = (name: string, x: number, y: number, size: number) => { const p = s.p(name); p.plane = 'bag'; p.x = c + x; p.y = y; p.size = size; return p; }, heave = 0.1 * Math.sin(now * 0.9);
   const f = put('fyr', ...h.fyr); f.order = -12; f.joint('lys').a = 0;
-  const d = put('dyb', h.dyb[0], h.dyb[1] + 0.06 * Math.sin(now * 0.7), h.dyb[2]); d.order = -9; d.shown = h.dyb[1] < 10; moveDyb(d, { aaben: h.dyb[3], se: se ?? [h.dyb[4], h.dyb[5]], now, foss: h.dyb[6], pupil: n === 5 ? 1.15 : 1 });
+  const d = put('dyb', h.dyb[0], h.dyb[1] + 0.06 * Math.sin(now * 0.7), h.dyb[2]); d.order = -9; d.shown = h.dyb[1] < 10; moveDyb(d, { aaben: h.dyb[3], se: se ?? [h.dyb[4], h.dyb[5]], now, foss: h.dyb[6], pupil: n === 5 ? lerp(1, 1.15, w) : 1 });
   const h1 = s.p('hav1'); h1.plane = 'bag'; h1.order = -7; h1.y = -0.35 * h.flod + heave; h1.x = 0.5 * Math.sin(now * 0.35); const h2 = s.p('hav2'); h2.plane = 'bag'; h2.order = -2; h2.y = -0.6 * h.flod + 0.12 * Math.sin(now * 1.1 + 1); h2.x = 0.6 * Math.sin(now * 0.5 + 2);
-  const t = put('skaer', h.sten[0], h.sten[1], 1); t.order = -6; const u = put('sael', h.sten[0] - 0.1, h.sten[1] + 0.12, 1.25); u.order = -5; moveSael(u, { pose: 'lig', now, hale: h.sten[2], kig: 0.35 * h.sten[2] + (n > 3 ? 0.35 : 0), hoved: -0.1 }); u.flip = -1; if (n === 5) u.sx = lerp(1, -1, smooth(0.1, 0.5, w));
+  const t = put('skaer', h.sten[0], h.sten[1], 1); t.order = -6; const u = put('sael', h.sten[0] - 0.1, h.sten[1] + 0.12, 1.25); u.order = -5; moveSael(u, { pose: 'lig', now, hale: h.sten[2], kig: 0.35 * h.sten[2] + (n > 4 ? 0.35 : n === 4 ? 0.35 * w : 0), hoved: -0.1 }); u.flip = -1; if (n === 5) u.sx = lerp(1, -1, smooth(0.1, 0.5, w));
   const m = put('skum', h.sten[0], h.sten[1] + lerp(1.25, 0.5, h.sten[2]) + 0.08 * Math.sin(now * 1.7), 0.95); m.order = -4; m.sy = 1 + 0.35 * Math.sin(now * 1.7); m.sx = 1 + 0.03 * Math.sin(now * 1.1);
-  h.arm.forEach((a, i) => { const q = put(`arm${i}`, a[0], a[1], a[2]); q.order = i === 2 || i === 6 || (n === 5 && i === 0) ? -3 : i % 2 ? -10 : -8; q.flip = FLIP[i]!; q.shown = a[1] < 8; const fine = i ? 1 : 0.6; arm(q, (v) => (v === 0 ? a[3] + 0.05 * Math.sin(now * 0.8 + i) : fine * (a[4] + a[5] * v ** 2 + a[6] * Math.sin(v * 5.5 - now * 1.1 + i * 1.9) * (0.35 + v)))); });
+  h.arm.forEach((a, i) => { const q = put(`arm${i}`, a[0], a[1], a[2]); q.order = i === 2 || i === 6 || (n === 5 && i === 0 && w > 0.5) ? -3 : i % 2 ? -10 : -8; q.flip = FLIP[i]!; q.shown = a[1] < 15.9; const fine = i ? 1 : 0.6; arm(q, (v) => (v === 0 ? a[3] + 0.05 * Math.sin(now * 0.8 + i) : fine * (a[4] + a[5] * v ** 2 + a[6] * Math.sin(v * 5.5 - now * 1.1 + i * 1.9) * (0.35 + v)))); });
+  // The sea breaks at the foot of the lighthouse, as long as that is near.
+  slag(s, 'sproejt1', c + h.fyr[0] + 1.05, h.fyr[1] + 1.5, 1.0, 5.2, 1.2, -8, n < 3 ? 1 : n === 3 ? 1 - smooth(0, 0.5, w) : 0); if (s.sif.x < 14) slag(s, 'sproejt2', c + h.fyr[0] - 3.6, h.fyr[1] + 1.4, 0.75, 6.1, 3.4, -8, 1 - smooth(9, 13.5, s.sif.x));
   return { ...h, c, w };
 }
-/** The gale takes her scarf; she leans into it. */
-const blaest = (s: Show, lean = 0.05) => { if (!s.live && s.t >= 0) return; s.sif.r += lean * s.sif.flip; s.after.push(() => { if (s.sif.flip < 0) return; const w = s.now * 8, j = (n: string) => s.sif.joint(n); j('toerk1').r = -0.2 - j('krop').r + 0.14 * Math.sin(w); j('toerk2').r = -0.03 + 0.2 * Math.sin(w - 1.1); j('toerk3').r = 0.02 + 0.26 * Math.sin(w - 2.2); }); };
-/** A breaker that runs in from the right against stone and falls over it, again and again. */
-const slag = (s: Show, name: string, x: number, y: number, size: number, every: number, from: number, order: number, k = 1) => { const p = s.p(name), q = clamp((((s.now + from) % every) / every) * 1.5, 0, 1); p.plane = 'bag'; p.order = order; p.x = x + 2.0 - 3.0 * easeInOut(q); p.y = y; p.size = size; p.sy = Math.max(0.02, k * Math.sin(Math.PI * q ** 1.15)); p.sx = 1.1 - 0.15 * q; p.shown = q < 1 && k > 0.02; };
+/** The gale takes her scarf; she leans into it. g: how much of the scarf it has. */
+const blaest = (s: Show, lean = 0.05, g = 1) => { if (!s.live && s.t >= 0) return; s.sif.r += lean * s.sif.flip; s.after.push(() => { const w = s.now * 7, q = (n: string, r: number) => { const j = s.sif.joint(n); j.r = lerp(j.r, r, g); }; q('toerk1', -0.2 - s.sif.joint('krop').r + 0.14 * Math.sin(w)); q('toerk2', -0.03 + 0.2 * Math.sin(w - 1.1)); q('toerk3', 0.02 + 0.26 * Math.sin(w - 2.2)); }); };
 /** The three lamps on the pier. */
 const P = [[24.3, 4.0], [27.5, 3.5], [30.5, 3.1]] as const, py = (x: number) => -1.05 - 0.085 * (x - 21);
 
@@ -280,43 +286,44 @@ const set: SetDef = {
   stations: [
     // The beam goes round: cos is how far out to the side it points, sin how far towards us. Once over the sea and her, twice, and the third time it stops halfway.
     { side: 1, x: ST[0]!, sif: { x: -4.6, pose: 'op' }, nat: { x: -6.5, pose: 'snig' }, sifEnd: { x: -3.2, pose: 'op' }, natEnd: { x: -5.2, pose: 'snig' }, dur: 7.2, fra: { x: 5.4, y: -7 }, farve: 0.05, play: (s) => {
-      const h = sea_(s, 1), b = s.p('straale'), f = s.p('fyr'), x = h.c + h.fyr[0], y = h.fyr[1] + LAMPE_Y * h.fyr[2]; b.x = x; b.y = y; b.order = -5; s.p('lampearm').shown = false; const sea1 = s.sif.x < 14;
-      if (sea1) { slag(s, 'sproejt1', x + 1.1, h.fyr[1] + 1.5, 1.0, 5.2, 1.2, -8); slag(s, 'sproejt2', x - 3.6, h.fyr[1] + 1.4, 0.75, 6.1, 3.4, -8, 1 - smooth(9, 13.5, s.sif.x)); }
-      const t = s.t, ph = t < 0 ? 0.9 : 0.9 + Math.min(t, 5.2) / 1.06 + (t > 5.2 ? 0.62 * s.k(5.2, 6.7, 'ud') : 0), a = Math.PI * (ph + 0.17 * Math.sin(Math.PI * ph)), dying = t < 5.15 ? 1 : (1 - s.k(5.9, 6.5)) * (0.5 + 0.5 * Math.abs(Math.sin(t * 19) * Math.sin(t * 7.3))), on = h.w < 1 || t >= 7 ? 0 : dying, c = Math.cos(a), z = Math.sin(a), k = t < 0 ? 0.5 : 1, side = smooth(0.04, 0.3, Math.abs(c));
-      b.shown = s.sif.x < 9 && on > 0.01; b.joint('b').sx = c * (1 + 0.15 * Math.max(0, z)); b.joint('b').r = -c * (0.05 - 0.55 * Math.max(0, z)); b.joint('b').sy = 0.9 + 0.5 * Math.max(0, z); b.joint('b').a = on * k * side * (z > -0.05 ? 1 : 0.22); b.joint('blink').a = on * (0.45 + 0.55 * Math.max(0, z) ** 3) * k; b.joint('blink').sx = b.joint('blink').sy = 0.55 + 1.5 * Math.max(0, z) ** 5; f.joint('lys').a = on;
+      const h = sea_(s, 1), b = s.p('straale'), f = s.p('fyr'), x = h.c + h.fyr[0], y = h.fyr[1] + LAMPE_Y * h.fyr[2]; b.x = x; b.y = y; b.order = -5; s.p('lampearm').shown = false;
+      const t = s.t, ph = t < 0 ? 0.9 : 0.9 + Math.min(t, 5.2) / 1.06 + (t > 5.2 ? 0.62 * s.k(5.2, 6.7, 'ud') : 0), a = Math.PI * (ph + 0.17 * Math.sin(Math.PI * ph)), dying = (1 - s.k(5.9, 6.5)) * (t < 5.15 ? 1 : 1 - 0.6 * Math.sin((t - 5.15) * 7) ** 2), on = h.w < 1 || t >= 7 ? 0 : dying, c = Math.cos(a), z = Math.sin(a), k = 0.5 + 0.5 * s.k(0, 0.4), side = smooth(0.04, 0.3, Math.abs(c));
+      b.shown = s.sif.x < 9 && on > 0.01; b.joint('b').sx = c * (1 + 0.15 * Math.max(0, z)); b.joint('b').r = -c * (0.05 - 0.55 * Math.max(0, z)); b.joint('b').sy = 0.9 + 0.5 * Math.max(0, z); b.joint('b').a = on * k * side * lerp(0.22, 1, smooth(-0.35, 0.1, z)); b.joint('blink').a = on * (0.45 + 0.55 * Math.max(0, z) ** 3) * k; b.joint('blink').sx = b.joint('blink').sy = 0.55 + 1.5 * Math.max(0, z) ** 5; f.joint('lys').a = on;
       // What it strikes: the sea, the beach, and she.
-      if (b.shown && t >= 0) { const q = on * Math.max(0, Math.min(1, 0.35 + z * 1.4)); s.lamp(x + 9.5 * c, -3.2, 7.5, 0.95 * q, [1, 0.86, 0.52]); s.lamp(x + 17 * c, -2.6, 8, 0.95 * q, [1, 0.88, 0.58]); s.lamp(x, y, 5, 0.5 * on, [1, 0.82, 0.48]); }
+      if (b.shown && t >= 0) { const q = on * s.k(0, 0.4) * Math.max(0, Math.min(1, 0.35 + z * 1.4)); s.lamp(x + 9.5 * c, -3.2, 7.5, 0.95 * q, [1, 0.86, 0.52]); s.lamp(x + 17 * c, -2.6, 8, 0.95 * q, [1, 0.88, 0.58]); s.lamp(x, y, 5, 0.5 * on * s.k(0, 0.4), [1, 0.82, 0.48]); }
       blaest(s, 0.07); if (s.live && t > 6.3) s.pose('staa');
       s.lyd(1.9, 'svup', 0.5); s.lyd(4.0, 'svup', 0.5); s.lyd(5.3, 'suk', 0.7); s.lyd(6.4, 'sluk', 0.8);
     } },
     { side: 2, x: ST[1]!, sif: { x: 19.0, pose: 'staa' }, nat: { x: 17.3, pose: 'sid' }, dur: 6, play: (s) => {
-      const h = sea_(s, 2), off = [4.95, 2.2, 1.0]; if (s.sif.x >= 14) { slag(s, 'sproejt1', h.c + h.fyr[0] + 1, h.fyr[1] + 1.5, 1.0, 5.2, 1.2, -8, 1 - smooth(21, 26, s.sif.x)); slag(s, 'sproejt2', 29.2, -1.1, 0.7, 6.1, 3.4, -6.6, smooth(14, 18, s.sif.x) * (1 - smooth(31, 36, s.sif.x))); }
-      P.forEach(([x], i) => { const q = s.p(`pael${i}`), g = s.p(`skin${i}`), a = off[i]!, k = s.t < a ? 1 : s.t < a + 0.35 ? 0.5 + 0.5 * Math.sin(s.t * 60) : 0, flame = k * (0.94 + 0.06 * Math.sin(s.now * 9 + i * 2)); q.x = x; q.y = py(x); q.joint('lys').a = k; const y = py(x) - P[i]![1] - 0.45; g.x = x; g.y = y; g.order = -4; g.alpha = flame * 0.85; if (Math.abs(s.sif.x - 21) < 15) s.lamp(x, y, 4.6, 0.9 * flame, [1, 0.8, 0.45]); s.lyd(a, 'sluk', 0.8); });
+      const { w } = sea_(s, 2), off = [4.95, 2.2, 1.0]; if (s.sif.x >= 14) slag(s, 'sproejt2', 29.2, -1.1, 0.7, 6.1, 3.4, -6.6, smooth(14, 18, s.sif.x) * (1 - smooth(31, 36, s.sif.x)));
+      P.forEach(([x], i) => { const q = s.p(`pael${i}`), g = s.p(`skin${i}`), a = off[i]!, u = clamp((s.t - a) / 0.6, 0, 1), k = (1 - u) * (1 - 0.7 * Math.sin(u * 4.7) ** 2), flame = k * (0.94 + 0.06 * Math.sin(s.now * 9 + i * 2)); q.x = x; q.y = py(x); q.joint('lys').a = k; const y = py(x) - P[i]![1] - 0.45; g.x = x; g.y = y; g.order = -4; g.alpha = flame * 0.85; if (Math.abs(s.sif.x - 21) < 15) s.lamp(x, y, 4.6, 0.9 * flame, [1, 0.8, 0.45]); s.lyd(a, 'sluk', 0.8); });
       // Out of the water, up over the last lamp; it waits a moment; and shuts about it.
-      const arm_ = s.p('lampearm'), X = (dx: number, y: number): Pt => [24 + dx, y], root = X(3.3, 0.9), up = along(arm_, [root, X(3.5, -1.8), X(3.1, -4.6), X(2.1, -7.2), X(0.7, -8.7), X(-0.9, -8.6), X(-1.7, -7.6)], 0.16), shut = along(arm_, [root, X(3.5, -1.6), X(3.1, -4.0), X(2.0, -6.3), X(0.6, -7.35), X(-0.5, -6.9), X(-0.72, -5.8), X(-0.1, -5.05), X(0.8, -5.2), X(1.05, -5.9), X(0.6, -6.35)], 0.55), rise_ = s.k(2.8, 4.2), snap = s.k(4.62, 4.9, 'ud');
-      arm_.shown = s.t > 2.8 && s.sif.x < 50; if (arm_.shown) lay(arm_, root[0], root[1] + 11.5 * (1 - rise_), between(up, shut, snap, 0.25), s.now, 0.03 * (1 - 0.6 * snap));
-      blaest(s, 0.03); if (!s.live) return; if (s.t > 1.1) s.pose('op'); if (s.t > 3.5) { s.pose('bange'); s.kat('hvaes'); } s.lyd(2.9, 'plask'); s.lyd(3.6, 'kravl'); s.lyd(4.65, 'svip'); s.lyd(4.9, 'glas', 0.7); s.burst({ kind: 'regn', at: 2.85, x: 27.4, y: -0.9, n: 40, force: 8, up: 1, life: 1.2, size: 0.32, colors: [FOAM, '#A9CFC8'] }); s.burst({ kind: 'gnist', at: 4.92, x: 24.4, y: -5.8, n: 12, force: 2.4, up: 0.3, life: 0.9 }); s.ryst(4.88, 0.1, 0.3);
+      const arm_ = s.p('lampearm'), X = (dx: number, y: number): Pt => [24 + dx, y], root = X(3.3, 0.9), up = along(arm_, [root, X(3.5, -1.8), X(3.1, -4.6), X(2.1, -7.2), X(0.7, -8.7), X(-0.9, -8.6), X(-1.7, -7.6)], 0.16), shut = along(arm_, [root, X(3.5, -1.6), X(3.1, -4.0), X(2.0, -6.3), X(0.6, -7.35), X(-0.5, -6.9), X(-0.72, -5.8), X(-0.1, -5.05), X(0.8, -5.2), X(1.05, -5.9), X(0.6, -6.35)], 0.55), rise_ = smooth(2.7, 4.3, s.t), snap = s.k(4.6, 4.95, 'lige');
+      arm_.shown = s.t > 2.7 && s.sif.x < 50; if (arm_.shown) lay(arm_, root[0], root[1] + 11.5 * (1 - rise_), between(up, shut, snap, 0.25), s.now, 0.03 * (1 - 0.6 * snap));
+      blaest(s, lerp(0.07, 0.03, w)); if (!s.live) return; if (s.t > 1.1) s.pose('op'); if (s.t > 3.5) { s.pose('bange'); s.kat('hvaes'); } s.lyd(3.25, 'plask'); s.lyd(3.7, 'kravl'); s.lyd(4.68, 'svip'); s.lyd(4.9, 'glas', 0.7); s.burst({ kind: 'regn', at: 3.2, x: 26, y: -0.9, n: 40, force: 8, up: 1, life: 1.2, size: 0.32, colors: [FOAM, '#A9CFC8'] }); s.burst({ kind: 'gnist', at: 4.92, x: 24.4, y: -5.8, n: 12, force: 2.4, up: 0.3, life: 0.9 }); s.ryst(4.88, 0.1, 0.3);
     } },
     { side: 3, x: ST[2]!, sif: { x: 43.0, pose: 'staa' }, nat: { x: 41.3 }, dur: 6.6, play: (s) => {
-      const h = sea_(s, 3); s.p('sproejt1').shown = s.p('sproejt2').shown = false; blaest(s, 0.03); if (s.t > 3.2) { s.pose('op'); } if (s.t > 4.6) s.pose('bange'); s.lyd(0.4, 'plask', 0.6); s.lyd(2.5, 'brum'); s.lyd(3.4, 'plask'); s.ryst(2.8, 0.05, 2.4);
-      if (s.live && s.t > 0) for (let i = 0; i < 3; i++) s.burst({ kind: 'regn', at: 2.7 + i * 0.5, x: h.c - 1.5 + i * 4.6, y: -1.7, n: 30, force: 6, up: 1, life: 1.3, size: 0.3, seed: i + 2, colors: [FOAM, '#A9CFC8'] });
+      const h = sea_(s, 3); blaest(s, 0.03); if (s.t > 3.2) { s.pose('op'); } if (s.t > 4.6) s.pose('bange'); s.lyd(0.4, 'plask', 0.6); s.lyd(2.5, 'brum'); s.lyd(3.4, 'plask'); s.ryst(3.4, 0.05, 0.7);
+      if (s.live && s.t > 0) for (let i = 0; i < 3; i++) s.burst({ kind: 'regn', at: 3.2 + i * 0.4, x: h.c - 1.5 + i * 4.6, y: -1.7, n: 30, force: 6, up: 1, life: 1.3, size: 0.3, seed: i + 2, colors: [FOAM, '#A9CFC8'] });
     } },
-    { side: 4, x: ST[3]!, sif: { x: 66.9, pose: 'staa' }, nat: { x: 65.1, pose: 'snig' }, dur: 6.4, play: (s) => {
-      sea_(s, 4); s.p('sproejt1').shown = s.p('sproejt2').shown = false; blaest(s, 0.03); if (s.t > 0.6) { s.pose('op'); s.kat('hvaes'); } if (s.t > 4.3) s.pose('bange'); s.lyd(0.3, 'plask'); s.lyd(0.8, 'kravl'); s.lyd(2.1, 'brum'); s.lyd(4.25, 'dunk'); s.ryst(0.6, 0.06, 1.6); s.lantern = { k: 1, r: 1.05 };
-      for (let i = 0; i < 4; i++) s.burst({ kind: 'regn', at: 0.5 + i * 0.25, x: 68 + i * 3.6, y: -1.2, n: 20, force: 6, up: 1, life: 1.1, size: 0.3, seed: i + 7, colors: [FOAM, '#A9CFC8'] });
+    { side: 4, x: ST[3]!, sif: { x: 66.9, pose: 'staa' }, nat: { x: 65.1, pose: 'snig' }, dur: 7.7, play: (s) => {
+      sea_(s, 4); blaest(s, 0.03); if (s.t > 0.6) { s.pose('op'); s.kat('hvaes'); } if (s.t > 5.3) s.pose('bange'); s.lyd(0.8, 'plask'); s.lyd(1.2, 'kravl'); s.lyd(2.7, 'brum'); s.lyd(5.3, 'dunk'); s.ryst(0.6, 0.06, 1.6); s.lantern = { k: 1, r: 1.05 };
+      for (let i = 0; i < 4; i++) s.burst({ kind: 'regn', at: 0.8 + i * 0.25, x: 68 + i * 3.6, y: -1.2, n: 20, force: 6, up: 1, life: 1.1, size: 0.3, seed: i + 7, colors: [FOAM, '#A9CFC8'] });
     } },
     { side: 5, x: ST[4]!, zoom: 0.88, y: -0.6, sif: { x: 96.5, flip: -1 }, nat: { x: 98.6, flip: -1 }, dur: 6.6, play: (s) => {
-      const t = s.t, a = 0.55 * Math.sin((t - 0.6) * 2.7) * s.puls(0.5, 0.9, 3.5, 3.6), up = s.puls(0.2, 0.8, 3.55, 3.75), go = s.k(3.6, 5.3), lx = 96.5 - 1.5 - 1.5 * a, ly = lerp(-2.4, -5.6 + 0.8 * Math.abs(a), up), h = sea_(s, 5, [0, 0]), ex = h.c + h.dyb[0] + EYE.x * h.dyb[2], ey = h.dyb[1] + EYE.y * h.dyb[2]; s.p('sproejt1').shown = s.p('sproejt2').shown = false;
-      const w = h.w, tx = lerp(lx, 102.5, go); moveDyb(s.p('dyb'), { aaben: 0.95, now: s.now, se: w < 1 ? [lerp(-0.95, 0.9, w), lerp(0.62, 0.3, w)] : [clamp(1.05 * (tx - ex) / 7 + 0.55 * a * -1, -1, 1), clamp((ly - ey) / 4, -1, 1)], foss: 0.1, pupil: 1.15 + 0.3 * up });
+      const t = s.t, a = 0.55 * Math.sin((t - 0.6) * 2.7) * s.puls(0.5, 0.9, 3.1, 3.6), up = s.puls(0.2, 0.8, 3.55, 3.75), go = s.k(3.6, 5.3), lx = 96.5 - 1.5 - 1.5 * a, ly = lerp(-2.4, -5.6 + 0.8 * Math.abs(a), up), h = sea_(s, 5, [0, 0]), ex = h.c + h.dyb[0] + EYE.x * h.dyb[2], ey = h.dyb[1] + EYE.y * h.dyb[2];
+      const w = h.w, tx = lerp(lx, 102.5, go); moveDyb(s.p('dyb'), { aaben: h.dyb[3], now: s.now, se: [lerp(-0.95, clamp(1.05 * (tx - ex) / 7 - 0.55 * a, -1, 1), w), lerp(0.62, clamp((ly - ey) / 4, -1, 1), w)], foss: h.dyb[6], pupil: lerp(1, 1.15, w) + 0.3 * up });
       // The arm: it stands still, it bends over her, it strikes where the lantern was.
       const q = s.p('arm0'), X = (dx: number, y: number): Pt => [h.c + dx, y], R = X(-2.6, 0.9), rest = along(q, [R, X(-2.7, -1.8), X(-2.2, -4.2), X(-2.7, -6.8), X(-2.0, -9.2)], 0.1);
-      if (w >= 1) { const over = along(q, [R, X(-2.9, -2.2), X(-2.5, -5.0), X(-1.7, -7.4), X(-0.3, -9.0), X(1.3, -8.9), X(2.0, -7.8)], 0.3), bite = along(q, [R, X(-3.0, -1.6), X(-3.0, -4.0), X(-2.4, -4.7), X(-1.4, -5.5), X(-0.35, -4.9), X(0.05, -3.6), X(-0.35, -2.5), X(-1.2, -2.3), X(-1.6, -3.0)], 0.5), fald = along(q, [R, X(-2.5, -1.4), X(-1.5, -2.7), X(-0.1, -2.5), X(1.1, -1.3), X(2.2, -0.7), X(3.2, -0.8)], -0.42);
-        let v = between(rest, over, s.k(1.5, 3.1), 0.45); v = between(v, bite, s.k(3.38, 3.52, 'ud'), 0.1); v = between(v, fald, s.k(3.95, 4.45, 'ud'), 0.3); lay(q, R[0], R[1], v, s.now, 0.045); q.order = -3; }
+      // On her way here it comes to rest, from how it lay at the station before.
+      if (w < 1) { let v = 0; const lie = rest.map((_, i) => (v += q.joint(`a${i + 1}`).r)); lay(q, q.x, q.y, lie.map((v, i) => lerp(v, rest[i]!, smooth(0, 1, w))), s.now, 0.045 * w); }
+      else { const over = along(q, [R, X(-2.9, -2.2), X(-2.5, -5.0), X(-1.7, -7.4), X(-0.3, -9.0), X(1.3, -8.9), X(2.0, -7.8)], 0.3), bite = along(q, [R, X(-3.0, -1.6), X(-3.0, -4.0), X(-2.4, -4.7), X(-1.4, -5.5), X(-0.35, -4.9), X(0.05, -3.6), X(-0.35, -2.5), X(-1.2, -2.3), X(-1.6, -3.0)], 0.5), fald = along(q, [R, X(-2.5, -1.4), X(-1.5, -2.7), X(-0.1, -2.5), X(1.1, -1.3), X(2.2, -0.7), X(3.2, -0.8)], -0.42);
+        let v = between(rest, over, s.k(1.5, 3.1), 0.45); v = between(v, bite, s.k(3.3, 3.58, 'lige'), 0.1); v = between(v, fald, s.k(3.85, 4.5, 'lige'), 0.3); lay(q, R[0], R[1], v, s.now, 0.045); q.order = -3; }
       const n = s.p('naer'); n.x = 102.9; n.y = top(102.9) + 0.06; n.shown = s.sif.x > 76; n.joint('doer').sx = 1 - 0.84 * s.k(4.3, 4.9, 'ud');
-      if (!s.live) return;
+      blaest(s, lerp(0.03, 0, w), 1 - smooth(0.02, 0.25, w)); if (!s.live) return; // running and turned away, the scarf minds itself
       if (t >= 0.2 && t < 3.6) { s.pose('loeft'); s.after.push(() => { s.sif.joint('arm').r += a; s.sif.joint('lygte').r -= a; }); }
-      if (t >= 3.6) { s.sif.flip = t > 5.7 ? -1 : 1; s.sif.x = lerp(96.5, 101.55, go); s.nat.flip = 1; s.nat.x = lerp(98.6, 103.1, s.k(3.3, 4.9)); s.sif.y = top(s.sif.x); s.nat.y = top(s.nat.x); blaest(s, 0); }
-      if (t > 1) s.kat(t < 3.3 ? 'hvaes' : 'staa'); s.lyd(0.9, 'brum', 0.7); s.lyd(1.6, 'kravl', 0.6); s.lyd(3.46, 'svip'); s.lyd(3.6, 'bid', 0.7); s.lyd(3.8, 'skridt'); s.lyd(4.3, 'plask'); s.lyd(4.5, 'knirk'); s.ryst(3.58, 0.14, 0.35); s.ryst(4.35, 0.08, 0.4);
+      if (t >= 3.3) { s.nat.flip = 1; s.nat.x = lerp(98.6, 103.1, s.k(3.3, 4.9)); s.nat.y = top(s.nat.x); } if (t >= 3.6) { s.sif.flip = t > 5.7 ? -1 : 1; s.sif.x = lerp(96.5, 101.55, go); s.sif.y = top(s.sif.x); }
+      if (t > 1) s.kat(t < 3.3 ? 'hvaes' : 'staa'); s.lyd(0.9, 'brum', 0.7); s.lyd(1.6, 'kravl', 0.6); s.lyd(3.38, 'svip'); s.lyd(3.6, 'bid', 0.7); s.lyd(3.8, 'skridt'); s.lyd(4.3, 'plask'); s.lyd(4.5, 'knirk'); s.ryst(3.58, 0.14, 0.35); s.ryst(4.35, 0.08, 0.4);
       s.burst({ kind: 'regn', at: 3.58, x: h.c - 0.6, y: -3.2, n: 18, force: 4.5, up: 0.2, life: 0.7, size: 0.26, colors: [FOAM, '#A9CFC8'] }); s.burst({ kind: 'regn', at: 4.32, x: h.c + 1.4, y: -0.7, n: 40, force: 8, up: 1, life: 1.1, size: 0.32, colors: [FOAM, '#A9CFC8'] });
     } },
   ],

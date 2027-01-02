@@ -1,5 +1,5 @@
 // Story 1, the path: a grey wood in the blue hour. Rust and copper wake where the lantern goes.
-import { lerp, smooth } from '../core/math';
+import { clamp, lerp, smooth } from '../core/math';
 import { hex } from '../core/palette';
 import { rng } from '../core/rng';
 import { bane, kryb, krybDef, krybW, RIDSE, ridse } from '../cast/rod';
@@ -12,7 +12,7 @@ import type { Profile } from '../paper/ground';
 import { on, slab, slopeStrokes, strata } from '../paper/land';
 import { rock, type Greys } from '../paper/rock';
 import type { Scene } from '../paper/scene';
-import type { PuppetDef } from '../stage/puppet';
+import type { Puppet, PuppetDef } from '../stage/puppet';
 import { ink } from '../stage/puppet';
 import type { SetDef, Show } from '../stage/set';
 import { BARK, branches, LEAVES, root, row } from './skov';
@@ -86,6 +86,10 @@ const SNOR = ((): { b: ReturnType<typeof bane>; ved: number } => {
   for (let i = 1; i <= 21; i++) { const u = (i / 8) * Math.PI, r = 0.43 - 0.0065 * i; g.push([FOD[0] - 0.02 - r * Math.cos(u), FOD[1] - 0.34 - 0.027 * i + 0.085 * Math.sin(u), Math.sin(u) + 0.02]); }
   g.push([FOD[0] + 0.5, FOD[1] - 1.08, 1], [FOD[0] + 0.66, FOD[1] - 1.3, 1]); return { b: bane(g), ved };
 })();
+/** Whoever turns round does it as cut paper: edge on for a moment. k 0: still the old way .. 1: the new way. */
+const vend = (p: Puppet, k: number, to: 1 | -1) => { p.flip = k < 0.5 ? (-to as 1 | -1) : to; p.sx = Math.max(0.12, Math.abs(Math.cos(Math.PI * k))); };
+/** The scratch on her boot, which turns with her. */
+const skraab = (s: Show, a = 1) => { const q = s.p('ridse'); ridse(q, s.sif, a); q.sx = s.sif.sx; };
 /** Her legs a little apart, both boots flat; k 0..1. */
 const bredt = (s: Show, k: number) => { for (const [f, r] of [['F', 0.37], ['B', -0.33]] as const) { const a = s.sif.joint('laar' + f), b = s.sif.joint('ben' + f); a.r = lerp(a.r, r, k); b.r = lerp(b.r, -r, k); a.y = lerp(a.y, 0.06, k); } };
 // The roots that point, behind the edge of the path and on it. And those that close it: each grows along its own way through the others.
@@ -132,20 +136,23 @@ const set: SetDef = {
     } },
     // Down by her boots; then the camera lets go as well.
     { side: 4, x: ST[3]!, zoom: 2.5, y: 2.75, sif: { x: 72.2, pose: 'raek' }, dur: 6.6, play: (s) => {
-      const { b, ved } = SNOR, on = s.k(0.3, 2.1), off = s.t < 3.1 ? 0 : Math.min(1, (s.t - 3.1) / 0.8) ** 1.6, shiver = s.puls(2.6, 2.9, 3.05, 3.15) * 0.05 * Math.sin(s.t * 55), head = lerp(ved, b.len, on) + shiver - 17 * off, [f, g] = [s.p('snor_foran'), s.p('snor_bagved')];
-      const wave = (u: number) => { const q = b.at(u); return [q[0], q[1] + 0.25 * Math.min(1, off * 4) * Math.sin(u * 2 + s.t * 20), q[2]] as [number, number, number]; };
-      kryb(f, wave, head - KROP, head, (u) => b.at(u)[2] >= 0, 0.56); kryb(g, wave, head - KROP, head, (u) => b.at(u)[2] < 0, 0.56); f.shown = g.shown = s.t < 4.2;
-      const home = smooth(70.8, 72.1, s.sif.x), ned = s.k(2.0, 2.7) * (1 - s.k(3.9, 4.5)), turn = s.puls(4.3, 4.6, 4.65, 5.0); if (s.t > 4.62) s.sif.flip = -1;
-      s.after.push(() => { const j = (n: string) => s.sif.joint(n), to = (n: string, r: number) => { j(n).r = lerp(j(n).r, r, ned); }; bredt(s, home * (1 - turn)); to('krop', 0.3); to('arm', -0.62); to('under', -0.5); to('hoved', 0.3); j('lygte').r = lerp(j('lygte').r, -(j('krop').r + j('arm').r + j('under').r) + (s.sif.mem.swing ?? 0), ned); s.sif.solve(); if (s.t >= 3.1) ridse(s.p('ridse'), s.sif); });
+      const { b, ved } = SNOR, on = s.k(0.3, 2.1), off = s.t < 3.1 ? 0 : Math.min(1, (s.t - 3.1) / 1.3) ** 1.6, shiver = s.puls(2.4, 2.7, 2.95, 3.1) * 0.04 * Math.sin(s.t * 15), head = lerp(ved, b.len, on) + shiver - 17 * off, [f, g] = [s.p('snor_foran'), s.p('snor_bagved')];
+      const wave = (u: number) => { const q = b.at(u); return [q[0], q[1] + 0.25 * Math.min(1, off * 4) * Math.sin(u * 2 + s.t * 12), q[2]] as [number, number, number]; };
+      kryb(f, wave, head - KROP, head, (u) => b.at(u)[2] >= 0, 0.56); kryb(g, wave, head - KROP, head, (u) => b.at(u)[2] < 0, 0.56); f.shown = g.shown = s.t < 4.4; s.p('ridse').shown = false; // until the root has made it
+      const home = smooth(70.8, 72.1, s.sif.x), ned = s.k(2.0, 2.7) * (1 - s.k(3.9, 4.5)), turn = s.puls(4.3, 4.6, 4.65, 5.0); if (s.t > 4.4) vend(s.sif, s.k(4.48, 4.78), -1);
+      s.after.push(() => { const j = (n: string) => s.sif.joint(n), to = (n: string, r: number) => { j(n).r = lerp(j(n).r, r, ned); }; bredt(s, home * (1 - turn)); to('krop', 0.3); to('arm', -0.62); to('under', -0.5); to('hoved', 0.3); j('lygte').r = lerp(j('lygte').r, -(j('krop').r + j('arm').r + j('under').r) + (s.sif.mem.swing ?? 0), ned); s.sif.solve(); if (s.t >= 3.1) skraab(s, s.k(3.1, 3.4)); });
       const ud = s.k(3.7, 5.2); s.cam.zoom = lerp(1, 1.5 / 2.5, ud); s.cam.y = -2.3 * ud; s.cam.x = -1.3 * ud;
-      s.lyd(0.3, 'kravl'); s.lyd(1.3, 'knirk', 0.5); s.lyd(3.1, 'svip'); s.ryst(3.1, 0.06, 0.35); s.lantern = { k: 0.75 + 0.45 * s.k(2.0, 2.7), r: 0.8 + 0.3 * s.k(2.0, 2.9) };
+      s.lyd(0.3, 'kravl'); s.lyd(1.3, 'knirk', 0.5); s.lyd(3.1, 'svip'); s.ryst(3.1, 0.06, 0.35);
+      const dim = smooth(50, 71, s.sif.x); s.lantern = { k: 1 - 0.25 * dim + 0.45 * s.k(2.0, 2.7), r: 1 - 0.2 * dim + 0.3 * s.k(2.0, 2.9) }; // lower little by little on the way here
       s.burst({ kind: 'blad', at: 3.15, x: 71, y: -0.2, n: 14, force: 3, size: 0.13, colors: LEAVES });
     } },
     { side: 5, x: ST[4]! - 1.2, sif: { x: 92.8 }, sifEnd: { x: 100.2, pose: 'gaa' }, dur: 7, play: (s) => {
+      // She comes from looking after the root: round again first, and the lantern back to how it was.
+      if (s.t < 0) { const x = s.sif.x - 72.2, n = 1 - smooth(0, 10, x); vend(s.sif, clamp(x / 0.35, 0, 1), 1); s.lantern = { k: 1 + 0.2 * n, r: 1 + 0.1 * n }; }
       PEGB.forEach((b, i) => { const q = s.p(`peg${i}`); q.plane = PEG[i]![0] ? 'plan' : 'bag'; kryb(q, b.at, 0, b.len); });
       // Before her foot is well away they come up on both sides of the path, and find each other.
-      MURB.forEach((b, i) => { const q = s.p(`v${i}`), t0 = 2.2 + 0.24 * ((i * 3) % 10), k = s.k(t0, t0 + 2.1), head = b.len * k; q.shown = k > 0.02; kryb(q, (u) => { const [x, y] = b.at(u), h = Math.max(0, -y) / 7; return [x + h * (0.14 * Math.sin(s.now * 0.6 + i * 1.7 + y * 0.5) + 0.7 * (1 - k) * Math.sin(u * 1.4 + s.t * 3)), y]; }, head - b.len, head); s.lyd(t0, 'kravl', 0.6); });
-      s.after.push(() => ridse(s.p('ridse'), s.sif)); s.lyd(4.9, 'dunk', 0.5); s.ryst(4.9, 0.06, 0.4);
+      MURB.forEach((b, i) => { const q = s.p(`v${i}`), t0 = 2.1 + 0.2 * ((i * 3) % 10), k = s.k(t0, t0 + 2.9), head = b.len * k; q.shown = k > 0.02; kryb(q, (u) => { const [x, y] = b.at(u), h = Math.max(0, -y) / 7; return [x + h * (0.14 * Math.sin(s.now * 0.6 + i * 1.7 + y * 0.5) + 0.7 * (1 - k) * Math.sin(u * 0.8 + s.t * 3)), y]; }, head - b.len, head); s.lyd(t0, 'kravl', 0.6); });
+      s.after.push(() => skraab(s)); s.lyd(4.9, 'dunk', 0.5); s.ryst(4.9, 0.06, 0.4);
       for (const [x, t] of [[87.6, 2.5], [93.4, 2.9], [90.2, 3.4]] as const) s.burst({ kind: 'blad', at: t, x, y: 0, n: 10, force: 3, up: 0.8, life: 1.8, size: 0.16, seed: x, colors: LEAVES });
     } },
   ],

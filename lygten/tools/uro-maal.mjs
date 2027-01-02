@@ -6,7 +6,7 @@ try {
   await Promise.all([0, 1, 2].map(async (w) => {
     const p = await newPage(b, { w: 390, h: 844 }); await p.goto(s.url + '/'); await p.waitForFunction(() => window.lygten?.th.world, null, { timeout: 30000 }); await p.evaluate(() => { const t = window.lygten.th; t.draw = t.render; t.render = () => {}; });
     for (const id of ALL.filter((_, i) => i % 3 === w)) console.log(await p.evaluate(async (id) => {
-      const q = window.lygten, th = q.th, book = Object.values(q.books).find((k) => k.nr === +id[0]), first = book.sider.findIndex((x) => x.sted[0] === id[1]); await q.begin(book, first); while (q.reader.busy || !th.world) { th.update(1 / 30); await new Promise((r) => setTimeout(r, 2)); }
+      const q = window.lygten, th = q.th, book = Object.values(q.books).find((k) => k.nr === +id[0]), first = book.sider.findIndex((x) => x.sted[0] === id[1]); await q.begin(book, first); while (q.reader.busy || !th.world || th.walking) { th.update(1 / 30); await new Promise((r) => setTimeout(r, 2)); }
       const keep = th.update.bind(th); th.update = () => {}; // the app's own loop rests; from here on the clock is ours
       th.now = 900 + Math.random(); th.view = { x: 0, y: 0, w: 390, h: 420, bleed: [0, 0, 0, 0] };
       const out = [id], tr = new Map(), walks = []; let cam = null, hop = 0, hopAt = '';

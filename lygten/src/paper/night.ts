@@ -2,7 +2,7 @@
 import type { Program } from '../core/gl';
 import type { RGB } from '../core/palette';
 
-export const LAMPS = 6;
+export const LAMPS = 8;
 /** reach in tern, k: strength 0..1. */
 export type Lamp = { x: number; y: number; r: number; k: number; c: RGB };
 /** How dark it is. Whatever is drawn is multiplied by what light there is, so paint as under a bright moon, never black. */

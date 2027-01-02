@@ -84,10 +84,10 @@ export const RAEVUNGE: PuppetDef = { free: 0.34, shadow: 0.55, parts: parts(YOUN
  */
 export function moveRaev(p: Puppet, s: { pose: 'staa' | 'gaa' | 'sid'; now: number; fase?: number; kald?: number; slik?: number; ned?: number; mudder?: number; ryst?: number; luk?: number }) {
   const cub = p.def === RAEVUNGE, b = cub ? YOUNG.b : 1, t = s.now, f = s.fase ?? 0, go = s.pose === 'gaa' ? 1 : 0, sit = s.pose === 'sid' ? 1 : 0, call = s.kald ?? 0, lick = s.slik ?? 0, low = s.ned ?? 0, j = (n: string) => p.joint(n), breath = Math.sin(t * 1.8);
-  const beat = lick * Math.sin(t * 7), tremble = (s.ryst ?? 0) * Math.sin(t * 43) * 0.018 * b;
+  const beat = lick * Math.sin(t * 7), tremble = (s.ryst ?? 0) * Math.sin(t * 15) * 0.018 * b;
   j('krop').r = -0.62 * sit - 0.05 * call + 0.1 * lick * (1 - sit); j('krop').y = b * (0.16 * sit + 0.05 * low - 0.04 * go * Math.abs(Math.sin(f)) + 0.1 * low) + 0.01 * breath; j('krop').x = -0.06 * sit * b + tremble;
   j('bug').sy = 1 + 0.012 * breath; j('hals').r = 0.42 * sit - 0.34 * call + 0.62 * lick * (1 - 0.3 * sit) + 0.5 * low + 0.05 * go * Math.sin(f * 2) + 0.06 * beat;
-  j('hoved').r = 0.2 * sit - 0.62 * call + 0.2 * lick - 0.28 * low + 0.03 * Math.sin(t * 0.9) - 0.04 * go * Math.sin(f * 2 + 0.6) + 0.16 * beat + (s.ryst ?? 0) * 0.03 * Math.sin(t * 37);
+  j('hoved').r = 0.2 * sit - 0.62 * call + 0.2 * lick - 0.28 * low + 0.03 * Math.sin(t * 0.9) - 0.04 * go * Math.sin(f * 2 + 0.6) + 0.16 * beat + (s.ryst ?? 0) * 0.03 * Math.sin(t * 13);
   j('kaebe').r = 0.5 * call + 0.16 * lick; j('gab').a = call > 0.05 || lick > 0.05 ? 1 : 0; j('tunge').a = lick > 0.05 ? 1 : 0; j('tunge').r = -0.35 * beat; j('tunge').sy = 0.75 + 0.25 * beat;
   const shut = Math.max((t % 4.7) > 4.55 ? 1 : 0, lick, call * 0.9, s.luk ?? 0) > 0.5; j('oeje').a = shut ? 0 : 1; j('lukket').a = shut ? 1 : 0;
   const twitch = Math.max(0, Math.sin(t * 0.7)) ** 30; j('oere2').r = -0.75 * low - 0.3 * call - 0.25 * lick + 0.25 * twitch; j('oere1').r = -0.6 * low - 0.25 * call - 0.15 * lick;

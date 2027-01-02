@@ -1,8 +1,8 @@
 // Story 2, the hall of blue stones: deep blue, poisonous green, and Muld like a hill at the end of it.
-import { clamp, lerp, smooth } from '../core/math';
-import { hex, type RGB } from '../core/palette';
+import { clamp, lerp, smooth, stroll } from '../core/math';
+import { hex, LAMP as GLOW, type RGB } from '../core/palette';
 import { rng } from '../core/rng';
-import { KANIN, moveKanin, type KaninPose } from '../cast/kanin';
+import { KANIN, moveKanin } from '../cast/kanin';
 import { haand, mixMuld, moveMuld, MULD, muld, type Muld } from '../cast/muld';
 import { LYGTE, STOEVLE } from '../cast/sif';
 import { Hatch, INK, LayerBuilder, Mat, mix3, type Shade } from '../paper/builder';
@@ -12,7 +12,7 @@ import type { Profile } from '../paper/ground';
 import { on, slab, slopeStrokes, strata } from '../paper/land';
 import { rock, type Greys } from '../paper/rock';
 import type { Scene } from '../paper/scene';
-import { cut, ink, type PuppetDef } from '../stage/puppet';
+import { cut, ink, type Puppet, type PuppetDef } from '../stage/puppet';
 import type { SetDef, Show } from '../stage/set';
 
 const X8 = 0, X9 = 24, X10 = 48, END = 74;
@@ -127,19 +127,36 @@ const grit: PuppetDef = { free: 0.4, parts: Array.from({ length: 12 }, (_, i) =>
 const tintY = (a: string, b: string, y0: number, y1: number) => (_x: number, y: number) => tint(a, b, (y - y0) / (y1 - y0));
 
 /** How Muld sits: both hands down around what it has taken. In its own measure the cage is at x 5.. */
-/** Where they stop, all five, behind Sif. */
-const REST = [-13.0, -11.8, -10.5, -9.3, -8.1] as const;
+/** Where they stop, all five, behind Sif. And the seconds it takes each. */
+const REST = [-13.0, -11.8, -10.5, -9.3, -8.1] as const, RUN = 2.9;
 const CAGE = 5.7, B0 = haand(CAGE - 0.1, { y: -6.25, r: 1.57, tip: [3.3, 1.75, 0.2, -1.35, -2.95], bue: -1 }), F0 = haand(-0.6, { y: -2.5, r: 0.66, bue: -1 });
 const SIT = muld({ ned: -0.5, hals: -0.2, hoved: 0.45, oereF: -2.75, oereB: -2.45, aaben: 0.6, F: F0, B: B0 }), HARK = muld({ ...SIT, hoved: 0.35, oereF: -2.1, oereB: -1.6, aaben: 1 });
 const SLACK = muld({ ...SIT, hoved: 0.55, oereF: -3.05, oereB: -2.9, aaben: 0.5 }), WINCE = muld({ ...SIT, x: -0.4, ned: 0.3, hals: 0.2, hoved: 0.8, oereF: -3.35, oereB: -3.3, aaben: 0.24 });
 const LOOM = muld({ ...SIT, x: 1.4, ned: -0.7, laen: 0.14, hals: -0.12, hoved: 0.4, oereF: -2.0, oereB: -1.25, aaben: 1 });
 const COVER = muld({ ...SIT, x: -0.8, ned: 0.8, laen: 0.1, hals: 0.35, hoved: 0.8, oereF: -3.45, oereB: -3.3, aaben: 0.62, F: haand(2.5, { y: -2.9, r: -1.15, greb: 1, krum: [0.45, 0.75, 0.8], spred: 0.16, bue: -1 }), B: haand(3.7, { y: -3.5, r: -1.0, greb: 1, krum: [0.4, 0.7, 0.8], spred: 0.18, bue: -1 }) });
 const AT8 = X8 + 8.6, AT9 = X9 + 8.2, AT10 = X10 + 8.8, PLACE = [-2.05, -0.5, 1.05, 2.6, 4.1] as const;
-/** Muld at X with its cage, and the five in it. Everything about them that pages share. */
-function hold(s: Show, X: number, m: Muld, o: { graa?: number; pose?: (i: number) => KaninPose; seen?: boolean; veil?: number; free?: (i: number) => { x: number; graa: number; sat: boolean } | null }) {
+/** The fingers let go of the floor before the hands are turned and torn up: turned while they stand, they fold over from one picture to the next. */
+const LET = muld({ ...LOOM, x: 1.5, laen: 0.2, F: haand(-0.4, { y: -3.8, r: 0.66, greb: 1, krum: [-1.5, 2.1, 0.2], spred: 0.1 }), B: haand(CAGE - 0.3, { y: -6.6, r: 1.57, greb: 1, krum: [-0.7, 0.9, 0] }) });
+type Kanin = Omit<Parameters<typeof moveKanin>[1], 'now'>;
+/** From one way a rabbit can be to another, k 0..1: moveKanin only knows the whole ones, and nothing alive changes from one picture to the next. */
+function mellem(p: Puppet, now: number, a: Kanin, b: Kanin, k: number) {
+  moveKanin(p, { ...a, now }); if (k <= 0) return; const was = Object.values(p.j).map((q) => ({ ...q })); moveKanin(p, { ...b, now });
+  Object.values(p.j).forEach((q, i) => { for (const f of ['r', 'x', 'y', 'sx', 'sy'] as const) q[f] = lerp(was[i]![f], q[f], k); });
+}
+/** Where a leap of LEAP tern is when there are d tern left to run: most of it in the air, and down with all four at 0. */
+const LEAP = 4, leap = (d: number) => { const u = 1 - (((d / LEAP) % 1) + 1) % 1; return u < 0.75 ? (Math.PI * u) / 0.75 : Math.PI * (1 + (u - 0.75) / 0.25); };
+/** Muld at X with its cage, and the five in it. Everything about them that pages share. lyt, frygt: how much each of them listens or shakes, 0..1. u: seconds since it ran. */
+function hold(s: Show, X: number, m: Muld, o: { lyt?: (i: number) => number; frygt?: number; seen?: boolean; veil?: number; u?: (i: number) => number }) {
   const a = s.p('muld'), b = s.p('arm'), v = s.p('moerke'), c = X - CAGE;
   for (const q of [a, b]) { q.x = X; q.y = 0.1; q.flip = -1; q.plane = 'bag'; q.shown = true; moveMuld(q, s.now, m); }
-  for (let i = 0; i < 5; i++) { const k = s.p(`kanin${i + 1}`), run = o.free?.(i); k.shown = o.seen ?? true; k.alpha = 1 - (o.veil ?? 0) ** 2; k.size = 0.82; k.shadow = 0; if (run) { k.plane = 'plan'; k.order = 2 + i * 0.1; k.shadow = 0.5; k.flip = run.sat && i % 2 === 0 ? 1 : -1; k.x = run.x; k.y = level(run.x); moveKanin(k, { pose: run.sat ? (i === 4 ? 'lyt' : 'sid') : 'hop', now: s.now, graa: run.graa }); } else { k.plane = 'bag'; k.order = 2 - (i % 2) * 0.1; k.flip = i === 4 ? 1 : -1; k.x = c + PLACE[i]!; k.y = level(k.x) + 0.04 - 0.16 * (i % 2); moveKanin(k, { pose: o.pose?.(i) ?? 'ryst', now: s.now, graa: o.graa ?? 0.88 }); } }
+  for (let i = 0; i < 5; i++) {
+    const k = s.p(`kanin${i + 1}`), x0 = c + PLACE[i]!, y0 = level(x0) + 0.04 - 0.16 * (i % 2), away = i === 4, u = o.u?.(i) ?? -1; k.shown = o.seen ?? true; k.alpha = 1 - (o.veil ?? 0) ** 2; k.size = 0.82;
+    if (u <= 0) { k.plane = 'bag'; k.order = 2 - (i % 2) * 0.1; k.shadow = 0; k.flip = away ? 1 : -1; k.x = x0; k.y = y0; const now = s.now, lyt = o.lyt?.(i) ?? 0, f = o.frygt ?? 0; if (f > 0) mellem(k, now, { pose: lyt > 0.5 ? 'lyt' : 'sid', graa: 0.88 }, { pose: 'ryst', graa: 0.88 }, f); else mellem(k, now, { pose: 'sid', graa: 0.88 }, { pose: 'lyt', graa: 0.88 }, lyt); continue; }
+    // It gathers speed, runs, and slows down where it will sit; whoever looked the wrong way turns round as it sets off.
+    const to = X10 + REST[i]!, far = x0 - to, way = far * stroll(clamp(u / RUN, 0, 1), 0.15), d = far - way, on = smooth(0, 0.25, u), sat = smooth(RUN - 0.1, RUN + 0.15, u), round = i % 2 === 0 ? smooth(RUN + 0.25, RUN + 0.5, u) : 0;
+    k.plane = 'plan'; k.order = 2 + i * 0.1; k.shadow = 0.5 * on; k.x = x0 - way; k.y = lerp(y0, level(k.x), on); const face = away && u < 0.25 ? 2 * smooth(0, 0.25, u) - 1 : 1 - 2 * round; k.flip = face < 0 ? 1 : -1; k.sx = Math.max(0.12, Math.abs(face));
+    const graa = 0.88 - 0.88 * smooth(LAMP + 2.4, LAMP + 0.2, k.x), run: Kanin = { pose: 'hop', fase: leap(d), graa }; if (sat > 0) mellem(k, s.now, run, { pose: i === 4 ? 'lyt' : 'sid', graa }, sat); else mellem(k, s.now, { pose: 'ryst', graa }, run, on);
+  }
   v.x = c + 0.9; v.y = 0; v.sx = 1.5; v.plane = 'bag'; v.alpha = o.veil ?? 0; v.shown = v.alpha > 0.01;
 }
 const came = (s: Show, from: number, to: number) => (s.t >= 0 ? 1 : clamp((s.sif.x - from) / (to - from), 0, 1));
@@ -148,6 +165,8 @@ function shine(s: Show, i: number, k: number) { const q = s.p(`sten${i}`), [x, y
 function sound(s: Show, n: number, x: number, y: number, at: number, far: number, len = 1.3) { const q = s.p(`ring${n}`), u = (s.t - at) / len; q.shown = u > 0 && u < 1; q.x = x; q.y = y; q.size = 0.2 + far * (1 - (1 - clamp(u, 0, 1)) ** 2); q.alpha = 0.95 * (1 - clamp(u, 0, 1)) ** 1.2; }
 /** On socks, the boots on her chest and clear of the bag. And her mouth turned down, until the moment it works. */
 const socks = (s: Show, hals: number, glad = false) => { s.sko = [1, 1]; s.hals = hals; s.after.push(() => { const m = s.sif.joint('mund'), a = s.sif.joint('hals1'), b = s.sif.joint('hals2'); if (!glad) { m.sy = -0.7; m.y = -0.01; } a.x = 0.1; a.y = -0.22; b.x = 0.16; b.y = -0.16; }); };
+/** One foot in the air, u 1, or down, u 0; a: how far it is hers to say. */
+const foden = (s: Show, u: number, a: number) => s.after.push(() => { const l = s.sif.joint('laarF'), b = s.sif.joint('benF'); l.r = lerp(l.r, -0.5 - 0.45 * u, 0.9 * a); b.r = lerp(b.r, 0.3 + 0.65 * u, 0.9 * a); });
 const E8 = X8 - 4.4, S9 = X9 - 5.0, S10 = X10 - 4.7, FAT = X9 - 3.95, LAMP = X10 - 3.5;
 
 const set: SetDef = {
@@ -159,47 +178,56 @@ const set: SetDef = {
   sound: [{ bed: 'hule' }], step: 'sok', music: 'muld', // step 'sok': socks on stone, hardly anything
   stations: [
     { side: 8, x: X8, sif: { x: X8 - 6.0 }, sifEnd: { x: E8, pose: 'snig' }, nat: { x: X8 - 8.0 }, natEnd: { x: X8 - 6.6, pose: 'snig' }, dur: 7.4, play: (s) => {
-      socks(s, 2); const on = (i: number) => 0.35 + i * 0.55, see = s.k(3.0, 3.8), ear = s.t > 4.3, rum = s.puls(5.5, 5.8, 6.8, 7.3);
+      socks(s, 2); const on = (i: number) => 0.35 + i * 0.55, see = s.k(3.0, 3.8), ear = s.k(4.3, 4.6), rum = s.puls(5.5, 5.8, 6.8, 7.3);
       for (let i = 0; i < 5; i++) { const k = s.k(on(i), on(i) + 0.35, 'ud'); shine(s, i, k * (0.86 + 0.06 * Math.sin(s.now * 1.3 + i * 2)) + 0.14 * s.puls(on(i), on(i) + 0.1, on(i) + 0.15, on(i) + 0.6)); s.lyd(on(i), 'pling', 0.5 + 0.08 * i); }
       for (const [x, i, r] of [[-8.3, 0, 5], [-3.4, 1, 4], [0.9, 2, 6], [5.6, 3, 8]] as const) s.lamp(x, -2.6, r, 0.62 * s.k(on(i), on(i) + 0.4), [0.3, 0.66, 1]);
       s.lamp(AT8 - CAGE, -1.0, 4.0, 0.95 * s.k(2.8, 3.8), [0.8, 1, 0.8]);
-      hold(s, AT8, mixMuld(SIT, { ...SIT, rumle: rum, ned: 0.1 + 0.06 * rum * Math.sin(s.now * 31) }, rum), { seen: s.t > 2.9, veil: 1 - see, pose: (i) => (i === 0 && ear ? 'lyt' : 'sid') });
-      const g = s.p('grus'); g.x = g.y = 0; for (let i = 0; i < 12; i++) { const j = g.joint(`s${i}`), x = X8 - 6.3 + i * 1.07 + 0.55 * Math.sin(i * 2.7); j.x = x; j.y = level(x) + 0.14 + 0.1 * Math.sin(i * 5) - 0.55 * rum * Math.abs(Math.sin(s.now * (9 + (i % 4)) + i * 1.9)); j.r = rum * Math.sin(s.now * 9 + i); }
+      hold(s, AT8, mixMuld(SIT, { ...SIT, rumle: rum, ned: 0.1 + 0.05 * rum * Math.sin(s.now * 14) }, rum), { seen: s.t > 2.9, veil: 1 - see, lyt: (i) => (i ? 0 : ear) });
+      const g = s.p('grus'); g.x = g.y = 0; for (let i = 0; i < 12; i++) { const j = g.joint(`s${i}`), x = X8 - 6.3 + i * 1.07 + 0.55 * Math.sin(i * 2.7); j.x = x; j.y = level(x) + 0.14 + 0.1 * Math.sin(i * 5) - 0.55 * rum * Math.abs(Math.sin(s.now * (5.5 + 0.8 * (i % 4)) + i * 1.9)); j.r = rum * Math.sin(s.now * 9 + i); }
       if (s.t > 5.6) s.pose('bange'); s.lyd(5.5, 'knurre', 1); s.ryst(5.5, 0.09, 1.6); s.lantern = { k: 1, r: 1.15 };
     } },
-    { side: 9, x: X9, zoom: 1.04, y: 0.0, sif: { x: S9 }, nat: { x: X9 - 6.8, pose: 'snig' }, dur: 6.2, play: (s) => {
-      socks(s, 2); const q = came(s, E8, S9), hit = 0.95, step = s.k(2.5, 2.85, 'slag'), sq = s.k(2.72, 2.92), pop = 2.85, wake = s.k(3.3, 3.55, 'ud'), loom = s.k(3.7, 4.9), hurt = s.puls(0.95, 1.15, 1.9, 2.5), ping = s.t > hit ? Math.exp(-(s.t - hit) * 0.9) : 0;
+    { side: 9, x: X9, zoom: 1.04, y: 0.0, sif: { x: S9 }, nat: { x: X9 - 6.8, pose: 'snig' }, dur: 6.8, play: (s) => {
+      socks(s, 2); const q = came(s, E8, S9), hit = 1.25, step = s.k(3.0, 3.4, 'slag'), sq = s.k(3.24, 3.46), pop = 3.37, wake = s.k(3.85, 4.15), loom = s.k(4.25, 5.5), hurt = s.puls(hit, hit + 0.3, 2.2, 2.9), ping = s.t > hit ? Math.exp(-(s.t - hit) * 0.9) * Math.min(1, (s.t - hit) * 8) : 0;
       for (let i = 5; i < 9; i++) shine(s, i, i === 6 ? 0.45 * s.k(0, 0.5) + 0.55 * ping : 0.5 * s.k(0.2, 0.8) + 0.4 * ping);
-      const d = s.p('draabe'), top: [number, number] = [X9 - 1.35, level(X9) - 3.0], f = s.k(0.3, hit, 'lige'); d.x = top[0]; d.y = lerp(roof(X9) + 0.8, top[1], f * f); d.shown = s.t > 0.05 && s.t < hit; s.lyd(hit, 'pling', 1); s.burst({ kind: 'regn', at: hit, x: top[0], y: top[1], n: 8, force: 3.4, life: 0.5, size: 0.12, colors: ['#D8F6FF'] });
+      const d = s.p('draabe'), top: [number, number] = [X9 - 1.35, level(X9) - 3.0], f = s.k(0.3, hit, 'lige'); d.x = top[0]; d.y = lerp(roof(X9) + 0.8, top[1], f * (0.4 + 0.6 * f)); d.shown = s.t > 0.05 && s.t < hit; s.lyd(hit, 'pling', 1); s.burst({ kind: 'regn', at: hit, x: top[0], y: top[1], n: 8, force: 3.4, life: 0.5, size: 0.12, colors: ['#D8F6FF'] });
       sound(s, 0, top[0], top[1], hit, 9, 1.9); sound(s, 1, top[0], top[1], hit + 0.22, 6.5, 1.7);
-      const sh = s.p('svamp'); sh.x = FAT; sh.y = level(FAT) + 0.02; sh.sy = 1 - 0.68 * sq + 0.1 * s.puls(2.95, 3.05, 3.1, 3.3); sh.sx = 1 + 0.4 * sq;
-      // Her foot hangs over it, and then it does not.
-      s.after.push(() => { const u = 1 - step, a = s.sif.joint('laarF'), b = s.sif.joint('benF'); a.r = lerp(a.r, -0.95 * u - 0.5 * (1 - u), 0.9); b.r = lerp(b.r, 0.95 * u + 0.3 * (1 - u), 0.9); });
-      s.lyd(pop, 'svup', 1); s.ryst(3.3, 0.1, 0.3); for (let i = 0; i < 3; i++) s.burst({ kind: i ? 'sne' : 'stoev', at: pop + 0.04 * i, x: FAT + 0.1, y: -0.55, n: i ? 70 : 44, force: 6.5 - i, up: 0.8, life: 3.4, size: i ? 0.07 : 0.36, seed: 3 + i, colors: i ? ['#D6FF8A', '#8CF06A'] : ['#9FE07A', '#5FB85A'] });
-      s.lamp(FAT, -1.8, 4.5, 0.75 * s.puls(pop, pop + 0.15, 4.2, 6) + 0.25 * s.k(0, 1), [0.55, 1, 0.4]); s.lamp(X9 - 1.3, -2, 5 + 2.5 * ping, 0.35 * s.k(0, 0.6) + 0.5 * ping, [0.35, 0.72, 1]); s.lamp(X9 + 4, -4.4, 7, 0.5 * s.k(0.2, 1) * (1 - 0.3 * loom), [0.35, 0.66, 1]); s.lamp(AT9 - CAGE, -1.0, 3.8, 0.75 * s.k(0.2, 1), [0.8, 1, 0.8]);
-      let m = s.t < 0 ? mixMuld(SIT, SLACK, q) : mixMuld(SLACK, WINCE, hurt); if (hurt > 0) m = { ...m, rumle: 0, oereF: m.oereF + 0.09 * hurt * Math.sin(s.now * 43), oereB: m.oereB + 0.09 * hurt * Math.sin(s.now * 39) }; if (wake > 0) m = mixMuld(mixMuld(m, HARK, wake), LOOM, loom);
-      hold(s, lerp(AT8, AT9, q), m, { pose: (i) => (s.t > 3.0 || hurt > 0.3 ? 'ryst' : i === 0 ? 'lyt' : 'sid') });
+      const sh = s.p('svamp'); sh.x = FAT; sh.y = level(FAT) + 0.02; sh.sy = 1 - 0.68 * sq + 0.1 * s.puls(3.47, 3.62, 3.65, 3.9); sh.sx = 1 + 0.4 * sq;
+      // Her foot hangs over it, once she has come there, and then it does not.
+      foden(s, 1 - step, smooth(0.93, 1, q));
+      s.lyd(pop, 'svup', 1); s.ryst(3.95, 0.1, 0.3); for (let i = 0; i < 3; i++) s.burst({ kind: i ? 'sne' : 'stoev', at: pop + 0.04 * i, x: FAT + 0.1, y: -0.55, n: i ? 70 : 44, force: 6.5 - i, up: 0.8, life: 3.4, size: i ? 0.07 : 0.36, seed: 3 + i, colors: i ? ['#D6FF8A', '#8CF06A'] : ['#9FE07A', '#5FB85A'] });
+      s.lamp(FAT, -1.8, 4.5, 0.75 * s.puls(pop, pop + 0.15, 4.7, 6.5) + 0.25 * s.k(0, 1), [0.55, 1, 0.4]); s.lamp(X9 - 1.3, -2, 5 + 2.5 * ping, 0.35 * s.k(0, 0.6) + 0.5 * ping, [0.35, 0.72, 1]); s.lamp(X9 + 4, -4.4, 7, 0.5 * s.k(0.2, 1) * (1 - 0.3 * loom), [0.35, 0.66, 1]); s.lamp(AT9 - CAGE, -1.0, 3.8, 0.75 * s.k(0.2, 1), [0.8, 1, 0.8]);
+      let m = s.t < 0 ? mixMuld(SIT, SLACK, q) : mixMuld(SLACK, WINCE, hurt); if (hurt > 0) m = { ...m, rumle: 0, oereF: m.oereF + 0.09 * hurt * Math.sin(s.now * 15), oereB: m.oereB + 0.09 * hurt * Math.sin(s.now * 13.6) }; if (wake > 0) m = mixMuld(mixMuld(m, HARK, wake), LOOM, loom);
+      hold(s, lerp(AT8, AT9, q), m, { lyt: (i) => (i ? 0 : 1), frygt: Math.max(s.puls(hit + 0.1, hit + 0.35, 2.3, 2.7), s.k(pop + 0.05, pop + 0.3)) });
       const w = s.p('skygge'); w.x = S9 + 1.2; w.y = -0.2; w.sx = 1.5; w.sy = 2.3; w.alpha = 0.11 * loom; w.shown = w.alpha > 0.01;
-      if (s.t > pop) s.pose('bange'); if (s.t > pop + 0.1) s.kat('hvaes'); s.lantern = { k: 1, r: 1.1 };
+      if (s.t > pop) s.pose('bange'); if (s.t > pop + 0.1) s.kat('hvaes'); s.lantern = { k: 1, r: lerp(1.15, 1.1, q) };
     } },
-    { side: 10, x: X10, sif: { x: S10 }, nat: { x: X10 - 7.0, pose: 'hvaes' }, dur: 7, fra: { x: LAMP, y: -0.5 }, play: (s) => {
-      const q = came(s, S9, S10), go = 0.95, hit = 1.85, held = s.t < go, fl = s.k(go, hit, 'lige'), cov = s.k(hit + 0.12, hit + 0.75, 'ud'), b = s.p('stoevle'), big = STONES[BIG]!, goal: [number, number] = [big[0] - 0.2, -8.1], bell = s.t > hit ? Math.exp(-(s.t - hit) * 0.35) : 0;
-      socks(s, q < 0.9 ? 2 : 1, s.t > 2.6); const down = q > 0.9, l = s.p('lygte'); l.shown = down || s.t >= 0; l.x = LAMP; l.y = level(LAMP) - 0.9; if (down) { s.lantern = { k: 0, r: 0 }; s.lamp(LAMP, -0.45, 6.5, 1.5, [1, 0.66, 0.3]); }
+    { side: 10, x: X10, sif: { x: S10 }, nat: { x: X10 - 7.0, pose: 'hvaes' }, dur: 8.2, fra: { x: LAMP, y: -0.5 }, play: (s) => {
+      const q = came(s, S9, S10), go = 0.95, hit = 2.25, held = s.t < go, fl = s.k(go, hit, 'lige'), cov = s.k(hit + 0.35, hit + 1.4), b = s.p('stoevle'), big = STONES[BIG]!, goal: [number, number] = [big[0] - 0.2, -8.1], bell = s.t > hit ? Math.exp(-(s.t - hit) * 0.35) : 0;
+      // The last steps of the walk she puts the lantern down in front of her (ned), and takes a boot from her neck (tag).
+      const ned = smooth(0.91, 0.99, q), tag = smooth(0.982, 1, q), l = s.p('lygte');
+      socks(s, tag > 0 ? 1 : 2, s.t > 3); if (q < 0.05) foden(s, 0, 1 - smooth(0, 0.05, q));
+      l.shown = ned > 0 || s.t >= 0; l.x = LAMP; l.y = level(LAMP) - 0.9;
+      if (ned > 0) { s.lantern = { k: 0, r: 0 }; const at = l; s.after.push(() => { if (ned < 1) { const b = Math.sin(Math.PI * ned ** 0.75), j = (n: string) => s.sif.joint(n), set = smooth(0.62, 1, ned); j('krop').r += 0.95 * b; j('hoved').r -= 0.3 * b; j('arm').r = lerp(j('arm').r, -0.25 - j('krop').r, b); j('under').r = lerp(j('under').r, -0.12, b); s.sif.solve(); const h = s.sif.point('haand', 0.02, 0.14); at.x = lerp(h.x, LAMP, set); at.y = lerp(h.y, at.y, set); } /* her hand carries it nearly all the way down */ }); s.lamp(lerp(s.sif.x + 0.6, LAMP, ned), lerp(-1.3, -0.45, ned), lerp(8.25, 6.5, ned), lerp(1, 1.5, ned), [1, lerp(GLOW[1], 0.66, ned), lerp(GLOW[2], 0.3, ned)]); } else s.lantern = { k: 1, r: 1.1 };
       const order = [BIG, 12, 10, 9]; order.forEach((i, n) => shine(s, i, 0.3 * s.k(0.1, 0.8) + s.k(hit + n * 0.22, hit + n * 0.22 + 0.2, 'ud') * (0.5 + 0.2 * Math.sin(s.now * 7 + n * 2) * bell)));
       // The boot: back, over her shoulder, and up over the beast.
-      if (down) s.after.push(() => { const p = s.sif, w = s.k(0.35, 0.75), t = s.k(0.78, 1.0, 'lige'), r = s.k(1.4, 2.2), A = lerp(lerp(lerp(0.85, 1.45, w), -2.3, t), -0.9, r), U = lerp(lerp(lerp(-0.5, -1.2, w), -0.05, t), -0.9, r); p.joint('arm').r = A; p.joint('under').r = U; p.joint('krop').r += lerp(lerp(-0.05, -0.16, w), 0.2, t) * (1 - r); p.solve(); const h = p.point('haand', 0, 0.16); if (held) { b.x = h.x; b.y = h.y + 0.62; b.r = 0.15 - 0.5 * w; } });
-      if (!held) { const u = fl, x0 = S10 + 1.4, y0 = -4.6, past = Math.max(0, s.t - hit); b.x = lerp(x0, goal[0], u) + 0.6 * past; b.y = lerp(y0, goal[1], u) - 4 * 2.2 * u * (1 - u) * 0.9 + (past > 0 ? -2 * past + 7 * past * past : 0); b.r = 11 * u + 6 * past; }
-      b.plane = s.t > hit ? 'bag' : 'plan'; b.order = s.t > hit ? -5 : 4; b.shown = down && s.t < hit + 1.6;
+      if (ned > 0) s.after.push(() => {
+        const p = s.sif, j = (n: string) => p.joint(n), base = [j('arm').r, j('under').r, j('krop').r] as const;
+        const arm = (at: number) => { const k = (a: number, b: number) => smooth(a, b, at), w = k(0.35, 0.75), t = clamp((at - 0.78) / 0.24, 0, 1), r = k(1.5, 2.4), A = lerp(lerp(lerp(0.85, 1.45, w), -2.3, t), -0.9, r), U = lerp(lerp(lerp(-0.5, -1.2, w), -0.05, t), -0.9, r); j('arm').r = lerp(base[0], A, tag); j('under').r = lerp(base[1], U, tag); j('krop').r = base[2] + lerp(lerp(-0.05, -0.16, w), 0.2, t) * (1 - r) * tag; p.solve(); return p.point('haand', 0, 0.16); };
+        // It leaves her hand where the hand is.
+        if (!held) { const h = arm(go), past = Math.max(0, s.t - hit); b.x = lerp(h.x, goal[0], fl) + 0.6 * past; b.y = lerp(h.y + 0.62, goal[1], fl) - 7.9 * fl * (1 - fl) + (past > 0 ? -2 * past + 7 * past * past : 0); b.r = -0.35 + 11.35 * fl + 6 * past; }
+        const h = arm(Math.max(0, s.t)); if (held) { const n = p.point('hals2', 0, 1); b.x = lerp(n.x, h.x, tag); b.y = lerp(n.y, h.y + 0.62, tag); b.r = 0.15 * tag - 0.5 * s.k(0.35, 0.75); }
+      });
+      b.plane = s.t > hit ? 'bag' : 'plan'; b.order = s.t > hit ? -5 : 4; b.shown = tag > 0 && s.t < hit + 1.6;
       s.lyd(go - 0.1, 'svip', 0.8); s.lyd(hit, 'klang', 1); s.lyd(hit + 0.25, 'glas', 0.8); s.lyd(hit + 0.5, 'pling', 0.8); s.lyd(hit + 0.5, 'brum', 0.9); s.ryst(hit, 0.16, 1.3); s.burst({ kind: 'gnist', at: hit, x: goal[0], y: goal[1], n: 40, force: 6, up: 0.2, life: 1.1, size: 0.16, colors: ['#E4FBFF', '#7FD4FF'] });
       sound(s, 0, goal[0], goal[1], hit, 15, 2.0); sound(s, 1, goal[0], goal[1], hit + 0.2, 12, 2.0); sound(s, 2, X10 - 1.9, -3, hit + 0.55, 8, 1.7); sound(s, 3, X10 + 10.2, -3.6, hit + 0.4, 8, 1.7); sound(s, 4, X10 - 8.9, -3.6, hit + 0.8, 8, 1.7);
       s.lamp(goal[0] - 0.6, -7, 12, 0.3 * s.k(0.1, 0.8) + 0.75 * bell * s.k(hit, hit + 0.15), [0.38, 0.74, 1]); s.lamp(X10 - 1.9, -2, 6, 0.55 * s.k(hit + 0.5, hit + 0.8), [0.38, 0.74, 1]); s.lamp(AT10 - CAGE, -1.2, 4, 0.6 * s.k(0.1, 0.8), [0.8, 1, 0.8]);
-      const START = 2.7, run = (i: number) => START + [0, 0.22, 0.45, 0.7, 0.95][i]!;
-      const m0 = mixMuld(LOOM, { ...LOOM, x: 1.5, laen: 0.2 }, q), m = cov > 0 ? mixMuld(m0, { ...COVER, x: COVER.x + 0.05 * bell * Math.sin(s.now * 37) }, cov) : m0;
-      hold(s, lerp(AT9, AT10, q), m, { free: (i) => { if (s.t < run(i)) return null; const u = s.t - run(i), to = X10 + REST[i]!, x = Math.max(to, AT10 - CAGE + PLACE[i]! - 2.4 * u - 3.0 * u * Math.min(1, u)); return { x, sat: x <= to, graa: 0.88 - 0.88 * smooth(LAMP + 2.4, LAMP + 0.2, x) }; } });
+      const START = 3.3, run = (i: number) => START + [0, 0.22, 0.45, 0.7, 0.95][i]!;
+      const m0 = mixMuld(LOOM, { ...LOOM, x: 1.5, laen: 0.2 }, q), slip = s.k(hit + 0.1, hit + 0.8), m = slip > 0 ? mixMuld(mixMuld(m0, LET, slip), { ...COVER, x: COVER.x + 0.05 * bell * Math.sin(s.now * 14) }, cov) : m0;
+      hold(s, lerp(AT9, AT10, q), m, { frygt: 1, u: (i) => s.t - run(i) });
       for (let i = 0; i < 5; i++) { s.lyd(run(i), 'hop', 0.5); }
       if (cov > 0.4) s.p('arm').order = -1; // its far hand is behind its head now
-      const w = s.p('skygge'); w.x = S10 + 1.4; w.y = -0.2; w.sx = 1.5; w.sy = 2.3; w.alpha = 0.18 * (1 - cov); w.shown = w.alpha > 0.01;
-      if (s.t > 2.4) s.pose('op'); else s.pose('staa'); if (s.t > 2.6) s.kat('staa');
+      const w = s.p('skygge'); w.x = lerp(S9 + 1.2, S10 + 1.4, q); w.y = -0.2; w.sx = 1.5; w.sy = 2.3; w.alpha = lerp(0.11, 0.18, q) * (1 - cov); w.shown = w.alpha > 0.01;
+      if (s.t > 2.8) s.pose('op'); else s.pose('staa'); if (s.t > 3) s.kat('staa');
     } },
   ],
 };

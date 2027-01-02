@@ -1,5 +1,5 @@
 // A rabbit in the same pen as Nat: an animal, not a toy. About 1.9 tern to the tips of its ears, feet at 0,0, looking right.
-import { clamp, lerp } from '../core/math';
+import { clamp, lerp, smooth } from '../core/math';
 import { hex } from '../core/palette';
 import { Mat, mix3, type LayerBuilder } from '../paper/builder';
 import type { Pt } from '../paper/geom';
@@ -49,10 +49,10 @@ export function moveKanin(p: Puppet, s: { pose: KaninPose; now: number; graa?: n
   j('oeje').sy = t % 4.7 > 4.56 ? 0.15 : 1;
   const set = (n: string, r: number, x = 0, y = 0) => { const q = j(n); q.r = r; q.x = x; q.y = y; };
   if (s.pose === 'hop') {
-    const f = s.fase ?? (p.x * p.flip * Math.PI * 2) / 2.6, u = Math.sin(f), up = Math.max(0, u) ** 0.8, c = Math.cos(f), out = up > 0 ? 1 : 0.25;
+    const f = s.fase ?? (p.x * p.flip * Math.PI * 2) / 2.6, u = Math.sin(f), up = Math.max(0, u) ** 0.8, c = Math.cos(f), fl = smooth(-0.6, 0.6, c), d = (a: number, b: number) => lerp(b, a, fl); // the legs change over while it hangs in the air
     set('krop', -0.3 * c * up + 0.06, 0, -0.62 * up + 0.05 * (1 - up)); j('bug').sx = 1 + 0.16 * up; j('bug').sy = 1 - 0.08 * up;
-    set('laar', 0.5 * up * (c > 0 ? 1 : -0.4)); const back = lerp(0, c > 0 ? 1.15 : -0.5, up * out), bx = lerp(0, c > 0 ? -0.36 : 0.42, up), by = -0.62 * up + (c > 0 ? -0.02 : 0.05) * up;
-    set('fod', back, bx, by); set('fodB', back * 0.9, bx - 0.05, by - 0.03); set('pote', lerp(0, c > 0 ? -1.15 : 0.35, up), 0.08, 0); set('poteB', lerp(0, c > 0 ? -1.35 : 0.1, up), 0.06, 0);
+    set('laar', 0.5 * up * d(1, -0.4)); const back = d(1.15, -0.5) * up, bx = d(-0.36, 0.42) * up, by = -0.62 * up + d(-0.02, 0.05) * up;
+    set('fod', back, bx, by); set('fodB', back * 0.9, bx - 0.05, by - 0.03); set('pote', d(-1.15, 0.35) * up, 0.08, 0); set('poteB', d(-1.35, 0.1) * up, 0.06, 0);
     set('nakke', 0.3 * c * up, 0.02, 0.06); set('oere', -1.05 * up - 0.45 - 0.25 * c, 0, 0); set('oereB', -0.9 * up - 0.35 - 0.25 * c, 0, 0); set('hale', -0.3 * up); return;
   }
   const sit = s.pose === 'sid' ? 1 : 0, hark = s.pose === 'lyt' ? 1 : 0, fear = s.pose === 'ryst' ? 1 : 0, br = Math.sin(t * 2.6), jit = fear * 0.014 * Math.sin(t * 17);

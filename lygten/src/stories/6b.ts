@@ -275,14 +275,13 @@ const pels: PuppetDef = { colour: true, free: 0.35, parts: NATP.parts.flatMap((p
 }) };
 /** The stone one, its legs with a line around them. */
 const STONE = natDef(true), sten: PuppetDef = { ...STONE, parts: STONE.parts.map((p) => (/^ben/.test(p.name) ? { ...p, draw: (l: LayerBuilder) => { ink(l, [[0, -0.05], [0.015, 0.4], [0, 0.78]], 0.108, { open: true, taper: false }); ink(l, [[-0.05, 0.745], [0.06, 0.75], [0.16, 0.755]], 0.085, { open: true }); p.draw!(l); } } : p)) };
-/** k 0: all fur, 1: all stone but for one eye. mode: 'halen' only the tip. */
-function greyNat(s: Show, o: { x: number; y?: number; flip: 1 | -1; pose: 'staa' | 'hvaes' | 'sid'; k: number; stiv: number; eyes?: number; r?: number; paws?: number }) {
+/** k 0: all fur, 1: all stone but for one eye. It does what Nat itself would be doing, as far as stiv lets it. */
+function greyNat(s: Show, o: { x: number; y?: number; flip: 1 | -1; sx?: number; k: number; stiv: number; eyes?: number; r?: number }) {
   const st = s.p('sten'), pe = s.p('pels'), names = NATP.parts.map((p) => p.name);
-  for (const q of [st, pe]) { q.shown = true; q.x = o.x; q.y = o.y ?? 0; q.flip = o.flip; q.r = o.r ?? 0; q.plane = 'plan'; q.order = q === st ? -1.2 : -1; }
-  s.nat.shown = false; st.shadow = o.y ? 0 : 0.72; pe.shadow = 0;
-  const still = st; moveNat(still, { pose: o.pose === 'hvaes' ? 'staa' : o.pose, now: 7, dt: 0, speed: 0, snap: true }); const hold = names.map((n) => ({ ...st.joint(n) }));
-  moveNat(still, { pose: o.pose, now: s.now, dt: 0, speed: 0, snap: true });
-  names.forEach((n, i) => { const a = st.joint(n), b = hold[i]!, c = pe.joint(n); for (const f of ['r', 'x', 'y', 'sx', 'sy'] as const) c[f] = a[f] = lerp(a[f], b[f], o.stiv); });
+  for (const q of [st, pe]) { q.shown = true; q.x = o.x; q.y = o.y ?? 0; q.flip = o.flip; q.sx = o.sx ?? 1; q.r = o.r ?? 0; q.plane = 'plan'; q.order = q === st ? -1.2 : -1; }
+  s.nat.shown = false; st.shadow = 0.72 * clamp(1 + 2 * (o.y ?? 0), 0, 1); pe.shadow = 0;
+  moveNat(st, { pose: 'staa', now: 7, dt: 0, speed: 0, snap: true });
+  names.forEach((n) => { const a = s.nat.joint(n), b = st.joint(n), c = pe.joint(n); for (const f of ['r', 'x', 'y', 'sx', 'sy'] as const) c[f] = b[f] = lerp(a[f], b[f], o.stiv); });
   pe.joint('oejne').sy = o.eyes ?? pe.joint('oejne').sy; st.joint('oejne').sy = Math.max(0.15, o.eyes ?? 1);
   const off = (a: number, b: number) => 1 - smooth(a, b, o.k);
   for (let i = 1; i <= 8; i++) { const a = off(0.28 - i * 0.033, 0.36 - i * 0.033); pe.joint(`hale${i}`).a = a; pe.joint(`hale${i}_`).a = a; }
@@ -290,35 +289,47 @@ function greyNat(s: Show, o: { x: number; y?: number; flip: 1 | -1; pose: 'staa'
   pe.joint('ben1').a = pe.joint('ben2').a = off(0.34, 0.46); pe.joint('ben3').a = pe.joint('ben4').a = off(0.58, 0.68); pe.joint('oejeB').a = off(0.93, 0.99); pe.joint('oejeF').a = 1;
 }
 // --- Everybody she ever brought home. hjem: where they stand on pages 8, 9, 10 and 12, counted from the station; y > 0 is nearer. oeje: which piece of them has the eye, where on it, how big, its colour in the dark, and how far apart when one sees both.
+/** Where Nat of stone stands on page 9: in front of her, so that she can take it up as she goes. */
+const NAT9 = 3.1;
 type Dyr = { n: string; slags: 'raev' | 'kanin' | 'killing' | 'sael' | 'fugl'; ind: [number, number]; hjem: Record<8 | 9 | 10 | 12, [number, number]>; oeje: [string, number, number, number, string, number] };
 /** On page 8 they spread out on the floor between the gate and her, big ones behind and small ones in front; later they only move closer together. */
 const FLOK: Dyr[] = [
-  { n: 'raev', slags: 'raev', ind: [1.5, 3], hjem: { 8: [-3.9, -0.45], 9: [-7.06, -0.45], 10: [-9.42, -0.45], 12: [-7.95, -0.45] }, oeje: ['oeje', 0, 0, 1.35, '#FFC766', 0] },
-  { n: 'kanin0', slags: 'kanin', ind: [2.9, 4.3], hjem: { 8: [-7.2, -0.5], 9: [-10.16, -0.5], 10: [-12.06, -0.5], 12: [-10.72, -0.5] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
-  { n: 'kanin1', slags: 'kanin', ind: [2.5, 4], hjem: { 8: [-1.3, -0.45], 9: [-4.62, -0.45], 10: [-7.34, -0.45], 12: [-5.76, -0.45] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
-  { n: 'kanin2', slags: 'kanin', ind: [2.2, 3.9], hjem: { 8: [0.3, -0.4], 9: [-3.11, -0.4], 10: [-6.06, -0.4], 12: [-4.42, -0.4] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
-  { n: 'kanin3', slags: 'kanin', ind: [1.9, 3.7], hjem: { 8: [1.75, -0.05], 9: [-1.75, -0.05], 10: [-4.9, -0.05], 12: [-3.2, -0.05] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
-  { n: 'kanin4', slags: 'kanin', ind: [2.7, 4.3], hjem: { 8: [0.75, 1.15], 9: [-2.69, 1.15], 10: [-5.7, 1.15], 12: [-4.04, 1.15] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
+  { n: 'raev', slags: 'raev', ind: [1.4, 3.1], hjem: { 8: [-3.9, -0.45], 9: [-7.06, -0.45], 10: [-9.42, -0.45], 12: [-7.95, -0.45] }, oeje: ['oeje', 0, 0, 1.35, '#FFC766', 0] },
+  { n: 'kanin0', slags: 'kanin', ind: [2.9, 4.5], hjem: { 8: [-7.2, -0.5], 9: [-10.16, -0.5], 10: [-12.06, -0.5], 12: [-10.72, -0.5] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
+  { n: 'kanin1', slags: 'kanin', ind: [2.4, 4.1], hjem: { 8: [-1.3, -0.45], 9: [-4.62, -0.45], 10: [-7.34, -0.45], 12: [-5.76, -0.45] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
+  { n: 'kanin2', slags: 'kanin', ind: [2.1, 4.0], hjem: { 8: [0.3, -0.4], 9: [-3.11, -0.4], 10: [-6.06, -0.4], 12: [-4.42, -0.4] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
+  { n: 'kanin3', slags: 'kanin', ind: [1.8, 3.8], hjem: { 8: [1.75, -0.05], 9: [-1.75, -0.05], 10: [-4.9, -0.05], 12: [-3.2, -0.05] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
+  { n: 'kanin4', slags: 'kanin', ind: [2.6, 4.5], hjem: { 8: [0.75, 1.15], 9: [-2.69, 1.15], 10: [-5.7, 1.15], 12: [-4.04, 1.15] }, oeje: ['oeje', 0.135, -0.1, 0.95, '#FFB7A6', 0] },
   { n: 'roed', slags: 'killing', ind: [3.1, 4.5], hjem: { 8: [-3.7, 1], 9: [-6.87, 1], 10: [-9.26, 1], 12: [-7.78, 1] }, oeje: ['oejne', 0, 0, 1.1, '#B9F08A', 0.3] },
   { n: 'hvid', slags: 'killing', ind: [3.4, 4.8], hjem: { 8: [-2.2, 1.35], 9: [-5.46, 1.35], 10: [-8.06, 1.35], 12: [-6.52, 1.35] }, oeje: ['oejne', 0, 0, 1.1, '#8FE0E8', 0.3] },
   { n: 'stribet', slags: 'killing', ind: [3.7, 5], hjem: { 8: [-0.75, 1.05], 9: [-4.1, 1.05], 10: [-6.9, 1.05], 12: [-5.3, 1.05] }, oeje: ['oejne', 0, 0, 1.1, '#F2E07A', 0.3] },
   { n: 'sael', slags: 'sael', ind: [4.3, 6.7], hjem: { 8: [-6.6, 1.3], 9: [-9.6, 1.3], 10: [-11.58, 1.3], 12: [-10.21, 1.3] }, oeje: ['oeje', 0, 0, 1.5, '#9FC4DA', 0] },
-  { n: 'fugl', slags: 'fugl', ind: [0.9, 2.9], hjem: { 8: [5.3, -1.52], 9: [-0.4, -1.52], 10: [-3.5, -1.52], 12: [-0.6, -1.5] }, oeje: ['oeje', 0, 0, 0.8, '#9AD4FF', 0] },
+  { n: 'fugl', slags: 'fugl', ind: [0.9, 3.0], hjem: { 8: [5.3, -1.52], 9: [NAT9 - 0.2, -1.52], 10: [-3.5, -1.52], 12: [-0.6, -1.5] }, oeje: ['oeje', 0, 0, 0.8, '#9AD4FF', 0] },
 ];
 const PORT = -6.5;
-/** One of them, where it is now. gait 0: it stands. */
-function dyr(s: Show, d: Dyr, x: number, y: number, moving: boolean, size = 1, still: 'sid' | 'staa' = 'staa') {
-  const p = s.p(d.n); p.shown = true; p.x = x; p.y = y; p.size = size; p.order = y > 0 ? 2 + y : -6 + y; p.colour = false;
-  if (d.slags === 'raev') moveRaev(p, { pose: moving ? 'gaa' : 'staa', now: s.now, fase: (x * Math.PI * 2) / 2.6 });
-  else if (d.slags === 'kanin') moveKanin(p, { pose: moving ? 'hop' : d.n === 'kanin1' || d.n === 'kanin2' ? 'lyt' : 'sid', now: s.now });
-  else if (d.slags === 'killing') moveKilling(p, { pose: moving ? 'gaa' : still === 'sid' || d.n === 'roed' ? 'sid' : 'staa', now: s.now, fase: x * 4.4 });
-  else if (d.slags === 'sael') { p.size = size * 0.86; moveSael(p, { pose: moving ? 'hop' : 'op', now: s.now, fase: x * 4.6 }); }
+/** From one way of holding itself (a) to another (b): k says how far it has come, so that nobody snaps from the one to the other. */
+function glid(p: Puppet, k: number, a: () => void, b: () => void) {
+  if (k <= 0) { a(); return; } if (k >= 1) { b(); return; }
+  a(); const was = Object.values(p.j).map((j) => ({ ...j })); b(); Object.values(p.j).forEach((j, i) => { const q = was[i]!; for (const f of ['r', 'x', 'y', 'sx', 'sy', 'a'] as const) j[f] = lerp(q[f], j[f], k); });
 }
+/** Turned around like a piece of paper: v goes from -1 to 1. */
+const vend = (p: Puppet, v: number) => { p.flip = v < 0 ? -1 : 1; p.sx = Math.max(0.12, Math.abs(v)); };
+/** One of them, where it is now. go 0: it stands, 1: it is on its way. Long strides, so that the legs can be seen when they keep up with her. */
+function dyr(s: Show, d: Dyr, x: number, y: number, go: number, size = 1, fase = x * { raev: 1.5, kanin: Math.PI / 2, killing: 2, sael: 1.5, fugl: 0 }[d.slags]) {
+  const p = s.p(d.n); p.shown = true; p.x = x; p.y = y; p.size = size; p.order = y > 0 ? 2 + y : -6 + y; p.colour = false;
+  const o = { now: s.now, fase };
+  if (d.slags === 'raev') glid(p, go, () => moveRaev(p, { ...o, pose: 'staa' }), () => moveRaev(p, { ...o, pose: 'gaa' }));
+  else if (d.slags === 'kanin') glid(p, go, () => moveKanin(p, { ...o, pose: d.n === 'kanin1' || d.n === 'kanin2' ? 'lyt' : 'sid' }), () => moveKanin(p, { ...o, pose: 'hop' }));
+  else if (d.slags === 'killing') glid(p, go, () => moveKilling(p, { ...o, pose: d.n === 'roed' ? 'sid' : 'staa' }), () => moveKilling(p, { ...o, pose: 'gaa' }));
+  else if (d.slags === 'sael') { p.size = size * 0.86; glid(p, go, () => moveSael(p, { ...o, pose: 'op' }), () => moveSael(p, { ...o, pose: 'hop' })); }
+}
+/** The bird, and its wings that open and close on the way. */
+const flyv = (s: Show, go: number, ned = 0) => { const p = s.p('fugl'); glid(p, go, () => moveFugl(p, { pose: 'sid', now: s.now }), () => moveFugl(p, { pose: 'flyv', now: s.now, ned })); };
 const skjul = (s: Show) => { for (const d of FLOK) s.p(d.n).shown = false; };
 /** How far she has come from the last page to this one: 1 when she stands there. Only to be asked after everybody has taken their place. */
 const kommet = (s: Show, a: number, b: number) => (s.live ? 1 : clamp((s.sif.x - a) / (b - a), 0, 1));
-/** They all go along with her. */
-function flok(s: Show, side: 9 | 10, u: number) { const i = side - 4; for (const d of FLOK) { const a = d.hjem[(side - 1) as 8 | 9], b = d.hjem[side], f = clamp(u * 1.15 - 0.1, 0, 1), x = lerp(H[i - 1]! + a[0], H[i]! + b[0], f), y = lerp(a[1], b[1], f), go = f > 0 && f < 1; if (d.slags === 'fugl') { const p = s.p('fugl'); p.shown = true; p.x = x; p.size = 0.95; p.order = 4; p.y = y - 4.2 * Math.sin(Math.PI * f); moveFugl(p, { pose: go ? 'flyv' : 'sid', now: s.now }); } else dyr(s, d, x, y, go); } }
+/** They all go along with her. The bird first: it sits on Nat, and she is about to pick Nat up. */
+function flok(s: Show, side: 9 | 10, u: number) { const i = side - 4; for (const d of FLOK) { const a = d.hjem[(side - 1) as 8 | 9], b = d.hjem[side], f = d.slags === 'fugl' ? u : clamp(u * 1.15 - 0.1, 0, 1), x = lerp(H[i - 1]! + a[0], H[i]! + b[0], f), y = lerp(a[1], b[1], f), go = smooth(0, 0.05, f) * (1 - smooth(0.93, 1, f)); if (d.slags === 'fugl') { const p = s.p('fugl'); p.shown = true; p.x = x; p.size = 0.95; p.order = 4; p.y = y - 4.2 * Math.max(0, Math.sin(Math.PI * f)) ** 0.75; flyv(s, go); } else dyr(s, d, x, y, go); } }
 
 // --- The king goes along too, on his wall. What he looks like on every page, and how dark it is there.
 type Stand = { x: number; size: number; f: Kongeform; m: number; a?: number };
@@ -326,12 +337,15 @@ const STAND: Record<number, (s: Show) => Stand> = {
   5: (s) => ({ x: w(H[1])(H[1] + 3.2), size: 0.8, m: 0, f: kongeform({ op: s.k(0.6, 5.2, 'lige') ** 0.85, krone: s.k(5.3, 6.1, 'slag'), v: [lerp(-1.3, -0.25, s.k(3.4, 5.6)), 0.6, 0.5], h: [lerp(-1.3, -0.5, s.k(3.4, 5.6)), 0.6, 0.5], vred: lerp(1, 0.4, s.k(5, 5.6)), flak: 0.1 }) }),
   6: (s) => ({ x: w(H[2])(H[2] + 5.2), size: 0.8, m: 0, f: kongeform({ v: [lerp(-0.3, -0.16, s.k(0.3, 1.2)), -0.1, lerp(0.5, 1, s.k(0.3, 1.2))], h: [-0.7, 0.8, 0.5], gab: 0.3 * s.puls(0.1, 0.4, 0.9, 1.3), vred: 0.75, flak: 0.1 }) }),
   7: () => ({ x: w(H[3])(H[3] + 16), size: 0.8, m: 0, f: kongeform({ v: [-0.6, 0.8, 0.4], flak: 0.1 }) }),
-  8: (s) => { const b = s.puls(0.5, 0.8, 1.6, 3.5); return { x: w(H[4])(H[4] + 7.9 + 0.9 * s.k(0.5, 1.2, 'ud')), size: 0.8, m: 0, f: kongeform({ bukket: 1.0 - 0.35 * s.k(0.5, 1, 'ud'), v: [lerp(0.62, 0.25, s.k(0.5, 1, 'ud')), lerp(-0.45, 1.5, s.k(0.5, 1, 'ud')), 0.9], h: [-0.4, 0.6, 0.6], vred: lerp(0.8, 0.1, s.k(0.5, 0.8)), flak: 0.1 + 0.4 * b + 0.08 * s.k(2, 3) }) }; },
+  8: (s) => { const b = s.puls(0.5, 0.8, 1.6, 3.5); return { x: w(H[4])(H[4] + 7.9 + 0.9 * s.k(0.5, 1.2, 'ud')), size: 0.8, m: 0, f: kongeform({ bukket: 1.0 - 0.35 * s.k(0.45, 1.1), v: [lerp(0.62, 0.25, s.k(0.45, 1.1)), lerp(-0.45, 1.5, s.k(0.45, 1.1)), 0.9], h: [-0.4, 0.6, 0.6], vred: lerp(0.8, 0.1, s.k(0.5, 0.8)), flak: 0.1 + 0.4 * b + 0.08 * s.k(2, 3) }) }; },
   9: (s) => ({ x: w(H[5])(H[5] + 6.3), size: 0.8 - 0.07 * s.puls(0.9, 2, 4.4, 5.4), m: 0.53 * s.k(5.3, 6.1), f: kongeform({ bukket: lerp(1.0, 0.45, s.k(0.9, 2) * (1 - s.k(4.4, 5.4))) + 0.5 * s.puls(0.9, 2, 4.2, 5.2) * Math.sin(s.now * 2.6), nik: lerp(0.35, 0, s.puls(0.9, 2, 4.4, 5.4)), v: [0.55, 0.15, 0.6], h: [-0.4, 0.6, 0.5], vred: lerp(0.7, 0, s.k(0.8, 1.8)), flak: 0.03 + 0.97 * s.k(0.7, 1.8) - 0.5 * s.k(4.4, 5.4) }) }),
   10: (s) => { const g = s.puls(1.9, 2.3, 4.2, 5); return { x: w(H[6])(T10 + 0.1), size: 0.8, m: 0.6 - 0.3 * s.k(0.8, 2.2), f: kongeform({ bukket: 0.9 + 0.2 * g, v: [s.t < 4.6 ? lerp(-0.6, 1.0, s.k(2.0, 2.75)) : lerp(-1.75, -0.45, s.k(4.6, 5.8)), 0.2, lerp(0.9, 0.35, s.k(4.6, 5.8))], h: [lerp(-0.6, 0.3, g), 0.3, 1], gab: g, vred: 0.9, flak: 0.2 + 0.25 * g }) }; },
   11: (s) => { const k = s.k(3.2, 5.6); return { x: w(H[7])(H[7] + lerp(3.9, 2.8, k)), size: lerp(0.47, 0.07, k), m: 0.2 * (1 - s.k(2.6, 4)), a: 1 - s.k(4.9, 5.6), f: kongeform({ loft: 9, bukket: 0.5, nik: 0.1, v: [-0.8, 0.5, 0.5], h: [-0.8, 0.5, 0.5], vred: lerp(0.5, 0, s.k(0.9, 1.5)), flak: 0.28 + 0.4 * s.puls(2.6, 3.2, 5, 5.6) }) }; },
 };
-const SIFX: Record<number, [number, number]> = { 5: [H[1] - 5.2, H[1] - 4.8], 6: [H[2] - 5.4, H[2] - 5.4], 7: [H[3] - 2.9, H[3] - 2.9], 8: [H[4] + 3.4, H[4] + 3.4], 9: [H[5] + 1.3, H[5] + 1.3], 10: [H[6] - 2.0, H[6] + 1.3], 11: [H[7] - 3.3, H[7] - 1.9] };
+const SIFX: Record<number, [number, number]> = { 4: [H[0] - 5.4, H[0] + 1.9], 5: [H[1] - 5.2, H[1] - 4.8], 6: [H[2] - 5.4, H[2] - 5.4], 7: [H[3] - 2.9, H[3] - 2.9], 8: [H[4] + 3.4, H[4] + 3.4], 9: [H[5] + 1.3, H[5] + 1.3], 10: [H[6] - 2.0, H[6] + 1.3], 11: [H[7] - 3.3, H[7] - 1.9], 12: [H[8] + 1.0, H[8] + 4.5] };
+/** How grey her scarf is on every page; on the way from one to the next it grows, and how far she has come is the answer. */
+const GRAA: Record<number, number> = { 4: 0.55, 5: 0.55, 6: 0.6, 7: 0.65, 8: 0.75, 9: 0.78, 10: 0.8, 11: 0.82, 12: 0.85 };
+function undervejs(s: Show, side: number) { const u = kommet(s, SIFX[side - 1]![1], SIFX[side]![0]); s.graa = lerp(GRAA[side - 1]!, GRAA[side]!, u); return u; }
 const ENDE: Record<number, number> = { 5: 7, 6: 6, 7: 6.6, 8: 7.4, 9: 6.4, 10: 6.2 };
 function kongen(s: Show, side: number): number {
   const now = STAND[side]!(s), u = side > 5 ? kommet(s, SIFX[side - 1]![1], SIFX[side]![0]) : 1; let q = now;
@@ -340,11 +354,16 @@ function kongen(s: Show, side: number): number {
   // His foot is on the wall, but what runs out from it lies on the floor, which moves faster past the eye.
   const pyt = s.p('pyt'), mid = (side > 5 ? lerp(H[side - 5]!, H[side - 4]!, u) : H[1]) + s.cam.x, ude = side === 10 ? 1 - u : side === 11 ? smooth(0.9, 1, u) * (q.a ?? 1) : 1; pyt.shown = k.shown && ude > 0.01; pyt.x = q.x + mid * (1 - P); pyt.y = side === 5 ? 0.06 : side === 6 ? lerp(0.06, BACK, u) : BACK; pyt.size = q.size; pyt.alpha = q.a ?? 1; movePyt(pyt, { now: s.now, op: clamp(q.f.op * 1.3, 0, 1) * ude, flak: q.f.flak });
   const m = s.p('moerke'); m.shown = q.m > 0.004; m.x = s.sif.x; m.alpha = q.m;
-  const e = s.p('kongelys'); e.shown = q.m > 0.1 && side !== 11; if (e.shown) { on(e); e.plane = 'foran'; e.order = 1; e.x = q.x; e.y = BACK; e.size = q.size; e.alpha = smooth(0.1, 0.5, q.m); moveKonge(e, { ...q.f, now: s.now }); }
+  const e = s.p('kongelys'); e.shown = q.m > 0.1 && (side !== 11 || u < 1); if (e.shown) { on(e); e.plane = 'foran'; e.order = 1; e.x = q.x; e.y = BACK; e.size = q.size; e.alpha = smooth(0.1, 0.5, q.m); moveKonge(e, { ...q.f, now: s.now }); }
   return u;
 }
-/** Nat of stone, carried from the last page to its place on this one. */
-function stenNat(s: Show, x: number, y: number, u: number) { if (u >= 1) { greyNat(s, { x, y: 0, flip: -1, pose: 'staa', k: 1, stiv: 1 }); void y; return; } s.pose('baer'); const h = s.sif.point('krop', 0.34, -0.35), d = smooth(0.9, 1, u); greyNat(s, { x: lerp(h.x, x, d), y: lerp(h.y + 0.95, 0, d) - 0.001, flip: 1, pose: 'staa', k: 1, stiv: 1 }); for (const n of ['sten', 'pels']) s.p(n).order = n === 'sten' ? 1.4 : 1.5; }
+/** Nat of stone. She takes it up as she passes where it stood (fra), carries it, and puts it down at x on page `side`, a little further off the slower she goes. It looks at her all the way and never has to be turned. */
+function stenNat(s: Show, side: number, fra: number, x: number, u: number) {
+  const h = s.sif.point('krop', 0.34, -0.35), arm = s.sif.x + 0.4, op = smooth(fra - 1.4, fra + 0.1, arm), ned = smooth(0.84, 1, u);
+  greyNat(s, { x: u < 1 ? lerp(fra, arm, op) + (x - SIFX[side]![0] - 0.4) * smooth(0.78, 1, u) : x, y: (h.y + 0.95) * op * (1 - ned), flip: -1, k: 1, stiv: 1 }); if (op > 0.2 && ned < 0.7) for (const n of ['sten', 'pels']) s.p(n).order = n === 'sten' ? 1.4 : 1.5;
+}
+/** Both arms around it, from just before she has it until she lets go. Asked for in play itself: after that her pose is taken. */
+const favn = (s: Show, fra: number, u: number) => { if (u < 0.95 && s.sif.x > fra - 2.4) s.pose('baer'); };
 
 // --- Everything in the dark, and the eyes in it.
 const moerke: PuppetDef = { free: 1, colour: true, parts: [{ name: 'm', at: [0, 0], draw: (l) => l.sheet([[-60, -40, 1], [60, -40, 1], [60, 30, 1], [-60, 30, 1]], { paint: '#0000FF', mat: Mat.shadow, shade: null, step: 30, depth: 1.1, line: 0 }) }] };
@@ -413,7 +432,7 @@ const on = (q: Puppet) => { q.par = P; q.home = 0; q.plane = 'bag'; };
 const far = (s: Show, h: number) => Math.abs(s.sif.x - h) > 34;
 /** The wind itself: long pale strokes; and her scarf, that is blown forwards past her. */
 const vind: PuppetDef = { free: 0.6, colour: true, parts: Array.from({ length: 9 }, (_, i): PartDef => ({ name: `v${i}`, at: [0, 0], draw: (l) => l.strip([[-3.2, 0.2], [-1.6, -0.18], [0, 0.05], [1.7, 0.16], [2.8, -0.15], [2.9, -0.55], [2.45, -0.62]].map(([x, y]): Pt => [x! * (0.8 + 0.1 * (i % 5)), y! * (i % 2 ? 1 : -1)]), (t) => 0.05 * Math.sin(Math.PI * clamp(0.04 + 0.9 * t, 0, 1)) + 0.006, { paint: '#EEF2F4', mat: Mat.ink, shade: null, step: 0.15 }) })) };
-const NATX = H[8] - 1.6, TILES12 = 11, L12 = J12.filter((j) => j.y >= BOARDS[LIVE - 1]!), POP = ((r) => L12.map((j) => 0.7 + 0.3 * (w(H[8])(H[8] - 3.6) - j.x) + 0.5 * r()))(rng(8));
+const NAT10 = H[6] - 3.3, NATX = H[8] - 1.6, TILES12 = 11, L12 = J12.filter((j) => j.y >= BOARDS[LIVE - 1]!), POP = ((r) => L12.map((j) => 0.8 + 0.3 * (w(H[8])(H[8] - 3.6) - j.x) + 0.5 * r()))(rng(8));
 const set: SetDef = {
   id: '6b', ground, scene,
   cast: {
@@ -438,56 +457,60 @@ const set: SetDef = {
     { side: 5, x: H[1], sif: { x: SIFX[5]![0] }, sifEnd: { x: SIFX[5]![1], pose: 'op' }, nat: { x: H[1] - 7.3 }, natEnd: { x: H[1] - 7.0, pose: 'hvaes' }, dur: ENDE[5]!, play: (s) => {
       s.graa = 0.55; s.cam = { x: 0, y: -1.2 * s.k(2.4, 5.4), zoom: 1 - 0.03 * s.k(2.4, 5.4) }; s.after.push(() => void kongen(s, 5)); if (s.t > 4.4) s.pose('bange'); s.lyd(0.6, 'sus'); s.lyd(2.2, 'knurre', 0.6); s.lyd(5.3, 'dunk'); s.ryst(5.3, 0.14, 0.7);
     } },
-    { side: 6, x: H[2], sif: { x: SIFX[6]![0] }, nat: { x: H[2] - 3.1, pose: 'hvaes' }, y: -0.7, dur: ENDE[6]!, play: (s) => {
-      const f = s.p('fliser6'), b = s.p('boelge'), go = s.k(1.0, 4.5, 'lige'), X = H[2] + 10 - 11.6 * go, still = 1 - s.k(4.4, 4.7); s.graa = 0.6; f.shown = !far(s, H[2]); b.shown = go > 0 && !far(s, H[2]); b.x = X; b.y = 0;
+    { side: 6, x: H[2], sif: { x: SIFX[6]![0] }, nat: { x: H[2] - 3.1, pose: 'hvaes' }, natEnd: { x: H[2] - 3.6 }, y: -0.7, dur: ENDE[6]!, play: (s) => {
+      const f = s.p('fliser6'), b = s.p('boelge'), go = s.k(0.7, 4.5, 'lige'), X = H[2] + 12.4 - 14 * go, still = 1 - s.k(4.4, 4.7), flee = s.k(3.5, 4.3); undervejs(s, 6); f.shown = !far(s, H[2]); b.shown = go > 0 && !far(s, H[2]); b.x = X; b.y = 0;
       for (let c = 0; c < 10; c++) f.joint(`p${c}`).a = (c > 7 ? 0 : 0.85) * smooth(H[2] - 26, H[2] - 17, s.sif.x) * (1 - smooth(-0.3, 1.3, (F6 + c + 0.5) * TW - X));
       // It rolls through from the back to the front; and when she walks on it sinks together and is only dust on the floor.
       const ned = smooth(H[2] - 5.3, H[2] - 2.6, s.sif.x); KAMME.forEach(([kx], i) => { const q = b.joint(`kam${i}`), v = s.now * 2.1 + kx * 0.75 + (i > 8 ? 1.5 : i > 4 ? 0.7 : 0); q.a = 1 - smooth(0.5, 1, ned); q.r = -0.06 * Math.sin(v) * still; q.y = 0.07 * Math.sin(v + 1) * still; q.x = 0.2 * Math.cos(v) * still; q.sy = (0.45 + 0.55 * s.k(1, 2)) * (1 + 0.13 * Math.sin(v + 0.6) * still) * (1 - 0.8 * ned); q.sx = 1 + 0.05 * Math.sin(v + 2) * still; });
       if (s.t > 1.2) s.pose('bange'); s.lyd(0.1, 'brum'); s.lyd(1.0, 'sus'); s.lyd(3.6, 'hvaes'); s.lyd(4.5, 'suk'); s.burst({ kind: 'aske', at: 4.45, x: H[2] - 1.6, y: -0.6, n: 26, force: 3, colors: ['#C9CBD0', '#8E919A'] });
       // It turns to run, and the grey gets hold of its tail.
-      s.after.push(() => { kongen(s, 6); const flee = s.k(3.5, 4.3); if (s.t > 3.5) greyNat(s, { x: H[2] - 3.1 - 0.5 * flee, flip: -1, pose: s.t > 4.4 ? 'staa' : 'hvaes', k: 0.2 * s.k(4.4, 5.2), stiv: 0.5 * s.k(4.4, 4.8) }); });
+      if (s.t >= 0) { s.nat.x = H[2] - 3.1 - 0.5 * flee; vend(s.nat, 1 - 2 * s.k(3.35, 3.55, 'lige')); if (s.t > 4.4) s.kat('staa'); }
+      s.after.push(() => { kongen(s, 6); if (s.t > 3.5) greyNat(s, { x: s.nat.x, flip: s.nat.flip, sx: s.nat.sx, k: 0.2 * s.k(4.4, 5.2), stiv: 0.5 * s.k(4.4, 4.8) }); });
     } },
     { side: 7, x: H[3], sif: { x: SIFX[7]![0], pose: 'knael' }, nat: { x: H[3] + 0.9, flip: -1 }, zoom: 1.6, y: 1.15, dur: ENDE[7]!, play: (s) => {
-      const h = s.p('haand'); s.graa = 0.65; s.lantern = { k: 1 + 0.25 * s.puls(1.6, 2.2, 3.4, 4), r: 0.85 + 0.2 * s.puls(1.6, 2.2, 3.4, 4) }; if (s.t > 1.5) s.pose(s.t > 5.6 ? 'knael' : 'raek'); s.lyd(0.5, 'tik', 0.4); s.lyd(1.0, 'kravl', 0.6); s.lyd(3.6, 'knurre', 0.5); s.lyd(5.3, 'sluk', 0.7); s.lyd(5.9, 'stemme', 0.5);
-      s.after.push(() => { const u = (kongen(s, 7), kommet(s, SIFX[6]![1], SIFX[7]![0])); h.shown = true; h.x = H[3] + 4.3; h.y = -21 + 6 * (u < 1 ? smooth(0.7, 1, u) : 1) + 1.3 * s.k(0.5, 5.5); h.r = Math.PI / 2 + 0.16; moveHaand(h, { now: s.now, aaben: lerp(0.25, 0.75, s.k(4.8, 6)), bue: 0.25 });
-        if (u < 1) { const st = smooth(0, 0.08, u); if (st < 1) greyNat(s, { x: s.nat.x, flip: -1, pose: 'staa', k: 0.2, stiv: 0.4 }); else greyNat(s, { x: s.nat.x, flip: 1, pose: 'staa', k: 0.2, stiv: 0.2 }); return; }
-        greyNat(s, { x: H[3] + 0.9, flip: -1, pose: 'staa', k: 0.2 + 0.8 * s.k(1.2, 5.5, 'lige'), stiv: s.k(1.6, 4.6), eyes: lerp(0.07, 1.1, s.k(0.35, 0.6)) }); });
+      const h = s.p('haand'), u = undervejs(s, 7); vend(s.nat, -1 + 2 * (smooth(0, 0.3, s.nat.x - H[2] + 3.6) - smooth(-0.35, -0.03, s.nat.x - H[3] - 0.9))); s.lantern = { k: 1 + 0.25 * s.puls(1.6, 2.2, 3.4, 4), r: lerp(1, 0.85, u) + 0.2 * s.puls(1.6, 2.2, 3.4, 4) }; if (s.t > 1.5) s.pose(s.t > 5.6 ? 'knael' : 'raek'); s.lyd(0.5, 'tik', 0.4); s.lyd(1.0, 'kravl', 0.6); s.lyd(3.6, 'knurre', 0.5); s.lyd(5.3, 'sluk', 0.7); s.lyd(5.9, 'stemme', 0.5);
+      s.after.push(() => { kongen(s, 7); h.shown = true; h.x = H[3] + 4.3; h.y = -21 + 6 * (u < 1 ? smooth(0.7, 1, u) : 1) + 1.3 * s.k(0.5, 5.5); h.r = Math.PI / 2 + 0.16; moveHaand(h, { now: s.now, aaben: lerp(0.25, 0.75, s.k(4.8, 6)), bue: 0.25 });
+        greyNat(s, { x: s.nat.x, flip: s.nat.flip, sx: s.nat.sx, k: 0.2 + 0.8 * s.k(1.2, 5.5, 'lige'), stiv: Math.max(0.5 * (1 - smooth(0, 0.08, u)), s.k(1.6, 4.6)), eyes: lerp(lerp(1, 0.07, smooth(0.85, 1, u)), 1.1, s.k(0.35, 0.6)) }); });
       for (const [at, x] of [[1.6, 2.0], [2.6, 1.3], [3.8, 0.8], [4.8, 0.3]] as const) s.burst({ kind: 'aske', at, x: H[3] + x, y: -1.1, n: 12, force: 1.3, up: 0.3, life: 1.3, size: 0.07, seed: at * 10, colors: ['#C9CBD0', '#8E919A'] });
     } },
     { side: 8, x: H[4], sif: { x: SIFX[8]![0], flip: -1 }, nat: null, y: -0.55, dur: ENDE[8]!, farve: 0.4, fra: { x: H[4] + PORT, y: -3 }, play: (s) => {
       const p = s.p('port'), d = s.p('dag'), o = s.k(0.45, 0.8, 'ud'); on(p); p.shown = !far(s, H[4]); for (const [n, e] of [['v', 1], ['h', 1]] as const) { p.joint(n).sx = e * (1 - 0.86 * o + 0.05 * Math.sin(s.t * 14) * s.puls(0.8, 0.85, 0.9, 1.5)); p.joint(n).sy = 1 + 0.03 * o; }
-      d.x = H[4] + PORT; d.y = 0; d.shown = o > 0 && !far(s, H[4]); d.alpha = o; s.lamp(H[4] + PORT + 1, -3.4, 9, 1.0 * o, [1, 0.88, 0.6]); s.lamp(H[4] - 1, -1, 6, 0.6 * o, [1, 0.86, 0.6]); s.graa = 0.75;
+      d.x = H[4] + PORT; d.y = 0; d.shown = o > 0 && !far(s, H[4]); d.alpha = o; s.lamp(H[4] + PORT + 1, -3.4, 9, 1.0 * o, [1, 0.88, 0.6]); s.lamp(H[4] - 1, -1, 6, 0.6 * o, [1, 0.86, 0.6]); const u = undervejs(s, 8); s.lantern = { k: 1, r: lerp(0.85, 1, u) }; favn(s, H[3] + 0.9, u);
       s.ryst(0.45, 0.3, 0.9); s.lyd(0.45, 'brag'); s.lyd(0.9, 'vinge'); s.lyd(1.6, 'skridt'); s.lyd(2.4, 'hop'); s.lyd(2.9, 'hop'); s.lyd(3.3, 'pote'); s.lyd(4.4, 'plask', 0.3); s.lyd(5.2, 'bump', 0.6); s.lyd(5.9, 'bump', 0.6); s.lyd(6.8, 'pust');
       s.burst({ kind: 'stoev', at: 0.45, x: H[4] + PORT + 1, y: -2.5, n: 46, force: 8, up: 0.15, life: 2, size: 0.4, colors: ['#F2E2B4', '#D9C69A'] }); if (s.t > 0.6) s.pose('op');
-      s.after.push(() => { const u = kongen(s, 8); stenNat(s, H[4] + 5.5, 0, u); skjul(s); if (s.t < 0) return;
-        for (const q of FLOK) { const [a, b] = q.ind, k = s.k(a, b, 'lige'), e = k * (1.6 - 0.6 * k), [hx, hy] = q.hjem[8]; if (k <= 0) continue;
-          if (q.slags === 'fugl') { const f = s.p('fugl'), x = PORT + (hx - PORT) * e; f.shown = true; f.x = H[4] + x; f.y = lerp(-3.8, hy, smooth(0.35, 1, k)) - 2.6 * Math.sin(Math.PI * k); f.order = 4; f.colour = true; f.size = lerp(0.6, 0.95, k); moveFugl(f, { pose: k < 1 ? 'flyv' : 'sid', now: s.now, ned: lerp(-0.2, 0.3, k) }); }
-          else { dyr(s, q, H[4] + lerp(PORT, hx, e), lerp(BACK + 0.05, hy, smooth(0, 0.6, k)), k < 1, lerp(0.74, 1, smooth(0, 0.6, k))); s.p(q.n).alpha = smooth(0, 0.07, k); } } });
+      s.after.push(() => { kongen(s, 8); stenNat(s, 8, H[3] + 0.9, H[4] + 5.5, u); skjul(s);
+        // The black fingers are drawn up to the ceiling again when she walks on.
+        if (u < 0.5) { const h = s.p('haand'); h.shown = true; h.x = H[3] + 4.3; h.y = -13.7 - 12 * smooth(0, 0.45, u); h.r = Math.PI / 2 + 0.16; moveHaand(h, { now: s.now, aaben: 0.75, bue: 0.25 }); }
+        if (s.t < 0) return;
+        for (const q of FLOK) { const [a, b] = q.ind, k = s.k(a, b, 'lige'), e = 1 - (1 - k) ** 1.7, [hx, hy] = q.hjem[8], ind = Math.min(PORT, hx - 1.6), go = 1 - smooth(0.82, 1, k); if (k <= 0) continue;
+          if (q.slags === 'fugl') { const f = s.p('fugl'); f.shown = true; f.alpha = smooth(0, 0.07, k); f.x = H[4] + lerp(PORT, hx, e); f.y = lerp(-3.8, hy, smooth(0.35, 1, k)) - 3.4 * Math.sin(Math.PI * k); f.order = 4; f.colour = true; f.size = lerp(0.6, 0.95, k); flyv(s, go, lerp(-0.2, 0.3, k)); }
+          else { dyr(s, q, H[4] + lerp(ind, hx, e), lerp(BACK + 0.05, hy, smooth(0, 0.6, k)), go, lerp(0.74, 1, smooth(0, 0.6, k)), q.slags === 'sael' ? k * 6 * Math.PI : undefined); s.p(q.n).alpha = smooth(0, 0.07, k); } } });
     } },
     { side: 9, x: H[5], sif: { x: SIFX[9]![0] }, nat: null, y: -0.6, dur: ENDE[9]!, play: (s) => {
-      const blow = s.puls(0.5, 1.4, 4.4, 5.4); s.graa = 0.78; s.lantern = { k: (1 - 0.3 * blow * (0.5 + 0.5 * Math.sin(s.now * 13))) * (1 - s.k(5.1, 5.3)), r: 1 }; if (s.t > 2.2) s.pose('op'); if (s.t > 4.7) s.pose('staa');
+      const blow = s.puls(0.5, 1.4, 4.4, 5.4), u = undervejs(s, 9); favn(s, H[4] + 5.5, u); s.lantern = { k: (1 - 0.3 * blow * (0.5 + 0.5 * Math.sin(s.now * 13))) * (1 - s.k(5.1, 5.3)), r: 1 }; if (s.t > 2.2) s.pose('op'); if (s.t > 4.7) s.pose('staa');
       s.lyd(0.5, 'vind'); s.lyd(1.4, 'sus'); s.lyd(5.1, 'sluk'); for (let i = 0; i < 6; i++) s.burst({ kind: 'stoev', at: 0.5 + i * 0.6, x: H[5] - 11 + i * 1.1, y: -2 - (i % 3) * 1.7, n: 20, force: 15, up: 0.02, life: 2.2, size: 0.26, seed: i + 2, colors: ['#DDE2E6', '#B7BFC8'] }); for (let i = 0; i < 4; i++) s.burst({ kind: 'blad', at: 0.6 + i * 0.8, x: H[5] - 9.5, y: -2.4 - i * 0.7, n: 7, force: 15, up: 0.02, life: 2.6, size: 0.15, seed: i + 9, colors: ['#D9552B', '#E28A35', '#8CC653'] });
-      s.after.push(() => { const u = kongen(s, 9); stenNat(s, H[5] - 0.4, 0, u); flok(s, 9, u); blink(s, s.p('moerke').alpha * (s.p('moerke').shown ? 1 : 0)); wind(s, blow); });
+      s.after.push(() => { kongen(s, 9); stenNat(s, 9, H[4] + 5.5, H[5] + NAT9, u); flok(s, 9, u); blink(s, s.p('moerke').alpha * (s.p('moerke').shown ? 1 : 0)); wind(s, blow); });
     } },
     { side: 10, x: H[6], sif: { x: SIFX[10]![0] }, sifEnd: { x: SIFX[10]![1], pose: 'staa' }, nat: null, y: -0.5, dur: ENDE[10]!, farve: 0.8, fra: { x: T10, y: -2 }, play: (s) => {
-      const k = s.p('kant'), q = s.p('slag'), up = s.k(0.5, 1.9) * (0.93 + 0.07 * Math.sin(s.now * 9)); s.graa = 0.8; s.lantern = { k: 0, r: 1 }; k.x = T10; k.y = -0.02; k.shown = up > 0 && !far(s, H[6]); k.alpha = up; if (s.sif.x > H[6] + 1.4 && s.sif.x < H[7]) { k.plane = 'plan'; k.order = -3; } s.lamp(T10, -2, 8, 1.1 * up, [1, 0.74, 0.36]); s.lamp(T10 - 3.4, -0.4, 5.5, 0.9 * up, [1, 0.74, 0.36]);
-      s.lyd(0.5, 'suk', 0.5); s.lyd(2.0, 'knurre'); s.lyd(2.2, 'brag', 0.5); s.lyd(3.1, 'svup'); s.ryst(2.1, 0.12, 1.4);
-      const u0 = clamp((s.t - 2.75) / 0.42, 0, 1), ned = u0 * u0, glid = s.k(3.17, 4.9, 'ud'), off = s.k(3.9, 5.0), slaar = s.t > 2.75;
-      s.after.push(() => { const u = kongen(s, 10); stenNat(s, H[6] - 3.3, 0, u); flok(s, 10, u); blink(s, s.p('moerke').alpha);
+      const k = s.p('kant'), q = s.p('slag'), up = s.k(0.5, 1.9) * (0.93 + 0.07 * Math.sin(s.now * 9)); const u = undervejs(s, 10); favn(s, H[5] + NAT9, u); s.lantern = { k: 0, r: 1 }; k.x = T10; k.y = -0.02; k.shown = up > 0 && !far(s, H[6]); k.alpha = up; if (s.sif.x > H[6] + 1.4 && s.sif.x < H[7]) { k.plane = 'plan'; k.order = -3; } s.lamp(T10, -2, 8, 1.1 * up, [1, 0.74, 0.36]); s.lamp(T10 - 3.4, -0.4, 5.5, 0.9 * up, [1, 0.74, 0.36]);
+      s.lyd(0.5, 'suk', 0.5); s.lyd(2.0, 'knurre'); s.lyd(2.2, 'brag', 0.5); s.lyd(3.25, 'svup'); s.ryst(2.1, 0.12, 1.4);
+      const u0 = clamp((s.t - 2.75) / 0.7, 0, 1), ned = u0 * u0, glider = s.k(3.45, 5.1, 'ud'), off = s.k(4.1, 5.1), loes = s.k(2.6, 2.85), slaar = loes > 0;
+      s.after.push(() => { kongen(s, 10); stenNat(s, 10, H[5] + NAT9, NAT10, u); flok(s, 10, u); blink(s, s.p('moerke').alpha);
         // His arm leaves the wall, falls down over her, and is nothing but less light on a coat and on a floor. She does not even stop.
-        q.shown = slaar && off < 1; q.x = T10 - 1.5; q.y = -4.35; q.size = 1; q.r = lerp(-2.1, -3.62, ned) - 0.66 * glid; q.sx = 1 + 0.12 * ned; q.alpha = lerp(1, 0.78, ned) * (1 - off);
-        if (slaar) for (const n of ['v1', 'v1_', 'vl2', 'vl3', 'vl4', 'vl5']) s.p('konge').joint(n).a = s.t < 4.6 ? 0 : 1; });
+        q.shown = slaar && off < 1; q.x = T10 - 1.5; q.y = -4.35; q.size = 1; q.r = lerp(-2.1, -3.62, ned) - 0.66 * glider; q.sx = 1 + 0.12 * ned; q.alpha = loes * lerp(1, 0.78, ned) * (1 - off);
+        if (slaar) for (const n of ['v1', 'v1_', 'vl2', 'vl3', 'vl4', 'vl5']) s.p('konge').joint(n).a = 1 - loes + s.k(4.6, 4.75); });
     } },
     { side: 11, x: H[7], zoom: 1.45, y: 1.05, sif: { x: SIFX[11]![0], pose: 'snig' }, sifEnd: { x: SIFX[11]![1], pose: 'raek' }, nat: null, dur: 7, farve: 0.5, fra: { x: H[7] + 1.1, y: -0.7 }, play: (s) => {
-      const f = s.p('flamme'), l = s.p('lille'), fl = 1 + 0.07 * Math.sin(s.now * 12) + 0.05 * Math.sin(s.now * 19), lit = s.k(2.6, 2.85), g = s.k(3.2, 4.8, 'lige'); s.graa = 0.82; s.lantern = { k: lit, r: 1 };
+      const f = s.p('flamme'), l = s.p('lille'), fl = 1 + 0.07 * Math.sin(s.now * 12) + 0.04 * Math.sin(s.now * 17), lit = s.k(2.6, 2.85), g = s.k(3.2, 4.8, 'lige'), u = undervejs(s, 11); s.lantern = { k: lit, r: 1 };
       f.x = H[7] + 1.1; f.y = -0.58; f.shown = !far(s, H[7]); f.joint('ild').sy = fl; f.joint('ild').r = 0.09 * Math.sin(s.now * 5) * (1 + 0.5 * Math.sin(s.now * 2.3)); s.lamp(H[7] + 1.2, -1.2, 5.6, 0.85 * fl, [1, 0.72, 0.38]); s.lamp(H[7] + 2.8, -1.4, 4, 0.22 * s.k(3, 4), [0.85, 1, 0.7]);
       s.lyd(0.7, 'sus', 0.3); s.lyd(2.6, 'taend'); s.lyd(3.3, 'klang', 0.6); s.lyd(5.0, 'suk', 0.7); if (s.t > 2.3) s.pose('raek');
       // While she reads there is only the light, and the shadow it throws. Then two paper points come up from behind the jar, and then the rest of him.
-      const kr = s.p('krukke'), ud = s.k(0.45, 1.0, 'ud'), hen = s.k(1.45, 2.3), gaar = hen > 0 && hen < 1; kr.shown = !far(s, H[7]); kr.x = H[7] + 4.7; kr.y = 0.1;
-      if (!far(s, H[7])) { l.order = 0; l.shadow = 0.42; l.shown = s.t > 0.3; l.x = H[7] + lerp(lerp(4.7, 3.75, ud), 2.75, hen); l.y = 0.06 - (gaar ? 0.14 * Math.abs(Math.sin(hen * Math.PI * 3)) : 0); l.size = 1.12; l.flip = -1; moveLille(l, { pose: s.t > 5.2 ? 'haender' : s.t > 4.3 || gaar || s.t < 1.45 ? 'staa' : 'krum', now: s.now, vendt: 1, groen: g, krone: 1 - s.k(4.1, 4.6, 'slag'), ryst: 1 - 0.85 * s.k(4.2, 5) }); l.r = (gaar ? 0.07 * Math.sin(hen * Math.PI * 6) : 0) - 0.16 * ud * (1 - s.k(1.3, 1.5)); }
-      s.after.push(() => void kongen(s, 11));
+      const kr = s.p('krukke'), ud = s.k(0.45, 1.0, 'ud'), hen = s.k(1.45, 2.5), trip = Math.PI * 3 * s.k(1.45, 2.5, 'lige'); kr.shown = !far(s, H[7]); kr.x = H[7] + 4.7; kr.y = 0.1;
+      if (!far(s, H[7])) { l.order = 0; l.shadow = 0.42; l.shown = s.t > 0.3; l.x = H[7] + lerp(lerp(4.7, 3.75, ud), 2.75, hen); l.y = 0.06 - 0.14 * Math.abs(Math.sin(trip)); l.size = 1.12; l.flip = -1; const o = { now: s.now, groen: g, krone: 1 - s.k(4.1, 4.6, 'slag'), ryst: 1 - 0.85 * s.k(4.2, 5) }, frem = s.k(5.1, 5.5); glid(l, frem || s.puls(2.4, 2.7, 4.2, 4.5), () => moveLille(l, { ...o, pose: 'staa' }), () => moveLille(l, { ...o, pose: frem ? 'haender' : 'krum' })); l.r = 0.07 * Math.sin(trip) - 0.16 * ud * (1 - s.k(1.3, 1.5)); }
+      // Those she walks away from stay where they are, until they are out of the picture.
+      s.after.push(() => { kongen(s, 11); if (u < 1) { greyNat(s, { x: NAT10, flip: -1, k: 1, stiv: 1 }); flok(s, 10, 1); blink(s, s.p('moerke').alpha); } });
     } },
-    { side: 12, x: H[8], sif: { x: H[8] + 1.0, flip: -1 }, nat: null, dur: 9, play: (s) => {
+    { side: 12, x: H[8], sif: { x: H[8] + 1.0, flip: -1 }, nat: null, dur: 10, play: (s) => {
       const g = s.p('glas12'), v = s.p('dal'), d = s.p('doer'), t = s.p('fliser12'), l = s.p('lille'), here = !far(s, H[8]), T = s.t; for (const q of [g, v, d]) { on(q); q.shown = here; } t.shown = here; d.x = w(H[8])(H[8] + 6.35); d.y = BACK + 0.1;
       L12.forEach((j, i) => { const at = POP[i]!, q = T - at, f = g.joint(`f${i}`), c = g.joint(`l${i}`); const e = s.k(at + 0.1, at + 0.9); f.sy = Math.max(0.02, 1 - e); f.a = 1 - smooth(0.7, 1, e); if (q > 0) { const k = Math.min(q, 1.3); c.x = (i % 2 ? 1 : -1) * (0.8 + 0.3 * (i % 3)) * k; c.y = -4.2 * k + 5.2 * k * k; c.r = (i % 2 ? 7 : -6) * k; c.a = 1 - smooth(0.7, 1.2, q); } void j; });
       // The land below gets its colours back, one place after the other.
@@ -499,15 +522,20 @@ const set: SetDef = {
       BAAND.forEach((b, i) => s.burst({ kind: 'stoev', at: b.fra - 0.15, x: H[8] + b.p[0]![0], y: b.p[0]![1], n: 9, force: 2.2, up: 0.3, life: 1.3, size: 0.3, seed: i + 1, colors: [b.c, b.lys] }));
       BAAND.forEach((b, i) => { const q = s.p(`baand${i}`); q.shown = false; if (here && T > b.fra) { q.x = H[8]; blaes(q, b, T - b.fra, s.now, i * 1.7); } });
       // He runs along the shelf and tears at whatever he can reach.
-      const up = s.k(0.3, 0.8, 'lige'), run = s.k(0.8, 2.1, 'lige'), back = s.k(2.2, 3.2, 'lige'), ned = s.k(3.3, 4.2, 'lige'), hide = s.k(5.7, 6.3, 'ud'), board = BOARDS[1]!, go = T > 0.3 && T < 3.3; l.shown = here || l.shown;
-      if (here) { l.x = H[8] - 2.55 - 1.65 * up - 3.4 * run + 3.2 * back + 7.1 * ned + 0.45 * hide; l.y = lerp(lerp(0.95, board, up), 0.25, ned) - 1.6 * Math.sin(Math.PI * up) * (up < 1 ? 1 : 0) - 1.3 * Math.sin(Math.PI * ned) - (up >= 1 && ned <= 0 && T < 3.3 ? 0.35 * Math.abs(Math.sin(T * 9)) : 0); l.size = 1.12; l.order = ned >= 1 ? 1.6 : up < 0.25 ? 2.9 : -2; l.shadow = up > 0 && ned < 1 ? 0 : 0.42; l.flip = T < 0 || (go && T < 2.2) ? -1 : T < 5.2 && ned >= 1 ? -1 : 1; moveLille(l, { pose: go && up >= 1 ? 'riv' : hide > 0 ? 'bange' : 'staa', now: s.now, groen: s.k(0.05, 0.5), krone: 0.2 * hide, ryst: hide * 0.8, fase: T * 15 }); }
+      const up = s.k(0.2, 0.95, 'lige'), run = s.k(0.95, 2.2, 'lige'), back = s.k(2.3, 3.3, 'lige'), ned = s.k(3.4, 4.4, 'lige'), hide = s.k(5.7, 6.3, 'ud'), board = BOARDS[1]!, u = undervejs(s, 12), o = { now: s.now, groen: 1, krone: 0.2 * hide, ryst: hide * 0.8, fase: T * 15 };
+      if (here && u > 0) {
+        l.shown = true; l.size = 1.12; l.r = 0; l.shadow = up > 0 && ned < 1 ? 0 : 0.42; l.x = H[8] - 2.55 - 1.65 * up - 3.4 * run + 3.2 * back + 7.1 * ned + 0.45 * hide; l.y = lerp(lerp(0.95, board, up), 0.25, ned) - 1.6 * Math.sin(Math.PI * up) - 1.3 * Math.sin(Math.PI * ned) - 0.35 * s.puls(0.85, 1.05, 3.2, 3.4) * Math.abs(Math.sin(T * 9));
+        l.order = ned >= 1 ? 1.6 : up < 0.25 ? 2.9 : -2; vend(l, -1 + 2 * (s.k(2.2, 2.35, 'lige') - s.k(4.4, 4.55, 'lige') + s.k(5.15, 5.3, 'lige'))); glid(l, hide > 0 ? s.k(5.7, 5.95) : s.puls(0.7, 0.9, 3.25, 3.5), () => moveLille(l, { ...o, pose: 'staa' }), () => moveLille(l, { ...o, pose: hide > 0 ? 'bange' : 'riv' }));
+        // From the candle he trots along with her, all the way.
+        if (u < 1) { const go = smooth(0, 0.04, u) * (1 - smooth(0.95, 1, u)); l.x = lerp(H[7] + 2.75, l.x, u); l.y = lerp(0.06, 0.95, smooth(0.15, 0.4, u)) - 0.22 * go * Math.abs(Math.sin(l.x * 1.6)); l.r = 0.07 * go * Math.sin(l.x * 1.6); l.order = u < 0.2 ? 0 : 2.9; vend(l, 2 * go - 1); glid(l, smooth(0, 0.04, u), () => moveLille(l, { ...o, pose: 'haender' }), () => moveLille(l, { ...o, pose: 'staa' })); }
+      }
       // Nat last: it shakes the grey off as if it were water.
-      const red = s.k(3.0, 3.7), wake = s.k(3.9, 4.7, 'lige'), shake = s.puls(3.9, 4.0, 4.9, 5.2); s.graa = 0.85 * (1 - red);
-      if (T > 5.4) s.sif.flip = 1; if (T > 6.7) { s.sif.x = H[8] + 1.0 + 3.5 * s.k(6.7, 8.3); if (T > 8.1) s.pose('raek'); } else if (T > 0.3 && T < 5.2) s.pose('op');
+      const red = s.k(3.0, 3.7), wake = s.k(3.9, 5.1, 'lige'), shake = s.puls(3.9, 4.1, 5.0, 5.4); s.graa *= 1 - red; if (T > 5) s.kat('hvaes');
+      if (T >= 0) vend(s.sif, -1 + 2 * s.k(5.35, 5.55, 'lige')); if (T > 6.7) { s.sif.x = H[8] + 1.0 + 3.5 * s.k(6.7, 9.2); if (T > 9) s.pose('raek'); } else if (T > 0.3 && T < 5.2) s.pose('op');
       s.burst({ kind: 'aske', at: 4.0, x: NATX, y: -1.1, n: 40, force: 4, life: 1.3, colors: ['#C9CBD0', '#8E919A', '#B3B5BC'] });
-      s.after.push(() => { skjul(s); if (here) for (const q of FLOK) { const [x, y] = q.hjem[12]; if (q.slags === 'fugl') { const f = s.p('fugl'); f.shown = true; f.x = H[8] + x; f.y = -1.5; f.order = -3; f.size = 0.95; moveFugl(f, { pose: 'sid', now: s.now }); } else dyr(s, q, H[8] + x, y, false); }
-        if (here) greyNat(s, { x: NATX + 0.05 * shake * Math.sin(T * 46), flip: 1, pose: T > 5 ? 'hvaes' : 'staa', k: 1 - wake, stiv: 1 - s.k(3.9, 4.3), r: 0.06 * shake * Math.sin(T * 38) }); });
-      s.cam = { x: 1.4 * s.k(6.7, 8.6), y: 0, zoom: 1 + 0.06 * s.k(6.7, 8.6) };
+      s.after.push(() => { skjul(s); if (here) for (const q of FLOK) { const [x, y] = q.hjem[12]; if (q.slags === 'fugl') { const f = s.p('fugl'); f.shown = true; f.x = H[8] + x; f.y = -1.5; f.order = -3; f.size = 0.95; moveFugl(f, { pose: 'sid', now: s.now }); } else dyr(s, q, H[8] + x, y, 0); }
+        if (here) greyNat(s, { x: NATX + 0.07 * shake * Math.sin(T * 16), flip: 1, k: 1 - wake, stiv: 1 - s.k(3.9, 4.3), r: 0.08 * shake * Math.sin(T * 16 - 0.8) }); });
+      s.cam = { x: 1.4 * s.k(6.7, 9.5), y: 0, zoom: 1 + 0.06 * s.k(6.7, 9.5) };
     } },
   ],
 };

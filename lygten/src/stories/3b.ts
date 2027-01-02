@@ -1,5 +1,5 @@
 // Story 3, out in the bog and home again: tussocks and reeds in black water, Slam, and at last firm ground in the first light.
-import { clamp, lerp } from '../core/math';
+import { clamp, lerp, smooth, stroll } from '../core/math';
 import { hex } from '../core/palette';
 import { rng } from '../core/rng';
 import { RAEV, RAEVUNGE, moveRaev } from '../cast/raev';
@@ -12,14 +12,15 @@ import type { Pt } from '../paper/geom';
 import type { Profile } from '../paper/ground';
 import { on } from '../paper/land';
 import type { Scene } from '../paper/scene';
-import type { PuppetDef } from '../stage/puppet';
+import type { Puppet, PuppetDef } from '../stage/puppet';
 import type { SetDef, Show } from '../stage/set';
-import { brink, dis, efter, HIMMEL, kant, klynge, KRUS, LUFT, maane, maaneglans, MAANELYS, maanelys, mose, MOSELYS, moveKrus, moveLuft, moveSiv, sifDel, SIV, sivDef, spejl, spejlCast, VAND, vand } from './3a';
+import { brink, dis, efter, HIMMEL, kant, klynge, KRUS, LUFT, maane, maaneglans, MAANELYS, maanelys, mose, MOSELYS, moveKrus, moveLuft, moveSiv, sifDel, SIV, sivDef, spejl, spejlCast, trin, VAND, vand } from './3a';
 
 const ST = [0, 24, 48.5, 73], LAND = 68.5, LYS: Shade = { dx: 0.06, dy: -0.06, soft: 0.3, alpha: 0.3 };
 // Tussock by tussock: firm enough to step on, water between them.
 const TUER = [[-14, 2.6], [-9.2, 2.1], [-4.7, 2.9], [0.6, 2.9], [5.0, 1.6], [8.5, 2.1], [12.9, 2.5], [18.7, 3.3], [23.6, 1.7], [27.0, 2.0], [31.6, 2.7], [36.2, 1.9], [42.6, 3.5], [47.5, 1.6], [50.8, 1.9], [55.2, 2.7], [59.6, 1.8], [63.4, 2.3]] as const;
 const tue = (x: number) => { let y = 0.62; for (const [m, w] of TUER) { const u = Math.abs(x - m) / (w * 0.92); if (u < 1) y = Math.min(y, 0.62 - 0.72 * (1 - u ** 3.4) ** 0.8); } const k = clamp((x - LAND + 2) / 3, 0, 1); return lerp(y, -0.05 + 0.06 * Math.sin(x * 0.8) - 0.012 * Math.max(0, x - 74), k); };
+const vaad = (x: number) => smooth(LAND - 2, LAND - 4, x);
 const ground: Profile = []; for (let x = -24; x <= 100; x += 0.4) ground.push([x, tue(x)]);
 const top = on(ground.map(([x, y]): Pt => [x, y])), SOD: [string, string, string] = ['#8D9A54', '#4F5B3A', '#1B2822'];
 
@@ -62,15 +63,21 @@ const scene = (): Scene => ({
   ...MOSELYS,
 });
 
-const P1 = -0.5, P2 = 19.7, P3 = 43.9, KURV = -4.75;
+const P1 = -0.5, VED = -1.6, P2 = 19.7, P3 = 43.9, KURV = -4.75;
+// How feet go over the tussocks: a step is longer than the gap between two of them, so nobody falls into it and jolts up again.
+const X0 = -24, TRIN = 0.1, N = 1240, near = (f: (i: number) => number, join: (v: number[]) => number) => (i: number) => join(Array.from({ length: 15 }, (_, k) => f(clamp(i + k - 7, 0, N)))), HOEJ = Array.from({ length: N + 1 }, (_, i) => tue(X0 + i * TRIN)), TOP = HOEJ.map((_, i) => near((k) => HOEJ[k]!, (v) => Math.min(...v))(i)), STI = TOP.map((_, i) => near((k) => TOP[k]!, (v) => v.reduce((a, b) => a + b) / v.length)(i));
+const sti = (x: number) => { const q = clamp((x - X0) / TRIN, 0, N - 1e-6), i = Math.floor(q); return lerp(STI[i]!, STI[i + 1]!, q - i); }, paaTuer = (...who: Puppet[]) => { for (const p of who) p.y = p.mem.ground = sti(p.x); };
+/** How far the time of a walk has come when this much of the way is behind her: stroll backwards. */
+const tid = (u: number, r = 0.22) => { const v = Math.min(u, 1 - u) * (1 - r), q = v < r / 2 ? Math.sqrt(2 * r * Math.max(0, v)) : v + r / 2; return u < 0.5 ? q : 1 - q; };
+/** The cub's hind legs: from sitting (0) to hanging over an arm (1). */
+function ben(u: Puppet, k: number) { for (const n of ['1', '2']) { const b = u.joint(`ben${n}`), f = u.joint(`fod${n}`); b.r = lerp(b.r, 0.25, k); b.y = lerp(b.y, 0.24, k); f.r = lerp(f.r, 0.5, k); f.sy = lerp(f.sy, 0.8, k); f.sx = lerp(f.sx, 1, k); } }
 /** The cub in her arms: the near one goes round it, the far hand has the lantern, low or high (lift). from: where the cub sat before she took it (k 0..1). slip 0..1: she lets go of it again. */
 function favn(s: Show, o: { lift?: number; from?: number; k?: number; ryst?: number; slip?: number }) {
   const q = s.sif, j = (n: string) => q.joint(n), lift = o.lift ?? 0, hold = 1 - (o.slip ?? 0), was = q.point('lygte', 0, 0), f = q.flip, k = o.from === undefined ? 1 : clamp(o.k ?? 1, 0, 1), t = hold * k;
   j('arm').r = lerp(j('arm').r, -0.3, t); j('under').r = lerp(j('under').r, -1.2, t); j('armB').r = lerp(j('armB').r, lerp(-1.0, -2.2, lift), t); j('underB').r = lerp(j('underB').r, lerp(-0.45, 0.1, lift), t); q.solve();
   const u = s.p('unge'), a = s.p('arm'), l = s.p('loes'), h = q.point('krop', 0.3 - 0.16 * lift, -0.42 + 0.14 * lift), g = q.point('haandB', 0.02, 0.12);
-  moveRaev(u, { pose: 'sid', now: s.now, mudder: 1, ryst: o.ryst ?? 0.5, ned: 0.35 });
-  for (const n of ['1', '2']) { u.joint(`ben${n}`).r = 0.25; u.joint(`fod${n}`).r = 0.5; u.joint(`fod${n}`).sy = 0.8; u.joint(`fod${n}`).sx = 1; u.joint(`ben${n}`).y = 0.24; }
-  u.shown = true; u.size = 1; u.order = 2; u.flip = f; u.r = 0.1 * f * k; u.x = lerp(o.from ?? 0, h.x, k); u.y = lerp(top(o.from ?? 0), h.y + 0.62, k); u.shadow = 0;
+  moveRaev(u, { pose: 'sid', now: s.now, mudder: 1, ryst: lerp(1, o.ryst ?? 0.5, k), ned: lerp(0.8, 0.35, k) }); ben(u, k);
+  u.shown = true; u.alpha = 1; u.size = lerp(1.2, 1, k); u.order = 2; u.flip = o.from === undefined ? f : -f as 1 | -1; u.r = 0.1 * u.flip * k; u.x = lerp(o.from ?? 0, h.x, k); u.y = lerp(top(o.from ?? 0), h.y + 0.62, k); u.shadow = 0.55 * (1 - k);
   efter(a, q); a.order = 3; a.shown = true; a.joint('lygte').a = 0; l.shown = true; l.order = 3.5; l.flip = f; l.x = lerp(was.x, g.x, t); l.y = lerp(was.y, g.y, t); l.r = 0.07 * Math.sin(s.now * 2.1); l.joint('lys').a = Math.min(1, s.lantern.k);
   // The light goes where the lantern went.
   const p0 = q.point('haand', 0, 0), px = q.point('haand', 1, 0), py = q.point('haand', 0, 1), ax = px.x - p0.x, ay = px.y - p0.y, bx = py.x - p0.x, by = py.y - p0.y, d = ax * by - ay * bx || 1, dx = l.x - p0.x, dy = l.y - p0.y; j('lygte').x = (dx * by - dy * bx) / d - 0.02; j('lygte').y = (ax * dy - ay * dx) / d - 0.14; s.p('glimt').x = l.x;
@@ -105,42 +112,47 @@ const set: SetDef = {
   weather: [{ kind: 'stoev', rate: 0.1, wind: 0.2, colors: ['#F3F0D8', '#D8E2B8'] }],
   sound: [{ bed: 'mose' }], step: 'grus', music: 'slam', lygte: { r: 7.2, k: 1 },
   stations: [
-    { side: 8, x: ST[0]!, y: 0.5, sif: { x: P1 }, nat: { x: 2.5, flip: 1 }, dur: 6.6, play: (s) => {
-      spejl(s); skjul(s, ['unge', 'svar']); s.p('dyb').shown = false; maanelys(s.p('maane'), -3.6, -5.6); const a = s.p('svar'), b = s.p('lyd'), part = s.k(2.9, 4.7), u = s.p('unge'), call = s.t < 0 ? s.now % 3.4 : s.t < 1.4 ? s.t : 9; a.x = 10.5; a.y = -3.4; a.flip = -1; a.order = 7; moveRinge(a, call, { til: 5.4, vokser: 2.1, n: 4, tid: 2.3, hver: 0.34 }); b.shown = false;
-      if (s.t >= 0) s.nat.flip = s.t > 1.5 ? -1 : 1; s.nat.order = 3; if (s.t > 2.2) { s.sif.flip = -1; s.pose(s.t > 2.6 ? 'raek' : 'staa'); } s.sif.x = s.t > 0 ? P1 - 0.5 * s.k(2.4, 3.4) : s.sif.x; siv(s, part); s.lyd(1.5, 'pote', 0.6); s.lyd(2.9, 'kravl', 0.6); s.lyd(4.6, 'pust', 0.5);
-      moveRaev(u, { pose: 'sid', now: s.now, mudder: 1, ryst: 1, ned: 0.8 }); u.x = KURV; u.y = top(KURV) - 0.02; u.mem.ground = u.y; u.flip = 1; u.order = -3.5; u.size = 1.2; u.shown = s.t > 2.9; s.lamp(KURV, -1.3, 3.8, 1.1 * part, [1, 0.74, 0.4]);
+    { side: 8, x: ST[0]!, y: 0.5, sif: { x: P1 }, sifEnd: { x: VED, flip: -1 }, nat: { x: 2.5, flip: 1 }, dur: 6.6, play: (s) => {
+      paaTuer(s.sif, s.nat); spejl(s, vaad); skjul(s, ['unge', 'svar']); s.p('dyb').shown = false; maanelys(s.p('maane'), -3.6, -5.6); const a = s.p('svar'), b = s.p('lyd'), part = s.k(2.9, 4.7), u = s.p('unge'), call = s.now % 3.4; a.alpha = 1 - s.k(0.7, 1.5); a.x = 10.5; a.y = -3.4; a.flip = -1; a.order = 7; moveRinge(a, call, { til: 5.4, vokser: 2.1, n: 4, tid: 2.3, hver: 0.34 }); b.shown = false;
+      if (s.t >= 0) s.nat.flip = s.t > 1.5 ? -1 : 1; s.nat.order = 3; if (s.t >= 0) { s.sif.flip = s.t > 2.2 ? -1 : 1; s.sif.x = lerp(P1, VED, s.k(2.4, 3.8)); paaTuer(s.sif); } if (s.t > 2.2) s.pose(s.t > 2.6 ? 'raek' : 'staa'); siv(s, part); s.lyd(1.5, 'pote', 0.6); s.lyd(2.9, 'kravl', 0.6); s.lyd(4.6, 'pust', 0.5);
+      moveRaev(u, { pose: 'sid', now: s.now, mudder: 1, ryst: 1, ned: 0.8 }); u.x = KURV; u.y = top(KURV) - 0.02; u.mem.ground = u.y; u.flip = 1; u.order = -3.5; u.size = 1.2; u.alpha = s.k(2.9, 3.7); u.shown = s.t > 2.9; s.lamp(KURV, -1.3, 3.8, 1.1 * part, [1, 0.74, 0.4]);
       s.after.push(() => { const k = s.k(2.6, 3.2); for (const n of ['laarF', 'laarB']) s.sif.joint(n).r *= 1 - 0.55 * k; }); moveLuft(s.p('luft8'), ST[0]!, { nat: 0.1 + 0.55 * s.k(0, 4.5), kulde: 0.5 * s.k(0.5, 3) }); const naer = s.k(2.8, 5.4); s.cam.x = -2.1 * naer; s.cam.zoom = 1 + 0.2 * naer; s.cam.y = 0.25 * naer;
     } },
-    { side: 9, x: ST[1]!, zoom: 0.94, y: -0.35, sif: { x: P2 }, nat: { x: P2 - 2.3 }, dur: 7.8, play: (s) => {
-      spejl(s); skjul(s, ['unge', 'arm', 'loes', 'slam', 'lyd', 'svar', 'krus', 'krus2']); const walked = clamp((s.sif.x - P1) / 2.5, 0, 1), up = s.k(1.0, 3.6), x = 29.1 - 0.8 * s.k(3, 4.6), hers = s.puls(4.4, 4.5, 5.0, 5.1), its = s.puls(5.5, 5.62, 6.3, 6.5), chat = Math.abs(Math.sin(s.t * 9.5));
+    { side: 9, x: ST[1]!, zoom: 0.94, y: -0.35, sif: { x: P2 }, nat: { x: P2 - 2.3 }, gang: 1, dur: 7.8, play: (s) => {
+      // The first part of the walk here she goes to the cub and takes it up, and the picture, which has 24 + 2.1 tern to go, waits for her. tog: how far it has come from its tussock into her arms.
+      let tog = 1, slap = 0, ned = 0; if (s.t < 0 && !s.live) {
+        const u = clamp((s.sif.x - VED) / (P2 - VED), 0, 1), t = tid(u), gaar = stroll(clamp((t - 0.23) / 0.77, 0, 1)), der = VED - 1.0 * smooth(0, 0.11, t);
+        tog = smooth(0.08, 0.22, t); slap = 1 - smooth(0, 0.07, t); ned = smooth(0, 0.1, t) * (1 - smooth(0.12, 0.22, t)); s.sif.x = lerp(der, P2, gaar); s.nat.x = lerp(2.5, P2 - 2.3, gaar); if (t < 0.22) { s.sif.flip = s.nat.flip = -1; s.pose('raek'); } s.cam.x = u > 1e-5 ? 26.1 * (stroll(clamp((t - 0.08) / 0.92, 0, 1)) / u - 1) : -26.1;
+      }
+      paaTuer(s.sif, s.nat); spejl(s, vaad); skjul(s, ['unge', 'arm', 'loes', 'slam', 'lyd', 'svar', 'krus', 'krus2']); const up = stroll(s.k(1.0, 3.9, 'lige')), x = 29.1 - 0.8 * s.k(3, 4.6), hers = s.puls(4.4, 4.5, 5.1, 5.2), its = s.puls(5.5, 5.7, 6.5, 6.75), chat = 0.5 - 0.5 * Math.cos(s.t * 15);
       rejs(s, x, up, { now: s.now, laen: s.k(3.0, 4.8), gab: 0.26 * its * (0.5 + 0.5 * chat), slit: 1, look: [-0.7, 0.9], open: (i) => s.k(2.5 + i * 0.09, 3.0 + i * 0.09) }); ring(s, x, s.k(0.3, 1.4));
       for (let i = 0; i < 4; i++) { s.burst({ kind: 'regn', at: 1.3 + i * 0.45, x: x - 3 + 2 * i, y: -0.6, n: 16, force: 5, up: 0.8, life: 1, size: 0.16, seed: i + 2, colors: ['#A9BE86', '#4F6A4C', '#DCE6C0'] }); s.burst({ kind: 'boble', at: 0.4 + i * 0.25, x: x - 1.5 + i, y: 0, n: 5, force: 0.8, up: 1, life: 1, size: 0.16, seed: i, colors: ['#CFE0B0'] }); }
       s.lyd(0.4, 'dryp'); s.lyd(1.0, 'plask', 1); s.lyd(1.3, 'brum', 1); s.ryst(1.2, 0.09, 2.2); s.lyd(4.4, 'stemme', 0.7); s.lyd(5.5, 'stemme', 1);
       // Her question goes up to it; the same question comes down again, from its mouth to her face.
-      const a = s.p('lyd'), b = s.p('svar'), q = s.p('slam'), my = -3.75 + top(P2); q.solve(); const m = q.point('mund', -1.2, 0.5); a.x = P2 + 0.9; a.y = my; moveRinge(a, s.t - 4.4, { til: 3.6, vokser: 1.6, n: 3, tid: 1.1, fald: -0.7 }); b.x = m.x; b.y = m.y; b.flip = -1; moveRinge(b, s.t - 5.5, { til: Math.max(1, m.x - P2 - 1.1), vokser: 1.9, n: 4, tid: 1.5, hver: 0.24, fald: my - m.y });
+      const a = s.p('lyd'), b = s.p('svar'), q = s.p('slam'), my = -3.75 + top(P2); q.solve(); const m = q.point('mund', -1.2, 0.5); b.alpha = 1; a.x = P2 + 0.9; a.y = my; moveRinge(a, s.t - 4.4, { til: 3.6, vokser: 1.6, n: 3, tid: 1.1, fald: -0.7 }); b.x = m.x; b.y = m.y; b.flip = -1; moveRinge(b, s.t - 5.5, { til: Math.max(1, m.x - P2 - 1.1), vokser: 1.9, n: 4, tid: 1.5, hver: 0.24, fald: my - m.y });
       const moerkt = s.k(0.6, 3.6); moveLuft(s.p('luft9'), ST[1]! + 1, { nat: 0.08 + 0.72 * moerkt, kulde: 0.8 * moerkt }); const g = s.p('groen'); g.x = x; g.y = 0; g.order = -12; g.alpha = s.k(2, 4.2); g.shown = g.alpha > 0;
-      s.lamp(x - 2, -7.2, 7, 0.24 * s.k(2.8, 4), [0.75, 0.9, 0.45]); if (s.t > 1.2) s.pose(s.t > 3.8 ? 'staa' : 'op'); if (s.t > 1.5) s.kat('hvaes'); s.after.push(() => { favn(s, { from: KURV, k: walked, lift: 0.25 * s.k(2, 4) }); if (hers > 0.3) { s.sif.joint('mundO').a = 1; s.sif.joint('mund').a = 0; s.sif.joint('mundO').sy = 0.5 + 0.6 * chat; } });
+      s.lamp(x - 2, -7.2, 7, 0.24 * s.k(2.8, 4), [0.75, 0.9, 0.45]); if (s.t > 1.2) s.pose(s.t > 3.8 ? 'staa' : 'op'); if (s.t > 1.5) s.kat('hvaes'); s.after.push(() => { if (slap > 0) for (const n of ['laarF', 'laarB']) s.sif.joint(n).r *= 1 - 0.55 * slap; s.sif.joint('krop').r += 0.45 * ned; s.sif.joint('hoved').r -= 0.3 * ned; favn(s, tog < 1 ? { from: KURV, k: tog } : { lift: 0.25 * s.k(2, 4) }); if (hers > 0.3) { s.sif.joint('mundO').a = 1; s.sif.joint('mund').a = 0; s.sif.joint('mundO').sy = 0.5 + 0.6 * chat; } });
     } },
-    { side: 10, x: ST[2]!, zoom: 0.94, y: -0.35, sif: { x: P3 }, nat: { x: P3 - 2.3, pose: 'hvaes' }, dur: 8.6, play: (s) => {
+    { side: 10, x: ST[2]!, zoom: 0.94, y: -0.35, sif: { x: P3 }, nat: { x: P3 - 2.3, pose: 'hvaes' }, dur: 9.6, play: (s) => {
       // While she walks on, it comes along, under the water.
-      spejl(s); skjul(s, ['unge', 'arm', 'loes', 'slam', 'krus', 'krus2', 'blaa']); const u = clamp((s.sif.x - P2) / (P3 - P2), 0, 1), dyk = s.t < 0 ? Math.sin(Math.PI * clamp(u, 0, 1)) ** 0.7 : 0, x = lerp(28.3, 48.4, u) - 0.5 * s.k(0.4, 1.8), g = s.k(0.7, 2.1, 'slag') * (1 - s.k(4.9, 6.2)), ned = s.k(5.2, 7.3);
-      rejs(s, x, 1 - 0.62 * dyk - 1.0 * ned, { now: s.now, laen: 1, gab: clamp(g, 0, 1.06), slit: 1, slap: ned, look: [-0.9, 0.95], open: (i) => 1 - s.k(3.5 + i * 0.16, 3.75 + i * 0.16) }, -0.35 - 0.6 * s.k(0.5, 1.8)); ring(s, x, 1 - s.k(7.2, 8.6), 5);
-      s.lyd(0.7, 'sus', 0.8); s.ryst(0.9, 0.07, 1); s.lyd(5.3, 'pust', 0.9); s.lyd(5.8, 'plask', 0.8); s.lyd(7.8, 'pling', 0.6);
-      for (let i = 0; i < 4; i++) s.burst({ kind: 'boble', at: 6 + i * 0.3, x: x - 3 + 2 * i, y: 0.1, n: 7, force: 0.9, up: 1, life: 1.1, size: 0.18, seed: i + 5, colors: ['#CFE0B0', '#BCD3E0'] }); s.burst({ kind: 'boble', at: 7.3, x: x - 1, y: 0.35, n: 1, force: 0.15, up: 1, life: 0.75, size: 0.5, colors: ['#DDEBE6'] });
-      const b = s.p('blaa'), k = s.k(6, 8.2); b.x = 0; b.joint('b').a = k; b.order = -10; b.shown = k > 0; s.lamp(P3 + 1.5, -3.2, 6.5, 0.55 * s.k(0.9, 2) * (1 - ned), [1, 0.8, 0.46]); s.lamp(x - 1, 0.8, 8, 0.9 * k, [0.36, 0.6, 1]);
+      paaTuer(s.sif, s.nat); spejl(s, vaad); skjul(s, ['unge', 'arm', 'loes', 'slam', 'krus', 'krus2', 'blaa']); const u = clamp((s.sif.x - P2) / (P3 - P2), 0, 1), dyk = s.t < 0 ? Math.sin(Math.PI * clamp(u, 0, 1)) ** 0.7 : 0, x = lerp(28.3, 48.4, u) - 0.5 * s.k(0.4, 1.8), g = stroll(s.k(0.6, 2.2, 'lige')) * (1 - s.k(4.9, 6.2)), ned = stroll(s.k(5.2, 8.1, 'lige'));
+      rejs(s, x, 1 - 0.62 * dyk - 1.0 * ned, { now: s.now, laen: 1, gab: g, slit: 1, slap: ned, look: [lerp(-0.7, -0.9, u), lerp(0.9, 0.95, u)], open: (i) => 1 - s.k(3.5 + i * 0.16, 3.75 + i * 0.16) }, -0.35 - 0.6 * s.k(0.5, 1.8)); ring(s, x, 1 - s.k(8, 9.5), lerp(5.4, 5, u));
+      s.lyd(0.7, 'sus', 0.8); s.ryst(0.9, 0.07, 1); s.lyd(5.3, 'pust', 0.9); s.lyd(5.8, 'plask', 0.8); s.lyd(8.9, 'pling', 0.6);
+      for (let i = 0; i < 4; i++) s.burst({ kind: 'boble', at: 6.2 + i * 0.45, x: x - 3 + 2 * i, y: 0.1, n: 7, force: 0.9, up: 1, life: 1.1, size: 0.18, seed: i + 5, colors: ['#CFE0B0', '#BCD3E0'] }); s.burst({ kind: 'boble', at: 7.9, x: x - 0.5, y: -0.25, n: 1, force: 0.15, up: 1, life: 1.9, size: 0.6, colors: ['#DDEBE6'] });
+      const b = s.p('blaa'), k = s.k(6.4, 9.2); b.x = 0; b.joint('b').a = k; b.order = -10; b.shown = k > 0; s.lamp(P3 + 1.5, -3.2, 6.5, 0.55 * s.k(0.9, 2) * (1 - ned), [1, 0.8, 0.46]); s.lamp(x - 1, 0.8, 8, 0.9 * k, [0.36, 0.6, 1]);
       const gl = s.p('groen10'); moveLuft(s.p('luft10'), ST[2]! + 1, { nat: s.t < 0 ? 0.3 : lerp(0.3, 0.85, s.k(0, 2)) - 0.5 * ned, kulde: 0.9 * s.k(0.2, 2) }); gl.x = x; gl.y = 0; gl.order = -12; gl.alpha = s.k(0, 1.6) * (1 - ned); gl.shown = gl.alpha > 0;
-      if (s.t > 7.3) s.kat('staa'); s.after.push(() => { favn(s, { lift: s.t < 0 ? clamp((u - 0.9) * 10, 0, 1) : 1 - s.k(7, 8.2), ryst: 0.8 }); if (s.t > 0.8 && s.t < 7) s.sif.joint('hoved').r -= 0.18; });
+      if (s.t > 8.1) s.kat('staa'); s.after.push(() => { favn(s, { lift: s.t < 0 ? Math.max(0.25 * smooth(0.15, 0, u), smooth(0.85, 1, u)) : 1 - s.k(8, 9.3), ryst: 0.8 }); s.sif.joint('hoved').r -= 0.18 * s.puls(0.6, 1.1, 7.6, 8.3); });
     } },
     { side: 11, x: ST[3]!, y: 0.4, sif: { x: 69.6 }, nat: { x: 67.4 }, natEnd: { x: 77.9 }, dur: 9, play: (s) => {
-      spejl(s, 99); skjul(s, ['unge', 'arm', 'loes', 'raev', 'svar']); const q = s.p('raev'), u = s.p('unge'), set = s.k(0.5, 1.5), wash = s.puls(2.1, 2.5, 4.9, 5.3); s.p('slam').shown = s.p('dyb').shown = false;
-      q.x = 75.4 - 0.9 * s.k(1.4, 2.1); q.y = top(q.x); q.mem.ground = q.y; q.flip = -1; q.shown = true; moveRaev(q, { pose: s.t > 1.4 && s.t < 2.1 ? 'gaa' : 'staa', now: s.now, fase: s.t * 6, slik: wash });
-      s.nat.x = s.t < 0 ? s.nat.x : 67.4 + 10.5 * s.k(4.9, 8.1, 'lige') ** 1.1; s.nat.order = 4; if (s.t > 0.4 && s.t < 2) s.pose('knael'); else if (s.t > 6.5) { s.pose('staa'); s.sif.flip = -1; }
-      s.lyd(1.4, 'pote', 0.6); for (const t of [2.5, 3.3, 4.1]) s.lyd(t, 'svup', 0.25); s.lyd(6.1, 'mjav', 0.35); const a = s.p('svar'); a.x = 59.5; a.y = -2.6; a.flip = 1; a.order = 0; moveRinge(a, s.t - 5.5, { til: 8.3, vokser: 1.7, n: 3, tid: 2.7, hver: 0.36, fald: 0.2 });
+      paaTuer(s.sif, s.nat); spejl(s, vaad); skjul(s, ['unge', 'arm', 'loes', 'raev', 'svar']); const q = s.p('raev'), u = s.p('unge'), set = s.k(0.5, 1.5), wash = s.puls(2.1, 2.5, 4.9, 5.3); s.p('slam').shown = s.p('dyb').shown = false;
+      const hen = s.k(1.2, 2.3); q.x = 75.4 - 0.9 * hen; q.y = top(q.x); q.mem.ground = q.y; q.flip = -1; q.shown = true; trin(q, s.puls(1.1, 1.4, 2, 2.4), { now: s.now, fase: 2.2 * hen - 1.1, slik: wash });
+      s.nat.x = s.t < 0 ? s.nat.x : 67.4 + 10.5 * stroll(s.k(4.7, 8.6, 'lige')); paaTuer(s.nat); if (s.t >= 0 || s.sif.x > 57) s.nat.order = 4; if (s.t > 0.4 && s.t < 2) s.pose('knael'); else if (s.t > 6.5) { s.pose('staa'); s.sif.flip = -1; }
+      s.lyd(1.4, 'pote', 0.6); for (const t of [2.5, 3.3, 4.1]) s.lyd(t, 'svup', 0.25); s.lyd(6.1, 'mjav', 0.35); const a = s.p('svar'); a.alpha = 1; a.x = 59.5; a.y = -2.6; a.flip = 1; a.order = 0; moveRinge(a, s.t - 5.5, { til: 8.3, vokser: 1.7, n: 3, tid: 2.7, hver: 0.36, fald: 0.2 });
       // The day comes up behind them, out of the water, and puts out the moon.
       s.p('maane').alpha = 1 - s.k(0, 2);
-      const op = s.k(0.8, 7.5), d = s.p('daggry'), o = s.p('sol'), v = s.p('solglans'); d.x = 73; d.y = 0; d.order = -15; d.joint('rod').a = s.k(0.5, 4); d.joint('guld').a = s.k(2, 7); d.shown = s.t > 0; o.x = 77.3; o.y = lerp(2.2, -2.15, op); o.order = -14; o.shown = s.t > 0.7; v.x = 77.3; v.y = 0; v.order = -9; v.alpha = s.k(2.5, 6.5); v.shown = v.alpha > 0; for (let i = 0; i < 9; i++) { const j = v.joint(`g${i}`); j.x = 0.12 * Math.sin(s.now * 1.6 + i * 1.9); j.sx = 0.85 + 0.2 * Math.sin(s.now * 1.3 + i * 2.6); }
+      const op = s.k(0.8, 7.5), d = s.p('daggry'), o = s.p('sol'), v = s.p('solglans'); d.x = 73; d.y = 0; d.order = -15; d.joint('rod').a = s.k(0.5, 4); d.joint('guld').a = s.k(2, 7); d.shown = s.t > 0; o.x = 77.3; o.y = lerp(2.2, -2.15, op); o.order = -14; o.alpha = s.k(0.7, 2); o.shown = s.t > 0.7; v.x = 77.3; v.y = 0; v.order = -9; v.alpha = s.k(2.5, 6.5); v.shown = v.alpha > 0; for (let i = 0; i < 9; i++) { const j = v.joint(`g${i}`); j.x = 0.12 * Math.sin(s.now * 1.6 + i * 1.9); j.sx = 0.85 + 0.2 * Math.sin(s.now * 1.3 + i * 2.6); }
       s.lamp(77, -3, 11, 0.75 * s.k(0.6, 5), [1, 0.80, 0.52]); s.lamp(73.2, -1.2, 3.6, 0.5 * s.k(2, 4.5), [1, 0.7, 0.42]); s.lamp(66, -4, 9, 0.5 * s.k(2, 7), [1, 0.72, 0.56]);
-      s.after.push(() => { if (s.t < 1.5) favn(s, { ryst: 0.3, slip: set }); else s.p('arm').shown = s.p('loes').shown = false; if (s.t <= 0) return; const px = u.x, py = u.y; if (set > 0) { moveRaev(u, { pose: 'sid', now: s.now, mudder: 1 - s.k(2.5, 4.8), ryst: 0.3 * (1 - wash), ned: 0.5 * (1 - s.k(1.5, 2.5)) }); u.shown = true; u.size = 1.05; u.order = 2; u.flip = 1; u.r = 0; u.x = s.t < 1.5 ? lerp(px, 72.4, set) : 72.4; u.y = s.t < 1.5 ? lerp(py, top(72.4), set) : top(72.4); u.mem.ground = top(72.4); u.shadow = 0.55 * set; } });
+      s.after.push(() => { if (s.t < 1.5) favn(s, { ryst: 0.3, slip: set }); else s.p('arm').shown = s.p('loes').shown = false; if (s.t <= 0) return; const px = u.x, py = u.y; if (set > 0) { moveRaev(u, { pose: 'sid', now: s.now, mudder: 1 - s.k(2.5, 4.8), ryst: 0.3 * (1 - wash), ned: lerp(0.35, 0.5, set) * (1 - s.k(1.5, 2.5)) }); ben(u, 1 - set); u.shown = true; u.size = lerp(1, 1.05, set); u.order = 2; u.flip = 1; u.r = 0.1 * (1 - set); u.x = s.t < 1.5 ? lerp(px, 72.4, set) : 72.4; u.y = s.t < 1.5 ? lerp(py, top(72.4), set) : top(72.4); u.mem.ground = top(72.4); u.shadow = 0.55 * set; } });
     } },
   ],
 };

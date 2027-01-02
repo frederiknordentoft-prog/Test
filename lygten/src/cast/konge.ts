@@ -91,7 +91,7 @@ export function fingre(p: Puppet, n: string, aaben: number, now: number, d = 1) 
 }
 /** x, y is his foot, on the floor by the wall. It sinks when he does. */
 export function moveKonge(p: Puppet, s: Kongeform & { now: number }) {
-  const { now: w, flak: f } = s; p.sy = 1 + 0.07 * f * Math.sin(w * 11) + 0.05 * f * Math.sin(w * 23 + 1); p.sx = 1 - 0.08 * f * Math.sin(w * 9 + 2);
+  const { now: w, flak: f } = s; p.sy = 1 + 0.07 * f * Math.sin(w * 11) + 0.05 * f * Math.sin(w * 16 + 1); p.sx = 1 - 0.08 * f * Math.sin(w * 9 + 2);
   const j = (n: string) => p.joint(n), low = (1 - s.op) * (LEN + 4.5); p.y += low * p.size;
   // What has passed the edge of the ceiling lies on it: the fold stays where it is while he goes on growing.
   const at = (s.loft / p.size + low) / D, lean = (i: number) => smooth(0, 1, clamp((i - at + 1.1) / 2.2, 0, 1));
@@ -102,7 +102,7 @@ export function moveKonge(p: Puppet, s: Kongeform & { now: number }) {
   j('hoved').r = s.nik + 0.05 * Math.sin(w * 0.8) - 0.12 * f * Math.sin(w * 9); j('hoved').sx = 1.18 * (1 + 0.16 * f * Math.sin(w * 12.5)); j('hoved').sy = 1.18; const rejst = 0.62 * (1 - clamp(s.krone, 0, 1)); j('oere0').r = rejst + 0.06 * Math.sin(w * 1.1) + 0.2 * f * Math.sin(w * 14); j('oere1').r = -rejst - 0.06 * Math.sin(w * 1.1) - 0.2 * f * Math.sin(w * 15 + 1);
   for (let i = 0; i < 5; i++) { const o = clamp(s.krone * 1.9 - Math.abs(i - 2) * 0.42, 0, 1), q = j(`tak${i}`); q.sx = Math.max(0.02, o * (1 + 0.1 * Math.sin(o * Math.PI)) * (1 + 0.25 * f + 0.02 * Math.sin(w * 3 + i) + 0.55 * f * Math.sin(w * 12 + i * 1.9))); q.r = (1 - o) * (i - 2) * 0.5 + 0.3 * f * Math.sin(w * 10 + i * 2.3); }
   { const o = clamp(s.krone * 2.2, 0, 1), q = j('ring'); q.sx = Math.max(0.02, o); q.a = smooth(0, 0.1, o); } const blink = (w % 6.1) > 5.95 ? 0.08 : 1; for (const [i, d] of [[0, -1], [1, 1]] as const) { const q = j(`oeje${i}`); q.sx = lerp(1.5, 0.62, s.vred) * blink * (1 + 0.1 * f * Math.sin(w * 15)); q.r = d * 0.34 * s.vred; }
-  const m = j('mund'); m.a = smooth(0, 0.08, s.gab); m.sx = 0.15 + 1.0 * s.gab * (1 + 0.14 * Math.sin(w * 19)); m.sy = 0.7 + 0.3 * s.gab;
+  const m = j('mund'); m.a = smooth(0, 0.08, s.gab); m.sx = 0.15 + 1.0 * s.gab * (1 + 0.14 * Math.sin(w * 15)); m.sy = 0.7 + 0.3 * s.gab;
   for (const [n, a, d] of [['v', s.v, 1], ['h', s.h, -1]] as const) {
     curl(p, n, A, (_t, i) => d * ((i === 1 ? -Math.PI / 2 + a[0] + 0.05 * Math.sin(w * 0.9 + d) : 0) + a[1] * (i === 3 ? 0.35 : i === 4 ? 0.45 : i === 5 ? 0.2 : 0) + 0.13 * f * Math.sin(w * 10 - i)));
     { let sum = 0; const [on] = led(4.62), top = +on.slice(1); for (let i = 1; i <= top; i++) sum += j(`k${i}`).r; for (let i = 1; i <= 5; i++) { sum += j(`${n}${i}`).r; if (i > 1) j(`${n}l${i}`).r = -Math.PI / 2 - sum + sway(i + (d > 0 ? 0 : 3), 0); } }
@@ -171,12 +171,12 @@ const LIV = ['fodB', 'fodF', 'bug', 'armB', 'armF', 'underB', 'underF', 'hoved',
  * vendt 0: his back to us .. 1: his face. groen 0..1 from toes to ears. krone 0: pushed back on his head .. 1: down over his eyes.
  */
 export function moveLille(p: Puppet, s: { pose: 'krum' | 'haender' | 'staa' | 'riv' | 'bange'; now: number; vendt?: number; groen?: number; krone?: number; ryst?: number; fase?: number }) {
-  const j = (n: string) => p.joint(n), w = s.now, v = s.vendt ?? 1, g = s.groen ?? 0, k = s.krone ?? 0, shake = (s.ryst ?? 0) * 0.022 * Math.sin(w * 31), krum = s.pose === 'krum' ? 1 : 0;
+  const j = (n: string) => p.joint(n), w = s.now, v = s.vendt ?? 1, g = s.groen ?? 0, k = s.krone ?? 0, shake = (s.ryst ?? 0) * 0.022 * Math.sin(w * 15), krum = s.pose === 'krum' ? 1 : 0;
   for (const n of LIV) j(`${n}_g`).a = smooth(HVOR[n]!, HVOR[n]! + 0.3, g);
   j('krop').x = shake; j('krop').y = 0.1 * krum + 0.01 * Math.sin(w * 2.4); j('krop').r = 0.16 * krum; j('hoved').r = (krum ? 0.1 : 0) + (s.pose === 'haender' ? 0.16 : 0) + 0.03 * Math.sin(w * 1.1) + shake * 1.5; j('hoved').y = 0.07 * krum;
   j('fjaes').a = v > 0.5 ? 1 : 0; j('huller').a = v > 0.5 ? 1 : 0; j('fjaes').x = -0.1 * (1 - v) * 2; j('hoved').sx = Math.max(0.25, Math.abs(Math.cos(Math.PI * v)) ** 0.6);
   j('krone').y = lerp(-0.1, 0.26, k); j('krone').r = lerp(-0.14, 0.03, k) + 0.02 * Math.sin(w * 1.7) + shake * 2; j('huller').a *= smooth(0.45, 0.7, k);
-  for (const [n, d] of [['oere0', 1], ['oere1', -1]] as const) j(n).r = d * (-0.16 * krum + 0.06 * Math.sin(w * 1.9) + ((w % 3.7) > 3.5 ? 0.18 * Math.sin(w * 40) : 0)) - d * 0.12 * (1 - krum);
+  for (const [n, d] of [['oere0', 1], ['oere1', -1]] as const) j(n).r = d * (-0.16 * krum + 0.06 * Math.sin(w * 1.9) + ((w % 3.7) > 3.5 ? 0.18 * Math.sin(((w % 3.7) - 3.5) / 0.2 * Math.PI) : 0)) - d * 0.12 * (1 - krum);
   j('oere1').x = 0.13;
   const blink = (w % 3.3) > 3.18 ? 0.1 : 1; j('blik').sy = blink; j('blik').y = s.pose === 'haender' ? 0.035 : 0; j('blik').x = s.pose === 'riv' ? -0.03 : 0.012;
   const q = s.fase ?? 0, P: Record<typeof s.pose, [number, number, number, number]> = { krum: [-0.7, -1.2, -0.5, -1.3], haender: [-0.5, -1.15, -0.75, -0.95], staa: [0.25, -0.2, -0.25, -0.3], riv: [-2.3 + 0.7 * Math.sin(q), -0.5 - 0.5 * Math.sin(q), -2.3 + 0.7 * Math.sin(q + 2), -0.5 - 0.5 * Math.sin(q + 2)], bange: [-1.9, -1.2, -2.1, -1.0] };

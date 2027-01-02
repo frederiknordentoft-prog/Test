@@ -1,5 +1,5 @@
 // Story 3, the plank bridge: black water that mirrors everything, milk-white mist, moss green, and one amber lantern. What both landscapes of the bog share lives here too.
-import { clamp, lerp, smooth } from '../core/math';
+import { clamp, lerp, smooth, stroll } from '../core/math';
 import { blend, hex, type RGB } from '../core/palette';
 import { rng, type Rng } from '../core/rng';
 import { RAEV, moveRaev } from '../cast/raev';
@@ -142,8 +142,8 @@ export function moveTaage(p: Puppet, now: number, k = 1) { for (let i = 0; i < R
 /** Some of Sif's own pieces once more, to be laid in front of what she holds or in front of her face. */
 export const sifDel = (names: readonly string[]): PuppetDef => ({ colour: true, free: SIF.free, parts: SIF.parts.map((p) => (names.includes(p.name) ? p : { ...p, draw: undefined })) });
 export const efter = (p: Puppet, q: Puppet) => { for (const d of p.def.parts) Object.assign(p.joint(d.name), q.joint(d.name)); p.x = q.x; p.y = q.y; p.flip = q.flip; p.r = q.r; p.size = q.size; p.shown = q.shown; p.alpha = q.alpha; };
-/** Her mirror image and that of her lantern; to be said first at every station. */
-export function spejl(s: Show, bund = 0) { s.p('haand').shown = false; s.after.push(() => { const m = s.p('spejl'), g = s.p('glimt'), n = s.p('katspejl'); s.nat.solve(); efter(n, s.nat); n.shadow = 0; n.order = -9; n.sy = -0.96 * s.nat.sy; n.y = 2 * VAND + bund - s.nat.y; n.r = -s.nat.r; n.plane = 'plan'; if (bund) n.shown = false; s.sif.solve(); efter(m, s.sif); m.shadow = 0; m.order = -9; m.sy = -0.96; m.y = 2 * VAND + bund - s.sif.y; m.r = -s.sif.r; s.p('slor').order = -8; s.p('slor').alpha = 1; m.plane = 'plan'; const at = s.sif.point('lygte', 0, 0.55); g.order = -7; g.x = at.x; g.y = Math.min(2 * VAND + bund - at.y, 3.3); if (bund) m.shown = false; g.alpha = s.sif.shown && !bund ? 0.9 * Math.min(1, s.lantern.k) : 0; for (let i = 0; i < 9; i++) { const q = g.joint(`g${i}`); q.x = 0.09 * Math.sin(s.now * 2.1 + i * 1.9); q.sx = 0.8 + 0.25 * Math.sin(s.now * 1.7 + i * 2.6); q.a = g.y + (i - 4) * 0.3 < VAND + 0.55 ? 0 : 1; } }); }
+/** Her mirror image and that of her lantern; to be said first at every station. vaad: how much water there is under somebody at x, 0..1, so that an image fades out where the land begins. */
+export function spejl(s: Show, vaad: (x: number) => number) { s.p('haand').shown = false; s.after.push(() => { const m = s.p('spejl'), g = s.p('glimt'), n = s.p('katspejl'); s.nat.solve(); efter(n, s.nat); n.shadow = 0; n.order = -9; n.sy = -0.96 * s.nat.sy; n.y = 2 * VAND - s.nat.y; n.r = -s.nat.r; n.plane = 'plan'; n.alpha *= vaad(n.x); s.sif.solve(); efter(m, s.sif); m.shadow = 0; m.order = -9; m.sy = -0.96; m.y = 2 * VAND - s.sif.y; m.r = -s.sif.r; s.p('slor').order = -8; s.p('slor').alpha = 1; m.plane = 'plan'; m.alpha *= vaad(m.x); const at = s.sif.point('lygte', 0, 0.55); g.order = -7; g.x = at.x; g.y = Math.min(2 * VAND - at.y, 3.3); g.alpha = s.sif.shown ? 0.9 * Math.min(1, s.lantern.k) * vaad(g.x) : 0; for (let i = 0; i < 9; i++) { const q = g.joint(`g${i}`); q.x = 0.09 * Math.sin(s.now * 2.1 + i * 1.9); q.sx = 0.8 + 0.25 * Math.sin(s.now * 1.7 + i * 2.6); q.a = g.y + (i - 4) * 0.3 < VAND + 0.55 ? 0 : 1; } }); }
 export const spejlCast = (x0: number, x1: number): Cast => ({ spejl: { def: SIF, order: -9 }, katspejl: { def: NAT, order: -9 }, slor: { def: slorDef(x0, x1), order: -8 }, glimt: { def: GLIMT, order: -7 } });
 export const HIMMEL: Scene['sky'] = { top: hex('#1B3B3C'), mid: hex('#5E8C78'), low: hex('#F0DFAE'), band: hex('#9DB08C'), sun: hex('#FFE2A0'), horizon: 0.70, sunAt: [0.14, 0.1, 0.34, 0.22], cloud: [0.45, 0.35, 0.3, 0.3] };
 export const MOSELYS = {
@@ -154,6 +154,7 @@ export const MOSELYS = {
 
 // --- the bridge
 const ST = [0, 24, 48, 72, 96, 120, 144], HUL = [[120.3, 123.9], [144.1, 147.6]] as const, KYST = -1.7;
+const vaad = (x: number) => smooth(KYST + 0.5, KYST + 2.5, x);
 const inHul = (x: number) => HUL.some(([a, b]) => x > a && x < b);
 const ground: Profile = []; for (let x = -24; x <= 172; x += 1) ground.push([x, x < KYST ? -0.06 * Math.min(1, KYST - x) + 0.05 * Math.sin(x * 0.9) : 0.035 * Math.sin(x * 0.7) + 0.02 * Math.sin(x * 2.1)]);
 const top = on(ground.map(([x, y]): Pt => [x, y]));
@@ -214,8 +215,13 @@ const scene = (): Scene => ({
   ...MOSELYS,
 });
 
-/** Over the gap in one leap, when she walks on. */
-const spring = (s: Show, [a, b]: readonly [number, number]) => { const u = (s.sif.x - a + 1) / (b - a + 2); if (u > 0 && u < 1) s.sif.y -= 1.5 * Math.sin(Math.PI * u); };
+/** Over the gap in one leap, when she walks on: from the very edge where she stood, and as she gathers speed on the way, her height follows the time (the root) and not the place. */
+const spring = (s: Show, [a, b]: readonly [number, number]) => { const u = (s.sif.x - a + 0.56) / (b - a + 1.56); if (u > 0 && u < 1) s.sif.y -= 1.1 * Math.sin(Math.PI * u ** 0.7); };
+/** The fox from standing (k 0) to walking (k 1) and back, so that no foot is lifted or put down from one picture to the next. About 2.4 radians of stride for each tern. */
+export function trin(q: Puppet, k: number, o: Omit<Parameters<typeof moveRaev>[1], 'pose'>) {
+  moveRaev(q, { ...o, pose: 'staa' }); if (k <= 0) return; const was = q.def.parts.map((d) => ({ ...q.joint(d.name) })); moveRaev(q, { ...o, pose: 'gaa' });
+  q.def.parts.forEach((d, i) => { const j = q.joint(d.name), w = was[i]!; j.r = lerp(w.r, j.r, k); j.x = lerp(w.x, j.x, k); j.y = lerp(w.y, j.y, k); });
+}
 /** Her mouth, as the picture sees it. */
 const MUND = 3.72;
 const VREDE: PuppetDef = { colour: true, free: 0.35, parts: [{ name: 'laag', at: [0, 0], draw: (l) => { for (const d of [-1, 1]) { l.sheet([[d * 0.33, -0.13, 1], [d * 0.2, -0.16], [d * 0.05, -0.1, 1], [d * 0.07, 0.0, 1], [d * 0.19, -0.035], [d * 0.31, -0.075, 1]], { paint: '#3A3C56', mat: Mat.ink, shade: null, step: 0.03, depth: 0.1, line: 0 }); ink(l, [[d * 0.33, -0.085], [d * 0.19, -0.035], [d * 0.06, 0.008]], 0.024, { open: true, paint: '#12121C' }); } } }] };
@@ -227,18 +233,18 @@ const set: SetDef = {
   sound: [{ bed: 'mose' }], step: 'trae', music: 'slam', lygte: { r: 7.2, k: 1 },
   stations: [
     { side: 1, x: ST[0]!, y: 0.5, sif: { x: -5.6 }, nat: { x: -3.0 }, dur: 6.9, play: (s) => {
-      spejl(s, 99); maanelys(s.p('maane'), 3.1, -4.6); const q = s.p('raev'), b = s.k(4.7, 5.8), step = s.t > 4.7 && s.t < 5.8; q.x = 2.0 - 1.0 * b; q.y = top(q.x); q.mem.ground = q.y;
-      moveRaev(q, { pose: step ? 'gaa' : 'staa', now: s.now, fase: b * -5, kald: s.puls(0.9, 1.3, 2.2, 2.7), ned: s.k(3.9, 4.6) }); s.lyd(1.1, 'stemme', 0.6); moveLuft(s.p('luft1'), 0, { nat: 0.42 * s.k(3.3, 5) });
+      spejl(s, vaad); maanelys(s.p('maane'), 3.1, -4.6); const q = s.p('raev'), b = s.k(4.7, 6); q.x = 2.0 - 1.0 * b; q.y = top(q.x); q.mem.ground = q.y;
+      trin(q, s.puls(4.6, 4.9, 5.7, 6.1), { now: s.now, fase: 1.2 - 2.4 * b, kald: s.puls(0.9, 1.3, 2.2, 2.7), ned: s.k(3.9, 4.6) }); s.lyd(1.1, 'stemme', 0.6); moveLuft(s.p('luft1'), 0, { nat: 0.42 * s.k(3.3, 5) });
       const l = s.p('lyd'), v = s.p('svar'); l.x = 3.3; l.y = -3.4; moveRinge(l, s.t - 1.15, { til: 7.2, vokser: 2.4, n: 4, tid: 2.1, hver: 0.32 }); v.x = 10.6; v.y = -3.1; v.flip = -1; moveRinge(v, s.t - 3.4, { til: 5.1, vokser: 2.4, n: 4, tid: 2.3, hver: 0.36 }); s.lyd(3.5, 'ekko'); s.lyd(4.7, 'pote', 0.8); if (s.t > 4.2) s.pose('bange');
       if (s.t > 5.9) s.pose('staa');
     } },
     { side: 2, x: ST[1]!, y: 0.9, sif: { x: 24.3, flip: -1 }, sifEnd: { x: 24.3, flip: -1 }, nat: { x: 21.4, pose: 'sid' }, natEnd: { x: 29, pose: 'staa' }, dur: 5.6, play: (s) => {
-      spejl(s); const go = s.k(1.3, 4.6, 'lige'), x = 21.4 + 7.6 * go; s.nat.x = s.t < 0 ? s.nat.x : x; s.nat.flip = 1; if (s.t > 1.0) s.kat('staa'); s.nat.order = 2; if (s.t > 2.9) s.sif.flip = 1; s.lyd(1.4, 'pote'); moveLuft(s.p('luft2'), ST[1]!, { nat: 0.12 + 0.3 * s.k(0, 2.5) });
-      const k = s.p('krus'); k.x = 22 + 6 * s.k(1.8, 4.9, 'lige'); k.y = 1.5; moveKrus(k, s.t < 0 ? -1 : (s.t * 1.0) % 2.2 * (s.t < 5.4 ? 1 : 9), { r: 0.9, tid: 1.4, hver: 0.35, n: 3 });
+      spejl(s, vaad); const go = stroll(s.k(1.3, 4.8, 'lige')), x = 21.4 + 7.6 * go; s.nat.x = s.t < 0 ? s.nat.x : x; s.nat.flip = 1; if (s.t > 1.0) { s.kat('staa'); s.nat.order = 2; } if (s.t > 2.9) s.sif.flip = 1; s.lyd(1.4, 'pote'); moveLuft(s.p('luft2'), ST[1]!, { nat: 0.12 + 0.3 * s.k(0, 2.5) });
+      const k = s.p('krus'); k.x = 22 + 6 * s.k(1.8, 4.9, 'lige'); k.y = 1.5; k.alpha = 1 - s.k(4.8, 5.4); moveKrus(k, s.t < 0 ? -1 : s.t % 2.2, { r: 0.9, tid: 1.4, hver: 0.35, n: 3 });
       for (const [i, t] of [1.9, 2.7, 3.5, 4.3].entries()) { s.burst({ kind: 'boble', at: t, x: 22.2 + 1.9 * i, y: 1.55, n: 1, force: 0.2, up: 1, life: 0.9, size: 0.2, colors: ['#CFE0B0'] }); s.lyd(t, 'pling', 0.25); }
     } },
     { side: 3, x: ST[2]!, y: 0.5, sif: { x: 43.2, pose: 'op' }, nat: { x: 45.5 }, dur: 8.3, play: (s) => {
-      spejl(s); const a = s.p('lyd'), b = s.p('svar'), c = s.p('sig'), on = (s.t > 0.3 && s.t < 1.4) || (s.t > 3.1 && s.t < 4.2); a.x = 44.1; a.y = -MUND; b.x = 55.5; b.y = -3.7; b.flip = -1; c.x = 56; c.y = -3.3; c.flip = -1;
+      spejl(s, vaad); const a = s.p('lyd'), b = s.p('svar'), c = s.p('sig'), on = (s.t > 0.3 && s.t < 1.4) || (s.t > 3.1 && s.t < 4.2); a.x = 44.1; a.y = -MUND; b.x = 55.5; b.y = -3.7; b.flip = -1; c.x = 56; c.y = -3.3; c.flip = -1;
       if (s.t < 2.9) moveRinge(a, s.t - 0.45, { til: 9.5, vokser: 2.3, n: 3, tid: 1.6, hver: 0.32 }); else moveRinge(a, s.t - 3.25, { til: 9.5, vokser: 2.3, n: 3, tid: 1.6, hver: 0.32 });
       moveRinge(b, s.t - 1.8, { til: 9.8, vokser: 2.3, n: 3, tid: 1.8, hver: 0.32 }); moveRinge(c, s.t - 4.9, { til: 10.3, vokser: 3.1, n: 4, tid: 2.2, hver: 0.34 }); s.lyd(0.45, 'stemme', 0.7); s.lyd(1.9, 'ekko'); s.lyd(3.25, 'stemme', 0.7); s.lyd(4.9, 'ekko', 1.2); s.lyd(5, 'knirk', 0.5);
       // Two stand in the water behind the bridge, two before it, and two behind her: all bow to her.
@@ -248,7 +254,7 @@ const set: SetDef = {
       if (on) s.pose('op'); else if (s.t > 4.6) s.pose('bange'); s.after.push(() => raab(s, on));
     } },
     { side: 4, x: ST[3]!, zoom: 1.5, y: 0.75, sif: { x: 71.2 }, nat: { x: 69.1 }, dur: 7.2, play: (s) => {
-      spejl(s); const a = s.p('egen'), b = s.p('svar'), k = s.k(2.2, 2.9), keep = s.t > 0 ? s.now % 3.6 : 0; a.x = b.x = 79.5; a.y = -3.95; b.y = -3.4; a.flip = b.flip = -1;
+      spejl(s, vaad); const a = s.p('egen'), b = s.p('svar'), k = s.k(2.2, 2.9), keep = s.t > 0 ? s.now % 3.6 : 0; a.x = b.x = 79.5; a.y = -3.95; b.y = -3.4; a.flip = b.flip = -1;
       // And when it has turned green, it begins again in her own colour, and goes on.
       if (s.t < 5) moveRinge(a, s.t - 0.5, { til: 5.9, vokser: 1.9, n: 5, tid: 1.9, hver: 0.46 }); else { moveRinge(a, keep, { til: 5.9, vokser: 1.9, n: 4, tid: 2.1, hver: 0.5 }); a.alpha = s.k(5.6, 7) * (1 - clamp((s.sif.x - 71.6) / 2.5, 0, 1)); } moveRinge(b, s.t - 3.8, { til: 5.6, vokser: 2.3, n: 5, tid: 1.9, hver: 0.3 });
       s.lyd(0.5, 'stemme'); s.lyd(3.7, 'stemme', 0.8); s.lyd(1.9, 'pust', 0.6); if (s.t > 1.5 && s.t < 7.2) s.kat('hvaes');
@@ -256,30 +262,32 @@ const set: SetDef = {
     } },
     { side: 5, x: ST[4]!, y: 0.9, sif: { x: 90.4, pose: 'snig' }, nat: { x: 92.9 }, dur: 7.4, play: (s) => {
       // First small lights, each where it likes; then all of them shut at once; and what opens is ten eyes in one face.
-      spejl(s); const q = s.p('lys'), m = s.p('lysspejl'), shut = s.puls(3.6, 3.8, 4.35, 4.85), nr = [3, 7, 0, 5, 8, 2, 9, 6, 1, 4], open = (i: number) => s.k(0.4 + nr[i]! * 0.28, 0.75 + nr[i]! * 0.28, 'slag') * (1 - shut), stor = s.t > 4.1 ? 1 : 0, look = [-0.95, 0.5] as const, tyk = s.k(4.0, 6.6);
+      spejl(s, vaad); const q = s.p('lys'), m = s.p('lysspejl'), shut = s.puls(3.6, 3.8, 4.35, 4.85), nr = [3, 7, 0, 5, 8, 2, 9, 6, 1, 4], open = (i: number) => s.k(0.4 + nr[i]! * 0.28, 0.75 + nr[i]! * 0.28, 'slag') * (1 - shut), stor = s.t > 4.1 ? 1 : 0, look = [-0.95, 0.5] as const, tyk = s.k(4.0, 6.6);
       q.x = m.x = 95.6; q.y = 0.1; q.plane = 'bag'; m.size = 1; m.order = -6; moveLygtemaend(q, { now: s.now, open, slit: stor, look, tyk: 0.72 * tyk, stor }); m.y = 0.45; m.sy = -0.4; m.alpha = 0.55; moveLygtemaend(m, { now: s.now, open, slit: 0, look, tyk: 0, stor: 0.25 + 0.75 * stor }); q.shown = m.shown = s.t > 0;
+      // Her hand comes down from her mouth, and the wind leaves her scarf, as she walks away from there.
+      const fri = s.t < 0 ? smooth(2.2, 0, s.sif.x - 71.2) : 0; if (fri > 0) s.after.push(() => { toerk(s, 0.4 * fri); paaMund(s, fri); });
       moveLuft(s.p('luft5'), ST[4]! + 2, { nat: 0.2 + 0.7 * s.k(0, 2.4), kulde: s.k(0.3, 2.6), taet: 0.12 });
       for (let i = 0; i < 10; i++) s.lyd(0.4 + i * 0.28, 'pling', 0.35); s.lyd(3.6, 'klang', 0.5); s.lyd(4.5, 'ryst', 0.7); const k = s.k(0.5, 3) * (1 - 0.9 * shut); s.lamp(98, -3.6, 6.5, (0.25 + 0.3 * stor) * k, [0.72, 0.9, 0.4]); s.lamp(100.5, 1.6, 4, (0.2 + 0.2 * stor) * k, [0.72, 0.9, 0.4]);
       const naer = s.k(4.2, 7.2); s.cam.zoom = 1 + 0.09 * naer; s.cam.y = -0.3 * naer; if (s.t > 4.6) { s.pose('bange'); s.kat('hvaes'); }
     } },
     { side: 6, x: ST[5]! - 0.5, y: 1.1, zoom: 1.22, sif: { x: 116.4, pose: 'loeft', flip: -1 }, sifEnd: { x: 119.72 }, nat: { x: 92.9 }, dur: 7.4, play: (s) => {
-      spejl(s); s.nat.shown = s.t < 0 && s.nat.x < 104; s.nat.flip = 1; const look = s.t < 0 ? -1 : s.t < 0.9 ? -1 : s.t < 1.7 ? 1 : s.t < 2.3 ? -1 : 1, go = s.k(3.5, 5.1); if (s.t >= 0) { s.sif.x = 116.4 + 3.3 * go; s.sif.flip = look; s.pose(s.t < 3.4 ? 'loeft' : 'staa'); }
+      spejl(s, vaad); s.nat.shown = s.t < 0 && s.nat.x < 104; s.nat.flip = 1; const look = s.t < 1.1 ? -1 : 1, go = stroll(s.k(3.55, 5.3, 'lige')); if (s.t >= 0) { s.sif.x = 116.4 + 3.32 * go; s.sif.flip = look; s.pose(s.t < 3.1 ? 'loeft' : 'staa'); }
       const a = s.p('svar'), b = s.p('lyd'); a.x = 128.8; a.y = -2.0; a.flip = -1; moveRinge(a, s.t - 1.4, { til: 8.6, vokser: 1.9, n: 3, tid: 2, hver: 0.34 }); s.lyd(1.5, 'mjav'); b.x = 117.4; b.y = -MUND - 0.25; moveRinge(b, s.t - 2.9, { til: 8, vokser: 2, n: 3, tid: 1.6, hver: 0.3 }); s.lyd(2.9, 'stemme', 0.8);
       s.after.push(() => fod(s, s.k(5.2, 6.1), s.t > 2.8 && s.t < 3.6)); const k = s.p('krus'), d = s.p('krus2'), w = s.k(5.7, 6.6); k.x = 121.2; k.y = 1.0; k.alpha = w; moveKrus(k, s.now, { r: 1.7, tid: 2.8, evig: true }); d.shown = false; s.lyd(5.8, 'dryp');
       // The picture bends down after her foot: there it lies, just under the surface.
       under(s, 122.3, s.k(5.9, 7.2)); moveLuft(s.p('luft6'), ST[5]!, { taet: 0.5, nat: 0.15 + 0.5 * s.k(0, 5.5), kulde: 0.6 * s.k(0.5, 3) }); const ned = s.k(4.6, 7); s.cam.x = 0.9 * ned; s.cam.y = 0.35 * ned; s.cam.zoom = 1 + 0.16 * ned;
     } },
     { side: 7, x: ST[6]!, zoom: 1.25, y: 0.75, sif: { x: 143.52 }, nat: { x: 140.3, pose: 'sid' }, dur: 6.4, play: (s) => {
-      spejl(s); spring(s, HUL[0]); const here = Math.abs(s.sif.x - 143.52) < 0.4, v = s.p('taage7'), away = s.k(1.9, 3.9); s.nat.shown = s.t > 1.7; if (s.t >= 0) { s.sif.x = 143.52 - 1.0 * s.k(0.9, 2.1); if (s.t > 3.3) s.sif.flip = -1; if (s.t < 2.6) s.pose('staa'); }
-      s.after.push(() => { fod(s, here ? 1 - s.k(0.5, 1.15) : 0, false); const w = s.puls(4.5, 4.68, 4.8, 5.1); curl(s.nat, 'hale', 8, (q, i) => s.nat.joint(`hale${i}`).r + (q === 0 ? 0.9 : -0.1) * w); sur(s, s.t > 1.7 ? 1 : 0); }); s.lyd(1.15, 'skridt'); s.lyd(4.72, 'dunk', 0.5);
-      v.x = 138.2 - 9 * away; v.plane = 'foran'; moveTaage(v, s.now, 1 - 0.8 * away); const k = s.p('krus7'); k.x = 145.2; k.y = 1.0; k.alpha = 1 - s.k(1.4, 3); moveKrus(k, s.now, { r: 1.7, tid: 2.8, evig: true }); under(s, 146.1, 1 - s.k(1.2, 2.2), 'under7'); if (s.t > 3.3) s.pose('snig'); if (s.t > 4.9) s.pose('staa');
+      spejl(s, vaad); spring(s, HUL[0]); const ude = s.t < 0 ? Math.max(smooth(0.8, 0, s.sif.x - 119.72), smooth(2.4, 0.1, 143.52 - s.sif.x)) : 1 - s.k(0.5, 1.15), v = s.p('taage7'), away = s.k(1.7, 4.3); s.nat.alpha = s.k(0.9, 1.7); s.nat.shown = s.t > 0.9; if (s.t >= 0) { s.sif.x = 143.52 - 1.0 * s.k(0.9, 2.1); if (s.t > 3.3) s.sif.flip = -1; if (s.t < 2.6) s.pose('staa'); }
+      s.after.push(() => { fod(s, ude, false); const w = s.puls(4.4, 4.7, 4.85, 5.25); curl(s.nat, 'hale', 8, (q, i) => s.nat.joint(`hale${i}`).r + (q === 0 ? 0.9 : -0.1) * w); sur(s, s.t > 1.7 ? 1 : 0); }); s.lyd(1.15, 'skridt'); s.lyd(4.72, 'dunk', 0.5);
+      v.x = 138.2 - 7.5 * away; v.plane = 'foran'; moveTaage(v, s.now, 1 - 0.85 * away); const k = s.p('krus7'); k.x = 145.2; k.y = 1.0; k.alpha = 1 - s.k(1.4, 3); moveKrus(k, s.now, { r: 1.7, tid: 2.8, evig: true }); under(s, 146.1, 1 - s.k(1.2, 2.2), 'under7'); if (s.t > 3.3) s.pose('snig'); if (s.t > 4.9) s.pose('staa');
       moveLuft(s.p('luft7'), ST[6]!, { taet: 0.3, nat: 0.12 + 0.4 * s.k(0, 3), kulde: 0.4 * s.k(0.5, 3) }); const naer = s.k(2.4, 5.2); s.cam.x = -1.9 * naer; s.cam.zoom = 1 + 0.16 * naer; s.cam.y = 0.15 * naer;
       s.lamp(140.3, -1.4, 3.2, 0.5 * s.k(2.6, 3.8), [1, 0.86, 0.5]);
     } },
   ],
 };
-/** She calls: mouth open, and her free hand beside it. */
-function raab(s: Show, on: boolean) { const j = (n: string) => s.sif.joint(n); if (on) { j('mundO').a = 1; j('mund').a = 0; j('mundO').sx = j('mundO').sy = 1.25; } if (s.t < 4.4) { j('armB').r = -1.5; j('underB').r = -1.75; const h = s.p('haand'); efter(h, s.sif); h.order = 3; } else s.p('haand').shown = false; }
+/** She calls: mouth open, and her free hand beside it; it goes up as she arrives, and down when she has been answered. */
+function raab(s: Show, on: boolean) { const j = (n: string) => s.sif.joint(n); if (on) { j('mundO').a = 1; j('mund').a = 0; j('mundO').sx = j('mundO').sy = 1.25; } const k = s.t < 0 ? smooth(2.6, 0.1, 43.2 - s.sif.x) : 1 - s.k(4.3, 4.9), h = s.p('haand'); h.shown = false; if (k <= 0) return; j('armB').r = lerp(j('armB').r, -1.5, k); j('underB').r = lerp(j('underB').r, -1.75, k); efter(h, s.sif); h.order = 3; h.shown = k > 0.5; }
 /** Her hand over her own mouth. */
 function paaMund(s: Show, k: number) { const j = (n: string) => s.sif.joint(n), h = s.p('haand'); h.shown = false; if (k <= 0) return; j('armB').r = lerp(j('armB').r, -0.95, k); j('underB').r = lerp(j('underB').r, -2.3, k); j('mund').sy = lerp(1, -0.7, k); j('haandB').r = -0.5 * k; j('hoved').r += 0.08 * k; j('oejne').sy = Math.max(j('oejne').sy, 0.3) * (1 + 0.25 * k); j('bryn').y = -0.1 * k; efter(h, s.sif); h.order = 3; h.shown = k > 0.35; }
 /** The scarf in a wind that only it can feel, coming from the right. */
@@ -289,5 +297,5 @@ function fod(s: Show, k: number, call: boolean) { const j = (n: string) => s.sif
 /** What waits under the surface: its face turned up, the two great eyes and a few of the small. */
 function under(s: Show, x: number, k: number, hvem = 'under') { const q = s.p(hvem); q.colour = false; q.shown = k > 0.01; q.x = x - 2.95; q.y = 3.95; q.sy = 0.44; q.size = 0.95; q.alpha = 0.9; q.order = -6; moveLygtemaend(q, { now: s.now, open: (i) => ([1, 4, 2, 5, 7].includes(i) ? clamp(k * 2 - 1, 0, 1) : 0), slit: 1, look: [-0.5, -0.9], tyk: 0.8 * Math.min(1, k * 1.6) }); }
 /** Nat is cross: two lids, drawn down towards the nose. */
-function sur(s: Show, k: number) { const p = s.p('vrede'), n = s.nat; p.shown = k > 0 && n.shown; if (!p.shown) return; n.solve(); const o = n.point('hoved', 0.05, -0.1), x = n.point('hoved', 1.05, -0.1); p.x = o.x; p.y = o.y; p.flip = n.flip; p.r = Math.atan2(x.y - o.y, (x.x - o.x) * n.flip) * n.flip; }
+function sur(s: Show, k: number) { const p = s.p('vrede'), n = s.nat; p.shown = k > 0 && n.shown; if (!p.shown) return; p.alpha = n.alpha; n.solve(); const o = n.point('hoved', 0.05, -0.1), x = n.point('hoved', 1.05, -0.1); p.x = o.x; p.y = o.y; p.flip = n.flip; p.r = Math.atan2(x.y - o.y, (x.x - o.x) * n.flip) * n.flip; }
 export default set;

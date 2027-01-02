@@ -16,7 +16,7 @@ import { sunDisc } from '../paper/heaven';
 import { on, slab, slopeStrokes, strata } from '../paper/land';
 import { rock, type Greys } from '../paper/rock';
 import type { LayerDef, Scene } from '../paper/scene';
-import type { PuppetDef } from '../stage/puppet';
+import type { Puppet, PuppetDef } from '../stage/puppet';
 import type { CatPose, SetDef, Show, Station } from '../stage/set';
 import { LEAVES, root, row } from './skov';
 
@@ -97,9 +97,11 @@ const START: Look[] = [
 /** What the station before left behind. */
 const END: Look[] = START.map((a, i) => ({ ...a, ...[{ eyes: 1 }, {}, {}, {}, { eyes: 0, mund: 0, blade: 1, ild: 0.3, bred: 1 }, {}][i] }));
 const mixLook = (a: Look, b: Look, k: number): Look => ({ off: lerp(a.off, b.off, k), size: lerp(a.size, b.size, k), eyes: lerp(a.eyes, b.eyes, k), mund: lerp(a.mund, b.mund, k), kat: [lerp(a.kat[0], b.kat[0], k), lerp(a.kat[1], b.kat[1], k)], blade: lerp(a.blade, b.blade, k), ild: lerp(a.ild, b.ild, k), bred: lerp(a.bred, b.bred, k) });
+/** Whoever turns round does it as cut paper: edge on for a moment. k 0: still the old way .. 1: the new way. */
+const vend = (p: Puppet, k: number, to: 1 | -1) => { p.flip = k < 0.5 ? (-to as 1 | -1) : to; p.sx = Math.max(0.12, Math.abs(Math.cos(Math.PI * k))); };
 /** On the way here the tree and what it holds stay where they are in the picture: the same camera, read from how far Sif has come. u is 0 when she leaves the last station, 1 here. */
 function stand(s: Show, i: number): Look & { cam: number; u: number } {
-  s.after.push(() => ridse(s.p('ridse'), s.sif)); // she carries the scratch from now on
+  s.after.push(() => { const q = s.p('ridse'); ridse(q, s.sif); q.sx = s.sif.sx; }); // she carries the scratch from now on
   s.lamps.length = 0; // only the lamps of the station that speaks last
   const a = stations[i - 1], b = stations[i]!; if (!a || s.t >= 0) return { ...START[i]!, cam: ST[i]!, u: 1 };
   const from = (a.sifEnd ?? a.sif)!.x, v = clamp((s.sif.x - from) / (b.sif!.x - from), 0, 1), u = easeInOut(clamp((v < 0.5 ? Math.cbrt(v / 4) : 1 - Math.cbrt(2 * (1 - v)) / 2) / 1.06, 0, 1)), k = u > 0.998 ? 1 : u;
@@ -147,42 +149,44 @@ const stations: Station[] = [
   } },
   { side: 7, x: ST[1]!, zoom: 1.12, sif: { x: ST[1]! - 4.9 }, sifEnd: { x: ST[1]! - 3.5, pose: 'raek' }, nat: null, dur: 6.2, play: (s) => {
     const a = stand(s, 1), c = s.k(2.3, 3.9), say = (s.puls(0.3, 0.5, 0.7, 0.9) + s.puls(1.0, 1.2, 1.5, 1.8)) * 0.3; blackAt(s, a.cam, 0, 'foran'); noFlight(s);
-    kat(s, a.cam + a.kat[0], a.kat[1]); grip(s, a.cam + a.kat[0], a.kat[1], c, smooth(0.45, 1, a.u));
+    const q = kat(s, a.cam + a.kat[0], a.kat[1]); s.lamp(q.x, q.y, 1.3, 0.5 * (1 - a.u), [1, 0.85, 0.35]); grip(s, a.cam + a.kat[0], a.kat[1], c, smooth(0.45, 1, a.u));
     trae(s, { now: s.now, x: a.cam + a.off, size: a.size, oeje: [a.eyes, a.eyes], blik: [lerp(-0.85, -0.6, c), lerp(0.7, 1, s.puls(2.0, 2.5, 4.2, 4.8))], vrede: 0.3 + 0.7 * c, mund: say });
-    if (s.t >= 0 && s.t < 4.5) s.sif.x = ST[1]! - 4.9; else if (s.t >= 0) { s.sif.x = ST[1]! - 4.9 + 1.4 * s.k(4.5, 5.4); if (s.t > 5) s.pose('raek'); }
+    if (s.t >= 0 && s.t < 4.5) s.sif.x = ST[1]! - 4.9; else if (s.t >= 0) s.sif.x = ST[1]! - 4.9 + 1.4 * s.k(4.5, 5.4);
+    s.pose(s.t > 5.3 ? 'raek' : 'staa'); // the arm when the step is taken, or it is thrown out
     s.lyd(0.3, 'stemme'); s.lyd(1.0, 'stemme', 0.8); s.lyd(2.3, 'kravl'); s.lyd(3.0, 'knirk', 0.6); s.lyd(3.8, 'bump', 0.7); s.ryst(3.8, 0.08, 0.4); s.lyd(4.6, 'skridt');
     s.burst({ kind: 'stoev', at: 2.4, x: a.cam + a.kat[0], y: 0.4, n: 22, force: 1.8, life: 1.6, colors: ['#8C8398', '#B5B2C2'] });
   } },
   { side: 8, x: ST[2]!, sif: { x: ST[2]! - 3.7, pose: 'loeft' }, nat: null, dur: 7, play: (s) => {
     const a = stand(s, 2), X = ST[2]! - 3.7, talk = (s.puls(4.9, 5.1, 5.3, 5.5) + s.puls(5.6, 5.8, 6.3, 6.6)) * 0.32; blackAt(s, a.cam, 0, 'foran'); noFlight(s);
     kat(s, a.cam + a.kat[0], a.kat[1]); grip(s, a.cam + a.kat[0], a.kat[1], 1);
-    trae(s, { now: s.now, x: a.cam + a.off, size: a.size, oeje: [a.eyes + 0.15 * s.puls(1.1, 1.3, 1.8, 2.3), a.eyes + 0.15 * s.puls(1.1, 1.3, 1.8, 2.3)], blik: [-0.9, 0.55], vrede: 0.5 + 0.5 * s.k(1, 1.4), mund: talk });
+    trae(s, { now: s.now, x: a.cam + a.off, size: a.size, oeje: [a.eyes + 0.15 * s.puls(1.1, 1.3, 1.8, 2.3), a.eyes + 0.15 * s.puls(1.1, 1.3, 1.8, 2.3)], blik: [lerp(-0.6, -0.9, a.u), lerp(0.7, 0.55, a.u)], vrede: 1 - 0.5 * a.u + 0.5 * s.k(1, 1.4), mund: talk });
     // The one she shines on lies nearest; it flinches back to the tree.
-    const q = s.p('en'), hit = s.k(0.5, 1.1), off = s.k(1.25, 2.0); q.shown = a.u > 0.4 && off < 1; q.plane = 'plan'; q.order = 2; q.flip = -1; q.x = ST[2]! + 3.2 + 2.4 * off; q.y = 0.55; q.alpha = smooth(0.4, 0.9, a.u) * (1 - s.k(1.8, 2.05)); klo(q, mixBend((t) => (t === 0 ? -0.5 : t < 0.5 ? 0.06 : 0.09 + 0.02 * Math.sin(s.now * 1.4 + t * 5)), (t) => -0.25 - 0.2 * Math.sin(t * 9 - s.t * 18), Math.max(0.45 * hit, off)));
+    const q = s.p('en'), hit = s.k(0.5, 1.1), off = s.k(1.25, 2.3); q.shown = a.u > 0.4 && off < 1; q.plane = 'plan'; q.order = 2; q.flip = -1; q.x = ST[2]! + 3.2 + 2.4 * off; q.y = 0.55; q.alpha = smooth(0.4, 0.9, a.u) * (1 - s.k(2.0, 2.3)); klo(q, mixBend((t) => (t === 0 ? -0.5 : t < 0.5 ? 0.06 : 0.09 + 0.02 * Math.sin(s.now * 1.4 + t * 5)), (t) => -0.25 - 0.2 * Math.sin(t * 6 - s.t * 9), Math.max(0.45 * hit, off)));
     RING.forEach(([dx, dy, , d], i) => { const t0 = 2.5 + 0.17 * ((i * 7) % 10), k = s.k(t0, t0 + 0.7, 'slag'), g = grow(s, `k${i}`, k); g.x = X + dx * 0.88; g.y = top(g.x) + dy; g.flip = d; g.plane = dy > 1 ? 'foran' : 'plan'; g.order = dy > 0.3 ? 5 + i : -6 - i; klo(g, (t) => (t === 0 ? -1.75 - 0.35 * (1 - k) : lerp(0.3, 0.045 + 0.16 * t * t, k) + 0.025 * Math.sin(s.now * 1.3 + t * 5 + i * 2))); s.lyd(t0, i % 2 ? 'kravl' : 'bump', 0.5); s.burst({ kind: 'stoev', at: t0, x: X + dx * 0.88, y: dy, n: 7, force: 1.6, life: 1.1, seed: i + 3, colors: ['#8C8398', '#B5B2C2'] }); });
-    if (s.t >= 0) s.pose(s.t < 2.1 ? 'raek' : s.t < 3 ? 'staa' : 'bange'); s.lantern = { k: 1 + 0.15 * s.puls(0.3, 0.8, 1.4, 2), r: lerp(0.62, 0.8, s.puls(0.3, 0.8, 1.6, 2.4)) };
+    if (s.t >= 0) s.pose(s.t < 2.1 ? 'raek' : s.t < 3 ? 'staa' : 'bange'); s.lantern = { k: 1 + 0.15 * s.puls(0.3, 0.8, 1.4, 2), r: lerp(lerp(1, 0.62, a.u), 0.8, s.puls(0.3, 0.8, 1.6, 2.4)) };
     s.lyd(1.25, 'svip'); s.ryst(2.5, 0.08, 1.8); s.lyd(4.9, 'stemme'); s.lyd(5.6, 'stemme', 0.9);
   } },
-  { side: 9, x: ST[3]!, sif: { x: ST[3]! - 4.9 }, nat: null, dur: 5.6, play: (s) => {
-    const a = stand(s, 3), up = s.k(0.3, 1.5), snap = s.k(3.25, 3.36, 'lige'), o = (1.02 * up + 0.05 * Math.sin(s.now * 9) * s.puls(1.2, 1.5, 3, 3.2)) * (1 - snap), dark = s.k(3.34, 3.42, 'lige');
-    const st: State = { now: s.now, x: a.cam + a.off, size: a.size, oeje: [a.eyes, a.eyes].map((e) => e + 0.12 * s.k(2.5, 2.8)) as [number, number], blik: [-0.8, lerp(0.75, 0.2, s.puls(2.3, 2.7, 3.2, 3.3))], vrede: 1, mund: o };
-    const m = paa(st, MUND[0] + 0.1, MUND[1] + 0.1), fly = s.k(2.25, 3.1, 'lige'), hand = { x: ST[3]! - 3.5, y: -4.1 }, q = s.p('kastet');
-    st.ild = 0; trae(s, st); kat(s, a.cam + a.kat[0], a.kat[1], { eyesPlane: dark > 0 ? 'foran' : 'plan', stor: 1 + 3 * s.k(3.45, 5.0) }); grip(s, a.cam + a.kat[0], a.kat[1], 1); blackAt(s, a.cam, dark, 'foran');
-    q.shown = s.t >= 2.25 && snap < 0.6; q.plane = 'plan'; q.order = 9; q.x = lerp(hand.x, m.x, fly); q.y = lerp(hand.y, m.y, fly) - 1.9 * Math.sin(Math.PI * fly) * (1 - 0.3 * fly); q.r = 5.6 * fly; q.size = lerp(1, 0.85, fly);
-    if (q.shown) { s.lantern = { k: 0, r: 0 }; s.lamp(q.x, q.y + 0.4, 6.5, 1 - dark, VARM); } else if (s.t >= 2.25) s.lantern = { k: 0, r: 0 }; if (s.t >= 2.25 && !q.shown) s.lamp(m.x, m.y, 5, 0.7 * (1 - dark), VARM);
-    if (s.t > 0.5) s.pose('bange'); if (s.t > 1.3) s.pose('staa'); if (s.t > 1.75) s.pose('loeft'); if (s.t > 2.15 && s.t < 3.1) s.pose('kast');
-    s.lyd(0.3, 'knirk'); s.lyd(0.5, 'knurre'); s.lyd(2.2, 'suk', 0.7); s.lyd(3.3, 'bid'); s.lyd(3.36, 'dunk'); s.ryst(0.3, 0.09, 1.4); s.ryst(3.3, 0.3, 0.35);
+  { side: 9, x: ST[3]!, sif: { x: ST[3]! - 4.9 }, nat: null, dur: 6, play: (s) => {
+    const a = stand(s, 3), up = s.k(0.3, 1.5), snap = s.k(3.46, 3.7), o = (1.02 * up + 0.05 * Math.sin(s.now * 9) * s.puls(1.2, 1.5, 3.2, 3.4)) * (1 - snap), dark = s.k(3.65, 3.85);
+    const st: State = { now: s.now, x: a.cam + a.off, size: a.size, oeje: [a.eyes, a.eyes].map((e) => e + 0.12 * s.k(2.5, 2.8)) as [number, number], blik: [lerp(-0.9, -0.8, a.u), lerp(lerp(0.55, 0.75, a.u), 0.2, s.puls(2.3, 2.7, 3.4, 3.6))], vrede: 1, mund: o };
+    const m = paa(st, MUND[0] + 0.1, MUND[1] + 0.1), fly = s.k(2.3, 3.3, 'lige'), ned = s.k(3.3, 3.62), q = s.p('kastet'), kast = s.t >= 2.3;
+    st.ild = 0; trae(s, st); kat(s, a.cam + a.kat[0], a.kat[1], { eyesPlane: dark > 0 ? 'foran' : 'plan', stor: 1 + 3 * s.k(3.85, 5.4) }); grip(s, a.cam + a.kat[0], a.kat[1], 1); blackAt(s, a.cam, dark, 'foran');
+    // It leaves from where her hand has it, and sinks down the throat while the jaws close.
+    q.shown = kast && ned < 1; q.plane = 'plan'; q.order = 9; q.r = 5.6 * fly; q.size = lerp(1, 0.85, fly) - 0.3 * ned; q.alpha = 1 - ned ** 3; s.lantern = kast ? { k: 0, r: 0 } : { k: 1, r: lerp(0.62, 1, a.u) };
+    if (kast) s.after.push(() => { const h = s.sif.point('lygte'); q.x = lerp(h.x, m.x, fly); q.y = lerp(h.y, m.y + 0.35 * ned, fly) - 1.9 * Math.sin(Math.PI * fly) * (1 - 0.3 * fly); s.lamp(q.x, q.y + lerp(0.56, 0.2, fly), 7 - 2 * ned, (1 - 0.3 * ned) * (1 - dark), VARM); });
+    if (s.t > 0.5) s.pose('bange'); if (s.t > 1.3) s.pose('staa'); if (s.t > 1.75) s.pose('loeft'); if (s.t > 2.1 && s.t < 3.3) s.pose('kast');
+    s.lyd(0.3, 'knirk'); s.lyd(0.5, 'knurre'); s.lyd(2.2, 'suk', 0.7); s.lyd(3.6, 'bid'); s.lyd(3.66, 'dunk'); s.ryst(0.3, 0.09, 1.4); s.ryst(3.62, 0.2, 0.35);
     s.burst({ kind: 'aske', at: 0.5, x: m.x, y: m.y, n: 20, force: 2, up: 0, life: 1.6, size: 0.12, colors: ['#8B8096', '#5E5670'] });
   } },
   { side: 10, x: ST[4]!, sif: { x: ST[4]! - 5.2 }, nat: { x: ST[4]! + 5, pose: 'sid', flip: -1 }, natEnd: { x: ST[4]! + 2.6, pose: 'sid', flip: -1 }, fra: { x: ST[4]! + 0.5, y: -2.8 }, farve: 1.0, dur: 7, play: (s) => {
-    const a = stand(s, 4), ild = s.k(0.7, 2.4), wide = s.k(1.5, 2.1, 'ud'), free = s.k(2.6, 3.9), shut = s.k(5.5, 6.6), calm = s.k(5.4, 6.8), lit = 0.16 * s.puls(0.2, 0.5, 0.5, 0.9);
+    const a = stand(s, 4), ild = s.k(0.7, 2.4), wide = s.k(1.5, 2.1, 'ud'), free = s.k(2.5, 4.0), shut = s.k(5.5, 6.6), calm = s.k(5.4, 6.8), lit = 0.16 * s.puls(0.2, 0.5, 0.5, 0.9);
     const st: State = { now: s.now, x: a.cam + a.off, size: a.size, oeje: [Math.max(a.eyes, 1.1 * wide) * (1 - shut), Math.max(a.eyes, 1.1 * wide) * (1 - shut)], blik: [0, lerp(0.3, 0, wide)], vrede: 1 - s.k(1.4, 2) - 0.4 * calm, sov: calm, gloed: s.k(6.0, 7), mund: 0.95 * wide * (1 - s.k(5.0, 6.4)), ild: Math.max(lit, lerp(ild, 0.3, calm)), revner: s.k(0.3, 2.6) * (1 - 0.95 * calm), blade: s.k(3.0, 5.4, 'lige') };
     trae(s, st); noFlight(s); const u = a.u, m = paa(st, ...MUND), c = paa(st, 0, -9);
     // It follows her in the dark: first all black, then only its outline against the sky.
     if (u < 0.5) blackAt(s, a.cam, 1 - smooth(0.1, 0.5, u) * 0.18, 'foran'); else { const d = 1 - s.k(1.5, 2.8), q = s.p('rodlys'); blackAt(s, a.cam, 0.82 * d, 'plan'); if (s.t > 0 && d > 0) { moveTrae(q, st); q.plane = 'plan'; q.order = -19; q.shown = true; q.alpha = Math.min(1, d * 2); } }
     const walk = s.t > 3.6, q = kat(s, a.cam + a.kat[0], a.kat[1], { eyesPlane: u < 0.5 ? 'foran' : 'plan', stor: 4 - 2.8 * smooth(0, 0.42, u) - 0.2 * s.k(1, 2) }); void q; if (walk) { s.p('kat').shown = false; s.p('katteoejne').shown = false; } s.nat.shown = walk;
-    if (s.t >= 0) { s.nat.x = ST[4]! + 5 - 2.4 * s.k(3.8, 5.0); s.nat.y = top(s.nat.x); s.nat.flip = -1; }
-    grip(s, a.cam + a.kat[0], a.kat[1], 1 - s.k(2.6, 3.5), 1 - 0.99 * s.k(4.6, 6), free);
+    if (s.t >= 0) { s.nat.x = ST[4]! + 5 - 2.4 * s.k(3.8, 5.0); s.nat.y = top(s.nat.x) + a.kat[1] * (1 - s.k(3.8, 4.4)); s.nat.flip = -1; }
+    grip(s, a.cam + a.kat[0], a.kat[1], 1 - s.k(2.5, 3.6), 1 - 0.99 * s.k(4.6, 6), free);
     const night = smooth(0.8, 1, u) * (1 - s.k(1.8, 2.8)); for (let i = 0; i < GRIP.length; i++) s.p(`g${i}`).free = lerp(0.22, -3.2, night);
     s.p('kat').free = lerp(0.35, -0.5, night);
     s.lantern = { k: 0, r: 0 }; if (s.t > 1.6) s.pose('op');
@@ -191,17 +195,20 @@ const stations: Station[] = [
     s.burst({ kind: 'gnist', at: 1.55, x: m.x, y: m.y, n: 46, force: 7, up: 0.3, life: 1.8, size: 0.16 }); for (const [t, d] of [[3.4, -4], [3.8, 4], [4.3, 0]] as const) s.burst({ kind: 'blad', at: t, x: c.x + d, y: c.y + 1, n: 16, force: 3.5, up: 0.2, life: 4, size: 0.2, seed: d + 9, colors: LEAVES });
   } },
   { side: 11, x: ST[5]!, sif: { x: ST[5]! - 0.4, flip: -1 }, sifEnd: { x: ST[5]! + 6.2 }, nat: { x: ST[5]! + 2.5, pose: 'sid', flip: 1 }, natEnd: { x: ST[5]! + 3.2, pose: 'staa', flip: 1 }, dur: 8, play: (s) => {
-    const a = stand(s, 5), got = s.t >= 1.75, go = s.k(2.6, 6.0), peek = s.k(6.6, 7.4), luk = s.k(3.0, 5.2), X = ST[5]!, st: State = { now: s.now, x: a.cam + a.off, size: a.size, oeje: [0, 1.0 * peek], blik: [0.95, 0.35], vrede: -0.4, sov: 1 - peek, gloed: s.t < 0 ? 1 - smooth(0.2, 0.4, a.u) : 0, mund: (a.mund + 0.22 * Math.sin(Math.PI * a.u)) * (1 - luk), bred: lerp(a.bred, 1, luk), ild: a.ild * (1 - a.u), revner: 0.05 * (1 - a.u), blade: 1, lygte: !got };
-    const rod = trae(s, st), gab = s.p('tand'); moveTrae(gab, st); gab.plane = 'plan'; gab.order = 3; gab.shown = s.t > 0.5 && s.t < 2.6; noFlight(s); gripGone(s); s.p('kat').shown = s.p('katteoejne').shown = false; blackAt(s, a.cam, 0, 'foran');
-    const m = paa(st, MUND[0] + 0.25, MUND[1] + 0.6), c = paa(st, 0, -9); if (!got) s.lamp(m.x, m.y, 7.5, 1, VARM);
-    s.lantern = got ? { k: 1, r: 1 } : { k: 0, r: 0 }; s.lamp(c.x, c.y, 8, 0.4, [1, 0.55, 0.32]);
-    if (s.t >= 0) { const near = s.k(0.3, 1.1), back = s.k(1.75, 2.5); s.sif.x = X - 0.4 - 1.98 * near + 0.88 * back + 7.7 * go; s.sif.y = top(s.sif.x); s.sif.flip = s.t < 2.55 ? -1 : 1; if (s.t > 0.9 && s.t < 2.3) s.pose('raek'); else s.pose('staa');
+    const a = stand(s, 5), got = s.t >= 1.75, go = s.k(2.6, 6.0), peek = s.k(6.6, 7.4), luk = s.k(3.0, 5.2), X = ST[5]!, st: State = { now: s.now, x: a.cam + a.off, size: a.size, oeje: [0, 1.0 * peek], blik: [0.95, 0.35], vrede: -0.4, sov: 1 - peek, gloed: s.t < 0 ? 1 - smooth(0.2, 0.4, a.u) : 0, mund: (a.mund + 0.22 * Math.sin(Math.PI * a.u)) * (1 - luk), bred: lerp(a.bred, 1, luk), ild: a.ild * (1 - a.u), revner: 0.05 * (1 - a.u), blade: 1, lygte: !got }, u = a.u;
+    const rod = trae(s, st), gab = s.p('tand'); if (!got) rod.joint('lygte').a = rod.joint('lunt').a = smooth(0.44, 0.62, st.mund); // not seen before there is a mouth to see it in
+    moveTrae(gab, st); gab.plane = 'plan'; gab.order = 3; gab.shown = s.t > 0.5 && s.t < 2.6; noFlight(s); gripGone(s); s.p('kat').shown = s.p('katteoejne').shown = false; blackAt(s, a.cam, 0, 'foran');
+    const m = paa(st, MUND[0] + 0.25, MUND[1] + 0.6), c = paa(st, 0, -9); if (!got) s.lamp(m.x, m.y, 7.5, u, VARM);
+    s.lantern = got ? { k: 1, r: 1 } : { k: 0, r: 0 }; s.lamp(c.x, c.y, lerp(9, 8, u), lerp(0.52, 0.4, u), [1, lerp(0.62, 0.55, u), 0.33]); s.lamp(m.x, m.y, 11, 0.65 * (1 - u), VARM); for (const d of [-5, 5]) s.lamp(c.x + d, c.y + 2, 6, 0.5 * (1 - u), [1, 0.55, 0.3]); // what shone from it on the page before dies down
+    // Nat gets up and turns to go along; Sif turns to the tree as she stops.
+    if (s.t < 0) { vend(s.nat, clamp((s.nat.x - ST[4]! - 2.6) / 0.35, 0, 1), 1); vend(s.sif, clamp(1 - (X - 0.4 - s.sif.x) / 0.43, 0, 1), -1); }
+    if (s.t >= 0) { const near = s.k(0.3, 1.1), back = s.k(1.75, 2.5); s.sif.x = X - 0.4 - 1.98 * near + 0.88 * back + 7.7 * go; s.sif.y = top(s.sif.x); vend(s.sif, s.k(2.4, 2.75), 1); if (s.t > 0.9 && s.t < 2.3) s.pose('raek'); else s.pose('staa');
       s.nat.x = X + 2.5 + 0.7 * s.k(4.4, 6.4); s.nat.y = top(s.nat.x); s.nat.flip = 1; s.kat(s.t < 4.0 ? 'sid' : 'staa'); }
     // She leans in with the whole arm; the lantern comes to her hand before it comes out with it.
     const ind = s.puls(0.9, 1.4, 1.85, 2.5); if (s.t > 0.9 && s.t < 2.55) s.after.push(() => { const j = (n: string) => s.sif.joint(n), d = 0.2 * ind, op = 0.42 * s.puls(0.9, 1.4, 2.25, 2.55); j('krop').r += d; j('arm').r -= op; j('lygte').r += op; j('hoved').r -= d * 0.7; j('lygte').r -= d; j('laarB').r -= 0.1 * ind;
       if (!got) { s.sif.solve(); const h = s.sif.point('haand', 0.02, 0.14), g = s.k(1.4, 1.72), q = rod.joint('lygte'); q.x = lerp(q.x, h.x - st.x - MUND[0] - 0.25, g); q.y = lerp(q.y, h.y - MUND[1] - 0.02, g); q.r = lerp(q.r, 0, g); q.sx = q.sy = lerp(q.sx, 1, g); } });
-    // It licks a paw until there is somewhere to go.
-    if (s.t < 3.4) s.after.push(() => { const lick = 0.5 + 0.5 * Math.sin(s.now * 5), k = s.t < 0 ? 1 : 1 - s.k(2.6, 3.3); s.nat.joint('ben4').r -= (1.95 + 0.06 * lick) * k; s.nat.joint('ben4').y -= 0.1 * k; s.nat.joint('ben4').x += 0.12 * k; s.nat.joint('ben4').sy *= 1 - 0.25 * k; s.nat.joint('hoved').r += (0.3 + 0.12 * lick) * k; s.nat.joint('hoved').y += (0.08 + 0.05 * lick) * k; s.nat.joint('oejne').sy *= 1 - 0.7 * k; });
+    // It licks a paw until there is somewhere to go; but it sits down first.
+    if (s.t < 3.4) s.after.push(() => { const lick = 0.5 + 0.5 * Math.sin(s.now * 5), k = s.t < 0 ? smooth(X + 2.2, X + 2.5, s.nat.x) * (s.nat.mem.S ?? 1) : 1 - s.k(2.6, 3.3); s.nat.joint('ben4').r -= (1.95 + 0.06 * lick) * k; s.nat.joint('ben4').y -= 0.1 * k; s.nat.joint('ben4').x += 0.12 * k; s.nat.joint('ben4').sy *= 1 - 0.25 * k; s.nat.joint('hoved').r += (0.3 + 0.12 * lick) * k; s.nat.joint('hoved').y += (0.08 + 0.05 * lick) * k; s.nat.joint('oejne').sy *= 1 - 0.7 * k; });
     const b = s.p('blad'), f = s.k(6.3, 8, 'lige'); b.shown = s.t > 6.3; b.plane = 'plan'; b.order = -2; b.x = X - 1.3 + 0.7 * Math.sin(f * 7); b.y = lerp(-7.6, -0.25, f); b.r = 0.9 * Math.cos(f * 7) + 1.2 * f; b.size = 0.8;
     s.lyd(0.4, 'skridt'); s.lyd(1.4, 'skridt', 0.4); s.lyd(1.75, 'svup', 0.7); s.lyd(1.85, 'klang', 0.4); s.lyd(6.6, 'knirk', 0.8);
   } },

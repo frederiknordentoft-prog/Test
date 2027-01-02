@@ -147,6 +147,6 @@ export function ringDef(skaev: boolean, tone: [string, string, string] = skaev ?
 /** t: seconds since the sound. til: how far it goes; vokser: how big a ring is when it gets there; n: how many. */
 export function moveRinge(p: Puppet, t: number, o: { til: number; vokser?: number; n?: number; tid?: number; hver?: number; fald?: number }) {
   const n = o.n ?? N_RING, tid = o.tid ?? 1.6, hver = o.hver ?? 0.26, big = o.vokser ?? 2, skaev = SKAEV.has(p.def); let any = false;
-  for (let i = 0; i < N_RING; i++) { const q = p.joint(`r${i}`), u = (t - i * hver) / tid, on = i < n && u > 0 && u < 1; q.a = on ? Math.min(1, u * 7) * (1 - u ** 2.6) : 0; if (!on) continue; any = true; const e = 1 - (1 - u) ** 1.7; q.x = o.til * e; q.y = (o.fald ?? 0) * e; q.sx = q.sy = (lerp(0.28, big, e) / STOR) * (1 + 0.012 * Math.sin(t * 34 + i)); q.sx *= 0.85; if (skaev) { q.r = 0.07 * Math.sin(t * 2.3 + i * 1.9); q.sx *= 1 + 0.1 * Math.sin(t * 3.1 + i * 2.4); } }
+  for (let i = 0; i < N_RING; i++) { const q = p.joint(`r${i}`), u = (t - i * hver) / tid, on = i < n && u > 0 && u < 1; q.a = on ? Math.min(1, u * 7) * (1 - u ** 2.6) : 0; if (!on) continue; any = true; const e = 1 - (1 - u) ** 1.7; q.x = o.til * e; q.y = (o.fald ?? 0) * e; q.sx = q.sy = (lerp(0.28, big, e) / STOR) * (1 + 0.012 * Math.sin(t * 14 + i)); q.sx *= 0.85; if (skaev) { q.r = 0.07 * Math.sin(t * 2.3 + i * 1.9); q.sx *= 1 + 0.1 * Math.sin(t * 3.1 + i * 2.4); } }
   p.shown = any;
 }

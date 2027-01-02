@@ -23,6 +23,8 @@ export type Station = {
   /** Sif while the page is being read, and where she is when it has happened (default: the same place). null: she is not there. */
   sif: Spot | null; sifEnd?: Spot;
   nat?: (Omit<Spot, 'pose'> & { pose?: CatPose }) | null; natEnd?: Omit<Spot, 'pose'> & { pose?: CatPose };
+  /** Seconds more for the walk to here, when something has to be done on the way. */
+  gang?: number;
   /** Seconds it takes to happen. */
   dur: number;
   /** Where the colour starts from, when not from the lantern. And when it starts, seconds (0). */

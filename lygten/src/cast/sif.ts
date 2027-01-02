@@ -176,8 +176,8 @@ export function moveSif(p: Puppet, s: SifState) {
   const v = Math.abs(s.speed), walk = Math.min(1, v / 1.2), run = Math.min(1, Math.max(0, (v - 4.5) / 4)), m = p.mem;
   // Half a turn is one step: 1.8 tern when she walks, 3.3 when she runs, which is how far her legs reach. Added up, so that a change of pace never throws it about.
   m.fase = (m.fase ?? 0) + s.speed * s.dt * lerp(1.75, 0.95, run); const phase = m.fase;
-  const to = gait(POSES[s.pose === 'gaa' || s.pose === 'loeb' ? 'staa' : s.pose], phase, walk, run), rate = s.snap ? 1 : 1 - Math.exp(-(walk > 0.3 ? 24 : 9) * s.dt), g: Record<string, number> = {};
-  for (const k of keys) g[k] = m[k] = s.snap || m[k] === undefined ? to[k] : lerp(m[k]!, to[k], rate);
+  const to = gait(POSES[s.pose === 'gaa' || s.pose === 'loeb' ? 'staa' : s.pose], phase, walk, run), near = (r: number) => (s.snap ? 1 : 1 - Math.exp(-r * s.dt)), arms = near(10), legs = near(lerp(9, 24, Math.min(1, Math.max(0, (v - 1) / 4)))), g: Record<string, number> = {};
+  for (const k of keys) g[k] = m[k] = s.snap || m[k] === undefined ? to[k] : lerp(m[k]!, to[k], /^(laar|ben|ned)/.test(k) ? legs : arms);
   const q = g as unknown as Angles, j = (n: string): Joint => p.joint(n), breath = Math.sin(s.now * 1.9) * (1 - walk);
   p.mem.v = s.snap || p.mem.v === undefined ? s.speed : lerp(p.mem.v, s.speed, 1 - Math.exp(-5 * s.dt));
   j('krop').r = q.krop + 0.012 * breath; j('krop').y = q.ned + 0.018 * breath; j('krop').x = q.frem;

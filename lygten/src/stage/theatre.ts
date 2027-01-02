@@ -37,6 +37,8 @@ export class Theatre {
   at = 0; t = -1; private walk: Walk | null = null;
   /** 0..1: how far this landscape has been drawn for the first time. */
   private opening = 1; private closing = 0;
+  /** What burned, and how warm the picture was, when she walked on: it goes over into the next page while she walks, never from one picture to the next. */
+  private was = { lamps: [] as Show['lamps'], lantern: { r: 1, k: 1 }, life: 0 }; private is: { lamps: Show['lamps']; lantern: { r: number; k: number } } = { lamps: [], lantern: { r: 1, k: 1 } };
   /** How far right the colour got at each station, and where the camera had gone when she walked on. */
   private edge: number[] = []; private left = { x: 0, y: 0, zoom: 1 }; private cam = { x: 0, y: 0, zoom: 1 };
   private now = 0; private snap = true; private last = { sif: 0, nat: 0, t: -1 };
@@ -84,7 +86,7 @@ export class Theatre {
   go(i: number, done = false) {
     const d = this.def; if (!d || !d.stations[i]) return;
     const a = d.stations[this.at]!, b = d.stations[i]!;
-    if (i === this.at + 1) { this.left = { ...this.cam }; if (this.t < a.dur) this.t = a.dur; const far = Math.abs(b.x - a.x); this.walk = { from: this.at, to: i, t: 0, dur: clamp(far / (PACE * 0.78), 1.5, 4.6) }; this.at = i; this.t = -1; }
+    if (i === this.at + 1) { this.left = { ...this.cam }; this.was = { ...this.is, life: this.life }; if (this.t < a.dur) this.t = a.dur; const from = a.sifEnd ?? a.sif, far = Math.max(Math.abs(b.x - a.x), from && b.sif ? Math.abs(b.sif.x - from.x) : 0); this.walk = { from: this.at, to: i, t: 0, dur: clamp(far / (PACE * 0.78), 1.5, 4.6) + (b.gang ?? 0) }; this.at = i; this.t = -1; }
     else { this.at = i; this.walk = null; this.snap = true; this.t = -1; }
     if (done) { this.t = b.dur; }
   }
@@ -110,7 +112,7 @@ export class Theatre {
     for (const p of w.puppets.values()) { p.reset(); p.def.idle?.(p, this.now); }
     w.night.clear(); w.bits.clear();
     const { sif, nat } = this, sp = cur.sif, prev = walk ? d.stations[walk.from]! : null;
-    const show = new Show(w.puppets); show.now = this.now;
+    const show = new Show(w.puppets), over = walk ? smooth(0, 0.8, walk.t) : 1; show.now = this.now;
     // All stations hold their own things: what is behind has happened, what is ahead waits. Only the one in the picture, last, has a say over Sif, Nat and the lantern.
     const on = (i: number, live: boolean) => { const q = d.stations[i]!; show.t = i < this.at ? q.dur : i > this.at ? -1 : this.t; show.live = live && !walk; q.play?.(show); };
     show.sif = sif; show.nat = nat; show.say = { pose: 'staa', cat: 'staa' };
@@ -136,15 +138,28 @@ export class Theatre {
     // Steps and joints follow from where they ended up.
     const vs = this.snap ? 0 : clamp((sif.x - this.last.sif) / Math.max(dt, 1e-3), -14, 14), vn = this.snap ? 0 : clamp((nat.x - this.last.nat) / Math.max(dt, 1e-3), -14, 14);
     moveSif(sif, { pose: say.pose, now: this.now, dt, speed: vs * sif.flip, snap: this.snap, lit: show.lantern.k, sko: show.sko, hals: show.hals, graa: show.graa }); moveNat(nat, { pose: say.cat, now: this.now, dt, speed: vn * nat.flip, snap: this.snap });
+    // Whoever turns round does it like a sheet of paper, edge on for a moment, unless the page has its own way of showing it.
+    for (const p of [sif, nat]) {
+      const v = p.mem.vend = this.snap || Math.abs(p.sx) < 0.99 || p.mem.vend === undefined ? p.flip : p.mem.vend + clamp(p.flip - p.mem.vend, -8 * dt, 8 * dt);
+      if (v !== p.flip) { p.flip = v < 0 ? -1 : 1; p.sx *= Math.max(0.12, Math.sin(Math.abs(v) * Math.PI / 2)); }
+    }
     sif.solve(); nat.solve(); for (const g of show.after) g();
     if (!this.snap) { this.pace('sif', sif, d.step ?? 'grus'); this.pace('nat', nat, 'pote'); }
     this.last.sif = sif.x; this.last.nat = nat.x;
     sif.solve(); w.walkers([{ x: sif.x, y: sif.y, vx: vs, w: 0.5 }, { x: nat.x, y: nat.y, vx: vn, w: 0.5 }]);
     // Light. The lantern burns a little unevenly.
-    const lit = show.lantern.k * (sif.shown ? 1 : 0), flame = 1 + 0.03 * Math.sin(this.now * 7.1) + 0.02 * Math.sin(this.now * 11.7), at = sif.point('lygte', 0, 0.56), reach = d.lygte ?? { r: 7.5, k: 1 };
     sif.joint('lygte').a *= show.lantern.r > 0 ? 1 : 0;
+    if (walk) { const a = this.was.lantern, b = show.lantern; show.lantern = { r: lerp(a.r, b.r, over), k: lerp(a.k, b.k, over) }; }
+    let lamps = show.lamps;
+    if (walk) { // a lamp that burns on both pages just goes on burning
+      const old = [...this.was.lamps];
+      lamps = lamps.map((l) => { const i = old.findIndex((o) => Math.abs(o.x - l.x) + Math.abs(o.y - l.y) < 0.8), o = i < 0 ? null : old.splice(i, 1)[0]!; return o ? { ...l, r: lerp(o.r, l.r, over), k: lerp(o.k, l.k, over) } : { ...l, k: l.k * over }; });
+      lamps.push(...old.map((l) => ({ ...l, k: l.k * (1 - over) })));
+    }
+    this.is = { lamps, lantern: show.lantern };
+    const lit = show.lantern.k * (sif.shown ? 1 : 0), flame = 1 + 0.03 * Math.sin(this.now * 7.1) + 0.02 * Math.sin(this.now * 11.7), at = sif.point('lygte', 0, 0.56), reach = d.lygte ?? { r: 7.5, k: 1 };
     if (lit > 0.01) w.night.put({ x: at.x, y: at.y, r: reach.r * show.lantern.r * flame * (0.5 + 0.5 * lit), k: reach.k * lit, c: LAMP });
-    for (const l of [...show.lamps, ...(d.lamps ?? [])].filter((l) => Math.abs(l.x - f.camX) < 24).sort((a, b) => Math.abs(a.x - f.camX) - Math.abs(b.x - f.camX))) w.night.put(l);
+    for (const l of [...lamps, ...(d.lamps ?? [])].filter((l) => l.k > 0.01 && Math.abs(l.x - f.camX) < 24).sort((a, b) => Math.abs(a.x - f.camX) - Math.abs(b.x - f.camX))) w.night.put(l);
     for (const b of show.bursts) w.bits.burst(b, this.t + this.after);
     for (const c of show.cues) if (this.t >= c.at && this.last.t < c.at && this.t - c.at < 0.4 && !walk) this.onCue(c.name, c.gain, 0);
     this.last.t = this.t;
@@ -162,7 +177,7 @@ export class Theatre {
     if (this.after > 0) { const q = run + this.after; f.revealR = Math.max(f.revealR, 2 + 3.4 * q + 4.2 * q * q); }
     const ahead = d.stations[this.at + 1] ? Math.max(cur.x + DRAWN, this.edge[this.at]! + 3) : cur.x + 40; f.drawnX = walk ? lerp(Math.max(d.stations[walk.from]!.x + DRAWN, this.edge[walk.from]! + 3), ahead, easeOut(clamp(walk.t * 1.15, 0, 1))) : ahead;
     if (this.opening < 1) f.drawnX = lerp(cur.x - 20, ahead, easeInOut(this.opening));
-    this.life = clamp((f.revealR - 5) / 14, 0, 1); this.snap = false;
+    this.life = walk ? this.was.life * (1 - over) : clamp((f.revealR - 5) / 14, 0, 1); this.snap = false;
   }
   private zoom = 1; private camY = CAM_Y; private life = 0; private after = 0;
   /** A sound each time a foot is put down. */
