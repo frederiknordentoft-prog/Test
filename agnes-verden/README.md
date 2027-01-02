@@ -8,11 +8,15 @@ Lærespil til iPad for børn på 3–5 år: et køkken, ni spil og en verden, hv
 2. Tryk på **Del** (firkanten med pilen op) → **Føj til hjemmeskærm**. Lad "Åbn som webapp" være slået til → **Tilføj**.
 3. Åbn **Agnes** fra ikonet én gang, mens der er net, og vent et halvt minut. Derefter virker det offline.
 
-**Ny udgave:** appen henter den selv, når der er net, men tager den først i brug, når den har været helt lukket (stryg den væk i appskifteren) og åbnes igen.
-
 Anbefalet: slå **Styret adgang** til (Indstillinger → Tilgængelighed → Styret adgang). Tryk tre gange på top- eller hjemmeknappen inde i spillet, så kan barnet ikke komme ud af det.
 
 **Kræver iPadOS 16.4 eller nyere. Undgå 26.0 og 26.1:** de har en fejl i selve iPadOS, der kan gøre apps på hjemmeskærmen tavse ([WebKit 291892](https://bugs.webkit.org/show_bug.cgi?id=291892), [295518](https://bugs.webkit.org/show_bug.cgi?id=295518)).
+
+## Er det den nyeste udgave?
+
+Øverst til venstre på startskærmen står versionen og datoen. Under står **✓ Nyeste version**, eller at en ny er på vej. Når den er hentet, bliver feltet grønt: **Ny version er klar. Tryk her**. Det samme findes nederst i forældrepanelet. Appen spørger nettet, når den åbnes, og hver gang den kommer frem fra baggrunden. Uden tryk tages den nye i brug, næste gang appen har været helt lukket.
+
+Intet felt betyder en udgave fra før 2.1. Luk appen helt (stryg den væk i appskifteren), og åbn den igen med wi-fi: så afløser den nye selv den gamle, mens den er åben. Alt, hvad barnet har lavet, bliver liggende.
 
 ## Til de voksne
 
@@ -29,8 +33,11 @@ npm install
 npm run dev                         # http://localhost:5173  (?test&spil=farver springer direkte til et spil, ark.html?m=dyr viser tegningerne)
 npm run build && npm test           # spiller alle spil igennem med touch-events; npm test -- toj-3 levende-a for enkelte
 node tests/ivrig/koer.mjs alle 3,8 2  # robot med urolige fingre spiller hele spil i hurtig tid (npm run preview på 4317 imens)
+node tests/opdatering.mjs           # versionsfeltet og skiftet til en ny udgave, også fra den gamle uden felt
 npm run dev -- --port 4316 & npm run assets   # ikon og opstartsbilleder ud fra spillets egen grafik
 ```
+
+**Ny udgave:** sæt `version` op i `package.json` før hver udgivelse; det er nummeret på startskærmen. Om to udgaver er den samme, afgøres af et aftryk af indholdet (`id` i `dist/version.json`).
 
 | Mappe | Indhold |
 |---|---|

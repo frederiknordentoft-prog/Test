@@ -13,6 +13,7 @@ import { loev } from '../hub/land';
 import { BUSK, RUND, snehat } from '../hub/skov';
 import { go } from '../app';
 import { gear } from '../parent';
+import { DATO, VERSION, skift, standTekst, tjek, udgave } from '../version';
 
 const COLORS: Color[] = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
 
@@ -31,9 +32,22 @@ export class Title extends Scene {
     this.a.react('wave', 3);
     this.sol(); this.skyer(); for (const n of [trae(this, w * 0.075, h * 0.8, 1.32, { c: L(1), z: 1.5 }), trae(this, w * 0.945, h * 0.71, 1.05, { c: L(2), z: 1.4 })]) snehat(this, n, RUND); for (const n of [busk(this, w * 0.19, h * 0.985, 1.05, { c: L(0), z: 2.2, baer: PAL.pink }), busk(this, w * 0.93, h * 0.985, 1, { c: L(3), z: 2.2, baer: PAL.yellow })]) snehat(this, n, BUSK); this.blomster(); this.sommerfugle();
     this.word('Agnes', h * 0.2, 150, 0); this.word('Verden', h * 0.375, 128, 5);
-    gear(this);
+    gear(this); this.version();
     // Leger hun med tingene her, fortæller Agnes, hvor man kommer ind
     for (const n of this.nodes) if (n.tag.startsWith('liv:')) { const f = n.onDown!; n.onDown = () => { if (this.leaving) return; f(); this.leg++; this.a.react(pick(['cheer', 'wave'] as const), 1.2); if (this.leg % 6 === 4) void this.wait(1).then(() => { if (this.leaving || speaking) return; this.a.react('wave', 2.4); void say('titel.tryk'); }); }; }
+  }
+
+  /** Til de voksne: udgaven, og om den er den nyeste. Er en ny hentet, tager et tryk den i brug. Bredden går lige til A'et på den mindste iPad. */
+  private version() {
+    const B = 292, H = 66, n = this.add((g) => {
+      const s = udgave.stand, klar = s === 'klar'; if (klar) g.scale(1 + Math.sin(this.t * 4) * 0.02, 1 + Math.sin(this.t * 4) * 0.02);
+      sprite(g, 'ttlver' + s + udgave.ny, B + 20, H + 20, (q) => {
+        fill(q, box(-B / 2, -H / 2, B, H, 22), klar ? '#4fbf63' : 'rgba(255,250,240,.86)'); q.textBaseline = 'middle'; q.fillStyle = klar ? '#fffaf0' : '#3b2f4a';
+        q.font = '700 21px Fredoka'; q.fillText(`Version ${VERSION}`, -B / 2 + 16, -13); const b = q.measureText(`Version ${VERSION}`).width; q.font = '500 16px Fredoka'; q.fillText(DATO, -B / 2 + 28 + b, -12);
+        q.fillText(standTekst(), -B / 2 + (s === 'nyeste' ? 40 : 16), 14); if (s === 'nyeste') line(q, '#3a9d4e', 5, (c) => { c.moveTo(-B / 2 + 17, 13); c.lineTo(-B / 2 + 23, 19); c.lineTo(-B / 2 + 33, 6); });
+      });
+    }, { x: B / 2 + 16, y: H / 2 + 32, z: 940, hitW: B, hitH: H + 10, tag: 'version' });
+    n.onDown = () => sfx.tap(); n.onTap = () => { if (!skift(() => !this.leaving)) void tjek(true); };
   }
 
   // ---- Bogstaverne: hver sin tone, og trykker hun A-g-n-e-s, danser hele navnet ----
@@ -85,7 +99,7 @@ export class Title extends Scene {
     const u = n.update!; n.update = (dt) => { u(dt); T += dt * fart; brille -= dt; };
   }
   private skyer() {
-    for (const [i, x, y, s] of [[0, 0.12, 0.15, 1], [1, 0.68, 0.07, 0.7], [2, 0.3, 0.06, 0.6]]) {
+    for (const [i, x, y, s] of [[0, 0.12, 0.2, 1], [1, 0.68, 0.07, 0.7], [2, 0.3, 0.06, 0.6]]) {
       let regn = 0; const c = this.nat ? '#8d88cf' : '#ffffff', n: Liv = liv(this, 'sky', (g, l) => { g.save(); g.globalAlpha *= 0.94; cloud(g, s, regn > 0 ? '#c3d2e8' : c); g.restore(); if (l.glad > 0 || regn > 0) { eyes(g, 0, -2, 40 * s, 7 * s, { happy: l.glad > 0.3 }); mouth(g, 0, 12 * s, 20 * s, l.glad * 0.6); } }, { x: x * (this.w + 300), y: y * this.h, z: 1.1 + i * 0.01, w: 190 * s, h: 110 * s }, [
         () => { regn = 2.2; sfx.splash(); void this.wait(1.2).then(() => { for (let j = 0; j < 2; j++) voks(this, clamp(n.x + rand(70, -70), 60, this.w - 60), this.h * rand(0.86, 0.62), 2); }); },
         () => { n.poke(12); sfx.boing(); }, () => { sfx.blow(); void this.tween(n, { x: n.x + rand(200, 120) }, 0.8, ease.out); }, () => { sfx.giggle(); flok(this, n.x, n.y + 10, pick(['fugl', 'node'] as const), 3, 30); },

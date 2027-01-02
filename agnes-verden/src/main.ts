@@ -11,6 +11,7 @@ import { getSong, store, type GameId } from './store';
 import { HEM, fund } from './hemmeligheder';
 import { GAVER } from './gaver';
 import { setDefaultSong, setOnClose } from './parent';
+import { start as versionStart, udgave } from './version';
 import { Farver } from './games/farver';
 import { Bjorne } from './games/bjorne';
 import { Kage } from './games/kage';
@@ -47,7 +48,7 @@ async function boot() {
   if (q.has('test')) {
     setSpeed(+(q.get('speed') ?? 1));
     (window as any).__agnes = {
-      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, go, toScreen, music, audioState,
+      get scene() { return scene; }, get speed() { return speed; }, stats, store, spoken, memory, nav, go, toScreen, music, audioState, udgave,
       /** Til de automatiske tests: ting og mål i skærmkoordinater */
       nodes: () => scene.nodes.filter((n) => n.enabled && !n.dead && n.tag).map((n) => ({ tag: n.tag, ...toScreen(n.x, n.y + n.hitY * n.scale), w: n.hitW * n.scale, h: n.hitH * n.scale, drag: !!n.drag, targets: n.drag?.targets().filter((t) => !t.open || t.open()).map((t) => ({ ok: n.drag!.accepts(t), ...toScreen(t.x, t.y) })) })),
       /** Næste rigtige handling i skærmkoordinater */
@@ -55,7 +56,7 @@ async function boot() {
       game: (id: GameId) => go(nav.game(id)), hub: () => go(nav.hub), bog: () => go(nav.bog), HEM, GAVER, fund: (id: string) => fund(scene, id, 500, 400),
     };
   }
-  if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('sw.js', { scope: './' });
+  void versionStart();
   void navigator.storage?.persist?.();
 }
 void boot();

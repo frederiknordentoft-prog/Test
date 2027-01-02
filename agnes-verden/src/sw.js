@@ -2,9 +2,23 @@
 // En ny version hentes i baggrunden og tages i brug ved næste start, aldrig midt i en leg.
 const VERSION = '__HASH__', PREFIX = 'agnes-verden-', FILES = __FILES__;
 const NAME = PREFIX + VERSION;
-self.addEventListener('install', (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIX) && k !== NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+// Nummeret bag på adressen går uden om mellemlagre på nettet. Passer siden alligevel ikke til udgaven, kasseres hele hentningen, og der prøves igen senere.
+// Udgaver fra før versionsfeltet (2.0 og ældre) kan ikke selv fortælle, at der er kommet en ny, og "opdater" i browseren hjælper ikke. Dem afløser vi med det samme.
+const udenFelt = async () => { for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== NAME) { const s = await (await caches.open(k)).match('./', { ignoreSearch: true }); if (s && !(await s.text()).includes('name="udgave"')) return true; } return false; };
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  try {
+    const c = await caches.open(NAME); await c.addAll(FILES.map((f) => new Request(f + '?' + VERSION, { cache: 'reload' })));
+    if (!(await (await c.match('./', { ignoreSearch: true })).text()).includes(`content="${VERSION}"`)) throw new Error('blandet udgave');
+    if (await udenFelt()) self.skipWaiting();
+  } catch (f) { await caches.delete(NAME); throw f; }
+})()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  const gammel = await udenFelt(); for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== NAME) await caches.delete(k);
+  await self.clients.claim(); if (gammel) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate?.(c.url).catch(() => {}); // kan browseren ikke det, kommer den nye ved næste opdatering
+})()));
+// Den voksne har trykket på "Ny version klar" på startskærmen (src/version.ts)
+self.addEventListener('message', (e) => { if (e.data === 'skift') self.skipWaiting(); });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;
-  e.respondWith(caches.open(NAME).then(async (c) => (await c.match(e.request, { ignoreSearch: true, ignoreVary: true })) ?? (e.request.mode === 'navigate' ? (await c.match('./')) ?? fetch(e.request) : fetch(e.request))));
+  e.respondWith(caches.open(NAME).then(async (c) => (await c.match(e.request, { ignoreSearch: true, ignoreVary: true })) ?? (e.request.mode === 'navigate' ? (await c.match('./', { ignoreSearch: true })) ?? fetch(e.request) : fetch(e.request))));
 });

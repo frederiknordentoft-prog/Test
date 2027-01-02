@@ -5,8 +5,8 @@ import { sprite, line } from './art/kit';
 import { hush, loadMusic, music } from './engine/audio';
 import { GAMES, TOP, deleteDrawing, drawings, levelOf, resetProgress, save, setSong, store, type GameId } from './store';
 import { resetTime } from './app';
+import { DATO, VERSION, skift, standTekst, tjek, udgave } from './version';
 
-declare const __VERSION__: string;
 export let defaultSong: () => Promise<void> = async () => {};
 export const setDefaultSong = (f: () => Promise<void>) => (defaultSong = f);
 let onClose: () => void = () => {};
@@ -50,7 +50,8 @@ export function openPanel() {
   <section><h2>Sværhedsgrad</h2><p>Hvert spil har otte trin og følger selv barnet: fejlfri opgaver gør det sværere, mange fejl gør det lettere. Du kan også flytte det her.</p>
     ${GAMES.filter((g) => !FRI.includes(g)).map((g) => `<div class="row"><span>${NAVN[g]}</span><div class="trin"><button data-trin="-1" data-g="${g}" aria-label="${NAVN[g]} lettere">−</button><b id="t-${g}">${levelOf(g)}</b><button data-trin="1" data-g="${g}" aria-label="${NAVN[g]} sværere">+</button></div></div>`).join('')}</section>
   <section><h2>Begynd forfra</h2><p>${store.flowers} blomster, ${store.ting.length} gaver og ${store.hem.length} hemmeligheder er fundet.</p><button class="btn quiet" id="reset">Nulstil blomster, gaver, hemmeligheder og trin</button></section>
-  <footer>Agnes Verden ${__VERSION__}. Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
+  <section><h2>Version ${VERSION}</h2><p>Fra ${DATO}. <b id="stand"></b></p><button class="btn quiet" id="udgave"></button></section>
+  <footer>Intet sendes ud af iPad'en. Stemmen er kunstig (CoRal Røst).</footer>`;
   document.body.append(dlg);
   dlg.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('button'); if (!t) return;
@@ -60,6 +61,7 @@ export function openPanel() {
     if (d.k) { (store as unknown as Record<string, string>)[d.k] = d.c!; press(`[data-k=${d.k}]`, t); }
     if (t.id === 'wake') { resetTime(); t.textContent = 'Tiden er nulstillet'; }
     if (t.id === 'reset') { if (t.dataset.sure) { resetProgress(); t.textContent = 'Nulstillet'; dlg.querySelectorAll('[id^=t-]').forEach((b) => { b.textContent = String(levelOf(b.id.slice(2) as GameId)); }); } else { t.dataset.sure = '1'; t.textContent = 'Tryk igen for at nulstille'; } }
+    if (t.id === 'udgave' && !skift(() => dlg.open)) void tjek(true);
     if (t.id === 'nosong') void setSong(null).then(() => defaultSong()).then(() => ($('#songmsg').textContent = 'Den oprindelige sang er valgt.'));
     save();
     if (t.classList.contains('x')) dlg.close();
@@ -84,6 +86,7 @@ export function openPanel() {
       box.append(fig);
     }
   });
-  dlg.addEventListener('close', () => { dlg.remove(); onClose(); });
+  const visStand = () => { const klar = udgave.stand === 'klar'; $('#stand').textContent = klar ? 'En ny version er klar.' : standTekst() + (udgave.stand === 'nyeste' ? '.' : ''); $('#udgave').textContent = klar ? 'Skift til den nye version' : 'Se efter ny version'; }, ur = setInterval(visStand, 400); void tjek(true); visStand();
+  dlg.addEventListener('close', () => { clearInterval(ur); dlg.remove(); onClose(); });
   dlg.showModal();
 }
