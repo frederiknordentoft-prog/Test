@@ -16,7 +16,7 @@ Kapitel 1, side 1–4, kapitel 2, Den dybe skov, side 5–8, og kapitel 3, Natte
 | Side 1–12 | Hver løst i det rigtige spil af en bot |
 | Finalen | Spillet i det rigtige spil med 0, 1, 3, 12, 25 og 80 tidligere væsner, til bagsiden og ind på den frie side: `tools/e2e-finale.mjs` (`many` kun i hånden, ca. to minutter) |
 | Finalen afbrudt | Lukket, før der er tegnet på ansigtet: siden begynder forfra. Lukket midt i tegningen: den åbner oppe på hånden med arket og stregerne. Lukket, før opvågningen er set til ende: den vågner igen, og så slutter bogen |
-| Side 1–12 efter finalen | 24 billeder, før og efter farven, er punkt for punkt ens med udgaven før finalen |
+| Side 1–12 efter finalen | 24 billeder, før og efter farven: side 1–8 er punkt for punkt ens med version 6. På side 9–12 er kun de lukkede øjne anderledes: før lå der et lysglimt oven på låget |
 | Kold start | `npm run test:launch`: telefon og tablet, stående og liggende, uden testkroge: bordet er oplyst, og stående beder spillet om at blive vendt |
 | Uden net | Ét besøg gemmer alle filer; derefter tegning, opvågning og gang uden net. Ny version først ved næste start |
 | WebKit | WebKitGTK: tegning, opvågning, gang, tabt grafikkontekst |
@@ -65,5 +65,7 @@ Planen kræver mindst 8 på alle otte punkter fra en frisk bedømmer, der kun se
 | Intet er barnligt | 9 |
 | Dybde og atmosfære | 9 |
 | Tekst og UI | 9 |
+
+Finalen har kun fået karakterer af den udvikler, der rettede den til sidst, set på billeder og uden lyd: stilheden 8, alle der kommer 8, øjnene 9, hele landet 8–9, den frie side 7–8, bagsiden 9.
 
 7-tallet skyldtes, at væsnet blev skåret over i luften, når det faldt på side 9. Det er rettet, men karakteren er ikke givet igen.
