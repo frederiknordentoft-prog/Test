@@ -40,7 +40,7 @@ export const SPOTS: Record<GameId, [number, number]> = {
 /** Hvor meget større end deres tegning stederne står, og pladsens halve bredde, før den skaleres med. */
 export const STED_K = (id: GameId) => (id === 'koekken' ? 1.32 : 1.17), PLADS = 104;
 /** Her står Agnes, når hun er hjemme. */
-export const AGNES_SPOT: [number, number] = [1.42, 0.865];
+export const AGNES_SPOT: [number, number] = [1.43, 0.865];
 
 /** Pladsen under et spil: en lys, rund skive med guldkant, der er hævet over engen. Alle spil har den, og intet andet i verdenen ligner den. */
 export function plads(g: G) {

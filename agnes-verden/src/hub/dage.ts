@@ -59,7 +59,7 @@ const VAEK = ['sok', 'noegle', 'krone', 'dukke', 'hat', 'ring'] as const;
 const GEMT: [number, number, number, number][] = [[0.115, 0.555, -50, -18], [2.165, 0.555, 66, -20], [4.74, 0.5, -46, -18], [0.405, 0.53, -96, -24], [2.6, 0.545, 46, -16], [0.83, 0.545, 30, -18], [2.315, 0.555, -74, -20]];
 function gaesten(h: Hub) {
   const nr = h.dag.nr, G_ = GAESTER[nr % GAESTER.length], hvad = VAEK[(nr * 5 + 2) % VAEK.length], [gu, gv, dx, dy] = GEMT[(nr * 3 + 1) % GEMT.length]; let fundet = gemt('fundet', 0) === nr, glad = 0, spurgt = false; const st = { h: 0 };
-  const n: Liv = ting(h, 'gaest', { u: 1.545, v: 0.865, k: 0.56, w: 170, h: 260, hy: -120 }, h.stempel(() => n, 260, 330, 40, (g) => { g.translate(0, -st.h); const l = { t: h.t, happy: glad > 0, open: glad > 0 ? 0.6 : speaking && spurgt ? Math.abs(Math.sin(h.t * 12)) * 0.6 : 0 }; if (G_.d) dyr_(g, G_.d, l); else folk(g, G_.f!, l); if (fundet) { g.translate(62, -70); g.rotate(0.2); g.scale(0.5, 0.5); ikon(g, hvad, 0.7); } }, () => (glad > 0 ? 2 : 3), 0.66), [() => tal(0), () => tal(1), () => tal(2)]);
+  const n: Liv = ting(h, 'gaest', { u: 1.55, v: 0.865, k: 0.56, w: 170, h: 260, hy: -120 }, h.stempel(() => n, 260, 330, 40, (g) => { g.translate(0, -st.h); const l = { t: h.t, happy: glad > 0, open: glad > 0 ? 0.6 : speaking && spurgt ? Math.abs(Math.sin(h.t * 12)) * 0.6 : 0 }; if (G_.d) dyr_(g, G_.d, l); else folk(g, G_.f!, l); if (fundet) { g.translate(62, -70); g.rotate(0.2); g.scale(0.5, 0.5); ikon(g, hvad, 0.7); } }, () => (glad > 0 ? 2 : 3), 0.66), [() => tal(0), () => tal(1), () => tal(2)]);
   const tal = (k: number) => {
     glad = 1.6; void h.tween(st, { h: 46 }, 0.22, ease.out).then(() => h.tween(st, { h: 0 }, 0.24, ease.in)); sfx.giggle(); fx.hearts(n.x, n.y - 170, 3);
     if (!fundet && (n.tryk % 2 === 1)) { spurgt = true; if (!speaking) void sigSom(G_.som, `hub.v.${hvad}` as Line); } else if (!speaking) { spurgt = true; void sigSom(G_.som, (['hub.gaest.1', 'hub.gaest.2', 'hub.gaest.3'] as const)[k]); } if (k === 2) flok(h, n.x, n.y - 120, pick(['sommerfugl', 'boble', 'node'] as const), 4, 40);
@@ -67,7 +67,7 @@ function gaesten(h: Hub) {
   mere(n, (dt) => { glad -= dt; });
   if (fundet) return true;
   // Tankeboblen viser, hvad der er væk
-  const b = h.add((g) => { sprite(g, 'hub.tanke', 130, 150, (q) => { q.shadowColor = 'rgba(46,31,71,.2)'; q.shadowBlur = 8; q.shadowOffsetY = 4; fill(q, path((p) => { for (const [x, y, r] of [[0, -20, 38], [-26, -12, 24], [26, -14, 24], [0, 4, 26], [-26, 36, 9], [-34, 54, 5.5]]) { p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU); } }), '#ffffff'); }); g.translate(0, -16); g.rotate(Math.sin(h.t * 2) * 0.1); g.scale(0.42, 0.42); ikon(g, hvad, 0.6); }, { x: n.x + 20, y: n.y - 200, z: 2.2, scale: 0.62 }); b.update = () => { b.y = n.y - 200 + Math.sin(h.t * 2) * 3; }; mere(n, () => { if (fundet) b.dead = true; });
+  const b = h.add((g) => { sprite(g, 'hub.tanke', 130, 150, (q) => { q.shadowColor = 'rgba(46,31,71,.2)'; q.shadowBlur = 8; q.shadowOffsetY = 4; fill(q, path((p) => { for (const [x, y, r] of [[0, -20, 38], [-26, -12, 24], [26, -14, 24], [0, 4, 26], [-26, 36, 9], [-34, 54, 5.5]]) { p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU); } }), '#ffffff'); }); g.translate(0, -16); g.rotate(Math.sin(h.t * 2) * 0.1); g.scale(0.42, 0.42); ikon(g, hvad, 0.6); }, { x: n.x + 4, y: n.y - 200, z: 2.2, scale: 0.62 }); b.update = () => { b.y = n.y - 200 + Math.sin(h.t * 2) * 3; }; mere(n, () => { if (fundet) b.dead = true; });
   const t: Node = h.add((g) => { g.rotate(Math.sin(h.t * 2.2) * 0.09); g.scale(0.46, 0.46); ikon(g, hvad, 0.72); if (Math.sin(h.t * 2.6) > 0.75) { g.translate(34, -38); g.rotate(h.t); starPath(g, 16, 0.35, 4); g.fillStyle = '#fffbe6'; g.fill(); } }, { x: gu * h.w + dx, y: gv * h.h + dy, z: Z(gv * h.h, h.h) - 0.012, hitW: FINGER, hitH: FINGER, tag: 'liv:vaek' });
   t.onDown = () => {
     if (fundet || h.leaving) return; fundet = true; t.onDown = undefined; t.z = 2.6; gem('fundet', nr); save(); sfx.yes(); fx.sparkle(t.x, t.y, '#ffd75e', 18, 340); h.a.react('cheer', 2); const s = { p: 0 }, x0 = t.x, y0 = t.y; void say('hub.fandt'); h.rul(n.x - h.w / 2, 9);
@@ -80,7 +80,7 @@ const konfetti = (h: Hub) => { for (let i = 0; i < 90; i++) fx.emit({ x: h.camX 
 
 // ---- Sommerfuglene (én på hver skærm, bag spillene), og den, der sætter sig på Agnes' næse, når der er helt stille ----
 function sommerfuglene(h: Hub) {
-  const C: Color[] = ['pink', 'yellow', 'purple', 'orange', 'blue', 'red']; for (let i = 0; i < Math.min(5, 1 + Math.floor(store.flowers / 3)); i++) { const c = PAL[C[i % 6]], n: Liv = liv(h, 'sommerfugl', (g, l) => butterfly(g, l.t + i, c), { x: 0, y: 0, z: Z(0.61 * h.h, h.h), s: 0.6, w: FINGER / 0.6, h: FINGER / 0.6 }, [() => { sfx.giggle(); fx.sparkle(n.x, n.y, c, 9, 200); }, () => { sfx.magic(); flok(h, n.x, n.y, 'sommerfugl', 3, 20); }, () => { void h.tween(n, { scale: 1.2 }, 0.2).then(() => h.tween(n, { scale: 0.6 }, 0.5, ease.elastic)); sfx.boing(); }]); mere(n, () => { const t = h.t * 0.3 + i * 9; n.x = h.w * ([1.5, 2.5, 0.5, 4.5, 3.5][i] + 0.3 * Math.sin(t * 1.1 + i * 2)); n.y = h.h * (0.56 + 0.06 * Math.sin(t * 1.7 + i)); n.rot = Math.sin(t * 3) * 0.3; }); }
+  const C: Color[] = ['pink', 'yellow', 'purple', 'orange', 'blue', 'red']; for (let i = 0; i < Math.min(5, 1 + Math.floor(store.flowers / 3)); i++) { const c = PAL[C[i % 6]], n: Liv = liv(h, 'sommerfugl', (g, l) => butterfly(g, l.t + i, c), { x: 0, y: 0, z: Z(0.61 * h.h, h.h), s: 0.6, w: FINGER / 0.6, h: FINGER / 0.6 }, [() => { sfx.giggle(); fx.sparkle(n.x, n.y, c, 9, 200); }, () => { sfx.magic(); flok(h, n.x, n.y, 'sommerfugl', 3, 20); }, () => { void h.tween(n, { scale: 1.2 }, 0.2).then(() => h.tween(n, { scale: 0.6 }, 0.5, ease.elastic)); sfx.boing(); }]); mere(n, () => { const t = h.t * 0.3 + i * 9; n.x = h.w * ([1.5, 2.5, 0.5, 4.5, 3.5][i] + 0.3 * Math.sin(t * 1.1 + i * 2)); n.y = h.h * (0.55 + 0.05 * Math.sin(t * 1.7 + i)); n.rot = Math.sin(t * 3) * 0.3; }); }
   let ro = 0, her: Node | null = null; const v = h.add(() => {}, {}); v.update = (dt) => {
     const roer = h.finger ? h.t - h.finger.t : h.t, stille = roer > 14 && !h.leaving && !h.optagetAf; ro = stille ? ro + dt : 0; if (!stille || her || ro < 0.2) return;
     const a = h.an, s = { p: 0 }, n = (her = h.add((g) => { const f = s.p >= 1 ? 0.15 : 1; g.save(); g.scale(1 - (1 - f) * 0.3 * (0.5 + 0.5 * Math.sin(h.t * 2)), 1); butterfly(g, s.p >= 1 ? h.t * 0.12 : h.t, '#8fd6f5'); g.restore(); }, { x: a.x, y: 0, z: 2.5, scale: 0.8, hitW: 90, hitH: 90, tag: 'stille' })), x0 = h.camX + (Math.random() < 0.5 ? -60 : h.w + 60); let vaek = false;
@@ -91,7 +91,7 @@ function sommerfuglene(h: Hub) {
 }
 
 // ---- Hendes egne tegninger står på engen mellem to spil og tripper lidt frem og tilbage ----
-const HJEM = [2.562, 3.568, 4.555, 2.01, 3.99];
+const HJEM = [2.56, 3.568, 4.555, 2.01, 3.99];
 function tegningerne(h: Hub) {
   const l = store.eget['mal.figurer']; if (!Array.isArray(l)) return;
   (l as unknown[]).filter((s): s is string => typeof s === 'string' && s.startsWith('data:')).slice(-5).forEach((src, i) => {

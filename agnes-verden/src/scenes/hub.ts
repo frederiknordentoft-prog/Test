@@ -35,7 +35,7 @@ type Pt = { x: number; y: number };
 const SMAL: Partial<Record<GameId, number>> = { kage: 0.85, farver: 0.8, toj: 0.92 };
 
 /** Her står Agnes, når hun løber med verdenen: på den åbne eng mellem to spil, først midt på hver skærm og så mellem skærmene. */
-const STAA: [number, number][] = [[0.56, 0.865], AGNES_SPOT, [2.455, 0.865], [3.46, 0.865], [4.435, 0.865], [1.01, 0.865], [2.01, 0.865], [3, 0.865], [3.99, 0.865]];
+const STAA: [number, number][] = [[0.56, 0.865], AGNES_SPOT, [2.46, 0.865], [3.46, 0.865], [4.441, 0.865], [1.01, 0.865], [2.01, 0.865], [3, 0.865], [3.99, 0.865]];
 /** Står så tæt, at hun ville dække for naboen. Dem og søen ser hun til fra sin egen plads. */
 const KLYNGE = ['blomst', 'svamp'];
 /** Her kommer der krydser fra skattekortet og vandpytter, så der gror ikke blomster. */
@@ -142,14 +142,14 @@ export class Hub extends Scene {
   private hvil(): [number, number] { const { w, h } = this, m = this.camX + w / 2, l = STAA.filter(([u]) => this.seen(u * w, -64)).sort((a, b) => Math.abs(a[0] * w - m) - Math.abs(b[0] * w - m)), [u, v] = l[0] ?? [m / w, 0.865]; return [this.ledig(u * w, v * h), v * h]; }
   /** Kasser om alt, der står på jorden: spillene med deres plads og de sjove ting. */
   private kasser(): Kasse[] {
-    const { w, h } = this, l = GAMES.map((id): Kasse => { const [u, v] = SPOTS[id], k = STED_K(id) * dyb(v); return [u * w - PLADS * k, v * h - (id === 'koekken' ? 210 : 165) * k, u * w + PLADS * k, v * h + 42 * k]; });
+    const { w, h } = this, l = GAMES.map((id): Kasse => { const [u, v] = SPOTS[id], k = STED_K(id) * dyb(v); return [u * w - PLADS * k - 16, v * h - (id === 'koekken' ? 210 : 165) * k, u * w + PLADS * k + 16, v * h + 42 * k]; });
     for (const n of this.nodes) if (n instanceof Liv && n.enabled && n.z >= 1.2 && n.z < 2 && !LUFTIG.includes(n.tag.slice(4))) { const b = (n.hitW * n.scale) / 2, y = n.y + n.hitY * n.scale, d = (n.hitH * n.scale) / 2; l.push([n.x - b, y - d, n.x + b, Math.max(n.y, y + d)]); }
     return l;
   }
   /** Kan noget, der er 2b bredt og H højt, stå med fødderne i (x, y) uden at dække et spil, stå oven i en ting eller i vandet? */
   frit(x: number, y: number, b: number, H: number, K = this.kasser()) { const { w, h } = this, pil = y < h * 0.62 ? 112 : 0, c0 = this.camX; return x > c0 + b + (c0 > 30 ? pil : 0) && x < c0 + w - b - (c0 < this.worldW - w - 30 ? pil : 0) && !iSoe(x / w, y / h, 1.14) && !K.some(([a, t, c, d]) => x + b > a && x - b < c && y > t && y - H < d); }
   /** Det nærmeste x, hvor der er plads til Agnes. */
-  private ledig(x: number, y: number) { const k = dyb(y / this.h), K = this.kasser(); for (let d = 0; d < this.w; d += 20) for (const s of [1, -1]) if (this.frit(x + s * d, y, 72 * k, 185 * k, K)) return x + s * d; return x; }
+  private ledig(x: number, y: number) { const k = dyb(y / this.h), K = this.kasser(); for (let d = 0; d < this.w; d += 6) for (const s of [1, -1]) if (this.frit(x + s * d, y, 62 * k, 185 * k, K)) return x + s * d; return x; }
   /** En tom plads til noget nyt i nærheden af x: helst forrest, ellers bagved. Agnes' egne pladser er ikke tomme. */
   tomPlads(x: number): [number, number] {
     const { w, h } = this, K = this.kasser(); for (const [u, v] of STAA) K.push([u * w - 60, v * h - 190, u * w + 60, v * h]);
