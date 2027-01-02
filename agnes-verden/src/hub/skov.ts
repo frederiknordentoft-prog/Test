@@ -6,35 +6,34 @@ import { PAL, box, circle, clay, eyes, fill, gloss, line, mouth, oval, path, pol
 import { flame } from '../art/things';
 import { folk } from '../art/folk';
 import { TAU, clamp, dark, ease, light, pick, rand } from '../engine/util';
-import { busk, dyret, fald, flok, snak, sten, titut, trae, type Liv } from '../liv';
+import { busk, dyret, fald, flok, snak, titut, trae, type Liv } from '../liv';
 import type { DyrId } from '../art/dyr';
 import { fund } from '../hemmeligheder';
 import { dyb, hue, loev } from './land';
-import { Z, husk, mere, still, ting } from './faelles';
+import { FINGER, Z, husk, mere, still, ting } from './faelles';
 import type { Dag } from './tid';
 
-/** Skoven: trætophuset, uglen, hulen med ekko, bikuben, bålet, æbletræet med pindsvinet og de tre svampe. */
+/** Skoven i tre grupper: trætophuset med uglen, hulen med dagens ting foran, æbletræet med pindsvinet. Svampene har hjørnet for sig. */
 export function skov(h: Hub) {
   const L = (i: number, gran = false) => loev({ aar: h.dag.aarstid, sne: h.dag.sne }, i, gran);
-  graner(h, L); traehus(h, L(0)); ugletrae(h, L(2)); hulen(h); bikuben(h); baalet(h); aebletraeet(h, L(1)); svampene(h);
-  const b = busk(h, 0.495 * h.w, 0.965 * h.h, 1, { c: L(0), z: Z(0.965 * h.h, h.h), baer: '#ff6258', dyr: ['raev', 'kanin', 'killing', 'pindsvin'] }); snehat(h, b, BUSK);
-  const s = sten(h, 0.795 * h.w, 0.7 * h.h, 0.95, { under: 'froe' }); s.z = Z(s.y, h.h); h.optaget.push([0.495, 0.965], [0.795, 0.7]);
+  traehus(h, L(0)); uglen(h); hulen(h); [bikuben, baalet, busken][h.dag.nr % 3](h); aebletraeet(h, L(1)); svampene(h);
 }
+/** Hvor dagens ting ved hulen står. */
+const HER = { u: 0.57, v: 0.555 };
+function busken(h: Hub) { const k = 0.8 * dyb(HER.v), b = busk(h, HER.u * h.w, HER.v * h.h, k, { c: loev({ aar: h.dag.aarstid, sne: h.dag.sne }), z: Z(HER.v * h.h, h.h), baer: '#ff6258', dyr: ['raev', 'kanin', 'killing', 'pindsvin'] }); b.hitH = FINGER / k; snehat(h, b, BUSK); }
 /** Om vinteren ligger der sne på træer og buske. */
 export function snehat(h: { dag: Dag }, n: Node, l: [number, number, number][]) { if (h.dag.sne < 1) return; const f = n.draw; n.draw = (g, q) => { g.save(); f(g, q); g.restore(); for (const [x, y, r] of l) hue(g, x, y, r); }; }
 export const BUSK: [number, number, number][] = [[-48, -30, 26], [0, -48, 34], [48, -30, 26]];
-export const RUND: [number, number, number][] = [[-50, -142, 40], [50, -140, 38], [0, -194, 50]], GRAN: [number, number, number][] = [[0, -232, 22], [-34, -150, 26], [34, -150, 26], [0, -92, 34]];
-function graner(h: Hub, L: (i: number, g?: boolean) => string) {
-  for (const [u, v, k, dyr] of [[0.6, 0.462, 0.82, 'egern'], [0.735, 0.49, 0.9, 'sneugle'], [0.035, 0.475, 0.85, 'egern']] as const) { const n = trae(h, u * h.w, v * h.h, k, { gran: true, c: L(1, true), z: Z(v * h.h, h.h), id: 'gran', dyr }); snehat(h, n, GRAN); h.optaget.push([u, v]); }
-}
+export const RUND: [number, number, number][] = [[-50, -142, 40], [50, -140, 38], [0, -194, 50]];
 
 // ---- Trætophuset: Agnes kan kravle op ----
 function traehus(h: Hub, c: string) {
-  h.optaget.push([0.155, 0.6], [0.1, 0.6], [0.21, 0.6]); let lys = 0, hvem = 0; const GAESTER: DyrId[] = ['egern', 'killing', 'raev', 'kanin', 'superbamse'], st = { kig: 0, spand: 0 }, FARVER = [PAL.red, PAL.yellow, PAL.blue, PAL.pink, PAL.green];
+  let lys = 0, hvem = 0; const GAESTER: DyrId[] = ['egern', 'killing', 'raev', 'kanin', 'superbamse'], st = { kig: 0, spand: 0 }, FARVER = [PAL.red, PAL.yellow, PAL.blue, PAL.pink, PAL.green];
   const kig = (sek = 1.9) => { hvem = (hvem + 1) % 5; sfx.squeak(); void h.tween(st, { kig: 1 }, 0.35, ease.back).then(() => h.wait(sek)).then(() => h.tween(st, { kig: 0 }, 0.3)); };
-  const n: Liv = ting(h, 'traehus', { u: 0.155, v: 0.62, k: 1.02, w: 250, h: 380, hy: -195 }, (g, l) => {
+  const n: Liv = ting(h, 'traehus', { u: 0.115, v: 0.555, k: 0.88, w: 200, h: 380, hy: -195 }, (g, l) => {
     g.rotate(Math.sin(l.t * 0.8) * 0.004); still(g, 'traehus' + c, 400, 440, 30, (q) => {
       shadow(q, 0, 2, 130, 0.24); for (const [x, y, r, m] of [[-104, -300, 66, 0], [104, -306, 66, 0], [-52, -366, 62, 0.05], [54, -368, 62, 0.05], [0, -330, 80, 0]]) clay(q, circle(x, y, r), dark(light(c, m), 0.07), y - r, y + r, 8);
+      clay(q, path((p) => { p.moveTo(28, -122); p.quadraticCurveTo(110, -116, 186, -136); p.quadraticCurveTo(192, -130, 184, -125); p.quadraticCurveTo(110, -98, 28, -94); p.closePath(); }), '#a8744e', -136, -94, 4); // uglens gren
       clay(q, path((p) => { p.moveTo(-72, 8); p.quadraticCurveTo(-40, -20, -40, -90); p.lineTo(-44, -210); p.quadraticCurveTo(-60, -260, -96, -286); p.lineTo(-78, -300); p.quadraticCurveTo(-40, -280, -20, -250); p.lineTo(20, -250); p.quadraticCurveTo(44, -284, 84, -300); p.lineTo(96, -282); p.quadraticCurveTo(56, -256, 44, -210); p.lineTo(40, -90); p.quadraticCurveTo(42, -20, 78, 8); p.quadraticCurveTo(30, -6, 0, 8); p.quadraticCurveTo(-30, -6, -72, 8); }), '#a8744e', -300, 8, 8);
       for (const [x, y, k] of [[-14, -60, 1], [18, -120, 0.8], [-20, -170, 0.7]]) line(q, 'rgba(90,50,40,.25)', 4, (p) => { p.moveTo(x, y); p.quadraticCurveTo(x + 5 * k, y + 14, x - 2, y + 30 * k); });
       // Platform, hus og tag
@@ -54,7 +53,7 @@ function traehus(h: Hub, c: string) {
     () => kig(), () => { lys = 2.2; [1, 3, 5, 4, 5].forEach((t, i) => void h.wait(i * 0.2).then(() => sfx.count(t))); }, () => { sfx.creak(); void h.tween(st, { spand: 1 }, 1, ease.inOut).then(() => { sfx.meow(); return h.wait(0.9); }).then(() => h.tween(st, { spand: 0 }, 0.8, ease.inOut)); },
     () => { sfx.whoosh(); for (let i = 0; i < 4; i++) papirfly(h, n.x + 30, n.y - 240 * n.scale, i); }, () => kravl(),
   ], () => kravl());
-  mere(n, (dt) => { lys -= dt; }); h.lamper.push({ x: n.x - 34, y: n.y - 246, r: 110 }, { x: n.x, y: n.y - 260, r: 190 });
+  mere(n, (dt) => { lys -= dt; }); h.lamper.push({ x: n.x - 34, y: n.y - 246 * n.scale, r: 70 }, { x: n.x, y: n.y - 260 * n.scale, r: 120 });
   /** Op ad stigen, vinke fra altanen og ned igen. Trykket kommer to gange i træk, for hen() vil også have fat i hende. */
   function kravl() {
     void h.wait(0.02).then(() => h.gaa(n.x + 42 * n.scale, n.y + 10, () => {
@@ -72,20 +71,18 @@ export function ugle(g: G, t: number, vaagen: number, drej = 0, vinge = 0) {
   for (const s of [-1, 1]) { clay(g, path((p) => { p.moveTo(s * 12, -80); p.lineTo(s * 34, -98); p.quadraticCurveTo(s * 34, -80, s * 28, -68); p.closePath(); }), c, -98, -68, 2); fill(g, oval(s * 9, 0, 9, 5), '#ffa445'); }
   g.save(); g.translate(Math.sin(drej) * 14, 0); g.scale(Math.max(0.25, Math.abs(Math.cos(drej / 2))), 1); for (const s of [-1, 1]) { fill(g, circle(s * 14, -60, 15.5), '#fff3dc'); if (vaagen > 0.1) { g.save(); g.translate(s * 14, -60); g.scale(1, vaagen); fill(g, circle(0, 0, 12), '#ffb52e'); fill(g, circle(Math.sin(t * 0.7) * 2, 0, 7.5), '#3b2f4a'); fill(g, circle(-3, -4, 2.8), '#fff'); g.restore(); } else line(g, '#7a5a4a', 3, (q) => q.arc(s * 14, -62, 8, 0.25, Math.PI - 0.25)); } clay(g, poly(-6, -54, 6, -54, 0, -40), '#ffa445', -54, -40, 1.5); g.restore();
 }
-function ugletrae(h: Hub, c: string) {
-  let oeje = 0, tur = 0; const st = { d: 0, v: 0 }, x = 0.3 * h.w, y = 0.47 * h.h, k = 1.12 * dyb(0.47); h.optaget.push([0.3, 0.47]);
+function uglen(h: Hub) {
+  let oeje = 0, tur = 0; const st = { d: 0, v: 0 }, hus = h.nodes.find((q) => q.tag === 'liv:traehus')!;
   const zz = (g: G) => { if (h.nat || oeje > 0) return; for (let i = 0; i < 2; i++) { const p = (h.t * 0.35 + i * 0.5) % 1; g.save(); g.globalAlpha *= Math.sin(p * Math.PI); g.translate(28 + p * 22, -88 - p * 40); const s = 5 + p * 5; line(g, '#fffaf0', 4, (q) => { q.moveTo(-s, -s); q.lineTo(s, -s); q.lineTo(-s, s); q.lineTo(s, s); }); g.restore(); } };
-  const t = trae(h, x, y, k, { c, z: Z(y, h.h) }); snehat(h, t, RUND);
-  const f = t.draw; t.draw = (g, q) => { f(g, q); fill(g, oval(0, -58, 22, 27), '#5a3f42'); };
-  const n: Liv = ting(h, 'ugle', { u: 0.3, v: 0.47, k: 1.12, w: 90, h: 90, hy: -74, z: Z(y, h.h) + 0.01 }, (g) => { g.translate(tur ? Math.sin(tur * TAU) * 170 : 0, -36 - (tur ? Math.sin(tur * Math.PI) * 120 : 0)); g.scale(0.66, 0.66); ugle(g, h.t, h.nat ? 1 : oeje > 0 ? 0.55 : 0, st.d, tur ? 0.5 + Math.sin(h.t * 20) * 0.5 : st.v); zz(g); }, [
-    () => svar(() => { sfx.hoot(); void h.tween(st, { d: TAU }, 1.1, ease.inOut).then(() => { st.d = 0; }); }), () => svar(() => { sfx.hoot(); const s = { p: 0 }; void h.tween(s, { p: 1 }, 2.4, ease.inOut).then(() => { tur = 0; }); mere(n, () => { if (s.p > 0 && s.p < 1) tur = s.p; }); }), () => svar(() => { sfx.hoot(); void h.tween(st, { v: 1 }, 0.2).then(() => h.tween(st, { v: 0 }, 0.4)); flok(h, n.x, n.y - 90, 'ildflue', 5, 50); }),
+  const n: Liv = ting(h, 'ugle', { u: hus.x / h.w + (158 * hus.scale) / h.w, v: hus.y / h.h, k: 0.88, w: 90, h: 90, hy: -170, z: hus.z + 0.01 }, (g) => { g.translate(tur ? Math.sin(tur * TAU) * 170 : 0, -130 - (tur ? Math.sin(tur * Math.PI) * 120 : 0)); g.scale(0.84, 0.84); ugle(g, h.t, h.nat ? 1 : oeje > 0 ? 0.55 : 0, st.d, tur ? 0.5 + Math.sin(h.t * 20) * 0.5 : st.v); zz(g); }, [
+    () => svar(() => { sfx.hoot(); void h.tween(st, { d: TAU }, 1.1, ease.inOut).then(() => { st.d = 0; }); }), () => svar(() => { sfx.hoot(); const s = { p: 0 }; void h.tween(s, { p: 1 }, 2.4, ease.inOut).then(() => { tur = 0; }); mere(n, () => { if (s.p > 0 && s.p < 1) tur = s.p; }); }), () => svar(() => { sfx.hoot(); void h.tween(st, { v: 1 }, 0.2).then(() => h.tween(st, { v: 0 }, 0.4)); flok(h, n.x, n.y - 110, 'ildflue', 5, 50); }),
   ]);
-  const svar = (vaagen: () => void) => { if (h.nat) { vaagen(); if (!fund(h, 'hub.ugle', n.x, n.y - 80)) { if (!speaking && Math.random() < 0.4) void say('hub.ugle.vaagen'); } } else { oeje = 2.2; sfx.hoot(); t.glad = 1; if (!speaking) void say('hub.ugle.sov'); } }; mere(n, (dt) => { oeje -= dt; });
+  const svar = (vaagen: () => void) => { if (h.nat) { vaagen(); if (!fund(h, 'hub.ugle', n.x, n.y - 110)) { if (!speaking && Math.random() < 0.4) void say('hub.ugle.vaagen'); } } else { oeje = 2.2; sfx.hoot(); if (!speaking) void say('hub.ugle.sov'); } }; mere(n, (dt) => { oeje -= dt; });
 }
 
 // ---- Hulen med ekko ----
 function hulen(h: Hub) {
-  h.optaget.push([0.47, 0.49], [0.4, 0.49], [0.54, 0.49]); let oejne = 0, krystal = 0, kald = 0; const n: Liv = ting(h, 'hule', { u: 0.47, v: 0.475, k: 1.08, w: 250, h: 180, hy: -84 }, (g, l) => {
+  let oejne = 0, krystal = 0, kald = 0; const n: Liv = ting(h, 'hule', { u: 0.405, v: 0.53, k: 0.94, w: 300, h: 180, hy: -84 }, (g, l) => {
     still(g, 'hule' + (h.dag.sne === 1), 330, 210, 24, (q) => {
       shadow(q, 0, 4, 160, 0.24); const c = '#a7a3bd'; for (const [x, y, r] of [[-96, -46, 56], [98, -50, 58], [-44, -112, 62], [46, -118, 62], [0, -76, 84]]) clay(q, path((p) => { for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + x, R = r * (0.9 + ((i * 37) % 10) / 55); p.lineTo(x + Math.cos(a) * R, Math.min(4, y + Math.sin(a) * R)); } p.closePath(); }), c, y - r, y + r, 8);
       fill(q, box(-140, -26, 280, 30, 14), '#9793b0'); fill(q, path((p) => { p.moveTo(-66, 4); p.bezierCurveTo(-78, -60, -44, -112, 2, -112); p.bezierCurveTo(48, -112, 78, -58, 64, 4); p.closePath(); }), '#7a7698'); fill(q, path((p) => { p.moveTo(-54, 4); p.bezierCurveTo(-64, -54, -36, -98, 2, -98); p.bezierCurveTo(40, -98, 64, -52, 52, 4); p.closePath(); }), '#3d3558');
@@ -98,18 +95,18 @@ function hulen(h: Hub) {
   const raab = () => {
     kald++; h.a.react('cheer', 0.8); if (kald % 4 === 2) { krystal = 2.5; [0, 7, 12, 16, 19].forEach((m, i) => bell(700 * 2 ** (m / 12), 0.18, i * 0.13, 1.4)); return; }
     if (kald % 5 === 4) { flok(h, n.x, n.y - 40, 'flagermus', 6, 40); sfx.squeak(); return; }
-    if (speaking) { sfx.hoot(); oejne = 1.8; return; } void h.after(say('hub.hallo')).then(() => { sfx.hoot(); oejne = 2; if (kald < 3) return h.after(sigSom('trold', 'hub.hallo')); return h.after(say('hub.hvem')).then(() => { titut(h, n.x, n.y + 2, 'spoegelse', { s: 0.55, z: n.z + 0.01, op: 118, sek: 2.6 }); if (!fund(h, 'hub.ekko', n.x, n.y - 60)) snak('hub.boe'); }); });
+    if (speaking) { sfx.hoot(); oejne = 1.8; return; } void h.after(say('hub.hallo')).then(() => { sfx.hoot(); oejne = 2; if (kald < 3) return h.after(sigSom('trold', 'hub.hallo')); return h.after(say('hub.hvem')).then(() => { titut(h, n.x, n.y + 2, 'spoegelse', { s: 0.55 * n.scale, z: n.z + 0.01, op: 118 * n.scale, sek: 2.6 }); if (!fund(h, 'hub.ekko', n.x, n.y - 60)) snak('hub.boe'); }); });
   };
   mere(n, (dt) => { oejne -= dt; krystal -= dt; });
 }
 
 // ---- Bikuben: bierne har honning til bjørnene ----
 function bikuben(h: Hub) {
-  h.optaget.push([0.21, 0.79]); let hvor = 0; const st = { d: 0 }, n: Liv = ting(h, 'bikube', { u: 0.215, v: 0.8, k: 0.95, w: 110, h: 130, hy: -56 }, (g, l) => {
+  let hvor = 0; const st = { d: 0 }, n: Liv = ting(h, 'bikube', { ...HER, k: 0.9, w: 110, h: 130, hy: -56 }, (g, l) => {
     still(g, 'bikube', 150, 130, 14, (q) => { shadow(q, 0, 2, 50, 0.22); clay(q, box(-36, -34, 72, 38, [12, 12, 8, 8]), '#a8744e', -34, 4, 4); fill(q, oval(0, -34, 36, 9), '#dba972'); for (const r of [24, 14]) line(q, 'rgba(120,70,40,.3)', 2, (p) => p.ellipse(0, -34, r, r * 0.25, 0, 0, TAU)); for (const [y, r] of [[-44, 38], [-62, 42], [-80, 36], [-97, 24]]) clay(q, box(-r, y - 12, r * 2, 22, 11), '#ffc64a', y - 12, y + 10, 3); fill(q, circle(0, -58, 10), '#6a4a3a'); if (h.dag.sne === 1) hue(q, 0, -98, 28); });
     if (st.d > 0) { clay(g, path((p) => { p.moveTo(-9, -48); p.lineTo(-7, -44 + st.d * 34); p.quadraticCurveTo(0, -34 + st.d * 38, 7, -44 + st.d * 34); p.lineTo(9, -48); p.closePath(); }), '#ffae1f', -48, -10, 2); } for (let i = 0; i < 2; i++) { g.save(); g.translate(Math.sin(l.t * 1.7 + i * 3) * 58, -76 + Math.cos(l.t * 2.3 + i * 2) * 26); g.scale(0.55 * (Math.cos(l.t * 1.7 + i * 3) < 0 ? -1 : 1), 0.55); biA(g, l.t); g.restore(); }
   }, [
-    () => { sfx.buzz(); flok(h, n.x, n.y - 80, 'bi', 4, 30); },
+    () => { sfx.buzz(); flok(h, n.x, n.y - 50, 'bi', 4, 30); },
     () => { sfx.buzz(); void h.tween(st, { d: 1 }, 0.7, ease.out).then(() => h.wait(1.6)).then(() => h.tween(st, { d: 0 }, 0.4)); const b = h.marks.get('bjorne')!; void h.wait(0.7).then(() => { b.poke(9); sfx.munch(); fx.hearts(b.x, b.y - 150, 6); snak('hub.honning'); }); },
     // Bierne danser et hjerte, en stjerne eller en ring
     () => { sfx.buzz(); hvor = (hvor + 1) % 3; const cx = n.x, cy = n.y - 190; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, [X, Y] = hvor === 0 ? [16 * Math.sin(a) ** 3 * 5, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * 5] : hvor === 1 ? [Math.sin(a) * (i % 2 ? 46 : 92), -Math.cos(a) * (i % 2 ? 46 : 92)] : [Math.sin(a) * 78, -Math.cos(a) * 78], b = h.add((g) => { g.scale(0.9, 0.9); biA(g, h.t + i); }, { x: n.x, y: n.y - 60, z: 2.4, scale: 0.3 }); void h.tween(b, { x: cx + X, y: cy + Y, scale: 1 }, 0.8, ease.back, i * 0.04).then(() => h.wait(1.8)).then(() => h.tween(b, { x: n.x, y: n.y - 60, scale: 0.2 }, 0.6, ease.in)).then(() => { b.dead = true; }); } },
@@ -119,33 +116,33 @@ function biA(g: G, t: number) { g.save(); g.globalAlpha *= 0.75; for (const s of
 
 // ---- Bålet: tænd, slukt, røgtegn og skumfiduser ----
 function baalet(h: Hub) {
-  h.optaget.push([0.5, 0.67], [0.56, 0.67]); let taendt = h.maal > 0, figur = 0, fidus = 0; const n: Liv = ting(h, 'baal', { u: 0.505, v: 0.665, k: 1, w: 130, h: 120, hy: -36 }, (g, l) => {
+  let taendt = h.maal > 0, figur = 0, fidus = 0; const n: Liv = ting(h, 'baal', { ...HER, k: 0.9, w: 130, h: 120, hy: -36 }, (g, l) => {
     still(g, 'baal', 190, 60, 26, (q) => { shadow(q, 0, 4, 84, 0.22); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, x = Math.cos(a) * 60, y = 2 + Math.sin(a) * 15; clay(q, oval(x, y, 15, 10), '#b9b4c6', y - 10, y + 10, 2); } for (const [r, x] of [[0.35, -4], [-0.35, 4], [0.05, 0]]) { q.save(); q.translate(x, -12); q.rotate(r); clay(q, box(-42, -9, 84, 17, 8), '#a8744e', -9, 8, 3); clay(q, oval(-40, -1, 6, 8), '#e8bd8a', -9, 7, 1); q.restore(); } });
-    if (taendt) { for (const [x, s, o] of [[-16, 1.1, 1], [15, 1.2, 4], [0, 1.75, 0]]) { g.save(); g.translate(x, -18); flame(g, l.t + o, s * (1 + l.glad * 0.3)); g.restore(); } if (Math.random() < 0.06) fx.emit({ x: l.x + rand(20, -20), y: l.y - 60, vy: -120, vx: rand(30, -30), life: 1.1, size: 7, color: '#ffc04a' }); }
+    if (taendt) { for (const [x, s, o] of [[-16, 1.1, 1], [15, 1.2, 4], [0, 1.75, 0]]) { g.save(); g.translate(x, -18); flame(g, l.t + o, s * (1 + l.glad * 0.3)); g.restore(); } if (Math.random() < 0.06) fx.emit({ x: l.x + rand(20, -20), y: l.y - 60, vy: -90, vx: rand(30, -30), life: 0.9, size: 5, color: '#ffc04a' }); }
     if (fidus > 0) for (const s of [-1, 1]) { g.save(); g.translate(s * 66, -6); g.rotate(s * -0.9); line(g, '#8a5a3b', 4, (q) => { q.moveTo(0, 0); q.lineTo(0, -58); }); const c = fidus > 1.6 ? '#ffffff' : fidus > 0.7 ? '#f3cf9a' : '#c98a4a', p = 1 + (3 - fidus) * 0.12; g.translate(0, -62); g.scale(p, p); clay(g, box(-10, -9, 20, 19, 7), c, -9, 10, 2.5); eyes(g, 0, -1, 8, 1.8, { happy: fidus < 1.2 }); g.restore(); }
   }, [
     () => { taendt = !taendt; if (taendt) { sfx.strike(); sfx.blow(); } else { hiss(5000, { to: 900, dur: 0.6, vol: 0.2 }); fx.puff(n.x, n.y - 40, '#ffffff', 10); } },
     () => { if (!taendt) { taendt = true; sfx.strike(); } figur = (figur + 1) % 3; roeg(h, n.x, n.y - 70, figur); sfx.whoosh(); },
     () => { taendt = true; fidus = 3; sfx.sizzle(); void h.wait(2.9).then(() => { sfx.munch(); fx.hearts(n.x, n.y - 60, 4); snak('hub.fidus'); }); },
   ]);
-  const lampe = { x: n.x, y: n.y - 30, r: 0 }; h.lamper.push(lampe); mere(n, (dt) => { fidus -= dt; lampe.r += ((taendt ? 190 : 0.1) - lampe.r) * Math.min(1, dt * 4); });
+  const lampe = { x: n.x, y: n.y - 30, r: 0 }; h.lamper.push(lampe); mere(n, (dt) => { fidus -= dt; lampe.r += ((taendt ? 120 : 0.1) - lampe.r) * Math.min(1, dt * 4); });
 }
 function roeg(h: Hub, x: number, y: number, k: number) { const n = h.add((g) => { g.globalAlpha *= 0.85; if (k === 1) { g.beginPath(); heartPath(g, 38); g.fillStyle = '#ffffff'; g.fill(); } else if (k === 2) { starPath(g, 46, 0.5); g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = g.fillStyle = '#ffffff'; g.stroke(); g.fill(); } else { fill(g, circle(0, 0, 32), '#ffffff'); for (const s of [-1, 1]) fill(g, poly(s * 30, -8, s * 28, -48, s * 6, -28), '#ffffff'); eyes(g, 0, -4, 24, 4); mouth(g, 0, 6, 12, 0); } }, { x, y, z: 2.3, scale: 0.1, hitW: 90, hitH: 90, bag: true }); void h.tween(n, { scale: 1.1, y: y - 150 }, 1.2, ease.out).then(() => h.tween(n, { scale: 1.7, y: y - 250, alpha: 0 }, 1.8, ease.lin)).then(() => { n.dead = true; }); n.onDown = () => { sfx.pop(); fx.puff(n.x, n.y, '#ffffff', 12); n.dead = true; }; }
 
 // ---- Æbletræet og pindsvinet, der samler æbler ----
 function aebletraeet(h: Hub, c: string) {
-  h.optaget.push([0.665, 0.645], [0.57, 0.72]); const AE: [number, number][] = [[-56, -118], [-20, -166], [34, -178], [60, -116], [6, -122]], moden = AE.map(() => 1), y = 0.645 * h.h; let naeste = 0;
-  const t = trae(h, 0.665 * h.w, y, 1, { c, z: Z(y, h.h), id: 'aebletrae' }); snehat(h, t, RUND);
+  const AE: [number, number][] = [[-56, -118], [-20, -166], [34, -178], [60, -116], [6, -122]], moden = AE.map(() => 1), y = 0.545 * h.h; let naeste = 0;
+  const t = trae(h, 0.83 * h.w, y, 0.95 * dyb(0.545), { c, z: Z(y, h.h), id: 'aebletrae' }); snehat(h, t, RUND);
   const f = t.draw; t.draw = (g, q) => { g.save(); f(g, q); g.restore(); AE.forEach(([x, Y], i) => { if (moden[i] < 0.05) return; g.save(); g.translate(x, Y); g.rotate(Math.sin(h.t * 1.4 + i) * 0.1); g.scale(moden[i], moden[i]); aeble(g); g.restore(); }); }; mere(t, (dt) => { for (const i in moden) moden[i] = Math.min(1, moden[i] + dt * 0.12); });
   const glad = t.onDown!; t.onDown = () => { if (t.tryk % 2) { glad(); return; } t.tryk++; t.glad = 1; const i = AE.findIndex((_, k) => moden[(k + naeste) % 5] > 0.7), k = i < 0 ? 0 : (i + naeste) % 5; naeste = k + 1; moden[k] = 0; sfx.slide(false); ned(t.x + AE[k][0] * t.scale, t.y + AE[k][1] * t.scale); };
-  const ned = (x: number, y0: number) => { const a = fald(h, x, y0, 0.69 * h.h, aeble, () => { sfx.munch(); snak('hub.aeble'); }); void h.wait(1).then(() => { if (!a.dead) hent(a); }); };
-  let ry = husk.aebler, travl = false, kugle = 0, dans = 0, d = 1; const hjem = { x: 0.575 * h.w, y: 0.735 * h.h }, p: Liv = ting(h, 'pindsvin', { u: 0.575, v: 0.735, k: 0.52, w: 170, h: 170, hy: -60 }, (g, l) => {
+  const smaa = (g: G) => { g.scale(0.7, 0.7); aeble(g); }, ned = (x: number, y0: number) => { const a = fald(h, x, y0, 0.565 * h.h, smaa, () => { sfx.munch(); snak('hub.aeble'); }); void h.wait(1).then(() => { if (!a.dead) hent(a); }); };
+  let ry = husk.aebler, travl = false, kugle = 0, dans = 0, d = 1; const hjem = { x: 0.735 * h.w, y: 0.558 * h.h }, p: Liv = ting(h, 'pindsvin', { u: 0.735, v: 0.558, k: 0.5, w: 170, h: 170, hy: -60 }, (g, l) => {
     if (kugle > 0) { g.translate(0, -48); g.rotate(h.t * 14 * d); clay(g, path((q) => { for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU, r = i % 2 ? 50 : 62; q.lineTo(Math.cos(a) * r, Math.sin(a) * r); } q.closePath(); }), '#8a645e', -60, 60, 5); fill(g, circle(12, 0, 15), '#ffe3c2'); return; }
     if (dans > 0) g.rotate(Math.sin(h.t * 12) * 0.2); g.scale(d, 1); dyret(g, 'hub.pind', 'pindsvin', { t: l.t, walk: travl ? 1 : 0, happy: dans > 0 || l.glad > 0.3, open: dans > 0 ? 0.5 : 0 }, 0.6); for (let i = 0; i < ry; i++) { g.save(); g.translate([-34, 0, -16][i], [-104, -128, -146][i]); g.scale(1.05, 1.05); aeble(g); g.restore(); }
-  }, [() => { sfx.squeak(); snak('hub.pind'); fx.hearts(p.x, p.y - 80, 3); }, () => { kugle = 1.4; sfx.slide(); d = -d; void h.tween(p, { x: p.x + d * 90 }, 0.7, ease.inOut).then(() => { d = -d; return h.tween(p, { x: hjem.x }, 0.7, ease.inOut); }); }, () => { sfx.squeak(); dans = 1.4; }]);
+  }, [() => { sfx.squeak(); snak('hub.pind'); fx.hearts(p.x, p.y - 80, 3); }, () => { kugle = 1.4; sfx.slide(); d = -d; void h.tween(p, { x: p.x + d * 60 }, 0.7, ease.inOut).then(() => { d = -d; return h.tween(p, { x: hjem.x }, 0.7, ease.inOut); }); }, () => { sfx.squeak(); dans = 1.4; }]);
   mere(p, (dt) => { kugle -= dt; dans -= dt; p.z = Z(p.y, h.h); });
   const hent = async (a: Node) => {
-    if (travl) return; travl = true; d = a.x > p.x ? 1 : -1; sfx.squeak(); await h.tween(p, { x: a.x - d * 24, y: a.y + 8 }, clamp(Math.abs(a.x - p.x) / 190, 0.4, 1.4), ease.inOut); if (!a.dead) { a.dead = true; sfx.pop(); if (ry >= 3) ry = 0; ry++; husk.aebler = ry; }
+    if (travl) return; travl = true; d = a.x > p.x ? 1 : -1; sfx.squeak(); await h.tween(p, { x: a.x - d * 18, y: a.y + 8 }, clamp(Math.abs(a.x - p.x) / 190, 0.4, 1.4), ease.inOut); if (!a.dead) { a.dead = true; sfx.pop(); if (ry >= 3) ry = 0; ry++; husk.aebler = ry; }
     d = -d; await h.tween(p, { x: hjem.x, y: hjem.y }, 0.9, ease.inOut); travl = false; d = 1; if (ry === 3) { dans = 2.6; sfx.yes(); fx.hearts(p.x, p.y - 90, 7); if (!fund(h, 'hub.pindsvin', p.x, p.y - 80)) snak('hub.mums'); }
   };
 }
@@ -153,11 +150,11 @@ export const aeble = (g: G) => { clay(g, circle(0, 0, 17), PAL.red, -17, 17, 3);
 
 // ---- Tre svampe: hop på dem alle tre hurtigt, så kommer feen ----
 function svampene(h: Hub) {
-  const slaaet = [-9, -9, -9]; ([[0.054, 0.9, 0.95, PAL.red], [0.13, 0.965, 1.08, PAL.orange], [0.202, 0.9, 0.85, PAL.purple]] as const).forEach(([u, v, k, c], i) => {
-    h.optaget.push([u, v]); const n: Liv = ting(h, 'svamp', { u, v, k, w: 98, h: 120, hy: -50 }, (g, l) => { still(g, 'svamp' + i, 140, 120, 14, (q) => { shadow(q, 0, 2, 46, 0.22); clay(q, box(-17, -52, 34, 54, 11), '#fff6e6', -52, 2, 3); clay(q, path((p) => { p.moveTo(-58, -42); p.bezierCurveTo(-52, -118, 52, -118, 58, -42); p.quadraticCurveTo(0, -26, -58, -42); }), c, -100, -34, 6); for (const [a, b, r] of [[-26, -64, 9], [5, -82, 10], [30, -58, 8]]) fill(q, circle(a, b, r), 'rgba(255,250,240,.92)'); if (h.dag.sne === 1) hue(q, 0, -84, 34); }); eyes(g, 0, -26, 16, 3.4, { happy: l.glad > 0.2, blink: (l.t + i) % 4 < 0.14 ? 1 : 0 }); mouth(g, 0, -17, 9, l.glad * 0.8); }, [() => hop(0), () => hop(1), () => hop(2)]);
+  const slaaet = [-9, -9, -9]; ([[0.055, 0.835, 0.64, PAL.red], [0.096, 0.955, 0.62, PAL.orange], [0.146, 0.835, 0.58, PAL.purple]] as const).forEach(([u, v, k, c], i) => {
+    const n: Liv = ting(h, 'svamp', { u, v, k, w: 98, h: 120, hy: -50 }, (g, l) => { still(g, 'svamp' + i, 140, 120, 14, (q) => { shadow(q, 0, 2, 46, 0.22); clay(q, box(-17, -52, 34, 54, 11), '#fff6e6', -52, 2, 3); clay(q, path((p) => { p.moveTo(-58, -42); p.bezierCurveTo(-52, -118, 52, -118, 58, -42); p.quadraticCurveTo(0, -26, -58, -42); }), c, -100, -34, 6); for (const [a, b, r] of [[-26, -64, 9], [5, -82, 10], [30, -58, 8]]) fill(q, circle(a, b, r), 'rgba(255,250,240,.92)'); if (h.dag.sne === 1) hue(q, 0, -84, 34); }); eyes(g, 0, -26, 16, 3.4, { happy: l.glad > 0.2, blink: (l.t + i) % 4 < 0.14 ? 1 : 0 }); mouth(g, 0, -17, 9, l.glad * 0.8); }, [() => hop(0), () => hop(1), () => hop(2)]);
     const hop = (m: number) => {
-      n.poke(15); sfx.boing(); sfx.count(1 + i * 2); slaaet[i] = h.t; if (m === 0) fx.puff(n.x, n.y - 90 * k, '#fff0c8', 6); else if (m === 1) springer(h, n.x, n.y - 80 * k); else flok(h, n.x, n.y - 80, 'node', 2, 14);
-      if (slaaet.every((t) => h.t - t < 6)) { slaaet.fill(-9); fe(h, 0.128 * h.w, 0.8 * h.h); }
+      n.poke(15); sfx.boing(); sfx.count(1 + i * 2); slaaet[i] = h.t; if (m === 0) fx.puff(n.x, n.y - 90 * n.scale, '#fff0c8', 6); else if (m === 1) springer(h, n.x, n.y - 80 * n.scale); else flok(h, n.x, n.y - 80, 'node', 2, 14);
+      if (slaaet.every((t) => h.t - t < 6)) { slaaet.fill(-9); fe(h, 0.1 * h.w, 0.8 * h.h); }
     };
   });
 }

@@ -9,7 +9,7 @@ import { store } from '../store';
 import { dyret, flok, fugl, liv, snak, voks, type Liv } from '../liv';
 import { fund } from '../hemmeligheder';
 import { har } from '../gaver';
-import { FJERN, iSoe } from './land';
+import { FJERN, SOE, iSoe } from './land';
 import { engang, husk, ikon, mere, still, ting } from './faelles';
 
 /** Ting på himlen følger kun lidt med kameraet: dybde 0 = står stille på skærmen, 1 = følger landet. */
@@ -73,8 +73,8 @@ function skyer(h: Hub) {
         else { fill(g, oval(-6, 14, 70, 32), W); fill(g, poly(-60, 8, -106, -22, -84, 32), W); fill(g, circle(50, -20, 27), W); fill(g, path((p) => { p.moveTo(70, -26); p.quadraticCurveTo(100, -26, 104, -14); p.quadraticCurveTo(84, -8, 68, -12); p.closePath(); }), '#ffe9c0'); }
         eyes(g, form === 3 ? 56 : 58, -18, form === 3 ? 12 : 20, 4, { happy: l.glad > 0.5 });
       } else { g.save(); sprite(g, 'hub.sky' + c, 200, 130, (q) => cloud(q, 1.12, c)); g.restore(); if (l.glad > 0 || regn > 0 || sne > 0) { eyes(g, 0, -2, 42, 7, { happy: l.glad > 0.3 }); mouth(g, 0, 10, 20, l.glad * 0.6); } }
-    }, { x: x * h.w, y: y * h.h, s: k, z: 0.4 + i * 0.01, w: 190, h: 120 }, [
-      () => { regn = 2.8; sfx.splash(); hiss(2600, { dur: 2.4, vol: 0.1, q: 0.4 }); void h.wait(1.4).then(() => { for (const d of [-70, 20, 90]) { const X = n.x + d, v = rand(0.95, 0.6); if (!iSoe(X / h.w, v, 1.1)) voks(h, X, v * h.h); } }); },
+    }, { x: x * h.w, y: y * h.h, s: k, z: 0.4 + i * 0.01, w: 190, h: 140 }, [
+      () => { regn = 2.8; sfx.splash(); hiss(2600, { dur: 2.4, vol: 0.1, q: 0.4 }); void h.wait(1.4).then(() => { for (const d of [-70, 20, 90]) { const X = n.x + d, v = rand(0.68, 0.6); if (!iSoe(X / h.w, v, 1.2)) voks(h, X, v * h.h); } }); },
       () => { sne = 3; sfx.ice(); void h.wait(1.3).then(() => snemand(h, n.x)); }, () => { bue = 40; sfx.magic(); engang('hub.regnbue'); fx.sparkle(n.x, n.y, '#ffd75e', 14, 260); },
       () => { form = sidst = (sidst % 3) + 1; sfx.pop(); n.poke(8); void h.wait(4).then(() => { form = 0; }); }, () => { sfx.blow(); void h.tween(n, { x: n.x + rand(190, 110) * (Math.random() < 0.5 ? 1 : -1) }, 0.8, ease.out); },
     ], () => { sne = 3; sfx.ice(); void h.wait(1.3).then(() => snemand(h, n.x)); });
@@ -85,12 +85,12 @@ function skyer(h: Hub) {
 // Snemanden bygges, hver gang en sky får lov at sne
 let bue = 0;
 function snemand(h: Hub, x: number) {
-  const ny = husk.sne < 3; if (!husk.sne) { const fri = [0.24, 0.56, 0.8, 0.92, 1.53, 2.04, 2.33, 2.86]; husk.sneX = fri.sort((a, b) => Math.abs(a * h.w - x) - Math.abs(b * h.w - x))[0]; }
+  const ny = husk.sne < 3; if (!husk.sne) [husk.sneX, husk.sneV] = h.tomPlads(x);
   if (ny) husk.sne++; let n = h.nodes.find((q) => q.tag === 'liv:snemand'); if (!n) n = snemandNode(h); n.poke(9); fx.puff(n.x, n.y - 60, '#ffffff', 12); sfx.grow(); h.hen(n);
   if (husk.sne === 3 && ny) { snak('hub.snemand'); fund(h, 'hub.snemand', n.x, n.y - 100); }
 }
 export function snemandNode(h: Hub) {
-  let hat = 0; const n: Liv = ting(h, 'snemand', { u: husk.sneX, v: husk.sneX > 1.9 && husk.sneX < 2.2 ? 0.82 : 0.68, k: 0.95, w: 130, h: 200, hy: -90 }, (g, l) => tegnSnemand(g, husk.sne, l.glad, h.t, hat), [
+  let hat = 0; const n: Liv = ting(h, 'snemand', { u: husk.sneX, v: husk.sneV, k: 0.8, w: 130, h: 200, hy: -90 }, (g, l) => tegnSnemand(g, husk.sne, l.glad, h.t, hat), [
     () => { n.poke(12); sfx.boing(); if (husk.sne > 2) snak('hub.sne.kram'); }, () => { hat = 1; sfx.slide(); void h.wait(1.2).then(() => { hat = 0; sfx.pop(); }); }, () => { for (let i = 0; i < 6; i++) fx.emit({ x: n.x, y: n.y - 110, vx: rand(260, -260), vy: rand(-160, -360), g: 700, life: 1.2, kind: 'snow', size: 20, color: '#ffffff' }); sfx.snap(); },
   ]); return n;
 }
@@ -104,11 +104,11 @@ function smelt(h: Hub) { const n = h.nodes.find((q) => q.tag === 'liv:snemand');
 
 // ---- Den store regnbue over søen, og skatten for enden af den ----
 function regnbuen(h: Hub) {
-  const fast = store.flowers >= 5, X = 2.0 * h.w, R = h.w * 0.3, st = { v: fast ? 1 : 0, laag: 0 };
-  const n = h.add((g) => { if (st.v < 0.01 || h.moerkt > 0.6) return; g.globalAlpha = 0.62 * (1 - h.moerkt * 1.6) * Math.min(1, st.v * 2); g.lineCap = 'butt'; REGNBUE.forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 14.5; g.beginPath(); g.ellipse(0, 0, R - i * 14, R * 0.88 - i * 14, 0, Math.PI, Math.PI * (1 + st.v)); g.stroke(); }); }, { x: X, y: h.h * 0.42, z: 0.36 });
+  const fast = store.flowers >= 5, X = SOE.u * h.w, R = h.w * 0.37, st = { v: fast ? 1 : 0, laag: 0 };
+  const n = h.add((g) => { if (st.v < 0.01 || h.moerkt > 0.6) return; g.globalAlpha = 0.5 * (1 - h.moerkt * 1.6) * Math.min(1, st.v * 2); g.lineCap = 'butt'; REGNBUE.forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 14.5; g.beginPath(); g.ellipse(0, 0, R - i * 14, R * 0.7 - i * 14, 0, Math.PI, Math.PI * (1 + st.v)); g.stroke(); }); }, { x: X, y: h.h * 0.42, z: 0.36 });
   n.update = (dt) => { if (bue > 0) bue -= dt; st.v += clamp((fast || bue > 0 ? 1 : 0) - st.v, -dt, dt * 0.7); }; const base = n.draw; n.draw = (g, q) => { if (h.seen(X, R + 40)) base(g, q); };
   // Krukken står, hvor regnbuen rører jorden
-  const k: Liv = ting(h, 'skat', { u: 2.31, v: 0.435, k: 0.72, w: 120, h: 110, hy: -40 }, (g, l) => {
+  const k: Liv = ting(h, 'skat', { u: SOE.u + 0.365, v: 0.455, k: 0.8, w: 120, h: 110, hy: -40 }, (g, l) => {
     g.globalAlpha *= clamp(st.v * 3 - 2); shadow(g, 0, 2, 52, 0.22); still(g, 'krukke', 130, 90, 14, (q) => { clay(q, path((p) => { p.moveTo(-40, -62); p.bezierCurveTo(-66, -20, -40, 4, 0, 4); p.bezierCurveTo(40, 4, 66, -20, 40, -62); p.closePath(); }), '#5a4f86', -62, 4, 6); gloss(q, -34, -34, 6, 14, 0.3, 0.3); clay(q, oval(0, -63, 47, 12), '#7568a8', -75, -51, 3); for (const [x, y] of [[-26, -68], [-8, -74], [12, -73], [28, -67], [0, -66], [-16, -64], [18, -64]]) clay(q, circle(x, y, 10), '#ffcb3a', y - 10, y + 10, 2); });
     if (l.glad > 0) for (let i = 0; i < 2; i++) fx.emit({ x: l.x + rand(20, -20), y: l.y - 50, vx: rand(190, -190), vy: rand(-240, -480), g: 900, life: 1.3, size: 18, color: '#ffcb3a', kind: 'dot' }); if (Math.sin(h.t * 3) > 0.6) { g.translate(20, -78); g.rotate(h.t); starPath(g, 10, 0.35, 4); g.fillStyle = '#fffbe6'; g.fill(); }
   }, [() => guld(), () => guld(), () => guld()]);
@@ -118,7 +118,7 @@ function regnbuen(h: Hub) {
 
 // ---- Slottet i det fjerne ----
 function slottet(h: Hub) {
-  let lys = 0, flag = 0; const X = h.w * 1.42, n: Liv = liv(h, 'slot', (g) => {
+  let lys = 0, flag = 0; const X = h.w * 0.87, n: Liv = liv(h, 'slot', (g) => {
     still(g, 'slot', 210, 190, 20, (q) => {
       clay(q, path((p) => { p.moveTo(-104, 20); p.quadraticCurveTo(-70, -34, 0, -38); p.quadraticCurveTo(70, -34, 104, 20); p.closePath(); }), h.dag.sne ? '#e4ecf8' : '#a9cfa0', -38, 20, 0); const v = '#fbd7ea', t = '#a98be8';
       for (const [x, y, b, H] of [[-52, -22, 28, 66], [52, -22, 28, 66], [0, -26, 40, 104]] as const) { clay(q, box(x - b / 2, y - H, b, H, 3), v, y - H, y, 2); clay(q, path((p) => { p.moveTo(x - b * 0.72, y - H + 2); p.lineTo(x, y - H - b * 1.35); p.lineTo(x + b * 0.72, y - H + 2); p.closePath(); }), t, y - H - b, y - H, 2); }
@@ -126,8 +126,8 @@ function slottet(h: Hub) {
     }, 0.9);
     for (const [i, x, y] of [[0, -52, -64], [1, 52, -64], [2, 0, -104], [3, 0, -80]]) fill(g, box(x - 4, y - 7, 8, 13, 4), lys > i * 0.2 || h.moerkt > 0.5 ? '#ffe27a' : '#9a7fc4');
     g.translate(0, -184); line(g, '#8a5a78', 2.5, (q) => { q.moveTo(0, 4); q.lineTo(0, -20); }); fill(g, path((p) => { const w = Math.sin(h.t * 5) * 3; p.moveTo(0, -20 - flag * 10); p.quadraticCurveTo(12, -24 + w - flag * 10, 25, -14 - flag * 10); p.lineTo(0, -8 - flag * 10); p.closePath(); }), PAL.red);
-  }, { x: X, y: h.h * 0.36, s: 0.86, z: 0.37, w: 200, h: 200, hy: -80 }, [
-    () => { lys = 1.6; sfx.magic(); }, () => { lys = 1; for (let i = 0; i < 3; i++) void h.wait(i * 0.35).then(() => brag(n.x + rand(80, -80), n.y - 170 - rand(50), 0.6)); }, () => { flag = 1; sfx.toot(); void h.wait(1).then(() => { flag = 0; }); flok(h, n.x, n.y - 110, 'fugl', 3, 30); },
+  }, { x: X, y: h.h * 0.36, s: 0.58, z: 0.37, w: 200, h: 200, hy: -80 }, [
+    () => { lys = 1.6; sfx.magic(); }, () => { lys = 1; for (let i = 0; i < 3; i++) void h.wait(i * 0.35).then(() => brag(n.x + rand(80, -80), n.y - 120 - rand(40), 0.5)); }, () => { flag = 1; sfx.toot(); void h.wait(1).then(() => { flag = 0; }); flok(h, n.x, n.y - 110, 'fugl', 3, 30); },
     () => { lys = 1; sfx.toot(); snak('hub.slot'); fx.hearts(n.x, n.y - 120, 5); },
   ]);
   mere(n, (dt) => { lys -= dt; }); svaev(h, n, FJERN); mere(n, () => { n.enabled = h.seen(n.x, 0); });
@@ -151,7 +151,7 @@ function luftskibe(h: Hub) {
   if (store.flowers >= 8) {
     let op = 0, hvem = 0; const G = ['hund', 'gris', 'killing', 'pingvin'] as const, b: Liv = liv(h, 'ballon', (g, l) => {
       if (op > 5 || l.glad > 0) { g.save(); g.translate(0, 74); fill(g, path((p) => { p.moveTo(-7, 6); p.quadraticCurveTo(-9, -12, Math.sin(l.t * 30) * 3, -26); p.quadraticCurveTo(9, -12, 7, 6); p.closePath(); }), '#ff9a3d'); g.restore(); } g.save(); g.translate(0, 96); g.scale(0.27, 0.27); dyret(g, 'hub.bal' + hvem, G[hvem], { t: l.t, happy: l.glad > 0, open: l.glad }, 0.4); g.restore(); sprite(g, 'hub.ballon', 170, 240, (q) => { q.translate(0, -18); balloonRide(q); });
-    }, { x: h.w * 0.95, y: h.h * 0.2, s: 0.82, z: 0.5, w: 160, h: 230 }, [
+    }, { x: h.w * 0.95, y: h.h * 0.2, s: 0.62, z: 0.5, w: 160, h: 230 }, [
       () => { op = 60; sfx.blow(); }, () => { hvem = (hvem + 1) % 4; sfx.pop(); sfx.giggle(); fx.sparkle(b.x, b.y + 80, '#ffffff', 8, 160); }, () => { sfx.slide(false); for (const d of [-60, 0, 60]) faldskaerm(h, b.x + d, b.y + 90 + Math.abs(d) * 0.3); }, () => { flok(h, b.x, b.y + 40, 'fugl', 4, 40); },
     ]); mere(b, (dt) => { op = Math.max(0, op - dt * 13); b.y = h.h * 0.185 + Math.sin(h.t * 0.6) * 10 - op; b.rot = Math.sin(h.t * 0.8) * 0.03; b.x += 7 * dt; }); svaev(h, b, 0.6, h.w * 2.2);
   }

@@ -1,5 +1,5 @@
 import type { G } from '../engine/scene';
-import { dark, light, mix, seeded } from '../engine/util';
+import { TAU, dark, light, mix, seeded } from '../engine/util';
 import type { GameId } from '../store';
 import { animal, bear, monster } from './critters';
 import { PAL, box, circle, clay, fill, gloss, line, oval, path, poly, shadow, sprite } from './kit';
@@ -32,13 +32,20 @@ export function tree(g: G, x: number, y: number, s: number, c: string, pine = fa
   g.restore();
 }
 
-/** Steder i verdenen: skærmbredder fra venstre (verdenen er tre skærme bred) og brøk af højden. */
+/** Steder i verdenen: skærmbredder fra venstre (verdenen er fem skærme bred) og brøk af højden. To på hver skærm, forrest og med fri eng omkring. */
 export const SPOTS: Record<GameId, [number, number]> = {
-  bjorne: [0.335, 0.845], puslespil: [0.66, 0.93], mal: [1.02, 0.8], koekken: [1.19, 0.54], toj: [1.4, 0.8],
-  musik: [1.8, 0.925], farver: [2.17, 0.925], kage: [2.43, 0.935], gaard: [2.47, 0.5], tog: [2.62, 0.74],
+  bjorne: [0.33, 0.865], puslespil: [0.79, 0.865], mal: [1.22, 0.865], koekken: [1.765, 0.87], toj: [2.25, 0.865],
+  musik: [2.75, 0.865], farver: [3.25, 0.865], kage: [3.75, 0.865], gaard: [4.23, 0.865], tog: [4.74, 0.865],
 };
+/** Hvor meget større end deres tegning stederne står, og pladsens halve bredde, før den skaleres med. */
+export const STED_K = (id: GameId) => (id === 'koekken' ? 1.32 : 1.17), PLADS = 104;
 /** Her står Agnes, når hun er hjemme. */
-export const AGNES_SPOT: [number, number] = [1.19, 0.775];
+export const AGNES_SPOT: [number, number] = [1.42, 0.865];
+
+/** Pladsen under et spil: en lys, rund skive med guldkant, der er hævet over engen. Alle spil har den, og intet andet i verdenen ligner den. */
+export function plads(g: G) {
+  shadow(g, 0, 24, PLADS + 14, 0.36); clay(g, path((p) => { p.ellipse(0, 15, PLADS, 27, 0, 0, Math.PI); p.ellipse(0, 0, PLADS, 27, 0, Math.PI, TAU); p.closePath(); }), '#f6bb4a', -27, 42, 4); fill(g, oval(0, 0, PLADS, 27), '#fffaf0');
+}
 
 /** Engen på titelskærmen. Selve verdenen tegnes i src/hub/land.ts. */
 export function hubBack(g: G, w: number, h: number, part: Part, sne = false) {

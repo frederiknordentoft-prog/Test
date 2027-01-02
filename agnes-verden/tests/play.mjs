@@ -35,7 +35,7 @@ for (const [n, list] of [['a', ['hub', 'koekken', 'puslespil']], ['b', ['toj', '
   const out = [];
   for (const g of list) {
     const s = await open('?test&speed=2&' + (g === 'hub' ? 'hub' : 'spil=' + g), { ls: { ver: 2, flowers: 9 } }); await sleep(1800); const seen = new Map();
-    for (const side of g === 'hub' ? [0, 1] : [0]) {
+    for (const side of g === 'hub' ? [0, 0.25, 0.5, 0.75, 1] : [0]) {
       if (g === 'hub') { await s.A((k) => { const q = __agnes.scene; if (q.worldW) q.cam = q.goal = k * (q.worldW - q.w); }, side); await sleep(700); }
       const L = await s.A(() => { for (const n of __agnes.scene.nodes) n.nr = -1; return __agnes.scene.nodes.filter((n) => n.bag && n.tag.startsWith('liv:')).map((n, i) => { n.nr = i; return i; }); });
       for (const i of L) for (let k = 0; k < 6; k++) {
@@ -45,7 +45,7 @@ for (const [n, list] of [['a', ['hub', 'koekken', 'puslespil']], ['b', ['toj', '
     }
     // Hvor stor en del af skærmen gemmer på noget?
     const del = await s.A(() => { const q = __agnes.scene; let a = 0, b = 0; for (let x = 20; x < q.w; x += 40) for (let y = 20; y < q.h; y += 40) { b++; if (q.nodes.some((n) => n.enabled && (n.onDown || n.onTap || n.drag) && n.hits(q.camX + x, y, 14))) a++; } return a / b; });
-    await sleep(600); try { await s.check(); } catch (e) { throw new Error(`${g}: ${e.message}`); } assert(seen.size >= (g === 'hub' ? 12 : 6), `${g} har kun ${seen.size} levende ting`); await s.ctx.close(); out.push(`${g} ${seen.size} ting, ${(del * 100).toFixed(0)} %`);
+    await sleep(600); try { await s.check(); } catch (e) { throw new Error(`${g}: ${e.message}`); } assert(seen.size >= (g === 'hub' ? 25 : 6), `${g} har kun ${seen.size} levende ting`); await s.ctx.close(); out.push(`${g} ${seen.size} ting, ${(del * 100).toFixed(0)} %`);
   }
   return out.join('; ');
 });
@@ -87,6 +87,7 @@ for (const [w, h, mini] of [[1024, 768, 0], [1133, 744, 1], [1366, 1024, 0]]) te
     const s = await open('?test&speed=5&' + q, { w, h, ls: { ver: 2, level: Object.fromEntries(GAMES.map((g) => [g, lv])) } }); await sleep(1500); const k = await s.A(() => { const a = __agnes.toScreen(0, 0), b = __agnes.toScreen(100, 0); return Math.hypot(a.x - b.x, a.y - b.y) / 100; });
     for (const n of await s.nodes()) { if (n.tag === 'gear' || n.tag.startsWith('liv:') || n.tag === 'titut' || !n.w || n.x < -20 || n.x > w + 20) continue; // tandhjulet er til de voksne; kulisser er kun til sjov
       const m = (Math.min(n.w, n.h) + 44) * k * cm; if (m < min) { min = m; what = `${q}/${n.tag} trin ${lv}`; } assert(n.y > -10 && n.y < h + 10, `${q}/${n.tag} ligger uden for skærmen (${Math.round(n.x)},${Math.round(n.y)})`); }
+    if (q === 'hub') for (const [tag, m] of await s.A((ALLE) => __agnes.scene.nodes.filter((n) => n.enabled && (ALLE.includes(n.tag) || (n.bag && n.tag.startsWith('liv:')))).map((n) => [n.tag, Math.min(n.hitW, n.hitH) * n.scale]), ALLE)) { const spil = ALLE.includes(tag), c = (m + (spil ? 44 : 28)) * k * cm; assert(c >= (spil ? 2.5 : 1.8), `verden: ${tag} er kun ${c.toFixed(2)} cm`); }
     await s.ctx.close();
   }
   assert(min >= 1.8, `for lille: ${what} ${min.toFixed(1)} cm`); return `mindste mål ${min.toFixed(1)} cm (${what}, inkl. slør)`;

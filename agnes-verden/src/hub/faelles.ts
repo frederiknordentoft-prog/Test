@@ -9,7 +9,7 @@ import { store } from '../store';
 import { dyb } from './land';
 
 /** Det, verdenen husker, så længe spillet er åbent: bønnestagen bliver stående, mens hun er ude at lege. */
-export const husk = { boenne: 0, sne: 0, sneX: 0, aebler: 0, faar: 0, fisk: 0, flaske: false, krone: false, drage: false, stoej: 0, hilst: false, sagt: new Set<string>(), aeg: [] as number[], juletrae: 0 };
+export const husk = { boenne: 0, sne: 0, sneX: 0, sneV: 0, aebler: 0, faar: 0, fisk: 0, flaske: false, krone: false, drage: false, stoej: 0, hilst: false, sagt: new Set<string>(), aeg: [] as number[], juletrae: 0 };
 /** Tilstand, der gemmes på iPad'en. */
 export const gemt = <T,>(k: string, v: T): T => (store.eget['hub.' + k] as T) ?? v;
 export const gem = (k: string, v: unknown) => { store.eget['hub.' + k] = v; };
@@ -17,9 +17,11 @@ export const gem = (k: string, v: unknown) => { store.eget['hub.' + k] = v; };
 /** Det, der står længere nede, står foran. Alt på jorden ligger mellem 1,2 og 2. */
 export const Z = (y: number, h: number) => 1.2 + (0.8 * y) / h;
 export interface Plads { u: number; v: number; k?: number; w: number; h: number; hy?: number; z?: number }
+/** Mindste trykfelt: 1,8 cm på en iPad mini, når Hub.down lægger sit slør på 14 til hver side. Tegningen må gerne være mindre. */
+export const FINGER = 97;
 /** En levende ting på verdenskortet. Origo er ved jorden. */
 export function ting(s: Hub, id: string, o: Plads, draw: (g: G, n: Liv) => void, svar: Svar[], sjaelden?: Svar): Liv {
-  const y = o.v * s.h; return liv(s, id, draw, { x: o.u * s.w, y, s: (o.k ?? 1) * dyb(o.v), z: o.z ?? Z(y, s.h), w: o.w, h: o.h, hy: o.hy }, svar, sjaelden);
+  const y = o.v * s.h, k = (o.k ?? 1) * dyb(o.v); return liv(s, id, draw, { x: o.u * s.w, y, s: k, z: o.z ?? Z(y, s.h), w: Math.max(o.w, FINGER / k), h: Math.max(o.h, FINGER / k), hy: o.hy }, svar, sjaelden);
 }
 /** Lægger mere til en tings egen opdatering. */
 export function mere(n: Node, f: (dt: number) => void) { const u = n.update; n.update = (dt) => { u?.(dt); f(dt); }; return n; }

@@ -3,24 +3,24 @@ import { fx, starPath } from '../engine/particles';
 import { PAL, clay, line, path, quality, shadow, sprite, type Color } from '../art/kit';
 import { Agnes } from '../art/agnes';
 import { flower } from '../art/things';
-import { AGNES_SPOT, SPOTS, dayPart, grad, landmark } from '../art/places';
+import { AGNES_SPOT, PLADS, SPOTS, STED_K, dayPart, grad, landmark, plads } from '../art/places';
 import { music, say, sfx, speaking, type Line } from '../engine/audio';
-import { clamp, dist, ease, lerp, mix, pick, rand } from '../engine/util';
+import { alpha, clamp, dist, ease, lerp, mix, pick, rand } from '../engine/util';
 import { GAMES, nyesteTegning, save, store, type GameId } from '../store';
 import { go, sleepIfTired, traet } from '../app';
 import { gear } from '../parent';
 import { memory, nav } from '../nav';
 import { flok, Liv, tomt } from '../liv';
 import { fund, HEM } from '../hemmeligheder';
-import { BRED, FJERN, TOP, bede, dyb, fjernt, iSoe, kant, land } from '../hub/land';
+import { BRED, FJERN, SOE, TOP, bede, dis, dyb, fjernt, iSoe, kant, land, type Kasse } from '../hub/land';
 import { idag } from '../hub/tid';
 import { Stempel, Z, gem, gemt, gloed, husk, mere } from '../hub/faelles';
 import { himmel } from '../hub/himmel';
 import { skov } from '../hub/skov';
 import { eng } from '../hub/eng';
-import { soe } from '../hub/soe';
+import { KRYDS, soe } from '../hub/soe';
 import { bakke } from '../hub/bakke';
-import { dage } from '../hub/dage';
+import { PYTTER, dage } from '../hub/dage';
 import { bogknap, krone, vinger } from '../hub/kunst';
 
 const COL: Color[] = ['pink', 'red', 'yellow', 'purple', 'orange', 'blue'];
@@ -31,11 +31,17 @@ const SKUMRING = [['#ffffff', '#ffffff'], ['#fff0ea', '#ffd9c0'], ['#dcd8ff', '#
 /** Orange lys gør sne til sand. Om vinteren er aftenen rosa og blå. */
 const SKUMRING_SNE = [SKUMRING[0], ['#ffeaf2', '#d3d0f6'], SKUMRING[2]];
 type Pt = { x: number; y: number };
+/** De bredeste vartegn gøres lidt mindre, så de står helt inde på deres plads. */
+const SMAL: Partial<Record<GameId, number>> = { kage: 0.85, farver: 0.8, toj: 0.92 };
 
-/** Her kan Agnes stå, uden at noget skjuler hende, når hun løber med verdenen. */
-const STAA: [number, number][] = [[0.515, 0.86], AGNES_SPOT, [1.665, 0.88], [1.985, 0.87], [2.335, 0.77], [2.92, 0.87]];
-/** Ting i klynge: her står hun ved siden af, så hun ikke dækker for de andre. */
-const UDSIGT: Record<string, [number, number]> = { froe: [1.7, 0.8], blomst: [1.19, 0.79], svamp: [0.13, 0.79], faar: [2.94, 0.6] };
+/** Her står Agnes, når hun løber med verdenen: på den åbne eng mellem to spil, først midt på hver skærm og så mellem skærmene. */
+const STAA: [number, number][] = [[0.56, 0.865], AGNES_SPOT, [2.455, 0.865], [3.46, 0.865], [4.435, 0.865], [1.01, 0.865], [2.01, 0.865], [3, 0.865], [3.99, 0.865]];
+/** Står så tæt, at hun ville dække for naboen. Dem og søen ser hun til fra sin egen plads. */
+const KLYNGE = ['blomst', 'svamp'];
+/** Her kommer der krydser fra skattekortet og vandpytter, så der gror ikke blomster. */
+const FLADT = [...KRYDS, ...PYTTER];
+/** Flyver eller ligger fladt, så de er ikke i vejen for nogen. */
+const LUFTIG = ['sommerfugl', 'hund', 'soe', 'pyt'];
 export class Hub extends Scene {
   name = 'hub';
   worldW: number; dag = idag();
@@ -45,8 +51,6 @@ export class Hub extends Scene {
   a = new Agnes(); an!: Node;
   /** Lamper, der lyser om aftenen. */
   lamper: { x: number; y: number; r: number }[] = [];
-  /** Pladser, hvor der ikke må gro blomster. */
-  optaget: [number, number][] = [];
   marks = new Map<GameId, Node>(); private stempler: { n: Node; s: Stempel; b: number }[] = [];
   beds: Pt[] = []; private bed: number[] = []; grow = 1; private sving = new Map<number, number>();
   private easel: HTMLCanvasElement | null = null;
@@ -61,11 +65,11 @@ export class Hub extends Scene {
   enter() {
     const { w } = this; music.play();
     this.maal = this.lys = { dag: 0, aften: 1, nat: 2 }[dayPart()];
-    const start = memory.camX >= 0 ? memory.camX : AGNES_SPOT[0] * w - w / 2; this.cam = this.goal = this.camX = clamp(start, 0, this.worldW - w);
+    const start = memory.camX >= 0 ? memory.camX : w; this.cam = this.goal = this.camX = clamp(start, 0, this.worldW - w);
     this.landskab(); this.steder(); this.agnes();
     himmel(this); skov(this); eng(this); soe(this); bakke(this); dage(this);
     for (const n of this.nodes) if (n instanceof Liv && n.z > 1.1) { const f = n.onDown!; n.onDown = () => { f(); this.hen(n); }; }
-    this.have(); this.knapper();
+    this.have(); this.knapper(); if (this.kom) this.hjem();
     void nyesteTegning().then((d) => { if (!d || !this.alive) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 272; c.height = 192; c.getContext('2d')!.drawImage(im, 0, 0, 272, 192); this.easel = c; URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(new Blob([d], { type: 'image/jpeg' })); });
     void this.greet();
   }
@@ -76,14 +80,16 @@ export class Hub extends Scene {
 
   // ---- Landskab og steder ----
   private landskab() {
-    const { w, h } = this, o = { aar: this.dag.aarstid, sne: this.dag.sne }, k = o.aar + o.sne, N = 5, B = this.worldW / N, FW = w * (1 + (BRED - 1) * FJERN);
+    const { w, h } = this, o = { aar: this.dag.aarstid, sne: this.dag.sne }, k = o.aar + o.sne, N = 8, B = this.worldW / N, FW = w * (1 + (BRED - 1) * FJERN);
     const lag = (z: number, f: (g: G) => void) => { const n = this.add(f, { z }); n.update = () => { n.x = this.camX; }; n.x = this.camX; };
     lag(0.35, (g) => { g.translate(-this.camX * FJERN + FW / 2, h * 0.27); sprite(g, 'hub.fjernt' + k, FW, h * 0.34, (q) => { q.translate(-FW / 2, -h * 0.27); fjernt(q, w, h, o); }, 0.55); });
     lag(0.7, (g) => {
       g.translate(-this.camX, 0);
-      // De skiver, der kan ses, og én mere i ny og næ, så resten er klar, når hun ruller derhen
-      for (let i = 0; i < N; i++) { const x = i * B - 2, b = B + 4; if ((x > this.camX + w || x + b < this.camX) && (this.t < 0.6 || Math.floor(this.takt / 9) % N !== i)) continue; g.save(); g.translate(x + b / 2, h * (TOP + 1) / 2); sprite(g, 'hub.land' + i + k, b, h * (1 - TOP) + 4, (q) => { q.translate(-x - b / 2, (-h * (TOP + 1)) / 2); land(q, w, h, o); }, 0.72); g.restore(); }
+      // De skiver, der kan ses, og i ny og næ naboen, så den er klar, når hun ruller derhen
+      for (let i = 0; i < N; i++) { const x = i * B - 2, b = B + 4; if ((x > this.camX + w || x + b < this.camX) && (x > this.camX + w + b || x + b * 2 < this.camX || this.t < 0.6 || Math.floor(this.takt / 9) % N !== i)) continue; g.save(); g.translate(x + b / 2, h * (TOP + 1) / 2); sprite(g, 'hub.land' + i + k, b, h * (1 - TOP) + 4, (q) => { q.translate(-x - b / 2, (-h * (TOP + 1)) / 2); land(q, w, h, o); }, 0.72); g.restore(); }
     });
+    // Let dis over alt bag spillene, så de sjove ting er roligere i farven end spillene foran
+    const c0 = dis(o); lag(Z(0.62 * h, h), (g) => { const gr = g.createLinearGradient(0, h * 0.18, 0, h * 0.6); for (const [p, a] of [[0, 0], [0.45, 0.3], [0.85, 0.26], [1, 0]]) gr.addColorStop(p, alpha(c0, o.sne === 1 ? a * 0.7 : a)); g.fillStyle = gr; g.fillRect(-2, h * 0.18, w + 4, h * 0.42); });
     // Skumringen ligger over verdenen, men under knapper og medaljer
     const m = this.add((g) => {
       if (this.lys < 0.02) return; const i = Math.min(1, Math.floor(this.lys)), f = this.lys - i, S = this.dag.sne ? SKUMRING_SNE : SKUMRING, c = [0, 1].map((j) => mix(S[i][j], S[i + 1][j], f)), gr = g.createLinearGradient(0, h * 0.18, 0, h * 0.42); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
@@ -93,10 +99,10 @@ export class Hub extends Scene {
     }, { z: 880 }); m.update = () => { m.x = this.camX; };
   }
   private steder() {
-    const { w, h } = this;
+    const { w, h } = this, P = this.add((g) => { g.translate(-P.x, 0); for (const id of GAMES) { const [u, v] = SPOTS[id], k = STED_K(id) * dyb(v); if (!this.seen(u * w)) continue; g.save(); g.translate(u * w, v * h - 2); g.scale(k, k); sprite(g, 'hub.plads', 250, 130, plads, 1.3); g.restore(); } }, { z: 0.74 }); P.update = () => { P.x = this.camX; }; P.x = this.camX;
     GAMES.forEach((id, i) => {
-      const [u, v] = SPOTS[id], y = v * h, k = dyb(v) * (id === 'koekken' ? 1.28 : 1), seed = i * 1.7;
-      const tegn = this.stempel(() => n, 292, id === 'koekken' ? 300 : 210, 40, (g) => landmark(g, id, this.t + seed, id === 'mal' ? this.easel : null)), n: Node = this.add((g) => { if (this.seen(n.x, 200)) tegn(g); }, { x: u * w, y, z: Z(y, h), hitW: 196, hitH: id === 'koekken' ? 210 : 186, hitY: id === 'koekken' ? -100 : -78, scale: 0, tag: id });
+      const [u, v] = SPOTS[id], y = v * h, k = dyb(v) * STED_K(id), seed = i * 1.7;
+      const tegn = this.stempel(() => n, 292, id === 'koekken' ? 300 : 210, 40, (g) => { const s = SMAL[id] ?? 1; g.scale(s, s); landmark(g, id, this.t + seed, id === 'mal' ? this.easel : null); }), n: Node = this.add((g) => { if (this.seen(n.x, 200)) tegn(g); }, { x: u * w, y, z: Z(y, h), hitW: 196, hitH: id === 'koekken' ? 210 : 186, hitY: id === 'koekken' ? -100 : -78, scale: 0, tag: id });
       void this.tween(n, { scale: k }, 0.6, ease.back, 0.1 + (i % 5) * 0.06);
       n.onDown = () => sfx.tap(); n.onTap = () => this.visit(id, n); this.marks.set(id, n);
       this.lamper.push({ x: n.x, y: y - 60 * k, r: id === 'koekken' ? 150 : 104 });
@@ -117,7 +123,7 @@ export class Hub extends Scene {
   /** Hun er med i noget (gynger, glider, hopper), og kan ikke gå imens. */
   optagetAf: ((dt: number) => void) | null = null;
   private agnes() {
-    const { w, h } = this, s = memory.last ? SPOTS[memory.last] : null, p = s && memory.camX >= 0 ? { x: s[0] * w + (s[0] > 2.8 ? -1 : 1) * 40, y: s[1] * h + 26 } : { x: AGNES_SPOT[0] * w, y: AGNES_SPOT[1] * h };
+    const { w, h } = this, s = memory.last && memory.camX >= 0 ? SPOTS[memory.last] : null, [u, v] = s ?? AGNES_SPOT, p = { x: u * w, y: v * h }; this.kom = !!s;
     if (this.dag.sne === 1) this.a.outfit = { head: 'hue', neck: 'halstorklaede' }; else if (this.dag.aarstid === 'sommer') this.a.outfit = { head: 'solhat' };
     const paa = gemt<Record<string, boolean>>('paa', {}), tegn = this.stempel(() => n, 330, 390, 40, (g) => { if (paa.vinger) vinger(g, this.t); this.a.draw(g); if (paa.krone) { g.translate(0, -278 - this.a['hop']); g.rotate(this.a['tilt']); krone(g, 1.05); } }, () => 2, 0.74);
     const n = this.an = this.add((g) => { g.scale(this.side < 0 && this.rute.length ? -1 : 1, 1); tegn(g); }, { ...p, z: Z(p.y, h), scale: 0.66 * dyb(p.y / h), hitW: 150, hitH: 320, hitY: -150, tag: 'agnes' });
@@ -129,21 +135,42 @@ export class Hub extends Scene {
     };
     if (paa.glimt) mere(n, () => { if (this.rute.length && Math.random() < 0.35) fx.emit({ x: n.x + rand(20, -20), y: n.y - rand(60), vy: -20, life: 0.9, size: 14, color: pick(['#ffd75e', '#ff8fba', '#8fd6f5']), kind: 'star' }); });
   }
+  /** Hun kommer ud fra et spil og går hen på sin plads ved siden af. */
+  private kom = false;
+  private hjem() { const [x, y] = this.hvil(); this.gaa(x, y, () => this.a.react('wave', 1)); }
+  /** Den af hendes pladser, der er tættest på midten af billedet. */
+  private hvil(): [number, number] { const { w, h } = this, m = this.camX + w / 2, l = STAA.filter(([u]) => this.seen(u * w, -64)).sort((a, b) => Math.abs(a[0] * w - m) - Math.abs(b[0] * w - m)), [u, v] = l[0] ?? [m / w, 0.865]; return [this.ledig(u * w, v * h), v * h]; }
+  /** Kasser om alt, der står på jorden: spillene med deres plads og de sjove ting. */
+  private kasser(): Kasse[] {
+    const { w, h } = this, l = GAMES.map((id): Kasse => { const [u, v] = SPOTS[id], k = STED_K(id) * dyb(v); return [u * w - PLADS * k, v * h - (id === 'koekken' ? 210 : 165) * k, u * w + PLADS * k, v * h + 42 * k]; });
+    for (const n of this.nodes) if (n instanceof Liv && n.enabled && n.z >= 1.2 && n.z < 2 && !LUFTIG.includes(n.tag.slice(4))) { const b = (n.hitW * n.scale) / 2, y = n.y + n.hitY * n.scale, d = (n.hitH * n.scale) / 2; l.push([n.x - b, y - d, n.x + b, Math.max(n.y, y + d)]); }
+    return l;
+  }
+  /** Kan noget, der er 2b bredt og H højt, stå med fødderne i (x, y) uden at dække et spil, stå oven i en ting eller i vandet? */
+  frit(x: number, y: number, b: number, H: number, K = this.kasser()) { const { w, h } = this, pil = y < h * 0.62 ? 112 : 0, c0 = this.camX; return x > c0 + b + (c0 > 30 ? pil : 0) && x < c0 + w - b - (c0 < this.worldW - w - 30 ? pil : 0) && !iSoe(x / w, y / h, 1.14) && !K.some(([a, t, c, d]) => x + b > a && x - b < c && y > t && y - H < d); }
+  /** Det nærmeste x, hvor der er plads til Agnes. */
+  private ledig(x: number, y: number) { const k = dyb(y / this.h), K = this.kasser(); for (let d = 0; d < this.w; d += 20) for (const s of [1, -1]) if (this.frit(x + s * d, y, 72 * k, 185 * k, K)) return x + s * d; return x; }
+  /** En tom plads til noget nyt i nærheden af x: helst forrest, ellers bagved. Agnes' egne pladser er ikke tomme. */
+  tomPlads(x: number): [number, number] {
+    const { w, h } = this, K = this.kasser(); for (const [u, v] of STAA) K.push([u * w - 60, v * h - 190, u * w + 60, v * h]);
+    for (const v of [0.865, 0.56]) for (let d = 0; d < w * 0.6; d += 16) for (const q of [x + d, x - d]) if (this.frit(q, v * h, 62 * dyb(v), 170 * dyb(v), K)) return [q / w, v];
+    return [Math.round(x / w - 0.5) + 0.64, 0.6];
+  }
   /** Går Agnes til (x, y), uden om søen, og gør så noget. */
   gaa(x: number, y: number, efter: (() => void) | null = null, sek = 1.1) {
     if (this.leaving || this.optagetAf) return; const n = this.an, { w, h } = this, r: Pt[] = [];
-    x = clamp(x, 40, this.worldW - 40); y = clamp(y, h * 0.45, h * 0.985); if (iSoe(x / w, y / h, 1.12)) y = y < h * 0.54 ? h * 0.445 : h * 0.725;
+    x = clamp(x, 40, this.worldW - 40); y = clamp(y, h * 0.45, h * 0.985); if (iSoe(x / w, y / h, 1.12)) y = h * 0.61;
     // Er hun langt væk, dukker hun op i kanten af billedet
-    if (!this.seen(n.x, 60)) { n.x = this.camX + (n.x < this.camX ? -60 : this.w + 60); n.y = clamp(iSoe(n.x / w, n.y / h, 1.2) ? h * 0.77 : n.y, h * 0.5, h * 0.95); }
-    for (let i = 1; i < 12; i++) if (iSoe((n.x + ((x - n.x) * i) / 12) / w, (n.y + ((y - n.y) * i) / 12) / h, 1.05)) { const op = n.y < h * 0.5 && y < h * 0.5 ? 0.435 : 0.765; for (const u of [1.7, 2.0, 2.3]) if ((u * w - n.x) * (u * w - x) < 0) r.push({ x: u * w, y: h * (op + (u === 2 && op > 0.5 ? 0.02 : 0)) }); r.sort((a, b) => (a.x - b.x) * Math.sign(x - n.x)); break; }
+    if (!this.seen(n.x, 60)) { n.x = this.camX + (n.x < this.camX ? -60 : this.w + 60); n.y = clamp(iSoe(n.x / w, n.y / h, 1.2) ? h * 0.62 : n.y, h * 0.5, h * 0.95); }
+    for (let i = 1; i < 12; i++) if (iSoe((n.x + ((x - n.x) * i) / 12) / w, (n.y + ((y - n.y) * i) / 12) / h, 1.05)) { for (const u of [SOE.u - 0.37, SOE.u, SOE.u + 0.37]) if ((u * w - n.x) * (u * w - x) < 0) r.push({ x: u * w, y: h * 0.615 }); r.sort((a, b) => (a.x - b.x) * Math.sign(x - n.x)); break; }
     r.push({ x, y }); let d = 0, p: Pt = n; for (const q of r) { d += dist(p.x, p.y, q.x, q.y); p = q; }
     this.rute = r; this.fart = Math.max(330, d / sek); this.efter = efter; this.side = r[0].x < n.x ? -1 : 1;
   }
   /** Hen til en ting, og så en reaktion, når hun er der. */
   hen(n: Node) {
-    const e = this.an, fast = UDSIGT[n.tag.slice(4)]; if (fast) { this.gaa(fast[0] * this.w, fast[1] * this.h, () => this.a.react('cheer', 1.2)); return; }
-    const b = (n.hitW * n.scale) / 2 + 40; let s = e.x < n.x ? -1 : 1; const x = n.x + s * b; if (x < this.camX + 60 || x > this.camX + this.w - 60) s = -s;
-    this.gaa(n.x + s * b, clamp(n.y + 12, this.h * 0.46, this.h * 0.97), () => { this.a.lookAt((n.x - e.x) * 2, -20); this.a.react(pick(['cheer', 'wave', 'point', 'cheer'] as const), 1.3); if (Math.random() < 0.14 && !speaking) void say(pick(['hub.ih', 'hub.se', 'hub.sjovt'] as const)); });
+    const e = this.an, { w, h } = this; if (KLYNGE.includes(n.tag.slice(4)) || iSoe(n.x / w, n.y / h, 1.3)) { const [x, y] = this.hvil(); this.gaa(x, y, () => { this.a.lookAt(n.x - e.x, n.y - e.y); this.a.react('cheer', 1.3); }, 0.7); return; }
+    const y = clamp(n.y + 8, h * 0.46, h * 0.97), b = (n.hitW * n.scale) / 2 + 60 * dyb(y / h), x = [-1, 1].map((s) => [this.ledig(n.x + s * b, y), n.x + s * b]).sort((p, q) => Math.abs(p[0] - p[1]) - Math.abs(q[0] - q[1]) || Math.abs(p[0] - e.x) - Math.abs(q[0] - e.x))[0][0];
+    this.gaa(x, y, () => { this.a.lookAt((n.x - e.x) * 2, -20); this.a.react(pick(['cheer', 'wave', 'point', 'cheer'] as const), 1.3); if (Math.random() < 0.14 && !speaking) void say(pick(['hub.ih', 'hub.se', 'hub.sjovt'] as const)); });
   }
   /** Agnes er med i legen: styr får et kald pr. billede, til slut kommer hun ned på jorden igen. */
   private medTryk: (() => void) | null = null;
@@ -155,29 +182,31 @@ export class Hub extends Scene {
     while (left > 0 && this.rute.length) { const p = this.rute[0], d = dist(n.x, n.y, p.x, p.y); if (Math.abs(p.x - n.x) > 2) this.side = p.x < n.x ? -1 : 1; if (d <= left) { n.x = p.x; n.y = p.y; left -= d; this.rute.shift(); } else { n.x += ((p.x - n.x) / d) * left; n.y += ((p.y - n.y) / d) * left; left = 0; } }
     if (gik) { n.rot = Math.sin(this.t * 15) * 0.07; n.z = Z(n.y, h); n.scale = lerp(n.scale, 0.66 * dyb(n.y / h), Math.min(1, dt * 9)); if (!this.rute.length) { n.rot = 0; const f = this.efter; this.efter = null; f?.(); } }
     // Ruller hun verdenen, løber Agnes med
-    else if (!this.pan && Math.abs(this.vel) < 90 && !this.seen(n.x, -70)) { const l = STAA.filter(([u]) => this.seen(u * this.w, -120)).sort((a, b) => Math.abs(a[0] * this.w - n.x) - Math.abs(b[0] * this.w - n.x)), [u, v] = l[0] ?? [(this.camX + this.w / 2) / this.w, 0.8]; this.gaa(u * this.w, v * h, () => this.a.react('wave', 1)); }
+    else if (!this.pan && Math.abs(this.vel) < 90 && !this.seen(n.x, -70)) this.hjem();
   }
 
   // ---- Blomster: én for hvert spil. De gror der, hvor hun er, og bliver stående ----
   private have() {
-    const { w, h } = this; this.beds = bede(w, h, [...this.optaget, [AGNES_SPOT[0], AGNES_SPOT[1]]]);
-    const N = Math.min(store.flowers, this.beds.length), b = (this.bed = gemt<number[]>('bede', []).filter((i, k, l) => i < this.beds.length && l.indexOf(i) === k).slice(0, N)), midt = this.camX + w / 2;
-    while (b.length < N) { const fri = this.beds.map((_, i) => i).filter((i) => !b.includes(i)), ny = b.length === N - 1; fri.sort((i, j) => (ny ? Math.abs(this.beds[i].x - midt) - Math.abs(this.beds[j].x - midt) : ((i * 37) % 131) - ((j * 37) % 131))); b.push(fri[ny ? Math.floor(rand(Math.min(5, fri.length))) : 0]); }
-    gem('bede', b); save();
+    const { w, h } = this, kasser = this.kasser().map(([a, b, c, d], i): Kasse => (i < GAMES.length ? [a - 24, b - 90, c + 24, d + 24] : [a, b, c, d])); for (const [u, v] of [...STAA, ...FLADT]) kasser.push([u * w - 40, v * h - 190, u * w + 40, v * h + 20]);
+    this.beds = bede(w, h, kasser); const midt = this.camX + w / 2;
+    // Hele totter ad gangen. Den nyeste kommer der, hvor hun er
+    const N = Math.min(store.flowers, this.beds.length), b = (this.bed = gemt<number[]>('totter', []).filter((i, k, l) => i < this.beds.length && l.indexOf(i) === k).slice(0, N));
+    while (b.length < N) { const fri = this.beds.map((_, i) => i).filter((i) => !b.includes(i)), ny = b.length === N - 1, tom = (i: number) => +![0, 1, 2].some((j) => b.includes(i - (i % 3) + j)), pris = (i: number) => (ny ? Math.abs(this.beds[i].x - midt) : (Math.floor(i / 3) * 7) % 31) + tom(i) * (ny ? 200 : 40); fri.sort((i, j) => pris(i) - pris(j)); b.push(fri[0]); }
+    gem('totter', b); save();
     const n = this.add((g) => {
       g.translate(-this.camX, 0);
       b.forEach((i, k) => {
-        const p = this.beds[i], hop = this.sving.get(i) ?? 0, s = (k === N - 1 ? this.grow : 1) * dyb(p.y / h) * (1 + (i % 4) * 0.06) * (1 + hop * 0.35); if (s <= 0 || !this.seen(p.x, 40)) return;
+        const p = this.beds[i], hop = this.sving.get(i) ?? 0, s = (k === N - 1 ? this.grow : 1) * 0.6 * dyb(p.y / h) * (1 + hop * 0.35); if (s <= 0 || !this.seen(p.x, 40)) return;
         g.save(); g.translate(p.x, p.y); g.rotate(Math.sin(this.t * 1.4 + i) * 0.06 + Math.sin(this.t * 22) * 0.2 * hop); g.scale(s, s); g.translate(0, -30); sprite(g, 'hub.fl' + (i % 6) + (i % 3), 76, 84, (q) => { q.translate(0, 30); flower(q, i, PAL[COL[i % 6]], 1.12); }); g.restore();
       });
     }, { z: 0.75 }); n.update = (dt) => { n.x = this.camX; for (const [i, v] of this.sving) if (v - dt <= 0) this.sving.delete(i); else this.sving.set(i, v - dt); };
   }
   /** Et tryk ved siden af det hele: en blomst synger, stjerner på himlen glimter, og på jorden går Agnes derhen. */
   private tomt(x: number, y: number) {
-    const { h } = this, i = this.bed.find((k) => Math.hypot(this.beds[k].x - x, this.beds[k].y - 34 - y) < 44);
-    if (i !== undefined) { this.sving.set(i, 1); sfx.count(1 + (i % 5)); fx.sparkle(this.beds[i].x, this.beds[i].y - 46, PAL[COL[i % 6]], 9, 200); if (Math.random() < 0.35) flok(this, this.beds[i].x, this.beds[i].y - 40, pick(['bi', 'sommerfugl', 'mariehoene'] as const), 1, 5); this.gaa(this.beds[i].x + 60, this.beds[i].y + 14); return; }
+    const { h } = this, afst = (k: number) => Math.hypot(this.beds[k].x - x, this.beds[k].y - 24 - y), i = this.bed.filter((k) => afst(k) < 46).sort((p, q) => afst(p) - afst(q))[0] as number | undefined;
+    if (i !== undefined) { this.sving.set(i, 1); sfx.count(1 + (i % 5)); fx.sparkle(this.beds[i].x, this.beds[i].y - 46, PAL[COL[i % 6]], 9, 200); if (Math.random() < 0.35) flok(this, this.beds[i].x, this.beds[i].y - 40, pick(['bi', 'sommerfugl', 'mariehoene'] as const), 1, 5); this.gaa(this.ledig(this.beds[i].x + 60, this.beds[i].y), this.beds[i].y); return; }
     if (y < h * (kant(x / this.w) - 0.01)) { this.paaHimmel(x, y); this.a.lookAt(x - this.an.x, y - this.an.y + 160); return; }
-    tomt(this, x, y, h * 0.4); if (!iSoe(x / this.w, y / h, 1)) this.gaa(x, y + 10, () => this.a.react('cheer', 0.9));
+    tomt(this, x, y, h * 0.4); if (!iSoe(x / this.w, y / h, 1)) this.gaa(this.ledig(x, y + 10), y + 10, () => this.a.react('cheer', 0.9));
   }
   /** Udskiftes af himlen (stjerner om natten, fyrværkeri til nytår). */
   paaHimmel: (x: number, y: number) => void = (x, y) => { if (Math.random() < 0.5) flok(this, x, y, 'boble', 2, 20); else { sfx.tick(); fx.sparkle(x, y, '#fff3c4', 8, 160); } };
@@ -194,7 +223,7 @@ export class Hub extends Scene {
     for (const s of [0, 1]) {
       const n = this.add((g) => { g.translate((s ? 1 : -1) * (this.idle > 7 ? Math.abs(Math.sin(this.t * 4)) * 9 : Math.sin(this.t * 2) * 3), 0); g.scale(s ? 1 : -1, 1); sprite(g, 'hub.pil', 120, 130, (q) => { shadow(q, 0, 48, 44, 0.2); clay(q, path((p) => { p.moveTo(-36, -40); p.lineTo(6, -40); p.quadraticCurveTo(16, -40, 22, -32); p.lineTo(44, -6); p.quadraticCurveTo(48, 0, 44, 6); p.lineTo(22, 32); p.quadraticCurveTo(16, 40, 6, 40); p.lineTo(-36, 40); p.quadraticCurveTo(-46, 40, -46, 30); p.lineTo(-46, -30); p.quadraticCurveTo(-46, -40, -36, -40); }), '#ffb35c', -40, 40, 7); line(q, '#fffaf0', 12, (p) => { p.moveTo(-10, -18); p.lineTo(12, 0); p.lineTo(-10, 18); }); }); }, { y: h * 0.4, z: 930, hitW: 104, hitH: 116, tag: s ? 'btn-right' : 'btn-left' });
       this.fast(n, s ? w - 58 : 58); mere(n, (dt) => { const on = s ? this.goal < this.worldW - w - 30 : this.goal > 30; n.enabled = on && !this.leaving; n.alpha = clamp(n.alpha + (on ? 4 : -7) * dt); });
-      n.alpha = 0; n.onDown = () => sfx.tap(); n.onTap = () => { sfx.whoosh(); this.rul(this.goal + (s ? 0.72 : -0.72) * w, 26); };
+      n.alpha = 0; n.onDown = () => sfx.tap(); n.onTap = () => { sfx.whoosh(); const p = this.goal / w; this.rul((s ? Math.floor(p + 0.3) + 1 : Math.ceil(p - 0.3) - 1) * w, 26); }; // en hel skærm ad gangen, så spillene altid står midt i billedet
     }
   }
 
@@ -222,7 +251,7 @@ export class Hub extends Scene {
     const p = this.pan, dragged = this.moved.delete(id); if (this.venter?.id === id) { if (cancelled) this.venter = null; else this.svar(); }
     if (dragged) super.up(id, -9999, -9999, true); else super.up(id, x - this.lag, y, cancelled);
     if (p?.id !== id) return; this.pan = null; if (!p.on) return;
-    const a = p.hist[0], b = p.hist.at(-1)!, v = this.t - b.t > 0.08 || cancelled ? 0 : -(b.x - a.x) / Math.max(0.016, b.t - a.t); this.vel = clamp(v, -4200, 4200); this.rul(this.cam + this.vel * 0.34, 34);
+    const a = p.hist[0], b = p.hist.at(-1)!, v = this.t - b.t > 0.08 || cancelled ? 0 : -(b.x - a.x) / Math.max(0.016, b.t - a.t); this.vel = clamp(v, -4200, 4200); const til = this.cam + this.vel * 0.34, side = Math.round(til / this.w) * this.w; this.rul(Math.abs(til - side) < this.w * 0.14 ? side : til, 34);
   }
   private stepCam(dt: number) {
     if (!this.pan) { const o = Math.sqrt(this.soft), d = this.cam - this.goal, e = Math.exp(-o * dt), k = (this.vel + o * d) * dt; this.cam = this.goal + (d + k) * e; this.vel = (this.vel - o * k) * e; if (Math.abs(this.cam - this.goal) < 0.3 && Math.abs(this.vel) < 4) { this.cam = this.goal; this.vel = 0; } }
@@ -245,7 +274,7 @@ export class Hub extends Scene {
   /** Dagens første hilsen. Sættes af dage.ts, når der er fest eller besøg. */
   hilsen: () => Line | null = () => null;
   /** Kører hen til det nye, der lige er kommet i verdenen. */
-  private vis(n: number) { const u = { 12: 1.95, 16: 1.55, 20: 2.75, 30: 2.9 }[n]; if (u) this.rul(u * this.w - this.w / 2, 5); }
+  private vis(n: number) { const u = { 12: 3.5, 16: 2.5, 20: 4.5, 30: 4.5 }[n]; if (u) this.rul(u * this.w - this.w / 2, 5); }
 
   update(dt: number) {
     if (traet(this) && !this.leaving) { this.leaving = true; sleepIfTired(); }
