@@ -122,6 +122,15 @@ for (const [n, list] of [['a', ['hub', 'spil=koekken', 'spil=puslespil', 'spil=t
 
 test('staaende', async () => { const s = await open('?test&speed=3&spil=toj', { w: 820, h: 1180 }); const r = await playthrough(s, { max: 90, name: 'staaende', shots: 1 }); await s.check(); await s.ctx.close(); return `spillet igennem drejet, ${r.moves} handlinger`; });
 
+test('hele-skaerme', async () => { // tryk, mens verdenen ruller: den falder altid til ro på en hel skærm, og hun kommer hjem til det spil, hun var i
+  const s = await open('?test&hub', { ls: { ver: 2, flowers: 30 } }), R = { x: 1122, y: 328 }, V = { x: 58, y: 328 }; await sleep(900);
+  for (const [fra, pil, ekstra, ms] of [[3, R, R, 250], [3, R, R, 450], [1, V, V, 250], [1, V, V, 500], [0, R, { x: 560, y: 560 }, 300], [2, R, { x: 560, y: 60 }, 300], [1, R, R, 200]]) {
+    await s.A((i) => { const c = __agnes.scene; c.cam = c.goal = i * c.w; }, fra); await sleep(700); await s.tap(pil); await sleep(ms); await s.tap(ekstra); await sleep(2600);
+    const c = await s.A(() => __agnes.scene.cam / __agnes.scene.w); assert(Math.abs(c - Math.round(c)) < 0.01, `står midt imellem: ${c.toFixed(2)} efter ${JSON.stringify([fra, ms])}`);
+  }
+  await s.A(() => { const c = __agnes.scene; c.cam = 0.66 * c.w; c.visit('puslespil', c.marks.get('puslespil')); }); await until(s, () => __agnes.scene.name === 'puslespil'); await sleep(900); await s.A(() => __agnes.hub()); await until(s, () => __agnes.scene.name === 'hub'); assert((await s.A(() => __agnes.scene.cam)) === 0, 'kom ikke hjem til puslespillets skærm');
+  await s.check(); await s.ctx.close(); return '7 afbrudte ture ender på en hel skærm';
+});
 test('gemt', async () => { // gamle data flyttes til de nye trin, og intet går tabt ved genstart
   const s = await open('?test&hub', { ls: { flowers: 7, level: { kage: 4, tog: 1 }, plays: { kage: 3 }, hair: '#4a332c' } }); await sleep(400);
   let v = await s.A(() => ({ f: __agnes.store.flowers, l: __agnes.store.level, h: __agnes.store.hair })); assert(v.f === 7 && v.l.kage === 6 && v.l.tog === 3 && v.h === '#4a332c', 'flyttet forkert: ' + JSON.stringify(v));

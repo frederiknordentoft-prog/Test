@@ -61,6 +61,8 @@ export class Scene {
   nodes: Node[] = [];
   t = 0;
   alive = true;
+  /** Scenen viser en anden dag end i dag og skal bygges om, når appen tages frem igen. */
+  get foraeldet() { return false; }
   /** Kaldes, før scenen bygges om efter en fejl, så barnet ikke mister det, hun har nået. */
   bevar() {}
   /** Sekunder siden sidste berøring – styrer hjælpen. */

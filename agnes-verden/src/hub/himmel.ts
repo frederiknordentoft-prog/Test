@@ -9,7 +9,7 @@ import { store } from '../store';
 import { dyret, flok, fugl, liv, snak, voks, type Liv } from '../liv';
 import { fund } from '../hemmeligheder';
 import { har } from '../gaver';
-import { FJERN, SOE, iSoe } from './land';
+import { SOE, iSoe } from './land';
 import { engang, husk, ikon, mere, still, ting } from './faelles';
 
 /** Ting på himlen følger kun lidt med kameraet: dybde 0 = står stille på skærmen, 1 = følger landet. */
@@ -118,7 +118,7 @@ function regnbuen(h: Hub) {
 
 // ---- Slottet i det fjerne ----
 function slottet(h: Hub) {
-  let lys = 0, flag = 0; const X = h.w * 0.87, n: Liv = liv(h, 'slot', (g) => {
+  let lys = 0, flag = 0; const X = h.w * 0.9, n: Liv = liv(h, 'slot', (g) => {
     still(g, 'slot', 210, 190, 20, (q) => {
       clay(q, path((p) => { p.moveTo(-104, 20); p.quadraticCurveTo(-70, -34, 0, -38); p.quadraticCurveTo(70, -34, 104, 20); p.closePath(); }), h.dag.sne ? '#e4ecf8' : '#a9cfa0', -38, 20, 0); const v = '#fbd7ea', t = '#a98be8';
       for (const [x, y, b, H] of [[-52, -22, 28, 66], [52, -22, 28, 66], [0, -26, 40, 104]] as const) { clay(q, box(x - b / 2, y - H, b, H, 3), v, y - H, y, 2); clay(q, path((p) => { p.moveTo(x - b * 0.72, y - H + 2); p.lineTo(x, y - H - b * 1.35); p.lineTo(x + b * 0.72, y - H + 2); p.closePath(); }), t, y - H - b, y - H, 2); }
@@ -130,7 +130,7 @@ function slottet(h: Hub) {
     () => { lys = 1.6; sfx.magic(); }, () => { lys = 1; for (let i = 0; i < 3; i++) void h.wait(i * 0.35).then(() => brag(n.x + rand(80, -80), n.y - 120 - rand(40), 0.5)); }, () => { flag = 1; sfx.toot(); void h.wait(1).then(() => { flag = 0; }); flok(h, n.x, n.y - 110, 'fugl', 3, 30); },
     () => { lys = 1; sfx.toot(); snak('hub.slot'); fx.hearts(n.x, n.y - 120, 5); },
   ]);
-  mere(n, (dt) => { lys -= dt; }); svaev(h, n, FJERN); mere(n, () => { n.enabled = h.seen(n.x, 0); });
+  mere(n, (dt) => { lys -= dt; }); svaev(h, n, 0.19); mere(n, () => { n.enabled = h.seen(n.x, 0); }); // frit af kanten og pilen på alle fem skærme
 }
 /** Et stykke fyrværkeri. */
 export function brag(x: number, y: number, k = 1) {

@@ -198,5 +198,5 @@ canvas.addEventListener('touchend', unlock);
 for (const t of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart'] as const) {
   document.addEventListener(t, (e) => { if (e.cancelable && !(e.target as HTMLElement).closest?.('dialog')) e.preventDefault(); }, opt);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { hush(); for (const id of [...ids]) { ids.delete(id); scene.up(id, -9999, -9999, true); } save(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hush(); for (const id of [...ids]) { ids.delete(id); scene.up(id, -9999, -9999, true); } save(); } else if (scene?.foraeldet && !way) swap(make); });
 export { music };

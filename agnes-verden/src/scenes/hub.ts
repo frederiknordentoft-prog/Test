@@ -37,7 +37,7 @@ const SMAL: Partial<Record<GameId, number>> = { kage: 0.85, farver: 0.8, toj: 0.
 /** Her står Agnes på hver af de fem skærme: på den åbne eng mellem to spil. */
 const STAA: [number, number][] = [[0.555, 0.865], AGNES_SPOT, [2.475, 0.865], [3.48, 0.865], [4.463, 0.865]];
 /** Står så tæt, at hun ville dække for naboen. Dem og søen ser hun til fra sin egen plads. */
-const KLYNGE = ['blomst', 'svamp', 'faar'];
+const KLYNGE = ['snemand', 'blomst', 'svamp', 'faar'];
 /** Flyver eller ligger fladt, så de er ikke i vejen for nogen. */
 const LUFTIG = ['sommerfugl', 'hund', 'soe', 'pyt'];
 export class Hub extends Scene {
@@ -45,7 +45,9 @@ export class Hub extends Scene {
   worldW: number; dag = idag();
   /** 0 = dag, 1 = aften, 2 = nat. Glider mod maal; et tryk på solen kan lave nat midt om dagen. */
   lys = 0; maal = 0;
-  takt = 0; leaving = false;
+  takt = 0; leaving = false; private del = dayPart();
+  /** Skærmen med det spil, hun er på vej ind i: dér kommer hun hjem til. */
+  private hjemme: number | null = null;
   a = new Agnes(); an!: Node;
   /** Lamper, der lyser om aftenen. */
   lamper: { x: number; y: number; r: number }[] = [];
@@ -53,7 +55,7 @@ export class Hub extends Scene {
   beds: Pt[] = []; private bed: number[] = []; grow = 1; private sving = new Map<number, number>();
   private easel: HTMLCanvasElement | null = null;
   cam = 0; goal = 0; private vel = 0; private soft = 40;
-  private pan: { id: number; x: number; y: number; cam: number; on: boolean; hist: { x: number; t: number }[] } | null = null;
+  private pan: { id: number; x: number; y: number; cam: number; maal: number; on: boolean; hist: { x: number; t: number }[] } | null = null;
   private moved = new Set<number>(); private venter: { id: number; n: Node | null; x: number; y: number; t: number } | null = null; private lag = 0;
   constructor(w: number, h: number) { super(w, h); this.worldW = BRED * w; }
   get nat() { return this.lys > 1.45; }
@@ -62,8 +64,8 @@ export class Hub extends Scene {
 
   enter() {
     const { w } = this; music.play();
-    this.maal = this.lys = { dag: 0, aften: 1, nat: 2 }[dayPart()];
-    const start = memory.camX >= 0 ? Math.round(memory.camX / w) * w : w; this.cam = this.goal = this.camX = clamp(start, 0, this.worldW - w);
+    this.maal = this.lys = { dag: 0, aften: 1, nat: 2 }[this.del];
+    this.cam = this.goal = this.camX = clamp(memory.skaerm < 0 ? 1 : Math.round(memory.skaerm), 0, BRED - 1) * w;
     this.landskab(); this.steder(); this.agnes();
     himmel(this); skov(this); eng(this); soe(this); bakke(this); dage(this);
     for (const n of this.nodes) if (n instanceof Liv && n.z > 1.1) { const f = n.onDown!; n.onDown = () => { f(); this.hen(n); }; }
@@ -71,7 +73,9 @@ export class Hub extends Scene {
     void nyesteTegning().then((d) => { if (!d || !this.alive) return; const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 272; c.height = 192; c.getContext('2d')!.drawImage(im, 0, 0, 272, 192); this.easel = c; URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(new Blob([d], { type: 'image/jpeg' })); });
     void this.greet();
   }
-  leave() { memory.camX = this.cam; for (const { s } of this.stempler) s.slip(); if (this.easel) this.easel.width = 0; }
+  /** Væk siden i går? Så skal dagens gæst, fest og lys med. */
+  get foraeldet() { return !this.leaving && (idag().nr !== this.dag.nr || dayPart() !== this.del); }
+  leave() { memory.skaerm = this.hjemme ?? this.cam / this.w; for (const { s } of this.stempler) s.slip(); if (this.easel) this.easel.width = 0; }
   seen(x: number, luft = 170) { return x > this.camX - luft && x < this.camX + this.w + luft; }
   /** En levende figur med mange streger: fornyes højst 30 gange i sekundet, og lærredet slippes uden for skærmen. */
   stempel(n: () => Node, b: number, op: number, ned: number, f: (g: G) => void, hver = () => 3, zoom = 1) { const s = new Stempel(b, op, ned, hver, f, zoom); let e: { n: Node; s: Stempel; b: number } | null = null; return (g: G) => { if (!e) this.stempler.push((e = { n: n(), s, b })); s.tegn(g, this.takt); }; }
@@ -108,7 +112,7 @@ export class Hub extends Scene {
   }
   private visit(id: GameId, n: Node) {
     if (this.leaving) return; this.leaving = true; this.slip();
-    n.poke(9); sfx.yes(); music.pause(); memory.last = id; fx.sparkle(n.x, n.y - 90); void say(`g.${id}` as Line);
+    n.poke(9); sfx.yes(); music.pause(); memory.last = id; this.hjemme = Math.floor(SPOTS[id][0]); fx.sparkle(n.x, n.y - 90); void say(`g.${id}` as Line);
     // Agnes løber derhen og ind
     const e = this.an; this.rute = []; this.goal = this.cam; this.vel = 0; if (!this.seen(e.x, -60)) { e.x = this.camX + (n.x > this.camX + this.w / 2 ? -60 : this.w + 60); e.y = n.y; }
     this.side = n.x < e.x ? -1 : 1; this.a.react('cheer', 2); e.z = 870; e.rot = 0;
@@ -121,7 +125,7 @@ export class Hub extends Scene {
   /** Hun er med i noget (gynger, glider, hopper), og kan ikke gå imens. */
   optagetAf: ((dt: number) => void) | null = null;
   private agnes() {
-    const { w, h } = this, s = memory.last && memory.camX >= 0 ? SPOTS[memory.last] : null, [u, v] = s ?? AGNES_SPOT, p = { x: u * w, y: v * h }; this.kom = !!s;
+    const { w, h } = this, s = memory.last && memory.skaerm >= 0 ? SPOTS[memory.last] : null, [u, v] = s ?? AGNES_SPOT, p = { x: u * w, y: v * h }; this.kom = !!s;
     if (this.dag.sne === 1) this.a.outfit = { head: 'hue', neck: 'halstorklaede' }; else if (this.dag.aarstid === 'sommer') this.a.outfit = { head: 'solhat' };
     const paa = gemt<Record<string, boolean>>('paa', {}), tegn = this.stempel(() => n, 330, 390, 40, (g) => { if (paa.vinger) vinger(g, this.t); this.a.draw(g); if (paa.krone) { g.translate(0, -278 - this.a['hop']); g.rotate(this.a['tilt']); krone(g, 1.05); } }, () => 2, 0.74);
     const n = this.an = this.add((g) => { g.scale(this.side < 0 && this.rute.length ? -1 : 1, 1); tegn(g); }, { ...p, z: Z(p.y, h), scale: 0.66 * dyb(p.y / h), hitW: 150, hitH: 320, hitY: -150, tag: 'agnes' });
@@ -152,7 +156,7 @@ export class Hub extends Scene {
   tomPlads(x: number): [number, number] {
     const { w, h } = this, K = this.kasser(); for (const [u, v] of STAA) K.push([u * w - 60, v * h - 190, u * w + 60, v * h]); for (const { x, y } of this.beds) K.push([x - 19, y - 42, x + 19, y]);
     for (const v of [0.865, 0.56]) for (let d = 0; d < w * 0.6; d += 16) for (const q of [x + d, x - d]) if (this.frit(q, v * h, 62 * dyb(v), 170 * dyb(v), K)) return [q / w, v];
-    return [Math.round(x / w - 0.5) + 0.64, 0.6];
+    return [Math.round(this.goal / w) + 0.063, 0.93]; // forrest i hjørnet
   }
   /** Går Agnes til (x, y), uden om søen, og gør så noget. */
   gaa(x: number, y: number, efter: (() => void) | null = null, sek = 1.1) {
@@ -192,6 +196,8 @@ export class Hub extends Scene {
     // De første bliver små totter i alle bedene, før bedene vokser. Den nyeste kommer der, hvor hun er
     const N = Math.min(store.flowers, this.beds.length), b = (this.bed = gemt<number[]>('bed', []).filter((i, k, l) => i < this.beds.length && l.indexOf(i) === k).slice(0, N));
     while (b.length < N) { const pris = (i: number) => { const s = i % PR_BED, n = Math.floor(i / PR_BED); return b.length === N - 1 ? Math.abs(this.beds[i - s].x - midt) + s : Math.floor(s / 3) * 1000 + n * 10 + s; }; b.push(this.beds.map((_, i) => i).filter((i) => !b.includes(i)).sort((i, j) => pris(i) - pris(j))[0]); }
+    // Er alle bede fulde, gror den nærmeste om, så belønningen stadig kan ses
+    if (memory.bloom && store.flowers > N) { const k = b.reduce((m, i, j) => (Math.abs(this.beds[i].x - midt) < Math.abs(this.beds[b[m]].x - midt) ? j : m), 0); b.push(...b.splice(k, 1)); }
     gem('bed', b); save();
     const n = this.add((g) => {
       g.translate(-this.camX, 0);
@@ -233,8 +239,9 @@ export class Hub extends Scene {
     const fixed = this.nodes.some((n) => n.z > 900 && n.enabled && (n.onDown || n.onTap) && n.hits(x, y, 6)), sx = x - this.camX, fart = this.vel;
     // Ruller verdenen, rammer fingeren det, der var dér et øjeblik før
     this.lag = fixed || Math.abs(fart) < 120 ? 0 : clamp(fart * 0.09, -80, 80); const X = x - this.lag;
-    if (!this.pan && !fixed) { this.pan = { id, x: sx, y, cam: this.cam, on: false, hist: [{ x: sx, t: this.t }] }; this.vel = 0; this.goal = this.cam; }
-    const n = this['at'](X, y, 0) ?? this['at'](X, y, 22) ?? this['at'](X, y, 0, true) ?? this['at'](X, y, 14, true);
+    if (!this.pan && !fixed) { this.pan = { id, x: sx, y, cam: this.cam, maal: this.goal, on: false, hist: [{ x: sx, t: this.t }] }; this.vel = 0; this.goal = this.cam; }
+    // Det, fingeren rammer præcist, går forud for sløret: en sommerfugl tæt på et spil må ikke åbne spillet
+    const n = this['at'](X, y, 0) ?? this['at'](X, y, 0, true) ?? this['at'](X, y, 22) ?? this['at'](X, y, 14, true);
     if (n && !n.bag) { super.down(id, X, y); return; }
     // Kulisserne svarer først, når det er et tryk og ikke begyndelsen på et træk
     this.idle = 0; this.finger = { x, y, t: this.t }; if (this.venter) this.svar(); this.venter = { id, n: n ?? null, x: X, y, t: this.t };
@@ -250,7 +257,9 @@ export class Hub extends Scene {
   up(id: number, x: number, y: number, cancelled = false) {
     const p = this.pan, dragged = this.moved.delete(id); if (this.venter?.id === id) { if (cancelled) this.venter = null; else this.svar(); }
     if (dragged) super.up(id, -9999, -9999, true); else super.up(id, x - this.lag, y, cancelled);
-    if (p?.id !== id) return; this.pan = null; if (!p.on) return;
+    if (p?.id !== id) return; this.pan = null;
+    // Et tryk, mens verdenen ruller, standser den kun et øjeblik. Har trykket selv sat et nyt mål, gælder det
+    if (!p.on) { if (!this.leaving && this.goal === p.cam) this.rul(Math.round(p.maal / this.w) * this.w, 34); return; }
     const a = p.hist[0], b = p.hist.at(-1)!, v = this.t - b.t > 0.08 || cancelled ? 0 : -(b.x - a.x) / Math.max(0.016, b.t - a.t); this.vel = clamp(v, -4200, 4200); 
     // Verdenen falder altid til ro på en hel skærm, så intet spil bliver skåret over. Et lille svirp er nok til at komme videre
     const c = this.cam / this.w, side = Math.round(c + (this.vel * 0.34) / this.w); this.rul((this.vel > 250 ? Math.max(side, Math.ceil(c)) : this.vel < -250 ? Math.min(side, Math.floor(c)) : side) * this.w, 34);
@@ -271,7 +280,7 @@ export class Hub extends Scene {
       const nyt = ({ 5: 'rainbow', 8: 'balloon', 12: 'hub.svane', 16: 'hub.karrusel', 20: 'hub.enhjoerning', 30: 'hub.raket' } as Record<number, Line>)[n]; await this.after(nyt ? say('flower', nyt) : say('flower'));
       if (nyt) this.vis(n); if (sleepIfTired()) return; if (nyt) return;
     } else { if (sleepIfTired()) return; await this.wait(0.7); this.a.react('wave', 1.6); }
-    if (this.leaving) return; if (!husk.hilst) { husk.hilst = true; const l = this.hilsen(); if (l) { void say(l); return; } } void say('pick');
+    if (this.leaving) return; if (husk.hilst !== this.dag.nr) { husk.hilst = this.dag.nr; const l = this.hilsen(); if (l) { void say(l); return; } } void say('pick');
   }
   /** Dagens første hilsen. Sættes af dage.ts, når der er fest eller besøg. */
   hilsen: () => Line | null = () => null;

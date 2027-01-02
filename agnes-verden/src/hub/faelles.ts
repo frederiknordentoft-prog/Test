@@ -9,7 +9,7 @@ import { store } from '../store';
 import { dyb } from './land';
 
 /** Det, verdenen husker, så længe spillet er åbent: bønnestagen bliver stående, mens hun er ude at lege. */
-export const husk = { boenne: 0, sne: 0, sneX: 0, sneV: 0, aebler: 0, faar: 0, fisk: 0, flaske: false, krone: false, drage: false, stoej: 0, hilst: false, sagt: new Set<string>(), aeg: [] as number[], juletrae: 0 };
+export const husk = { boenne: 0, sne: 0, sneX: 0, sneV: 0, aebler: 0, faar: 0, fisk: 0, flaske: false, krone: false, drage: false, stoej: 0, /** Dagen for den seneste hilsen. */ hilst: 0, sagt: new Set<string>(), aeg: [] as number[], juletrae: 0 };
 /** Tilstand, der gemmes på iPad'en. */
 export const gemt = <T,>(k: string, v: T): T => (store.eget['hub.' + k] as T) ?? v;
 export const gem = (k: string, v: unknown) => { store.eget['hub.' + k] = v; };

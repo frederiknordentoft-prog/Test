@@ -21,6 +21,7 @@ const COLORS: Color[] = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', '
 export class Title extends Scene {
   name = 'title';
   a = new Agnes();
+  get foraeldet() { return !this.leaving && idag().nr !== this.dag.nr; }
   private leaving = false; dag = idag(); private nat = dayPart() === 'nat';
   private tast: Liv[] = []; private navn = 0; private leg = 0; private knap = 0;
   constructor(w: number, h: number, private next: () => Scene) { super(w, h); }
@@ -139,7 +140,7 @@ export class Title extends Scene {
   step(dt: number) {
     this.a.step(dt); this.knap = Math.max(0, this.knap - dt * 2);
     if (this.finger) this.a.lookAt(this.finger.x - this.w / 2, this.finger.y - this.h * 0.7);
-    super.step(dt); if (this.dag.sne === 1 && Math.random() < dt * 6) fx.emit({ x: rand(this.w), y: -10, vx: rand(26, -26), vy: rand(80, 50), life: 11, size: rand(13, 7), color: '#ffffff', kind: 'snow', drag: 1 });
+    super.step(dt); if (this.dag.sne === 1 && Math.random() < dt * 6) fx.emit({ x: rand(this.w, 380), y: -10, vx: rand(26, -6), vy: rand(80, 50), life: 11, size: rand(13, 7), color: '#ffffff', kind: 'snow', drag: 1 });
     if (this.idle > 7 && !this.leaving) { this.idle = 0; this.a.react('wave', 2.4); }
   }
   /** Første berøring åbner for lyden, så sangen og velkomsten kan høres, før verdenen kommer. */
