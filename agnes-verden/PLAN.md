@@ -73,7 +73,7 @@ Flere instrumenter (xylofon, klaver, trommer, dyrekor, glas). Opgavetyper: eko (
 Mange flere motiver, spejltegning (mandala), prik til prik, magiske pensler (regnbue, glimmer, blomster, dyrespor), stempler, og **tegningen bliver levende**: den hopper ned fra papiret, danser og går bagefter rundt i verdenen.
 
 ### Verdenen (hub) – udforskning
-Panorama på fem skærme med to steder på hver: skov, eng, legeplads, sø og bakke, og nattehimmel efter klokken. **Tre lag, der kan kendes på et øjeblik:** *spil* står forrest på en lys, rund plads med guldkant, som intet andet har, og med åben eng omkring · *sjove ting* er mindre og roligere, uden plads, i små grupper bagved · *kulisse* er dæmpet, uden ansigter og uden bevægelse, der lokker. Hellere for lidt end for meget: nye ting skifter plads med dagen i stedet for at stå ved siden af. Alt svarer. Ting, der ændrer sig fra dag til dag. Bogen med hemmeligheder viser fundne og skygger af ufundne, og et tryk på en skygge giver et hint om, hvor man skal lede.
+Panorama på fem skærme med to steder på hver: skov, eng, legeplads, sø og bakke, og nattehimmel efter klokken. Et træk bladrer én skærm, og verdenen falder altid til ro på en hel skærm. **Tre lag, der kan kendes på et øjeblik:** *spil* står forrest på en lys, rund plads med guldkant, som intet andet har, og med åben eng omkring · *sjove ting* er mindre og roligere, uden plads, i små grupper bagved · *kulisse* er dæmpet, uden ansigter og uden bevægelse, der lokker. Hellere for lidt end for meget: nye ting skifter plads med dagen i stedet for at stå ved siden af. Alt svarer. Ting, der ændrer sig fra dag til dag. Bogen med hemmeligheder viser fundne og skygger af ufundne, og et tryk på en skygge giver et hint om, hvor man skal lede.
 
 ## Teknik
 

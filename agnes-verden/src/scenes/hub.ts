@@ -34,8 +34,8 @@ type Pt = { x: number; y: number };
 /** De bredeste vartegn gøres lidt mindre, så de står helt inde på deres plads. */
 const SMAL: Partial<Record<GameId, number>> = { kage: 0.85, farver: 0.8, toj: 0.92 };
 
-/** Her står Agnes, når hun løber med verdenen: på den åbne eng mellem to spil, først midt på hver skærm og så mellem skærmene. */
-const STAA: [number, number][] = [[0.555, 0.865], AGNES_SPOT, [2.475, 0.865], [3.48, 0.865], [4.463, 0.865], [1.01, 0.865], [2.01, 0.865], [3, 0.865], [3.99, 0.865]];
+/** Her står Agnes på hver af de fem skærme: på den åbne eng mellem to spil. */
+const STAA: [number, number][] = [[0.555, 0.865], AGNES_SPOT, [2.475, 0.865], [3.48, 0.865], [4.463, 0.865]];
 /** Står så tæt, at hun ville dække for naboen. Dem og søen ser hun til fra sin egen plads. */
 const KLYNGE = ['blomst', 'svamp', 'faar'];
 /** Flyver eller ligger fladt, så de er ikke i vejen for nogen. */
@@ -63,7 +63,7 @@ export class Hub extends Scene {
   enter() {
     const { w } = this; music.play();
     this.maal = this.lys = { dag: 0, aften: 1, nat: 2 }[dayPart()];
-    const start = memory.camX >= 0 ? memory.camX : w; this.cam = this.goal = this.camX = clamp(start, 0, this.worldW - w);
+    const start = memory.camX >= 0 ? Math.round(memory.camX / w) * w : w; this.cam = this.goal = this.camX = clamp(start, 0, this.worldW - w);
     this.landskab(); this.steder(); this.agnes();
     himmel(this); skov(this); eng(this); soe(this); bakke(this); dage(this);
     for (const n of this.nodes) if (n instanceof Liv && n.z > 1.1) { const f = n.onDown!; n.onDown = () => { f(); this.hen(n); }; }
@@ -136,8 +136,8 @@ export class Hub extends Scene {
   /** Hun kommer ud fra et spil og går hen på sin plads ved siden af. */
   private kom = false;
   private hjem() { const [x, y] = this.hvil(); this.gaa(x, y, () => this.a.react('wave', 1)); }
-  /** Den af hendes pladser, der er tættest på midten af billedet. */
-  private hvil(): [number, number] { const { w, h } = this, m = this.camX + w / 2, l = STAA.filter(([u]) => this.seen(u * w, -64)).sort((a, b) => Math.abs(a[0] * w - m) - Math.abs(b[0] * w - m)), [u, v] = l[0] ?? [m / w, 0.865]; return [this.ledig(u * w, v * h), v * h]; }
+  /** Hendes egen plads på den skærm, verdenen står på eller ruller hen til. */
+  private hvil(): [number, number] { const { w, h } = this, [u, v] = STAA[Math.round(this.goal / w)]; return [this.ledig(u * w, v * h), v * h]; }
   /** Kasser om alt, der står på jorden: spillene med deres plads og de sjove ting. */
   private kasser(): Kasse[] {
     const { w, h } = this, l = GAMES.map((id): Kasse => { const [u, v] = SPOTS[id], k = STED_K(id) * dyb(v); return [u * w - PLADS * k - 16, v * h - (id === 'koekken' ? 210 : 165) * k, u * w + PLADS * k + 16, v * h + 42 * k]; });
@@ -223,7 +223,7 @@ export class Hub extends Scene {
     for (const s of [0, 1]) {
       const n = this.add((g) => { g.translate((s ? 1 : -1) * (this.idle > 7 ? Math.abs(Math.sin(this.t * 4)) * 9 : Math.sin(this.t * 2) * 3), 0); g.scale(s ? 1 : -1, 1); sprite(g, 'hub.pil', 120, 130, (q) => { shadow(q, 0, 48, 44, 0.2); clay(q, path((p) => { p.moveTo(-36, -40); p.lineTo(6, -40); p.quadraticCurveTo(16, -40, 22, -32); p.lineTo(44, -6); p.quadraticCurveTo(48, 0, 44, 6); p.lineTo(22, 32); p.quadraticCurveTo(16, 40, 6, 40); p.lineTo(-36, 40); p.quadraticCurveTo(-46, 40, -46, 30); p.lineTo(-46, -30); p.quadraticCurveTo(-46, -40, -36, -40); }), '#ffb35c', -40, 40, 7); line(q, '#fffaf0', 12, (p) => { p.moveTo(-10, -18); p.lineTo(12, 0); p.lineTo(-10, 18); }); }); }, { y: h * 0.4, z: 930, hitW: 104, hitH: 116, tag: s ? 'btn-right' : 'btn-left' });
       this.fast(n, s ? w - 58 : 58); mere(n, (dt) => { const on = s ? this.goal < this.worldW - w - 30 : this.goal > 30; n.enabled = on && !this.leaving; n.alpha = clamp(n.alpha + (on ? 4 : -7) * dt); });
-      n.alpha = 0; n.onDown = () => sfx.tap(); n.onTap = () => { sfx.whoosh(); const p = this.goal / w; this.rul((s ? Math.floor(p + 0.3) + 1 : Math.ceil(p - 0.3) - 1) * w, 26); }; // en hel skærm ad gangen, så spillene altid står midt i billedet
+      n.alpha = 0; n.onDown = () => sfx.tap(); n.onTap = () => { sfx.whoosh(); this.rul((Math.round(this.goal / w) + (s ? 1 : -1)) * w, 26); };
     }
   }
 
@@ -251,7 +251,9 @@ export class Hub extends Scene {
     const p = this.pan, dragged = this.moved.delete(id); if (this.venter?.id === id) { if (cancelled) this.venter = null; else this.svar(); }
     if (dragged) super.up(id, -9999, -9999, true); else super.up(id, x - this.lag, y, cancelled);
     if (p?.id !== id) return; this.pan = null; if (!p.on) return;
-    const a = p.hist[0], b = p.hist.at(-1)!, v = this.t - b.t > 0.08 || cancelled ? 0 : -(b.x - a.x) / Math.max(0.016, b.t - a.t); this.vel = clamp(v, -4200, 4200); const til = this.cam + this.vel * 0.34, side = Math.round(til / this.w) * this.w; this.rul(Math.abs(til - side) < this.w * 0.14 ? side : til, 34);
+    const a = p.hist[0], b = p.hist.at(-1)!, v = this.t - b.t > 0.08 || cancelled ? 0 : -(b.x - a.x) / Math.max(0.016, b.t - a.t); this.vel = clamp(v, -4200, 4200); 
+    // Verdenen falder altid til ro på en hel skærm, så intet spil bliver skåret over. Et lille svirp er nok til at komme videre
+    const c = this.cam / this.w, side = Math.round(c + (this.vel * 0.34) / this.w); this.rul((this.vel > 250 ? Math.max(side, Math.ceil(c)) : this.vel < -250 ? Math.min(side, Math.floor(c)) : side) * this.w, 34);
   }
   private stepCam(dt: number) {
     if (!this.pan) { const o = Math.sqrt(this.soft), d = this.cam - this.goal, e = Math.exp(-o * dt), k = (this.vel + o * d) * dt; this.cam = this.goal + (d + k) * e; this.vel = (this.vel - o * k) * e; if (Math.abs(this.cam - this.goal) < 0.3 && Math.abs(this.vel) < 4) { this.cam = this.goal; this.vel = 0; } }

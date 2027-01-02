@@ -65,7 +65,8 @@ for (const [n, l] of Object.entries(FIND).reduce((a, [id]) => { const k = ['snem
     const t0 = Date.now(); for (let i = 0; ; i++) {
       if (await s.A((id) => __agnes.store.hem.includes('hub.' + id), id)) break; assert(Date.now() - t0 < 100e3, `${id} blev ikke fundet`);
       const q = await s.A(({ tags, id, i }) => {
-        const c = __agnes.scene, l = c.nodes.filter((n) => !n.dead && n.enabled && (n.onDown || n.onTap) && tags.includes(n.tag.replace('liv:', ''))).sort((a, b) => a.x - b.x); if (!l.length) return null; const k = c.nodes.find((n) => n.tag === 'kort') ?? l.find((n) => n.tag === 'liv:kryds'), n = k ?? l[id === 'faar' ? 0 : i % l.length]; // fårene springer fra venstre mod højre
+        const c = __agnes.scene; if (id === 'ugle' || id === 'stjerneskud') c.maal = 2; // et tryk for meget på månen gør det til dag igen
+        const l = c.nodes.filter((n) => !n.dead && n.enabled && (n.onDown || n.onTap) && tags.includes(n.tag.replace('liv:', ''))).sort((a, b) => a.x - b.x); if (!l.length) return null; const k = c.nodes.find((n) => n.tag === 'kort') ?? l.find((n) => n.tag === 'liv:kryds'), n = k ?? l[id === 'faar' ? 0 : i % l.length]; // fårene springer fra venstre mod højre
         if (n.x < c.camX + 50 || n.x > c.camX + c.w - 50) { c.cam = c.goal = Math.max(0, Math.min(c.worldW - c.w, Math.floor(n.x / c.w) * c.w)); return null; } return { ...__agnes.toScreen(n.x, n.y + n.hitY * n.scale) };
       }, { tags: FIND[id], id, i }); if (q) await s.tap(q); await sleep(q ? (id === 'kildre' ? 60 : 170) : 250);
     }
