@@ -1,6 +1,6 @@
 // Hele spillet hentes ved første besøg og kører derefter uden net.
 // En ny version hentes i baggrunden og tages i brug ved næste start, aldrig midt i en leg.
-const VERSION = '573b77e0e0', PREFIX = 'elins-verden-', FILES = ["./","./assets/index-D6F5Lewo.js","./assets/index-PdNLcNxF.css","./fonts/fredoka-500.woff2","./fonts/fredoka-700.woff2","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./manifest.webmanifest","./musik/elin.mp3","./optager.js","./voice.bin"];
+const VERSION = '9e426bdd22', PREFIX = 'elins-verden-', FILES = ["./","./assets/index-PdNLcNxF.css","./assets/index-oJ2bWdOk.js","./fonts/fredoka-500.woff2","./fonts/fredoka-700.woff2","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./manifest.webmanifest","./musik/elin.mp3","./optager.js","./voice.bin"];
 const NAME = PREFIX + VERSION;
 // Nummeret bag på adressen går uden om mellemlagre på nettet. Passer siden alligevel ikke til udgaven, kasseres hele hentningen, og der prøves igen senere.
 // Udgaver fra før versionsfeltet (2.0 og ældre) kan ikke selv fortælle, at der er kommet en ny, og "opdater" i browseren hjælper ikke. Dem afløser vi med det samme.
